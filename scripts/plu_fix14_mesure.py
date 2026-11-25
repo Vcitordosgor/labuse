@@ -80,6 +80,10 @@ def _provenance(card: dict, label: str, insee: str, s) -> str:
     ueq = P._zone_u_equivalente(label)
     if ueq and czone in {c.upper() for c in P.zone_candidats(ueq)}:
         return "renvoi_expres"
+    # phasage du plan de zonage : 1AUto → chapitre AUto (préfixe de phase retiré)
+    strip = P._sans_prefixe_chiffre(label)
+    if strip and czone in {c.upper() for c in P.zone_candidats(strip)}:
+        return "renvoi_expres"
     return "foreign"
 
 
