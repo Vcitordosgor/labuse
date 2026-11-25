@@ -328,7 +328,36 @@ def potentiel_batir_batch(db: Session, idus: list[str]) -> dict[str, dict]:
             info = None
         if info:
             out[idu] = _override_ppr_partiel(info, row["zone_fam"], row["zone_lib"])
+    # OUTIL-ASSEMBLAGE-FIX-8 (LOT 5) — une cause 'redhibitoire' est GÉNÉRIQUE : elle ne prouve PAS une
+    # zone rouge du PPR. En base, ~219 des 448 parcelles 'redhibitoire' n'intersectent AUCUN PPR rouge
+    # (ex. DH0119, en PPR BLEU B2) — le motif « Zone rouge du PPR » y était FAUX (audit bloquant 5). On
+    # ne garde ce motif que si la parcelle intersecte RÉELLEMENT un PPR rouge (labuse_ppr_couleur) ;
+    # sinon on dit la vérité : contrainte rédhibitoire du run de capacité, hors zone rouge, à vérifier.
+    for idu, row in rows.items():
+        res = out[idu]
+        if not str(res.get("motif") or "").startswith("Zone rouge du PPR"):
+            continue
+        try:
+            with db.begin_nested():
+                rouge_m2 = db.execute(_PPR_ROUGE_M2, {"pid": row["pid"]}).scalar()
+        except Exception:  # noqa: BLE001 — géométrie pathologique : on ne corrige pas, jamais une 500
+            rouge_m2 = None
+        if rouge_m2 is not None and float(rouge_m2 or 0.0) <= 0.0:
+            m = ("Parcelle inconstructible selon le run de capacité (contrainte rédhibitoire hors zone "
+                 "rouge du PPR — à vérifier)")
+            res["motif"] = m
+            res["libelle"] = f"Rien à bâtir — {m}"
     return out
+
+
+#: OUTIL-ASSEMBLAGE-FIX-8 (LOT 5) — surface de PPR ROUGE (interdiction) réellement intersectée par la
+#: parcelle, via la classification UNIQUE `labuse_ppr_couleur`. 0 → aucune zone rouge (le motif « zone
+#: rouge du PPR » serait alors faux).
+_PPR_ROUGE_M2 = text(
+    "SELECT COALESCE(sum(ST_Area(ST_Intersection(sl.geom_2975, p.geom_2975))), 0) "
+    "FROM spatial_layers sl JOIN parcels p ON p.id = :pid "
+    "WHERE sl.kind = 'ppr' AND labuse_ppr_couleur(sl.subtype, sl.attrs) = 'rouge' "
+    "AND ST_Intersects(sl.geom_2975, p.geom_2975)")
 
 
 def potentiel_batir(db: Session, idu: str) -> dict:

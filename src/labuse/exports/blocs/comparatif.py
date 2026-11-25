@@ -283,6 +283,11 @@ _BADGE = {"s": ("s", "sourcé"), "e": ("e", "estimé")}
 _LIGNES_CAPACITE = {"Hauteur autorisée", "Plancher possible · bâti conservé",
                     "Plancher possible · reconstruction", "Surface à retenir",
                     "Part du gabarit déjà occupée", "Charge foncière"}
+# OUTIL-ASSEMBLAGE-FIX-8 (LOT 5 / « mieux » 2) — sous-ensemble des lignes de SURFACE/PLANCHER : sur une
+# parcelle non constructible, elles disent « capacité non calculée » (donnée absente ≠ zéro calculé) ;
+# les autres lignes de capacité (hauteur, charge foncière, taux d'occupation) gardent le tiret.
+_LIGNES_CAPACITE_SDP = {"Plancher possible · bâti conservé", "Plancher possible · reconstruction",
+                        "Surface à retenir"}
 
 
 def _surface_a_retenir_txt(r):
@@ -343,8 +348,13 @@ def rendu(rows) -> str:
         cells = ""
         for r in rows:
             # EXPORTS-FIX-3 LOT 2 — parcelle non constructible : aucune capacité/bilan dans sa colonne.
+            # OUTIL-ASSEMBLAGE-FIX-8 (LOT 5 / « mieux » 2) — pour les lignes de PLANCHER/SURFACE, on écrit
+            # « capacité non calculée » (et non un tiret muet) : le lecteur distingue une donnée ABSENTE
+            # d'une capacité calculée à zéro (DH0120, CV1504 affichaient « — » quand l'Assemblage disait
+            # bien « reconstruction non calculée »).
             if label in _LIGNES_CAPACITE and _est_non_constructible(r):
-                cells += "<td>—</td>"
+                cells += ("<td>capacité non calculée</td>" if label in _LIGNES_CAPACITE_SDP
+                          else "<td>—</td>")
                 continue
             v = fn(r)
             cells += f"<td>{v if v is not None else '—'}</td>"

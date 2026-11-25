@@ -138,3 +138,31 @@ def test_lot4_bord_court_est_un_type_distinct_sans_vide(db):
     assert ln["type"] == "bord_court"
     assert ln["vide_m"] is None          # c'est CE null qui plantait le formatage de l'écran
     assert ln["longueur_bord_m"] and ln["longueur_bord_m"] > 0
+
+
+# ─────────────── LOT 5 — motif « zone rouge » faux (DH0119 en PPR bleu) + comparatif ───────────────
+
+def test_lot5_dh0119_motif_pas_zone_rouge_sans_ppr_rouge(db):
+    from labuse.faisabilite.potentiel_batir import potentiel_batir
+    pb = potentiel_batir(db, DH0119_SP)
+    motif = pb.get("motif") or ""
+    # DH0119 est en PPR BLEU (B2) — aucune intersection avec une couche d'INTERDICTION (rouge).
+    assert "zone rouge" not in motif.lower() or "hors zone rouge" in motif.lower()
+
+
+def test_lot5_vraie_zone_rouge_conserve_le_motif(db):
+    # Non-régression : une parcelle réellement ≥ 95 % en PPR rouge garde « Zone rouge du PPR ».
+    from labuse.faisabilite.potentiel_batir import potentiel_batir
+    pb = potentiel_batir(db, "97410000AO0534")
+    assert "Zone rouge du PPR" in (pb.get("motif") or "")
+
+
+def test_lot5_comparatif_capacite_non_calculee(db):
+    from labuse.exports.blocs.comparatif import rendu
+    rows = [{"idu": "97415000DH0120", "constructible": False,
+             "verdict_motif": "Zone non constructible — naturelle", "zone": "N", "surface_m2": 1000},
+            {"idu": "97415000CV1504", "constructible": False,
+             "cause_libelle": "Terrain trop exigu", "zone": "U", "surface_m2": 300}]
+    html = rendu(rows)
+    assert "capacité non calculée" in html
+    assert html.count("capacité non calculée") >= 2
