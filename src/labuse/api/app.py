@@ -1225,6 +1225,12 @@ def readyz(request: Request, commune: str | None = None):
             st["actions"] = _acts
         except Exception:  # noqa: BLE001 — jamais faire tomber /readyz pour ce signal annexe
             pass
+    # OUTIL-COMMUNES-FIX-9 LOT B — révision du code RÉELLEMENT CHARGÉE (figée à l'import, = git HEAD du
+    # checkout au démarrage du process ; `scripts/relancer_local.sh` la compare au HEAD du dépôt et
+    # échoue si elles diffèrent → plus de process survivant à une MAJ sans redémarrage). `code_sha()`
+    # lit git HEAD ON-DISK (pas la mémoire) : on expose ici la révision de la MÉMOIRE.
+    if isinstance(st, dict):
+        st["code_rev"] = _FICHE_CODE_REV
     return JSONResponse(status_code=200 if st.get("ready") else 503, content=st)
 
 

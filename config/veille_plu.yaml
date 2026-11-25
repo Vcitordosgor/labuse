@@ -84,11 +84,11 @@ communes:
     stade: "prescrite"
     date_acte: "2015-09-24"
     debat_padd: ABSENT
-    source: "Révision générale du PLU EN COURS — pièce municipale du 27/11/2025 (Ville de La Plaine-des-Palmistes) confirmant la révision en cours (approbation ultérieure annoncée, non réalisée). Prescription 2015-09-24 (Sudocuh). Le domaine municipal historique (plaine-des-palmistes.re) ne répond plus ; le lien ouvre la page PLU du nouveau site communal, qui liste la révision générale en cours (pièce du 27/11/2025 à demander en mairie)."
+    source: "Révision générale du PLU prescrite le 24/09/2015 (délibération DCM40-240915, Ville de La Plaine-des-Palmistes). FIX-9 LOT C (4) : AUCUNE pièce postérieure n'a pu être retrouvée ni ouverte par LABUSE — la séance du conseil municipal du 27/11/2025 ne comporte aucune délibération PLU, et le GPU n'a que le PLU opposable 97406_PLU_20230527 (27/05/2023). On n'invente rien et on ne re-date pas sur une pièce non ouvrable : la dernière pièce de révision VÉRIFIABLE reste la prescription de 2015. Lien = page PLU municipale qui liste cette délibération de prescription. (L'adresse exacte d'une pièce postérieure, si le relecteur externe la fournit, sera intégrée.)"
     source_url: "https://www.ville-plainedespalmistes.fr/plan-local-urbanisme/"
-    date_constat: "2026-11-24"
-    etat_source_date: "2025-11-27"
-    piece_objet: "révision générale en cours — pièce municipale du 27/11/2025 (à retrouver sur la page PLU de la commune via le lien, ou en mairie : le domaine historique ne répond plus)"
+    date_constat: "2026-11-25"
+    etat_source_date: "2015-09-24"
+    piece_objet: "révision générale prescrite le 24/09/2015 (délibération DCM40-240915) — aucune pièce postérieure retrouvée par LABUSE"
     confiance: "SOURCE"
   "97407":
     commune: "Port"
@@ -273,7 +273,9 @@ communes:
     source: "Révision générale du PLU prescrite le 2022-06-02. Dernière pièce connue de LABUSE : présentation du projet de PADD pour les réunions publiques de concertation de la RÉVISION, en mai 2025 (pièce municipale). Stade de concertation de la révision générale. Le lien ouvre le PDF de la présentation PADD (réunions publiques de mai 2025, site documentaire communal)."
     source_url: "https://docs.trois-bassins.re/urbanisme/PLU/REVISION/PADD/Support_PLU_TroisBassins_PADD_R%c3%a9unions%20publiques_Mai_2025.pdf"
     date_constat: "2026-11-24"
-    etat_source_date: "2025-05-01"
+    # FIX-9 LOT C (4) — PRÉCISION MOIS : la pièce justifie « mai 2025 » (réunions des 14-15 mai), PAS un
+    # 1er du mois exact. On date au mois (rendu « mai 2025 » par _fr_date_iso / bandeauEtatPluSous).
+    etat_source_date: "2025-05"
     piece_objet: "présentation du PADD de la révision générale (concertation, mai 2025)"
     confiance: "SOURCE"
   "97424":

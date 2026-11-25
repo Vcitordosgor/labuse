@@ -1737,9 +1737,13 @@ def ensure_bilan_params(engine) -> None:
             "AND secteur IN ('Saint-Gilles','La Saline','Plateau Caillou','La Plaine-Bois de Nèfles','Le Guillaume')"))
         # Décision Vic 28/07/2026 : une valeur ESTIMÉE non confirmée reste placeholder (visible
         # aux bandeaux) — aligne l'existant, idempotent.
+        # OUTIL-COMMUNES-FIX-9 LOT B — NULL-SAFE : `provenance` est nullable ; sur une ligne à
+        # provenance NULL (ex. sonde `_probe`), `(provenance = 'estimee')` vaut NULL et violait le
+        # NOT NULL de `is_placeholder` → le heal avortait → /readyz 503 (diagnostic LOT A). On force
+        # un booléen via `IS TRUE` : provenance NULL ⇒ is_placeholder=false (jamais NULL).
         c.execute(_t(
-            "UPDATE bilan_params SET is_placeholder = (provenance = 'estimee') "
-            "WHERE is_placeholder IS DISTINCT FROM (provenance = 'estimee')"))
+            "UPDATE bilan_params SET is_placeholder = ((provenance = 'estimee') IS TRUE) "
+            "WHERE is_placeholder IS DISTINCT FROM ((provenance = 'estimee') IS TRUE)"))
         # Décision Vic 28/07/2026 (mandat calibration estimées §3) — purge des paramètres MORTS :
         # `ratio_vendable` (doublon inactif de `coef_rendement` YAML) et `bonus_vue_mer_pct`
         # (jamais au registre) n'étaient lus par AUCUN moteur ; leurs curseurs laissaient croire
