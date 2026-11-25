@@ -126,6 +126,38 @@ def depot_date_sql(a: str = "s.") -> str:
             f"THEN make_date(({a}raw->>'an_depot')::int, 1, 1) END)")
 
 
+# ── OUTIL-PERMIS-FIX-14 — LA date d'AUTORISATION SOURCE (sitadel_permits.date), pour TOUT AFFICHAGE ──
+# Relecture-permis-7 (point 3) : la table dérivée `p_model_permits` est PÉRIMÉE — `date_autorisation`
+# porte parfois la date de dépôt BRUTE (ex. 97415000DP0016 : 28/08/2023 au lieu du 26/02/2020 réel) et
+# il lui manque des couples PC/parcelle (422 île). Tout écran/route/export qui AFFICHE une date
+# d'autorisation de permis doit la lire à la SOURCE `sitadel_permits.date` (comme pc_caducs/veille le
+# font déjà), JAMAIS dans `p_model_permits`. La table dérivée reste réservée aux features du modèle P.
+def date_autorisation_sql(a: str = "sp.") -> str:
+    """L'expression SQL de la date d'AUTORISATION SOURCE d'un permis = `sitadel_permits.date::date`.
+    `a` = préfixe d'alias de `sitadel_permits` (''/'s.'/'sp.'). À lire à la source, jamais via la table
+    dérivée `p_model_permits.date_autorisation` (périmée, FIX-14)."""
+    return f"{a}date::date"
+
+
+def permis_autorise_apres(db, idu: str, apres):
+    """La date d'autorisation la PLUS RÉCENTE d'un permis rattaché à la parcelle `idu` qui soit
+    STRICTEMENT postérieure à `apres` (objet `date` ou ISO), ou None. Lit la SOURCE
+    `sitadel_permits.date` (explosion de `idu_codes`) — JAMAIS `p_model_permits` (périmée, FIX-14).
+    Sert l'avertissement §Bâti « un permis autorisé après le survol a pu changer le bâti ». None aussi
+    si la table `sitadel_permits` est absente (dev/test) → l'appelant n'a rien à signaler."""
+    from sqlalchemy import text as _text
+    d = date_autorisation_sql("sp.")
+    try:
+        return db.execute(_text(
+            f"SELECT max({d}) FROM sitadel_permits sp "
+            "JOIN LATERAL jsonb_array_elements_text(sp.idu_codes) j(idu) ON true "
+            f"WHERE j.idu = :i AND {d} > :apres"),
+            {"i": idu, "apres": apres}).scalar()
+    except Exception:          # noqa: BLE001 — table absente (dev/test) → pas de caveat, jamais un faux
+        db.rollback()
+        return None
+
+
 def depot_affichable(date_depot, date_autorisation, an_depot):
     """Version Python de `depot_affichable_sql` (même règle, pour les tests et les lecteurs Python) :
     rend la date de dépôt (objet `date`) si elle est affichable, sinon None. Accepte des dates ISO

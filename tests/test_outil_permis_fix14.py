@@ -13,10 +13,113 @@ Le correctif (LOT 1) fait lire la SOURCE `sitadel_permits.date` par une FONCTION
 """
 from __future__ import annotations
 
+import ast as _ast
 import datetime as dt
+import io as _io
+import re as _re
+import tokenize as _tokenize
+from pathlib import Path
 
 import pytest
 from sqlalchemy import text
+
+_SRC = Path(__file__).resolve().parents[1] / "src" / "labuse"
+
+
+# ───────────────────────────── test structurel (non-db, dans le hook) ─────────────────────────────
+# OUTIL-PERMIS-FIX-14 — relecture-permis-7 (point 3) : `p_model_permits` est PÉRIMÉE. AUCUN lecteur
+# ne doit en tirer une date ou un état de permis pour l'AFFICHER à l'utilisateur ; les seuls usages
+# légitimes qui restent sont internes (features du modèle P, garde de fraîcheur, rattachement/flag
+# non daté, construction de la table, registre). Chaque usage vise une FONCTION autorisée NOMMÉMENT
+# avec sa raison. Un usage hors liste (nouveau lecteur, ou le caveat §Bâti qui y reviendrait) échoue ;
+# une exception périmée (sans usage réel) échoue aussi. Même mécanique AST+tokenize que FIX-10/12.
+#: USAGES de `p_model_permits` : (chemin relatif à src/labuse, FONCTION) → RAISON. `<module>` = niveau module.
+LECTEURS_P_MODEL_PERMITS: dict[tuple[str, str], str] = {
+    # ── INTERNE scoring (modèle P / q_v2) — features, JAMAIS une date affichée (LOT 2, à reconstruire avant q_v25) ──
+    ("scoring/p_model/sql.py", "build_permits"): "scoring — CONSTRUIT la table (date_autorisation = sitadel.date::date).",
+    ("scoring/p_model/sql.py", "build_dataset"): "scoring — features du modèle P (comptes/récence de permis as-of).",
+    ("scoring/p_model/ext_sql.py", "build_ext_dataset"): "scoring — features étendues du modèle P.",
+    ("scoring/p_v2/qv12.py", "charger_censoring"): "scoring q_v2 — censure as-of (feature).",
+    ("scoring/p_v2/qv12.py", "_permis_annee"): "scoring q_v2 — année de permis (feature).",
+    ("scoring/p_v2/qv14.py", "<module>"): "scoring q_v2 — gabarit SQL de features permis.",
+    ("scoring/p_v2/qv14.py", "_colonnes_pc_pm"): "scoring q_v2 — colonnes PC/PM (features).",
+    ("scoring/p_v2/monitoring.py", "run_monitor"): "scoring q_v2 — monitoring (non servi au client).",
+    ("scoring/p_v2/pipeline.py", "check_permits_fraicheur"): "scoring q_v2 — GARDE de fraîcheur p_model_permits vs Sitadel.",
+    ("scoring/backtest.py", "mutation_lift"): "scoring — backtest offline (prédicat d'existence PC).",
+    # ── RATTACHEMENT non daté (LOT 2 — pas une date affichée ; sensible au linkage, pas à la date périmée) ──
+    ("ingestion/defisc_fenetres.py", "<module>"): "defisc — rattachement (idu, permit_id, type=PC) puis JOIN Sitadel pour le DAACT.",
+    ("ingestion/dvf_prix_neuf.py", "<module>"): "prix neuf — rattachement PC puis JOIN Sitadel pour le DAACT.",
+    ("api/app.py", "_permits_ready"): "garde — to_regclass('p_model_permits') (existence, pas de date).",
+    ("api/app.py", "<module>"): "pro_pc — CTE DISTINCT idu (drapeau « parcelle à permis pro », pas de date).",
+    # ── REGISTRE — libellé de table ──
+    ("registre/tables.py", "<module>"): "registre — libellé descriptif de la table (documentation).",
+}
+_PMP = _re.compile(r"\bp_model_permits\b")
+
+
+def _lignes_a_ignorer(txt: str, tree: _ast.Module) -> set[int]:
+    """Lignes de COMMENTAIRE et de DOCSTRING — pas un usage de la table."""
+    ignore: set[int] = set()
+    try:
+        for tok in _tokenize.generate_tokens(_io.StringIO(txt).readline):
+            if tok.type == _tokenize.COMMENT:
+                ignore.add(tok.start[0])
+    except _tokenize.TokenError:
+        pass
+    for node in _ast.walk(tree):
+        if isinstance(node, (_ast.Module, _ast.FunctionDef, _ast.AsyncFunctionDef, _ast.ClassDef)):
+            if node.body and isinstance(node.body[0], _ast.Expr) and \
+                    isinstance(getattr(node.body[0], "value", None), _ast.Constant) and \
+                    _ast.get_docstring(node, clean=False) is not None:
+                v = node.body[0].value
+                for ln in range(v.lineno, (v.end_lineno or v.lineno) + 1):
+                    ignore.add(ln)
+    return ignore
+
+
+def _fonction_englobante(tree: _ast.Module, lineno: int) -> str:
+    best = None
+    for node in _ast.walk(tree):
+        if isinstance(node, (_ast.FunctionDef, _ast.AsyncFunctionDef)) and \
+                node.lineno <= lineno <= (node.end_lineno or node.lineno):
+            if best is None or node.lineno > best.lineno:
+                best = node
+    return best.name if best else "<module>"
+
+
+def _usages_p_model_permits() -> set[tuple[str, str]]:
+    trouves: set[tuple[str, str]] = set()
+    for f in sorted(_SRC.rglob("*.py")):
+        txt = f.read_text(encoding="utf-8")
+        if not _PMP.search(txt):
+            continue
+        tree = _ast.parse(txt)
+        ignore = _lignes_a_ignorer(txt, tree)
+        rel = f.relative_to(_SRC).as_posix()
+        for i, line in enumerate(txt.splitlines(), 1):
+            if i not in ignore and _PMP.search(line):
+                trouves.add((rel, _fonction_englobante(tree, i)))
+    return trouves
+
+
+def test_lot1_structurel_lecteurs_p_model_permits():
+    """Aucun lecteur de `p_model_permits` hors `LECTEURS_P_MODEL_PERMITS` (intrus = nouveau lecteur,
+    ou le caveat §Bâti qui y reviendrait) ; aucune exception périmée. Le caveat de la fiche §Bâti
+    (`api/app.py::_potentiel_transformation_block`) ne doit PLUS y figurer — il lit Sitadel (FIX-14)."""
+    usages = _usages_p_model_permits()
+    intrus = sorted(u for u in usages if u not in LECTEURS_P_MODEL_PERMITS)
+    perimes = sorted(u for u in LECTEURS_P_MODEL_PERMITS if u not in usages)
+    assert not intrus, (
+        "Lecteur de p_model_permits hors LECTEURS_P_MODEL_PERMITS : "
+        + "; ".join(f"{r}::{fn}" for r, fn in intrus)
+        + " — lire la date d'autorisation à la SOURCE via permis_classe.permis_autorise_apres / "
+        "date_autorisation_sql (sitadel_permits), ou inscrire l'usage NOMMÉMENT avec sa raison.")
+    assert not perimes, (
+        "Exception(s) PÉRIMÉE(s) dans LECTEURS_P_MODEL_PERMITS : "
+        + "; ".join(f"{r}::{fn}" for r, fn in perimes) + " — retirer l'entrée.")
+
+    # garde-fou explicite : le caveat §Bâti n'est plus un lecteur de la table périmée.
+    assert ("api/app.py", "_potentiel_transformation_block") not in usages
 
 
 def _seed_parcelle(db, idu):
