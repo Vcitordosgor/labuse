@@ -364,6 +364,15 @@ export function M16() {
           {d.mixite && (d.mixite as any).servitude && (() => {
             const m = d.mixite as Record<string, any>
             const cite = [m.article, m.page].filter(Boolean).join(' · ')
+            // OUTIL-ASSEMBLAGE-FIX-8 (LOT 2 / « mieux » 1) — à Saint-Paul (secteur SMS), on affiche le
+            // DÉNOMINATEUR : 30 % de la SDP affectée aux logements, arrondi supérieur en nombre de logements.
+            const log = Number(m.logements) || 0
+            const denom = (m.origine === 'secteur_sms' && m.quota_pct)
+              ? `30 % de la SDP affectée aux logements, arrondi supérieur en nombre de logements (Art. 2 p. 106)${log ? ` — soit ≈ ${Math.ceil(m.quota_pct / 100 * log)} sur ${Math.round(log)} logements` : ''}.`
+              : null
+            // OUTIL-ASSEMBLAGE-FIX-8 (LOT 2) — avertissements PORTÉS par le canal mixité (ex. exclusion ZAC
+            // Marie Caze / Sans Souci) : l'écran Assemblage ne les perdait plus que le moteur les connaît.
+            const averts = Array.isArray(m.avertissements) ? (m.avertissements as string[]) : []
             return (
               <div data-asm-mixite className={`rounded-lg border px-3 py-2 text-[11px] leading-snug ${m.borne_haute ? 'border-st-creuser/50 bg-st-creuser/[0.09] text-st-creuser' : 'border-line-2 bg-surface-2 text-txt'}`}>
                 <div className="font-medium">Obligation de mixité sociale{cite ? <span className="text-txt-dim"> · {cite}</span> : null}</div>
@@ -372,15 +381,19 @@ export function M16() {
                     {m.regime === 'plein'
                       ? <>Programme soumis : <b>{m.quota_pct}%</b> {m.produits} ({m.critere}).</>
                       : <>Programme soumis (régime intermédiaire) : <b>{m.quota_pct}%</b> du nombre de logements en {m.produits} ({m.critere}).</>}
+                    {denom && <div data-asm-mixite-denom className="mt-0.5 text-txt-dim">Dénominateur : {denom}</div>}
                   </div>
                 ) : (
                   <div className="mt-0.5 text-txt-dim">Secteur de mixité sociale — clause non déclenchée sur ce programme ({m.detail}).</div>
                 )}
                 {m.borne_haute && (
                   <div data-asm-mixite-borne className="mt-1 font-medium">
-                    ⚠ Charge foncière = <b>borne haute</b> (chiffre d'affaires au prix libre). L'obligation d'accession sociale n'est PAS chiffrée (aucun prix d'accession sourcé) : ce n'est pas le résultat réglementaire de l'opération, mais son plafond.
+                    ⚠ Charge foncière = <b>borne haute</b> (chiffre d'affaires au prix libre). La <b>part aidée</b> n'est PAS chiffrée (aucun prix social/accession sourcé) : ce n'est pas le résultat réglementaire de l'opération, mais son plafond.
                   </div>
                 )}
+                {averts.map((a, k) => (
+                  <div key={k} data-asm-mixite-avert className="mt-1 text-[10.5px] leading-snug text-amber">⚠ {a}</div>
+                ))}
               </div>
             )
           })()}

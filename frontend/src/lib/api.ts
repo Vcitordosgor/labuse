@@ -3595,6 +3595,9 @@ export interface BilanResultat {
   cash_flow: number | null; aleas: number | null; resultat_sans_aleas: number | null; marge_sans_aleas_pct: number | null
   ratios: [string, string][]
   prix_max_terrain: number | null; prix_max_terrain_m2: number | null
+  // OUTIL-ASSEMBLAGE-FIX-8 (LOT 1) — mixité SAISIE, même source que le PDF/Excel : la note d'obligation
+  // (+ dénominateur Saint-Paul) et la réserve rattachée à la charge foncière (borne haute / part chiffrée).
+  mixite?: { note: string; charge_reserve: string | null; borne_haute: boolean; declenchee: boolean; avertissements?: string[] } | null
 }
 export const getBilanModele = (idu: string) =>
   j<BilanModele>(`/bilan/${encodeURIComponent(idu)}/modele`)

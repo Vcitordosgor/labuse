@@ -297,7 +297,7 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude }:
           <Tuile titre="CA TTC programme" valeur={fmtEur(res?.ca_ttc)} sous={caNul ? 'programme à saisir' : `${lotsTot != null ? Math.round(lotsTot) : 0} lots`} />
           <Tuile titre="Dépenses TTC" valeur={fmtEur(res?.depenses_ttc)} sous={`${totalPostes} postes, ${nSections} sections`} />
           <Tuile titre="Résultat net" valeur={fmtEur(res?.resultat_net)} sous={`${fmtPct(res?.marge_pct)} du CA HT`} vert />
-          <Tuile titre="Charge foncière max" valeur={fmtEur(res?.prix_max_terrain)} sous="à la marge visée" />
+          <Tuile titre="Charge foncière max" valeur={fmtEur(res?.prix_max_terrain)} sous={res?.mixite?.borne_haute ? 'borne haute — voir mixité' : 'à la marge visée'} />
           {/* 5e tuile : Lecture (ma marge / prix max du terrain) */}
           <section className="grid content-start gap-2 rounded-md border border-line bg-surface-1 p-3">
             <div className="text-[11px] uppercase tracking-wide text-txt-dim">Lecture</div>
@@ -330,6 +330,22 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude }:
             {erreurGen && <p className="rounded border-l-2 border-amber bg-surface p-2 text-[11px] text-amber">{erreurGen}</p>}
           </section>
         </div>
+
+        {/* OUTIL-ASSEMBLAGE-FIX-8 (LOT 1/2) — mention de mixité à l'écran de saisie, MÊME source que le
+            PDF/Excel (res.mixite). La réserve « borne haute » est rattachée au montant de charge foncière,
+            et dit quelle part aidée manque (ou qu'elle est chiffrée). Audit bloquant 1 : à 35 logements,
+            l'écran n'affichait aucune mixité ni borne haute. */}
+        {res?.mixite && (
+          <div data-bilan-mixite className={`rounded-md border px-3 py-2 text-[12px] leading-snug ${res.mixite.borne_haute ? 'border-amber/50 bg-amber/[0.07] text-amber' : 'border-line-2 bg-surface-1 text-txt'}`}>
+            <b>Mixité sociale —</b> {res.mixite.note}
+            {res.mixite.charge_reserve && (
+              <div data-bilan-mixite-charge className="mt-1 font-medium">⚠ {res.mixite.charge_reserve}</div>
+            )}
+            {(res.mixite.avertissements ?? []).map((a, k) => (
+              <div key={k} data-bilan-mixite-avert className="mt-1 text-[11px] leading-snug text-amber">⚠ {a}</div>
+            ))}
+          </div>
+        )}
 
         {/* ── Programme (table des produits) · Calendrier ── */}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">

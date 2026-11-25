@@ -138,9 +138,18 @@ def _mixite_txt(r):
     base += esc(m.get("produits") or "logements aidés")
     if cite:
         base += f" ({cite})"
+    # OUTIL-ASSEMBLAGE-FIX-8 (LOT 2 / « mieux » 1) — dénominateur Saint-Paul (secteur SMS) : 30 % de la
+    # SDP affectée aux logements, arrondi supérieur en nombre de logements (Art. 2 p. 106).
+    if m.get("origine") == "secteur_sms" and quota:
+        base += (f" — dénominateur : {int(quota)} % de la SDP affectée aux logements, arrondi supérieur en "
+                 "nombre de logements (Art. 2 p. 106)")
     if m.get("borne_haute"):
         # OUTIL-ASSEMBLAGE-FIX-6 (LOT 3) — « part aidée », pas « accession sociale » (faux pour Saint-Denis).
         base += " — charge = <strong>borne haute</strong> (CA au prix libre, part aidée non chiffrée)"
+    # OUTIL-ASSEMBLAGE-FIX-8 (LOT 2) — l'avertissement d'exclusion ZAC (Marie Caze / Sans Souci) voyage
+    # jusqu'au comparatif (audit bloquant 2 : il était omis du comparatif d'AH0022).
+    for a in (m.get("avertissements") or []):
+        base += f" <em>{esc(a)}</em>"
     return base
 
 

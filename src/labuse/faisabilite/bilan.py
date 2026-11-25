@@ -945,6 +945,9 @@ def _mixite_obl_dict(mixite: bool, clause: dict | None, declenchee: bool, regime
         "article": clause.get("article"), "page": clause.get("page"),
         "source": clause.get("source") or mixite_src,
         "libelle": (eco.get("mixite_libelle") or "logements aidés"),
+        # OUTIL-ASSEMBLAGE-FIX-8 (LOT 2) — nombre de logements qui a servi au seuil, pour que les écrans
+        # puissent afficher le DÉNOMINATEUR (30 % de N logements, arrondi supérieur) à Saint-Paul.
+        "logements": float(eco.get("logements_mixite") or eco.get("logements_estimes") or 0.0),
         "borne_haute": bool(declenchee and (intermediaire or exclure_lls)),
         # OUTIL-ASSEMBLAGE-FIX-6 (LOT 4) — avertissements propres à la mixité (Marie Caze / Sans Souci),
         # transmis par le canal `mixite` → l'Assemblage les PORTE comme la fiche (assemblage.py:433).
@@ -1169,6 +1172,23 @@ def compute_bilan(shab_vendable_m2: float, surface_terrain_m2: float,
             steps.append(Step("Clause de mixité sociale — non déclenchée",
                               clause["detail"], "pas de quota LLS sur ce programme",
                               mixite_src, prov="derive"))
+        elif intermediaire and _zone_oblig:
+            # OUTIL-ASSEMBLAGE-FIX-8 (LOT 2) — OBLIGATION DE ZONE (Saint-Denis Uavap & sœurs) traitée en
+            # régime intermédiaire au cœur du bilan (quota non chiffré, CA au prix marché), MAIS la part
+            # visée est « logements sociaux et/ou intermédiaires » — JAMAIS « accession sociale » (faux pour
+            # Saint-Denis : audit bloquant 2). Le libellé reprend donc les produits réels de la clause.
+            _prod = clause.get("produits") or "logements sociaux et/ou intermédiaires"
+            _qz = clause.get("quota_pct")
+            _qtxt = f"{int(_qz)} % de " if _qz else ""
+            steps.append(Step("Clause de mixité — obligation de zone (part aidée non chiffrée)",
+                              f"{clause['detail']} — quota au nombre de logements, non chiffré (prix de la "
+                              "part aidée non calibré pour cette commune)",
+                              "CA au prix marché (part aidée non chiffrée)",
+                              mixite_src, prov="estimee"))
+            avert.append(
+                f"Clause de mixité DÉCLENCHÉE ({clause['critere']}) : le règlement impose {_qtxt}{_prod}, "
+                "au nombre de logements. Prix de la part aidée non calibré → impact non chiffré, "
+                f"CA présenté au prix marché (borne haute). Source : {mixite_src}.")
         elif intermediaire:
             # OUTIL-ASSEMBLAGE-FIX-1 (LOT 3) — bande intermédiaire (Saint-Paul, 1500–1800 m²) : le
             # règlement admet l'accession sociale et raisonne au nombre de logements ; le quota n'est
