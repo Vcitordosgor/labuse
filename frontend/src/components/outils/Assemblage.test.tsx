@@ -197,4 +197,27 @@ describe('ASSEMBLAGE (H5) — étapes, contiguïté, isolées, plus de Courrier'
     await waitFor(() => expect(document.querySelector('[data-asm-max]')).toBeTruthy())
     expect(useApp.getState().msel.length).toBe(8)
   })
+
+  // OUTIL-ASSEMBLAGE-FIX-8 (LOT 4) — un lien `bord_court` (vide_m = null) ne plante plus l'écran.
+  // Avant : la branche « petit vide » faisait (ln.vide_m).toFixed(2) → TypeError à l'init du composant.
+  it('LOT 4 — un bord cadastral court (bord_court, vide_m null) rend sans planter', async () => {
+    current = { ...STUDY_OK, contigu: false, relie: true, tenant_unique: false,
+      liens: [{ a: '97415000CV1134', b: '97415000CV1381', type: 'bord_court', longueur_bord_m: 0.34, vide_m: null }] }
+    renderM16(); await verifier('[data-asm-lien="bord_court"]')
+    const li = document.querySelector('[data-asm-lien="bord_court"]')?.textContent ?? ''
+    expect(li).toContain('0,34 m')
+    expect(li).toContain('à vérifier')
+  })
+
+  // OUTIL-ASSEMBLAGE-FIX-8 (LOT 2) — l'avertissement d'exclusion ZAC (Marie Caze / Sans Souci) est
+  // AFFICHÉ sur l'écran Assemblage (il était omis alors que le moteur le connaît) + dénominateur.
+  it('LOT 2 — l\'avertissement ZAC Marie Caze / Sans Souci et le dénominateur sont affichés', async () => {
+    current = { ...STUDY_OK, mixite: { servitude: true, declenchee: true, regime: 'plein', quota_pct: 30,
+      origine: 'secteur_sms', produits: 'logements locatifs sociaux (LLTS, LLS, PLS)', article: 'Zones U4a-U4b-U4c, Art. 2.2',
+      page: 'p. 168', borne_haute: false, logements: 40,
+      avertissements: ['Exclusion ZAC possible — le règlement de la zone (Art. 2, p. 168-169) exclut cette obligation dans la ZAC Marie Caze et la ZAC Sans Souci.'] } }
+    renderM16(); await verifier('[data-asm-mixite]')
+    expect(document.querySelector('[data-asm-mixite-avert]')?.textContent).toContain('Marie Caze')
+    expect(document.querySelector('[data-asm-mixite-denom]')?.textContent).toContain('arrondi supérieur')
+  })
 })

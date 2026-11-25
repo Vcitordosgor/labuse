@@ -5,7 +5,7 @@ import { ListPaginationFooter } from '../ListPagination'
 import { ParcelInput } from '../ParcelInput'   // OUTILS-MUSCLER-1 B1 — entrée par parcelle (omnibox)
 import { ApiError, addProfile, getCommunes, getMoteursConfig, getProfiles, getResults, motAssemblage, motBarometre, motMarcheCommune, motSimulPlu, motSimulPluZones, motZan, promoteursActifs, zanParcelle } from '../../lib/api'
 import { CLIENT } from '../../lib/strings'
-import { fmtEurCompact, fmtInt } from '../../lib/format'
+import { fmtDec, fmtEurCompact, fmtInt } from '../../lib/format'
 import { TOKENS } from '../../lib/tokens'
 import { EMPTY_FILTERS, useApp } from '../../store/useApp'
 import { Chargement, Squelette } from '../Loading'
@@ -319,7 +319,7 @@ export function M16() {
                   {ln.type === 'bord'
                     ? <>bord commun <b className="text-mint">{fmt(ln.longueur_bord_m)} m</b></>
                     : ln.type === 'bord_court'
-                      ? <span className="text-st-creuser">bord commun très court <b>{fmt(ln.longueur_bord_m)} m</b> — à vérifier</span>
+                      ? <span className="text-st-creuser">bord commun très court <b>{fmtDec(ln.longueur_bord_m as number, 2)} m</b> — à vérifier</span>
                       : ln.type === 'point'
                         ? <span className="text-st-creuser">contact par un point (aucun bord commun)</span>
                         : <span className="text-st-creuser">petit vide cadastral <b>{ln.vide_m != null ? (ln.vide_m as number).toFixed(2) : fmt(ln.longueur_bord_m)} m</b></span>}
