@@ -8304,25 +8304,34 @@ def parcel_export_pdf(idu: str, db: Session = Depends(get_db)) -> Response:
 
 
 def _calculette_for_pdf(db: Session, idu: str, cout: float, marge: float, prix_demande: float | None) -> dict | None:
-    """Recalcule la charge foncière (moteur) pour l'export PDF — None si non calculable."""
-    from ..faisabilite.bilan import compute_calculette, resolve_prix_sortie_servi
-    from ..faisabilite.db import parcel_faisabilite
-    from .. import marche_service          # MANDAT_DVF-B — point d'appel UNIQUE (plus de sector_price direct)
+    """Recalcule la charge foncière (moteur) pour l'export PDF — None si non calculable.
+
+    OUTIL-ASSEMBLAGE-FIX-3 (LOT 1) — le PDF premium recalculait SANS contexte (`contexte_eco` absent) :
+    la clause de mixité n'était jamais évaluée → pour une parcelle en plein régime, la décote 30 % LLS
+    était PERDUE (chiffre du PDF > chiffre servi de la fiche), et la réserve « borne haute » n'apparaissait
+    pas. On part désormais du CONTEXTE SERVI (`contexte_bilan_servi` : secteur, prix de sortie neuf,
+    hypothèses calibrées, éco mixité/pluvial, règle de zone) — MÊME source que la fiche/Bilan/Comparer.
+    Seuls coût / marge restent des saisies promoteur."""
+    from ..faisabilite.bilan import compute_calculette, contexte_bilan_servi
     row = db.execute(text("SELECT id, round(surface_m2) AS s FROM parcels WHERE idu = :i"), {"i": idu}).mappings().first()
     if not row:
         return None
+    cx = contexte_bilan_servi(db, row["id"])
+    if not cx:
+        return None
+    from ..faisabilite.db import parcel_faisabilite
     fz = parcel_faisabilite(db, row["id"])
     shab = (fz[1].fourchette or {}).get("shab_vendable_m2") if fz else None
     if not shab:
         return None
-    # MANDAT PRIX SORTIE CONSOMMATEURS (Vic 28/07/2026) — prix de sortie NEUF via le point partagé
-    # (plus jamais sector_price/existant) ; non calculable (social-dominant) → None (pas de charge).
-    ps = resolve_prix_sortie_servi(db, row["id"])
-    if ps["non_calculable"]:
+    ps = cx["ps"]
+    if ps.get("non_calculable"):
         return None
-    prix = marche_service.marche_dvf(db, idu, profil=marche_service.DVF_BANQUIER_ADAPTATIF)
-    prix = {**prix, "q1": ps["prix"], "median": ps["prix"], "q3": ps["prix"]}   # prix de sortie NEUF
-    res = compute_calculette(float(shab), float(row["s"] or 0), prix, cout, marge, prix_demande)
+    prix = {"q1": ps["prix"], "median": ps["prix"], "q3": ps["prix"], "fiabilite": "fiable",
+            "fiable": True, "type_prix": "prix de sortie neuf (servi)", "n": 0, "n_exclus": 0}
+    res = compute_calculette(float(shab), float(row["s"] or 0), prix, cout, marge, prix_demande,
+                             base_params=cx["base_params"], contexte_eco=cx["eco"],
+                             prix_neuf=ps, hyp=cx["hyp"])   # contexte SERVI → décote + mixité comme la fiche
     return res if res.get("calculable") else None
 
 
@@ -8676,7 +8685,7 @@ def assemblage_study(idus: str, db: Session = Depends(get_db)) -> dict:
     capacité cumulée (SDP / logements) et bilan cumulé, par AGRÉGATION des faisabilités
     par parcelle. Vérifie la contiguïté (mitoyenneté) — jamais d'assemblage fabriqué.
     `idus` = liste séparée par des virgules (cap à 8)."""
-    from ..assemblage import ADJ_BUFFER_M, aggregate_assiette
+    from ..assemblage import aggregate_assiette, verdicts_contiguite
     idu_list = [s.strip() for s in idus.split(",") if s.strip()][:8]
     for i in idu_list:
         _check_idu(i)
@@ -8688,16 +8697,18 @@ def assemblage_study(idus: str, db: Session = Depends(get_db)) -> dict:
     if len(parcels) < 2:
         raise HTTPException(404, "Parcelles introuvables.")
     ids = [p.id for p in parcels]
-    # Contiguïté : l'union des parcelles (tamponnées d'une demi-largeur d'adjacence) doit former
-    # UN seul bloc connexe. Sinon, ce n'est pas un assemblage mitoyen.
-    contigu = bool(db.execute(text(
-        "SELECT ST_NumGeometries(ST_Union(ST_Buffer(geom_2975, :b))) = 1 "
-        "FROM parcels WHERE id = ANY(:ids)"), {"b": ADJ_BUFFER_M / 2.0, "ids": ids}).scalar())
+    # OUTIL-ASSEMBLAGE-FIX-1 (LOT 1) — contiguïté en TROIS verdicts (MÊME moteur que l'écran,
+    # `verdicts_contiguite`) : `contigu` STRICT = vrais bords partagés partout ; `relie` = assiette
+    # d'un bloc (inclut contact ponctuel/petit vide) ; `lien_faible` = reliée mais pas d'un seul tenant.
+    # Plus de buffer-union qui confondait un contact ponctuel avec une vraie mitoyenneté.
+    vc = verdicts_contiguite(db, ids)
+    contigu = vc["contigu"]
     agg = aggregate_assiette(db, parcels)   # capacité + bilan cumulés (source unique)
     return {
         "idus": [p.idu for p in parcels],
         "n_parcelles": len(parcels),
-        "contigu": contigu,
+        "contigu": contigu, "relie": vc["relie"], "tenant_unique": vc["tenant_unique"],
+        "lien_faible": vc["lien_faible"],
         "surface_cumulee_m2": agg["surface_cumulee_m2"],
         # NU-G-007 — part de l'assiette EN ZONE CONSTRUCTIBLE + % hors zone (alignés sur le
         # `bilan_surfacique` de l'Étude) : la SDP est bornée à cette part, le % hors zone est DIT.
@@ -9554,6 +9565,10 @@ def _compare_row(qv2: dict, faisab: dict | None) -> dict:
                               else (res.get("sdp_residuelle_m2") if res.get("disponible") else None)),
         "sous_densite": res.get("sous_densite") if res.get("disponible") else None,
         "charge_fonciere_m2": cf.get("par_m2_terrain"),
+        # OUTIL-ASSEMBLAGE-FIX-3 (LOT 1) — l'obligation de mixité (règle/article/page/régime/borne haute),
+        # LUE À LA MÊME SOURCE que l'écran (`fa["bilan"]["mixite"]`, issu de `compute_bilan_servi`), pour
+        # que le Comparatif/PDF/Excel portent la mention — plus un chiffre de charge sans sa réserve.
+        "mixite": _bilan.get("mixite"),
         # EXPORTS-FIX-3 LOT 2 (#7) — un bilan n'est affiché QUE s'il peut dire ses hypothèses et la
         # surface à laquelle il se rapporte : on sert les hypothèses du bilan (fa.bilan.hypotheses) +
         # la base (par m² de terrain). Sans elles, le rendu n'affiche pas la charge foncière.
@@ -9929,10 +9944,17 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
     # NU5-FIX-1 (A-O5) — IDU demandés mais non rendus : introuvables (ignores), surnuméraires
     # (tronques, au-delà de 3), doublons retirés. L'écran les affiche (« X non trouvée(s), Y au-delà
     # de la limite de 3 ») au lieu d'une table silencieusement plus courte.
+    # OUTIL-ASSEMBLAGE-FIX-1 (LOT 4, pt 7) — un IDU RÉSOLU (pid trouvé) mais qui échoue au build de sa
+    # fiche (HTTPException/exception) était retiré de `parcels` ET exclu de `ignores` (condition
+    # `pid_of.get(i) is None`) → omission SILENCIEUSE (ex. DH0098, dont fiche et Bilan donnent pourtant
+    # 1 491 m²). On distingue désormais `introuvable` (pid absent) de `echec_calcul` (pid présent, fiche
+    # non calculable) : TOUT identifiant demandé non rendu est nommé.
     _rendus = {r.get("idu") for r in out}
-    ignores = [i for i in ids if i not in _rendus and pid_of.get(i) is None]
+    non_rendus = [i for i in ids if i not in _rendus]
+    ignores = [i for i in non_rendus if pid_of.get(i) is None]          # introuvables (contrat historique)
+    echecs = [i for i in non_rendus if pid_of.get(i) is not None]       # trouvés mais fiche non calculable
     return {"count": len(out), "parcels": out, "demandes": _bruts,
-            "ignores": ignores, "tronques": tronques, "doublons": _doublons,
+            "ignores": ignores, "echecs": echecs, "tronques": tronques, "doublons": _doublons,
             "limite": 3}
 
 
