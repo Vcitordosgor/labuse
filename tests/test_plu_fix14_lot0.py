@@ -91,8 +91,9 @@ def test_p2_le_port_1AUmut_hauteur_18m_et_bandeau_non_umut(db):
     bandeau ne doit pas annoncer « articles de Umut »."""
     r = _search(db, "hauteur", "97407", "1AUmut")
     note = (r.get("renvoi_note") or "")
-    assert "Umut" not in note and "UMUT" not in note.upper(), f"bandeau annonce Umut : {note!r}"
-    assert any("18" in (c.get("texte_verbatim") or "") for c in r["resultats"]), \
+    assert "zone Umut" not in note and "de Umut servis" not in note, \
+        f"bandeau annonce à tort un renvoi vers Umut : {note!r}"
+    assert any("18 mètres" in (c.get("texte_verbatim") or "") for c in r["resultats"]), \
         "1AUmut : hauteur 18 m non servie"
 
 
@@ -101,7 +102,8 @@ def test_p2_saint_benoit_AUb10_bandeau_coherent(db):
     for z in ("AUb10", "AUb15"):
         r = _search(db, "hauteur", "97410", z)
         note = (r.get("renvoi_note") or "")
-        assert "Ub10" not in note and "Ub15" not in note, f"{z} : bandeau annonce {note!r}"
+        assert f"zone U{z[2:]}" not in note and f"de U{z[2:]} servis" not in note, \
+            f"{z} : bandeau annonce à tort un renvoi vers U{z[2:]} : {note!r}"
 
 
 # ───────── Point 3 (bloquant) — règle perdue (A) / chapitre en bloc (C) ─────────

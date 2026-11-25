@@ -1124,9 +1124,20 @@ def zone_renvoi_note(zone: str, insee: str | None, session: Session | None = Non
             if scands & stored:
                 return f"{zone} : articles de la zone {strip} (phasage du plan de zonage)"
         ueq = _zone_u_equivalente(zone)
-        if ueq and zones_apparentees(session, zone, insee):
-            return (f"{zone} (zone à urbaniser) : le règlement renvoie au règlement de la zone {ueq} "
-                    f"de même indice — articles de {ueq} servis ci-dessous.")
+        za = zones_apparentees(session, zone, insee)
+        if ueq and za:
+            # OUTIL-PLU-FIX-14 (LOT 2, F) — le bandeau doit dire la PROVENANCE RÉELLE des cartes. On
+            # n'annonce « renvoie à la zone U de même indice » QUE si les cartes servies sont bien de la
+            # famille U. Si elles viennent du chapitre AU propre (Le Port « 1AU » indicée servant 1AUmut/
+            # 1AUc ; Saint-Benoît « AU » servant AUb10/AUb15), le bandeau annonçait Umut/Uc/Ub10/Ub15 alors
+            # que l'écran sert des articles AU → faux. On décrit alors le chapitre AU réellement servi.
+            ueq_fam = {c.upper() for c in zone_candidats(ueq)}
+            if set(za) & ueq_fam:
+                return (f"{zone} (zone à urbaniser) : le règlement renvoie au règlement de la zone {ueq} "
+                        f"de même indice — articles de {ueq} servis ci-dessous.")
+            fam = za[0]
+            return (f"{zone} : articles du chapitre « {fam} » du règlement — chaque article donne la règle "
+                    f"propre à {zone} ou renvoie expressément à une autre zone (indiqué dans le texte).")
     return None
 
 
