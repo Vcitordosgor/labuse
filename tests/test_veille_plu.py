@@ -9,6 +9,25 @@ def test_lint_registre_reel_passe():
     assert V.lint() == []
 
 
+def test_communes_en_procedure_actives_seulement():
+    """OUTIL-COMMUNES-FIX-9 LOT D — DÉPLACÉ ICI depuis test_simulplu.py (module marqué `db`, donc
+    invisible au hook `-m "not db"`). Test PUR (registre seul, aucune base) : le radar remonte TOUTES
+    les procédures actives servies (SOURCE, révision/élaboration, non dormantes) et RIEN d'autre.
+    Robuste à l'ajout d'une nouvelle révision (superset), mais casse si une dormante / clôturée /
+    « aucune » fuit, ou si une des révisions générales connues disparaît."""
+    items = V.communes_en_procedure()
+    insees = {it["insee"] for it in items}
+    # les 8 révisions générales SOURCE prescrites (non dormantes) remontent toutes
+    assert {"97404", "97406", "97409", "97411", "97413", "97414", "97415", "97423"} <= insees
+    # exclusions dures : Saint-Philippe dormante, Sainte-Marie / Sainte-Suzanne clôturées, communes « aucune »
+    assert "97417" not in insees
+    assert not ({"97418", "97420", "97405", "97407", "97408", "97422"} & insees)
+    # le radar est le point de calcul unique = exactement les entrées `procedure_active` du registre
+    assert insees == {i for i, e in V._registre().items() if V.procedure_active(e)}
+    for it in items:                       # chaque item porte son type, sa date et son état (sans DB)
+        assert it["type"] and it["date_acte"] and it["etat"]
+
+
 def test_lint_refuse_entree_incomplete():
     bad = {"97499": {"commune": "X", "procedure": "revision_plu"}}  # champs manquants
     errs = V.lint(bad)
