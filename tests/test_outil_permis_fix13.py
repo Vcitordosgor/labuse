@@ -106,3 +106,69 @@ def test_lot0_scan_patrimoine_depose_pas_autorise(db_session):
     ops = _operations(s, [0], "Saint-Pierre", "2026-01-01")
     idus = {i for op in ops for i in op["idus"]}
     assert idu not in idus, "déposé en 2025 (an_depot) → hors « déposées depuis 01/01/2026 »"
+
+
+# ───────────────────────────── LOT 4 — alertes : permis aujourd'hui annulé ─────────────────────────────
+
+def _seed_compte(db) -> int:
+    return db.execute(text(
+        "INSERT INTO comptes (nom, plan, statut) VALUES ('FIX13', 'interne', 'actif') RETURNING id")).scalar()
+
+
+def _watch_zone(db, name, commune, lon, lat, cid):
+    from labuse import alertes
+    zone = {"type": "Polygon", "coordinates": [[
+        [lon - 0.003, lat - 0.003], [lon + 0.003, lat - 0.003], [lon + 0.003, lat + 0.003],
+        [lon - 0.003, lat + 0.003], [lon - 0.003, lat - 0.003]]]}
+    zid = alertes.create_watch_zone(db, name, commune, zone, cid)["id"]
+    alertes.compute_alertes(db, commune, cid)
+    return zid
+
+
+@pytest.mark.db
+def test_lot4_alerte_annule_live_dit_son_etat(db_session):
+    """Génération live — un permis GÉOLOCALISÉ aujourd'hui ANNULÉ (état 4) dans une zone suivie : le détail
+    dit « autorisé le … · annulé depuis ». ÉCHOUE maintenant (pas d'annotation d'état)."""
+    from labuse import alertes
+    s = db_session
+    cid = _seed_compte(s)
+    commune, lon, lat, pid = "Zoneannule13", 55.26, -20.92, "97441513A0361"
+    s.execute(text("DELETE FROM alertes WHERE source_ref = :p"), {"p": pid})
+    _seed_pc(s, pid, "97415000ZZ0001", date_aut="2013-09-09", date_depot="2013-09-09", an_depot="2013",
+             etat="4", lon=lon, lat=lat, commune=commune)
+    _watch_zone(s, "Annulé FIX-13", commune, lon, lat, cid)
+    alertes.compute_alertes(s, commune, cid)
+    row = s.execute(text("SELECT label, payload->>'detail' det FROM alertes WHERE source_ref = :p"),
+                    {"p": pid}).mappings().first()
+    assert row is not None
+    assert "autorisé le 2013-09-09" in row["det"] and "· annulé depuis" in row["det"]
+
+
+@pytest.mark.db
+def test_lot4_migration_annote_annules_sans_reemettre(db_session):
+    """Migration — une alerte enregistrée « autorisé le … » dont le permis est désormais annulé reçoit
+    «  · annulé depuis », sans réémission, et de façon idempotente."""
+    from labuse import alertes, alertes_migration
+    s = db_session
+    cid = _seed_compte(s)
+    commune, lon, lat, pid = "Zoneannmig13", 55.25, -20.91, "97441513A0361"
+    s.execute(text("DELETE FROM alertes WHERE source_ref = :p"), {"p": pid})
+    _seed_pc(s, pid, "97415000ZZ0002", date_aut="2013-09-09", date_depot="2013-09-09", an_depot="2013",
+             etat="4", lon=lon, lat=lat, commune=commune)
+    zid = alertes.create_watch_zone(s, "AnnMig FIX-13", commune, {
+        "type": "Polygon", "coordinates": [[
+            [lon - 0.003, lat - 0.003], [lon + 0.003, lat - 0.003], [lon + 0.003, lat + 0.003],
+            [lon - 0.003, lat + 0.003], [lon - 0.003, lat - 0.003]]]}, cid)["id"]
+    s.execute(text(
+        "INSERT INTO alertes (kind, zone_id, compte_id, source_ref, label, payload, detected_at) "
+        "VALUES ('permis_in_zone', :z, :c, :p, 'Permis autorisé dans « AnnMig FIX-13 »', CAST(:pl AS jsonb), now())"),
+        {"z": zid, "c": cid, "p": pid, "pl": json.dumps(
+            {"fait_date": "2013-09-09", "type": "PC", "zone": "AnnMig FIX-13",
+             "detail": "PC 97441513A0361 autorisé le 2013-09-09"})})
+    ev_avant = s.execute(text("SELECT count(*) FROM event_log")).scalar()
+    n1 = alertes_migration.annoter_annules(s)
+    n2 = alertes_migration.annoter_annules(s)   # idempotent
+    det = s.execute(text("SELECT payload->>'detail' FROM alertes WHERE source_ref = :p"), {"p": pid}).scalar()
+    assert n1 == 1 and n2 == 0
+    assert det == "PC 97441513A0361 autorisé le 2013-09-09 · annulé depuis"
+    assert s.execute(text("SELECT count(*) FROM event_log")).scalar() == ev_avant   # aucune réémission
