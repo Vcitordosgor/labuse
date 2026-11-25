@@ -210,21 +210,21 @@ def compute_alertes(session: Session, commune: str, cid: int | None) -> dict[str
         {"c": commune, "cid": cid}).mappings().all()
 
     # 2 · PERMIS déposés dans le secteur (géocodage SITADEL direct — symétrique du suivi parcelle)
-    # OUTIL-PERMIS-FIX-9 (point 1) — seul le TEXTE affiché (`detail`) change : on n'y écrit JAMAIS une date
-    # de dépôt BRUTE sous « déposé le ». Le dépôt passe par LA fonction unique (depot_affichable) ; écarté
-    # (année ≠ AN_DEPOT…), on dit « autorisé le … » (date d'autorisation), comme la veille du Copilote.
-    # `fait_date` reste `date_depot` (= la clé d'ARRIVÉE/tri qui gouverne la cloche : ne pas la changer,
-    # sinon un fait ancien sonnerait). La clé de détection (géocodé en zone, date_depot non nul,
-    # ON CONFLICT) est INCHANGÉE : aucune alerte émise deux fois ni perdue. `.format` (pas f-string) car
-    # la condition contient `{4}` (regex de l'année).
+    # OUTIL-PERMIS-FIX-9 puis FIX-10 (point 2) — le TITRE, le DÉTAIL et `fait_date` (le tri qui gouverne
+    # la cloche) annoncent TOUS le MÊME événement réellement daté : « Permis déposé … / déposé le … » si
+    # le dépôt est AFFICHABLE (fonction unique, année = AN_DEPOT), sinon « Permis autorisé … / autorisé
+    # le … » sur la date d'autorisation. On n'écrit ni n'ordonne JAMAIS sur la date de dépôt brute rejetée.
+    # La clé de DÉTECTION (géocodé en zone, date_depot non nul, ON CONFLICT) est INCHANGÉE : aucune alerte
+    # émise deux fois ni perdue. `.format` (pas f-string) car la condition contient `{4}` (regex d'année).
     from . import permis_classe
     _cond = permis_classe.depot_affichable_cond_sql("sp.")
     _aff = permis_classe.depot_affichable_sql("sp.")
     permis = session.execute(
         text("""INSERT INTO alertes (kind, zone_id, compte_id, source_ref, label, payload, detected_at)
                 SELECT 'permis_in_zone', z.id, z.compte_id, sp.permit_id,
-                       'Permis déposé dans « ' || z.name || ' »',
-                       jsonb_build_object('fait_date', sp.date_depot,
+                       (CASE WHEN {cond} THEN 'Permis déposé dans « ' ELSE 'Permis autorisé dans « ' END)
+                         || z.name || ' »',
+                       jsonb_build_object('fait_date', COALESCE(({aff}), sp.date::date),
                                           'type', sp.type, 'zone', z.name,
                                           'detail', coalesce(sp.type, 'Permis') || ' ' || sp.permit_id ||
                                                     CASE WHEN {cond} THEN ' déposé le ' || sp.date_depot::date::text

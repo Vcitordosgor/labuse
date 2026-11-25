@@ -802,3 +802,116 @@ Le **seul rouge non-db (hook) reste `test_etude_fiable_1`** → **commits gardé
 Back : `alertes.py` (détail permis_in_zone via fonction unique, `fait_date` inchangé), `api/events.py` (veille parcelle : détail via fonction unique ; brief : base `date`), `api/accueil.py` (compteurs + `derniere` sur `date`), `ingestion/pc_caducs.py` (`IS TRUE` sur le DAACT), `registre/lectures.py` (note accueil).
 Tests : `tests/test_outil_permis_fix8.py` (+2 canaux), `tests/test_pc_caducs.py` (seed DAACT dans `raw`). Script : `scripts/outil_permis_fix8/verif_fix9_canaux.py` + sorties `docs/.../fix8/fix9-*.txt`.
 **Aucune écriture dans la base `labuse`.**
+
+---
+---
+
+# OUTIL-PERMIS-FIX-10 — contre-audit ASTRA-5 (liste « C'est faux » : 3 points)
+
+**Contexte.** `origin/main` **fusionné d'abord** dans la branche (merge `ort`, sans conflit ; il apporte une mise à jour MARCHÉ amont — `marche_service`/`dvf_marche`/`marche_dvf_commune`/`comparateur`/`commune` — à prendre en compte pour la non-régression, cf. plus bas). Les surfaces déjà validées (fiche individuelle, classement, Dossier, Bilan) ne bougent pas. Périmètre = les 3 « C'est faux ».
+
+Scripts commités + sorties brutes sous `docs/audit-2026-11/outil-permis-fix-1/fix10/`.
+
+## LOT 0 — le filet, écrit AVANT (3 rouges)
+
+`tests/test_outil_permis_fix10.py` (commit séparé `0da276b71`). Sortie AVANT (`fix10/lot0-AVANT.txt`) :
+```
+test_lot0_structurel_aucune_lecture_directe_du_depot      FAILED
+  → api/veille_promoteurs.py, faisabilite/marche_commune.py, ingestion/permits.py
+test_lot0_bloc_depots_ne_compte_pas_la_date_contradictoire FAILED  (« 2026-03-09 » compté)
+test_lot0_alerte_de_zone_titre_annonce_l_evenement_date    FAILED  (titre « Permis déposé dans… »)
+```
+Le **test structurel** parcourt `src/labuse` et échoue si un fichier hors `permis_classe.py` lit
+`date_depot`/`DR_DEPOT` sans être une exception NOMMÉE (dict `EXEMPTES`, chacune avec sa raison).
+
+## LOT 1 — plus aucune lecture directe (bloc Dépôts + tous les lecteurs révélés)
+
+**Bloc « Activité de dépôt »** (`ingestion/permits.py:depots_recents`, lu par `DepotsBlock.tsx`) : le
+compteur ET la dernière date passent par la fonction unique `permis_classe.depot_affichable_sql`. Pour
+**97401000AD0701**, `9744012520010` (DR_DEPOT 09/03/2026 mais AN_DEPOT 2025, et DR postérieur à
+l'autorisation 24/10/2025) n'est plus ni compté ni affiché ; le fichier ne contient **aucun** littéral
+`date_depot` (tout via le helper). Conséquence honnête : le bloc ne retient que les dépôts à date
+**fiable** (année = AN_DEPOT, antérieure à l'autorisation) — bien moins nombreux, jamais une date
+contradictoire.
+
+**Les autres lecteurs révélés par le test structurel**, traités :
+- `api/veille_promoteurs.py` (outil Promoteurs — clustering d'opérations, frise, tri) → **rebasé sur la
+  date d'AUTORISATION** (`date`) ;
+- `faisabilite/marche_commune.py` (permis 12 mois de la fiche commune) → **date d'autorisation** ;
+- `api/site_voisinage.py` (historique) : le **tri** et la **fenêtre** du voisinage passent sur la date
+  d'autorisation (le dépôt affiché était déjà gaté depuis FIX-8).
+
+**Exceptions légitimes — inscrites NOMMÉMENT dans le test (`EXEMPTES`) avec leur raison, et SIGNALÉES ici :**
+- `ingestion/permits_sdes.py` — **ingestion** : écrit la colonne brute `DR_DEPOT`→`date_depot` (stockage).
+- `models.py` — **schéma** (déclaration + migration de la colonne).
+- `ingestion/permit_delais_m10.py` — **module dormant** (couche m10 décommissionnée, trigger retiré, cf. LOT 3).
+- `filtres/sources.py` — **méta de fraîcheur** de source (`date_cols`), pas un affichage de dépôt.
+- `verite_terrain_capacite.py`, `verite_terrain_dpe_permis.py` — **calibration interne NON servie** (date
+  d'autorisation, repli `date_depot` si nulle).
+- `alertes.py`, `api/events.py` — **clé d'ARRIVÉE** d'une veille (`date_depot IS NOT NULL` / `>= since`) :
+  elle détecte qu'un permis est entré, ne l'affiche pas ; le texte passe par le helper (LOT 2 / FIX-9).
+- `api/modules.py`, `api/site_voisinage.py`, `api/moteurs.py` — **affichage via le helper** ; lisent la
+  valeur gatée (clé de sortie `date_depot`).
+- `exports/miroir.py`, `api/pdf_premium.py` — consomment la **valeur gatée** du payload `historique_site`.
+- `api/accueil.py` — compteurs sur la date d'autorisation (FIX-9) ; mentions en commentaire.
+- `api/app.py`, `registre/lectures.py` — docstrings / notes de registre (documentation).
+- `pige/api.py`, `pige/tables.py`, `circuit_garanties.py` — **autre table** `pige_depots` (dépôts
+  d'annonces Pige), sans rapport avec `sitadel_permits`.
+
+Sortie APRÈS : le test structurel **passe** ; le témoin Dépôts montre « count=1, dernier=2024-05-10 »
+(seul le dépôt de contrôle valide, le 2026-03-09 écarté).
+
+## LOT 2 — alerte de zone : titre + tri alignés sur l'événement réellement daté
+
+`alertes.py` (`permis_in_zone`) : le **titre**, le **détail** et **`fait_date`** (le champ de tri qui
+gouverne la cloche) annoncent désormais le MÊME événement — « Permis **déposé** … » + `fait_date` = date
+de dépôt si le dépôt est **affichable**, sinon « Permis **autorisé** … » + `fait_date` = date
+d'autorisation. On n'ordonne ni n'affiche plus jamais la date de dépôt brute rejetée. La **clé de
+détection** (géocodé en zone, `date_depot IS NOT NULL`, `ON CONFLICT`) est **inchangée**.
+
+Preuve (`fix10/` tests db) : pour 97441626E0304 (dépôt écarté) le titre devient « Permis autorisé dans… » ;
+`fait_date` = 2025-10-24 (autorisation) pour un dépôt écarté, 2024-05-10 (dépôt) pour un dépôt affichable ;
+réévaluation = 0 nouvelle alerte et **une seule ligne** en base → aucune alerte émise deux fois ni perdue.
+
+## LOT 3 — arrêt de l'alimentation résiduelle des délais fictifs
+
+Déclencheur `trg_m10_permit_delais_sync` **DÉSACTIVÉ puis SUPPRIMÉ** dans la base `labuse` (autorisé par
+Vic, **ce trigger et lui seul** : son frère `trg_via_permits_geo_sync` — couche de voisinage servie — est
+intact ; la **table** `m10_permit_delais` n'est **pas** supprimée). Sa définition complète (fonction
+incluse) est notée dans la migration pour recréation.
+
+Preuve (`fix10/lot3-drop-trigger.txt`, script `fix10_drop_trigger_labuse.py`) :
+```
+AVANT : ['trg_m10_permit_delais_sync', 'trg_via_permits_geo_sync']  → DÉSACTIVÉ puis SUPPRIMÉ
+APRÈS : ['trg_via_permits_geo_sync']
+PREUVE : UPDATE d'une ligne Sitadel (an_depot→1999) + ROLLBACK → m10 inchangée (date_depot 2010-01-01,
+         computed_at identique) → la table n'est plus alimentée.
+```
+**Migration de mise en ligne** (équivalente, NON exécutée ailleurs) :
+`deploy/migrations/2026-11-25-drop-trg-m10-permit-delais-sync.sql` (`DROP TRIGGER IF EXISTS …`).
+
+## Non-régression (scripts commités — `fix10/non-regression.txt`)
+
+- **Dormants** île = **854** · **Caducs** (build lecture seule) = **4 836** parcelles · **Rayon 500 m**
+  BZ1065 = **1 permis / 4 logements** — reproduits à l'identique.
+- **Composite des 24 communes** : **Saint-Denis 1ᵉʳ**, formule et poids publiés inchangés
+  (35,29 / 17,65 / 17,65 / 11,76 / 17,65). La **valeur absolue** du score suit la **mise à jour marché du
+  merge `origin/main`** (fait en premier, comme demandé), **pas** FIX-10.
+- **Bilan** : FIX-10 ne modifie **aucun** fichier du Bilan (`git diff origin/main..HEAD -- src/labuse/bilan
+  declarations/bilan` = vide) → totaux inchangés par construction ; cohérence moteur=PDF=Excel tenue par
+  `tests/test_bilan_recette.py`.
+
+## Vérifications
+
+LOT 0 : **5/5 verts** après correctif (3 témoins + 2 preuves LOT 2). Front `tsc -b` + `vitest` **345/345**.
+Test structurel vert. (Suite non-db complète + cohérence : voir fin de session.)
+
+## Fichiers touchés (mandat 10)
+
+Back : `ingestion/permits.py` (bloc Dépôts via helper, zéro littéral), `api/veille_promoteurs.py` +
+`faisabilite/marche_commune.py` + `api/site_voisinage.py` (date d'autorisation), `alertes.py` (titre +
+`fait_date` alignés sur l'événement). Base : déclencheur `trg_m10_permit_delais_sync` retiré de `labuse`
+(ce trigger seul ; table conservée). Migration : `deploy/migrations/2026-11-25-drop-trg-….sql`.
+Tests : `tests/test_outil_permis_fix10.py` (LOT 0 : 3 + LOT 2 : 2), `tests/test_alertes.py` (2 témoins
+réalignés sur l'événement). Scripts : `scripts/outil_permis_fix8/{fix10_drop_trigger_labuse,
+fix10_non_regression}.py` + sorties `docs/.../fix10/`. **Seule écriture base : le DROP du trigger autorisé.**
