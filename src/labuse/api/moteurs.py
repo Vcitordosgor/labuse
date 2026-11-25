@@ -248,8 +248,10 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
     # liens LISIBLES (idu + verdict + mesure), pour que l'écran dise chaque contact par son nom.
     liens_affiches = [{"a": idu_of[ln["a"]], "b": idu_of[ln["b"]], "type": ln["type"],
                        "longueur_bord_m": ln["longueur_bord_m"], "vide_m": ln["vide_m"]} for ln in vc["liens"]]
-    # avertissement de tenant quand l'assiette n'est pas d'un seul tenant (reliée par point/vide seulement).
-    _faibles = [ln for ln in liens_affiches if ln["type"] in ("point", "vide")]
+    # avertissement de tenant quand l'assiette n'est pas d'un seul tenant (reliée par point/bord court/vide).
+    # OUTIL-ASSEMBLAGE-FIX-6 (LOT 5) — un bord cadastral plus court que le seuil est décrit AVEC sa longueur
+    # et signalé « à vérifier », jamais comme « un point » / « aucun bord commun ».
+    _faibles = [ln for ln in liens_affiches if ln["type"] in ("point", "bord_court", "vide")]
     tenant_avertissement = None
     if lien_faible and _faibles:
         _desc = []
@@ -257,6 +259,9 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
             pa, pb = ln["a"][8:], ln["b"][8:]
             if ln["type"] == "point":
                 _desc.append(f"{pa}–{pb} : contact par un point (aucun bord commun)")
+            elif ln["type"] == "bord_court":
+                _desc.append(f"{pa}–{pb} : bord commun très court de {ln['longueur_bord_m']:.2f} m "
+                             "(sous le seuil d'un seul tenant) — à vérifier")
             else:
                 _desc.append(f"{pa}–{pb} : petit vide cadastral de {ln['vide_m']:.2f} m")
         tenant_avertissement = (
@@ -304,11 +309,19 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
     zc = Counter((c, z) for c, z in agg["zones"] if c and z)
     terrain_zone = None
     zone_marche = None            # OUTIL-ASSEMBLAGE-FIX-1 (LOT 4, pt 5) — la zone d'où vient le repère
+    # OUTIL-ASSEMBLAGE-FIX-6 (LOT 8) — le PÉRIMÈTRE RÉEL de la médiane du terrain nu est la FAMILLE de zone
+    # (`prix_terrain_nu_zone` agrège toute la famille U ou AU de la commune, toutes sous-zones confondues).
+    # L'écran nomme donc « zones AU de {commune} », pas la sous-zone AU3c (audit finding 8 : 401 €/m² sur
+    # 188 ventes = médiane de la famille AU de Saint-Paul, pas de l'unique AU3c).
+    terrain_zone_famille = terrain_zone_commune = None
     zones_mixtes = len({z for _, z in zc}) > 1
     if zc:
         (commune_dom, zone_dom), _ = zc.most_common(1)[0]
         zone_marche = zone_dom
         terrain_zone = prix_terrain_nu_zone(db, commune_dom, zone_dom)
+        if terrain_zone:
+            terrain_zone_famille = "AU" if str(zone_dom).upper().startswith("AU") else str(zone_dom)[:1].upper()
+            terrain_zone_commune = commune_dom
     # OUTIL-ASSEMBLAGE-FIX-1 (LOT 4, pt 4) — existant PARTIEL : au moins une parcelle sans bâti mesuré
     # (son existant est inconnu, pas zéro) → le total d'existant est PARTIEL et aucun « ajout » précis
     # ne doit en être déduit. On le DIT ; distinct d'un existant mesuré à zéro.
@@ -383,6 +396,9 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
         "terrain_zone_fiabilite": (terrain_zone or {}).get("fiabilite"),
         "terrain_zone_n": (terrain_zone or {}).get("n"), "zones_mixtes": zones_mixtes,
         "terrain_zone_zone": zone_marche,
+        # OUTIL-ASSEMBLAGE-FIX-6 (LOT 8) — famille + commune = le périmètre RÉEL de la médiane (toute la
+        # famille U/AU de la commune), nommé « zones {famille} de {commune} » à l'écran.
+        "terrain_zone_famille": terrain_zone_famille, "terrain_zone_commune": terrain_zone_commune,
         # B — approche propriétaire (privacy) — LOT 4 (pt 6) : on compte les PERSONNES MORALES identifiées
         # et on QUALIFIE les parcelles restantes (« sans personne morale identifiée »), sans inventer un
         # nombre de particuliers distincts (plusieurs parcelles peuvent appartenir au même propriétaire).
@@ -396,7 +412,12 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
         "score_assemblage": score_dormant, "sans_potentiel": sans_potentiel,
         # items : `sdp_m2` = brute (terrain libéré) par parcelle ; `sdp_residuelle_m2` = bâti conservé
         # par parcelle (= fiche), `sdp_existante_m2` = bâti déjà debout. None si faisabilité absente.
-        "items": [{"idu": r["idu"], "surface_m2": r["surface_m2"], "sdp_m2": sdp_par.get(r["id"], 0),
+        # OUTIL-ASSEMBLAGE-FIX-6 (LOT 7) — capacité ABSENTE (fiche sans fourchette) → `sdp_m2 = None` +
+        # `capacite_absente` : l'écran écrit « non calculée », pas « reconstruction 0 m² » (un 0 muet).
+        "items": [{"idu": r["idu"], "surface_m2": r["surface_m2"],
+                   "sdp_m2": (None if agg["capacite_absente_par_parcelle"].get(r["id"])
+                              else sdp_par.get(r["id"], 0)),
+                   "capacite_absente": bool(agg["capacite_absente_par_parcelle"].get(r["id"])),
                    "sdp_residuelle_m2": sdp_res_par.get(r["id"]),
                    "sdp_existante_m2": agg["sdp_existante_par_parcelle"].get(r["id"]),
                    "tier_v2": r["tier_v2"], "rang_v2": r["rang_v2"], "etage0": bool(r["etage0"]),

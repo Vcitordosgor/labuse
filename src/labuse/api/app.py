@@ -7145,6 +7145,29 @@ def _plu_depublie(commune: str | None) -> bool:
 _PLU_DEPUBLIES: frozenset | None = None
 
 
+def _mixite_fiche_block(db: Session, commune: str | None, zone: str | None) -> dict | None:
+    """OUTIL-ASSEMBLAGE-FIX-6 (LOT 1/3) — SOURCE UNIQUE de la clause de mixité AFFICHÉE sur la fiche, la
+    MÊME que le moteur de bilan (`_zone_mixite_regle`). Priorité au leaf `resolve_zone().mixite` (plu_zonage,
+    qui porte seuil_m2/statut/produits, cas des 9 zones de Saint-Denis déjà calibrées et de Saint-Paul) ;
+    repli sur la résolution par destinations (plu_destinations), pour les clauses qui N'Y vivent PAS — la
+    zone Saint-Denis Uavap, que la fiche affichait « aucune clause validée » alors que le bilan la connaît."""
+    from ..faisabilite.bilan import _zone_mixite_regle
+    from ..faisabilite.zonage import resolve_zone
+    rules = resolve_zone(zone, commune) if zone else None
+    mx = getattr(rules, "mixite", None)
+    if isinstance(mx, dict) and mx.get("statut") == "valide" and mx.get("quota_pct") is not None:
+        return mx
+    reg = _zone_mixite_regle(commune, zone, rules)
+    if reg and reg.get("quota_pct") is not None and (reg.get("seuil_logements") or reg.get("seuil_m2")):
+        _prod = reg.get("produits")
+        return {"statut": "valide", "quota_pct": reg.get("quota_pct"),
+                "seuil_logements": reg.get("seuil_logements"), "seuil_m2": reg.get("seuil_m2"),
+                "produits": (_prod if isinstance(_prod, list) else None),
+                "article": reg.get("article"), "page_pdf": reg.get("page_pdf"),
+                "citation": reg.get("citation")}
+    return mx   # inchangé (None / propose) pour les zones sans clause validée
+
+
 def _reglement_plu_block(db: Session, idu: str, commune: str) -> dict | None:
     """M9 lot 2 — lien règlement PLU par zone. Croise plu_gpu_zone au centroïde/emprise
     de la parcelle → (zone, idurba) → référence article/page (config/plu_<commune>.yaml).
@@ -7187,12 +7210,13 @@ def _reglement_plu_block(db: Session, idu: str, commune: str) -> dict | None:
             from ..plu.destinations import zone_resume
             for ref in block["zones"]:
                 ref["destinations"] = zone_resume(commune, ref.get("zone"))
-            # FICHE-FIX-2 P4 — clause de mixité sociale (LLS) de la zone DOMINANTE (part max, servie en
-            # tête de `zones`), lue de resolve_zone (regles calibrées). Le tiroir Urbanisme la rend :
-            # validée → seuil/quota/citation sourcés ; propose/absente → « non modélisée pour cette zone ».
-            from ..faisabilite.zonage import resolve_zone as _resolve_zone_mixite
-            _zr = _resolve_zone_mixite(block["zones"][0].get("zone"), commune) if block["zones"] else None
-            block["mixite"] = (_zr.mixite if _zr else None)
+            # FICHE-FIX-2 P4 / OUTIL-ASSEMBLAGE-FIX-6 (LOT 1/3) — clause de mixité de la zone DOMINANTE,
+            # lue à la MÊME source que le moteur de bilan (`_mixite_fiche_block`). Avant, la fiche lisait le
+            # seul leaf `resolve_zone().mixite` (plu_zonage) et ratait les clauses qui ne vivent QUE dans
+            # plu_destinations (Saint-Denis Uavap) : elle affichait « aucune clause validée » alors que le
+            # moteur renvoyait l'article Uavap.2, p. 27, 30 logts → 15 % (audit bloquant 2).
+            block["mixite"] = (_mixite_fiche_block(db, commune, block["zones"][0].get("zone"))
+                               if block["zones"] else None)
             # FRONT-CHIFFRES-2 (F01a) — la FAMILLE de la zone dominante et le verdict de
             # constructibilité NEUVE viennent désormais de la CASCADE (moteur zone_servie, famille
             # via labuse_zone_famille sur le subtype GPU), PLUS de la regex front sur le libellé. La

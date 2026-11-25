@@ -746,6 +746,18 @@ def _zac_marie_caze_sans_souci(commune: str | None, zone: str | None) -> bool:
             and (zone or "").strip() in _SP_ZAC_AVERT_ZONES)
 
 
+#: OUTIL-ASSEMBLAGE-FIX-6 (LOT 4) — texte UNIQUE de l'avertissement d'exclusion ZAC Marie Caze / Sans
+#: Souci, partagé par `compute_bilan` (liste d'avertissements du bilan) et `mixite_pour_programme`, et
+#: embarqué dans le dict `mixite` (`avertissements`) pour voyager jusqu'à l'Assemblage (assemblage.py:433).
+_AVERT_ZAC_MARIE_CAZE = (
+    "Exclusion ZAC possible — le règlement de la zone (Art. 2, p. 168-169) exclut cette "
+    "obligation dans la ZAC Marie Caze et la ZAC Sans Souci (programme de logements aidés "
+    "calculé à l'échelle de l'opération). Le périmètre de ces ZAC n'est pas disponible dans le "
+    "zonage (Marie Caze n'existe que comme OAP 4.2, Sans Souci n'a aucun périmètre publié) : si "
+    "cette parcelle est incluse dans l'une d'elles, l'obligation ne s'applique pas — à vérifier "
+    "auprès de la commune.")
+
+
 #: OUTIL-ASSEMBLAGE-FIX-5 (LOT 2) — marge de rattachement d'une parcelle Usdu à un livret : si une 2e zone
 #: d'un AUTRE livret est à moins de cette distance de la plus proche, la parcelle est à cheval entre deux
 #: bassins → rattachement écarté (aucune page citée).
@@ -793,7 +805,11 @@ def _clause_mixite(eco: dict, hyp: Hypotheses) -> dict:
     """
     sdp_gabarit = float(eco.get("sdp_max_m2") or 0.0)
     sdp_prog = float(eco.get("sdp_programme_m2") or 0.0)
-    logements = float(eco.get("logements_estimes") or 0.0)
+    # OUTIL-ASSEMBLAGE-FIX-6 (LOT 2) — pour le SEUIL de mixité (20/30 logts), le nombre de logements est
+    # celui du programme ENTIER (somme des portions, canal `logements_mixite` posé par l'assemblage) ;
+    # à défaut, l'estimé de la parcelle. Ce canal NE touche PAS le stationnement/VRD (qui lit
+    # `logements_estimes`) : la correction du seuil reste sans effet sur le coût (euro-neutre hors régime).
+    logements = float(eco.get("logements_mixite") or eco.get("logements_estimes") or 0.0)
     terrain = float(eco.get("terrain_m2") or 0.0)
     s_sdp = float(hyp.mixite_sdp_seuil_m2)
     s_log = float(hyp.mixite_logements_seuil)
@@ -857,31 +873,42 @@ def _clause_mixite(eco: dict, hyp: Hypotheses) -> dict:
                        f"ZAC Savane des Tamarins — clause générale non applicable"
                        f"{(' (' + _cite + ')') if _cite else ''} : la ZAC a son PROPRE programme de "
                        "logements aidés, calculé à l'échelle de l'opération — non chiffré ici.")
-        # Le régime se décide sur la SDP du programme CHIFFRÉ. Le critère TERRAIN (> 6 000 m²) reste un
-        # déclencheur réglementaire indépendant (plein régime). OUTIL-ASSEMBLAGE-FIX-2 (LOT 2, pt 3) —
-        # le déclencheur « ≥ 20 logements » de l'Art. 2 (ligne PC) est RÉTABLI : même à SDP < 1 500 m²,
-        # un programme de 20 logements ou plus entre en régime INTERMÉDIAIRE (accession sociale admise) —
-        # c'est le nombre de logements du PROGRAMME chiffré (eco["logements_estimes"]), pas du gabarit.
-        if terrain > s_ter:
-            return _rc(True, "plein", f"terrain {terrain:.0f} m² > {s_ter:.0f} m²",
-                       f"terrain ~{terrain:.0f} m² > seuil {s_ter:.0f} m²",
-                       produits="locatif social ou accession sociale")
+        # OUTIL-ASSEMBLAGE-FIX-6 (LOT 2) — l'Art. 2 (PDF Saint-Paul pp. 106-107) code TROIS déclencheurs,
+        # dans cet ORDRE de priorité (le plus exigeant d'abord) :
+        #   · SDP du programme de logements ≥ 1 800 m² → « un minimum de 30 % … affecté à des logements
+        #     aidés de type logements locatifs sociaux (LLTS, LLS, PLS) … du total de la SDP affecté aux
+        #     logements ». C'est du LOCATIF SOCIAL (pas d'accession) — l'exigence la plus forte. La
+        #     disposition « terrain > 6 000 m² » ne la RETIRE pas (audit bloquant 3) : on la teste AVANT.
+        #   · terrain d'habitation > 6 000 m² (SDP < 1 800) → « 30 % du nombre de logements … soit LLTS/
+        #     LLS/PLS, soit logements collectifs en accession sociale (PTZ/PSLA) ».
+        #   · SDP ∈ [1 500 ; 1 800[ OU programme ≥ 20 logements → « 30 % du nombre de logements … soit
+        #     logements aidés (LLTS/LLS/PLS), soit accession sociale (PTZ/PSLA) ».
+        # Les deux premiers restent en régime PLEIN (décote conservée — l'audit la valide) ; seul le
+        # LIBELLÉ change (il reprend les termes du texte). Le 3ᵉ reste INTERMÉDIAIRE (quota non chiffré).
         if sdp_prog >= s_haut:
             return _rc(True, "plein", f"programme {sdp_prog:.0f} m² ≥ {s_haut:.0f} m²",
-                       f"programme chiffré ~{sdp_prog:.0f} m² ≥ seuil {s_haut:.0f} m²",
-                       produits="logements aidés (LLTS, LLS, PLS)")
+                       f"programme de logements chiffré ~{sdp_prog:.0f} m² ≥ {s_haut:.0f} m² : minimum "
+                       f"30 % de la SDP logements en logements locatifs sociaux (LLTS, LLS, PLS)",
+                       produits="logements locatifs sociaux (LLTS, LLS, PLS)")
+        if terrain > s_ter:
+            return _rc(True, "plein", f"terrain {terrain:.0f} m² > {s_ter:.0f} m²",
+                       f"terrain d'habitation ~{terrain:.0f} m² > {s_ter:.0f} m² : 30 % du nombre de "
+                       f"logements en logements locatifs sociaux (LLTS, LLS, PLS) ou accession sociale "
+                       f"collective (PTZ, PSLA)",
+                       produits="logements locatifs sociaux (LLTS, LLS, PLS) ou accession sociale "
+                                "collective (PTZ, PSLA)")
         if sdp_prog >= s_sdp:
             return _rc(True, "intermediaire",
                        f"programme {sdp_prog:.0f} m² dans la bande {s_sdp:.0f}–{s_haut:.0f} m²",
                        f"programme chiffré ~{sdp_prog:.0f} m² dans la bande {s_sdp:.0f}–{s_haut:.0f} m² : "
                        "accession sociale admise, quota au nombre de logements",
-                       produits="logements aidés ou accession sociale (PTZ, PSLA)")
+                       produits="logements aidés (LLTS, LLS, PLS) ou accession sociale (PTZ, PSLA)")
         if logements >= s_log:
             return _rc(True, "intermediaire",
                        f"{logements:.0f} logements ≥ {s_log:.0f} (SDP < {s_haut:.0f} m²)",
                        f"programme de ~{logements:.0f} logements ≥ {s_log:.0f} (programme {sdp_prog:.0f} m² "
                        f"< {s_haut:.0f} m²) : accession sociale admise, quota au nombre de logements",
-                       produits="logements aidés ou accession sociale (PTZ, PSLA)")
+                       produits="logements aidés (LLTS, LLS, PLS) ou accession sociale (PTZ, PSLA)")
         return _rc(False, None, None,
                    f"programme chiffré ~{sdp_prog:.0f} m² < seuil bas {s_sdp:.0f} m² "
                    f"({logements:.0f} < {s_log:.0f} logts, terrain {terrain:.0f} ≤ {s_ter:.0f} m²)")
@@ -899,6 +926,68 @@ def _clause_mixite(eco: dict, hyp: Hypotheses) -> dict:
     return _rc(False, None, None,
                f"programme sous les seuils (SDP {sdp_gabarit:.0f} < {s_sdp:.0f} m², "
                f"{logements:.0f} < {s_log:.0f} logts, terrain {terrain:.0f} ≤ {s_ter:.0f} m²)")
+
+
+def _mixite_obl_dict(mixite: bool, clause: dict | None, declenchee: bool, regime: str | None,
+                     zone_oblig: bool, intermediaire: bool, exclure_lls: bool, eco: dict,
+                     mixite_src: str | None, mixite_averts: list[str]) -> dict | None:
+    """OUTIL-ASSEMBLAGE-FIX-6 (LOT 1) — SOURCE UNIQUE du dict `mixite` servi à tous les écrans (fiche,
+    Bilan PDF/Excel, comparatif, Assemblage). Construit à l'identique par `compute_bilan` (scénario
+    servi) ET par `mixite_pour_programme` (programme SAISI du Bilan) — un seul format, un seul libellé."""
+    if not (mixite and clause):
+        return None
+    return {
+        "servitude": True, "declenchee": declenchee, "regime": regime,
+        # l'ORIGINE : règle de ZONE du règlement (Saint-Denis) vs secteur SMS (Saint-Paul).
+        "origine": ("zone_reglement" if zone_oblig else "secteur_sms"),
+        "critere": clause.get("critere"), "detail": clause.get("detail"),
+        "quota_pct": clause.get("quota_pct"), "produits": clause.get("produits"),
+        "article": clause.get("article"), "page": clause.get("page"),
+        "source": clause.get("source") or mixite_src,
+        "libelle": (eco.get("mixite_libelle") or "logements aidés"),
+        "borne_haute": bool(declenchee and (intermediaire or exclure_lls)),
+        # OUTIL-ASSEMBLAGE-FIX-6 (LOT 4) — avertissements propres à la mixité (Marie Caze / Sans Souci),
+        # transmis par le canal `mixite` → l'Assemblage les PORTE comme la fiche (assemblage.py:433).
+        "avertissements": list(mixite_averts or []),
+    }
+
+
+def mixite_pour_programme(session: Session, parcel_id: int, logements: float,
+                          sdp_programme_m2: float) -> dict | None:
+    """OUTIL-ASSEMBLAGE-FIX-6 (LOT 1) — obligation de mixité évaluée pour le PROGRAMME RÉELLEMENT SAISI
+    (nombre de logements + SDP du programme), avec le MÊME moteur (`_clause_mixite`) et le MÊME contexte
+    calibré que le bilan servi, mais sur les grandeurs ENTRÉES par l'utilisateur — jamais le scénario
+    automatique de la parcelle. C'est ce qui corrige le Bilan PDF/Excel (audit bloquant 1) : un Bilan de
+    24 logts sur une zone à 30 n'hérite plus du « 15 % » du scénario auto à 39. Renvoie le dict `mixite`
+    (même forme que `Bilan.mixite`) ou None (zone sans obligation / parcelle non constructible)."""
+    ctx = contexte_bilan_servi(session, parcel_id)
+    if not ctx:
+        return None
+    hyp = ctx["hyp"]
+    eco = dict(ctx["eco"])
+    bp = ctx.get("base_params") or {}
+    eco["logements_estimes"] = float(logements or 0.0)
+    eco["sdp_max_m2"] = float(sdp_programme_m2 or 0.0)   # communes historiques : gabarit = programme saisi
+    zone_oblig = bool((eco.get("zone_mixite") or {}).get("seuil_logements"))
+    mixite = bool(eco.get("mixite")) or zone_oblig
+    if not mixite:
+        return None
+    clause = _clause_mixite({**eco, "sdp_programme_m2": float(sdp_programme_m2 or 0.0)}, hyp)
+    declenchee = bool(clause.get("declenchee"))
+    regime = clause.get("regime")
+    p_lls = min(1.0, max(0.0, float(hyp.pct_lls) / 100.0))
+    prix_lls = float(bp.get("prix_m2_lls") or hyp.prix_m2_lls or 0.0)
+    intermediaire = declenchee and regime == "intermediaire"
+    exclure_lls = declenchee and regime == "plein" and p_lls > 0 and not (prix_lls > 0)
+    averts: list[str] = []
+    if declenchee and eco.get("zac_avert_u4") and not eco.get("zac_mixite_exclue"):
+        averts.append(_AVERT_ZAC_MARIE_CAZE)
+    _commune_srv = (eco.get("commune") or "").strip()
+    mixite_src = hyp.mixite_source_ref or (
+        f"Estimé — seuils de mixité non calibrés pour {_commune_srv}" if _commune_srv
+        else "Estimé — seuils de mixité non calibrés pour cette commune")
+    return _mixite_obl_dict(mixite, clause, declenchee, regime, zone_oblig,
+                            intermediaire, exclure_lls, eco, mixite_src, averts)
 
 
 def _fiabilite_prix_neuf(niveau: str | None) -> tuple[str, list[str]]:
@@ -987,6 +1076,10 @@ def compute_bilan(shab_vendable_m2: float, surface_terrain_m2: float,
     steps: list[Step] = []
     hypotheses: list[str] = []
     avert: list[str] = []
+    # OUTIL-ASSEMBLAGE-FIX-6 (LOT 4) — avertissements PROPRES À LA MIXITÉ (ex. exclusion ZAC Marie Caze /
+    # Sans Souci) : rangés à part pour VOYAGER avec `mixite` (fiche, comparatif, Assemblage lisent tous
+    # `mixite`), car l'Assemblage ne transmettait que `mixite` et perdait ces réserves (audit, finding 4).
+    mixite_averts: list[str] = []
 
     steps.append(Step("Surface habitable vendable",
                       "issue de la faisabilité (post-rendement, plafond, modulation)",
@@ -1129,13 +1222,8 @@ def compute_bilan(shab_vendable_m2: float, surface_terrain_m2: float,
         # décote retirée, aucun euro bougé), mais on DIT la réserve — sur ces zones seulement, et seulement
         # quand elle est déclenchée.
         if declenchee and eco.get("zac_avert_u4") and not eco.get("zac_mixite_exclue"):
-            avert.append(
-                "Exclusion ZAC possible — le règlement de la zone (Art. 2, p. 168-169) exclut cette "
-                "obligation dans la ZAC Marie Caze et la ZAC Sans Souci (programme de logements aidés "
-                "calculé à l'échelle de l'opération). Le périmètre de ces ZAC n'est pas disponible dans le "
-                "zonage (Marie Caze n'existe que comme OAP 4.2, Sans Souci n'a aucun périmètre publié) : si "
-                "cette parcelle est incluse dans l'une d'elles, l'obligation ne s'applique pas — à vérifier "
-                "auprès de la commune.")
+            avert.append(_AVERT_ZAC_MARIE_CAZE)
+            mixite_averts.append(_AVERT_ZAC_MARIE_CAZE)   # OUTIL-ASSEMBLAGE-FIX-6 (LOT 4) — voyage avec `mixite`
     # Coût de construction rapporté à la SURFACE DE PLANCHER. Coût au m² piloté par secteur
     # (cout_construction_m2_sdp) si calibré ; sinon fourchette YAML bas/haut.
     # M128-3-§1 : la SDP RETENUE au bilan = vendable retenu ÷ rendement (coef_rendement, SOURCE UNIQUE
@@ -1279,20 +1367,8 @@ def compute_bilan(shab_vendable_m2: float, surface_terrain_m2: float,
     # Bilan, Assemblage) : règle, régime, quota, article/page, produits. `borne_haute` = le résultat est
     # une BORNE HAUTE au prix libre (régime intermédiaire NON chiffré, ou part aidée exclue faute de prix
     # calibré), PAS le chiffre réglementaire.
-    mixite_obl = None
-    if mixite and clause:
-        mixite_obl = {
-            "servitude": True, "declenchee": declenchee, "regime": regime,
-            # OUTIL-ASSEMBLAGE-FIX-3 (relecture-2) — l'ORIGINE de l'obligation, pour un libellé exact dans
-            # les documents : règle de ZONE du règlement (Saint-Denis) vs secteur SMS (Saint-Paul).
-            "origine": ("zone_reglement" if _zone_oblig else "secteur_sms"),
-            "critere": clause.get("critere"), "detail": clause.get("detail"),
-            "quota_pct": clause.get("quota_pct"), "produits": clause.get("produits"),
-            "article": clause.get("article"), "page": clause.get("page"),
-            "source": clause.get("source") or mixite_src,
-            "libelle": (eco.get("mixite_libelle") or "logements aidés"),
-            "borne_haute": bool(declenchee and (intermediaire or exclure_lls)),
-        }
+    mixite_obl = _mixite_obl_dict(mixite, clause, declenchee, regime, _zone_oblig,
+                                  intermediaire, exclure_lls, eco, mixite_src, mixite_averts)
     return Bilan(True, niveau, verdict, prix,
                  {"bas": ca_bas_r, "central": ca_cen_r, "haut": ca_haut_r},
                  # bas borné à 0 pour l'AFFICHAGE (audit O3) ; l'avertissement « charge

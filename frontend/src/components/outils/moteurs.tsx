@@ -432,19 +432,28 @@ export function M16() {
                         </tbody>
                       </table>
                       <div className="mt-0.5 text-[8.5px] leading-tight text-txt-dim">
-                        Recul limites séparatives appliqué au contour ; le recul sur voie s'ajoute sur la façade sur rue (bord non identifiable au cadastre).
+                        {/* OUTIL-ASSEMBLAGE-FIX-6 (LOT 6) — on DIT clairement que le recul sur voie n'est PAS
+                            appliqué (la façade sur rue n'est pas identifiable au cadastre), au lieu d'un
+                            « s'ajoute » qui pouvait se lire comme déjà fait. */}
+                        Recul des limites séparatives appliqué à tout le contour. Le recul sur voie (ex. 4 m côté rue) n'est PAS déduit ici : la façade sur rue n'est pas identifiable au cadastre — capacité à minorer d'autant sur la rue.
                       </div>
                     </div>
                   )}
-                  {/* LOT 2 — contraintes RETRANCHÉES visibles (ce que l'assiette contient, en m²). */}
+                  {/* LOT 2 / OUTIL-ASSEMBLAGE-FIX-6 (LOT 6) — surface AU SOL de chaque contrainte présente sur
+                      l'assiette. Seul « hors zone constructible » est RETRANCHÉ du total (surface cumulée −
+                      hors zone = surface constructible affichée) ; les emprises PPR rouge / emplacement
+                      réservé / EBC sont la surface VISIBLE de la contrainte — leur effet NET est déjà intégré
+                      dans la capacité (SDP) zone par zone (emprise après contraintes), pas re-déduit ici. On
+                      ne présente donc plus ces footprints bruts comme « déduits de la capacité » (audit
+                      finding 6 : 935 m² de rouge dont ~41 m² nets ; 2 386 m² d'ER dont ~1 827 m² nets). */}
                   {d.retranchements && (((d.retranchements as any).hors_zone_m2 > 0) || ((d.retranchements as any).ppr_rouge_m2 > 0) || ((d.retranchements as any).emplacement_reserve_m2 > 0) || ((d.retranchements as any).ebc_m2 > 0)) && (
                     <div data-asm-retranche className="rounded-md border border-amber/40 bg-amber/[0.07] px-2 py-1.5 text-[9.5px] leading-snug text-amber">
-                      <div className="text-[9px] text-txt-dim">Contraintes sur l'assiette (déduites de la capacité)</div>
+                      <div className="text-[9px] text-txt-dim">Contraintes présentes sur l'assiette — surface au sol (voir détail)</div>
                       <ul className="mt-0.5 flex flex-col gap-0.5">
-                        {(d.retranchements as any).hors_zone_m2 > 0 && <li>Hors zone constructible : {fmt((d.retranchements as any).hors_zone_m2)} m²</li>}
-                        {(d.retranchements as any).ppr_rouge_m2 > 0 && <li>Zone rouge du PPR : {fmt((d.retranchements as any).ppr_rouge_m2)} m²</li>}
-                        {(d.retranchements as any).emplacement_reserve_m2 > 0 && <li>Emplacement réservé : {fmt((d.retranchements as any).emplacement_reserve_m2)} m²</li>}
-                        {(d.retranchements as any).ebc_m2 > 0 && <li>Espace boisé classé : {fmt((d.retranchements as any).ebc_m2)} m²</li>}
+                        {(d.retranchements as any).hors_zone_m2 > 0 && <li>Hors zone constructible : {fmt((d.retranchements as any).hors_zone_m2)} m² <span className="text-txt-dim">— retranché du total</span></li>}
+                        {(d.retranchements as any).ppr_rouge_m2 > 0 && <li>Zone rouge du PPR : {fmt((d.retranchements as any).ppr_rouge_m2)} m² <span className="text-txt-dim">— surface au sol (effet déjà dans la capacité par zone)</span></li>}
+                        {(d.retranchements as any).emplacement_reserve_m2 > 0 && <li>Emplacement réservé : {fmt((d.retranchements as any).emplacement_reserve_m2)} m² <span className="text-txt-dim">— surface au sol (effet déjà dans la capacité par zone)</span></li>}
+                        {(d.retranchements as any).ebc_m2 > 0 && <li>Espace boisé classé : {fmt((d.retranchements as any).ebc_m2)} m² <span className="text-txt-dim">— surface au sol (effet déjà dans la capacité par zone)</span></li>}
                       </ul>
                     </div>
                   )}
@@ -563,7 +572,10 @@ export function M16() {
                           {/* OUTIL-ASSEMBLAGE-FIX-1 (LOT 4, pt 5) — on NOMME la zone du repère (« marché de
                               la zone Uh ») et sa règle de choix ; ce repère de terrain nu n'entre PAS dans
                               la charge foncière (qui part du prix de SORTIE, ligne au-dessus). */}
-                          <span className="text-txt-dim">Marché du terrain nu{d.terrain_zone_zone ? <> · zone <span className="font-mono text-txt">{String(d.terrain_zone_zone)}</span></> : ''}</span>
+                          {/* OUTIL-ASSEMBLAGE-FIX-6 (LOT 8) — la médiane porte sur TOUTE la famille U/AU de
+                              la commune (toutes sous-zones confondues), pas la seule sous-zone AU3c : on nomme
+                              « zones AU de {commune} » (le périmètre réel de la médiane). */}
+                          <span className="text-txt-dim">Marché du terrain nu{d.terrain_zone_famille ? <> · zones <span className="font-mono text-txt">{String(d.terrain_zone_famille)}</span>{d.terrain_zone_commune ? ` de ${String(d.terrain_zone_commune)}` : ''}</> : (d.terrain_zone_zone ? <> · zone <span className="font-mono text-txt">{String(d.terrain_zone_zone)}</span></> : '')}</span>
                           <span className="text-txt">{fmt(d.terrain_zone_eur_m2)} €/m²</span>
                         </div>
                         <div className="text-right text-[9px] leading-tight text-txt-dim">
@@ -620,15 +632,21 @@ export function M16() {
                       SDP du bâti conservé n'est pas estimée, on DIT « non estimé » plutôt que d'y recopier
                       la valeur de reconstruction (table rase) : la reconstruction n'est plus présentée SOUS
                       « bâti conservé ». */}
-                  <span className="min-w-0 break-words text-txt-dim">{fmt(i.surface_m2)} m² · bâti conservé {i.sdp_residuelle_m2 != null ? `${fmt(i.sdp_residuelle_m2)} m²` : 'non estimé'} · reconstruction {fmt(i.sdp_m2)} m²</span>
+                  {/* OUTIL-ASSEMBLAGE-FIX-6 (LOT 7) — « reconstruction » dit « non calculée » quand la
+                      parcelle n'a pas de capacité (fiche sans fourchette), au lieu d'un « 0 m² » muet qui
+                      se lisait comme un calcul. */}
+                  <span className="min-w-0 break-words text-txt-dim">{fmt(i.surface_m2)} m² · bâti conservé {i.sdp_residuelle_m2 != null ? `${fmt(i.sdp_residuelle_m2)} m²` : 'non estimé'} · reconstruction {i.capacite_absente || i.sdp_m2 == null ? 'non calculée' : `${fmt(i.sdp_m2)} m²`}</span>
                   {/* RECETTE-1 R8 — pastille de palier (scoring q_v14) retirée de l'Assemblage. */}
                 </div>
                 <div className="mt-0.5 flex items-center gap-2">
                   {/* PRIVACY : PM = dénomination + SIREN (public) ; particulier = jamais nommé */}
+                  {/* OUTIL-ASSEMBLAGE-FIX-6 (LOT 8) — « sans personne morale identifiée » : on ne présente
+                      pas l'absence d'identification comme un « propriétaire particulier » (aucun particulier
+                      n'est nommé, et plusieurs parcelles peuvent avoir le même propriétaire). */}
                   <div className="min-w-0 flex-1 break-words text-[11px] text-txt-dim">
                     {pr.type === 'personne_morale'
                       ? <><span className="text-txt">{pr.denomination}</span>{pr.siren ? <span> · SIREN <Siren value={pr.siren} className="font-mono text-txt-dim" /></span> : null}</>
-                      : <span className="italic">propriétaire particulier — non communiqué</span>}
+                      : <span className="italic">sans personne morale identifiée</span>}
                   </div>
                   {/* point 4 : plus de bouton courrier PAR parcelle — un seul geste en pied (pont Courrier). */}
                 </div>

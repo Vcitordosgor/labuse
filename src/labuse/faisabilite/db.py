@@ -2009,6 +2009,14 @@ def fiche_payload(session: Session, parcel_id: int) -> dict | None:
                     "fiable": b.fiable, "fiabilite": b.fiabilite, "verdict": b.verdict,
                     "prix_dvf": b.prix_dvf, "comparables": (b.prix_dvf or {}).get("comparables"),
                     "ca": b.ca, "charge_fonciere": b.charge_fonciere,
+                    # OUTIL-ASSEMBLAGE-FIX-7 — l'obligation de mixité du moteur (règle, taux, article,
+                    # page, régime, borne haute, avertissements ZAC) doit voyager dans le dict `bilan`
+                    # que lit le COMPARATIF (`compare()` → `_compare_row` → `_mixite_txt`). Sans cette
+                    # clé, `compare()` posait `mixite=None` et la ligne « Mixité sociale » du PDF
+                    # comparatif valait « — » alors que `compute_bilan_servi().mixite` est renseigné
+                    # (audit bloquant 2, moitié comparatif). Même objet `b.mixite` que la fiche
+                    # (`/modules/faisabilite`), l'écran Assemblage et le Bilan — source unique.
+                    "mixite": getattr(b, "mixite", None),
                     "steps": [{"label": s.label, "formule": s.formule, "valeur": s.valeur,
                                "source": s.source, "prov": s.prov} for s in b.steps],
                     "hypotheses": b.hypotheses, "avertissements": b.avertissements, "bandeau": b.bandeau,

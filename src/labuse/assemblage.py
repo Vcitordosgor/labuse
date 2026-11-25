@@ -36,22 +36,36 @@ _LIENS_MESURE = text("""
     WHERE a.id = ANY(:ids) AND b.id = ANY(:ids)""")
 
 
+#: OUTIL-ASSEMBLAGE-FIX-6 (LOT 5) — en deçà de cette longueur, un bord cadastral PARTAGÉ (part LIGNE de
+#: l'intersection, donc > 0) est trop court pour fonder une opération « d'un seul tenant » : on le signale
+#: « à vérifier » — mais il reste un SEGMENT décrit par sa longueur, JAMAIS « un point » (audit finding 5 :
+#: CV1134/CV1381 partagent 0,34 m, CV1334/CV1435 0,48 m — l'outil renvoyait « type: point, aucun bord »).
+_EPS_BORD_M = 0.01
+
+
 def classer_lien(dist_m: float, bord_m: float) -> dict:
-    """OUTIL-ASSEMBLAGE-FIX-1 (LOT 1) — les TROIS verdicts d'un lien entre deux parcelles proches
+    """OUTIL-ASSEMBLAGE-FIX-1/6 (LOT 1/5) — les verdicts d'un lien entre deux parcelles proches
     (≤ `ADJ_BUFFER_M`), pour ne plus donner le même feu vert à une mitoyenneté vérifiée qu'à un
-    contact ponctuel ou à un petit vide :
-      · ``bord``  — bord cadastral commun MESURÉ (≥ `SEUIL_BORD_M`) : SEULE vraie mitoyenneté, la
-                    seule qui autorise une opération « d'un seul tenant » (porte `longueur_bord_m`) ;
-      · ``point`` — contact par un seul point (les polygones se touchent mais ne partagent aucun bord) ;
-      · ``vide``  — petit vide cadastral (séparées de `vide_m` > 0, sous la tolérance) : la fusion des
-                    géométries ne comble PAS ce vide.
+    contact ponctuel, un bord trop court ou un petit vide :
+      · ``bord``       — bord cadastral commun MESURÉ (≥ `SEUIL_BORD_M`) : SEULE vraie mitoyenneté, la
+                         seule qui autorise une opération « d'un seul tenant » (porte `longueur_bord_m`) ;
+      · ``bord_court`` — bord cadastral PARTAGÉ mais plus court que `SEUIL_BORD_M` (segment réel,
+                         `longueur_bord_m` > 0) : décrit AVEC sa longueur et signalé `a_verifier` — c'est
+                         un segment, pas un point (le seuil prudent justifie une vérification foncière, il
+                         ne transforme pas un bord cadastral en point) ;
+      · ``point``      — contact par un seul point (les polygones se touchent sans partager AUCUN bord :
+                         part ligne nulle) ;
+      · ``vide``       — petit vide cadastral (séparées de `vide_m` > 0, sous la tolérance) : la fusion des
+                         géométries ne comble PAS ce vide.
     """
     dist_m, bord_m = float(dist_m or 0.0), float(bord_m or 0.0)
     if bord_m >= SEUIL_BORD_M:
-        return {"type": "bord", "longueur_bord_m": round(bord_m, 2), "vide_m": None}
-    if dist_m <= 0.01:
-        return {"type": "point", "longueur_bord_m": round(bord_m, 2), "vide_m": None}
-    return {"type": "vide", "longueur_bord_m": None, "vide_m": round(dist_m, 2)}
+        return {"type": "bord", "longueur_bord_m": round(bord_m, 2), "vide_m": None, "a_verifier": False}
+    if bord_m > _EPS_BORD_M:   # segment réel mais court → à vérifier, jamais « un point »
+        return {"type": "bord_court", "longueur_bord_m": round(bord_m, 2), "vide_m": None, "a_verifier": True}
+    if dist_m <= _EPS_BORD_M:
+        return {"type": "point", "longueur_bord_m": round(bord_m, 2), "vide_m": None, "a_verifier": True}
+    return {"type": "vide", "longueur_bord_m": None, "vide_m": round(dist_m, 2), "a_verifier": True}
 
 
 def liens_assiette(session: Session, ids: list[int]) -> list[dict]:
@@ -340,6 +354,11 @@ def _capacite_union(session: Session, parcels: list) -> dict | None:
 
     zones_detail: list[dict] = []
     sdp_tot = emprise_tot = shab_tot = silo_tot = 0.0
+    # OUTIL-ASSEMBLAGE-FIX-6 (LOT 2) — nombre de logements du programme = SOMME de TOUTES les portions
+    # constructibles (comme les surfaces), pour le test des seuils 20/30 de l'Art. 2 de Saint-Paul : en
+    # multizone, reprendre l'effectif de la seule zone représentative (f_rep) sous-estimait le programme
+    # (audit finding 3). Exact en mono-zone (une seule portion). Ne sert QUE la clause de mixité.
+    logements_tot = 0.0
     surf_dom = -1.0
     f_rep = None                    # faisabilité représentative (zone de plus grande surface) pour le bilan
     for z in zones:
@@ -371,9 +390,11 @@ def _capacite_union(session: Session, parcels: list) -> dict | None:
         emprise_tot += emprise_z
         shab_tot += float(frz.get("shab_vendable_m2") or 0.0)
         silo_tot += float(frz.get("shab_vendable_silo_m2") or 0.0)
-        # LOGEMENTS-SOURCE-UNIQUE — on NE lit PAS `logements_au_sol`/`logements_sous_sol` ici (doctrine :
-        # le nombre de logements n'a qu'une source, l'Étude ; aucun nouveau lecteur). La fourchette agrégée
-        # garde les logements de la zone REPRÉSENTATIVE (f_rep) — exacte en mono-zone (cas chiffrés CV/BZ).
+        # OUTIL-ASSEMBLAGE-FIX-6 (LOT 2) — logements de CETTE portion (max au sol / sous-sol, comme les
+        # context builders du bilan), ADDITIONNÉS pour le test des seuils de mixité. Lecture locale au test
+        # de mixité (pas un nouveau lecteur « servi » : le nombre de logements AFFICHÉ reste celui de l'Étude).
+        logements_tot += max(float((frz.get("logements_au_sol") or (0, 0))[1]),
+                             float((frz.get("logements_sous_sol") or (0, 0))[1]))
         if surface_z > surf_dom:
             surf_dom, f_rep = surface_z, f_z
         detail.update({"sdp_m2": round(sdp_z), "niveaux": frz.get("niveaux_max"), "constructible": True})
@@ -400,15 +421,24 @@ def _capacite_union(session: Session, parcels: list) -> dict | None:
 
     # Fourchette AGRÉGÉE : somme PAR ZONE (chaque zone a subi SON plafond de densité et SON % d'emprise).
     # C'est elle qui nourrit le bilan (CA = surface vendable cumulée des zones, pas la zone dominante).
-    fr_agg = dict(f_rep.fourchette or {})   # garde les logements de f_rep (LOGEMENTS-SOURCE-UNIQUE)
+    fr_agg = dict(f_rep.fourchette or {})
+    # NOTE (OUTIL-ASSEMBLAGE-FIX-6, LOT 2) — on NE touche PAS aux logements de `fr_agg` : ils restent ceux
+    # de la zone représentative (f_rep), qui pilotent le STATIONNEMENT / la VRD (`logements_estimes` →
+    # emprise aménagée, bilan.py). Les toucher ici changeait le COÛT VRD de TOUS les assemblages multizones
+    # (effet de bord non voulu). La somme des logements ne sert QUE le test des seuils de mixité, portée
+    # par un canal DÉDIÉ `logements_mixite` (lu par `_clause_mixite`, jamais par la VRD) — voir ci-dessous.
     fr_agg.update({
         "surface_plancher_m2": round(sdp_tot),
         "shab_vendable_m2": round(shab_tot),
         "shab_vendable_silo_m2": round(silo_tot),
     })
     f_union = dataclasses.replace(f_rep, fourchette=fr_agg, constructible=True)
-    ctx_union = dataclasses.replace(ctx_dom, surface_m2=surface_constructible, idu="ASSEMBLAGE",
-                                    parcel_id=p_dom.id)
+    # OUTIL-ASSEMBLAGE-FIX-6 (LOT 2) — logements SOMMÉS portés au contexte éco sous `logements_mixite`
+    # (canal réservé à la clause) : `compute_bilan` le préfère à `logements_estimes` POUR LE SEUIL de
+    # mixité uniquement, sans rien changer au stationnement/VRD ni au CA.
+    ctx_union = dataclasses.replace(
+        ctx_dom, surface_m2=surface_constructible, idu="ASSEMBLAGE", parcel_id=p_dom.id,
+        prescriptions_eco={**dict(ctx_dom.prescriptions_eco or {}), "logements_mixite": round(logements_tot)})
     # bilan de l'union : UNE charge foncière (VRD sur l'emprise aménagée de l'ENSEMBLE, une fois),
     # prix de sortie du secteur de la parcelle dominante (même secteur pour des parcelles contiguës).
     b, _ps = compute_bilan_servi(session, p_dom.id, fz=(ctx_union, f_union))
@@ -421,6 +451,12 @@ def _capacite_union(session: Session, parcels: list) -> dict | None:
         "part_constructible": part_constructible,
         "emprise_m2": round(emprise_tot),
         "sdp_m2": round(sdp_tot),
+        # OUTIL-ASSEMBLAGE-FIX-6 (LOT 2) — logements du programme SOMMÉS (test des seuils de mixité) +
+        # logements de la seule zone représentative (ancien comportement) = pour la MESURE d'impact euro.
+        "logements_programme": round(logements_tot),
+        "logements_representatif": round(max(
+            float(((f_rep.fourchette or {}).get("logements_au_sol") or (0, 0))[1]),
+            float(((f_rep.fourchette or {}).get("logements_sous_sol") or (0, 0))[1]))),
         # LOT 2 — décomposition par zone (règles de chaque portion) + contraintes retranchées visibles.
         "zones_detail": zones_detail,
         "retranchements": retranchements,
@@ -452,6 +488,10 @@ def aggregate_assiette(session: Session, parcels: list) -> dict:
     # (même source que la fiche : `residuel` de `fiche_payload`) pour dériver la conservation à l'union.
     existante_par: dict[int, float | None] = {}
     residuelle_par: dict[int, float | None] = {}
+    # OUTIL-ASSEMBLAGE-FIX-6 (LOT 7) — capacité ABSENTE (fiche sans fourchette constructible) vs capacité
+    # calculée à zéro : une parcelle sans capacité n'affiche plus « reconstruction 0 m² » (un 0 muet qui se
+    # lit comme un calcul), mais « non calculée » (audit finding 7 : DH0120, CV1504).
+    capacite_absente_par: dict[int, bool] = {}
     conserve_estimation = False
     zones: list[tuple[str | None, str | None]] = []
     for p in parcels:
@@ -460,7 +500,9 @@ def aggregate_assiette(session: Session, parcels: list) -> dict:
         except Exception:  # noqa: BLE001 — une parcelle illisible ne casse pas l'étude
             fa = None
         fr = (fa or {}).get("fourchette") or {}
-        par_parcelle[p.id] = round(fr.get("surface_plancher_m2") or 0)
+        _sp = fr.get("surface_plancher_m2")
+        capacite_absente_par[p.id] = _sp is None
+        par_parcelle[p.id] = round(_sp or 0)
         res = (fa or {}).get("residuel") or {}
         if res.get("disponible") is not False and res.get("sdp_existante_m2") is not None:
             existante_par[p.id] = round(float(res.get("sdp_existante_m2") or 0))
@@ -478,7 +520,7 @@ def aggregate_assiette(session: Session, parcels: list) -> dict:
                 "charge_fonciere": None, "n_chiffrables": 0, "sdp_par_parcelle": par_parcelle,
                 "sdp_terrain_libere_m2": 0, "sdp_bati_conserve_m2": 0,
                 "sdp_existante_totale_m2": sdp_existante_totale,
-                "sdp_residuelle_par_parcelle": residuelle_par, "sdp_existante_par_parcelle": existante_par,
+                "sdp_residuelle_par_parcelle": residuelle_par, "sdp_existante_par_parcelle": existante_par, "capacite_absente_par_parcelle": capacite_absente_par,
                 "conserve_estimation": conserve_estimation,
                 "zones": zones, "assiette": "aucune", "emprise_union_m2": None}
     # SDP terrain libéré = capacité BRUTE de l'union (table rase du bâti) ; SDP bâti conservé = ce qui
@@ -487,17 +529,15 @@ def aggregate_assiette(session: Session, parcels: list) -> dict:
     sdp_conserve = max(0, sdp_libere - sdp_existante_totale)
     cf = u["charge_fonciere"]
     cf_out = ({**cf, "par_m2_terrain": round(cf["central"] / surface)} if cf and surface else cf)
-    # OUTILS-P1-1 LOT3d (pt 1) — « dont N m² en zone constructible · X % hors zone » : les DEUX chiffres
-    # décomposent le MÊME total affiché (surface cumulée) via la part constructible → ils s'additionnent à
-    # 100 %. Avant, la surface constructible (union DESSINÉE × part) et le % (géométrie INSETÉE) sortaient
-    # de deux bases ≠ de la surface cumulée (contenance) : 1 689 / 2 630 ≠ 1 − 31 %.
+    # OUTIL-ASSEMBLAGE-FIX-6 (LOT 6) — la surface EN ZONE CONSTRUCTIBLE affichée est la surface GÉOMÉTRIQUE
+    # de l'union ∩ U/AU (intersection directe du dessin, `_capacite_union`), PAS la contenance cadastrale
+    # mise à l'échelle de la part (audit finding 6 : l'écran annonçait 21 638 m² = 21 832 contenance ×
+    # part, alors que la géométrie de l'union en U/AU mesure 21 516 m²). C'est la MÊME grandeur que celle
+    # réellement passée au bilan (terrain) et citée dans la clause de mixité — une seule vérité.
     part_c = u.get("part_constructible")
-    if part_c is not None and surface:
-        surf_constr_aff = round(surface * part_c)
-        pct_hz_aff = max(0, min(100, round(100.0 * (1.0 - part_c))))
-    else:
-        surf_constr_aff = u.get("surface_constructible_m2")
-        pct_hz_aff = u.get("pct_hors_zone")
+    surf_constr_aff = u.get("surface_constructible_m2")
+    pct_hz_aff = (u.get("pct_hors_zone") if u.get("pct_hors_zone") is not None
+                  else (max(0, min(100, round(100.0 * (1.0 - part_c)))) if part_c is not None else None))
     return {
         "surface_cumulee_m2": surface,
         # NU-G-007 — surface d'assiette EN ZONE CONSTRUCTIBLE + part hors zone (alignés sur l'Étude du
@@ -510,7 +550,7 @@ def aggregate_assiette(session: Session, parcels: list) -> dict:
         "sdp_bati_conserve_m2": sdp_conserve,
         "sdp_existante_totale_m2": sdp_existante_totale,
         "sdp_residuelle_par_parcelle": residuelle_par,
-        "sdp_existante_par_parcelle": existante_par,
+        "sdp_existante_par_parcelle": existante_par, "capacite_absente_par_parcelle": capacite_absente_par,
         "conserve_estimation": conserve_estimation,
         "ca": u["ca"],
         "prix_sortie_eur_m2": u.get("prix_sortie_eur_m2"),   # RETOURS-25 (pt 1) — Bilan Assemblage
@@ -526,4 +566,7 @@ def aggregate_assiette(session: Session, parcels: list) -> dict:
         "mixite": u.get("mixite"),
         "assiette": "union",
         "emprise_union_m2": u["emprise_m2"],
+        # OUTIL-ASSEMBLAGE-FIX-6 (LOT 2) — logements du programme sommés / zone représentative (mesure).
+        "logements_programme": u.get("logements_programme"),
+        "logements_representatif": u.get("logements_representatif"),
     }
