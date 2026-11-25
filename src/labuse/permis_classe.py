@@ -110,6 +110,22 @@ def evenement_date_sql(a: str = "s.") -> str:
     return f"COALESCE({depot_affichable_sql(a)}, {a}date::date)"
 
 
+# ── OUTIL-PERMIS-FIX-13 (LOT 3) — LA date de DÉPÔT réelle, pour FILTRER/GROUPER « ce qui est déposé » ──
+# Contre-audit ASTRA-7 (point 3) : Scan patrimoine (veille_promoteurs) sélectionnait « opérations déposées
+# depuis » et groupait les opérations (fenêtre 24 mois « déposés sur une même période ») sur la date
+# d'AUTORISATION (`date`) — un PC déposé en 2025 mais autorisé en 2026 (97441625A0405) entrait à tort dans
+# « déposées depuis le 01/01/2026 ». La date de dépôt BRUTE (`date_depot`) est, elle, corrompue (= parfois
+# l'autorisation). On lit donc la date de dépôt RÉELLE : le dépôt AFFICHABLE (fonction unique) s'il est
+# fiable, SINON le 1er janvier de l'ANNÉE DE DÉPÔT officielle `AN_DEPOT` (borne basse, millésime fiable du
+# fichier SDES) — JAMAIS la date d'autorisation.
+def depot_date_sql(a: str = "s.") -> str:
+    """L'expression SQL de la date de DÉPÔT réelle d'un permis, pour le FILTRE « déposées depuis » et la
+    DÉFINITION des périodes (24 mois) : `COALESCE(dépôt affichable, 1er janvier de AN_DEPOT)`. `a` =
+    préfixe d'alias de `sitadel_permits`. NULL si ni dépôt affichable ni AN_DEPOT exploitable (4 chiffres)."""
+    return (f"COALESCE({depot_affichable_sql(a)}, CASE WHEN {a}raw->>'an_depot' ~ '^[0-9]{{4}}$' "
+            f"THEN make_date(({a}raw->>'an_depot')::int, 1, 1) END)")
+
+
 def depot_affichable(date_depot, date_autorisation, an_depot):
     """Version Python de `depot_affichable_sql` (même règle, pour les tests et les lecteurs Python) :
     rend la date de dépôt (objet `date`) si elle est affichable, sinon None. Accepte des dates ISO
