@@ -73,11 +73,14 @@ def _operations(db: Session, groupes: list[int], commune: str | None, depuis: st
     if commune:
         where.append("s.commune = :commune"); params["commune"] = commune
     if depuis:
-        where.append("s.date_depot >= :depuis"); params["depuis"] = depuis
+        where.append("s.date::date >= :depuis"); params["depuis"] = depuis
     w = " AND ".join(where)
+    # OUTIL-PERMIS-FIX-10 — les opérations (dates min→max, année, tri, période de contiguïté) se fondent
+    # sur la DATE D'AUTORISATION (`date`, fiable) et non la date de dépôt brute (corrompue) : un dépôt
+    # faux ne déplace plus une opération ni sa frise. `date_evt` = la date servie de chaque permis.
     # un rang par permis (le propriétaire moral majoritaire de ses parcelles), avec centroïde.
     rows = db.execute(text(
-        f"SELECT DISTINCT ON (s.id) s.id, s.permit_id, s.commune, s.date_depot, "
+        f"SELECT DISTINCT ON (s.id) s.id, s.permit_id, s.commune, s.date::date AS date_evt, "
         f"  (s.raw->>'nb_lgt')::int AS nb_lgt, s.raw->>'etat' AS etat, s.raw->>'daact' AS daact, "
         f"  ST_X(ST_Centroid(s.geom)) AS lon, ST_Y(ST_Centroid(s.geom)) AS lat, "
         f"  j.idu, pm.denomination, pm.siren, pm.groupe "
@@ -104,14 +107,14 @@ def _operations(db: Session, groupes: list[int], commune: str | None, depuis: st
                 dlat = (a["lat"] - b["lat"]) * 111_320
                 dlon = (a["lon"] - b["lon"]) * 111_320 * math.cos(math.radians(a["lat"]))
                 dist = math.hypot(dlat, dlon)
-                if dist <= OP_CONTIG_M and _mois(a["date_depot"], b["date_depot"]) <= OP_PERIODE_MOIS:
+                if dist <= OP_CONTIG_M and _mois(a["date_evt"], b["date_evt"]) <= OP_PERIODE_MOIS:
                     uf.union(i, jx)
         comps: dict[int, list[dict]] = {}
         for i, p in enumerate(permis):
             comps.setdefault(uf.find(i), []).append(p)
         for membres in comps.values():
-            dates = [m["date_depot"] for m in membres if m["date_depot"]]
-            recent = max(membres, key=lambda m: (m["date_depot"] is not None, m["date_depot"]))
+            dates = [m["date_evt"] for m in membres if m["date_evt"]]
+            recent = max(membres, key=lambda m: (m["date_evt"] is not None, m["date_evt"]))
             lons = [m["lon"] for m in membres if m["lon"] is not None]
             lats = [m["lat"] for m in membres if m["lat"] is not None]
             nb = sum(int(m["nb_lgt"] or 0) for m in membres)
@@ -192,7 +195,7 @@ def veille_promoteurs(commune: str | None = Query(None), categorie: str | None =
     n_total = len(ops)
     lim = min(max(limit, 1), PLAFOND)
     tronquee = n_total > lim
-    millesime = db.execute(text("SELECT max(date_depot) FROM sitadel_permits")).scalar()
+    millesime = db.execute(text("SELECT max(date::date) FROM sitadel_permits")).scalar()  # OUTIL-PERMIS-FIX-10 : date d'autorisation
     return {
         "n_total": n_total, "n_servi": min(n_total, lim), "tronquee": tronquee, "plafond": PLAFOND,
         "n_logements_total": sum(o["nb_logements"] for o in ops),
@@ -248,7 +251,7 @@ def promoteur_frise(siren: str, db: Session = Depends(get_db)) -> dict:
     petit = db.execute(text(
         "SELECT count(*) AS n, sum(NULLIF(raw->>'nb_lgt','')::int) AS lgt "
         "FROM sitadel_permits WHERE raw->>'petitioner_siren' = :s "
-        "  AND COALESCE(date_depot, date) >= DATE '2013-01-01'"), {"s": siren}).mappings().first()   # CHASSE-FIX-1 (C40) : le « (2013+) » annoncé est appliqué
+        "  AND date::date >= DATE '2013-01-01'"), {"s": siren}).mappings().first()   # CHASSE-FIX-1 (C40) : « (2013+) » appliqué ; OUTIL-PERMIS-FIX-10 : date d'autorisation
     filles = db.execute(text(
         "SELECT d.siren, count(s.id) AS n, sum(NULLIF(s.raw->>'nb_lgt','')::int) AS lgt, "
         "       max(s.raw->>'petitioner_name') AS nom "

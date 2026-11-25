@@ -45,13 +45,14 @@ def historique_permis(db: Session, idu: str) -> dict | None:
     # OUTIL-PERMIS-FIX-8 (LOT 1) — l'historique lisait la date de dépôt BRUTE (DR_DEPOT) : pour
     # 97441626E0304, « déposé 01/06/2020 » alors que l'AN_DEPOT publié est 2026 (contre-audit ASTRA-4).
     # Le dépôt passe désormais par LA fonction unique `depot_affichable_sql` (NULL si écarté) — rien
-    # n'est écrit à sa place. L'ORDER BY garde la date brute (tri, pas affichage).
+    # n'est écrit à sa place. OUTIL-PERMIS-FIX-10 — le TRI se fait sur la DATE D'AUTORISATION (`date`,
+    # fiable), plus sur la date de dépôt brute : plus aucune lecture de la colonne brute pour trier.
     for r in db.execute(text(f"""
         SELECT permit_id, type, date::date::text AS date_autorisation,
                ({permis_classe.depot_affichable_sql("")})::text AS date_depot, raw
         FROM sitadel_permits
         WHERE idu_codes ? :idu
-        ORDER BY COALESCE(date_depot, date) DESC
+        ORDER BY date DESC NULLS LAST, permit_id
         LIMIT 20"""), {"idu": idu}).mappings().all():
         raw = r["raw"] if isinstance(r["raw"], dict) else {}
         permis.append({
@@ -105,7 +106,7 @@ def voisinage_proche(db: Session, idu: str) -> dict | None:
           (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY valeur)
              FROM muts WHERE valeur > 0) AS prix_median,
           (SELECT count(*) FROM sitadel_permits p, a, since
-            WHERE p.geom_2975 IS NOT NULL AND COALESCE(p.date_depot, p.date) >= since.d
+            WHERE p.geom_2975 IS NOT NULL AND p.date >= since.d
               AND NOT (p.idu_codes ? :idu) AND ST_DWithin(a.g, p.geom_2975, {RAYON_M})) AS n_permis
     """), {"idu": idu}).mappings().first()
     if not row or ((row["n_dvf"] or 0) == 0 and (row["n_permis"] or 0) == 0):
