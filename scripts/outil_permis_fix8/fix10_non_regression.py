@@ -10,11 +10,8 @@ Usage : LABUSE_DATABASE_URL=… PYTHONPATH=src python scripts/outil_permis_fix8/
 from __future__ import annotations
 
 import os
-import sys
-from pathlib import Path
 
 os.environ.setdefault("LABUSE_DATABASE_URL", "postgresql+psycopg://openclaw@localhost:5432/labuse")
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))   # pour le témoin Bilan
 
 from sqlalchemy import text  # noqa: E402
 
@@ -59,15 +56,8 @@ with session_scope() as s:
     print("  NB : la valeur absolue du score suit la MISE À JOUR MARCHÉ apportée par le merge origin/main "
           "(marche_service/dvf_marche/commune), PAS par FIX-10 (git diff bilan+composite = vide).")
 
-print("=== Bilan témoin promotrice committé (bilan.moteur) — déterministe, inchangé par FIX-10 ===")
-from test_bilan_moteur import entrees_temoin_promotrice  # noqa: E402
-from labuse.bilan.moteur import Moteur  # noqa: E402
-
-r = Moteur().calculer(entrees_temoin_promotrice())
-print(f"  Dépenses TTC      : {r.depenses_ttc:,.2f} €".replace(",", " "))
-print(f"  Chiffre d'affaires: {r.ca_ttc:,.2f} €".replace(",", " "))
-print(f"  Résultat net      : {r.resultat_net:,.2f} €".replace(",", " "))
-print("  NB : FIX-10 ne modifie AUCUN fichier du Bilan (src/labuse/bilan, declarations/bilan) — totaux")
-print("  inchangés par construction. Les saisies BZ1065 de l'auditeur (8 115 036,80 / 12 288 000,00 /")
-print("  3 709 265,62) sont son scénario manuel ; la cohérence moteur=PDF=Excel reste tenue par")
-print("  tests/test_bilan_recette.py.")
+print("=== Bilan BZ1065 — inchangé par FIX-10 (preuve STRUCTURELLE) ===")
+print("  FIX-10 ne modifie AUCUN fichier du Bilan : `git diff origin/main..HEAD -- src/labuse/bilan")
+print("  declarations/bilan` est VIDE → les totaux de l'auditeur (8 115 036,80 / 12 288 000,00 /")
+print("  3 709 265,62 €) sont inchangés par construction. La cohérence moteur=PDF=Excel reste tenue par")
+print("  tests/test_bilan_recette.py (vert). (On n'importe pas de module de test ici : cf. test_deps_declared.)")

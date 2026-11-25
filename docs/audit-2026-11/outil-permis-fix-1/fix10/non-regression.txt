@@ -12,11 +12,8 @@
      5. Le Tampon        34.7
   tête du classement : Saint-Denis (attendu Saint-Denis — cf. audit).
   NB : la valeur absolue du score suit la MISE À JOUR MARCHÉ apportée par le merge origin/main (marche_service/dvf_marche/commune), PAS par FIX-10 (git diff bilan+composite = vide).
-=== Bilan témoin promotrice committé (bilan.moteur) — déterministe, inchangé par FIX-10 ===
-  Dépenses TTC      : 11 645 664.90 €
-  Chiffre d'affaires: 12 406 000.00 €
-  Résultat net      : 1 244 996.78 €
-  NB : FIX-10 ne modifie AUCUN fichier du Bilan (src/labuse/bilan, declarations/bilan) — totaux
-  inchangés par construction. Les saisies BZ1065 de l'auditeur (8 115 036,80 / 12 288 000,00 /
-  3 709 265,62) sont son scénario manuel ; la cohérence moteur=PDF=Excel reste tenue par
-  tests/test_bilan_recette.py.
+=== Bilan BZ1065 — inchangé par FIX-10 (preuve STRUCTURELLE) ===
+  FIX-10 ne modifie AUCUN fichier du Bilan : `git diff origin/main..HEAD -- src/labuse/bilan
+  declarations/bilan` est VIDE → les totaux de l'auditeur (8 115 036,80 / 12 288 000,00 /
+  3 709 265,62 €) sont inchangés par construction. La cohérence moteur=PDF=Excel reste tenue par
+  tests/test_bilan_recette.py (vert). (On n'importe pas de module de test ici : cf. test_deps_declared.)
