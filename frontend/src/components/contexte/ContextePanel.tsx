@@ -700,7 +700,7 @@ export function ContextePanel() {
                     connue de LABUSE », avec la date de notre dernière vérification (date_constat).
                     FIX-10 LOT 2 — « : » (pas « le ») car la date peut être au MOIS (« mai 2025 ») : « le mai » serait fautif. */}
                 {d.plu_statut.etat_au && (
-                  <p className="mt-1 text-[11px] text-txt-dim">Dernière pièce connue de LABUSE : {fmtDateNum(d.plu_statut.etat_au)}{d.plu_statut.date_constat ? ` — vérifié le ${fmtDateNum(d.plu_statut.date_constat)}` : ''}.</p>
+                  <p className="mt-1 text-[11px] text-txt-dim">{d.plu_statut.etat_label || 'Dernière pièce connue de LABUSE'} : {fmtDateNum(d.plu_statut.etat_au)}{d.plu_statut.date_constat ? ` — vérifié le ${fmtDateNum(d.plu_statut.date_constat)}` : ''}.</p>
                 )}
                 {/* OUTIL-COMMUNES-FIX-10 LOT 3 — CHRONOLOGIE des pièces : chaque acte de procédure et chaque
                     mention d'avancement, avec sa date (précision honnête) et son lien ; les mentions sont

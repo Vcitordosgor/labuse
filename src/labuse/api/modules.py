@@ -1978,8 +1978,13 @@ def faisabilite_sens1(idu: str, db: Session = Depends(get_db)) -> dict:
     # résolues par charger() dans le profil), plus jamais sector_price en direct.
     from .. import marche_service
     prix = marche_service.marche_dvf(db, idu, profil=marche_service.DVF_BANQUIER_ADAPTATIF)
+    # OUTIL-COMMUNES-FIX-12 LOT 1 (ASTRA-9 §1, Cilaos AC0139) — on TRANSMET le périmètre RÉELLEMENT
+    # utilisé : `commune_fallback` dit que l'effectif/la médiane viennent de la COMMUNE entière (le
+    # rayon adaptatif n'a pas réuni le seuil). Sans ce drapeau, l'en-tête (lib/marche.ts:25) retombait
+    # sur `radius_m` et affichait « rayon 1 500 m » pour 82 ventes qui n'y sont pas. Avec, il affiche
+    # « commune entière ». Même source que le bilan (sector_price) : aucun chiffre recalculé ici.
     out["marche"] = {k: prix.get(k) for k in ("type_prix", "median", "q1", "q3", "n", "fiabilite",
-                                              "tendance", "volatilite", "radius_m") if k in prix}
+                                              "tendance", "volatilite", "radius_m", "commune_fallback") if k in prix}
     # P14 (dernière passe) : fraîcheur DVF — période RÉELLE couverte (SQL), pour que l'utilisateur
     # sache de QUAND datent les prix (« fiabilité fragile » reste, c'est le n de ventes).
     out["marche"]["dvf_couverture"] = _dvf_couverture(db)
@@ -2973,6 +2978,7 @@ def verif_procedure(idu: str, db: Session = Depends(get_db)) -> dict:
             "consequences": {
                 "sursis": (radar or {}).get("sursis"),          # None tant que débat PADD non constaté
                 "veille_au": (radar or {}).get("veille_au"),     # sur les déclassées zone-fermée/AU
+                "debat_padd_tenu": syn.get("debat_padd_tenu"),   # FIX-12 LOT 2 — fait daté (≠ sursis)
             },
         })
     else:

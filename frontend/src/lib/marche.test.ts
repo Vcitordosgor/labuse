@@ -41,6 +41,22 @@ describe('enteteMarche — les 4 éléments d\'une seule série', () => {
     expect(e.contexte).toContain('rayon 1 500 m')   // fmtInt : séparateur de milliers fr-FR
   })
 
+  it('élargissement commune (cas Cilaos AC0139) : commune_fallback → « commune entière », JAMAIS le rayon', () => {
+    // FIX-12 LOT 1 — l'en-tête est PRÊT à afficher le périmètre réel ; le défaut ASTRA-9 §1 était que la
+    // ROUTE (modules.py:1981) omettait commune_fallback → mb.commune_fallback undefined → rayon affiché.
+    // 82 ventes de maison à 1 300 €/m² agrégées sur la COMMUNE (pas dans les 1 500 m).
+    const e = enteteMarche(
+      { mediane_prix_m2: null, n_ventes: 2, perimetre: 'section cadastrale' },
+      { median: 1300, n: 82, radius_m: 1500, commune_fallback: true, type_prix: 'maison' },
+    )
+    expect(e.serie).toBe('ancien')
+    expect(e.contexte).toContain('maison')
+    expect(e.contexte).toContain('82 ventes')
+    expect(e.contexte).toContain('commune entière')
+    expect(e.contexte).not.toContain('1 500')       // jamais le rayon quand l'effectif vient de la commune
+    expect(e.contexte).not.toContain('rayon')
+  })
+
   it('aucune donnée → tiret, pas d\'invention', () => {
     const e = enteteMarche(null, null)
     expect(e.serie).toBe('aucune')

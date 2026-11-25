@@ -443,6 +443,7 @@ export interface ContexteCommune {
   plu_statut: {
     statut: string; libelle: string | null; procedure?: string | null; date_reglement: string | null
     etat_au?: string | null   // FIX-4 LOT 2 — « état au … » : date de la pièce la plus récente
+    etat_label?: string | null   // FIX-12 LOT 4 — « Dernière pièce connue » / « Dernier acte connu de la révision générale »
     // FIX-7 LOT 2 — objet de la dernière pièce (révision générale / modif / allégée) + date de notre vérif
     piece_objet?: string | null; date_constat?: string | null
     confiance?: string | null; recherche_verbatim: boolean; source: string | null
@@ -832,7 +833,7 @@ export interface VerifProcedure {
   procedure_en_cours: boolean | null; message?: string
   type?: string; stade?: string; date_acte?: string; source?: string; source_url?: string | null
   date_constat?: string; confiance?: string; synthese?: string
-  consequences?: { sursis: { texte: string; base_legale: string } | null; veille_au: string | null }
+  consequences?: { sursis: { texte: string; base_legale: string } | null; veille_au: string | null; debat_padd_tenu?: string | null }
 }
 export const verifProcedure = (idu: string) => j<VerifProcedure>(`/modules/verif-procedure/${idu}`)
 
