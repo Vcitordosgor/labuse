@@ -7,7 +7,12 @@
 #   1. ARRÊTE l'API et le front, puis ATTEND que les ports soient réellement libres (SIGTERM → SIGKILL) ;
 #   2. PURGE les caches de RÉPONSES de la base `labuse` (autorisé par Vic — CES caches et eux seuls,
 #      listés ci-dessous) pour qu'aucune réponse calculée par l'ancien code ne survive ;
-#   3. DÉMARRE l'API depuis le dépôt (REPO), puis VÉRIFIE, en échouant BRUYAMMENT sinon :
+#   3. DÉMARRE l'API depuis le dépôt (REPO) et ATTEND /readyz == 200 jusqu'à 3 MIN, RÉSILIENT au
+#      « lock timeout » du heal de schéma au boot (bilan_params / v_parcel_dvf_last / pige_faits lus par
+#      une autre session) : le heal n'étant joué qu'au DÉMARRAGE, on RE-DÉMARRE l'API (seulement quand le
+#      verrou sensible est tombé) pour le re-jouer, en affichant à chaque essai la table verrouillée et
+#      les requêtes qui tiennent le verrou. On NE touche PAS au lock_timeout de l'app (prod). Puis VÉRIFIE,
+#      en échouant BRUYAMMENT sinon (jamais « RELANCE OK » avant) :
 #        · /readyz == 200 (schéma sain, run servi présent) ;
 #        · la révision du code RÉELLEMENT CHARGÉE par l'API (/readyz.code_rev, figée à l'import)
 #          == le commit courant du dépôt (git HEAD) — plus de process survivant à une MAJ ;
@@ -85,28 +90,104 @@ with engine().begin() as c:
 PYEOF
 ) || mourir "purge des caches impossible (base injoignable ?) — corriger avant de servir"
 
-# ── 3. DÉMARRAGE de l'API depuis le dépôt ────────────────────────────────────────────────────────────
+# ── 3. DÉMARRAGE de l'API — RÉSILIENT au « lock timeout » du heal de schéma ───────────────────────────
+# IMPORTANT : le heal de schéma ne tourne QU'AU DÉMARRAGE du processus (lifespan `_executer_heal_schema`),
+# il n'est JAMAIS re-joué par /readyz (qui ne fait que REFLÉTER `app.state.schema_heal`). Donc un heal
+# avorté sur « lock timeout » (une autre session lit bilan_params / v_parcel_dvf_last / pige_faits…) laisse
+# /readyz en 503 TANT QUE le processus n'est pas REDÉMARRÉ. D'où la boucle : on attend/retente jusqu'à
+# 3 min, on REDÉMARRE l'API (re-joue le heal) UNIQUEMENT quand le verrou sensible est tombé, on affiche
+# à chaque essai quelle table est verrouillée et par quelles requêtes, et on n'échoue qu'ensuite.
+# On ne touche PAS au `lock_timeout` de l'app (prod) : on ne fait qu'attendre + redémarrer le process.
 HEAD="$(git -C "$REPO" rev-parse HEAD)"
-info "démarrage de l'API depuis $REPO (git HEAD ${HEAD:0:12}) — journal : $API_LOG"
-# </dev/null : les serveurs détachés ne partagent AUCUN fd avec ce script (sinon « relancer | tail »
-# resterait ouvert tant que le serveur vit). disown : hors du suivi de job du shell.
-( cd "$REPO" && PYTHONPATH=src nohup "$VENV_BIN/labuse" api --host "$API_HOST" --port "$API_PORT" </dev/null >"$API_LOG" 2>&1 & )
+WATCH_TABLES="bilan_params v_parcel_dvf_last pige_faits event_log"   # tables sensibles au heal (ALTER/UPDATE/refresh)
 
-# Attendre que /readyz RÉPONDE (quel que soit le code), max 90 s.
-READY_JSON=""; CODE=""
-for _ in $(seq 1 180); do
-  CODE="$(curl -s -o "$LOG_DIR/readyz.json" -w '%{http_code}' "http://$API_HOST:$API_PORT/readyz" 2>/dev/null || true)"
-  [ -n "$CODE" ] && [ "$CODE" != "000" ] && { READY_JSON="$(cat "$LOG_DIR/readyz.json")"; break; }
-  sleep 0.5
+demarrer_api() {
+  info "démarrage de l'API depuis $REPO (git HEAD ${HEAD:0:12}) — journal : $API_LOG"
+  # </dev/null : serveur détaché, aucun fd partagé (sinon « relancer | tail » resterait ouvert).
+  ( cd "$REPO" && PYTHONPATH=src nohup "$VENV_BIN/labuse" api --host "$API_HOST" --port "$API_PORT" </dev/null >"$API_LOG" 2>&1 & )
+}
+
+# Attend que /readyz RÉPONDE (quel que soit le code), ~45 s ; pose CODE + READY_JSON. 1 si pas de réponse.
+poll_readyz() {
+  CODE=""; READY_JSON=""
+  for _ in $(seq 1 90); do
+    CODE="$(curl -s -o "$LOG_DIR/readyz.json" -w '%{http_code}' "http://$API_HOST:$API_PORT/readyz" 2>/dev/null || true)"
+    [ -n "$CODE" ] && [ "$CODE" != "000" ] && { READY_JSON="$(cat "$LOG_DIR/readyz.json")"; return 0; }
+    sleep 0.5
+  done
+  return 1
+}
+
+# Affiche les verrous tenus par d'AUTRES sessions sur des tables utilisateur (requête + ancienneté) ;
+# 1re ligne « WATCH=N » = nb de sessions tenant un verrou sur une table SENSIBLE (watchlist + tables
+# nommées dans l'erreur du heal). Lecture seule, statement_timeout court (ne se bloque pas lui-même).
+_blockers() {
+  ( cd "$REPO" && WATCH="$WATCH_TABLES $1" PYTHONPATH=src "$PY" - <<'PYEOF'
+import os
+from sqlalchemy import text
+from labuse.db import engine
+watch = {w.strip(' ,.";').lower() for w in os.environ.get("WATCH", "").split() if len(w.strip(' ,.";')) >= 4}
+try:
+    with engine().connect() as c:
+        c.exec_driver_sql("SET statement_timeout='5s'")
+        rows = c.execute(text("""
+            SELECT cl.relname AS tbl, l.mode AS mode, a.pid AS pid,
+                   coalesce(round(extract(epoch from (now()-a.query_start)))::int, -1) AS dur_s,
+                   coalesce(a.state, '?') AS state,
+                   left(regexp_replace(coalesce(a.query, ''), '\\s+', ' ', 'g'), 110) AS q
+            FROM pg_locks l JOIN pg_class cl ON cl.oid = l.relation
+            JOIN pg_stat_activity a ON a.pid = l.pid
+            WHERE l.relation IS NOT NULL AND cl.relkind IN ('r', 'm', 'v', 'p')
+              AND a.pid <> pg_backend_pid() AND a.datname = current_database()
+              AND cl.relnamespace::regnamespace::text NOT IN ('pg_catalog', 'information_schema')
+            ORDER BY dur_s DESC
+        """)).mappings().all()
+    seen = set(); uniq = []
+    for r in rows:
+        k = (r["tbl"], r["pid"])
+        if k not in seen:
+            seen.add(k); uniq.append(r)
+    sens = [r for r in uniq if r["tbl"].lower() in watch]
+    print(f"WATCH={len({r['pid'] for r in sens})}")
+    for r in (sens or uniq)[:12]:
+        flag = " ⚠SENSIBLE" if r["tbl"].lower() in watch else ""
+        print(f"  · {r['tbl']}{flag} [{r['mode']}] pid {r['pid']} depuis {r['dur_s']}s ({r['state']}) : {r['q']}")
+    if not uniq:
+        print("  (aucun verrou tenu par une autre session sur une table utilisateur)")
+except Exception as ex:  # noqa: BLE001
+    print("WATCH=-1"); print(f"  (lecture des verrous impossible : {type(ex).__name__}: {ex})")
+PYEOF
+  )
+}
+
+demarrer_api
+DEADLINE=$(( $(date +%s) + 180 )); ESSAI=0
+while :; do
+  poll_readyz || true
+  [ "${CODE:-}" = "200" ] && break
+  ESSAI=$((ESSAI + 1))
+  # erreur(s) de heal annoncée(s) par /readyz + tables qu'elles nomment (ex. « bilan_params »)
+  _ERR="$(printf '%s' "${READY_JSON:-}" | "$PY" -c 'import sys,json
+try:
+ d=json.load(sys.stdin); print(" | ".join((f.get("error") or "") for f in ((d.get("heal") or {}).get("failures") or [])))
+except Exception: pass' 2>/dev/null)"
+  _ERRTBL="$(printf '%s' "$_ERR" | grep -oE '[a-z_][a-z0-9_]{3,}' | sort -u | tr '\n' ' ')"
+  echo; info "essai $ESSAI — /readyz=${CODE:-000} · heal : ${_ERR:-(aucun échec de heal annoncé)}"
+  BLK="$(_blockers "$_ERRTBL")"; WN="$(printf '%s' "$BLK" | sed -n 's/^WATCH=//p' | head -1)"
+  printf '%s\n' "$BLK" | grep -v '^WATCH='
+  if [ "$(date +%s)" -ge "$DEADLINE" ]; then
+    mourir "heal de schéma TOUJOURS en échec après 3 min (lock timeout). Requêtes tenant le verrou ci-dessus."
+  fi
+  if [ "${WN:-0}" = "0" ]; then
+    info "aucun verrou sensible tenu → redémarrage de l'API pour RE-JOUER le heal"
+    arreter_port "$API_PORT" "API"
+    demarrer_api
+  else
+    info "verrou sensible encore tenu (${WN} session) → attente (redémarrage SEULEMENT quand il tombe)"
+  fi
+  sleep 6
 done
-[ -n "$READY_JSON" ] || mourir "l'API ne répond pas sur /readyz après 90 s — voir $API_LOG"
-
-# ── 3a. /readyz == 200 ────────────────────────────────────────────────────────────────────────────────
-if [ "$CODE" != "200" ]; then
-  echo "$READY_JSON" | "$PY" -m json.tool 2>/dev/null | head -40 || echo "$READY_JSON"
-  mourir "/readyz = $CODE (≠ 200) — l'API est démarrée mais PAS saine (voir le JSON ci-dessus)"
-fi
-vert "/readyz = 200"
+vert "/readyz = 200 (après $ESSAI essai(s) de heal)"
 
 # ── 3b. révision CHARGÉE == git HEAD du dépôt ─────────────────────────────────────────────────────────
 SERVED_REV="$(echo "$READY_JSON" | "$PY" -c 'import sys,json; print((json.load(sys.stdin).get("code_rev") or "").split(":")[-1])')"
