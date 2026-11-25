@@ -65,9 +65,18 @@ def _chiffres(p: dict) -> dict:
     }
 
 
-def test_r2_deux_analyses_memes_saisies_meme_resultat(session_reelle):
-    """R2 — deux analyses de suite, mêmes saisies → résultat IDENTIQUE (le temps n'arbitre plus)."""
+def test_r2_deux_analyses_memes_saisies_meme_resultat(session_reelle, monkeypatch):
+    """R2 — deux analyses de suite, mêmes saisies → résultat IDENTIQUE (le temps n'arbitre plus).
+
+    OUTIL-PERMIS-FIX-11 — ce test exige une recherche COMPLÈTE (`etat == complete`,
+    `candidats_examines == candidats_prevus`). Le garde-fou TEMPS de la grille (filet prod ~100 s,
+    `etude_grille_garde_fou_s`) peut couper AVANT la fin sous CHARGE (suite complète + sessions //) →
+    recherche « partielle » → faux rouge alors que le code est bon. On relève le filet pour CE test : il
+    valide le déterminisme et la complétude du résultat, PAS la tenue d'un budget temps sous charge.
+    N'affaiblit aucune assertion (la recherche reste identique, seul le filet anti-timeout est desserré)."""
+    from labuse.config import get_settings
     from labuse.implantation.service import etudier_payload
+    monkeypatch.setattr(get_settings(), "etude_grille_garde_fou_s", 1800.0, raising=False)
     p1 = etudier_payload(session_reelle, _cfg_andre())
     p2 = etudier_payload(session_reelle, _cfg_andre())
     assert json.dumps(p1, sort_keys=True, default=str) == json.dumps(p2, sort_keys=True, default=str)

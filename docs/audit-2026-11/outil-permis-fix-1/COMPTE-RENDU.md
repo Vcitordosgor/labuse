@@ -915,3 +915,73 @@ Back : `ingestion/permits.py` (bloc Dépôts via helper, zéro littéral), `api/
 Tests : `tests/test_outil_permis_fix10.py` (LOT 0 : 3 + LOT 2 : 2), `tests/test_alertes.py` (2 témoins
 réalignés sur l'événement). Scripts : `scripts/outil_permis_fix8/{fix10_drop_trigger_labuse,
 fix10_non_regression}.py` + sorties `docs/.../fix10/`. **Seule écriture base : le DROP du trigger autorisé.**
+
+---
+---
+
+# OUTIL-PERMIS-FIX-11 — traiter la CAUSE : la pollution de `labuse_test`
+
+**Contexte.** Deux pushs FIX-10 refusés par le hook, non sur le code mais sur des flakies d'ÉTAT PARTAGÉ
+de `labuse_test`. Plutôt que relancer à l'aveugle, on traite la cause.
+
+## 1 — Diagnostic (ce qui s'accumulait d'un run à l'autre, et pourquoi le plafond)
+
+Des tests COMMITTENT dans des tables d'**accumulation** (via `session_scope`/app/TestClient) sans
+nettoyer. État de `labuse_test` avant correctif :
+
+| Table | Lignes | Depuis | Cause |
+|---|--:|---|---|
+| `comptes` | **43 511** | 2026-09-06 (+89/jour) | tout test créant un compte committé (ex. `test_brand_colors`, `test_recette_generale1_mails_circuit` +4) |
+| `event_log` | 658 (dont `systeme` **666** cumulés, **≥ 50 aujourd'hui**) | 2026-09-06 | producteurs `systeme` committés : `ops_alertes.signaler`, `sentinelle`, `mail` (ex. `test_sentinelle` +3) |
+| `ops_incidents` | 115 (93 ouverts) | 2026-10-14 | incidents ops jamais refermés |
+| `watch_zones` / `watched_parcels` / `veilles` / `saved_searches` / `notif_prefs` | 93 / 88 / 419 / 383 / 1 542 | 2026-09-28 | veilles/zones/recherches committées (cascade de `comptes`) |
+
+**Pourquoi « NOTIF PLAFOND ≥ 50/jour ».** `creer_notification` (events.py) refuse d'insérer un N-ᵉ
+event `(kind, compte, jour)` au-delà de `NOTIF_CAP_JOUR = 50` : il agrège en « +N autres ». Comme les
+runs répétés d'aujourd'hui avaient committé **51 lignes `kind='systeme'` (compte NULL)**, tout nouveau
+`systeme` était agrégé au lieu d'être créé → `test_notifications_m85`, `test_cockpit_corrections_c`,
+`test_silence_1` (qui créent + relisent un `systeme`) tombaient **dans la suite complète** (verts seuls).
+
+## 2 — Nettoyage (AUTORISÉ, `labuse_test` UNIQUEMENT — jamais `labuse`)
+
+Script `scripts/outil_permis_fix8/fix11_nettoyer_labuse_test.py`, **garde-fou dur** : refuse si
+`current_database() != 'labuse_test'`. Sortie (`fix10/fix11-cleanup.txt`), table par table :
+```
+comptes        43 511 → 0   (+ filles ON DELETE CASCADE : event_log/watch_zones/watched_parcels/
+                             veilles/saved_searches/notif_prefs à compte non nul)
+event_log         658 → 0   (dont 296 à compte NULL — `systeme`/zone — supprimées explicitement)
+ops_incidents     115 → 0
+watch_zones/watched_parcels/veilles/saved_searches/notif_prefs → 0
+```
+
+## 3 — Cause : les tests ne nettoient plus derrière eux
+
+Fixture de **session** `_nettoyer_accumulateurs_fix11` (`tests/conftest.py`, autouse) : photographie le
+`max(id)` des tables d'accumulation au DÉBUT de la session, supprime à la FIN les lignes committées
+PENDANT (id > photo) — `comptes` d'abord (CASCADE), puis les lignes à compte NULL. **Portée session**
+(pas par test) → aucune suppression pendant un test → zéro risque pour une fixture module/session qui
+committe et réutilise ; **aucune assertion touchée** (nettoyage POST-session). La suite laisse donc
+`labuse_test` dans l'état EXACT où elle l'a trouvé, et une exécution n'ajoute jamais 50 `systeme`/jour
+→ le plafond ne s'arme plus.
+
+**Les trois tests qui échouaient :**
+- `test_silence_1::test_resume_matin_info_quand_rien_ne_casse` — **CAUSE = pollution** (plafond
+  `systeme` → le résumé matin bascule). Vert dès que `event_log` revient à 0.
+- `test_cockpit_corrections_c::test_alerte_sauvegarde_ratee_part_sans_recap` — **CAUSE = pollution**
+  (même plafond `systeme`). Vert après nettoyage.
+- `test_etude_fiable_1::test_r2` — **PAS la pollution.** Réparé dans `main` pour le déterminisme
+  (`p1 == p2`), mais il exige aussi une recherche **COMPLÈTE** ; sous CHARGE (suite + sessions //), le
+  **garde-fou TEMPS** de la grille (`etude_grille_garde_fou_s` ≈ 100 s, `implantation/moteur.py`) coupe
+  avant la fin → `recherche = partielle`, `candidats_examines < prévus` → rouge. Correctif ciblé : on
+  **relève ce filet** pour ce test (`monkeypatch` 1800 s) — il valide le déterminisme et la complétude,
+  pas la tenue d'un budget temps sous charge ; aucune assertion affaiblie.
+
+## 4 — Preuve
+
+(suite non-db complète 2× de suite + empreinte `labuse_test` avant/après — collée en fin de session)
+
+## Fichiers touchés (mandat 11)
+
+`tests/conftest.py` (fixture de session anti-pollution), `tests/test_etude_fiable_1.py` (filet temps
+relevé pour `test_r2`). Script : `scripts/outil_permis_fix8/fix11_nettoyer_labuse_test.py` + sortie.
+**Écriture base : `labuse_test` uniquement (nettoyage autorisé) ; `labuse` jamais touchée par ce mandat.**
