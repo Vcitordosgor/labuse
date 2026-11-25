@@ -134,3 +134,67 @@ def test_lot0_alerte_de_zone_titre_annonce_l_evenement_date(db_session):
     alertes.compute_alertes(s, commune, None)
     label = s.execute(text("SELECT label FROM alertes WHERE source_ref = '97441626E0304'")).scalar()
     assert "autorisé" in label.lower() and "déposé" not in label.lower()
+
+
+def _watch_zone(s, name, commune, lon, lat):
+    from labuse import alertes
+    zone = {"type": "Polygon", "coordinates": [[
+        [lon - 0.002, lat - 0.002], [lon + 0.002, lat - 0.002], [lon + 0.002, lat + 0.002],
+        [lon - 0.002, lat + 0.002], [lon - 0.002, lat - 0.002]]]}
+    alertes.create_watch_zone(s, name, commune, zone, None)
+    alertes.compute_alertes(s, commune, None)
+
+
+@pytest.mark.db
+def test_fix10_lot2_titre_et_tri_alignes_sur_le_texte(db_session):
+    """LOT 2 — le TITRE, le détail et `fait_date` (le tri) annoncent le MÊME événement. Dépôt AFFICHABLE
+    → « Permis déposé » + fait_date = date de dépôt ; dépôt écarté → « Permis autorisé » + fait_date =
+    date d'autorisation."""
+    from labuse import alertes
+    s = db_session
+    commune = "Zonetri10"
+    lon, lat = 55.21, -21.21
+    _watch_zone(s, "Tri FIX-10", commune, lon, lat)
+    # (a) dépôt AFFICHABLE : DR 10/05/2024 (AN_DEPOT 2024) < autorisation 01/09/2024
+    s.execute(text("DELETE FROM alertes WHERE source_ref IN ('AFF-DEP','ECARTE')"))
+    for pid in ("AFF-DEP", "ECARTE"):
+        s.execute(text("DELETE FROM sitadel_permits WHERE permit_id = :p"), {"p": pid})
+    s.execute(text(
+        "INSERT INTO sitadel_permits (permit_id,type,date,date_depot,commune,geom,raw,idu_codes) "
+        "VALUES ('AFF-DEP','PC','2024-09-01','2024-05-10',:c,ST_SetSRID(ST_MakePoint(:lo,:la),4326),"
+        "CAST('{\"an_depot\":\"2024\"}' AS jsonb),'[]'::jsonb)"), {"c": commune, "lo": lon, "la": lat})
+    # (b) dépôt ÉCARTÉ : DR 09/03/2026 mais AN_DEPOT 2025 → autorisation 24/10/2025
+    s.execute(text(
+        "INSERT INTO sitadel_permits (permit_id,type,date,date_depot,commune,geom,raw,idu_codes) "
+        "VALUES ('ECARTE','PC','2025-10-24','2026-03-09',:c,ST_SetSRID(ST_MakePoint(:lo,:la),4326),"
+        "CAST('{\"an_depot\":\"2025\"}' AS jsonb),'[]'::jsonb)"), {"c": commune, "lo": lon, "la": lat})
+    alertes.compute_alertes(s, commune, None)
+    aff = s.execute(text("SELECT label, payload->>'fait_date' AS fd, payload->>'detail' AS det "
+                         "FROM alertes WHERE source_ref='AFF-DEP'")).mappings().first()
+    assert "déposé" in aff["label"].lower() and aff["fd"] == "2024-05-10" and "déposé le 2024-05-10" in aff["det"]
+    eca = s.execute(text("SELECT label, payload->>'fait_date' AS fd, payload->>'detail' AS det "
+                         "FROM alertes WHERE source_ref='ECARTE'")).mappings().first()
+    assert "autorisé" in eca["label"].lower() and eca["fd"] == "2025-10-24"
+    assert "autorisé le 2025-10-24" in eca["det"] and "2026-03-09" not in eca["det"]   # jamais la date écartée
+
+
+@pytest.mark.db
+def test_fix10_lot2_aucune_alerte_double_ni_perdue(db_session):
+    """LOT 2 — la clé d'arrivée est inchangée : réévaluer n'émet pas de doublon (ON CONFLICT) et ne perd
+    pas l'alerte du panneau (une ligne, stable)."""
+    from labuse import alertes
+    s = db_session
+    commune = "Zonedup10"
+    lon, lat = 55.19, -21.19
+    _watch_zone(s, "Dup FIX-10", commune, lon, lat)
+    s.execute(text("DELETE FROM alertes WHERE source_ref = 'DUP-10'"))
+    s.execute(text("DELETE FROM sitadel_permits WHERE permit_id = 'DUP-10'"))
+    s.execute(text(
+        "INSERT INTO sitadel_permits (permit_id,type,date,date_depot,commune,geom,raw,idu_codes) "
+        "VALUES ('DUP-10','PC','2026-02-01','2026-01-05',:c,ST_SetSRID(ST_MakePoint(:lo,:la),4326),"
+        "CAST('{\"an_depot\":\"2026\"}' AS jsonb),'[]'::jsonb)"), {"c": commune, "lo": lon, "la": lat})
+    r1 = alertes.compute_alertes(s, commune, None)
+    r2 = alertes.compute_alertes(s, commune, None)   # réévaluation
+    assert r1["permis_in_zone"] == 1 and r2["permis_in_zone"] == 0   # arrivée détectée une fois
+    n = s.execute(text("SELECT count(*) FROM alertes WHERE source_ref = 'DUP-10'")).scalar()
+    assert n == 1                                                    # une seule ligne : ni double ni perdue
