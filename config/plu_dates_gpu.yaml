@@ -35,7 +35,7 @@ communes:
             note: "dépôt actif portant annulation partielle (secteur portuaire) + jugement joint"}
   "97408": {publication_gpu: "2026-10-29",
             procedures: [{type: "révision allégée", source: "relevé relecteur (La Possession)"}],
-            note: "Texte indexé = édition déc. 2025 (sur pièce) ; le lien « PDF ↗ » ouvre l'édition active juin 2026 (texte identique sur l'échantillon vérifié, pagination des ancres #page à confirmer entre éditions)."}
+            note: "Texte indexé ET lien « PDF ↗ » = édition active juin 2026 (97408_PLU_20260625). OUTIL-PLU-FIX-12 : l'édition déc. 2025 restée sur disque et l'édition juin 2026 du GPU sont OCTET POUR OCTET IDENTIQUES (md5 8b3bd9de…, 164 p., 0 page au texte différent) ; réingéré depuis le PDF juin 2026 → texte, pages et ancres #page viennent du MÊME document (10 articles vérifiés au PDF). Plus d'écart d'édition."}
   "97409": {note: "PLU 2019 opposable (mairie). Aucun lot téléchargeable renvoyé par le GPU — lien mairie."}
   "97410": {publication_gpu: "2020-09-22",
             modifications: [{type: "modification", date: "2026-06-30",
@@ -53,9 +53,9 @@ communes:
   "97415": {publication_gpu: "2026-03-09", edition: "mars 2026",
             procedures: [{type: "révision générale", source: "relevé relecteur (Saint-Paul)"}],
             note: "PLU initial approuvé le 27/09/2012 ; version active approuvée le 17/12/2025 ; édition PDF mars 2026 ; publiée au GPU le 09/03/2026"}
-  "97416": {publication_gpu: "2024-07-16", edition: "juin 2024",
+  "97416": {publication_gpu: "2024-07-16", edition: "juin 2024", date_approbation_ecrite: "2024-06",
             procedures: [{type: "modification n°1", source: "enquête publique en cours — clôture le 30/10/2026"}],
-            note: "Version d'approbation juin 2024 (couverture, vérifié p.1) ; modification n°1 à l'enquête publique jusqu'au 30/10/2026 — non encore approuvée, donc non opposable et non servie."}
+            note: "Version d'approbation juin 2024 (couverture, vérifié p.1 : MOIS seul, pas de quantième) ; modification n°1 à l'enquête publique jusqu'au 30/10/2026 — non encore approuvée, donc non opposable et non servie."}
   "97418": {publication_gpu: "2026-03-09"}
   "97419": {publication_gpu: "2019-08-14"}
   "97420": {publication_gpu: "2025-10-20"}
