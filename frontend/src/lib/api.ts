@@ -451,6 +451,8 @@ export interface ContexteCommune {
     source_citation?: string | null; source_url?: string | null
     // OUTIL-COMMUNES-FIX-10 LOT 3 — chronologie des pièces : acte de procédure vs mention d'avancement, date + lien
     chronologie?: { date: string; nature: 'acte' | 'avancement'; objet: string; source_url?: string | null }[] | null
+    // OUTIL-COMMUNES-FIX-13 LOT 2 — même champ que la fiche parcelle (radar) et Vérif procédure
+    debat_padd_tenu?: string | null
     // COMMUNE-FIX-1 (D12) — procédure PLU en cours au dernier relevé Sudocuh
     procedure_sudocuh?: { document: string | null; etat: string | null; prescription: string | null; millesime: string | null } | null
   }

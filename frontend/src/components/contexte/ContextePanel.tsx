@@ -702,6 +702,12 @@ export function ContextePanel() {
                 {d.plu_statut.etat_au && (
                   <p className="mt-1 text-[11px] text-txt-dim">{d.plu_statut.etat_label || 'Dernière pièce connue de LABUSE'} : {fmtDateNum(d.plu_statut.etat_au)}{d.plu_statut.date_constat ? ` — vérifié le ${fmtDateNum(d.plu_statut.date_constat)}` : ''}.</p>
                 )}
+                {/* OUTIL-COMMUNES-FIX-13 LOT 2 — la carte commune lit le MÊME champ `debat_padd_tenu` que la
+                    fiche parcelle (radar) et l'outil Vérif procédure : « débat PADD tenu le … », sans armer
+                    le sursis (décision discrétionnaire du maire, non constatée). */}
+                {d.plu_statut.debat_padd_tenu && (
+                  <p className="mt-1 text-[11px] text-txt-dim">Débat PADD tenu le {fmtDateNum(d.plu_statut.debat_padd_tenu)} — sursis à statuer non armé (décision discrétionnaire du maire, non constatée).</p>
+                )}
                 {/* OUTIL-COMMUNES-FIX-10 LOT 3 — CHRONOLOGIE des pièces : chaque acte de procédure et chaque
                     mention d'avancement, avec sa date (précision honnête) et son lien ; les mentions sont
                     distinguées des actes (badge). Chaque lien a été ouvert avant d'être cité. */}

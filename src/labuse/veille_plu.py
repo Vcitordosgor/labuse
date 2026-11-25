@@ -72,7 +72,7 @@ def lint(registre: dict | None = None) -> list[str]:
             errs.append(f"{insee}: confiance invalide « {e.get('confiance')} » (∈ {sorted(CONFIANCES)})")
         if e.get("confiance") == "DEDUIT" and not e.get("raisonnement"):
             errs.append(f"{insee}: confiance=DEDUIT exige un « raisonnement » écrit")
-        for dk in ("date_acte", "debat_padd", "debat_padd_tenu", "date_constat"):
+        for dk in ("date_acte", "debat_padd", "debat_padd_tenu", "date_arret", "date_constat"):
             if dk in e and not _iso_or_absent(e[dk]):
                 errs.append(f"{insee}: « {dk} » n'est ni une date ISO ni ABSENT ({e[dk]!r})")
         if e.get("date_constat") in ("ABSENT", None):
@@ -225,8 +225,19 @@ def synthese_commune(insee: str | None) -> dict | None:
     elif e.get("stade") == "prescrite_dormante":
         etat = f"Élaboration prescrite le {e['date_acte']} — dormante (aucun acte postérieur connu)."
     else:
+        # FIX-13 LOT 1/2 — le STADE réel est dit (la révision ne reste pas éternellement « prescrite »).
+        # « arrêté » / « enquête publique » portent la date de l'ARRÊT du projet (date_arret), la
+        # prescription restant rappelée comme origine. Les autres stades gardent le libellé générique.
         lbl = _TYPE_LABEL.get(e["procedure"], e["procedure"])
-        etat = f"{_cap(lbl)} en cours — stade « {e['stade']} », prescrite le {e['date_acte']}."
+        _arr = e.get("date_arret")
+        _stade = e.get("stade")
+        if _stade in ("arrêté", "arrete") and _arr:
+            etat = f"{_cap(lbl)} — projet ARRÊTÉ le {_arr} (prescrite le {e['date_acte']})."
+        elif _stade in ("enquête publique", "enquete publique", "enquete_publique") and _arr:
+            etat = (f"{_cap(lbl)} — ENQUÊTE PUBLIQUE (projet arrêté le {_arr}, prescrite le "
+                    f"{e['date_acte']}).")
+        else:
+            etat = f"{_cap(lbl)} en cours — stade « {_stade} », prescrite le {e['date_acte']}."
     # FIX-12 LOT 2 — 3 cas, « débat tenu » séparé de « sursis applicable » :
     _tenu = debat_padd_tenu(e)
     if sursis_arme(e):
