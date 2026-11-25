@@ -107,6 +107,13 @@ def _is_chapter_block(card: dict) -> bool:
     return False
 
 
+import re as _re
+# zone de DESTINATION explicitement annoncée par un bandeau de RENVOI (« renvoie au règlement de la zone
+# Umut de même indice », « le règlement renvoie à Uc »). Le bandeau « articles du chapitre « 1AU » » ne
+# cite PAS de zone de destination étrangère : il décrit le chapitre servi (pas un renvoi → pas de F).
+_ANNONCE_RENVOI = _re.compile(r"(?i)renvoie\s+(?:au\s+r[èe]glement\s+de\s+la\s+zone|à)\s+([0-9A-Za-z]+)")
+
+
 def classify(s, insee: str, label: str, theme: str) -> str:
     r = M.plu_annuaire_search(q=theme, insee=insee, zone=label, limit=25, offset=0, db=s)
     res = r.get("resultats") or []
@@ -116,9 +123,16 @@ def classify(s, insee: str, label: str, theme: str) -> str:
     # X — règle étrangère sous le filtre (prime sur tout, comme Astra)
     if "foreign" in cats:
         return "X"
-    # F — le bandeau annonce un renvoi que les cartes ne portent pas
-    if note and res and all(c != "renvoi_expres" for c in cats):
-        return "F"
+    # F — le bandeau ANNONCE un renvoi vers une zone X que les cartes servies ne portent PAS (Le Port
+    # annonçait « renvoie à Umut » en servant des articles 1AU). On ne retient F que pour une annonce
+    # EXPLICITE de zone de destination, pas pour un bandeau qui décrit le chapitre réellement servi.
+    m = _ANNONCE_RENVOI.search(note or "")
+    if m and res:
+        ann = m.group(1).upper()
+        ann_fam = {c.upper() for c in P.zone_candidats(ann)}
+        if not any(_card_zone(c) == ann or _card_zone(c) in ann_fam or _card_zone(c).startswith(ann)
+                   for c in res):
+            return "F"
     # A — rien de servi, ou titres seuls (ni carte zonée ni disposition commune portant la règle)
     if not res and not dc:
         return "A"
