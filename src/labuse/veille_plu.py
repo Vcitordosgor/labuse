@@ -72,7 +72,7 @@ def lint(registre: dict | None = None) -> list[str]:
             errs.append(f"{insee}: confiance invalide « {e.get('confiance')} » (∈ {sorted(CONFIANCES)})")
         if e.get("confiance") == "DEDUIT" and not e.get("raisonnement"):
             errs.append(f"{insee}: confiance=DEDUIT exige un « raisonnement » écrit")
-        for dk in ("date_acte", "debat_padd", "date_constat"):
+        for dk in ("date_acte", "debat_padd", "debat_padd_tenu", "date_constat"):
             if dk in e and not _iso_or_absent(e[dk]):
                 errs.append(f"{insee}: « {dk} » n'est ni une date ISO ni ABSENT ({e[dk]!r})")
         if e.get("date_constat") in ("ABSENT", None):
@@ -92,6 +92,16 @@ def sursis_arme(e: dict) -> bool:
     """Le sursis L.153-11 est SERVABLE : SOURCE + débat PADD constaté (date réelle). Sinon jamais."""
     return (e.get("confiance") == "SOURCE" and procedure_active(e)
             and e.get("debat_padd") not in ("ABSENT", None, ""))
+
+
+def debat_padd_tenu(e: dict) -> str | None:
+    """OUTIL-COMMUNES-FIX-12 LOT 2 — DATE du débat sur le PADD TENU EN CONSEIL (fait sourcé), ou None.
+    DISTINCT de `debat_padd` qui, lui, ARME le sursis à statuer : on peut consigner qu'un débat a eu
+    lieu (fait daté) SANS conclure qu'un sursis s'applique à une parcelle (décision discrétionnaire du
+    maire, L.153-11 — jamais servie par LABUSE tant que `debat_padd` reste ABSENT). Sépare « débat
+    tenu le » de « sursis applicable »."""
+    v = e.get("debat_padd_tenu")
+    return v if v not in ("ABSENT", None, "") else None
 
 
 def _cap(t: str) -> str:
@@ -217,10 +227,17 @@ def synthese_commune(insee: str | None) -> dict | None:
     else:
         lbl = _TYPE_LABEL.get(e["procedure"], e["procedure"])
         etat = f"{_cap(lbl)} en cours — stade « {e['stade']} », prescrite le {e['date_acte']}."
-    padd = (f"Débat PADD constaté le {e['debat_padd']} — sursis à statuer possible."
-            if sursis_arme(e) else
-            "Débat PADD non constaté à ce jour — pas de sursis servi (donnée à curer).")
+    # FIX-12 LOT 2 — 3 cas, « débat tenu » séparé de « sursis applicable » :
+    _tenu = debat_padd_tenu(e)
+    if sursis_arme(e):
+        padd = f"Débat PADD constaté le {e['debat_padd']} — sursis à statuer possible."
+    elif _tenu:
+        padd = (f"Débat PADD tenu le {_tenu} — sursis à statuer non armé (décision discrétionnaire "
+                "du maire, L.153-11, non constatée par LABUSE).")
+    else:
+        padd = "Débat PADD non constaté à ce jour — pas de sursis servi (donnée à curer)."
     return {"etat": etat, "prochaine_etape": padd if active else None,
+            "debat_padd_tenu": _tenu,   # FIX-12 LOT 2 — fait daté servi au radar (≠ sursis)
             "confiance": e["confiance"], "source": e.get("source"),
             "date_constat": e.get("date_constat"), "servi_en_vigilance": active}
 

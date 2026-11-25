@@ -60,8 +60,14 @@ def main() -> int:
         print("Date PLU au mois + décompte sections :")
         from labuse import veille_plu as V
         tb = V.entry("97423") or {}
-        chk("Les Trois-Bassins : etat_source_date au mois 2025-05", tb.get("etat_source_date") == "2025-05",
+        # FIX-12 : la valeur de référence corrigée est 2025-09-04 (le débat PADD du 04/09/2025 que FIX-11
+        # LOT 2 a lui-même établi comme dernière pièce de la révision) — pas l'ancien mois 2025-05
+        # d'ASTRA-8. Le débat est AUSSI consigné en fait daté (debat_padd_tenu) sans armer le sursis.
+        chk("Les Trois-Bassins : dernière pièce 2025-09-04 (débat PADD, jour)", tb.get("etat_source_date") == "2025-09-04",
             f"etat_source_date={tb.get('etat_source_date')!r}")
+        chk("Les Trois-Bassins : débat PADD consigné en fait daté, sursis NON armé",
+            tb.get("debat_padd_tenu") == "2025-09-04" and tb.get("debat_padd") in ("ABSENT", None),
+            f"debat_padd_tenu={tb.get('debat_padd_tenu')!r} debat_padd={tb.get('debat_padd')!r}")
         n212 = s.execute(text("SELECT count(*) FROM dvf_secteur_medianes WHERE type_bien='terrain' "
                               "AND n_ventes BETWEEN 3 AND 7")).scalar()
         chk("212 sections de terrain entre 3 et 7 ventes", n212 == 212, f"n={n212}")

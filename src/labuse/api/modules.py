@@ -2978,6 +2978,7 @@ def verif_procedure(idu: str, db: Session = Depends(get_db)) -> dict:
             "consequences": {
                 "sursis": (radar or {}).get("sursis"),          # None tant que débat PADD non constaté
                 "veille_au": (radar or {}).get("veille_au"),     # sur les déclassées zone-fermée/AU
+                "debat_padd_tenu": syn.get("debat_padd_tenu"),   # FIX-12 LOT 2 — fait daté (≠ sursis)
             },
         })
     else:

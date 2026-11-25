@@ -394,7 +394,7 @@ export interface Fiche {
   radar_procedure?: {
     indisponible?: boolean; raison?: string   // M125 — état PANNE (≠ absence)
     commune?: string; confiance?: string
-    synthese?: { etat: string; prochaine_etape?: string | null; servi_en_vigilance?: boolean } | null
+    synthese?: { etat: string; prochaine_etape?: string | null; servi_en_vigilance?: boolean; debat_padd_tenu?: string | null } | null
     sursis?: { texte: string; base_legale: string } | null
     veille_au?: string | null
   } | null

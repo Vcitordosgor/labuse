@@ -832,7 +832,7 @@ export interface VerifProcedure {
   procedure_en_cours: boolean | null; message?: string
   type?: string; stade?: string; date_acte?: string; source?: string; source_url?: string | null
   date_constat?: string; confiance?: string; synthese?: string
-  consequences?: { sursis: { texte: string; base_legale: string } | null; veille_au: string | null }
+  consequences?: { sursis: { texte: string; base_legale: string } | null; veille_au: string | null; debat_padd_tenu?: string | null }
 }
 export const verifProcedure = (idu: string) => j<VerifProcedure>(`/modules/verif-procedure/${idu}`)
 

@@ -1843,6 +1843,10 @@ export function Fiche({ idu }: { idu: string }) {
                           Sursis à statuer — {f.radar_procedure.sursis.texte}
                           <span className="block text-txt-dim">{f.radar_procedure.sursis.base_legale}</span>
                         </span>
+                      ) : f.radar_procedure.synthese?.debat_padd_tenu ? (
+                        /* OUTIL-COMMUNES-FIX-12 LOT 2 — fait daté « débat PADD tenu le … » SÉPARÉ du sursis :
+                           on consigne la tenue du débat sans conclure qu'un sursis s'applique à la parcelle. */
+                        <span className="block text-[10px] text-txt-dim">Débat PADD tenu le {fmtDateNum(f.radar_procedure.synthese.debat_padd_tenu)} — sursis à statuer non armé (décision discrétionnaire du maire, non constatée).</span>
                       ) : (
                         <span className="block text-[10px] text-txt-dim">Sursis à statuer : non servi (débat PADD non constaté à ce jour).</span>
                       )}

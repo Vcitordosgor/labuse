@@ -5,6 +5,7 @@ import { useApp } from '../../store/useApp'
 import { EntreeParcelle, type SourceParcelle } from './EntreeParcelle'   // RECETTE-1 F2 (H1)
 import { Reinitialiser } from '../ui/Reinitialiser'   // RECETTE-1 F3 (H1)
 import { ErrorState } from '../States'
+import { fmtDateNum } from '../../lib/format'   // FIX-12 LOT 2 — date du débat PADD tenu (mois/jour)
 
 // M41 Phase 2.6 — OUTIL « VÉRIF PROCÉDURE » : un IDU → la commune a-t-elle une procédure PLU en
 // cours ? L'outil LIT le radar (point de calcul unique, mêmes libellés que la fiche) — il ne calcule
@@ -74,6 +75,12 @@ export function VerifProcedure() {
                 <div className="mt-2 border-t border-line-2 pt-2 text-[11px]">
                   <span className="font-medium text-st-ecartee">Sursis à statuer</span> — {cons.sursis.texte}
                   <div className="mt-0.5 text-[10px] text-txt-dim">{cons.sursis.base_legale}</div>
+                </div>
+              ) : cons?.debat_padd_tenu ? (
+                /* OUTIL-COMMUNES-FIX-12 LOT 2 — « débat tenu » séparé de « sursis applicable » :
+                   même libellé que la fiche parcelle (point de calcul unique = radar). */
+                <div className="mt-2 border-t border-line-2 pt-2 text-[10px] text-txt-dim">
+                  Débat PADD tenu le {fmtDateNum(cons.debat_padd_tenu)} — sursis à statuer non armé (décision discrétionnaire du maire, non constatée).
                 </div>
               ) : (
                 <div className="mt-2 border-t border-line-2 pt-2 text-[10px] text-txt-dim">
