@@ -221,6 +221,28 @@ else
   rouge "run servi non annoncé par /readyz (served_run absent)"
 fi
 
+# ── 3d. WARMUP (ASTRA-9 LOT 5) — amorce les caches lourds AVANT la première ouverture utilisateur ──────
+# Cause des 500 « à froid » vus après la relance : des agrégats lourds (_q_v2_stats du /filtre, /communes,
+# carnet de secteur, contexte commune) dépassent statement_timeout sur un cache PostgreSQL FROID — aggravé
+# en LOCAL par la contention des worktrees sœurs — → QueryCanceled → la transaction de la session est
+# abandonnée → cascade InFailedSqlTransaction → 500. Le 2e appel passe (cache chaud + _mem_cached 30 s).
+# On pré-chauffe donc ces routes CÔTÉ SERVEUR (GET lecture seule, ne touche NI l'app NI la prod) pour que
+# la 1re ouverture utilisateur tombe sur un cache chaud. Échec persistant (contention) = signalé, pas bloquant.
+FILTRE_TIERS="brulante,chaude,reserve_fonciere,a_creuser,declasse_bati_sature,declasse_non_constructible,declasse_bati_revele,declasse_zone_fermee,declasse_au_statut_inconnu,declasse_au_fermee,priorite,a_suivre,sans_signal,ecartee"
+warmup_route() {  # $1 = chemin+query, $2 = libellé
+  CODE_W=000
+  for ESSAI in 1 2 3; do
+    CODE_W="$(curl -s -o /dev/null -w '%{http_code}' --max-time 120 "http://$API_HOST:$API_PORT$1" 2>/dev/null || echo 000)"
+    [ "$CODE_W" = "200" ] && { vert "warmup $2 : 200 (essai $ESSAI)"; return 0; }
+    info "warmup $2 : $CODE_W (essai $ESSAI) — cache froid/contention, nouvel essai…"
+  done
+  rouge "warmup $2 : $CODE_W après 3 essais — 1re ouverture possiblement à froid (contention DB locale ?)"
+  return 1
+}
+info "pré-chauffage des caches lourds (évite les 500 « à froid » à la 1re ouverture)…"
+warmup_route "/filtre?source=${RUN:-q_v20}&limit=0&offset=0&sort=rang&tiers=$FILTRE_TIERS" "/filtre (bandes)" || true
+warmup_route "/communes" "/communes" || true
+
 # ── 4. FRONT (best-effort) ────────────────────────────────────────────────────────────────────────────
 if [ -d "$REPO/frontend" ]; then
   info "démarrage du front (vite :$FRONT_PORT) — journal : $FRONT_LOG"
