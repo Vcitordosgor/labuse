@@ -322,9 +322,18 @@ def _executer_heal_schema(log, pose_fk: bool = False) -> dict:
 
         @_sa_event.listens_for(_heal_eng, "connect")
         def _heal_lock_timeout(_dbapi_conn, _rec):  # noqa: ANN001 — signature imposée par SQLAlchemy
+            # DÉFAUT = 5 s (fail-fast, prod/local inchangé). Surcharge LOCALE via LABUSE_HEAL_LOCK_TIMEOUT
+            # (ex. relancer_local.sh pose « 120s ») : sur une base chargée par un FLUX de lectures courtes
+            # sans fenêtre libre, 5 s ne grappille jamais l'ACCESS EXCLUSIVE ; un délai long fait que l'ALTER/
+            # CREATE VIEW se met EN FILE et l'obtient quand les lectures EN COURS finissent. Jamais touché en
+            # prod (variable absente → 5 s). Validé `^\d+\s*(ms|s)?$` pour ne pas injecter dans le SET.
+            import re as _re
+            _lt = os.environ.get("LABUSE_HEAL_LOCK_TIMEOUT", "5s").strip()
+            if not _re.fullmatch(r"\d+\s*(ms|s|min)?", _lt):
+                _lt = "5s"
             _cur = _dbapi_conn.cursor()
             try:
-                _cur.execute("SET lock_timeout = '5s'")
+                _cur.execute(f"SET lock_timeout = '{_lt}'")
             finally:
                 _cur.close()
 

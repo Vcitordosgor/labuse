@@ -7,12 +7,14 @@
 #   1. ARRÊTE l'API et le front, puis ATTEND que les ports soient réellement libres (SIGTERM → SIGKILL) ;
 #   2. PURGE les caches de RÉPONSES de la base `labuse` (autorisé par Vic — CES caches et eux seuls,
 #      listés ci-dessous) pour qu'aucune réponse calculée par l'ancien code ne survive ;
-#   3. DÉMARRE l'API depuis le dépôt (REPO) et ATTEND /readyz == 200 jusqu'à 3 MIN, RÉSILIENT au
-#      « lock timeout » du heal de schéma au boot (bilan_params / v_parcel_dvf_last / pige_faits lus par
-#      une autre session) : le heal n'étant joué qu'au DÉMARRAGE, on RE-DÉMARRE l'API (seulement quand le
-#      verrou sensible est tombé) pour le re-jouer, en affichant à chaque essai la table verrouillée et
-#      les requêtes qui tiennent le verrou. On NE touche PAS au lock_timeout de l'app (prod). Puis VÉRIFIE,
-#      en échouant BRUYAMMENT sinon (jamais « RELANCE OK » avant) :
+#   3. JOUE LE HEAL DE SCHÉMA EN PRÉ-SERVICE (modèle prod : `labuse schema-heal`, EN SÉRIE, avant le port)
+#      avec un lock_timeout LONG (LABUSE_HEAL_LOCK_TIMEOUT, défaut 120 s LOCAL) : sur une base chargée par
+#      un flux de lectures sans trou (bilan_params / v_parcel_dvf_last / pige_faits lus par un autre
+#      worktree), attendre une fenêtre libre ne marche pas — l'ALTER/CREATE VIEW se MET EN FILE et l'obtient
+#      dès que la lecture en cours finit. On ne redémarre JAMAIS un heal en vol (orphelin) ; on retente le
+#      heal ENTIER si besoin, puis on démarre l'API avec LABUSE_SKIP_BOOT_HEAL=1 (heal non re-joué). On NE
+#      touche NI au défaut de l'app (5 s) NI à la prod. Affiche les sessions qui chargent la base. Puis
+#      VÉRIFIE, en échouant BRUYAMMENT sinon (jamais « RELANCE OK » avant) :
 #        · /readyz == 200 (schéma sain, run servi présent) ;
 #        · la révision du code RÉELLEMENT CHARGÉE par l'API (/readyz.code_rev, figée à l'import)
 #          == le commit courant du dépôt (git HEAD) — plus de process survivant à une MAJ ;
@@ -90,27 +92,34 @@ with engine().begin() as c:
 PYEOF
 ) || mourir "purge des caches impossible (base injoignable ?) — corriger avant de servir"
 
-# ── 3. DÉMARRAGE de l'API — RÉSILIENT au « lock timeout » du heal de schéma ───────────────────────────
-# IMPORTANT : le heal de schéma ne tourne QU'AU DÉMARRAGE du processus (lifespan `_executer_heal_schema`),
-# il n'est JAMAIS re-joué par /readyz (qui ne fait que REFLÉTER `app.state.schema_heal`). Donc un heal
-# avorté sur « lock timeout » (une autre session lit bilan_params / v_parcel_dvf_last / pige_faits…) laisse
-# /readyz en 503 TANT QUE le processus n'est pas REDÉMARRÉ. D'où la boucle : on attend/retente jusqu'à
-# 3 min, on REDÉMARRE l'API (re-joue le heal) UNIQUEMENT quand le verrou sensible est tombé, on affiche
-# à chaque essai quelle table est verrouillée et par quelles requêtes, et on n'échoue qu'ensuite.
-# On ne touche PAS au `lock_timeout` de l'app (prod) : on ne fait qu'attendre + redémarrer le process.
+# ── 3. HEAL DE SCHÉMA EN PRÉ-SERVICE (mise en FILE), puis API avec heal SAUTÉ ──────────────────────────
+# Le heal ne tourne qu'AU DÉMARRAGE du processus (lifespan), jamais re-joué par /readyz. Sur une base
+# chargée par un flux de lectures (dont des requêtes spatiales de 10-20 s d'un autre worktree), « attendre
+# un trou » ne marche pas. On reproduit le modèle PROD (ExecStartPre `labuse schema-heal` + worker
+# LABUSE_SKIP_BOOT_HEAL=1) : on joue le heal EN SÉRIE, UNE fois, AVANT d'ouvrir le port, avec un
+# lock_timeout LONG (LABUSE_HEAL_LOCK_TIMEOUT) — l'ALTER/CREATE VIEW se MET EN FILE et obtient l'ACCESS
+# EXCLUSIVE dès que la lecture EN COURS finit (les nouvelles patientent derrière, borné par le délai).
+# On NE redémarre JAMAIS un heal en cours (ça orphelinerait un backend tenant le verrou, qui bloquerait
+# le heal suivant) : on ATTEND sa fin ; on peut relancer le heal ENTIER (process neuf, sans orphelin) si
+# un step a échoué. Le heal fini, l'API démarre avec LABUSE_SKIP_BOOT_HEAL=1 (ne re-joue pas le heal) →
+# /readyz 200. On ne touche NI au défaut de l'app (5 s, variable absente) NI à la prod.
 HEAD="$(git -C "$REPO" rev-parse HEAD)"
 WATCH_TABLES="bilan_params v_parcel_dvf_last pige_faits event_log"   # tables sensibles au heal (ALTER/UPDATE/refresh)
+HEAL_LT="${LABUSE_HEAL_LOCK_TIMEOUT:-120s}"   # délai de MISE EN FILE du heal (local) ; borne l'attente + le blocage des lectures derrière
+export LABUSE_HEAL_LOCK_TIMEOUT="$HEAL_LT"
 
 demarrer_api() {
-  info "démarrage de l'API depuis $REPO (git HEAD ${HEAD:0:12}) — journal : $API_LOG"
+  info "démarrage de l'API depuis $REPO (git HEAD ${HEAD:0:12}, heal déjà joué → LABUSE_SKIP_BOOT_HEAL=1) — journal : $API_LOG"
   # </dev/null : serveur détaché, aucun fd partagé (sinon « relancer | tail » resterait ouvert).
-  ( cd "$REPO" && PYTHONPATH=src nohup "$VENV_BIN/labuse" api --host "$API_HOST" --port "$API_PORT" </dev/null >"$API_LOG" 2>&1 & )
+  # LABUSE_SKIP_BOOT_HEAL=1 : le heal a été joué en pré-service juste avant → l'API ne le re-joue PAS
+  # (modèle prod worker) : démarrage rapide, pas de 503 heal.
+  ( cd "$REPO" && PYTHONPATH=src LABUSE_SKIP_BOOT_HEAL=1 nohup "$VENV_BIN/labuse" api --host "$API_HOST" --port "$API_PORT" </dev/null >"$API_LOG" 2>&1 & )
 }
 
-# Attend que /readyz RÉPONDE (quel que soit le code), ~45 s ; pose CODE + READY_JSON. 1 si pas de réponse.
+# Attend que /readyz RÉPONDE (quel que soit le code), ~60 s (heal déjà joué → démarrage rapide).
 poll_readyz() {
   CODE=""; READY_JSON=""
-  for _ in $(seq 1 90); do
+  for _ in $(seq 1 120); do
     CODE="$(curl -s -o "$LOG_DIR/readyz.json" -w '%{http_code}' "http://$API_HOST:$API_PORT/readyz" 2>/dev/null || true)"
     [ -n "$CODE" ] && [ "$CODE" != "000" ] && { READY_JSON="$(cat "$LOG_DIR/readyz.json")"; return 0; }
     sleep 0.5
@@ -160,34 +169,36 @@ PYEOF
   )
 }
 
-demarrer_api
-DEADLINE=$(( $(date +%s) + 180 )); ESSAI=0
-while :; do
-  poll_readyz || true
-  [ "${CODE:-}" = "200" ] && break
+# Qui charge la base (transparence, lecture seule) — le heal va se mettre EN FILE derrière ces lectures.
+info "sessions qui chargent la base (le heal se met EN FILE derrière leurs lectures en cours) :"
+printf '%s\n' "$(_blockers "")" | grep -v '^WATCH='
+
+# Heal pré-service, borné, SANS redémarrage en plein vol (pas d'orphelin). On RETENTE le heal ENTIER
+# (process neuf → aucun backend orphelin) si un step échoue sur un verrou, jusqu'à 3 min. `labuse
+# schema-heal` SORT EN CODE 1 si un step échoue → on le DIT + on montre les verrous, puis on retente.
+DEADLINE=$(( $(date +%s) + 180 )); ESSAI=0; HEAL_OK=0
+while [ "$(date +%s)" -lt "$DEADLINE" ]; do
   ESSAI=$((ESSAI + 1))
-  # erreur(s) de heal annoncée(s) par /readyz + tables qu'elles nomment (ex. « bilan_params »)
-  _ERR="$(printf '%s' "${READY_JSON:-}" | "$PY" -c 'import sys,json
-try:
- d=json.load(sys.stdin); print(" | ".join((f.get("error") or "") for f in ((d.get("heal") or {}).get("failures") or [])))
-except Exception: pass' 2>/dev/null)"
-  _ERRTBL="$(printf '%s' "$_ERR" | grep -oE '[a-z_][a-z0-9_]{3,}' | sort -u | tr '\n' ' ')"
-  echo; info "essai $ESSAI — /readyz=${CODE:-000} · heal : ${_ERR:-(aucun échec de heal annoncé)}"
-  BLK="$(_blockers "$_ERRTBL")"; WN="$(printf '%s' "$BLK" | sed -n 's/^WATCH=//p' | head -1)"
-  printf '%s\n' "$BLK" | grep -v '^WATCH='
-  if [ "$(date +%s)" -ge "$DEADLINE" ]; then
-    mourir "heal de schéma TOUJOURS en échec après 3 min (lock timeout). Requêtes tenant le verrou ci-dessus."
+  info "heal de schéma (essai $ESSAI) — EN FILE, lock_timeout=$HEAL_LT (attend la fin des lectures en cours)…"
+  if ( cd "$REPO" && PYTHONPATH=src "$VENV_BIN/labuse" schema-heal >"$LOG_DIR/heal.log" 2>&1 ); then
+    HEAL_OK=1; grep -E '✓|OK|steps' "$LOG_DIR/heal.log" | tail -1; break
   fi
-  if [ "${WN:-0}" = "0" ]; then
-    info "aucun verrou sensible tenu → redémarrage de l'API pour RE-JOUER le heal"
-    arreter_port "$API_PORT" "API"
-    demarrer_api
-  else
-    info "verrou sensible encore tenu (${WN} session) → attente (redémarrage SEULEMENT quand il tombe)"
-  fi
-  sleep 6
+  rouge "heal en échec (essai $ESSAI) :"; grep -iE '✗|error|lock|timeout' "$LOG_DIR/heal.log" | head -4
+  _HTBL="$(grep -oiE '[a-z_][a-z0-9_]{3,}' "$LOG_DIR/heal.log" | sort -u | tr '\n' ' ')"
+  info "verrous au moment de l'échec :"; printf '%s\n' "$(_blockers "$_HTBL")" | grep -v '^WATCH='
+  sleep 4
 done
-vert "/readyz = 200 (après $ESSAI essai(s) de heal)"
+[ "$HEAL_OK" = 1 ] || mourir "heal de schéma échoué après 3 min malgré la mise en file (lock_timeout=$HEAL_LT). Requêtes tenant le verrou ci-dessus."
+vert "heal de schéma OK (mis en file, essai $ESSAI)"
+
+# L'API démarre heal SAUTÉ (déjà joué) → vite, et /readyz ne 503 pas sur le heal.
+demarrer_api
+poll_readyz || mourir "l'API ne répond pas sur /readyz (voir $API_LOG)"
+if [ "${CODE:-}" != "200" ]; then
+  printf '%s\n' "${READY_JSON:-}" | "$PY" -m json.tool 2>/dev/null | head -40 || printf '%s\n' "${READY_JSON:-}"
+  mourir "/readyz = ${CODE:-000} (≠ 200) — l'API est démarrée mais PAS saine (voir le JSON ci-dessus)"
+fi
+vert "/readyz = 200"
 
 # ── 3b. révision CHARGÉE == git HEAD du dépôt ─────────────────────────────────────────────────────────
 SERVED_REV="$(echo "$READY_JSON" | "$PY" -c 'import sys,json; print((json.load(sys.stdin).get("code_rev") or "").split(":")[-1])')"
