@@ -311,11 +311,18 @@ export function M16() {
               {(d.liens as Record<string, any>[]).map((ln, k) => (
                 <li key={k} data-asm-lien={ln.type}>
                   <span className="font-mono">{(ln.a as string).slice(8)}–{(ln.b as string).slice(8)}</span>{' '}
+                  {/* OUTIL-ASSEMBLAGE-FIX-8 (LOT 4) — le moteur renvoie QUATRE types (bord / bord_court /
+                      point / vide). `bord_court` (bord cadastral partagé < seuil, vide_m = null) n'avait PAS
+                      de branche : il tombait sur « petit vide » et `(ln.vide_m).toFixed(2)` plantait l'écran
+                      (null → TypeError). On le rend AVEC sa longueur de bord et un « à vérifier », et on
+                      protège la branche vide d'un vide_m absent. */}
                   {ln.type === 'bord'
                     ? <>bord commun <b className="text-mint">{fmt(ln.longueur_bord_m)} m</b></>
-                    : ln.type === 'point'
-                      ? <span className="text-st-creuser">contact par un point (aucun bord commun)</span>
-                      : <span className="text-st-creuser">petit vide cadastral <b>{(ln.vide_m as number).toFixed(2)} m</b></span>}
+                    : ln.type === 'bord_court'
+                      ? <span className="text-st-creuser">bord commun très court <b>{fmt(ln.longueur_bord_m)} m</b> — à vérifier</span>
+                      : ln.type === 'point'
+                        ? <span className="text-st-creuser">contact par un point (aucun bord commun)</span>
+                        : <span className="text-st-creuser">petit vide cadastral <b>{ln.vide_m != null ? (ln.vide_m as number).toFixed(2) : fmt(ln.longueur_bord_m)} m</b></span>}
                 </li>
               ))}
             </ul>
