@@ -68,17 +68,22 @@ def test_section_cd_aucun_prix():
             f"1 vente < seuil {SEUIL_N} → AUCUN prix de section servi (obtenu n={r['n_ventes']})"
 
 
-def test_plaine_des_palmistes_revision_prescrite_2015_sans_piece_posterieure():
-    """OUTIL-COMMUNES-FIX-9 LOT C (4) — RÉVISÉ : la pièce du 27/11/2025 n'a PAS pu être substantiée
-    (séance CM sans item PLU, rien d'ouvrable au GPU). On n'invente pas : la dernière pièce VÉRIFIABLE
-    est la prescription de la révision générale du 24/09/2015 (DCM40-240915), et la fiche dit « aucune
-    pièce postérieure retrouvée ». etat_source_date = 2015-09-24 (plus de 2025-11-27 non ouvrable)."""
+def test_plaine_des_palmistes_chronologie_actes_vs_avancement():
+    """OUTIL-COMMUNES-FIX-10 LOT 3 — chronologie COMPLÈTE : actes de procédure (prescription 24/09/2015,
+    avis MRAe 05/02/2020, retrait de la délibération d'arrêt 13/07/2022) DISTINGUÉS des mentions
+    d'avancement (dossier DCM32-271125 du 27/11/2025). « aucune pièce postérieure » est RETIRÉ ; la
+    dernière pièce de procédure = le retrait du 13/07/2022."""
     from labuse import veille_plu
     e = veille_plu.entry("97406") or {}
-    assert e.get("procedure") == "revision_plu", f"Plaine-des-Palmistes toujours en révision, obtenu {e.get('procedure')!r}"
-    assert e.get("etat_source_date") == "2015-09-24", \
-        f"dernière pièce VÉRIFIABLE = prescription 24/09/2015, obtenu {e.get('etat_source_date')!r}"
-    assert "aucune pièce postérieure" in (e.get("piece_objet") or "").lower(), \
-        f"piece_objet doit dire l'absence de pièce postérieure, obtenu {e.get('piece_objet')!r}"
-    # le lien ne pointe PLUS vers la séance du 27/11/2025 (aucune délibération PLU)
-    assert "dcm-27-novembre" not in (e.get("source_url") or ""), "lien 27/11/2025 doit être retiré"
+    assert e.get("procedure") == "revision_plu"
+    assert e.get("etat_source_date") == "2022-07-13", \
+        f"dernier acte de procédure = retrait 13/07/2022, obtenu {e.get('etat_source_date')!r}"
+    assert "aucune pièce postérieure" not in (e.get("piece_objet") or "").lower(), "mention à RETIRER"
+    chrono = e.get("chronologie") or []
+    dates = [p["date"] for p in chrono]
+    assert dates == ["2015-09-24", "2020-02-05", "2022-07-13", "2025-11-27"], dates
+    assert [p["nature"] for p in chrono] == ["acte", "acte", "acte", "avancement"]
+    assert all(p.get("source_url", "").startswith("http") for p in chrono)   # chaque pièce a un lien
+    # la mention d'avancement est NOMMÉE comme telle (ni acte, ni approbation)
+    av = next(p for p in chrono if p["nature"] == "avancement")
+    assert "DCM32-271125" in av["objet"] and "approbation" in av["objet"].lower()
