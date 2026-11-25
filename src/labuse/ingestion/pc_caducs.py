@@ -36,8 +36,9 @@ OUTIL-PERMIS-FIX-13 (contre-audit ASTRA-7) — DEUX corrections :
   (LOT 1) l'échéance de validité est calculée par DATE d'autorisation (`_echeance`), avec sa BASE LÉGALE :
           droit commun 3 ans (art. R.424-17 du Code de l'urbanisme) ; décret n° 2025-461 du 26/05/2025
           (prorogation exceptionnelle, autorisations encore valides à son entrée en vigueur le 28/05/2025) :
-          validité portée à 5 ANS pour les autorisations délivrées du 28/05/2022 au 28/05/2024, et +1 an
-          (→ 4 ans) pour celles du 01/01/2021 au 27/05/2022. Caduc probable = échéance STRICTEMENT dépassée
+          validité portée à 5 ANS par son ARTICLE 1er pour les autorisations délivrées du 28/05/2022 au
+          28/05/2024, et +1 an (→ 4 ans) par son ARTICLE 2 pour celles du 01/01/2021 au 27/05/2022 (LOT 3
+          FIX-14 : la prorogation d'un an relève de l'art. 2, pas de l'art. 1er). Caduc probable = échéance STRICTEMENT dépassée
           à la date de référence. Les prorogations « sur demande » (2×1 an) ne sont pas supposées (invisibles
           dans Sitadel). La contre-vérif bâti n'est PAS consultée : le libellé le dit (« sur les seules
           données Sitadel ») et l'infobulle ne parle plus de croisement bâti.
@@ -55,16 +56,18 @@ DEFAULT_REF_YEAR = 2026        # repli si ref_date non fournie (cf. build_pc_cad
 # « octroyé / réalisé / caduc » OU le calcul d'échéance. Gravée dans `fraicheur_etat` au rebuild ;
 # le contrôle de fraîcheur (fraicheur_caches._etat_derives_regle) signale « à reconstruire » quand la
 # version du CODE a bougé sans rebuild.
-RULE_VERSION = "fix13:octroye{2,5,6}+realise{5,6|daact}+echeance-date(R424-17/decret-2025-461)+src-sitadel.date"
+RULE_VERSION = "fix14:octroye{2,5,6}+realise{5,6|daact}+echeance-date(R424-17/decret-2025-461:art1=5ans,art2=+1an)+src-sitadel.date"
 
 # ── OUTIL-PERMIS-FIX-13 (LOT 1) — ÉCHÉANCE DE VALIDITÉ par DATE d'autorisation, avec base légale ──
 _DECRET_P1 = (dt.date(2022, 5, 28), dt.date(2024, 5, 28))   # 5 ans (décret 2025-461)
 _DECRET_P2 = (dt.date(2021, 1, 1), dt.date(2022, 5, 27))    # 3 + 1 an (décret 2025-461)
 _BASE_DROIT_COMMUN = "validité 3 ans (droit commun, art. R.424-17 du Code de l'urbanisme)"
-_BASE_P1 = ("validité 5 ans (décret n° 2025-461 du 26/05/2025, autorisations délivrées du 28/05/2022 au "
-            "28/05/2024, non prorogeable)")
-_BASE_P2 = ("validité 4 ans (3 ans de droit commun + 1 an, décret n° 2025-461 du 26/05/2025, autorisations "
-            "délivrées du 01/01/2021 au 27/05/2022)")
+_BASE_P1 = ("validité 5 ans (décret n° 2025-461 du 26/05/2025, art. 1er, autorisations délivrées du "
+            "28/05/2022 au 28/05/2024, non prorogeable)")
+# OUTIL-PERMIS-FIX-14 (LOT 3) — la prorogation d'un an relève de l'ARTICLE 2 du décret (le 5 ans de
+# l'art. 1er concerne la seule fenêtre 28/05/2022→28/05/2024) : citation corrigée.
+_BASE_P2 = ("validité 4 ans (3 ans de droit commun + 1 an, décret n° 2025-461 du 26/05/2025, art. 2, "
+            "autorisations délivrées du 01/01/2021 au 27/05/2022)")
 
 
 def _plus_annees(d: dt.date, n: int) -> dt.date:
