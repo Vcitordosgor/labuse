@@ -191,7 +191,9 @@ def test_p6_fiche_saint_pierre_ligne_logement_locatif_social(sess):
     social = [c for c in conds if ("locatif" in c and "social" in c) or "logements sociaux" in c
               or "logement social" in c]
     assert social, f"SP : aucune condition ne nomme le logement (locatif) social ({stat.get('conditions')})"
-    assert any("place" in c for c in social), f"SP : la ligne sociale ne porte pas de ratio ({social})"
+    # FIX-12 (relecture-9 §2) — ratio EXACT « 1 place » (symétrie avec Saint-Louis), pas un vague « place » :
+    # un ratio erroné (p.ex. « 2 places ») ne doit plus passer.
+    assert any("1 place" in c for c in social), f"SP : la ligne sociale ne porte pas « 1 place » ({social})"
 
 
 # ─────────────── Points 7-8 (à corriger) — dates & avertissements ───────────────

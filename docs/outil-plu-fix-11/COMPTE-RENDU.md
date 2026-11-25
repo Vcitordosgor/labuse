@@ -50,9 +50,14 @@ titre chiffré sans chiffre alors que l'article suivant en contient avant son pr
 | 97420 Sainte-Suzanne | Titre I - Dispositions p.3-7 | deux-points | **faux positif** — préambule |
 | 97414 Saint-Louis / 97423 Trois-Bassins | AUINDICEE 14 (COS) | valeurs-fuitees | **faux positif** — l'article 14 (coefficient d'occupation du sol) est un **renvoi** sans valeur (« se reporter… ») ; le motif se déclenche sur le titre « coefficient » + les chiffres de l'article AUs suivant |
 
-Bilan : **1 corrigé** (Up.10), **16 artefacts** de PDF à lettres espacées (La Plaine 14 + Saint-Joseph 2,
-réserve déclarée), **14 faux positifs** (préambule / dispositions générales / annexe / schéma / COS-renvoi).
-**Aucune ligne sans statut. 0 encore ouvert.**
+Bilan des **31 lignes du scan `--strict`** (Up.10, corrigé, n'y figure plus — il ne fait donc PAS partie
+des 31) : **16 artefacts** de PDF à lettres espacées (La Plaine 14 + Saint-Joseph 2, réserve déclarée) +
+**15 faux positifs** (préambule / dispositions générales / annexe / schéma / COS-renvoi) = 31. Plus, hors
+scan, **1 corrigé** (Saint-Denis Up.10, LOT 1). **Aucune ligne sans statut. 0 encore ouvert.**
+Sortie du script (`scripts/plu_fix10_scan_tronques.py --strict`) :
+`31 extrait(s) à fin tronquée · 3222 extraits · 13 commune(s) concernée(s) : 97403×1, 97406×14, 97408×2,
+97410×4, 97411×1, 97412×2, 97414×1, 97415×1, 97416×1, 97418×1, 97419×1, 97420×1, 97423×1`
+→ artefacts lettres espacées = 97406×14 + 97412×2 = **16** ; les **15** restantes sont des faux positifs.
 
 ## LOT 2 — ordre des résultats (point 2)
 
