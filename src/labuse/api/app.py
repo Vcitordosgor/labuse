@@ -2724,11 +2724,23 @@ def commune_contexte(commune: str, db: Session = Depends(get_db),
     # servir des mois de retard en silence (FAUX-CLIENT n° 1 : aléa mvt 0,1 % au lieu de 100 %).
     from ..fraicheur_caches import empreinte_attendue
     if hit and hit["cle_fraicheur"] != empreinte_attendue(db):
-        rafraichir_contexte_cache(db, commune)
-        db.commit()
-        hit = db.execute(text(
-            "SELECT payload, computed_at, cle_fraicheur FROM commune_contexte_cache WHERE commune = :c"),
-            {"c": commune}).mappings().first()
+        # OUTIL-COMMUNES-FIX-13 LOT 4 (ask 1/2) — le rafraîchissement sur clé périmée RECALCULE tout le
+        # payload (dont le tableau des 24 communes) sur la requête du lecteur : « à froid » + contention,
+        # il expire. On le TENTE, mais sur expiration/conflit on ROLLBACK PROPREMENT et on SERT LE RÉSULTAT
+        # DÉJÀ CALCULÉ (le `hit` en place, DATÉ par computed_at — le front dit « compteurs précalculés le … » :
+        # stale DATÉ, jamais un faux zéro NI un 500). La fraîcheur se rétablit dès que la base respire (ou au
+        # prochain job nocturne `fiche-commune-cache`).
+        try:
+            rafraichir_contexte_cache(db, commune)
+            db.commit()
+            hit = db.execute(text(
+                "SELECT payload, computed_at, cle_fraicheur FROM commune_contexte_cache WHERE commune = :c"),
+                {"c": commune}).mappings().first()
+        except Exception as exc:  # noqa: BLE001 — annulation PROPRE : la requête qui expire ne 500 pas
+            db.rollback()
+            logging.getLogger("labuse.api").warning(
+                "contexte commune %s : rafraîchissement différé (%s) — cache DATÉ servi (pas de 500)",
+                commune, type(exc).__name__)
     if hit:
         # RETOURS-12 O8 — les indicateurs PARTAGÉS avec le tableau des 24 communes (comparable :
         # permis 5 ans, prix neuf, prix ancien, vélocité, stock · + SRU) sont resservis LIVE depuis
@@ -2739,7 +2751,19 @@ def commune_contexte(commune: str, db: Session = Depends(get_db),
         payload = {**_rafraichir_partages(db, commune, dict(hit["payload"])),
                    "cache_calcule_le": hit["computed_at"].isoformat()}
     else:
-        payload = {**_compute_commune_contexte(db, commune), "cache_calcule_le": None}
+        # Cache ABSENT (base neuve / avant 1er job) → calcul EN DIRECT. Chaque bloc est isolé
+        # (_contexte_bloc) : une requête lourde qui expire dégrade SON bloc. Si une requête LÉGÈRE
+        # précoce expire quand même, on ROLLBACK proprement et on rend un 503 honnête (« réessayez »)
+        # plutôt qu'un 500 à transaction avortée (FIX-13 LOT 4 — annulation propre).
+        try:
+            payload = {**_compute_commune_contexte(db, commune), "cache_calcule_le": None}
+        except Exception as exc:  # noqa: BLE001
+            db.rollback()
+            logging.getLogger("labuse.api").warning(
+                "contexte commune %s : calcul direct indisponible (%s) — 503 réessayez (pas de 500)",
+                commune, type(exc).__name__)
+            raise HTTPException(503, "Contexte commune en cours de calcul (base froide) — réessayez "
+                                     "dans un instant.") from exc
     if trace:
         # CIRCUIT-1 lot 1.4 — MODE TRAÇAGE (admin seulement, 403 sinon) : tampon de chaque chiffre
         # déclaré pour les 15 cartes de la fiche commune (registre.robinets fiche_commune_*).
@@ -2919,10 +2943,31 @@ def _signaux_commune(db: Session, commune: str, insee: str | None,
     return out
 
 
+def _contexte_bloc(db: Session, nom: str, fn, defaut=None):
+    """OUTIL-COMMUNES-FIX-13 LOT 4 — exécute un producteur de bloc ; en cas d'EXPIRATION de requête
+    (statement_timeout → QueryCanceled) ou d'autre échec, fait un ROLLBACK PROPRE de la session (sinon
+    la transaction reste avortée et les blocs SUIVANTS échouent en cascade → 500 de toute la fiche
+    commune) et rend `defaut` (indisponible, honnête — jamais un faux zéro). Même doctrine que
+    `fiche_commune._safe`, appliquée aux producteurs appelés DIRECTEMENT par `_compute_commune_contexte`
+    (classement/tableau, mairie, foncier, signaux), hors du `build()` déjà protégé bloc par bloc."""
+    try:
+        return fn()
+    except Exception as exc:  # noqa: BLE001 — une requête qui expire ne doit pas tomber les suivantes
+        logging.getLogger("labuse.api").warning(
+            "contexte commune %s : bloc « %s » indisponible (%s) — rollback propre, blocs suivants préservés",
+            nom, type(exc).__name__, exc if len(str(exc)) < 120 else type(exc).__name__)
+        db.rollback()
+        return defaut
+
+
 def _compute_commune_contexte(db: Session, commune: str) -> dict:
     """L'ASSEMBLAGE réel (coûteux) du contexte commune — appelé par le CACHE (job nocturne), pas
     directement par l'endpoint. SRU + ANRU + PLH + marché INSEE + blocs OUTILS-6. Donnée de CONTEXTE
-    sourcée (échelle commune), hors scoring. Chaque bloc porte sa source ; introuvable = null."""
+    sourcée (échelle commune), hors scoring. Chaque bloc porte sa source ; introuvable = null.
+
+    OUTIL-COMMUNES-FIX-13 LOT 4 — chaque producteur appelé ici est ISOLÉ (`_contexte_bloc`) : une
+    requête qui expire dégrade SON bloc (indisponible) sans faire tomber les suivants (plus de cascade
+    InFailedSqlTransaction → 500). Le `build()` est déjà protégé bloc par bloc en interne."""
     def _one(sql: str, p: dict) -> dict | None:
         r = db.execute(text(sql), p).mappings().first()
         return dict(r) if r else None
@@ -2954,7 +2999,16 @@ def _compute_commune_contexte(db: Session, commune: str) -> dict:
             insee_log["locataires_pct"], insee_log["proprietaires_pct"])
     # M36 Lot D : le compteur du tier haut EN DUR sur la fiche commune — même point de
     # calcul (mémoïsé) que /communes : tiers du run servi, jamais figé, étiquette vraie.
-    _cd = next((c for c in _communes_data(db, runs.current()) if c["commune"] == commune), None)
+    # OUTIL-COMMUNES-FIX-13 LOT 4 (audit ASTRA-10 n°4, app.py:2957) — le TABLEAU des communes
+    # (`_communes_data` : ST_Extent sur tout le parc, GROUP BY commune) est LA requête qui expire « à
+    # froid » sous contention. Mémoïsée 5 min (lue d'un résultat déjà calculé après le 1er appel —
+    # p.ex. l'ouverture du sélecteur /communes), elle n'est PAS recalculée à chaque appel ; MAIS au
+    # tout premier appel froid elle peut dépasser le statement_timeout. ISOLÉE (comme les blocs de
+    # `fiche_commune._safe`) : son expiration fait un ROLLBACK PROPRE et rend `classement=None`
+    # (indisponible, honnête — jamais un faux zéro) au lieu d'avorter la transaction → cascade
+    # InFailedSqlTransaction → 500 de TOUS les blocs suivants (RNU, mairie, foncier, risques…).
+    _cd = _contexte_bloc(db, "classement/tableau", lambda: next(
+        (c for c in _communes_data(db, runs.current()) if c["commune"] == commune), None))
     classement = ({
         "tiers_hauts": _cd["chaudes"], "dossiers": _cd["dossiers"],
         "libelle": (f"{_cd['chaudes']} parcelles brûlantes ou chaudes au classement servi"
@@ -2971,7 +3025,7 @@ def _compute_commune_contexte(db: Session, commune: str) -> dict:
            if rnu_mod.is_rnu_insee(_insee_c) else None)
     # K2 — coordonnées de la mairie (Annuaire de l'administration). Champs absents = null → « Absent ».
     from ..ingestion.mairies import mairie_de
-    mairie = mairie_de(db, commune)
+    mairie = _contexte_bloc(db, "mairie", lambda: mairie_de(db, commune))
     # COMMUNE-RANGEMENT-1 lot 3 — les acquisitions PM récentes ne sont PLUS calculées ici. Elles avaient
     # quitté la fiche (RETOURS-1 R3 → outil Communes « Acquisitions récentes ») ; le payload continuait
     # pourtant de les calculer (acquisitions_recentes, requête coûteuse) et de les transporter, sans qu'aucune
@@ -2981,13 +3035,15 @@ def _compute_commune_contexte(db: Session, commune: str) -> dict:
     from . import fiche_commune as _fc
     blocs = _fc.build(db, commune, _insee_c)
     # FICHE-COMMUNE-2 (C2) — signaux nommés (remplacent « signal : prudence »), calculés une fois et cachés.
-    signaux = _signaux_commune(db, commune, _insee_c, sru, blocs["risques"])
+    signaux = _contexte_bloc(db, "signaux",
+                             lambda: _signaux_commune(db, commune, _insee_c, sru, blocs["risques"]))
     return {"commune": commune, "insee": _insee_c, "epci": epci,
             "signaux": signaux,
             "epci_nom": epci_cfg[epci]["nom"] if epci else None,
             "rnu": rnu,
             "mairie": mairie,                           # K2 — adresse/tél/e-mail/site + fraîcheur
-            "foncier": _foncier_commune(db, commune),   # M83 C1 — le foncier de la commune, EN TÊTE
+            # FIX-13 LOT 4 — foncier isolé (8 agrégats) : une requête qui expire dégrade CE bloc, pas la fiche.
+            "foncier": _contexte_bloc(db, "foncier", lambda: _foncier_commune(db, commune)),
             "comparable": blocs["comparable"],          # C2 — chiffres communs (identiques au comparateur)
             "marche_annonces": blocs["marche_annonces"],# C5 — Radar (annonces + écart demandé/acté)
             "risques": blocs["risques"],                # C5 — PPR / mouvement / CatNat / Parc National

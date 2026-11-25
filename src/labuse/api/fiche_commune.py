@@ -463,6 +463,9 @@ def plu_statut(db: Session, insee: str | None, commune: str | None) -> dict:
         # OUTIL-COMMUNES-FIX-10 LOT 3 — chronologie des pièces (acte de procédure vs mention d'avancement),
         # chacune avec sa date et son lien (La Plaine-des-Palmistes). None si le registre n'en porte pas.
         "chronologie": e.get("chronologie"),
+        # OUTIL-COMMUNES-FIX-13 LOT 2 — la carte commune lit le MÊME champ `debat_padd_tenu` que la fiche
+        # parcelle (radar) et l'outil Vérif procédure : « débat PADD tenu le … » sans armer le sursis.
+        "debat_padd_tenu": veille_plu.debat_padd_tenu(e),
     }
 
 
