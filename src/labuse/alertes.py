@@ -210,21 +210,24 @@ def compute_alertes(session: Session, commune: str, cid: int | None) -> dict[str
         {"c": commune, "cid": cid}).mappings().all()
 
     # 2 · PERMIS déposés dans le secteur (géocodage SITADEL direct — symétrique du suivi parcelle)
-    # OUTIL-PERMIS-FIX-9 puis FIX-10 (point 2) — le TITRE, le DÉTAIL et `fait_date` (le tri qui gouverne
-    # la cloche) annoncent TOUS le MÊME événement réellement daté : « Permis déposé … / déposé le … » si
-    # le dépôt est AFFICHABLE (fonction unique, année = AN_DEPOT), sinon « Permis autorisé … / autorisé
-    # le … » sur la date d'autorisation. On n'écrit ni n'ordonne JAMAIS sur la date de dépôt brute rejetée.
-    # La clé de DÉTECTION (géocodé en zone, date_depot non nul, ON CONFLICT) est INCHANGÉE : aucune alerte
-    # émise deux fois ni perdue. `.format` (pas f-string) car la condition contient `{4}` (regex d'année).
+    # OUTIL-PERMIS-FIX-9/10 — le TITRE, le DÉTAIL et `fait_date` annoncent TOUS le MÊME événement
+    # réellement daté : « Permis déposé … / déposé le … » si le dépôt est AFFICHABLE (fonction unique,
+    # année = AN_DEPOT), sinon « Permis autorisé … / autorisé le … » sur la date d'autorisation.
+    # OUTIL-PERMIS-FIX-12 (LOT 1) — la SÉLECTION se fait désormais sur la DATE DE L'ÉVÉNEMENT réellement
+    # daté (`permis_classe.evenement_date_sql` = COALESCE(dépôt affichable, autorisation)), non plus sur
+    # `date_depot IS NOT NULL` : un permis géolocalisé SANS dépôt mais AUTORISÉ devient éligible (278 île
+    # auparavant perdus), et la date de dépôt brute rejetée ne décide plus de l'éligibilité. La clé de
+    # DÉDUP reste l'IDENTIFIANT du permis (source_ref=permit_id, ON CONFLICT) — jamais la date : aucune
+    # alerte émise deux fois ni perdue. `.format` (pas f-string) car la condition contient `{4}` (regex).
     from . import permis_classe
     _cond = permis_classe.depot_affichable_cond_sql("sp.")
-    _aff = permis_classe.depot_affichable_sql("sp.")
+    _ev = permis_classe.evenement_date_sql("sp.")
     permis = session.execute(
         text("""INSERT INTO alertes (kind, zone_id, compte_id, source_ref, label, payload, detected_at)
                 SELECT 'permis_in_zone', z.id, z.compte_id, sp.permit_id,
                        (CASE WHEN {cond} THEN 'Permis déposé dans « ' ELSE 'Permis autorisé dans « ' END)
                          || z.name || ' »',
-                       jsonb_build_object('fait_date', COALESCE(({aff}), sp.date::date),
+                       jsonb_build_object('fait_date', ({ev}),
                                           'type', sp.type, 'zone', z.name,
                                           'detail', coalesce(sp.type, 'Permis') || ' ' || sp.permit_id ||
                                                     CASE WHEN {cond} THEN ' déposé le ' || sp.date_depot::date::text
@@ -234,9 +237,9 @@ def compute_alertes(session: Session, commune: str, cid: int | None) -> dict[str
                 FROM watch_zones z
                 JOIN sitadel_permits sp ON sp.geom IS NOT NULL AND ST_Contains(z.geom, sp.geom)
                 WHERE z.commune = :c AND z.compte_id IS NOT DISTINCT FROM :cid
-                  AND sp.permit_id IS NOT NULL AND sp.date_depot IS NOT NULL
+                  AND sp.permit_id IS NOT NULL AND ({ev}) IS NOT NULL
                 ON CONFLICT DO NOTHING
-                {ret}""".format(aff=_aff, cond=_cond, ret=ret)),
+                {ret}""".format(ev=_ev, cond=_cond, ret=ret)),
         {"c": commune, "cid": cid}).mappings().all()
 
     # 3 · PROCÉDURES BODACC sur le propriétaire (personne morale) d'une parcelle du secteur

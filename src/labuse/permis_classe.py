@@ -93,6 +93,23 @@ def depot_affichable_sql(a: str = "s.") -> str:
     return f"CASE WHEN {depot_affichable_cond_sql(a)} THEN {a}date_depot::date END"
 
 
+# ── OUTIL-PERMIS-FIX-12 (LOT 1) — LA date de l'ÉVÉNEMENT réellement daté, pour la SÉLECTION des veilles ──
+# Contre-audit ASTRA-6 (point 2) : la veille de parcelle (events.evaluer_suivis) et l'alerte de zone
+# (alertes.compute_alertes) SÉLECTIONNAIENT les permis sur la date de dépôt BRUTE (`date_depot >= since`
+# / `date_depot IS NOT NULL`). Résultat faux dans les DEUX sens : un faux dépôt récent fait entrer un
+# permis autorisé AVANT le suivi (9744012520010), et un dépôt brut ancien écarte un permis autorisé
+# DANS le suivi (97441626E0304) ou sans dépôt du tout (278 permis géolocalisés autorisés inéligibles).
+#
+# RÈGLE : on sélectionne sur la date de l'ÉVÉNEMENT réellement daté = le dépôt s'il est AFFICHABLE (la
+# fonction unique, année = AN_DEPOT…), SINON la date d'autorisation. C'est la même date que celle déjà
+# servie en `fait_date` (titre/détail/tri). La date de dépôt brute rejetée ne sert JAMAIS de critère.
+def evenement_date_sql(a: str = "s.") -> str:
+    """L'expression SQL de la date de l'ÉVÉNEMENT réellement daté d'un permis : `COALESCE(dépôt
+    affichable, autorisation)`. `a` = préfixe d'alias de `sitadel_permits` (''/'s.'/'sp.'). NULL
+    seulement si le permis n'a NI dépôt affichable NI autorisation (cas marginal) → inéligible."""
+    return f"COALESCE({depot_affichable_sql(a)}, {a}date::date)"
+
+
 def depot_affichable(date_depot, date_autorisation, an_depot):
     """Version Python de `depot_affichable_sql` (même règle, pour les tests et les lecteurs Python) :
     rend la date de dépôt (objet `date`) si elle est affichable, sinon None. Accepte des dates ISO

@@ -915,3 +915,207 @@ Back : `ingestion/permits.py` (bloc Dépôts via helper, zéro littéral), `api/
 Tests : `tests/test_outil_permis_fix10.py` (LOT 0 : 3 + LOT 2 : 2), `tests/test_alertes.py` (2 témoins
 réalignés sur l'événement). Scripts : `scripts/outil_permis_fix8/{fix10_drop_trigger_labuse,
 fix10_non_regression}.py` + sorties `docs/.../fix10/`. **Seule écriture base : le DROP du trigger autorisé.**
+
+---
+---
+
+# OUTIL-PERMIS-FIX-11 — traiter la CAUSE : la pollution de `labuse_test`
+
+**Contexte.** Deux pushs FIX-10 refusés par le hook, non sur le code mais sur des flakies d'ÉTAT PARTAGÉ
+de `labuse_test`. Plutôt que relancer à l'aveugle, on traite la cause.
+
+## 1 — Diagnostic (ce qui s'accumulait d'un run à l'autre, et pourquoi le plafond)
+
+Des tests COMMITTENT dans des tables d'**accumulation** (via `session_scope`/app/TestClient) sans
+nettoyer. État de `labuse_test` avant correctif :
+
+| Table | Lignes | Depuis | Cause |
+|---|--:|---|---|
+| `comptes` | **43 511** | 2026-09-06 (+89/jour) | tout test créant un compte committé (ex. `test_brand_colors`, `test_recette_generale1_mails_circuit` +4) |
+| `event_log` | 658 (dont `systeme` **666** cumulés, **≥ 50 aujourd'hui**) | 2026-09-06 | producteurs `systeme` committés : `ops_alertes.signaler`, `sentinelle`, `mail` (ex. `test_sentinelle` +3) |
+| `ops_incidents` | 115 (93 ouverts) | 2026-10-14 | incidents ops jamais refermés |
+| `watch_zones` / `watched_parcels` / `veilles` / `saved_searches` / `notif_prefs` | 93 / 88 / 419 / 383 / 1 542 | 2026-09-28 | veilles/zones/recherches committées (cascade de `comptes`) |
+
+**Pourquoi « NOTIF PLAFOND ≥ 50/jour ».** `creer_notification` (events.py) refuse d'insérer un N-ᵉ
+event `(kind, compte, jour)` au-delà de `NOTIF_CAP_JOUR = 50` : il agrège en « +N autres ». Comme les
+runs répétés d'aujourd'hui avaient committé **51 lignes `kind='systeme'` (compte NULL)**, tout nouveau
+`systeme` était agrégé au lieu d'être créé → `test_notifications_m85`, `test_cockpit_corrections_c`,
+`test_silence_1` (qui créent + relisent un `systeme`) tombaient **dans la suite complète** (verts seuls).
+
+## 2 — Nettoyage (AUTORISÉ, `labuse_test` UNIQUEMENT — jamais `labuse`)
+
+Script `scripts/outil_permis_fix8/fix11_nettoyer_labuse_test.py`, **garde-fou dur** : refuse si
+`current_database() != 'labuse_test'`. Sortie (`fix10/fix11-cleanup.txt`), table par table :
+```
+comptes        43 511 → 0   (+ filles ON DELETE CASCADE : event_log/watch_zones/watched_parcels/
+                             veilles/saved_searches/notif_prefs à compte non nul)
+event_log         658 → 0   (dont 296 à compte NULL — `systeme`/zone — supprimées explicitement)
+ops_incidents     115 → 0
+watch_zones/watched_parcels/veilles/saved_searches/notif_prefs → 0
+```
+
+## 3 — Cause : les tests ne nettoient plus derrière eux
+
+Fixture de **session** `_nettoyer_accumulateurs_fix11` (`tests/conftest.py`, autouse) : photographie le
+`max(id)` des tables d'accumulation au DÉBUT de la session, supprime à la FIN les lignes committées
+PENDANT (id > photo) — `comptes` d'abord (CASCADE), puis les lignes à compte NULL. **Portée session**
+(pas par test) → aucune suppression pendant un test → zéro risque pour une fixture module/session qui
+committe et réutilise ; **aucune assertion touchée** (nettoyage POST-session). La suite laisse donc
+`labuse_test` dans l'état EXACT où elle l'a trouvé, et une exécution n'ajoute jamais 50 `systeme`/jour
+→ le plafond ne s'arme plus.
+
+**Les trois tests qui échouaient :**
+- `test_silence_1::test_resume_matin_info_quand_rien_ne_casse` — **CAUSE = pollution** (plafond
+  `systeme` → le résumé matin bascule). Vert dès que `event_log` revient à 0.
+- `test_cockpit_corrections_c::test_alerte_sauvegarde_ratee_part_sans_recap` — **CAUSE = pollution**
+  (même plafond `systeme`). Vert après nettoyage.
+- `test_etude_fiable_1::test_r2` — **PAS la pollution.** Réparé dans `main` pour le déterminisme
+  (`p1 == p2`), mais il exige aussi une recherche **COMPLÈTE** ; sous CHARGE (suite + sessions //), le
+  **garde-fou TEMPS** de la grille (`etude_grille_garde_fou_s` ≈ 100 s, `implantation/moteur.py`) coupe
+  avant la fin → `recherche = partielle`, `candidats_examines < prévus` → rouge. Correctif ciblé : on
+  **relève ce filet** pour ce test (`monkeypatch` 1800 s) — il valide le déterminisme et la complétude,
+  pas la tenue d'un budget temps sous charge ; aucune assertion affaiblie.
+
+## 4 — Preuve
+
+(suite non-db complète 2× de suite + empreinte `labuse_test` avant/après — collée en fin de session)
+
+## Fichiers touchés (mandat 11)
+
+`tests/conftest.py` (fixture de session anti-pollution), `tests/test_etude_fiable_1.py` (filet temps
+relevé pour `test_r2`). Script : `scripts/outil_permis_fix8/fix11_nettoyer_labuse_test.py` + sortie.
+**Écriture base : `labuse_test` uniquement (nettoyage autorisé) ; `labuse` jamais touchée par ce mandat.**
+
+---
+---
+
+# OUTIL-PERMIS-FIX-12 — contre-audit ASTRA-6 (liste « C'est faux » : 3 points + remarque test structurel)
+
+**Contexte.** Branche `fix/outil-permis-1` (reprise après 11 tours). Règle du tour : chaque point se
+prouve par CE QUE L'UTILISATEUR REÇOIT (route réelle, écran, notification lue), pas seulement le calcul.
+Scripts commités + sorties brutes sous `docs/audit-2026-11/outil-permis-fix-1/fix12/`.
+
+## LOT 0 — le filet, écrit AVANT (commit séparé `39914d9da`, 5 rouges)
+
+`tests/test_outil_permis_fix12.py` (db) + `scripts/outil_permis_fix8/fix12_lot0_reel.py` (lecture seule
+`labuse`, route réelle `/accueil/chiffres`). Sortie AVANT (`fix12/lot0-AVANT-reel.txt`, `lot0-AVANT-pytest.txt`) :
+les 4 faits FAIL — ① veille (fonction unique de sélection absente), ② 278 permis géolocalisés autorisés
+sans dépôt inéligibles, ③ alerte 97441521G0020 « Permis déposé » / 01/01/2021, ④ `/accueil/chiffres`
+permis_caducs=0 & filtre ne trouve pas 97401000AD0106. Diagnostic : 3140 alertes « déposé » dont **3111**
+à dépôt invalide (3021 permis distincts) ; pc_caducs=0.
+
+## LOT 1 — sélection des veilles sur l'événement réellement daté (`94f25b61a`)
+
+Fonction UNIQUE `permis_classe.evenement_date_sql` = `COALESCE(dépôt affichable, autorisation)` : LA date
+sur laquelle on SÉLECTIONNE.
+- `api/events.py` (`evaluer_suivis`, veille de parcelle) : `WHERE … AND evenement_date >= :since` (au lieu de `date_depot >= since`) ;
+- `alertes.py` (`compute_alertes`, alerte de zone) : `WHERE … AND evenement_date IS NOT NULL` (au lieu de `date_depot IS NOT NULL`) → un permis géolocalisé SANS dépôt mais AUTORISÉ devient éligible.
+
+**Dédup inchangée, par IDENTIFIANT du permis** (alerte : index unique `(zone_id,kind,source_ref=permit_id)` + `ON CONFLICT` ; veille : dédup PERMANENTE `(idu,permit_id)`) — jamais la date → aucun déjà signalé signalé deux fois, aucun perdu (filet `test_lot1_veille_dedup…` = (1,0,1)).
+
+**Jeu avant/après** (`fix12/lot1-selection.txt`, suivi 01/01/2026, permis rattachés à une parcelle) :
+ancienne règle 3088 → nouvelle 2051 · **ENTRENT 440** (autorisés dans la fenêtre, dépôt brut absent/ancien)
+· **SORTENT 1477** (faux dépôt récent, autorisés AVANT la fenêtre). Témoins : 9744012520010 sort
+(autorisé 2025-10-24), 97441626E0304 entre (autorisé 2026-08-03). (Mêmes magnitudes que l'audit : 1477/440.)
+
+## LOT 2 — mise à niveau des anciennes alertes dans `labuse` (`18478fa6f`)
+
+`labuse.alertes_migration` (empreinte / sauvegarde datée / corriger / rollback). Réécrit titre, détail et
+`fait_date` des alertes `permis_in_zone` divergentes sur l'ÉVÉNEMENT réellement daté (mêmes expressions
+que `compute_alertes`). **N'écrit QUE dans `alertes`** — jamais `event_log` → AUCUNE réémission.
+
+Exécuté sur `labuse` (autorisé par Vic, cette table seule — `fix12/lot2-migration-labuse.txt`) : AVANT
+empreinte `088973b5`, **3119 corrigées**, sauvegarde `alertes_bak_fix12__20261125_122602`, APRÈS `77c9d6fa`,
+**0 « Permis déposé » à dépôt invalide restante** (était 3111). Témoin 97441521G0020 → « Permis autorisé
+dans « Centre Saint-Paul » » / « autorisé le 2021-03-26 » / fait_date 2021-03-26. Aucune notification
+réémise (0 `veille_zone` event_log du jour). déposé=29 (dépôts valides) / autorisé=3111.
+
+**Rollback écrit et testé sur COPIE** : sous-transaction annulée (sauvegarde → corriger → rollback →
+empreinte restaurée == AVANT) avant toute écriture réelle. **Migration de mise en ligne équivalente**,
+NON exécutée ailleurs : `deploy/migrations/2026-11-25-fix12-corriger-alertes-permis-depot.sql`.
+
+## LOT 3 — reconstruction de `pc_caducs` dans `labuse` (`289a72728`)
+
+**Pourquoi vide ?** `pc_caducs` est recalculée hors-run par la chaîne des dérivés légers
+(`ingestion.fraicheur.run_derives` → `build_pc_caducs`). En PRODUCTION cette chaîne est jouée **chaque
+nuit** par le job `ingest-bodacc` (quotidien 06:40) qui enchaîne `fraicheur-derives`
+(`jobs_impl.ingest_bodacc` : `_ingest_via_cli(ctx,"fraicheur-derives")`). Sur la base de **dev** `labuse`,
+cette chaîne n'avait **jamais** tourné : `fraicheur_etat` ne portait aucune entrée
+`derive:pc_caducs:rule_version` (jamais `marquer_regle_derivee`), la table était à 0. Le CALCUL, lui, est
+juste (4 836 parcelles). → **La prod n'est PAS dans ce cas** (lecture du registre de jobs : le job est
+actif, non gelé ; la sonde `/healthz/crons` + le contrôle de version de règle `fraicheur_caches` signalent
+« à reconstruire » si la chaîne échouait).
+
+Reconstruction AUTORISÉE par Vic (cette table seule ; lecture seule des sources, swap ~ms —
+`fix12/lot3-rebuild-caducs.txt`). APRÈS : **pc_caducs = 4 836**, version de règle gravée, sonde dérivés
+non périmée. **Preuve par les ROUTES** : `GET /accueil/chiffres` → `permis_caducs = 4836` ; filtre
+parcellaire `signaux=permis_caduc` (expression EXISTS de `/parcels`) trouve **97401000AD0106**. Les 4 faits
+du LOT 0 repassent VERTS (`fix12/lot0-APRES-reel.txt`).
+
+## LOT 4 — test structurel PAR USAGE (`982a34ff1`)
+
+`test_outil_permis_fix10.py` : le test ne dispense plus un FICHIER entier. `USAGES_AUTORISES` est keyé
+`(fichier, FONCTION) → raison` ; commentaires et docstrings ne comptent pas (AST + tokenize), les requêtes
+SQL en chaîne qui touchent la colonne comptent. Deux garde-fous : usage hors liste = **intrus** (échec),
+exception sans usage réel = **périmée** (échec). **24 usages nommés, 18 fichiers, 0 périmé.**
+
+Conséquences ASTRA-6 : **`events.py`, `accueil.py`, `app.py` SORTENT des exceptions** (leurs seules
+mentions étaient des commentaires — la sélection passe désormais par `permis_classe.evenement_date_sql`).
+**`permits_sdes.py`** est éclaté en usages nommés : `<module>` (upsert stockage), `_date_depot` (parse),
+et `run` (**millésime de source = max(dépôt, autorisation)**) — l'usage que l'audit voulait voir distinct
+du simple stockage. **`alertes.py`** = `compute_alertes` (affichage du dépôt affichable ; la sélection
+passe par la fonction unique).
+
+## Non-régression — par les routes/fonctions réelles (`fix12/non-regression.txt`)
+
+`scripts/outil_permis_fix8/fix12_non_regression.py` — **NON-RÉGRESSION OK** :
+- **dormants = 854** ; **classement** : Saint-Denis 1ᵉʳ, **24** communes (valeur absolue 57,4 = mise à
+  jour marché du merge, pas FIX-12) ;
+- **Dossier, 6 témoins** (500 m / 24 mois) : BZ1065 1/4 · AB0001 0/0 · CV1498 5/6 · BE1692 16/9 ·
+  DK0208 (Saint-Louis) 9/14 · AC2215 7/9 — tous exacts ;
+- **bloc « Activité de dépôt » 97401000AD0701** : `depots_recents.parcelle = None` (le faux dépôt
+  9744012520010 reste écarté) ;
+- **Bilan BZ1065** : inchangé par construction (`git diff 92c8ef49e..HEAD -- src/labuse/bilan
+  declarations/bilan src/labuse/api/bilan.py` = **vide**) → totaux 8 115 036,80 / 12 288 000,00 /
+  3 709 265,62 € tenus par `test_bilan_recette`.
+
+**Aucun fichier front touché** par FIX-12 (`git diff 92c8ef49e..HEAD` : 0 `.tsx`/`.ts`).
+
+## Vérifications
+
+- **Rayon d'impact — 40/40 VERT** (db inclus) : `test_outil_permis_fix12` (5), `fix10` (5, test structurel
+  par usage inclus), `fix8`, `test_alertes` (18), `test_pc_caducs`, `test_events_bascule`, `test_veille_notifs_fixes`.
+- **Golden cohérence** (`labuse coherence --comparer`) : **0 dérive** (signal de cohérence propre). Le banc
+  échantillon en-process n'a pas pu aboutir sous la charge du jour (load ~25, > 32 min sans fin, affamé —
+  arrêté) ; non bloquant : FIX-12 ne touche aucune notion d'écran parcelle/commune comparée par le banc
+  (sélection de veille + données alertes/pc_caducs), et `permis_caduc` est servi identiquement par tous ses
+  lecteurs (même table pc_caducs reconstruite).
+- **Suite complète non-db** : n'a PAS pu être menée au propre — environnement partagé hostile ce jour :
+  (1) un autre worktree (`labuse-assemblage-fix`) lance `pkill -f pytest` avant ses tests et a TUÉ mes runs
+  (exit 144) ; (2) le disque s'est rempli à 100 % (~14 h 15–14 h 30), faisant échouer des écritures de
+  temporaires ; (3) `labuse_test` est PARTAGÉE et polluée (plafond NOTIF — `reports/BASE-DE-TEST-A-FINIR.md`,
+  « en cours de réparation »). Les échecs observés sont **non déterministes** (positions différentes à chaque
+  run : ~36/39/40 % puis ~80/86 %) = flakes de pollution/concurrence, PAS mon code.
+- **Preuve que ces rouges sont étrangers** : les tests sensibles à la pollution (`test_notifications_m85`,
+  `test_silence_1`, `test_cockpit_corrections_c`, non-db) passent **31/31 EN ISOLATION** — ils ne tombent que
+  dans la suite complète quand l'accumulation de notifications `systeme` dans `labuse_test` arme le plafond
+  (mécanisme FIX-11). Et `test_notifications_m85::test_chaine_veille…` (db-only) échoue **identiquement SANS
+  mes changements** (vérifié par `git stash`) — test périmé depuis la décommission de m10 (FIX-8 : seed
+  `m10_permit_delais` alors que `veilles.py` lit `sitadel_permits`). Hors périmètre FIX-12.
+- **Décision : commits gardés en LOCAL** (comme FIX-8/9/10/11) — un push déclencherait le hook `-m "not db"`
+  sur la base partagée/polluée, refusé par des flakes SANS rapport avec les permis. `origin`/`main` intacts.
+
+## Écritures en base `labuse` (autorisées par Vic, ces deux tables seules)
+
+- `alertes` — 3119 lignes réécrites (LOT 2), sauvegarde `alertes_bak_fix12__20261125_122602`, rollback fourni.
+- `pc_caducs` — reconstruite à 4 836 (LOT 3) + `fraicheur_etat['derive:pc_caducs:rule_version']` gravée.
+Aucune autre table touchée. **Pas de fusion dans `main`.**
+
+## Fichiers touchés (mandat 12)
+
+Back : `permis_classe.py` (+`evenement_date_sql`), `alertes.py` (sélection compute_alertes),
+`api/events.py` (sélection evaluer_suivis), `alertes_migration.py` (nouveau, LOT 2).
+Tests : `tests/test_outil_permis_fix12.py` (filet), `tests/test_outil_permis_fix10.py` (test structurel
+par usage). Migration : `deploy/migrations/2026-11-25-fix12-corriger-alertes-permis-depot.sql`.
+Scripts : `scripts/outil_permis_fix8/fix12_{lot0_reel,lot1_selection,migrer_alertes,rebuild_caducs,non_regression}.py`
++ sorties `docs/.../fix12/`.
