@@ -445,6 +445,9 @@ def plu_statut(db: Session, insee: str | None, commune: str | None) -> dict:
         "source": e.get("source"),              # BRUT (admin/registre) — jamais affiché au promoteur
         "source_citation": source_citation,     # FIX-6 LOT 4 — affiché : collectivité + objet + date
         "source_url": e.get("source_url"),       # FIX-6 LOT 4 — lien vers la pièce
+        # OUTIL-COMMUNES-FIX-10 LOT 3 — chronologie des pièces (acte de procédure vs mention d'avancement),
+        # chacune avec sa date et son lien (La Plaine-des-Palmistes). None si le registre n'en porte pas.
+        "chronologie": e.get("chronologie"),
     }
 
 

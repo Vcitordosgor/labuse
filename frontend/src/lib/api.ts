@@ -444,6 +444,8 @@ export interface ContexteCommune {
     confiance?: string | null; recherche_verbatim: boolean; source: string | null
     // FIX-6 LOT 4 — citation affichée (collectivité + date) + lien, sans la note interne du registre
     source_citation?: string | null; source_url?: string | null
+    // OUTIL-COMMUNES-FIX-10 LOT 3 — chronologie des pièces : acte de procédure vs mention d'avancement, date + lien
+    chronologie?: { date: string; nature: 'acte' | 'avancement'; objet: string; source_url?: string | null }[] | null
     // COMMUNE-FIX-1 (D12) — procédure PLU en cours au dernier relevé Sudocuh
     procedure_sudocuh?: { document: string | null; etat: string | null; prescription: string | null; millesime: string | null } | null
   }

@@ -697,9 +697,30 @@ export function ContextePanel() {
                       : `Document local — ${d.plu_statut.statut}${d.plu_statut.date_reglement ? ` · ${fmtDateNum(d.plu_statut.date_reglement)}` : ''}.`}
                 </p>
                 {/* OUTIL-COMMUNES-FIX-4/7 LOT 2 — l'état porte la date de sa pièce. Libellé « dernière pièce
-                    connue de LABUSE », avec la date de notre dernière vérification (date_constat). */}
+                    connue de LABUSE », avec la date de notre dernière vérification (date_constat).
+                    FIX-10 LOT 2 — « : » (pas « le ») car la date peut être au MOIS (« mai 2025 ») : « le mai » serait fautif. */}
                 {d.plu_statut.etat_au && (
-                  <p className="mt-1 text-[11px] text-txt-dim">Dernière pièce connue de LABUSE le {fmtDateNum(d.plu_statut.etat_au)}{d.plu_statut.date_constat ? ` — vérifié le ${fmtDateNum(d.plu_statut.date_constat)}` : ''}.</p>
+                  <p className="mt-1 text-[11px] text-txt-dim">Dernière pièce connue de LABUSE : {fmtDateNum(d.plu_statut.etat_au)}{d.plu_statut.date_constat ? ` — vérifié le ${fmtDateNum(d.plu_statut.date_constat)}` : ''}.</p>
+                )}
+                {/* OUTIL-COMMUNES-FIX-10 LOT 3 — CHRONOLOGIE des pièces : chaque acte de procédure et chaque
+                    mention d'avancement, avec sa date (précision honnête) et son lien ; les mentions sont
+                    distinguées des actes (badge). Chaque lien a été ouvert avant d'être cité. */}
+                {d.plu_statut.chronologie && d.plu_statut.chronologie.length > 0 && (
+                  <div className="mt-1.5">
+                    <p className="text-[11px] font-medium text-txt-mut">Chronologie de la procédure</p>
+                    <ul className="mt-0.5 flex flex-col gap-0.5">
+                      {d.plu_statut.chronologie.map((pc, i) => (
+                        <li key={i} className="text-[11px] leading-relaxed text-txt-dim">
+                          <span className="font-mono text-txt-mut">{fmtDateNum(pc.date)}</span>{' '}
+                          <span className={`rounded px-1 text-[9px] ${pc.nature === 'acte' ? 'bg-mint/15 text-mint' : 'bg-line-2 text-txt-dim'}`}>
+                            {pc.nature === 'acte' ? 'acte' : 'avancement'}</span>{' '}
+                          {pc.source_url
+                            ? <a href={pc.source_url} target="_blank" rel="noreferrer" className="text-txt hover:text-mint underline decoration-dotted">{pc.objet}</a>
+                            : <span className="text-txt">{pc.objet}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
                 {/* COMMUNE-FIX-1 (D12) — procédure PLU en cours au dernier relevé Sudocuh (révision, modification…). */}
                 {d.plu_statut.procedure_sudocuh?.etat && (

@@ -4937,6 +4937,24 @@ def _relabel_dvf_terrain(layer: str, detail: str | None) -> str | None:
     return detail
 
 
+def _dvf_terrain_detail_servi(db: Session, idu: str) -> str:
+    """OUTIL-COMMUNES-FIX-10 LOT 1 — la ligne DVF terrain du bloc Marché est RE-DÉRIVÉE À LA LECTURE
+    via la fonction UNIQUE `dvf_secteur.prix_section` (seuil public = 8), JAMAIS la phrase STOCKÉE dans
+    le run q_v20 (qui, calculée au build avec un plancher de 3, pouvait rester « 50 €/m² · 6 ventes ·
+    Contexte de marché favorable » alors que la section ne compte plus qu'1 vente — défaut ASTRA-7 §1).
+    Sous le seuil : échantillon insuffisant, AUCUN prix, AUCUN qualificatif de marché. On ne touche pas
+    au run stocké (interdit) : le score garde son éventuel bonus, mais l'ÉCRAN ne ment plus."""
+    from ..dvf_secteur import prix_section
+    p = prix_section(db, str(idu)[:10], "terrain")   # seuil par défaut = seuil_section() = 8
+    n = int(p.get("n") or 0)
+    if p.get("prix_m2") is not None:
+        fen = p.get("fenetre") or "période n/d"
+        return f"Prix médian terrain {p['prix_m2']:,.0f} €/m² — {n} ventes, secteur cadastral, {fen}.".replace(",", " ")
+    if n == 0:
+        return "Prix médian terrain : aucune vente de terrain dans le secteur."
+    return f"Prix médian terrain : échantillon insuffisant ({n} vente{'s' if n > 1 else ''} dans le secteur)."
+
+
 def _secteur_opportunites(db: Session, idu: str) -> dict:
     """fiche-secteur — le compte d'opportunités de la SECTION cadastrale (`left(idu,10)`, la même que
     l'ex-carnet). Opportunités = parcelles des tiers `brulante` (chip « Priorité ») + `chaude` (chip
@@ -5117,8 +5135,12 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
             "result": r["result"],
             "severity": r["severity"],
             "weight": round(w) if w is not None else None,
+            # FIX-10 LOT 1 — la ligne « dvf » (prix de terrain du secteur) est RE-DÉRIVÉE à la lecture
+            # (seuil 8, fonction unique), jamais servie depuis la phrase stockée du run.
             "detail": nettoyer_libelle_client(
-                r["layer_name"], _relabel_dvf_terrain(r["layer_name"], r["detail"])),
+                r["layer_name"],
+                _dvf_terrain_detail_servi(db, idu) if r["layer_name"] == "dvf"
+                else _relabel_dvf_terrain(r["layer_name"], r["detail"])),
             "source": r["source"],
             "source_table": r["source_table"],
             "source_id": r["source_id"],
@@ -9464,10 +9486,14 @@ def _compare_row(qv2: dict, faisab: dict | None) -> dict:
     # A8 — prix du terrain = médiane DVF du terrain nu du secteur cadastral, MÊME source que le
     # Dossier §8 (dvf_parcelle.secteur) ; jamais un prix « par zone » propre au Comparatif.
     _secteur = ((qv2.get("dvf_parcelle") or {}).get("secteur")) or []
+    # OUTIL-COMMUNES-FIX-10 LOT 4 — on sélectionne le terrain par TYPE + nombre de ventes, JAMAIS en
+    # exigeant `mediane_prix_m2` : sous le seuil ce prix est déjà None (gaté par prix_sections), et le
+    # filtrer EXCLUAIT la section → effectif vide dans Comparer alors que la fiche/le Carnet disent
+    # « 1 vente » (ASTRA-7). Le prix reste masqué (seuil ci-dessous) mais l'EFFECTIF est servi.
     _terr = [s for s in _secteur if (s.get("type_bien") or "").lower() in ("terrain", "terrain à bâtir")
-             and s.get("mediane_prix_m2")]
+             and (s.get("n_ventes") or 0) > 0]
     _terr_sel = max(_terr, key=lambda s: s.get("n_ventes") or 0) if _terr else None
-    prix_terrain = _terr_sel["mediane_prix_m2"] if _terr_sel else None
+    prix_terrain = (_terr_sel or {}).get("mediane_prix_m2")
     prix_terrain_n = (_terr_sel or {}).get("n_ventes")
     # OUTILS-P1-1 (pt 3) — prix du terrain FILTRÉ AU CALCUL sous le seuil d'échantillon (SEUIL_N = 8
     # ventes, même règle que le Dossier §8) : une médiane fondée sur moins de 8 ventes n'est pas assez

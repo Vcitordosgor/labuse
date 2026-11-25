@@ -84,12 +84,32 @@ communes:
     stade: "prescrite"
     date_acte: "2015-09-24"
     debat_padd: ABSENT
-    source: "Révision générale du PLU prescrite le 24/09/2015 (délibération DCM40-240915, Ville de La Plaine-des-Palmistes). FIX-9 LOT C (4) : AUCUNE pièce postérieure n'a pu être retrouvée ni ouverte par LABUSE — la séance du conseil municipal du 27/11/2025 ne comporte aucune délibération PLU, et le GPU n'a que le PLU opposable 97406_PLU_20230527 (27/05/2023). On n'invente rien et on ne re-date pas sur une pièce non ouvrable : la dernière pièce de révision VÉRIFIABLE reste la prescription de 2015. Lien = page PLU municipale qui liste cette délibération de prescription. (L'adresse exacte d'une pièce postérieure, si le relecteur externe la fournit, sera intégrée.)"
+    source: "Révision générale du PLU prescrite le 24/09/2015 (délibération DCM40-240915). OUTIL-COMMUNES-FIX-10 LOT 3 : chronologie complète des pièces OUVERTES par LABUSE (voir `chronologie`), en distinguant les ACTES de procédure (prescription 2015, avis MRAe 2020AREU2 du 05/02/2020, retrait de la délibération d'arrêt le 13/07/2022 consigné par l'avis MRAe 2022ACREU2) des simples MENTIONS d'avancement (dossier DCM32-271125 du 27/11/2025). Dernier acte de procédure connu : le retrait du 13/07/2022."
     source_url: "https://www.ville-plainedespalmistes.fr/plan-local-urbanisme/"
     date_constat: "2026-11-25"
-    etat_source_date: "2015-09-24"
-    piece_objet: "révision générale prescrite le 24/09/2015 (délibération DCM40-240915) — aucune pièce postérieure retrouvée par LABUSE"
+    etat_source_date: "2022-07-13"
+    piece_objet: "révision générale (prescrite le 24/09/2015) — dernier acte : retrait de la délibération d'arrêt du projet le 13/07/2022 (chronologie détaillée en fiche)"
     confiance: "SOURCE"
+    # OUTIL-COMMUNES-FIX-10 LOT 3 — chronologie servie à la fiche. `nature` : « acte » (acte de
+    # procédure daté) vs « avancement » (simple mention, ne vaut ni acte ni approbation). Chaque pièce
+    # a été OUVERTE (HTTP 200, jeton vérifié) avant d'être citée — cf. scripts/communes_fix10_plaine_liens.py.
+    chronologie:
+      - date: "2015-09-24"
+        nature: "acte"
+        objet: "Prescription de la révision générale du PLU (délibération DCM40-240915)"
+        source_url: "https://www.ville-plainedespalmistes.fr/PLU/juillet2018/deliberations/DCM40-240915%20-%20Evolution%20du%20Plan%20Local%20d%e2%80%99Urbanisme%20(PLU)%20-%20Prescription%20de%20la%20r%c3%a9vision%20g%c3%a9n%c3%a9rale%20du%20PLU.pdf"
+      - date: "2020-02-05"
+        nature: "acte"
+        objet: "Avis délibéré de la MRAe n° 2020AREU2 sur le projet de révision générale (18 p.)"
+        source_url: "https://www.mrae.developpement-durable.gouv.fr/IMG/pdf/avi_2020areu2__rev_generale_plu_plaine_des_palmistes.pdf"
+      - date: "2022-07-13"
+        nature: "acte"
+        objet: "Retrait par le conseil municipal de la délibération arrêtant le projet (consigné par l'avis MRAe n° 2022ACREU2)"
+        source_url: "https://www.mrae.developpement-durable.gouv.fr/IMG/pdf/2022acreu2_modif_plu_la_plaine_des_palmistes.pdf"
+      - date: "2025-11-27"
+        nature: "avancement"
+        objet: "Mention d'avancement — dossier DCM32-271125 (dispositifs contractuels de développement territorial) ; évoque la révision en cours, ne vaut NI acte de procédure NI approbation"
+        source_url: "https://www.ville-plainedespalmistes.fr/dcm/2025/27112025/Aff32-271125_Etat%20d'avancement%20des%20dispositifs%20contractuels%20en%20matiere%20de%20developpement%20territorial_Optimized.PDF"
   "97407":
     commune: "Port"
     procedure: "aucune"
