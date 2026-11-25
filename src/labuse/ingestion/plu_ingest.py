@@ -741,6 +741,16 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
         reset_at.add(m.start())
     # frontières = en-têtes d'article/zone + titres de chapitre sans zone (jamais les frontières de page).
     bounds = sorted(set(head_ref) | {len(flat)})
+    # OUTIL-PLU-FIX-14 (LOT 5) — frontières DURES entre le règlement de base et les dossiers de modification
+    # CONCATÉNÉS dans le même PDF (La Plaine : p.1-117 règlement, p.118 mai 2023, p.150 février 2019, p.177
+    # avril 2016). Aucun extrait ne doit enjamber un acte : « ARTICLE UB 14 » (p.149) ouvrait la couverture
+    # février 2019 p.150 ; un bloc p.176-199 incorporait le dossier 2016. On coupe au DÉBUT de la 1re page de
+    # chaque dossier (et juste après le règlement de base).
+    import os as _os
+    _dcfg = _dossiers_map().get(_os.path.basename(path)[:5])
+    if _dcfg:
+        _fronts = {d["a"] for d in _dcfg["dossiers"]} | {int(_dcfg["reglement_pages"][1]) + 1}
+        bounds = sorted(set(bounds) | {page_off[p - 1] for p in _fronts if 1 <= p <= len(clean)})
     head_pos = sorted(head_ref)
 
     _UNSET = object()
