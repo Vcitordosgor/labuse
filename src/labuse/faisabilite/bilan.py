@@ -413,12 +413,26 @@ def sector_price(db: Session, parcel_id: int, hyp: Hypotheses,
         return {**base, "fiable": False, "fiabilite": "insuffisant"}
     prices = [s["prix"] for s in kept]
     annees = [s["annee"] for s in kept]
-    pct_appt = round(100 * sum(1 for s in kept if s["cat"] == "appartement") / len(kept))
+    n_appt = sum(1 for s in kept if s["cat"] == "appartement")
+    n_mais = sum(1 for s in kept if s["cat"] == "maison")
+    pct_appt = round(100 * n_appt / len(kept))
+    # OUTIL-COMMUNES-FIX-12 LOT 4 (ASTRA-9) — « mixte » SEULEMENT si l'échantillon RETENU contient
+    # vraiment des maisons ET des appartements. La recherche « mixte (appart+maison) » peut ne réunir
+    # que des maisons (Saint-Louis CT0691 : 10 maisons) → on nomme ce qui est retenu, sans mentir sur
+    # la composition. On garde la trace que le mixte a été CHERCHÉ (« recherche mixte »).
+    type_prix_servi = label
+    if label.startswith("mixte"):
+        if n_appt > 0 and n_mais > 0:
+            type_prix_servi = label                       # vraiment mixte (ex. Saint-Paul CD : 8 m + 4 a)
+        elif n_mais > 0 and n_appt == 0:
+            type_prix_servi = "maisons (recherche mixte)"
+        elif n_appt > 0 and n_mais == 0:
+            type_prix_servi = "appartements (recherche mixte)"
     # ESTIMER-2 (D-2) — médiane/quartiles PONDÉRÉS par la ressemblance (lecteur unique `_mediane_ponderee`,
     # même calcul que `reference_locale`), surface/terrain du sujet INTRINSÈQUES → fiche == Estimer == PDF.
     _ssurf, _sterr = _surface_terrain_sujet(db, parcel_id)
     q1, med, q3 = _mediane_ponderee(kept, _ssurf, _sterr, tp)
-    return {**base, "fiable": niveau != "insuffisant", "pct_appartement": pct_appt,
+    return {**base, "type_prix": type_prix_servi, "fiable": niveau != "insuffisant", "pct_appartement": pct_appt,
             "periode": [min(annees), max(annees)],
             "q1": round(q1), "median": round(med), "q3": round(q3),
             "min": round(min(prices)), "max": round(max(prices)),

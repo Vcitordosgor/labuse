@@ -420,6 +420,20 @@ def plu_statut(db: Session, insee: str | None, commune: str | None) -> dict:
     # révision générale n'est pas certifié). « dernière pièce connue de LABUSE » + date de vérification.
     piece_objet = e.get("piece_objet")
     _au_phrase = _fr_date_au(etat_au)   # FIX-9 LOT C (4) — « au 31/12/2024 » / « en mai 2025 » selon la précision
+    # OUTIL-COMMUNES-FIX-12 LOT 4 — quand la fiche liste des pièces PLUS RÉCENTES (chronologie) que l'état
+    # affiché, c'est qu'une AUTRE procédure a produit des actes postérieurs (La Plaine : modif n°3 2023,
+    # avancement 2025). On dit alors « dernier acte connu de la révision générale » (précision honnête,
+    # que la chronologie corrobore) au lieu de « dernière pièce connue de LABUSE » (que la fiche dément).
+    _a_post = any((p.get("date") or "") > (etat_au or "") for p in (e.get("chronologie") or []))
+    if _a_post and proc == "revision_plu":
+        etat_label = "Dernier acte connu de la révision générale"
+    elif _a_post and proc == "elaboration_plu":
+        etat_label = "Dernier acte connu de l'élaboration"
+    elif _a_post:
+        etat_label = "Dernier acte connu de la procédure"
+    else:
+        etat_label = "Dernière pièce connue de LABUSE"
+    _label_bas = etat_label[:1].lower() + etat_label[1:]   # même phrase, minuscule en milieu de citation
     if proc == "aucune":
         source_citation = f"SuDocUH (planification nationale) — relevé {_au_phrase}" if _au_phrase else "SuDocUH (planification nationale)"
     elif proc == "cloturee":
@@ -427,7 +441,7 @@ def plu_statut(db: Session, insee: str | None, commune: str | None) -> dict:
         source_citation = f"{_coll} — PLU approuvé le {_ap}" if _ap else f"{_coll} — PLU approuvé"
     elif proc in ("revision_plu", "elaboration_plu", "modification_plu"):
         _obj = piece_objet or statut
-        source_citation = (f"{_coll} — {_obj} — dernière pièce connue de LABUSE {_au_phrase}" if _au_phrase
+        source_citation = (f"{_coll} — {_obj} — {_label_bas} {_au_phrase}" if _au_phrase
                            else f"{_coll} — {_obj}")
     else:
         source_citation = _coll
@@ -438,6 +452,7 @@ def plu_statut(db: Session, insee: str | None, commune: str | None) -> dict:
         "procedure_sudocuh": procedure_sudocuh,   # COMMUNE-FIX-1 (D12) — révision/modification en cours (Sudocuh)
         "date_reglement": None if e.get("date_acte") in (None, "ABSENT") else e.get("date_acte"),
         "etat_au": etat_au,   # FIX-4 LOT 2 — date de la pièce la plus récente établissant cet état
+        "etat_label": etat_label,   # FIX-12 LOT 4 — « Dernière pièce connue » / « Dernier acte connu de la révision générale »
         "piece_objet": piece_objet,   # FIX-7 LOT 2 — objet de la dernière pièce (révision générale ou autre)
         "date_constat": e.get("date_constat"),   # FIX-7 LOT 2 — date de notre dernière vérification
         "confiance": e.get("confiance"),

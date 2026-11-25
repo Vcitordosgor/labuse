@@ -78,3 +78,44 @@ def test_saint_andre_derniere_piece_region_03_10_2025():
     dates = [p.get("date") for p in chrono]
     assert "2025-10-03" in dates and "2025-09-09" in dates, (
         f"chronologie doit lister MRAe 09/09 ET Région 03/10, obtenu {dates}")
+
+
+# ─────────────────────── LOT 4 — libellés plus précis (« ça pourrait être mieux ») ───────────────────────
+@pytest.mark.db
+@pytest.mark.reel
+def test_mixte_seulement_si_vraiment_mixte():
+    """« mixte » seulement si le lot retenu contient maisons ET appartements. Saint-Louis CT0691 :
+    10 maisons retenues → « maisons (recherche mixte) ». Saint-Paul CD : 8 maisons + 4 appart → mixte."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    from labuse import marche_service
+
+    eng = create_engine("postgresql+psycopg://openclaw@localhost:5432/labuse")
+    with Session(eng) as db:
+        sl = marche_service.marche_dvf(db, "97414000CT0691", profil=marche_service.DVF_BANQUIER_ADAPTATIF)
+        cd = marche_service.marche_dvf(db, "97415000CD0003", profil=marche_service.DVF_BANQUIER_ADAPTATIF)
+    assert sl["pct_appartement"] == 0 and "maison" in sl["type_prix"] and "mixte (appart+maison)" != sl["type_prix"], (
+        f"Saint-Louis CT0691 (10 maisons) ne doit pas être « mixte » : {sl['type_prix']!r}")
+    assert cd["pct_appartement"] > 0 and cd["type_prix"] == "mixte (appart+maison)", (
+        f"Saint-Paul CD (8 m + 4 a) reste mixte : {cd['type_prix']!r} pct={cd['pct_appartement']}")
+
+
+@pytest.mark.db
+@pytest.mark.reel
+def test_la_plaine_dernier_acte_revision_generale():
+    """« dernier acte connu de la révision générale » quand la fiche liste des pièces plus récentes
+    d'une AUTRE procédure (La Plaine : modif n°3 2023, avancement 2025). Sinon « dernière pièce connue »."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    from labuse.api.fiche_commune import plu_statut
+
+    eng = create_engine("postgresql+psycopg://openclaw@localhost:5432/labuse")
+    with Session(eng) as db:
+        lp = plu_statut(db, "97406", "La Plaine-des-Palmistes")
+        sa = plu_statut(db, "97409", "Saint-André")
+        tb = plu_statut(db, "97423", "Trois-Bassins")
+    assert lp["etat_label"] == "Dernier acte connu de la révision générale", lp["etat_label"]
+    assert "dernier acte connu de la révision générale" in lp["source_citation"], lp["source_citation"]
+    # pas de pièce postérieure listée → libellé standard
+    assert sa["etat_label"] == "Dernière pièce connue de LABUSE", sa["etat_label"]
+    assert tb["etat_label"] == "Dernière pièce connue de LABUSE", tb["etat_label"]
