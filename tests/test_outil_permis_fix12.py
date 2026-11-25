@@ -146,7 +146,7 @@ def test_lot2_migration_corrige_sans_reemettre_et_rollback(db_session):
     """Témoin 97441521G0020 — alerte ENREGISTRÉE à l'ancien format (« Permis déposé » / 2021-01-01).
     La migration la réécrit sur l'événement réellement daté (« autorisé » / 2021-03-26) SANS réémettre
     (aucune nouvelle ligne event_log). Rollback testé : restaure le texte d'origine."""
-    from labuse import alertes_migration
+    from labuse import alertes, alertes_migration
     s = db_session
     cid = _seed_compte(s)
     commune, lon, lat, pid = "Zonemigr12", 55.27, -20.93, "97441521G0020"
@@ -157,7 +157,7 @@ def test_lot2_migration_corrige_sans_reemettre_et_rollback(db_session):
     zid = alertes.create_watch_zone(s, "Migr FIX-12", commune, {
         "type": "Polygon", "coordinates": [[
             [lon - 0.003, lat - 0.003], [lon + 0.003, lat - 0.003], [lon + 0.003, lat + 0.003],
-            [lon - 0.003, lat + 0.003], [lon - 0.003, lat - 0.003]]]}, cid)
+            [lon - 0.003, lat + 0.003], [lon - 0.003, lat - 0.003]]]}, cid)["id"]
     # alerte À L'ANCIEN FORMAT (la migration devra la corriger)
     s.execute(text(
         "INSERT INTO alertes (kind, zone_id, compte_id, source_ref, label, payload, detected_at) "
