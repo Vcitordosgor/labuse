@@ -19,70 +19,114 @@ contre-vérif bâti est inopérante, cf. cadrage §3.2) :
     a été non seulement prouvée mais mise en œuvre → ce n'est pas « jamais commencé ») ;
   - caduc   = OCTROYÉ (etat∈{2 autorisé, 5 commencés, 6 achevés}) MAIS aucun réalisé → en pratique un
     PC AUTORISÉ (etat=2) jamais commencé ni achevé ;
-  - Y+4 dépassé (marge d'un an au-delà des 3 ans légaux, prorogations invisibles) → Y ≤ ref_year-4.
+  - ÉCHÉANCE DÉPASSÉE : la validité légale de l'autorisation est écoulée à la date de référence
+    (cf. OUTIL-PERMIS-FIX-13 ci-dessous : calcul par DATE, plus par année).
 Autorisation = Sourcé (Sitadel) ; caducité = Estimé (inférée).
 
 ORACLE-FIX-1 (Lot C) — un permis ANNULÉ (etat=4, cf. ingestion/permits.ETAT_LABELS) ne prouve AUCUNE
-constructibilité : il SORT de la preuve et de toute surcote. L'ancien `granted = etat∈{4,6}` traitait
-l'annulé comme un octroi (lecture fausse héritée du cadrage A1, qui croyait « 4 = accordé non achevé ») ;
-comme etat=6 est toujours « réalisé », la table ne tirait EN FAIT que sur des annulés (cas S20). On rétablit
-la définition doctrinale « octroyé » = autorisé/commencé/achevé {2,5,6}, jamais annulé.
+constructibilité : il SORT de la preuve et de toute surcote. La définition doctrinale « octroyé » =
+autorisé/commencé/achevé {2,5,6}, jamais annulé.
+
+OUTIL-PERMIS-FIX-13 (contre-audit ASTRA-7) — DEUX corrections :
+  (LOT 2) la reconstruction lit la DATE D'AUTORISATION SOURCE `sitadel_permits.date` (via l'explosion
+          directe de `idu_codes`), PLUS la table dérivée `p_model_permits.date_autorisation` qui était
+          PÉRIMÉE (elle portait parfois la date de dépôt brute — ex. 97415000DP0016 : 28/08/2023 au lieu
+          du 26/02/2020 réel) et incomplète (couples PC/parcelle manquants). Zéro intermédiaire → zéro
+          décalage ni oubli.
+  (LOT 1) l'échéance de validité est calculée par DATE d'autorisation (`_echeance`), avec sa BASE LÉGALE :
+          droit commun 3 ans (art. R.424-17 du Code de l'urbanisme) ; décret n° 2025-461 du 26/05/2025
+          (prorogation exceptionnelle, autorisations encore valides à son entrée en vigueur le 28/05/2025) :
+          validité portée à 5 ANS pour les autorisations délivrées du 28/05/2022 au 28/05/2024, et +1 an
+          (→ 4 ans) pour celles du 01/01/2021 au 27/05/2022. Caduc probable = échéance STRICTEMENT dépassée
+          à la date de référence. Les prorogations « sur demande » (2×1 an) ne sont pas supposées (invisibles
+          dans Sitadel). La contre-vérif bâti n'est PAS consultée : le libellé le dit (« sur les seules
+          données Sitadel ») et l'infobulle ne parle plus de croisement bâti.
 """
 from __future__ import annotations
+
+import datetime as dt
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-DEFAULT_REF_YEAR = 2026        # Y+4 dépassé → caduc probable pour Y ≤ ref_year-4
+DEFAULT_REF_YEAR = 2026        # repli si ref_date non fournie (cf. build_pc_caducs)
 
 # CHASSE-FIX-3 (C3-06) — VERSION DE LA RÈGLE. À incrémenter dès qu'on touche la définition
-# « octroyé / réalisé / caduc » (les états Sitadel retenus). Gravée dans `fraicheur_etat` au rebuild ;
+# « octroyé / réalisé / caduc » OU le calcul d'échéance. Gravée dans `fraicheur_etat` au rebuild ;
 # le contrôle de fraîcheur (fraicheur_caches._etat_derives_regle) signale « à reconstruire » quand la
-# version du CODE a bougé sans rebuild — EXACTEMENT le bug fondateur (table du 08/08, octroyé={4,6},
-# servie après ORACLE-FIX-1 qui l'a passée à {2,5,6} sans que pc_caducs soit rebâtie).
-RULE_VERSION = "oracle-fix-1:octroye{2,5,6}+realise{5,6|daact}+y4"
+# version du CODE a bougé sans rebuild.
+RULE_VERSION = "fix13:octroye{2,5,6}+realise{5,6|daact}+echeance-date(R424-17/decret-2025-461)+src-sitadel.date"
+
+# ── OUTIL-PERMIS-FIX-13 (LOT 1) — ÉCHÉANCE DE VALIDITÉ par DATE d'autorisation, avec base légale ──
+_DECRET_P1 = (dt.date(2022, 5, 28), dt.date(2024, 5, 28))   # 5 ans (décret 2025-461)
+_DECRET_P2 = (dt.date(2021, 1, 1), dt.date(2022, 5, 27))    # 3 + 1 an (décret 2025-461)
+_BASE_DROIT_COMMUN = "validité 3 ans (droit commun, art. R.424-17 du Code de l'urbanisme)"
+_BASE_P1 = ("validité 5 ans (décret n° 2025-461 du 26/05/2025, autorisations délivrées du 28/05/2022 au "
+            "28/05/2024, non prorogeable)")
+_BASE_P2 = ("validité 4 ans (3 ans de droit commun + 1 an, décret n° 2025-461 du 26/05/2025, autorisations "
+            "délivrées du 01/01/2021 au 27/05/2022)")
+
+
+def _plus_annees(d: dt.date, n: int) -> dt.date:
+    """d + n années (gère le 29 février → 28 février)."""
+    try:
+        return d.replace(year=d.year + n)
+    except ValueError:
+        return d.replace(year=d.year + n, day=28)
+
+
+def _echeance(d_aut: dt.date) -> tuple[dt.date, str]:
+    """Échéance de validité d'une autorisation de construire + sa base légale, à partir de SA DATE."""
+    if _DECRET_P1[0] <= d_aut <= _DECRET_P1[1]:
+        return _plus_annees(d_aut, 5), _BASE_P1
+    if _DECRET_P2[0] <= d_aut <= _DECRET_P2[1]:
+        return _plus_annees(d_aut, 4), _BASE_P2
+    return _plus_annees(d_aut, 3), _BASE_DROIT_COMMUN
+
 
 DDL = """
 CREATE TABLE IF NOT EXISTS pc_caducs (
   idu                 varchar(14) PRIMARY KEY REFERENCES parcels (idu),
-  pc_annee            int  NOT NULL,       -- Y : plus ancienne autorisation OCTROYÉE (Sourcé, Sitadel)
-  caduc_depuis        int  NOT NULL,       -- Y+3 : seuil légal de caducité (Estimé)
+  pc_annee            int  NOT NULL,       -- année de la plus ancienne autorisation OCTROYÉE (Sourcé, Sitadel)
+  caduc_depuis        int  NOT NULL,       -- année de l'ÉCHÉANCE de validité calculée (Estimé)
   n_pc_octroyes       int  NOT NULL,       -- nb de PC octroyés sur la parcelle
   statut_autorisation text NOT NULL DEFAULT 'Sourcé',
   statut_caducite     text NOT NULL DEFAULT 'Estimé',
-  libelle_court       text NOT NULL,       -- « PC autorisé AAAA · jamais commencé · caduc probable »
-  detail              text NOT NULL,       -- survol : mécanisme + ×1,6 sourcé + faits datés, non accusatoire
+  libelle_court       text NOT NULL,       -- « PC autorisé le JJ/MM/AAAA · … · caducité probable depuis … »
+  detail              text NOT NULL,       -- survol : échéance + base légale + « sur les seules données Sitadel »
   updated_at          timestamptz DEFAULT now()
 );
 """
 
-# Caduc = octroyé jamais réalisé, Y+4 dépassé. Une parcelle = plusieurs PC → agrégation.
+# Caduc = octroyé jamais réalisé, échéance de validité dépassée. Une parcelle = plusieurs PC → agrégation.
+# OUTIL-PERMIS-FIX-13 (LOT 2) — lecture DIRECTE de sitadel_permits : date d'autorisation SOURCE
+# (`sp.date`) et explosion directe de `idu_codes` ; plus AUCUNE dépendance à la table dérivée
+# `p_model_permits` (périmée : date de dépôt brute en date_autorisation + couples manquants).
+# L'échéance est calculée en Python (`_row`/`_echeance`) à partir de `d_octroye` (la plus ancienne date
+# d'autorisation octroyée) — le filtre « échéance dépassée » vit là, pas dans ce SELECT.
 _SELECT_RAW = """
--- OUTIL-PERMIS-FIX-8 (LOT 3) — l'achèvement (DAACT) est lu DIRECTEMENT de sitadel_permits.raw->>'daact'
--- (la source), plus de m10_permit_delais (décommissionnée). `daact` = une date de DAACT présente — même
--- condition que m10 (date_achevement non nul ⇔ daact au format date).
 WITH pc AS (
-  SELECT pmp.idu, EXTRACT(YEAR FROM pmp.date_autorisation)::int AS y,
+  SELECT j.idu, sp.date::date AS d_aut,
          (sp.raw->>'etat') AS etat,
          -- `IS TRUE` : un daact ABSENT (regex sur NULL = NULL) devient false, jamais NULL — sinon
          -- `bool_or(... )`/`NOT realized` propagerait le NULL et un caduc réel serait exclu à tort.
          (sp.raw->>'daact' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' IS TRUE) AS daact
-  FROM p_model_permits pmp
-  JOIN sitadel_permits sp ON sp.permit_id = pmp.permit_id
-  WHERE pmp.type = 'PC' AND pmp.date_autorisation IS NOT NULL),
+  FROM sitadel_permits sp
+  JOIN LATERAL jsonb_array_elements_text(sp.idu_codes) j(idu) ON true
+  WHERE sp.type = 'PC' AND sp.date IS NOT NULL),
 parc AS (
   SELECT idu,
          -- ORACLE-FIX-1 : octroyé = autorisé/commencé/achevé {2,5,6} (JAMAIS annulé=4) ;
          -- réalisé = achevé/DAACT OU travaux commencés (5) → exclut le « jamais commencé ».
-         min(y) FILTER (WHERE etat IN ('2','5','6')) AS y_octroye,
+         min(d_aut) FILTER (WHERE etat IN ('2','5','6')) AS d_octroye,
          bool_or(daact OR etat IN ('5','6')) AS realized,
          bool_or(etat IN ('2','5','6'))      AS granted,
          count(*) FILTER (WHERE etat IN ('2','5','6')) AS n_octroyes
   FROM pc GROUP BY idu)
-SELECT parc.idu, parc.y_octroye, parc.n_octroyes
+SELECT parc.idu, parc.d_octroye, parc.n_octroyes
 FROM parc
 JOIN parcels p ON p.idu = parc.idu          -- univers servi uniquement (FK + périmètre)
-WHERE parc.granted AND NOT parc.realized AND parc.y_octroye <= :ycut;
+WHERE parc.granted AND NOT parc.realized;
 """
 
 _INSERT = """
@@ -98,29 +142,40 @@ ON CONFLICT (idu) DO UPDATE SET
 """
 
 
-def _row(idu: str, y: int, n: int) -> dict:
-    caduc_depuis = y + 3
-    court = f"PC autorisé {y} · jamais commencé · caduc probable"
+def _row(idu: str, d_octroye: dt.date, n: int, ref_date: dt.date) -> dict | None:
+    """Ligne pc_caducs pour une parcelle octroyée-non-réalisée, OU None si elle n'est PAS caduc (échéance
+    de validité non encore dépassée à `ref_date`). OUTIL-PERMIS-FIX-13 (LOT 1) : échéance par DATE."""
+    echeance, base = _echeance(d_octroye)
+    if echeance >= ref_date:
+        return None                       # autorisation encore valide → PAS caduc (sort du signal)
+    d_txt, e_txt = d_octroye.isoformat(), echeance.isoformat()
+    court = f"PC autorisé le {d_txt} · jamais commencé · caducité probable depuis le {e_txt}"
     detail = (
-        f"Permis de construire autorisé en {y} (Sitadel, Sourcé), sans achèvement déclaré ni réalisation — "
-        f"caducité probable depuis {caduc_depuis} (Estimé). Ce profil — constructibilité déjà prouvée par "
-        f"l'instruction, projet non mené — revend ×1,6 plus qu'un PC réalisé comparable (backtest apparié, "
-        f"seed 974). Faits datés uniquement : aucun jugement du propriétaire, aucune date de vente, aucune personne."
+        f"Permis de construire autorisé le {d_txt} (Sitadel, Sourcé), sans achèvement déclaré ni "
+        f"réalisation. {base} → échéance le {e_txt} ; caducité probable depuis cette date (Estimé, sur les "
+        f"seules données Sitadel). Profil « constructibilité prouvée par l'instruction, projet non mené » — "
+        f"revend ×1,6 plus qu'un PC réalisé comparable (backtest apparié, seed 974). Faits datés uniquement : "
+        f"aucun jugement du propriétaire, aucune date de vente, aucune personne. À vérifier en mairie."
     )
-    return {"idu": idu, "y": y, "caduc_depuis": caduc_depuis, "n": n, "court": court, "detail": detail}
+    return {"idu": idu, "y": d_octroye.year, "caduc_depuis": echeance.year, "n": n,
+            "court": court, "detail": detail}
 
 
-def build_pc_caducs(session: Session, *, ref_year: int = DEFAULT_REF_YEAR,
+def build_pc_caducs(session: Session, *, ref_date: dt.date | None = None, ref_year: int | None = None,
                     commit: bool = True, log=lambda *_: None) -> dict:
     """Construit/rafraîchit `pc_caducs` (rebuild complet idempotent). Lecture seule des sources.
-    `commit=False` pour les tests transactionnels. Renvoie {'total': n}."""
+    `ref_date` = date de référence du « probablement caduc » (défaut : aujourd'hui) ; `ref_year` legacy
+    → 25/11 de l'année. `commit=False` pour les tests transactionnels. Renvoie {'total': n}."""
+    if ref_date is None:
+        ref_date = dt.date(ref_year, 11, 25) if ref_year else dt.date.today()
     # M-O P2-59 — rebuild NON BLOQUANT (table lue en direct par l'API : badges projet_parcelles) :
     # le SELECT + INSERT se fait hors-ligne dans une shadow, puis swap ~ms (cf. _rebuild).
     from ._rebuild import rebuild_swap
 
     def _populate(target: str) -> dict:
-        raw = session.execute(text(_SELECT_RAW), {"ycut": ref_year - 4}).mappings().all()
-        rows = [_row(r["idu"], int(r["y_octroye"]), int(r["n_octroyes"])) for r in raw]
+        raw = session.execute(text(_SELECT_RAW)).mappings().all()
+        rows = [r for r in (_row(x["idu"], x["d_octroye"], int(x["n_octroyes"]), ref_date) for x in raw)
+                if r is not None]
         ins = text(_INSERT.replace("INTO pc_caducs", f'INTO "{target}"', 1))
         for r in rows:
             session.execute(ins, r)
@@ -133,5 +188,6 @@ def build_pc_caducs(session: Session, *, ref_year: int = DEFAULT_REF_YEAR,
     marquer_regle_derivee(session, "pc_caducs")
     if commit:
         session.commit()
-    log(f"pc_caducs : {out['total']} parcelles caduc probable (PC octroyé jamais achevé, Y ≤ {ref_year - 4})")
+    log(f"pc_caducs : {out['total']} parcelles caduc probable (PC octroyé jamais réalisé, échéance de "
+        f"validité dépassée au {ref_date.isoformat()})")
     return out
