@@ -84,11 +84,11 @@ communes:
     stade: "prescrite"
     date_acte: "2015-09-24"
     debat_padd: ABSENT
-    source: "Révision générale du PLU prescrite le 24/09/2015 (délibération DCM40-240915). OUTIL-COMMUNES-FIX-10 LOT 3 : chronologie complète des pièces OUVERTES par LABUSE (voir `chronologie`), en distinguant les ACTES de procédure (prescription 2015, avis MRAe 2020AREU2 du 05/02/2020, retrait de la délibération d'arrêt le 13/07/2022 consigné par l'avis MRAe 2022ACREU2) des simples MENTIONS d'avancement (dossier DCM32-271125 du 27/11/2025). Dernier acte de procédure connu : le retrait du 13/07/2022."
+    source: "Révision générale du PLU prescrite le 24/09/2015 (DCM40-240915). FIX-11 LOT 2 : chronologie OUVERTE par LABUSE — prescription 2015, avis MRAe 2020AREU2 (05/02/2020), retrait de la délibération d'arrêt (13/07/2022, avis MRAe 2022ACREU2), puis APPROBATION des modalités de concertation additionnelles de la révision (DCM3 du 28/09/2022, id 974-219740065-20220928-DCM3-28092022-DE) = DERNIER ACTE de la révision générale. Pour information, une modification n°3 (art. L.153-36, DCM04 du 27/05/2023) est une procédure DISTINCTE. Mention d'avancement : dossier DCM32-271125 (27/11/2025). CONTRÔLE 25/11/2026 des 8 communes en révision (site + MRAe) : seules La Plaine (28/09/2022) et Les Trois-Bassins (débat PADD 04/09/2025) portent un acte postérieur à l'affiché ; les 6 autres n'ont rien de postérieur."
     source_url: "https://www.ville-plainedespalmistes.fr/plan-local-urbanisme/"
     date_constat: "2026-11-25"
-    etat_source_date: "2022-07-13"
-    piece_objet: "révision générale (prescrite le 24/09/2015) — dernier acte : retrait de la délibération d'arrêt du projet le 13/07/2022 (chronologie détaillée en fiche)"
+    etat_source_date: "2022-09-28"
+    piece_objet: "révision générale (prescrite le 24/09/2015) — dernier acte : approbation des modalités de concertation additionnelles le 28/09/2022 (DCM3) ; chronologie détaillée en fiche"
     confiance: "SOURCE"
     # OUTIL-COMMUNES-FIX-10 LOT 3 — chronologie servie à la fiche. `nature` : « acte » (acte de
     # procédure daté) vs « avancement » (simple mention, ne vaut ni acte ni approbation). Chaque pièce
@@ -106,6 +106,14 @@ communes:
         nature: "acte"
         objet: "Retrait par le conseil municipal de la délibération arrêtant le projet (consigné par l'avis MRAe n° 2022ACREU2)"
         source_url: "https://www.mrae.developpement-durable.gouv.fr/IMG/pdf/2022acreu2_modif_plu_la_plaine_des_palmistes.pdf"
+      - date: "2022-09-28"
+        nature: "acte"
+        objet: "Approbation des modalités de concertation additionnelles de la révision générale (délibération DCM3, id 974-219740065-20220928-DCM3-28092022-DE) — DERNIER ACTE de la révision générale"
+        source_url: "https://www.ville-plainedespalmistes.fr/dcm/2022/28-09-2022/DCM03-280922_Revision%20PLU%20-%20Approbation%20des%20modalites%20de%20concertation%20additionnelles.PDF"
+      - date: "2023-05-27"
+        nature: "acte"
+        objet: "Approbation de la modification n°3 (art. L.153-36, délibération DCM04) — procédure DISTINCTE de la révision générale, pour information"
+        source_url: "https://www.ville-plainedespalmistes.fr/dcm/2023/27-05-2023/DCM04-270523%20-%20Evolution%20du%20PLU-Approbation%20de%20la%20modification%203.PDF"
       - date: "2025-11-27"
         nature: "avancement"
         objet: "Mention d'avancement — dossier DCM32-271125 (dispositifs contractuels de développement territorial) ; évoque la révision en cours, ne vaut NI acte de procédure NI approbation"
@@ -290,13 +298,11 @@ communes:
     stade: "prescrite"
     date_acte: "2022-06-02"
     debat_padd: ABSENT
-    source: "Révision générale du PLU prescrite le 2022-06-02. Dernière pièce connue de LABUSE : présentation du projet de PADD pour les réunions publiques de concertation de la RÉVISION, en mai 2025 (pièce municipale). Stade de concertation de la révision générale. Le lien ouvre le PDF de la présentation PADD (réunions publiques de mai 2025, site documentaire communal)."
-    source_url: "https://docs.trois-bassins.re/urbanisme/PLU/REVISION/PADD/Support_PLU_TroisBassins_PADD_R%c3%a9unions%20publiques_Mai_2025.pdf"
-    date_constat: "2026-11-24"
-    # FIX-9 LOT C (4) — PRÉCISION MOIS : la pièce justifie « mai 2025 » (réunions des 14-15 mai), PAS un
-    # 1er du mois exact. On date au mois (rendu « mai 2025 » par _fr_date_iso / bandeauEtatPluSous).
-    etat_source_date: "2025-05"
-    piece_objet: "présentation du PADD de la révision générale (concertation, mai 2025)"
+    source: "Révision générale du PLU prescrite le 2022-06-02. FIX-11 LOT 2 : acte POSTÉRIEUR trouvé (contrôle 25/11/2026) — DÉBAT sur les orientations du PADD en conseil municipal du 04/09/2025 (affaire 2.2 ; PV approuvé au CM du 06/11/2025), plus récent que les réunions publiques de concertation de mai 2025. C'est la dernière pièce de la révision générale. Pour information, l'avis MRAe 2025AREU6 (09/09/2025) porte sur une mise en compatibilité du PLU (secteur des Zattes), procédure DISTINCTE. Le débat PADD n'est PAS servi comme déclencheur de sursis (debat_padd laissé ABSENT, décision séparée)."
+    source_url: "https://docs.trois-bassins.re/arretes-delibarations/CM/2025/06-11-2025/AR-Proc%C3%A8s%20Verbal_04092025_v2_compressed.pdf"
+    date_constat: "2026-11-25"
+    etat_source_date: "2025-09-04"
+    piece_objet: "débat sur les orientations du PADD en conseil municipal (04/09/2025) de la révision générale"
     confiance: "SOURCE"
   "97424":
     commune: "Cilaos"
