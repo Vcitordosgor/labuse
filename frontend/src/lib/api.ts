@@ -852,6 +852,11 @@ export interface PluExtrait {
   // livret = le bassin de CET extrait ; livrets = toutes les rééditions {livret, page} de la même règle.
   livret?: string | null
   livrets?: { livret: string | null; page_pdf?: number | null; page_debut?: number | null; page_fin?: number | null }[]
+  // OUTIL-PLU-FIX-13 — extrait issu d'un DOSSIER de modification concaténé au PDF (La Plaine) : étiquette
+  // du dossier (NULL = article du règlement de base) ; modif_note = sur un article du règlement de base,
+  // modification postérieure non intégrée.
+  dossier?: string | null
+  modif_note?: string | null
 }
 export interface PluSearch {
   query: string; insee: string | null; n: number; n_total?: number; tronque?: boolean; resultats: PluExtrait[]; message?: string; avis?: string

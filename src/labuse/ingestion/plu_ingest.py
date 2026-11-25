@@ -55,6 +55,12 @@ ALTER TABLE plu_reglement_extrait ADD COLUMN IF NOT EXISTS livret text;
 -- zones (« ZONES UA, UB, UC et UD » → « UA,UB,UC,UD »). L'étiquette `zone` ne garde que le préfixe « U » ;
 -- cette colonne permet de NE PAS servir cet article sous une zone sœur (UE) qui a son propre article.
 ALTER TABLE plu_reglement_extrait ADD COLUMN IF NOT EXISTS secteurs text;
+-- OUTIL-PLU-FIX-13 — un PDF peut CONCATÉNER des dossiers de modification après le règlement (La Plaine :
+-- p.118-217). `dossier` = étiquette du dossier (NULL = article du règlement de base) → affiché à part,
+-- classé APRÈS le règlement. `modif_note` = sur un article du règlement de base, signale une modification
+-- POSTÉRIEURE non encore intégrée (ex. ouverture AUs1 de mai 2023).
+ALTER TABLE plu_reglement_extrait ADD COLUMN IF NOT EXISTS dossier text;
+ALTER TABLE plu_reglement_extrait ADD COLUMN IF NOT EXISTS modif_note text;
 CREATE INDEX IF NOT EXISTS ix_plu_extrait_tsv    ON plu_reglement_extrait USING gin(tsv);
 CREATE INDEX IF NOT EXISTS ix_plu_extrait_insee  ON plu_reglement_extrait(insee);
 CREATE INDEX IF NOT EXISTS ix_plu_extrait_doc    ON plu_reglement_extrait(insee, document);
@@ -209,6 +215,62 @@ _PAGEFOOT = re.compile(r'(?i)^\s*(?:page\s+\d{1,3}(?:\s+sur\s+\d{1,3})?|\d{1,3}\
 
 def _norm(s: str) -> str:
     return re.sub(r'\s+', ' ', s).strip()
+
+
+# OUTIL-PLU-FIX-13 — carte des dossiers de modification concaténés (config/plu_dossiers.yaml), chargée une
+# fois. {insee: [{pages:(a,b), etiquette, integre_base, signale_zones:set}]}.
+_DOSSIERS_CACHE: dict | None = None
+
+
+def _dossiers_map() -> dict:
+    global _DOSSIERS_CACHE
+    if _DOSSIERS_CACHE is not None:
+        return _DOSSIERS_CACHE
+    import pathlib
+
+    import yaml
+    out: dict = {}
+    p = pathlib.Path(__file__).resolve().parents[3] / "config" / "plu_dossiers.yaml"
+    if p.is_file():
+        data = (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("communes", {}) or {}
+        for insee, c in data.items():
+            dos = []
+            for d in (c.get("dossiers") or []):
+                a, b = d["pages"]
+                num = f"n°{d['num']} " if d.get("num") else ""
+                etq = f"Dossier de modification {num}— {d['label']} ({d['date']})"
+                dos.append({"a": int(a), "b": int(b), "etiquette": etq,
+                            "integre_base": bool(d.get("integre_base", True)),
+                            "date": d["date"], "label": d["label"],
+                            "signale_zones": {z.upper() for z in (d.get("signale_zones") or [])}})
+            out[str(insee)] = {"reglement_pages": tuple(c.get("reglement_pages") or (0, 10 ** 9)),
+                               "dossiers": dos}
+    _DOSSIERS_CACHE = out
+    return out
+
+
+def _applique_dossiers(insee: str, extraits: list[dict]) -> None:
+    """OUTIL-PLU-FIX-13 — étiquette chaque extrait selon sa page (dossier de modification ou règlement de
+    base) ; pose `modif_note` sur les articles du règlement de base dont une zone est touchée par un dossier
+    POSTÉRIEUR non intégré. Modifie `extraits` sur place. No-op si la commune n'a pas de dossiers."""
+    cfg = _dossiers_map().get(str(insee))
+    if not cfg:
+        return
+    # zones du règlement de base à signaler (modif postérieure non intégrée) + le libellé de cette modif.
+    non_integres = [d for d in cfg["dossiers"] if not d["integre_base"]]
+    for e in extraits:
+        pg = e.get("page_debut") or e.get("page_pdf")
+        dos = next((d for d in cfg["dossiers"] if d["a"] <= pg <= d["b"]), None)
+        if dos:
+            e["dossier"] = dos["etiquette"]
+            e["modif_note"] = None
+        else:
+            e["dossier"] = None
+            zu = (e.get("zone") or "").upper()
+            touché = [d for d in non_integres if zu and zu in d["signale_zones"]]
+            e["modif_note"] = (
+                f"Modification « {touché[0]['label']} » ({touché[0]['date']}) NON intégrée à ce "
+                f"règlement de base — voir le dossier de modification." if touché else None)
 
 
 # OUTIL-PLU-FIX-10 (LOT 3) — livret/bassin de vie dans le fil d'en-tête (Saint-Paul) :
@@ -859,18 +921,19 @@ def ingest_reglement(session: Session, *, insee: str, commune: str, idurba: str,
     `source_url` = pack intégral (.zip) ; `pdf_url` = règlement écrit direct (.pdf) — LOT 2."""
     ensure_ddl(session)
     extraits, ambigu = _split_articles(pdf_path)
+    _applique_dossiers(insee, extraits)          # OUTIL-PLU-FIX-13 — étiquette dossiers + modif non intégrée
     session.execute(text("DELETE FROM plu_reglement_extrait WHERE insee = :i AND document = :d"),
                     {"i": insee, "d": document})
     for e in extraits:
         session.execute(text("""
             INSERT INTO plu_reglement_extrait
               (insee, commune, idurba, millesime, document, zone, article_ref, page_pdf,
-               page_debut, page_fin, page_map, livret, secteurs, texte_verbatim, doute, doute_motif, pagination_ambigue,
-               source_url, pdf_url, fetched_at, tsv)
+               page_debut, page_fin, page_map, livret, secteurs, dossier, modif_note, texte_verbatim, doute,
+               doute_motif, pagination_ambigue, source_url, pdf_url, fetched_at, tsv)
             VALUES
               (:insee, :commune, :idurba, :millesime, :document, :zone, :article_ref, :page_pdf,
-               :page_debut, :page_fin, CAST(:page_map AS jsonb), :livret, :secteurs, :texte, :doute, :doute_motif, :ambigu,
-               :url, :pdf_url, :fetched_at,
+               :page_debut, :page_fin, CAST(:page_map AS jsonb), :livret, :secteurs, :dossier, :modif_note,
+               :texte, :doute, :doute_motif, :ambigu, :url, :pdf_url, :fetched_at,
                to_tsvector('fr_unaccent',
                  coalesce(:article_ref,'') || ' ' || coalesce(:zone,'') || ' ' || :texte))
         """), {"insee": insee, "commune": commune, "idurba": idurba, "millesime": millesime,
@@ -879,6 +942,7 @@ def ingest_reglement(session: Session, *, insee: str, commune: str, idurba: str,
                "page_fin": e.get("page_fin", e["page_pdf"]),
                "page_map": _json.dumps(e.get("page_map") or [[0, e["page_pdf"]]]),
                "livret": e.get("livret"), "secteurs": e.get("secteurs"),
+               "dossier": e.get("dossier"), "modif_note": e.get("modif_note"),
                "texte": e["texte"], "doute": e["doute"],
                "doute_motif": e["doute_motif"], "ambigu": ambigu, "url": source_url,
                "pdf_url": pdf_url, "fetched_at": fetched_at})
@@ -1346,12 +1410,12 @@ def search_reglement(session: Session, q: str, insee: str | None = None, limit: 
     where, params = _search_where(q, insee, zones_ok, bool(zone), terms)
     base = f"""
         SELECT insee, commune, idurba, to_char(millesime,'YYYY-MM-DD') AS millesime, document,
-               zone, article_ref, page_pdf, page_debut, page_fin, page_map, livret, secteurs, texte_verbatim, doute,
-               doute_motif, pagination_ambigue, source_url, pdf_url,
+               zone, article_ref, page_pdf, page_debut, page_fin, page_map, livret, secteurs, dossier, modif_note,
+               texte_verbatim, doute, doute_motif, pagination_ambigue, source_url, pdf_url,
                ts_rank(tsv, websearch_to_tsquery('fr_unaccent', :q)) AS rang
         FROM plu_reglement_extrait
         WHERE {' AND '.join(where)}
-        ORDER BY rang DESC, insee, page_pdf, id"""
+        ORDER BY (dossier IS NOT NULL), rang DESC, insee, page_pdf, id"""
     if zone:
         # OUTIL-PLU-FIX-10 (LOT 2) — le filtre « articles concurrents » a besoin de TOUS les extraits d'un
         # même numéro ; on récupère donc l'ensemble (borné à la commune+zone, petit), on écarte les articles

@@ -435,6 +435,18 @@ function PluExtraitCard({ r, premier = false }: { r: PluExtrait; premier?: boole
       {r.livrets && r.livrets.length > 1 && (
         <div className="mt-1 text-[10px] text-txt-mut">Aussi dans : {r.livrets.map((l) => `${l.livret ?? 'livret'} (p. ${l.page_pdf ?? l.page_debut})`).join(' · ')}</div>
       )}
+      {/* OUTIL-PLU-FIX-13 — extrait d'un DOSSIER de modification collé au PDF (pas un article du règlement
+          de base) : on l'étiquette comme tel et on dit que le texte est restitué tel que publié (le document
+          source a des espaces parasites). */}
+      {r.dossier && (
+        <div data-plu-dossier className="mt-1 rounded border border-cp-amber/40 bg-cp-amber/10 px-1.5 py-0.5 text-[9.5px] leading-snug text-cp-amber">
+          {r.dossier} — texte restitué tel que publié : espaces parasites dans le document source.
+        </div>
+      )}
+      {/* OUTIL-PLU-FIX-13 — article du règlement de base visé par une modification POSTÉRIEURE non intégrée. */}
+      {r.modif_note && (
+        <div data-plu-modif className="mt-1 text-[10px] leading-snug text-cp-amber">⚠ {r.modif_note}</div>
+      )}
       {/* titre « en clair », deux lignes au plus */}
       {r.titre && <p className="mt-1 line-clamp-2 text-[12px] font-medium leading-snug text-txt-hi">{r.titre}</p>}
       {/* aperçu 3 lignes (corps, sans le titre) ; déplié → verbatim complet */}

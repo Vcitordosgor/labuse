@@ -288,3 +288,51 @@ def test_fix11_p2_petite_ile_UEa_hauteur_article_propre_premier(sess):
     r = _premier_zone(sess, "97405", "UEa", "hauteur")
     assert r and r["zone"] == "UEA" and "UEa.10" in (r["article_ref"] or ""), \
         f"Petite-Île UEa : 1er résultat = {r and (r['zone'], r['article_ref'], r['page_debut'])} (attendu UEa.10 p.62)"
+
+
+# ═══════════════ RELECTURE-PLU-9 → FIX-13 — La Plaine : dossiers de modification concaténés ═══════════════
+
+def test_fix13_laplaine_dossiers_etiquetes(sess):
+    """FIX-13 — les extraits des pages 118-217 (3 dossiers de modification collés au PDF) portent une
+    étiquette `dossier` « Dossier de modification … (date) » ; ceux du règlement de base (p.1-117) non."""
+    base = sess.execute(text("SELECT count(*) FROM plu_reglement_extrait WHERE insee='97406' "
+                             "AND page_debut<=117 AND dossier IS NOT NULL")).scalar()
+    assert base == 0, f"{base} article(s) du règlement de base p.1-117 étiqueté(s) dossier à tort"
+    dos = sess.execute(text("SELECT count(*) FROM plu_reglement_extrait WHERE insee='97406' "
+                            "AND page_debut>=118 AND dossier IS NULL")).scalar()
+    assert dos == 0, f"{dos} extrait(s) de dossier (p.118+) sans étiquette"
+    # les 3 dossiers nommés et datés
+    labels = {r[0] for r in sess.execute(text("SELECT DISTINCT dossier FROM plu_reglement_extrait "
+                                              "WHERE insee='97406' AND dossier IS NOT NULL"))}
+    joined = " | ".join(labels)
+    assert all(d in joined for d in ("mai 2023", "2019", "2016")), f"dates de dossier manquantes : {joined}"
+    assert all("Dossier de modification" in l for l in labels), f"étiquette non conforme : {labels}"
+
+
+def test_fix13_laplaine_reglement_avant_dossier(sess):
+    """FIX-13 — sous un filtre de zone, les articles du règlement de base (p.1-117) passent AVANT les
+    extraits de dossier. Témoin : La Plaine UB « hauteur » — aucun extrait de dossier avant un extrait de
+    règlement."""
+    rows = [r for r in P.search_reglement(sess, "hauteur", insee="97406", zone="UB",
+                                          terms=["hauteur"], limit=20) if r["zone"]]
+    assert rows, "UB La Plaine : aucun résultat zoné"
+    premier_dossier = next((i for i, r in enumerate(rows) if r.get("dossier")), len(rows))
+    dernier_regl = max((i for i, r in enumerate(rows) if not r.get("dossier")), default=-1)
+    assert dernier_regl < premier_dossier, \
+        f"un extrait de dossier précède un article de règlement (regl@{dernier_regl}, dossier@{premier_dossier})"
+    assert any(not r.get("dossier") and "Ub 10" in (r["article_ref"] or "") for r in rows), \
+        "l'article Ub 10 du règlement de base n'est pas servi en tête"
+
+
+def test_fix13_laplaine_AUs1_modif_non_integree_signalee(sess):
+    """FIX-13 — la modification de mai 2023 (ouverture AUs1) n'est pas intégrée au règlement de base :
+    les articles AUs du règlement portent `modif_note` qui la nomme et la date ; le dossier correspondant
+    est servi, étiqueté."""
+    rows = P.search_reglement(sess, "hauteur", insee="97406", zone="AUs1", terms=["hauteur"], limit=20)
+    base_aus = [r for r in rows if r["zone"] == "AUS" and not r.get("dossier")]
+    assert base_aus, "aucun article AUs du règlement de base servi sous AUs1"
+    note = base_aus[0].get("modif_note") or ""
+    assert "mai 2023" in note and "non intégrée" in note.lower(), \
+        f"modif_note absente/incomplète sur l'article de base AUs : {note!r}"
+    assert any(r.get("dossier") and "mai 2023" in r["dossier"] for r in rows), \
+        "le dossier de modification mai 2023 (AUs1) n'est pas servi/étiqueté"
