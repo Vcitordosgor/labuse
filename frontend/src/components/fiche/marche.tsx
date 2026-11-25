@@ -88,7 +88,7 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
   // prix du bâti présenté avec l'effectif/périmètre du terrain (défaut ASTRA-8 §1 : « 2947 €/m² · 1 vente
   // · section cadastrale » où 2947 = maisons sur 10 ventes à 500 m). `mb` (faisa.marche) = type_prix / n /
   // radius_m / commune_fallback / median de la MÊME série.
-  const { valeur: enteteValeur, contexte: enteteContexte, terrainInsuffisant } = enteteMarche(dvfSecteur, mb)
+  const { valeur: enteteValeur, contexte: enteteContexte, terrainInsuffisant, methode: enteteMethode } = enteteMarche(dvfSecteur, mb)
   return (
     <RefDrawer id="marche" icon={IC.marche} name="Marché"
       context={enteteContexte}
@@ -98,6 +98,9 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
       micro={<MicroSpark label="" />}>
       {/* FIX-11 LOT 1 — le terrain sous le seuil est dit À PART (jamais mêlé au prix affiché en tête). */}
       {terrainInsuffisant && <p data-marche-terrain-insuffisant className="text-[11px] text-txt-dim">{terrainInsuffisant}.</p>}
+      {/* OUTIL-COMMUNES-FIX-13 LOT 5 — la MÉTHODE (« recherche mixte ») au DÉTAIL : l'en-tête dit le lot
+          retenu (« 10 maisons »), ici on explique qu'on a cherché maisons ET appartements. */}
+      {enteteMethode && <p data-marche-methode className="text-[11px] text-txt-dim">Recherche mixte (maisons et appartements cherchés) ; seul le type ci-dessus a été retenu.</p>}
       {/* KELFONCIER-FIX-2 (Lot I) — Verdict + Tuiles c3 (médiane par type, servie) + Réglette
           (écart secteur ↔ commune, servi). Aucun prix recalculé. */}
       {(() => {

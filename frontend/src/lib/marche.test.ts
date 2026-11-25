@@ -62,4 +62,35 @@ describe('enteteMarche — les 4 éléments d\'une seule série', () => {
     expect(e.serie).toBe('aucune')
     expect(e.valeur).toBe('—')
   })
+
+  // fmtInt (fr-FR) sépare les milliers par une ESPACE FINE INSÉCABLE (U+202F) : on normalise pour comparer.
+  const norm = (s: string) => s.replace(/[\u202f\u00a0]/g, ' ')
+
+  // OUTIL-COMMUNES-FIX-13 LOT 5 — « maisons (recherche mixte) » : l'en-tête RACCOURCIT en « 10 maisons »
+  // (ce qui est retenu) ; la MÉTHODE « recherche mixte » descend au DÉTAIL. Cas Saint-Louis CT0691.
+  it('recherche mixte homogène (Saint-Louis CT0691) : en-tête « 10 maisons », méthode au détail', () => {
+    const e = enteteMarche(
+      { mediane_prix_m2: null, n_ventes: 0, perimetre: 'section cadastrale' },
+      { median: 2604, n: 10, radius_m: 500, commune_fallback: false, type_prix: 'maisons (recherche mixte)' },
+    )
+    expect(e.serie).toBe('ancien')
+    expect(norm(e.valeur)).toBe('2 604 €/m²')
+    expect(norm(e.contexte)).toBe('10 maisons · rayon 500 m · DVF')   // court : compte + type, SANS « (recherche mixte) »
+    expect(e.contexte).not.toContain('recherche mixte')               // la méthode n'est plus dans l'en-tête
+    expect(e.methode).toBe('recherche mixte')                         // … elle part au détail
+  })
+
+  it('appartements (recherche mixte) : même raccourci « N appartements »', () => {
+    const e = enteteMarche(null,
+      { median: 2200, n: 7, radius_m: 1000, type_prix: 'appartements (recherche mixte)' })
+    expect(norm(e.contexte)).toBe('7 appartements · rayon 1 000 m · DVF')
+    expect(e.methode).toBe('recherche mixte')
+  })
+
+  it('vraiment mixte (Saint-Paul CD) : PAS de raccourci, pas de méthode au détail', () => {
+    const e = enteteMarche(null,
+      { median: 3757, n: 12, radius_m: 1500, type_prix: 'mixte (appart+maison)' })
+    expect(e.contexte).toContain('mixte (appart+maison)')
+    expect(e.methode).toBeNull()
+  })
 })
