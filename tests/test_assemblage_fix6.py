@@ -29,14 +29,22 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-DBURL = os.environ.get("LABUSE_DATABASE_URL", "postgresql+psycopg://openclaw@localhost:5432/labuse")
+# conftest redirige LABUSE_DATABASE_URL vers la base de TEST (vide) ; les données SERVIES (île
+# complète) sont dans LABUSE_APP_DATABASE_URL — c'est elle qu'on lit, en lecture seule.
+DBURL = (os.environ.get("LABUSE_APP_DATABASE_URL")
+         or os.environ.get("LABUSE_DATABASE_URL")
+         or "postgresql+psycopg://openclaw@localhost:5432/labuse")
 
 
-@pytest.fixture(scope="module")
+_ENGINE = create_engine(DBURL, future=True)
+
+
+@pytest.fixture()
 def db():
-    s = Session(create_engine(DBURL, future=True))
+    s = Session(_ENGINE)
     s.execute(text("SET default_transaction_read_only = on"))
     yield s
+    s.rollback()
     s.close()
 
 
@@ -133,6 +141,29 @@ def test_lot2_8CV_plein_regime_nomme_LLTS_LLS_PLS_pas_accession_seule(db):
     assert "LLTS" in prod and "LLS" in prod and "PLS" in prod
     # ≥ 1 800 m² : l'exigence est le locatif social, pas « accession seule »
     assert "accession" not in prod.lower()
+
+
+def test_lot2_reorder_clause_est_euro_neutre_single_parcelle():
+    """PREUVE que le réordonnancement de `_clause_mixite` (SDP≥1800 AVANT terrain>6000) ne change AUCUN
+    euro sur les bilans SINGLE parcelle : le RÉGIME (plein / intermediaire / None) — seule entrée de la
+    charge foncière via pondère/exclure_lls/intermediaire — est IDENTIQUE à la règle de l'Art. 2, pour
+    toute combinaison (sdp_programme, terrain, logements). Balaye la grille complète des branches."""
+    from labuse.faisabilite.bilan import _clause_mixite
+    from labuse.faisabilite.engine import Hypotheses
+    hyp = Hypotheses.charger("Saint-Paul")
+    s_sdp, s_haut = float(hyp.mixite_sdp_seuil_m2), float(hyp.mixite_sdp_seuil_haut_m2)
+    s_ter, s_log = float(hyp.mixite_terrain_seuil_m2), float(hyp.mixite_logements_seuil)
+    for sdp in (0, s_sdp - 1, s_sdp, s_haut - 1, s_haut, s_haut + 500):
+        for terr in (0, s_ter, s_ter + 1, s_ter + 5000):
+            for logt in (0, s_log - 1, s_log, s_log + 50):
+                eco = {"commune": "Saint-Paul", "mixite": True, "sdp_programme_m2": sdp,
+                       "sdp_max_m2": sdp, "terrain_m2": terr, "logements_estimes": logt,
+                       "zone_mixite": {"page": "pp. 106-107"}}
+                regime = _clause_mixite(eco, hyp).get("regime")
+                # régime attendu par l'Art. 2 (ordre indifférent : plein si ≥1800 OU terrain>6000) :
+                attendu = ("plein" if (sdp >= s_haut or terr > s_ter)
+                           else "intermediaire" if (sdp >= s_sdp or logt >= s_log) else None)
+                assert regime == attendu, (sdp, terr, logt, regime, attendu)
 
 
 def test_lot2_multizone_teste_la_somme_des_logements(db):

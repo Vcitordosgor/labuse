@@ -126,6 +126,12 @@ def _mixite_txt(r):
     _amont = "Obligation de mixité du règlement de zone" if m.get("origine") == "zone_reglement" \
         else "Secteur de mixité sociale"
     if not m.get("declenchee"):
+        # OUTIL-ASSEMBLAGE-FIX-6 (LOT 2) — quand la clause ne s'applique pas PARCE QUE la ZAC a son propre
+        # programme (Savane des Tamarins), on porte CETTE précision (le detail du moteur), pas un simple
+        # « non déclenchée » qui perdrait l'information essentielle (programme aidé à l'échelle de la ZAC).
+        _detail = m.get("detail") or ""
+        if "ZAC" in _detail:
+            return esc(_detail)
         return esc(f"{_amont} — clause non déclenchée sur ce programme" + (f" ({cite})" if cite else ""))
     quota = m.get("quota_pct")
     base = f"Obligation : {int(quota)} % " if quota else "Obligation : "
@@ -133,7 +139,8 @@ def _mixite_txt(r):
     if cite:
         base += f" ({cite})"
     if m.get("borne_haute"):
-        base += " — charge = <strong>borne haute</strong> (CA au prix libre, accession sociale non chiffrée)"
+        # OUTIL-ASSEMBLAGE-FIX-6 (LOT 3) — « part aidée », pas « accession sociale » (faux pour Saint-Denis).
+        base += " — charge = <strong>borne haute</strong> (CA au prix libre, part aidée non chiffrée)"
     return base
 
 

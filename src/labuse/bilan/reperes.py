@@ -366,13 +366,17 @@ def reperes_publics(db: Session, idu: str, sourcee: dict) -> dict[str, dict]:
             sdp = d.get("sdp_possible_m2") if isinstance(d, dict) else None
             if not sdp:
                 return None
+            # OUTIL-ASSEMBLAGE-FIX-6 (LOT 7) — nommer la grandeur par CE QU'ELLE EST. Le repère du Bilan
+            # vient du scénario « terrain libéré » (reconstruction après table rase), JAMAIS du résiduel
+            # « bâti conservé » : on le DIT (et on mentionne la démolition quand un bâti existant est
+            # présent), au lieu du libellé générique « Surface de plancher estimée » qui masquait laquelle
+            # des deux lectures de SDP est servie (audit finding 7 — lectures incompatibles de la SDP).
+            _apres_demo = " (après démolition du bâti existant)" if d.get("surface_a_demolir_m2") else ""
             return {
                 "valeur": float(sdp),
-                # IMPLANTATION-4 (LOT C) — SDP de l'ancien moteur = « surface de plancher estimée »
-                # (jamais « SDP du scénario », réservé à l'Étude) : les deux libellés ne se croisent jamais.
                 # CAPACITE-1 (B1) — ce n'est PAS un maximum réglementaire (occupation = hypothèse) :
                 # on la nomme « estimée », jamais « maximale réglementaire ».
-                "label": f"Surface de plancher estimée {round(float(sdp)):g} m²",
+                "label": f"Surface de plancher estimée — terrain libéré{_apres_demo} {round(float(sdp)):g} m²",
                 "source": "faisabilité LABUSE (estimation, à confirmer)",
                 "parkings": d.get("stationnement_places"),
             }
