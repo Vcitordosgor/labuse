@@ -235,6 +235,7 @@ export interface ModeB extends Indisponible {
   shab_rehabilitable_m2?: number   // servi au niveau racine quand trop_petit (message)
   population_tier?: string
   etiquette?: string
+  note_seuil?: string | null   // OUTIL-COMMUNES-FIX-9 LOT C (3) : phrase d'explication du seuil (3 au Bilan vs 8 à l'affichage)
   achat_max_eur?: number
   achat_max_libelle?: string   // M37 Lot 0.1 : formaté k€ côté serveur (point unique)
   negatif?: boolean
@@ -246,7 +247,8 @@ export interface ModeB extends Indisponible {
     // FIX-PRIX-ET-OPPORTUNITES (lot 1) — fourchette ±30 % + mention d'incertitude (backtest VT2).
     valeur_bas_eur?: number; valeur_haut_eur?: number; valeur_fourchette_libelle?: string; incertitude?: string
     // OUTIL-COMMUNES-FIX-8 — effectif (nb de ventes) servi à côté du prix de section (3-7 ventes), étiqueté « Estimé ».
-    effectif?: number | null
+    // FIX-9 LOT C (3) — effectif_unite : « ventes » (secteur) ou « sections » (repli communal).
+    effectif?: number | null; effectif_unite?: string
     niveau: string; libelle: string; etiquette: string } | null
   porte_par_terrain?: boolean
   // M101 A2 : la PORTE du mode B — pourquoi cette parcelle est « bâtie », en français lisible
@@ -256,7 +258,7 @@ export interface ModeB extends Indisponible {
     surface: { emprise_bati_m2: number; niveaux: number; niveaux_reels: boolean
       niveaux_etiquette: string; sdp_existante_m2: number; shab_rehabilitable_m2: number
       source_emprise: string; etiquette_emprise: string }
-    prix_sortie: { prix_m2: number; niveau: string; libelle: string; etiquette: string; perimetre?: string }
+    prix_sortie: { prix_m2: number; niveau: string; libelle: string; etiquette: string; perimetre?: string; effectif?: number | null; effectif_unite?: string }
     travaux: { hypothese_m2: number; defaut_m2: number; bornes: [number, number]
       etiquette: string; libelle: string }
     frais_marge: { coef_ca: number; libelle: string; etiquette: string }
