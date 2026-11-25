@@ -220,4 +220,25 @@ describe('ASSEMBLAGE (H5) — étapes, contiguïté, isolées, plus de Courrier'
     expect(document.querySelector('[data-asm-mixite-avert]')?.textContent).toContain('Marie Caze')
     expect(document.querySelector('[data-asm-mixite-denom]')?.textContent).toContain('arrondi supérieur')
   })
+
+  // OUTIL-ASSEMBLAGE-FIX-8 (LOT 6) — la surface effectivement retranchée est affichée À CÔTÉ du brut.
+  it('LOT 6 — contrainte : surface brute ET surface effectivement retranchée', async () => {
+    current = { ...STUDY_OK, zones_detail: [{ zone: 'U2h', fam: 'U', surface_m2: 6163, emprise_m2: 573, recul_limites_m: 4, recul_voirie_m: 4, sdp_m2: 774, niveaux: 3, constructible: true },
+                                            { zone: 'U2d', fam: 'U', surface_m2: 2381, emprise_m2: 1242, recul_limites_m: 4, recul_voirie_m: 4, sdp_m2: 107, niveaux: 1, constructible: true }],
+      retranchements: { hors_zone_m2: 0, ppr_rouge_m2: 935, emplacement_reserve_m2: 0, ebc_m2: 0, ppr_rouge_effectif_m2: 41, emplacement_reserve_effectif_m2: 0, ebc_effectif_m2: 0 } }
+    renderM16(); await verifier('[data-asm-retranche-ppr]')
+    const li = document.querySelector('[data-asm-retranche-ppr]')?.textContent ?? ''
+    expect(li).toContain('935 m²')
+    expect(li).toContain('41 m²')
+    expect(li).toContain('enveloppe constructible')
+  })
+
+  // OUTIL-ASSEMBLAGE-FIX-8 (LOT 6) — la phrase « recul sur voie » est présente même sur une assiette mono-zone.
+  it('LOT 6 — recul sur voie affiché sur une assiette mono-zone', async () => {
+    current = { ...STUDY_OK, zones_detail: [{ zone: 'AU3c', fam: 'AU', surface_m2: 3778, emprise_m2: 2703, recul_limites_m: 3, recul_voirie_m: 4, sdp_m2: 3060, niveaux: 3, constructible: true }] }
+    renderM16(); await verifier('[data-asm-recul-voie]')
+    const t = document.querySelector('[data-asm-recul-voie]')?.textContent ?? ''
+    expect(t).toContain('recul sur voie')
+    expect(t).toContain('4 m')
+  })
 })

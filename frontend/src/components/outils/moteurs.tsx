@@ -459,6 +459,20 @@ export function M16() {
                       </div>
                     </div>
                   )}
+                  {/* OUTIL-ASSEMBLAGE-FIX-8 (LOT 6) — la phrase sur le recul côté voie vivait UNIQUEMENT dans
+                      le tableau multizone (≥ 2 zones) : elle DISPARAISSAIT sur une assiette MONO-zone (trio
+                      CV0724 + CV1506 + CV1507, 1 seule zone AU3c, recul voie 4 m). On la porte aussi quand il
+                      n'y a qu'une zone constructible avec un recul sur voie réel. */}
+                  {Array.isArray(d.zones_detail) && (() => {
+                    const zc = (d.zones_detail as any[]).filter((z) => z.constructible)
+                    const z0 = zc.length === 1 ? zc[0] : null
+                    if (!z0 || !(z0.recul_voirie_m > 0)) return null
+                    return (
+                      <div data-asm-recul-voie className="rounded-md bg-surface-3 px-2 py-1 text-[8.5px] leading-tight text-txt-dim">
+                        Recul des limites séparatives ({z0.recul_limites_m ?? '—'} m) appliqué à tout le contour. Le recul sur voie ({z0.recul_voirie_m} m côté rue) n'est PAS déduit ici : la façade sur rue n'est pas identifiable au cadastre — capacité à minorer d'autant sur la rue.
+                      </div>
+                    )
+                  })()}
                   {/* LOT 2 / OUTIL-ASSEMBLAGE-FIX-6 (LOT 6) — surface AU SOL de chaque contrainte présente sur
                       l'assiette. Seul « hors zone constructible » est RETRANCHÉ du total (surface cumulée −
                       hors zone = surface constructible affichée) ; les emprises PPR rouge / emplacement
@@ -469,12 +483,23 @@ export function M16() {
                   {d.retranchements && (((d.retranchements as any).hors_zone_m2 > 0) || ((d.retranchements as any).ppr_rouge_m2 > 0) || ((d.retranchements as any).emplacement_reserve_m2 > 0) || ((d.retranchements as any).ebc_m2 > 0)) && (
                     <div data-asm-retranche className="rounded-md border border-amber/40 bg-amber/[0.07] px-2 py-1.5 text-[9.5px] leading-snug text-amber">
                       <div className="text-[9px] text-txt-dim">Contraintes présentes sur l'assiette — surface au sol (voir détail)</div>
-                      <ul className="mt-0.5 flex flex-col gap-0.5">
-                        {(d.retranchements as any).hors_zone_m2 > 0 && <li>Hors zone constructible : {fmt((d.retranchements as any).hors_zone_m2)} m² <span className="text-txt-dim">— retranché du total</span></li>}
-                        {(d.retranchements as any).ppr_rouge_m2 > 0 && <li>Zone rouge du PPR : {fmt((d.retranchements as any).ppr_rouge_m2)} m² <span className="text-txt-dim">— surface au sol (effet déjà dans la capacité par zone)</span></li>}
-                        {(d.retranchements as any).emplacement_reserve_m2 > 0 && <li>Emplacement réservé : {fmt((d.retranchements as any).emplacement_reserve_m2)} m² <span className="text-txt-dim">— surface au sol (effet déjà dans la capacité par zone)</span></li>}
-                        {(d.retranchements as any).ebc_m2 > 0 && <li>Espace boisé classé : {fmt((d.retranchements as any).ebc_m2)} m² <span className="text-txt-dim">— surface au sol (effet déjà dans la capacité par zone)</span></li>}
-                      </ul>
+                      {/* OUTIL-ASSEMBLAGE-FIX-8 (LOT 6) — on affiche la surface BRUTE (au sol) ET la surface
+                          EFFECTIVEMENT retranchée de l'enveloppe constructible (contrainte ∩ enveloppe
+                          post-recul) : « 935 m² dont ~41 m² retirés de l'assiette constructible ». */}
+                      {(() => {
+                        const rt = d.retranchements as Record<string, number>
+                        const eff = (brut: number, e?: number) => (e != null && e < brut)
+                          ? <span className="text-txt-dim"> — surface au sol, dont <b className="text-amber">~{fmt(e)} m²</b> retranchés de l'enveloppe constructible</span>
+                          : <span className="text-txt-dim"> — surface au sol (effet déjà dans la capacité par zone)</span>
+                        return (
+                          <ul className="mt-0.5 flex flex-col gap-0.5">
+                            {rt.hors_zone_m2 > 0 && <li>Hors zone constructible : {fmt(rt.hors_zone_m2)} m² <span className="text-txt-dim">— retranché du total</span></li>}
+                            {rt.ppr_rouge_m2 > 0 && <li data-asm-retranche-ppr>Zone rouge du PPR : {fmt(rt.ppr_rouge_m2)} m²{eff(rt.ppr_rouge_m2, rt.ppr_rouge_effectif_m2)}</li>}
+                            {rt.emplacement_reserve_m2 > 0 && <li data-asm-retranche-er>Emplacement réservé : {fmt(rt.emplacement_reserve_m2)} m²{eff(rt.emplacement_reserve_m2, rt.emplacement_reserve_effectif_m2)}</li>}
+                            {rt.ebc_m2 > 0 && <li>Espace boisé classé : {fmt(rt.ebc_m2)} m²{eff(rt.ebc_m2, rt.ebc_effectif_m2)}</li>}
+                          </ul>
+                        )
+                      })()}
                     </div>
                   )}
                   {/* OUTILS-P1-1 (pt 2) — TROIS LECTURES ancrées sur l'existant, au lieu d'empiler

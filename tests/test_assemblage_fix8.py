@@ -166,3 +166,21 @@ def test_lot5_comparatif_capacite_non_calculee(db):
     html = rendu(rows)
     assert "capacité non calculée" in html
     assert html.count("capacité non calculée") >= 2
+
+
+# ─────────────── LOT 6 — surfaces effectivement retranchées (brut + effectif) ───────────────
+
+def test_lot6_retranchement_effectif_a_cote_du_brut(db):
+    from labuse.assemblage import aggregate_assiette
+    from sqlalchemy import text as _t
+    for idus, cle, brut, eff in (
+        (["97415000DH0191", "97415000DH0098"], "ppr_rouge", 935, 41),
+        (["97415000EP0971", "97415000EP0762"], "emplacement_reserve", 2386, 1827)):
+        db.rollback()
+        parcels = db.execute(_t("SELECT id, idu, round(COALESCE(contenance_m2, surface_m2)) AS surface_m2, "
+                                "commune FROM parcels WHERE idu = ANY(:i)"), {"i": idus}).all()
+        u = aggregate_assiette(db, parcels)
+        rt = (u or {}).get("retranchements") or {}
+        assert abs(rt.get(f"{cle}_m2", 0) - brut) <= 3, (idus, rt)
+        assert abs(rt.get(f"{cle}_effectif_m2", 0) - eff) <= 5, (idus, rt)
+        assert rt[f"{cle}_effectif_m2"] < rt[f"{cle}_m2"]
