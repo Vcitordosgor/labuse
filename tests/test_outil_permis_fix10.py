@@ -25,51 +25,121 @@ _SRC = Path(__file__).resolve().parents[1] / "src" / "labuse"
 
 
 # ───────────────────────────── test structurel (non-db, dans le hook) ─────────────────────────────
+# OUTIL-PERMIS-FIX-12 (LOT 4) — contre-audit ASTRA-6 : le test ne dispense plus un FICHIER entier. Chaque
+# exception vise un USAGE PRÉCIS — la FONCTION (ou la requête) qui touche `date_depot`/`DR_DEPOT`, avec sa
+# raison. Les mentions en COMMENTAIRE et en DOCSTRING ne comptent pas (pas un usage) ; les requêtes SQL en
+# chaîne, si (elles touchent la colonne), comptent. Un usage dans une fonction NON listée fait échouer le
+# test (même dans un fichier déjà « connu ») ; une exception SANS usage réel (périmée) le fait échouer aussi.
+import ast as _ast  # noqa: E402
+import io as _io  # noqa: E402
+import tokenize as _tokenize  # noqa: E402
 
-#: Fichiers AUTORISÉS à mentionner la date de dépôt Sitadel (`date_depot`/`DR_DEPOT`), avec la RAISON.
-#: Tout autre fichier qui la mentionne fait ÉCHOUER le test → il doit passer par `permis_classe` ou se
-#: fonder sur la date d'autorisation. (chemins relatifs à src/labuse)
-EXEMPTES: dict[str, str] = {
-    "permis_classe.py": "LA fonction unique de validation du dépôt (depot_affichable).",
-    "ingestion/permits_sdes.py": "INGESTION — écrit la colonne brute DR_DEPOT→date_depot (stockage, pas un affichage).",
-    "models.py": "SCHÉMA — déclaration ORM + migration de la colonne date_depot.",
-    "ingestion/permit_delais_m10.py": "MODULE DORMANT — couche m10 décommissionnée (trigger retiré FIX-10, table non lue).",
-    "filtres/sources.py": "MÉTA de fraîcheur de source (date_cols), pas un affichage/compte de dépôt.",
-    "verite_terrain_capacite.py": "VÉRITÉ-TERRAIN interne (calibration, NON servie) — date d'autorisation, repli date_depot si nulle.",
-    "verite_terrain_dpe_permis.py": "VÉRITÉ-TERRAIN interne (calibration DPE, NON servie) — filtre d'historique.",
-    "api/modules.py": "FICHE — dépôt AFFICHÉ via permis_classe.depot_affichable_sql ; lit la valeur gatée (clé de sortie date_depot).",
-    "api/site_voisinage.py": "HISTORIQUE — dépôt AFFICHÉ via permis_classe ; tri + fenêtre sur la date d'autorisation.",
-    "api/moteurs.py": "FRISE — dépôt AFFICHÉ via permis_classe ; lit la valeur gatée.",
-    "exports/miroir.py": "DOSSIER — consomme la valeur GATÉE du payload historique_site (pas la colonne brute).",
-    "api/pdf_premium.py": "PDF premium — consomme la valeur GATÉE du payload historique_site.",
-    "alertes.py": "ALERTE ZONE — clé d'ARRIVÉE (date_depot IS NOT NULL) ; détail/titre/fait_date via permis_classe (événement réel).",
-    "api/events.py": "VEILLE PARCELLE — clé d'ARRIVÉE (date_depot >= since) ; détail via permis_classe ; brief sur la date d'autorisation.",
-    "api/accueil.py": "Compteurs « cette semaine » fondés sur la date d'autorisation (FIX-9) ; mentions en commentaire seulement.",
-    "api/app.py": "Docstrings décrivant la branche Dépôts (lecture via depots_recents→permis_classe), aucun accès à la colonne brute.",
-    "registre/lectures.py": "REGISTRE — notes de déclaration des lectures (documentation servie).",
-    "pige/api.py": "AUTRE TABLE pige_depots (dépôts d'annonces Pige), pas sitadel_permits.",
-    "pige/tables.py": "AUTRE TABLE pige_depots (schéma).",
-    "circuit_garanties.py": "AUTRE TABLE pige_depots (max date_depot des annonces).",
+#: USAGES AUTORISÉS de la date de dépôt Sitadel : clé (chemin relatif à src/labuse, FONCTION) → RAISON.
+#: `<module>` = au niveau module (constante/template/schéma). Tout usage hors de cette table échoue.
+USAGES_AUTORISES: dict[tuple[str, str], str] = {
+    # ── permis_classe.py — LA maison de la règle unique ──
+    ("permis_classe.py", "<module>"): "gabarit SQL _DEPOT_COND_TMPL de la condition « dépôt affichable ».",
+    ("permis_classe.py", "depot_affichable_sql"): "fonction UNIQUE — CASE SQL du dépôt affichable (::date ou NULL).",
+    ("permis_classe.py", "depot_affichable"): "fonction UNIQUE — version Python de la règle (tests/lecteurs Python).",
+    # ── SÉLECTION / AFFICHAGE via la fonction unique (clé de SORTIE date_depot = valeur gatée) ──
+    ("alertes.py", "compute_alertes"): "alerte de zone — « déposé le <date_depot> » SEULEMENT si le dépôt "
+        "est affichable ; la SÉLECTION passe par evenement_date_sql (jamais la date brute).",
+    ("alertes_migration.py", "_exprs"): "migration FIX-12 — recompose label/détail (dépôt affichable) "
+        "EXACTEMENT comme compute_alertes.",
+    ("api/modules.py", "permis_fiche"): "fiche — dépôt AFFICHÉ via depot_affichable_sql (clé de sortie date_depot, gatée).",
+    ("api/moteurs.py", "histoire_parcelle"): "frise — dépôt via depot_affichable_sql (clé de sortie date_depot, gatée).",
+    ("api/site_voisinage.py", "historique_permis"): "historique — dépôt via depot_affichable_sql ; tri/fenêtre sur l'autorisation.",
+    ("api/pdf_premium.py", "render_fiche_pdf"): "PDF premium — consomme la valeur GATÉE du payload (clé date_depot).",
+    ("exports/miroir.py", "_r_permis_liste"): "Dossier — consomme la valeur GATÉE du payload historique_site (pas la colonne brute).",
+    # ── INGESTION Sitadel — ÉCRIT la colonne brute + millésime (usages NOMMÉS, pas un affichage) ──
+    ("ingestion/permits_sdes.py", "<module>"): "ingestion — SQL d'upsert de la colonne brute date_depot (stockage).",
+    ("ingestion/permits_sdes.py", "_date_depot"): "ingestion — parse DR_DEPOT → date_depot (+ raw.date_depot_brute).",
+    ("ingestion/permits_sdes.py", "run"): "ingestion — millésime de SOURCE = max(dépôt, autorisation) : horizon des "
+        "données ingérées (ASTRA-6 : usage distinct du stockage, nommé), jamais un affichage.",
+    # ── SCHÉMA ──
+    ("models.py", "<module>"): "schéma ORM — déclaration de la colonne date_depot.",
+    ("models.py", "ensure_sitadel_depot"): "schéma — migration idempotente ADD COLUMN date_depot.",
+    # ── MÉTA de fraîcheur de source ──
+    ("filtres/sources.py", "<module>"): "méta de fraîcheur SITADEL (date_cols=('date_depot',)) — pas un affichage/compte.",
+    # ── CALIBRATION interne NON servie — autorisation, repli date_depot si nulle ──
+    ("verite_terrain_capacite.py", "_permis_post_plu"): "vérité-terrain (calibration, NON servie) — COALESCE(date, date_depot).",
+    ("verite_terrain_capacite.py", "_ecrire_notes"): "vérité-terrain — texte de note de méthode (repli date_depot).",
+    ("verite_terrain_dpe_permis.py", "_labuse_commune"): "vérité-terrain DPE (calibration, NON servie) — filtre d'historique.",
+    # ── MODULE DORMANT m10 (décommissionné, trigger retiré FIX-10) ──
+    ("ingestion/permit_delais_m10.py", "<module>"): "module DORMANT — couche m10 décommissionnée (non câblée, non lue).",
+    # ── AUTRE table pige_depots (annonces Pige), sans rapport avec sitadel_permits ──
+    ("circuit_garanties.py", "radar_sans_depot"): "AUTRE table pige_depots (max date_depot des annonces Pige).",
+    ("pige/api.py", "radar_check"): "AUTRE table pige_depots (dernier dépôt d'annonces).",
+    ("pige/tables.py", "<module>"): "AUTRE table pige_depots (schéma).",
+    # ── REGISTRE — texte de déclaration des lectures servies ──
+    ("registre/lectures.py", "<module>"): "registre — texte descriptif des lectures servies (documentation).",
 }
 
 _TOKEN = re.compile(r"\bdate_depot\b|\bDR_DEPOT\b")
 
 
-def test_lot0_structurel_aucune_lecture_directe_du_depot():
-    """Aucun fichier hors `permis_classe.py` et hors EXEMPTES (raisons nommées) ne mentionne la date de
-    dépôt Sitadel. ÉCHOUE maintenant : `ingestion/permits.py` (bloc Dépôts), `api/veille_promoteurs.py`
-    et `faisabilite/marche_commune.py` lisent encore la colonne brute."""
-    intrus: list[str] = []
+def _lignes_a_ignorer(txt: str, tree: _ast.Module) -> set[int]:
+    """Lignes de COMMENTAIRE et de DOCSTRING (module/fonction/classe) — pas un usage de la colonne."""
+    ignore: set[int] = set()
+    try:
+        for tok in _tokenize.generate_tokens(_io.StringIO(txt).readline):
+            if tok.type == _tokenize.COMMENT:
+                ignore.add(tok.start[0])
+    except _tokenize.TokenError:
+        pass
+    for node in _ast.walk(tree):
+        if isinstance(node, (_ast.Module, _ast.FunctionDef, _ast.AsyncFunctionDef, _ast.ClassDef)):
+            if node.body and isinstance(node.body[0], _ast.Expr) and \
+                    isinstance(getattr(node.body[0], "value", None), _ast.Constant) and \
+                    _ast.get_docstring(node, clean=False) is not None:
+                v = node.body[0].value
+                for ln in range(v.lineno, (v.end_lineno or v.lineno) + 1):
+                    ignore.add(ln)
+    return ignore
+
+
+def _fonction_englobante(tree: _ast.Module, lineno: int) -> str:
+    best = None
+    for node in _ast.walk(tree):
+        if isinstance(node, (_ast.FunctionDef, _ast.AsyncFunctionDef)) and \
+                node.lineno <= lineno <= (node.end_lineno or node.lineno):
+            if best is None or node.lineno > best.lineno:
+                best = node
+    return best.name if best else "<module>"
+
+
+def _usages_code() -> set[tuple[str, str]]:
+    """Tous les (fichier, fonction) où `date_depot`/`DR_DEPOT` apparaît dans du CODE (hors commentaire
+    et hors docstring ; les requêtes SQL en chaîne comptent)."""
+    trouves: set[tuple[str, str]] = set()
     for f in sorted(_SRC.rglob("*.py")):
-        rel = f.relative_to(_SRC).as_posix()
-        if rel in EXEMPTES:
+        txt = f.read_text(encoding="utf-8")
+        if not _TOKEN.search(txt):
             continue
-        if _TOKEN.search(f.read_text(encoding="utf-8")):
-            intrus.append(rel)
+        tree = _ast.parse(txt)
+        ignore = _lignes_a_ignorer(txt, tree)
+        rel = f.relative_to(_SRC).as_posix()
+        for i, line in enumerate(txt.splitlines(), 1):
+            if i not in ignore and _TOKEN.search(line):
+                trouves.add((rel, _fonction_englobante(tree, i)))
+    return trouves
+
+
+def test_lot4_structurel_usage_par_usage_du_depot():
+    """Chaque usage CODE de la date de dépôt Sitadel vise une FONCTION autorisée nommément (plus de
+    dispense de fichier entier, ASTRA-6). Deux garde-fous : (1) aucun usage hors `USAGES_AUTORISES`
+    (intrus = nouveau lecteur direct) ; (2) aucune exception PÉRIMÉE (listée sans usage réel)."""
+    usages = _usages_code()
+    intrus = sorted(u for u in usages if u not in USAGES_AUTORISES)
+    perimes = sorted(u for u in USAGES_AUTORISES if u not in usages)
     assert not intrus, (
-        "Lecture directe de la date de dépôt Sitadel hors permis_classe/EXEMPTES : "
-        + ", ".join(intrus) + " — passer par permis_classe ou la date d'autorisation, ou inscrire "
-        "l'exception nommément dans EXEMPTES avec sa raison.")
+        "Usage direct de la date de dépôt Sitadel hors USAGES_AUTORISES : "
+        + "; ".join(f"{r}::{fn}" for r, fn in intrus)
+        + " — passer par permis_classe (fonction unique) / la date d'autorisation, ou inscrire "
+        "l'usage NOMMÉMENT (fichier, fonction) dans USAGES_AUTORISES avec sa raison.")
+    assert not perimes, (
+        "Exception(s) PÉRIMÉE(s) dans USAGES_AUTORISES (plus aucun usage) : "
+        + "; ".join(f"{r}::{fn}" for r, fn in perimes) + " — retirer l'entrée.")
 
 
 # ───────────────────────────── témoins sur base (labuse_test) ─────────────────────────────
