@@ -68,11 +68,17 @@ def test_section_cd_aucun_prix():
             f"1 vente < seuil {SEUIL_N} → AUCUN prix de section servi (obtenu n={r['n_ventes']})"
 
 
-def test_plaine_des_palmistes_revision_datee_27_11_2025():
-    """La pièce municipale du 27/11/2025 confirme la révision EN COURS : c'est la date de preuve la plus
-    récente, pas l'opposable GPU du 27/05/2023. Registre = etat_source_date 2025-11-27 (sans base)."""
+def test_plaine_des_palmistes_revision_prescrite_2015_sans_piece_posterieure():
+    """OUTIL-COMMUNES-FIX-9 LOT C (4) — RÉVISÉ : la pièce du 27/11/2025 n'a PAS pu être substantiée
+    (séance CM sans item PLU, rien d'ouvrable au GPU). On n'invente pas : la dernière pièce VÉRIFIABLE
+    est la prescription de la révision générale du 24/09/2015 (DCM40-240915), et la fiche dit « aucune
+    pièce postérieure retrouvée ». etat_source_date = 2015-09-24 (plus de 2025-11-27 non ouvrable)."""
     from labuse import veille_plu
     e = veille_plu.entry("97406") or {}
     assert e.get("procedure") == "revision_plu", f"Plaine-des-Palmistes toujours en révision, obtenu {e.get('procedure')!r}"
-    assert e.get("etat_source_date") == "2025-11-27", \
-        f"dernière pièce attendue le 2025-11-27, obtenu {e.get('etat_source_date')!r}"
+    assert e.get("etat_source_date") == "2015-09-24", \
+        f"dernière pièce VÉRIFIABLE = prescription 24/09/2015, obtenu {e.get('etat_source_date')!r}"
+    assert "aucune pièce postérieure" in (e.get("piece_objet") or "").lower(), \
+        f"piece_objet doit dire l'absence de pièce postérieure, obtenu {e.get('piece_objet')!r}"
+    # le lien ne pointe PLUS vers la séance du 27/11/2025 (aucune délibération PLU)
+    assert "dcm-27-novembre" not in (e.get("source_url") or ""), "lien 27/11/2025 doit être retiré"

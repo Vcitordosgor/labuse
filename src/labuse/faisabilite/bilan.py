@@ -1298,6 +1298,9 @@ def compute_mode_b(session: Session, idu: str, *,
             "prix_m2": round(px_terrain["prix_m2"]), "surface_m2": round(float(surface_parcelle)),
             "niveau": px_terrain["niveau"], "libelle": px_terrain["libelle"],
             "effectif": px_terrain.get("n"),   # FIX-8 (2) — nb de ventes utilisées, à côté de « Estimé »
+            # FIX-9 LOT C (3) — UNITÉ de l'effectif : « ventes » au secteur (actes), « sections » au
+            # repli communal (comptage de sections) ; jamais « ventes » pour des sections.
+            "effectif_unite": "ventes" if px_terrain["niveau"] == "secteur" else "sections",
             "etiquette": "Estimé",
         }
     porte_par_terrain = bool(terrain_nu and terrain_nu["valeur_eur"] > achat_max)
@@ -1312,10 +1315,21 @@ def compute_mode_b(session: Session, idu: str, *,
     except Exception:  # noqa: BLE001 — le locatif ne casse jamais le mode B
         sortie_locative = None
 
+    # FIX-9 LOT C (3) — EXPLIQUER pourquoi le Bilan affiche un prix que Comparer masque : il sert une
+    # médiane de SECTION dès `mode_b_prix_local` (3) ventes, alors que l'affichage public exige
+    # `seuil_section()` (8). On le DIT en clair, calculé depuis l'effectif réel d'un prix SECTORIEL
+    # (niveau 'secteur') sous le seuil public. None si aucun prix fin (repli communal, ou ≥ 8 ventes).
+    from ..dvf_secteur import seuil_section as _seuil_section
+    _seuil_public = _seuil_section()
+    _ns = [p["n"] for p in (px_terrain, px)
+           if p and p.get("niveau") == "secteur" and p.get("n") is not None and p["n"] < _seuil_public]
+    note_seuil = (f"Hypothèse de Bilan fondée sur {min(_ns)} ventes. "
+                  f"Un prix de marché est publié à partir de {_seuil_public} ventes." if _ns else None)
     return {
         "disponible": True,
         "trop_petit": False,
         "population_tier": tier,
+        "note_seuil": note_seuil,   # FIX-9 LOT C (3) — phrase d'explication du seuil (ou None)
         "porte": porte,           # M101 A2 — la porte réelle du mode B, en français lisible
         # M59-P1 (Q1) — surface du foncier (toujours servie, pour la ligne « hors valeur du
         # terrain »), repère « terrain nu au prix du secteur » (Estimé) + drapeau « valeur portée
@@ -1356,6 +1370,7 @@ def compute_mode_b(session: Session, idu: str, *,
                 "prix_m2": round(px["prix_m2"]),
                 "niveau": px["niveau"], "libelle": px["libelle"],
                 "effectif": px.get("n"),   # FIX-8 (2) — nb de ventes utilisées (le libellé le porte déjà)
+                "effectif_unite": "ventes" if px["niveau"] == "secteur" else "sections",   # FIX-9 LOT C (3)
                 "etiquette": "Sourcé (DVF)",
                 # M59-P1 (Q3) — périmètre DIT (pas d'harmonisation des moteurs, juste l'honnêteté) :
                 # le mode B lit des médianes sectorielles pré-agrégées, SANS rayon adaptatif (≠ le

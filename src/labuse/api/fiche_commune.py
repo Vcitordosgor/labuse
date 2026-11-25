@@ -342,15 +342,37 @@ _PLU_STATUT = {
 }
 
 
+_MOIS_FR = ("janvier", "février", "mars", "avril", "mai", "juin",
+            "juillet", "août", "septembre", "octobre", "novembre", "décembre")
+
+
 def _fr_date_iso(iso: str | None) -> str | None:
-    """« 2024-12-31 » → « 31/12/2024 » ; None/illisible → None."""
+    """« 2024-12-31 » → « 31/12/2024 ». FIX-9 LOT C (4) — précision VARIABLE honnête : « 2025-05 » →
+    « mai 2025 » (jamais un faux 1er du mois), « 2025 » → « 2025 ». None/illisible → None."""
     if not iso:
         return None
+    s = str(iso)
+    parts = s.split("-")
     try:
-        from datetime import date
-        return date.fromisoformat(str(iso)).strftime("%d/%m/%Y")
-    except (ValueError, TypeError):
+        if len(parts) == 3:
+            from datetime import date
+            return date.fromisoformat(s).strftime("%d/%m/%Y")
+        if len(parts) == 2:                         # précision MOIS
+            return f"{_MOIS_FR[int(parts[1]) - 1]} {int(parts[0])}"
+        if len(parts) == 1 and parts[0].isdigit():  # précision ANNÉE
+            return parts[0]
+    except (ValueError, TypeError, IndexError):
         return None
+    return None
+
+
+def _fr_date_au(iso: str | None) -> str | None:
+    """Phrase prépositionnelle correcte selon la précision : « au 31/12/2024 » (jour),
+    « en mai 2025 » (mois), « en 2025 » (année). None si vide — FIX-9 LOT C (4)."""
+    d = _fr_date_iso(iso)
+    if not d:
+        return None
+    return f"au {d}" if "/" in d else f"en {d}"
 
 
 def plu_statut(db: Session, insee: str | None, commune: str | None) -> dict:
@@ -397,14 +419,15 @@ def plu_statut(db: Session, insee: str | None, commune: str | None) -> dict:
     # générale, ou modification/révision allégée dont l'objet est précisé quand le rattachement à la
     # révision générale n'est pas certifié). « dernière pièce connue de LABUSE » + date de vérification.
     piece_objet = e.get("piece_objet")
+    _au_phrase = _fr_date_au(etat_au)   # FIX-9 LOT C (4) — « au 31/12/2024 » / « en mai 2025 » selon la précision
     if proc == "aucune":
-        source_citation = f"SuDocUH (planification nationale) — relevé au {_au}" if _au else "SuDocUH (planification nationale)"
+        source_citation = f"SuDocUH (planification nationale) — relevé {_au_phrase}" if _au_phrase else "SuDocUH (planification nationale)"
     elif proc == "cloturee":
         _ap = _fr_date_iso(None if e.get("date_acte") in (None, "ABSENT") else e.get("date_acte"))
         source_citation = f"{_coll} — PLU approuvé le {_ap}" if _ap else f"{_coll} — PLU approuvé"
     elif proc in ("revision_plu", "elaboration_plu", "modification_plu"):
         _obj = piece_objet or statut
-        source_citation = (f"{_coll} — {_obj} — dernière pièce connue de LABUSE au {_au}" if _au
+        source_citation = (f"{_coll} — {_obj} — dernière pièce connue de LABUSE {_au_phrase}" if _au_phrase
                            else f"{_coll} — {_obj}")
     else:
         source_citation = _coll
