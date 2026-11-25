@@ -74,6 +74,9 @@ CREATE INDEX IF NOT EXISTS ix_plu_extrait_doc    ON plu_reglement_extrait(insee,
 # la prose, pas des titres) : le mot-clé doit commencer par une MAJUSCULE (ARTICLE/Article, ZONE/Zone,
 # CHAPITRE/Chapitre…). Le drapeau `i` est retiré ; un garde anti-renvoi (`_looks_cross_ref`) écarte en
 # plus les « (voir Article … » capitalisés. Supprime les 76 extraits bidon et rend les articles entiers.
+# OUTIL-PLU-FIX-14 (LOT 2) — forme canonique d'un code de zone réunionnais : préfixe de phase optionnel
+# (1AU, 2AU), classe U/AU/A/N, puis secteur (U3, U2e, AUst, Npnr…). Partagé par les en-têtes d'article.
+_ZCODE = r'[0-9]{0,2}(?:AU|U|A|N)[0-9A-Za-z]{0,4}'
 _HEADER = re.compile(
     # OUTIL-PLU-FIX-6 (point 2, La Possession) — un en-tête peut suivre une FIN DE PHRASE sur la même
     # ligne : « …Sans objet. ARTICLE UB 10 - … » (extraction PDF qui colle la suite) → sinon UB 10 est
@@ -84,15 +87,27 @@ _HEADER = re.compile(
     # STRICTE que ce soit la forme numérotée « Article <n>- » (tiret) — jamais un « article 11 » de prose
     # (minuscule, exclu par la casse) ; les renvois « voir/cf. Article… » restent écartés par _looks_cross_ref.
     r'(?m)(?:^[ \t]*|(?<=\.)[ \t]+|(?<=[a-zà-ÿ])[ \t]+(?=(?:ARTICLE|Article)\s+\d+\s*[-–—]))('
+    # OUTIL-PLU-FIX-14 (LOT 2) — en-tête « ARTICLE <ZONE-à-chiffre> <n°> » (Saint-Joseph « ARTICLE U3 10 -
+    # HAUTEUR ») : la zone porte un chiffre (U1…U5), SUIVIE d'un ESPACE puis du n° d'article. La branche
+    # générique ci-dessous (zone = lettres seules) avalait le chiffre de la zone comme n° d'article et
+    # rabattait U1…U5 sur « U » → toutes les zones numérotées confondues. On capte donc d'abord le code de
+    # zone COMPLET (classe + chiffre + secteur) quand un espace le sépare du n° d'article.
+    r'(?:ARTICLE|Article)\s+' + _ZCODE + r'[ \t]+\d+[A-Za-z0-9.\-]*'
     # OUTIL-PLU-FIX-5 (Saint-Benoît) — séparateur zone→numéro : espace, point, tiret court/en-dash/em-dash
     # (« Article U – 4. Hauteur » n'était pas détecté → 47 en-têtes perdus, commune entière sans article).
-    r'(?:ARTICLE|Article)\s+[A-Za-z]{0,4}\s*[-–—.]?\s*\d+[A-Za-z0-9.\-]*'
+    r'|(?:ARTICLE|Article)\s+[A-Za-z]{0,4}\s*[-–—.]?\s*\d+[A-Za-z0-9.\-]*'
     r'|(?:ZONE|Zone)\s+[0-9A-Za-z]{1,6}\b'
     r'|(?:CHAPITRE|TITRE|SECTION|Chapitre|Titre|Section)\s+[IVXLC0-9]+\b'
     r')')
 # OUTIL-PLU-FIX-4 (critère 4) — tolère le POINT entre la classe et le numéro (« Article N.1 », « N.2 »
 # à Saint-Denis) : sinon z_ref=None → repli bannière → zone fausse (13 « Article N.x » étiquetés A).
-_ZONE_FROM_ART = re.compile(r'(?i)(?:ARTICLE)\s+([A-Za-z]{1,4})\s*[-–—.]?\s*\d')
+# OUTIL-PLU-FIX-14 (LOT 2) — le chiffre qui suit la classe n'appartient à la ZONE que s'il existe un AUTRE
+# numéro ENSUITE (le n° d'article) : « ARTICLE U3 10 - HAUTEUR » → zone « U3 » (deux nombres : U3 puis 10).
+# Dans « Article U8 - Hauteur » (PLU modernisé, Sainte-Rose/Saint-Pierre) le chiffre EST le n° d'article :
+# zone « U ». On capte donc le code complet UNIQUEMENT quand un espace + un chiffre le suivent (lookahead),
+# sinon la classe en lettres seules (forme à un seul nombre, séparée par tiret/point).
+_ZONE_FROM_ART = re.compile(
+    r'(?i)(?:ARTICLE)\s+(' + _ZCODE + r'(?=[ \t]+\d)|[A-Za-z]{1,4})(?:[ \t]+|\s*[-–—.]?\s*)\d')
 _ZONE_FROM_ZONE = re.compile(r'(?i)ZONE\s+([0-9A-Za-z]{1,5})')
 # OUTIL-PLU-FIX-8 (LOT 3) — code de zone à CHIFFRE DE TÊTE (zones À URBANISER futures : Le Port
 # « Article 2AU 9 », « Article 1AUindicée 5 »). _ZONE_FROM_ART échoue dessus (il attend la classe en
@@ -1187,7 +1202,10 @@ _ZNAME_SQL = r'\y(zones?|secteurs?)\s+[0-9]{0,2}(AU|U|A|N)[0-9A-Za-z]'
 # le second concerne d'autres zones. On lit l'ensemble énuméré et on écarte l'article si la zone filtrée
 # n'y figure pas (ni elle, ni un de ses sous-secteurs).
 _ENUM_ZONE = re.compile(r'(?i)(?:zones?|secteurs?)\s+([0-9]{0,2}(?:AU|U|A|N)[0-9A-Za-z]{0,5})')
-_ART_NUM = re.compile(r'(?i)(?:article|art\.?)\s*[0-9A-Za-zÀ-ÿ]*?\s*[-–—.]?\s*(\d{1,2})\b')
+# OUTIL-PLU-FIX-14 (LOT 2) — le n° d'article vient APRÈS le code de zone (« ARTICLE U3 10 » → 10, pas 3) :
+# on saute d'abord un code de zone COMPLET séparé par un espace (classe + chiffre + secteur), sinon des
+# lettres de classe + séparateur (« Article U – 4 » → 4), sinon rien (« Article 6- » → 6).
+_ART_NUM = re.compile(r'(?i)(?:article|art\.?)\s*(?:' + _ZCODE + r'[ \t]+|[A-Za-z]{0,4}\s*[-–—.]?\s*)?(\d{1,2})\b')
 
 
 def _zones_enumerees(texte: str) -> set[str]:
