@@ -1243,7 +1243,8 @@ def _propre_a(row, zf: str) -> bool:
     return any(e == zf or e.startswith(zf) for e in _secteurs_regis(row))
 
 
-def _filtre_scope(rows: list, zone: str | None, zones_ok: list[str] | None) -> list:
+def _filtre_scope(rows: list, zone: str | None, zones_ok: list[str] | None,
+                  cible: str | None = None) -> list:
     """OUTIL-PLU-FIX-10/11 (LOT 2) — ARTICLE PROPRE AVANT ARTICLE DE ZONE SŒUR/ANCÊTRE. Quand, pour un même
     NUMÉRO d'article, il existe un extrait PROPRE à la zone filtrée (étiqueté zf, ou dont le barème/bannière
     nomme zf ou un sous-secteur), on ÉCARTE les extraits NON propres du même numéro qui ne sont là que par
@@ -1265,8 +1266,29 @@ def _filtre_scope(rows: list, zone: str | None, zones_ok: list[str] | None) -> l
         za = (r["zone"] or "").upper()
         return bool(za) and za != zf and zf.startswith(za)   # code de r = préfixe strict de zf
 
+    def _banner_sec(r) -> set[str]:
+        sec = r.get("secteurs") if hasattr(r, "get") else r["secteurs"]
+        return {s.strip().upper() for s in str(sec or "").split(",") if s.strip()}
+
+    # Zones CIBLES concrètes (jamais le token de classe nu « U » qui serait couvert par tout secteur) :
+    # la zone filtrée ET, en cas de renvoi, la zone de destination (AU3c→U3c sert les articles de U3c).
+    cibles = {zf} | ({_norm(cible).upper()} if cible else set())
+
+    def _couvre(secs: set[str]) -> bool:
+        # une cible est régie par un secteur énuméré si elle lui est ÉGALE ou en est un SOUS-secteur
+        # (U3c ⊂ {U3a,U3c}) ; U2e n'est NI U2a…U2h ni un de leurs sous-secteurs → non couverte.
+        return any(t == e or t.startswith(e) for e in secs for t in cibles)
+
     out = []
     for r in rows:
+        # OUTIL-PLU-FIX-14 (LOT 2) — un article MUTUALISÉ (bannière « ZONES U2a, U2b, U2c, U2d et U2h »
+        # retirée du corps → colonne `secteurs`) ne régit QUE les secteurs énumérés : s'il n'énumère AUCUNE
+        # zone cible (filtre ou renvoi), on l'écarte INCONDITIONNELLEMENT — même si aucun article propre du
+        # même numéro n'a matché la requête (Saint-Paul : « espaces » ne matchait pas l'article 6 propre à
+        # U2e, donc l'article 6 énumérant U2a…U2h — U2e absente — n'était pas éclipsé et fuyait sous U2e).
+        banner = _banner_sec(r)
+        if banner and not _couvre(banner):
+            continue
         n = _art_num(r["article_ref"])
         if n is not None and propre_par_num.get(n) and not _propre_a(r, zf) and (
                 _ancetre(r) or bool(_secteurs_regis(r))):
@@ -1425,6 +1447,7 @@ def search_reglement(session: Session, q: str, insee: str | None = None, limit: 
     (mots de la requête) sert à CITER la page du mot dans l'article (`page_match`) et à rendre l'extrait
     AUTOUR du mot (`extrait`). `page_debut`/`page_fin` donnent « p. X-Y ». `offset` pagine réellement."""
     zones_ok = zones_apparentees(session, zone, insee) if zone else None
+    cible = _renvoi_cible(zone, insee, session) if zone else None   # zone de destination d'un renvoi
     where, params = _search_where(q, insee, zones_ok, bool(zone), terms)
     base = f"""
         SELECT insee, commune, idurba, to_char(millesime,'YYYY-MM-DD') AS millesime, document,
@@ -1439,7 +1462,7 @@ def search_reglement(session: Session, q: str, insee: str | None = None, limit: 
         # même numéro ; on récupère donc l'ensemble (borné à la commune+zone, petit), on écarte les articles
         # d'autres secteurs, PUIS on pagine en Python. Requête île/zone-libre : pagination SQL inchangée.
         rows = session.execute(text(base), params).mappings().all()
-        rows = _filtre_scope(list(rows), zone, zones_ok)[offset: offset + limit]
+        rows = _filtre_scope(list(rows), zone, zones_ok, cible)[offset: offset + limit]
     else:
         params["lim"] = limit
         params["off"] = max(0, offset)
@@ -1460,13 +1483,14 @@ def count_reglement(session: Session, q: str, insee: str | None = None,
     """OUT-PLU-008 — nombre TOTAL d'extraits correspondant à la requête (sans le plafond `limit`),
     pour que l'écran dise « N affichés sur M » et non le simple compte de la page servie."""
     zones_ok = zones_apparentees(session, zone, insee) if zone else None
+    cible = _renvoi_cible(zone, insee, session) if zone else None
     where, params = _search_where(q, insee, zones_ok, bool(zone), terms)
     if zone:
         # même filtre « articles concurrents » que search_reglement → compte COHÉRENT avec l'affiché.
         rows = session.execute(text(
             f"SELECT zone, article_ref, secteurs, texte_verbatim FROM plu_reglement_extrait "
             f"WHERE {' AND '.join(where)}"), params).mappings().all()
-        return len(_filtre_scope(list(rows), zone, zones_ok))
+        return len(_filtre_scope(list(rows), zone, zones_ok, cible))
     return int(session.execute(text(
         f"SELECT count(*) FROM plu_reglement_extrait WHERE {' AND '.join(where)}"),
         params).scalar() or 0)
