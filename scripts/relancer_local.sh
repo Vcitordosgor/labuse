@@ -254,4 +254,40 @@ if [ -d "$REPO/frontend" ]; then
   lsof -tiTCP:"$FRONT_PORT" -sTCP:LISTEN >/dev/null 2>&1 || rouge "front pas encore en écoute (voir $FRONT_LOG) — l'API, elle, est saine"
 fi
 
-vert "RELANCE OK — API saine, code de ${HEAD:0:12} servi, caches de réponses purgés."
+# ── 5. GARDE-FOU DES TABLES DÉRIVÉES (OUTIL-PERMIS-FIX-15) ─────────────────────────────────────────────
+# `pc_caducs` a été vidée deux fois par une reconstruction sur source transitoirement vide (rebuild_swap
+# publiait un résultat vide). Le garde-fou de code (RebuildWouldEmptyError) empêche désormais l'écrasement ;
+# ici on VÉRIFIE l'état servi : pc_caducs NON VIDE et /accueil/chiffres == la table. Sinon ÉCHEC CLAIR
+# (jamais « RELANCE OK »). Autres dérivées au MÊME risque (mêmes rebuild_swap) : defisc_fenetres, score_e.
+info "garde-fou des tables dérivées (pc_caducs — cause des disparitions FIX-15)…"
+DERIV_COUNTS="$( cd "$REPO" && PYTHONPATH=src "$PY" - <<'PYEOF'
+from sqlalchemy import text
+from labuse.db import engine
+with engine().connect() as c:
+    for t in ("pc_caducs", "defisc_fenetres", "score_e"):
+        reg = c.execute(text("SELECT to_regclass(:t)"), {"t": t}).scalar()
+        n = c.execute(text(f'SELECT count(*) FROM "{t}"')).scalar() if reg is not None else -1
+        print(f"{t} {n}")
+PYEOF
+)"
+TBL_CADUCS="$(printf '%s\n' "$DERIV_COUNTS" | awk '$1=="pc_caducs"{print $2}')"
+ROUTE_CADUCS="$(curl -s "http://$API_HOST:$API_PORT/accueil/chiffres" | "$PY" -c 'import sys,json; print(json.load(sys.stdin).get("permis_caducs"))' 2>/dev/null || echo "")"
+[ -n "$TBL_CADUCS" ] || mourir "garde-fou : impossible de lire le compte de pc_caducs (base injoignable ?)"
+if [ "$TBL_CADUCS" = "-1" ]; then
+  mourir "garde-fou : table pc_caducs ABSENTE — la reconstruire (fraicheur-derives / pc-caducs) avant de servir"
+elif [ "$TBL_CADUCS" = "0" ]; then
+  mourir "garde-fou : pc_caducs est VIDE (0 ligne) — reconstruire avant de servir (cf. FIX-15 ; ne jamais montrer un signal 'caduc' muet)"
+elif [ "$ROUTE_CADUCS" != "$TBL_CADUCS" ]; then
+  mourir "garde-fou : /accueil/chiffres sert permis_caducs=$ROUTE_CADUCS ≠ table pc_caducs=$TBL_CADUCS — incohérence route/table"
+fi
+vert "garde-fou pc_caducs : $TBL_CADUCS ligne(s), /accueil/chiffres == table"
+# Autres dérivées à risque : avertir si vides (non bloquant — elles peuvent l'être légitimement en dev).
+printf '%s\n' "$DERIV_COUNTS" | awk '$1!="pc_caducs"{print}' | while read -r t n; do
+  if [ "$n" = "0" ] || [ "$n" = "-1" ]; then
+    rouge "dérivée $t : ${n/-1/ABSENTE} — même risque que pc_caducs (rebuild_swap), à surveiller/reconstruire"
+  else
+    vert "dérivée $t : $n ligne(s)"
+  fi
+done
+
+vert "RELANCE OK — API saine, code de ${HEAD:0:12} servi, caches de réponses purgés, dérivées non vides (pc_caducs == route)."
