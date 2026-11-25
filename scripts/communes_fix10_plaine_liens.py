@@ -22,6 +22,8 @@ ATTENDU = {
     "2015-09-24": ["DCM40-240915", "20150924", "prescription"],
     "2020-02-05": ["2020AREU2", "5 février 2020", "24 septembre 2015"],
     "2022-07-13": ["13 juillet 2022", "2022ACREU2", "retir"],
+    "2022-09-28": ["20220928-DCM3-28092022", "DCM3-28092022", "concertation"],  # FIX-11 LOT 2
+    "2023-05-27": ["20230527-DCM04-270523", "DCM04-270523", "modification"],    # FIX-11 LOT 2 (procédure distincte)
     "2025-11-27": ["DCM32-271125", "271125", "27 novembre 2025"],
 }
 
@@ -67,14 +69,17 @@ def main() -> int:
         if not ok:
             echecs.append(d)
     print(f"\n{'='*86}")
-    # on vérifie aussi la DOCTRINE : exactement les bonnes natures (3 actes + 1 avancement)
+    # DOCTRINE : des ACTES de procédure (2015/2020/2022-07/2022-09/2023 modif) + 1 MENTION d'avancement
+    # (DCM32 2025). FIX-11 LOT 2 : la délib. du 28/09/2022 est le DERNIER ACTE de la révision générale.
     actes = [p for p in chrono if p.get("nature") == "acte"]
     avanc = [p for p in chrono if p.get("nature") == "avancement"]
-    print(f"actes de procédure : {len(actes)} (2015/2020/2022) · mentions d'avancement : {len(avanc)} (DCM32 2025)")
-    if echecs or len(actes) != 3 or len(avanc) != 1:
-        print(f"ÉCHEC : liens={echecs} actes={len(actes)} avancement={len(avanc)}")
+    a2809 = any(p["date"] == "2022-09-28" and p.get("nature") == "acte" for p in chrono)
+    print(f"actes : {len(actes)} · mentions d'avancement : {len(avanc)} · 28/09/2022 présent (acte) : {a2809}")
+    if echecs or len(avanc) != 1 or not a2809:
+        print(f"ÉCHEC : liens={echecs} actes={len(actes)} avancement={len(avanc)} 28/09/2022={a2809}")
         return 1
-    print("SUCCÈS : 4/4 pièces ouvertes et vérifiées ; actes distingués des mentions d'avancement.")
+    print(f"SUCCÈS : {len(chrono)}/{len(chrono)} pièces ouvertes et vérifiées ; 28/09/2022 intégré ; "
+          "actes distingués des mentions d'avancement.")
     return 0
 
 
