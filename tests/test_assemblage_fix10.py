@@ -284,3 +284,18 @@ def test_tableau_excel_du_constat_laisse_les_totaux_non_renseignes():
             cellules = {r[0]: r[4] for r in list(wb.active.values)[3:16]}
             assert [cellules[k] for k in ("Surface vendable", "CA TTC programme", "Nombre de lots")] == ["—"] * 3
             wb.close()
+
+
+def test_au3st_fermee_ne_devient_pas_une_simple_reserve(session_test):
+    from labuse.bilan.reperes import garde_fou_bilan
+    db = session_test
+    pid = terrain_decoupe(db, [("AUc", "AU3st", 0, 100)])
+    db.execute(text("INSERT INTO parcel_zone_plu(idu,zone_lib,zone_fam) VALUES ('97415000ZZ9910','AU3st','AU')"))
+    idu = "97415000ZZ9910"
+    db.execute(text("INSERT INTO parcel_au_statut (parcel_id,idu,classe,zone_lib,motif) "
+                    "VALUES (:p,:i,'conditionnelle_operation','AU3st','Opération à confirmer.')"),
+               {"p": pid, "i": idu})
+    garde = garde_fou_bilan(db, idu)
+    assert "zone à urbaniser fermée" in garde["lecture_capacite"].lower()
+    assert not garde["capacite_a_verifier"]
+    assert garde["surface_a_retenir"] is None

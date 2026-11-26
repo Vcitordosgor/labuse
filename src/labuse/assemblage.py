@@ -545,20 +545,25 @@ def aggregate_assiette(session: Session, parcels: list) -> dict:
             conserve_estimation = True
         zones.append((getattr(p, "commune", None), (fa or {}).get("zone")))
     sdp_existante_totale = round(sum(v for v in existante_par.values() if v))
-    from .faisabilite.lecture_capacite import lecture_union, marques_ouverture, reserves_ouverture
+    from .faisabilite.lecture_capacite import lecture_union, marques_ouverture, statuts_ouverture
     from .faisabilite.zone_servie import zone_dominante
 
     u = _capacite_union(session, parcels)
     reserves = {}
+    fermees = set()
     marques = marques_ouverture(session, [p.idu for p in parcels])
     for p in parcels:
         z = zone_dominante(session, p.id)
-        reserves.update(reserves_ouverture(p.idu, p.commune, z.parts if z else [], marques.get(p.idu), union=True))
+        conditions, exclues = statuts_ouverture(p.idu, p.commune, z.parts if z else [], marques.get(p.idu), union=True)
+        reserves.update(conditions)
+        fermees.update(exclues)
     details = (u or {}).get("zones_detail") or []
     # Pour un minimum réglementaire, c'est la portion de l'union dans la zone qui compte.
     if u and parcels:
-        reserves.update(reserves_ouverture(parcels[0].idu, parcels[0].commune, details))
-    lecture, conditionnel = lecture_union(details, reserves, u["sdp_m2"] if u else None)
+        conditions, exclues = statuts_ouverture(parcels[0].idu, parcels[0].commune, details)
+        reserves.update(conditions)
+        fermees.update(exclues)
+    lecture, conditionnel = lecture_union(details, reserves, u["sdp_m2"] if u else None, fermees)
     if not u:
         return {"lecture_capacite": lecture, "bilan_conditionnel": conditionnel,
                 "surface_cumulee_m2": surface, "sdp_m2": 0, "ca": None,

@@ -163,7 +163,7 @@ def garde_fou_bilan(db: Session, idu: str, sdp_saisie: float | None = None,
     `programme_saisi` = False quand le Bilan est livré SANS programme (l'outil le produit de lui-même) :
     le bandeau dira « aucun programme », pas « programme saisi ». Renvoie
     `{alertes, surface_a_retenir, terrain_libere, non_constructible, sdp_saisie, programme_saisi}`."""
-    from ..faisabilite.lecture_capacite import lecture_parcelle, marques_ouverture, reserves_ouverture
+    from ..faisabilite.lecture_capacite import lecture_parcelle, marques_ouverture, statuts_ouverture
     from ..faisabilite.surface_retenue import GRANDEUR_TESTEE
 
     src = sources_parcelle(db, idu) if sourcee is None else sourcee
@@ -204,11 +204,14 @@ def garde_fou_bilan(db: Session, idu: str, sdp_saisie: float | None = None,
         parts = ouvertes
         if marque and marque["zone_lib"] not in {p["zone"] for p in parts}:
             marque = None
-    reserves = reserves_ouverture(idu, src.get("commune"), parts, marque)
+    reserves, fermees = statuts_ouverture(idu, src.get("commune"), parts, marque)
     motif = src.get("analyse_incomplete") or motif_nc
+    if fermees and src.get("fermeture_au") and motif_nc and not src.get("analyse_incomplete"):
+        motif = "Capacité non calculée — zone à urbaniser fermée (" + ", ".join(sorted(fermees)) + ")."
+        motif_nc = motif
     if sar.get("source") == GRANDEUR_TESTEE:
         motif = sar["phrase"]
-    if reserves and src.get("fermeture_au") and motif == motif_nc:
+    if reserves and not fermees and src.get("fermeture_au") and motif == motif_nc:
         motif = None
     lecture = lecture_parcelle(sar, motif, src.get("mention_portion"), reserves)
     if reserves or motif:
