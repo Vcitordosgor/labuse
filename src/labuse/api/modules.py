@@ -2969,16 +2969,31 @@ def verif_procedure(idu: str, db: Session = Depends(get_db)) -> dict:
     active = V.procedure_active(e)
     if active:
         syn = V.synthese_commune(insee) or {}
+        # FIX-14 LOT 6 — le client lit une CITATION propre (organisme · objet · date · réf · lien), le
+        # MÊME champ que la carte commune (fiche_commune.plu_statut.source_citation), jamais la note de
+        # registre brute (« FIX-13 LOT 1 (pièces OUVERTES et lues) »). `source` BRUT reste servi pour
+        # l'admin mais n'est plus affiché. Source UNIQUE de la citation : plu_statut.
+        source_citation = None
+        try:
+            from .fiche_commune import plu_statut as _plu_statut
+            _ps = _plu_statut(db, insee, p["commune"])
+            source_citation = _ps.get("source_citation")
+        except Exception:  # noqa: BLE001 — la citation propre ne doit jamais faire 500 l'outil
+            source_citation = None
         out.update({
             "procedure_en_cours": True,
             "type": e["procedure"], "stade": e["stade"], "date_acte": e["date_acte"],
-            "source": e["source"], "source_url": e.get("source_url"),
+            "source": e["source"],   # BRUT (admin) — non affiché ; le client lit source_citation
+            "source_citation": source_citation,   # FIX-14 LOT 6 — affiché au client (propre)
+            "source_url": e.get("source_url"),
             "date_constat": e["date_constat"], "confiance": e["confiance"],
             "synthese": syn.get("etat"),
             "consequences": {
                 "sursis": (radar or {}).get("sursis"),          # None tant que débat PADD non constaté
                 "veille_au": (radar or {}).get("veille_au"),     # sur les déclassées zone-fermée/AU
                 "debat_padd_tenu": syn.get("debat_padd_tenu"),   # FIX-12 LOT 2 — fait daté (≠ sursis)
+                "sursis_autorise": syn.get("sursis_autorise"),       # FIX-14 LOT 5 — autorisation de surseoir (conseil)
+                "debat_recherche_le": syn.get("debat_recherche_le"), # FIX-14 LOT 6 — recherche infructueuse datée
             },
         })
     else:

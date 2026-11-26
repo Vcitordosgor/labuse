@@ -466,6 +466,11 @@ def plu_statut(db: Session, insee: str | None, commune: str | None) -> dict:
         # OUTIL-COMMUNES-FIX-13 LOT 2 — la carte commune lit le MÊME champ `debat_padd_tenu` que la fiche
         # parcelle (radar) et l'outil Vérif procédure : « débat PADD tenu le … » sans armer le sursis.
         "debat_padd_tenu": veille_plu.debat_padd_tenu(e),
+        # OUTIL-COMMUNES-FIX-14 LOT 5/6 — mêmes faits que la fiche parcelle / le vérificateur (source
+        # unique = registre) : autorisation expresse de surseoir (Saint-Louis) et date de la recherche
+        # infructueuse du débat PADD (Étang-Salé/Saint-Denis/Saint-Paul), pour les trois écrans d'accord.
+        "sursis_autorise": veille_plu.sursis_autorise(e),
+        "debat_recherche_le": veille_plu.debat_recherche_le(e),
     }
 
 
@@ -752,10 +757,15 @@ _FALLBACK = {
                    "logements": None, "vacants": None, "vacance_pct": None, "quartiers": None,
                    "parc_ancien_pct": None,
                    "source": "INSEE — population municipale légale · INSEE RP · INSEE Filosofi (niveau de vie)"},
-    "plu_statut": {"statut": "document local", "libelle": None, "procedure": None,
+    # FIX-14 LOT 4 — un bloc Urbanisme EN PANNE doit se signaler INDISPONIBLE (comme risques/population),
+    # jamais porter « document local » qui s'affichait en BADGE VERT + « Document local — document local. »
+    # (un faux renseignement). `indisponible: True` est le drapeau que la carte lit pour afficher
+    # « indisponible », neutre, sans aucune valeur de statut menteuse.
+    "plu_statut": {"indisponible": True, "statut": None, "libelle": None, "procedure": None,
                    "procedure_sudocuh": None, "etat_au": None,
                    "date_reglement": None, "confiance": None, "recherche_verbatim": True,
-                   "source": None, "source_citation": None, "source_url": None},
+                   "source": None, "source_citation": None, "source_url": None,
+                   "debat_padd_tenu": None, "sursis_autorise": None, "debat_recherche_le": None},
     # FIX-4 LOT 3 — faux zéros bannis : un bloc permis en échec est « indisponible » (None), jamais
     # « 0 permis » / « 0 au point mort » qui se confond avec une commune réellement sans permis.
     "permis": {"permis_12m": None, "permis_5a": None, "logements_12m": None,
