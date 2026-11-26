@@ -588,6 +588,14 @@ def _source_permis(src, courant, millesime=None):
     return src or "Sitadel · provenance non précisée"
 
 
+@router.get("/permis-communes")
+def permis_communes(db: Session = Depends(get_db)) -> list[str]:
+    return list(db.execute(text("""
+        SELECT DISTINCT commune FROM sitadel_permits
+        WHERE commune IS NOT NULL AND commune <> '' ORDER BY commune
+    """)).scalars())
+
+
 @router.get("/permis")
 def permis(commune: str | None = None, months: int = 24, nature: str | None = None,
            limit: int = Query(300, ge=1, le=2000), offset: int = Query(0, ge=0),  # GB-029 : ge=0 → 422, plus de 500

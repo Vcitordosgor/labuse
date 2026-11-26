@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { usePiegeFocus } from '../../lib/usePiegeFocus'
 import {
   courrierPdf, getCommunes, getCourrierStatut, getFiche, modBailleur,
-  modDueDiligence, modFantome, modParcellePermis, modPatrimoine, modPermis, modPermisEtats,
+  modDueDiligence, modFantome, modParcellePermis, modPatrimoine, modPermis, modPermisCommunes, modPermisEtats,
   modPermisFiche, modPromesses, modPromessesCount, postCourrierDemande, postCourrierAdressage,
   postCourrierComposer,
 } from '../../lib/api'
@@ -558,13 +558,13 @@ export function PermitDrawer({ permitId, nature, onClose }: { permitId: string; 
 // servies. Écrit le filtre commune GLOBAL (`setCommune`) — le même que lisent déjà `modPermis` /
 // `modPromesses` via `cq()` : un seul état, aucune divergence liste/carte.
 function CommunePermisSelect({ value, onChange }: { value: string | null; onChange: (c: string | null) => void }) {
-  const communes = useQuery({ queryKey: ['communes'], queryFn: getCommunes })
+  const communes = useQuery({ queryKey: ['permis-communes'], queryFn: modPermisCommunes, staleTime: 300_000 })
   return (
     <Select data-permis-commune value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}
       wrapClassName="w-full"
       className="w-full rounded-lg border border-line-2 bg-surface-3 pl-2 py-1 text-[11px] text-txt focus:outline-none">
-      <option value="">Toutes les communes</option>
-      {(communes.data ?? []).map((c) => <option key={c.commune} value={c.commune}>{c.commune}</option>)}
+      <option value="">{communes.isLoading ? 'Chargement des communes…' : 'Toutes les communes'}</option>
+      {(communes.data ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
     </Select>
   )
 }

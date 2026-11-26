@@ -1910,6 +1910,7 @@ export const modPatrimoineCsvUrl = (siren: string) => `/modules/patrimoine?siren
 const cq = () => (commune() ? `commune=${encodeURIComponent(commune()!)}` : '')
 // RETOURS-17 W2 — `etat` (recent|acheve|autre) affine la fenêtre par ÉTAT DE CYCLE ; le dormant garde
 // son endpoint /promesses (jointure parcelle+run). Sans `etat`, comportement d'avant (fenêtre `months`).
+export const modPermisCommunes = () => j<string[]>('/modules/permis-communes')
 export const modPermis = (months: number, nature?: string | null, limit = 300, offset = 0, etat?: string | null, geo = 'tous') =>
   j<Record<string, unknown>>(`/modules/permis?${cq()}&months=${months}${nature ? `&nature=${nature}` : ''}${etat ? `&etat=${etat}` : ''}&geo=${geo}&limit=${limit}&offset=${offset}`)
 // RETOURS-16 V4 — compteur seul (ni lignes ni carte) : le chip « Tous » dit le total EN BASE.

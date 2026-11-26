@@ -38,6 +38,7 @@ function mockFetch() {
     const u = String(url)
     if (u.includes('etats=true')) return { ok: true, json: async () => ETATS }   // partition (5 compteurs)
     if (u.includes('/modules/promesses')) return { ok: true, json: async () => ({ total: 412, ...PROMESSES }) }
+    if (u.includes('/modules/permis-communes')) return { ok: true, json: async () => ['Saint-Denis', 'Sainte-Marie'] }
     if (u.includes('/modules/permis')) return { ok: true, json: async () => RADAR }
     if (u.includes('/communes')) return { ok: true, json: async () => [] }   // RETOURS-18 — bloc Affiner rend CommunePermisSelect
     return { ok: true, json: async () => ({}) }
