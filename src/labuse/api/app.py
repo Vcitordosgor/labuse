@@ -8297,6 +8297,38 @@ def etude_zone(inp: EtudeZoneIn, db: Session = Depends(get_db)) -> dict:
     return _ETUDE_ZONE_MEMO.get_or_compute(cle, lambda: _calcul_etude_zone(db, inp))
 
 
+def _origine_parcelle_zone(db: Session, idu: str) -> tuple[str, float, float]:
+    idu = _check_idu(idu)
+    # NU5-FIX-1 (B-F1) — Étude de zone (outil) centrée sur une parcelle : REFUS si elle est
+    # disparue du cadastre (même garde que le document et les autres outils).
+    from .. import cadastre_disparue as _cd
+    _disp = _cd.info_disparue(db, idu)
+    if _disp:
+        raise HTTPException(status_code=422, detail={
+            "erreur": "parcelle_disparue", "message": _cd.phrase_disparue(_disp)})
+    pt = db.execute(text(
+        "SELECT ST_X(ST_Centroid(centroid)) AS lon, ST_Y(ST_Centroid(centroid)) AS lat "
+        "FROM parcels WHERE idu = :idu"), {"idu": idu}).mappings().first()
+    if not pt or pt["lon"] is None:
+        raise HTTPException(404, "parcelle introuvable ou sans géométrie")
+    return idu, float(pt["lon"]), float(pt["lat"])
+
+
+def _rayon_zone(inp: EtudeZoneIn) -> float | None:
+    from .moteurs import rayons_etude_zone as _rayons_ez  # FIX-1 E-77 : source unique config
+    _rayons_ok = set(_rayons_ez())
+    # NU5-FIX-1 (A-O6) — un rayon INVALIDE (−1, 0, 999…) est REFUSÉ, pas remplacé en silence par
+    # l'isochrone. On ne refuse que lorsqu'un rayon est réellement demandé (pas de polygone dessiné,
+    # où le rayon est sans objet) : `rayon_km = None` (défaut) reste l'isochrone, légitime.
+    if inp.rayon_km is not None and inp.geom is None and inp.rayon_km not in _rayons_ok:
+        raise HTTPException(422, detail={
+            "erreur": "rayon_invalide",
+            "message": (f"Rayon {inp.rayon_km:g} km invalide — valeurs acceptées : "
+                        + ", ".join(f"{r:g}" for r in sorted(_rayons_ok))
+                        + " km (ou aucun rayon pour une isochrone de temps de trajet).")})
+    return inp.rayon_km if inp.geom is None else None
+
+
 def _calcul_etude_zone(db: Session, inp: EtudeZoneIn) -> dict:
     from ..zone import etude_de_zone
     from ..naf_labels import label as naf_label
@@ -8307,20 +8339,7 @@ def _calcul_etude_zone(db: Session, inp: EtudeZoneIn) -> dict:
     lon, lat = inp.lon, inp.lat
     adresse = inp.titre    # LOT D — libellé d'entrée (adresse) pour l'en-tête qui ne ment pas
     if inp.idu:
-        idu = _check_idu(inp.idu)
-        # NU5-FIX-1 (B-F1) — Étude de zone (outil) centrée sur une parcelle : REFUS si elle est
-        # disparue du cadastre (même garde que le document et les autres outils).
-        from .. import cadastre_disparue as _cd
-        _disp = _cd.info_disparue(db, idu)
-        if _disp:
-            raise HTTPException(status_code=422, detail={
-                "erreur": "parcelle_disparue", "message": _cd.phrase_disparue(_disp)})
-        pt = db.execute(text(
-            "SELECT ST_X(ST_Centroid(centroid)) AS lon, ST_Y(ST_Centroid(centroid)) AS lat "
-            "FROM parcels WHERE idu = :idu"), {"idu": idu}).mappings().first()
-        if not pt or pt["lon"] is None:
-            raise HTTPException(404, "parcelle introuvable ou sans géométrie")
-        lon, lat = float(pt["lon"]), float(pt["lat"])
+        idu, lon, lat = _origine_parcelle_zone(db, inp.idu)
         # l'adresse RÉSOLUE de la parcelle (BAN) — pour « depuis {adresse} » dans l'en-tête
         from .export_commun import adresse_ban_texte
         adresse = adresse_ban_texte(db, idu) or adresse or f"parcelle {idu}"
@@ -8337,18 +8356,7 @@ def _calcul_etude_zone(db: Session, inp: EtudeZoneIn) -> dict:
     # RETOURS-15 B9 — AMPLEUR PAR RAYON (défaut de l'outil) : on fabrique un cercle exact (buffer en
     # mètres via geography) autour du point et on le passe comme zone (court-circuite l'isochrone, comme
     # un polygone dessiné) → même moteur, aucun cercle « approximatif » masqué. Sans rayon → isochrone.
-    from .moteurs import rayons_etude_zone as _rayons_ez  # FIX-1 E-77 : source unique config
-    _rayons_ok = set(_rayons_ez())
-    # NU5-FIX-1 (A-O6) — un rayon INVALIDE (−1, 0, 999…) est REFUSÉ, pas remplacé en silence par
-    # l'isochrone. On ne refuse que lorsqu'un rayon est réellement demandé (pas de polygone dessiné,
-    # où le rayon est sans objet) : `rayon_km = None` (défaut) reste l'isochrone, légitime.
-    if inp.rayon_km is not None and geom is None and inp.rayon_km not in _rayons_ok:
-        raise HTTPException(422, detail={
-            "erreur": "rayon_invalide",
-            "message": (f"Rayon {inp.rayon_km:g} km invalide — valeurs acceptées : "
-                        + ", ".join(f"{r:g}" for r in sorted(_rayons_ok))
-                        + " km (ou aucun rayon pour une isochrone de temps de trajet).")})
-    rayon_km = inp.rayon_km if inp.rayon_km in _rayons_ok else None
+    rayon_km = _rayon_zone(inp)
     is_rayon = rayon_km is not None and geom is None
     if is_rayon:
         gj = db.execute(text(
@@ -8402,7 +8410,9 @@ def _calcul_etude_zone(db: Session, inp: EtudeZoneIn) -> dict:
         out["habitants_par_concurrent"] = round(hab / n) if (hab and n) else None
         # LOT C3 — une source NON servie ne figure PAS dans la liste. MOBPRO est ABANDONNÉ (LOT 2) :
         # les emplois viennent des tranches d'effectif SIRENE. SIRENE couvre alors concurrents ET emplois.
-        srcs = ["INSEE Filosofi 2021", "BPE 2025", "DVF", "Radar LABUSE", "isochrones IGN"]
+        srcs = ["INSEE Filosofi 2021", "BPE 2025", "DVF", "Radar LABUSE"]
+        if out["entree"] == "point":
+            srcs.append("isochrones IGN")
         if conc.get("couverture") == "servie" or out.get("emplois_couverture") == "servie":
             srcs.insert(1, "SIRENE (établissements actifs)")
         # SOURCES-1 lot 5 — part des immeubles raccordables FttH dans la zone (Arcep).
@@ -8422,7 +8432,8 @@ def _calcul_etude_zone(db: Session, inp: EtudeZoneIn) -> dict:
                     srcs.append("Arcep (fibre)")
         except Exception:  # noqa: BLE001 — table absente = source non ingérée
             db.rollback()
-        out["note"] = (" · ".join(srcs) + " — temps hors trafic. Des faits sourcés, "
+        precision = " — temps hors trafic" if out["entree"] == "point" else ""
+        out["note"] = (" · ".join(srcs) + precision + ". Des faits sourcés, "
                        "aucune prévision de chiffre d'affaires.")
     return out
 
@@ -8438,15 +8449,9 @@ def etude_zone_entreprises(inp: EtudeZoneIn, db: Session = Depends(get_db)) -> d
     geom = inp.geom
     lon, lat = inp.lon, inp.lat
     if inp.idu:
-        idu = _check_idu(inp.idu)
-        pt = db.execute(text("SELECT ST_X(ST_Centroid(centroid)) AS lon, ST_Y(ST_Centroid(centroid)) AS lat "
-                             "FROM parcels WHERE idu = :idu"), {"idu": idu}).mappings().first()
-        if not pt or pt["lon"] is None:
-            raise HTTPException(404, "parcelle introuvable ou sans géométrie")
-        lon, lat = float(pt["lon"]), float(pt["lat"])
+        _, lon, lat = _origine_parcelle_zone(db, inp.idu)
     # RETOURS-15 B9 — même emprise que l'étude : rayon (cercle) prioritaire, sinon polygone, sinon isochrone.
-    from .moteurs import rayons_etude_zone as _rayons_ez  # FIX-1 E-77 : source unique config
-    rayon_km = inp.rayon_km if inp.rayon_km in set(_rayons_ez()) else None
+    rayon_km = _rayon_zone(inp)
     if geom is None and rayon_km is not None and lon is not None and lat is not None:
         gj = db.execute(text(
             "SELECT ST_AsGeoJSON(ST_Buffer(ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :r)::geometry) AS g"),
