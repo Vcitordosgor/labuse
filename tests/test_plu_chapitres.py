@@ -79,3 +79,34 @@ def test_port_articles_et_dispositions_generales():
         assert rule["page_debut"] == page
         assert len(re.findall(r"(?m)^Article [^\n]+? \d+ [-–]", rule["texte"])) == 1
     assert not any(a["zone"] and (a["article_ref"] or "").startswith("Section") for a in rows)
+
+
+def test_petite_ile_croquis_uea_et_croquis_commun(monkeypatch):
+    rows = articles("97405")
+    assert any(a["zone"] == "UEA" and a["page_debut"] == 167 for a in rows)
+    m = mesure()
+    for page, expected in [(166, "T"), (167, "X")]:
+        card = dict(document=DOCUMENTS["97405"], page_debut=page, page_fin=page)
+        monkeypatch.setattr(m.M, "plu_annuaire_search", lambda **kw: {"dispositions_communes": [card]})
+        assert m.classify(None, "97405", "1AU", "implantation") == expected
+
+
+@pytest.mark.parametrize("code,label,own,other", [("97418", "1AUep", "U", "A"),
+                                                  ("97412", "1AU3a", "U3", "U5")])
+def test_le_renvoi_indice_conserve_le_detail_de_la_zone_u(monkeypatch, code, label, own, other):
+    # Le chapitre V p. 41 à Sainte-Marie et AUindicée 10 p. 110 à Saint-Joseph
+    # demandent de consulter aussi le règlement U de même indice.
+    class Zones:
+        def execute(self, *args):
+            return self
+
+        def scalars(self):
+            return self
+
+        def all(self):
+            return [own, other, "AUINDICEE"]
+
+    monkeypatch.setattr(plu, "_chapitre_propre", lambda *args: False)
+    monkeypatch.setattr(plu, "_a_chapitre_auindicee", lambda *args: True)
+    zones = plu.zones_apparentees(Zones(), label, code)
+    assert set(zones) == {"AUINDICEE", own}

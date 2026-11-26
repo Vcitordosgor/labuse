@@ -754,6 +754,9 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
     ambigu = _pagination_ambigue(pages)       # détecté sur le texte brut (numéros imprimés)
     etang = Path(path).name == "97404_reglement_20250917.pdf"
     benoit = Path(path).name == "97410_reglement_20200206.pdf"
+    petite_ile = Path(path).name == "97405_reglement_20230609.pdf"
+    sainte_marie = Path(path).name == "97418_reglement_20251126.pdf"
+    chapitres = {}
     ouvertures = set()
     if etang:
         # Le titre visuellement en haut est le dernier objet texte de la page.
@@ -764,7 +767,7 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
                 ouvertures.add(i)
                 pages[i] = "\n".join([lines[-1], *lines[:-1]])
     clean, zbanner, sbanner = _clean_pages(pages, banniere_en_premiere_ligne=etang)
-    if etang or benoit:
+    if etang or benoit or petite_ile or sainte_marie:
         clean = [t.rstrip() + "\n" for t in clean]
     if insee == "97403":
         # Le sommaire à points de suite reproduit sur plusieurs lignes les titres des articles.
@@ -800,6 +803,24 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
         for match in extra_header.finditer(flat):
             if not _is_toc_header(flat, match.start()):
                 head_ref[match.start()] = _norm(match.group(1))
+    # Les deux éditions ont des chapitres distincts avec des numéros d’article
+    # identiques. La frontière se situe avant la présentation de la zone.
+    if petite_ile:
+        for n, zone in [(88, "1AU"), (99, "1AUZ"), (109, "AUE")]:
+            chapitres[page_off[n - 1]] = zone
+        motif = re.compile(r"(?im)^[ \t]*(ARTICLE)[ \t]+1[ \t]*(AUZ?)\.(\d+)\b")
+        for m in motif.finditer(flat, page_off[87], page_off[108]):
+            head_ref[m.start()] = f"ARTICLE 1{m[2].upper()}.{m[3]}"
+    if sainte_marie:
+        for n, zone in [(16, "U"), (29, "U"), (41, "AUINDICEE"), (44, "A"), (52, "N")]:
+            chapitres[page_off[n - 1]] = zone
+        for m in _INDICE_ART.finditer(flat, page_off[40], page_off[43]):
+            head_ref[m.start()] = _norm(m[1])
+        for i in range(15, 40):
+            sbanner[i] = (["UA", "UB", "UC", "UD"] if i < 28 else
+                          ["UEA", "UEC", "UEM", "UEP", "UR", "UT"])
+    for pos, zone in chapitres.items():
+        head_ref[pos] = next(line.strip() for line in flat[pos:].splitlines() if line.strip())
     # OUTIL-PLU-FIX-6 (point 2) — un titre de chapitre SANS zone (ANNEXES, DISPOSITIONS GÉNÉRALES,
     # DÉFINITIONS, LEXIQUE, TITRE liminaire) est une FRONTIÈRE de bloc : l'annexe forme son PROPRE bloc
     # (zone None), au lieu d'être avalée par le bloc de zone précédent (Saint-Benoît annexes AU/N → UE).
@@ -868,7 +889,7 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
     _UNSET = object()
 
     def _emit(a: int, b: int, ref: str | None, zone=_UNSET) -> dict | None:
-        if etang or benoit:
+        if etang or benoit or petite_ile or sainte_marie:
             # Les blancs avant l’en-tête suivant ne font pas partie de l’article.
             b = a + len(flat[a:b].rstrip())
         raw = flat[a:b]
@@ -877,6 +898,8 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
             return None
         if etang and page_of(a) in (14, 73, 87, 97) and page_of(b - 1) == page_of(a):
             return None  # couvertures des titres II à V, sans prescription
+        if petite_ile and page_of(a) == page_of(b - 1) == 87:
+            return None  # page intercalaire du titre 3, avant les deux chapitres
         letters = len(re.sub(r'[^0-9A-Za-zÀ-ÿ]', '', texte))
         is_zone_title = bool(ref) and ref.upper().startswith("ZONE")
         # entrée de SOMMAIRE (points de suite « ZONE AU1 …… 3 ») ou titre de zone nu : pas un extrait.
@@ -905,6 +928,12 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
         if benoit and page_of(a) in (149, 150, 151, 152):
             zone = None
         pg0 = page_of(a)
+        if a in chapitres:
+            zone = chapitres[a]
+        if petite_ile and 88 <= pg0 <= 108:
+            zone = "1AU" if pg0 < 99 else "1AUZ"
+        if petite_ile and pg0 == 167:
+            zone = "UEA"  # annexe 4, croquis de l’article UEa.6
         lead = len(raw) - len(raw.lstrip())
         pmap = [[0, pg0]]                        # page_map : offset dans `texte` → page PDF
         for o in page_off:
@@ -930,6 +959,9 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
         e = _emit(a, b, ref)
         if not e:
             return []
+        if petite_ile and ref and ref.upper().startswith("SECTION") and 88 <= e["page_debut"] <= 108:
+            if len(e["texte"].strip().splitlines()) == 1:
+                return []
         if insee == "97410" and ref and ref.lower().startswith("section"):
             lines = [line.strip() for line in e["texte"].splitlines() if line.strip()]
             if lines and all(_SECTION_SEULE.fullmatch(line) for line in lines):
@@ -1250,6 +1282,9 @@ def zone_renvoi_note(zone: str, insee: str | None, session: Session | None = Non
     # OUTIL-PLU-FIX-10 (LOT 1) — zone AU indicée sectorielle servie par son chapitre générique propre.
     if (insee and _AU_SECTEUR.match(_norm(zone)) and session is not None
             and not _chapitre_propre(session, zone, insee) and _a_chapitre_auindicee(session, insee)):
+        indice = _indice_urbain_ecrit(zone, insee)
+        if indice:
+            return f"{zone} : chapitre AU indicée et articles de la zone {indice} citée par renvoi."
         return (f"{zone} : articles du chapitre « AU indicée » du règlement — chaque article donne la "
                 f"règle propre à {zone} ou renvoie expressément à une autre zone (indiqué dans le texte).")
     cible = _renvoi_cible(zone, insee, session)
@@ -1310,6 +1345,17 @@ def _a_chapitre_auindicee(session: Session, insee: str | None) -> bool:
     return session.execute(text(sql + " LIMIT 1"), params).first() is not None
 
 
+def _indice_urbain_ecrit(zone: str, insee: str | None) -> str | None:
+    # Sainte-Marie, chap. V p. 41 et Saint-Joseph, chap. AU indicée p. 106.
+    # AUto/AUtok ont leurs propres barèmes, notamment AUindicée 10 p. 110.
+    cible = _zone_u_equivalente(zone.strip().upper())
+    if cible and insee == "97418" and re.fullmatch(r"U(?:[ABCD]\w*|E[ACMP]|R|TP?)", cible):
+        return cible
+    if cible and insee == "97412" and re.fullmatch(r"U[1-6][A-Z]*", cible):
+        return cible
+    return None
+
+
 def zones_apparentees(session: Session, zone: str, insee: str | None) -> list[str]:
     """Zones STOCKÉES à servir pour le filtre `zone` : la zone et ses ANCÊTRES de famille (le règlement
     commun — JAMAIS les secteurs frères : AU3c ne ramène pas AU3st), PLUS la cible du RENVOI réglementaire
@@ -1321,6 +1367,13 @@ def zones_apparentees(session: Session, zone: str, insee: str | None) -> list[st
     # DANS le texte de l'article servi, article par article.
     if (insee and _AU_SECTEUR.match(_norm(zone)) and session is not None
             and not _chapitre_propre(session, zone, insee) and _a_chapitre_auindicee(session, insee)):
+        indice = _indice_urbain_ecrit(zone, insee)
+        if indice:
+            famille = zone_candidats(indice)
+            stock = session.execute(text(
+                "SELECT DISTINCT upper(zone) FROM plu_reglement_extrait WHERE insee=:i "
+                "AND upper(zone) = ANY(:zones)"), {"i": insee, "zones": famille}).scalars().all()
+            return ["AUINDICEE", *(z for z in famille if z in stock)]
         return ["AUINDICEE"]
     cands = {c.upper() for c in zone_candidats(zone)}
     cible = _renvoi_cible(zone, insee, session)
@@ -1443,7 +1496,7 @@ def _filtre_scope(rows: list, zone: str | None, zones_ok: list[str] | None,
       · article de SECTEURS disjoints (le 2ᵉ « Article U8 » UEa…/UT sous UA à Sainte-Marie) — FIX-10.
     Sinon on garde tout (article unique : exception interne, renvoi AU3c→U3, disposition commune, La
     Possession UBc←UB sans article UBc propre). Ne s'applique pas au chapitre « AU indicée » (LOT 1)."""
-    if not zone or zones_ok == ["AUINDICEE"] or len(rows) < 2:
+    if not zone or zones_ok == ["AUINDICEE"]:
         return rows
     zf = _norm(zone).upper()
     propre_par_num: dict[int, bool] = {}          # un extrait PROPRE à zf existe pour ce n° d'article
@@ -1476,10 +1529,16 @@ def _filtre_scope(rows: list, zone: str | None, zones_ok: list[str] | None,
         # zone cible (filtre ou renvoi), on l'écarte INCONDITIONNELLEMENT — même si aucun article propre du
         # même numéro n'a matché la requête (Saint-Paul : « espaces » ne matchait pas l'article 6 propre à
         # U2e, donc l'article 6 énumérant U2a…U2h — U2e absente — n'était pas éclipsé et fuyait sous U2e).
+        if (zf == "1AUZ" and r.get("document") == "97405_reglement_20230609.pdf"
+                and r["zone"] == "1AU"):
+            continue  # la ZAC a son propre chapitre, pp. 99–108
         banner = _banner_sec(r)
         if banner and not _couvre(banner):
             continue
         n = _art_num(r["article_ref"])
+        if zones_ok and "AUINDICEE" in zones_ok:
+            out.append(r)
+            continue
         if n is not None and propre_par_num.get(n) and not _propre_a(r, zf) and (
                 _ancetre(r) or bool(_secteurs_regis(r))):
             continue                                   # extrait non propre éclipsé par l'article propre
@@ -1638,7 +1697,7 @@ def search_reglement(session: Session, q: str, insee: str | None = None, limit: 
     (mots de la requête) sert à CITER la page du mot dans l'article (`page_match`) et à rendre l'extrait
     AUTOUR du mot (`extrait`). `page_debut`/`page_fin` donnent « p. X-Y ». `offset` pagine réellement."""
     zones_ok = zones_apparentees(session, zone, insee) if zone else None
-    cible = _renvoi_cible(zone, insee, session) if zone else None   # zone de destination d'un renvoi
+    cible = (_indice_urbain_ecrit(zone, insee) or _renvoi_cible(zone, insee, session)) if zone else None   # zone de destination d'un renvoi
     where, params = _search_where(q, insee, zones_ok, bool(zone), terms)
     base = f"""
         SELECT insee, commune, idurba, to_char(millesime,'YYYY-MM-DD') AS millesime, document,
@@ -1683,12 +1742,12 @@ def count_reglement(session: Session, q: str, insee: str | None = None,
     """OUT-PLU-008 — nombre TOTAL d'extraits correspondant à la requête (sans le plafond `limit`),
     pour que l'écran dise « N affichés sur M » et non le simple compte de la page servie."""
     zones_ok = zones_apparentees(session, zone, insee) if zone else None
-    cible = _renvoi_cible(zone, insee, session) if zone else None
+    cible = (_indice_urbain_ecrit(zone, insee) or _renvoi_cible(zone, insee, session)) if zone else None
     where, params = _search_where(q, insee, zones_ok, bool(zone), terms)
     if zone:
         # même filtre « articles concurrents » que search_reglement → compte COHÉRENT avec l'affiché.
         rows = session.execute(text(
-            f"SELECT zone, article_ref, secteurs, texte_verbatim FROM plu_reglement_extrait "
+            f"SELECT document, zone, article_ref, secteurs, texte_verbatim FROM plu_reglement_extrait "
             f"WHERE {' AND '.join(where)}"), params).mappings().all()
         return len(_filtre_scope(list(rows), zone, zones_ok, cible))
     return int(session.execute(text(

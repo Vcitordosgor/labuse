@@ -53,6 +53,40 @@ def _card_zone(card: dict) -> str:
     return (ref_z or (card.get("zone") or "")).upper()
 
 
+# Témoins indépendants de l’index. Pages physiques, bornes incluses, dans les
+# deux éditions contrôlées. Les chapitres étrangers peuvent aussi se retrouver
+# dans la rubrique commune, ou à la fin d’un article qui déborde.
+def _hors_chapitre_pdf(card: dict, label: str) -> bool:
+    doc = card.get("document")
+    label = label.strip().upper()
+    if doc == "97405_reglement_20230609.pdf":
+        if label in {"1AU", "1AUA"}:
+            debut, fin = 88, 98
+        elif label == "1AUZ":
+            debut, fin = 99, 108
+        else:
+            return False
+        if (card.get("page_debut") or 0) >= 163:
+            # Les articles 1AU.11 et 1AUZ.11 citent le croquis commun p. 166.
+            # Seule l’annexe 4 p. 167 représente expressément UEa.6.
+            return card["page_debut"] == 167
+        premier_chapitre = 23
+    elif doc == "97418_reglement_20251126.pdf":
+        if label in {"UA", "UAB", "UAZ", "UB", "UC", "UC1", "UC2", "UD", "UD1"}:
+            debut, fin = 16, 28
+        elif label in {"UEA", "UEC", "UEM", "UEP", "UR", "UT", "UTP"}:
+            debut, fin = 29, 40
+        else:
+            return False
+        premier_chapitre = 16
+    else:
+        return False
+    a, b = card.get("page_debut"), card.get("page_fin")
+    if not a or not b or b < premier_chapitre:
+        return False
+    return a < debut or b > fin
+
+
 def _provenance(card: dict, label: str, insee: str, s) -> str:
     """Un des 5 cas de provenance d'une carte. Lit `cas` si la route le fournit, sinon le recalcule."""
     if card.get("cas"):
@@ -127,7 +161,7 @@ def classify(s, insee: str, label: str, theme: str) -> str:
     note = r.get("renvoi_note")
     cats = [_provenance(c, label, insee, s) for c in res]
     # X — règle étrangère sous le filtre (prime sur tout, comme Astra)
-    if "foreign" in cats:
+    if any(_hors_chapitre_pdf(c, label) for c in [*res, *dc]) or "foreign" in cats:
         return "X"
     # F — le bandeau ANNONCE un renvoi vers une zone X que les cartes servies ne portent PAS (Le Port
     # annonçait « renvoie à Umut » en servant des articles 1AU). On ne retient F que pour une annonce
