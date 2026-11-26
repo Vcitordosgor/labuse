@@ -756,7 +756,11 @@ def permis_fiche(permit_id: str, db: Session = Depends(get_db)) -> dict:
                ({permis_classe.depot_affichable_sql("s.")})::text AS date_depot,
                CASE WHEN s.geom IS NOT NULL THEN ST_AsGeoJSON(s.geom) END AS g
         FROM sitadel_permits s
-        WHERE s.permit_id = :pid"""), {"pid": permit_id}).mappings().first()
+        -- OUTIL-PERMIS-FIX-16 (LOT 3) — un numéro peut porter deux types (PC + DP) depuis la clé
+        -- (permit_id, type) : choix DÉTERMINISTE (géolocalisé d'abord, puis le plus récent).
+        WHERE s.permit_id = :pid
+        ORDER BY (s.geom IS NOT NULL) DESC, s.date DESC NULLS LAST, s.id DESC
+        LIMIT 1"""), {"pid": permit_id}).mappings().first()
     if not r:
         raise HTTPException(404, "Permis introuvable")
     return {
