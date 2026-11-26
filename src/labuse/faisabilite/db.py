@@ -845,6 +845,54 @@ def _pct_constructible(ctx: ParcelContext) -> float | None:
                if p.get("fam") in FAMILLES_CONSTRUCTIBLES)
 
 
+# OUTIL-ASSEMBLAGE-FIX-9 (LOT 3) — surface U/AU réelle des SEULES sous-zones RÉELLEMENT constructibles
+# (`:codes`), mesurée par CODE de zone (token du libellé GPU, comme assemblage._TOK_ZONE). Sert à
+# EXCLURE les zones à urbaniser FERMÉES (AU*st, `constructible_neuf=False`) de la portion bâtissable :
+# le chemin UNION (estimate_capacity par zone) les zéro déjà ; le chemin SOLO comptait toute la famille
+# U/AU (AU fermée comprise) et appliquait les règles d'un éclat U constructible à TOUTE l'assiette
+# (CP1639 : AU3st 99,95 % + éclat U3c 7 m² → 11 299 m² fantômes). Une seule règle pour les deux moteurs.
+_UAU_CONSTR_REELLE = text("""
+WITH p AS (SELECT commune, geom_2975 AS g, ST_Area(geom_2975) AS a FROM parcels WHERE id = :pid),
+uau AS (SELECT ST_Union(ST_MakeValid(ST_ClipByBox2D(z.geom_2975, p.g))) AS u
+        FROM spatial_layers z, p
+        WHERE z.kind = :zkind AND z.commune = p.commune
+          AND COALESCE(NULLIF(rtrim(split_part(btrim(z.attrs->>'libelle'), ' ', 1), ':'), ''),
+                       rtrim(split_part(btrim(z.name), ' ', 1), ':')) = ANY(:codes)
+          AND ST_Intersects(z.geom_2975, p.g)),
+inter AS (SELECT ST_Intersection(uau.u, p.g) AS g FROM uau, p WHERE uau.u IS NOT NULL)
+SELECT COALESCE((SELECT ST_Area(g) FROM inter), 0.0)                       AS uau_m2,
+       (SELECT a FROM p)                                                   AS parc_m2,
+       COALESCE((SELECT ST_Area(ST_Buffer(g, -:erode)) FROM inter), 0.0)   AS uau_erode_m2
+""")
+
+
+def _uau_constructible_reelle(session: Session, parcel_id: int, ctx: ParcelContext) -> tuple[float, float, float]:
+    """OUTIL-ASSEMBLAGE-FIX-9 (LOT 3) — (m², %, m² érodé) de la portion U/AU réellement CONSTRUCTIBLE,
+    en EXCLUANT les zones à urbaniser fermées (`constructible_neuf=False`) et l'habitat interdit. Même
+    verdict de zone que le moteur d'union (`estimate_capacity`) : une zone fermée ne compte pas comme
+    assiette bâtissable. (0,0,0) si aucune sous-zone constructible."""
+    codes = []
+    for p in (ctx.zone_parts or []):
+        if p.get("fam") not in FAMILLES_CONSTRUCTIBLES:
+            continue
+        r = resolve_zone(p.get("zone"), ctx.commune)
+        if r is not None and r.constructible_neuf and r.habitat != "interdit":
+            codes.append(p.get("zone"))
+    if not codes:
+        return 0.0, 0.0, 0.0
+    zonage = _layer_params("zonage_plu_gpu")
+    row = session.execute(_UAU_CONSTR_REELLE, {
+        "pid": parcel_id,
+        "zkind": zonage.get("spatial_kind", "plu_gpu_zone"),
+        "codes": list(dict.fromkeys(codes)),
+        "erode": ERODE_RUBAN_M,
+    }).one()
+    m2 = float(row.uau_m2 or 0.0)
+    parc = float(row.parc_m2 or 0.0)
+    pct = (100.0 * m2 / parc) if parc > 0 else 0.0
+    return m2, pct, float(row.uau_erode_m2 or 0.0)
+
+
 def parcel_faisabilite(session: Session, parcel_id: int,
                        hyp_overrides: dict | None = None,
                        legacy_union: bool = True) -> tuple[ParcelContext, Faisabilite] | None:
@@ -899,7 +947,19 @@ def parcel_faisabilite(session: Session, parcel_id: int,
             # parcelle constructible (ex. 97408000BI0351 : éclat « UB » de 0,09 m² → 24 437 m² de
             # plancher fantôme). On mesure l'aire réelle ; sous 50 m², la parcelle reste sa zone
             # dominante (non constructible) — aucune capacité sans surface réelle en U/AU.
-            uau_m2, uau_pct, uau_erode = _uau_reelle(session, parcel_id)
+            # OUTIL-ASSEMBLAGE-FIX-9 (LOT 3) — quand la zone DOMINANTE est une zone à urbaniser FERMÉE
+            # (famille AU, `constructible_neuf=False`), la portion U/AU bâtissable EXCLUT cette zone fermée :
+            # `_uau_reelle` comptait toute la famille U/AU, AU fermée comprise, et appliquait les règles d'un
+            # éclat U constructible à TOUTE l'assiette (CP1639 : AU3st 99,95 % + éclat U3c 7 m² → 11 299 m²
+            # fantômes). Le chemin UNION zéro déjà l'AU fermée — une seule règle lue par les deux moteurs.
+            # PÉRIMÈTRE STRICT (décision Vic) : réservé aux parcelles à DOMINANTE AU fermée ; une dominante
+            # A/N garde la mesure historique (le phantom d'éclat AU fermé sur A/N est un cas SÉPARÉ, non
+            # traité ici pour ne toucher QUE les zones à urbaniser fermées).
+            _dom_au_fermee = (rules is not None and not rules.constructible_neuf and ctx.zone_fam == "AU")
+            if _dom_au_fermee:
+                uau_m2, uau_pct, uau_erode = _uau_constructible_reelle(session, parcel_id, ctx)
+            else:
+                uau_m2, uau_pct, uau_erode = _uau_reelle(session, parcel_id)
             ctx.uau_reelle = {"m2": uau_m2, "pct": uau_pct, "erode_m2": uau_erode,
                               "sous_zone": alt.code}
             if not _uau_gate_actif() or _uau_portion_reelle(uau_m2, uau_erode):

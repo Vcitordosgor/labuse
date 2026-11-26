@@ -724,12 +724,13 @@ def _saint_paul_mixite_page(zone: str | None) -> str | None:
 
 
 def _zac_savane_tamarins(commune: str | None, zone: str | None) -> bool:
-    """OUTIL-ASSEMBLAGE-FIX-4 (LOT 2) — périmètre de la ZAC Savane des Tamarins = la zone PLU `AU3st` de
-    Saint-Paul (156 parcelles en base ; l'Art. 2 p. 107 : « Ces dispositions ne s'appliquent pas dans la
-    ZAC Savane des Tamarins »). Les parcelles de CETTE zone — et elles seules — sont exemptées de la clause
-    (programme de logements aidés calculé à l'échelle de l'opération)."""
-    return (bool(commune) and (commune or "").strip().lower().startswith("saint-paul")
-            and (zone or "").strip() == "AU3st")
+    """OUTIL-ASSEMBLAGE-FIX-9 (LOT 3) — exemption automatique RETIRÉE (décision Vic). Aucun périmètre
+    officiel de la ZAC Savane des Tamarins n'existe en base (spatial_layers : que des POI « Tamarins »,
+    aucune géométrie de ZAC). Assimiler le LIBELLÉ `AU3st` au périmètre de la ZAC n'est pas prouvé ; de
+    plus AU3st est une zone à urbaniser FERMÉE (règlement 97415 p. 158 : « ouverture conditionnée à une
+    modification du PLU ») — sans capacité, donc sans clause de mixité à exempter. L'exemption ne s'arme
+    plus (`False` partout) ; si un périmètre officiel est un jour publié, l'exempter sur CETTE géométrie."""
+    return False
 
 
 #: OUTIL-ASSEMBLAGE-FIX-5 (LOT 1) — zones du livret 4 (La Plaine – Bois de Nèfles, Art. 2 PDF pp.168-169)

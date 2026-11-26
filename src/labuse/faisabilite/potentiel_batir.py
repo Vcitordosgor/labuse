@@ -238,9 +238,9 @@ def _assemble(sdp_raw, cause, constr_label, au_classe, zone_fam, zone_lib) -> di
 
 
 _SELECT = text("""
-    SELECT p.idu AS idu, p.id AS pid,
+    SELECT p.idu AS idu, p.id AS pid, p.commune AS commune,
            r.sdp_residuelle_m2 AS sdp_raw, r.cause AS resid_cause,
-           pc.label AS constr_label, au.classe AS au_classe,
+           pc.label AS constr_label, au.classe AS au_classe, au.motif AS au_motif,
            zp.zone_fam AS zone_fam, zp.zone_lib AS zone_lib
     FROM parcels p
     LEFT JOIN parcel_residuel r ON r.parcel_id = p.id
@@ -347,6 +347,36 @@ def potentiel_batir_batch(db: Session, idus: list[str]) -> dict[str, dict]:
                  "rouge du PPR — à vérifier)")
             res["motif"] = m
             res["libelle"] = f"Rien à bâtir — {m}"
+    # OUTIL-ASSEMBLAGE-FIX-9 (LOT 3) — ZONE À URBANISER FERMÉE : le run servi (parcel_residuel, figé) a pu
+    # chiffrer une capacité pour une zone AU fermée (`constructible_neuf=False`) alors que le moteur LIVE la
+    # zéro (CP1639 : AU3st + éclat U3c → 11 294 m² fantômes). On lit le verdict LIVE (`parcel_faisabilite`,
+    # même règle que le chemin union) pour les parcelles dominées par une zone AU fermée : si le live confirme
+    # « zone à urbaniser fermée » (cause zone_transition), le potentiel dit « capacité non calculée — zone à
+    # urbaniser fermée », au lieu d'un chiffre que le Bilan reprendrait. Le run servi / le classement q_v20 ne
+    # sont PAS touchés (lecture seule à l'affichage).
+    from .zonage import resolve_zone
+    for idu, row in rows.items():
+        if row["zone_fam"] != "AU":
+            continue
+        rz = resolve_zone(row["zone_lib"], row["commune"])
+        if rz is None or rz.constructible_neuf:
+            continue   # zone AU OUVERTE (constructible) : rien à changer
+        try:
+            from .db import parcel_faisabilite
+            with db.begin_nested():
+                pf = parcel_faisabilite(db, row["pid"])
+        except Exception:  # noqa: BLE001 — verdict live best-effort ; jamais une 500 sur la lecture
+            pf = None
+        ferme = pf is not None and not pf[1].constructible and getattr(pf[1], "cause", None) == "zone_transition"
+        if ferme:
+            _motif = (row["au_motif"] or "").strip()
+            base = f"Zone à urbaniser fermée ({row['zone_lib']})"
+            m = f"Capacité non calculée — {base}" + (f" : {_motif}" if _motif else
+                " : ouverture conditionnée à une modification du PLU.")
+            out[idu] = {"sdp_restante_m2": None,
+                        "zone_ouverte": False, "zone_fam": row["zone_fam"], "zone_lib": row["zone_lib"],
+                        "constructible": False, "rien_a_batir": True,
+                        "motif": m, "libelle": m}
     return out
 
 
