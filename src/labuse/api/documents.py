@@ -254,12 +254,20 @@ def comparatif_pdf(idus: str, request: Request, db: Session = Depends(get_db)) -
     try:
         from .app import compare as _compare_fn
         data = _compare_fn(idus=",".join(ids), db=db)
+        lignes = data.get("parcels") or []
+        lectures = data.get("capacites_sans_fiche") or {}
+        presents = {r["idu"] for r in lignes} | set(lectures)
+        ids = list(dict.fromkeys(i for i in ids if i in presents))
+        ecartes = (data.get("ignores") or []) + [i for i in data.get("echecs") or [] if i not in lectures] + (data.get("doublons") or [])
+        if len(ids) < 2:
+            raise HTTPException(422, "Deux parcelles distinctes et comparables sont requises. "
+                                + "Parcelles écartées : " + ", ".join(ecartes))
+        if ecartes:
+            _note_limite = " ".join(filter(None, (_note_limite, "Parcelles écartées : " + ", ".join(ecartes))))
         # DOCS-1 — carte de situation de la parcelle de tête sur la couverture du Comparatif.
         _map = builder._plan_situation_html(db, ids[0]) if ids else ""
-        if data.get("ignores"):
-            _note_limite = " ".join(filter(None, [_note_limite, "Parcelles introuvables : " + ", ".join(data["ignores"]) + "."]))
-        res = builder.construire_comparatif(ids, data.get("parcels") or [],
-                                            capacites_sans_fiche=data.get("capacites_sans_fiche"),
+        res = builder.construire_comparatif(ids, lignes,
+                                            capacites_sans_fiche=lectures,
                                             note_limite=_note_limite, map_html=_map)
     except HTTPException:
         raise

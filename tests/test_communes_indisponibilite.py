@@ -74,7 +74,7 @@ def test_classement_indisponible_preserve_le_plu(monkeypatch):
     from sqlalchemy.orm import Session
 
     api = import_module("labuse.api.app")
-    monkeypatch.setattr(api, "_communes_data", Mock(side_effect=psycopg.errors.QueryCanceled()))
+    monkeypatch.setattr(api, "_tiers_hauts_commune", Mock(side_effect=psycopg.errors.QueryCanceled()))
     engine = create_engine(os.environ["LABUSE_APP_DATABASE_URL"])
     try:
         with Session(engine) as db:

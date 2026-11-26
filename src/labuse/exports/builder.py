@@ -605,11 +605,15 @@ def _resume_comparatif(rows: list[dict]) -> str:
     if plus_grande.get("surface_m2"):
         bits.append(f"la plus grande : {_ref_court(plus_grande.get('idu', ''))} "
                     f"({fmt_m2(plus_grande['surface_m2'])})")
-    avec_pot = [r for r in rows if (r.get("sdp_residuelle_m2") or 0) > 0]
-    if len(avec_pot) == 1:
+    eligibles = [r for r in rows if r.get("constructible") is not False and not (r.get("au_ouverture") or {}).get("bloquant")]
+    avec_pot = [r for r in eligibles if (r.get("sdp_residuelle_m2") or 0) > 0]
+    incomplet = any(r.get("sdp_residuelle_m2") is None for r in eligibles)
+    if incomplet:
+        bits.append("potentiel résiduel non chiffré pour une partie de la sélection")
+    elif len(avec_pot) == 1:
         bits.append(f"seule à garder du potentiel résiduel : {_ref_court(avec_pot[0].get('idu', ''))}")
-    elif not avec_pot:
-        bits.append("aucune ne garde de potentiel résiduel (rien à construire)")
+    elif eligibles and not avec_pot:
+        bits.append("aucune surface de plancher supplémentaire estimée en conservant le bâti")
     return f'<p class="cover-resume">{" · ".join(bits)}.</p>'
 
 
@@ -639,7 +643,7 @@ def construire_comparatif(idus: list[str], rows: list[dict], *, jour: date | Non
     # page. Le tableau enchaîne juste après.
     _cover = (f'<div class="cmp-cover">'
               f'<div class="cmp-resume">{_resume_comparatif(rows)}</div>'
-              f'<div class="cmp-carte">{map_html or ""}</div></div>')
+              f'<div class="cmp-carte">{(esc(ref0) + map_html) if map_html else ""}</div></div>')
     # CHIRURGICAL-FIX-1 (LOT I pt4 / LOT K 3g) — le numéro du Comparatif tient compte de TOUTES ses
     # parcelles ET de TOUT son contenu rendu : deux comparatifs au contenu affiché différent diffèrent.
     corps = (_entete_doc("comparatif", suffixe, _NUMERO_PLACEHOLDER, j)
@@ -648,12 +652,15 @@ def construire_comparatif(idus: list[str], rows: list[dict], *, jour: date | Non
                                     discriminant="|".join(sorted(ids)) + "|" + _signature_contenu(corps))
     corps = corps.replace(_NUMERO_PLACEHOLDER, numero)
     cart = _cart("comparatif", suffixe, " · ".join(ids), numero, j)
-    _cmp_css = (".cmp-cover{display:flex;gap:10pt;align-items:flex-start;margin:2pt 0 6pt;"
-                "page-break-inside:avoid}"
-                ".cmp-resume{flex:1 1 55%}.cmp-carte{flex:1 1 45%}"
-                ".cmp-cover .plan{max-height:46mm;overflow:hidden;margin:0}"
-                ".cmp-cover .plan img,.cmp-cover .plan svg{max-height:44mm;width:auto}"
-                ".cmp-bloc{page-break-before:avoid}")
+    _cmp_css = (
+        ".cmp-cover{display:table;width:100%;margin:2pt 0 6pt}"
+        ".cmp-resume,.cmp-carte{display:table-cell;vertical-align:top}"
+        ".cmp-carte{width:36%;font-size:10px}.cmp-carte .plan{margin:2pt 0 0}"
+        ".cmp-carte .plan img{width:100%;height:30mm;object-fit:contain}"
+        ".cmp-carte .plan .ph{height:30mm}"
+        ".cmp-bloc{break-inside:auto;page-break-inside:auto}"
+        "table.cmp{table-layout:fixed}table.cmp th .sub{font-weight:400;font-size:11px}"
+    )
     html = page_html(_LABEL["comparatif"][0], cart, corps, paysage=True, page_extra_css=_cmp_css)
     return ResultatDoc(html=html, valeurs={}, numero=numero, cartouche=cart,
                        contexte={"comparatif": rows})

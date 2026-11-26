@@ -1767,7 +1767,16 @@ export interface CompareRow {
   emprise_ces_pct?: number | null; emprise_ces_source?: string | null
   // OUTILS-P1-1 (pt 3) — 'plafond' (CES chiffré) · 'sans_plafond' (règle identifiée, pas de plafond) ·
   // 'non_renseigne' (aucune règle d'emprise identifiée pour la zone).
-  emprise_ces_etat?: 'plafond' | 'sans_plafond' | 'non_renseigne' | null
+  surface_a_retenir?: { phrase?: string } | null
+  zonage_detail?: string | null
+  hauteur_reglement?: string | null
+  emprise_ces_detail?: string | null
+  bati_etat?: string | null
+  verdict_motif?: string | null
+  bilan_hypotheses?: string[]
+  mixite?: { borne_haute?: boolean; detail?: string; article?: string; page?: string } | null
+  au_ouverture?: { statut?: string; motif?: string; bloquant?: boolean } | null
+  emprise_ces_etat?: 'conditionnel' | 'plafond' | 'sans_plafond' | 'non_renseigne' | null
   charge_fonciere_m2?: number | null
   // COMPARER-2 §4 / SOURCES-FIX-2 lot B — Classement LABUSE du RUN SERVI (même source que l'Analyse et la fiche) : bande + Signal
   bande?: string | null; signal_niveau?: string | null
@@ -1775,7 +1784,7 @@ export interface CompareRow {
   charge_couvre_marche?: boolean | null   // FRONT-CHIFFRES-2 (F02) — verdict charge vs marché servi
   n_contraintes?: number; contraintes?: string[]
   // RETOURS-11F M13 (O9) — colonnes ajoutées, toutes de la fiche servie / du bilan servi.
-  proprietaire?: string | null; bati_etat?: string | null; bati_existant_pct?: number | null
+  proprietaire?: string | null; bati_existant_pct?: number | null
   // FIX-ORFEVRE-1 (décision Vic 18/10/2026) — logements_possibles/logements_min RETIRÉS : aucun nombre
   // de logements de l'ancien calcul de capacité dans Comparer (la ligne renvoie à l'Étude de faisabilité).
   gabarit_niveaux_max?: number | null
