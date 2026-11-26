@@ -1119,3 +1119,107 @@ Tests : `tests/test_outil_permis_fix12.py` (filet), `tests/test_outil_permis_fix
 par usage). Migration : `deploy/migrations/2026-11-25-fix12-corriger-alertes-permis-depot.sql`.
 Scripts : `scripts/outil_permis_fix8/fix12_{lot0_reel,lot1_selection,migrer_alertes,rebuild_caducs,non_regression}.py`
 + sorties `docs/.../fix12/`.
+
+---
+---
+
+# OUTIL-PERMIS-FIX-13 — contre-audit ASTRA-7 (« C'est faux » : 3 + « Ça pourrait être mieux » : 2)
+
+**Contexte.** `main` locale fusionnée d'abord (communes/assemblage-fix ; aucun conflit). Pas de suite
+complète, pas de push, pas de pkill. Chaque point prouvé par CE QUE L'UTILISATEUR REÇOIT. Scripts +
+sorties brutes sous `docs/audit-2026-11/outil-permis-fix-1/fix13/`.
+
+## LOT 0 — filet (commit séparé `623fe67da`, 3 rouges)
+`tests/test_outil_permis_fix13.py` : AM0036 ne doit pas être caduc 2025 ; DP0016 doit être caduc ;
+l'opération DR0312 ne doit pas entrer dans « déposées depuis 01/01/2026 ». Sortie `fix13/lot0-AVANT.txt`.
+
+## LOT 1 — durée de validité réelle (décret lu sur Légifrance)
+**Décret n° 2025-461 du 26 mai 2025** (prorogation exceptionnelle du délai de validité de certaines
+autorisations d'urbanisme ; JO du 27/05/2025, entrée en vigueur le 28/05/2025 ; s'applique aux
+autorisations **encore en cours de validité à son entrée en vigueur**) — périodes de délivrance visées,
+durée accordée, conditions :
+- **délivrées du 28/05/2022 au 28/05/2024** → **validité portée à 5 ANS**, **non prorogeable** (exclut les
+  deux prorogations classiques) ;
+- **délivrées du 01/01/2021 au 27/05/2022** → **+1 an** (soit 4 ans), restant éligibles aux deux
+  prorogations classiques ;
+- types : PC, PA, PD, non-opposition à DP, et AEC valant PC (AEC prorogées +2 ans / +1 an respectivement).
+**Droit commun** (art. R.424-17 du Code de l'urbanisme) : **3 ans**, prorogeable **2 fois 1 an sur demande
+expresse**. (Les prorogations « sur demande » sont INVISIBLES dans Sitadel → non supposées.)
+
+`pc_caducs.py` : `_echeance(date d'autorisation)` applique ces durées et rend la BASE LÉGALE ;
+`_row` écrit le libellé daté « PC autorisé le JJ/MM/AAAA · jamais commencé · caducité probable depuis le
+JJ/MM/AAAA » + détail avec la base légale + « **sur les seules données Sitadel** ». Caduc = échéance
+STRICTEMENT dépassée à la date de réf. Infobulle `strings.ts:35` : **plus de « croisement Sitadel × bâti »**
+(le calcul ne consulte aucune emprise bâtie) — remplacée par l'échéance + base légale.
+Témoin : **97401000AM0036** (PC autorisé 06/11/2022) → échéance **06/11/2027** → **sort du signal**.
+Mesure (`fix13/lot1-mesure-caducs.txt`) : **404 parcelles sortent** (toutes 2022, décret → 2027), par
+commune détaillée ; par année d'autorisation : 2022 = 404.
+
+## LOT 2 — 8 parcelles manquantes
+Cause : la reconstruction lisait la table dérivée **`p_model_permits`** — PÉRIMÉE (date de dépôt brute en
+`date_autorisation` : DP0016 portait 28/08/2023 au lieu du 26/02/2020 réel ; 376 couples PC/parcelle
+manquants). Correctif : `_SELECT_RAW` lit **directement `sitadel_permits`** (date d'autorisation SOURCE
+`sp.date` + explosion `idu_codes`) — zéro intermédiaire. Témoin **97415000DP0016** entre (autorisé
+26/02/2020 → échéance 2023). Les **8 entrantes** = DP0016 + 7 anciennes 2013-2020. **Recompte indépendant**
+depuis `sitadel_permits` (même règle) = **4 440 = compte de la table → écart 0** (`fix13/ecritures-labuse.txt`).
+
+## LOT 3 — Scan patrimoine : « déposées depuis » sur la date de dépôt
+Fonction UNIQUE `permis_classe.depot_date_sql = COALESCE(dépôt affichable, 1er janvier de AN_DEPOT)` — la
+date de DÉPÔT réelle, jamais l'autorisation ni la date brute. `veille_promoteurs._operations` l'emploie
+pour le filtre « déposées depuis » ET la fenêtre 24 mois (`date_evt`). L'opération de **97416000DR0312**
+(déposé 2025 / autorisé 25/08/2026) **n'entre plus** dans « déposées depuis le 01/01/2026 ». Libellé front
+ligne 273 désormais véridique (back corrigé). **Test structurel étendu à `an_depot`** (2ᵉ colonne de dépôt) +
+usages nommés ; `veille_promoteurs` lit via la fonction unique (consommateur vérifié). **Balayage grep du
+dépôt entier** : aucun autre lecteur confondant autorisation/dépôt (`division_or` lit `sp.date` pour « PC
+accordé récemment » — sémantique autorisation légitime).
+
+## LOT 4 — alertes : état actuel à côté de l'événement
+Quand le permis d'une alerte est AUJOURD'HUI annulé (ETAT_DAU=4), le détail dit « … autorisé le JJ/MM/AAAA
+**· annulé depuis** » (génération live `compute_alertes` + migration `alertes_migration.annoter_annules`
+des alertes déjà enregistrées). **258** alertes annotées (= `a_annoter`), témoin **97441513A0361** →
+« PC 97441513A0361 autorisé le 2013-09-09 · annulé depuis ». Aucune réémission (event_log inchangé).
+
+## LOT 5 — accueil (décrire + proposer, sans trancher)
+**Ce qui existe** : `/accueil/chiffres` (accueil.py:98) SERT `permis_caducs` (désormais **4 440**). Côté
+front, `getAccueilChiffres` n'est consommé que par `FiltreLabuse` pour `parcelles` (total île) ; **aucun
+composant d'accueil n'affiche `permis_caducs`** (`LeftPanel.AccueilPreuves` montre le nombre de sources, pas
+les caducs). Le signal « caduc » n'est lu que par le **filtre carte** (`signaux=permis_caduc`) et la **fiche
+parcelle** (badge) — tous deux interrogent `pc_caducs` directement, indépendamment du compteur d'accueil.
+Donc le compteur d'API et un nombre visible à l'accueil sont bien deux choses différentes.
+**Deux options (je ne tranche pas)** :
+- **(A) Afficher** : ajouter une tuile « N permis probablement caducs » au bloc accueil « Je vois ce que
+  personne ne voit », branchée sur `permis_caducs` de `/accueil/chiffres` (honnête : estimation sur Sitadel,
+  base légale au survol). Cohérent avec les blocs defisc/ensembles déjà servis par la même route.
+- **(B) Ne plus le renvoyer** : retirer `permis_caducs` de `/accueil/chiffres` (le filtre et la fiche
+  continuent de lire `pc_caducs`), pour que la route ne porte que ce que l'accueil affiche — cohérent avec
+  l'accueil volontairement minimal (6 portes, sans tuiles de KPI).
+Arbitrage = décision produit (Vic).
+
+## Écritures dans `labuse` (autorisées : ces 2 tables seulement) — `fix13/ecritures-labuse.txt`
+Garde-fou base=labuse ; sauvegarde datée + empreinte AVANT/APRÈS ; rollback TESTÉ sur copie ; aucune
+réémission :
+- **pc_caducs** : 4836 → **4440** (md5 85b13fd6→6ae694a6) ; sauvegarde `pc_caducs_bak_fix13__20261125_190346` ;
+  recompte indépendant sitadel = 4440 (écart 0) ; rollback testé = empreinte AVANT restaurée.
+- **alertes** : **258** annotées (n inchangé 3140, md5 77c9d6fa→dd495c55) ; sauvegarde
+  `alertes_bak_fix12__annule_20261125_190346` ; event_log **2359 → 2359** (aucune réémission) ; rollback
+  testé. Retours arrière écrits dans la sortie.
+Preuve par ROUTES : `/accueil/chiffres` permis_caducs=**4440** ; fiche DP0016 caduc (daté 2020→2023), fiche
+AM0036 **non caduc** ; alerte 97441513A0361 « … · annulé depuis ».
+
+## Non-régression (routes réelles — `fix13/non-regression.txt`)
+Dormants **854** · Saint-Denis **1er**/24 · Dossier 6 témoins (BZ1065 1/4, AB0001 0/0, CV1498 5/6,
+BE1692 16/9, DK0208 9/14, AC2215 7/9) · bloc Dépôts 97401000AD0701 **null** · Bilan BZ1065 inchangé ·
+**0 faux « déposé »**. Graphe de lectures : `lecteurs_non_declares()==[]`, `lectures_perimees()==[]`
+(arête `alertes_migration → sitadel_permits` déclarée).
+
+## Vérifications (ciblées — pas de suite complète, consigne)
+Filet FIX-13 7/7 ; fix10 (structurel par usage, an_depot) + pc_caducs + alertes + fix12 : **35/35**.
+Commits LOCAUX (pas de push, pas de fusion main). Aucune autre table que pc_caducs/alertes écrite.
+
+## Fichiers touchés (mandat 13)
+Back : `ingestion/pc_caducs.py` (échéance par date + lecture directe sitadel), `permis_classe.py`
+(+`depot_date_sql`), `api/veille_promoteurs.py` (dépôt réel), `alertes.py` (« · annulé depuis » live),
+`alertes_migration.py` (+`annoter_annules`/`a_annoter`), `registre/lectures.py` (arête déclarée).
+Front : `lib/strings.ts` (infobulle caduc sans bâti). Tests : `test_outil_permis_fix13.py`,
+`test_outil_permis_fix10.py` (an_depot), `test_pc_caducs.py` (règle date). Scripts :
+`scripts/outil_permis_fix8/fix13_{mesure_caducs,ecritures}.py` + sorties `fix13/`.

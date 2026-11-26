@@ -41,6 +41,8 @@ USAGES_AUTORISES: dict[tuple[str, str], str] = {
     ("permis_classe.py", "<module>"): "gabarit SQL _DEPOT_COND_TMPL de la condition « dépôt affichable ».",
     ("permis_classe.py", "depot_affichable_sql"): "fonction UNIQUE — CASE SQL du dépôt affichable (::date ou NULL).",
     ("permis_classe.py", "depot_affichable"): "fonction UNIQUE — version Python de la règle (tests/lecteurs Python).",
+    ("permis_classe.py", "depot_date_sql"): "fonction UNIQUE (FIX-13) — date de DÉPÔT réelle (dépôt affichable "
+        "sinon 1er janvier de AN_DEPOT) pour FILTRER/GROUPER « ce qui est déposé » (Scan patrimoine).",
     # ── SÉLECTION / AFFICHAGE via la fonction unique (clé de SORTIE date_depot = valeur gatée) ──
     ("alertes.py", "compute_alertes"): "alerte de zone — « déposé le <date_depot> » SEULEMENT si le dépôt "
         "est affichable ; la SÉLECTION passe par evenement_date_sql (jamais la date brute).",
@@ -54,6 +56,8 @@ USAGES_AUTORISES: dict[tuple[str, str], str] = {
     # ── INGESTION Sitadel — ÉCRIT la colonne brute + millésime (usages NOMMÉS, pas un affichage) ──
     ("ingestion/permits_sdes.py", "<module>"): "ingestion — SQL d'upsert de la colonne brute date_depot (stockage).",
     ("ingestion/permits_sdes.py", "_date_depot"): "ingestion — parse DR_DEPOT → date_depot (+ raw.date_depot_brute).",
+    ("ingestion/permits_sdes.py", "ingest_sdes"): "ingestion — stocke l'année de dépôt officielle AN_DEPOT "
+        "dans raw (la SEULE date de dépôt fiable du flux SDES).",
     ("ingestion/permits_sdes.py", "run"): "ingestion — millésime de SOURCE = max(dépôt, autorisation) : horizon des "
         "données ingérées (ASTRA-6 : usage distinct du stockage, nommé), jamais un affichage.",
     # ── SCHÉMA ──
@@ -67,6 +71,9 @@ USAGES_AUTORISES: dict[tuple[str, str], str] = {
     ("verite_terrain_dpe_permis.py", "_labuse_commune"): "vérité-terrain DPE (calibration, NON servie) — filtre d'historique.",
     # ── MODULE DORMANT m10 (décommissionné, trigger retiré FIX-10) ──
     ("ingestion/permit_delais_m10.py", "<module>"): "module DORMANT — couche m10 décommissionnée (non câblée, non lue).",
+    ("ingestion/permit_delais_m10.py", "build_delais"): "module DORMANT — m10 décommissionnée (AN_DEPOT→1er janvier, non câblée).",
+    ("regles/velocite_delai_median_mois.py", "<module>"): "fiche de RÈGLE décommissionnée — texte : le dépôt "
+        "n'est connu qu'à l'année (AN_DEPOT→1er janvier), délai d'instruction ni calculé ni servi.",
     # ── AUTRE table pige_depots (annonces Pige), sans rapport avec sitadel_permits ──
     ("circuit_garanties.py", "radar_sans_depot"): "AUTRE table pige_depots (max date_depot des annonces Pige).",
     ("pige/api.py", "radar_check"): "AUTRE table pige_depots (dernier dépôt d'annonces).",
@@ -75,7 +82,12 @@ USAGES_AUTORISES: dict[tuple[str, str], str] = {
     ("registre/lectures.py", "<module>"): "registre — texte descriptif des lectures servies (documentation).",
 }
 
-_TOKEN = re.compile(r"\bdate_depot\b|\bDR_DEPOT\b")
+# OUTIL-PERMIS-FIX-13 (LOT 3) — la date de DÉPÔT Sitadel a DEUX colonnes sources : `date_depot`/`DR_DEPOT`
+# (date brute, souvent corrompue) ET `an_depot`/`AN_DEPOT` (millésime de dépôt fiable). Les DEUX sont des
+# lectures de dépôt à médiatiser par `permis_classe` : le test les traque ensemble. Scan patrimoine
+# (veille_promoteurs) lit désormais la date de dépôt via `permis_classe.depot_date_sql` (aucun littéral ici
+# → consommateur vérifié, pas un intrus).
+_TOKEN = re.compile(r"\bdate_depot\b|\bDR_DEPOT\b|\ban_depot\b|\bAN_DEPOT\b")
 
 
 def _lignes_a_ignorer(txt: str, tree: _ast.Module) -> set[int]:

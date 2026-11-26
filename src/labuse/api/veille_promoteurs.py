@@ -67,20 +67,24 @@ def _operations(db: Session, groupes: list[int], commune: str | None, depuis: st
     contiguïté (≤ OP_CONTIG_M) × période (≤ OP_PERIODE_MOIS). Un point (centroïde), promoteur, commune,
     logements (somme), dates (min→max), état (le plus récent). Nommée par une annonce neuve du Radar si
     l'une de ses parcelles en porte une, sinon libellé factuel."""
+    # OUTIL-PERMIS-FIX-13 (LOT 3) — « opérations DÉPOSÉES » : le filtre « déposées depuis » ET la fenêtre
+    # 24 mois (« déposés sur une même période ») lisent la DATE DE DÉPÔT RÉELLE via la fonction unique
+    # `permis_classe.depot_date_sql` (dépôt affichable sinon 1er janvier de AN_DEPOT) — plus la date
+    # d'AUTORISATION. Ainsi un PC déposé en 2025 mais autorisé en 2026 (97441625A0405) n'entre pas dans
+    # « déposées depuis le 01/01/2026 ». `date_evt` = la date de DÉPÔT de chaque permis (frise + période).
+    from .. import permis_classe
+    _depot = permis_classe.depot_date_sql("s.")
     where = ["(s.raw->>'nb_lgt') ~ '^[0-9]+$'", "(s.raw->>'nb_lgt')::int >= 1", "pm.groupe = ANY(:groupes)",
              "s.geom IS NOT NULL"]
     params: dict = {"groupes": groupes}
     if commune:
         where.append("s.commune = :commune"); params["commune"] = commune
     if depuis:
-        where.append("s.date::date >= :depuis"); params["depuis"] = depuis
+        where.append(f"({_depot}) >= :depuis"); params["depuis"] = depuis
     w = " AND ".join(where)
-    # OUTIL-PERMIS-FIX-10 — les opérations (dates min→max, année, tri, période de contiguïté) se fondent
-    # sur la DATE D'AUTORISATION (`date`, fiable) et non la date de dépôt brute (corrompue) : un dépôt
-    # faux ne déplace plus une opération ni sa frise. `date_evt` = la date servie de chaque permis.
     # un rang par permis (le propriétaire moral majoritaire de ses parcelles), avec centroïde.
     rows = db.execute(text(
-        f"SELECT DISTINCT ON (s.id) s.id, s.permit_id, s.commune, s.date::date AS date_evt, "
+        f"SELECT DISTINCT ON (s.id) s.id, s.permit_id, s.commune, ({_depot})::date AS date_evt, "
         f"  (s.raw->>'nb_lgt')::int AS nb_lgt, s.raw->>'etat' AS etat, s.raw->>'daact' AS daact, "
         f"  ST_X(ST_Centroid(s.geom)) AS lon, ST_Y(ST_Centroid(s.geom)) AS lat, "
         f"  j.idu, pm.denomination, pm.siren, pm.groupe "

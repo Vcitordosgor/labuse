@@ -7477,17 +7477,16 @@ def _potentiel_transformation_block(db: Session, idu: str, commune: str | None =
             h_base = f"{_sm['contrainte']} mesuré (LiDAR HD)"
     # RECETTE-11 A4 — un permis AUTORISÉ sur la parcelle APRÈS le survol peut avoir changé le bâti :
     # la mesure le dit (on compare à la date de survol, jamais à « permis récent »).
+    # OUTIL-PERMIS-FIX-14 — la date d'autorisation est lue à la SOURCE `sitadel_permits.date` par la
+    # fonction unique `permis_classe.permis_autorise_apres`, PLUS la table dérivée `p_model_permits`
+    # (périmée : date de dépôt brute en date_autorisation + couples manquants → caveat daté FAUX, ex.
+    # 97415000DP0016 annonçait « 28/08/2023 » pour un permis réel du 26/02/2020, antérieur au survol).
+    from .. import permis_classe as _pc
     h_permis_posterieur = None
     if _lid and _lid.get("date_fin_survol"):
-        try:
-            _pp = db.execute(text(
-                "SELECT max(date_autorisation) FROM p_model_permits "
-                "WHERE idu = :i AND date_autorisation > :d"),
-                {"i": idu, "d": _lid["date_fin_survol"]}).scalar()
-            if _pp:
-                h_permis_posterieur = _pp.strftime("%d/%m/%Y")
-        except Exception:  # noqa: BLE001 — table permis absente (dev/test) → pas de caveat, jamais un faux
-            db.rollback()
+        _pp = _pc.permis_autorise_apres(db, idu, _lid["date_fin_survol"])
+        if _pp:
+            h_permis_posterieur = _pp.strftime("%d/%m/%Y")
     # PLU-EXCEPTIONS-1 Lot B — quand une exception au règlement POURRAIT changer le calcul (bande
     # depuis une limite, sous-secteur à valeur différente, majoration de hauteur…), on la SIGNALE
     # sous la capacité (« à vérifier »), avec renvoi vers §Urbanisme. Elle N'entre PAS dans le calcul

@@ -514,6 +514,8 @@ LECTURES: tuple[Lecture, ...] = (
       "ecrire_releve upserte la photo quotidienne des compteurs ; courbe() la relit pour la courbe cumulée du bloc Flux/Pilotage — auto-observation du Radar, aucun robinet candidat."),
     L("sitadel_permits", "alertes.py", None, None,
       "Fabrique les alertes watch_zones « Permis déposé dans le secteur » (INSERT INTO alertes par ST_Contains) — canal notifications, aucun robinet candidat."),
+    L("sitadel_permits", "alertes_migration.py", None, None,
+      "OUTIL-PERMIS-FIX-12/13 — mise à niveau des alertes DÉJÀ enregistrées (UPDATE alertes en jointure sur sitadel_permits : requalification dépôt→événement daté, annotation « · annulé depuis » des permis état 4). Écrit uniquement la table alertes, jamais event_log ; aucun robinet candidat."),
     L("sitadel_permits", "api/accueil.py", None, None,
       "Compteurs d'activité « cette semaine » (permis AUTORISÉS 7j/30j + dernière autorisation intégrée, par date d'autorisation ; OUTIL-PERMIS-FIX-9 : plus sur DR_DEPOT) — indicateur d'activité/fraîcheur, pas un chiffre du registre."),
     L("sitadel_permits", "api/carnet.py", "depots_secteur_n", "fiche_parcelle_autour",
