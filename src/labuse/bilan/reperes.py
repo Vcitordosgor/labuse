@@ -361,22 +361,45 @@ def reperes_publics(db: Session, idu: str, sourcee: dict) -> dict[str, dict]:
 
         def _fais():
             from ..faisabilite.scenarios import faisabilite_scenario
+            from ..faisabilite.db import parcel_faisabilite
 
             d = faisabilite_scenario(db, parcel_id)
             sdp = d.get("sdp_possible_m2") if isinstance(d, dict) else None
             if not sdp:
                 return None
-            # OUTIL-ASSEMBLAGE-FIX-6 (LOT 7) — nommer la grandeur par CE QU'ELLE EST. Le repère du Bilan
-            # vient du scénario « terrain libéré » (reconstruction après table rase), JAMAIS du résiduel
-            # « bâti conservé » : on le DIT (et on mentionne la démolition quand un bâti existant est
-            # présent), au lieu du libellé générique « Surface de plancher estimée » qui masquait laquelle
-            # des deux lectures de SDP est servie (audit finding 7 — lectures incompatibles de la SDP).
-            _apres_demo = " (après démolition du bâti existant)" if d.get("surface_a_demolir_m2") else ""
+            # OUTIL-ASSEMBLAGE-FIX-9 (CV1498) — NOMMER LES DEUX CHIFFRES pour ce qu'ils sont. L'audit lisait
+            # « terrain libéré 5 949 m² » et l'attribuait à la reconstruction. En réalité, sur CV1498 :
+            #   · « reconstruction » (table rase) = capacité LIVE du gabarit (parcel_faisabilite) = 5 992 m²,
+            #     la MÊME que l'Assemblage, la fiche et le comparatif ;
+            #   · « résiduel après existant » (bâti conservé) = 5 949 m² = 5 992 − 43, les 43 m² étant le bâti
+            #     EXISTANT (COSIA ~45 m²). On montre les DEUX, nommés pour ce qu'ils sont. (NB : le bâti est vu
+            #     par la couche COSIA, d'où `_emprise_batie` ; le run figé pouvait ne pas le détecter.)
+            recon = None
+            try:
+                pf = parcel_faisabilite(db, parcel_id)
+                if pf and pf[1].constructible:
+                    recon = (pf[1].fourchette or {}).get("surface_plancher_m2")
+            except Exception:  # noqa: BLE001 — repère best-effort, jamais un bloqueur
+                recon = None
+            residuel = float(sdp)
+            bati = bool(_emprise_batie(db, idu))
+            if recon and bati and float(recon) - residuel > 1.0:
+                # bâti existant présent ET reconstruction > résiduel : les deux lectures, avec l'écart = existant.
+                label = (f"Surface de plancher estimée — reconstruction {round(float(recon)):g} m² · "
+                         f"résiduel après existant {round(residuel):g} m² "
+                         f"({round(float(recon) - residuel):g} m² existants)")
+            elif recon and float(recon) - residuel > 1.0:
+                # écart sans bâti détecté (live/run) : les deux chiffres, nommés pour ce qu'ils sont.
+                label = (f"Surface de plancher estimée — reconstruction {round(float(recon)):g} m² · "
+                         f"résiduel servi {round(residuel):g} m²")
+            else:
+                label = f"Surface de plancher estimée — reconstruction {round(residuel):g} m²"
             return {
-                "valeur": float(sdp),
                 # CAPACITE-1 (B1) — ce n'est PAS un maximum réglementaire (occupation = hypothèse) :
-                # on la nomme « estimée », jamais « maximale réglementaire ».
-                "label": f"Surface de plancher estimée — terrain libéré{_apres_demo} {round(float(sdp)):g} m²",
+                # on la nomme « estimée », jamais « maximale réglementaire ». Valeur pré-remplie = le run
+                # servi (inchangée, euro-sûr) ; le libellé porte les deux chiffres.
+                "valeur": float(sdp),
+                "label": label,
                 "source": "faisabilité LABUSE (estimation, à confirmer)",
                 "parkings": d.get("stationnement_places"),
             }

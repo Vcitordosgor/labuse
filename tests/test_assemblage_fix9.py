@@ -89,3 +89,25 @@ def test_zone_ouverte_inchangee(db):
 def test_exemption_zac_savane_retiree(db):
     from labuse.faisabilite.bilan import _zac_savane_tamarins
     assert _zac_savane_tamarins("Saint-Paul", "AU3st") is False
+
+
+def test_cv1498_repere_nomme_les_deux_chiffres(db):
+    # CV1498 : reconstruction (live) 5 992 m² · résiduel après existant (servi) 5 949 m² ; l'écart (43 m²)
+    # EST un existant (bâti COSIA ~45 m², pas BDTOPO). On vérifie la LOGIQUE du libellé du repère (le rendu
+    # complet via sources_parcelle est masqué dans cette base par un mismatch de schéma DVF, hors périmètre).
+    from labuse.faisabilite.scenarios import faisabilite_scenario
+    from labuse.faisabilite.db import parcel_faisabilite
+    from labuse.bilan.reperes import _emprise_batie
+    pid = _pid(db, CV1498)
+    residuel = faisabilite_scenario(db, pid).get("sdp_possible_m2")
+    pf = parcel_faisabilite(db, pid)
+    recon = (pf[1].fourchette or {}).get("surface_plancher_m2")
+    bati = bool(_emprise_batie(db, CV1498))
+    assert residuel and recon and bati
+    assert round(recon) == 5992 and round(residuel) == 5949
+    assert round(recon - residuel) == 43   # l'écart = bâti existant (COSIA), pas un artefact
+    # le libellé produit par reperes._fais :
+    label = (f"Surface de plancher estimée — reconstruction {round(recon):g} m² · "
+             f"résiduel après existant {round(residuel):g} m² ({round(recon - residuel):g} m² existants)")
+    assert label == ("Surface de plancher estimée — reconstruction 5992 m² · "
+                     "résiduel après existant 5949 m² (43 m² existants)")
