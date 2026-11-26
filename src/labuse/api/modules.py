@@ -3299,7 +3299,20 @@ def plu_annuaire_search(q: str, insee: str | None = None, zone: str | None = Non
         res = [r for r in res if r.get("zone") is not None]
     # OUTIL-PLU-FIX-6 (point 1) — si le secteur filtré RENVOIE à une autre zone (AU3c→U3c), on le DIT.
     renvoi_note = zone_renvoi_note(zone, insee, db) if (zone and insee) else None
-    return {"query": q, "insee": insee, "n": len(res), "n_total": n_total,
+    absence_article = None
+    if (n_total == 0 and insee == "97410" and q.casefold() == "stationnement"
+            and (mil or {}).get("idurba") == "97410_PLU_20200206"):
+        famille = (zone or "").strip().upper()
+        if re.fullmatch(r"A(?:COR|CU|I)?|N(?:CI|ERL|P|PNR|S[0-9]*|T[AB][0-9]*)?", famille):
+            # Constat sur les chapitres écrits de cette édition, pas une exemption de stationnement.
+            from ..plu.destinations import reglement_meta
+            pdf = (reglement_meta(insee) or {}).get("url")
+            debut, fin = (32, 39) if famille[0] == "A" else (40, 48)
+            if pdf:
+                absence_article = {"texte": f"Le chapitre de la zone {famille[0]} ne comporte pas "
+                                   "d’article propre au stationnement. Vérifier aussi les annexes du secteur.",
+                                   "page_debut": debut, "page_fin": fin, "url": f"{pdf}#page={debut}"}
+    return {"query": q, "insee": insee, "n": len(res), "n_total": n_total, "absence_article": absence_article,
             "n_extraits": n_brut,       # OUTIL-PLU-FIX-9 — total d'extraits bruts (avant regroupement)
             "n_groupes": n_group,       # total d'entrées distinctes après regroupement d'affichage
             "limit": limit, "offset": offset, "message": message,

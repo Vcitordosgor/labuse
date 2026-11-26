@@ -21,6 +21,7 @@ Déterministe, rejouable à l'identique (avant/après). Usage :
 from __future__ import annotations
 
 import argparse
+import re
 import os
 import sys
 from collections import Counter, OrderedDict
@@ -91,7 +92,8 @@ def _is_title_only(card: dict) -> bool:
     """Carte « titre seul » : le corps n'est qu'un en-tête, sans la règle qui suit."""
     tv = (card.get("texte_verbatim") or "").strip()
     net = len("".join(tv.split()))
-    return net < 60
+    # Une réponse expresse très courte reste une disposition complète (AUst 10 p. 84).
+    return net < 60 and not re.search(r"(?:^|\n)\s*Sans objet[.]?\s*$", tv, re.I)
 
 
 def _is_chapter_block(card: dict) -> bool:

@@ -344,7 +344,15 @@ export function PluAnnuaire() {
           {/* OUTIL-PLU-FIX-6 (point 5) — « Aucun extrait » ne s'affiche PLUS en même temps qu'une
               disposition commune : si le filtre de zone ne rend rien MAIS qu'une disposition commune
               s'applique (ex. « piscine » filtré sur UA à Saint-Denis), le bloc ci-dessous la montre. */}
-          {d && d.n_total != null && d.resultats.length === 0 &&
+          {d?.absence_article && (
+            <div data-plu-absence-article className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2.5 text-[11px]">
+              <p>{d.absence_article.texte}</p>
+              <a className="text-mint underline" href={d.absence_article.url} target="_blank" rel="noreferrer">
+                Chapitre du règlement · pp. {d.absence_article.page_debut}–{d.absence_article.page_fin}
+              </a>
+            </div>
+          )}
+          {d && !d.absence_article && d.n_total != null && d.resultats.length === 0 &&
            (!d.dispositions_communes || d.dispositions_communes.length === 0) && (
             <div data-plu-aucun className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2.5 text-[11px] leading-snug text-txt-mut">
               <p>Aucun extrait trouvé dans les documents indexés{zone ? <> pour la zone <span className="font-mono text-mint">{zone}</span></> : null}.</p>
@@ -462,6 +470,12 @@ function PluExtraitCard({ r, premier = false }: { r: PluExtrait; premier?: boole
       <p className={`mt-1 whitespace-pre-wrap break-words text-[11px] leading-snug text-txt ${ouvert ? '' : 'line-clamp-3'}`}>
         {ouvert ? complet : corps}
       </p>
+      {r.explication && (
+        <details className="mt-1 text-[11px] text-txt-mut">
+          <summary>Explication non opposable · p. {r.explication.page_pdf}</summary>
+          <p className="whitespace-pre-line">{r.explication.texte}</p>
+        </details>
+      )}
       {r.doute && (
         <span className="mt-1 inline-block rounded bg-st-ecartee/15 px-1 text-[9.5px] text-st-ecartee">doute — vérifier au PDF</span>
       )}
