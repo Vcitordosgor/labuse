@@ -2548,10 +2548,24 @@ def list_parcels(commune: str | None = None,
 # (`/signalements/export.csv`) sont DISTINCTS et conservés (toujours servis).
 
 
+_TIERS_HAUTS_SQL = "s.tier IN ('brulante', 'chaude', 'priorite', 'a_suivre')"
+
+
+def _tiers_hauts_commune(db: Session, source: str, commune: str):
+    vivant = _cadastre_disparue.filtre_vivant_sql(db, "p")
+    return db.execute(text(f"""
+        SELECT count(*) AS chaudes, count(DISTINCT pm.siren) AS dossiers
+        FROM parcel_p_score_v2 s JOIN parcels p ON p.idu = s.parcelle_id
+        LEFT JOIN parcelle_personne_morale pm ON pm.idu = p.idu
+        WHERE s.run_id = :run AND {_TIERS_HAUTS_SQL} AND p.commune = :c{vivant}
+        HAVING count(*) > 0 OR EXISTS (SELECT 1 FROM parcels p WHERE p.commune = :c{vivant})
+    """), {"run": source, "c": commune}).mappings().first()
+
+
 def _communes_data(db: Session, source: str) -> list[dict]:
     """Compteurs par commune (tiers du run servi) — POINT DE CALCUL UNIQUE, mémoïsé 5 min.
-    Consommé par /communes (sélecteur, marqueurs carte) ET par la fiche commune (M36 Lot D) :
-    le même chiffre partout, jamais figé, jamais la matrice historique.
+    Consommé par /communes (sélecteur et marqueurs carte). La fiche utilise le même
+    prédicat de tiers hauts sur la seule commune demandée.
 
     M35 Lot D : « chaudes » = brûlantes + chaudes du run servi (même convention que /stats) ;
     `evaluees` = parcelles présentes au run servi."""
@@ -2562,10 +2576,10 @@ def _communes_data(db: Session, source: str) -> list[dict]:
             SELECT p.commune,
                    substring(min(p.idu) from 1 for 5)                       AS insee,
                    count(*)                                                 AS parcelles,
-                   count(*) FILTER (WHERE s.tier IN ('brulante', 'chaude', 'priorite', 'a_suivre')) AS chaudes,
-                   count(DISTINCT pm.siren) FILTER (WHERE s.tier IN ('brulante', 'chaude', 'priorite', 'a_suivre')
+                   count(*) FILTER (WHERE {_TIERS_HAUTS_SQL}) AS chaudes,
+                   count(DISTINCT pm.siren) FILTER (WHERE {_TIERS_HAUTS_SQL}
                          AND pm.siren IS NOT NULL)                          AS dossiers,
-                   count(*) FILTER (WHERE s.tier IN ('brulante', 'chaude', 'priorite', 'a_suivre')
+                   count(*) FILTER (WHERE {_TIERS_HAUTS_SQL}
                          AND pm.siren IS NULL)                              AS chaudes_sans_identite,
                    count(s.parcelle_id)                                     AS evaluees,
                    ST_XMin(ST_Extent(p.geom)) AS x1, ST_YMin(ST_Extent(p.geom)) AS y1,
@@ -2680,6 +2694,8 @@ CREATE TABLE IF NOT EXISTS commune_contexte_cache (
 
 
 def _ensure_contexte_cache(db: Session) -> None:
+    from .exposition_commune import assurer_cache
+    assurer_cache(db)
     db.execute(text(_CONTEXTE_CACHE_DDL))
     # COHERENCE-FIX-1 (lot A) — chaque ligne porte SA clé de fraîcheur (run servi + résiduel servi +
     # millésimes sources + version du code). Clé ≠ attendue → l'entrée est INVALIDE : l'endpoint la
@@ -2716,15 +2732,20 @@ def rafraichir_contexte_cache(db: Session, commune: str) -> None:
     """FICHE-COMMUNE-2 (C1) — (re)calcule et STOCKE le payload contexte d'une commune. Point d'écriture
     UNIQUE (job nocturne + « lançable à la main »). Idempotent (upsert), non destructif ailleurs."""
     _ensure_contexte_cache(db)
-    payload = _compute_commune_contexte(db, commune)
     from ..fraicheur_caches import empreinte_attendue
+    cle = empreinte_attendue(db)
+    payload = _compute_commune_contexte(db, commune)
+    _enregistrer_contexte_cache(db, commune, payload, cle)
+
+
+def _enregistrer_contexte_cache(db: Session, commune: str, payload: dict, cle: str) -> None:
     db.execute(text(
         "INSERT INTO commune_contexte_cache (commune, insee, payload, computed_at, cle_fraicheur) "
         "VALUES (:c, :i, CAST(:p AS jsonb), now(), :k) "
         "ON CONFLICT (commune) DO UPDATE SET insee = EXCLUDED.insee, "
         "payload = EXCLUDED.payload, computed_at = now(), cle_fraicheur = EXCLUDED.cle_fraicheur"),
         {"c": commune, "i": payload.get("insee"), "p": _contexte_cache_json(payload),
-         "k": empreinte_attendue(db)})
+         "k": cle})
 
 
 @app.get("/communes/{commune}/contexte")
@@ -2778,7 +2799,14 @@ def commune_contexte(commune: str, db: Session = Depends(get_db),
         # précoce expire quand même, on ROLLBACK proprement et on rend un 503 honnête (« réessayez »)
         # plutôt qu'un 500 à transaction avortée (FIX-13 LOT 4 — annulation propre).
         try:
-            payload = {**_compute_commune_contexte(db, commune), "cache_calcule_le": None}
+            cle = empreinte_attendue(db)
+            transaction = db.get_transaction()
+            payload = _compute_commune_contexte(db, commune)
+            # Un bloc en erreur fait un rollback puis laisse les suivants s'afficher.
+            # Servir cette fiche partielle sans la figer pour les prochains lecteurs.
+            if payload.get("insee") and transaction is db.get_transaction():
+                _enregistrer_contexte_cache(db, commune, payload, cle)
+            payload = {**payload, "cache_calcule_le": None}
         except Exception as exc:  # noqa: BLE001
             db.rollback()
             if connexions_saturees(exc):
@@ -3039,18 +3067,12 @@ def _compute_commune_contexte(db: Session, commune: str) -> dict:
             and insee_log.get("proprietaires_pct") is not None:
         insee_log["autres_loges_pct"] = _autres_loges(
             insee_log["locataires_pct"], insee_log["proprietaires_pct"])
-    # M36 Lot D : le compteur du tier haut EN DUR sur la fiche commune — même point de
-    # calcul (mémoïsé) que /communes : tiers du run servi, jamais figé, étiquette vraie.
-    # OUTIL-COMMUNES-FIX-13 LOT 4 (audit ASTRA-10 n°4, app.py:2957) — le TABLEAU des communes
-    # (`_communes_data` : ST_Extent sur tout le parc, GROUP BY commune) est LA requête qui expire « à
-    # froid » sous contention. Mémoïsée 5 min (lue d'un résultat déjà calculé après le 1er appel —
-    # p.ex. l'ouverture du sélecteur /communes), elle n'est PAS recalculée à chaque appel ; MAIS au
-    # tout premier appel froid elle peut dépasser le statement_timeout. ISOLÉE (comme les blocs de
-    # `fiche_commune._safe`) : son expiration fait un ROLLBACK PROPRE et rend `classement=None`
-    # (indisponible, honnête — jamais un faux zéro) au lieu d'avorter la transaction → cascade
-    # InFailedSqlTransaction → 500 de TOUS les blocs suivants (RNU, mairie, foncier, risques…).
-    _cd = _contexte_bloc(db, "classement/tableau", lambda: next(
-        (c for c in _communes_data(db, runs.current()) if c["commune"] == commune), None))
+    # La fiche ne lit que les tiers hauts de sa commune. Le sélecteur conserve
+    # son agrégat des 24 communes et leurs emprises cartographiques.
+    from ..communes import insee_officiel
+    _insee_c = insee_officiel(commune)
+    _cd = (_contexte_bloc(db, "classement", lambda: _tiers_hauts_commune(db, runs.current(), commune))
+           if _insee_c else None)
     classement = ({
         "tiers_hauts": _cd["chaudes"], "dossiers": _cd["dossiers"],
         "libelle": (f"{_cd['chaudes']} parcelles brûlantes ou chaudes au classement servi"
@@ -3062,8 +3084,6 @@ def _compute_commune_contexte(db: Session, commune: str) -> dict:
     # M55-C point 1 (arbitrage Vic) : bandeau RNU générique — toute commune SANS document local
     # (source de vérité config/rnu_communes.yaml via labuse.rnu). Wording DOCTRINAL réutilisé.
     from .. import rnu as rnu_mod
-    from ..communes import insee_officiel
-    _insee_c = insee_officiel(commune)
     rnu = ({"libelle": rnu_mod.LIBELLE_RNU, "detail": rnu_mod.DETAIL_RNU}
            if rnu_mod.is_rnu_insee(_insee_c) else None)
     # K2 — coordonnées de la mairie (Annuaire de l'administration). Champs absents = null → « Absent ».
@@ -3126,8 +3146,8 @@ def commune_acquisitions_pm(commune: str,
     (outil Communes › « Acquisitions récentes »). MÊME point de calcul que l'ex-bloc de la fiche
     contexte (acquisitions_recentes, KF-2 L1), borne élargie pour un listing. CONSTAT sourcé
     (« changement de millésime, n'affirme pas une vente »), hors scoring."""
-    _cd = next((c for c in _communes_data(db, runs.current()) if c["commune"] == commune), None)
-    insee = _cd.get("insee") if _cd else None
+    from ..communes import insee_officiel
+    insee = insee_officiel(commune)
     if not insee:
         return {"commune": commune, "commune_insee": None, "depuis_millesime": 2022,
                 "n": 0, "n_total": 0, "tronquee": False, "acquisitions": [],

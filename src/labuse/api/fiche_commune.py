@@ -118,6 +118,35 @@ def _pct_ppr_mvt(db: Session, commune: str, total_parcelles: int) -> float | Non
 
 
 # ───────────────────────────── C5 — les risques (Géorisques / Pièges & risques) ─────────────────────────────
+def _exposition_spatiale(db: Session, commune: str):
+    from ..registre.moteurs.commune import compte_parcelles_commune, pct_parcelles_couche
+    mvt_repli = False
+    tot = compte_parcelles_commune(db, commune)
+
+    def _pct_layer(kind: str, subtype: str | None = None) -> float | None:
+        return pct_parcelles_couche(db, commune, kind, tot, subtype)
+
+    ppr_pct = _pct_layer("ppr")
+    # SOURCES-FIX-2 lot A — mvt = aléa RÉGLEMENTAIRE zoné (georisque_alea/mouvement_terrain, DEAL).
+    mvt_pct = _pct_layer("georisque_alea", "mouvement_terrain")
+    # QV21-PROMO-1 (E-2) — Saint-Denis : aléa ÉTUDES mvt ABSENT de la DEAL alors que le PPR i+mvt est
+    # zoné. Sans zone d'aléa études PROPRE à la commune, on lit le zonage réglementaire PPR i+mvt
+    # (même source) plutôt qu'un mvt quasi nul trompeur. Les 23 autres communes sont inchangées.
+    a_ses_zones_mvt = db.execute(text(
+        "SELECT EXISTS (SELECT 1 FROM spatial_layers WHERE commune = :c "
+        "AND kind = 'georisque_alea' AND subtype = 'mouvement_terrain')"), {"c": commune}).scalar()
+    if not a_ses_zones_mvt:
+        ppr_mvt = _pct_ppr_mvt(db, commune, tot)
+        if ppr_mvt:
+            mvt_pct, mvt_repli = ppr_mvt, True
+    # NU5-FIX-1 (E-3) — « Parc national » ne vaut QUE pour le CŒUR (la vraie contrainte foncière).
+    parc = db.execute(text(
+        "SELECT EXISTS (SELECT 1 FROM parcels p JOIN spatial_layers sl ON sl.kind = 'parc_national' "
+        "AND sl.subtype = 'coeur' AND ST_Intersects(p.geom_2975, sl.geom_2975) WHERE p.commune = :c)"),
+        {"c": commune}).scalar()
+    return ppr_pct, mvt_pct, parc, mvt_repli
+
+
 def risques(db: Session, commune: str, insee: str | None) -> dict:
     """Part des parcelles de la commune exposées, par couche Géorisques déjà ingérée (mêmes couches
     `spatial_layers` que l'outil Pièges & risques), + le nombre d'arrêtés CatNat (table `catnat_arretes`)
@@ -125,7 +154,6 @@ def risques(db: Session, commune: str, insee: str | None) -> dict:
     pas de sous-type dans nos attributs, on n'invente pas « inondation » — on dit « PPR (risque naturel) »."""
     # CIRCUIT-2 lot 1.6 — la part par couche est calculée par le moteur nommé `commune_compteurs`
     # (id registre ppr_pct) : ce robinet ne calcule plus, il appelle (le total est calculé une fois).
-    from ..registre.moteurs.commune import compte_parcelles_commune, pct_parcelles_couche
 
     # ── FIX-4 LOT 3 — ISOLATION DU FAUX ZÉRO ──────────────────────────────────────────────────────
     # Le nombre d'arrêtés CatNat est un FAIT (table `catnat_arretes`, indexée sur insee) totalement
@@ -183,29 +211,8 @@ def risques(db: Session, commune: str, insee: str | None) -> dict:
     parc = None
     mvt_repli = False
     try:
-        tot = compte_parcelles_commune(db, commune)
-
-        def _pct_layer(kind: str, subtype: str | None = None) -> float | None:
-            return pct_parcelles_couche(db, commune, kind, tot, subtype)
-
-        ppr_pct = _pct_layer("ppr")
-        # SOURCES-FIX-2 lot A — mvt = aléa RÉGLEMENTAIRE zoné (georisque_alea/mouvement_terrain, DEAL).
-        mvt_pct = _pct_layer("georisque_alea", "mouvement_terrain")
-        # QV21-PROMO-1 (E-2) — Saint-Denis : aléa ÉTUDES mvt ABSENT de la DEAL alors que le PPR i+mvt est
-        # zoné. Sans zone d'aléa études PROPRE à la commune, on lit le zonage réglementaire PPR i+mvt
-        # (même source) plutôt qu'un mvt quasi nul trompeur. Les 23 autres communes sont inchangées.
-        a_ses_zones_mvt = db.execute(text(
-            "SELECT EXISTS (SELECT 1 FROM spatial_layers WHERE commune = :c "
-            "AND kind = 'georisque_alea' AND subtype = 'mouvement_terrain')"), {"c": commune}).scalar()
-        if not a_ses_zones_mvt:
-            ppr_mvt = _pct_ppr_mvt(db, commune, tot)
-            if ppr_mvt:
-                mvt_pct, mvt_repli = ppr_mvt, True
-        # NU5-FIX-1 (E-3) — « Parc national » ne vaut QUE pour le CŒUR (la vraie contrainte foncière).
-        parc = db.execute(text(
-            "SELECT EXISTS (SELECT 1 FROM parcels p JOIN spatial_layers sl ON sl.kind = 'parc_national' "
-            "AND sl.subtype = 'coeur' AND ST_Intersects(p.geom_2975, sl.geom_2975) WHERE p.commune = :c)"),
-            {"c": commune}).scalar()
+        from .exposition_commune import exposition
+        ppr_pct, mvt_pct, parc, mvt_repli = exposition(db, commune, _exposition_spatiale)
     except Exception:  # noqa: BLE001 — scan d'exposition indisponible (timeout) : None, jamais un faux 0
         db.rollback()
         log.warning("fiche_commune: exposition PPR/mvt indisponible pour %s (scan échoué)", commune)
@@ -245,7 +252,8 @@ def population(db: Session, commune: str, insee: str | None) -> dict:
     def _c():
         r = db.execute(text(
             "SELECT round(sum(f.ind_snv) / NULLIF(sum(f.ind), 0)) niveau_vie_moyen "
-            "FROM filosofi_carreaux_200m f WHERE EXISTS ("
+            "FROM filosofi_carreaux_200m f WHERE f.geom && "
+            "(SELECT ST_Extent(geom_2975)::geometry FROM parcels WHERE commune = :c) AND EXISTS ("
             "  SELECT 1 FROM parcels p WHERE p.commune = :c "
             "  AND ST_Intersects(p.geom_2975, ST_Centroid(f.geom)))"), {"c": commune}).mappings().first()
         return dict(r) if r else {}
