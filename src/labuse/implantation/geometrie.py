@@ -15,7 +15,7 @@ from functools import lru_cache
 from typing import Optional
 
 import numpy as np
-from shapely import covers, linestrings, minimum_rotated_rectangle
+from shapely import box, covers, linestrings, minimum_rotated_rectangle
 from shapely.affinity import rotate, translate
 from shapely.geometry import LineString, MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
@@ -219,13 +219,11 @@ def _repartir_prorata(proportions: dict[str, int], total: int) -> dict[str, int]
     for t in proportions:
         if alloc[t] == 0 and sum(alloc.values()) < total:
             alloc[t] = 1
-    reste = total - sum(alloc.values())
-    ordre = sorted(proportions, key=lambda t: (brut[t] - int(brut[t]), proportions[t], t), reverse=True)
-    i = 0
-    while reste > 0 and ordre:
-        alloc[ordre[i % len(ordre)]] += 1
-        reste -= 1
-        i += 1
+    # Une typologie déjà portée à un logement a consommé son reste.
+    # Attribuer chaque place suivante au déficit encore réel.
+    for _ in range(total - sum(alloc.values())):
+        t = max(proportions, key=lambda t: (brut[t] - alloc[t], proportions[t], t))
+        alloc[t] += 1
     return alloc
 
 
@@ -336,14 +334,14 @@ _OUVERTURE_BANDE_M = 1.2  # ouverture de la bande d'allée : retire les étrangl
                           # c'est le dégagement DUR qui tranche (on n'escamote pas un vrai défaut de largeur).
 
 
-@lru_cache(maxsize=64)
-def _bande_stationnement(free, bounds, pl, pw, aw):
-    """Bande la mieux remplie avant raccordement, commune aux étages de même emprise."""
+@lru_cache(maxsize=16)
+def _bandes_stationnement(free, bounds, pl, pw, aw):
+    """Bandes classées par nombre de places, avant vérification de leur raccordement."""
     ax0, ay0, ax1, ay1 = bounds
-    def dans_libre(p: Polygon) -> bool:
-        return free.covers(p.buffer(-1e-9))
+    # Les abscisses restent sur la grille de la parcelle pour toutes les allées.
+    colonnes = np.arange(int((ax1 - ax0 + 1e-9) / pw)) * pw + ax0
 
-    best = None
+    bandes = []
     yc = ay0 + aw / 2.0
     while yc + aw / 2.0 <= ay1 + 1e-9:
         allee_g = free.intersection(rect(ax0, yc - aw / 2.0, ax1, yc + aw / 2.0))
@@ -356,7 +354,7 @@ def _bande_stationnement(free, bounds, pl, pw, aw):
         # tronçons trop minces → la bande se pose où elle est PLEINE (ex. au-delà du bâti), pas en travers de
         # lui avec une allée de 1 m que le dégagement dur rejetterait ensuite. Clé du pavage multi-bandes.
         ouvert = allee_g.buffer(-_OUVERTURE_BANDE_M).buffer(_OUVERTURE_BANDE_M)
-        allee_g = _plus_grand(ouvert) if not ouvert.is_empty else allee_g
+        allee_g = _plus_grand(ouvert.intersection(allee_g)) if not ouvert.is_empty else allee_g
         if allee_g.is_empty or not isinstance(allee_g, Polygon):
             continue
         mnx, mny, mxx, mxy = allee_g.bounds
@@ -366,18 +364,16 @@ def _bande_stationnement(free, bounds, pl, pw, aw):
         cands = []
         for (yr0, yr1, side) in [(cyc - aw / 2.0 - pl, cyc - aw / 2.0, "bas"),
                                  (cyc + aw / 2.0, cyc + aw / 2.0 + pl, "haut")]:
-            x = ax0
-            while x + pw <= ax1 + 1e-9:
-                p = rect(x, yr0, x + pw, yr1)
-                x += pw
-                if dans_libre(p) and p.distance(allee_g) < 1e-6:
-                    cands.append((p, side))
+            dedans = covers(free, box(colonnes + 1e-9, yr0 + 1e-9,
+                                      colonnes + pw - 1e-9, yr1 - 1e-9))
+            devant = box(colonnes + 1e-9, cyc - aw / 2.0 + 1e-9,
+                         colonnes + pw - 1e-9, cyc + aw / 2.0 - 1e-9)
+            cands.extend((x, yr0, side) for x in colonnes[dedans & covers(allee_g, devant)])
         if not cands:
             continue
         key = (len(cands), -cyc)
-        if best is None or key > best[0]:
-            best = (key, allee_g, cands)
-    return best
+        bandes.append((key, allee_g, cands))
+    return sorted(bandes, key=lambda bande: bande[0], reverse=True)
 
 
 def _poser_une_bande(scene: Scene, conv: Conventions, free: BaseGeometry, bati: Optional[BaseGeometry],
@@ -387,11 +383,20 @@ def _poser_une_bande(scene: Scene, conv: Conventions, free: BaseGeometry, bati: 
     ax0, ay0, ax1, ay1 = bounds
     pl, pw, aw = conv.place_longueur_m, conv.place_largeur_m, conv.allee_largeur_m
 
-    best = _bande_stationnement(free, bounds, pl, pw, aw)
-    if best is None:
-        return None
-    _, allee_g, cands = best
-    tries = sorted(cands, key=lambda pc: (round(pc[0].bounds[1], 2), round(pc[0].bounds[0], 2)))
+    occupe = [o.geom_local for o in scene.objets if o.kind in ("place", "allee", "acces")]
+    for _, allee_g, cands in _bandes_stationnement(free, bounds, pl, pw, aw):
+        raccord = _raccorder_bande(scene, conv, bati, reseau, cible, allee_g, cands, ay0, ay1)
+        if raccord is not None:
+            _, _, acces, _, _ = raccord
+            if all(acces.intersection(obj).area < 1e-6 for obj in occupe):
+                return raccord
+    return None
+
+
+def _raccorder_bande(scene, conv, bati, reseau, cible, allee_g, cands, ay0, ay1):
+    # Les candidats arrivent rangée basse puis haute, par abscisse croissante.
+    tries = [(rect(x, y, x + conv.place_largeur_m, y + conv.place_longueur_m), side)
+             for x, y, side in cands]
 
     def _trim_allee(places_pc, acces=None):
         xs = [p.bounds[0] for p, _ in places_pc] + [p.bounds[2] for p, _ in places_pc]

@@ -11,6 +11,7 @@ Aucun réglage par terrain : la zone, les règles et les contraintes viennent de
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from itertools import chain, islice, product
 from typing import Optional
 
 from . import capacite as cap_mod
@@ -35,7 +36,7 @@ _FRACTIONS = [round(1.0 - 0.05 * k, 2) for k in range(0, 15)]   # 1.00 .. 0.30
 _FRACTIONS_GROSSIERES = [round(1.0 - 0.10 * k, 2) for k in range(0, 8)]   # 1.00 .. 0.30 par 0,10
 _SEUIL_GRANDE_M2 = 5000.0
 _IMPLANTATIONS = (("barre", 0), ("barre", 90), ("barre", 180), ("barre", 270), ("deux_barres", 0),
-                  ("barres_paralleles", 0))
+                  ("barres_paralleles", 0), ("barres_paralleles", 180))
 
 
 @dataclass
@@ -120,6 +121,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     if n_mod <= 0:
         motif = "configuration sans bâtiment complet" if forme != "barre" else "aucun module implantable"
         return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, motif)
+    objets_batiment = list(scene.objets)
     cap0 = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
     cible = cap0.places_imposees or 0
     # ETUDE-V6-2 (Lot 3) — sous-sol : places au niveau −1 (le sol reste libre → plus de logements) ;
@@ -149,15 +151,20 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     _ECHEC_HORS_FAIS = {_HAIE_NOM, "Largeur de desserte"}
     sans_echec = not any(c.resultat == ctrl_mod.ECHOUE and c.nom not in _ECHEC_HORS_FAIS for c in controles)
     faisable = geo_ok and sans_echec
-    # ETUDE-V6-2 (Lot 2) — faisable si l'on RETIRE le stationnement : on lève les DEUX contrôles que les
-    # places consomment — « Stationnement » (comptage) ET « Perméabilité (pleine terre) » (le parking
-    # mange la pleine terre). Vérifié : ce drapeau reproduit EXACTEMENT un 2ᵉ passage « sans places »
-    # (44 logts à Étang-Salé), sans recherche supplémentaire → budget 30 s tenu.
-    # (en sous-sol, le gabarit du parking se lit dans « Emprise du sous-sol » → on le lève aussi).
-    _hors_stat = {"Stationnement", "Perméabilité (pleine terre)", "Emprise du sous-sol"}
-    sans_echec_hors_stat = not any(c.resultat == ctrl_mod.ECHOUE and c.nom not in _hors_stat
-                                   for c in controles)
-    faisable_sans_stat = geo_ok and sans_echec_hors_stat
+    # Mesurer séparément le même bâtiment sans parking. Une allée défectueuse ou
+    # de la pleine terre consommée par les places ne décrit pas cette seconde scène.
+    faisable_sans_stat = faisable
+    if not faisable:
+        bati = replace(scene, objets=objets_batiment, stationnement_note=None,
+                       sous_sol=None, acces_ppr_rouge_m2=0.0)
+        poser_espaces_libres(bati)
+        bati.finaliser_monde()
+        cap_bati = cap_mod.calculer(bati, conv, regles, terrain, type_projet)
+        geo_bati = ctrl_mod.verifier_geometrie(bati, terrain, conv, cap_bati, regles)
+        reg_bati = ctrl_mod.controles_reglementaires(bati, terrain, conv, cap_bati, regles)
+        faisable_sans_stat = (ctrl_mod.geometrie_valide(geo_bati)
+                              and not any(c.resultat == ctrl_mod.ECHOUE and c.nom != "Stationnement"
+                                          for c in reg_bati))
     statut = (ctrl_mod.statut_etude(controles, geo_ok, scene=scene, terrain=terrain, regles=regles)
               if geo_ok else "simulation impossible")
     motif = "" if faisable else "; ".join(
@@ -345,7 +352,8 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
     # Conserver une trace explicite du refus de hauteur si aucun niveau ne tient.
     etages = etages or [1]
     # Sonder plusieurs longueurs dès le début, puis affiner les intervalles.
-    fractions = list(dict.fromkeys(fractions[::3] + fractions))
+    principales = fractions[::3]
+    intermediaires = [f for f in fractions if f not in principales]
     orientations = [(forme, replace(frame, angle_deg=frame.angle_deg + angle))
                     for forme, angle in _IMPLANTATIONS]
     total_grille = len(orientations) * len(etages) * len(fractions)
@@ -354,40 +362,34 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
     t0 = time.monotonic()
     candidats: list[Candidat] = []
     faisables: list = []
-    coupe = False
     garde_fou = False
-    for fraction in fractions:
-        if coupe:
-            break
-        for forme, repere in orientations:
-            if coupe:
+    # D'abord toutes les hauteurs sur la grille large. Pour les longueurs
+    # intermédiaires, couvrir toutes les formes au niveau préféré de l'objectif
+    # avant de consacrer le budget à un autre étage de la même implantation.
+    essais = product(principales, orientations, etages)
+    niveaux_fins = sorted(etages) if objectif == "plus_simple" else etages
+    affinements = ((f, orientation, n) for n in niveaux_fins
+                   for f in intermediaires for orientation in orientations)
+    for fraction, (forme, repere), niveaux in islice(chain(essais, affinements), prevu):
+        paquet, cand = _evaluer(terrain, repere, conv, regles, forme, niveaux, fraction,
+                                repartition=repartition, stationnement_mode=stationnement_mode,
+                                niveaux_sous_sol=niveaux_sous_sol, type_projet=type_projet)
+        candidats.append(cand)
+        if paquet is not None:
+            _scene, cap, _ctrl, _chk, _geo, statut = paquet
+            clef = _clef(objectif, statut, cap, niveaux, forme, fraction)
+            faisables.append((clef, paquet, forme, niveaux, fraction))
+            # DOCS-1 (décision Vic) — en 2ᵉ passage « faisable-probable », on cherche à PROUVER
+            # qu'une implantation TIENT (jamais un faux « impossible »), pas à maximiser : dès
+            # quelques faisables trouvés, on s'arrête → temps borné SOUS le timeout API.
+            if ordre == "faisable_probable" and len(faisables) >= 3:
                 break
-            for niveaux in etages:
-                # PLAFOND DÉTERMINISTE (décide du résultat) — on n'examine que les N premiers candidats.
-                if len(candidats) >= max_candidats:
-                    coupe = True
-                    break
-                paquet, cand = _evaluer(terrain, repere, conv, regles, forme, niveaux, fraction,
-                                        repartition=repartition, stationnement_mode=stationnement_mode,
-                                        niveaux_sous_sol=niveaux_sous_sol, type_projet=type_projet)
-                candidats.append(cand)
-                if paquet is not None:
-                    _scene, cap, _ctrl, _chk, _geo, statut = paquet
-                    clef = _clef(objectif, statut, cap, niveaux, forme, fraction)
-                    faisables.append((clef, paquet, forme, niveaux, fraction))
-                    # DOCS-1 (décision Vic) — en 2ᵉ passage « faisable-probable », on cherche à PROUVER
-                    # qu'une implantation TIENT (jamais un faux « impossible »), pas à maximiser : dès
-                    # quelques faisables trouvés, on s'arrête → temps borné SOUS le timeout API.
-                    if ordre == "faisable_probable" and len(faisables) >= 3:
-                        coupe = True
-                        break
-                # GARDE-FOU TEMPS (filet, PAS le résultat) — si le temps file avant d'avoir examiné les N
-                # candidats prévus (assiette très lourde), on s'arrête SOUS la borne API et on le DIT
-                # (« recherche partielle »). Sur les témoins, N est atteint bien avant ce filet.
-                if (time.monotonic() - t0) > garde_fou_s:
-                    coupe = True
-                    garde_fou = True
-                    break
+        # GARDE-FOU TEMPS (filet, PAS le résultat) — si le temps file avant d'avoir examiné les N
+        # candidats prévus (assiette très lourde), on s'arrête SOUS la borne API et on le DIT
+        # (« recherche partielle »). Sur les témoins, N est atteint bien avant ce filet.
+        if (time.monotonic() - t0) > garde_fou_s:
+            garde_fou = True
+            break
     # état de recherche : complète = on a examiné tous les candidats PRÉVUS sans que le filet temps coupe.
     examines = len(candidats)
     terrain.grille_candidats_examines = examines
@@ -887,10 +889,10 @@ def facteurs_limitants(terrain, regles, conv, scenario_max, *, stationnement_mod
         "preuve": "contrefactuel sans stationnement imposé",
         "mesure": (f"{stat_m2:.0f} m² {occupe} sur {contenance:.0f} m² d'assiette"
                    if stat_m2 else "aucune place dessinée"),
-        "detail": (f"sans stationnement imposé : {logts_sans} logements au maximum "
+        "detail": (f"sur les implantations examinées, sans stationnement imposé : {logts_sans} logements "
                    f"(vs {logts0} avec) → +{delta_stat} logement(s)" if delta_stat
-                   else f"retirer les places n'ajoute aucun logement ({logts_sans} = {logts0}) : "
-                        f"le stationnement n'est pas le facteur limitant ici"),
+                   else f"sur les implantations examinées, retirer les places donne {logts_sans} logements, "
+                        f"contre {logts0} avec stationnement"),
     })
 
     # (2) HAUTEUR — le plafond réglementaire borne les niveaux. Impact ESTIMÉ (un niveau de plus ≈ les
