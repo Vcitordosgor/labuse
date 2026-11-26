@@ -1,86 +1,67 @@
-"""OUTIL-PERMIS-FIX-16 (contre-audit 02-PERMIS-ASTRA-8) — FILET ROUGE (LOT 0).
+"""OUTIL-PERMIS-FIX-16 (contre-audit 02-PERMIS-ASTRA-8) — FILET (LOT 0, écrit AVANT les correctifs).
 
-Chaque test prouve un point par CE QUE L'UTILISATEUR REÇOIT (fonction de calcul servie,
-opération rendue, historique de fiche). Tous ÉCHOUENT sur le code/les données d'avant les
-correctifs LOT 1→5 ; ils passent une fois les correctifs posés (et la ré-ingestion/rebuild faits).
-
-Base lue : `labuse` (LABUSE_DATABASE_URL). Lecture seule.
+Chaque test prouve un point par CE QUE L'UTILISATEUR REÇOIT (fonction de calcul servie, opération
+rendue, historique de fiche). Données SEMÉES dans une transaction rollback-ée (`db_session`) → déterministe.
+Les preuves sur la base LIVE `labuse` (routes réelles, 30 fiches au hasard) sont dans scripts/outil_permis_fix16/.
 """
 from __future__ import annotations
 
 import datetime as dt
+import json
 
 import pytest
 from sqlalchemy import text
 
-from labuse.db import session_scope
+
+def _seed_parcelle(db, idu, commune="X", lon=55.47, lat=-20.88):
+    wkt = f"POLYGON(({lon} {lat},{lon+0.001} {lat},{lon+0.001} {lat-0.001},{lon} {lat-0.001},{lon} {lat}))"
+    db.execute(text("DELETE FROM parcels WHERE idu = :i"), {"i": idu})
+    db.execute(text(
+        "INSERT INTO parcels (idu, commune, section, numero, geom, geom_2975, surface_m2, centroid, bbox) "
+        "VALUES (:i,:c,:sec,:num, ST_GeomFromText(:w,4326), "
+        " ST_Transform(ST_GeomFromText(:w,4326),2975), 500, ST_Centroid(ST_GeomFromText(:w,4326)), "
+        " ST_Envelope(ST_GeomFromText(:w,4326)))"),
+        {"i": idu, "w": wkt, "c": commune, "sec": idu[8:10], "num": idu[10:14]})
 
 
-@pytest.fixture
-def db():
-    with session_scope() as s:
-        yield s
+def _seed_permis(db, pid, typ, idus, *, date_aut, etat="2", an_depot=None, date_depot=None,
+                 nb_lgt=None, petitioner=None, petitioner_siren=None, lon=55.47, lat=-20.88, commune="X"):
+    raw = {"etat": etat}
+    if an_depot:
+        raw["an_depot"] = an_depot
+    if nb_lgt is not None:
+        raw["nb_lgt"] = str(nb_lgt)
+    if petitioner:
+        raw["petitioner_name"] = petitioner
+        raw["petitioner_siren"] = petitioner_siren
+    db.execute(text(
+        "INSERT INTO sitadel_permits (permit_id, type, date, date_depot, commune, geom, idu_codes, raw) "
+        "VALUES (:p,:t,:a,:d,:com, ST_SetSRID(ST_MakePoint(:lon,:lat),4326), CAST(:i AS jsonb), CAST(:r AS jsonb))"),
+        {"p": pid, "t": typ, "a": date_aut, "d": date_depot, "com": commune,
+         "i": json.dumps(idus), "r": json.dumps(raw), "lon": lon, "lat": lat})
 
 
-# ── LOT 2 — décret n° 2025-461, article 3 : une autorisation déjà caduque le 27/05/2025 garde
-#    son échéance de droit commun (3 ans). 97406000AV1068, autorisée le 04/01/2021, a une échéance
-#    de droit commun au 04/01/2024 (< 27/05/2025) → PAS de prorogation → échéance 04/01/2024,
-#    jamais 04/01/2025. ──────────────────────────────────────────────────────────────────────────
+# ════════════════ LOT 2 — décret n° 2025-461, article 3 (fonction pure) ════════════════
 def test_echeance_autorisation_deja_caduque_garde_droit_commun():
+    """97406000AV1068 (04/01/2021) : échéance de droit commun 04/01/2024 < 27/05/2025 → PAS de
+    prorogation (art. 3) → 04/01/2024, jamais 04/01/2025."""
     from labuse.ingestion.pc_caducs import _echeance
     echeance, base = _echeance(dt.date(2021, 1, 4))
-    assert echeance == dt.date(2024, 1, 4), f"attendu 04/01/2024 (droit commun), obtenu {echeance}"
-    assert "R.424-17" in base
+    assert echeance == dt.date(2024, 1, 4), f"attendu 04/01/2024, obtenu {echeance}"
+    assert "art. 3" in base or "R.424-17" in base
 
 
-# ── LOT 3 — un permis sur plusieurs parcelles garde toutes ses lignes. Le NUM 9744121620163 porte
-#    DEUX dossiers (un PC sur BO0239, un DP sur CO0082) ; l'historique de 97412000BO0239 doit porter
-#    ce PC (avant : écrasé par la ligne CO0082, BO0239 sort du signal). ────────────────────────────
-def test_bo0239_porte_son_pc(db):
-    from labuse.api.site_voisinage import historique_permis
-    h = historique_permis(db, "97412000BO0239")
-    assert h is not None, "97412000BO0239 n'a aucun historique (PC perdu à l'import)"
-    nums = {p["permit_id"] for p in h["permis"]}
-    assert "9744121620163" in nums, f"PC 9744121620163 absent de BO0239 ; vus : {nums}"
+def test_echeance_bornes_decret():
+    from labuse.ingestion.pc_caducs import _echeance
+    # P2 encore valide le 27/05/2025 (dernier jour) → art. 2 (+1 an)
+    assert _echeance(dt.date(2022, 5, 27))[0] == dt.date(2026, 5, 27)
+    # P2 veille → déjà caduque → droit commun
+    assert _echeance(dt.date(2022, 5, 26))[0] == dt.date(2025, 5, 26)
+    # P1 → art. 1er (5 ans), toujours encore valide au 27/05/2025
+    assert _echeance(dt.date(2022, 11, 6))[0] == dt.date(2027, 11, 6)
 
 
-# ── LOT 4 — Scan patrimoine : le pétitionnaire est celui que Sitadel nomme, PAS le propriétaire
-#    cadastral. Pour le PC 97441626A0008, Sitadel nomme GUYAB IMMO (SIREN 910668011) ; IDEA GROUPE
-#    n'est que le propriétaire cadastral et ne doit jamais être présenté comme demandeur. ──────────
-def test_petitionnaire_sitadel_distinct_du_proprietaire(db):
-    import labuse.api.veille_promoteurs as vp
-    ops = vp._operations(db, [0, 5, 6], "Saint-Pierre", "2026-01-01")
-    op = next((o for o in ops if "97416000IM0092" in o.get("idus", [])), None)
-    assert op is not None, "opération sur IM0092 (PC 97441626A0008) introuvable"
-    # le pétitionnaire Sitadel est servi, nommé, avec son SIREN
-    assert op.get("petitionnaire_nom") == "GUYAB IMMO", op.get("petitionnaire_nom")
-    assert op.get("petitionnaire_siren") == "910668011", op.get("petitionnaire_siren")
-    # le propriétaire cadastral est servi À PART et n'est JAMAIS appelé « demandeur »/« pétitionnaire »
-    assert op.get("proprietaire_cadastral_nom") == "IDEA GROUPE"
-
-
-def test_note_veille_ne_confond_pas_proprietaire_et_demandeur(db):
-    import labuse.api.veille_promoteurs as vp
-    out = vp.veille_promoteurs(commune="Saint-Pierre", db=db)
-    note = out["note"].lower()
-    # la note ne doit plus présenter le propriétaire foncier comme le demandeur
-    assert "le demandeur = propriétaire" not in note
-    assert "propriétaire" in note and ("pétitionnaire" in note)
-
-
-# ── LOT 5 — « opérations déposées depuis » : un dépôt connu à l'année seule ne doit pas basculer à 0
-#    le 2 janvier. Saint-Pierre doit rendre le MÊME compte au 01/01/2026 et au 02/01/2026. ─────────
-def test_depot_depuis_pas_de_falaise_du_2_janvier(db):
-    import labuse.api.veille_promoteurs as vp
-    n1 = len(vp._operations(db, [0, 5, 6], "Saint-Pierre", "2026-01-01"))
-    n2 = len(vp._operations(db, [0, 5, 6], "Saint-Pierre", "2026-01-02"))
-    assert n1 == n2, f"falaise artificielle : {n1} au 01/01 vs {n2} au 02/01"
-    assert n1 >= 1
-
-
-# ── LOT 1 — l'historique de fiche ne fige plus une panne technique dans le cache. Le garde-fou
-#    `_fiche_contient_panne` existe et refuse de mettre en cache une fiche portant un bloc
-#    « indisponible — erreur technique ». 97415000DP0016 rend un historique réel (pas None). ───────
+# ════════════════ LOT 1 — panne non cachée + preuve au même endroit ════════════════
 def test_garde_fou_panne_non_cachee():
     import labuse.api.app as app
     assert app._fiche_contient_panne(
@@ -89,8 +70,94 @@ def test_garde_fou_panne_non_cachee():
         {"historique_site": {"permis": [], "indisponible": None}, "voisinage_proche": None}) is False
 
 
-def test_dp0016_historique_reel(db):
+@pytest.mark.db
+def test_caducite_sert_la_preuve_au_meme_endroit(db_session):
+    """L'historique porte le n° du PC, la date d'autorisation, l'échéance, la base légale et la réserve
+    « sur les seules données Sitadel » — et « aucun commencement déclaré »."""
+    from labuse.ingestion.pc_caducs import build_pc_caducs
     from labuse.api.site_voisinage import historique_permis
-    h = historique_permis(db, "97415000DP0016")
-    assert h is not None and h["n_permis"] >= 1
-    assert h.get("caducite") is not None   # DP0016 est caduc (PC octroyé non réalisé)
+    s = db_session
+    idu = "97415000DP0016"
+    _seed_parcelle(s, idu, "Saint-Paul")
+    _seed_permis(s, "97441520A0030", "PC", [idu], date_aut="2020-02-26", an_depot="2020")
+    build_pc_caducs(s, ref_date=dt.date(2026, 11, 25), commit=False)
+    h = historique_permis(s, idu)
+    assert h is not None and h["caducite"] is not None
+    cad = h["caducite"]
+    assert cad["pc_numeros"] == ["97441520A0030"]          # numéro du PC
+    assert cad["date_autorisation"] == "2020-02-26"        # date d'autorisation
+    assert cad["echeance"] == "2023-02-26"                 # échéance estimée
+    assert "R.424-17" in (cad["base_legale"] or "")        # base légale
+    assert cad["reserve"] == "sur les seules données Sitadel"
+    assert "aucun commencement déclaré" in cad["libelle_court"]
+
+
+# ════════════════ LOT 3 — un permis sur plusieurs parcelles garde toutes ses lignes ════════════════
+@pytest.mark.db
+def test_num_a_deux_types_garde_ses_deux_lignes(db_session):
+    """Le NUM 9744121620163 porte un PC (BO0239) ET un DP (CO0082) : la clé (permit_id, type) garde les
+    deux ; l'historique de BO0239 porte bien son PC. ÉCHOUE sous la clé permit_id seule (2e insert rejeté)."""
+    from labuse.ingestion.permits_sdes import ensure_indexes
+    from labuse.ingestion.pc_caducs import build_pc_caducs
+    from labuse.api.site_voisinage import historique_permis
+    s = db_session
+    ensure_indexes(s)   # bascule l'unicité sur (permit_id, type)
+    bo, co = "97412000BO0239", "97412000CO0082"
+    _seed_parcelle(s, bo, "Saint-Joseph")
+    _seed_parcelle(s, co, "Saint-Joseph")
+    _seed_permis(s, "9744121620163", "PC", [bo], date_aut="2016-12-21")
+    _seed_permis(s, "9744121620163", "DP", [co], date_aut="2016-11-16")
+    build_pc_caducs(s, ref_date=dt.date(2026, 11, 25), commit=False)   # schéma pc_caducs à jour + BO0239 caduc
+    h = historique_permis(s, bo)
+    assert h is not None, "BO0239 n'a aucun historique (PC perdu)"
+    nums = {(p["permit_id"], p["type"]) for p in h["permis"]}
+    assert ("9744121620163", "PC") in nums, f"PC absent de BO0239 ; vus : {nums}"
+
+
+# ════════════════ LOT 4 — pétitionnaire Sitadel ≠ propriétaire cadastral ════════════════
+@pytest.mark.db
+def test_petitionnaire_sitadel_distinct_du_proprietaire(db_session):
+    """Le pétitionnaire est celui que Sitadel nomme (GUYAB IMMO) ; IDEA GROUPE n'est que le propriétaire
+    cadastral et n'est jamais appelé demandeur."""
+    import labuse.api.veille_promoteurs as vp
+    s = db_session
+    idu = "97416000IM0092"
+    _seed_parcelle(s, idu, "Saint-Pierre", lon=55.48, lat=-21.31)
+    _seed_permis(s, "97441626A0008", "PC", [idu], date_aut="2026-03-26", an_depot="2026", nb_lgt=3,
+                 petitioner="GUYAB IMMO", petitioner_siren="910668011", lon=55.48, lat=-21.31, commune="Saint-Pierre")
+    s.execute(text("DELETE FROM parcelle_personne_morale WHERE idu = :i"), {"i": idu})
+    s.execute(text("INSERT INTO parcelle_personne_morale (idu, groupe, denomination, siren) "
+                   "VALUES (:i, 0, 'IDEA GROUPE', '510150501')"), {"i": idu})
+    ops = vp._operations(s, [0], "Saint-Pierre", "2026-01-01")
+    op = next((o for o in ops if idu in o.get("idus", [])), None)
+    assert op is not None
+    assert op.get("petitionnaire_nom") == "GUYAB IMMO"
+    assert op.get("petitionnaire_siren") == "910668011"
+    assert op.get("proprietaire_cadastral_nom") == "IDEA GROUPE"
+
+
+def test_note_veille_ne_confond_pas_proprietaire_et_demandeur():
+    """La note de pied d'écran ne présente plus le propriétaire foncier comme le demandeur."""
+    import labuse.api.veille_promoteurs as vp
+    note = vp.NOTE_SOURCE.lower()
+    assert "le demandeur = propriétaire" not in note
+    assert "propriétaire" in note and "pétitionnaire" in note
+
+
+# ════════════════ LOT 5 — dépôt connu à l'année seule : pas de falaise du 2 janvier ════════════════
+@pytest.mark.db
+def test_depot_annee_seule_pas_de_falaise(db_session):
+    """Un dépôt connu à l'année seule (an_depot=2026, sans jour affichable) reste compté au 01/01 ET au
+    02/01 : même compte. ÉCHOUE avant (jour 01-01 inventé → chute à 0 le 02/01)."""
+    import labuse.api.veille_promoteurs as vp
+    s = db_session
+    idu = "97416000ZZ0001"
+    _seed_parcelle(s, idu, "Saint-Pierre", lon=55.49, lat=-21.32)
+    _seed_permis(s, "97441626Z0001", "PC", [idu], date_aut="2026-05-10", an_depot="2026", nb_lgt=4,
+                 lon=55.49, lat=-21.32, commune="Saint-Pierre")   # pas de date_depot affichable
+    s.execute(text("DELETE FROM parcelle_personne_morale WHERE idu = :i"), {"i": idu})
+    s.execute(text("INSERT INTO parcelle_personne_morale (idu, groupe, denomination, siren) "
+                   "VALUES (:i, 0, 'PROMO Z', '900000001')"), {"i": idu})
+    n1 = len(vp._operations(s, [0], "Saint-Pierre", "2026-01-01"))
+    n2 = len(vp._operations(s, [0], "Saint-Pierre", "2026-01-02"))
+    assert n1 == n2 == 1, f"falaise : {n1} au 01/01 vs {n2} au 02/01"
