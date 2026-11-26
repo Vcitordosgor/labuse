@@ -192,8 +192,8 @@ def session_info(token: str | None) -> dict | None:
         with session_scope() as db:
             return session_utilisateur(db, token[2:])
     except Exception as exc:  # table absente (première install) → pas de session
-        from ..db import connexions_saturees
-        if connexions_saturees(exc):
+        from ..db import requete_bdd_indisponible
+        if requete_bdd_indisponible(exc):
             raise
         return None
 
