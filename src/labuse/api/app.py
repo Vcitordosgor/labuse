@@ -1709,21 +1709,23 @@ def _ban_ready(db: Session) -> bool:
 
 
 def _permits_ready(db: Session) -> bool:
-    """RECETTE-3 (T4) — tables Sitadel présentes ? (pour le signal « un professionnel a déposé un
-    permis » = q_v14 pc_pm_sur_parcelle_pp_36m). Absentes → permis_pro=False partout (jamais une 500)."""
+    """RECETTE-3 (T4) — table Sitadel présente ? (pour le signal « un professionnel a déposé un permis »).
+    OUTIL-PERMIS-FIX-16 (LOT 6) : le drapeau lit la SOURCE `sitadel_permits` (plus `p_model_permits`
+    périmée) ; la garde ne teste donc plus que `sitadel_permits`. Absente → permis_pro=False (jamais 500)."""
     return _mem_cached(("permits-ready",), 300.0, lambda: bool(db.execute(text(
-        "SELECT to_regclass('p_model_permits') IS NOT NULL"
-        " AND to_regclass('sitadel_permits') IS NOT NULL")).scalar()))
+        "SELECT to_regclass('sitadel_permits') IS NOT NULL")).scalar()))
 
 
 # RECETTE-3 (T4) — le signal « un professionnel a déposé un permis » (segment 1 du listing d'analyse) :
-# EXACTEMENT le feature q_v14 `pc_pm_sur_parcelle_pp_36m` = PC à pétitionnaire SIREN (professionnel)
-# autorisé dans les 36 mois SUR une parcelle de personne physique (owner_type = pp). Sous-requête
-# légère (≈ 2 400 idu), matérialisée une fois ; le filtre owner_type se fait au SELECT (vs.owner_type).
-_PRO_PC_CTE = ("pro_pc AS MATERIALIZED (SELECT DISTINCT pp.idu FROM p_model_permits pp "
-               "JOIN sitadel_permits s ON s.permit_id = pp.permit_id "
-               "WHERE pp.type = 'PC' AND coalesce(s.raw->>'petitioner_siren','') <> '' "
-               "AND pp.date_autorisation >= (CURRENT_DATE - INTERVAL '36 months'))")
+# PC à pétitionnaire SIREN (professionnel) autorisé dans les 36 mois SUR une parcelle de personne physique
+# (owner_type = pp). OUTIL-PERMIS-FIX-16 (LOT 6) — lu à la SOURCE `sitadel_permits` (date d'autorisation
+# `s.date`, explosion de `idu_codes`), PLUS la table dérivée `p_model_permits` qui est PÉRIMÉE (date de
+# dépôt brute en date_autorisation, couples manquants — elle s'arrête à un millésime antérieur). Le filtre
+# owner_type reste au SELECT (vs.owner_type). Sous-requête légère, matérialisée une fois.
+_PRO_PC_CTE = ("pro_pc AS MATERIALIZED (SELECT DISTINCT j.idu FROM sitadel_permits s "
+               "JOIN LATERAL jsonb_array_elements_text(s.idu_codes) j(idu) ON true "
+               "WHERE s.type = 'PC' AND coalesce(s.raw->>'petitioner_siren','') <> '' "
+               "AND s.date >= (CURRENT_DATE - INTERVAL '36 months'))")
 
 
 def _zone_plu_ready(db: Session) -> bool:
