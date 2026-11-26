@@ -597,8 +597,11 @@ interface AppState {
   // RETOURS-3 R4 — pont Scan patrimoine → Veille promoteurs (« Voir ses opérations », même SIREN).
   veilleFocusSiren: string | null
   setVeilleFocusSiren: (s: string | null) => void
-  pluPrefill: { insee: string; zone: string | null } | null // fiche → annuaire PLU (O13) : commune + zone
-  setPluPrefill: (p: { insee: string; zone: string | null } | null) => void
+  // fiche → annuaire PLU (O13) : commune + zone. OUTIL-COMMUNES-FIX-14 LOT 1 — `idu` optionnel : le
+  // bouton « Vérif procédure » de la fiche fait setModule('plu') qui EFFACE selectedIdu ; la parcelle
+  // voyage donc par ce prefill (qui survit au changement d'outil) et amorce la vérification sans ressaisie.
+  pluPrefill: { insee: string; zone: string | null; idu?: string | null } | null
+  setPluPrefill: (p: { insee: string; zone: string | null; idu?: string | null } | null) => void
   // M137-P — l'outil PLU unifié ouvre directement une de ses 3 vues (consommé-puis-remis-à-null par le hub).
   pluVue: 'annuaire' | 'procedure' | 'changement' | null
   setPluVue: (v: 'annuaire' | 'procedure' | 'changement' | null) => void

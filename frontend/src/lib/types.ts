@@ -394,7 +394,12 @@ export interface Fiche {
   radar_procedure?: {
     indisponible?: boolean; raison?: string   // M125 — état PANNE (≠ absence)
     commune?: string; confiance?: string
-    synthese?: { etat: string; prochaine_etape?: string | null; servi_en_vigilance?: boolean; debat_padd_tenu?: string | null } | null
+    // OUTIL-COMMUNES-FIX-14 LOT 5/6 — sursis_autorise (conseil) + recherche infructueuse datée, servis
+    // au MÊME champ que le vérificateur et la carte commune (source unique = radar).
+    synthese?: { etat: string; prochaine_etape?: string | null; servi_en_vigilance?: boolean;
+      debat_padd_tenu?: string | null
+      sursis_autorise?: { date: string; date_fr?: string | null; article?: string | null; base_legale?: string | null; source_url?: string | null } | null
+      debat_recherche_le?: string | null } | null
     sursis?: { texte: string; base_legale: string } | null
     veille_au?: string | null
   } | null

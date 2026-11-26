@@ -683,12 +683,22 @@ export function ContextePanel() {
               {/* OUTIL-COMMUNES-FIX-6 LOT 2 — pour une commune EN RÉVISION, le bandeau (et le détail) portent
                   la date de la DERNIÈRE PIÈCE de procédure (etat_au), pas celle de la PRESCRIPTION
                   (date_reglement, souvent ancienne). La Plaine-des-Palmistes : 27/11/2025, pas 24/09/2015. */}
-              {(() => {
-                const _revision = d.plu_statut.statut.startsWith('en ')
+              {d.plu_statut.indisponible || !d.plu_statut.statut ? (
+                /* OUTIL-COMMUNES-FIX-14 LOT 4 — bloc Urbanisme EN PANNE : « indisponible », neutre (pas de
+                   badge vert), comme les autres blocs. Avant, le repli portait « document local » → badge
+                   vert + « Document local — document local. », lu à tort comme un renseignement. */
+                <LigneCarte id="regle-plu" chiffre="statut_plu" ic="§" titre="Urbanisme"
+                  sous="indisponible" val="indisponible">
+                  <p className="text-[12px] leading-relaxed text-txt-mut">
+                    Vérification du document d’urbanisme momentanément indisponible — réessayez.
+                  </p>
+                </LigneCarte>
+              ) : (() => {
+                const _revision = d.plu_statut.statut!.startsWith('en ')
                 const _bandeauDate = _revision ? d.plu_statut.etat_au : d.plu_statut.date_reglement
                 return (
               <LigneCarte id="regle-plu" chiffre="statut_plu" ic="§" titre="Urbanisme"
-                sous={d.plu_statut.statut.startsWith('aucune') ? d.plu_statut.statut : `PLU ${d.plu_statut.statut}${_bandeauDate ? ` · ${fmtDateNum(_bandeauDate)}` : ''}`}
+                sous={d.plu_statut.statut!.startsWith('aucune') ? d.plu_statut.statut! : `PLU ${d.plu_statut.statut}${_bandeauDate ? ` · ${fmtDateNum(_bandeauDate)}` : ''}`}
                 val={d.plu_statut.statut} badge ton={d.plu_statut.statut === 'RNU' ? 'orange' : 'vert'}>
                 <p className="text-[12px] leading-relaxed text-txt">
                   {d.plu_statut.statut === 'RNU' ? "Pas de PLU opposable : c'est le Règlement National d'Urbanisme qui s'applique."
@@ -705,9 +715,17 @@ export function ContextePanel() {
                 {/* OUTIL-COMMUNES-FIX-13 LOT 2 — la carte commune lit le MÊME champ `debat_padd_tenu` que la
                     fiche parcelle (radar) et l'outil Vérif procédure : « débat PADD tenu le … », sans armer
                     le sursis (décision discrétionnaire du maire, non constatée). */}
-                {d.plu_statut.debat_padd_tenu && (
+                {d.plu_statut.debat_padd_tenu && d.plu_statut.sursis_autorise ? (
+                  /* OUTIL-COMMUNES-FIX-14 LOT 5 — débat tenu ET autorisation expresse de surseoir (conseil) :
+                     les deux faits ensemble (Saint-Louis : délib. 29/10/2024, art. 2), sans conclure à un
+                     sursis sur la parcelle. */
+                  <p className="mt-1 text-[11px] text-txt-dim">Débat PADD tenu le {fmtDateNum(d.plu_statut.debat_padd_tenu)}. Le conseil a autorisé le maire à surseoir à statuer (délibération du {d.plu_statut.sursis_autorise.date_fr ?? fmtDateNum(d.plu_statut.sursis_autorise.date)}, {d.plu_statut.sursis_autorise.article ?? 'art. 2'}) — aucune décision de sursis connue pour cette parcelle.</p>
+                ) : d.plu_statut.debat_padd_tenu ? (
                   <p className="mt-1 text-[11px] text-txt-dim">Débat PADD tenu le {fmtDateNum(d.plu_statut.debat_padd_tenu)} — sursis à statuer non armé (décision discrétionnaire du maire, non constatée).</p>
-                )}
+                ) : d.plu_statut.debat_recherche_le ? (
+                  /* OUTIL-COMMUNES-FIX-14 LOT 6 — recherche infructueuse DATÉE (Étang-Salé/Saint-Denis/Saint-Paul). */
+                  <p className="mt-1 text-[11px] text-txt-dim">Pièce du débat PADD non retrouvée lors de la recherche du {fmtDateNum(d.plu_statut.debat_recherche_le)} — pas de sursis servi.</p>
+                ) : null}
                 {/* OUTIL-COMMUNES-FIX-10 LOT 3 — CHRONOLOGIE des pièces : chaque acte de procédure et chaque
                     mention d'avancement, avec sa date (précision honnête) et son lien ; les mentions sont
                     distinguées des actes (badge). Chaque lien a été ouvert avant d'être cité. */}

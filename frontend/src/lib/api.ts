@@ -441,7 +441,12 @@ export interface ContexteCommune {
       vacance_mediane_pct: number; source: string } | null
   }
   plu_statut: {
-    statut: string; libelle: string | null; procedure?: string | null; date_reglement: string | null
+    // OUTIL-COMMUNES-FIX-14 LOT 4 — `indisponible` : le bloc Urbanisme en panne se signale indisponible
+    // (comme les autres blocs) ; `statut` est alors null (plus de « document local » en badge vert menteur).
+    indisponible?: boolean
+    // OUTIL-COMMUNES-FIX-14 LOT 5/6 — mêmes faits que la fiche parcelle / le vérificateur (source unique) :
+    sursis_autorise?: SursisAutorise | null; debat_recherche_le?: string | null
+    statut: string | null; libelle: string | null; procedure?: string | null; date_reglement: string | null
     etat_au?: string | null   // FIX-4 LOT 2 — « état au … » : date de la pièce la plus récente
     etat_label?: string | null   // FIX-12 LOT 4 — « Dernière pièce connue » / « Dernier acte connu de la révision générale »
     // FIX-7 LOT 2 — objet de la dernière pièce (révision générale / modif / allégée) + date de notre vérif
@@ -830,12 +835,18 @@ export const etudeZoneEntreprises = (body: EtudeZoneInput) =>
 
 // M41 (Phase 2.6) — outil « Vérif procédure » : un IDU → procédure PLU en cours OUI/NON + conséquences.
 // L'outil LIT le radar (point de calcul unique), il ne calcule rien. L'absence est datée elle aussi.
+export interface SursisAutorise { date: string; date_fr?: string | null; article?: string | null; base_legale?: string | null; source_url?: string | null }
 export interface VerifProcedure {
   idu: string; commune: string; insee: string; tier_servi: string | null; consulte_le: string
   procedure_en_cours: boolean | null; message?: string
-  type?: string; stade?: string; date_acte?: string; source?: string; source_url?: string | null
+  // OUTIL-COMMUNES-FIX-14 LOT 6 — `source_citation` : citation propre affichée au client (organisme ·
+  // objet · date · réf), jamais le `source` BRUT du registre (note de tour interne, admin seulement).
+  type?: string; stade?: string; date_acte?: string; source?: string; source_citation?: string | null; source_url?: string | null
   date_constat?: string; confiance?: string; synthese?: string
-  consequences?: { sursis: { texte: string; base_legale: string } | null; veille_au: string | null; debat_padd_tenu?: string | null }
+  consequences?: { sursis: { texte: string; base_legale: string } | null; veille_au: string | null;
+    debat_padd_tenu?: string | null
+    // OUTIL-COMMUNES-FIX-14 LOT 5/6 — autorisation de surseoir (conseil) + recherche infructueuse datée.
+    sursis_autorise?: SursisAutorise | null; debat_recherche_le?: string | null }
 }
 export const verifProcedure = (idu: string) => j<VerifProcedure>(`/modules/verif-procedure/${idu}`)
 
