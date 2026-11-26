@@ -618,9 +618,11 @@ export function M03() {
   // RETOURS-23 (suite, pt 1) — ouvrir la bulle permis depuis la LISTE : on surligne la ligne, on recentre
   // la carte sur le permis (sa parcelle rattachée) et on ouvre la bulle AU CENTRE (`centre=true`, ancre
   // auto) ; MÊME bulle que le clic carte, jamais coupée.
+  const [ficheSansCarte, setFicheSansCarte] = useState<{ id: string; nature?: string } | null>(null)
   const ouvrirPermisBulle = (id: string, nature?: string, parcelle?: [number, number]) => {
     const m = (window as unknown as { __labuse_map?: any }).__labuse_map
     if (m) ouvrirBullePermis(m, id, parcelle ?? m.getCenter(), !parcelle, nature)
+    else setFicheSansCarte({ id, nature })
   }
   useEffect(() => {
     if (!permitToOpen) return
@@ -1141,7 +1143,8 @@ export function M03() {
           </div>
         </BlocAccordeon>
       </div>
-      {/* RECETTE-OUTILS-1 (points 6 & 7) — plus de drawer/modal permis : la fiche vit en bulle sur la carte. */}
+      {ficheSansCarte && <PermitDrawer permitId={ficheSansCarte.id} nature={ficheSansCarte.nature}
+        onClose={() => setFicheSansCarte(null)} />}
     </div>
   )
 }
