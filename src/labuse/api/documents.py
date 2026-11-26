@@ -254,9 +254,17 @@ def comparatif_pdf(idus: str, request: Request, db: Session = Depends(get_db)) -
     try:
         from .app import compare as _compare_fn
         data = _compare_fn(idus=",".join(ids), db=db)
+        lignes = data.get("parcels") or []
+        ids = [r["idu"] for r in lignes]
+        ecartes = (data.get("ignores") or []) + (data.get("echecs") or []) + (data.get("doublons") or [])
+        if len(ids) < 2:
+            raise HTTPException(422, "Deux parcelles distinctes et comparables sont requises. "
+                                + "Parcelles écartées : " + ", ".join(ecartes))
+        if ecartes:
+            _note_limite = " ".join(filter(None, (_note_limite, "Parcelles écartées : " + ", ".join(ecartes))))
         # DOCS-1 — carte de situation de la parcelle de tête sur la couverture du Comparatif.
         _map = builder._plan_situation_html(db, ids[0]) if ids else ""
-        res = builder.construire_comparatif(ids, data.get("parcels") or [],
+        res = builder.construire_comparatif(ids, lignes,
                                             note_limite=_note_limite, map_html=_map)
     except HTTPException:
         raise

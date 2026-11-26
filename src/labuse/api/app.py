@@ -10047,7 +10047,24 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
         # PLU ») vs « Règle non renseignée » (aucune règle d'emprise identifiée pour la zone). Le signal
         # vient de la source d'emprise posée par resolve_zone (plafond chiffré / absence prouvée / rien).
         _emprise_src = (zr.sources or {}).get("emprise") if zr else None
-        if row["emprise_ces_pct"] is not None:
+        from ..plu.destinations import regles_zone
+        regles = regles_zone(commune, zone) if commune and zone else {}
+        hauteurs = []
+        for cle in ("faitage", "egout"):
+            feuille = (regles.get("hauteur") or {}).get(cle) or {}
+            if feuille.get("statut") == "valide" and feuille.get("citation") and not feuille.get("absent"):
+                texte = f"{feuille['citation']} ({feuille.get('article')}, p. {feuille.get('page_pdf')})"
+                if texte not in hauteurs:
+                    hauteurs.append(texte)
+        row["hauteur_reglement"] = " · ".join(hauteurs) or None
+        feuille_ces = (regles.get("emprise_sol") or {}).get("ces") or {}
+        condition = feuille_ces.get("condition_unite_fonciere") if feuille_ces.get("statut") == "valide" else None
+        if condition:
+            row["emprise_ces_pct"] = None
+            row["emprise_ces_detail"] = f"{condition} Art. {feuille_ces['article']}, p. {feuille_ces['page_pdf']}."
+            row["emprise_ces_etat"] = "conditionnel"
+            row["emprise_ces_source"] = _emprise_src
+        elif row["emprise_ces_pct"] is not None:
             row["emprise_ces_etat"] = "plafond"
             row["emprise_ces_source"] = _emprise_src
         elif _emprise_src and "pas de règle dans le PLU" in _emprise_src:
@@ -10107,6 +10124,15 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
                     _vus.add(_norm(_a["effet"]))
         except Exception:  # noqa: BLE001
             pass
+        # Les points de scoring sur la SDP et le marché ne sont pas des contraintes foncières.
+        from .risques_arbitrage import ajuster_clause_affichage
+        contraintes = (
+            ajuster_clause_affichage(c, row.get("constructible") is False)
+            for c in row["contraintes"]
+            if not c.startswith(("SDP résiduelle ", "Marché du logement neuf (VEFA)"))
+        )
+        row["contraintes"] = list(dict.fromkeys(c for c in contraintes if c))
+        row["n_contraintes"] = len(row["contraintes"])
         out.append(row)
     # NU5-FIX-1 (A-O5) — IDU demandés mais non rendus : introuvables (ignores), surnuméraires
     # (tronques, au-delà de 3), doublons retirés. L'écran les affiche (« X non trouvée(s), Y au-delà
