@@ -3840,7 +3840,7 @@ def taxe_amenagement_config() -> dict:
     """Valeurs forfaitaires + plafonds + source/année (config datée) — pour l'écran de la calculette."""
     from ..taxe_amenagement import config
     c = config()
-    return {"meta": c["meta"], "valeur_forfaitaire_m2": c["valeur_forfaitaire_m2"],
+    return {"meta": c["meta"], "exonerations_locales": c["exonerations_locales"], "valeur_forfaitaire_m2": c["valeur_forfaitaire_m2"],
             "abattement": c["abattement"], "forfaits": c["forfaits"], "taux": c["taux"],
             "exoneration_surface_min_m2": c.get("exoneration_surface_min_m2")}  # RV2-V2 — CGI 1635 quater D
 
@@ -3904,6 +3904,10 @@ def taxe_amenagement_prefill(idu: str, db: Session = Depends(get_db)) -> dict:
             "secteur_majore": bool(pub and pub.get("secteur_majore"))}
 
 
+from ..taxe_amenagement import LotTaxe
+
+
+@app.post("/outils/taxe-amenagement")
 @app.get("/outils/taxe-amenagement")
 def taxe_amenagement(
     # NU5-FIX-1 (A-O4) — SAISIES BORNÉES, comme la Calculette foncière (strictement bornée, 422).
@@ -3913,6 +3917,8 @@ def taxe_amenagement(
     # 0–20 % (plafond légal du secteur majoré, CGI art. 1635 quater F) ; part départementale 0–2,5 %
     # (plafond légal). Une surface négative n'est plus « ramenée à 0 » en silence : elle est refusée.
     surface_taxable_m2: float = Query(0.0, ge=0, le=1_000_000),
+    lots: list[LotTaxe] | None = None,
+    ptz: bool = False, monument: bool = False,
     surface_existante_m2: float = Query(0.0, ge=0, le=1_000_000),
     residence_principale: bool = False, logement_aide: bool = False,
     nb_logements: int | None = Query(None, ge=1, le=100_000),
@@ -3936,12 +3942,19 @@ def taxe_amenagement(
     `idu` fourni → le taux résolu PAR PARCELLE (secteur à taux majoré prioritaire) ; sinon `insee`
     → taux communal général. NU5-FIX-1 (A-O4) : saisies bornées (422 hors bornes, comme la Calculette)."""
     from ..taxe_amenagement import calculer, taux_communal_public, taux_parcelle
+    if lots is not None and (not lots or len(lots) > 200 or sum(x.nombre * x.surface for x in lots) > 1_000_000
+                             or any((surface_taxable_m2, surface_existante_m2, surface_exoneree_m2, nb_logements,
+                                     residence_principale, logement_aide, motif_exoneration, ptz, monument))):
+        raise HTTPException(422, "Programme collectif invalide ou surfaces saisies deux fois.")
+    if ptz and (not residence_principale or logement_aide):
+        raise HTTPException(422, "Le PTZ concerne une résidence principale hors régime social.")
     if forfait_stationnement_eur is not None:
         forfaits = taxe_amenagement_config()["forfaits"]
         if not forfaits["stationnement_ext_place"] <= forfait_stationnement_eur <= forfaits["stationnement_ext_place_max_delib"]:
             raise HTTPException(status_code=422, detail="Forfait de stationnement hors du barème annuel.")
     pub = taux_parcelle(db, idu) if idu else (taux_communal_public(db, insee) if insee else None)
     return calculer(
+        lots=lots, ptz=ptz, monument=monument, commune_projet=idu[:5] if idu else insee,
         forfait_stationnement_eur=forfait_stationnement_eur, surface_existante_m2=surface_existante_m2,
         surface_taxable_m2=surface_taxable_m2, residence_principale=residence_principale,
         logement_aide=logement_aide, nb_logements=nb_logements, surface_exoneree_m2=surface_exoneree_m2,

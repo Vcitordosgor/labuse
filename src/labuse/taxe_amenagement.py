@@ -15,6 +15,9 @@ Résultat DÉTAILLÉ ligne par ligne : un promoteur doit pouvoir vérifier chaqu
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field, ConfigDict
 
 from sqlalchemy import text
 
@@ -204,8 +207,22 @@ _RAP_SOURCE = ("redevance d'archéologie préventive — 0,40 % de l'assiette de
                "(CGI, gestion DGFiP depuis l'ordonnance 2022-883 ; fait générateur art. 1635 quater F)")
 
 
+class LotTaxe(BaseModel):
+    """Logements identiques, surfaces par logement, annexes comprises."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    nombre: int = Field(ge=1, le=100_000)
+    surface: float = Field(gt=0, le=1_000_000)
+    existant: float = Field(default=0, ge=0, le=1_000_000)
+    regime: Literal["rp", "ptz", "social", "plai", "plein"]
+    monument: bool = False
+
+
 def calculer(
     *,
+    lots: list[LotTaxe] | None = None,
+    commune_projet: str | None = None,
+    ptz: bool = False,
+    monument: bool = False,
     surface_taxable_m2: float = 0.0,
     surface_existante_m2: float = 0.0,
     residence_principale: bool = False,
@@ -265,7 +282,43 @@ def calculer(
 
     # 1) surface de construction : valeur forfaitaire, avec abattement 50 % (100 premiers m² par logement RP / aidé).
     surf = max(0.0, float(surface_taxable_m2 or 0))
-    if surf > 0 and seuil_exo and surf <= seuil_exo:
+    regles = cfg["exonerations_locales"]
+    commune = regles["communes"].get(commune_projet, {})
+    departement = regles["departement"] if commune_projet and commune_projet.startswith("974") else {}
+    reductions = [0.0, 0.0]
+    def appliquer_exonerations(base, base_ptz, social, historique):
+        for index, votes in enumerate((commune, departement)):
+            # Sur une même surface, une exonération ne se cumule pas avec elle-même.
+            reductions[index] += max(
+                base * votes.get("social", 0) if social else 0,
+                base * votes.get("monument", 0) if historique else 0,
+                base_ptz * votes.get("ptz", 0),
+            ) / 100
+
+    if lots:
+        surface_projet = sum(lot.surface * lot.nombre for lot in lots)
+        nb_rp = sum(lot.nombre for lot in lots if lot.regime in ("rp", "ptz"))
+        nb_logements_precise, msg_nb_logements = True, None
+        assiette_surf = 0.0
+        regimes = {"rp": "résidence principale", "ptz": "résidence principale avec PTZ",
+                   "social": "logement social aidé", "plai": "PLAI / LLTS", "plein": "au taux plein"}
+        for lot in lots:
+            reduite = 0.0
+            if lot.regime in ("rp", "ptz"):
+                reduite = min(lot.surface, max(0, plafond_rp - lot.existant))
+            elif lot.regime == "social":
+                reduite = lot.surface
+            pleine = lot.surface - reduite
+            base = lot.nombre * vf * (pleine + reduite * (1 - ab["taux_pct"] / 100))
+            if surface_projet <= seuil_exo or lot.regime == "plai":
+                base = 0.0
+            assiette_surf += base
+            appliquer_exonerations(base, lot.nombre * pleine * vf if base and lot.regime == "ptz" else 0,
+                                   lot.regime == "social", lot.monument)
+            lignes.append({"poste": regimes[lot.regime],
+                           "detail": f"{lot.nombre} × {lot.surface:g} m², dont {reduite:g} m² à valeur réduite par logement",
+                           "assiette_eur": _eur(base)})
+    elif surf > 0 and seuil_exo and surf <= seuil_exo:
         # RV2-V2 — exonération de PLEIN DROIT des petites surfaces (CGI art. 1635 quater D, 10°) :
         # une construction « inférieure OU ÉGALE à 5 m² » de surface taxable n'est pas soumise à la
         # part surface (borne INCLUSIVE : à 5 m² pile l'exonération s'applique — BOFiP BOI-IF-TU-10-20-30-160).
@@ -297,6 +350,10 @@ def calculer(
         lignes.append({"poste": "Surface de construction", "detail": detail, "assiette_eur": _eur(assiette_surf)})
     else:
         assiette_surf = 0.0
+
+    if not lots and surf > seuil_exo:
+        appliquer_exonerations(assiette_surf, pleine * vf if ptz and residence_principale and not logement_aide else 0,
+                               logement_aide, monument)
 
     # 1 bis) surface EXONÉRÉE de plein droit (CGI 1635 quater D) — locaux agricoles, PLAI,
     # reconstruction à l'identique. 0 € d'assiette, mais une ligne qui NOMME le motif et son article
@@ -339,8 +396,8 @@ def calculer(
         if taux_communal_public_pct is not None:
             ecart_saisi_public = _eur(float(taux_communal_pct) - float(taux_communal_public_pct))
     taux_manquant = taux_communal_pct is None
-    part_com = None if taux_manquant else _eur(assiette * float(taux_communal_pct) / 100.0)
-    part_dep = None if taux_departemental_pct is None else _eur(assiette * float(taux_departemental_pct) / 100.0)
+    part_com = None if taux_manquant else _eur((assiette - _eur(reductions[0])) * float(taux_communal_pct) / 100.0)
+    part_dep = None if taux_departemental_pct is None else _eur((assiette - _eur(reductions[1])) * float(taux_departemental_pct) / 100.0)
     total = None if (part_com is None or part_dep is None) else _eur((part_com or 0) + (part_dep or 0))
 
     # 4) TAXE-FIX-1 point 2 — redevance d'archéologie préventive : 0,40 % de la MÊME assiette
@@ -349,9 +406,6 @@ def calculer(
 
     # CHASSE-CALCULS-FIX-1 Lot 2 (E-A2) — ce que le barème ne couvre pas (servi à l'outil ET au PDF).
     _non_couvert = [s for s in (
-        "Exonérations facultatives votées par la commune (abris de jardin ≤ 20 m², commerces de "
-        "détail < 400 m², etc. — CGI art. 1635 quater E) : non appliquées ici — à vérifier dans la "
-        "délibération de la commune.",
         (f"Stationnement extérieur au tarif majoré sur délibération (jusqu'à {int(_station_max):g} "
          f"€/place au lieu de {int(fo['stationnement_ext_place']):g}) : calcul au forfait national."
          ) if _station_max and forfait_stationnement_eur is None else None,
@@ -367,6 +421,10 @@ def calculer(
         "valeur_forfaitaire_m2": vf,
         "lignes": lignes,
         "assiette_eur": assiette,
+        "exonerations_locales": {"commune": commune, "departement": departement,
+                                 "releve_le": regles["releve_le"], "source": regles["source"],
+                                 "base_exoneree_communale": _eur(reductions[0]),
+                                 "base_exoneree_departementale": _eur(reductions[1])},
         "taux_communal_pct": taux_communal_pct,
         "taux_departemental_pct": taux_departemental_pct,
         "part_departementale_confirmee": bool(taux.get("part_departementale_confirmee_974")

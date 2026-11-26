@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   getTaxeAmenagement, getTaxeConfig, getTaxePrefill,
-  type TaxeParams, type TaxeResult,
+  type LotTaxe, type TaxeParams, type TaxeResult,
 } from '../../lib/api'
 import { fmtEur, fmtInt } from '../../lib/format'
 import { useApp } from '../../store/useApp'
@@ -81,6 +81,17 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
   const cfg = useQuery({ queryKey: ['taxe-config'], queryFn: getTaxeConfig })
   const [surface, setSurface] = useState('')
   const [existant, setExistant] = useState('')
+  const [collectif, setCollectif] = useState(false)
+  const [ptz, setPtz] = useState(false)
+  const [monument, setMonument] = useState(false)
+  const nouveauLot = () => ({ nombre: '1', surface: '', existant: '', regime: 'rp' as LotTaxe['regime'], monument: false })
+  const [groupes, setGroupes] = useState(() => [nouveauLot()])
+  const modifierLot = (index: number, patch: Partial<typeof groupes[number]>) =>
+    setGroupes(current => current.map((lot, i) => i === index ? { ...lot, ...patch } : lot))
+  const lots = groupes.map(lot => ({ ...lot, nombre: readNumber(lot.nombre, 100_000, true, 1),
+    surface: readNumber(lot.surface, 1_000_000), existant: readNumber(lot.existant, 1_000_000) }))
+  const totalSurface = lots.reduce((s, lot) => s + lot.nombre * lot.surface, 0)
+  const lotsValides = lots.every(lot => lot.nombre >= 1 && lot.surface > 0 && Number.isFinite(lot.existant)) && totalSurface <= 1_000_000
   const [usage, setUsage] = useState<'logement' | 'autre'>('logement')
   const [residencePrincipale, setResidencePrincipale] = useState(false)
   const [logementAide, setLogementAide] = useState(false)
@@ -100,7 +111,7 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
   const zoneA = prefill.data?.zone_famille === 'A'
   const logement = usage === 'logement'
   const manual = prefill.isSuccess && prefill.data.taux_communal_pct == null
-  const created = readNumber(surface, 1_000_000)
+  const created = collectif ? totalSurface : readNumber(surface, 1_000_000)
   const quantities = {
     piscine_m2: readNumber(piscine, 100_000),
     pv_sol_m2: readNumber(pvSol, 1_000_000),
@@ -108,19 +119,21 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
     eoliennes_mats: readNumber(eoliennes, 10_000, true),
   }
   const inputs = [created, ...Object.values(quantities)]
-  const existing = readNumber(existant, 1_000_000)
+  const existing = collectif ? 0 : readNumber(existant, 1_000_000)
   const rate = manual && tauxManuel.trim() ? readNumber(tauxManuel, 20) : undefined
   const forfaits = cfg.data?.forfaits
   const parkingRate = quantities.stationnement_ext_places > 0 && tarifPlace.trim() && forfaits
     ? readNumber(tarifPlace, forfaits.stationnement_ext_place_max_delib, true, forfaits.stationnement_ext_place)
     : undefined
-  const valid = [...inputs, existing, rate ?? 0, parkingRate ?? 0].every(Number.isFinite)
+  const valid = (!collectif || lotsValides) && [...inputs, existing, rate ?? 0, parkingRate ?? 0].every(Number.isFinite)
   const params: TaxeParams | null = valid && inputs.some(v => v > 0) && prefill.isSuccess ? {
-    idu: prefillIdu, surface_taxable_m2: motifExo ? 0 : created,
+    idu: prefillIdu, surface_taxable_m2: collectif || motifExo ? 0 : created, lots: collectif ? lots : undefined,
+    ptz: !collectif && !motifExo && logement && residencePrincipale && !logementAide && ptz,
+    monument: !collectif && !motifExo && monument,
     surface_existante_m2: existing,
-    surface_exoneree_m2: motifExo ? created : undefined, motif_exoneration: motifExo,
-    residence_principale: logement && residencePrincipale && !motifExo,
-    logement_aide: logement && logementAide && !motifExo,
+    surface_exoneree_m2: !collectif && motifExo ? created : undefined, motif_exoneration: collectif ? null : motifExo,
+    residence_principale: !collectif && logement && residencePrincipale && !motifExo,
+    logement_aide: !collectif && logement && logementAide && !motifExo,
     forfait_stationnement_eur: parkingRate, taux_communal_pct: rate, ...quantities,
   } : null
   const calc = useQuery({
@@ -135,6 +148,8 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
     <ErrorState message="Barème indisponible — réessayez plus tard." retry={() => cfg.refetch()} />
   )
   const c = cfg.data
+  const releve = c.exonerations_locales
+  const votes = releve?.communes[prefillIdu.slice(0, 5)]
   const lignes = r?.lignes ?? []
 
   return (
@@ -160,6 +175,35 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
           </Tip>
         </div>
 
+        {manual && <NumField dataAttr="taux" label="Taux communal de la délibération" unit="%" max={20}
+          value={tauxManuel} onChange={setTauxManuel} hint="Taux public indisponible. Utilisez le taux applicable au secteur de cette parcelle." />}
+        {releve && <div data-taxe-votes className="text-[11px] text-txt-mut">
+          {votes ? <><b>Exonérations communales publiées</b> · logement social éligible {pc(votes.social)}, PTZ {pc(votes.ptz)} sur la fraction hors abattement, monument historique {pc(votes.monument)}.</>
+            : 'Aucune exonération facultative communale renseignée par DELTA pour cette parcelle.'}
+          {' '}Aucune exonération facultative départementale publiée. <a className="text-mint" href={releve.source} target="_blank" rel="noreferrer">DGFiP · {fmtJMA(releve.releve_le)}</a>
+        </div>}
+        <CheckField label="Programme de plusieurs logements" checked={collectif} onChange={setCollectif}
+          hint="Regroupez les logements de surface et de régime fiscal identiques." />
+        {collectif ? <>
+          <p className="text-[11px] text-txt-mut">Indiquez les surfaces par logement, annexes et quote-part des surfaces communes comprises. Ajoutez les aménagements extérieurs une seule fois dans les options.</p>
+          {groupes.map((lot, i) => <fieldset key={i} className="grid grid-cols-2 gap-2 rounded-lg border border-line p-2">
+            <legend className="px-1 text-xs">Groupe {i + 1}</legend>
+            <NumField label="Nombre de logements" dataAttr="lot-nombre" value={lot.nombre} onChange={nombre => modifierLot(i, {nombre})} min={1} max={100_000} integer />
+            <NumField label="Surface créée par logement" unit="m²" dataAttr="lot-surface" value={lot.surface} onChange={surface => modifierLot(i, {surface})} max={1_000_000} />
+            <NumField label="Existant conservé par logement" unit="m²" dataAttr="lot-existant" value={lot.existant} onChange={existant => modifierLot(i, {existant})} max={1_000_000} />
+            <label className="flex min-w-0 flex-col text-[11px]">Régime fiscal
+              <select className="min-w-0 rounded bg-surface-3 p-2" value={lot.regime} onChange={e => modifierLot(i, {regime: e.target.value as LotTaxe['regime']})}>
+                <option value="rp">Résidence principale</option><option value="ptz">Résidence principale avec PTZ</option>
+                <option value="social">Logement social aidé éligible</option><option value="plai">PLAI / LLTS exonéré</option>
+                <option value="plein">Taux plein</option>
+              </select>
+            </label>
+            {votes?.monument && <CheckField label="Surface classée ou inscrite" checked={lot.monument} onChange={monument => modifierLot(i, {monument})} />}
+            {groupes.length > 1 && <button type="button" onClick={() => setGroupes(groupes.filter((_, n) => n !== i))} className="text-xs text-txt-mut">Retirer le groupe {i + 1}</button>}
+          </fieldset>)}
+          {groupes.length < 200 && <button className="rounded border border-mint/40 p-2 text-xs text-mint" onClick={() => setGroupes([...groupes, nouveauLot()])}>Ajouter un groupe</button>}
+          <p className="text-xs text-txt-mut">{lotsValides ? `Programme · ${lots.reduce((s, lot) => s + lot.nombre, 0)} logements · ${totalSurface.toLocaleString('fr-FR')} m² créés` : 'Renseignez un effectif et une surface positive par groupe (maximum 1 000 000 m² au total).'}</p>
+        </> : <>
         {/* OUTILS-P1-1 (pt 8) — le champ NOMME explicitement « Surface taxable (différente de la surface
             de plancher) » et donne un exemple incluant un garage (la surface taxable inclut garages et
             annexes clos et couverts, contrairement à la surface de plancher). */}
@@ -173,8 +217,7 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
           <NumField dataAttr="existant" label="Surface taxable existante conservée" unit="m²" max={1_000_000}
             value={existant} onChange={setExistant} hint="Pour une résidence principale, l’existant consomme une partie des 100 premiers m²." />
         </details>
-        {manual && <NumField dataAttr="taux" label="Taux communal de la délibération" unit="%" max={20}
-          value={tauxManuel} onChange={setTauxManuel} hint="Taux public indisponible. Utilisez le taux applicable au secteur de cette parcelle." />}
+
 
         {/* Logement / Autre — segmented toggle. */}
         <div data-taxe-usage className="flex gap-1.5">
@@ -193,13 +236,17 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
           <div className="flex flex-col gap-1.5">
             <CheckField dataAttr="residence" label={`Résidence principale (abattement ${fmtInt(c.abattement.taux_pct)} % sur ${fmtInt(c.abattement.plafond_m2_residence_principale)} m²)`}
               checked={residencePrincipale} onChange={setResidencePrincipale}
-              hint={`Minore la taxe : abattement de ${fmtInt(c.abattement.taux_pct)} % sur les ${fmtInt(c.abattement.plafond_m2_residence_principale)} premiers m². En collectif, simulez chaque logement séparément (CGI 1635 quater I).`} />
+              hint={`Minore la taxe : abattement de ${fmtInt(c.abattement.taux_pct)} % sur les ${fmtInt(c.abattement.plafond_m2_residence_principale)} premiers m². Pour plusieurs logements, activez le mode programme (CGI 1635 quater I).`} />
             {/* RETOURS-27 (pt 4) — libellé EXACT de l'abattement appliqué. */}
             <CheckField dataAttr="aide" label="Logement social aidé"
               checked={logementAide} onChange={setLogementAide}
               hint={`Abattement ${fmtInt(c.abattement.taux_pct)} % (logement locatif social / aidé, PLUS-PLS).`} />
           </div>
         )}
+        {votes?.ptz && logement && residencePrincipale && !logementAide && !motifExo && <CheckField label="Résidence financée par un PTZ éligible" checked={ptz} onChange={setPtz} />}
+        {votes?.monument && !motifExo && <CheckField label="Surface créée entièrement classée ou inscrite" checked={monument} onChange={setMonument}
+          hint="En cas de classement partiel, distinguez les surfaces protégées dans la simulation." />}
+        </>}
       </div>
       )}
 
@@ -233,7 +280,7 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
             </div>
           </div>
           {/* Exonérations de plein droit (CGI 1635 quater D) — mutuellement exclusives. */}
-          <div className="flex flex-col gap-1.5">
+          {!collectif && <div className="flex flex-col gap-1.5">
             <p className="label-caps text-[9.5px] text-txt-dim">Exonération de plein droit</p>
             <CheckField dataAttr="exo-agricole" label="Locaux agricoles"
               checked={motifExo === 'agricole'} onChange={(v) => setMotifExo(v ? 'agricole' : null)}
@@ -246,11 +293,10 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
               hint="Reconstruction à l'identique d'un bâtiment détruit/démoli depuis moins de 10 ans, après sinistre (CGI 1635 quater D, 9°)." />
             {motifExo && (
               <p data-taxe-nature-note className="text-[10px] leading-snug text-st-creuser">
-                Surface exonérée : la part surface tombe à 0 € (abattements sans effet). Les exonérations
-                <b> facultatives</b> votées par délibération (CGI 1635 quater E) ne sont pas appliquées ici.
+                Surface exonérée : la part surface tombe à 0 € (abattements sans effet). Les aménagements au forfait sont calculés séparément.
               </p>
             )}
-          </div>
+          </div>}
         </div>
       </details>
       )}
@@ -303,6 +349,9 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
 
           {/* Parts (composent la Taxe d'aménagement). OUTILS-P1-1 (pt 8) — CHAQUE taux montre sa SOURCE,
               sa DATE D'EFFET et sa DERNIÈRE VÉRIFICATION, en clair sous la ligne du taux. */}
+          {r.exonerations_locales && r.exonerations_locales.base_exoneree_communale > 0 && <p data-taxe-exoneration className="text-xs text-mint">
+            Exonération locale · {fmtEur(r.exonerations_locales.base_exoneree_communale)} d’assiette déduits de la part communale.
+          </p>}
           {r.part_communale_eur != null && (
             <div>
               <div className="flex items-baseline justify-between gap-2 text-[11px]">
@@ -358,7 +407,7 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
           {/* RETOURS-27 (pt 4) — note = valeur forfaitaire + taux (virgules décimales) ; « Non pris en
               compte » passe dans le « i » (plus de paragraphe discret). Plus de « exigible au permis ». */}
           <p className="mt-0.5 flex flex-wrap items-center gap-1 border-t border-line pt-1.5 text-[9.5px] leading-snug text-txt-dim">
-            <span>Exonérations facultatives locales à vérifier. Valeur forfaitaire {r.annee} : {fmtEur(r.valeur_forfaitaire_m2)}/m² · taux communal {pc(r.taux_communal_pct)} · taux départemental {pc(r.taux_departemental_pct)}</span>
+            <span>Valeur forfaitaire {r.annee} : {fmtEur(r.valeur_forfaitaire_m2)}/m² · taux communal {pc(r.taux_communal_pct)} · taux départemental {pc(r.taux_departemental_pct)}</span>
             {r.non_couvert && r.non_couvert.length > 0 && (
               <Tip garder side="top" tip={`Non pris en compte : ${r.non_couvert.join(' · ')}.`}>
                 <span role="button" tabIndex={0} aria-label="Ce qui n'est pas pris en compte"
