@@ -2160,8 +2160,12 @@ def _worker_etude(data: dict, idus: list[str]) -> dict:
         _attach_au_ouverture(s, out, idus)            # vérif #2 — caveat AU, comme Comparer
         _attach_contraintes_signalees(s, out, idus)   # A5 — mêmes contraintes que le Dossier §5
         _attach_zone_gabarit(s, out, idus)            # A3 — zone d'implantation lue du Gabarit
-        # ETUDE-FIABLE-1 (LOT B1) — on ENREGISTRE le résultat affiché (une révision) : le PDF et la
-        # réouverture le reliront sans rappeler le moteur. Best-effort (jamais bloquant pour l'étude).
+        if not out.get("lotissement") and not out.get("hors_perimetre"):
+            _attach_garde_fiche(s, out, idus)
+            from ..exports.etude_faisabilite import surface_scenario
+            variante = next((v for v in out.get("variantes", []) if not v.get("absente")), None)
+            if variante:
+                out["surface_retenue"] = surface_scenario(out, variante)["phrase"]
         revisions_mod.enregistrer(s, out)
     return out
 
@@ -2174,7 +2178,7 @@ def _worker_etude_pdf(data: dict, idus: list[str], scenario_ref: str | None, gen
     quelle → 400 ; toute autre erreur de rendu → 500 technique, comme avant."""
     from ..db import session_scope
     from ..implantation import revisions as revisions_mod
-    from ..implantation.service import _study_id, etudier_payload
+    from ..implantation.service import _study_id
     from ..exports import etude_faisabilite as ef
     from ..exports.rendu import render_pdf
     # ETUDE-FIABLE-1 (LOT B3) — le PDF est rendu DEPUIS LA RÉVISION AFFICHÉE, sans rappeler le moteur :
@@ -2184,17 +2188,8 @@ def _worker_etude_pdf(data: dict, idus: list[str], scenario_ref: str | None, gen
     study_id = _study_id(data)
     with session_scope() as s:
         payload = revisions_mod.charger(s, study_id)
-        if payload is None:
-            payload = etudier_payload(s, data)        # chemin de repli : aucune révision stockée
-            revisions_mod.enregistrer(s, payload)     # on enregistre le payload MOTEUR (base)
-        # EXPORTS-FIX-3 LOT 3 (relecture) — les enrichissements (contraintes signalées, DPU/TRI/endiguement,
-        # garde d'honnêteté) sont RÉ-ATTACHÉS À CHAQUE EXPORT, hors du cache de révision : une révision
-        # stockée avant un correctif d'affichage ne doit pas servir un libellé périmé (même piège que le
-        # cache de fiche). Déterministes depuis la base → rejeu identique. N'altèrent pas le moteur.
-        _attach_au_ouverture(s, payload, idus)
-        _attach_contraintes_signalees(s, payload, idus)
-        _attach_zone_gabarit(s, payload, idus)
-        _attach_garde_fiche(s, payload, idus)
+    if payload is None:
+        payload = _worker_etude(data, idus)
     # FIX-FINAL-1 (régression NU-E-055 / NU-D-001) — refus « hors périmètre » : document de refus honnête
     # (jamais un 500 technique ni un 400 muet), comme l'écran sert le verdict sans planter.
     if payload.get("hors_perimetre"):

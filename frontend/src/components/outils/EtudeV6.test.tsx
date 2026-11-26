@@ -555,6 +555,16 @@ describe('ETUDE-V6 Lot A — parcours 3 étapes', () => {
 // ETUDE-FIABLE-1 (LOT B2) — ROUVRIR une étude affiche la RÉVISION enregistrée, SANS recalcul.
 describe('ÉTUDE — rouvrir affiche la révision sans recalcul (B2)', () => {
   const CFG = { idus: ['97404000AW0099', '97404000AW0451'], type_projet: 'social' as const }
+  it('affiche le motif et permet un export lorsque le résumé du scénario est nul', async () => {
+    const raison = 'Aucune implantation trouvée avec ces hypothèses'
+    const variante = { ...RESULTAT.variantes[0], absente: true, resume: null, raison }
+    vi.mocked(getEtudeRevisionParConfig).mockResolvedValue({
+      ...RESULTAT, variantes: [variante], capacite_maximale: null,
+    } as any)
+    render(<QueryClientProvider client={qc()}><EtudeV6 initialIdus={CFG.idus} rouvrir={CFG} /></QueryClientProvider>)
+    expect(await screen.findByText(raison)).toBeTruthy()
+    expect((screen.getByRole('button', { name: /Générer le PDF/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
   it('relit la révision (verdict affiché) et NE rappelle PAS le moteur (postEtude)', async () => {
     vi.mocked(getEtudeRevisionParConfig).mockResolvedValue(RESULTAT as any)
     render(<QueryClientProvider client={qc()}><EtudeV6 initialIdus={CFG.idus} rouvrir={CFG as any} /></QueryClientProvider>)

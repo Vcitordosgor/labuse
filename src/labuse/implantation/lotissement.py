@@ -424,7 +424,7 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
         "voirie_largeur_source": (
             (f"Largeur minimale de voie à créer servie au PLU : {f'{voirie_min_m:.2f}'.replace('.', ',')} m"
              + (f" ({(_vc or {}).get('article')})" if (_vc or {}).get('article') else "")
-             + f" ; chaussée dessinée {voirie_largeur_m:.0f} m (trottoir à prévoir).")
+             + f" ; largeur demandée {voirie_largeur_m:.0f} m (trottoir à prévoir).")
             if voirie_min_m is not None else
             ("Largeur = hypothèse (aucune largeur de voirie n'est servie au PLU pour "
              f"cette zone) : chaussée {voirie_largeur_m:.0f} m, trottoir à prévoir (Estimé).")),
@@ -452,7 +452,7 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
         "ebc": {"m2": ebc_m2, "statut": "présent" if ebc_m2 > 0 else "non trouvé dans les données LABUSE (à vérifier)"},
         "ppr_rouge_m2": terrain.ppr_rouge_m2,
         "raccordements": _raccordements(session, idus),
-        "regime_procedural": regime,
+        "regime_procedural": regime if lots else "Sans objet en l’absence de division.",
         # ETUDE-V6-6 (item 1) — superficie minimale de lot : non modélisée au PLU (l'article 5 « superficie
         # minimale » a été supprimé par la loi ALUR de 2014) ; formulé pour la commune/zone courante.
         "min_lot_plu": {"existe": False,

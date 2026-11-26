@@ -1202,8 +1202,8 @@ def libelle_recherche(*, etat: str, candidats_examines: int, candidats_prevus: i
     base = f"Recherche partielle · {n} sur {tot} candidats examinés"
     if logements_dessines:
         return (base + f" — meilleure implantation trouvée à ce stade : {logements_dessines} logements "
-                "(le calcul s'est arrêté avant d'examiner tous les candidats ; relancez pour poursuivre).")
-    return base + " — aucune implantation trouvée à ce stade ; relancez pour poursuivre la recherche."
+                "(le calcul s'est arrêté avant d'examiner tous les candidats).")
+    return base + " — aucune implantation trouvée à ce stade."
 
 
 def valider_entree_etude(entree: dict) -> None:

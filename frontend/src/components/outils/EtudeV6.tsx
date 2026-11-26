@@ -287,8 +287,8 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
     const demTotal = Object.values(demMap).reduce((s, n) => s + n, 0)
     // ETUDE-V6-7 (item 2) — surface TENUE = Σ (logements DESSINÉS × surface), servie par le moteur : une seule
     // vérité (le plan), jamais la surface de la demande. Repli local si le champ n'est pas servi.
-    const parPlan = active?.programme.par_type ?? {}
-    const surfaceTenue = active?.programme.surface_tenue_m2 ?? Object.entries(parPlan).reduce((s, [t, n]) => s + n * surfA(t), 0)
+    const parPlan = active?.programme?.par_type ?? {}
+    const surfaceTenue = active?.programme?.surface_tenue_m2 ?? Object.entries(parPlan).reduce((s, [t, n]) => s + n * surfA(t), 0)
     // ETUDE-V6-6 (item 5) — jauge EN LOGEMENTS confrontée au calcul EN LOGEMENTS (plus de SDP).
     const jaugeRes = enveloppeJauge(jaugeQ.data, demMap, surfA, active?.stationnement?.mode ?? 'aerien')
     const capLog = resultat.capacite_maximale?.logements
@@ -305,7 +305,7 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
     const limitePhrase: string | null = resultat.facteur_limitant ?? facteurs.find((f) => f.limitant)?.facteur ?? active?.limite_capacite ?? null
     // ETUDE-V6-3 (item 8) — bloc fusionné « Votre programme : N demandés · M tiennent · max K » ; UNE réserve.
     const confr = resultat.confrontation
-    const kMax = resultat.capacite_maximale?.logements ?? active?.resume.logements ?? null
+    const kMax = resultat.capacite_maximale?.logements ?? active?.resume?.logements ?? null
     const nDem = confr?.demande_logements ?? demTotal
     const mTiennent = confr?.tient ? nDem : (resultat.depassement?.total_tiennent ?? (kMax == null ? nDem : Math.min(nDem, kMax)))
     const reserve = kMax == null ? null : kMax - nDem
@@ -320,13 +320,14 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
           {/* ETUDE-AUDIT-FIX-1 LOT 1 (défaut 1) — verdict AFFICHÉ posé par la source unique (identique au
               PDF) ; repli sur le verdict brut du payload si non annoté. */}
           <Badge ton={verdictTon(active?.verdict_affiche ?? resultat.verdict ?? '')}>{active?.verdict_affiche ?? resultat.verdict}</Badge>
-          {limitePhrase && <span className="text-[11px] text-txt-mut">· ce qui limite : <b className="text-txt">{limitePhrase}</b></span>}
+          {active && !active.absente && limitePhrase && <span className="text-[11px] text-txt-mut">· ce qui limite : <b className="text-txt">{limitePhrase}</b></span>}
           {/* ETUDE-FIABLE-1 (LOT C2) — parcelle bâtie : l'étude suppose le terrain libéré. */}
           {resultat.terrain_suppose_libere && <span data-terrain-libere className="rounded border border-line-2 bg-surface-2 px-1.5 py-0.5 text-[10px] text-txt-dim">Terrain supposé libéré</span>}
         </div>
 
         {/* ETUDE-AUDIT-FIX-1 LOT 5 (défaut 7) — périmètre explicite : cette étude porte sur le LOGEMENT ;
             un éventuel commerce n'est pas étudié. Même phrase qu'au PDF. */}
+        {resultat.surface_retenue && <p className="mx-4 mt-2 text-[12px]">{resultat.surface_retenue}</p>}
         <div data-perimetre-commerce className="mx-4 mt-2 rounded-md border border-line-2 bg-surface-1 px-3 py-2 text-[10.5px] text-txt-dim">
           <b className="text-txt">Périmètre de l'étude : logement.</b> Un éventuel commerce (en rez-de-chaussée par exemple) n'est pas étudié — ses surfaces, son stationnement et ses accès propres sont à vérifier séparément.
         </div>
@@ -474,6 +475,7 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
           </div>
         )}
 
+        {(!active || active.absente) && <BoutonPdf />}
         {!active && (
           <div className="p-6 text-center">
             <Badge ton="rouge">{resultat.verdict}</Badge>
@@ -1019,7 +1021,7 @@ function ReglesAssiette({ parcelles }: { parcelles: EtudeParcellesOut['parcelles
 function LireArticle({ r }: { r: { article?: string | null; page_pdf?: number | null; millesime?: string | null; citation?: string | null; source_url?: string | null; commune?: string | null; zone?: string | null } }) {
   const [ouvert, setOuvert] = useState(false)
   if (!r.article && !r.citation) return null
-  const lien = r.source_url ? (r.page_pdf != null ? `${r.source_url}#page=${r.page_pdf}` : r.source_url) : null
+  const lien = r.source_url ? (r.page_pdf != null && !r.source_url.includes('#page=') ? `${r.source_url}#page=${r.page_pdf}` : r.source_url) : null
   return (
     <span className="relative inline-block">
       <button type="button" data-lire-article onClick={() => setOuvert((o) => !o)}

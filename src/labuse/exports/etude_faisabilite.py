@@ -210,6 +210,14 @@ def scenario_etude_persiste(db, idu: str) -> dict | None:
             "plan_en_echec": _ech, "motif_echec": _mot}
 
 
+def surface_scenario(payload: dict, variante: dict | None) -> dict:
+    from ..faisabilite.surface_retenue import surface_a_retenir
+    estimation = (payload.get("_garde_fiche") or {}).get("sdp_max_m2")
+    sdp = ((variante or {}).get("resume") or {}).get("sdp_m2")
+    echec, motif = _plan_en_echec(variante)
+    return surface_a_retenir(estimation, sdp, plan_en_echec=echec, motif_echec=motif)
+
+
 def _plan_en_echec(scenario: dict | None) -> tuple[bool, str | None]:
     """ETUDE-STATIONNEMENT-FIX-4 (LOT 1) — un scénario est EN ÉCHEC si un contrôle réglementaire ÉCHOUE
     (ex. HT0538 : haie 1,4 m < 1,5 m). Sa surface devient « surface testée », pas « surface à retenir ».
@@ -596,15 +604,8 @@ def _p1_synthese(payload: dict, retenu: dict, numero: str, genere_le: str) -> st
     # CAPACITE-1 (LOT C/D) — LA règle unique « surface à retenir » (même fonction que le Dossier,
     # Comparatif, pré-dossier) : la PLUS PETITE des deux (estimation rapide vs esquisse d'implantation).
     # L'esquisse est toujours « à vérifier », jamais « exploitable ».
-    from ..faisabilite.surface_retenue import surface_a_retenir
     _gf = payload.get("_garde_fiche") or {}
-    # ETUDE-AUDIT-FIX-1 (relecture pt4) — la « surface à retenir » d'une étude SUR TERRAIN NU se base sur
-    # l'estimation TERRAIN NU de l'ASSIETTE (sdp_max_m2, désormais sommée sur toutes les parcelles), JAMAIS
-    # sur le plancher résiduel AVEC bâti existant (`sdp_fiche_m2`) : on retire ce repli trompeur.
-    _est_rapide = _gf.get("sdp_max_m2")
-    _scn_sdp = (retenu.get("resume") or {}).get("sdp_m2") if kmax else None
-    _ech, _mot = _plan_en_echec(retenu) if kmax else (False, None)
-    _sar = surface_a_retenir(_est_rapide, _scn_sdp, plan_en_echec=_ech, motif_echec=_mot)
+    _sar = surface_scenario(payload, retenu if kmax else None)
     # D4 — l'écart EXPLIQUÉ avec les MÊMES chiffres que le Dossier (occupation supposée = le « 45 % »
     # du facteur B1) et une emprise RÉELLEMENT MESURÉE (emprise dessinée ÷ zone d'implantation), jamais
     # deux pourcentages recalculés depuis la surface de plancher.
@@ -1399,6 +1400,7 @@ def rendu_lotissement(payload: dict, *, genere_le: str) -> dict:
     corps = (
         f"<style>{_STYLE}</style>"
         f"<section class='page'><h1>Lotissement — {commune} · zone {zone}</h1>"
+        f"<p>{esc(numero)} · {esc(', '.join(idus))} · {esc(payload.get('verdict') or '')}</p>"
         f"<p class='sub'>Division foncière indicative (pré-faisabilité). {lot['note']}</p>"
         + raison_html
         + f"<div class='kpis'><div class='kpi'><b>{fr(tl['nombre'])}</b><span>lots</span></div>"

@@ -156,6 +156,8 @@ def _regles_plu_resume(session, insee: str, commune: Optional[str], zone: Option
                            ("Emprise au sol (CES)", rz.emprise_ces), ("Recul sur voie", rz.recul_voie),
                            ("Recul séparatives", rz.recul_separatives), ("Pleine terre", rz.pleine_terre)):
                 if r and r.validee and r.valeur is not None:
+                    if nom == "Pleine terre" and rz.espaces_libres:
+                        nom = "Espaces libres (dont une part perméable)"
                     lignes.append(_ligne(nom, r.valeur, r.unite, r.article, r.page_pdf, r.citation))
             ev = getattr(rz, "espaces_verts", None)
             if ev and ev.validee and ev.pct is not None:

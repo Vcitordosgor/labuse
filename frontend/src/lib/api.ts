@@ -2621,6 +2621,7 @@ export interface EtudeRegle {
   source_url?: string | null; millesime?: string | null
 }
 export interface EtudePayload {
+  surface_retenue?: string
   moteur: { livrable: string; version_conventions: string; etiquette: string; crs_dessin: string; crs_carte: string }
   entrees: {
     idus: string[]; commune: string; insee: string; zone: string; type_projet: string
