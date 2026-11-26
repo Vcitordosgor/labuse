@@ -386,7 +386,7 @@ export function PluAnnuaire() {
           {d && d.n_total != null && d.dispositions_communes && d.dispositions_communes.length > 0 && (
             <div data-plu-communes className="flex flex-col gap-2">
               <div className="mt-1 text-[11px] font-medium text-txt-mut">
-                Dispositions communes (applicables à toutes les zones) — {d.dispositions_communes.length}
+                Extraits sans zone propre — {d.dispositions_communes.length}
               </div>
               {d.dispositions_communes.map((r: PluExtrait, i: number) => (
                 <PluExtraitCard key={`c${i}`} r={r} />
@@ -432,6 +432,7 @@ function PluExtraitCard({ r, premier = false }: { r: PluExtrait; premier?: boole
       </div>
       {/* OUTIL-PLU-FIX-10 (LOT 3) — même règle rééditée dans d'autres bassins de vie : on les cite tous
           (nom du livret + page) pour que le lecteur retrouve le livret de son terrain. */}
+      {r.mention_rattachement && <p data-plu-rattachement className="mt-1 text-[10px] text-txt-mut">{r.mention_rattachement}</p>}
       {r.livrets && r.livrets.length > 1 && (
         <div className="mt-1 text-[10px] text-txt-mut">Aussi dans : {r.livrets.map((l) => `${l.livret ?? 'livret'} (p. ${l.page_pdf ?? l.page_debut})`).join(' · ')}</div>
       )}

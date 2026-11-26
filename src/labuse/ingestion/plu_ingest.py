@@ -1281,6 +1281,33 @@ def _secteurs_regis(row) -> set[str]:
     return out
 
 
+# Libellés graphiques dont le chapitre de rattachement reste indéterminé après
+# lecture du règlement écrit des Trois-Bassins (2022) et de Cilaos (2024).
+_SANS_RATTACHEMENT = {("97423", "NTO1"), ("97424", "UB1"), ("97424", "NTOPOS")}
+_DOUTE_RATTACHEMENT = "rattachement non établi dans le règlement écrit, à vérifier"
+
+
+def mention_rattachement(row: dict, secteur: str, renvoi: str | None = None) -> str | None:
+    """Qualifier la provenance de cette carte sous le filtre de secteur."""
+    label = _norm(secteur).upper()
+    zone = (row["zone"] or "").upper()
+    if not zone:
+        titre = _norm(row["texte_verbatim"] or "")[:180]
+        if re.search(r"(?i)dispositions (?:générales|communes)|applicables à toutes les zones", titre):
+            return "disposition commune à toutes les zones"
+        return _DOUTE_RATTACHEMENT
+    if (row["insee"], label) in _SANS_RATTACHEMENT:
+        return _DOUTE_RATTACHEMENT
+    if zone == label or label in _secteurs_regis(row) or zone == "AUINDICEE":
+        return None
+    if zone in zone_candidats(label):
+        return "règle de la zone mère"
+    phase = _sans_prefixe_chiffre(label)
+    if any(target and zone in zone_candidats(target) for target in (renvoi, phase)):
+        return None
+    return _DOUTE_RATTACHEMENT
+
+
 def _propre_a(row, zf: str) -> bool:
     """L'article est-il PROPRE à la zone filtrée `zf` (et non un simple ancêtre de famille) ? VRAI s'il est
     étiqueté exactement zf, OU si son barème/bannière nomme zf ou un SOUS-secteur de zf (UAb sous UA).
@@ -1517,6 +1544,8 @@ def search_reglement(session: Session, q: str, insee: str | None = None, limit: 
     out = []
     for r in rows:
         d = dict(r)
+        if zone:
+            d["mention_rattachement"] = mention_rattachement(d, zone, cible)
         pg, snip, pages = locate_match(session, d.get("texte_verbatim") or "", d.get("page_map"), q, terms or [])
         d["page_match"] = pg or d.get("page_debut") or d.get("page_pdf")
         d["pages_match"] = pages or [d["page_match"]]   # TOUTES les pages où le mot apparaît (point 1)

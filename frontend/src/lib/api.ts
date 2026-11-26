@@ -842,6 +842,7 @@ export const verifProcedure = (idu: string) => j<VerifProcedure>(`/modules/verif
 // M51 — Annuaire PLU : recherche verbatim sourcé dans le règlement opposable (article, page PDF, lien).
 // Aucun résumé. doute + pagination_ambigue rendus. RNU / hors-corpus = message honnête.
 export interface PluExtrait {
+  mention_rattachement?: string | null
   insee: string; commune: string; idurba: string; millesime: string | null; document: string
   zone: string | null; article_ref: string | null; page_pdf: number
   texte_verbatim: string; doute: boolean; doute_motif: string | null

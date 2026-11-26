@@ -3231,7 +3231,7 @@ def plu_annuaire_search(q: str, insee: str | None = None, zone: str | None = Non
     # La Saline p.246, Guillaume p.306) reste accessible : on l'affiche UNE fois mais on JOINT la liste
     # (`livrets`) de ses rééditions {livret, page} pour que le lecteur retrouve le bassin de son terrain.
     import re as _re_grp
-    _vus: dict[str, dict] = {}
+    _vus: dict[tuple[str, str | None], dict] = {}
     _group: list[dict] = []
 
     def _liv_entry(r: dict) -> dict:
@@ -3239,8 +3239,9 @@ def plu_annuaire_search(q: str, insee: str | None = None, zone: str | None = Non
                 "page_debut": r.get("page_debut"), "page_fin": r.get("page_fin")}
     for r in res:
         k = _re_grp.sub(r"\s+", " ", (r.get("texte_verbatim") or "")).strip()
-        if k and k in _vus:
-            g = _vus[k]
+        group_key = (k, r.get("mention_rattachement"))
+        if k and group_key in _vus:
+            g = _vus[group_key]
             if r.get("zone") and r["zone"] not in g["zones_concernees"]:
                 g["zones_concernees"].append(r["zone"])
             if r.get("livret") and all(e["livret"] != r.get("livret") for e in g["livrets"]):
@@ -3248,7 +3249,7 @@ def plu_annuaire_search(q: str, insee: str | None = None, zone: str | None = Non
         else:
             r["zones_concernees"] = [r["zone"]] if r.get("zone") else []
             r["livrets"] = [_liv_entry(r)] if r.get("livret") else []
-            _vus[k] = r
+            _vus[group_key] = r
             _group.append(r)
     for g in _group:
         g["zones_concernees"] = sorted(z for z in g["zones_concernees"] if z)
