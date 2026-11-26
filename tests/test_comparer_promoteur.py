@@ -18,3 +18,10 @@ def test_export_restitue_la_condition_et_la_source_de_la_surface():
     html = rendu([ligne])
     assert "Selon l’unité foncière" in html
     assert "Terrain libéré (démolition) : 35 m²." in html
+
+
+def test_au3st_fermee_sans_etendre_la_regle_aux_autres_zones():
+    from labuse.faisabilite.au_ouverture import zone_regime
+    assert zone_regime("97415", "au3ST")["ouverture"] == "fermee"
+    assert zone_regime("97415", "AU3e")["ouverture"] == "conditionnelle_operation"
+    assert zone_regime("97415", "AU3st2")["ouverture"] == "conditionnelle_operation"

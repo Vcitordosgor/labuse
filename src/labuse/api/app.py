@@ -7177,12 +7177,18 @@ def _au_ouverture_block(db: Session, idu: str) -> dict | None:
         {"i": idu}).mappings().first()
     if not r:
         return None
-    classe = r["classe"]
+    from ..faisabilite.au_ouverture import OUVERTURE_FERMEE, zone_regime
+    from ..faisabilite.constructibilite import DECLASSE_AU_FERMEE
+    regime = zone_regime(idu[:5], r["zone_lib"]) or {}
+    classe, motif = r["classe"], r["motif"]
+    if regime.get("ouverture") == OUVERTURE_FERMEE and regime.get("motif"):
+        # La table matérialisée peut encore porter la calibration précédente.
+        classe, motif = DECLASSE_AU_FERMEE, regime["motif"]
     return {
         "classe": classe,
         "statut": _AU_STATUT_LIBELLE.get(classe, "statut d'ouverture à confirmer"),
         "zone_lib": r["zone_lib"],
-        "motif": r["motif"],   # citation du règlement (au_ouverture.py), servie telle quelle
+        "motif": motif,   # citation du règlement (au_ouverture.py), servie telle quelle
         "bloquant": classe in _AU_CLASSES_BLOQUANTES,
         "source": "LABUSE — moteur d'ouverture AU (règlement PLU calibré)",
     }
@@ -10133,6 +10139,18 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
         )
         row["contraintes"] = list(dict.fromkeys(c for c in contraintes if c))
         row["n_contraintes"] = len(row["contraintes"])
+        if row.get("zone_parts"):
+            row["zonage_detail"] = " · ".join(
+                f"{part['zone']} {part['pct']:g} %".replace(".", ",")
+                for part in row["zone_parts"]
+            )
+        if (row.get("au_ouverture") or {}).get("bloquant"):
+            # Aucun bilan de promotion immédiatement réalisable sur une zone en attente.
+            for champ in ("sdp_max_m2", "sdp_residuelle_m2", "surface_a_retenir",
+                          "charge_fonciere_m2", "mixite", "charge_couvre_marche"):
+                row[champ] = None
+            if row.get("constructible") is True:
+                row["constructible"] = None
         out.append(row)
     # NU5-FIX-1 (A-O5) — IDU demandés mais non rendus : introuvables (ignores), surnuméraires
     # (tronques, au-delà de 3), doublons retirés. L'écran les affiche (« X non trouvée(s), Y au-delà

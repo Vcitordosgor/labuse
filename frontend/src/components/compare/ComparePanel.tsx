@@ -353,6 +353,7 @@ export function ComparePanel() {
                       <p className="mt-0.5 text-[10px] font-normal text-txt-dim">
                         {[r.zone, r.surface_m2 != null ? `${fmtInt(r.surface_m2)} m²` : null].filter(Boolean).join(' · ') || '—'}
                       </p>
+                      {r.zonage_detail && <p className="text-amber">Répartition du terrain · {r.zonage_detail}. Règles affichées pour la zone dominante.</p>}
                       {r.cause?.startsWith('hors_classement:') && <p className="text-amber">{r.cause_libelle}</p>}
                       {r.constructible === false && <p className="text-amber">Non constructible · {r.verdict_motif || r.cause_libelle || 'Voir la fiche'}</p>}
                       {r.au_ouverture && <p className="text-amber">{[r.au_ouverture.statut, r.au_ouverture.motif].filter(Boolean).join(' · ')}</p>}
@@ -399,9 +400,9 @@ export function ComparePanel() {
                                     </span>
                                   </div>
                                   {row.label === 'Charge foncière' && !masque(r) && r.charge_fonciere_m2 != null && <>
+                                    {r.mixite?.detail && <p>{[r.mixite.detail, r.mixite.article, r.mixite.page].filter(Boolean).join(' · ')}</p>}
                                     {r.mixite?.borne_haute && <p className="text-amber">Borne haute · part aidée à chiffrer</p>}
                                     <details className="mt-1 text-[11px]"><summary>Hypothèses du bilan</summary>
-                                      {r.mixite?.detail && <p>{r.mixite.detail}</p>}
                                       <ul>{r.bilan_hypotheses?.map((h) => <li key={h}>{h}</li>)}</ul>
                                     </details>
                                   </>}

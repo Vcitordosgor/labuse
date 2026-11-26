@@ -309,6 +309,8 @@ def _ligne_verdict(rows) -> str:
         if _est_non_constructible(r):
             motif = esc(r.get("verdict_motif") or r.get("cause_libelle") or "zone non constructible")
             cells += f'<td><strong>Non constructible</strong> — {motif}</td>'
+        elif (r.get("au_ouverture") or {}).get("bloquant"):
+            cells += f'<td>{esc(r["au_ouverture"]["statut"])}</td>'
         elif r.get("constructible") is True:
             cells += "<td>Constructible</td>"
         else:
@@ -327,6 +329,8 @@ def rendu(rows) -> str:
         zs = " · ".join(x for x in [esc(r.get("zone")) if r.get("zone") else None,
                                     (f'{_i(r.get("surface_m2"))} m²' if r.get("surface_m2") is not None else None)] if x)
         sub = (f'<div class="sub">{adr}</div>' if adr else "") + (f'<div class="sub">{zs}</div>' if zs else "")
+        if r.get("zonage_detail"):
+            sub += f'<div class="sub">Répartition du terrain · {esc(r["zonage_detail"])}. Règles affichées pour la zone dominante.</div>'
         au = r.get("au_ouverture") or {}
         if (r.get("cause") or "").startswith("hors_classement:") and r.get("cause_libelle"):
             sub += f'<div class="sub">{esc(r["cause_libelle"])}</div>'
