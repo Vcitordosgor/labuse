@@ -34,7 +34,6 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import event as sa_event
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import DataError as _SA_DataError   # FIX-C5 — handler global 22xxx → 422
-from sqlalchemy.exc import TimeoutError as _SA_TimeoutError   # FIX-14 LOT 3 — pool saturé → 503
 from sqlalchemy.orm import Session, joinedload
 
 from .. import config, models, prospection
@@ -42,7 +41,7 @@ from .. import surface as _surface   # CONTENANCE-1 (Lot B) — surface de terra
 from .. import cadastre_disparue as _cadastre_disparue   # CHASSE-DONNEES-FIX-1 (Lot 2) — garde unique
 from .. import bati as _bati   # FICHE-1 lot 1 — bloc « Le bien » (producteur unique)
 from .. import rnu as _rnu
-from ..db import session_scope
+from ..db import connexions_saturees, session_scope
 from ..tz import today_reunion as _today_reunion   # F18 — « relance due » sur le jour Réunion
 from ..enums import FeedbackVerdict
 from .. import runs  # S3 : run servi relu à la requête (bascule à chaud)
@@ -686,7 +685,7 @@ async def _auth_guard(request, call_next):
                 "detail": "Abonnement à régulariser — accès en lecture seule.",
                 "acces": "lecture_seule"})
         return await call_next(request)
-    if await run_in_threadpool(auth.token_ok, cookie):
+    if cookie and not cookie.startswith("u.") and await run_in_threadpool(auth.token_ok, cookie):
         return await call_next(request)   # session banc en-process (jeton signé) = admin de fait
     # RADAR-FIX-2 (serveur) — l'extension de capture s'authentifie par en-tête X-Radar-Token (pas de
     # session). On laisse passer SES 3 endpoints UNIQUEMENT si le jeton est valide (temps constant) ;
@@ -887,23 +886,22 @@ async def _data_error_422(request: Request, exc: _SA_DataError):
                         content={"detail": "Paramètre invalide ou hors bornes."})
 
 
-@app.exception_handler(_SA_TimeoutError)
-async def _pool_timeout_503(request: Request, exc: _SA_TimeoutError):
-    """OUTIL-COMMUNES-FIX-14 LOT 3 — SATURATION DU POOL de connexions. Quand les 15 connexions
-    (pool_size 5 + overflow 10) sont TOUTES occupées, l'acquisition d'une connexion attend puis EXPIRE
-    (QueuePool, `pool_timeout` ≈ 30 s → `sqlalchemy.exc.TimeoutError`). Cette exception, levée au PREMIER
-    `execute` de la requête (donc AVANT la lecture des blocs), tombait jusque-là dans la ceinture
-    générique → **500 brut** (constat ASTRA-11 n°3 : /communes/{c}/contexte en 500 à 23:35, les 15
-    connexions occupées). C'est un état TRANSITOIRE de charge, PAS un bug : on répond **503** avec un
-    message clair que l'écran affiche proprement (« service momentanément chargé, réessayez »), jamais un
-    500. Couvre d'UN coup TOUTES les routes (fiche parcelle incluse) : l'épuisement du pool est commun.
-    La taille du pool N'EST PAS touchée (hors périmètre — décision Vic)."""
+def _service_charge(request: Request):
     from fastapi.responses import JSONResponse
-    logging.getLogger("labuse.api").warning(
-        "pool de connexions saturé (QueuePool timeout) sur %s %s → 503 (pas de 500)",
-        request.method, request.url.path)
+    logging.getLogger("labuse.api").warning("Connexions saturées sur %s %s", request.method, request.url.path)
     return JSONResponse(status_code=503, headers={"Retry-After": "5"},
                         content={"detail": "Service momentanément chargé, réessayez dans un instant."})
+
+
+@app.middleware("http")
+async def _saturation_bdd(request: Request, call_next):
+    # Entoure aussi la résolution de session, en amont des handlers FastAPI.
+    try:
+        return await call_next(request)
+    except Exception as exc:
+        if connexions_saturees(exc):
+            return _service_charge(request)
+        raise
 
 
 @app.exception_handler(Exception)
@@ -2760,6 +2758,8 @@ def commune_contexte(commune: str, db: Session = Depends(get_db),
                 {"c": commune}).mappings().first()
         except Exception as exc:  # noqa: BLE001 — annulation PROPRE : la requête qui expire ne 500 pas
             db.rollback()
+            if connexions_saturees(exc):
+                raise
             logging.getLogger("labuse.api").warning(
                 "contexte commune %s : rafraîchissement différé (%s) — cache DATÉ servi (pas de 500)",
                 commune, type(exc).__name__)
@@ -2781,6 +2781,8 @@ def commune_contexte(commune: str, db: Session = Depends(get_db),
             payload = {**_compute_commune_contexte(db, commune), "cache_calcule_le": None}
         except Exception as exc:  # noqa: BLE001
             db.rollback()
+            if connexions_saturees(exc):
+                raise
             logging.getLogger("labuse.api").warning(
                 "contexte commune %s : calcul direct indisponible (%s) — 503 réessayez (pas de 500)",
                 commune, type(exc).__name__)
@@ -2805,6 +2807,20 @@ def _rafraichir_partages(db: Session, commune: str, payload: dict) -> dict:
     # COMMUNE-RANGEMENT-1 lot 3 — un cache nocturne antérieur au lot transporte encore `acquisitions_pm`
     # (retirée du calcul). On la retire aussi du payload caché : plus aucune fiche ne la transporte.
     payload.pop("acquisitions_pm", None)
+    # Une ancienne entrée peut avoir été calculée sans classement et sans INSEE.
+    from ..communes import insee_officiel
+    from . import fiche_commune
+    insee = insee_officiel(commune)
+    payload["insee"] = insee
+    try:
+        with db.begin_nested():
+            payload["plu_statut"] = fiche_commune.plu_statut(db, insee, commune)
+    except Exception as exc:
+        if connexions_saturees(exc):
+            raise
+        _FICHE_LOG.warning("Urbanisme indisponible pour %s (%s)", commune, type(exc).__name__)
+        payload["plu_statut"] = dict(fiche_commune._FALLBACK["plu_statut"])
+
     try:
         from .fiche_commune import comparable as _comparable
         live = _comparable(db, commune)
@@ -2816,7 +2832,6 @@ def _rafraichir_partages(db: Session, commune: str, payload: dict) -> dict:
         # RETOURS-12 O8 — le SRU se lit par INSEE (comme le tableau), plus par NOM : le join par nom
         # était sensible à la casse (« La Plaine-Des-Palmistes » en base SRU vs « …-des-… » côté parcels)
         # → la fiche perdait le SRU d'une commune que le tableau, lui, servait. Repli nom si INSEE absent.
-        insee = payload.get("insee")
         # RETOURS-12 O8 — le DÉFICIT (objectif − taux, en points) est calculé EN SQL (numeric), la MÊME
         # arithmétique que la colonne « Déficit SRU (pts) » du tableau — sinon un arrondi float au point
         # 0,05 (Saint-Louis 5,35) faisait diverger la fiche (5,4) du tableau (5,3). Servi, plus recalculé côté front.
@@ -2858,7 +2873,10 @@ def _rafraichir_partages(db: Session, commune: str, payload: dict) -> dict:
         from .fiche_commune import prix_neuf_observe as _pno
         pno = _pno(db, insee)
         payload["prix_neuf_observe"] = pno   # None inclus (le front affiche « — » sinon absent)
-    except Exception:  # noqa: BLE001 — le rafraîchissement ne doit jamais casser la fiche
+    except Exception as exc:  # une source indisponible laisse les valeurs datées du cache
+        if connexions_saturees(exc):
+            raise
+        db.rollback()
         _FICHE_LOG.exception("fiche commune · rafraîchissement des indicateurs partagés (O8) impossible")
     return payload
 
@@ -2975,6 +2993,8 @@ def _contexte_bloc(db: Session, nom: str, fn, defaut=None):
     try:
         return fn()
     except Exception as exc:  # noqa: BLE001 — une requête qui expire ne doit pas tomber les suivantes
+        if connexions_saturees(exc):
+            raise
         logging.getLogger("labuse.api").warning(
             "contexte commune %s : bloc « %s » indisponible (%s) — rollback propre, blocs suivants préservés",
             nom, type(exc).__name__, exc if len(str(exc)) < 120 else type(exc).__name__)
@@ -3042,7 +3062,8 @@ def _compute_commune_contexte(db: Session, commune: str) -> dict:
     # M55-C point 1 (arbitrage Vic) : bandeau RNU générique — toute commune SANS document local
     # (source de vérité config/rnu_communes.yaml via labuse.rnu). Wording DOCTRINAL réutilisé.
     from .. import rnu as rnu_mod
-    _insee_c = _cd.get("insee") if _cd else None
+    from ..communes import insee_officiel
+    _insee_c = insee_officiel(commune)
     rnu = ({"libelle": rnu_mod.LIBELLE_RNU, "detail": rnu_mod.DETAIL_RNU}
            if rnu_mod.is_rnu_insee(_insee_c) else None)
     # K2 — coordonnées de la mairie (Annuaire de l'administration). Champs absents = null → « Absent ».
@@ -3086,7 +3107,7 @@ def _compute_commune_contexte(db: Session, commune: str) -> dict:
             #   JAMAIS remis au payload → la ligne SCOT ne s'affichait sur aucune fiche. Servi avec son
             #   vrai statut (données SCOT corrigées : geste prod docs/.../gestes-prod/scot.sql).
             "classement": classement,
-            "qualite": _qualite_commune(_cd.get("insee") if _cd else None),   # M52 L4 — encart qualité commune DITE
+            "qualite": _qualite_commune(_insee_c),   # M52 L4 — encart qualité commune DITE
             "sru": sru, "anru": anru, "qpv": qpv, "plh": plh, "marche": insee_log,
             "notes": ["ZUS et ZFU sont des zonages abrogés (réforme 2014), devenus QPV — déjà "
                       "couverts par la couche QPV. Volet fiscal ZFU-Territoires Entrepreneurs : "

@@ -389,6 +389,8 @@ def plu_statut(db: Session, insee: str | None, commune: str | None) -> dict:
     from .. import veille_plu
     e = veille_plu.entry(insee) or {}
     proc = e.get("procedure")
+    if proc != "aucune" and proc not in _PLU_STATUT:
+        return dict(_FALLBACK["plu_statut"])
     # COMMUNE-FIX-1 (D12) — la PROCÉDURE PLU EN COURS au dernier relevé Sudocuh (révision, modification,
     # élaboration…), avec son millésime : le fait producteur brut, daté, à côté du statut déduit.
     procedure_sudocuh = None
@@ -409,7 +411,7 @@ def plu_statut(db: Session, insee: str | None, commune: str | None) -> dict:
         _d = _fr_date_iso(etat_au)
         statut = f"aucune procédure connue au {_d}" if _d else "aucune procédure connue"
     else:
-        statut = _PLU_STATUT.get(proc, "document local")
+        statut = _PLU_STATUT[proc]
     # FIX-6 LOT 4 — CITATION de source destinée au promoteur : collectivité + date de la pièce + (lien via
     # source_url), PAS la note interne du registre (« OUTIL-COMMUNES-FIX-… »). Construite des champs, jamais
     # recopiée de `source` (gardé brut pour l'admin).
@@ -447,6 +449,7 @@ def plu_statut(db: Session, insee: str | None, commune: str | None) -> dict:
         source_citation = _coll
     return {
         "statut": statut,
+        "stade_texte": (veille_plu.synthese_commune(insee) or {}).get("etat"),
         "libelle": e.get("stade"),
         "procedure": proc,
         "procedure_sudocuh": procedure_sudocuh,   # COMMUNE-FIX-1 (D12) — révision/modification en cours (Sudocuh)
@@ -783,6 +786,9 @@ def _safe(db: Session, key: str, fn):
     try:
         return fn()
     except Exception as exc:   # noqa: BLE001 — un bloc défaillant ne doit jamais casser la fiche
+        from ..db import connexions_saturees
+        if connexions_saturees(exc):
+            raise
         log.warning("fiche_commune: bloc %s indisponible (%s)", key, exc)
         db.rollback()
         return _FALLBACK[key]
