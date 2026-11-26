@@ -72,7 +72,7 @@ def _comparatif_pdf_text(db, idus: list[str]) -> str:
 
 # AB0006 (Saint-Denis Uavap, scénario servi ~39 logts → clause déclenchée 15 %),
 # BZ0824 (Saint-Denis Uh, scénario servi sous le seuil → non déclenchée mais article/page cités),
-# CP1639 (Saint-Paul AU3st, ZAC Savane des Tamarins → programme propre à la ZAC).
+# CP1639 (Saint-Paul AU3st — OUTIL-ASSEMBLAGE-FIX-9 : zone à urbaniser FERMÉE, plus d'exemption ZAC).
 def test_comparatif_pdf_porte_la_mixite_du_moteur(db):
     txt = _comparatif_pdf_text(db, ["97411000AB0006", "97411000BZ0824", "97415000CP1639"])
 
@@ -84,14 +84,17 @@ def test_comparatif_pdf_porte_la_mixite_du_moteur(db):
     # l'obligation de la zone (Uh.2) — jamais un tiret muet.
     assert "Uh.2" in txt, "le comparatif perd l'article de mixité de BZ0824 (Uh.2)"
 
-    # CP1639 : la précision ZAC (programme de logements aidés à l'échelle de l'opération).
-    assert "Savane" in txt, "le comparatif perd la précision ZAC Savane des Tamarins de CP1639"
+    # CP1639 : OUTIL-ASSEMBLAGE-FIX-9 — l'exemption automatique « ZAC Savane des Tamarins » est RETIRÉE
+    # (aucun périmètre officiel prouvé ; AU3st est une zone à urbaniser FERMÉE). La cellule de mixité ne
+    # porte donc PLUS « Savane ». (Le verdict « zone à urbaniser fermée » complet est rendu par la route
+    # /comparatif.pdf avec la ligne de constructibilité servie — prouvé hors de ce test à lignes minimales.)
+    assert "Savane" not in txt, "l'exemption ZAC retirée ne doit plus apparaître pour CP1639 (AU3st)"
 
 
 def test_comparatif_pdf_ne_laisse_plus_la_ligne_mixite_vide(db):
     """La ligne « Mixité sociale » ne doit plus être un simple « — » quand le moteur connaît une
-    obligation présentable (charge foncière servie)."""
+    obligation présentable (charge foncière servie). AB0006 (Saint-Denis) porte l'obligation 15 %."""
     txt = _comparatif_pdf_text(db, ["97411000AB0006", "97415000CP1639"])
-    # au moins une mention d'obligation portée à côté de la charge (régime de zone / ZAC).
-    assert ("Obligation de mixité" in txt) or ("ZAC Savane" in txt), \
+    # AB0006 : obligation portée à côté de la charge (régime de zone, 15 %).
+    assert ("Obligation" in txt and "15 %" in txt), \
         "la ligne Mixité sociale du comparatif reste vide (— ) malgré une obligation connue du moteur"
