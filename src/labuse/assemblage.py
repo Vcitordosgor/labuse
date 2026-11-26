@@ -295,7 +295,9 @@ WITH u AS (SELECT ST_Union(geom_2975) AS g, ST_Area(ST_Union(geom_2975)) AS surf
            FROM parcels WHERE id = ANY(:ids)),
 uau AS (SELECT ST_Union(ST_MakeValid(z.geom_2975)) AS uu FROM spatial_layers z, u
         WHERE z.kind = :zkind AND z.commune = :commune
-          AND labuse_zone_famille(z.subtype) = ANY(:uau_fams) AND ST_Intersects(z.geom_2975, u.g))
+          AND labuse_zone_famille(z.subtype) = ANY(:uau_fams)
+          AND NOT (labuse_zone_famille(z.subtype) = 'AU' AND {_TOK_ZONE} = ANY(:codes_fermes))
+          AND ST_Intersects(z.geom_2975, u.g))
 SELECT u.surface AS surface_union,
   COALESCE(ST_Area(ST_Intersection(u.g, uau.uu)), 0.0) AS surface_constructible,
   COALESCE((SELECT ST_Area(ST_Union(ST_Intersection(ST_MakeValid(g.geom_2975), u.g))) FROM spatial_layers g
@@ -376,15 +378,19 @@ def _capacite_union(session: Session, parcels: list) -> dict | None:
     logements_tot = 0.0
     surf_dom = -1.0
     f_rep = None                    # faisabilité représentative (zone de plus grande surface) pour le bilan
+    codes_fermes = []
     for z in zones:
         rules_z = resolve_zone(z["zone"], commune)
         if rules_z is None:
             continue
+        fermee = z["fam"] == "AU" and not rules_z.constructible_neuf
+        if fermee:
+            codes_fermes.append(z["zone"])
         recul_z = _recul(rules_z)
         er = session.execute(_EMPRISE_ZONE, {
             "ids": ids, "commune": commune, "d": recul_z, "zone": z["zone"],
             "zkind": zkind, "uau_fams": uau_fams, **gparams}).one()
-        emprise_z = max(0.0, float(er.emprise_z or 0.0))
+        emprise_z = 0.0 if fermee else max(0.0, float(er.emprise_z or 0.0))
         surface_z = float(er.surface_z or 0.0)
         detail = {"zone": z["zone"], "fam": z["fam"], "surface_m2": round(surface_z),
                   "emprise_m2": round(emprise_z), "recul_limites_m": recul_z,
@@ -421,6 +427,7 @@ def _capacite_union(session: Session, parcels: list) -> dict | None:
         return None
 
     rt = session.execute(_RETRANCH_UNION, {
+        "codes_fermes": codes_fermes,
         "ids": ids, "commune": commune, "zkind": zkind, "uau_fams": uau_fams, **gparams}).one()
     surface_union = float(rt.surface_union or 0.0)
     surface_constructible = float(rt.surface_constructible or 0.0)

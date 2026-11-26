@@ -893,6 +893,15 @@ def _uau_constructible_reelle(session: Session, parcel_id: int, ctx: ParcelConte
     return m2, pct, float(row.uau_erode_m2 or 0.0)
 
 
+def _contient_au_fermee(ctx: ParcelContext) -> bool:
+    for part in ctx.zone_parts:
+        if part.get("fam") == "AU":
+            regle = resolve_zone(part["zone"], ctx.commune)
+            if regle is not None and not regle.constructible_neuf:
+                return True
+    return False
+
+
 def parcel_faisabilite(session: Session, parcel_id: int,
                        hyp_overrides: dict | None = None,
                        legacy_union: bool = True) -> tuple[ParcelContext, Faisabilite] | None:
@@ -947,16 +956,9 @@ def parcel_faisabilite(session: Session, parcel_id: int,
             # parcelle constructible (ex. 97408000BI0351 : éclat « UB » de 0,09 m² → 24 437 m² de
             # plancher fantôme). On mesure l'aire réelle ; sous 50 m², la parcelle reste sa zone
             # dominante (non constructible) — aucune capacité sans surface réelle en U/AU.
-            # OUTIL-ASSEMBLAGE-FIX-9 (LOT 3) — quand la zone DOMINANTE est une zone à urbaniser FERMÉE
-            # (famille AU, `constructible_neuf=False`), la portion U/AU bâtissable EXCLUT cette zone fermée :
-            # `_uau_reelle` comptait toute la famille U/AU, AU fermée comprise, et appliquait les règles d'un
-            # éclat U constructible à TOUTE l'assiette (CP1639 : AU3st 99,95 % + éclat U3c 7 m² → 11 299 m²
-            # fantômes). Le chemin UNION zéro déjà l'AU fermée — une seule règle lue par les deux moteurs.
-            # PÉRIMÈTRE STRICT (décision Vic) : réservé aux parcelles à DOMINANTE AU fermée ; une dominante
-            # A/N garde la mesure historique (le phantom d'éclat AU fermé sur A/N est un cas SÉPARÉ, non
-            # traité ici pour ne toucher QUE les zones à urbaniser fermées).
-            _dom_au_fermee = (rules is not None and not rules.constructible_neuf and ctx.zone_fam == "AU")
-            if _dom_au_fermee:
+            # La surface fermée ne peut ni franchir le seuil de 50 m² ni alimenter le bilan.
+            dominante_fermee = ctx.zone_fam == "AU" and rules is not None and not rules.constructible_neuf
+            if dominante_fermee or _contient_au_fermee(ctx):
                 uau_m2, uau_pct, uau_erode = _uau_constructible_reelle(session, parcel_id, ctx)
             else:
                 uau_m2, uau_pct, uau_erode = _uau_reelle(session, parcel_id)
@@ -974,6 +976,9 @@ def parcel_faisabilite(session: Session, parcel_id: int,
             # sinon : éclat U/AU < 50 m² OU RUBAN (vide après érosion de 3 m) → `rules` reste la zone
             # dominante (A/N) non constructible ; estimate_capacity rendra « non constructible en zone
             # <dominante> » (jamais un chiffre sur une portion non bâtissable).
+    elif len(ctx.zone_parts) > 1 and _contient_au_fermee(ctx):
+        # Dominante ouverte : ses règles restent applicables sur la seule portion bâtissable.
+        sous_zone_uau_m2, _, _ = _uau_constructible_reelle(session, parcel_id, ctx)
     # MOTEUR-VERITE-FIX-1 LOT 4 (V3) — SECTEUR D'HABITAT d'une zone A/N : avant de fermer (« zone
     # non constructible » / hors PLU), on lit la calibration des destinations. Si l'habitat NEUF y
     # est admis sous conditions avec un PLAFOND de surface de plancher (Aba, Arh, Nrh… — jamais le
