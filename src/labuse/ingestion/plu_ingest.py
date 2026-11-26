@@ -735,6 +735,17 @@ def _fiches_benoit(clean: list[str], page_off: list[int]) -> dict:
     return limites
 
 
+# Les deux éditions numérotent quatorze articles par chapitre. Un renvoi dans
+# le corps ou l’une des trois rubriques imprimées au Port ne crée pas d’article.
+_ARTICLE_CHAPITRE = re.compile(
+    r"(?m)^[ \t]*(Article|ARTICLE)[ \t]+(1?AUindicée|AUst|2AU|U[1-6A-Za-z]*|A|N)"
+    r"[ \t]*(\d+)[ \t]*[-–—]")
+_SECTION_PORT = re.compile(
+    r"(?im)^[ \t]*Section\s+[123]\s*:\s*(?:Destination des constructions,\s*usages des\s+"
+    r"sols et natures d['’]activité|Caractéristiques urbaine,\s*architecturale,\s*"
+    r"environnementale et paysagère|[ÉE]quipement et réseaux)[ \t]*$")
+
+
 def _split_articles(path: str) -> tuple[list[dict], bool]:
     """OUTIL-PLU-FIX-3/4 — l'extrait est l'ARTICLE ENTIER : d'un en-tête d'article au suivant, QUEL QUE
     SOIT le nombre de pages, avec ses sous-articles, ses « Toutefois… » et ses exceptions. JAMAIS coupé
@@ -756,6 +767,8 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
     benoit = Path(path).name == "97410_reglement_20200206.pdf"
     petite_ile = Path(path).name == "97405_reglement_20230609.pdf"
     sainte_marie = Path(path).name == "97418_reglement_20251126.pdf"
+    joseph = Path(path).name == "97412_Reglement_20251210.pdf"
+    port = Path(path).name == "97407_reglement_20241209.pdf"
     chapitres = {}
     ouvertures = set()
     if etang:
@@ -767,8 +780,12 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
                 ouvertures.add(i)
                 pages[i] = "\n".join([lines[-1], *lines[:-1]])
     clean, zbanner, sbanner = _clean_pages(pages, banniere_en_premiere_ligne=etang)
-    if etang or benoit or petite_ile or sainte_marie:
+    if etang or benoit or petite_ile or sainte_marie or joseph or port:
         clean = [t.rstrip() + "\n" for t in clean]
+    if port:
+        for i, page in enumerate(clean):
+            page = re.sub(r"(?im)^\s*\d+\s+PLU - Pièce écrite n°3[^\n]*", "", page)
+            clean[i] = _SECTION_PORT.sub("", page) if 20 <= i < 177 else page
     if insee == "97403":
         # Le sommaire à points de suite reproduit sur plusieurs lignes les titres des articles.
         for i, page in enumerate(pages[:4]):
@@ -849,6 +866,25 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
                 continue                             # intertitre interne à l'article → pas une frontière
         head_ref[m.start()] = _norm(m.group(1))[:60]
         reset_at.add(m.start())
+    if joseph or port:
+        debut, annexe = (14, 136) if joseph else (21, 178)
+        lo, hi = page_off[debut - 1], page_off[annexe - 1]
+        head_ref = {pos: ref for pos, ref in head_ref.items() if not lo <= pos < hi}
+        for m in _ARTICLE_CHAPITRE.finditer(flat, lo, hi):
+            head_ref[m.start()] = f"{m[1]} {m[2]} {m[3]}"
+        # Repartir des pages brutes : _clean_pages retire la bannière ZONE U5
+        # au même titre qu’un en-tête courant, mais sa page ouvre le préambule.
+        ouverture = re.compile(r"(?im)^[ \t]*(?:La zone|ZONE) (1AU|2AU|AUindicée|AUst|U\w*|A|N)[ \t]*$")
+        for i in range(debut - 1, annexe - 1):
+            m = ouverture.search(pages[i])
+            if m:
+                pos = page_off[i]
+                zone = m[1].upper().replace("É", "E")
+                chapitres[pos] = zone
+                head_ref[pos] = ("Caractère de la zone " + m[1] if joseph else "La zone " + m[1])
+            elif joseph and i + 1 in (101, 112, 124):
+                head_ref[page_off[i]] = "Titre intercalaire"
+        head_ref[hi] = "Annexe" if joseph else "Protections patrimoniales"
     # frontières = en-têtes d'article/zone + titres de chapitre sans zone (jamais les frontières de page).
     bounds = sorted(set(head_ref) | {len(flat)})
     # OUTIL-PLU-FIX-14 (LOT 5) — frontières DURES entre le règlement de base et les dossiers de modification
@@ -889,7 +925,7 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
     _UNSET = object()
 
     def _emit(a: int, b: int, ref: str | None, zone=_UNSET) -> dict | None:
-        if etang or benoit or petite_ile or sainte_marie:
+        if etang or benoit or petite_ile or sainte_marie or joseph or port:
             # Les blancs avant l’en-tête suivant ne font pas partie de l’article.
             b = a + len(flat[a:b].rstrip())
         raw = flat[a:b]
@@ -898,6 +934,8 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
             return None
         if etang and page_of(a) in (14, 73, 87, 97) and page_of(b - 1) == page_of(a):
             return None  # couvertures des titres II à V, sans prescription
+        if joseph and (ref == "Titre intercalaire" or page_of(a) == page_of(b - 1) == 13):
+            return None
         if petite_ile and page_of(a) == page_of(b - 1) == 87:
             return None  # page intercalaire du titre 3, avant les deux chapitres
         letters = len(re.sub(r'[^0-9A-Za-zÀ-ÿ]', '', texte))
@@ -928,6 +966,8 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
         if benoit and page_of(a) in (149, 150, 151, 152):
             zone = None
         pg0 = page_of(a)
+        if (port and pg0 < 21) or (joseph and pg0 >= 136):
+            zone = None  # inventaire des zones / annexes, hors chapitres réglementaires
         if a in chapitres:
             zone = chapitres[a]
         if petite_ile and 88 <= pg0 <= 108:
@@ -966,6 +1006,8 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
             lines = [line.strip() for line in e["texte"].splitlines() if line.strip()]
             if lines and all(_SECTION_SEULE.fullmatch(line) for line in lines):
                 return []
+        if (joseph or port) and ref and _ARTICLE_CHAPITRE.match(e["texte"]):
+            return [e]
         if e["page_fin"] - e["page_debut"] < _BLOC_SEUIL_PAGES:
             return [e]                           # article normal : entier (D1 préservé)
         # OUTIL-PLU-FIX-7 (point 4) — on ne re-découpe QU'aux vraies LIGNES DE TITRE : capitales dominantes

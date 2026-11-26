@@ -139,6 +139,12 @@ def _is_chapter_block(card: dict) -> bool:
     ref = (card.get("article_ref") or "")
     if ref.upper().startswith(("ZONE", "CHAPITRE", "TITRE", "SECTION")):
         return True
+    if card.get("document") == "97407_reglement_20241209.pdf" and re.fullmatch(
+            r"Article 1AUindicée \d+", ref, re.I):
+        # Dans cette édition chaque en-tête imprimé a un code, un numéro et un
+        # tiret. L’article 12 contient à lui seul quatre pages de barèmes.
+        titres = re.findall(r"(?im)^[ \t]*(Article[ \t]+\w+[ \t]+\d+)[ \t]*[-–—]", tv)
+        return [" ".join(t.split()).casefold() for t in titres] != [ref.casefold()]
     nums = {n for n in (P._art_num(m.group(0)) for m in P._HEADER.finditer(tv)) if n}
     if len(nums) >= 2:
         return True

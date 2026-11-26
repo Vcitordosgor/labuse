@@ -3117,8 +3117,9 @@ def plu_annuaire_pack(insee: str, db: Session = Depends(get_db)) -> dict:
 # titre : l'aperçu 3 lignes de la carte, sans répéter le titre affiché au-dessus. Heuristique pure
 # (aucune ré-ingestion), couverte par tests/test_plu_titre.py.
 _PLU_DASH = "-–—"
-_PLU_REF = re.compile(r"(?i)^\s*(?:ARTICLE|Article|article)\s+[A-Za-zÀ-ÿ]{0,5}\s*\.?\s*\d*[A-Za-z0-9.\-]*\s*")
-_PLU_SUB = re.compile(r"\b\d{1,2}\.\d{1,2}\b")
+_PLU_REF = re.compile(
+    r"(?i)^\s*article\s+(?:\d*AU\s*indic[ée]e\s*\d+|[A-Za-zÀ-ÿ]{0,5}\s*\.?\s*\d*[A-Za-z0-9.\-]*)\s*")
+_PLU_DEBUT_CORPS = re.compile(r"\b(?:\d{1,2}\.\d{1,2}|Se reporter au règlement)\b")
 
 
 def _plu_mot_maj(mot: str) -> bool:
@@ -3149,7 +3150,7 @@ def plu_titre_corps(verbatim: str) -> tuple[str | None, str]:
     reste = re.sub(r"^\d{1,2}\s*[" + _PLU_DASH + r"]\s*", "", reste)   # « 3 - » (sous-numéro collé au ref)
     if not reste:
         return None, plein
-    sub = _PLU_SUB.search(reste)
+    sub = _PLU_DEBUT_CORPS.search(reste)
     tete = reste[: sub.start()].strip() if sub else reste
     mots = tete.split(" ")
     # motif dominant — en-tête TOUT EN MAJUSCULES : le titre = le préfixe majuscule, le corps commence
