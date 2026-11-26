@@ -20,7 +20,7 @@ def test_row_wording_non_accusatoire():
     r = pcz._row("97411000AB0001", _dt.date(2019, 5, 1), 2, _dt.date(2026, 11, 25))
     assert r is not None
     assert r["y"] == 2019 and r["caduc_depuis"] == 2022          # échéance 2019-05-01 + 3 ans = 2022
-    assert r["court"] == "PC autorisé le 2019-05-01 · jamais commencé · caducité probable depuis le 2022-05-01"
+    assert r["court"] == "PC autorisé le 2019-05-01 · aucun commencement déclaré · caducité probable depuis le 2022-05-01"
     assert "Sourcé" in r["detail"] and "Estimé" in r["detail"]
     assert "×1,6" in r["detail"] and "seules données Sitadel" in r["detail"]
     assert "art. R.424-17" in r["detail"]                        # base légale citée
@@ -86,7 +86,7 @@ def test_build_caduc_vs_realise_vs_annule(db_session):
     assert set(rows) == {A}                                        # seul l'AUTORISÉ jamais commencé
     assert rows[A]["pc_annee"] == 2018 and rows[A]["caduc_depuis"] == 2021   # échéance 2018-05-01 + 3 ans
     assert rows[A]["statut_autorisation"] == "Sourcé" and rows[A]["statut_caducite"] == "Estimé"
-    assert "jamais commencé · caducité probable depuis le" in rows[A]["libelle_court"]
+    assert "aucun commencement déclaré · caducité probable depuis le" in rows[A]["libelle_court"]
 
 
 @pytest.mark.db

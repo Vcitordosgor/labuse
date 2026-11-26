@@ -416,7 +416,11 @@ export interface Fiche {
     titre: string; n_permis: number; source: string; honnetete: string
     // KELFONCIER-FIX-1 (Lot C) — type libellé (PA/DP/PC/PD) + état (annulé compris), source unique.
     permis: { permit_id: string; type: string | null; type_label?: string | null; date_autorisation: string | null; date_depot: string | null; etat_libelle?: string | null; annule?: boolean; note_incoherence?: string | null }[]
-    caducite?: { pc_annee?: number; caduc_depuis?: string | null; libelle_court?: string | null; detail?: string | null } | null
+    // OUTIL-PERMIS-FIX-16 (LOT 1) — preuve servie au même endroit : n° du/des PC, date d'autorisation,
+    // échéance estimée, base légale, réserve « sur les seules données Sitadel ».
+    caducite?: { pc_annee?: number; caduc_depuis?: string | null; libelle_court?: string | null; detail?: string | null;
+      pc_numeros?: string[]; base_legale?: string | null; date_autorisation?: string | null; echeance?: string | null;
+      reserve?: string | null } | null
   } | null
   // M42 : « Autour, à moins de 100 m » (ventes DVF + permis, 36 mois) — contexte, 0 tier.
   voisinage_proche?: {

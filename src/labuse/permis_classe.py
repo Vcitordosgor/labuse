@@ -119,11 +119,35 @@ def evenement_date_sql(a: str = "s.") -> str:
 # fiable, SINON le 1er janvier de l'ANNÉE DE DÉPÔT officielle `AN_DEPOT` (borne basse, millésime fiable du
 # fichier SDES) — JAMAIS la date d'autorisation.
 def depot_date_sql(a: str = "s.") -> str:
-    """L'expression SQL de la date de DÉPÔT réelle d'un permis, pour le FILTRE « déposées depuis » et la
-    DÉFINITION des périodes (24 mois) : `COALESCE(dépôt affichable, 1er janvier de AN_DEPOT)`. `a` =
-    préfixe d'alias de `sitadel_permits`. NULL si ni dépôt affichable ni AN_DEPOT exploitable (4 chiffres)."""
+    """L'expression SQL de la date de DÉPÔT réelle d'un permis, pour la DÉFINITION des périodes (24 mois) :
+    `COALESCE(dépôt affichable, 1er janvier de AN_DEPOT)`. `a` = préfixe d'alias de `sitadel_permits`. NULL
+    si ni dépôt affichable ni AN_DEPOT exploitable (4 chiffres). Le 1er janvier est un PROXY D'ANNÉE (la
+    tolérance de 24 mois l'absorbe) — il ne doit JAMAIS servir un FILTRE au jour (cf. depot_depuis_cond_sql)."""
     return (f"COALESCE({depot_affichable_sql(a)}, CASE WHEN {a}raw->>'an_depot' ~ '^[0-9]{{4}}$' "
             f"THEN make_date(({a}raw->>'an_depot')::int, 1, 1) END)")
+
+
+# ── OUTIL-PERMIS-FIX-16 (LOT 5) — FILTRE « déposées depuis » SANS jour inventé ──────────────────────
+# Contre-audit ASTRA-8 (point 5) : « opérations déposées depuis » tombait de 5 (au 01/01/2026) à 0 (au
+# 02/01/2026). Un dépôt connu à la seule ANNÉE (AN_DEPOT, sans jour affichable) était remplacé par le 1er
+# janvier, un jour INVENTÉ : il passait « depuis le 01/01 » mais plus « depuis le 02/01 ». On ne compare donc
+# un dépôt au JOUR que s'il est connu AU JOUR (dépôt affichable) ; sinon on compare à l'ANNÉE (AN_DEPOT >=
+# année du seuil) — jamais un jour fabriqué, et aucune falaise au 2 janvier. Aucun chiffre faussé.
+def depot_depuis_cond_sql(a: str = "s.", param: str = ":depuis") -> str:
+    """Prédicat SQL « ce permis est déposé le `param` ou après ». Dépôt connu AU JOUR (affichable) →
+    comparaison au jour ; connu à la seule ANNÉE (AN_DEPOT) → comparaison à l'ANNÉE du seuil ; inconnu →
+    faux. `param` = bind de la date seuil (ISO)."""
+    aff = depot_affichable_sql(a)
+    seuil = f"CAST({param} AS date)"
+    return (f"((({aff}) IS NOT NULL AND ({aff}) >= {seuil}) "
+            f"OR (({aff}) IS NULL AND {a}raw->>'an_depot' ~ '^[0-9]{{4}}$' "
+            f"AND ({a}raw->>'an_depot')::int >= EXTRACT(YEAR FROM {seuil})::int))")
+
+
+def depot_jour_connu_sql(a: str = "s.") -> str:
+    """Booléen SQL « le JOUR de dépôt est connu » (dépôt affichable non nul) — l'écran peut dire « jour de
+    dépôt inconnu » sinon, plutôt que d'exhiber un jour fabriqué."""
+    return f"({depot_affichable_sql(a)}) IS NOT NULL"
 
 
 # ── OUTIL-PERMIS-FIX-14 — LA date d'AUTORISATION SOURCE (sitadel_permits.date), pour TOUT AFFICHAGE ──

@@ -35,6 +35,15 @@ OP_CONTIG_M = 250       # « contiguës » : centroïdes des permis à ≤ 250 m
 OP_PERIODE_MOIS = 24    # « même période » : dépôts dans une fenêtre glissante de 24 mois
 PLAFOND = 200
 
+# OUTIL-PERMIS-FIX-16 (LOT 4) — note de pied d'écran HONNÊTE : les opérations sont regroupées par le
+# PROPRIÉTAIRE FONCIER (cadastre DGFiP), qui N'EST PAS le demandeur. Le pétitionnaire = celui que Sitadel
+# nomme (dénomination + SIREN), servi à part. On ne présente plus le propriétaire comme le demandeur.
+NOTE_SOURCE = (
+    "Opérations regroupées par PROPRIÉTAIRE FONCIER personne morale de la parcelle (cadastre DGFiP) — "
+    "ce n'est pas le demandeur. Le PÉTITIONNAIRE est celui que Sitadel nomme (dénomination + SIREN), "
+    "affiché à part quand il est identifié (l'open Sitadel n'identifie pas toujours le pétitionnaire)."
+)
+
 
 def get_db():
     from .app import get_db as _g
@@ -80,12 +89,21 @@ def _operations(db: Session, groupes: list[int], commune: str | None, depuis: st
     if commune:
         where.append("s.commune = :commune"); params["commune"] = commune
     if depuis:
-        where.append(f"({_depot}) >= :depuis"); params["depuis"] = depuis
+        # OUTIL-PERMIS-FIX-16 (LOT 5) — « déposées depuis » : jour-contre-jour quand le dépôt est connu au
+        # jour, année-contre-année quand il n'est connu qu'à l'année (plus de jour 01/01 inventé → plus de
+        # falaise au 2 janvier). depot_date_sql (proxy 01-01) reste pour les périodes de 24 mois seulement.
+        where.append(permis_classe.depot_depuis_cond_sql("s.")); params["depuis"] = depuis
     w = " AND ".join(where)
     # un rang par permis (le propriétaire moral majoritaire de ses parcelles), avec centroïde.
+    # OUTIL-PERMIS-FIX-16 (LOT 4) — on sert À PART le PÉTITIONNAIRE que Sitadel nomme (DENOM_DEM / SIREN_DEM
+    # → raw.petitioner_*) et le PROPRIÉTAIRE CADASTRAL (parcelle_personne_morale, DGFiP). Le regroupement en
+    # opérations reste fondé sur le propriétaire foncier (c'est l'objet du Scan patrimoine), mais on ne le
+    # nomme plus « demandeur » : le demandeur, c'est le pétitionnaire Sitadel quand il est identifié.
     rows = db.execute(text(
         f"SELECT DISTINCT ON (s.id) s.id, s.permit_id, s.commune, ({_depot})::date AS date_evt, "
         f"  (s.raw->>'nb_lgt')::int AS nb_lgt, s.raw->>'etat' AS etat, s.raw->>'daact' AS daact, "
+        f"  s.raw->>'petitioner_name' AS pet_nom, s.raw->>'petitioner_siren' AS pet_siren, "
+        f"  ({permis_classe.depot_jour_connu_sql('s.')}) AS depot_jour_connu, "
         f"  ST_X(ST_Centroid(s.geom)) AS lon, ST_Y(ST_Centroid(s.geom)) AS lat, "
         f"  j.idu, pm.denomination, pm.siren, pm.groupe "
         f"FROM sitadel_permits s "
@@ -139,12 +157,30 @@ def _operations(db: Session, groupes: list[int], commune: str | None, depuis: st
             # etat=6 sur TOUT membre) prime ; sinon on décode l'état du permis le plus récent.
             from ..ingestion.permits import etat_libelle as _permis_etat_lib
             _etat_op = "travaux achevés" if acheve else _permis_etat_lib({"etat": recent["etat"]})
+            # OUTIL-PERMIS-FIX-16 (LOT 4) — PÉTITIONNAIRE(S) que Sitadel nomme sur les permis de l'opération
+            # (distinct, hors vides) : c'est le DEMANDEUR. Le propriétaire cadastral est servi À PART.
+            pet = {}
+            for m in membres:
+                nom = (m.get("pet_nom") or "").strip()
+                if nom:
+                    pet[nom] = (m.get("pet_siren") or "").strip() or None
+            petitionnaires = [{"nom": n, "siren": s} for n, s in pet.items()]
             operations.append({
                 "siren": siren, "denomination": membres[0]["denomination"],
+                # propriétaire CADASTRAL (DGFiP) — servi à part, jamais appelé demandeur.
+                "proprietaire_cadastral_nom": membres[0]["denomination"],
+                "proprietaire_cadastral_siren": siren,
+                # pétitionnaire(s) SITADEL (le demandeur quand il est identifié) ; None si aucun / plusieurs.
+                "petitionnaires": petitionnaires,
+                "petitionnaire_nom": petitionnaires[0]["nom"] if len(petitionnaires) == 1 else None,
+                "petitionnaire_siren": petitionnaires[0]["siren"] if len(petitionnaires) == 1 else None,
                 "categorie": _GROUPE_CAT.get(membres[0]["groupe"], "promoteur"),
                 "commune": commune_op, "nb_logements": nb, "n_permis": len(membres),
                 "date_min": min(dates).isoformat() if dates else None,
                 "date_max": max(dates).isoformat() if dates else None,
+                # OUTIL-PERMIS-FIX-16 (LOT 5) — le JOUR de dépôt est-il connu pour TOUS les permis de
+                # l'opération ? Sinon l'écran dit « jour de dépôt inconnu » (dates à l'année seulement).
+                "depot_jour_connu": all(bool(m.get("depot_jour_connu")) for m in membres),
                 "annee": annee, "etat": recent["etat"],
                 "annule": str(recent.get("etat") or "") == "4",   # KELFONCIER-FIX-1 (Lot C)
                 "etat_libelle": _etat_op,
@@ -209,9 +245,7 @@ def veille_promoteurs(commune: str | None = Query(None), categorie: str | None =
                   "phrase": f"une opération = permis d'un même propriétaire moral, parcelles contiguës "
                             f"(≤ {OP_CONTIG_M} m) et déposés sur ≤ {OP_PERIODE_MOIS} mois"},
         "operations": ops[:lim],
-        "note": "Le demandeur = propriétaire foncier personne morale de la parcelle (Scan patrimoine, même "
-                "SIREN). L'open Sitadel n'identifie pas toujours le pétitionnaire "
-                "(SIREN absent sur une large part des permis).",  # CHASSE-FIX-1 (C15) : ~0,5 % était faux (mesuré ~18 %)
+        "note": NOTE_SOURCE,   # OUTIL-PERMIS-FIX-16 (LOT 4) — plus de « le demandeur = propriétaire »
     }
 
 

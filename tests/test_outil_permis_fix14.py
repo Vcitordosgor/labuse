@@ -49,8 +49,8 @@ LECTEURS_P_MODEL_PERMITS: dict[tuple[str, str], str] = {
     # ── RATTACHEMENT non daté (LOT 2 — pas une date affichée ; sensible au linkage, pas à la date périmée) ──
     ("ingestion/defisc_fenetres.py", "<module>"): "defisc — rattachement (idu, permit_id, type=PC) puis JOIN Sitadel pour le DAACT.",
     ("ingestion/dvf_prix_neuf.py", "<module>"): "prix neuf — rattachement PC puis JOIN Sitadel pour le DAACT.",
-    ("api/app.py", "_permits_ready"): "garde — to_regclass('p_model_permits') (existence, pas de date).",
-    ("api/app.py", "<module>"): "pro_pc — CTE DISTINCT idu (drapeau « parcelle à permis pro », pas de date).",
+    # OUTIL-PERMIS-FIX-16 (LOT 6) — api/app.py ne lit PLUS p_model_permits : le drapeau permis_pro (pro_pc
+    # CTE) et sa garde _permits_ready lisent la SOURCE sitadel_permits. Les deux entrées app.py sont retirées.
     # ── REGISTRE — libellé de table ──
     ("registre/tables.py", "<module>"): "registre — libellé descriptif de la table (documentation).",
 }

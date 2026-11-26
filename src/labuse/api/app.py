@@ -1729,21 +1729,23 @@ def _ban_ready(db: Session) -> bool:
 
 
 def _permits_ready(db: Session) -> bool:
-    """RECETTE-3 (T4) — tables Sitadel présentes ? (pour le signal « un professionnel a déposé un
-    permis » = q_v14 pc_pm_sur_parcelle_pp_36m). Absentes → permis_pro=False partout (jamais une 500)."""
+    """RECETTE-3 (T4) — table Sitadel présente ? (pour le signal « un professionnel a déposé un permis »).
+    OUTIL-PERMIS-FIX-16 (LOT 6) : le drapeau lit la SOURCE `sitadel_permits` (plus `p_model_permits`
+    périmée) ; la garde ne teste donc plus que `sitadel_permits`. Absente → permis_pro=False (jamais 500)."""
     return _mem_cached(("permits-ready",), 300.0, lambda: bool(db.execute(text(
-        "SELECT to_regclass('p_model_permits') IS NOT NULL"
-        " AND to_regclass('sitadel_permits') IS NOT NULL")).scalar()))
+        "SELECT to_regclass('sitadel_permits') IS NOT NULL")).scalar()))
 
 
 # RECETTE-3 (T4) — le signal « un professionnel a déposé un permis » (segment 1 du listing d'analyse) :
-# EXACTEMENT le feature q_v14 `pc_pm_sur_parcelle_pp_36m` = PC à pétitionnaire SIREN (professionnel)
-# autorisé dans les 36 mois SUR une parcelle de personne physique (owner_type = pp). Sous-requête
-# légère (≈ 2 400 idu), matérialisée une fois ; le filtre owner_type se fait au SELECT (vs.owner_type).
-_PRO_PC_CTE = ("pro_pc AS MATERIALIZED (SELECT DISTINCT pp.idu FROM p_model_permits pp "
-               "JOIN sitadel_permits s ON s.permit_id = pp.permit_id "
-               "WHERE pp.type = 'PC' AND coalesce(s.raw->>'petitioner_siren','') <> '' "
-               "AND pp.date_autorisation >= (CURRENT_DATE - INTERVAL '36 months'))")
+# PC à pétitionnaire SIREN (professionnel) autorisé dans les 36 mois SUR une parcelle de personne physique
+# (owner_type = pp). OUTIL-PERMIS-FIX-16 (LOT 6) — lu à la SOURCE `sitadel_permits` (date d'autorisation
+# `s.date`, explosion de `idu_codes`), PLUS la table dérivée `p_model_permits` qui est PÉRIMÉE (date de
+# dépôt brute en date_autorisation, couples manquants — elle s'arrête à un millésime antérieur). Le filtre
+# owner_type reste au SELECT (vs.owner_type). Sous-requête légère, matérialisée une fois.
+_PRO_PC_CTE = ("pro_pc AS MATERIALIZED (SELECT DISTINCT j.idu FROM sitadel_permits s "
+               "JOIN LATERAL jsonb_array_elements_text(s.idu_codes) j(idu) ON true "
+               "WHERE s.type = 'PC' AND coalesce(s.raw->>'petitioner_siren','') <> '' "
+               "AND s.date >= (CURRENT_DATE - INTERVAL '36 months'))")
 
 
 def _zone_plu_ready(db: Session) -> bool:
@@ -7882,6 +7884,29 @@ def _fiche_cadastre_disparue(db: Session, idu: str, row) -> dict:
     }
 
 
+# OUTIL-PERMIS-FIX-16 (LOT 1) — NE JAMAIS FIGER UNE PANNE DANS LE CACHE DE FICHE. Cause de l'erreur
+# technique vue sur 8 fiches signalées sur 10 (contre-audit ASTRA-8, point 4) : un bloc de fiche qui
+# LÈVE renvoie `_bloc_indisponible` (« panne ≠ absence », M125). Pendant une fenêtre transitoire (pc_caducs
+# vide/en reconstruction, sitadel rechargé), `_historique_site` a renvoyé cette panne — et le cache de
+# fiche (`fiche_cache` L2 + `_FICHE_CACHE` L1) l'a MÉMORISÉE sous une clé de fraîcheur qui ne dépend PAS du
+# contenu de pc_caducs. La donnée réparée depuis, la fiche recalcule proprement — mais le cache sert encore
+# l'erreur figée, indéfiniment. Correctif : on ne PUBLIE jamais au cache une fiche portant un bloc
+# « indisponible » ; la prochaine requête la recalcule (et réussit dès que la panne transitoire est passée).
+def _fiche_contient_panne(payload: dict) -> bool:
+    """La fiche porte-t-elle un bloc EN PANNE (`{"indisponible": True, …}`, cf. `_bloc_indisponible`) ?
+    Balaye les valeurs de premier niveau et un niveau d'imbrication (les blocs `mode_b` nichés). Une
+    telle fiche ne doit pas être mise en cache : la panne est transitoire, pas une donnée à mémoriser."""
+    def _panne(v) -> bool:
+        return isinstance(v, dict) and v.get("indisponible") is True
+    for v in payload.values():
+        if _panne(v):
+            return True
+        if isinstance(v, dict):
+            if any(_panne(sv) for sv in v.values()):
+                return True
+    return False
+
+
 def _fiche_servie(db: Session, idu: str, run: str) -> dict:
     """VITESSE-2 (Lot 3) — fiche premium SERVIE (q_v2 + `analyse_labuse`) passant par `_FICHE_CACHE`.
     POINT D'ACCÈS UNIQUE partagé par `/parcels/{idu}` ET `/compare` : le comparateur réutilise ainsi
@@ -7949,7 +7974,9 @@ def _fiche_servie(db: Session, idu: str, run: str) -> dict:
         payload["analyse_labuse"] = _sl
     else:
         payload["analyse_labuse"] = None
-    if version:
+    # OUTIL-PERMIS-FIX-16 (LOT 1) — une fiche portant une PANNE (bloc « indisponible ») n'est JAMAIS
+    # mise en cache : sinon l'erreur technique transitoire reste servie après réparation de la donnée.
+    if version and not _fiche_contient_panne(payload):
         with _FICHE_LOCK:
             _FICHE_CACHE[cle] = payload
             while len(_FICHE_CACHE) > _FICHE_CACHE_MAX:

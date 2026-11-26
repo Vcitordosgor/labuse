@@ -534,6 +534,8 @@ LECTURES: tuple[Lecture, ...] = (
       "promoteurs-actifs : agrégat des permis 5 ans par SIREN pétitionnaire (liste des promoteurs, écran partenaires) — aucun chiffre candidat ne correspond à cet agrégat par déposant."),
     L("sitadel_permits", "api/veille_promoteurs.py", None, None,
       "Opérations promoteurs (permis ≥1 lgt × propriétaire PM, union-find contiguïté×période, frise, activité pétitionnaire) pour l'outil Promoteurs — aucun chiffre candidat ne couvre ces agrégats par promoteur."),
+    L("sitadel_permits", "permis_classe.py", None, None,
+      "OUTIL-PERMIS-FIX-14 — permis_autorise_apres/date_autorisation_sql : date d'autorisation SOURCE (sitadel_permits.date, explosion idu_codes) pour l'avertissement §Bâti « permis postérieur au survol » ; fonction unique, lecture seule, aucun robinet candidat."),
     L("sitadel_permits", "cascade/context.py", "tier_opportunite", "couche_verdict",
       "sitadel_near : permis rattachés (idu_codes) et à proximité (rayon/fenêtre/types) comme signaux de la cascade d'évaluation → classement servi (tier)."),
     L("sitadel_permits", "copilote_v2/recap.py", None, None,

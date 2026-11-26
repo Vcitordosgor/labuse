@@ -56,12 +56,20 @@ DEFAULT_REF_YEAR = 2026        # repli si ref_date non fournie (cf. build_pc_cad
 # « octroyé / réalisé / caduc » OU le calcul d'échéance. Gravée dans `fraicheur_etat` au rebuild ;
 # le contrôle de fraîcheur (fraicheur_caches._etat_derives_regle) signale « à reconstruire » quand la
 # version du CODE a bougé sans rebuild.
-RULE_VERSION = "fix14:octroye{2,5,6}+realise{5,6|daact}+echeance-date(R424-17/decret-2025-461:art1=5ans,art2=+1an)+src-sitadel.date"
+RULE_VERSION = "fix16:octroye{2,5,6}+realise{5,6|daact}+echeance-date(R424-17/decret-2025-461:art1=5ans,art2=+1an,art3=valide-le-27052025)+src-sitadel.date"
 
 # ── OUTIL-PERMIS-FIX-13 (LOT 1) — ÉCHÉANCE DE VALIDITÉ par DATE d'autorisation, avec base légale ──
 _DECRET_P1 = (dt.date(2022, 5, 28), dt.date(2024, 5, 28))   # 5 ans (décret 2025-461)
 _DECRET_P2 = (dt.date(2021, 1, 1), dt.date(2022, 5, 27))    # 3 + 1 an (décret 2025-461)
+# OUTIL-PERMIS-FIX-16 (LOT 2) — ARTICLE 3 du décret : le bénéfice des articles 1er et 2 est réservé
+# aux autorisations ENCORE VALIDES à la date de publication (27/05/2025). Une autorisation dont la
+# validité de DROIT COMMUN (3 ans) était déjà écoulée à cette date reste régie par le droit commun.
+_DECRET_VALIDE_LE = dt.date(2025, 5, 27)                    # jour de publication au JO (art. 3)
 _BASE_DROIT_COMMUN = "validité 3 ans (droit commun, art. R.424-17 du Code de l'urbanisme)"
+# OUTIL-PERMIS-FIX-16 (LOT 2) — autorisation DANS une fenêtre du décret mais déjà caduque au 27/05/2025 :
+# droit commun maintenu, art. 3 cité pour expliquer pourquoi la prorogation ne s'applique pas.
+_BASE_HORS_DECRET = ("validité 3 ans (droit commun, art. R.424-17) — autorisation déjà caduque le "
+                     "27/05/2025, hors du bénéfice du décret n° 2025-461 (art. 3)")
 _BASE_P1 = ("validité 5 ans (décret n° 2025-461 du 26/05/2025, art. 1er, autorisations délivrées du "
             "28/05/2022 au 28/05/2024, non prorogeable)")
 # OUTIL-PERMIS-FIX-14 (LOT 3) — la prorogation d'un an relève de l'ARTICLE 2 du décret (le 5 ans de
@@ -79,12 +87,27 @@ def _plus_annees(d: dt.date, n: int) -> dt.date:
 
 
 def _echeance(d_aut: dt.date) -> tuple[dt.date, str]:
-    """Échéance de validité d'une autorisation de construire + sa base légale, à partir de SA DATE."""
-    if _DECRET_P1[0] <= d_aut <= _DECRET_P1[1]:
-        return _plus_annees(d_aut, 5), _BASE_P1
-    if _DECRET_P2[0] <= d_aut <= _DECRET_P2[1]:
-        return _plus_annees(d_aut, 4), _BASE_P2
-    return _plus_annees(d_aut, 3), _BASE_DROIT_COMMUN
+    """Échéance de validité d'une autorisation de construire + sa base légale, à partir de SA DATE.
+
+    OUTIL-PERMIS-FIX-16 (LOT 2) — ARTICLE 3 du décret n° 2025-461 : la prorogation (5 ans art. 1er ;
+    +1 an art. 2) ne profite QU'aux autorisations encore valides le 27/05/2025. Une autorisation dont
+    la validité de droit commun (3 ans) était déjà écoulée à cette date garde son échéance de 3 ans —
+    le décret, publié après sa caducité, ne la ressuscite pas. Ex. 97406000AV1068 (04/01/2021) :
+    échéance de droit commun 04/01/2024 < 27/05/2025 → PAS d'art. 2, échéance 04/01/2024 (pas 2025)."""
+    commun = _plus_annees(d_aut, 3)
+    # art. 3 : la prorogation du décret n'est ouverte que si l'autorisation est encore valide le 27/05/2025.
+    if commun >= _DECRET_VALIDE_LE:
+        if _DECRET_P1[0] <= d_aut <= _DECRET_P1[1]:
+            return _plus_annees(d_aut, 5), _BASE_P1
+        if _DECRET_P2[0] <= d_aut <= _DECRET_P2[1]:
+            return _plus_annees(d_aut, 4), _BASE_P2
+        return commun, _BASE_DROIT_COMMUN
+    # validité de droit commun déjà écoulée au 27/05/2025 : art. 3 → droit commun maintenu.
+    # (fenêtre du décret = union P2∪P1 = 01/01/2021→28/05/2024 ; seules des autorisations de la
+    #  fenêtre P2 tombent ici, celles de P1 étant toujours encore valides au 27/05/2025.)
+    if _DECRET_P2[0] <= d_aut <= _DECRET_P1[1]:
+        return commun, _BASE_HORS_DECRET
+    return commun, _BASE_DROIT_COMMUN
 
 
 DDL = """
@@ -97,6 +120,11 @@ CREATE TABLE IF NOT EXISTS pc_caducs (
   statut_caducite     text NOT NULL DEFAULT 'Estimé',
   libelle_court       text NOT NULL,       -- « PC autorisé le JJ/MM/AAAA · … · caducité probable depuis … »
   detail              text NOT NULL,       -- survol : échéance + base légale + « sur les seules données Sitadel »
+  -- OUTIL-PERMIS-FIX-16 (LOT 1) — base légale + date d'autorisation + échéance servies À PART, pour que
+  -- l'historique de fiche réunisse la PREUVE au même endroit que le signal (sans la phrase marketing).
+  base_legale         text,                -- « validité N ans (… art. …) »
+  date_autorisation   date,                -- date d'autorisation de la plus ancienne octroyée (Sourcé)
+  echeance            date,                -- échéance de validité calculée (Estimé)
   updated_at          timestamptz DEFAULT now()
 );
 """
@@ -135,13 +163,14 @@ WHERE parc.granted AND NOT parc.realized;
 _INSERT = """
 INSERT INTO pc_caducs
   (idu, pc_annee, caduc_depuis, n_pc_octroyes, statut_autorisation, statut_caducite,
-   libelle_court, detail, updated_at)
+   libelle_court, detail, base_legale, date_autorisation, echeance, updated_at)
 VALUES
-  (:idu, :y, :caduc_depuis, :n, 'Sourcé', 'Estimé', :court, :detail, now())
+  (:idu, :y, :caduc_depuis, :n, 'Sourcé', 'Estimé', :court, :detail, :base, :d_aut, :echeance, now())
 ON CONFLICT (idu) DO UPDATE SET
   pc_annee = EXCLUDED.pc_annee, caduc_depuis = EXCLUDED.caduc_depuis,
   n_pc_octroyes = EXCLUDED.n_pc_octroyes, libelle_court = EXCLUDED.libelle_court,
-  detail = EXCLUDED.detail, updated_at = now();
+  detail = EXCLUDED.detail, base_legale = EXCLUDED.base_legale,
+  date_autorisation = EXCLUDED.date_autorisation, echeance = EXCLUDED.echeance, updated_at = now();
 """
 
 
@@ -152,16 +181,20 @@ def _row(idu: str, d_octroye: dt.date, n: int, ref_date: dt.date) -> dict | None
     if echeance >= ref_date:
         return None                       # autorisation encore valide → PAS caduc (sort du signal)
     d_txt, e_txt = d_octroye.isoformat(), echeance.isoformat()
-    court = f"PC autorisé le {d_txt} · jamais commencé · caducité probable depuis le {e_txt}"
+    # OUTIL-PERMIS-FIX-16 (LOT 1) — « aucun commencement déclaré » dit mieux la PREUVE disponible que
+    # « jamais commencé » : Sitadel ne porte que des autorisations, on constate l'ABSENCE de déclaration
+    # (DAACT / ouverture de chantier), jamais qu'il ne s'est rien passé.
+    court = f"PC autorisé le {d_txt} · aucun commencement déclaré · caducité probable depuis le {e_txt}"
     detail = (
-        f"Permis de construire autorisé le {d_txt} (Sitadel, Sourcé), sans achèvement déclaré ni "
-        f"réalisation. {base} → échéance le {e_txt} ; caducité probable depuis cette date (Estimé, sur les "
+        f"Permis de construire autorisé le {d_txt} (Sitadel, Sourcé), aucun commencement déclaré ni "
+        f"achèvement. {base} → échéance le {e_txt} ; caducité probable depuis cette date (Estimé, sur les "
         f"seules données Sitadel). Profil « constructibilité prouvée par l'instruction, projet non mené » — "
         f"revend ×1,6 plus qu'un PC réalisé comparable (backtest apparié, seed 974). Faits datés uniquement : "
         f"aucun jugement du propriétaire, aucune date de vente, aucune personne. À vérifier en mairie."
     )
     return {"idu": idu, "y": d_octroye.year, "caduc_depuis": echeance.year, "n": n,
-            "court": court, "detail": detail}
+            "court": court, "detail": detail, "base": base,
+            "d_aut": d_octroye.isoformat(), "echeance": echeance.isoformat()}
 
 
 def build_pc_caducs(session: Session, *, ref_date: dt.date | None = None, ref_year: int | None = None,

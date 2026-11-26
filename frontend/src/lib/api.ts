@@ -1143,6 +1143,11 @@ export interface OperationPromoteur {
   annee: number | null; etat: string | null; etat_libelle: string | null; lon: number | null; lat: number | null
   idus: string[]; libelle: string; radar_bien_id: number | null; radar_cite: boolean
   programme?: ProgrammeLie | null
+  // OUTIL-PERMIS-FIX-16 (LOT 4) — pétitionnaire Sitadel (demandeur) ≠ propriétaire cadastral.
+  petitionnaire_nom?: string | null; petitionnaire_siren?: string | null
+  petitionnaires?: { nom: string; siren: string | null }[]
+  proprietaire_cadastral_nom?: string | null; proprietaire_cadastral_siren?: string | null
+  depot_jour_connu?: boolean   // OUTIL-PERMIS-FIX-16 (LOT 5) — false → dépôt connu à l'année seulement
 }
 export interface VeillePromoteurs {
   n_total: number; n_servi: number; tronquee: boolean; plafond: number; n_logements_total: number

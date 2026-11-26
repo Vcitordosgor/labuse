@@ -328,7 +328,12 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
                           {/* OUTILS-FIX-4 A3 — date Sit@del : année seule si seule l'année est connue (fmtDateSitadel),
                               plus jamais un « 01/01/2024 » qui ment sur la précision. A4 — le nombre nu final était
                               le CODE d'état Sit@del brut (etat_dau) : on affiche son LIBELLÉ servi (autorisé/achevé). */}
-                          <span className="text-[10.5px] text-txt">{o.commune} · <b className="text-txt-hi">{o.nb_logements}</b> lgt · {o.n_permis} permis{o.date_max ? ` · ${fmtDateSitadel(o.date_max)}` : ''}{o.etat_libelle ? ` · ${o.etat_libelle}` : ''}</span>
+                          <span className="text-[10.5px] text-txt">{o.commune} · <b className="text-txt-hi">{o.nb_logements}</b> lgt · {o.n_permis} permis{o.date_max ? ` · ${fmtDateSitadel(o.date_max)}` : ''}{o.etat_libelle ? ` · ${o.etat_libelle}` : ''}{o.depot_jour_connu === false ? <span className="text-txt-dim"> · jour de dépôt inconnu</span> : null}</span>
+                          {/* OUTIL-PERMIS-FIX-16 (LOT 4) — PÉTITIONNAIRE que Sitadel nomme (le demandeur), distinct
+                              du propriétaire cadastral (l'en-tête du groupe). Affiché seulement s'il est identifié. */}
+                          {o.petitionnaire_nom && (
+                            <span data-vp-petitionnaire className="text-[10px] text-txt-mut">Pétitionnaire (Sitadel) : <b className="text-txt">{o.petitionnaire_nom}</b>{o.petitionnaire_siren ? <> · SIREN {o.petitionnaire_siren}</> : null}</span>
+                          )}
                           {o.idus[0] && (
                             <button data-vp-parcelle onClick={() => select(iduComplet(o.idus[0]))}
                               className="block truncate text-left font-mono text-[10px] text-mint hover:underline">{o.idus[0]} →</button>
