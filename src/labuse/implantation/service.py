@@ -28,6 +28,7 @@ from . import rendu as rendu_mod
 from .conventions import avec_surcharges, charger as charger_conventions
 from .controles import (A_CONFIRMER, ECHOUE, NON_APPLICABLE, NON_EFFECTUE, REUSSI,
                         verdict_global)
+from .programme_maximum import ProgrammeMaximum
 from .regles import quantifier_surface_m2
 from .verdict_etude import annoter as annoter_verdicts_affiches
 
@@ -1221,27 +1222,22 @@ def valider_entree_etude(entree: dict) -> None:
     type_projet = entree.get("type_projet") or "collectif"
     if type_projet not in _TYPES_PROJET:
         raise ValueError(f"type de projet inconnu : {type_projet}")
+    programme = entree.get("programme") or {}
+    if programme.get("mode") == "maximum":
+        if type_projet == "lotissement":
+            raise ValueError("Le maximum de logements concerne les projets de logements collectifs.")
+        ProgrammeMaximum.lire(programme)
+
 
 
 # ------------------------------------------------------------------ point d'entrée
 def etudier_payload(session, entree: dict) -> dict:
     """Payload d'étude servi par l'API. `entree` = {idus, type_projet, objectif, programme,
     stationnement, terrain, hypotheses}. Lève ValueError sur entrée invalide (→ 400 côté route)."""
+    valider_entree_etude(entree)
     idus = [str(i).strip() for i in (entree.get("idus") or []) if str(i).strip()]
-    if not idus:
-        raise ValueError("au moins une parcelle est requise")
-    if len(idus) > 8:
-        raise ValueError("8 parcelles maximum (comme l'Assemblage)")
     objectif = entree.get("objectif") or "equilibre"
-    if objectif not in OBJECTIFS:
-        raise ValueError(f"objectif inconnu : {objectif}")
-    # ETUDE-V6 (Lot C) — 4 destinations ouvrent (ou non) un régime de stationnement réduit (L151-34/35).
-    # L'implantation reste collective (le lotissement = division, Lot D) ; seul le STATIONNEMENT dépend
-    # du type : le barème PLU GÉNÉRAL s'applique toujours ; un plafond national ne s'affiche que « sous
-    # condition d'éligibilité ». On n'écrit jamais « 1 place/logt » comme règle du PLU si elle ne l'est pas.
     type_projet = entree.get("type_projet") or "collectif"
-    if type_projet not in _TYPES_PROJET:
-        raise ValueError(f"type de projet inconnu : {type_projet}")
     stationnement = entree.get("stationnement") or "aerien"
     terrain_mode = entree.get("terrain") or "libere"
     # ETUDE-V6-7 (item 3) — le sous-sol est limité à UN SEUL niveau (on retire « 2 niveaux » : une 2ᵉ nappe
@@ -1280,6 +1276,14 @@ def etudier_payload(session, entree: dict) -> dict:
     programme = entree.get("programme")
     demande: dict[str, int] = {}
     repartition = None
+    maximum = None
+    if programme and programme.get("mode") == "maximum":
+        maximum = ProgrammeMaximum.lire(programme)
+        repartition = _entrelacer(maximum.parts)
+        objectif = "plus_logements"
+        _, _, surfaces = _programme_vers_demande(programme)
+        if surfaces:
+            conv = avec_surcharges(conv, surfaces=surfaces)
     if isinstance(programme, dict) and programme.get("mode") == "saisi":
         demande, repartition, surfaces = _programme_vers_demande(programme)
         if surfaces:                      # les surfaces saisies surchargent aussi les modules
@@ -1295,7 +1299,7 @@ def etudier_payload(session, entree: dict) -> dict:
             session=session, idus=idus, objectif=objectif, conv=conv,
             programme=demande or None, repartition=repartition, max_scenarios=3,
             stationnement_mode=stationnement, niveaux_sous_sol=niveaux_sous_sol,
-            type_projet=type_projet,   # DOCS-COHERENCE-1 (F6) — plafond L151-35/36 appliqué si + restrictif que le PLU
+            type_projet=type_projet, maximum=maximum,   # DOCS-COHERENCE-1 (F6) — plafond L151-35/36 appliqué si + restrictif que le PLU
         )
     except moteur_mod.EtudeHorsPerimetre as exc:
         return _payload_hors_perimetre(session, idus, entree, exc)
@@ -1364,11 +1368,12 @@ def etudier_payload(session, entree: dict) -> dict:
             "surface_stationnement_m2": cmax.surface_stationnement_m2,
             "stationnement_mode": cmax.stationnement_mode,
             # ETUDE-V6-3 (item 11) — libellé propre (l'écran préfixe « répartition … », pas de doublon).
-            "repartition": ("de votre demande" if demande else "équilibrée (proposée)"),
+            "repartition": (maximum.description() if maximum else "de votre demande" if demande else "équilibrée (proposée)"),
             # ETUDE-FIABLE-1 (LOT C1) — ce n'est PAS un maximum réglementaire : c'est la MEILLEURE
             # capacité que la recherche déterministe a TROUVÉE sous ces hypothèses (profondeur, étage,
             # stationnement, répartition). Deux demandes de même répartition donnent la même valeur.
-            "note": ("Meilleure capacité trouvée avec ces hypothèses sous cette répartition — indépendante "
+            "note": ("Meilleure implantation trouvée avec la composition choisie." if maximum else
+                     "Meilleure capacité trouvée avec ces hypothèses sous cette répartition — indépendante "
                      "du NOMBRE demandé (deux demandes de même répartition donnent la même valeur). "
                      "La demande y est ensuite confrontée."),
         }
@@ -1387,7 +1392,9 @@ def etudier_payload(session, entree: dict) -> dict:
     # avec ces hypothèses » (nombre de candidats examinés + contrainte dominante, lue dans la trace). Statut
     # « À compléter », jamais de capacité affichée. Le LOTISSEMENT, lui, peut légitimement dessiner un seul lot :
     # on l'exclut de cette règle.
-    aucune_implantation = False
+    aucune_implantation = bool(maximum and scn_max is None)
+    if aucune_implantation:
+        message = "Aucune implantation trouvée avec la composition et les hypothèses choisies."
     if (type_projet != "lotissement" and capacite_maximale is not None
             and (capacite_maximale.get("logements") or 0) <= 1):
         aucune_implantation = True
@@ -1585,7 +1592,8 @@ def etudier_payload(session, entree: dict) -> dict:
         "entrees": {
             "idus": idus, "commune": t.commune, "insee": t.insee, "zone": ref_scn.regles.zone,
             "type_projet": type_projet, "objectif": objectif,
-            "programme_mode": "saisi" if demande else "propose",
+            "programme_mode": "maximum" if maximum else "saisi" if demande else "propose",
+            "programme_maximum": maximum.description() if maximum else None,
             "stationnement": stationnement, "terrain": terrain_mode,
             # ETUDE-V6-5 — niveau(x) de sous-sol CHOISI (1 par défaut ; sans objet en aérien).
             "niveaux_sous_sol": (niveaux_sous_sol if stationnement == "sous_sol" else None),

@@ -1106,6 +1106,8 @@ def _p7_capacite(payload: dict, retenu: dict) -> str:
     prog_src = ("Programme saisi par le client (ses lignes T1–T4)." if payload["entrees"].get("programme_mode") == "saisi"
                 else "Répartition proposée par le moteur pour l'objectif choisi.")
     # ETUDE-V6-7 (suite) — si le plan dévie du prorata exact pour tenir dans les places du −1 : même phrase qu'à l'écran.
+    if payload["entrees"].get("programme_maximum"):
+        prog_src = payload["entrees"]["programme_maximum"]
     if sc.get("prorata_note"):
         prog_src += " " + str(sc["prorata_note"])
     # contrôles 4 états
@@ -1258,6 +1260,8 @@ def _p1_aucune(payload: dict, numero: str) -> str:
                          % (v, l) for v, l in tiles)
     _dem_line = ((f'<p class="note">Programme demandé : {esc(type_lbl)}'
                   + (f' — {esc(_dem_str)}' if _dem_str else '') + '.</p>') if demande else '')
+    if e.get("programme_maximum"):
+        _dem_line = f'<p class="note">{esc(e["programme_maximum"])}</p>'
     return (
         '<div class="cover">'
         f'<div class="kicker">LABUSE · Document n° '

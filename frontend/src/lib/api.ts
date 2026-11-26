@@ -2625,7 +2625,7 @@ export interface EtudePayload {
   moteur: { livrable: string; version_conventions: string; etiquette: string; crs_dessin: string; crs_carte: string }
   entrees: {
     idus: string[]; commune: string; insee: string; zone: string; type_projet: string
-    objectif: string; programme_mode: 'propose' | 'saisi'; stationnement: string; terrain: string
+    objectif: string; programme_mode: 'propose' | 'saisi' | 'maximum'; programme_maximum?: string | null; stationnement: string; terrain: string
   }
   regles: { zone: string; insee: string; commune?: string | null; millesime?: string | null; source_url?: string | null; lignes: EtudeRegle[] }
   terrain: {
@@ -2811,7 +2811,7 @@ export interface EtudeIn {
   idus: string[]; type_projet?: string; objectif?: string; stationnement?: string; terrain?: string
   // ETUDE-V6-5 — nombre de niveaux de sous-sol (1 par défaut, 2 au choix) ; sans objet en aérien.
   niveaux_sous_sol?: number
-  programme?: { mode: 'propose' | 'saisi'; lignes?: Array<{ type: string; nombre: number; surface_m2?: number }> } | null
+  programme?: { mode: 'propose' | 'saisi' | 'maximum'; parts?: Record<string, number>; fixes?: Record<string, number>; lignes?: Array<{ type: string; nombre: number; surface_m2?: number }> } | null
   hypotheses?: { profondeur_m?: number; coef_plancher_habitable?: number; surfaces?: Record<string, number>; varangues?: Record<string, number>; lot_cible_m2?: number; voirie_largeur_m?: number } | null
 }
 // ETUDE-V6-2 (Lot 3) — l'étude est bornée côté serveur ; le fetch front abandonne au-delà (aligné sur

@@ -19,7 +19,7 @@ from . import controles as ctrl_mod
 from . import regles as regles_mod
 from . import terrain as terrain_mod
 from .conventions import Conventions, charger as charger_conventions
-from .geometrie import (Frame, Scene, poser_barre, poser_espaces_libres,
+from .geometrie import (_entrelacer_counts, Frame, Scene, poser_barre, poser_espaces_libres,
                         poser_sous_sol, poser_stationnement, raccorder_acces_voie, scene_depuis)
 
 IDUS_ETANG_SALE = ["97404000AW0099", "97404000AW0451", "97404000AW0624", "97404000AW0625"]
@@ -102,7 +102,7 @@ def _construire(forme: str, scene: Scene, conv: Conventions, *, niveaux: int, fr
 
 
 def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition=None,
-             stationnement_mode="aerien", niveaux_sous_sol=1, type_projet="collectif"):
+             stationnement_mode="aerien", niveaux_sous_sol=1, type_projet="collectif", maximum=None):
     # hauteur : nb de niveaux borné par la hauteur réglementaire. FAISA-REGLES-1 (E-059) — on compare la
     # hauteur RÉELLE du projet (rez + étages, toiture comptée si la règle se mesure au faîtage), pas le seul
     # niveaux × étage.
@@ -121,6 +121,16 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     if n_mod <= 0:
         motif = "configuration sans bâtiment complet" if forme != "barre" else "aucun module implantable"
         return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, motif)
+    if maximum:
+        if maximum.fixes:
+            total = sum(o.kind == "module" for o in scene.objets)
+            scene = scene_depuis(terrain, frame)
+            n_mod = _construire(forme, scene, conv, niveaux=niveaux, fraction=fraction,
+                                repartition=_entrelacer_counts(maximum.cible(total)),
+                                distance_min_m=distance_min_m)
+        if not n_mod or not maximum.ajuster(scene):
+            return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
+                                  "composition demandée non implantée")
     objets_batiment = list(scene.objets)
     cap0 = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
     cible = cap0.places_imposees or 0
@@ -151,6 +161,9 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     _ECHEC_HORS_FAIS = {_HAIE_NOM, "Largeur de desserte"}
     sans_echec = not any(c.resultat == ctrl_mod.ECHOUE and c.nom not in _ECHEC_HORS_FAIS for c in controles)
     faisable = geo_ok and sans_echec
+    if maximum:
+        faisable = faisable and not any(c.resultat == ctrl_mod.ECHOUE for c in controles)
+        faisable = faisable and (cap.places_imposees is None or cap.places >= cap.places_imposees)
     # Mesurer séparément le même bâtiment sans parking. Une allée défectueuse ou
     # de la pleine terre consommée par les places ne décrit pas cette seconde scène.
     faisable_sans_stat = faisable
@@ -289,7 +302,7 @@ def _charger(session, idus, zone, conv, avec_pente):
 
 
 def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnement_mode="aerien",
-                niveaux_sous_sol=1, ordre="objectif", budget_override=None, type_projet="collectif"):
+                niveaux_sous_sol=1, ordre="objectif", budget_override=None, type_projet="collectif", maximum=None):
     """Parcourt la grille ORDONNÉE forme×niveaux×fraction et renvoie (ranked, candidats) :
     `ranked` = liste des candidats FAISABLES, triée par la clef d'objectif décroissante, chaque
     item = (clef, paquet, forme, niveaux, fraction). `candidats` = la trace complète.
@@ -373,7 +386,7 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
     for fraction, (forme, repere), niveaux in islice(chain(essais, affinements), prevu):
         paquet, cand = _evaluer(terrain, repere, conv, regles, forme, niveaux, fraction,
                                 repartition=repartition, stationnement_mode=stationnement_mode,
-                                niveaux_sous_sol=niveaux_sous_sol, type_projet=type_projet)
+                                niveaux_sous_sol=niveaux_sous_sol, type_projet=type_projet, maximum=maximum)
         candidats.append(cand)
         if paquet is not None:
             _scene, cap, _ctrl, _chk, _geo, statut = paquet
@@ -678,7 +691,7 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
                     avec_pente: bool = True, programme: Optional[dict[str, int]] = None,
                     repartition: Optional[list[str]] = None, max_scenarios: int = 3,
                     stationnement_ratio: Optional[float] = None, stationnement_mode: str = "aerien",
-                    niveaux_sous_sol: int = 1, type_projet: Optional[str] = None):
+                    niveaux_sous_sol: int = 1, type_projet: Optional[str] = None, maximum=None):
     """ETUDE-V6 (Lot B) — UN SEUL passage de recherche, deux vues :
     `scenarios` = sémantique historique (Pareto des candidats couvrant la demande ; [] si la demande
     ne tient pas), et `variantes` = les 3 rôles du mandat (best-effort si dépassement). Renvoie
@@ -736,12 +749,15 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
     faisables, candidats = _rechercher_avec_repli(terrain, regles, conv, objectif, repartition=repartition,
                                                   stationnement_mode=stationnement_mode,
                                                   niveaux_sous_sol=niveaux_sous_sol,
-                                                  type_projet=(type_projet or "collectif"))
+                                                  type_projet=(type_projet or "collectif"), maximum=maximum)
     if not faisables:
         return ([], [], None,
                 _message_impossible(terrain, regles, candidats, conv, stationnement_mode),
                 terrain, regles, conv, None)
 
+    if maximum:
+        best = _best_faisable(faisables)
+        faisables = [best, *(it for it in faisables if it is not best)]
     message, depassement = None, None
     couvrants = faisables
     if programme:
