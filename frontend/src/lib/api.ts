@@ -1150,6 +1150,7 @@ export interface OperationPromoteur {
   depot_jour_connu?: boolean   // OUTIL-PERMIS-FIX-16 (LOT 5) — false → dépôt connu à l'année seulement
 }
 export interface VeillePromoteurs {
+  n_depots_a_confirmer?: number
   n_total: number; n_servi: number; tronquee: boolean; plafond: number; n_logements_total: number
   categories: { cle: string; label: string }[]; millesime: string | null
   regle: { contiguite_m: number; periode_mois: number; phrase: string }
@@ -1278,6 +1279,7 @@ export interface AccueilChiffres {
   ventes_train: number | null; communes_calibrees: number | null
   golden_parcelles: number | null; golden_verifs: number | null
   defisc_actives: number | null; permis_caducs: number | null
+  permis_caducs_actuels?: number | null; permis_caducs_archives?: number | null
   ensembles_fonciers: number | null; bascules_tiers_hauts: number | null
   run_label: string
 }
@@ -1915,8 +1917,8 @@ export const modPermisEtats = (months = 240) =>
       // OUTIL-PERMIS-FIX-2 (G2) — fraîcheur de la couche de bâti (fonde « aucun bâtiment détecté »).
       bati_fraicheur?: { perimee: boolean | null; built_at: string | null; note?: string | null } }>(
     `/modules/permis?${cq()}&months=${months}&count_only=true&etats=true`)
-export const modPermisFiche = (permitId: string) =>
-  j<Record<string, unknown>>(`/modules/permis/${encodeURIComponent(permitId)}`)
+export const modPermisFiche = (permitId: string, nature?: string) =>
+  j<Record<string, unknown>>(`/modules/permis/${encodeURIComponent(permitId)}${nature ? `?nature=${encodeURIComponent(nature)}` : ''}`)
 export const modParcellePermis = (idu: string) =>
   j<Record<string, unknown>>(`/modules/parcelle-permis?idu=${encodeURIComponent(idu)}`)
 // 1re page légère (1000), le reste en « voir plus » ; le total (COUNT ~4 s) arrive en PARALLÈLE.

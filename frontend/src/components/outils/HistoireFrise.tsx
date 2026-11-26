@@ -116,7 +116,7 @@ function FaitDetail({ f, idu, onClose }: { f: HistoireFait; idu: string; onClose
       <div className="flex flex-wrap gap-2">
         {f.famille === 'permis' && f.permit_id && (
           <Bouton niveau="lien" data-histoire-pont-permis
-            onClick={() => { setPermitToOpen(f.permit_id!); setModule('permis'); pushOutilRetour(RETOUR) }}>Voir dans Permis →</Bouton>
+            onClick={() => { setPermitToOpen({ id: f.permit_id!, nature: f.type_permis }); setModule('permis'); pushOutilRetour(RETOUR) }}>Voir dans Permis →</Bouton>
         )}
         {f.famille === 'vente' && (
           /* pas de fil de retour ici : la fiche est un OVERLAY au-dessus de l'outil temps resté

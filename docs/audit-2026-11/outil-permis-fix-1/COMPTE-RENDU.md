@@ -1243,8 +1243,9 @@ mieux », prouvés par ce que l'utilisateur reçoit (route réelle sur `:7500`, 
   autorisations de types différents (9744121620163 = PC/BO0239 + DP/CO0082) → l'une écrasait l'autre. Clé
   d'unicité et d'upsert = (permit_id, type) ; accumulation+union des parcelles par (permit_id, type).
   Recompte indépendant fichiers officiels oct. 2026 : LOCAL 4440 / OFFICIEL 4418 → **23 seulement-officiel
-  = 23/23 collisions multi-type** (toutes récupérées) ; **45 seulement-local** = 36 fonds historique Région
-  ODS + 9 SDES (4 permis retirés du millésime dont 97441111A0463, 5 vintage). Jointures dérivées rendues
+  = 23/23 collisions multi-type** (toutes récupérées) ; **45 seulement-local** = 34 Région seule, 3 mixtes et 8 SDES seuls en classant tous les PC rattachés dans la sauvegarde du
+  26/11/2026. Quatre parcelles sont sorties après récupération d'un PC commencé ou achevé. Le recomptage
+  est reproductible avec `scripts/outil_permis_fix16/recompte_lot3_officiel.py /tmp --date 2026-11-26 --avant-fix16`. Jointures dérivées rendues
   type-aware (dvf_prix_neuf/defisc_fenetres/qv14, fiche permis déterministe) anti-fan-out.
 - **LOT 1 — historique de fiche** (`3dca5f746`). CAUSE de l'« erreur technique » (8/10 fiches, HTTP 200) :
   le cache `fiche_cache` figeait une **panne transitoire** de `_historique_site` (pc_caducs vide pendant

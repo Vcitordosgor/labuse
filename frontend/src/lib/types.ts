@@ -1115,3 +1115,8 @@ export interface Gestionnaires extends Indisponible {
   note: string | null
   disclaimer: string | null
 }
+
+export interface ReferencePermis {
+  id: string
+  nature?: string
+}

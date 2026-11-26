@@ -8,13 +8,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { modParcellePermis } from '../../lib/api'
+import type { ReferencePermis } from '../../lib/types'
 import { VIOLET } from '../outils/registry'
 import { PermitDrawer } from '../outils/ModulePanel'
 import { GroupLabel, FactNote } from './primitives'
 import { fmtDateNum } from '../../lib/format'
 
 export function PermitsProximityBlock({ idu }: { idu: string }) {
-  const [open, setOpen] = useState<string | null>(null)
+  const [open, setOpen] = useState<ReferencePermis | null>(null)
   // FICHE-FIX-5 (Lot I) — permis repliés après 5 (« + N »).
   const [tous, setTous] = useState(false)
   const q = useQuery({ queryKey: ['parcelle-permis', idu], queryFn: () => modParcellePermis(idu) })
@@ -34,8 +35,8 @@ export function PermitsProximityBlock({ idu }: { idu: string }) {
       }>Permis à proximité</GroupLabel>
       <FactNote>{d['note']} Cliquez pour la fiche.</FactNote>
       <div className="mt-2 flex flex-col gap-1">
-        {visibles.map((i, k) => (
-          <button key={k} onClick={() => setOpen(i['permit_id'] as string)}
+        {visibles.map((i) => (
+          <button key={`${i.nature}-${i.permit_id}`} onClick={() => setOpen({ id: i.permit_id, nature: i.nature })}
             className="flex items-center gap-2 px-0 py-1.5 text-left text-[11px] border-b border-line/60 last:border-0">
             <span className="font-mono text-txt">{i['nature'] as string}</span>
             <span className="text-txt-mut">{fmtDateNum(i['date'] as string)}</span>
@@ -52,7 +53,7 @@ export function PermitsProximityBlock({ idu }: { idu: string }) {
           </button>
         )}
       </div>
-      {open && <PermitDrawer permitId={open} onClose={() => setOpen(null)} />}
+      {open && <PermitDrawer permitId={open.id} nature={open.nature} onClose={() => setOpen(null)} />}
     </div>
   )
 }

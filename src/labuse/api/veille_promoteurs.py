@@ -181,6 +181,11 @@ def _operations(db: Session, groupes: list[int], commune: str | None, depuis: st
                 # OUTIL-PERMIS-FIX-16 (LOT 5) — le JOUR de dépôt est-il connu pour TOUS les permis de
                 # l'opération ? Sinon l'écran dit « jour de dépôt inconnu » (dates à l'année seulement).
                 "depot_jour_connu": all(bool(m.get("depot_jour_connu")) for m in membres),
+                # Le 1er janvier est ici la borne basse de l'année de dépôt.
+                "depot_a_confirmer": bool(depuis) and any(
+                    not m["depot_jour_connu"] and m["date_evt"] and m["date_evt"].isoformat() < depuis
+                    for m in membres
+                ),
                 "annee": annee, "etat": recent["etat"],
                 "annule": str(recent.get("etat") or "") == "4",   # KELFONCIER-FIX-1 (Lot C)
                 "etat_libelle": _etat_op,
@@ -239,6 +244,7 @@ def veille_promoteurs(commune: str | None = Query(None), categorie: str | None =
     return {
         "n_total": n_total, "n_servi": min(n_total, lim), "tronquee": tronquee, "plafond": PLAFOND,
         "n_logements_total": sum(o["nb_logements"] for o in ops),
+        "n_depots_a_confirmer": sum(o.get("depot_a_confirmer", False) for o in ops),
         "categories": [{"cle": k, "label": v["label"]} for k, v in CATEGORIES.items()],
         "millesime": millesime.isoformat() if millesime else None,
         "regle": {"contiguite_m": OP_CONTIG_M, "periode_mois": OP_PERIODE_MOIS,

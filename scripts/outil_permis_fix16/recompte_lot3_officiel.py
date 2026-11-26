@@ -11,10 +11,11 @@ Lecture seule. Usage : PYTHONPATH=src LABUSE_DATABASE_URL=… python …/recompt
 """
 from __future__ import annotations
 
+import argparse
 import csv
+from collections import Counter
 import datetime as dt
 import re
-import sys
 
 from sqlalchemy import text
 
@@ -22,7 +23,6 @@ from labuse.db import session_scope
 from labuse.ingestion.permits import _idu
 from labuse.ingestion.pc_caducs import _echeance
 
-CSV_DIR = sys.argv[1] if len(sys.argv) > 1 else "/tmp"
 FILES = {"logements": ("NUM_DAU", "TYPE_DAU", "ETAT_DAU"),
          "locaux": ("NUM_DAU", "TYPE_DAU", "ETAT_DAU"),
          "pa": ("NUM_PA", None, "ETAT_PA"), "pd": ("NUM_PD", None, "ETAT_PD")}
@@ -41,13 +41,18 @@ def _parse_date(v):
 
 
 def main() -> None:
-    ref = dt.date.today()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dir_csv", nargs="?", default="/tmp")
+    parser.add_argument("--date", type=dt.date.fromisoformat, default=dt.date.today())
+    parser.add_argument("--avant-fix16", action="store_true", help="Comparer les 45 anciens écarts à la sauvegarde du 26/11/2026.")
+    args = parser.parse_args()
+    ref = args.date
     # agrégat par parcelle à partir des lignes PC officielles
     d_octroye: dict[str, dt.date] = {}
     realized: dict[str, bool] = {}
     granted: dict[str, bool] = {}
     for fam, (numcol, typecol, etatcol) in FILES.items():
-        with open(f"{CSV_DIR}/sdes_{fam}.csv", newline="") as f:
+        with open(f"{args.dir_csv}/sdes_{fam}.csv", newline="") as f:
             r = csv.DictReader(f, delimiter=";")
             flds = r.fieldnames or []
             pairs = [(c, f"NUM_CADASTRE{RX.match(c).group(1)}") for c in flds
@@ -93,19 +98,22 @@ def main() -> None:
     print(f"OFFICIEL (recompte fichiers oct.)  : {len(officiel)}")
     print(f"seulement OFFICIEL (perdus à l'import) : {len(only_off)}")
     print(f"seulement LOCAL  (fonds historique régional / autre) : {len(only_loc)}")
-    print("\n--- 23 attendus : seulement OFFICIEL (idu — commune) ---")
-    with session_scope() as db:
-        for idu in only_off:
-            c = db.execute(text("SELECT commune FROM parcels WHERE idu=:i"), {"i": idu}).scalar()
-            print(f"  {idu}  {c}")
-    print("\n--- 45 attendus : seulement LOCAL (idu — commune — source permis en base) ---")
-    with session_scope() as db:
-        for idu in only_loc:
-            c = db.execute(text("SELECT commune FROM parcels WHERE idu=:i"), {"i": idu}).scalar()
-            src = db.execute(text(
-                "SELECT string_agg(DISTINCT coalesce(raw->>'src','?'),'|') FROM sitadel_permits "
-                "WHERE idu_codes ? :i AND type='PC'"), {"i": idu}).scalar()
-            print(f"  {idu}  {c}  [{src}]")
+    if args.avant_fix16:
+        with session_scope() as db:
+            avant = set(db.scalars(text("SELECT idu FROM pc_caducs_bak_fix16__20261126_085912")))
+            anciens_ecarts = sorted(avant - officiel)
+            origines = db.execute(text("""
+                SELECT i.idu, array_agg(DISTINCT s.raw->>'src' ORDER BY s.raw->>'src')
+                FROM unnest(CAST(:idus AS text[])) i(idu)
+                JOIN sitadel_permits_bak_fix16__20261126_085912 s ON s.idu_codes ? i.idu AND s.type='PC'
+                GROUP BY i.idu
+            """), {"idus": anciens_ecarts}).all()
+        categories = Counter(tuple(sources) for _, sources in origines)
+        print(f"Avant correction : {len(anciens_ecarts)} seulement locaux")
+        for sources, n in sorted(categories.items()):
+            print(f"  {n} — {' + '.join(sources)}")
+        print(f"Officiels récupérés : {len((officiel - avant) & local)}")
+        print(f"Sortis après réimport : {', '.join(sorted(avant - local))}")
 
 
 if __name__ == "__main__":

@@ -81,6 +81,8 @@ def test_caducite_sert_la_preuve_au_meme_endroit(db_session):
     _seed_parcelle(s, idu, "Saint-Paul")
     _seed_permis(s, "97441520A0030", "PC", [idu], date_aut="2020-02-26", an_depot="2020")
     build_pc_caducs(s, ref_date=dt.date(2026, 11, 25), commit=False)
+    _seed_permis(s, "97441526A0011", "PC", [idu], date_aut="2026-05-22", an_depot="2026")
+    _seed_permis(s, "97441518A0022", "PC", [idu], date_aut="2018-02-02", etat="4", an_depot="2018")
     h = historique_permis(s, idu)
     assert h is not None and h["caducite"] is not None
     cad = h["caducite"]
@@ -160,4 +162,27 @@ def test_depot_annee_seule_pas_de_falaise(db_session):
                    "VALUES (:i, 0, 'PROMO Z', '900000001')"), {"i": idu})
     n1 = len(vp._operations(s, [0], "Saint-Pierre", "2026-01-01"))
     n2 = len(vp._operations(s, [0], "Saint-Pierre", "2026-01-02"))
+    assert vp._operations(s, [0], "Saint-Pierre", "2026-10-01") == []
+    assert vp._operations(s, [0], "Saint-Pierre", "2026-01-02")[0]["depot_a_confirmer"]
     assert n1 == n2 == 1, f"falaise : {n1} au 01/01 vs {n2} au 02/01"
+
+
+@pytest.mark.db
+def test_actes_de_meme_numero_fiche_et_voisinage(db_session):
+    from labuse.api.modules import parcelle_permis, permis_fiche
+    from labuse.ingestion.permits_sdes import ensure_indexes
+    s = db_session
+    ensure_indexes(s)
+    num = "9744121620163"
+    dp, pc = "97412000CO0082", "97412000BO0239"
+    for idu, typ, lon in [(dp, "DP", 55.60), (pc, "PC", 55.67)]:
+        _seed_parcelle(s, idu, "Saint-Joseph", lon=lon)
+        _seed_permis(s, num, typ, [idu], date_aut="2016-11-16", an_depot="2016")
+        s.execute(text("UPDATE sitadel_permits SET geom=(SELECT centroid FROM parcels WHERE idu=:idu) "
+                       "WHERE permit_id=:n AND type=:t"), {"idu": idu, "n": num, "t": typ})
+    assert {r["nature"] for r in permis_fiche(num, s)["choix"]} == {"PC", "DP"}
+    for idu, typ in [(dp, "DP"), (pc, "PC")]:
+        assert permis_fiche(num, s, typ)["parcelles"] == [idu]
+        near = parcelle_permis(idu, s)
+        assert [(r["nature"], r["distance_m"]) for r in near["items"] if r["permit_id"] == num] == [(typ, 0)]
+        assert near["c200"] == len(near["items"])

@@ -141,7 +141,8 @@ def depot_depuis_cond_sql(a: str = "s.", param: str = ":depuis") -> str:
     seuil = f"CAST({param} AS date)"
     return (f"((({aff}) IS NOT NULL AND ({aff}) >= {seuil}) "
             f"OR (({aff}) IS NULL AND {a}raw->>'an_depot' ~ '^[0-9]{{4}}$' "
-            f"AND ({a}raw->>'an_depot')::int >= EXTRACT(YEAR FROM {seuil})::int))")
+            f"AND ({a}raw->>'an_depot')::int >= EXTRACT(YEAR FROM {seuil})::int "
+            f"AND ({a}date IS NULL OR {a}date::date >= {seuil})))")
 
 
 def depot_jour_connu_sql(a: str = "s.") -> str:

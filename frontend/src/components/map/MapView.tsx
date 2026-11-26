@@ -67,7 +67,7 @@ function _ancrePermis(m: maplibregl.Map, lngLat: maplibregl.LngLatLike, centre: 
 
 let _permisPopup: maplibregl.Popup | null = null
 export function fermerBullePermis() { try { _permisPopup?.remove() } catch { /* noop */ } _permisPopup = null }
-export function ouvrirBullePermis(m: maplibregl.Map, pid: string, lngLat: maplibregl.LngLatLike, centre = false) {
+export function ouvrirBullePermis(m: maplibregl.Map, pid: string, lngLat: maplibregl.LngLatLike, centre = false, nature?: string) {
   fermerBullePermis()   // une seule bulle permis à la fois
   const select = useApp.getState().select
   const box = document.createElement('div'); box.style.cssText = POPUP_BOX_CSS
@@ -93,6 +93,7 @@ export function ouvrirBullePermis(m: maplibregl.Map, pid: string, lngLat: maplib
   const popup = new maplibregl.Popup({ offset: 12, anchor: _ancrePermis(m, lngLat, centre), className: 'labuse-popup', maxWidth: '320px', closeButton: true, closeOnClick: true })
     .setLngLat(lngLat).setDOMContent(box).addTo(m)
   _permisPopup = popup
+  useApp.getState().setPermisOuvert({ id: pid, nature })
   popup.on('close', () => { if (_permisPopup === popup) _permisPopup = null; try { useApp.getState().setPermisOuvert(null) } catch { /* noop */ } })
   const ligne = (lab: string, val: string) => {
     if (!val) return
@@ -101,8 +102,28 @@ export function ouvrirBullePermis(m: maplibregl.Map, pid: string, lngLat: maplib
     const v = document.createElement('span'); v.textContent = val; v.style.cssText = 'text-align:right;color:#e9edeb'
     d.appendChild(c); d.appendChild(v); corps.appendChild(d)
   }
-  modPermisFiche(pid).then((f: Record<string, any>) => {
+  modPermisFiche(pid, nature).then((f: Record<string, any>) => {
+    if (_permisPopup !== popup) return
     load.remove()
+    if (f.choix) {
+      titre.textContent = 'Choisir une autorisation'
+      sub.textContent = pid
+      for (const acte of f.choix) {
+        const bouton = document.createElement('button')
+        bouton.type = 'button'
+        bouton.className = 'block w-full border-b border-line py-2 text-left text-mint'
+        bouton.textContent = [acte.nature, fmtDateNum(acte.date), ...acte.parcelles].join(' · ')
+        bouton.onclick = () => ouvrirBullePermis(m, pid, lngLat, true, acte.nature)
+        corps.appendChild(bouton)
+      }
+      return
+    }
+    if (centre && f.geom?.coordinates) {
+      popup.setLngLat(f.geom.coordinates)
+      m.easeTo({ center: f.geom.coordinates, zoom: Math.max(m.getZoom(), 17), duration: 600 })
+    }
+    useApp.getState().setPermisOuvert({ id: pid, nature: f.nature })
+
     const fmtD = (s: unknown) => { const r = fmtDateNum(s == null ? null : String(s)); return r === '—' ? '' : r }
     titre.textContent = String(f.nature_libelle ?? f.nature ?? 'Permis')
     sub.textContent = [f.permit_id ? String(f.permit_id) : pid, f.commune ? String(f.commune) : ''].filter(Boolean).join(' · ')
@@ -1145,8 +1166,7 @@ export function MapView() {
         } else if (pid) {
           // RETOURS-23 (suite, pt 1) — clic sur un point permis → bulle sur la carte (ancre auto, jamais
           // coupée) AU POINT CLIQUÉ (`centre=false`). La ligne correspondante de la liste est surlignée.
-          useApp.getState().setPermisOuvert?.(String(pid))
-          ouvrirBullePermis(m, String(pid), (e as maplibregl.MapLayerMouseEvent).lngLat)
+          ouvrirBullePermis(m, String(pid), (e as maplibregl.MapLayerMouseEvent).lngLat, false, props?.nature)
           ;(e as maplibregl.MapLayerMouseEvent).preventDefault()
         }
         else if (props?.idu) { select(String(props.idu)); (e as maplibregl.MapLayerMouseEvent).preventDefault() }  // LOT8b : clic piscine → fiche parcelle

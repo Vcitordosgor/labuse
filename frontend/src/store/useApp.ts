@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { FicheLine } from '../lib/types'
+import type { FicheLine, ReferencePermis } from '../lib/types'
 import type { FilterTier } from '../lib/status'
 
 // M26-B : 'copilote' = l'écran Copilote (instruction de dossier, event log SSE) — vue de
@@ -239,7 +239,7 @@ export type OutilRetour = {
   restore?: {
     densifierTableOpen?: boolean
     m02Prefill?: string | null
-    permitToOpen?: string | null
+    permitToOpen?: string | ReferencePermis | null
     calcPrefill?: string | null
     solairePrefill?: string | null
     parcelPrefill?: string | null
@@ -573,8 +573,8 @@ interface AppState {
   refitCommune: () => void
   // radar-permis — clic sur un POINT permis de la carte → ouvre la fiche permis (drawer M03).
   // Consommé-puis-reset par M03 (même idiome que parcelPrefill) : MapView écrit, M03 lit et remet à null.
-  permitToOpen: string | null
-  setPermitToOpen: (id: string | null) => void
+  permitToOpen: string | ReferencePermis | null
+  setPermitToOpen: (id: string | ReferencePermis | null) => void
   // RADAR P3 — clic sur un PIN Radar (bien rattaché) de la carte → ouvre la fiche du bien dans l'outil
   // Radar. Même idiome consommé-puis-reset : MapView écrit le bien_id, RadarClient lit et remet à null.
   radarToOpen: number | null
@@ -651,8 +651,8 @@ interface AppState {
   setCarteOutilIdu: (s: string | null) => void
   // RECETTE-OUTILS-1 (points 6 & 7) — permis actuellement ouvert en bulle sur la carte (pour surligner
   // la ligne correspondante dans la liste Permis ; la bulle elle-même vit dans MapView/maplibre).
-  permisOuvert: string | null
-  setPermisOuvert: (s: string | null) => void
+  permisOuvert: ReferencePermis | null
+  setPermisOuvert: (s: ReferencePermis | null) => void
   // DESTINATIONS-1 (X4.4) — Copilote (outil destination_zone) → Étude de zone préremplie (parcelle +
   // sous-destination R151-28). Même idiome consommé-puis-reset : EtudeZone lit AU MONTAGE, remet à null.
   etudeZonePrefill: { idu?: string | null; commune?: string | null; zone?: string | null; sous_destination: string } | null

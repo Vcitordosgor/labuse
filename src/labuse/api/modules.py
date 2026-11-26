@@ -663,7 +663,7 @@ def permis(commune: str | None = None, months: int = 24, nature: str | None = No
         WHERE (CAST(:c AS text) IS NULL OR s.commune = :c)
           AND (CAST(:nat AS text) IS NULL OR s.type = :nat)
           AND s.date >= :dmax - (:m || ' months')::interval{eps}
-        ORDER BY s.date DESC, s.permit_id ASC LIMIT :lim OFFSET :off"""),
+        ORDER BY s.date DESC, s.permit_id ASC, s.type ASC LIMIT :lim OFFSET :off"""),
         {"c": commune, "m": months, "nat": nature, "dmax": dmax, "run": prun, "lim": limit, "off": offset}).mappings().all()
     # MERGE RETOURS×CIRCUIT-2 — les deux apports cohabitent :
     #  · CIRCUIT-2 lot 1.6 : le count « nu » (sans filtre d'état) passe par le moteur nommé
@@ -698,7 +698,7 @@ def permis(commune: str | None = None, months: int = 24, nature: str | None = No
             WHERE (CAST(:c AS text) IS NULL OR commune = :c)
               AND (CAST(:nat AS text) IS NULL OR type = :nat)
               AND date >= :dmax - (:m || ' months')::interval AND geom IS NOT NULL{ep}
-            ORDER BY date DESC, permit_id ASC LIMIT 60000"""),
+            ORDER BY date DESC, permit_id ASC, type ASC LIMIT 60000"""),
             {"c": commune, "m": months, "nat": nature, "dmax": dmax, "run": prun}).mappings().all()
         carte = [{"permit_id": r["permit_id"], "type": r["type"], "date": r["date"],
                   "etat_cycle": r["etat_cycle"], "geom": json.loads(r["g"])} for r in crows]
@@ -738,7 +738,7 @@ _NATURE_LABELS = {"PC": "Permis de construire", "DP": "Déclaration préalable",
 
 
 @router.get("/permis/{permit_id}")
-def permis_fiche(permit_id: str, db: Session = Depends(get_db)) -> dict:
+def permis_fiche(permit_id: str, db: Session = Depends(get_db), nature: str | None = None) -> dict:
     """Fiche permis cliquable (M10 lot 1.1) : référence, porteur (si PM), nature, lots,
     surfaces, dates clés (dépôt / autorisation / achèvement), statut.
 
@@ -746,7 +746,7 @@ def permis_fiche(permit_id: str, db: Session = Depends(get_db)) -> dict:
     `permis_classe.depot_affichable_sql` (année de la date = AN_DEPOT), la MÊME que l'historique, la
     liste et le Dossier. LOT 2 : AUCUNE durée d'instruction (plus de calcul dépôt→autorisation, même
     ici) ; les deux dates restent servies quand elles sont valides, sans rien calculer entre elles."""
-    r = db.execute(text(f"""
+    actes = db.execute(text(f"""
         SELECT s.permit_id, s.type, s.commune, s.date::date::text AS date_autorisation,
                s.raw->>'etat' AS etat, s.raw->>'nb_lgt' AS nb_lgt, s.raw->>'surf_hab' AS surf_hab,
                s.raw->>'daact' AS daact, s.raw->>'destination' AS destination,
@@ -756,13 +756,16 @@ def permis_fiche(permit_id: str, db: Session = Depends(get_db)) -> dict:
                ({permis_classe.depot_affichable_sql("s.")})::text AS date_depot,
                CASE WHEN s.geom IS NOT NULL THEN ST_AsGeoJSON(s.geom) END AS g
         FROM sitadel_permits s
-        -- OUTIL-PERMIS-FIX-16 (LOT 3) — un numéro peut porter deux types (PC + DP) depuis la clé
-        -- (permit_id, type) : choix DÉTERMINISTE (géolocalisé d'abord, puis le plus récent).
-        WHERE s.permit_id = :pid
-        ORDER BY (s.geom IS NOT NULL) DESC, s.date DESC NULLS LAST, s.id DESC
-        LIMIT 1"""), {"pid": permit_id}).mappings().first()
-    if not r:
+        WHERE s.permit_id = :pid AND (CAST(:nature AS text) IS NULL OR s.type = :nature)
+        ORDER BY s.type, s.id"""), {"pid": permit_id, "nature": nature}).mappings().all()
+    if not actes:
         raise HTTPException(404, "Permis introuvable")
+    if len(actes) > 1:
+        return {"permit_id": permit_id, "choix": [
+            {"nature": a["type"], "date": a["date_autorisation"], "parcelles": a["idu_codes"] or [],
+             "geom": json.loads(a["g"]) if a["g"] else None} for a in actes
+        ]}
+    r = actes[0]
     return {
         "permit_id": r["permit_id"], "commune": r["commune"],
         "nature": r["type"], "nature_libelle": _NATURE_LABELS.get(r["type"], r["type"]),
@@ -823,8 +826,8 @@ def parcelle_permis(idu: str, db: Session = Depends(get_db)) -> dict:
                -- compte sans support visible). Même colonne `geom` que /permis (carte).
                CASE WHEN s.geom IS NOT NULL THEN ST_AsGeoJSON(s.geom) END AS g
         FROM p JOIN via_permits_geo w ON ST_DWithin(p.g, w.g, 200)
-               JOIN sitadel_permits s ON s.permit_id = w.permit_id
-        ORDER BY dist_m ASC, w.permit_id ASC LIMIT 500"""),
+               JOIN sitadel_permits s ON s.id = w.acte_id
+        ORDER BY dist_m ASC, w.permit_id ASC, s.type ASC LIMIT 500"""),
         {"idu": idu, "dmax": dmax}).mappings().all()
     # OUT-PERMIS-009 — les COMPTES c100/c200 sont des COUNT EXACTS (jamais le len() d'une liste
     # plafonnée) : une parcelle dense à 185 permis réels doit compter 185, pas 100. La liste peut

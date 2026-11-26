@@ -83,7 +83,12 @@ def historique_permis(db: Session, idu: str) -> dict | None:
             "date_autorisation": _iso(caduc.get("date_autorisation")), "echeance": _iso(caduc.get("echeance")),
         }
         # numéro(s) du/des PC de la parcelle (affichés avec la caducité, pas à chercher ailleurs).
-        caducite["pc_numeros"] = [p["permit_id"] for p in permis if (p.get("type") == "PC")]
+        caducite["pc_numeros"] = list(db.scalars(text("""
+            SELECT permit_id FROM sitadel_permits
+            WHERE idu_codes ? :idu AND type = 'PC' AND raw->>'etat' = '2'
+              AND date::date = :autorisation
+            ORDER BY permit_id
+        """), {"idu": idu, "autorisation": caduc.get("date_autorisation")}))
         caducite["reserve"] = "sur les seules données Sitadel"
     return {
         "titre": "Sur cette parcelle",
