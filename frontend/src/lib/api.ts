@@ -55,7 +55,13 @@ export class ApiError extends Error {
   }
 }
 
+export function messageChargement(erreur: unknown, defaut: string): string {
+  return erreur instanceof ApiError && erreur.status === 503 && erreur.detail ? erreur.detail : defaut
+}
+
 export const is429 = (e: unknown): boolean => e instanceof ApiError && e.status === 429
+
+export { j as lireJson }
 
 async function j<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init)
@@ -441,11 +447,16 @@ export interface ContexteCommune {
       vacance_mediane_pct: number; source: string } | null
   }
   plu_statut: {
-    statut: string; libelle: string | null; procedure?: string | null; date_reglement: string | null
+    // OUTIL-COMMUNES-FIX-14 LOT 4 — `indisponible` : le bloc Urbanisme en panne se signale indisponible
+    // (comme les autres blocs) ; `statut` est alors null (plus de « document local » en badge vert menteur).
+    indisponible?: boolean
+    // OUTIL-COMMUNES-FIX-14 LOT 5/6 — mêmes faits que la fiche parcelle / le vérificateur (source unique) :
+    sursis_autorise?: SursisAutorise | null; debat_recherche_le?: string | null
+    statut: string | null; libelle: string | null; procedure?: string | null; date_reglement: string | null
     etat_au?: string | null   // FIX-4 LOT 2 — « état au … » : date de la pièce la plus récente
     etat_label?: string | null   // FIX-12 LOT 4 — « Dernière pièce connue » / « Dernier acte connu de la révision générale »
     // FIX-7 LOT 2 — objet de la dernière pièce (révision générale / modif / allégée) + date de notre vérif
-    piece_objet?: string | null; date_constat?: string | null
+    stade_texte?: string | null; piece_objet?: string | null; date_constat?: string | null
     confiance?: string | null; recherche_verbatim: boolean; source: string | null
     // FIX-6 LOT 4 — citation affichée (collectivité + date) + lien, sans la note interne du registre
     source_citation?: string | null; source_url?: string | null
@@ -830,12 +841,18 @@ export const etudeZoneEntreprises = (body: EtudeZoneInput) =>
 
 // M41 (Phase 2.6) — outil « Vérif procédure » : un IDU → procédure PLU en cours OUI/NON + conséquences.
 // L'outil LIT le radar (point de calcul unique), il ne calcule rien. L'absence est datée elle aussi.
+export interface SursisAutorise { date: string; date_fr?: string | null; article?: string | null; base_legale?: string | null; source_url?: string | null }
 export interface VerifProcedure {
   idu: string; commune: string; insee: string; tier_servi: string | null; consulte_le: string
   procedure_en_cours: boolean | null; message?: string
-  type?: string; stade?: string; date_acte?: string; source?: string; source_url?: string | null
+  // OUTIL-COMMUNES-FIX-14 LOT 6 — `source_citation` : citation propre affichée au client (organisme ·
+  // objet · date · réf), jamais le `source` BRUT du registre (note de tour interne, admin seulement).
+  type?: string; stade?: string; date_acte?: string; source?: string; source_citation?: string | null; source_url?: string | null
   date_constat?: string; confiance?: string; synthese?: string
-  consequences?: { sursis: { texte: string; base_legale: string } | null; veille_au: string | null; debat_padd_tenu?: string | null }
+  consequences?: { sursis: { texte: string; base_legale: string } | null; veille_au: string | null;
+    debat_padd_tenu?: string | null
+    // OUTIL-COMMUNES-FIX-14 LOT 5/6 — autorisation de surseoir (conseil) + recherche infructueuse datée.
+    sursis_autorise?: SursisAutorise | null; debat_recherche_le?: string | null }
 }
 export const verifProcedure = (idu: string) => j<VerifProcedure>(`/modules/verif-procedure/${idu}`)
 
@@ -1132,8 +1149,14 @@ export interface OperationPromoteur {
   annee: number | null; etat: string | null; etat_libelle: string | null; lon: number | null; lat: number | null
   idus: string[]; libelle: string; radar_bien_id: number | null; radar_cite: boolean
   programme?: ProgrammeLie | null
+  // OUTIL-PERMIS-FIX-16 (LOT 4) — pétitionnaire Sitadel (demandeur) ≠ propriétaire cadastral.
+  petitionnaire_nom?: string | null; petitionnaire_siren?: string | null
+  petitionnaires?: { nom: string; siren: string | null }[]
+  proprietaire_cadastral_nom?: string | null; proprietaire_cadastral_siren?: string | null
+  depot_jour_connu?: boolean   // OUTIL-PERMIS-FIX-16 (LOT 5) — false → dépôt connu à l'année seulement
 }
 export interface VeillePromoteurs {
+  n_depots_a_confirmer?: number
   n_total: number; n_servi: number; tronquee: boolean; plafond: number; n_logements_total: number
   categories: { cle: string; label: string }[]; millesime: string | null
   regle: { contiguite_m: number; periode_mois: number; phrase: string }
@@ -1262,6 +1285,7 @@ export interface AccueilChiffres {
   ventes_train: number | null; communes_calibrees: number | null
   golden_parcelles: number | null; golden_verifs: number | null
   defisc_actives: number | null; permis_caducs: number | null
+  permis_caducs_actuels?: number | null; permis_caducs_archives?: number | null
   ensembles_fonciers: number | null; bascules_tiers_hauts: number | null
   run_label: string
 }
@@ -1886,8 +1910,9 @@ export const modPatrimoineCsvUrl = (siren: string) => `/modules/patrimoine?siren
 const cq = () => (commune() ? `commune=${encodeURIComponent(commune()!)}` : '')
 // RETOURS-17 W2 — `etat` (recent|acheve|autre) affine la fenêtre par ÉTAT DE CYCLE ; le dormant garde
 // son endpoint /promesses (jointure parcelle+run). Sans `etat`, comportement d'avant (fenêtre `months`).
-export const modPermis = (months: number, nature?: string | null, limit = 300, offset = 0, etat?: string | null) =>
-  j<Record<string, unknown>>(`/modules/permis?${cq()}&months=${months}${nature ? `&nature=${nature}` : ''}${etat ? `&etat=${etat}` : ''}&limit=${limit}&offset=${offset}`)
+export const modPermisCommunes = () => j<string[]>('/modules/permis-communes')
+export const modPermis = (months: number, nature?: string | null, limit = 300, offset = 0, etat?: string | null, geo = 'tous') =>
+  j<Record<string, unknown>>(`/modules/permis?${cq()}&months=${months}${nature ? `&nature=${nature}` : ''}${etat ? `&etat=${etat}` : ''}&geo=${geo}&limit=${limit}&offset=${offset}`)
 // RETOURS-16 V4 — compteur seul (ni lignes ni carte) : le chip « Tous » dit le total EN BASE.
 export const modPermisCount = (months: number, etat?: string | null) =>
   j<{ total: number; geocodes?: number; donnees_jusqu_au?: string }>(`/modules/permis?${cq()}&months=${months}${etat ? `&etat=${etat}` : ''}&count_only=true`)
@@ -1899,15 +1924,15 @@ export const modPermisEtats = (months = 240) =>
       // OUTIL-PERMIS-FIX-2 (G2) — fraîcheur de la couche de bâti (fonde « aucun bâtiment détecté »).
       bati_fraicheur?: { perimee: boolean | null; built_at: string | null; note?: string | null } }>(
     `/modules/permis?${cq()}&months=${months}&count_only=true&etats=true`)
-export const modPermisFiche = (permitId: string) =>
-  j<Record<string, unknown>>(`/modules/permis/${encodeURIComponent(permitId)}`)
+export const modPermisFiche = (permitId: string, nature?: string) =>
+  j<Record<string, unknown>>(`/modules/permis/${encodeURIComponent(permitId)}${nature ? `?nature=${encodeURIComponent(nature)}` : ''}`)
 export const modParcellePermis = (idu: string) =>
-  j<Record<string, unknown>>(`/modules/parcelle-permis?idu=${encodeURIComponent(idu)}`)
+  j<Record<string, unknown>>(`/modules/parcelle-permis?idu=${encodeURIComponent(idu)}&complet=true`)
 // 1re page légère (1000), le reste en « voir plus » ; le total (COUNT ~4 s) arrive en PARALLÈLE.
-export const modPromesses = (months: number, limit = 1000, offset = 0) =>
-  j<Record<string, unknown>>(`/modules/promesses?${cq()}&months=${months}&limit=${limit}&offset=${offset}`)
-export const modPromessesCount = (months: number) =>
-  j<{ total: number }>(`/modules/promesses?${cq()}&months=${months}&count_only=true`)
+export const modPromesses = (months: number, limit = 1000, offset = 0, geo = 'tous') =>
+  j<Record<string, unknown>>(`/modules/promesses?${cq()}&months=${months}&geo=${geo}&limit=${limit}&offset=${offset}`)
+export const modPromessesCount = (months: number, geo = 'tous') =>
+  j<{ total: number; sources?: { libelle: string; nombre: number }[] }>(`/modules/promesses?${cq()}&months=${months}&geo=${geo}&count_only=true`)
 // OUTIL-PERMIS-FIX-5 (Point 2) — `modVelocite` (GET /modules/velocite) SUPPRIMÉ : plus aucun écran
 // n'appelle le délai d'instruction (jamais mesuré, non montré). L'endpoint back reste dormant.
 // M137-Z — Rareté (horizon ZAN + stock foncier par commune), pour la fiche commune de l'outil Communes.

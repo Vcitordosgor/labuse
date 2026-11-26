@@ -1,10 +1,11 @@
+import { actesParParcelle, adressePermis, agePermis, surfacesPermis } from '../../lib/permisAffichage'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Siren } from '../shared/Siren'   // RETOURS-12 T2 — SIREN cliquable Pappers
 import { useEffect, useRef, useState } from 'react'
 import { usePiegeFocus } from '../../lib/usePiegeFocus'
 import {
   courrierPdf, getCommunes, getCourrierStatut, getFiche, modBailleur,
-  modDueDiligence, modFantome, modParcellePermis, modPatrimoine, modPermis, modPermisEtats,
+  modDueDiligence, modFantome, modParcellePermis, modPatrimoine, modPermis, modPermisCommunes, modPermisEtats,
   modPermisFiche, modPromesses, modPromessesCount, postCourrierDemande, postCourrierAdressage,
   postCourrierComposer,
 } from '../../lib/api'
@@ -422,25 +423,20 @@ const NATURES = [['PC', 'PC'], ['DP', 'DP'], ['PA', 'PA'], ['PD', 'PD'], ['', 'T
 // CONTENU de la fiche permis — PARTAGÉ entre la modale (bloc « permis à proximité » de la fiche
 // parcelle) et le PANNEAU DE DROITE (outil Permis, RETOURS-23 pt 7). Ne porte QUE le contenu ; chaque
 // hôte fournit sa coque (modale centrée OU panneau latéral) et son `onClose`.
-function PermitFicheCorps({ permitId, onClose }: { permitId: string; onClose: () => void }) {
-  const q = useQuery({ queryKey: ['permis-fiche', permitId], queryFn: () => modPermisFiche(permitId) })
+function PermitFicheCorps({ permitId, nature, onClose }: { permitId: string; nature?: string; onClose: () => void }) {
+  const [choix, setChoix] = useState<string>()
+  const typeActe = nature ?? choix
+  const q = useQuery({ queryKey: ['permis-fiche', permitId, typeActe], queryFn: () => modPermisFiche(permitId, typeActe) })
   const d = q.data as Record<string, any> | undefined
   const select = useApp((s) => s.select)      // « Voir la parcelle » ouvre la fiche parcelle
-  const setFlyTo = useApp((s) => s.setFlyTo)
   // OUTILS-FIX-2 A4 — pont Permis → Scan patrimoine (SIREN du porteur → m02Prefill, consommé par ScanPatrimoine).
   const setModule = useApp((s) => s.setModule)
   const setM02Prefill = useApp((s) => s.setM02Prefill)
   const pushOutilRetour = useApp((s) => s.pushOutilRetour)   // OUTILS-FIX-3 Lot D — fil de retour
   // géom du permis (centroïde parcelle) : présente ssi géocodé ; sinon on ne peut pas localiser.
   const geom = d?.['geom'] as { coordinates?: [number, number] } | null | undefined
-  const parcelle = (d?.['parcelles'] as string[] | undefined)?.[0]
-  // RETOURS-23 (pt 7) — « Voir la parcelle » OUVRE SA FICHE (select → panneau de droite), et recentre
-  // la carte si le permis est géocodé. Ferme la fiche permis (la fiche parcelle prend le relais).
-  const voirParcelle = () => {
-    if (parcelle && parcelle.length === 14) select(parcelle)
-    if (geom?.coordinates) setFlyTo({ center: geom.coordinates, zoom: 18 })
-    onClose()
-  }
+  const parcelles = (d?.parcelles ?? []) as string[]
+  const voirParcelle = (idu: string) => { select(idu); onClose() }
   const F = ({ label, value }: { label: string; value: React.ReactNode }) =>
     value == null || value === '' ? null : (
       <div className="flex justify-between gap-3 border-b border-line py-1.5 text-[11px]">
@@ -464,7 +460,15 @@ function PermitFicheCorps({ permitId, onClose }: { permitId: string; onClose: ()
           </p>
         </div>
       )}
-      {d && (
+      {d?.choix && <div>
+        <p>Choisir une autorisation · {permitId}</p>
+        {d.choix.map((acte: { nature: string; date: string; parcelles: string[] }) => (
+          <button key={acte.nature} onClick={() => setChoix(acte.nature)} className="block py-2 text-mint">
+            {acte.nature} · {fmtDateNum(acte.date)} · {acte.parcelles.join(', ')}
+          </button>
+        ))}
+      </div>}
+      {d && !d.choix && (
         <>
           <div className="mb-2 flex items-start justify-between gap-2">
             <div>
@@ -488,14 +492,15 @@ function PermitFicheCorps({ permitId, onClose }: { permitId: string; onClose: ()
               source SITADEL n'exposerait qu'un SIRET. */}
           {d['porteur_siren'] && (
             <Bouton niveau="secondaire" ton="vert" data-permis-scan-patrimoine
-              onClick={() => { setM02Prefill(String(d['porteur_siren']).replace(/\D/g, '').slice(0, 9)); setModule('patrimoine'); onClose(); pushOutilRetour({ module: 'permis', label: 'Permis', restore: { permitToOpen: permitId } }) }}
+              onClick={() => { setM02Prefill(String(d['porteur_siren']).replace(/\D/g, '').slice(0, 9)); setModule('patrimoine'); onClose(); pushOutilRetour({ module: 'permis', label: 'Permis', restore: { permitToOpen: { id: permitId, nature: typeActe } } }) }}
               className="mt-1.5 w-full">
               Scan patrimoine du porteur →</Bouton>
           )}
           {/* OUTIL-PERMIS-FIX-1 (LOT 4) — le champ est alimenté par NB_LGT_TOT_CREES (logements créés),
               pas des « lots » (un lot ≠ un logement). Le libellé dit ce qui est mesuré. */}
           <F label="Logements créés" value={d['nb_lots']} />
-          <F label="Surface habitable" value={d['surface_hab_m2'] != null ? `${fmt(d['surface_hab_m2'])} m²` : null} />
+          {surfacesPermis(d).map(s => <F key={s.label} label={s.label} value={s.valeur} />)}
+          <F label="Adresse des travaux" value={adressePermis(d.adresse)} />
           {d['geoloc_note'] && <p className="mt-1 text-[10px] leading-snug text-txt-dim">Position : {String(d['geoloc_note'])}.</p>}
           {/* OUTILS-P1-1 LOT3b (pt 1) — dates au format FR JJ/MM/AAAA (jamais AAAA-MM-JJ à l'écran). */}
           <F label="Date de dépôt" value={d['date_depot'] ? fmtDateNum(d['date_depot'] as string) : null} />
@@ -510,14 +515,11 @@ function PermitFicheCorps({ permitId, onClose }: { permitId: string; onClose: ()
           <F label="Achèvement (DAACT)" value={d['date_achevement'] ? fmtDateNum(d['date_achevement'] as string) : null} />
           {/* OUTIL-PERMIS-FIX-8 (LOT 2) — AUCUNE durée d'instruction : le délai n'a jamais été mesuré
               (dépôt connu à l'année). Les deux dates ci-dessus suffisent, sans calcul entre elles. */}
-          <F label="Parcelle(s)" value={<span className="font-mono text-[10px]">{(d['parcelles'] as string[]).join(', ')}</span>} />
-          {/* RETOURS-23 (pt 7) — « Voir la parcelle » ouvre la FICHE de la parcelle rattachée (géocodé) ;
-              sinon message clair (non géocodé) — jamais un clic mort. */}
-          {geom?.coordinates ? (
-            <Bouton niveau="secondaire" ton="vert" data-permis-localiser onClick={voirParcelle} className="mt-3 w-full">
-              Voir la parcelle
-            </Bouton>
-          ) : (
+          {parcelles.map(idu => <Bouton key={idu} niveau="secondaire" ton="vert" data-permis-localiser
+            onClick={() => voirParcelle(idu)} className="mt-1 w-full">
+            Voir la parcelle {iduCourt(idu)}
+          </Bouton>)}
+          {!geom?.coordinates && (
             <div data-permis-nongeocode className="mt-3 rounded-lg border border-st-creuser/40 bg-st-creuser/10 px-3 py-2 text-[11px] leading-snug text-st-creuser">
               <b>Permis non géocodé</b> — son adresse n'a pas pu être rattachée à une parcelle du
               cadastre, il ne peut pas être localisé sur la carte.
@@ -531,7 +533,7 @@ function PermitFicheCorps({ permitId, onClose }: { permitId: string; onClose: ()
 }
 
 /** Fiche permis en MODALE — bloc « permis à proximité » de la fiche parcelle (PermitsProximityBlock). */
-export function PermitDrawer({ permitId, onClose }: { permitId: string; onClose: () => void }) {
+export function PermitDrawer({ permitId, nature, onClose }: { permitId: string; nature?: string; onClose: () => void }) {
   // FIX-NU3-2 (M-A04) — rôle dialog + piège focus + Échap.
   const drawerRef = useRef<HTMLDivElement | null>(null)
   usePiegeFocus(true, drawerRef, onClose)
@@ -540,7 +542,7 @@ export function PermitDrawer({ permitId, onClose }: { permitId: string; onClose:
       <div ref={drawerRef} role="dialog" aria-modal="true" aria-label="Fiche du permis"
         className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-mint/40 bg-surface-1 p-4 shadow-elev-3 sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}>
-        <PermitFicheCorps permitId={permitId} onClose={onClose} />
+        <PermitFicheCorps permitId={permitId} nature={nature} onClose={onClose} />
       </div>
     </div>
   )
@@ -556,13 +558,13 @@ export function PermitDrawer({ permitId, onClose }: { permitId: string; onClose:
 // servies. Écrit le filtre commune GLOBAL (`setCommune`) — le même que lisent déjà `modPermis` /
 // `modPromesses` via `cq()` : un seul état, aucune divergence liste/carte.
 function CommunePermisSelect({ value, onChange }: { value: string | null; onChange: (c: string | null) => void }) {
-  const communes = useQuery({ queryKey: ['communes'], queryFn: getCommunes })
+  const communes = useQuery({ queryKey: ['permis-communes'], queryFn: modPermisCommunes, staleTime: 300_000 })
   return (
     <Select data-permis-commune value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}
       wrapClassName="w-full"
       className="w-full rounded-lg border border-line-2 bg-surface-3 pl-2 py-1 text-[11px] text-txt focus:outline-none">
-      <option value="">Toutes les communes</option>
-      {(communes.data ?? []).map((c) => <option key={c.commune} value={c.commune}>{c.commune}</option>)}
+      <option value="">{communes.isLoading ? 'Chargement des communes…' : 'Toutes les communes'}</option>
+      {(communes.data ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
     </Select>
   )
 }
@@ -616,17 +618,18 @@ export function M03() {
   // RETOURS-23 (suite, pt 1) — ouvrir la bulle permis depuis la LISTE : on surligne la ligne, on recentre
   // la carte sur le permis (sa parcelle rattachée) et on ouvre la bulle AU CENTRE (`centre=true`, ancre
   // auto) ; MÊME bulle que le clic carte, jamais coupée.
-  const ouvrirPermisBulle = (id: string) => {
-    setPermisOuvert(id)
+  const [ficheSansCarte, setFicheSansCarte] = useState<{ id: string; nature?: string } | null>(null)
+  const ouvrirPermisBulle = (id: string, nature?: string, parcelle?: [number, number]) => {
     const m = (window as unknown as { __labuse_map?: any }).__labuse_map
-    if (!m) return
-    modPermisFiche(id).then((f: Record<string, any>) => {
-      const c = (f?.['geom'] as { coordinates?: [number, number] } | null)?.coordinates
-      if (c) { m.easeTo({ center: c, zoom: Math.max(m.getZoom?.() ?? 15, 17), duration: 600 }); ouvrirBullePermis(m, id, c, true) }
-      else { ouvrirBullePermis(m, id, m.getCenter(), true) }   // non géocodé : bulle au centre courant
-    }).catch(() => { /* fiche indisponible : la bulle le dira */ ouvrirBullePermis(m, id, m.getCenter(), true) })
+    if (m) ouvrirBullePermis(m, id, parcelle ?? m.getCenter(), !parcelle, nature)
+    else setFicheSansCarte({ id, nature })
   }
-  useEffect(() => { if (permitToOpen) { ouvrirPermisBulle(permitToOpen); setPermitToOpen(null) } }, [permitToOpen, setPermitToOpen])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!permitToOpen) return
+    if (typeof permitToOpen === 'string') ouvrirPermisBulle(permitToOpen)
+    else ouvrirPermisBulle(permitToOpen.id, permitToOpen.nature)
+    setPermitToOpen(null)
+  }, [permitToOpen, setPermitToOpen])
   // nettoie la bulle quand on quitte l'outil Permis.
   useEffect(() => () => { fermerBullePermis(); setPermisOuvert(null) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   // la clé d'ouverture (radar `permis` vs filtre `promesses`) fixe le MODE d'entrée + la fenêtre par
@@ -652,8 +655,8 @@ export function M03() {
   // RETOURS-11 (T4) — pagination par 200 partout (doctrine SOCLE) : plus de pages de 300/1000.
   const RADAR_PAGE = 200
   const qRadar = useInfiniteQuery({
-    queryKey: ['m03', months, nature, commune, etatSeg],
-    queryFn: ({ pageParam }) => modPermis(months, nature || null, RADAR_PAGE, pageParam as number, etatSeg),
+    queryKey: ['m03', months, nature, commune, etatSeg, geoFiltre],
+    queryFn: ({ pageParam }) => modPermis(months, nature || null, RADAR_PAGE, pageParam as number, etatSeg, geoFiltre),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => (last as Record<string, any>)['has_more'] ? pages.length * RADAR_PAGE : undefined,
     enabled: !pointMort,
@@ -665,8 +668,8 @@ export function M03() {
   // (le bug F2 : aucun point mort en « Tous »). Décoré ici, une seule source de vérité.
   const pmMonths = pointMort ? months : 36
   const qPm = useInfiniteQuery({
-    queryKey: ['m04', pmMonths, commune],
-    queryFn: ({ pageParam }) => modPromesses(pmMonths, PM_PAGE, pageParam as number),
+    queryKey: ['m04', pmMonths, commune, geoFiltre],
+    queryFn: ({ pageParam }) => modPromesses(pmMonths, PM_PAGE, pageParam as number, geoFiltre),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => (last as Record<string, any>)['has_more'] ? pages.length * PM_PAGE : undefined,
     // OUTIL-PERMIS-FIX-1 (LOT 5) — la liste DORMANTE (lourde) ne se charge QUE sur le segment Dormant.
@@ -675,7 +678,7 @@ export function M03() {
     enabled: pointMort,
   })
   // total point mort (COUNT ~4 s) DÉCOUPLÉ : arrive en parallèle, ne bloque pas la 1re page
-  const qPmCount = useQuery({ queryKey: ['m04-count', pmMonths, commune], queryFn: () => modPromessesCount(pmMonths), staleTime: 60_000, enabled: pointMort })
+  const qPmCount = useQuery({ queryKey: ['m04-count', pmMonths, commune, geoFiltre], queryFn: () => modPromessesCount(pmMonths, geoFiltre), staleTime: 60_000, enabled: pointMort })
 
   // OUTIL-PERMIS-FIX-1 (LOT 1) — UNE SEULE requête PARTITION sert les cinq compteurs d'entrée, chacun
   // COMPTÉ par le serveur depuis la définition UNIQUE (`permis_classe`). Plus de 4 appels + soustraction
@@ -750,7 +753,7 @@ export function M03() {
   const radarEtat = serveurEtat
   const _feat = (i: Record<string, any>, etat: PermisEtatCarte) => ({ type: 'Feature' as const, geometry: i['geom'],
     // RECETTE-1 (H2) — commune + précision géocodage portées à la feature → lues par la BULLE (MapView).
-    properties: { kind: 'permis', etat, permit_id: i['permit_id'], label: `${i['type']} ${i['date']}`,
+    properties: { kind: 'permis', etat, permit_id: i['permit_id'], nature: i['type'], label: `${i['type']} ${i['date']}`,
       commune: i['commune'] ?? null, geoloc: i['geoloc'] ?? null } })
   // PERMIS-CHECK-2 pt 1 — parcelle CIBLÉE : la carte montre EXACTEMENT les permis de la parcelle
   // (/modules/parcelle-permis, ≤ 200 m, géolocalisés), INDÉPENDAMMENT du filtre d'état — sinon la
@@ -758,13 +761,12 @@ export function M03() {
   // (constat BZ1065 : 11 permis annoncés, 0 point car tous > 24 mois et « Récent » actif). Couleur =
   // récence PROPRE du permis (récent ≤ 24 m vert, sinon gris), jamais le segment. Ces permis portent
   // `nature` (pas `type`) → feature dédiée. Hors ciblage, la carte garde le radar/point mort habituel.
-  const parcelPermisItems = (parcelIdu
-    ? (((qParcelPermis.data as Record<string, any> | undefined)?.['items'] ?? []) as Record<string, any>[])
-    : []).filter((i) => i['geom'])
+  const familleParcelle = actesParParcelle(perim ? qParcelPermis.data : undefined)
+  const parcelPermisItems = familleParcelle.tous
   const featParcelle = (i: Record<string, any>) => ({ type: 'Feature' as const, geometry: i['geom'],
     // RECETTE-1 (H2.4) — couleur = ÉTAT du permis (récent/achevé/autre), comme le radar (plus recent/gris).
     properties: { kind: 'permis', etat: carteEtat(perimClasse(i)),
-      permit_id: i['permit_id'], label: `${i['nature'] ?? ''} ${i['date']}`.trim(),
+      permit_id: i['permit_id'], nature: i['nature'], label: `${i['nature'] ?? ''} ${i['date']}`.trim(),
       commune: i['commune'] ?? null, geoloc: i['geoloc'] ?? null } })   // RECETTE-1 (H2) — pour la bulle
   // RECETTE-1 (H2.4) — compteurs par état DANS les 200 m + filtre + liste scopés au périmètre.
   // OUTIL-PERMIS-FIX-1 (LOT 3) — le mode parcelle a DÉSORMAIS un segment Dormant (serveur `etats`).
@@ -775,17 +777,8 @@ export function M03() {
         .map((i) => ({ ...i, type: i['nature'] }))
     : []
   // compteurs = la partition SERVIE (comptée sur les permis dessinables), pas une reclassification front.
-  const perimEtats = ((qParcelPermis.data as Record<string, any> | undefined)?.['etats'] ?? {}) as Record<string, number>
-  // OUTIL-PERMIS-FIX-2 (Défaut F) — « Tous » = le COUNT EXACT c200 servi par l'API (jamais la longueur du
-  // payload ≤ 500, qui sous-comptait une parcelle à > 500 permis dans les 200 m).
-  const perimC200 = ((qParcelPermis.data as Record<string, any> | undefined)?.['c200'] as number | undefined)
-  const perimCounts = {
-    tous: perimC200 ?? parcelPermisItems.length,
-    recent: perimEtats['recent'] ?? 0,
-    dormant: perimEtats['dormant'] ?? 0,
-    acheve: perimEtats['acheve'] ?? 0,
-    autre: perimEtats['autre'] ?? 0,
-  }
+  const perimCounts = { tous: parcelPermisItems.length, recent: 0, dormant: 0, acheve: 0, autre: 0 }
+  for (const acte of parcelPermisItems) perimCounts[perimClasse(acte)]++
   const items = perim ? perimItems : radarListItems
   // OUTIL-PERMIS-FIX-1 (LOT 3) — la BANDE des 200 m est le TAMPON RÉEL servi par le back (200 m autour de
   // la LIMITE de la parcelle, `buffer_200m`), plus un cercle autour du centroïde : pour une grande
@@ -801,7 +794,7 @@ export function M03() {
     // OUTIL-PERMIS-FIX-1 (LOT 5) — carte peinte depuis l'`etat_cycle` SERVI (même couleur par permis,
     // quel que soit le filtre). En périmètre : tampon 200 m réel + permis des 200 m colorés par état.
     featureCollection(perim
-      ? [...(perimBuffer ? [perimBuffer] : []), ...perimItems.map(featParcelle)]
+      ? [...(perimBuffer ? [perimBuffer] : []), ...perimItems.filter(i => i.geom).map(featParcelle)]
       : [...carteRadar.map((i) => _feat(i, carteEtat(radarEtat(i)))), ...cartePm.map((i) => _feat(i, 'dormant'))]),
     // O17 (i) — `geoFiltre` ; pt 1 — `parcelIdu`/données ; H2.4 — `seg` pour re-peindre le périmètre.
     [seg, pointMort, tous, qRadar.dataUpdatedAt, qPm.dataUpdatedAt, zone, geoFiltre, parcelIdu, qParcelPermis.dataUpdatedAt])
@@ -823,7 +816,7 @@ export function M03() {
     ['mort', 'Permis dormants', 'dormant', perimCounts.dormant, 'PC > 3 ans, sans achèvement déclaré, aucun bâtiment détecté'],
     ['acheve', 'Achevés', 'acheve', perimCounts.acheve, 'travaux déclarés (DAACT)'],
     ['autre', 'Autres', 'autre', perimCounts.autre, 'ni récent, ni dormant, ni achevé'],
-    ['tous', 'Tous', null, perimCounts.tous, 'dans les 200 m'],
+    ['tous', 'Tous', null, perimCounts.tous, 'sur la parcelle et à 200 m autour'],
   ] as const) : ([
     // OUTIL-PERMIS-FIX-1 (LOT 6) — chaque état dit l'ÉVÉNEMENT (autorisation), la fenêtre et la date de
     // référence (fin des données). « Récent » = 24 mois PARTOUT (plus « 90 derniers jours »). Le dormant
@@ -836,7 +829,7 @@ export function M03() {
   ] as const))
   const actE = ETATS.find((e) => e[0] === seg) ?? ETATS[0]
   // résumé « Filtrer par état » replié : l'état actif + son compte (« Tous — 50 544 »).
-  const resumeEtat = `${actE[1]} — ${actE[3] != null ? fmt(actE[3]) : '…'}`
+  const resumeEtat = `${actE[1]} — ${total != null ? fmt(total) : '…'}`
   // résumé « Affiner » replié : les filtres actifs, ou « aucun filtre » quand tout est au défaut.
   // OUTIL-PERMIS-FIX-1 (LOT 1) — défaut = 240 pour TOUT segment non-dormant (l'état fait la fenêtre au
   // serveur ; cliquer un segment réapplique 240, cf. choisirSeg) ; dormant garde 36.
@@ -881,7 +874,7 @@ export function M03() {
           // (MapView) ; si une fiche est restée ouverte sur une parcelle A (clic carte/liste), elle MASQUAIT
           // le focus B demandé ici → la carte ne bougeait pas (constat Vic). On lève la sélection stale pour
           // que la barre RECENTRE TOUJOURS sur la parcelle choisie, qu'une fiche soit ouverte ou non.
-          onSelect={(sel) => { if (sel.idu) { const c = iduComplet(sel.idu); select(null); focusParcelle(c); setParcelIdu(c); setSeg('tous') } else setFlyTo({ center: [sel.lon, sel.lat], zoom: 15 }) }}
+          onSelect={(sel) => { if (sel.idu) { const c = iduComplet(sel.idu); select(null); focusParcelle(c); setParcelIdu(c); setSeg('tous'); setBloc('liste') } else setFlyTo({ center: [sel.lon, sel.lat], zoom: 15 }) }}
           // RETOURS-15 B1 — « le mot effacer disparaît ; vider le champ suffit » : vider la barre lève la
           // parcelle ciblée (et donc le bloc de proximité et les points de la carte).
           onClear={() => setParcelIdu(null)}
@@ -890,7 +883,7 @@ export function M03() {
             // RETOURS-12 O12.2 — IDU cadastral complet (14 car.) → la carte ZOOME et DÉLIMITE la parcelle
             // (focusParcelle, même geste que O1/J1) EN PLUS de chercher ses permis (O17 g).
             // pt 2 — `select(null)` d'abord : le focus barre prime sur une fiche stale (cf. onSelect).
-            if (v.length === 14 && estIdu(v)) { select(null); focusParcelle(v); setParcelIdu(v); setSeg('tous'); return }
+            if (v.length === 14 && estIdu(v)) { select(null); focusParcelle(v); setParcelIdu(v); setSeg('tous'); setBloc('liste'); return }
             // sinon une référence Sitadel compacte → fiche permis
             if (/^[0-9][0-9a-z]{6,}$/i.test(v)) ouvrirPermisBulle(v)
           }} />
@@ -899,55 +892,18 @@ export function M03() {
         {permisOwner && (
           <div className="mt-1.5">
             <OwnerParcelles siren={permisOwner.siren} nom={permisOwner.nom}
-              onPick={(idu) => { const c = iduComplet(idu); select(null); focusParcelle(c); setParcelIdu(c); setSeg('tous'); setPermisOwner(null) }}
+              onPick={(idu) => { const c = iduComplet(idu); select(null); focusParcelle(c); setParcelIdu(c); setSeg('tous'); setBloc('liste'); setPermisOwner(null) }}
               onChanger={() => setPermisOwner(null)} />
           </div>
         )}
-        {/* PERMIS-CHECK-1 P2 — parcelle CIBLÉE : phrase de résultat, TOUJOURS affichée. Le compte vient de
-            /modules/parcelle-permis (permis autorisés géolocalisés ≤ 200 m, source du signal viabilisation),
-            non fenêtré → N = profondeur MAX de l'outil (max(MONTHS_RADAR) = 240 m = toute la profondeur
-            Sitadel servie). 0 → phrase honnête datée ; ≥ 1 → le compte, puis le client clique les points. */}
-        {parcelIdu && qParcelPermis.data && (() => {
-          // PERMIS-CHECK-2 pt 1 — le compte affiché = les permis DESSINABLES (avec géom), pour que la
-          // phrase et la carte ne se contredisent jamais : « X permis » ⇒ X points cliquables à l'écran.
-          // La source ne renvoie que du géolocalisé ≤ 200 m ; `nonLoc` (rare) est dit à part. Le libellé
-          // dit « à moins de 200 m » (et non « sur cette parcelle ») : ce sont les permis du voisinage
-          // ≤ 200 m — la même assiette que le signal viabilisation (constat BZ1065 : 0 permis LITTÉRALEMENT
-          // sur la parcelle, 11 dans les 200 m).
-          const items = (((qParcelPermis.data as Record<string, any>)['items'] ?? []) as Record<string, any>[])
-          const loc = items.filter((i) => i['geom']).length
-          const nonLoc = items.length - loc
-          const nonLocTxt = nonLoc > 0 ? ` (${fmt(nonLoc)} non localisé${nonLoc > 1 ? 's' : ''}, sans point sur la carte)` : ''
-          const vide = items.length === 0
-          const ton = loc === 0 ? 'border-st-creuser/40 bg-st-creuser/10 text-st-creuser' : 'border-mint/50 bg-mint/10 text-mint'
-          // RECETTE-1 (H2, Vic) — la phrase de résultat n'est PLUS un accordéon : le compte ET le détail
-          // (« cliquez les points » / « sur les N derniers mois ») s'affichent ensemble, en clair, sans
-          // chevron ni repli. (Remplace l'accordéon RETOURS-15 B1.) Vider le champ la lève (onClear).
-          const titre = vide
-            ? <>Aucun permis à moins de 200 m de <span className="font-mono">{iduCourt(parcelIdu)}</span></>
-            : loc === 0
-              ? <><b className="tnum">{fmt(nonLoc)}</b> permis à moins de 200 m de <span className="font-mono">{iduCourt(parcelIdu)}</span>, non localisés</>
-              : <><b className="tnum">{fmt(loc)}</b> permis à moins de 200 m de <span className="font-mono">{iduCourt(parcelIdu)}</span></>
-          return (
-            <>
-              <div data-permis-parcelle-resultat {...(loc === 0 ? { 'data-permis-parcelle-vide': '1' } : {})}
-                className={`mt-1 rounded-lg border px-3 py-2 text-[11px] leading-snug ${ton}`}>
-                <span>{titre} — </span>
-                {vide
-                  /* OUT-PERMIS-011 — /modules/parcelle-permis n'est PAS fenêtré : il rend tous les permis
-                     géolocalisés ≤ 200 m, sur TOUTE la profondeur Sitadel. L'ancien « 240 derniers mois »
-                     (max(MONTHS_RADAR) = 20 ans) se lisait comme un faux fenêtrage. */
-                  ? <>sur toute la profondeur Sitadel servie{donneesJusquAu ? ` (dernière autorisation intégrée le ${fmtDateNum(donneesJusquAu)})` : ''}.</>
-                  : loc === 0
-                    ? <>aucun point à afficher.</>
-                    : <>cliquez les points sur la carte{nonLocTxt}.</>}
-              </div>
-              {/* MINI-CORRECTIONS-2 (pt 11) — lien « Réinitialiser les filtres » RETIRÉ : la parcelle de
-                  référence se vide par la croix de sa carte de sélection, et l'état revient à son défaut
-                  depuis le sélecteur « Filtrer par état ». Plus de « Réinitialiser… » dans l'outil. */}
-            </>
-          )
-        })()}
+        {parcelIdu && qParcelPermis.data && (
+          <div data-permis-parcelle-resultat className="mt-1 rounded-lg border border-line px-3 py-2 text-[11px]">
+            <b>{iduCourt(parcelIdu)}</b> · {familleParcelle.directs.length} permis sur cette parcelle
+            {' · '}{qParcelPermis.data.indisponible ? 'Voisinage indisponible' :
+              `${familleParcelle.voisins.length} autre${familleParcelle.voisins.length > 1 ? 's' : ''} à 200 m ou moins`}
+          </div>
+        )}
+
       </div>
 
       {/* RETOURS-17 W2 — BLOC TOTAL en tête : le total sort des chips (constat Vic 05/09 : « 50k » lu
@@ -1082,7 +1038,7 @@ export function M03() {
           <p data-permis-pied className="shrink-0 px-2 pt-2 text-[11px] text-txt-dim">
             {perim
               /* RECETTE-1 (H2.4) — en périmètre : le compte est celui des permis dans les 200 m. */
-              ? <>{fmt(perimItems.length)} dans les 200 m de <span className="font-mono">{iduCourt(parcelIdu!)}</span></>
+              ? <>{fmt(perimItems.length)} sur la parcelle et aux alentours de <span className="font-mono">{iduCourt(parcelIdu!)}</span></>
               : pointMort
               ? <>{fmt(cartePm.length)} permis dormants sur la carte{total != null && loaded < total
                   ? <> · <span data-permis-plafond>les {fmt(loaded)} plus anciens chargés — zoomez pour affiner</span></> : ''}</>
@@ -1104,17 +1060,20 @@ export function M03() {
             )
           })()}
 
+          {pointMort && !perim && qPmCount.data?.sources && <p data-permis-origines className="px-2 text-[11px] text-txt-mut">
+            {qPmCount.data.sources.map(s => `${fmt(s.nombre)} · ${s.libelle}`).join(' / ')}
+          </p>}
           {pointMort && qPm.isLoading && <Squelette bloc className="py-8" />}
 
           {/* RETOURS-15 U4 — la liste ne déborde JAMAIS en largeur : elle défile verticalement seule. */}
           <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden px-2 py-2">
-        {items.map((i, k) => {
+        {items.map((i) => {
+          const actif = permisOuvert?.id === i['permit_id'] && permisOuvert?.nature === i['type']
           // R6 — items sur UNE ligne : pastille · type · date · logements/surface · commune, puis le badge
           // d'état À DROITE de la même ligne. Pastille VERTE (en cours) / ROUGE (point mort) = même code que
           // la carte. Le badge point mort porte l'ANCIENNETÉ CALCULÉE (« Sans DAACT · X ans ») : c'est elle
           // qui mesure la dormance, donc l'intérêt. Année depuis la date d'autorisation (AAAA-…).
-          const an = Number(String(i['date'] ?? '').slice(0, 4))
-          const ans = an ? new Date().getFullYear() - an : null
+          const ans = agePermis(i['date'])
           // O17 (b) — commune si connue ; à défaut la section-parcelle (IDU rattaché). Jamais un « — » nu.
           const commuLbl = (i['commune'] as string) || ''
           const iduLbl = i['idu'] ? iduCourt(i['idu'] as string) : ''
@@ -1127,11 +1086,11 @@ export function M03() {
             acheve: 'Achevé — travaux déclarés terminés (DAACT).',
             autre: 'Autre — ni récent, ni dormant, ni achevé (autre nature, permis non rattaché, ou période intermédiaire).' }[et]
           return (
-          <button key={k} data-permis-row data-geocode={i['geom'] ? '1' : '0'} data-point-mort={pointMort ? '1' : '0'} data-permis-row-etat={et}
-            data-permis-actif={permisOuvert === (i['permit_id'] as string) ? '1' : undefined}
-            onClick={() => ouvrirPermisBulle(i['permit_id'] as string)}
+          <button key={`${i['type']}-${i['permit_id']}`} data-permis-row data-geocode={i['geom'] ? '1' : '0'} data-point-mort={pointMort ? '1' : '0'} data-permis-row-etat={et}
+            data-permis-actif={actif ? '1' : undefined}
+            onClick={() => ouvrirPermisBulle(i['permit_id'], i['type'], i.sur_parcelle ? i.geom?.coordinates : undefined)}
             onMouseEnter={() => i['geom'] && setPermitHover(i['geom'])} onMouseLeave={() => setPermitHover(null)}
-            className={`flex w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-[11px] transition-colors duration-quick hover:border-mint/60 ${permisOuvert === (i['permit_id'] as string) ? 'border-mint bg-mint/10' : `border-line-2 ${i['geom'] ? 'bg-surface-3' : 'bg-surface-1'}`}`}>
+            className={`flex w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-[11px] transition-colors duration-quick hover:border-mint/60 ${actif ? 'border-mint bg-mint/10' : `border-line-2 ${i['geom'] ? 'bg-surface-3' : 'bg-surface-1'}`}`}>
             {/* RETOURS-11 R6 — puce sur UNE seule ligne (moitié moins haute) : pastille · type · date ·
                 lgt/surface · commune (tronquée) à gauche, badge d'état (Autorisé / Sans DAACT / non géocodé)
                 aligné À DROITE de la MÊME ligne (avant : le badge décrochait sur une 2ᵉ ligne). */}
@@ -1147,6 +1106,7 @@ export function M03() {
             {i['nb_lgt'] != null && <b className="shrink-0 tnum text-txt">{String(i['nb_lgt'])} lgt{Number(i['nb_lgt']) > 1 ? 's' : ''}</b>}
             {pointMort && i['surface_m2'] != null && <span className="shrink-0 tnum text-txt-dim">{fmt(i['surface_m2'] as number)} m²</span>}
             {/* commune / parcelle en clair — tronquée pour laisser la place au badge. */}
+            {perim && <span className="text-txt-mut">{i.sur_parcelle ? 'Sur la parcelle' : `${i.distance_m} m`}</span>}
             {gaucheL2 && <span className="min-w-0 truncate text-txt-mut">{gaucheL2}</span>}
             {/* badges poussés à droite, sur la même ligne. RETOURS-16 V2 — la puce de LOCALISATION
                 passe EN PREMIER (elle s'affiche en entier, jamais tronquée — constat Vic « puce
@@ -1183,7 +1143,8 @@ export function M03() {
           </div>
         </BlocAccordeon>
       </div>
-      {/* RECETTE-OUTILS-1 (points 6 & 7) — plus de drawer/modal permis : la fiche vit en bulle sur la carte. */}
+      {ficheSansCarte && <PermitDrawer permitId={ficheSansCarte.id} nature={ficheSansCarte.nature}
+        onClose={() => setFicheSansCarte(null)} />}
     </div>
   )
 }

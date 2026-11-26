@@ -201,7 +201,7 @@ def _nature(raw: dict | None) -> str:
         try:
             s = int(float(surf))
             if s > 0:
-                bits.append(f"~{s} m² hab.")
+                bits.append(f"~{s} m² de plancher habitation")
         except (TypeError, ValueError):
             pass
     return " · ".join(bits) or "projet (non résidentiel ou non précisé)"

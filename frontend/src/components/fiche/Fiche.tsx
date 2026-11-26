@@ -5,7 +5,7 @@ import { Badge } from '../ui/Badge'
 import { Chevron } from '../ui/Chevron'
 import { Select } from '../ui/Select'   // U3 (RECETTE-OUTILS-4) — menu déroulant partagé
 import { useEffect, useMemo, useState, useRef, type ReactNode } from 'react'
-import { addToPipeline, ajouterParcelle, ApiError, archivePipeline, createProjet, docDossierUrl, getDossierStatut, getFaisabilite, getFiche, getGabarit, getParcelExposition, getPipelineForParcel, getPipelineMeta, getProjets, getWatch, is429, patchPipeline, postSignalement, projetsPourParcelle, toggleWatch } from '../../lib/api'
+import { addToPipeline, ajouterParcelle, ApiError, archivePipeline, createProjet, docDossierUrl, getDossierStatut, getFaisabilite, getFiche, getGabarit, getParcelExposition, getPipelineForParcel, getPipelineMeta, getProjets, getWatch, is429, messageChargement, patchPipeline, postSignalement, projetsPourParcelle, toggleWatch } from '../../lib/api'
 // DOCS-FIX-1 (P3/P4) — ouverture propre des documents de la fiche (fetch + blob + attente + erreur FR
 // au toast), le MÊME comportement que la page Docs et que le Bilan. Plus de lien <a> qui ouvre un
 // onglet blanc puis du JSON sur erreur. P11 — URLs par les builders encodés (docDossierUrl…), plus de littéral.
@@ -1413,9 +1413,9 @@ export function Fiche({ idu }: { idu: string }) {
             {/* Item 3 (UX V1) : wording client — plus jamais « relancer labuse api » face à un
                 utilisateur. Le détail technique reste lisible, en ligne discrète (hint). */}
             <ErrorState
-              message="Connexion au serveur impossible — vérifiez votre réseau ou réessayez."
+              message={messageChargement(error, "Connexion au serveur impossible — vérifiez votre réseau ou réessayez.")}
               retry={() => refetch()}
-              hint={error instanceof Error && error.message
+              hint={!(error instanceof ApiError && error.status === 503) && error instanceof Error && error.message
                 ? <span className="break-all font-mono text-[10px] text-txt-dim">détail : {error.message}</span>
                 : undefined} />
           </div>
@@ -1843,10 +1843,18 @@ export function Fiche({ idu }: { idu: string }) {
                           Sursis à statuer — {f.radar_procedure.sursis.texte}
                           <span className="block text-txt-dim">{f.radar_procedure.sursis.base_legale}</span>
                         </span>
+                      ) : f.radar_procedure.synthese?.debat_padd_tenu && f.radar_procedure.synthese?.sursis_autorise ? (
+                        /* OUTIL-COMMUNES-FIX-14 LOT 5 — débat tenu ET autorisation expresse de surseoir
+                           (conseil) : les deux faits ensemble, sans conclure à un sursis sur la parcelle
+                           (aucune décision individuelle connue). Saint-Louis : délib. 29/10/2024, art. 2. */
+                        <span className="block text-[10px] text-txt-dim">Débat PADD tenu le {fmtDateNum(f.radar_procedure.synthese.debat_padd_tenu)}. Le conseil a autorisé le maire à surseoir à statuer (délibération du {f.radar_procedure.synthese.sursis_autorise.date_fr ?? fmtDateNum(f.radar_procedure.synthese.sursis_autorise.date)}, {f.radar_procedure.synthese.sursis_autorise.article ?? 'art. 2'}) — aucune décision de sursis connue pour cette parcelle.</span>
                       ) : f.radar_procedure.synthese?.debat_padd_tenu ? (
                         /* OUTIL-COMMUNES-FIX-12 LOT 2 — fait daté « débat PADD tenu le … » SÉPARÉ du sursis :
                            on consigne la tenue du débat sans conclure qu'un sursis s'applique à la parcelle. */
                         <span className="block text-[10px] text-txt-dim">Débat PADD tenu le {fmtDateNum(f.radar_procedure.synthese.debat_padd_tenu)} — sursis à statuer non armé (décision discrétionnaire du maire, non constatée).</span>
+                      ) : f.radar_procedure.synthese?.debat_recherche_le ? (
+                        /* OUTIL-COMMUNES-FIX-14 LOT 6 — recherche infructueuse DATÉE (Étang-Salé/Saint-Denis/Saint-Paul). */
+                        <span className="block text-[10px] text-txt-dim">Pièce du débat PADD non retrouvée lors de la recherche du {fmtDateNum(f.radar_procedure.synthese.debat_recherche_le)} — pas de sursis servi.</span>
                       ) : (
                         <span className="block text-[10px] text-txt-dim">Sursis à statuer : non servi (débat PADD non constaté à ce jour).</span>
                       )}
@@ -1925,7 +1933,10 @@ export function Fiche({ idu }: { idu: string }) {
                   { label: 'Annuaire PLU', principal: true, data: 'annuaire',
                     onClick: () => { setPluPrefillF({ insee: idu.slice(0, 5), zone: reglesZone ?? null }); setModule('plu') } },
                   { label: 'Vérif procédure', data: 'verif-procedure',
-                    onClick: () => { setPluVueF('procedure'); setModule('plu') } },
+                    // OUTIL-COMMUNES-FIX-14 LOT 1 — setModule('plu') efface selectedIdu : on confie l'IDU
+                    // au prefill PLU (qui survit au changement d'outil) pour que VerifProcedure l'amorce
+                    // sans ressaisie (constat ASTRA-11 n°1 : l'outil redemandait une parcelle, 8/8).
+                    onClick: () => { setPluPrefillF({ insee: idu.slice(0, 5), zone: reglesZone ?? null, idu }); setPluVueF('procedure'); setModule('plu') } },
                 ]} />
                 {/* RTAA DOM (§4) — rappel réglementaire de conception, servi par le bilan (b.rtaa). */}
                 <RtaaFromBilan idu={idu} />

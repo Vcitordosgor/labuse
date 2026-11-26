@@ -57,16 +57,19 @@ def test_saint_andre_saint_louis_debat_padd_constate():
     PADD TENU (fait daté) et ne dit plus « débat PADD non constaté »."""
     from labuse import veille_plu
 
-    for insee, attendu in (("97409", "2023-04-19"), ("97414", "2024-10-29")):
+    # FIX-14 LOT 5/6 — la date affichée est désormais au format FR (JJ/MM/AAAA), cohérent avec les
+    # autres écrans (fmtDateNum). Saint-Louis porte en plus l'autorisation de surseoir (phrase enrichie),
+    # mais « Débat PADD tenu le … » reste le préfixe servi.
+    for insee, iso, fr in (("97409", "2023-04-19", "19/04/2023"), ("97414", "2024-10-29", "29/10/2024")):
         e = veille_plu.entry(insee) or {}
-        assert e.get("debat_padd_tenu") == attendu, (
-            f"{insee} : débat PADD tenu attendu {attendu}, obtenu {e.get('debat_padd_tenu')!r}")
+        assert e.get("debat_padd_tenu") == iso, (
+            f"{insee} : débat PADD tenu attendu {iso}, obtenu {e.get('debat_padd_tenu')!r}")
         syn = veille_plu.synthese_commune(insee) or {}
         pe = (syn.get("prochaine_etape") or "")
         assert "PADD non constaté" not in pe, (
             f"{insee} : le radar ne doit plus dire « débat PADD non constaté » : {pe!r}")
-        assert ("Débat PADD tenu le " + attendu) in pe, (
-            f"{insee} : le radar doit dire le débat tenu le {attendu} : {pe!r}")
+        assert ("Débat PADD tenu le " + fr) in pe, (
+            f"{insee} : le radar doit dire le débat tenu le {fr} : {pe!r}")
 
 
 # ─────────── 3. Saint-André — stade « arrêté », plus « prescrite » ───────────
