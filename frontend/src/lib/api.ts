@@ -1735,7 +1735,7 @@ export interface CompareRow {
   // verdict SERVI (source _q_v2_fiche) — la puce dérive de tier_v2 + etage0 ; fraction + raison M135
   status?: string | null; tier_v2?: string | null; etage0?: boolean | null; rang_v2?: number | null
   label?: string | null; fraction?: string | null; raison?: string | null
-  zone?: string | null; constructible?: boolean | null
+  lecture_capacite?: string; capacite_a_verifier?: boolean; zone?: string | null; constructible?: boolean | null
   // RECETTE-PROD-1 (12) — « zone constructible » (famille ∉ A/N) séparée du potentiel résiduel + cause servie.
   zone_constructible?: boolean | null; cause?: string | null; cause_libelle?: string | null
   sdp_max_m2?: number | null; taux_emprise_pct?: number | null; sdp_residuelle_m2?: number | null; sous_densite?: boolean | null
@@ -3562,7 +3562,7 @@ export interface BilanModele {
     idu: string; parcel_id: number | null; commune: string | null
     terrain: number | null; zonage: string | null
     zonage_parts: { zone: string; fam: string; pct: number }[]
-    mention_portion?: string | null; non_constructible_pct: number; non_constructible_motif?: string | null; constructible_m2: number | null
+    lecture_capacite?: string; capacite_a_verifier?: boolean; export_constat?: boolean; mention_portion?: string | null; non_constructible_pct: number; non_constructible_motif?: string | null; constructible_m2: number | null
     prix_achat_dvf: { valeur: number; date: string; label: string } | null
   }
   reperes_publics: Record<string, { valeur: number; n?: number; label: string; source: string; parkings?: number | null; logements?: number[] | null }>

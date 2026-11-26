@@ -346,6 +346,7 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
         # RECETTE-1 (H5, Vic) — les parcelles ISOLÉES (hors du bloc relié de la 1ʳᵉ parcelle, > tolérance
         # cadastrale) : l'étape 2 les nomme quand « pas d'assemblage possible » (elles ne se touchent pas).
         "isolees": [r["idu"] for r in rows if r["id"] not in seen_all],
+        "lecture_capacite": agg.get("lecture_capacite"), "bilan_conditionnel": agg.get("bilan_conditionnel"),
         "surface_totale_m2": agg["surface_cumulee_m2"],
         # NU-G-007 — part de l'assiette EN ZONE CONSTRUCTIBLE + % hors zone (alignés sur l'Étude du même
         # assemblage) : la SDP combinée est bornée à cette part, le % hors zone est DIT à l'écran.

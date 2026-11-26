@@ -24,6 +24,8 @@ def terrain_decoupe(db, bandes, commune="Saint-Paul"):
         SELECT '97415000ZZ9910', :commune, 5000, ST_Transform(g,4326), g
         FROM (SELECT ST_MakeEnvelope(300000,7650000,300100,7650050,2975) g) s RETURNING id
     """), {"commune": commune})
+    if not bandes:
+        return pid
     db.execute(text("""
         INSERT INTO spatial_layers (kind, commune, subtype, name, attrs, geom, geom_2975)
         SELECT 'plu_gpu_zone',:commune,fam,code,jsonb_build_object('libelle',code),ST_Transform(g,4326),g
@@ -174,3 +176,111 @@ def test_lecture_individuelle_porte_la_surface_retenue(session_test):
     assert garde["surface_a_retenir"] > 0
     assert "Capacité estimée" in garde["lecture_capacite"]
     assert "reconstruction" in garde["lecture_capacite"]
+
+
+def test_union_qualifie_seulement_la_part_a_verifier():
+    from labuse.faisabilite.lecture_capacite import lecture_union
+
+    zones = [{"zone": "Ub", "sdp_m2": 100}, {"zone": "1AUb", "sdp_m2": 50}]
+    lecture, conditionnel = lecture_union(zones, {"1AUb": "Vérifier l'ouverture."}, 150)
+    assert conditionnel and "100 m²" in lecture and "50 m²" in lecture and "1AUb" in lecture
+    lecture, conditionnel = lecture_union(zones, {"2AUb": "Vérifier le phasage."}, 150)
+    assert not conditionnel and "150 m²" in lecture and "2AUb" in lecture
+
+
+def test_ouverture_conditionnelle_qualifie_aussi_le_bilan(session_test):
+    from labuse.bilan.reperes import garde_fou_bilan
+    db = session_test
+    terrain_decoupe(db, [("AUc", "1AUb", 0, 100)], commune="Les Trois-Bassins")
+    idu = "97423000ZZ9910"
+    db.execute(text("UPDATE parcels SET idu=:i WHERE idu='97415000ZZ9910'"), {"i": idu})
+    garde = garde_fou_bilan(db, idu)
+    assert garde["capacite_a_verifier"]
+    assert "Hypothèse de reconstruction" in garde["lecture_capacite"]
+    assert "commune" in garde["lecture_capacite"].lower()
+    assert garde["surface_a_retenir"] is None
+
+
+def test_aucun_zero_de_bati_conserve_si_lexistant_est_inconnu():
+    from labuse.bilan.reperes import bandeau_sans_programme
+    _, texte = bandeau_sans_programme({"capacite_terrain_libere_m2": 250,
+                                       "capacite_batie_conservee_m2": None})
+    assert "0 m² en l'état" not in texte
+
+
+def test_marque_au_en_attente_reste_visible_meme_sans_couche(session_test):
+    from labuse.bilan.reperes import garde_fou_bilan
+    db = session_test
+    pid = terrain_decoupe(db, [])
+    idu = "97415000ZZ9910"
+    db.execute(text("INSERT INTO parcel_au_statut (parcel_id,idu,classe,zone_lib,motif) "
+                    "VALUES (:p,:i,'declasse_au_statut_inconnu','AUx','Phasage communal à confirmer.')"),
+               {"p": pid, "i": idu})
+    lecture = garde_fou_bilan(db, idu)["lecture_capacite"]
+    assert "Capacité à vérifier" in lecture and "Phasage communal à confirmer" in lecture
+
+
+def test_couverture_du_bilan_nomme_le_prix_unitaire_du_programme(session_test):
+    from labuse.api.bilan import CalculIn, ProduitIn, ProgrammeIn, _hypotheses_bilan
+    from labuse.bilan.moteur import EntreesBilan, Moteur
+    from labuse.bilan.pdf import construire_html
+
+    corps = CalculIn(programme=ProgrammeIn(sdp=100), produits=[ProduitIn(suv=80, prix_ttc_m2_suv=3000)])
+    etude, prix = _hypotheses_bilan(session_test, "97423000ZZ9811", corps)
+    assert session_test.scalar(text("SELECT 1")) == 1
+    html, _ = construire_html(Moteur().calculer(EntreesBilan()), idu="97423000ZZ9811",
+                              etude_reliee=etude, prix_demande=prix)
+    assert "3 000 €/m²" in html
+    assert "Prix demandé : 3 000" not in html
+
+
+def test_export_du_constat_quand_la_parcelle_na_aucun_zonage(session_test):
+    from labuse.bilan.reperes import garde_fou_bilan
+    terrain_decoupe(session_test, [])
+    garde = garde_fou_bilan(session_test, "97415000ZZ9910", programme_saisi=False)
+    assert "Capacité non calculée" in garde["lecture_capacite"]
+    assert garde["surface_a_retenir"] is None
+    assert garde["export_constat"]
+
+
+def test_bandeau_excel_imprime_sur_une_seule_largeur():
+    from labuse.bilan.excel import classeur_bilan
+    from labuse.bilan.moteur import EntreesBilan
+    ws = classeur_bilan(EntreesBilan(), garde_fou={"lecture_capacite": "Capacité à vérifier"}).active
+    assert ws.sheet_properties.pageSetUpPr.fitToPage
+    assert ws.page_setup.fitToWidth == 1
+
+
+@pytest.mark.parametrize(("saisie", "attendu"), [(None, "—"), (0, 0), (100, 100)])
+def test_excel_surface_vide_distincte_du_zero_saisi(saisie, attendu):
+    import io
+    from openpyxl import load_workbook
+    from labuse.bilan.excel import classeur_bilan_bytes
+    from labuse.bilan.moteur import EntreesBilan, Programme
+    w = load_workbook(io.BytesIO(classeur_bilan_bytes(EntreesBilan(programme=Programme(sdp=saisie)))),
+                      data_only=True)
+    row = next(r for r in w.active.values if r[0] == "Surface de plancher")
+    assert attendu in row[1:] and (saisie is not None or 0 not in row[1:])
+    w.close()
+
+
+def test_constat_sans_programme_ne_chiffre_pas_le_ca_en_couverture():
+    from labuse.bilan.moteur import EntreesBilan, Moteur
+    from labuse.bilan.pdf import construire_html
+    html, _ = construire_html(Moteur().calculer(EntreesBilan()), idu="97423000ZZ9812",
+                              garde_fou={"programme_saisi": False})
+    assert "CA TTC : non chiffré" in html
+    assert "non calculable — aucun programme saisi" in html
+
+
+def test_tableau_excel_du_constat_laisse_les_totaux_non_renseignes():
+    from io import BytesIO
+    from openpyxl import load_workbook
+    from labuse.bilan.excel import classeur_bilan_bytes
+    from labuse.bilan.moteur import EntreesBilan, Produit
+    for produits in ([], [Produit(libelle="Produit 1")]):
+        with BytesIO(classeur_bilan_bytes(EntreesBilan(produits=produits))) as contenu:
+            wb = load_workbook(contenu, data_only=True)
+            cellules = {r[0]: r[4] for r in list(wb.active.values)[3:16]}
+            assert [cellules[k] for k in ("Surface vendable", "CA TTC programme", "Nombre de lots")] == ["—"] * 3
+            wb.close()

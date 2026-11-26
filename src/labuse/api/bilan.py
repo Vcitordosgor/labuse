@@ -405,6 +405,8 @@ def modele_bilan(idu: str, request: Request, db: Session = Depends(get_db)) -> d
     # au JJ/MM/AAAA » de l'écran Bilan, identique aux 8 documents.
     from ..exports.builder import _donnees_labuse_au
     sourcee["donnees_au"] = _donnees_labuse_au()
+    garde = _rep.garde_fou_bilan(db, idu, sourcee=sourcee)
+    sourcee.update({k: garde[k] for k in ("lecture_capacite", "capacite_a_verifier", "export_constat")})
     cat["sourcee"] = sourcee  # {terrain, zonage, commune, parcel_id, prix_achat_dvf, donnees_au}
     cat["reperes_publics"] = _rep.reperes_publics(db, idu, sourcee)
 
@@ -476,6 +478,11 @@ def _saisies_du_document(db: Session, idu: str, doc_id: int, request: Request) -
         raise HTTPException(404, "Bilan introuvable pour ce compte.")
     data = row if isinstance(row, dict) else json.loads(row)
     return CalculIn.model_validate(data)
+
+
+def _programme_saisi(corps: CalculIn) -> bool:
+    """Les lignes de produit vides de l'éditeur ne constituent pas un programme."""
+    return bool(corps.programme.sdp or any(p.lots or p.suv or p.prix_ttc_m2_suv for p in corps.produits))
 
 
 def _refuser_si_ca_nul(r, autorise_sans_ca: bool = False) -> None:
@@ -650,10 +657,10 @@ def bilan_pdf(
     e, _pf = _entrees_servies(db, idu, corps)
     r = Moteur().calculer(e)
     _gf = _rep.garde_fou_bilan(db, idu, sdp_saisie=corps.programme.sdp, postes_saisis=set(corps.postes),
-                               programme_saisi=bool(corps.produits) or bool(corps.programme.sdp),
+                               programme_saisi=_programme_saisi(corps),
                                suv_saisie=sum(p.suv or 0.0 for p in corps.produits))
     _gf["mixite_note"] = _mixite_note(db, idu, corps)   # OUTIL-ASSEMBLAGE-FIX-6 (LOT 1) — programme SAISI
-    _refuser_si_ca_nul(r, autorise_sans_ca=bool(_gf.get("alertes")))
+    _refuser_si_ca_nul(r, autorise_sans_ca=bool(_gf.get("alertes") or _gf.get("export_constat")))
     # DOCS-1 — carte de situation sur la couverture du Bilan (best-effort : jamais un bloqueur).
     try:
         from ..exports.builder import _plan_situation_html
@@ -699,10 +706,10 @@ def bilan_xlsx(
     # quand la parcelle est écartée (le classeur porte alors « non calculable » + l'avertissement).
     from ..bilan import reperes as _rep
     _gf = _rep.garde_fou_bilan(db, idu, sdp_saisie=corps.programme.sdp, postes_saisis=set(corps.postes),
-                               programme_saisi=bool(corps.produits) or bool(corps.programme.sdp),
+                               programme_saisi=_programme_saisi(corps),
                                suv_saisie=sum(p.suv or 0.0 for p in corps.produits))
     _gf["mixite_note"] = _mixite_note(db, idu, corps)   # OUTIL-ASSEMBLAGE-FIX-6 (LOT 1) — programme SAISI
-    _refuser_si_ca_nul(Moteur().calculer(e), autorise_sans_ca=bool(_gf.get("alertes")))
+    _refuser_si_ca_nul(Moteur().calculer(e), autorise_sans_ca=bool(_gf.get("alertes") or _gf.get("export_constat")))
     octets = classeur_bilan_bytes(e, titre=f"Bilan — {idu}", garde_fou=_gf)
     return Response(
         content=octets,

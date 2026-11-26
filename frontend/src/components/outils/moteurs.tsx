@@ -336,12 +336,12 @@ export function M16() {
           {/* RETOURS-25 (pt 1) — chips « d'un seul tenant » + « N interlocuteurs » RETIRÉES : doublons
               (« contiguës » dit déjà le seul tenant ; les interlocuteurs sont dans « approche propriétaire »). */}
           {(() => {
-            const vides = (d.items as Record<string, any>[]).filter((i) => !((i.sdp_m2 as number) > 0))
+            const vides = (d.items as Record<string, any>[]).filter((i) => i.sdp_m2 === 0)
             if (vides.length === 0) return null
             const n = vides.length
             return (
               <div data-asm-sans-droits className="flex flex-col gap-1.5 rounded-lg border border-st-creuser/50 bg-st-creuser/[0.09] px-3 py-2 text-[11px] leading-snug text-st-creuser">
-                <span><b>{n} parcelle{n > 1 ? 's' : ''} sans droits à bâtir estimés</b> <span className="text-txt-dim">n'apporte{n > 1 ? 'nt' : ''} rien au bilan (aucune surface de plancher estimée — souvent des terrains non constructibles). Les retirer ?</span></span>
+                <span><b>{n} parcelle{n > 1 ? 's' : ''} avec une reconstruction individuelle estimée à 0 m²</b> <span className="text-txt-dim">Le calcul de l’union tient compte de la géométrie réunie. Les retirer ?</span></span>
                 <Bouton niveau="secondaire" ton="vert" data-asm-retirer-vides onClick={() => { const rm = new Set(vides.map((i) => i.idu as string)); setMsel(msel.filter((x) => !rm.has(x))) }}
                   className="self-start">
                   Retirer {n > 1 ? `ces ${n} parcelles` : 'cette parcelle'}
@@ -401,9 +401,10 @@ export function M16() {
               « Bilan » — avant, les deux blocs étaient collés, et « Bilan » ouvert empiétait sur les tuiles. */}
           <div className="flex flex-col gap-2 rounded-lg border border-line-2 bg-surface-2 px-3 py-2 text-[11px]">
             {/* CAS I — assiette sans potentiel : on le DIT, pas de bloc gain trompeur. */}
+            {d.lecture_capacite && <p data-asm-capacite className="text-[12px] text-txt">{d.lecture_capacite}</p>}
             {d.sans_potentiel ? (
               <div data-asm-sans-potentiel className="rounded-md bg-st-ecartee/[0.08] px-2 py-1.5 text-[11px] leading-snug text-st-ecartee">
-                Assiette sans capacité (ou parcelles écartées du run) — <b>aucun potentiel de projet en l'état</b>. La contiguïté seule ne fait pas une opération.
+                Aucun bilan financier retenu pour cet assemblage.
               </div>
             ) : (
               <>
@@ -590,6 +591,7 @@ export function M16() {
                       droite ; la précision (€/m², source DVF) passe EN DESSOUS (petite, alignée à droite)
                       au lieu d'allonger la valeur et de la faire passer à la ligne. */}
                   <div data-asm-bilan-corps className="flex flex-col gap-1.5 px-3 pb-2 text-[11px]">
+                    {d.bilan_conditionnel && <p className="text-amber">Simulation financière incluant la surface à vérifier. Le montant dépend de la confirmation de son ouverture.</p>}
                     {d.charge_fonciere && (() => {
                       const c = d.charge_fonciere.central as number
                       const neg = c < 0

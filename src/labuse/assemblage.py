@@ -545,9 +545,23 @@ def aggregate_assiette(session: Session, parcels: list) -> dict:
             conserve_estimation = True
         zones.append((getattr(p, "commune", None), (fa or {}).get("zone")))
     sdp_existante_totale = round(sum(v for v in existante_par.values() if v))
+    from .faisabilite.lecture_capacite import lecture_union, marques_ouverture, reserves_ouverture
+    from .faisabilite.zone_servie import zone_dominante
+
     u = _capacite_union(session, parcels)
+    reserves = {}
+    marques = marques_ouverture(session, [p.idu for p in parcels])
+    for p in parcels:
+        z = zone_dominante(session, p.id)
+        reserves.update(reserves_ouverture(p.idu, p.commune, z.parts if z else [], marques.get(p.idu), union=True))
+    details = (u or {}).get("zones_detail") or []
+    # Pour un minimum réglementaire, c'est la portion de l'union dans la zone qui compte.
+    if u and parcels:
+        reserves.update(reserves_ouverture(parcels[0].idu, parcels[0].commune, details))
+    lecture, conditionnel = lecture_union(details, reserves, u["sdp_m2"] if u else None)
     if not u:
-        return {"surface_cumulee_m2": surface, "sdp_m2": 0, "ca": None,
+        return {"lecture_capacite": lecture, "bilan_conditionnel": conditionnel,
+                "surface_cumulee_m2": surface, "sdp_m2": 0, "ca": None,
                 "charge_fonciere": None, "n_chiffrables": 0, "sdp_par_parcelle": par_parcelle,
                 "sdp_terrain_libere_m2": 0, "sdp_bati_conserve_m2": 0,
                 "sdp_existante_totale_m2": sdp_existante_totale,
@@ -570,6 +584,7 @@ def aggregate_assiette(session: Session, parcels: list) -> dict:
     pct_hz_aff = (u.get("pct_hors_zone") if u.get("pct_hors_zone") is not None
                   else (max(0, min(100, round(100.0 * (1.0 - part_c)))) if part_c is not None else None))
     return {
+        "lecture_capacite": lecture, "bilan_conditionnel": conditionnel,
         "surface_cumulee_m2": surface,
         # NU-G-007 — surface d'assiette EN ZONE CONSTRUCTIBLE + part hors zone (alignés sur l'Étude du
         # même assemblage) : la SDP cumulée est bornée à cette part, le % hors zone est DIT.

@@ -43,3 +43,13 @@ it('affiche le motif de capacité non calculée sans déclarer toute constructio
   expect(screen.queryAllByText(/Parcelle non constructible|aucun programme ne peut y être porté/i)).toHaveLength(0)
   expect(screen.getByText(motif)).toBeVisible()
 })
+
+it('permet de remettre le constat à vérifier sans inventer un programme de vente', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  client.setQueryData(['bilan-modele', 'ZZ9812'], {
+    ...MODELE, sourcee: { ...MODELE.sourcee, export_constat: true, capacite_a_verifier: true, lecture_capacite: 'Capacité à vérifier' },
+  })
+  render(<QueryClientProvider client={client}><BilanEcran idu="ZZ9812" onClose={() => {}} /></QueryClientProvider>)
+  expect(await screen.findByRole('button', { name: 'Exporter en PDF' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Exporter en Excel' })).toBeEnabled()
+})

@@ -260,6 +260,7 @@ _LIGNES = [
     # EXPORTS-FIX-3 LOT 2 (#7) — la charge foncière DIT sa surface de référence (« par m² de terrain ») ;
     # ses hypothèses sont données en note sous le tableau (sinon on ne l'affiche pas).
     ("Charge foncière", "e", lambda r: ((f"{_i(r.get('charge_fonciere_m2'))} €/m² de terrain"
+        + (" — capacité à vérifier" if r.get("capacite_a_verifier") else "")
         + (" — bilan déficitaire : à ces hypothèses, le foncier ne se paie pas"
            if (r.get("charge_fonciere_m2") or 0) < 0 else ""))
         if (r.get("charge_fonciere_m2") is not None and r.get("bilan_hypotheses")) else None)),
@@ -307,20 +308,20 @@ def _est_non_constructible(r) -> bool:
 
 
 def _ligne_verdict(rows) -> str:
-    """Ligne « Constructibilité » : « Non constructible — <motif> » (la MÊME raison que la fiche) ou
-    « Constructible », sur chaque colonne. Rendue seulement si au moins une parcelle est non
-    constructible (sinon le tableau reste comme avant)."""
-    if not any(_est_non_constructible(r) or r.get("mention_portion") for r in rows):
+    """Lecture de la capacité pour chacune des parcelles comparées."""
+    if not any(_est_non_constructible(r) or r.get("mention_portion") or r.get("lecture_capacite") for r in rows):
         return ""
     cells = ""
     for r in rows:
-        if _est_non_constructible(r):
-            motif = esc(r.get("verdict_motif") or r.get("cause_libelle") or "zone non constructible")
-            cells += f'<td><strong>Non constructible</strong> — {motif}</td>'
+        if r.get("lecture_capacite"):
+            cells += f'<td>{esc(r["lecture_capacite"])}</td>'
+        elif _est_non_constructible(r):
+            motif = esc(r.get("verdict_motif") or r.get("cause_libelle") or "Capacité non calculée")
+            cells += f'<td>{motif}</td>'
         elif r.get("mention_portion"):
             cells += f'<td>{esc(r["mention_portion"])}</td>'
         elif r.get("constructible") is True:
-            cells += "<td>Constructible</td>"
+            cells += "<td>Capacité estimée</td>"
         else:
             cells += "<td>—</td>"
     return f'<tr><td class="lbl">Constructibilité</td>{cells}</tr>'

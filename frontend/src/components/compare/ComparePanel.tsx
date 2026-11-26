@@ -84,6 +84,7 @@ const ROWS: Row[] = [
       : 'Règle non renseignée',
     title: 'Emprise au sol maximale fixée par le règlement de la zone (CES). « PLU sans plafond d\'emprise » = le règlement ne fixe pas de plafond (silence prouvé) ; « Règle non renseignée » = aucune règle d\'emprise identifiée pour la zone.' },
   // POTENTIEL CONSTRUCTIBLE
+  { label: 'Capacité du projet', prov: 'estime', val: (r) => r.lecture_capacite || 'Capacité non calculée' },
   { label: 'Plancher possible · bâti conservé', prov: 'estime', bar: true, best: 'hi', num: (r) => r.sdp_residuelle_m2 ?? null,
     val: (r) => {
       if (r.sdp_residuelle_m2 != null && r.sdp_residuelle_m2 > 0) return `${fmtInt(r.sdp_residuelle_m2)} m²`
@@ -99,7 +100,7 @@ const ROWS: Row[] = [
     val: (r) => fmtTauxEmprise(r.taux_emprise_pct),
     title: 'Bâti existant ÷ emprise constructible (plus bas = plus de marge à bâtir). Au-delà de 100 % : « Saturé ».' },
   { label: 'Charge foncière', prov: 'estime', bar: true, best: 'hi', num: (r) => r.charge_fonciere_m2 ?? null,
-    val: (r) => r.charge_fonciere_m2 != null ? `${fmtInt(r.charge_fonciere_m2)} €/m²` : '—',
+    val: (r) => r.charge_fonciere_m2 != null ? `${fmtInt(r.charge_fonciere_m2)} €/m²${r.capacite_a_verifier ? " · capacité à vérifier" : ""}` : '—',
     title: 'Charge foncière supportable ramenée au m² de terrain — plus haut = plus intéressant (négatif = l\'opération ne dégage rien pour le foncier).' },
   // RISQUES ET CONTRAINTES
   // OUTILS-P1-1 (pt 3) — statistique de SECTEUR (zonage d'assainissement par secteur, pas un
@@ -129,7 +130,7 @@ type Section = typeof SECTIONS[number]
 const SECTION_OF: Record<string, Section> = {
   'Surface': 'Terrain', 'Bâti existant': 'Terrain', 'Propriétaire': 'Terrain',
   'Hauteur autorisée': 'Urbanisme', 'Emprise au sol maximale': 'Urbanisme',
-  'Plancher possible · bâti conservé': 'Potentiel constructible', 'Plancher possible · reconstruction': 'Potentiel constructible',
+  'Capacité du projet': 'Potentiel constructible', 'Plancher possible · bâti conservé': 'Potentiel constructible', 'Plancher possible · reconstruction': 'Potentiel constructible',
   'Part du gabarit déjà occupée': 'Potentiel constructible', 'Charge foncière': 'Potentiel constructible',
   'Assainissement': 'Risques et contraintes', 'Contraintes relevées': 'Risques et contraintes',
 }

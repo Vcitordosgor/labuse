@@ -231,6 +231,7 @@ def _assemble(sdp_raw, cause, constr_label, au_classe, zone_fam, zone_lib) -> di
         "zone_ouverte": zone_ouverte,
         "zone_fam": zone_fam,
         "zone_lib": zone_lib,
+        "fermeture_au": _zfam == "AU" and not cause_ferme and (au_differe or constr_label == DECLASSE_ZONE_FERMEE),
         "constructible": constructible,
         "rien_a_batir": rien_a_batir,
         "motif": motif,
@@ -382,7 +383,7 @@ def potentiel_batir_batch(db: Session, idus: list[str]) -> dict[str, dict]:
                 " : ouverture conditionnée à une modification du PLU.")
             out[idu] = {"sdp_restante_m2": None,
                         "zone_ouverte": False, "zone_fam": row["zone_fam"], "zone_lib": row["zone_lib"],
-                        "constructible": False, "rien_a_batir": True,
+                        "constructible": False, "rien_a_batir": True, "fermeture_au": True,
                         "motif": m, "libelle": m}
         elif (pf and pf[0].zone_fam in ("A", "N") and not pf[1].constructible and pf[0].uau_reelle):
             from .db import _contient_au_fermee, _uau_portion_reelle

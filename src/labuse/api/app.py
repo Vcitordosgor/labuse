@@ -10016,12 +10016,11 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
         # l'Étude) : le Comparatif ne présente jamais le plancher reconstruction (estimation rapide)
         # comme capacité sans cette ligne. Estimation rapide LIVE vs scénario d'implantation PERSISTÉ.
         try:
-            from ..faisabilite.surface_retenue import estimation_rapide_m2, surface_a_retenir
-            from ..exports.etude_faisabilite import scenario_etude_persiste
-            _est = estimation_rapide_m2(db, idu)
-            _scn = scenario_etude_persiste(db, idu)
-            if _est not in (None, "") or _scn is not None:
-                row["surface_a_retenir"] = surface_a_retenir(_est, _scn)
+            from ..bilan.reperes import garde_fou_bilan
+            garde = garde_fou_bilan(db, idu)
+            row["surface_a_retenir"] = garde["surface_reference"]
+            row["lecture_capacite"] = garde["lecture_capacite"]
+            row["capacite_a_verifier"] = garde["capacite_a_verifier"]
         except Exception:  # noqa: BLE001 — n'empêche jamais la comparaison
             pass
         # CAPACITE-1 (D2) — MÊME liste d'alertes que la fiche : toute alerte de `alertes_fiche` absente

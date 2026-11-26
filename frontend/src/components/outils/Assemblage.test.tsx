@@ -53,6 +53,17 @@ describe('ASSEMBLAGE (H5) — étapes, contiguïté, isolées, plus de Courrier'
   beforeEach(() => { current = STUDY_OK; mockFetch(); useApp.setState({ msel: IDUS, parcelPrefill: null, module: 'assemblage' }) })
   afterEach(() => { vi.restoreAllMocks(); useApp.setState({ msel: [], module: null }) })
 
+  it('montre la réserve de l’union sans écarter une parcelle de capacité inconnue', async () => {
+    const lecture = 'Capacité à vérifier — vérifier le phasage de 2AUb.'
+    current = { ...STUDY_OK, lecture_capacite: lecture, sans_potentiel: true,
+      items: STUDY_OK.items.map(i => ({ ...i, sdp_m2: null })) }
+    renderM16()
+    await verifier('[data-asm-sans-potentiel]')
+    expect(document.body.textContent).toContain(lecture)
+    expect(document.body.textContent).not.toContain('aucun potentiel de projet')
+    expect(document.querySelector('[data-asm-retirer-vides]')).toBeNull()
+  })
+
   it('RETOURS-25 — en-tête « N contiguës » SANS « surface totale » (dédup) + 2 KPI (14 111 / 11 065)', async () => {
     renderM16(); await verifier('[data-asm-charge]')
     const entete = document.querySelector('[data-asm-contigu]')?.textContent ?? ''
