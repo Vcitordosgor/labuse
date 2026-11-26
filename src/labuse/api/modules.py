@@ -570,13 +570,31 @@ def _permis_etat_pred(etat: str | None, a: str, bati: bool = True) -> str:
     return permis_classe.etat_pred_sql(etat, a, ":dmax", bati)
 
 
+def _filtre_position(geo: str, alias: str = "") -> str:
+    if geo == "geo":
+        return f" AND {alias}geom IS NOT NULL"
+    if geo == "nongeo":
+        return f" AND {alias}geom IS NULL"
+    return ""
+
+
+def _source_permis(src, courant, millesime=None):
+    if courant == "true":
+        return "Sitadel · publication SDES " + (millesime or "courante")
+    if courant == "false":
+        return "Sitadel · ancien import SDES, absent de la publication courante"
+    if src and "Région" in src:
+        return "Sitadel · fonds régional (ODS)"
+    return src or "Sitadel · provenance non précisée"
+
+
 @router.get("/permis")
 def permis(commune: str | None = None, months: int = 24, nature: str | None = None,
            limit: int = Query(300, ge=1, le=2000), offset: int = Query(0, ge=0),  # GB-029 : ge=0 → 422, plus de 500
            count_only: bool = False,   # RETOURS-16 V4 — compteur seul (ni lignes ni carte)
            etat: str | None = None,    # OUTIL-PERMIS-FIX-1 — état de cycle : recent|dormant|acheve|autre
            etats: bool = False,        # OUTIL-PERMIS-FIX-1 (LOT 1) — partition COMPTÉE des 4 états en une passe
-           db: Session = Depends(get_db)) -> dict:
+           db: Session = Depends(get_db), geo: str = "tous") -> dict:
     # fenêtre ancrée sur la FIN DES DONNÉES (le flux Sitadel s'arrête avant aujourd'hui) — honnêteté
     dmax = db.execute(text("SELECT max(date) FROM sitadel_permits")).scalar()
     # FIX-C6 (GB-049) — base NEUVE / sans permis : dmax NULL rendrait `date >= NULL - interval`
@@ -605,6 +623,8 @@ def permis(commune: str | None = None, months: int = 24, nature: str | None = No
     # OUTIL-PERMIS-FIX-1 (LOT 5) — chaque permis porte SON état de cycle (liste + carte) : la couleur
     # d'un point est celle de SON état, identique quel que soit le filtre actif (avant, le front peignait
     # tout un segment d'une couleur, et « Tous » reclassait un achevé ancien en orange).
+    ep += _filtre_position(geo)
+    eps += _filtre_position(geo, "s.")
     etat_cycle_bare = permis_classe.etat_case_sql("", ":dmax", bati_ok)
     etat_cycle_s = permis_classe.etat_case_sql("s.", ":dmax", bati_ok)
     prun = runs.cascade()  # conservé pour les params liés des requêtes historiques (inoffensif)
@@ -670,7 +690,7 @@ def permis(commune: str | None = None, months: int = 24, nature: str | None = No
     #    `commune_compteurs` (id registre permis_12m_n) — source unique, ce robinet appelle, ne calcule plus ;
     #  · RETOURS-17 : quand un état de cycle est filtré (recent/acheve/autre), le compte doit respecter
     #    le prédicat `{ep}` que le moteur ne connaît pas → count inline (avec :run pour l'état « autre »).
-    if etat:
+    if etat or _filtre_position(geo):
         counts = db.execute(text(
             f"""SELECT count(*) AS n, count(*) FILTER (WHERE geom IS NOT NULL) AS geo
                FROM sitadel_permits
@@ -752,6 +772,10 @@ def permis_fiche(permit_id: str, db: Session = Depends(get_db), nature: str | No
                s.raw->>'daact' AS daact, s.raw->>'destination' AS destination,
                s.raw->>'geoloc' AS geoloc,
                s.raw->>'petitioner_name' AS porteur, s.raw->>'petitioner_siren' AS porteur_siren,
+               s.raw->>'src' AS src, s.raw->>'sdes_courant' AS courant,
+               s.raw->>'sdes_millesime' AS millesime, s.raw->>'surf_loc' AS surf_loc,
+               s.raw->'surfaces_destinations' AS surfaces_destinations,
+               concat_ws(' ', s.raw->>'adr_num', s.raw->>'adr_voie', s.raw->>'adr_lieudit') AS adresse,
                s.idu_codes,
                ({permis_classe.depot_affichable_sql("s.")})::text AS date_depot,
                CASE WHEN s.geom IS NOT NULL THEN ST_AsGeoJSON(s.geom) END AS g
@@ -766,6 +790,16 @@ def permis_fiche(permit_id: str, db: Session = Depends(get_db), nature: str | No
              "geom": json.loads(a["g"]) if a["g"] else None} for a in actes
         ]}
     r = actes[0]
+    destinations = {"AGR": "agriculture", "COM": "commerce", "PUB": "service public",
+                    "HEB": "hébergement hôtelier", "BUR": "bureaux", "IND": "industrie", "ENT": "entrepôt"}
+    surfaces = []
+    if r["surf_hab"] and float(r["surf_hab"]) > 0:
+        surfaces.append({"destination": "habitation", "m2": float(r["surf_hab"])})
+    if r["surf_loc"] and float(r["surf_loc"]) > 0:
+        surfaces.append({"destination": "locaux non résidentiels", "m2": float(r["surf_loc"])})
+    for code, valeur in (r["surfaces_destinations"] or {}).items():
+        if code in destinations and float(valeur) > 0:
+            surfaces.append({"destination": "dont " + destinations[code], "m2": float(valeur)})
     return {
         "permit_id": r["permit_id"], "commune": r["commune"],
         "nature": r["type"], "nature_libelle": _NATURE_LABELS.get(r["type"], r["type"]),
@@ -773,6 +807,7 @@ def permis_fiche(permit_id: str, db: Session = Depends(get_db), nature: str | No
         "porteur_note": None if r["porteur"] else "Pétitionnaire personne physique (anonymisé à la source)",
         "nb_lots": int(r["nb_lgt"]) if (r["nb_lgt"] or "").isdigit() else None,
         "surface_hab_m2": float(r["surf_hab"]) if r["surf_hab"] else None,
+        "surfaces_plancher_creees": surfaces, "adresse": r["adresse"],
         "date_depot": r["date_depot"], "date_autorisation": r["date_autorisation"],
         # FRONT-CHIFFRES-2 (F32) — la note d'incohérence dépôt/autorisation (seuil 1 mois) vient de la
         # fonction PARTAGÉE `miroir.permis_incoherence_note`, plus de la regex de seuil au front.
@@ -791,29 +826,45 @@ def permis_fiche(permit_id: str, db: Session = Depends(get_db), nature: str | No
         "geoloc_note": r["geoloc"],
         "parcelles": list(r["idu_codes"]) if r["idu_codes"] else [],
         "geom": json.loads(r["g"]) if r["g"] else None,
-        "source": "SITADEL (SDES/Dido) — autorisations d'urbanisme, dép. 974",
+        "source": _source_permis(r["src"], r["courant"], r["millesime"]),
     }
 
 
 @router.get("/parcelle-permis")
-def parcelle_permis(idu: str, db: Session = Depends(get_db)) -> dict:
+def parcelle_permis(idu: str, db: Session = Depends(get_db), complet: bool = False) -> dict:
     """M10 lot 1.2/1.3 — permis SUR ou À PROXIMITÉ d'une parcelle, cliquables.
 
     Lit EXACTEMENT `via_permits_geo` (permis géolocalisés autorisés, EPSG 2975) — la même
     table que le score de viabilisation M-VIA — pour que les permis affichés soient LA PREUVE
     derrière les compteurs c100/c200 de la fiche (cohérence garantie, rayons 100/200 m). Chaque
     entrée porte son `permit_id` → fiche permis (/modules/permis/{id})."""
-    exists = db.execute(text(
-        "SELECT to_regclass('public.via_permits_geo') IS NOT NULL")).scalar()
-    if not exists:
-        return {"idu": idu, "indisponible": "via_permits_geo non construit (relancer M-VIA)",
-                "c100": 0, "c200": 0, "items": []}
     dmax = db.execute(text("SELECT max(date) FROM sitadel_permits")).scalar()
     # OUTIL-PERMIS-FIX-1 (LOT 3) — chaque permis du voisinage reçoit SON état de cycle par la MÊME
     # fonction que l'île/la commune (`permis_classe`) : le mode parcelle affiche DÉSORMAIS les dormants
     # et peint chaque point de la même couleur qu'ailleurs. ST_Distance mesure depuis la GÉOMÉTRIE de la
     # parcelle (sa limite), pas son centre.
     etat_case = permis_classe.etat_case_sql("s.", ":dmax", permis_classe.bati_table_existe(db))
+    # Une référence cadastrale identifie un acte même sans point dans le rayon.
+    directs = db.execute(text(f"""
+        SELECT s.permit_id, s.type AS nature, s.date::date::text AS date, s.commune,
+               s.raw->>'etat' AS etat, s.raw->>'nb_lgt' AS nb_lgt,
+               s.raw->>'petitioner_name' AS porteur, ({etat_case}) AS etat_cycle,
+               ST_AsGeoJSON(ST_PointOnSurface(p.geom)) AS point_parcelle
+        FROM sitadel_permits s LEFT JOIN parcels p ON p.idu = :idu
+        WHERE s.idu_codes ? :idu
+        ORDER BY s.date DESC NULLS LAST, s.permit_id, s.type
+    """), {"idu": idu, "dmax": dmax}).mappings()
+    rattaches = []
+    for row in directs:
+        item = dict(row)
+        point = item.pop("point_parcelle")
+        item["geom"] = json.loads(point) if point else None
+        item["sur_parcelle"] = True
+        rattaches.append(item)
+    exists = db.execute(text("SELECT to_regclass('public.via_permits_geo') IS NOT NULL")).scalar()
+    if not exists:
+        return {"idu": idu, "indisponible": "Voisinage indisponible", "rattaches": rattaches,
+                "c100": 0, "c200": 0, "items": []}
     rows = db.execute(text(f"""
         WITH p AS (SELECT geom_2975 AS g FROM parcels WHERE idu = :idu)
         SELECT w.permit_id, s.type, s.date::date::text AS date, s.commune,
@@ -827,8 +878,8 @@ def parcelle_permis(idu: str, db: Session = Depends(get_db)) -> dict:
                CASE WHEN s.geom IS NOT NULL THEN ST_AsGeoJSON(s.geom) END AS g
         FROM p JOIN via_permits_geo w ON ST_DWithin(p.g, w.g, 200)
                JOIN sitadel_permits s ON s.id = w.acte_id
-        ORDER BY dist_m ASC, w.permit_id ASC, s.type ASC LIMIT 500"""),
-        {"idu": idu, "dmax": dmax}).mappings().all()
+        ORDER BY dist_m ASC, w.permit_id ASC, s.type ASC LIMIT :limite"""),
+        {"idu": idu, "dmax": dmax, "limite": None if complet else 500}).mappings().all()
     # OUT-PERMIS-009 — les COMPTES c100/c200 sont des COUNT EXACTS (jamais le len() d'une liste
     # plafonnée) : une parcelle dense à 185 permis réels doit compter 185, pas 100. La liste peut
     # rester bornée (payload) mais le compte servi à l'écran dit le vrai total (et `tronque` le signale).
@@ -867,7 +918,7 @@ def parcelle_permis(idu: str, db: Session = Depends(get_db)) -> dict:
         "localises": sum(1 for i in items if i["geom"]),
         "non_localises": sum(1 for i in items if not i["geom"]),
         "note": "Permis autorisés géolocalisés < 200 m (source du signal viabilisation M-VIA).",
-        "items": items,
+        "rattaches": rattaches, "items": items,
     }
 
 
@@ -879,7 +930,7 @@ def parcelle_permis(idu: str, db: Session = Depends(get_db)) -> dict:
 @router.get("/promesses")
 def promesses(commune: str | None = None, months: int = 36,   # OUTIL-PERMIS-FIX-1 — défaut = 3 ans
               limit: int = 1000, offset: int = Query(0, ge=0), count_only: bool = False,  # GB-029
-              db: Session = Depends(get_db)) -> dict:
+              db: Session = Depends(get_db), geo: str = "tous") -> dict:
     limit = max(1, min(limit, 2000))  # 1re page légère (défaut 1000), le reste en « voir plus »
     dmax = db.execute(text("SELECT max(date) FROM sitadel_permits")).scalar()
     # OUTIL-PERMIS-FIX-1 — sans la couche d'emprise bâtie, on ne mesure pas → aucun dormant (jamais un 500).
@@ -888,9 +939,6 @@ def promesses(commune: str | None = None, months: int = 36,   # OUTIL-PERMIS-FIX
                 "months": months, "total": 0, "affiches": 0, "has_more": False, "items": []}
     # OUTIL-PERMIS-FIX-1 (LOT 2) — le compteur dormant lit la MÊME définition mesurée que la liste
     # et la partition (`permis_point_mort`, réécrit) : plus de jointure au run, plus d'horloge `now()`.
-    if count_only:
-        from ..registre.moteurs.commune import permis_point_mort
-        return {"total": permis_point_mort(db, commune, months, dmax)}
     # OUTIL-PERMIS-FIX-3 (Point 2) — la liste lit la DÉFINITION UNIQUE (`permis_classe._dormant_sql`),
     # plus un prédicat recopié : même dormant que la partition, le filtre, le compteur et la fiche commune.
     # Et l'affinage ne peut QUE RESTREINDRE les 854 : on CLAMPE le seuil d'âge à ≥ 36 mois (DORMANT_MOIS)
@@ -898,6 +946,16 @@ def promesses(commune: str | None = None, months: int = 36,   # OUTIL-PERMIS-FIX
     m_dormant = max(int(months), permis_classe.DORMANT_MOIS)
     dormant_pred = permis_classe._dormant_sql("s.", ":dmax").replace(
         f"interval '{permis_classe.DORMANT_MOIS} months'", "(:m || ' months')::interval")
+    dormant_pred += _filtre_position(geo, "s.")
+    if count_only:
+        sources = db.execute(text(f"""
+            SELECT s.raw->>'src', s.raw->>'sdes_courant', count(*)
+            FROM sitadel_permits s WHERE (CAST(:c AS text) IS NULL OR s.commune = :c)
+              AND {dormant_pred} GROUP BY 1, 2 ORDER BY 3 DESC
+        """), {"c": commune, "m": m_dormant, "dmax": dmax}).all()
+        return {"total": sum(n for _, _, n in sources),
+                "sources": [{"libelle": _source_permis(src, courant), "nombre": n}
+                            for src, courant, n in sources]}
     # CTE MATERIALIZED = parade au plan « fast-start » de LIMIT/OFFSET-0. La parcelle AFFICHÉE est la MOINS
     # bâtie du permis (celle qui porte l'opportunité). §3 : la géom du permis est rendue en POINTS CLIQUABLES.
     rows = db.execute(text(f"""

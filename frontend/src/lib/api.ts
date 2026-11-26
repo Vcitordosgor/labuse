@@ -1910,8 +1910,8 @@ export const modPatrimoineCsvUrl = (siren: string) => `/modules/patrimoine?siren
 const cq = () => (commune() ? `commune=${encodeURIComponent(commune()!)}` : '')
 // RETOURS-17 W2 — `etat` (recent|acheve|autre) affine la fenêtre par ÉTAT DE CYCLE ; le dormant garde
 // son endpoint /promesses (jointure parcelle+run). Sans `etat`, comportement d'avant (fenêtre `months`).
-export const modPermis = (months: number, nature?: string | null, limit = 300, offset = 0, etat?: string | null) =>
-  j<Record<string, unknown>>(`/modules/permis?${cq()}&months=${months}${nature ? `&nature=${nature}` : ''}${etat ? `&etat=${etat}` : ''}&limit=${limit}&offset=${offset}`)
+export const modPermis = (months: number, nature?: string | null, limit = 300, offset = 0, etat?: string | null, geo = 'tous') =>
+  j<Record<string, unknown>>(`/modules/permis?${cq()}&months=${months}${nature ? `&nature=${nature}` : ''}${etat ? `&etat=${etat}` : ''}&geo=${geo}&limit=${limit}&offset=${offset}`)
 // RETOURS-16 V4 — compteur seul (ni lignes ni carte) : le chip « Tous » dit le total EN BASE.
 export const modPermisCount = (months: number, etat?: string | null) =>
   j<{ total: number; geocodes?: number; donnees_jusqu_au?: string }>(`/modules/permis?${cq()}&months=${months}${etat ? `&etat=${etat}` : ''}&count_only=true`)
@@ -1926,12 +1926,12 @@ export const modPermisEtats = (months = 240) =>
 export const modPermisFiche = (permitId: string, nature?: string) =>
   j<Record<string, unknown>>(`/modules/permis/${encodeURIComponent(permitId)}${nature ? `?nature=${encodeURIComponent(nature)}` : ''}`)
 export const modParcellePermis = (idu: string) =>
-  j<Record<string, unknown>>(`/modules/parcelle-permis?idu=${encodeURIComponent(idu)}`)
+  j<Record<string, unknown>>(`/modules/parcelle-permis?idu=${encodeURIComponent(idu)}&complet=true`)
 // 1re page légère (1000), le reste en « voir plus » ; le total (COUNT ~4 s) arrive en PARALLÈLE.
-export const modPromesses = (months: number, limit = 1000, offset = 0) =>
-  j<Record<string, unknown>>(`/modules/promesses?${cq()}&months=${months}&limit=${limit}&offset=${offset}`)
-export const modPromessesCount = (months: number) =>
-  j<{ total: number }>(`/modules/promesses?${cq()}&months=${months}&count_only=true`)
+export const modPromesses = (months: number, limit = 1000, offset = 0, geo = 'tous') =>
+  j<Record<string, unknown>>(`/modules/promesses?${cq()}&months=${months}&geo=${geo}&limit=${limit}&offset=${offset}`)
+export const modPromessesCount = (months: number, geo = 'tous') =>
+  j<{ total: number; sources?: { libelle: string; nombre: number }[] }>(`/modules/promesses?${cq()}&months=${months}&geo=${geo}&count_only=true`)
 // OUTIL-PERMIS-FIX-5 (Point 2) — `modVelocite` (GET /modules/velocite) SUPPRIMÉ : plus aucun écran
 // n'appelle le délai d'instruction (jamais mesuré, non montré). L'endpoint back reste dormant.
 // M137-Z — Rareté (horizon ZAN + stock foncier par commune), pour la fiche commune de l'outil Communes.

@@ -1,3 +1,4 @@
+import { surfacesPermis } from '../../lib/permisAffichage'
 import { useQuery, useIsFetching } from '@tanstack/react-query'
 import * as maplibregl from 'maplibre-gl'   // MAPLIBRE-1 Lot B — v6 ESM : plus d'export par défaut
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -139,22 +140,27 @@ export function ouvrirBullePermis(m: maplibregl.Map, pid: string, lngLat: maplib
     ligne('Pétitionnaire', String(f.porteur ?? f.porteur_note ?? ''))
     if (f.porteur_siren) ligne('SIREN', String(f.porteur_siren))
     ligne('Logements créés', f.nb_lots != null ? String(f.nb_lots) : '')   // OUTIL-PERMIS-FIX-1 (LOT 4)
-    ligne('Surface habitable', f.surface_hab_m2 != null ? `${f.surface_hab_m2} m²` : '')
+    for (const s of surfacesPermis(f)) ligne(s.label, s.valeur)
+    ligne('Adresse des travaux', String(f.adresse ?? ''))
+    if (!f.geom) ligne('Position', 'Non géocodé')
+    else if (f.geoloc_note) ligne('Position', String(f.geoloc_note))
     ligne('Autorisé le', fmtD(f.date_autorisation))
     const parcs = Array.isArray(f.parcelles) ? (f.parcelles as string[]) : []
-    if (parcs.length) ligne('Parcelle(s)', parcs.map((p) => (p.length >= 14 ? `${p.slice(8, 10)} ${p.slice(10)}` : p)).join(', '))
-    const idu0 = parcs[0] ?? null
-    // PIED FIXE (hors du corps défilant) : séparateur + bouton « Voir la parcelle » + source. Toujours
-    // visible, même si le détail au-dessus défile. (MINI-CORRECTIONS-2 pt 17, 2ᵉ passe.)
     pied.style.cssText = 'flex:none;border-top:1px solid #232a26;margin-top:9px;padding-top:9px'
-    if (idu0 && idu0.length === 14) {
-      const bp = document.createElement('button'); bp.textContent = 'Voir la parcelle →'
-      bp.style.cssText = 'width:100%;color:#4ADE80;background:none;border:1px solid rgba(74,222,128,.35);border-radius:8px;cursor:pointer;font:12px system-ui;padding:7px 10px'
-      bp.addEventListener('click', () => { select(String(idu0)); popup.remove() }); pied.appendChild(bp)
+    const liens = parcs.length === 1 ? pied : corps
+    for (const idu of parcs) {
+      const bp = document.createElement('button')
+      bp.type = 'button'
+      bp.textContent = `Voir la parcelle ${idu.slice(8, 10)} ${idu.slice(10)} →`
+      bp.className = 'block w-full text-left text-mint py-1.5'
+      bp.addEventListener('click', () => { select(idu); popup.remove() })
+      liens.appendChild(bp)
     }
-    const srcEl = document.createElement('div'); srcEl.textContent = 'Source : Sitadel (SDES)'
+    const srcEl = document.createElement('div'); srcEl.textContent = String(f.source ?? 'Sitadel')
     srcEl.style.cssText = 'margin-top:9px;color:#6b756f;font-size:10px'; pied.appendChild(srcEl)
-  }).catch(() => { load.textContent = 'Fiche permis indisponible — réessayez.' })
+  }).catch((err) => {
+    load.textContent = err?.status === 404 ? 'Permis introuvable dans le fonds intégré.' : 'Fiche permis indisponible — réessayez.'
+  })
   return popup
 }
 

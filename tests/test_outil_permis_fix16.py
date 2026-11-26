@@ -186,3 +186,16 @@ def test_actes_de_meme_numero_fiche_et_voisinage(db_session):
         near = parcelle_permis(idu, s)
         assert [(r["nature"], r["distance_m"]) for r in near["items"] if r["permit_id"] == num] == [(typ, 0)]
         assert near["c200"] == len(near["items"])
+
+
+@pytest.mark.db
+def test_acte_sur_deux_parcelles_eloignees(db_session):
+    from labuse.api.modules import parcelle_permis
+    db = db_session
+    a, b = "97499000XY0801", "97499000XY0802"
+    _seed_parcelle(db, a, lon=55.47)
+    _seed_parcelle(db, b, lon=55.49)
+    _seed_permis(db, "TEST_MULTIPARCELLE", "PC", [a, b], date_aut="2024-05-01")
+    resultat = parcelle_permis(b, db, complet=True)
+    assert "TEST_MULTIPARCELLE" in {r["permit_id"] for r in resultat["rattaches"]}
+    assert "TEST_MULTIPARCELLE" not in {r["permit_id"] for r in resultat["items"]}

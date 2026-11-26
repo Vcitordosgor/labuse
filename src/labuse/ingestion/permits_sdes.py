@@ -120,8 +120,13 @@ _UPSERT = text(
        ON CONFLICT (permit_id, type) DO UPDATE SET
          date = EXCLUDED.date, date_depot = EXCLUDED.date_depot,
          idu_codes = EXCLUDED.idu_codes,
-         commune = EXCLUDED.commune, raw = EXCLUDED.raw,
-         geom = COALESCE(EXCLUDED.geom, sitadel_permits.geom)""")
+         commune = EXCLUDED.commune,
+         raw = CASE WHEN sitadel_permits.idu_codes = EXCLUDED.idu_codes
+                         AND sitadel_permits.raw ? 'geoloc' AND EXCLUDED.geom IS NULL
+                    THEN EXCLUDED.raw || jsonb_build_object('geoloc', sitadel_permits.raw->'geoloc')
+                    ELSE EXCLUDED.raw END,
+         geom = CASE WHEN sitadel_permits.idu_codes = EXCLUDED.idu_codes AND EXCLUDED.geom IS NULL
+                     THEN sitadel_permits.geom ELSE EXCLUDED.geom END""")
 
 
 def ensure_indexes(session: Session, log=print) -> None:
@@ -205,6 +210,10 @@ def _fusionner(pending: dict, cle: tuple, params: dict) -> None:
     cur["dt"] = cur["dt"] or params["dt"]
     cur["ddep"] = cur["ddep"] or params["ddep"]
     cur["c"] = cur["c"] or params["c"]
+    if params["_raw"].get("famille") == "locaux":
+        for k in ("surf_loc", "surfaces_destinations"):
+            if params["_raw"].get(k) not in (None, ""):
+                cur["_raw"][k] = params["_raw"][k]
     for k, v in params["_raw"].items():
         if v not in (None, "") and cur["_raw"].get(k) in (None, ""):
             cur["_raw"][k] = v
@@ -242,9 +251,10 @@ def ingest_sdes(session: Session, since: str | None = None, log=print,
                 if idu and idu not in idus:
                     idus.append(idu)
             if not idus:
-                stats["sans_cadastre"] += 1   # même règle que la voie ODS : pas de réf = pas de ligne
-                continue
+                stats["sans_cadastre"] += 1
             raw = {"src": "SDES Dido — Sitadel3 (974)",
+                   "sdes_courant": True,
+                   "surf_loc": rec.get("SURF_LOC_CREEE"),
                    "nb_lgt": rec.get("NB_LGT_TOT_CREES"),
                    "surf_hab": rec.get("SURF_HAB_CREEE"),
                    "destination": rec.get("DESTINATION_PRINCIPALE"),
@@ -256,6 +266,14 @@ def ingest_sdes(session: Session, since: str | None = None, log=print,
                    "an_depot": (rec.get("AN_DEPOT") or "").strip() or None,
                    "famille": key,
                    "insee": insee}
+            if millesime:
+                raw["sdes_millesime"] = millesime
+            if key == "locaux":
+                raw["surfaces_destinations"] = {
+                    dest: rec[f"SURF_{dest}_CREEE"]
+                    for dest in ("AGR", "COM", "PUB", "HEB", "BUR", "IND", "ENT")
+                    if rec.get(f"SURF_{dest}_CREEE") not in (None, "", "0")
+                }
             # RETOURS-13 R30 — l'ADRESSE DU TERRAIN (colonnes ADR_* du flux) voyage dans raw :
             # c'est le REPLI de géolocalisation quand la parcelle du permis a DISPARU du cadastre
             # (division/remembrement — cas du PC hôtel 97441816A0077, parcelle BC0328 divisée :
@@ -286,8 +304,22 @@ def ingest_sdes(session: Session, since: str | None = None, log=print,
                 "c": communes.get(insee, insee),
                 "_idus": list(idus), "_raw": raw})
             n_file += 1
+        if not since and not n_file:
+            raise ValueError(f"Publication Sitadel incomplète : fichier {key} vide")
         log(f"  ✓ {key} : {n_file} lignes lues")
     # upsert des permis fusionnés (une ligne par (permit_id, type), toutes parcelles unies).
+    # Reconcile membership only after reading all four complete files. Retain the
+    # historical records and their last known vintage for traceability.
+    session.execute(text("SELECT pg_advisory_xact_lock(hashtext('labuse.ingest_sdes'))"))
+    if since is None:
+        session.execute(text("""
+            UPDATE sitadel_permits s SET raw = s.raw || jsonb_build_object('sdes_courant', false)
+            WHERE s.raw->>'src' LIKE 'SDES Dido%'
+              AND s.raw->>'sdes_courant' IS DISTINCT FROM 'false'
+              AND NOT EXISTS (
+                SELECT FROM jsonb_to_recordset(CAST(:actes AS jsonb)) AS a(n text, t text)
+                WHERE a.n = s.permit_id AND a.t = s.type)
+        """), {"actes": json.dumps([{"n": n, "t": t} for n, t in pending])})
     for i, p in enumerate(pending.values(), 1):
         session.execute(_UPSERT, {
             "pid": p["pid"], "typ": p["typ"], "dt": p["dt"], "ddep": p["ddep"], "c": p["c"],
@@ -482,7 +514,7 @@ def run(refresh: bool = False, geocode: bool = True, log=print, millesime: str |
         run_id = s.execute(text(
             "INSERT INTO ingestion_runs (commune, status) VALUES (:c, 'running') RETURNING id"),
             {"c": f"974 (SDES Sitadel3{' — refresh' if refresh else ' — backfill'})"}).scalar()
-        s.flush()
+        s.commit()
         try:
             ensure_indexes(s, log=log)
             since = refresh_since(s) if refresh else None
@@ -514,6 +546,7 @@ def run(refresh: bool = False, geocode: bool = True, log=print, millesime: str |
                 "WHERE name = :n"),
                 {"n": SOURCE_NAME})
         except Exception:
+            s.rollback()
             s.execute(text(
                 "UPDATE ingestion_runs SET finished_at = now(), status = 'error' WHERE id = :id"),
                 {"id": run_id})
