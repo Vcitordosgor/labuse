@@ -1,4 +1,4 @@
-import { surfacesPermis } from '../../lib/permisAffichage'
+import { adressePermis, surfacesPermis } from '../../lib/permisAffichage'
 import { useQuery, useIsFetching } from '@tanstack/react-query'
 import * as maplibregl from 'maplibre-gl'   // MAPLIBRE-1 Lot B — v6 ESM : plus d'export par défaut
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -91,7 +91,7 @@ export function ouvrirBullePermis(m: maplibregl.Map, pid: string, lngLat: maplib
   const pied = document.createElement('div'); pied.style.cssText = 'flex:none'
   const load = document.createElement('div'); load.textContent = 'Chargement de la fiche…'; load.style.cssText = 'color:#c9d2cc;font-size:12px;margin-top:9px'
   corps.appendChild(load); box.appendChild(corps); box.appendChild(pied)
-  const popup = new maplibregl.Popup({ offset: 12, anchor: _ancrePermis(m, lngLat, centre), className: 'labuse-popup', maxWidth: '320px', closeButton: true, closeOnClick: true })
+  const popup = new maplibregl.Popup({ offset: 12, anchor: _ancrePermis(m, lngLat, centre), className: 'labuse-popup labuse-popup-permis', maxWidth: '320px', closeButton: true, closeOnClick: true })
     .setLngLat(lngLat).setDOMContent(box).addTo(m)
   _permisPopup = popup
   useApp.getState().setPermisOuvert({ id: pid, nature })
@@ -141,7 +141,7 @@ export function ouvrirBullePermis(m: maplibregl.Map, pid: string, lngLat: maplib
     if (f.porteur_siren) ligne('SIREN', String(f.porteur_siren))
     ligne('Logements créés', f.nb_lots != null ? String(f.nb_lots) : '')   // OUTIL-PERMIS-FIX-1 (LOT 4)
     for (const s of surfacesPermis(f)) ligne(s.label, s.valeur)
-    ligne('Adresse des travaux', String(f.adresse ?? ''))
+    ligne('Adresse des travaux', adressePermis(f.adresse))
     if (!f.geom) ligne('Position', 'Non géocodé')
     else if (f.geoloc_note) ligne('Position', String(f.geoloc_note))
     ligne('Autorisé le', fmtD(f.date_autorisation))

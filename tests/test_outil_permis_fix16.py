@@ -199,3 +199,30 @@ def test_acte_sur_deux_parcelles_eloignees(db_session):
     resultat = parcelle_permis(b, db, complet=True)
     assert "TEST_MULTIPARCELLE" in {r["permit_id"] for r in resultat["rattaches"]}
     assert "TEST_MULTIPARCELLE" not in {r["permit_id"] for r in resultat["items"]}
+
+
+@pytest.mark.db
+def test_import_sans_parcelle_et_provenance(db_session, monkeypatch):
+    from labuse.api.modules import permis_fiche
+    from labuse.ingestion import permits_sdes as sdes
+    db = db_session
+    sdes.ensure_indexes(db)
+    # Un acte mixte sans cadastre est consultable par numéro. Un retrait de la
+    # publication suivante conserve sa fiche, avec une provenance historique.
+    fichiers = {
+        "logements": "NUM_DAU;TYPE_DAU;COMM;SURF_HAB_CREEE;SURF_LOC_CREEE\nXT_MIX;PC;97499;36.25;0",
+        "locaux": "NUM_DAU;TYPE_DAU;COMM;SURF_HEB_CREEE;SURF_LOC_CREEE\nXT_MIX;PC;97499;85.4;85.4",
+        "pa": "NUM_PA;COMM\nXT_PA;97499",
+        "pd": "NUM_PD;COMM\nXT_PD;97499",
+    }
+    famille = {v["rid"]: k for k, v in sdes.DATAFILES.items()}
+    monkeypatch.setattr(sdes, "_fetch_csv", lambda rid, **_: fichiers[famille[rid]])
+    sdes.ingest_sdes(db, millesime="2026-10")
+    fiche = permis_fiche("XT_MIX", db)
+    assert fiche["parcelles"] == [] and fiche["geom"] is None
+    assert fiche["source"].endswith("2026-10")
+    assert {s["destination"]: s["m2"] for s in fiche["surfaces_plancher_creees"]} == {
+        "habitation": 36.25, "locaux non résidentiels": 85.4, "dont hébergement hôtelier": 85.4}
+    fichiers["pa"] = fichiers["pa"].replace("XT_PA", "XT_NOUVEAU")
+    sdes.ingest_sdes(db, millesime="2026-11")
+    assert "ancien import" in permis_fiche("XT_PA", db)["source"]

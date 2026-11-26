@@ -23,3 +23,10 @@ export function surfacesPermis(fiche: Acte): { label: string; valeur: string }[]
     valeur: `${s.m2.toLocaleString('fr-FR', { maximumFractionDigits: 3 })} m²`,
   }))
 }
+
+export function adressePermis(adresse?: string) {
+  if (!adresse) return ''
+  // Certains libellés du CSV contiennent des caractères de contrôle irrécupérables.
+  if (/[\u0080-\u009f\uFFFD]/u.test(adresse)) return 'Libellé illisible dans Sitadel'
+  return adresse
+}

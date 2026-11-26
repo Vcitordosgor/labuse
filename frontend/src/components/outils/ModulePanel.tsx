@@ -1,4 +1,4 @@
-import { actesParParcelle, agePermis, surfacesPermis } from '../../lib/permisAffichage'
+import { actesParParcelle, adressePermis, agePermis, surfacesPermis } from '../../lib/permisAffichage'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Siren } from '../shared/Siren'   // RETOURS-12 T2 — SIREN cliquable Pappers
 import { useEffect, useRef, useState } from 'react'
@@ -500,7 +500,7 @@ function PermitFicheCorps({ permitId, nature, onClose }: { permitId: string; nat
               pas des « lots » (un lot ≠ un logement). Le libellé dit ce qui est mesuré. */}
           <F label="Logements créés" value={d['nb_lots']} />
           {surfacesPermis(d).map(s => <F key={s.label} label={s.label} value={s.valeur} />)}
-          <F label="Adresse des travaux" value={d.adresse} />
+          <F label="Adresse des travaux" value={adressePermis(d.adresse)} />
           {d['geoloc_note'] && <p className="mt-1 text-[10px] leading-snug text-txt-dim">Position : {String(d['geoloc_note'])}.</p>}
           {/* OUTILS-P1-1 LOT3b (pt 1) — dates au format FR JJ/MM/AAAA (jamais AAAA-MM-JJ à l'écran). */}
           <F label="Date de dépôt" value={d['date_depot'] ? fmtDateNum(d['date_depot'] as string) : null} />
@@ -618,9 +618,9 @@ export function M03() {
   // RETOURS-23 (suite, pt 1) — ouvrir la bulle permis depuis la LISTE : on surligne la ligne, on recentre
   // la carte sur le permis (sa parcelle rattachée) et on ouvre la bulle AU CENTRE (`centre=true`, ancre
   // auto) ; MÊME bulle que le clic carte, jamais coupée.
-  const ouvrirPermisBulle = (id: string, nature?: string) => {
+  const ouvrirPermisBulle = (id: string, nature?: string, parcelle?: [number, number]) => {
     const m = (window as unknown as { __labuse_map?: any }).__labuse_map
-    if (m) ouvrirBullePermis(m, id, m.getCenter(), true, nature)
+    if (m) ouvrirBullePermis(m, id, parcelle ?? m.getCenter(), !parcelle, nature)
   }
   useEffect(() => {
     if (!permitToOpen) return
@@ -1086,7 +1086,7 @@ export function M03() {
           return (
           <button key={`${i['type']}-${i['permit_id']}`} data-permis-row data-geocode={i['geom'] ? '1' : '0'} data-point-mort={pointMort ? '1' : '0'} data-permis-row-etat={et}
             data-permis-actif={actif ? '1' : undefined}
-            onClick={() => ouvrirPermisBulle(i['permit_id'] as string, i['type'] as string)}
+            onClick={() => ouvrirPermisBulle(i['permit_id'], i['type'], i.sur_parcelle ? i.geom?.coordinates : undefined)}
             onMouseEnter={() => i['geom'] && setPermitHover(i['geom'])} onMouseLeave={() => setPermitHover(null)}
             className={`flex w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-[11px] transition-colors duration-quick hover:border-mint/60 ${actif ? 'border-mint bg-mint/10' : `border-line-2 ${i['geom'] ? 'bg-surface-3' : 'bg-surface-1'}`}`}>
             {/* RETOURS-11 R6 — puce sur UNE seule ligne (moitié moins haute) : pastille · type · date ·
