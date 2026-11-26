@@ -108,8 +108,11 @@ export function entreesInitiales(m: BilanModele, etude?: BilanDepuisEtude | null
   }
 }
 
-export function BilanEcran({ idu, onClose, onGenerated, depuisEtude }:
-  { idu: string; onClose: () => void; onGenerated?: (docId: number) => void; depuisEtude?: BilanDepuisEtude | null }) {
+export function BilanEcran({ idu, onClose, onGenerated, depuisEtude, assembleDe }:
+  // OUTIL-ASSEMBLAGE-FIX-9 (LOT 7A) — `assembleDe` = nombre de parcelles de l'assemblage/Étude d'origine
+  // quand le Bilan est lancé depuis une assiette MULTI-parcelles. Le Bilan ne porte alors que sur UNE
+  // parcelle (la 1ʳᵉ) ; on le DIT en tête pour ne pas laisser croire qu'il chiffre l'union.
+  { idu: string; onClose: () => void; onGenerated?: (docId: number) => void; depuisEtude?: BilanDepuisEtude | null; assembleDe?: number | null }) {
   const { data: modele, isLoading, error } = useQuery({
     queryKey: ['bilan-modele', idu], queryFn: () => getBilanModele(idu), retry: false,
   })
@@ -268,6 +271,13 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude }:
       </div>
 
       <div className="grid gap-4 p-5">
+        {/* OUTIL-ASSEMBLAGE-FIX-9 (LOT 7A) — assiette d'origine MULTI-parcelles : ce Bilan ne porte que
+            sur la 1ʳᵉ parcelle, pas sur l'union. On le DIT en tête (fini l'ambiguïté « bilan de l'assemblage »). */}
+        {assembleDe != null && assembleDe > 1 && (
+          <div data-bilan-sur-parcelle className="rounded-md border border-amber/50 bg-amber/[0.07] px-3 py-2 text-[12px] leading-snug text-amber">
+            <b>Ce bilan porte sur la parcelle {idu}</b>, pas sur l'assemblage de {assembleDe} parcelles. Pour chiffrer l'union, passez par l'outil Assemblage.
+          </div>
+        )}
         {/* Bandeau zone à cheval : partie non constructible (familles ≠ U/AU) */}
         {/* CHIRURGICAL-FIX-1 (E104) — quand le verdict (point unique potentiel_batir) ferme TOUTE la
             parcelle (habitat interdit, PPR rouge…), on NOMME le motif au lieu de « (N/A) » et on ne
