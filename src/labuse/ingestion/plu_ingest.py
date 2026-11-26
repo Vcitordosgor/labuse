@@ -508,7 +508,7 @@ def zone_candidats(zone: str) -> list[str]:
     return list(seen)
 
 
-def _dedup_double_draw(page, sort: bool = False) -> str:
+def _dedup_double_draw(page, sort: bool = False, *, glyphes_imprimes: bool = False) -> str:
     """OUTIL-PLU-FIX-9 (point 3) — certains PDF rendent les TITRES en « fausse graisse » = le texte est
     DESSINÉ DEUX FOIS À LA MÊME POSITION. `get_text()` (texte brut) rend alors la ligne EN DOUBLE
     consécutif (« 10.1 - Définition\\n10.1 - Définition » — Le Tampon : 521 lignes sur 116 pages). On
@@ -522,9 +522,12 @@ def _dedup_double_draw(page, sort: bool = False) -> str:
     règlements où ce défaut existe (identifiés par le scan `plu_fix10_scan_tronques.py`, motif
     « valeurs-fuitees ») : appliqué partout il DÉRÈGLE la détection d'en-têtes d'autres communes (Saint-Paul
     livrets, Le Port) dont l'ordre naturel était correct."""
-    plain = page.get_text(sort=sort)
+    # Certaines annexes contiennent un ActualText sans rapport avec les glyphes
+    # visibles (« ZONE Ur » à la place de « 12.3 »). Lire le dessin pour ces pages.
+    flags = fitz.TEXT_IGNORE_ACTUALTEXT if glyphes_imprimes else 0
+    plain = page.get_text(sort=sort, flags=fitz.TEXTFLAGS_TEXT | flags)
     ys: dict[str, set] = {}
-    for b in page.get_text("dict").get("blocks", []):
+    for b in page.get_text("dict", flags=fitz.TEXTFLAGS_DICT | flags).get("blocks", []):
         for ln in b.get("lines", []):
             t = _norm("".join(s.get("text", "") for s in ln.get("spans", [])))
             if t:
@@ -558,7 +561,9 @@ def _pages(path: str) -> list[str]:
     insee = _os.path.basename(path)[:5]
     sort = insee in _SORT_INSEE
     with fitz.open(path) as doc:
-        pages = [_dedup_double_draw(page, sort=sort) for page in doc]
+        plaine = Path(path).name == "97406_reglement_20230527.pdf"
+        pages = [_dedup_double_draw(page, sort=sort, glyphes_imprimes=plaine and page.number >= 117)
+                 for page in doc]
         if Path(path).name == "97410_reglement_20200206.pdf":
             # Les pp. 29–31 reproduisent l’en-tête de colonnes au-dessus de y=132.
             # La colonne Règles, tableau des usages compris, finit à x=446.
@@ -746,6 +751,20 @@ _SECTION_PORT = re.compile(
     r"environnementale et paysagère|[ÉE]quipement et réseaux)[ \t]*$")
 
 
+_RUBRIQUE_SUZANNE = re.compile(
+    r"(?im)^[ \t]*(?:sous-)?section[ \t]+[0-9.]+[ \t]*:[^\n]*(?:\n[ \t]*constructions?[ \t]*$)?")
+
+
+def _inventaire_trois_bassins(clean, page_off, head_ref):
+    """Une fiche par édifice dans l'inventaire des pp. 96–108 (deux adresses par page)."""
+    for i in range(95, 108):
+        t, pos = clean[i], page_off[i]
+        for m in re.finditer(r"(?im)^[ \t]*(?:MAISON|PATRIMOINE)[ \t]*$", t):
+            adresse = re.search(r"ADRESSE POSTALE[ \t]*\n[ \t]*([^\n]+)", t[m.end():])
+            if adresse:
+                head_ref[pos + m.start()] = "Fiche patrimoniale · " + _norm(adresse[1])
+
+
 def _split_articles(path: str) -> tuple[list[dict], bool]:
     """OUTIL-PLU-FIX-3/4 — l'extrait est l'ARTICLE ENTIER : d'un en-tête d'article au suivant, QUEL QUE
     SOIT le nombre de pages, avec ses sous-articles, ses « Toutefois… » et ses exceptions. JAMAIS coupé
@@ -769,6 +788,13 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
     sainte_marie = Path(path).name == "97418_reglement_20251126.pdf"
     joseph = Path(path).name == "97412_Reglement_20251210.pdf"
     port = Path(path).name == "97407_reglement_20241209.pdf"
+    edition = Path(path).name
+    plaine = edition == "97406_reglement_20230527.pdf"
+    denis = edition == "97411_reglement_20260805.pdf"
+    suzanne = edition == "97420_reglement_20250929.pdf"
+    tampon = edition == "97422_reglement_20230811.pdf"
+    bassins = edition == "97423_reglement_20220602.pdf"
+    sauts_de_page = etang or benoit or petite_ile or sainte_marie or joseph or port or plaine or denis or suzanne or tampon or bassins
     chapitres = {}
     ouvertures = set()
     if etang:
@@ -779,9 +805,17 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
             if i >= 15 and lines and re.fullmatch(r"ZONE (?:AU|U[A-Z]*|A|N)", lines[-1].strip()):
                 ouvertures.add(i)
                 pages[i] = "\n".join([lines[-1], *lines[:-1]])
+    if tampon:
+        # La dernière ligne « règlement). » termine Ue3 et ressemble au pied courant.
+        pages[72] = re.sub(r"(du présent)[ \t]*\n[ \t]*règlement\)\.", r"\1 règlement).", pages[72])
     clean, zbanner, sbanner = _clean_pages(pages, banniere_en_premiere_ligne=etang)
-    if etang or benoit or petite_ile or sainte_marie or joseph or port:
+    if sauts_de_page:
         clean = [t.rstrip() + "\n" for t in clean]
+    if suzanne:
+        for i in range(9, len(clean)):
+            clean[i] = _RUBRIQUE_SUZANNE.sub("", clean[i])
+        for i in range(9, 28):
+            sbanner[i] = ["UA", "UB", "UC"] if i < 19 else ["UE"]
     if port:
         for i, page in enumerate(clean):
             page = re.sub(r"(?im)^\s*\d+\s+PLU - Pièce écrite n°3[^\n]*", "", page)
@@ -885,6 +919,41 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
             elif joseph and i + 1 in (101, 112, 124):
                 head_ref[page_off[i]] = "Titre intercalaire"
         head_ref[hi] = "Annexe" if joseph else "Protections patrimoniales"
+    if plaine:
+        # La p. 169 quitte les citations littérales du règlement pour le rapport
+        # de présentation. Les rubriques 4.3.1 à 4.3.4 expliquent les changements.
+        for i in range(168, 176):
+            pos = page_off[i]
+            for m in re.finditer(r"(?m)^[ \t]*((?:[3-5]/|[34]\.\d+(?:\.\d+)?\.)[^\n]+)", clean[i]):
+                head_ref[pos + m.start()] = _norm(m[1])
+        head_ref[page_off[168]] = "Échéancier fixé par les orientations d’aménagement"
+    if denis:
+        for pos, ref in list(head_ref.items()):
+            if ref == "Zone A" and re.match(r"(?i)\s*zone A urbaniser", flat[pos:pos+45]):
+                # Le code du chapitre est imprimé dans la bannière (AUa, p. 106).
+                zone = zbanner[page_of(pos) - 1]
+                if zone and zone.startswith("AU"):
+                    chapitres[pos] = zone
+                    head_ref[pos] = "Caractère de la zone " + zone
+    if suzanne:
+        for m in _INDICE_ART.finditer(flat, page_off[28], page_off[31]):
+            head_ref[m.start()] = _norm(m[1])
+        for n, zone in [(20, "UE"), (29, "AUINDICEE"), (32, "A")]:
+            pos = page_off[n - 1]
+            # Le titre et le tableau de présentation précèdent le premier article.
+            for h in list(head_ref):
+                if pos <= h < pos + len(clean[n - 1]) and head_ref[h].lower().startswith("titre "):
+                    del head_ref[h]
+            chapitres[pos] = zone
+            head_ref[pos] = "Présentation du chapitre " + zone
+    if bassins:
+        lo, hi = page_off[94], page_off[111]
+        head_ref = {pos: ref for pos, ref in head_ref.items() if not lo <= pos < hi}
+        for m in re.finditer(r"(?m)^(?:SERVITUDE LE LONG DES RIVIERES|AMENAGEMENT DES VOIRIES)[^\n]*", clean[94]):
+            head_ref[lo + m.start()] = _norm(m[0])
+        for i in (94, 95, 100, 108, 111):
+            head_ref[page_off[i]] = next((l.strip() for l in clean[i].splitlines() if l.strip()), "Annexe")
+        _inventaire_trois_bassins(clean, page_off, head_ref)
     # frontières = en-têtes d'article/zone + titres de chapitre sans zone (jamais les frontières de page).
     bounds = sorted(set(head_ref) | {len(flat)})
     # OUTIL-PLU-FIX-14 (LOT 5) — frontières DURES entre le règlement de base et les dossiers de modification
@@ -925,7 +994,7 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
     _UNSET = object()
 
     def _emit(a: int, b: int, ref: str | None, zone=_UNSET) -> dict | None:
-        if etang or benoit or petite_ile or sainte_marie or joseph or port:
+        if sauts_de_page:
             # Les blancs avant l’en-tête suivant ne font pas partie de l’article.
             b = a + len(flat[a:b].rstrip())
         raw = flat[a:b]
@@ -968,6 +1037,8 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
         pg0 = page_of(a)
         if (port and pg0 < 21) or (joseph and pg0 >= 136):
             zone = None  # inventaire des zones / annexes, hors chapitres réglementaires
+        if (plaine and 169 <= pg0 <= 176) or (bassins and pg0 >= 95):
+            zone = None
         if a in chapitres:
             zone = chapitres[a]
         if petite_ile and 88 <= pg0 <= 108:
@@ -1080,6 +1151,8 @@ def _dedup(pieces: list[dict]) -> list[dict]:
     out: list[dict] = []
     for e in pieces:
         k = (e.get("zone"), e.get("livret"), re.sub(r'\s+', ' ', e.get("texte") or "").strip())
+        if (e.get("article_ref") or "").startswith("Fiche patrimoniale · "):
+            k += (e["page_pdf"],)  # mêmes mots, photographies et pages distinctes
         if k in seen:
             continue
         seen.add(k)
@@ -1393,6 +1466,8 @@ def _indice_urbain_ecrit(zone: str, insee: str | None) -> str | None:
     cible = _zone_u_equivalente(zone.strip().upper())
     if cible and insee == "97418" and re.fullmatch(r"U(?:[ABCD]\w*|E[ACMP]|R|TP?)", cible):
         return cible
+    if cible and insee == "97420" and re.fullmatch(r"U[ABCE]\w*", cible):
+        return cible  # le titre III renvoie expressément au règlement U de même indice
     if cible and insee == "97412" and re.fullmatch(r"U[1-6][A-Z]*", cible):
         return cible
     return None
@@ -1538,6 +1613,13 @@ def _filtre_scope(rows: list, zone: str | None, zones_ok: list[str] | None,
       · article de SECTEURS disjoints (le 2ᵉ « Article U8 » UEa…/UT sous UA à Sainte-Marie) — FIX-10.
     Sinon on garde tout (article unique : exception interne, renvoi AU3c→U3, disposition commune, La
     Possession UBc←UB sans article UBc propre). Ne s'applique pas au chapitre « AU indicée » (LOT 1)."""
+    if zone:
+        # Ces documents restent consultables dans la recherche communale. Une
+        # adresse inventoriée ou un rapport explicatif ne régit pas toute la zone.
+        rows = [r for r in rows if not (
+            (r.get("document") == "97423_reglement_20220602.pdf" and 96 <= (r.get("page_debut") or 0) <= 111)
+            or (r.get("document") == "97406_reglement_20230527.pdf" and
+                not r["zone"] and (r.get("page_debut") or 0) >= 118))]
     if not zone or zones_ok == ["AUINDICEE"]:
         return rows
     zf = _norm(zone).upper()
@@ -1789,7 +1871,7 @@ def count_reglement(session: Session, q: str, insee: str | None = None,
     if zone:
         # même filtre « articles concurrents » que search_reglement → compte COHÉRENT avec l'affiché.
         rows = session.execute(text(
-            f"SELECT document, zone, article_ref, secteurs, texte_verbatim FROM plu_reglement_extrait "
+            f"SELECT document, page_debut, zone, article_ref, secteurs, texte_verbatim FROM plu_reglement_extrait "
             f"WHERE {' AND '.join(where)}"), params).mappings().all()
         return len(_filtre_scope(list(rows), zone, zones_ok, cible))
     return int(session.execute(text(
