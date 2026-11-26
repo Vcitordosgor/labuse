@@ -3221,6 +3221,10 @@ def _plu_nettoie_titre(titre: str) -> str:
 def plu_titre_corps(verbatim: str) -> tuple[str | None, str]:
     """Scinde un extrait d'article en (titre « en clair », corps). `titre` = None si rien d'exploitable
     (le corps vaut alors le verbatim entier)."""
+    court = re.search(r"\n\s*(Non réglementé\.)\s*$", verbatim or "", re.I)
+    if court and len(verbatim[:court.start()].strip().splitlines()) == 1:
+        titre, _ = plu_titre_corps(verbatim[:court.start()])
+        return titre, court[1]
     # les PDF de règlement sèment des puces Wingdings (zone d'usage privé U+F000–F0FF) et des puces
     # Unicode (•, ·, ▪…) en tête de liste → on les remplace par une espace avant de normaliser.
     sans_puces = re.sub(r"[\uf000-\uf0ff\u2022\u2023\u25aa\u25e6\u00b7\u2219]", " ", verbatim or "")
@@ -3250,6 +3254,48 @@ def plu_titre_corps(verbatim: str) -> tuple[str | None, str]:
     titre_brut = tete if (len(tete) <= 110 and len(mots) <= 14) else " ".join(mots[:14])
     corps = reste[len(titre_brut):].strip()
     return _plu_nettoie_titre(titre_brut), corps
+
+
+# Pages physiques des fiches de l'édition 97410_PLU_20200206.
+_FICHES_BENOIT = {
+    **{f"NS{n}": page for debut, fin, page in (
+        (20, 21, 74), (22, 22, 75), (23, 25, 76), (26, 34, 77), (35, 36, 78),
+        (37, 40, 79), (41, 41, 80), (42, 46, 81)) for n in range(debut, fin + 1)},
+    "NTA47": 82, "NTA48": 83, "NTA49": 84, "NTA50": 84, "NTA51": 84, "NTA52": 84,
+    "NTA53": 86, "NTA54": 87,
+}
+
+
+def _plu_absence_documentaire(insee, idurba, zone, theme):
+    from ..plu.destinations import reglement_meta
+
+    secteur = (zone or "").strip().upper()
+    if (idurba == "97408_PLU_20260625" and secteur == "UP" and theme == "hauteur"):
+        document = "97408_reglement_20260625.pdf"
+        nature, debut, fin = "rattachement_incertain", 7, 7
+        texte = ("Zone Up : rattachement non établi dans le règlement écrit. La liste des zones urbaines "
+                 "ne permet pas de déterminer la règle de hauteur applicable. À vérifier auprès du service urbanisme.")
+    elif (idurba == "97410_PLU_20200206" and theme == "stationnement" and
+          (secteur in {"A", "ACOR", "ACU", "AI", "N", "NCI", "NERL", "NP", "NPNR"} or secteur in _FICHES_BENOIT)):
+        document = "97410_reglement_20200206.pdf"
+        nature = "absence_documentee"
+        debut, fin = (32, 39) if secteur.startswith("A") else (40, 48)
+        texte = (f"Le chapitre de la zone {secteur[0]} ne comporte pas d’article propre au stationnement "
+                 "et n’y fixe aucun nombre de places.")
+    else:
+        return None
+    pdf = (reglement_meta(insee) or {}).get("url") or ""
+    if not pdf.endswith("/" + document):
+        return None
+    carte = {"nature": nature, "document": document, "texte": texte, "page_debut": debut,
+             "page_fin": fin, "url": f"{pdf}#page={debut}"}
+    if secteur in _FICHES_BENOIT:
+        page = _FICHES_BENOIT[secteur]
+        note = "La fiche du secteur ne fixe pas de nombre de places."
+        if secteur == "NTA53":
+            note += " Elle donne une orientation : « Principe d’accès piéton depuis le parking du Grand Etang »."
+        carte["complement"] = {"texte": note, "page": page, "url": f"{pdf}#page={page}"}
+    return carte
 
 
 @router.get("/plu-annuaire/search")
@@ -3303,6 +3349,13 @@ def plu_annuaire_search(q: str, insee: str | None = None, zone: str | None = Non
         r["page_pdf"] = r.get("page_match") or r.get("page_debut") or r.get("page_pdf")
         r["titre"], _corps = plu_titre_corps(r.get("texte_verbatim") or "")
         r["corps"] = r.get("extrait") or _corps
+        if (r.get("document") == "97423_reglement_20220602.pdf" and
+                r.get("article_ref") == "ARTICLE AUINDICEE 12" and r.get("page_debut") == 69 and r.get("pdf_url")):
+            indice = re.fullmatch(r"[12]?AU([ABCET])", (zone or "").upper())
+            if indice:
+                cible, page = {"A": ("Ua", 21), "B": ("Ub", 36), "C": ("Uc", 50),
+                               "E": ("Ue", 60), "T": ("Ub", 36)}[indice[1]]
+                r["renvoi_article"] = {"article": cible + " 12", "page": page, "url": f"{r['pdf_url']}#page={page}"}
         r.pop("page_map", None)
         if r.get("pagination_ambigue"):
             r["pagination_note"] = ("pagination du document ambiguë (double numérotation) — la page "
@@ -3337,6 +3390,8 @@ def plu_annuaire_search(q: str, insee: str | None = None, zone: str | None = Non
             _group.append(r)
     for g in _group:
         g["zones_concernees"] = sorted(z for z in g["zones_concernees"] if z)
+    if q.casefold() == "stationnement" and any(r.get("renvoi_article") for r in _group):
+        _group.sort(key=lambda r: not r.get("renvoi_article"))
     n_brut = len(res)                              # extraits bruts (avant regroupement d'affichage)
     n_group = len(_group)                          # entrées distinctes après regroupement
     res = _group[offset: offset + limit]           # pagination SUR la liste regroupée
@@ -3381,18 +3436,10 @@ def plu_annuaire_search(q: str, insee: str | None = None, zone: str | None = Non
     # OUTIL-PLU-FIX-6 (point 1) — si le secteur filtré RENVOIE à une autre zone (AU3c→U3c), on le DIT.
     renvoi_note = zone_renvoi_note(zone, insee, db) if (zone and insee) else None
     absence_article = None
-    if (n_total == 0 and insee == "97410" and q.casefold() == "stationnement"
-            and (mil or {}).get("idurba") == "97410_PLU_20200206"):
-        famille = (zone or "").strip().upper()
-        if re.fullmatch(r"A(?:COR|CU|I)?|N(?:CI|ERL|P|PNR|S[0-9]*|T[AB][0-9]*)?", famille):
-            # Constat sur les chapitres écrits de cette édition, pas une exemption de stationnement.
-            from ..plu.destinations import reglement_meta
-            pdf = (reglement_meta(insee) or {}).get("url")
-            debut, fin = (32, 39) if famille[0] == "A" else (40, 48)
-            if pdf:
-                absence_article = {"texte": f"Le chapitre de la zone {famille[0]} ne comporte pas "
-                                   "d’article propre au stationnement. Vérifier aussi les annexes du secteur.",
-                                   "page_debut": debut, "page_fin": fin, "url": f"{pdf}#page={debut}"}
+    if n_total == 0 and insee and zone:
+        absence_article = _plu_absence_documentaire(insee, (mil or {}).get("idurba"), zone, q.casefold())
+        if absence_article:
+            message = absence_article["texte"]
     return {"query": q, "insee": insee, "n": len(res), "n_total": n_total, "absence_article": absence_article,
             "n_extraits": n_brut,       # OUTIL-PLU-FIX-9 — total d'extraits bruts (avant regroupement)
             "n_groupes": n_group,       # total d'entrées distinctes après regroupement d'affichage

@@ -7,8 +7,9 @@ d'Astra (rapport 01-PLU-ASTRA-4) :
   F — renvoi ANNONCÉ FAUX : le bandeau (renvoi_note) annonce une provenance que les cartes contredisent
   X — règle d'une AUTRE zone présentée sous le filtre (carte d'un chapitre étranger)
   A — règle absente de l'extrait (recherche vide, ou cartes « titres seuls »)
-  T — texte commun / de zone mère servi SANS mention qui explique le rattachement
+  T — texte commun ou de zone mère servi pour cette recherche
   C — chapitre servi en bloc, article demandé non isolé
+  D — absence d’article documentée dans le chapitre vérifié, avec lien à la page du PDF en vigueur
   I — rattachement du libellé graphique au règlement écrit impossible à certifier
 
 Source des libellés : `parcel_zone_plu.zone_lib` (le zonage graphique, pas nos YAML). Appelle la ROUTE
@@ -127,7 +128,7 @@ def _is_title_only(card: dict) -> bool:
     tv = (card.get("texte_verbatim") or "").strip()
     net = len("".join(tv.split()))
     # Une réponse expresse très courte reste une disposition complète (AUst 10 p. 84).
-    return net < 60 and not re.search(r"(?:^|\n)\s*Sans objet[.]?\s*$", tv, re.I)
+    return net < 60 and not re.search(r"(?:^|\n)\s*(?:Sans objet|Non réglementé)[.]?\s*$", tv, re.I)
 
 
 def _is_chapter_block(card: dict) -> bool:
@@ -160,6 +161,39 @@ import re as _re
 _ANNONCE_RENVOI = _re.compile(r"(?i)renvoie\s+(?:au\s+r[èe]glement\s+de\s+la\s+zone|à)\s+([0-9A-Za-z]+)")
 
 
+def _absence_evaluee(carte, insee, label, theme):
+    """Oracle des deux éditions relues. Une carte vide, générique ou mal paginée reste A."""
+    secteur = label.upper()
+    if insee == "97408" and secteur == "UP" and theme == "hauteur":
+        url = "https://data.geopf.fr/annexes/gpu/documents/DU_97408/77244f114938a3230afb98948d9498bc/97408_reglement_20260625.pdf"
+        ok = (carte.get("nature") == "rattachement_incertain" and "rattachement non établi" in carte.get("texte", "")
+              and carte.get("page_debut") == carte.get("page_fin") == 7 and carte.get("url") == url + "#page=7")
+        return "I" if ok else "A"
+    if insee != "97410" or theme != "stationnement":
+        return "A"
+    match = re.fullmatch(r"(NS|NTA)(\d+)", secteur)
+    if match:
+        numero = int(match[2])
+        if not ((match[1] == "NS" and 20 <= numero <= 46) or (match[1] == "NTA" and 47 <= numero <= 54)):
+            return "A"
+    elif secteur not in {"A", "ACOR", "ACU", "AI", "N", "NCI", "NERL", "NP", "NPNR"}:
+        return "A"
+    url = "https://data.geopf.fr/annexes/gpu/documents/DU_97410/77260522306e0350ed054b54d35a35fa/97410_reglement_20200206.pdf"
+    debut, fin = (32, 39) if secteur.startswith("A") else (40, 48)
+    if (carte.get("nature") != "absence_documentee" or "nombre de places" not in carte.get("texte", "")
+            or (carte.get("page_debut"), carte.get("page_fin"), carte.get("url")) != (debut, fin, f"{url}#page={debut}")):
+        return "A"
+    if match:
+        # Premier et dernier secteurs imprimés sur chaque fiche annexe, pages 74 à 87.
+        bornes = [(21, 74), (22, 75), (25, 76), (34, 77), (36, 78), (40, 79), (41, 80), (46, 81),
+                  (47, 82), (48, 83), (52, 84), (53, 86), (54, 87)]
+        page = next(p for fin_secteur, p in bornes if numero <= fin_secteur)
+        complement = carte.get("complement") or {}
+        if not complement.get("texte") or complement.get("url") != f"{url}#page={page}" or complement.get("page") != page:
+            return "A"
+    return "D"
+
+
 def classify(s, insee: str, label: str, theme: str) -> str:
     r = M.plu_annuaire_search(q=theme, insee=insee, zone=label, limit=25, offset=0, db=s)
     res = r.get("resultats") or []
@@ -181,12 +215,18 @@ def classify(s, insee: str, label: str, theme: str) -> str:
             return "F"
     # A — rien de servi, ou titres seuls (ni carte zonée ni disposition commune portant la règle)
     if not res and not dc:
-        return "A"
+        return _absence_evaluee(r.get("absence_article") or {}, insee, label, theme)
     if res and all(_is_title_only(c) for c in res):
         return "A"
     # C — chapitre servi en bloc
     if any(_is_chapter_block(c) for c in res):
         return "C"
+    # Une réserve de rattachement sur chaque carte zonée ne peut devenir une
+    # règle de la zone mère par simple ressemblance de libellé.
+    cartes = res or dc
+    if cartes and all(c.get("mention_rattachement") == "rattachement non établi dans le règlement écrit, à vérifier"
+                      for c in cartes):
+        return "I"
     # J / R / T / I
     if "propre" in cats:
         return "J"
@@ -206,7 +246,7 @@ def main() -> int:
     communes = s.execute(text("SELECT DISTINCT insee, commune FROM plu_reglement_extrait ORDER BY insee")).all()
     grand = Counter()
     lignes = []
-    print(f"{'INSEE':6} {'commune':22} " + " ".join(f"{l:>3}" for l in "JRFXATCI") + "  total")
+    print(f"{'INSEE':6} {'commune':22} " + " ".join(f"{l:>3}" for l in "JRFXATCID") + "  total")
     for insee, commune in communes:
         if args.insee and insee != args.insee:
             continue
@@ -222,9 +262,9 @@ def main() -> int:
                 grand[lt] += 1
                 lignes.append((insee, commune, label, theme, lt))
         tot = sum(per.values())
-        print(f"{insee:6} {commune[:22]:22} " + " ".join(f"{per.get(l,0):>3}" for l in "JRFXATCI") + f"  {tot}")
+        print(f"{insee:6} {commune[:22]:22} " + " ".join(f"{per.get(l,0):>3}" for l in "JRFXATCID") + f"  {tot}")
     print("-" * 60)
-    print(f"{'TOTAL':29} " + " ".join(f"{grand.get(l,0):>3}" for l in "JRFXATCI") + f"  {sum(grand.values())}")
+    print(f"{'TOTAL':29} " + " ".join(f"{grand.get(l,0):>3}" for l in "JRFXATCID") + f"  {sum(grand.values())}")
     if args.csv:
         with open(args.csv, "w") as f:
             f.write("insee,commune,label,theme,lettre\n")

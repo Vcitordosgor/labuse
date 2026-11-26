@@ -859,6 +859,7 @@ export const verifProcedure = (idu: string) => j<VerifProcedure>(`/modules/verif
 // M51 — Annuaire PLU : recherche verbatim sourcé dans le règlement opposable (article, page PDF, lien).
 // Aucun résumé. doute + pagination_ambigue rendus. RNU / hors-corpus = message honnête.
 export interface PluExtrait {
+  renvoi_article?: { article: string; page: number; url: string }
   explication?: { texte: string; page_pdf: number } | null
   millesime_lot?: string | null
   mention_rattachement?: string | null
@@ -888,7 +889,11 @@ export interface PluExtrait {
   modif_note?: string | null
 }
 export interface PluSearch {
-  absence_article?: { texte: string; page_debut: number; page_fin: number; url: string } | null
+  absence_article?: {
+    nature: 'absence_documentee' | 'rattachement_incertain'
+    document: string; texte: string; page_debut: number; page_fin: number; url: string
+    complement?: { texte: string; page: number; url: string }
+  } | null
   query: string; insee: string | null; n: number; n_total?: number; tronque?: boolean; resultats: PluExtrait[]; message?: string; avis?: string
   // OUTIL-PLU-FIX-3 (point 8) — dispositions communes (sans zone) présentées à part sous filtre de zone.
   dispositions_communes?: PluExtrait[]

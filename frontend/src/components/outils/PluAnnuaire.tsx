@@ -348,8 +348,18 @@ export function PluAnnuaire() {
             <div data-plu-absence-article className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2.5 text-[11px]">
               <p>{d.absence_article.texte}</p>
               <a className="text-mint underline" href={d.absence_article.url} target="_blank" rel="noreferrer">
-                Chapitre du règlement · pp. {d.absence_article.page_debut}–{d.absence_article.page_fin}
+                Règlement · {d.absence_article.page_fin === d.absence_article.page_debut
+                  ? 'p. ' + d.absence_article.page_debut
+                  : 'pp. ' + d.absence_article.page_debut + '–' + d.absence_article.page_fin}
               </a>
+              {d.absence_article.complement && (
+                <div className="mt-2">
+                  <p>{d.absence_article.complement.texte}</p>
+                  <a className="text-mint underline" href={d.absence_article.complement.url} target="_blank" rel="noreferrer">
+                    Fiche du secteur · p. {d.absence_article.complement.page}
+                  </a>
+                </div>
+              )}
             </div>
           )}
           {d && !d.absence_article && d.n_total != null && d.resultats.length === 0 &&
@@ -470,6 +480,11 @@ function PluExtraitCard({ r, premier = false }: { r: PluExtrait; premier?: boole
       <p className={`mt-1 whitespace-pre-wrap break-words text-[11px] leading-snug text-txt ${ouvert ? '' : 'line-clamp-3'}`}>
         {ouvert ? complet : corps}
       </p>
+      {r.renvoi_article && (
+        <a className="mt-1 block text-[11px] text-mint underline" href={r.renvoi_article.url} target="_blank" rel="noreferrer">
+          Barème de stationnement · article {r.renvoi_article.article} · p. {r.renvoi_article.page}
+        </a>
+      )}
       {r.explication && (
         <details className="mt-1 text-[11px] text-txt-mut">
           <summary>Explication non opposable · p. {r.explication.page_pdf}</summary>

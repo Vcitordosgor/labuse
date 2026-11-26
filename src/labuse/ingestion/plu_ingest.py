@@ -928,6 +928,8 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
                 head_ref[pos + m.start()] = _norm(m[1])
         head_ref[page_off[168]] = "Échéancier fixé par les orientations d’aménagement"
     if denis:
+        # P. 124 : les arrêtés sur les captages et forages ont leur propre périmètre.
+        head_ref[page_off[123]] = "Annexes relatives aux captages et forages"
         for pos, ref in list(head_ref.items()):
             if ref == "Zone A" and re.match(r"(?i)\s*zone A urbaniser", flat[pos:pos+45]):
                 # Le code du chapitre est imprimé dans la bannière (AUa, p. 106).
@@ -947,6 +949,9 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
             chapitres[pos] = zone
             head_ref[pos] = "Présentation du chapitre " + zone
     if bassins:
+        # Le long intitulé de l’article 12 se termine à la ligne suivante.
+        for m in _INDICE_ART.finditer(flat, page_off[63], page_off[70]):
+            head_ref[m.start()] = _norm(m[1])
         lo, hi = page_off[94], page_off[111]
         head_ref = {pos: ref for pos, ref in head_ref.items() if not lo <= pos < hi}
         for m in re.finditer(r"(?m)^(?:SERVITUDE LE LONG DES RIVIERES|AMENAGEMENT DES VOIRIES)[^\n]*", clean[94]):
@@ -1037,7 +1042,7 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
         pg0 = page_of(a)
         if (port and pg0 < 21) or (joseph and pg0 >= 136):
             zone = None  # inventaire des zones / annexes, hors chapitres réglementaires
-        if (plaine and 169 <= pg0 <= 176) or (bassins and pg0 >= 95):
+        if (plaine and 169 <= pg0 <= 176) or (bassins and pg0 >= 95) or (denis and pg0 >= 124):
             zone = None
         if a in chapitres:
             zone = chapitres[a]
@@ -1584,6 +1589,11 @@ def mention_rattachement(row: dict, secteur: str, renvoi: str | None = None) -> 
         return _DOUTE_RATTACHEMENT
     if (row["insee"], label) in _SANS_RATTACHEMENT:
         return _DOUTE_RATTACHEMENT
+    if zone == _zone_u_equivalente(label):
+        if row.get("document") == "97406_reglement_20230527.pdf" and label in {"AUB", "AUC", "AUE", "AUR"}:
+            return f"renvoi à la zone {zone.capitalize()} dans le chapitre AU indicée (p. 75)"
+        if row.get("document") == "97422_reglement_20230811.pdf" and re.fullmatch(r"[12]AU[ABCDE]", label):
+            return f"renvoi à la zone {zone.capitalize()} dans le chapitre AU indicée (p. 85)"
     if zone == label or label in _secteurs_regis(row) or zone == "AUINDICEE":
         return None
     if zone in zone_candidats(label):
@@ -1617,7 +1627,8 @@ def _filtre_scope(rows: list, zone: str | None, zones_ok: list[str] | None,
         # Ces documents restent consultables dans la recherche communale. Une
         # adresse inventoriée ou un rapport explicatif ne régit pas toute la zone.
         rows = [r for r in rows if not (
-            (r.get("document") == "97423_reglement_20220602.pdf" and 96 <= (r.get("page_debut") or 0) <= 111)
+            (r.get("document") == "97411_reglement_20260805.pdf" and (r.get("page_debut") or 0) >= 124)
+            or (r.get("document") == "97423_reglement_20220602.pdf" and 96 <= (r.get("page_debut") or 0) <= 111)
             or (r.get("document") == "97406_reglement_20230527.pdf" and
                 not r["zone"] and (r.get("page_debut") or 0) >= 118))]
     if not zone or zones_ok == ["AUINDICEE"]:
