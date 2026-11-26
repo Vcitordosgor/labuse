@@ -34,6 +34,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import event as sa_event
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import DataError as _SA_DataError   # FIX-C5 — handler global 22xxx → 422
+from sqlalchemy.exc import TimeoutError as _SA_TimeoutError   # FIX-14 LOT 3 — pool saturé → 503
 from sqlalchemy.orm import Session, joinedload
 
 from .. import config, models, prospection
@@ -884,6 +885,25 @@ async def _data_error_422(request: Request, exc: _SA_DataError):
         request.method, request.url.path)
     return JSONResponse(status_code=422,
                         content={"detail": "Paramètre invalide ou hors bornes."})
+
+
+@app.exception_handler(_SA_TimeoutError)
+async def _pool_timeout_503(request: Request, exc: _SA_TimeoutError):
+    """OUTIL-COMMUNES-FIX-14 LOT 3 — SATURATION DU POOL de connexions. Quand les 15 connexions
+    (pool_size 5 + overflow 10) sont TOUTES occupées, l'acquisition d'une connexion attend puis EXPIRE
+    (QueuePool, `pool_timeout` ≈ 30 s → `sqlalchemy.exc.TimeoutError`). Cette exception, levée au PREMIER
+    `execute` de la requête (donc AVANT la lecture des blocs), tombait jusque-là dans la ceinture
+    générique → **500 brut** (constat ASTRA-11 n°3 : /communes/{c}/contexte en 500 à 23:35, les 15
+    connexions occupées). C'est un état TRANSITOIRE de charge, PAS un bug : on répond **503** avec un
+    message clair que l'écran affiche proprement (« service momentanément chargé, réessayez »), jamais un
+    500. Couvre d'UN coup TOUTES les routes (fiche parcelle incluse) : l'épuisement du pool est commun.
+    La taille du pool N'EST PAS touchée (hors périmètre — décision Vic)."""
+    from fastapi.responses import JSONResponse
+    logging.getLogger("labuse.api").warning(
+        "pool de connexions saturé (QueuePool timeout) sur %s %s → 503 (pas de 500)",
+        request.method, request.url.path)
+    return JSONResponse(status_code=503, headers={"Retry-After": "5"},
+                        content={"detail": "Service momentanément chargé, réessayez dans un instant."})
 
 
 @app.exception_handler(Exception)

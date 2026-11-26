@@ -99,3 +99,30 @@ def test_verif_procedure_source_client_sans_nom_de_tour():
     assert cit, f"le vérificateur doit servir une citation propre : {out!r}"
     assert "FIX-" not in cit and "LOT " not in cit, f"la citation ne doit pas porter de nom de tour : {cit!r}"
     assert "Saint-André" in cit or "saint-andré" in cit.lower(), f"la citation doit nommer l'organisme : {cit!r}"
+
+
+# ─────────── LOT 3 — saturation du pool de connexions → 503 clair, jamais 500 ───────────
+@pytest.mark.db
+def test_route_pool_sature_rend_503_pas_500():
+    """Quand les 15 connexions du pool sont TOUTES occupées, l'acquisition expire (QueuePool timeout →
+    sqlalchemy.exc.TimeoutError), AVANT la lecture des blocs. La route doit répondre 503 « service
+    momentanément chargé » (que l'écran affiche proprement), jamais un 500 brut (constat ASTRA-11 n°3)."""
+    import os
+    from fastapi.testclient import TestClient
+    from sqlalchemy.exc import TimeoutError as SAT
+    os.environ["LABUSE_ENV"] = "local"
+    from labuse import config
+    config.get_settings.cache_clear()
+    from labuse.api.app import app, get_db
+
+    def _pool_sature():   # la dépendance DB expire comme un pool saturé
+        raise SAT("QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00")
+        yield  # pragma: no cover
+
+    app.dependency_overrides[get_db] = _pool_sature
+    try:
+        r = TestClient(app).get("/communes/Les%20Trois-Bassins/contexte")
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+    assert r.status_code == 503, f"pool saturé doit rendre 503, pas {r.status_code}"
+    assert "chargé" in (r.json().get("detail") or "").lower(), r.json()
