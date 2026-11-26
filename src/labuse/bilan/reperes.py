@@ -141,7 +141,7 @@ def sources_parcelle(db: Session, idu: str) -> dict[str, Any]:
         "constructible_m2": portion["m2"] if portion else constructible_m2,
         "mention_portion": portion["mention"] if portion else None,
         "residuel_portion_m2": pb.get("sdp_restante_m2") if portion else None,
-        "prix_achat_dvf": _prix_achat_dvf(db, parcel_id) if parcel_id else None,
+        "prix_achat_dvf": _prix_achat_dvf(db, idu) if parcel_id else None,
     }
 
 
@@ -271,19 +271,18 @@ def _emprise_batie(db: Session, idu: str) -> float | None:
         return None
 
 
-def _prix_achat_dvf(db: Session, parcel_id: int) -> dict | None:
+def _prix_achat_dvf(db: Session, idu: str) -> dict | None:
     """Dernier prix d'achat connu de la parcelle (DVF), pour affichage INFO (hors
     calcul, règle validée). Best-effort : None si aucune mutation lisible."""
 
     def _q():
         row = db.execute(
             text(
-                "SELECT valeur_fonciere, date_mutation FROM dvf_mutations m "
-                "JOIN dvf_mutation_parcelles mp ON mp.mutation_id = m.id "
-                "WHERE mp.parcel_id = :p AND m.valeur_fonciere > 0 "
-                "ORDER BY m.date_mutation DESC LIMIT 1"
+                "SELECT valeur_fonciere, date_mutation FROM dvf_mutations_parcelle "
+                "WHERE id_parcelle = :idu AND valeur_fonciere > 0 AND date_mutation IS NOT NULL "
+                "ORDER BY date_mutation DESC, id_mutation DESC, valeur_fonciere DESC LIMIT 1"
             ),
-            {"p": parcel_id},
+            {"idu": idu},
         ).one_or_none()
         if not row:
             return None

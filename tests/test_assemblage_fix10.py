@@ -122,3 +122,22 @@ def test_comparatif_explique_la_constructibilite_partielle():
     mention = "Capacité calculée sur la seule portion U3c (675 m²)."
     assert mention in _ligne_verdict([{"constructible": True, "mention_portion": mention},
                                       {"constructible": True}])
+
+
+def test_modele_bilan_lit_derniere_mutation_et_garde_le_repere(session_test):
+    from labuse.bilan.reperes import reperes_publics, sources_parcelle
+
+    db = session_test
+    terrain_decoupe(db, [("U", "U3c", 0, 100)])
+    idu = "97415000ZZ9910"
+    db.execute(text("""
+        INSERT INTO dvf_mutations_parcelle (id_mutation, id_parcelle, date_mutation, valeur_fonciere, millesime)
+        VALUES ('fix10-ancienne',:i,'2022-05-03',110000,2022),
+               ('fix10-recente',:i,'2024-08-12',125000,2024)
+    """), {"i": idu})
+    source = sources_parcelle(db, idu)
+    assert source["prix_achat_dvf"] is not None
+    assert source["prix_achat_dvf"]["valeur"] == 125000
+    assert source["prix_achat_dvf"]["date"] == "2024-08-12"
+    assert reperes_publics(db, idu, source)["faisabilite"]["valeur"] > 0
+    assert db.scalar(text("SELECT 1")) == 1
