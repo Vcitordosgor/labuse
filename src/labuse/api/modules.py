@@ -790,16 +790,24 @@ def permis_fiche(permit_id: str, db: Session = Depends(get_db), nature: str | No
              "geom": json.loads(a["g"]) if a["g"] else None} for a in actes
         ]}
     r = actes[0]
-    destinations = {"AGR": "agriculture", "COM": "commerce", "PUB": "service public",
+    destinations = {"AGR": "exploitation agricole et forestière", "COM": "commerce et activités de services",
+                    "PUB": "équipements d’intérêt collectif et services publics",
                     "HEB": "hébergement hôtelier", "BUR": "bureaux", "IND": "industrie", "ENT": "entrepôt"}
     surfaces = []
     if r["surf_hab"] and float(r["surf_hab"]) > 0:
         surfaces.append({"destination": "habitation", "m2": float(r["surf_hab"])})
     if r["surf_loc"] and float(r["surf_loc"]) > 0:
         surfaces.append({"destination": "locaux non résidentiels", "m2": float(r["surf_loc"])})
-    for code, valeur in (r["surfaces_destinations"] or {}).items():
-        if code in destinations and float(valeur) > 0:
-            surfaces.append({"destination": "dont " + destinations[code], "m2": float(valeur)})
+    detail = {k: float(v) for k, v in (r["surfaces_destinations"] or {}).items() if float(v) > 0}
+    for code, label in destinations.items():
+        if code not in detail:
+            continue
+        # L'hôtellerie est incluse dans la destination commerce et services du SDES.
+        if code == "COM" and detail.get("HEB") == detail["COM"]:
+            continue
+        if code == "HEB" and detail.get("COM", 0) > detail["HEB"]:
+            label += " (inclus dans commerce et activités de services)"
+        surfaces.append({"destination": "dont " + label, "m2": detail[code]})
     return {
         "permit_id": r["permit_id"], "commune": r["commune"],
         "nature": r["type"], "nature_libelle": _NATURE_LABELS.get(r["type"], r["type"]),

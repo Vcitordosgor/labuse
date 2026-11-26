@@ -211,7 +211,7 @@ def test_import_sans_parcelle_et_provenance(db_session, monkeypatch):
     # publication suivante conserve sa fiche, avec une provenance historique.
     fichiers = {
         "logements": "NUM_DAU;TYPE_DAU;COMM;SURF_HAB_CREEE;SURF_LOC_CREEE\nXT_MIX;PC;97499;36.25;0",
-        "locaux": "NUM_DAU;TYPE_DAU;COMM;SURF_HEB_CREEE;SURF_LOC_CREEE\nXT_MIX;PC;97499;85.4;85.4",
+        "locaux": "NUM_DAU;TYPE_DAU;COMM;SURF_HEB_CREEE;SURF_COM_CREEE;SURF_LOC_CREEE\nXT_MIX;PC;97499;85.4;85.4;85.4",
         "pa": "NUM_PA;COMM\nXT_PA;97499",
         "pd": "NUM_PD;COMM\nXT_PD;97499",
     }
