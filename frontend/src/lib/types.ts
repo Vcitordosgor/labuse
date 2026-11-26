@@ -394,7 +394,12 @@ export interface Fiche {
   radar_procedure?: {
     indisponible?: boolean; raison?: string   // M125 — état PANNE (≠ absence)
     commune?: string; confiance?: string
-    synthese?: { etat: string; prochaine_etape?: string | null; servi_en_vigilance?: boolean; debat_padd_tenu?: string | null } | null
+    // OUTIL-COMMUNES-FIX-14 LOT 5/6 — sursis_autorise (conseil) + recherche infructueuse datée, servis
+    // au MÊME champ que le vérificateur et la carte commune (source unique = radar).
+    synthese?: { etat: string; prochaine_etape?: string | null; servi_en_vigilance?: boolean;
+      debat_padd_tenu?: string | null
+      sursis_autorise?: { date: string; date_fr?: string | null; article?: string | null; base_legale?: string | null; source_url?: string | null } | null
+      debat_recherche_le?: string | null } | null
     sursis?: { texte: string; base_legale: string } | null
     veille_au?: string | null
   } | null
@@ -411,7 +416,11 @@ export interface Fiche {
     titre: string; n_permis: number; source: string; honnetete: string
     // KELFONCIER-FIX-1 (Lot C) — type libellé (PA/DP/PC/PD) + état (annulé compris), source unique.
     permis: { permit_id: string; type: string | null; type_label?: string | null; date_autorisation: string | null; date_depot: string | null; etat_libelle?: string | null; annule?: boolean; note_incoherence?: string | null }[]
-    caducite?: { pc_annee?: number; caduc_depuis?: string | null; libelle_court?: string | null; detail?: string | null } | null
+    // OUTIL-PERMIS-FIX-16 (LOT 1) — preuve servie au même endroit : n° du/des PC, date d'autorisation,
+    // échéance estimée, base légale, réserve « sur les seules données Sitadel ».
+    caducite?: { pc_annee?: number; caduc_depuis?: string | null; libelle_court?: string | null; detail?: string | null;
+      pc_numeros?: string[]; base_legale?: string | null; date_autorisation?: string | null; echeance?: string | null;
+      reserve?: string | null } | null
   } | null
   // M42 : « Autour, à moins de 100 m » (ventes DVF + permis, 36 mois) — contexte, 0 tier.
   voisinage_proche?: {
@@ -1105,4 +1114,9 @@ export interface Gestionnaires extends Indisponible {
   electricite: { gestionnaire: string; detail?: string; raccordement?: string } | null
   note: string | null
   disclaimer: string | null
+}
+
+export interface ReferencePermis {
+  id: string
+  nature?: string
 }

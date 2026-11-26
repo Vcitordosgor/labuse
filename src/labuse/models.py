@@ -1149,6 +1149,9 @@ def _ensure_schema_steps(engine, *, geom_backfill: bool) -> None:
     ICI, une seule fois → plus de dérive possible. Seul `backfill` du geom_2975 diffère (paramétré)."""
     ensure_parcel_eval_status_dropped(engine)    # M46 (Lot C) : rail legacy status SUPPRIMÉ (à froid)
     ensure_sitadel_depot(engine)                 # M38 : date de dépôt Sitadel (DR_DEPOT)
+    from .faisabilite.viabilisation_build import schema_via_permits_geo
+    with engine.begin() as db:
+        schema_via_permits_geo(db)
     ensure_parcel_contenance(engine)             # CONTENANCE-1 : surface cadastrale (Etalab)
     ensure_geom_2975(engine, backfill=geom_backfill)       # pose labuse_set_geom_2975 + ses triggers
     ensure_sql_functions(engine)                           # POSTDEPLOY-1027 (P1) : zone_famille + borne LiDAR

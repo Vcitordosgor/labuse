@@ -65,6 +65,7 @@ communes:
     source: "Révision générale du PLU prescrite le 2022-04-28 (Sudocuh 31/12/2024). FIX-13 LOT 2 : débat sur les orientations du PADD de la révision générale NON TROUVÉ dans une pièce ouvrable (recherche site letangsale.fr + presse 25/11/2026) — la pièce récente est la RÉVISION ALLÉGÉE n°1, procédure qui ne rouvre pas le débat du PADD. Dernière pièce DATÉE connue de LABUSE : approbation de la RÉVISION ALLÉGÉE n°1 le 17/09/2025 (délibération, GPU) — objet DISTINCT de la révision générale, qui reste en cours (non approuvée). Le lien ouvre la page municipale de la délibération ; le PDF y est téléchargeable."
     source_url: "https://www.letangsale.fr/mes-acces-rapides/telechargements/l-urbanisme/1382-franchissement-de-la-ravine-deschenez-revision-allegee-n-1-du-plan-local-de-lurbanisme-approuvee-le-17-septembre-2025"
     date_constat: "2026-08-06"
+    debat_recherche_le: "2026-11-25"   # FIX-14 LOT 6 — DATE de la recherche infructueuse du débat PADD (distincte du constat général)
     etat_source_date: "2025-09-17"
     piece_objet: "approbation de la révision allégée n°1 (≠ révision générale, encore en cours)"
     confiance: "SOURCE"
@@ -151,7 +152,7 @@ communes:
     date_arret: "2025-07-02"
     debat_padd: ABSENT
     debat_padd_tenu: "2023-04-19"
-    source: "Révision générale du PLU prescrite le 22/06/2022. FIX-13 LOT 1 (pièces OUVERTES et lues) : projet ARRÊTÉ par délibération du Conseil Municipal du 02/07/2025 (DCM250702_003, « reprise du document de PLU arrêté au 18/12/2024 ») ; débat sur les orientations générales du PADD tenu en conseil municipal le 19/04/2023 (DCM230419/002, visa p.2 de l'arrêt). Dernière pièce connue de LABUSE = AVIS DE LA RÉGION RÉUNION (personne publique associée) sur le projet de révision générale, rendu en Commission Permanente du 03/10/2025 (publié au recueil le 10/10/2025), FAVORABLE SOUS RÉSERVES — c'est une CONSULTATION, distincte d'une approbation du PLU. RÉFÉRENCE : DCP2025_0684 (vérifié en ouvrant le recueil, p.180 identification « AVIS DE LA RÉGION RÉUNION SUR LE PROJET DE RÉVISION GÉNÉRALE DU PLU DE SAINT-ANDRÉ », p.182 décision ; 0683 = Appui AGORAH au SAR, 0685 = participation ADIL — la session FIX-12 avait écrit 0685 SANS ouvrir le recueil). Recueil accessible à la nouvelle URL regionreunion.com/wp-content/uploads/2026/07/. Contrôle PPA 25/11/2026 : seule Saint-André porte un avis PPA postérieur à l'affiché."
+    source: "Révision générale du PLU prescrite le 22/06/2022. FIX-13 LOT 1 (pièces OUVERTES et lues) : projet ARRÊTÉ par délibération du Conseil Municipal du 02/07/2025 (DCM250702_003, « reprise du document de PLU arrêté au 18/12/2024 ») ; débat sur les orientations générales du PADD tenu en conseil municipal le 19/04/2023 (DCM20230419/002, visa p.2 de l'arrêt). Dernière pièce connue de LABUSE = AVIS DE LA RÉGION RÉUNION (personne publique associée) sur le projet de révision générale, rendu en Commission Permanente du 03/10/2025 (publié au recueil le 10/10/2025), FAVORABLE SOUS RÉSERVES — c'est une CONSULTATION, distincte d'une approbation du PLU. RÉFÉRENCE : DCP2025_0684 (vérifié en ouvrant le recueil, p.180 identification « AVIS DE LA RÉGION RÉUNION SUR LE PROJET DE RÉVISION GÉNÉRALE DU PLU DE SAINT-ANDRÉ », p.182 décision ; 0683 = Appui AGORAH au SAR, 0685 = participation ADIL — la session FIX-12 avait écrit 0685 SANS ouvrir le recueil). Recueil accessible à la nouvelle URL regionreunion.com/wp-content/uploads/2026/07/. Contrôle PPA 25/11/2026 : seule Saint-André porte un avis PPA postérieur à l'affiché."
     source_url: "https://www.regionreunion.com/wp-content/uploads/2026/07/recueil_deliberations_cperma_du_03102025.pdf#page=182"
     date_constat: "2026-11-25"
     etat_source_date: "2025-10-03"
@@ -160,7 +161,7 @@ communes:
     chronologie:
       - date: "2023-04-19"
         nature: "acte"
-        objet: "Débat sur les orientations générales du PADD tenu en conseil municipal (délibération DCM230419/002, visa p.2 de l'arrêt) — fait daté ; n'arme pas le sursis à statuer (décision discrétionnaire du maire, non constatée)"
+        objet: "Débat sur les orientations générales du PADD tenu en conseil municipal (délibération DCM20230419/002, visa p.2 de l'arrêt) — fait daté ; n'arme pas le sursis à statuer (décision discrétionnaire du maire, non constatée)"
         source_url: "https://www.saint-andre.re/wp-content/uploads/2025/07/DCM250702_003-tampon.pdf#page=2"
       - date: "2025-07-02"
         nature: "acte"
@@ -196,6 +197,7 @@ communes:
     date_constat: "2026-08-06"
     etat_source_date: "2026-08-05"
     piece_objet: "document opposable au GPU (rattachement à la révision générale non certifié)"
+    debat_recherche_le: "2026-11-25"   # FIX-14 LOT 6 — DATE de la recherche infructueuse du débat PADD
     confiance: "SOURCE"
   "97412":
     commune: "Saint-Joseph"
@@ -210,9 +212,15 @@ communes:
   "97413":
     commune: "Saint-Leu"
     procedure: "revision_plu"
-    stade: "enquête publique"
+    # FIX-14 LOT 5 — l'enquête publique est TERMINÉE (clôture 09/10/2026) et la commission d'enquête a
+    # rendu son avis (défavorable, 18/11/2026). Le stade « enquête publique » (en cours) était dépassé :
+    # on sert le stade RÉEL, factuel, sans préjuger de la décision municipale (synthese_commune).
+    stade: "avis commission"
     date_acte: "2022-05-17"
     date_arret: "2025-12-11"
+    date_enquete_fin: "2026-10-09"       # clôture de l'enquête publique (PV commission : « du 1er septembre au 9 octobre 2026 »)
+    avis_commission: "défavorable"       # sens de l'avis de la commission d'enquête (conclusions p.6)
+    avis_commission_date: "2026-11-18"   # « A Saint-Pierre, le 18 novembre 2026 » (signature des conclusions)
     debat_padd: ABSENT
     debat_padd_tenu: "2024-09-24"
     source: "Révision générale du PLU prescrite le 2022-05-17. FIX-13 (pièces OUVERTES) : débat sur les orientations générales du PADD tenu en conseil municipal le 24/09/2024 (délib. CM n° 02/24092024, objet « DÉBAT SUR LES ORIENTATIONS GÉNÉRALES DU PADD ») ; projet ARRÊTÉ le 11/12/2025 (délib. n° 03/11122025, recitée dans l'avis Région) ; enquête publique menée (arrêté municipal n° 579/2026/DAD du 29/06/2026). AVIS des personnes publiques, chacun avec SON auteur et SON sens (FIX-13 LOT 5) : la RÉGION a émis un avis DÉFAVORABLE (DCP2026_0080, Commission Permanente du 27/02/2026, recueil p.231 : « d'émettre un avis défavorable au projet de révision générale du PLU de Saint-Leu ») ; l'ÉTAT un avis FAVORABLE assorti de quatre réserves (rapporté p.6 de la synthèse de la commission) ; la COMMISSION D'ENQUÊTE un avis DÉFAVORABLE le 18/11/2026 (conclusions p.6 : « la commission d'enquête émet un avis défavorable »). Stades importants ; ne valent pas décision finale de la commune."
@@ -247,10 +255,20 @@ communes:
     etat_source_date: "2025-12-18"
     piece_objet: "modification simplifiée n°5 (≠ révision générale, encore en cours) ; débat PADD de la révision tenu le 29/10/2024"
     confiance: "SOURCE"
+    # FIX-14 LOT 5 — le MÊME PV du 29/10/2024 (p.65) porte DEUX décisions : art. 1 (prendre acte du
+    # débat PADD) et art. 2 (AUTORISER la maire à surseoir à statuer, L.424-1). L'art. 2 est un fait
+    # SERVABLE à côté de « aucune décision de sursis connue pour cette parcelle » : les deux coexistent.
+    # Vérifié en ouvrant le PV (pdftotext p.65) : « Article 2 - D'autoriser Madame le Maire à surseoir
+    # à statuer, dans les conditions et délai prévus à l'article L.424-1 du Code de l'Urbanisme ».
+    sursis_autorise:
+      date: "2024-10-29"
+      article: "art. 2"
+      base_legale: "art. L.424-1 du Code de l'urbanisme"
+      source_url: "https://saintlouis.re/images/DCM-2024/DCM-18-12-24-14/03_0%20ANNEXE%20DCM%20N%C2%B0160_PV%20DE%20LA%20SEANCE%20DU%2029%2010%202024_SP.pdf#page=65"
     chronologie:
       - date: "2024-10-29"
         nature: "acte"
-        objet: "Débat sur les orientations générales du PADD tenu en conseil municipal (PV du 29/10/2024, p.65) — fait daté de la révision générale ; n'arme pas le sursis à statuer"
+        objet: "Débat sur les orientations générales du PADD tenu en conseil municipal (PV du 29/10/2024, p.65) — article 1 : débat du PADD ; article 2 : autorisation donnée au maire de surseoir à statuer"
         source_url: "https://saintlouis.re/images/DCM-2024/DCM-18-12-24-14/03_0%20ANNEXE%20DCM%20N%C2%B0160_PV%20DE%20LA%20SEANCE%20DU%2029%2010%202024_SP.pdf#page=65"
   "97415":
     commune: "Saint-Paul"
@@ -263,6 +281,7 @@ communes:
     date_constat: "2026-08-06"
     etat_source_date: "2025-12-17"
     piece_objet: "document opposable au GPU (rattachement à la révision générale non certifié)"
+    debat_recherche_le: "2026-11-25"   # FIX-14 LOT 6 — DATE de la recherche infructueuse du débat PADD
     confiance: "SOURCE"
   "97416":
     commune: "Saint-Pierre"

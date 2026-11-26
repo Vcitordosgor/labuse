@@ -1223,3 +1223,56 @@ Back : `ingestion/pc_caducs.py` (échéance par date + lecture directe sitadel),
 Front : `lib/strings.ts` (infobulle caduc sans bâti). Tests : `test_outil_permis_fix13.py`,
 `test_outil_permis_fix10.py` (an_depot), `test_pc_caducs.py` (règle date). Scripts :
 `scripts/outil_permis_fix8/fix13_{mesure_caducs,ecritures}.py` + sorties `fix13/`.
+
+---
+
+## OUTIL-PERMIS-FIX-16 (contre-audit 02-PERMIS-ASTRA-8)
+
+Branche `fix/outil-permis-1` (main locale fusionnée d'abord). 5 « C'est faux » + 3 « Ça pourrait être
+mieux », prouvés par ce que l'utilisateur reçoit (route réelle sur `:7500`, fonction servie). 8 commits
+`c4ee501b5`→`449dcac0b`. Écritures labuse autorisées : `sitadel_permits` (réimport) + `pc_caducs` (rebuild).
+
+- **LOT 0** (`c4ee501b5`) filet rouge `tests/test_outil_permis_fix16.py` (7 tests, rouges avant).
+- **LOT 2 — décret 2025-461 art. 3** (`252870fa6`). Article 3 (recopié) : « Le bénéfice des articles 1er
+  et 2 est réservé aux autorisations encore valides à la date de publication du présent décret »
+  (27/05/2025). `_echeance` n'applique la prorogation (5 ans art. 1er / +1 an art. 2) que si la validité
+  de droit commun (3 ans) n'est pas écoulée le 27/05/2025 ; sinon droit commun maintenu. 97406000AV1068
+  (04/01/2021) → échéance **04/01/2024** (plus 2025). Mesure : **777** échéances changent, dont **195**
+  (sous-ensemble audit, échéance 4 ans antérieure à la publication) ; **0** parcelle entre/sort du signal.
+- **LOT 3 — import Sitadel clé (permit_id, type)** (`dd39a8a83`). Un même NUM_DAU porte parfois deux
+  autorisations de types différents (9744121620163 = PC/BO0239 + DP/CO0082) → l'une écrasait l'autre. Clé
+  d'unicité et d'upsert = (permit_id, type) ; accumulation+union des parcelles par (permit_id, type).
+  Recompte indépendant fichiers officiels oct. 2026 : LOCAL 4440 / OFFICIEL 4418 → **23 seulement-officiel
+  = 23/23 collisions multi-type** (toutes récupérées) ; **45 seulement-local** = 34 Région seule, 3 mixtes et 8 SDES seuls en classant tous les PC rattachés dans la sauvegarde du
+  26/11/2026. Quatre parcelles sont sorties après récupération d'un PC commencé ou achevé. Le recomptage
+  est reproductible avec `scripts/outil_permis_fix16/recompte_lot3_officiel.py /tmp --date 2026-11-26 --avant-fix16`. Jointures dérivées rendues
+  type-aware (dvf_prix_neuf/defisc_fenetres/qv14, fiche permis déterministe) anti-fan-out.
+- **LOT 1 — historique de fiche** (`3dca5f746`). CAUSE de l'« erreur technique » (8/10 fiches, HTTP 200) :
+  le cache `fiche_cache` figeait une **panne transitoire** de `_historique_site` (pc_caducs vide pendant
+  FIX-13/14) sous une clé de fraîcheur indépendante de pc_caducs. Correctif : `_fiche_contient_panne` —
+  `_fiche_servie` ne cache jamais une fiche portant un bloc « indisponible ». Purge du cache empoisonné.
+  Preuve au même endroit : la caducité porte n° PC + date d'autorisation + échéance + base légale +
+  « sur les seules données Sitadel » ; libellé « aucun commencement déclaré ». **30 fiches signalées au
+  hasard : 0 erreur, 30/30 preuve complète.**
+- **LOT 4 — pétitionnaire** (`7057edbaf`). Le pétitionnaire = celui que Sitadel nomme (dénomination+SIREN,
+  `raw.petitioner_*`), servi à part ; le propriétaire cadastral (DGFiP) à part, jamais « demandeur ». Note
+  de pied d'écran corrigée. PC 97441626A0008 : pétitionnaire **GUYAB IMMO** (910668011), propriétaire IDEA
+  GROUPE ; 97441626A0156 : **MAURRIC TS**, propriétaire DECA INVESTISSEMENT.
+- **LOT 5 — dépôt à l'année** (`7057edbaf`). `depot_depuis_cond_sql` : jour-contre-jour si le dépôt est
+  connu au jour, année-contre-année sinon (plus de 01/01 inventé). Saint-Pierre : **7 au 01/01 = 7 au
+  02/01** (plus de falaise). `depot_jour_connu` servi → « jour de dépôt inconnu ».
+- **LOT 6 — permis_pro** (`e55750986`). `_PRO_PC_CTE` et `_permits_ready` lisent la SOURCE
+  `sitadel_permits` (plus `p_model_permits` périmée). Test structurel : app.py n'est plus lecteur de
+  p_model_permits. 97408000AO0072 porte le PC pro 9744082600082 (DURAMEN) autorisé 30/09/2026, présent à
+  la source, absent de p_model. Recalcul source vs p_model : +114 / -2 (le +40/-6 de l'audit était mesuré
+  avant la ré-ingestion d'octobre).
+- **Fixups** (`908e11298`, `449dcac0b`) : lecture pc_caducs tolérante (SELECT *) ; déclaration graphe
+  permis_classe→sitadel (dette FIX-14).
+
+**Écritures (sauvegardes `*_bak_fix16__20261126_085912`, rollback testé, servi inchangé après)** :
+sitadel_permits 51125→51503 rows (+378 collisions récupérées) ; pc_caducs 4440→4459 (+23 récupérées
+−4 parcelles avec un PC commencé ou achevé retrouvé). **Non-régression routes** : /accueil/chiffres caducs=4459 (=table), dormants 854→**855** (un
+PC récupéré par LOT 3 est dormant), Saint-Denis 1er (52,8), Dossier BZ1065 1/4 · BE1692 16/9 · AC2215 7/9
+exacts, **DK0208 9→10** (le PC 97441425A0006 qu'une PA écrasait — le bug LOT 3), 0 faux « déposé »
+(type-aware), aucun fichier Bilan/score servi touché. Tests ciblés : filet 8/8 + permis 52 + registre/
+graphe 16 + vitest 2 + tsc. Pas de push, pas de suite complète, pas de pkill.
