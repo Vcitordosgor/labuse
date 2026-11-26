@@ -944,10 +944,10 @@ export const getModeB = (idu: string, travauxM2?: number) =>
 // K3 (rattrapage KelFoncier) · calculette « Taxe d'aménagement ». Backend maître : aucun montant/taux
 // écrit en dur côté front — la config (valeurs forfaitaires, abattement, forfaits, taux plafonds/défauts)
 // et le calcul viennent des endpoints. Le taux communal N'A JAMAIS de défaut (l'outil ne l'invente pas).
-export interface VotesTaxe { effet?: string; social?: number; ptz?: number; monument?: number }
+export interface VotesTaxe { [categorie: string]: number | string | undefined; effet?: string; social?: number; ptz?: number; monument?: number }
 export interface LotTaxe { nombre: number; surface: number; existant: number; regime: 'rp' | 'ptz' | 'social' | 'plai' | 'plein'; monument?: boolean }
 export interface TaxeConfig {
-  exonerations_locales?: { communes: Record<string, VotesTaxe>; departement: VotesTaxe; releve_le: string; source: string }
+  exonerations_locales?: { version?: [string, string, number]; communes: Record<string, VotesTaxe>; departement: VotesTaxe; releve_le: string; source: string }
   meta: { annee: number; source: string; url: string; releve_le: string; note: string }
   valeur_forfaitaire_m2: { hors_idf: number; idf: number }
   abattement: { taux_pct: number; plafond_m2_residence_principale: number }
@@ -962,7 +962,7 @@ export interface TaxeConfig {
   }
   exoneration_surface_min_m2: number | null   // RV2-V2 — exonération petites surfaces (CGI 1635 quater D)
 }
-export const getTaxeConfig = () => j<TaxeConfig>('/outils/taxe-amenagement/config')
+export const getTaxeConfig = (idu?: string) => j<TaxeConfig>('/outils/taxe-amenagement/config' + (idu ? '?idu=' + encodeURIComponent(idu) : ''))
 
 // CHASSE-DONNEES-FIX-1 (suite 2, E-77/E-78) — seuils d'écran SERVIS (source unique config/moteurs.yaml) :
 // plafond d'assemblage écran, plafond API, rayons d'Étude de zone. Le front ne code plus ces bornes en dur.

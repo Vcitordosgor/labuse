@@ -168,9 +168,17 @@ def taux_parcelle(db, idu: str | None, *, today: date | None = None) -> dict | N
     return taux_communal_public(db, str(idu)[:5], today=today)
 
 
-def config() -> dict:
+def config(idu: str | None = None) -> dict:
     """La config datée (valeurs forfaitaires + plafonds + source/année) — servie telle quelle à l'UI."""
-    return load_yaml_config("taxe_amenagement")
+    from .ingestion.exonerations_delta import releve
+    cfg = load_yaml_config("taxe_amenagement")
+    actuel = releve()
+    if not actuel or actuel["annee"] != cfg["meta"]["annee"]:
+        return cfg
+    votes = {k: v for k, v in actuel.items() if k != "secteurs"}
+    if idu in actuel["secteurs"]:
+        votes["communes"] = {**votes["communes"], idu[:5]: actuel["secteurs"][idu]}
+    return {**cfg, "exonerations_locales": votes}
 
 
 def _eur(x: float) -> float:
@@ -221,6 +229,7 @@ def calculer(
     *,
     lots: list[LotTaxe] | None = None,
     commune_projet: str | None = None,
+    idu_projet: str | None = None,
     ptz: bool = False,
     monument: bool = False,
     surface_taxable_m2: float = 0.0,
@@ -246,7 +255,7 @@ def calculer(
     taux_communal_secteur_majore: bool = False,
 ) -> dict:
     """Renvoie le détail LIGNE PAR LIGNE + total (None si le taux communal manque)."""
-    cfg = config()
+    cfg = config(idu_projet) if idu_projet else config()
     vf = float(cfg["valeur_forfaitaire_m2"]["hors_idf"])   # La Réunion = hors IdF
     ab = cfg["abattement"]
     fo = cfg["forfaits"]

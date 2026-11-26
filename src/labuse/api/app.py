@@ -3836,10 +3836,10 @@ def proprietaires_acquisitions(commune: str, depuis: int = 2022, limit: int = 20
 # ── K3 — calculette de taxe d'aménagement (formule publique, config datée, aucun taux inventé) ──
 
 @app.get("/outils/taxe-amenagement/config")
-def taxe_amenagement_config() -> dict:
+def taxe_amenagement_config(idu: str | None = None) -> dict:
     """Valeurs forfaitaires + plafonds + source/année (config datée) — pour l'écran de la calculette."""
     from ..taxe_amenagement import config
-    c = config()
+    c = config(idu)
     return {"meta": c["meta"], "exonerations_locales": c["exonerations_locales"], "valeur_forfaitaire_m2": c["valeur_forfaitaire_m2"],
             "abattement": c["abattement"], "forfaits": c["forfaits"], "taux": c["taux"],
             "exoneration_surface_min_m2": c.get("exoneration_surface_min_m2")}  # RV2-V2 — CGI 1635 quater D
@@ -3954,7 +3954,7 @@ def taxe_amenagement(
             raise HTTPException(status_code=422, detail="Forfait de stationnement hors du barème annuel.")
     pub = taux_parcelle(db, idu) if idu else (taux_communal_public(db, insee) if insee else None)
     return calculer(
-        lots=lots, ptz=ptz, monument=monument, commune_projet=idu[:5] if idu else insee,
+        lots=lots, ptz=ptz, monument=monument, idu_projet=idu, commune_projet=idu[:5] if idu else insee,
         forfait_stationnement_eur=forfait_stationnement_eur, surface_existante_m2=surface_existante_m2,
         surface_taxable_m2=surface_taxable_m2, residence_principale=residence_principale,
         logement_aide=logement_aide, nb_logements=nb_logements, surface_exoneree_m2=surface_exoneree_m2,

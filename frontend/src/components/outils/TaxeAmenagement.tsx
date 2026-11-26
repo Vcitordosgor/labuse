@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   getTaxeAmenagement, getTaxeConfig, getTaxePrefill,
-  type LotTaxe, type TaxeParams, type TaxeResult,
+  type VotesTaxe, type LotTaxe, type TaxeParams, type TaxeResult,
 } from '../../lib/api'
 import { fmtEur, fmtInt } from '../../lib/format'
 import { useApp } from '../../store/useApp'
@@ -77,8 +77,14 @@ export function TaxeAmenagement() {
   </div>
 }
 
+function libelleVotes(votes?: VotesTaxe) {
+  const regimes: Record<string, string> = { social: 'logement social éligible', ptz: 'PTZ sur la fraction hors abattement', monument: 'monument historique' }
+  return Object.entries(votes ?? {}).filter(([, valeur]) => typeof valeur === 'number' && valeur > 0)
+    .map(([nom, valeur]) => `${regimes[nom] ?? nom} ${pc(Number(valeur))}${regimes[nom] ? '' : ' (à déduire séparément si éligible)'}`).join(' · ')
+}
+
 function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
-  const cfg = useQuery({ queryKey: ['taxe-config'], queryFn: getTaxeConfig })
+  const cfg = useQuery({ queryKey: ['taxe-config', prefillIdu], queryFn: () => getTaxeConfig(prefillIdu), refetchInterval: 60_000 })
   const [surface, setSurface] = useState('')
   const [existant, setExistant] = useState('')
   const [collectif, setCollectif] = useState(false)
@@ -137,7 +143,7 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
     forfait_stationnement_eur: parkingRate, taux_communal_pct: rate, ...quantities,
   } : null
   const calc = useQuery({
-    queryKey: ['taxe-calc', params],
+    queryKey: ['taxe-calc', params, cfg.data?.exonerations_locales?.version, cfg.data?.exonerations_locales?.releve_le],
     queryFn: () => getTaxeAmenagement(params!),
     enabled: !!params,
   })
@@ -150,6 +156,9 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
   const c = cfg.data
   const releve = c.exonerations_locales
   const votes = releve?.communes[prefillIdu.slice(0, 5)]
+  const votesDep = releve?.departement
+  const communal = libelleVotes(votes)
+  const departemental = libelleVotes(votesDep)
   const lignes = r?.lignes ?? []
 
   return (
@@ -178,9 +187,9 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
         {manual && <NumField dataAttr="taux" label="Taux communal de la délibération" unit="%" max={20}
           value={tauxManuel} onChange={setTauxManuel} hint="Taux public indisponible. Utilisez le taux applicable au secteur de cette parcelle." />}
         {releve && <div data-taxe-votes className="text-[11px] text-txt-mut">
-          {votes ? <><b>Exonérations communales publiées</b> · logement social éligible {pc(votes.social)}, PTZ {pc(votes.ptz)} sur la fraction hors abattement, monument historique {pc(votes.monument)}.</>
+          {communal ? <><b>Exonérations communales publiées</b> · {communal}.</>
             : 'Aucune exonération facultative communale renseignée par DELTA pour cette parcelle.'}
-          {' '}Aucune exonération facultative départementale publiée. <a className="text-mint" href={releve.source} target="_blank" rel="noreferrer">DGFiP · {fmtJMA(releve.releve_le)}</a>
+          {' '}{departemental ? `Exonérations départementales · ${departemental}.` : 'Aucune exonération facultative départementale publiée.'} <a className="text-mint" href={releve.source} target="_blank" rel="noreferrer">DGFiP · relevé du {fmtJMA(releve.releve_le)}</a>
         </div>}
         <CheckField label="Programme de plusieurs logements" checked={collectif} onChange={setCollectif}
           hint="Regroupez les logements de surface et de régime fiscal identiques." />
@@ -198,7 +207,7 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
                 <option value="plein">Taux plein</option>
               </select>
             </label>
-            {votes?.monument && <CheckField label="Surface classée ou inscrite" checked={lot.monument} onChange={monument => modifierLot(i, {monument})} />}
+            {Boolean(votes?.monument || votesDep?.monument) && <CheckField label="Surface classée ou inscrite" checked={lot.monument} onChange={monument => modifierLot(i, {monument})} />}
             {groupes.length > 1 && <button type="button" onClick={() => setGroupes(groupes.filter((_, n) => n !== i))} className="text-xs text-txt-mut">Retirer le groupe {i + 1}</button>}
           </fieldset>)}
           {groupes.length < 200 && <button className="rounded border border-mint/40 p-2 text-xs text-mint" onClick={() => setGroupes([...groupes, nouveauLot()])}>Ajouter un groupe</button>}
@@ -243,8 +252,8 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
               hint={`Abattement ${fmtInt(c.abattement.taux_pct)} % (logement locatif social / aidé, PLUS-PLS).`} />
           </div>
         )}
-        {votes?.ptz && logement && residencePrincipale && !logementAide && !motifExo && <CheckField label="Résidence financée par un PTZ éligible" checked={ptz} onChange={setPtz} />}
-        {votes?.monument && !motifExo && <CheckField label="Surface créée entièrement classée ou inscrite" checked={monument} onChange={setMonument}
+        {Boolean(votes?.ptz || votesDep?.ptz) && logement && residencePrincipale && !logementAide && !motifExo && <CheckField label="Résidence financée par un PTZ éligible" checked={ptz} onChange={setPtz} />}
+        {Boolean(votes?.monument || votesDep?.monument) && !motifExo && <CheckField label="Surface créée entièrement classée ou inscrite" checked={monument} onChange={setMonument}
           hint="En cas de classement partiel, distinguez les surfaces protégées dans la simulation." />}
         </>}
       </div>
@@ -351,6 +360,9 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
               sa DATE D'EFFET et sa DERNIÈRE VÉRIFICATION, en clair sous la ligne du taux. */}
           {r.exonerations_locales && r.exonerations_locales.base_exoneree_communale > 0 && <p data-taxe-exoneration className="text-xs text-mint">
             Exonération locale · {fmtEur(r.exonerations_locales.base_exoneree_communale)} d’assiette déduits de la part communale.
+          </p>}
+          {r.exonerations_locales && r.exonerations_locales.base_exoneree_departementale > 0 && <p className="text-xs text-mint">
+            Exonération départementale · {fmtEur(r.exonerations_locales.base_exoneree_departementale)} d’assiette déduits de la part départementale.
           </p>}
           {r.part_communale_eur != null && (
             <div>
