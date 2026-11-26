@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { verifProcedure, type VerifProcedure as VP } from '../../lib/api'
+import { messageChargement, verifProcedure, type VerifProcedure as VP } from '../../lib/api'
 import { useApp } from '../../store/useApp'
 import { EntreeParcelle, type SourceParcelle } from './EntreeParcelle'   // RECETTE-1 F2 (H1)
 import { Reinitialiser } from '../ui/Reinitialiser'   // RECETTE-1 F3 (H1)
@@ -59,7 +59,7 @@ export function VerifProcedure() {
           onPick={(i, src) => { setSource(src); lancer(i) }} />
       </div>
 
-      {m.isError && <ErrorState message="Parcelle inconnue ou erreur." retry={m.variables ? () => m.mutate(m.variables!) : undefined} />}
+      {m.isError && <ErrorState message={messageChargement(m.error, "Parcelle inconnue ou erreur.")} retry={m.variables ? () => m.mutate(m.variables!) : undefined} />}
 
       {d && (
         <div data-verif-result className="flex flex-col gap-2">

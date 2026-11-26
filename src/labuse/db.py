@@ -11,10 +11,29 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from sqlalchemy import create_engine, text
+from psycopg import OperationalError as DriverOperationalError
+from sqlalchemy.exc import DBAPIError, TimeoutError as PoolTimeout
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from .config import get_settings
+
+
+def connexions_saturees(exc: Exception) -> bool:
+    """Pool local expiré ou refus PostgreSQL faute de connexions disponibles."""
+    if isinstance(exc, PoolTimeout):
+        return True
+    erreur = exc.orig if isinstance(exc, DBAPIError) else exc
+    if getattr(erreur, "sqlstate", None):
+        return erreur.sqlstate == "53300"
+    # Au démarrage de la connexion, libpq peut transmettre le FATAL sans SQLSTATE.
+    if isinstance(erreur, DriverOperationalError):
+        message = str(erreur).lower()
+        return any(motif in message for motif in (
+            "too many clients already", "too many connections for",
+            "remaining connection slots are reserved",
+        ))
+    return False
 
 
 def sql_statements(ddl: str) -> list[str]:

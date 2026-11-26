@@ -152,7 +152,7 @@ communes:
     date_arret: "2025-07-02"
     debat_padd: ABSENT
     debat_padd_tenu: "2023-04-19"
-    source: "Révision générale du PLU prescrite le 22/06/2022. FIX-13 LOT 1 (pièces OUVERTES et lues) : projet ARRÊTÉ par délibération du Conseil Municipal du 02/07/2025 (DCM250702_003, « reprise du document de PLU arrêté au 18/12/2024 ») ; débat sur les orientations générales du PADD tenu en conseil municipal le 19/04/2023 (DCM230419/002, visa p.2 de l'arrêt). Dernière pièce connue de LABUSE = AVIS DE LA RÉGION RÉUNION (personne publique associée) sur le projet de révision générale, rendu en Commission Permanente du 03/10/2025 (publié au recueil le 10/10/2025), FAVORABLE SOUS RÉSERVES — c'est une CONSULTATION, distincte d'une approbation du PLU. RÉFÉRENCE : DCP2025_0684 (vérifié en ouvrant le recueil, p.180 identification « AVIS DE LA RÉGION RÉUNION SUR LE PROJET DE RÉVISION GÉNÉRALE DU PLU DE SAINT-ANDRÉ », p.182 décision ; 0683 = Appui AGORAH au SAR, 0685 = participation ADIL — la session FIX-12 avait écrit 0685 SANS ouvrir le recueil). Recueil accessible à la nouvelle URL regionreunion.com/wp-content/uploads/2026/07/. Contrôle PPA 25/11/2026 : seule Saint-André porte un avis PPA postérieur à l'affiché."
+    source: "Révision générale du PLU prescrite le 22/06/2022. FIX-13 LOT 1 (pièces OUVERTES et lues) : projet ARRÊTÉ par délibération du Conseil Municipal du 02/07/2025 (DCM250702_003, « reprise du document de PLU arrêté au 18/12/2024 ») ; débat sur les orientations générales du PADD tenu en conseil municipal le 19/04/2023 (DCM20230419/002, visa p.2 de l'arrêt). Dernière pièce connue de LABUSE = AVIS DE LA RÉGION RÉUNION (personne publique associée) sur le projet de révision générale, rendu en Commission Permanente du 03/10/2025 (publié au recueil le 10/10/2025), FAVORABLE SOUS RÉSERVES — c'est une CONSULTATION, distincte d'une approbation du PLU. RÉFÉRENCE : DCP2025_0684 (vérifié en ouvrant le recueil, p.180 identification « AVIS DE LA RÉGION RÉUNION SUR LE PROJET DE RÉVISION GÉNÉRALE DU PLU DE SAINT-ANDRÉ », p.182 décision ; 0683 = Appui AGORAH au SAR, 0685 = participation ADIL — la session FIX-12 avait écrit 0685 SANS ouvrir le recueil). Recueil accessible à la nouvelle URL regionreunion.com/wp-content/uploads/2026/07/. Contrôle PPA 25/11/2026 : seule Saint-André porte un avis PPA postérieur à l'affiché."
     source_url: "https://www.regionreunion.com/wp-content/uploads/2026/07/recueil_deliberations_cperma_du_03102025.pdf#page=182"
     date_constat: "2026-11-25"
     etat_source_date: "2025-10-03"
@@ -161,7 +161,7 @@ communes:
     chronologie:
       - date: "2023-04-19"
         nature: "acte"
-        objet: "Débat sur les orientations générales du PADD tenu en conseil municipal (délibération DCM230419/002, visa p.2 de l'arrêt) — fait daté ; n'arme pas le sursis à statuer (décision discrétionnaire du maire, non constatée)"
+        objet: "Débat sur les orientations générales du PADD tenu en conseil municipal (délibération DCM20230419/002, visa p.2 de l'arrêt) — fait daté ; n'arme pas le sursis à statuer (décision discrétionnaire du maire, non constatée)"
         source_url: "https://www.saint-andre.re/wp-content/uploads/2025/07/DCM250702_003-tampon.pdf#page=2"
       - date: "2025-07-02"
         nature: "acte"
@@ -268,7 +268,7 @@ communes:
     chronologie:
       - date: "2024-10-29"
         nature: "acte"
-        objet: "Débat sur les orientations générales du PADD tenu en conseil municipal (PV du 29/10/2024, p.65) — fait daté de la révision générale ; n'arme pas le sursis à statuer"
+        objet: "Débat sur les orientations générales du PADD tenu en conseil municipal (PV du 29/10/2024, p.65) — article 1 : débat du PADD ; article 2 : autorisation donnée au maire de surseoir à statuer"
         source_url: "https://saintlouis.re/images/DCM-2024/DCM-18-12-24-14/03_0%20ANNEXE%20DCM%20N%C2%B0160_PV%20DE%20LA%20SEANCE%20DU%2029%2010%202024_SP.pdf#page=65"
   "97415":
     commune: "Saint-Paul"

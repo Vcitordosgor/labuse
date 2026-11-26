@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { getCommuneAcquisitions, getContexteCommune, motMarcheCommune, motRarete } from '../../lib/api'
+import { messageChargement, getCommuneAcquisitions, getContexteCommune, motMarcheCommune, motRarete } from '../../lib/api'
 import { TOKENS } from '../../lib/tokens'
 import { fmtDateNum, fmtAns } from '../../lib/format'   // RECETTE-2 (B2/B5/B6) — dates JJ/MM/AAAA, « 1,1 an »
 import { catnatReste } from '../../lib/catnat'   // FIX-6 LOT 3 — « et N autres » sur le total source
@@ -312,7 +312,7 @@ export function ContextePanel() {
           la largeur du texte (le contenu revient à la ligne, cf. RowT/break-words). */}
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         {q.isLoading && <div className="p-5"><Squelette lignes={5} /></div>}
-        {q.isError && <ErrorState className="p-5" message="Erreur de chargement — réessayez." retry={() => q.refetch()} />}
+        {q.isError && <ErrorState className="p-5" message={messageChargement(q.error, "Erreur de chargement — réessayez.")} retry={() => q.refetch()} />}
         {d && (
           <>
             {/* ── EN-TÊTE (maquette v1) — bandeau 9 chiffres en 3×3 + 3 raccourcis. Pas de rang comparatif.
@@ -330,7 +330,7 @@ export function ContextePanel() {
                   { v: d.comparable?.ancien_median_eur_m2 != null ? `${fmt(d.comparable.ancien_median_eur_m2)} €/m²` : '—', n: 'Prix ancien', s: 'DVF' },
                   { v: tendPct != null ? `${Number(tendPct) > 0 ? '+' : ''}${fmtDec(tendPct)} %` : '—', n: 'Tendance 12 m', s: 'DVF' },
                   // OUTIL-COMMUNES-FIX-7 LOT 3 — la case « État du PLU » porte la DATE de la dernière pièce.
-                  { v: d.plu_statut?.statut ?? '—', n: 'État du PLU', s: bandeauEtatPluSous(d.plu_statut?.etat_au) },
+                  { v: d.plu_statut?.statut ?? 'indisponible', n: 'État du PLU', s: bandeauEtatPluSous(d.plu_statut?.etat_au) },
                   // COMMUNE-FIX-2 — surface cadastrale de la commune (même grandeur que l'en-tête).
                   { v: d.foncier?.surface_ha != null ? `${fmt(d.foncier.surface_ha)} ha` : '—', n: 'Surface', s: 'Cadastre' },
                   // COMMUNE-FIX-2 — sigle de l'intercommunalité (CINOR, TCO…) ; le nom long est déjà sous le titre.
@@ -703,9 +703,10 @@ export function ContextePanel() {
                 <p className="text-[12px] leading-relaxed text-txt">
                   {d.plu_statut.statut === 'RNU' ? "Pas de PLU opposable : c'est le Règlement National d'Urbanisme qui s'applique."
                     : d.plu_statut.statut === 'à jour' ? `Le PLU est opposable${d.plu_statut.date_reglement ? ` (approuvé le ${fmtDateNum(d.plu_statut.date_reglement)})` : ''}.`
-                      : _revision ? `Document local — ${d.plu_statut.statut}${d.plu_statut.piece_objet ? ` · ${d.plu_statut.piece_objet}` : ''}.`
+                      : _revision ? d.plu_statut.stade_texte ?? `Document local — ${d.plu_statut.statut}.`
                       : `Document local — ${d.plu_statut.statut}${d.plu_statut.date_reglement ? ` · ${fmtDateNum(d.plu_statut.date_reglement)}` : ''}.`}
                 </p>
+                {_revision && d.plu_statut.piece_objet && <p className="mt-1 text-[11px] text-txt-dim">{d.plu_statut.piece_objet}</p>}
                 {/* OUTIL-COMMUNES-FIX-4/7 LOT 2 — l'état porte la date de sa pièce. Libellé « dernière pièce
                     connue de LABUSE », avec la date de notre dernière vérification (date_constat).
                     FIX-10 LOT 2 — « : » (pas « le ») car la date peut être au MOIS (« mai 2025 ») : « le mai » serait fautif. */}
@@ -719,7 +720,7 @@ export function ContextePanel() {
                   /* OUTIL-COMMUNES-FIX-14 LOT 5 — débat tenu ET autorisation expresse de surseoir (conseil) :
                      les deux faits ensemble (Saint-Louis : délib. 29/10/2024, art. 2), sans conclure à un
                      sursis sur la parcelle. */
-                  <p className="mt-1 text-[11px] text-txt-dim">Débat PADD tenu le {fmtDateNum(d.plu_statut.debat_padd_tenu)}. Le conseil a autorisé le maire à surseoir à statuer (délibération du {d.plu_statut.sursis_autorise.date_fr ?? fmtDateNum(d.plu_statut.sursis_autorise.date)}, {d.plu_statut.sursis_autorise.article ?? 'art. 2'}) — aucune décision de sursis connue pour cette parcelle.</p>
+                  <p className="mt-1 text-[11px] text-txt-dim">Débat PADD tenu le {fmtDateNum(d.plu_statut.debat_padd_tenu)}. Le conseil a autorisé le maire à surseoir à statuer (délibération du {d.plu_statut.sursis_autorise.date_fr ?? fmtDateNum(d.plu_statut.sursis_autorise.date)}, {d.plu_statut.sursis_autorise.article ?? 'art. 2'}). Une décision individuelle se vérifie dans le dossier de la parcelle.</p>
                 ) : d.plu_statut.debat_padd_tenu ? (
                   <p className="mt-1 text-[11px] text-txt-dim">Débat PADD tenu le {fmtDateNum(d.plu_statut.debat_padd_tenu)} — sursis à statuer non armé (décision discrétionnaire du maire, non constatée).</p>
                 ) : d.plu_statut.debat_recherche_le ? (

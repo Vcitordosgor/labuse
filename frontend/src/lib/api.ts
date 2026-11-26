@@ -55,6 +55,10 @@ export class ApiError extends Error {
   }
 }
 
+export function messageChargement(erreur: unknown, defaut: string): string {
+  return erreur instanceof ApiError && erreur.status === 503 && erreur.detail ? erreur.detail : defaut
+}
+
 export const is429 = (e: unknown): boolean => e instanceof ApiError && e.status === 429
 
 async function j<T>(url: string, init?: RequestInit): Promise<T> {
@@ -450,7 +454,7 @@ export interface ContexteCommune {
     etat_au?: string | null   // FIX-4 LOT 2 — « état au … » : date de la pièce la plus récente
     etat_label?: string | null   // FIX-12 LOT 4 — « Dernière pièce connue » / « Dernier acte connu de la révision générale »
     // FIX-7 LOT 2 — objet de la dernière pièce (révision générale / modif / allégée) + date de notre vérif
-    piece_objet?: string | null; date_constat?: string | null
+    stade_texte?: string | null; piece_objet?: string | null; date_constat?: string | null
     confiance?: string | null; recherche_verbatim: boolean; source: string | null
     // FIX-6 LOT 4 — citation affichée (collectivité + date) + lien, sans la note interne du registre
     source_citation?: string | null; source_url?: string | null
