@@ -5,7 +5,7 @@ import { Badge } from '../ui/Badge'
 import { Chevron } from '../ui/Chevron'
 import { Select } from '../ui/Select'   // U3 (RECETTE-OUTILS-4) — menu déroulant partagé
 import { useEffect, useMemo, useState, useRef, type ReactNode } from 'react'
-import { addToPipeline, ajouterParcelle, ApiError, archivePipeline, createProjet, docDossierUrl, getDossierStatut, getFaisabilite, getFiche, getGabarit, getParcelExposition, getPipelineForParcel, getPipelineMeta, getProjets, getWatch, is429, patchPipeline, postSignalement, projetsPourParcelle, toggleWatch } from '../../lib/api'
+import { addToPipeline, ajouterParcelle, ApiError, archivePipeline, createProjet, docDossierUrl, getDossierStatut, getFaisabilite, getFiche, getGabarit, getParcelExposition, getPipelineForParcel, getPipelineMeta, getProjets, getWatch, is429, messageChargement, patchPipeline, postSignalement, projetsPourParcelle, toggleWatch } from '../../lib/api'
 // DOCS-FIX-1 (P3/P4) — ouverture propre des documents de la fiche (fetch + blob + attente + erreur FR
 // au toast), le MÊME comportement que la page Docs et que le Bilan. Plus de lien <a> qui ouvre un
 // onglet blanc puis du JSON sur erreur. P11 — URLs par les builders encodés (docDossierUrl…), plus de littéral.
@@ -1413,9 +1413,9 @@ export function Fiche({ idu }: { idu: string }) {
             {/* Item 3 (UX V1) : wording client — plus jamais « relancer labuse api » face à un
                 utilisateur. Le détail technique reste lisible, en ligne discrète (hint). */}
             <ErrorState
-              message="Connexion au serveur impossible — vérifiez votre réseau ou réessayez."
+              message={messageChargement(error, "Connexion au serveur impossible — vérifiez votre réseau ou réessayez.")}
               retry={() => refetch()}
-              hint={error instanceof Error && error.message
+              hint={!(error instanceof ApiError && error.status === 503) && error instanceof Error && error.message
                 ? <span className="break-all font-mono text-[10px] text-txt-dim">détail : {error.message}</span>
                 : undefined} />
           </div>

@@ -3,18 +3,13 @@
  *  (Sourcé/Estimé, « non couvert » dit — jamais un faux RAS). */
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
+import { lireJson, messageChargement } from '../../lib/api'
 import { useApp } from '../../store/useApp'
 import { EntreeParcelle, type SourceParcelle } from './EntreeParcelle'   // RECETTE-1 F2
 import { Squelette } from '../Loading'
 import { EmptyState, ErrorState } from '../States'
 import { Tip } from '../Tip'
 import { Retour } from '../ui/Retour'   // DA-FIX-5 P6 — retour unique (haut gauche)
-
-const jfetch = async <T,>(url: string): Promise<T> => {
-  const r = await fetch(url)
-  if (!r.ok) throw new Error(`${url} → ${r.status}`)
-  return r.json() as Promise<T>
-}
 
 function Banner({ children }: { children: React.ReactNode }) {
   return (
@@ -62,7 +57,7 @@ export function O5Servitudes() {
   const allerA = (id: string) => { select(null); focusParcelle(id); setIdu(id) }
   const q = useQuery({
     queryKey: ['o5', idu],
-    queryFn: () => jfetch<Servitudes>(`/servitudes-invisibles/${idu.trim()}`),
+    queryFn: () => lireJson<Servitudes>(`/servitudes-invisibles/${idu.trim()}`),
     enabled: idu.trim().length === 14,
   })
   const d = q.data
@@ -263,7 +258,7 @@ export function O6Comparateur({ onSelect }: { onSelect?: (commune: string) => vo
   // Tri par CLIC sur l'en-tête ; défaut = dynamisme des permis (5 ans) décroissant depuis que la
   // colonne « Parcelles à potentiel » est retirée (B2). Re-clic sur la même colonne inverse le sens.
   const [tri, setTri] = useState<{ k: string; dir: 'desc' | 'asc' }>({ k: 'permis', dir: 'desc' })
-  const q = useQuery({ queryKey: ['o6'], queryFn: () => jfetch<Comparateur>('/comparateur-communes') })
+  const q = useQuery({ queryKey: ['o6'], queryFn: () => lireJson<Comparateur>('/comparateur-communes') })
   const clicTri = (k: string) => setTri((t) => (t.k === k ? { k, dir: t.dir === 'desc' ? 'asc' : 'desc' } : { k, dir: 'desc' }))
   const rows = [...(q.data?.communes ?? [])].sort((a, b) => {
     const av = a[tri.k], bv = b[tri.k]                    // NULL toujours en bas, quel que soit le sens
@@ -315,7 +310,7 @@ export function O6Comparateur({ onSelect }: { onSelect?: (commune: string) => vo
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {q.isLoading && <Squelette lignes={6} />}
-      {q.isError && <ErrorState className="py-6" message="Comparateur indisponible." retry={() => q.refetch()} />}
+      {q.isError && <ErrorState className="py-6" message={messageChargement(q.error, "Comparateur indisponible.")} retry={() => q.refetch()} />}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {/* RETOURS-12 T4 — thead-sticky (z-20, fond opaque) : l'en-tête « 24 communes » ne glisse plus sur les lignes. */}
         <div className={`thead-sticky grid ${O6_GRID} items-end border-b border-line-2 px-2 py-1.5`}>
@@ -413,9 +408,9 @@ type CarnetSecteur = {
 // (exporté) ; endpoints /carnet-secteur vivants. Concept-route Copilote retirée.
 export function O7Carnet() {
   const [secteur, setSecteur] = useState<string | null>(null)
-  const liste = useQuery({ queryKey: ['o7-liste'], queryFn: () => jfetch<CarnetListe>('/carnet-secteur') })
+  const liste = useQuery({ queryKey: ['o7-liste'], queryFn: () => lireJson<CarnetListe>('/carnet-secteur') })
   const page = useQuery({
-    queryKey: ['o7', secteur], queryFn: () => jfetch<CarnetSecteur>(`/carnet-secteur/${secteur}`),
+    queryKey: ['o7', secteur], queryFn: () => lireJson<CarnetSecteur>(`/carnet-secteur/${secteur}`),
     enabled: !!secteur,
   })
   const d = page.data
@@ -497,7 +492,7 @@ type Rarete = { communes: { insee: string; commune: string; rythme_conso_ha_an: 
   statut: string; stock_opportunites_ha: number | null; source: string }[] }
 
 export function O9Rarete() {
-  const q = useQuery({ queryKey: ['o9'], queryFn: () => jfetch<Rarete>('/pipeline-rarete') })
+  const q = useQuery({ queryKey: ['o9'], queryFn: () => lireJson<Rarete>('/pipeline-rarete') })
   const rows = q.data?.communes ?? []
   return (
     <>
@@ -562,7 +557,7 @@ const O10_FILTRES = [['', 'tout'], ['bascule', 'bascules'], ['match', 'matches']
 export function O10Bascules() {
   const { select, setView } = useApp()
   const [kind, setKind] = useState('')
-  const q = useQuery({ queryKey: ['o10'], queryFn: () => jfetch<Bascules>('/events?limit=100') })
+  const q = useQuery({ queryKey: ['o10'], queryFn: () => lireJson<Bascules>('/events?limit=100') })
   const items = (q.data?.items ?? []).filter((e) => !kind || e.kind.includes(kind))
   return (
     <>
