@@ -1271,7 +1271,7 @@ mieux », prouvés par ce que l'utilisateur reçoit (route réelle sur `:7500`, 
 
 **Écritures (sauvegardes `*_bak_fix16__20261126_085912`, rollback testé, servi inchangé après)** :
 sitadel_permits 51125→51503 rows (+378 collisions récupérées) ; pc_caducs 4440→4459 (+23 récupérées
-−4 vintage). **Non-régression routes** : /accueil/chiffres caducs=4459 (=table), dormants 854→**855** (un
+−4 parcelles avec un PC commencé ou achevé retrouvé). **Non-régression routes** : /accueil/chiffres caducs=4459 (=table), dormants 854→**855** (un
 PC récupéré par LOT 3 est dormant), Saint-Denis 1er (52,8), Dossier BZ1065 1/4 · BE1692 16/9 · AC2215 7/9
 exacts, **DK0208 9→10** (le PC 97441425A0006 qu'une PA écrasait — le bug LOT 3), 0 faux « déposé »
 (type-aware), aucun fichier Bilan/score servi touché. Tests ciblés : filet 8/8 + permis 52 + registre/

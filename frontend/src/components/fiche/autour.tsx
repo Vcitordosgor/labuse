@@ -58,7 +58,7 @@ export function HistoriqueSiteBlock({ f }: { f: Fiche }) {
           <li className="text-st-ecartee">
             {h.caducite.pc_numeros?.length ? `PC ${h.caducite.pc_numeros.join(', ')} · ` : ''}
             {h.caducite.date_autorisation && h.caducite.echeance
-              ? `Autorisé le ${fmtDateNum(h.caducite.date_autorisation)} · aucun commencement déclaré · échéance estimée au ${fmtDateNum(h.caducite.echeance)}`
+              ? `Autorisé le ${fmtDateNum(h.caducite.date_autorisation)} · aucun commencement déclaré · échéance estimée au ${fmtDateNum(h.caducite.echeance)} · caducité probable`
               : h.caducite.libelle_court}
             {(h.caducite.base_legale || h.caducite.reserve) && (
               <span className="block text-txt-dim">{[h.caducite.base_legale, h.caducite.reserve].filter(Boolean).join(' · ')}</span>
