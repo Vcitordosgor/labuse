@@ -67,7 +67,8 @@ const ROWS: Row[] = [
   { label: 'Surface', prov: 'source', bar: true, best: 'hi', num: (r) => r.surface_m2 ?? null,
     val: (r) => r.surface_m2 != null ? `${fmtInt(r.surface_m2)} m²` : '—' },
   { label: 'Bâti existant', prov: 'source', best: 'lo', num: (r) => r.bati_existant_pct ?? null,
-    val: (r) => r.bati_existant_pct == null ? '—' : r.bati_existant_pct <= 0 ? 'aucun' : `${fmtInt(r.bati_existant_pct)} % du terrain`,
+    val: (r) => r.bati_etat === 'non_mesure' ? 'bâti détecté, à vérifier'
+      : r.bati_existant_pct == null ? '—' : r.bati_existant_pct <= 0 ? 'aucun' : `${fmtInt(r.bati_existant_pct)} % du terrain`,
     title: 'Part du terrain déjà couverte par le bâti (emprise au sol / surface) — plus bas = plus de place à bâtir.' },
   { label: 'Propriétaire', prov: 'source', val: (r) => PROPRIO[r.proprietaire as string] ?? '—',
     title: 'Public / personne morale / succession / indivision / particulier — issu du fichier DGFiP.' },

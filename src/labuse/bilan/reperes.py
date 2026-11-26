@@ -172,12 +172,12 @@ def garde_fou_bilan(db: Session, idu: str, sdp_saisie: float | None = None,
     sar = {}
     sar_val = None
     terrain_libere = False
+    bati = bool(_emprise_batie(db, idu))
     try:
         from ..faisabilite.surface_retenue import estimation_rapide_m2, surface_a_retenir
         from ..exports.etude_faisabilite import scenario_etude_persiste
         est = estimation_rapide_m2(db, idu)
         scn = scenario_etude_persiste(db, idu)
-        bati = bool(_emprise_batie(db, idu))
         if est not in (None, "") or scn is not None:
             sar = surface_a_retenir(est, scn, bati=bati, copropriete=False)
             sar_val = sar.get("valeur_m2")
@@ -273,7 +273,7 @@ def garde_fou_bilan(db: Session, idu: str, sdp_saisie: float | None = None,
         alertes.append(
             f"Surface vendable ({_suv} m²) supérieure à la surface de plancher "
             f"({_sdp_txt}) — incohérent (le chiffre d'affaires est surestimé).")
-    return {"lecture_capacite": lecture, "capacite_a_verifier": a_verifier,
+    return {"lecture_capacite": lecture, "capacite_a_verifier": a_verifier, "bati_detecte": bati,
             "export_constat": sar_val is None and bool(src.get("parcel_id")),
             "surface_reference": sar if sar_val is not None else None,
             "mention_portion": src.get("mention_portion"), "alertes": alertes, "surface_a_retenir": sar_val, "terrain_libere": terrain_libere,

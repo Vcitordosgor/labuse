@@ -10100,6 +10100,9 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
             row["surface_a_retenir"] = garde["surface_reference"]
             row["lecture_capacite"] = garde["lecture_capacite"]
             row["capacite_a_verifier"] = garde["capacite_a_verifier"]
+            if garde["bati_detecte"] and (row["bati_etat"] == "nu" or row["bati_existant_pct"] == 0):
+                row["bati_etat"] = "non_mesure"
+                row["bati_existant_pct"] = None
         except Exception:  # noqa: BLE001 — n'empêche jamais la comparaison
             pass
         # CAPACITE-1 (D2) — MÊME liste d'alertes que la fiche : toute alerte de `alertes_fiche` absente

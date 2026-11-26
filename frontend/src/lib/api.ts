@@ -1775,7 +1775,7 @@ export interface CompareRow {
   charge_couvre_marche?: boolean | null   // FRONT-CHIFFRES-2 (F02) — verdict charge vs marché servi
   n_contraintes?: number; contraintes?: string[]
   // RETOURS-11F M13 (O9) — colonnes ajoutées, toutes de la fiche servie / du bilan servi.
-  proprietaire?: string | null; bati_existant_pct?: number | null
+  proprietaire?: string | null; bati_etat?: string | null; bati_existant_pct?: number | null
   // FIX-ORFEVRE-1 (décision Vic 18/10/2026) — logements_possibles/logements_min RETIRÉS : aucun nombre
   // de logements de l'ancien calcul de capacité dans Comparer (la ligne renvoie à l'Étude de faisabilité).
   gabarit_niveaux_max?: number | null

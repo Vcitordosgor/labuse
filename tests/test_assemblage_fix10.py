@@ -324,3 +324,19 @@ def test_hypothese_bati_conserve_reste_lisible_sous_condition(session_test):
     garde = garde_fou_bilan(db,"97415000ZZ9910")
     assert garde["surface_a_retenir"] is None
     assert "Hypothèse bâti conservé : 75 m²" in garde["lecture_capacite"]
+
+
+def test_comparatif_bati_a_verifier_si_les_sources_divergent(session_test, monkeypatch):
+    from labuse.api import app as api
+    from labuse.exports.blocs.comparatif import _bati_existant
+    db = session_test
+    idu = "97415000ZZ9910"
+    terrain_decoupe(db, [("U", "U3c", 0, 100)])
+    db.execute(text("CREATE TEMP TABLE p_model_bati (idu text, emprise_bati_m2 numeric) ON COMMIT DROP"))
+    db.execute(text("INSERT INTO p_model_bati VALUES (:i,45)"), {"i": idu})
+    monkeypatch.setattr(api, "_fiche_servie", lambda *args: {
+        "idu": idu, "commune": "Saint-Paul", "surface_m2": 5000, "etat_bien": "nu",
+        "le_bien": {"emprise_batie_m2": 0}})
+    row = api.compare(idu, db)["parcels"][0]
+    assert row["bati_existant_pct"] is None
+    assert "à vérifier" in _bati_existant(row)
