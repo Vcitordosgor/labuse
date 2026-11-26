@@ -76,8 +76,9 @@ def charger(session, study_id: str) -> Optional[dict]:
     if not study_id:
         return None
     try:
-        row = session.execute(text(
-            "SELECT payload FROM etude_revisions WHERE study_id = :sid"), {"sid": study_id}).first()
+        with session.begin_nested():
+            row = session.execute(text(
+                "SELECT payload FROM etude_revisions WHERE study_id = :sid"), {"sid": study_id}).first()
     except Exception:  # noqa: BLE001 — table absente / base nue : chemin historique (recalcul)
         return None
     if not row or row[0] is None:

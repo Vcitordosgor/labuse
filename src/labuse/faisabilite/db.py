@@ -978,7 +978,9 @@ def parcel_faisabilite(session: Session, parcel_id: int,
             # <dominante> » (jamais un chiffre sur une portion non bâtissable).
     elif len(ctx.zone_parts) > 1 and _contient_au_fermee(ctx):
         # Dominante ouverte : ses règles restent applicables sur la seule portion bâtissable.
-        sous_zone_uau_m2, _, _ = _uau_constructible_reelle(session, parcel_id, ctx)
+        sous_zone_uau_m2, pct, erode = _uau_constructible_reelle(session, parcel_id, ctx)
+        ctx.uau_reelle = {"m2": sous_zone_uau_m2, "pct": pct, "erode_m2": erode,
+                          "sous_zone": rules.code}
     # MOTEUR-VERITE-FIX-1 LOT 4 (V3) — SECTEUR D'HABITAT d'une zone A/N : avant de fermer (« zone
     # non constructible » / hors PLU), on lit la calibration des destinations. Si l'habitat NEUF y
     # est admis sous conditions avec un PLAFOND de surface de plancher (Aba, Arh, Nrh… — jamais le

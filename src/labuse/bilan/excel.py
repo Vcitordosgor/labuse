@@ -92,7 +92,8 @@ def classeur_bilan(
     # OUTIL-ASSEMBLAGE-FIX-3 (LOT 1) — la mention de mixité (même source que l'écran, portée par le
     # garde-fou) accompagne la charge foncière dans l'Excel remis au promoteur ; non recalculée ici.
     _mx = _gf.get("mixite_note")
-    if _gf_statiques or _mx:
+    portion = _gf.get("mention_portion")
+    if _gf_statiques or _mx or portion:
         # CHIRURGICAL-FIX-1 (LOT M 3) — même libellé que le PDF : « Aucun programme » quand le Bilan est
         # livré sans programme (parcelle écartée), « Programme saisi » quand l'utilisateur en a saisi un.
         if _gf_statiques and _gf.get("programme_saisi", True):
@@ -107,12 +108,14 @@ def classeur_bilan(
             _txt = ""
         if _mx:
             _txt = (_txt + "  " if _txt else "") + f"Mixité sociale — {_mx}"
+        if portion:
+            _txt = "\n".join(filter(None, [portion, _txt]))
         c = ws.cell(2, 1, _txt)
         c.font = Font(bold=True, color="7C2D12")
         c.fill = PatternFill("solid", fgColor="FFF7ED")
         c.alignment = Alignment(wrap_text=True, vertical="top")
         ws.merge_cells("A2:F2")
-        ws.row_dimensions[2].height = 42
+        ws.row_dimensions[2].height = 42 if not portion else 30 + 15 * (len(_txt) // 90)
     # CHIRURGICAL-FIX-1 (LOT Q) — la « surface à retenir du Dossier » est posée DANS UNE CELLULE (I2) :
     # l'alerte SDP > surface à retenir se construit à partir d'ELLE (pas d'un nombre figé dans la
     # formule), donc le message suit si on modifie cette cellule ou la SDP sans régénérer.

@@ -310,13 +310,15 @@ def _ligne_verdict(rows) -> str:
     """Ligne « Constructibilité » : « Non constructible — <motif> » (la MÊME raison que la fiche) ou
     « Constructible », sur chaque colonne. Rendue seulement si au moins une parcelle est non
     constructible (sinon le tableau reste comme avant)."""
-    if not any(_est_non_constructible(r) for r in rows):
+    if not any(_est_non_constructible(r) or r.get("mention_portion") for r in rows):
         return ""
     cells = ""
     for r in rows:
         if _est_non_constructible(r):
             motif = esc(r.get("verdict_motif") or r.get("cause_libelle") or "zone non constructible")
             cells += f'<td><strong>Non constructible</strong> — {motif}</td>'
+        elif r.get("mention_portion"):
+            cells += f'<td>{esc(r["mention_portion"])}</td>'
         elif r.get("constructible") is True:
             cells += "<td>Constructible</td>"
         else:

@@ -40,6 +40,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from .au_differe import AU_CLASSES_DIFFEREES
+from .zone_servie import _TOK
 from .constructibilite import DECLASSE_ZONE_FERMEE, DECLASSE_NON_CONSTRUCTIBLE
 
 #: labels de constructibilité qui FERMENT (déclassement A « zone fermée » / B « non constructible »).
@@ -237,11 +238,15 @@ def _assemble(sdp_raw, cause, constr_label, au_classe, zone_fam, zone_lib) -> di
     }
 
 
-_SELECT = text("""
+_SELECT = text(f"""
     SELECT p.idu AS idu, p.id AS pid, p.commune AS commune,
            r.sdp_residuelle_m2 AS sdp_raw, r.cause AS resid_cause,
            pc.label AS constr_label, au.classe AS au_classe, au.motif AS au_motif,
-           zp.zone_fam AS zone_fam, zp.zone_lib AS zone_lib
+           zp.zone_fam AS zone_fam, zp.zone_lib AS zone_lib,
+           ARRAY(SELECT DISTINCT {_TOK} FROM spatial_layers z
+                 WHERE z.kind='plu_gpu_zone' AND z.commune=p.commune
+                   AND labuse_zone_famille(z.subtype)='AU'
+                   AND ST_Intersects(z.geom_2975,p.geom_2975)) AS codes_au
     FROM parcels p
     LEFT JOIN parcel_residuel r ON r.parcel_id = p.id
     LEFT JOIN parcel_constructibilite pc ON pc.parcel_id = p.id
@@ -356,18 +361,20 @@ def potentiel_batir_batch(db: Session, idus: list[str]) -> dict[str, dict]:
     # sont PAS touchés (lecture seule à l'affichage).
     from .zonage import resolve_zone
     for idu, row in rows.items():
-        if row["zone_fam"] != "AU":
+        codes = set(row["codes_au"] or [])
+        if row["zone_fam"] == "AU":
+            codes.add(row["zone_lib"])
+        if not any((rz := resolve_zone(code, row["commune"])) and not rz.constructible_neuf for code in codes):
             continue
-        rz = resolve_zone(row["zone_lib"], row["commune"])
-        if rz is None or rz.constructible_neuf:
-            continue   # zone AU OUVERTE (constructible) : rien à changer
         try:
             from .db import parcel_faisabilite
             with db.begin_nested():
                 pf = parcel_faisabilite(db, row["pid"])
         except Exception:  # noqa: BLE001 — verdict live best-effort ; jamais une 500 sur la lecture
             pf = None
-        ferme = pf is not None and not pf[1].constructible and getattr(pf[1], "cause", None) == "zone_transition"
+        regle_dom = resolve_zone(row["zone_lib"], row["commune"]) if row["zone_fam"] == "AU" else None
+        ferme = (regle_dom is not None and not regle_dom.constructible_neuf and pf is not None
+                 and not pf[1].constructible and pf[1].cause == "zone_transition")
         if ferme:
             _motif = (row["au_motif"] or "").strip()
             base = f"Zone à urbaniser fermée ({row['zone_lib']})"
@@ -377,6 +384,57 @@ def potentiel_batir_batch(db: Session, idus: list[str]) -> dict[str, dict]:
                         "zone_ouverte": False, "zone_fam": row["zone_fam"], "zone_lib": row["zone_lib"],
                         "constructible": False, "rien_a_batir": True,
                         "motif": m, "libelle": m}
+        elif (pf and pf[0].zone_fam in ("A", "N") and not pf[1].constructible and pf[0].uau_reelle):
+            from .db import _contient_au_fermee, _uau_portion_reelle
+            portion = pf[0].uau_reelle
+            if _contient_au_fermee(pf[0]) and not _uau_portion_reelle(portion["m2"], portion["erode_m2"]):
+                aire = "moins de 1 m²" if portion["m2"] < 1 else f"{_fmt_m2(portion['m2'])} m²"
+                m = (f"Capacité non calculée — zone dominante {pf[0].zone}. "
+                     "Après retrait de la zone à urbaniser fermée, la portion ouverte "
+                     f"({aire} sur le plan) est trop petite ou trop étroite pour un projet.")
+                out[idu].update(constructible=False, rien_a_batir=True, zone_ouverte=False,
+                                motif=m, libelle=m, sdp_restante_m2=None)
+        elif (pf and pf[1].constructible and pf[0].portion_servie_m2 and pf[0].uau_reelle
+              and (pf[1].fourchette or {}).get("surface_plancher_m2")
+              and row["constr_label"] != DECLASSE_NON_CONSTRUCTIBLE
+              and row["resid_cause"] in (None, "zone_transition")):
+            ctx = pf[0]
+            ouvertes = []
+            fermees = []
+            for part in ctx.zone_parts:
+                if part["fam"] not in _ZONES_CONSTRUCTIBLES:
+                    continue
+                regle = resolve_zone(part["zone"], ctx.commune)
+                if regle and regle.constructible_neuf and regle.habitat != "interdit":
+                    ouvertes.append(part["zone"])
+                elif regle and not regle.constructible_neuf and part["fam"] == "AU":
+                    fermees.append(part)
+            if not ouvertes or not fermees:
+                continue
+            plan = round(ctx.uau_reelle["m2"])
+            terrain = ctx.portion_servie_m2
+            aire = f"{_fmt_m2(terrain)} m²"
+            if plan != terrain:
+                aire += f" à l’échelle de la contenance cadastrale, {_fmt_m2(plan)} m² sur le plan"
+            zones = " et ".join(ouvertes)
+            secteur = f"la seule portion {zones}" if len(ouvertes) == 1 else f"les seules portions {zones}"
+            pct = sum(part["pct"] for part in fermees)
+            pct_txt = f"{pct:.1f}".rstrip("0").rstrip(".").replace(".", ",")
+            lib = (f"Capacité calculée sur {secteur} ({aire}). "
+                   f"{pct_txt} % du terrain est en zone à urbaniser fermée "
+                   f"({' et '.join(part['zone'] for part in fermees)}).")
+            # Le résiduel du classement peut encore porter l'assiette entière.
+            # Seul le calcul sur la portion ouverte peut alimenter la lecture individuelle.
+            from .residuel import compute_residuel
+            try:
+                with db.begin_nested():
+                    residuel = compute_residuel(db, row["pid"], faisa=pf)
+            except Exception:  # Lecture du bâti facultative pour qualifier la portion de terrain.
+                residuel = {}
+            sdp = residuel.get("sdp_residuelle_m2") if residuel.get("disponible") else None
+            out[idu].update(constructible=True, rien_a_batir=sdp == 0, zone_ouverte=True,
+                            motif=None, libelle=lib, sdp_restante_m2=sdp,
+                            portion_ouverte={"m2": terrain, "pct": ctx.uau_reelle["pct"], "mention": lib})
     return out
 
 

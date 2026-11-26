@@ -9643,6 +9643,7 @@ def _compare_row(qv2: dict, faisab: dict | None) -> dict:
         "constructible": (_pab.get("constructible") if _pab.get("constructible") is not None
                           else fa.get("constructible")),
         "verdict_motif": _pab.get("motif"),
+        "mention_portion": (_pab.get("portion_ouverte") or {}).get("mention"),
         # RECETTE-PROD-1 (12) — « Constructible : oui/non » (verdict faisabilité) MENTAIT : une Um
         # bâtie sur-occupée est « oui » (zone constructible, emprise ≥ seuil) mais a 0 potentiel
         # résiduel ; une voisine trop étroite est « non » (terrain_exigu). On sert donc SÉPARÉMENT
@@ -9656,7 +9657,8 @@ def _compare_row(qv2: dict, faisab: dict | None) -> dict:
         "sdp_max_m2": fr.get("surface_plancher_m2"),
         "taux_emprise_pct": res.get("taux_emprise_pct") if res.get("disponible") else None,
         # SDP-UNIQUE-1 — valeur SERVIE par la fiche (réconciliée), pas le résiduel live brut.
-        "sdp_residuelle_m2": (_pt_serv.get("sdp_residuelle_m2") if _pt_serv
+        "sdp_residuelle_m2": (_pab.get("sdp_restante_m2") if _pab.get("portion_ouverte")
+                              else _pt_serv.get("sdp_residuelle_m2") if _pt_serv
                               else (res.get("sdp_residuelle_m2") if res.get("disponible") else None)),
         "sous_densite": res.get("sous_densite") if res.get("disponible") else None,
         "charge_fonciere_m2": cf.get("par_m2_terrain"),

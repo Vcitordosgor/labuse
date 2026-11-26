@@ -78,7 +78,7 @@ def _zonage_detail(db: Session, parcel_id: int) -> dict | None:
             for p in (getattr(z, "parts", None) or [])
         ]
         if len(parts) > 1:
-            label = " · ".join(f"{p['zone']} {round(p['pct'])} %" for p in parts)
+            label = " · ".join(f"{p['zone']} {_dec_m2(p['pct']) if p['pct'] else '< 0,1'} %" for p in parts)
         else:
             label = str(z.zone)
         nc = round(sum(p["pct"] for p in parts if p["fam"] not in FAMILLES_CONSTRUCTIBLES), 1)
@@ -107,12 +107,17 @@ def sources_parcelle(db: Session, idu: str) -> dict[str, Any]:
     # mais sans surface résiduelle (`rien_a_batir` alors que `constructible=True`, IS0448 : SDP 0)
     # reste constructible — elle NE passe PAS à 100 % non constructible (c'était un motif vide, faux).
     # Seule une non-constructibilité RÉELLE (`constructible=False`) ferme la parcelle.
+    portion = None
     non_constructible_motif = None
     if parcel_id is not None:
         try:
             from ..faisabilite.potentiel_batir import potentiel_batir
             pb = potentiel_batir(db, idu)
-            if pb and not pb.get("constructible", True):
+            portion = pb.get("portion_ouverte") if pb else None
+            if portion:
+                c_pct = portion["pct"]
+                nc_pct = round(100 - c_pct, 1)
+            elif pb and not pb.get("constructible", True):
                 nc_pct = 100.0
                 c_pct = 0.0
                 non_constructible_motif = pb.get("motif")
@@ -133,7 +138,9 @@ def sources_parcelle(db: Session, idu: str) -> dict[str, Any]:
         "zonage_parts": zd["parts"] if zd else [],
         "non_constructible_pct": nc_pct,
         "non_constructible_motif": non_constructible_motif,
-        "constructible_m2": constructible_m2,
+        "constructible_m2": portion["m2"] if portion else constructible_m2,
+        "mention_portion": portion["mention"] if portion else None,
+        "residuel_portion_m2": pb.get("sdp_restante_m2") if portion else None,
         "prix_achat_dvf": _prix_achat_dvf(db, parcel_id) if parcel_id else None,
     }
 
@@ -180,7 +187,9 @@ def garde_fou_bilan(db: Session, idu: str, sdp_saisie: float | None = None,
     # ~85 m² en terrain libéré. Le bandeau « Aucun programme » reprend CETTE distinction (jamais un faux
     # « aucune capacité à bâtir »).
     cap_batie_conservee = None
-    if not motif_nc:
+    if src.get("mention_portion"):
+        cap_batie_conservee = src.get("residuel_portion_m2")
+    elif not motif_nc:
         try:
             pid = db.execute(text("SELECT id FROM parcels WHERE idu = :i"), {"i": idu}).scalar()
             if pid:
@@ -221,7 +230,7 @@ def garde_fou_bilan(db: Session, idu: str, sdp_saisie: float | None = None,
         alertes.append(
             f"Surface vendable ({_suv} m²) supérieure à la surface de plancher "
             f"({_sdp_txt}) — incohérent (le chiffre d'affaires est surestimé).")
-    return {"alertes": alertes, "surface_a_retenir": sar_val, "terrain_libere": terrain_libere,
+    return {"mention_portion": src.get("mention_portion"), "alertes": alertes, "surface_a_retenir": sar_val, "terrain_libere": terrain_libere,
             "non_constructible": bool(motif_nc), "sdp_saisie": sdp_saisie,
             "programme_saisi": programme_saisi,
             "capacite_batie_conservee_m2": cap_batie_conservee, "capacite_terrain_libere_m2": cap_terrain_libere}
@@ -231,7 +240,8 @@ def bandeau_sans_programme(gf: dict[str, Any]) -> tuple[str, str]:
     """CHIRURGICAL-FIX-1 (LOT N 3) — titre + texte du bandeau d'un Bilan livré SANS programme, PARTAGÉ
     par le PDF et l'Excel. Il reprend la DISTINCTION du Dossier (0 m² bâti conservé / ~85 m² terrain
     libéré sur IS0448) au lieu d'un faux « aucune capacité à bâtir »."""
-    titre = "Aucun programme — parcelle écartée par LABUSE"
+    titre = ("Aucun programme saisi" if gf.get("mention_portion") else
+             "Aucun programme — parcelle écartée par LABUSE")
     base = ("Aucun programme n'a été saisi : ce bilan ne porte que les repères de la parcelle "
             "(terrain, taxes).")
     cons = gf.get("capacite_batie_conservee_m2")
@@ -254,8 +264,9 @@ def _emprise_batie(db: Session, idu: str) -> float | None:
     """Emprise bâtie (m²) de la parcelle — pour savoir si un scénario est « terrain libéré ». Lue de
     `p_model_bati` (BD TOPO), la même source que la fiche. Best-effort (jamais un bloqueur)."""
     try:
-        return db.execute(text(
-            "SELECT emprise_bati_m2 FROM p_model_bati WHERE idu = :i"), {"i": idu}).scalar()
+        with db.begin_nested():
+            return db.execute(text(
+                "SELECT emprise_bati_m2 FROM p_model_bati WHERE idu = :i"), {"i": idu}).scalar()
     except Exception:  # noqa: BLE001
         return None
 

@@ -18,19 +18,19 @@ def session_test():
     engine.dispose()
 
 
-def terrain_decoupe(db, bandes):
+def terrain_decoupe(db, bandes, commune="Saint-Paul"):
     pid = db.scalar(text("""
         INSERT INTO parcels (idu, commune, surface_m2, geom, geom_2975)
-        SELECT '97415000ZZ9910', 'Saint-Paul', 5000, ST_Transform(g,4326), g
+        SELECT '97415000ZZ9910', :commune, 5000, ST_Transform(g,4326), g
         FROM (SELECT ST_MakeEnvelope(300000,7650000,300100,7650050,2975) g) s RETURNING id
-    """))
+    """), {"commune": commune})
     db.execute(text("""
         INSERT INTO spatial_layers (kind, commune, subtype, name, attrs, geom, geom_2975)
-        SELECT 'plu_gpu_zone','Saint-Paul',fam,code,jsonb_build_object('libelle',code),ST_Transform(g,4326),g
+        SELECT 'plu_gpu_zone',:commune,fam,code,jsonb_build_object('libelle',code),ST_Transform(g,4326),g
         FROM (SELECT CAST(:fam AS text) fam, CAST(:code AS text) code,
                      CAST(:x1 AS float) x1, CAST(:x2 AS float) x2) z
         CROSS JOIN LATERAL (SELECT ST_MakeEnvelope(300000+x1,7650000,300000+x2,7650050,2975) g) s
-    """), [dict(fam=fam, code=code, x1=x1, x2=x2) for fam, code, x1, x2 in bandes])
+    """), [dict(fam=fam, code=code, x1=x1, x2=x2, commune=commune) for fam, code, x1, x2 in bandes])
     return pid
 
 
@@ -60,3 +60,65 @@ def test_union_retire_au_fermee_de_la_surface_annoncee(session_test):
     union = _capacite_union(session_test, [parcelle])
     assert union["surface_constructible_m2"] == 2750
     assert union["pct_hors_zone"] == 45
+
+
+def test_bilan_nco_nom_de_zone_naturelle_conserve(session_test):
+    from labuse.bilan.reperes import sources_parcelle
+
+    db = session_test
+    idu = "97415000ZZ9910"
+    terrain_decoupe(db, [("N", "Nco", 0, 65), ("AUc", "2AUb", 65, 99.5),
+                         ("AUc", "1AUb", 99.5, 100)], commune="Les Trois-Bassins")
+    db.execute(text("INSERT INTO parcel_zone_plu (idu,zone_lib,zone_fam) VALUES (:i,'Nco','N')"), {"i": idu})
+    src = sources_parcelle(db, idu)
+    assert "zone dominante Nco" in src["non_constructible_motif"]
+    assert src["constructible_m2"] == 0
+
+
+def test_bilan_declasse_servi_mais_capacite_sur_la_portion_ouverte(session_test):
+    from labuse.bilan.reperes import garde_fou_bilan, sources_parcelle
+    from labuse.faisabilite.potentiel_batir import potentiel_batir
+
+    db = session_test
+    pid = terrain_decoupe(db, [("AUc", "AU3st", 0, 86.5), ("U", "U3c", 86.5, 100)])
+    idu = "97415000ZZ9910"
+    db.execute(text("INSERT INTO parcel_zone_plu (idu,zone_lib,zone_fam) VALUES (:i,'AU3st','AU')"), {"i": idu})
+    db.execute(text("INSERT INTO parcel_constructibilite (parcel_id,label,cause) "
+                    "VALUES (:p,'declasse_zone_fermee','zone_transition')"), {"p": pid})
+    pb = potentiel_batir(db, idu)
+    assert pb["constructible"] is True
+    source = sources_parcelle(db, idu)
+    assert source["non_constructible_motif"] is None
+    assert source["constructible_m2"] == 675
+    assert "AU3st 86,5 %" in source["zonage"] and "U3c 13,5 %" in source["zonage"]
+    assert "seule portion U3c" in source["mention_portion"]
+    assert "675 m²" in source["mention_portion"]
+    assert "zone à urbaniser fermée" in source["mention_portion"]
+    garde = garde_fou_bilan(db, idu)
+    assert not garde["non_constructible"]
+    assert garde["mention_portion"] == source["mention_portion"]
+    assert db.scalar(text("SELECT label FROM parcel_constructibilite WHERE parcel_id=:p"), {"p": pid}) == "declasse_zone_fermee"
+
+
+@pytest.mark.parametrize(("limite", "surface"), [(85, 750), (99.5, 0)])
+def test_bilan_mixte_dominante_n_ignore_la_surface_au_fermee(session_test, limite, surface):
+    from labuse.bilan.reperes import sources_parcelle
+
+    db = session_test
+    idu = "97415000ZZ9910"
+    terrain_decoupe(db, [("N", "N", 0, 65), ("AUc", "AU3st", 65, limite), ("U", "U3c", limite, 100)])
+    db.execute(text("INSERT INTO parcel_zone_plu (idu,zone_lib,zone_fam) VALUES (:i,'N','N')"), {"i": idu})
+    src = sources_parcelle(db, idu)
+    assert src["constructible_m2"] == surface
+    if surface:
+        assert "seule portion U3c" in src["mention_portion"]
+    else:
+        assert src["non_constructible_motif"]
+
+
+def test_comparatif_explique_la_constructibilite_partielle():
+    from labuse.exports.blocs.comparatif import _ligne_verdict
+
+    mention = "Capacité calculée sur la seule portion U3c (675 m²)."
+    assert mention in _ligne_verdict([{"constructible": True, "mention_portion": mention},
+                                      {"constructible": True}])
