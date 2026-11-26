@@ -141,3 +141,36 @@ def test_modele_bilan_lit_derniere_mutation_et_garde_le_repere(session_test):
     assert source["prix_achat_dvf"]["date"] == "2024-08-12"
     assert reperes_publics(db, idu, source)["faisabilite"]["valeur"] > 0
     assert db.scalar(text("SELECT 1")) == 1
+
+
+def test_comparatif_porte_le_motif_sans_interdiction_generale():
+    from labuse.exports.blocs.comparatif import _ligne_verdict
+
+    motif = "Capacité non calculée — zone dominante Nco. La portion ouverte mesure 2 m²."
+    html = _ligne_verdict([{"constructible": False, "verdict_motif": motif}])
+    assert motif in html
+    assert "Non constructible" not in html
+
+
+def test_lecture_individuelle_reglement_a_verifier(session_test):
+    from labuse.bilan.reperes import garde_fou_bilan
+    db = session_test
+    terrain_decoupe(db, [("AUc", "2AUb", 0, 100)], commune="Les Trois-Bassins")
+    # IDU de la commune de la fixture (le régime d'ouverture dépend du code INSEE).
+    idu = "97423000ZZ9910"
+    db.execute(text("UPDATE parcels SET idu=:i WHERE idu='97415000ZZ9910'"), {"i": idu})
+    db.execute(text("INSERT INTO parcel_zone_plu (idu,zone_lib,zone_fam) VALUES (:i,'2AUb','AU')"), {"i": idu})
+    garde = garde_fou_bilan(db, idu)
+    lecture = garde["lecture_capacite"]
+    assert "2AUb" in lecture and "à vérifier" in lecture
+    assert garde["surface_a_retenir"] is None
+    assert "0 m²" not in lecture
+
+
+def test_lecture_individuelle_porte_la_surface_retenue(session_test):
+    from labuse.bilan.reperes import garde_fou_bilan
+    terrain_decoupe(session_test, [("U", "U3c", 0, 100)])
+    garde = garde_fou_bilan(session_test, "97415000ZZ9910")
+    assert garde["surface_a_retenir"] > 0
+    assert "Capacité estimée" in garde["lecture_capacite"]
+    assert "reconstruction" in garde["lecture_capacite"]
