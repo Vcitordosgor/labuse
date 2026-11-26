@@ -48,3 +48,30 @@ Stationnement. Le Tampon Ud 12.2 p. 67 plafonne le logement locatif aidé. Saint
 | Saint-Louis UB, UC | 37, 52 | Social, 1 place par logement. Opérations de plus de 10 logements, 0,5 place publique par logement |
 | Le Tampon Ua | 22 | Logement locatif aidé, 1 place maximum |
 | Sainte-Marie UA, UB | 26 | Logement aidé, plafond, avec condition de desserte à moins de 500 m dans le tableau |
+
+Les dix fiches HTTP ont aussi été relues. Trois précisions restent absentes de leur infobulle. À Bras-Panon, le ratio d’une place pour trois logements ou chambres de foyer est un **maximum**. À Entre-Deux, U12 prévoit aussi une place visiteur par tranche de dix logements aidés, et par tranche de cinq logements ou lots pour les autres. À Sainte-Marie, le tableau prévoit 0,5 place par logement sous condition de desserte à moins de 500 m. [Valeurs effectivement servies aux dix parcelles](preuves/dix-zones.txt)
+
+Les 391 recherches classées T ont été rejouées en HTTP. Les 1 626 cartes de zone mère ou dispositions communes examinées portaient une mention. Les neuf recherches jugées incertaines par l’audit affichent toutes la réserve. À Saint-Denis, une carte de la p. 9 porte « disposition commune à toutes les zones ». [Comptage T](preuves/mentions.txt) · [Neuf recherches et disposition commune](preuves/mentions-i.txt)
+
+## E — Dates du règlement
+
+Les 21 couvertures ont été relues. Saint-Denis et Saint-Pierre donnent seulement le mois. La couverture de Saint-Benoît laisse l’approbation vide. L’annuaire distingue aussi la date incluse dans l’identifiant du lot et celle de sa publication. Sur la fiche de Saint-Pierre, le libellé rendu est « Approbation en couverture · 06/2024 ». [Extraits des couvertures](preuves/couvertures.txt) · [Écrans](preuves/ecran-final.txt)
+
+| Commune | Approbation en couverture | Dernière modification en couverture | Millésime du dépôt |
+|---|---|---|---|
+| Le Port | 02/10/2018 | 30/01/2024 | 09/12/2024 |
+| La Possession | 12/06/2019 | 17/12/2025 | 25/06/2026 |
+| Saint-Louis | 11/03/2014 | 09/07/2025 | 18/12/2025 |
+| Les Trois-Bassins | 21/02/2017 | 02/06/2022 | 02/06/2022 |
+
+## F — Actes et livrets
+
+- **Les Trois-Bassins.** Le point 2.6 de la liste des délibérations du 27 août 2026 porte sur la mise en compatibilité du PLU pour le secteur des Zattes – Littoral Sud. Le conseil a voté « Approuvée à la majorité ». La pièce ne fixe pas la date d’entrée en vigueur. L’avertissement affiché renvoie à la p. 2. [Pièce municipale](https://docs.trois-bassins.re/arretes-delibarations/CM/2026/27AOUT2026/LISTE-DES-DELIBERATIONS-EXAMINEES_CM_27082026.pdf#page=2)
+- **La Possession.** La note indique le dépôt 97408_PLU_20260625, sa publication le 29 octobre 2026 et un lien direct vers le règlement. [Règlement du dépôt](https://data.geopf.fr/annexes/gpu/documents/DU_97408/77244f114938a3230afb98948d9498bc/97408_reglement_20260625.pdf)
+- **Saint-Paul.** La recherche de stationnement en Usdu fournit quatre liens. Plateau Caillou ouvre p. 139, La Plaine – Bois de Nèfles p. 200, La Saline p. 246 et Guillaume p. 306. [Liens relevés à l’écran](preuves/ecran-final.txt)
+
+## Vérification
+
+Le script FIX-14, inchangé, porte sur 2 034 recherches. F et X restent à 0. A passe de 107 à 60 et C de 255 à 162. Les deux cibles sont atteintes à Entre-Deux et Saint-Louis. Arrêt à Bras-Panon, L’Étang-Salé et Saint-Benoît. Le tableau détaille également les communes hors du périmètre de réingestion. [Tableau des 21 communes et motifs paginés](MESURE.md)
+
+API locale sur 7480, écrans sur 10280. Tests ciblés, 25 Python et 6 front réussis. TypeScript passe sans diagnostic. La sauvegarde complète datée et la copie après réingestion se trouvent dans `.local/fix15/` du worktree. [Échecs avant correction](preuves/rouges.txt) · [Tests Python](preuves/tests-fin.txt) · [Tests front](preuves/tests-front.txt) · [Route HTTP](preuves/routes-finales.txt) · [Écrans et infobulles](preuves/ecran-final.txt) · [Réingestion](preuves/reingestion.txt) · [Empreintes avant](preuves/base-avant.txt) · [Empreintes après](preuves/base-apres.txt)

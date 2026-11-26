@@ -898,7 +898,7 @@ export interface PluCommune {
   derniere_modification_couverture?: string | null
   date_approbation?: string | null; publication_gpu?: string | null; edition?: string | null
   millesime_lot?: string | null   // OUTIL-PLU-FIX-7 (point 4) — date du dépôt GPU, nommée distinctement
-  modifications?: { type: string; date?: string; source?: string; note?: string }[] | null
+  modifications?: { type: string; date?: string; source?: string; url?: string; note?: string }[] | null
   procedures_inventaire?: { type: string; date?: string; source?: string }[] | null
   note_doc?: string | null
   // RETOURS-12 O4 — procédure PLU EN COURS (source unique veille_plu) : « révision générale »… ou null.

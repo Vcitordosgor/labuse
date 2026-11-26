@@ -35,7 +35,7 @@ communes:
             note: "dépôt actif portant annulation partielle (secteur portuaire) + jugement joint"}
   "97408": {derniere_modification_couverture: "2025-12-17", date_approbation_ecrite: "2019-06-12", publication_gpu: "2026-10-29",
             procedures: [{type: "révision allégée", source: "relevé relecteur (La Possession)"}],
-            note: "Texte indexé ET lien « PDF ↗ » = édition active juin 2026 (97408_PLU_20260625). OUTIL-PLU-FIX-12 : l'édition déc. 2025 restée sur disque et l'édition juin 2026 du GPU sont OCTET POUR OCTET IDENTIQUES (md5 8b3bd9de…, 164 p., 0 page au texte différent) ; réingéré depuis le PDF juin 2026 → texte, pages et ancres #page viennent du MÊME document (10 articles vérifiés au PDF). Plus d'écart d'édition."}
+            note: "Règlement écrit du dépôt 97408_PLU_20260625, publié au Géoportail le 29/10/2026."}
   "97409": {note: "PLU 2019 opposable (mairie). Aucun lot téléchargeable renvoyé par le GPU — lien mairie."}
   "97410": {publication_gpu: "2020-09-22",
             modifications: [{type: "modification", date: "2026-06-30",
@@ -65,8 +65,10 @@ communes:
             note: "Couverture (vérifié p.1) : « Prescrit le 14 avril 2008 · Arrêté le 2 février 2018 · Approuvé le 8 décembre 2018 » ; le lot GPU (millésime 2023-08-11) RE-DÉPOSE ce règlement — la date du lot n'est PAS la date d'approbation écrite."}
   "97423": {derniere_modification_couverture: "2022-06-02", date_approbation_ecrite: "2017-02-21", publication_gpu: "2023-05-31",
             modifications: [{type: "modification", date: "2022-06-02",
-                             source: "couverture du règlement (relecteur)",
-                             note: "modifié le 02/06/2022 — l'en-tête ne doit pas masquer cette modification"}]}
+                             source: "Couverture du règlement, p. 1"}, {type: "mise en compatibilité", date: "2026-08-27",
+                             source: "Conseil municipal, point 2.6, p. 2",
+                             url: "https://docs.trois-bassins.re/arretes-delibarations/CM/2026/27AOUT2026/LISTE-DES-DELIBERATIONS-EXAMINEES_CM_27082026.pdf#page=2",
+                             note: "Secteur des Zattes – Littoral Sud. Déclaration de projet approuvée à la majorité. Date d’entrée en vigueur non établie par cette pièce."}]}
   "97424": {publication_gpu: "2024-04-04", date_approbation_ecrite: "2008-02-06", edition: "2018 (CODRA)",
             modifications: [{type: "mise à jour", date: "2018-03-05",
                              source: "couverture du règlement (vérifié p.1)",

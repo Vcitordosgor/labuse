@@ -230,7 +230,8 @@ export function PluAnnuaire() {
             {cur?.modifications && cur.modifications.length > 0 && (
               <div className="mt-0.5 text-cp-amber">
                 {cur.modifications.map((mo, i) => (
-                  <div key={i}>⚠ {mo.type}{mo.date ? ` du ${fmtDateNum(mo.date) ?? mo.date}` : ''}{mo.note ? ` — ${mo.note}` : ''}</div>
+                  <div key={i}>⚠ {mo.type}{mo.date ? ` du ${fmtDateNum(mo.date) ?? mo.date}` : ''}{mo.note ? ` — ${mo.note}` : ''}
+                    {mo.url && <> <a href={mo.url} target="_blank" rel="noreferrer" className="underline">{mo.source}</a></>}</div>
                 ))}
                 {/* OUTIL-PLU-FIX-6 (point 4) — un acte communal postérieur est connu : le verbatim servi
                     reste celui du dépôt GPU actif, mais on ne le dit plus « opposable » sans réserve. */}
@@ -259,7 +260,7 @@ export function PluAnnuaire() {
             )}
             {/* OUTIL-PLU-FIX-2 (C7) — note d'édition (ex. La Possession : texte indexé déc. 2025, lien PDF
                 juin 2026) servie aussi sur une commune SERVABLE, pas seulement en révision. */}
-            {cur?.note_doc && <div className="mt-0.5 text-cp-amber">{cur.note_doc}</div>}
+            {cur?.note_doc && <div className="mt-0.5 text-cp-amber">{cur.note_doc} {cur.pdf_url && <a href={cur.pdf_url} target="_blank" rel="noreferrer" className="underline">Règlement écrit ↗</a>}</div>}
           </div>
           <div className="flex flex-col gap-2 rounded-lg border border-line-2 bg-surface-2 p-3">
             {/* RETOURS-15 C1 (P1) — le bouton « ← Voies » est retiré de l'annuaire (demande Vic). */}
@@ -435,7 +436,13 @@ function PluExtraitCard({ r, premier = false }: { r: PluExtrait; premier?: boole
           (nom du livret + page) pour que le lecteur retrouve le livret de son terrain. */}
       {r.mention_rattachement && <p data-plu-rattachement className="mt-1 text-[10px] text-txt-mut">{r.mention_rattachement}</p>}
       {r.livrets && r.livrets.length > 1 && (
-        <div className="mt-1 text-[10px] text-txt-mut">Aussi dans : {r.livrets.map((l) => `${l.livret ?? 'livret'} (p. ${l.page_pdf ?? l.page_debut})`).join(' · ')}</div>
+        <div className="mt-1 text-[10px] text-txt-mut">Aussi dans · {r.livrets.map((l, i) => {
+          const page = l.page_pdf ?? l.page_debut
+          const label = `${l.livret ?? 'Livret'}${page ? ` (p. ${page})` : ''}`
+          return <span key={`${l.livret}-${page}`}>{i > 0 && ' · '}{r.pdf_url && page
+            ? <a data-plu-livret href={`${r.pdf_url}#page=${page}`} target="_blank" rel="noreferrer" className="text-mint underline">{label}</a>
+            : label}</span>
+        })}</div>
       )}
       {/* OUTIL-PLU-FIX-13 — extrait d'un DOSSIER de modification collé au PDF (pas un article du règlement
           de base) : on l'étiquette comme tel et on dit que le texte est restitué tel que publié (le document
