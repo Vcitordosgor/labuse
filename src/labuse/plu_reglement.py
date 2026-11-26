@@ -167,7 +167,11 @@ def _regles_valeurs(rules, base_url: str | None, offset: int) -> list[dict]:
                     if dest in ("social", "locatif_aide") and p is not None:
                         base = re.sub(r"\s*\([^)]*\)\s*$", "", lib).strip()
                         n = int(p) if float(p).is_integer() else p
-                        conds.append({"texte": f"{base} : {n} place / logement"})
+                        if re.search(r"\bmax(?:imum)?\b", lib, re.I):
+                            plafond = "une place" if n == 1 else f"{n} places"
+                            conds.append({"texte": f"{base} : {plafond} au maximum par logement"})
+                        else:
+                            conds.append({"texte": f"{base} : {n} place / logement"})
                     else:
                         conds.append({"texte": lib})
                 conds += [{"texte": c} for c in (getattr(_b, "conditions", None) or ())]

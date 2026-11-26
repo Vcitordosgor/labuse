@@ -34,3 +34,17 @@ après  3271  9c183f2e15e33394716eb0373be654e4c9d963301d9e77b0f40d8c835dd112fb
 communes modifiées, extraction et table : 97402 97403 97404 97410 97414
 autres communes identiques : 16/16
 ```
+
+## C et D — Cartes et fiche
+
+Les cartes distinguent la zone mère, les dispositions communes identifiées et le rattachement à vérifier. Le règlement d’Entre-Deux décrit Nci dans le chapitre N (p. 40). Les libellés Nto1 des Trois-Bassins, Ub1 et NtoPOS de Cilaos n’ont pas de correspondance établie dans leurs pièces écrites.
+
+Stationnement. Le Tampon Ud 12.2 p. 67 plafonne le logement locatif aidé. Saint-Louis UA 12.2 p. 23 fixe 0,5 place publique par logement pour une opération de plus de dix logements. La tuile de Saint-Pierre Ud porte son propre lien vers le tableau p. 93.
+
+| Autres zones relues | Pages PDF | Point contrôlé |
+|---|---|---|
+| Bras-Panon Ua, Ub, Uc | 22, 35, 49 | Logement aidé, 1 place maximum par logement |
+| Entre-Deux Ua, Ub | 27 | Logement ordinaire, 2 places par logement, dérogation prêt aidé |
+| Saint-Louis UB, UC | 37, 52 | Social, 1 place par logement. Opérations de plus de 10 logements, 0,5 place publique par logement |
+| Le Tampon Ua | 22 | Logement locatif aidé, 1 place maximum |
+| Sainte-Marie UA, UB | 26 | Logement aidé, plafond, avec condition de desserte à moins de 500 m dans le tableau |
