@@ -66,16 +66,22 @@ def historique_permis(db: Session, idu: str) -> dict | None:
         })
     # OUTIL-PERMIS-FIX-16 (LOT 1) — la PREUVE est servie AU MÊME ENDROIT que le signal : numéro(s) du/des
     # PC octroyé(s) + date d'autorisation + échéance estimée + base légale + « sur les seules données
-    # Sitadel ». base_legale/date_autorisation/echeance viennent de pc_caducs (colonnes dédiées).
-    caduc = db.execute(text("""
-        SELECT pc_annee, caduc_depuis, statut_autorisation, statut_caducite, libelle_court, detail,
-               base_legale, date_autorisation::text AS date_autorisation, echeance::text AS echeance
-        FROM pc_caducs WHERE idu = :idu"""), {"idu": idu}).mappings().first()
+    # Sitadel ». base_legale/date_autorisation/echeance viennent de pc_caducs. `SELECT *` (plus .get) pour
+    # rester tolérant à une table pas encore reconstruite (colonnes absentes → None, jamais une 500).
+    caduc = db.execute(text("SELECT * FROM pc_caducs WHERE idu = :idu"), {"idu": idu}).mappings().first()
     if not permis and not caduc:
         return None
     caducite = None
     if caduc:
-        caducite = dict(caduc)
+        def _iso(v):
+            return v.isoformat() if hasattr(v, "isoformat") else v
+        caducite = {
+            "pc_annee": caduc.get("pc_annee"), "caduc_depuis": caduc.get("caduc_depuis"),
+            "statut_autorisation": caduc.get("statut_autorisation"), "statut_caducite": caduc.get("statut_caducite"),
+            "libelle_court": caduc.get("libelle_court"), "detail": caduc.get("detail"),
+            "base_legale": caduc.get("base_legale"),
+            "date_autorisation": _iso(caduc.get("date_autorisation")), "echeance": _iso(caduc.get("echeance")),
+        }
         # numéro(s) du/des PC de la parcelle (affichés avec la caducité, pas à chercher ailleurs).
         caducite["pc_numeros"] = [p["permit_id"] for p in permis if (p.get("type") == "PC")]
         caducite["reserve"] = "sur les seules données Sitadel"
