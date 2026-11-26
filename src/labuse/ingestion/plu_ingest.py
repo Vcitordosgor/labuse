@@ -10,6 +10,7 @@ from __future__ import annotations
 import json as _json
 import re
 import unicodedata as _ud
+from pathlib import Path
 
 import fitz
 from sqlalchemy import text
@@ -673,6 +674,12 @@ def _zone_de_preambule(texte: str) -> str | None:
     return None
 
 
+# En-têtes attestés dans les éditions de L’Étang-Salé, Bras-Panon et Saint-Louis.
+_ETANG_ART = re.compile(r"(?m)^[ \t]*(" + _ZCODE + r"[ \t]+\d+\.\d+)[ \t]*[-–—][ \t]*(?=[A-ZÀ-Ÿ])")
+_INDICE_ART = re.compile(r"(?im)^[ \t]*(ARTICLE[ \t]+AU[ \t]*INDIC[ÉE]E?[ \t]*\d+)\b")
+_SECTION_SEULE = re.compile(r"(?i)(?:sous-)?section\s+[0-9IVX]+[. \t–—-]+.+")
+
+
 def _split_articles(path: str) -> tuple[list[dict], bool]:
     """OUTIL-PLU-FIX-3/4 — l'extrait est l'ARTICLE ENTIER : d'un en-tête d'article au suivant, QUEL QUE
     SOIT le nombre de pages, avec ses sous-articles, ses « Toutefois… » et ses exceptions. JAMAIS coupé
@@ -687,9 +694,15 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
     Étiquette de zone (point 5) : d'ABORD l'en-tête de l'article (« ARTICLE N 1 » → N), ensuite la
     bannière de page. L'en-tête PRIME sur la bannière (corrige E2)."""
     import bisect
+    insee = Path(path).name[:5]
     pages = _pages(path)
     ambigu = _pagination_ambigue(pages)       # détecté sur le texte brut (numéros imprimés)
     clean, zbanner, sbanner = _clean_pages(pages)
+    if insee == "97403":
+        # Le sommaire à points de suite reproduit sur plusieurs lignes les titres des articles.
+        for i, page in enumerate(pages[:4]):
+            if sum(bool(_TOC_LEADER.search(line)) for line in page.splitlines()) >= 3:
+                clean[i] = ""
     livrets = _livret_par_page(pages)         # OUTIL-PLU-FIX-10 (LOT 3) — bassin de vie par page (Saint-Paul)
     starts, buf, pos = [], [], 0
     for i, t in enumerate(clean):
@@ -711,6 +724,11 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
              # PAS un titre de chapitre : ne pas couper l'article (Sainte-Marie U8).
              and not (_norm(m.group(1)).upper().startswith("ZONE") and _looks_list_item(flat, m.start()))]
     head_ref = {m.start(): _norm(m.group(1)) for m in heads}
+    extra_header = {"97404": _ETANG_ART, "97402": _INDICE_ART, "97414": _INDICE_ART}.get(insee)
+    if extra_header:
+        for match in extra_header.finditer(flat):
+            if not _is_toc_header(flat, match.start()):
+                head_ref[match.start()] = _norm(match.group(1))
     # OUTIL-PLU-FIX-6 (point 2) — un titre de chapitre SANS zone (ANNEXES, DISPOSITIONS GÉNÉRALES,
     # DÉFINITIONS, LEXIQUE, TITRE liminaire) est une FRONTIÈRE de bloc : l'annexe forme son PROPRE bloc
     # (zone None), au lieu d'être avalée par le bloc de zone précédent (Saint-Benoît annexes AU/N → UE).
@@ -776,6 +794,8 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
                 if z_ref is None:                 # OUTIL-PLU-FIX-8 (LOT 3) — code à chiffre de tête (2AU, 1AU)
                     mnum = _ZONE_FROM_ART_NUM.match(ref or "")
                     z_ref = _valid_zone(mnum.group(1)) if mnum else None
+                if insee == "97404" and ref and _ETANG_ART.match(flat, a):
+                    z_ref = _valid_zone(ref.split()[0])
                 zone = z_ref or zbanner[page_of(a) - 1]
         if zone is None:                          # OUTIL-PLU-FIX-7 (point 1) — fiche/annexe zonée → sa zone
             zone = _zone_de_fiche(texte) or _zone_de_preambule(texte)   # LOT 3 — préambule de zone
@@ -809,6 +829,10 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
         e = _emit(a, b, ref)
         if not e:
             return []
+        if insee == "97410" and ref and ref.lower().startswith("section"):
+            lines = [line.strip() for line in e["texte"].splitlines() if line.strip()]
+            if lines and all(_SECTION_SEULE.fullmatch(line) for line in lines):
+                return []
         if e["page_fin"] - e["page_debut"] < _BLOC_SEUIL_PAGES:
             return [e]                           # article normal : entier (D1 préservé)
         # OUTIL-PLU-FIX-7 (point 4) — on ne re-découpe QU'aux vraies LIGNES DE TITRE : capitales dominantes
@@ -933,6 +957,8 @@ def ensure_fts_config(session: Session) -> None:
 
 
 def ensure_ddl(session: Session) -> None:
+    if session.info.get("plu_data_only"):
+        return
     for stmt in _DDL.strip().split(";"):
         if stmt.strip():
             session.execute(text(stmt))

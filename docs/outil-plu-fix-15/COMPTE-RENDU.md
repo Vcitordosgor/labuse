@@ -21,3 +21,16 @@ règlement PDF ↗ (p. 57) https://data.geopf.fr/annexes/gpu/documents/DU_97418/
 ```
 
 La comparaison établit l’identité du PDF servi. L’attribution des extraits à UC1 est une question distincte. Lot A clos sans remplacement.
+
+## B — Découpage
+
+Cinq témoins sur PDF rouge avant correction, cinq verts après. Un sixième contrôle vérifie que la réingestion de données seules saute toute préparation du schéma. À Entre-Deux, les pages 2–4 du sommaire contaminaient les résultats de vrais articles, dont U12 p. 27. À Saint-Benoît, l’intertitre « Section 2 » p. 23 remontait parmi les règles. Le stationnement AU se trouve aux p. 29–30. À L’Étang-Salé, UA 2.7 commence p. 21. Les articles AU indicée 6–8 et 12 conservent leur renvoi à Bras-Panon (p. 79–80) et Saint-Louis (p. 109–110).
+
+Sauvegarde PostgreSQL COPY datée de toutes les lignes et colonnes dans le worktree. Comparaison HTTPS octet par octet des cinq PDF avant réingestion. SHA-256 des lignes dans l’ordre INSEE, id, données techniques comprises.
+
+```text
+avant  3209  e9c1fd93daff4f99ba5f515c315accc18102a8bb96db71416bac92ee1220284c
+après  3271  9c183f2e15e33394716eb0373be654e4c9d963301d9e77b0f40d8c835dd112fb
+communes modifiées, extraction et table : 97402 97403 97404 97410 97414
+autres communes identiques : 16/16
+```

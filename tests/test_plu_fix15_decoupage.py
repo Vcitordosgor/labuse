@@ -54,3 +54,11 @@ def test_saint_benoit_intertitre_et_article_12():
                 and "implantation" in a["texte"]]
     assert any(a["article_ref"] == "Article AU – 12." and a["page_debut"] == 29
                and "doit être assuré en dehors des voies publiques" in a["texte"] for a in rows)
+
+
+def test_reingestion_donnees_seules_ne_prepare_pas_le_schema():
+    from unittest.mock import Mock
+
+    session = Mock(info={"plu_data_only": True})
+    plu.ensure_ddl(session)
+    session.execute.assert_not_called()
