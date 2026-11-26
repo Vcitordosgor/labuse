@@ -7862,6 +7862,29 @@ def _fiche_cadastre_disparue(db: Session, idu: str, row) -> dict:
     }
 
 
+# OUTIL-PERMIS-FIX-16 (LOT 1) — NE JAMAIS FIGER UNE PANNE DANS LE CACHE DE FICHE. Cause de l'erreur
+# technique vue sur 8 fiches signalées sur 10 (contre-audit ASTRA-8, point 4) : un bloc de fiche qui
+# LÈVE renvoie `_bloc_indisponible` (« panne ≠ absence », M125). Pendant une fenêtre transitoire (pc_caducs
+# vide/en reconstruction, sitadel rechargé), `_historique_site` a renvoyé cette panne — et le cache de
+# fiche (`fiche_cache` L2 + `_FICHE_CACHE` L1) l'a MÉMORISÉE sous une clé de fraîcheur qui ne dépend PAS du
+# contenu de pc_caducs. La donnée réparée depuis, la fiche recalcule proprement — mais le cache sert encore
+# l'erreur figée, indéfiniment. Correctif : on ne PUBLIE jamais au cache une fiche portant un bloc
+# « indisponible » ; la prochaine requête la recalcule (et réussit dès que la panne transitoire est passée).
+def _fiche_contient_panne(payload: dict) -> bool:
+    """La fiche porte-t-elle un bloc EN PANNE (`{"indisponible": True, …}`, cf. `_bloc_indisponible`) ?
+    Balaye les valeurs de premier niveau et un niveau d'imbrication (les blocs `mode_b` nichés). Une
+    telle fiche ne doit pas être mise en cache : la panne est transitoire, pas une donnée à mémoriser."""
+    def _panne(v) -> bool:
+        return isinstance(v, dict) and v.get("indisponible") is True
+    for v in payload.values():
+        if _panne(v):
+            return True
+        if isinstance(v, dict):
+            if any(_panne(sv) for sv in v.values()):
+                return True
+    return False
+
+
 def _fiche_servie(db: Session, idu: str, run: str) -> dict:
     """VITESSE-2 (Lot 3) — fiche premium SERVIE (q_v2 + `analyse_labuse`) passant par `_FICHE_CACHE`.
     POINT D'ACCÈS UNIQUE partagé par `/parcels/{idu}` ET `/compare` : le comparateur réutilise ainsi
@@ -7929,7 +7952,9 @@ def _fiche_servie(db: Session, idu: str, run: str) -> dict:
         payload["analyse_labuse"] = _sl
     else:
         payload["analyse_labuse"] = None
-    if version:
+    # OUTIL-PERMIS-FIX-16 (LOT 1) — une fiche portant une PANNE (bloc « indisponible ») n'est JAMAIS
+    # mise en cache : sinon l'erreur technique transitoire reste servie après réparation de la donnée.
+    if version and not _fiche_contient_panne(payload):
         with _FICHE_LOCK:
             _FICHE_CACHE[cle] = payload
             while len(_FICHE_CACHE) > _FICHE_CACHE_MAX:

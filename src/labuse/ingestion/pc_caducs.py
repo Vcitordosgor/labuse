@@ -120,6 +120,11 @@ CREATE TABLE IF NOT EXISTS pc_caducs (
   statut_caducite     text NOT NULL DEFAULT 'Estimé',
   libelle_court       text NOT NULL,       -- « PC autorisé le JJ/MM/AAAA · … · caducité probable depuis … »
   detail              text NOT NULL,       -- survol : échéance + base légale + « sur les seules données Sitadel »
+  -- OUTIL-PERMIS-FIX-16 (LOT 1) — base légale + date d'autorisation + échéance servies À PART, pour que
+  -- l'historique de fiche réunisse la PREUVE au même endroit que le signal (sans la phrase marketing).
+  base_legale         text,                -- « validité N ans (… art. …) »
+  date_autorisation   date,                -- date d'autorisation de la plus ancienne octroyée (Sourcé)
+  echeance            date,                -- échéance de validité calculée (Estimé)
   updated_at          timestamptz DEFAULT now()
 );
 """
@@ -158,13 +163,14 @@ WHERE parc.granted AND NOT parc.realized;
 _INSERT = """
 INSERT INTO pc_caducs
   (idu, pc_annee, caduc_depuis, n_pc_octroyes, statut_autorisation, statut_caducite,
-   libelle_court, detail, updated_at)
+   libelle_court, detail, base_legale, date_autorisation, echeance, updated_at)
 VALUES
-  (:idu, :y, :caduc_depuis, :n, 'Sourcé', 'Estimé', :court, :detail, now())
+  (:idu, :y, :caduc_depuis, :n, 'Sourcé', 'Estimé', :court, :detail, :base, :d_aut, :echeance, now())
 ON CONFLICT (idu) DO UPDATE SET
   pc_annee = EXCLUDED.pc_annee, caduc_depuis = EXCLUDED.caduc_depuis,
   n_pc_octroyes = EXCLUDED.n_pc_octroyes, libelle_court = EXCLUDED.libelle_court,
-  detail = EXCLUDED.detail, updated_at = now();
+  detail = EXCLUDED.detail, base_legale = EXCLUDED.base_legale,
+  date_autorisation = EXCLUDED.date_autorisation, echeance = EXCLUDED.echeance, updated_at = now();
 """
 
 
@@ -175,16 +181,20 @@ def _row(idu: str, d_octroye: dt.date, n: int, ref_date: dt.date) -> dict | None
     if echeance >= ref_date:
         return None                       # autorisation encore valide → PAS caduc (sort du signal)
     d_txt, e_txt = d_octroye.isoformat(), echeance.isoformat()
-    court = f"PC autorisé le {d_txt} · jamais commencé · caducité probable depuis le {e_txt}"
+    # OUTIL-PERMIS-FIX-16 (LOT 1) — « aucun commencement déclaré » dit mieux la PREUVE disponible que
+    # « jamais commencé » : Sitadel ne porte que des autorisations, on constate l'ABSENCE de déclaration
+    # (DAACT / ouverture de chantier), jamais qu'il ne s'est rien passé.
+    court = f"PC autorisé le {d_txt} · aucun commencement déclaré · caducité probable depuis le {e_txt}"
     detail = (
-        f"Permis de construire autorisé le {d_txt} (Sitadel, Sourcé), sans achèvement déclaré ni "
-        f"réalisation. {base} → échéance le {e_txt} ; caducité probable depuis cette date (Estimé, sur les "
+        f"Permis de construire autorisé le {d_txt} (Sitadel, Sourcé), aucun commencement déclaré ni "
+        f"achèvement. {base} → échéance le {e_txt} ; caducité probable depuis cette date (Estimé, sur les "
         f"seules données Sitadel). Profil « constructibilité prouvée par l'instruction, projet non mené » — "
         f"revend ×1,6 plus qu'un PC réalisé comparable (backtest apparié, seed 974). Faits datés uniquement : "
         f"aucun jugement du propriétaire, aucune date de vente, aucune personne. À vérifier en mairie."
     )
     return {"idu": idu, "y": d_octroye.year, "caduc_depuis": echeance.year, "n": n,
-            "court": court, "detail": detail}
+            "court": court, "detail": detail, "base": base,
+            "d_aut": d_octroye.isoformat(), "echeance": echeance.isoformat()}
 
 
 def build_pc_caducs(session: Session, *, ref_date: dt.date | None = None, ref_year: int | None = None,

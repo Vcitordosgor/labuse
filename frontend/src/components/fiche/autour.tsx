@@ -52,7 +52,17 @@ export function HistoriqueSiteBlock({ f }: { f: Fiche }) {
           )
         })}
         {h.caducite && (
-          <li className="text-st-ecartee">PC {h.caducite.pc_annee ?? ''} — {h.caducite.libelle_court ?? 'caduc'}</li>
+          // OUTIL-PERMIS-FIX-16 (LOT 1) — la PREUVE au même endroit que le signal : numéro(s) du PC +
+          // date d'autorisation + échéance estimée (dans libelle_court) ; base légale + réserve Sitadel
+          // en note. « aucun commencement déclaré » (servi par pc_caducs), plus « jamais commencé ».
+          <li className="text-st-ecartee">
+            PC {(h.caducite.pc_numeros && h.caducite.pc_numeros.length > 0)
+              ? h.caducite.pc_numeros.join(', ')
+              : (h.caducite.pc_annee ?? '')} — {h.caducite.libelle_court ?? 'caduc'}
+            {(h.caducite.base_legale || h.caducite.reserve) && (
+              <span className="block text-txt-dim">{[h.caducite.base_legale, h.caducite.reserve].filter(Boolean).join(' · ')}</span>
+            )}
+          </li>
         )}
       </ul>
       <FactNote>{h.honnetete}</FactNote>

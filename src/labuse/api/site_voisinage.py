@@ -64,15 +64,25 @@ def historique_permis(db: Session, idu: str) -> dict | None:
             # (miroir.permis_incoherence_note, seuil 1 mois) ; le front ne la calcule plus.
             "note_incoherence": _incoherence_note(r["date_depot"], r["date_autorisation"]) or None,
         })
+    # OUTIL-PERMIS-FIX-16 (LOT 1) — la PREUVE est servie AU MÊME ENDROIT que le signal : numéro(s) du/des
+    # PC octroyé(s) + date d'autorisation + échéance estimée + base légale + « sur les seules données
+    # Sitadel ». base_legale/date_autorisation/echeance viennent de pc_caducs (colonnes dédiées).
     caduc = db.execute(text("""
-        SELECT pc_annee, caduc_depuis, statut_autorisation, statut_caducite, libelle_court, detail
+        SELECT pc_annee, caduc_depuis, statut_autorisation, statut_caducite, libelle_court, detail,
+               base_legale, date_autorisation::text AS date_autorisation, echeance::text AS echeance
         FROM pc_caducs WHERE idu = :idu"""), {"idu": idu}).mappings().first()
     if not permis and not caduc:
         return None
+    caducite = None
+    if caduc:
+        caducite = dict(caduc)
+        # numéro(s) du/des PC de la parcelle (affichés avec la caducité, pas à chercher ailleurs).
+        caducite["pc_numeros"] = [p["permit_id"] for p in permis if (p.get("type") == "PC")]
+        caducite["reserve"] = "sur les seules données Sitadel"
     return {
         "titre": "Sur cette parcelle",
         "permis": permis, "n_permis": len(permis),
-        "caducite": (dict(caduc) if caduc else None),
+        "caducite": caducite,
         "source": SRC_SITADEL,
         "honnetete": "Autorisations et dépôts uniquement — refus et dossiers en cours non publiés.",
     }
