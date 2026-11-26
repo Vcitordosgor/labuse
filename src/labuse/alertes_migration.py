@@ -95,6 +95,33 @@ def corriger(session: Session) -> int:
     return res.rowcount or 0
 
 
+_ANNOT = " · annulé depuis"
+
+
+def a_annoter(session: Session) -> int:
+    """Combien d'alertes `permis_in_zone` concernent un permis AUJOURD'HUI annulé et ne l'indiquent pas
+    encore dans leur détail (diagnostic, sans écriture) — OUTIL-PERMIS-FIX-13 (LOT 4)."""
+    return int(session.execute(text(
+        f"SELECT count(*) FROM alertes a JOIN sitadel_permits sp ON sp.permit_id = a.source_ref "
+        f"WHERE a.kind='permis_in_zone' AND {permis_classe.annule_sql('sp.')} "
+        f"AND (a.payload->>'detail') IS NOT NULL "
+        f"AND position(:marq in (a.payload->>'detail')) = 0"), {"marq": _ANNOT}).scalar())
+
+
+def annoter_annules(session: Session) -> int:
+    """Ajoute «  · annulé depuis » au DÉTAIL des alertes `permis_in_zone` dont le permis est AUJOURD'HUI
+    annulé (ETAT_DAU=4) et qui ne le disent pas encore. N'écrit QUE dans `alertes` (jamais `event_log` →
+    aucune réémission). Idempotent (le marqueur déjà présent n'est pas réappliqué). Renvoie le nb de lignes."""
+    res = session.execute(text(
+        f"UPDATE alertes a SET payload = jsonb_set(a.payload, '{{detail}}', "
+        f"  to_jsonb((a.payload->>'detail') || :marq)) "
+        f"FROM sitadel_permits sp "
+        f"WHERE a.kind='permis_in_zone' AND sp.permit_id = a.source_ref AND {permis_classe.annule_sql('sp.')} "
+        f"AND (a.payload->>'detail') IS NOT NULL "
+        f"AND position(:marq in (a.payload->>'detail')) = 0"), {"marq": _ANNOT})
+    return res.rowcount or 0
+
+
 def rollback(session: Session, table: str) -> int:
     """Restaure label/payload depuis une table de sauvegarde. Renvoie le nombre de lignes restaurées."""
     if not re.fullmatch(r"[a-z0-9_]+", table) or not table.startswith(BAK_PREFIX):
