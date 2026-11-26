@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Optional
 
-from shapely import minimum_rotated_rectangle
+import numpy as np
+from shapely import covers, linestrings, minimum_rotated_rectangle
 from shapely.affinity import rotate, translate
 from shapely.geometry import LineString, MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
@@ -140,7 +142,14 @@ def _bande_x(zone: Polygon, y0: float, y1: float, x0: float, x1: float,
     ~convexe, le rectangle [a,b]×[y0,y1] ⊆ zone). Robuste quand la zone ne touche son rectangle
     englobant qu'en des sommets. None si on reste sous `min_len`."""
     n = int((x1 - x0) / pas)
-    dedans = [zone.covers(LineString([(x0 + k * pas, y0), (x0 + k * pas, y1)])) for k in range(n + 1)]
+    if x1 - x0 < min_len:
+        return None
+    # Même grille métrique pour chaque coupe, testée en bloc dans GEOS.
+    xs = x0 + np.arange(n + 1) * pas
+    segments = np.empty((n + 1, 2, 2))
+    segments[:, :, 0] = xs[:, None]
+    segments[:, :, 1] = (y0, y1)
+    dedans = covers(zone, linestrings(segments))
     best = (0.0, None)
     i = 0
     while i <= n:
@@ -159,6 +168,8 @@ def _bande_x(zone: Polygon, y0: float, y1: float, x0: float, x1: float,
     return best[1]
 
 
+# Le nombre d'étages et le programme ne changent pas la bande géométrique.
+@lru_cache(maxsize=256)
 def _meilleure_bande(zone: Polygon, y_lo: float, y_haut: float, D: float, x0: float, x1: float,
                      plaquer_bas: bool) -> Optional[tuple[float, float, float, float]]:
     """Fait glisser une bande de profondeur D entre y_lo et y_haut et garde la position donnant la
@@ -278,10 +289,15 @@ def _tiler_modules(conv: Conventions, x0: float, x1: float, repartition: list[st
 
 
 def poser_barre(scene: Scene, conv: Conventions, *, x_start: float, x_end: float,
-                repartition: list[str], niveaux: int, ref: str = "B") -> int:
+                repartition: list[str], niveaux: int, ref: str = "B",
+                intervalle_y: Optional[tuple[float, float]] = None) -> int:
     """Pose une barre (emprise + modules/noyau/coursive sur `niveaux`) dans la zone, le long de
     l'axe x, plaquée sur la grande limite OPPOSÉE à la voie. Renvoie modules/niveau posés (0 si échec)."""
     zx0, zy0, zx1, zy1 = scene.zone_local.bounds
+    if intervalle_y is not None:
+        zy0, zy1 = max(zy0, intervalle_y[0]), min(zy1, intervalle_y[1])
+        if zy1 - zy0 < conv.profondeur_m:
+            return 0
     D = conv.profondeur_m
     # barre plaquée sur la grande limite OPPOSÉE à la voie ; coursive côté voie
     plaquer_bas = not scene.voie_bas       # voie en haut -> barre en bas (plaquer_bas=True)
@@ -320,13 +336,10 @@ _OUVERTURE_BANDE_M = 1.2  # ouverture de la bande d'allée : retire les étrangl
                           # c'est le dégagement DUR qui tranche (on n'escamote pas un vrai défaut de largeur).
 
 
-def _poser_une_bande(scene: Scene, conv: Conventions, free: BaseGeometry, bati: Optional[BaseGeometry],
-                     reseau: Optional[BaseGeometry], cible: int, bounds):
-    """Pose UNE bande d'allée (places des deux côtés si la largeur le permet) dans l'espace `free`, reliée
-    par un accès à `reseau` (voie ∪ allées déjà posées). Renvoie (nb, allée, accès, places, cotes) ou None."""
+@lru_cache(maxsize=64)
+def _bande_stationnement(free, bounds, pl, pw, aw):
+    """Bande la mieux remplie avant raccordement, commune aux étages de même emprise."""
     ax0, ay0, ax1, ay1 = bounds
-    pl, pw, aw = conv.place_longueur_m, conv.place_largeur_m, conv.allee_largeur_m
-
     def dans_libre(p: Polygon) -> bool:
         return free.covers(p.buffer(-1e-9))
 
@@ -364,6 +377,17 @@ def _poser_une_bande(scene: Scene, conv: Conventions, free: BaseGeometry, bati: 
         key = (len(cands), -cyc)
         if best is None or key > best[0]:
             best = (key, allee_g, cands)
+    return best
+
+
+def _poser_une_bande(scene: Scene, conv: Conventions, free: BaseGeometry, bati: Optional[BaseGeometry],
+                     reseau: Optional[BaseGeometry], cible: int, bounds):
+    """Pose UNE bande d'allée (places des deux côtés si la largeur le permet) dans l'espace `free`, reliée
+    par un accès à `reseau` (voie ∪ allées déjà posées). Renvoie (nb, allée, accès, places, cotes) ou None."""
+    ax0, ay0, ax1, ay1 = bounds
+    pl, pw, aw = conv.place_longueur_m, conv.place_largeur_m, conv.allee_largeur_m
+
+    best = _bande_stationnement(free, bounds, pl, pw, aw)
     if best is None:
         return None
     _, allee_g, cands = best

@@ -1,6 +1,6 @@
 """Moteur d'implantation — recherche déterministe du meilleur scénario.
 
-Parcours ORDONNÉ de formes (barre, deux barres, L) × niveaux × longueur de barre. Pour chaque
+Parcours ORDONNÉ de longueurs, orientations, bâtiments simples ou doubles et niveaux. Pour chaque
 candidat : on dessine la géométrie, on en TIRE la capacité, on pose le stationnement minimal imposé,
 on vérifie la géométrie et les contrôles réglementaires. On garde le meilleur candidat FAISABLE
 (tous contrôles durs Réussi + géométrie valide), en PRÉFÉRANT un scénario « exploitable » (un seul
@@ -10,7 +10,7 @@ Aucun réglage par terrain : la zone, les règles et les contraintes viennent de
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 from . import capacite as cap_mod
@@ -34,7 +34,8 @@ _FRACTIONS = [round(1.0 - 0.05 * k, 2) for k in range(0, 15)]   # 1.00 .. 0.30
 # borne toujours la recherche.
 _FRACTIONS_GROSSIERES = [round(1.0 - 0.10 * k, 2) for k in range(0, 8)]   # 1.00 .. 0.30 par 0,10
 _SEUIL_GRANDE_M2 = 5000.0
-_FORMES = ["barre", "deux_barres", "L"]
+_IMPLANTATIONS = (("barre", 0), ("barre", 90), ("barre", 180), ("barre", 270), ("deux_barres", 0),
+                  ("barres_paralleles", 0))
 
 
 @dataclass
@@ -73,7 +74,7 @@ class Scenario:
 
 
 def _construire(forme: str, scene: Scene, conv: Conventions, *, niveaux: int, fraction: float,
-                repartition: Optional[list[str]] = None) -> int:
+                repartition: Optional[list[str]] = None, distance_min_m: float = 0.0) -> int:
     zx0, _zy0, zx1, _zy1 = scene.zone_local.bounds
     L = zx1 - zx0
     x_end = zx0 + fraction * L
@@ -81,16 +82,21 @@ def _construire(forme: str, scene: Scene, conv: Conventions, *, niveaux: int, fr
     if forme == "barre":
         return poser_barre(scene, conv, x_start=zx0, x_end=x_end, repartition=rep, niveaux=niveaux, ref="B")
     if forme == "deux_barres":
-        gap = conv.retrait_inter_barre_m
+        gap = max(conv.retrait_inter_barre_m, distance_min_m)
         xm = (zx0 + x_end) / 2.0
         n1 = poser_barre(scene, conv, x_start=zx0, x_end=xm - gap / 2.0, repartition=rep, niveaux=niveaux, ref="B1")
         n2 = poser_barre(scene, conv, x_start=xm + gap / 2.0, x_end=x_end, repartition=rep, niveaux=niveaux, ref="B2")
-        return n1 + n2
-    if forme == "L":
-        _, zy0, _, zy1 = scene.zone_local.bounds
-        if (zy1 - zy0) < 2 * conv.profondeur_m + conv.retrait_inter_barre_m:
-            return 0
-        return poser_barre(scene, conv, x_start=zx0, x_end=x_end, repartition=rep, niveaux=niveaux, ref="B")
+        return n1 + n2 if n1 and n2 else 0
+    if forme == "barres_paralleles":
+        _, bas, _, haut = scene.zone_local.bounds
+        milieu = (bas + haut) / 2
+        demi_retrait = max(conv.retrait_inter_barre_m, distance_min_m) / 2
+        nombres = [poser_barre(scene, conv, x_start=zx0, x_end=x_end, repartition=rep,
+                               niveaux=niveaux, ref=ref, intervalle_y=bande)
+                   for ref, bande in (("B1", (bas, milieu - demi_retrait)),
+                                      ("B2", (milieu + demi_retrait, haut)))]
+        return sum(nombres) if all(nombres) else 0
+
     return 0
 
 
@@ -105,9 +111,14 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         if _h_proj > r.valeur + 1e-9:
             return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, "dépasse la hauteur")
     scene = scene_depuis(terrain, frame)
-    n_mod = _construire(forme, scene, conv, niveaux=niveaux, fraction=fraction, repartition=repartition)
+    distance_min_m = 0.0
+    dc = regles.distance_constructions
+    if forme != "barre" and dc.est_chiffrable:
+        distance_min_m = ctrl_mod.distance_requise(dc, niveaux, conv)[0]
+    n_mod = _construire(forme, scene, conv, niveaux=niveaux, fraction=fraction,
+                        repartition=repartition, distance_min_m=distance_min_m)
     if n_mod <= 0:
-        motif = "forme L écartée (largeur zone insuffisante)" if forme == "L" else "aucun module implantable"
+        motif = "configuration sans bâtiment complet" if forme != "barre" else "aucun module implantable"
         return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, motif)
     cap0 = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
     cible = cap0.places_imposees or 0
@@ -325,7 +336,19 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
     else:
         garde_fou_s = float(_s.etude_grille_garde_fou_s)
     # grille PLANIFIÉE : nb de candidats que la grille complète contient, borné par la constante de config.
-    total_grille = len(_FORMES) * len(_NIVEAUX) * len(fractions)
+    # Les hauteurs impossibles sont connues avant de dessiner. Elles ne doivent
+    # pas consommer le budget réservé aux implantations distinctes.
+    plafond = regles.hauteur_plafond
+    etages = [n for n in reversed(_NIVEAUX)
+              if not plafond.validee or plafond.valeur is None
+              or ctrl_mod.hauteur_projet_m(conv, regles, n)[0] <= plafond.valeur + 1e-9]
+    # Conserver une trace explicite du refus de hauteur si aucun niveau ne tient.
+    etages = etages or [1]
+    # Sonder plusieurs longueurs dès le début, puis affiner les intervalles.
+    fractions = list(dict.fromkeys(fractions[::3] + fractions))
+    orientations = [(forme, replace(frame, angle_deg=frame.angle_deg + angle))
+                    for forme, angle in _IMPLANTATIONS]
+    total_grille = len(orientations) * len(etages) * len(fractions)
     prevu = min(max_candidats, total_grille)
     terrain.grille_candidats_prevus = prevu
     t0 = time.monotonic()
@@ -333,18 +356,18 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
     faisables: list = []
     coupe = False
     garde_fou = False
-    for forme in _FORMES:
+    for fraction in fractions:
         if coupe:
             break
-        for niveaux in _NIVEAUX:
+        for forme, repere in orientations:
             if coupe:
                 break
-            for fraction in fractions:
+            for niveaux in etages:
                 # PLAFOND DÉTERMINISTE (décide du résultat) — on n'examine que les N premiers candidats.
                 if len(candidats) >= max_candidats:
                     coupe = True
                     break
-                paquet, cand = _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction,
+                paquet, cand = _evaluer(terrain, repere, conv, regles, forme, niveaux, fraction,
                                         repartition=repartition, stationnement_mode=stationnement_mode,
                                         niveaux_sous_sol=niveaux_sous_sol, type_projet=type_projet)
                 candidats.append(cand)

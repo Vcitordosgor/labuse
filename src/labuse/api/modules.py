@@ -18,7 +18,7 @@ import io
 import logging
 import json
 import multiprocessing
-import queue as _queue
+from multiprocessing.connection import wait as attendre_processus
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -2203,17 +2203,17 @@ def _worker_etude_pdf(data: dict, idus: list[str], scenario_ref: str | None, gen
             "payload": payload}   # payload complet → archivage identique côté parent
 
 
-def _cible_processus(q, fn, args) -> None:
-    """Point d'entrée du processus enfant : exécute `fn(*args)` et renvoie ("ok", résultat) ou
-    ("err", exception) par la file. L'exception traverse le pickle (ValueError, etc.) ; si elle n'est pas
-    picklable, on renvoie un RuntimeError portant son repr (jamais de silence)."""
+def _cible_processus(envoi, fn, args) -> None:
+    """Transmet le résultat ou l'exception avant de fermer le canal."""
     try:
-        q.put(("ok", fn(*args)))
-    except BaseException as exc:  # noqa: BLE001 — toute erreur de l'enfant doit remonter au parent
+        envoi.send(("ok", fn(*args)))
+    except BaseException as exc:
         try:
-            q.put(("err", exc))
-        except Exception:  # noqa: BLE001 — exception non picklable
-            q.put(("err", RuntimeError(repr(exc))))
+            envoi.send(("err", exc))
+        except Exception:
+            envoi.send(("err", RuntimeError(repr(exc))))
+    finally:
+        envoi.close()
 
 
 def _tuer_processus(p: "multiprocessing.Process") -> None:
@@ -2249,21 +2249,25 @@ def _dans_processus(fn, args: tuple, timeout_s: float | None = None):
     except FileEtudePleine:
         raise HTTPException(503, detail=_ETUDE_FILE_PLEINE)
     ctx = multiprocessing.get_context("spawn")
-    q = ctx.Queue()
-    p = ctx.Process(target=_cible_processus, args=(q, fn, args), name="etude", daemon=True)
-    p.start()
+    reception, envoi = ctx.Pipe(duplex=False)
+    p = ctx.Process(target=_cible_processus, args=(envoi, fn, args), name="etude", daemon=True)
     try:
-        try:
-            statut, charge = q.get(timeout=(timeout_s if timeout_s is not None else _etude_timeout_s()))
-        except _queue.Empty:
-            # borne dépassée : on TUE l'enfant (le calcul s'arrête vraiment, pas de thread/processus fantôme)
+        p.start()
+        envoi.close()
+        delai = timeout_s if timeout_s is not None else _etude_timeout_s()
+        if not attendre_processus([reception, p.sentinel], timeout=delai):
             raise HTTPException(503, detail=_ETUDE_TROP_LOURDE)
+        try:
+            statut, charge = reception.recv()
+        except EOFError as exc:
+            raise RuntimeError("Le processus de calcul s’est arrêté avant de rendre son résultat.") from exc
         if statut == "err":
             raise charge   # ValueError → 400 côté route ; autre → gérée par la route (PDF : 500 technique)
         return charge
     finally:
         _tuer_processus(p)
-        q.close()
+        reception.close()
+        envoi.close()
         cm.__exit__(None, None, None)   # libère la place de la file pour l'étude suivante
 
 

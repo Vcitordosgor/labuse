@@ -696,12 +696,12 @@ def _distance_min_batiments(scene: Scene) -> Optional[float]:
     return min(batis[i].distance(batis[j]) for i in range(len(batis)) for j in range(i + 1, len(batis)))
 
 
-def _distance_requise(dc, cap: Capacite, conv: Conventions, max_logts_bati: int = 0) -> tuple[float, str, str]:
+def distance_requise(dc, niveaux: int, conv: Conventions, max_logts_bati: int = 0) -> tuple[float, str, str]:
     """(distance requise en m, libellé de règle, mention) pour une règle de distance CHIFFRABLE.
     La hauteur retenue est celle du bâtiment proposé (niveaux × hauteur d'étage) ; `cumulee` = H+h
     (deux volumes identiques dans le modèle → 2×h), `plus_haut` = H du plus haut (= h).
     `max_logts_bati` = nombre de logements du bâtiment le plus peuplé (seuil « grand bâtiment »)."""
-    h = cap.niveaux * conv.hauteur_etage_m
+    h = niveaux * conv.hauteur_etage_m
     if dc.forme == "fixe":
         # ETUDE-STATIONNEMENT-FIX-6 (point 3) — seuil PAR BÂTIMENT : le minimum passe à `min_m_grand_batiment`
         # dès qu'un bâtiment dépasse `seuil_logements_grand_batiment` logements (Le Tampon Ua8.2 : 3 m, porté
@@ -726,7 +726,7 @@ def _distance_requise(dc, cap: Capacite, conv: Conventions, max_logts_bati: int 
         req_final = max(req, plancher)
         quoi = "H+h" if dc.base_hauteur == "cumulee" else "H"
         lib = f"≥ {dc.fraction_hauteur:g}×{quoi} = {req:.1f} m" + (f", min {plancher:.0f} m" if plancher else "")
-        mention = f"hauteur retenue {h:.1f} m (R+{cap.niveaux - 1})"
+        mention = f"hauteur retenue {h:.1f} m (R+{niveaux - 1})"
         return req_final, lib, mention
     if dc.forme == "conditionnelle":
         # cas le plus strict = façades AVEC ouvertures
@@ -1185,7 +1185,7 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
         from collections import Counter
         _par_bati = Counter(o.ref for o in scene.of("module") if o.ref)
         max_logts_bati = max(_par_bati.values(), default=getattr(cap, "logements", 0) or 0)
-        requis, lib, mention = _distance_requise(dc, cap, conv, max_logts_bati)
+        requis, lib, mention = distance_requise(dc, cap.niveaux, conv, max_logts_bati)
         ok = dmes >= requis - 1e-6
         out.append(ControleReg("Distance entre constructions", lib, f"{dmes:.1f} m mesurés",
                                REUSSI if ok else ECHOUE, dc.citation_complete, detail=(mention or None)))

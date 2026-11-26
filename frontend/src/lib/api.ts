@@ -2834,7 +2834,7 @@ export const getEtudeJob = (studyId: string) =>
     `/modules/etude/job/${encodeURIComponent(studyId)}`)
 
 const ETUDE_POLL_MS = 2000
-const ETUDE_POLL_MAX = 450   // ~15 min de sécurité (le moteur s'auto-borne bien avant)
+const ETUDE_REPRISES_MAX = 2
 
 export const postEtude = async (body: EtudeIn): Promise<EtudePayload> => {
   const start = await postEtudeAsync(body)
@@ -2842,14 +2842,22 @@ export const postEtude = async (body: EtudeIn): Promise<EtudePayload> => {
     const r = await getEtudeJob(start.study_id)
     if (r.etat === 'pret' && r.payload) return r.payload
   }
-  for (let i = 0; i < ETUDE_POLL_MAX; i++) {
+  let reprises = 0
+  for (;;) {
     await new Promise((res) => setTimeout(res, ETUDE_POLL_MS))
     const r = await getEtudeJob(start.study_id)
     if (r.etat === 'pret' && r.payload) return r.payload
     if (r.etat === 'echec') throw new ApiError('/modules/etude/job', 503, r.message || "L'étude n'a pas pu être calculée. Relancez.")
-    if (r.etat === 'inconnu') await postEtudeAsync(body)   // le job a disparu (redémarrage worker) → relancer
+    if (r.etat === 'inconnu') {
+      if (reprises >= ETUDE_REPRISES_MAX) {
+        throw new ApiError('/modules/etude/job', 503, "Le serveur a perdu le suivi de cette étude. Relancez l’analyse.")
+      }
+      await postEtudeAsync(body)
+      reprises++
+    } else {
+      reprises = 0
+    }
   }
-  throw new ApiError('/modules/etude/job', 504, "L'étude prend trop de temps. Relancez — sur une assiette très lourde, essayez moins de parcelles.")
 }
 
 // ETUDE-FIABLE-1 (LOT B2) — ROUVRIR une étude : relit la révision ENREGISTRÉE pour cette configuration,
