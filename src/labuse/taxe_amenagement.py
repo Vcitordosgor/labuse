@@ -175,10 +175,11 @@ def config(idu: str | None = None) -> dict:
     actuel = releve()
     if not actuel or actuel["annee"] != cfg["meta"]["annee"]:
         return cfg
-    votes = {k: v for k, v in actuel.items() if k != "secteurs"}
+    votes = {k: v for k, v in actuel.items() if k not in ("secteurs", "formules_locales")}
     if idu in actuel["secteurs"]:
         votes["communes"] = {**votes["communes"], idu[:5]: actuel["secteurs"][idu]}
-    return {**cfg, "exonerations_locales": votes}
+    return {**cfg, "exonerations_locales": votes,
+            "formules_locales": actuel.get("formules_locales", cfg["formules_locales"])}
 
 
 def _eur(x: float) -> float:
@@ -225,9 +226,24 @@ class LotTaxe(BaseModel):
     monument: bool = False
 
 
+class SurfaceCategorie(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    categorie: str
+    surface: float = Field(gt=0, le=1_000_000)
+    surface_principale: float | None = Field(None, gt=0, le=1_000_000)
+
+
+class ProgrammeTaxe(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    lots: list[LotTaxe] | None = Field(None, min_length=1, max_length=200)
+    surfaces: list[SurfaceCategorie] = Field(min_length=1, max_length=200)
+
+
 def calculer(
     *,
     lots: list[LotTaxe] | None = None,
+    surfaces: list[SurfaceCategorie] | None = None,
+    terrain_rehabilite: bool = False,
     commune_projet: str | None = None,
     idu_projet: str | None = None,
     ptz: bool = False,
@@ -295,17 +311,25 @@ def calculer(
     commune = regles["communes"].get(commune_projet, {})
     departement = regles["departement"] if commune_projet and commune_projet.startswith("974") else {}
     reductions = [0.0, 0.0]
-    def appliquer_exonerations(base, base_ptz, social, historique):
+    formules = cfg["formules_locales"]
+    terrain = formules["terrain"]["vote"] if terrain_rehabilite else None
+    base_hors_departement = 0.0
+    surface_projet = (surf + surface_exoneree_m2 + sum(l.surface * l.nombre for l in lots or [])
+                      + sum(l.surface for l in surfaces or []))
+    def appliquer_exonerations(base, base_ptz=0, social=False, historique=False, categorie=None,
+                               communale_seule=False):
         for index, votes in enumerate((commune, departement)):
+            if index == 1 and communale_seule:
+                continue
             # Sur une même surface, une exonération ne se cumule pas avec elle-même.
             reductions[index] += max(
                 base * votes.get("social", 0) if social else 0,
                 base * votes.get("monument", 0) if historique else 0,
                 base_ptz * votes.get("ptz", 0),
+                base * max(votes.get(categorie, 0), votes.get(terrain, 0)),
             ) / 100
 
     if lots:
-        surface_projet = sum(lot.surface * lot.nombre for lot in lots)
         nb_rp = sum(lot.nombre for lot in lots if lot.regime in ("rp", "ptz"))
         nb_logements_precise, msg_nb_logements = True, None
         assiette_surf = 0.0
@@ -327,7 +351,7 @@ def calculer(
             lignes.append({"poste": regimes[lot.regime],
                            "detail": f"{lot.nombre} × {lot.surface:g} m², dont {reduite:g} m² à valeur réduite par logement",
                            "assiette_eur": _eur(base)})
-    elif surf > 0 and seuil_exo and surf <= seuil_exo:
+    elif surf > 0 and seuil_exo and surface_projet <= seuil_exo:
         # RV2-V2 — exonération de PLEIN DROIT des petites surfaces (CGI art. 1635 quater D, 10°) :
         # une construction « inférieure OU ÉGALE à 5 m² » de surface taxable n'est pas soumise à la
         # part surface (borne INCLUSIVE : à 5 m² pile l'exonération s'applique — BOFiP BOI-IF-TU-10-20-30-160).
@@ -360,9 +384,33 @@ def calculer(
     else:
         assiette_surf = 0.0
 
-    if not lots and surf > seuil_exo:
+    if not lots and surf > 0 and surface_projet > seuil_exo:
         appliquer_exonerations(assiette_surf, pleine * vf if ptz and residence_principale and not logement_aide else 0,
                                logement_aide, monument)
+
+    for local in surfaces or []:
+        formule = formules[local.categorie]
+        valeur = vf * (1 - ab["taux_pct"] / 100) if formule.get("abattement") else vf
+        base = local.surface * valeur if surface_projet > seuil_exo else 0.0
+        eligible = local.surface <= formule.get("seuil_surface_inclusif", float("inf"))
+        if "seuil_principal_exclusif" in formule:
+            eligible = local.surface_principale < formule["seuil_principal_exclusif"]
+        communale_seule = formule.get("communale_seule", False)
+        if communale_seule:
+            base_hors_departement += base
+        appliquer_exonerations(base, categorie=formule["vote"] if eligible else None,
+                               communale_seule=communale_seule)
+        assiette_surf += base
+        detail = f"{local.surface:g} m² × {valeur:g} €/m²"
+        if not eligible:
+            detail += " · exonération locale inapplicable à cette surface"
+        elif base:
+            detail += f" · exonération votée : commune {commune.get(formule['vote'], 0):g} %"
+            if not communale_seule:
+                detail += f", département {departement.get(formule['vote'], 0):g} %"
+        if communale_seule:
+            detail += " · part communale uniquement pour la taxe d’aménagement"
+        lignes.append({"poste": formule["label"], "detail": detail, "assiette_eur": _eur(base)})
 
     # 1 bis) surface EXONÉRÉE de plein droit (CGI 1635 quater D) — locaux agricoles, PLAI,
     # reconstruction à l'identique. 0 € d'assiette, mais une ligne qui NOMME le motif et son article
@@ -389,6 +437,7 @@ def calculer(
         + _forfait("Éolienne(s) (mât > 12 m)", eoliennes_mats, fo["eolienne_mat"], "mât(s)")
     )
 
+    appliquer_exonerations(assiette_forfaits)
     assiette = _eur(assiette_surf + assiette_forfaits)
 
     # 3) parts communale + départementale.
@@ -406,7 +455,7 @@ def calculer(
             ecart_saisi_public = _eur(float(taux_communal_pct) - float(taux_communal_public_pct))
     taux_manquant = taux_communal_pct is None
     part_com = None if taux_manquant else _eur((assiette - _eur(reductions[0])) * float(taux_communal_pct) / 100.0)
-    part_dep = None if taux_departemental_pct is None else _eur((assiette - _eur(reductions[1])) * float(taux_departemental_pct) / 100.0)
+    part_dep = None if taux_departemental_pct is None else _eur((assiette - _eur(base_hors_departement + reductions[1])) * float(taux_departemental_pct) / 100.0)
     total = None if (part_com is None or part_dep is None) else _eur((part_com or 0) + (part_dep or 0))
 
     # 4) TAXE-FIX-1 point 2 — redevance d'archéologie préventive : 0,40 % de la MÊME assiette

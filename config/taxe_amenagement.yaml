@@ -65,3 +65,48 @@ exonerations_locales:
       ptz: 20
       monument: 100
   departement: {}
+
+# CGI 1635 quater B, E, H et I. BOI-IF-TU-10-20-40 et BOI-IF-TU-10-30-20 (26/08/2026).
+# "champ" est la colonne DELTA et "vote" la clé des relevés déjà en service.
+formules_locales:
+  industrie:
+    champ: locaux_a_usage_industriel_et_artisanal
+    vote: Locaux industriels et artisanaux
+    label: Local industriel ou artisanal éligible
+    condition: Local relevant du 3° du I de l’article 1635 quater I, sous réserve des conditions d’aides de minimis.
+    abattement: true
+  boutique:
+    champ: commerces_de_detail
+    vote: Commerces de détail
+    label: Magasin ou boutique hors ensemble commercial
+    condition: Magasin de rue ou sans accès à la rue relevant de l’article 1388 quinquies C, sous réserve des aides de minimis. Saisissez une ligne par cellule, annexes comprises.
+    seuil_principal_exclusif: 400
+  jardin:
+    champ: abris_de_jardin
+    vote: Abris de jardin
+    label: Abri ou serre de jardin non professionnel
+    condition: Indiquez la surface par construction. Au-delà du seuil, la construction reste taxée.
+    seuil_surface_inclusif: 20
+  pigeonnier:
+    champ: abris_de_jardin
+    vote: Abris de jardin
+    label: Pigeonnier ou colombier
+    condition: Le vote de la catégorie jardin couvre aussi les pigeonniers et colombiers, sans plafond de surface.
+  sante:
+    champ: maisons_de_sante
+    vote: Maisons de santé
+    label: Maison de santé éligible
+    condition: Maison de santé répondant à l’article L. 6323-3 du code de la santé publique, sous réserve des aides de minimis.
+  terrain:
+    champ: les_constructions_sur_terrains_rehabilites
+    vote: Constructions sur terrains réhabilités
+    label: Projet entièrement situé sur terrain réhabilité éligible ou en secteur d’information sur les sols
+    condition: Constructions et aménagements situés dans le périmètre justifié au titre du 8° du I de l’article 1635 quater E. Pour un projet à cheval, simulez séparément chaque périmètre.
+    projet_entier: true
+  transformation:
+    champ: locaux_transformes_en_habitation
+    vote: Locaux transformés en habitation
+    label: Local professionnel transformé en logement
+    condition: Changement de destination soumis à autorisation. Indiquez la surface transformée et déclarez séparément les surfaces nouvellement construites.
+    abattement: true
+    communale_seule: true

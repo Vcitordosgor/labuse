@@ -9,6 +9,7 @@ from pathlib import Path
 
 import httpx
 
+from ..config import load_yaml_config
 from ..tz import today_reunion
 
 DATASET = "delta_deliberation_tam_17_01_23"
@@ -19,12 +20,8 @@ CHAMPS = {
     "locaux_habitation": "social",
     "locaux_finances_a_l_aide_du_pret_ne_portant_pas_interet": "ptz",
     "immeubles_classes": "monument",
-    "locaux_a_usage_industriel_et_artisanal": "Locaux industriels et artisanaux",
-    "commerces_de_detail": "Commerces de détail",
-    "abris_de_jardin": "Abris de jardin",
-    "maisons_de_sante": "Maisons de santé",
-    "les_constructions_sur_terrains_rehabilites": "Constructions sur terrains réhabilités",
-    "locaux_transformes_en_habitation": "Locaux transformés en habitation",
+    **{regle["champ"]: regle["vote"] for regle in
+       load_yaml_config("taxe_amenagement")["formules_locales"].values()},
 }
 COMMUNES = {f"974{i:02}" for i in range(1, 25)}
 
@@ -116,10 +113,11 @@ def synchroniser(client, path, jour, annee):
     path.parent.mkdir(exist_ok=True, parents=True)
     with (path.parent / ".sync.lock").open("a") as verrou:
         fcntl.flock(verrou, fcntl.LOCK_EX)
+        formules = load_yaml_config("taxe_amenagement")["formules_locales"]
         version = _version(client)
         ancien = releve(path) or {}
         if (ancien.get("version") == version and ancien.get("releve_le") == jour.isoformat()
-                and ancien.get("annee") == annee):
+                and ancien.get("annee") == annee and ancien.get("formules_locales") == formules):
             return "Publication inchangée"
         filtre = {"where": 'departement="974"'}
         attendu = _json(client, "/records", **filtre, limit=1)["total_count"]
@@ -130,7 +128,7 @@ def synchroniser(client, path, jour, annee):
         nouveau = compiler(rows, date_effet)
         if _version(client) != version:
             raise ValueError("Publication modifiée pendant la lecture")
-        nouveau.update(source=SOURCE, version=version, annee=annee, releve_le=jour.isoformat(),
+        nouveau.update(formules_locales=formules, source=SOURCE, version=version, annee=annee, releve_le=jour.isoformat(),
                        lignes=len(rows), date_application=date_effet.isoformat())
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
             try:

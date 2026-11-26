@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from labuse.ingestion import exonerations_delta as sync
-from labuse.taxe_amenagement import calculer, config
+from labuse.taxe_amenagement import SurfaceCategorie, calculer, config
 
 
 class PublicationTest(unittest.TestCase):
@@ -58,6 +58,49 @@ class PublicationTest(unittest.TestCase):
             self.version = "C"
             self.run_sync()
             self.assertEqual(calculer(**projet)["part_communale_eur"], 1784)
+
+    def test_six_categories_depuis_une_publication_et_seuils(self):
+        from labuse.ingestion.exonerations_delta import CHAMPS
+
+        for champ in CHAMPS:
+            self.rows[2][champ] = 40
+            self.rows[-1][champ] = 20
+        self.run_sync()
+        with patch.object(sync, "FICHIER", self.path):
+            for categorie, surface, principale, equivalent, eligible in (
+                ("industrie", 100, None, 50, True),
+                ("boutique", 450, 300, 450, True), ("boutique", 450, 400, 450, False),
+                ("jardin", 20, None, 20, True), ("jardin", 20.1, None, 20.1, False),
+                ("pigeonnier", 25, None, 25, True), ("sante", 100, None, 100, True),
+                ("transformation", 100, None, 50, True),
+            ):
+                with self.subTest(categorie=categorie, surface=surface, principale=principale):
+                    local = SurfaceCategorie(categorie=categorie, surface=surface, surface_principale=principale)
+                    r = calculer(surfaces=[local], commune_projet="97403", taux_communal_pct=5)
+                    base = equivalent * 892
+                    self.assertAlmostEqual(r["part_communale_eur"], round(base * (.6 if eligible else 1) * .05, 2))
+                    attendu_dep = 0 if categorie == "transformation" else base * (.8 if eligible else 1) * .025
+                    self.assertAlmostEqual(r["part_departementale_eur"], round(attendu_dep, 2))
+            r = calculer(terrain_rehabilite=True, commune_projet="97403", taux_communal_pct=5,
+                         surfaces=[SurfaceCategorie(categorie="industrie", surface=100)], piscine_m2=10)
+            self.assertEqual(r["exonerations_locales"]["base_exoneree_communale"], (44600 + 2510) * .4)
+            self.assertEqual(r["exonerations_locales"]["base_exoneree_departementale"], (44600 + 2510) * .2)
+
+    def test_catalogue_complete_sans_nouvelle_publication_delta(self):
+        # Une formule homologuée sur un champ déjà publié arrive aux lecteurs
+        # via le même relevé atomique, même si la DGFiP n'a pas changé de version.
+        from copy import deepcopy
+        cfg = deepcopy(sync.load_yaml_config("taxe_amenagement"))
+        self.rows[2]["maisons_de_sante"] = 30
+        self.run_sync()
+        cfg["formules_locales"]["cas_recette"] = {**cfg["formules_locales"]["sante"],
+                                                  "label": "Cas de recette isolé"}
+        with patch.object(sync, "load_yaml_config", return_value=cfg), patch.object(sync, "FICHIER", self.path):
+            self.run_sync()
+            self.assertEqual(self.exports, 2)
+            r = calculer(surfaces=[SurfaceCategorie(categorie="cas_recette", surface=100)],
+                         taux_communal_pct=5, commune_projet="97403")
+            self.assertEqual(r["part_communale_eur"], 3122)
 
     def test_export_incomplet_et_echec_reseau(self):
         self.run_sync()

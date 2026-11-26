@@ -946,7 +946,11 @@ export const getModeB = (idu: string, travauxM2?: number) =>
 // et le calcul viennent des endpoints. Le taux communal N'A JAMAIS de défaut (l'outil ne l'invente pas).
 export interface VotesTaxe { [categorie: string]: number | string | undefined; effet?: string; social?: number; ptz?: number; monument?: number }
 export interface LotTaxe { nombre: number; surface: number; existant: number; regime: 'rp' | 'ptz' | 'social' | 'plai' | 'plein'; monument?: boolean }
+export interface FormuleTaxe {
+  label: string; vote: string; condition: string; projet_entier?: boolean; seuil_principal_exclusif?: number
+}
 export interface TaxeConfig {
+  formules_locales?: Record<string, FormuleTaxe>
   exonerations_locales?: { version?: [string, string, number]; communes: Record<string, VotesTaxe>; departement: VotesTaxe; releve_le: string; source: string }
   meta: { annee: number; source: string; url: string; releve_le: string; note: string }
   valeur_forfaitaire_m2: { hors_idf: number; idf: number }
@@ -1008,6 +1012,8 @@ export interface TaxeResult {
   taux_communal_secteur_majore?: boolean | null
 }
 export interface TaxeParams {
+  surfaces?: { categorie: string; surface: number; surface_principale?: number }[]
+  terrain_rehabilite?: boolean
   lots?: LotTaxe[]
   ptz?: boolean
   monument?: boolean
@@ -1049,8 +1055,10 @@ export const getTaxeAmenagement = (p: TaxeParams) => {
   if (p.idu) params.set('idu', p.idu)
   if (p.ptz) params.set('ptz', 'true')
   if (p.monument) params.set('monument', 'true')
-  return j<TaxeResult>(`/outils/taxe-amenagement?${params.toString()}`, p.lots ? {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p.lots),
+  if (p.terrain_rehabilite) params.set('terrain_rehabilite', 'true')
+  const programme = p.surfaces?.length ? { lots: p.lots, surfaces: p.surfaces } : p.lots
+  return j<TaxeResult>(`/outils/taxe-amenagement?${params.toString()}`, programme ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(programme),
   } : undefined)
 }
 

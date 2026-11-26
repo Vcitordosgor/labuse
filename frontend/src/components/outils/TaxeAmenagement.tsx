@@ -80,7 +80,7 @@ export function TaxeAmenagement() {
 function libelleVotes(votes?: VotesTaxe) {
   const regimes: Record<string, string> = { social: 'logement social éligible', ptz: 'PTZ sur la fraction hors abattement', monument: 'monument historique' }
   return Object.entries(votes ?? {}).filter(([, valeur]) => typeof valeur === 'number' && valeur > 0)
-    .map(([nom, valeur]) => `${regimes[nom] ?? nom} ${pc(Number(valeur))}${regimes[nom] ? '' : ' (à déduire séparément si éligible)'}`).join(' · ')
+    .map(([nom, valeur]) => `${regimes[nom] ?? nom} ${pc(Number(valeur))}`).join(' · ')
 }
 
 function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
@@ -88,6 +88,15 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
   const [surface, setSurface] = useState('')
   const [existant, setExistant] = useState('')
   const [collectif, setCollectif] = useState(false)
+  const [locaux, setLocaux] = useState<{ categorie: string; surface: string; principale: string }[]>([])
+  const [terrain, setTerrain] = useState(false)
+  const formules = cfg.data?.formules_locales ?? {}
+  const categories = Object.entries(formules).filter(([, f]) => !f.projet_entier)
+  const modifierLocal = (i: number, patch: Partial<typeof locaux[number]>) =>
+    setLocaux(current => current.map((local, n) => i === n ? { ...local, ...patch } : local))
+  const surfaces = locaux.map(local => ({ categorie: local.categorie, surface: readNumber(local.surface, 1_000_000),
+    surface_principale: formules[local.categorie]?.seuil_principal_exclusif ? readNumber(local.principale, 1_000_000) : undefined }))
+  const surfacesValides = surfaces.every(l => l.surface > 0 && (l.surface_principale === undefined || l.surface_principale > 0))
   const [ptz, setPtz] = useState(false)
   const [monument, setMonument] = useState(false)
   const nouveauLot = () => ({ nombre: '1', surface: '', existant: '', regime: 'rp' as LotTaxe['regime'], monument: false })
@@ -124,17 +133,18 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
     stationnement_ext_places: readNumber(stationnement, 100_000, true),
     eoliennes_mats: readNumber(eoliennes, 10_000, true),
   }
-  const inputs = [created, ...Object.values(quantities)]
+  const inputs = [created, ...surfaces.map(l => l.surface), ...Object.values(quantities)]
   const existing = collectif ? 0 : readNumber(existant, 1_000_000)
   const rate = manual && tauxManuel.trim() ? readNumber(tauxManuel, 20) : undefined
   const forfaits = cfg.data?.forfaits
   const parkingRate = quantities.stationnement_ext_places > 0 && tarifPlace.trim() && forfaits
     ? readNumber(tarifPlace, forfaits.stationnement_ext_place_max_delib, true, forfaits.stationnement_ext_place)
     : undefined
-  const valid = (!collectif || lotsValides) && [...inputs, existing, rate ?? 0, parkingRate ?? 0].every(Number.isFinite)
+  const valid = surfacesValides && created + surfaces.reduce((n, l) => n + l.surface, 0) <= 1_000_000 && (!collectif || lotsValides) && [...inputs, existing, rate ?? 0, parkingRate ?? 0].every(Number.isFinite)
   const params: TaxeParams | null = valid && inputs.some(v => v > 0) && prefill.isSuccess ? {
     idu: prefillIdu, surface_taxable_m2: collectif || motifExo ? 0 : created, lots: collectif ? lots : undefined,
     ptz: !collectif && !motifExo && logement && residencePrincipale && !logementAide && ptz,
+    surfaces, terrain_rehabilite: terrain,
     monument: !collectif && !motifExo && monument,
     surface_existante_m2: existing,
     surface_exoneree_m2: !collectif && motifExo ? created : undefined, motif_exoneration: collectif ? null : motifExo,
@@ -143,7 +153,7 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
     forfait_stationnement_eur: parkingRate, taux_communal_pct: rate, ...quantities,
   } : null
   const calc = useQuery({
-    queryKey: ['taxe-calc', params, cfg.data?.exonerations_locales?.version, cfg.data?.exonerations_locales?.releve_le],
+    queryKey: ['taxe-calc', params, cfg.data?.formules_locales, cfg.data?.exonerations_locales?.version, cfg.data?.exonerations_locales?.releve_le],
     queryFn: () => getTaxeAmenagement(params!),
     enabled: !!params,
   })
@@ -191,6 +201,29 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
             : 'Aucune exonération facultative communale renseignée par DELTA pour cette parcelle.'}
           {' '}{departemental ? `Exonérations départementales · ${departemental}.` : 'Aucune exonération facultative départementale publiée.'} <a className="text-mint" href={releve.source} target="_blank" rel="noreferrer">DGFiP · relevé du {fmtJMA(releve.releve_le)}</a>
         </div>}
+        {categories.length > 0 && <details className="rounded border border-line p-2 text-xs text-txt-mut">
+          <summary className="cursor-pointer font-medium">Autres catégories fiscales</summary>
+          <p className="my-2">Ajoutez une ligne par local. Ces surfaces s’ajoutent au projet. Saisissez-les une seule fois.</p>
+          {locaux.map((local, i) => <fieldset key={i} className="mb-2 grid min-w-0 gap-2 rounded border border-line p-2">
+            <legend>Local {i + 1}</legend>
+            <label>Catégorie du local
+              <select className="block w-full rounded bg-surface-3 p-2" value={local.categorie}
+                onChange={e => modifierLocal(i, {categorie: e.target.value, principale: ''})}>
+                {categories.map(([id, f]) => <option key={id} value={id}>{f.label}</option>)}
+              </select>
+            </label>
+            <p>{formules[local.categorie]?.condition}</p>
+            <NumField label="Surface taxable de ce local" unit="m²" dataAttr="categorie-surface" max={1_000_000}
+              value={local.surface} onChange={surface => modifierLocal(i, {surface})} />
+            {formules[local.categorie]?.seuil_principal_exclusif && <NumField label="Surface principale totale du magasin" unit="m²" dataAttr="categorie-principale" max={1_000_000}
+              value={local.principale} onChange={principale => modifierLocal(i, {principale})} />}
+            <button onClick={() => setLocaux(locaux.filter((_, n) => n !== i))}>Retirer le local {i + 1}</button>
+          </fieldset>)}
+          {locaux.length < 200 && <button className="mb-2 rounded border border-mint/40 px-2 py-1 text-mint" onClick={() =>
+            setLocaux([...locaux, {categorie: categories[0][0], surface: '', principale: ''}])}>Ajouter un local</button>}
+          {formules.terrain && <CheckField label={formules.terrain.label} hint={formules.terrain.condition} checked={terrain} onChange={setTerrain} />}
+          <a href="https://bofip.impots.gouv.fr/bofip/13979-PGP.html/identifiant=BOI-IF-TU-10-20-40-20260826" target="_blank" rel="noreferrer" className="text-mint">Conditions officielles du BOFiP</a>
+        </details>}
         <CheckField label="Programme de plusieurs logements" checked={collectif} onChange={setCollectif}
           hint="Regroupez les logements de surface et de régime fiscal identiques." />
         {collectif ? <>
