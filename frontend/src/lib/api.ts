@@ -61,6 +61,8 @@ export function messageChargement(erreur: unknown, defaut: string): string {
 
 export const is429 = (e: unknown): boolean => e instanceof ApiError && e.status === 429
 
+export { j as lireJson }
+
 async function j<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init)
   if (!r.ok) {

@@ -9,7 +9,7 @@ from labuse import comptes
 from labuse.api import auth, carnet, fiche_commune, modules
 from labuse.api.app import app, get_db
 from labuse.communes import insee_officiel
-from labuse.db import connexions_saturees
+from labuse.db import connexions_saturees, requete_bdd_indisponible
 
 
 def refus_postgres():
@@ -84,3 +84,19 @@ def test_classement_indisponible_preserve_le_plu(monkeypatch):
     assert contexte["insee"] == "97413"
     assert contexte["classement"] is None
     assert "enquête terminée le 09/10/2026" in contexte["plu_statut"]["stade_texte"]
+
+
+
+@pytest.mark.parametrize("erreur", [
+    psycopg.errors.QueryCanceled("canceling statement due to statement timeout"),
+    psycopg.errors.InternalError_("lwgeom_intersection_prec: GEOS Error: InterruptedException: Interrupted!"),
+])
+def test_interruption_pendant_la_lecture(monkeypatch, erreur):
+    db = Mock()
+    db.execute.side_effect = OperationalError(None, None, erreur)
+    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: db)
+    monkeypatch.setattr(auth, "enabled", lambda: False)
+    r = TestClient(app).get("/communes/Saint-Paul/contexte")
+    assert r.status_code == 503
+    assert r.headers["Retry-After"] == "5"
+    assert not requete_bdd_indisponible(psycopg.errors.InternalError_("GEOS Error: TopologyException"))

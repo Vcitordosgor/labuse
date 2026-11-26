@@ -134,6 +134,7 @@ function fmtDateFr(iso: string): string {
 function AcquereursPmCommune({ commune }: { commune: string }) {
   const q = useQuery({ queryKey: ['commune-acq', commune], queryFn: () => getCommuneAcquisitions(commune, 200), enabled: !!commune })
   const d = q.data
+  if (q.isError) return <ErrorState message={messageChargement(q.error, "Acquéreurs récents indisponibles.")} retry={() => q.refetch()} />
   if (!d || !d.acquisitions?.length) return null
   const parAcq = new Map<string, { siren: string | null; nom: string | null; n: number; dernier: number }>()
   for (const a of d.acquisitions) {

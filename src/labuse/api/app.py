@@ -41,7 +41,7 @@ from .. import surface as _surface   # CONTENANCE-1 (Lot B) — surface de terra
 from .. import cadastre_disparue as _cadastre_disparue   # CHASSE-DONNEES-FIX-1 (Lot 2) — garde unique
 from .. import bati as _bati   # FICHE-1 lot 1 — bloc « Le bien » (producteur unique)
 from .. import rnu as _rnu
-from ..db import connexions_saturees, session_scope
+from ..db import connexions_saturees, requete_bdd_indisponible, session_scope
 from ..tz import today_reunion as _today_reunion   # F18 — « relance due » sur le jour Réunion
 from ..enums import FeedbackVerdict
 from .. import runs  # S3 : run servi relu à la requête (bascule à chaud)
@@ -888,7 +888,7 @@ async def _data_error_422(request: Request, exc: _SA_DataError):
 
 def _service_charge(request: Request):
     from fastapi.responses import JSONResponse
-    logging.getLogger("labuse.api").warning("Connexions saturées sur %s %s", request.method, request.url.path)
+    logging.getLogger("labuse.api").warning("Base momentanément indisponible sur %s %s", request.method, request.url.path)
     return JSONResponse(status_code=503, headers={"Retry-After": "5"},
                         content={"detail": "Service momentanément chargé, réessayez dans un instant."})
 
@@ -899,7 +899,7 @@ async def _saturation_bdd(request: Request, call_next):
     try:
         return await call_next(request)
     except Exception as exc:
-        if connexions_saturees(exc):
+        if requete_bdd_indisponible(exc):
             return _service_charge(request)
         raise
 

@@ -36,6 +36,17 @@ def connexions_saturees(exc: Exception) -> bool:
     return False
 
 
+def requete_bdd_indisponible(exc: Exception) -> bool:
+    """À la frontière HTTP, un calcul SQL interrompu peut être retenté."""
+    if connexions_saturees(exc):
+        return True
+    erreur = exc.orig if isinstance(exc, DBAPIError) else exc
+    code = getattr(erreur, "sqlstate", None)
+    # PostgreSQL signale une annulation en 57014. Si elle survient pendant une
+    # intersection PostGIS, GEOS remonte parfois son propre diagnostic en XX000.
+    return code == "57014" or (code == "XX000" and "GEOS Error: InterruptedException" in str(erreur))
+
+
 def sql_statements(ddl: str) -> list[str]:
     """FIX-GB-011 (extinction de la classe) — découpe un DDL multi-statements SANS jamais couper sur un
     `;` situé DANS un commentaire (`-- …`, `/* … */`), un bloc dollar-quoté (`$$ … $$`, fonctions/DO) ou
