@@ -1378,7 +1378,7 @@ export interface CopiloteV2Reponse {
 }
 export const copiloteV2Ask = (message: string, opts?: {
   history?: { role: string; content: string }[]; contexte?: Record<string, unknown>
-  conversation_id?: number | null; confirme?: boolean; scenario?: string | null }) =>
+  request_id?: string; conversation_id?: number | null; confirme?: boolean; scenario?: string | null }) =>
   j<CopiloteV2Reponse>('/api/copilote-v2/ask', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message, ...opts }) })
@@ -1402,10 +1402,14 @@ export interface CopiloteMission {
 }
 export interface CopiloteConversation extends CopiloteMission {
   created_at: string
-  messages: { role: 'client' | 'copilote'; texte: string; intent: string | null; ts: string }[]
+  contexte_ttl_minutes?: number
+  messages: { role: 'client' | 'copilote'; texte: string; intent: string | null; ts: string; reponse?: Partial<CopiloteV2Reponse> | null }[]
 }
 // RETOURS-8 (R11) — `retention_jours` accompagne la liste pour le bandeau « conservées N jours ».
-export const copiloteV2Missions = () => j<{ missions: CopiloteMission[]; retention_jours: number }>('/api/copilote-v2/missions')
+export const copiloteV2Missions = (avant?: CopiloteMission) => {
+  const query = avant ? '?' + new URLSearchParams({ avant: avant.updated_at, avant_id: String(avant.id) }) : ''
+  return j<{ missions: CopiloteMission[]; retention_jours: number; suite?: boolean }>('/api/copilote-v2/missions' + query)
+}
 export const copiloteV2Mission = (id: number) => j<CopiloteConversation>(`/api/copilote-v2/missions/${id}`)
 // COPILOTE-4 — supprimer une conversation de la liste (geste explicite ; cloisonné serveur).
 export const copiloteV2MissionSupprimer = (id: number) =>
