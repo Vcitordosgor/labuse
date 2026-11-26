@@ -9,8 +9,8 @@ import { fmtDateNum } from '../../lib/format'
 const _MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 function approbationLabel(d: string): { phrase: string; sansJour: boolean } {
   const m = /^(\d{4})-(\d{2})$/.exec(d)
-  if (m) return { phrase: `approuvée en ${_MOIS[+m[2] - 1] ?? m[2]} ${m[1]}`, sansJour: true }
-  return { phrase: `approuvée le ${fmtDateNum(d) ?? d}`, sansJour: false }
+  if (m) return { phrase: `en ${_MOIS[+m[2] - 1] ?? m[2]} ${m[1]}`, sansJour: true }
+  return { phrase: `le ${fmtDateNum(d) ?? d}`, sansJour: false }
 }
 import { useApp } from '../../store/useApp'
 import { Squelette } from '../Loading'
@@ -159,7 +159,7 @@ export function PluAnnuaire() {
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-txt-mut">
           <b className="text-txt">{nomInsee(insee) ?? insee}</b>
           {servable
-            ? <span className="font-mono text-[9px] text-mint/70">PLU du {cur?.millesime}</span>
+            ? <span className="font-mono text-[9px] text-mint/70">{cur?.millesime_lot && `Lot GPU du ${fmtDateNum(cur.millesime_lot)}`}</span>
             : <span className="font-mono text-[9px] text-cp-amber">{RAISON[cur?.statut ?? ''] ?? ''}</span>}
         </div>
       )}
@@ -199,7 +199,7 @@ export function PluAnnuaire() {
             {/* OUTIL-PLU-FIX-10 (LOT 5, point 8) — on ne promet plus « le verbatim opposable » : le texte
                 servi est celui du LOT publié au Géoportail (daté), pas nécessairement l'état opposable du
                 jour (une évolution communale postérieure peut ne pas y être intégrée — cf. doc-état). */}
-            <span className="text-[10px] leading-snug text-txt-dim">Le texte du règlement publié au Géoportail{(cur?.millesime_lot || cur?.publication_gpu) ? `, lot du ${fmtDateNum(cur.millesime_lot || cur.publication_gpu!) ?? (cur.millesime_lot || cur.publication_gpu)}` : ''} (article, page, lien) — jamais un résumé</span>
+            <span className="text-[10px] leading-snug text-txt-dim">Le texte du règlement publié au Géoportail{cur?.millesime_lot ? `, lot du ${fmtDateNum(cur.millesime_lot)}` : ''} (article, page, lien) — jamais un résumé</span>
           </button>
         </div>
       )}
@@ -218,12 +218,13 @@ export function PluAnnuaire() {
             {/* LOT 1 — dates distinctes, nommées, en français. */}
             <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               {cur?.date_approbation && (() => { const a = approbationLabel(cur.date_approbation); return (
-                <span>version <b className="text-txt-mut">{a.phrase}</b>{a.sansJour && <span className="text-txt-dim"> (jour non précisé en couverture)</span>}</span>
+                <span>Approbation indiquée en couverture <b className="text-txt-mut">{a.phrase}</b>{a.sansJour && <span className="text-txt-dim"> (jour non précisé en couverture)</span>}</span>
               ) })()}
+              {cur?.derniere_modification_couverture && <span>Dernière modification en couverture le {fmtDateNum(cur.derniere_modification_couverture)}</span>}
               {cur?.edition && <span>· édition PDF {cur.edition}</span>}
               {/* OUTIL-PLU-FIX-7 (point 4) — le MILLÉSIME DU LOT (dépôt GPU) est nommé comme tel, distinct de
                   la date d'approbation ÉCRITE (L'Étang-Salé : approuvé 22/06/2017 ≠ lot 17/09/2025). */}
-              {cur?.millesime_lot && cur.millesime_lot !== cur.date_approbation && <span>· millésime du lot (dépôt GPU) {fmtDateNum(cur.millesime_lot) ?? cur.millesime_lot}</span>}
+              {cur?.millesime_lot && <span>· millésime du lot (dépôt GPU) {fmtDateNum(cur.millesime_lot) ?? cur.millesime_lot}</span>}
               {cur?.publication_gpu && <span>· publiée au GPU le {fmtDateNum(cur.publication_gpu) ?? cur.publication_gpu}</span>}
             </div>
             {cur?.modifications && cur.modifications.length > 0 && (
@@ -463,7 +464,7 @@ function PluExtraitCard({ r, premier = false }: { r: PluExtrait; premier?: boole
             sur plusieurs pages. « Lire tout » montre l'article ENTIER (exceptions comprises). */}
         {/* OUTIL-PLU-FIX-4 (point 1) — p. = TOUTES les pages où le mot apparaît (pluriels compris) ;
             « article p. X-Y » = étendue de l'article. Le lien ouvre la 1re page du mot. */}
-        <span className="text-txt-mut">Règlement{r.millesime ? ` du ${fmtDateNum(r.millesime)}` : ''} · p. {r.pages_match && r.pages_match.length > 1 ? r.pages_match.join(', ') : r.page_pdf}{r.page_debut != null && r.page_fin != null && r.page_fin !== r.page_debut ? ` (article p. ${r.page_debut}-${r.page_fin})` : ''}</span>
+        <span className="text-txt-mut">Règlement{r.millesime_lot ? ` · lot GPU du ${fmtDateNum(r.millesime_lot)}` : ''} · p. {r.pages_match && r.pages_match.length > 1 ? r.pages_match.join(', ') : r.page_pdf}{r.page_debut != null && r.page_fin != null && r.page_fin !== r.page_debut ? ` (article p. ${r.page_debut}-${r.page_fin})` : ''}</span>
         {long && (
           <button data-plu-lire onClick={() => setOuvert((o) => !o)} className="text-mint hover:underline">
             {ouvert ? 'Réduire ▲' : 'Lire l’article entier ▾'}
@@ -515,7 +516,7 @@ function PackVigueur({ insee }: { insee: string }) {
           className="hover-fill flex flex-col gap-0.5 rounded-lg border border-line-2 bg-mint/[0.05] px-3 py-2.5">
           <span className="text-[12px] font-medium text-mint">Télécharger le PLU en vigueur (.zip) ↓</span>
           <span className="text-[10px] leading-snug text-txt-dim">
-            Pack officiel Géoportail de l'Urbanisme{p.millesime ? ` — version du ${p.millesime}` : ''}{p.idurba ? ` (${p.idurba})` : ''}
+            Pack officiel Géoportail de l'Urbanisme{p.millesime ? ` — lot du ${p.millesime}` : ''}{p.idurba ? ` (${p.idurba})` : ''}
           </span>
         </a>
         <p className="mt-1 text-[10px] leading-snug text-txt-dim">

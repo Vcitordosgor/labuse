@@ -1816,8 +1816,7 @@ export function Fiche({ idu }: { idu: string }) {
                     </div>
                   )
                 })()}
-                {/* FICHE-FIX-4 (Lot F) — PLU en une Ligne : « approuvé le JJ/MM/AAAA » + badge document
-                    (opposable / procédure). Le détail (fait foi, procédure en cours, action) derrière le « i ». */}
+                {/* Le libellé du document conserve la précision de la couverture. */}
                 {f.plu_fraicheur?.libelle && (() => {
                   const pf = f.plu_fraicheur!
                   const paras = [pf.fait_foi ? `✓ ${pf.fait_foi}` : null,
@@ -1826,7 +1825,7 @@ export function Fiche({ idu }: { idu: string }) {
                   return (
                     <div data-plu-fraicheur={pf.statut}><Lignes>
                       <Ligne label={<>PLU{paras.length > 0 ? <InfoI tip={<div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>{paras.map((s, i) => <span key={i}>{s}</span>)}</div>} aria="Sur le document PLU" /> : null}</>}
-                        valeur={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{pf.horizon ? `approuvé le ${fmtDateNum(pf.horizon)}` : (pf.document_servi || 'document')}{pf.statut === 'a_jour' && <Badge ton="vert">document</Badge>}</span>} />
+                        valeur={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{pf.document_servi || 'document'}{pf.statut === 'a_jour' && <Badge ton="vert">document</Badge>}</span>} />
                     </Lignes></div>
                   )
                 })()}

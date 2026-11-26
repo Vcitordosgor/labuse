@@ -3025,6 +3025,11 @@ def _plu_dates_gpu() -> dict:
         return {}
 
 
+def _date_lot_plu(idurba: str | None) -> str | None:
+    m = re.search(r"_(\d{4})(\d{2})(\d{2})$", idurba or "")
+    return "-".join(m.groups()) if m else None
+
+
 @router.get("/plu-annuaire/communes")
 def plu_annuaire_communes(db: Session = Depends(get_db)) -> dict:
     """M51 — état du corpus par commune : SERVABLE (n extraits), RNU, révision non réconciliée,
@@ -3045,15 +3050,12 @@ def plu_annuaire_communes(db: Session = Depends(get_db)) -> dict:
     # version = date_mairie ; publication GPU ; édition matérielle du PDF), ses actes postérieurs et
     # l'inventaire des procédures. L'écran dira laquelle il affiche ; l'absence de badge n'est plus lue
     # comme « aucune procédure ».
-    mil, dates = _plu_millesimes(), _plu_dates_gpu()
+    dates = _plu_dates_gpu()
     for c in res["communes"]:
         dg = dates.get(c["insee"], {})
-        # OUTIL-PLU-FIX-7 (point 4) — la date d'approbation AFFICHÉE est celle ÉCRITE dans le règlement
-        # (quand elle est vérifiée sur pièce et diffère du lot : L'Étang-Salé 22/06/2017 ≠ lot 17/09/2025) ;
-        # le millésime du LOT (= date du dépôt GPU, date_mairie/idurba) est TOUJOURS nommé comme tel.
-        lot = (mil.get(c["insee"], {}) or {}).get("date_mairie")
-        c["date_approbation"] = dg.get("date_approbation_ecrite") or lot
-        c["millesime_lot"] = lot
+        c["date_approbation"] = dg.get("date_approbation_ecrite")
+        c["derniere_modification_couverture"] = dg.get("derniere_modification_couverture")
+        c["millesime_lot"] = _date_lot_plu(c.get("idurba"))
         c["publication_gpu"] = dg.get("publication_gpu")
         c["edition"] = dg.get("edition")
         c["modifications"] = dg.get("modifications")
@@ -3212,6 +3214,7 @@ def plu_annuaire_search(q: str, insee: str | None = None, zone: str | None = Non
     fetch = min(n_total, 1000) if n_total else limit
     res = search_reglement(db, q_fts, insee, limit=fetch, zone=zone, offset=0, terms=terms)
     for r in res:
+        r["millesime_lot"] = _date_lot_plu(r.get("idurba"))
         r["gpu_consult"] = "https://www.geoportail-urbanisme.gouv.fr/"
         # OUTIL-PLU-FIX-3 (points 2-3) — la page CITÉE est celle du mot dans l'article (`page_match`) ;
         # « p. X-Y » quand l'article court sur plusieurs pages ; le corps est l'extrait AUTOUR du mot,

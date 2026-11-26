@@ -592,6 +592,16 @@ def load_yaml_config(name: str) -> dict[str, Any]:
     return data
 
 
+def approbation_couverture_plu(insee: str) -> str | None:
+    """Date de la couverture, au jour ou au mois selon la précision de la pièce."""
+    try:
+        communes = load_yaml_config("plu_dates_gpu").get("communes", {})
+    except FileNotFoundError:
+        return None
+    date = communes.get(insee, {}).get("date_approbation_ecrite")
+    return "/".join(reversed(date.split("-"))) if date else None
+
+
 def cascade_rules() -> dict[str, Any]:
     return load_yaml_config("cascade_rules")
 

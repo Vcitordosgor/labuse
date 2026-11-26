@@ -842,6 +842,7 @@ export const verifProcedure = (idu: string) => j<VerifProcedure>(`/modules/verif
 // M51 — Annuaire PLU : recherche verbatim sourcé dans le règlement opposable (article, page PDF, lien).
 // Aucun résumé. doute + pagination_ambigue rendus. RNU / hors-corpus = message honnête.
 export interface PluExtrait {
+  millesime_lot?: string | null
   mention_rattachement?: string | null
   insee: string; commune: string; idurba: string; millesime: string | null; document: string
   zone: string | null; article_ref: string | null; page_pdf: number
@@ -894,6 +895,7 @@ export interface PluCommune {
   // OUTIL-PLU-FIX-4 (critère 3) — part indexée à l'article vs au chapitre + drapeau peu structuré.
   pct_article?: number | null; pct_chapitre?: number | null; peu_structure?: boolean | null
   // OUTIL-PLU-FIX-1 (LOT 1) — dates DISTINCTES + actes postérieurs + inventaire des procédures (sourcés).
+  derniere_modification_couverture?: string | null
   date_approbation?: string | null; publication_gpu?: string | null; edition?: string | null
   millesime_lot?: string | null   // OUTIL-PLU-FIX-7 (point 4) — date du dépôt GPU, nommée distinctement
   modifications?: { type: string; date?: string; source?: string; note?: string }[] | null
