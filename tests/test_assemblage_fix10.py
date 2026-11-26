@@ -299,3 +299,28 @@ def test_au3st_fermee_ne_devient_pas_une_simple_reserve(session_test):
     assert "zone à urbaniser fermée" in garde["lecture_capacite"].lower()
     assert not garde["capacite_a_verifier"]
     assert garde["surface_a_retenir"] is None
+
+
+def test_comparatif_conserve_la_lecture_du_bilan_quand_la_fiche_manque(session_test, monkeypatch):
+    from fastapi import HTTPException
+    from labuse.api import app as api
+    db = session_test
+    idu = "97415000ZZ9910"
+    terrain_decoupe(db, [])
+    def sans_fiche(*args, **kwargs):
+        raise HTTPException(404, "Fiche indisponible")
+    monkeypatch.setattr(api, "_fiche_servie", sans_fiche)
+    data = api.compare(idu + ",97415000ZZ9999", db)
+    assert data["echecs"] == [idu]
+    assert "Capacité non calculée" in data.get("capacites_sans_fiche", {}).get(idu, "")
+
+
+def test_hypothese_bati_conserve_reste_lisible_sous_condition(session_test):
+    from labuse.bilan.reperes import garde_fou_bilan
+    db = session_test
+    pid = terrain_decoupe(db, [("AUc", "AU3c", 0, 100)])
+    db.execute(text("CREATE TEMP TABLE parcel_residuel (LIKE public.parcel_residuel) ON COMMIT DROP"))
+    db.execute(text("INSERT INTO parcel_residuel (parcel_id,sdp_residuelle_m2) VALUES (:p,75)"), {"p": pid})
+    garde = garde_fou_bilan(db,"97415000ZZ9910")
+    assert garde["surface_a_retenir"] is None
+    assert "Hypothèse bâti conservé : 75 m²" in garde["lecture_capacite"]

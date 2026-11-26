@@ -256,7 +256,10 @@ def comparatif_pdf(idus: str, request: Request, db: Session = Depends(get_db)) -
         data = _compare_fn(idus=",".join(ids), db=db)
         # DOCS-1 — carte de situation de la parcelle de tête sur la couverture du Comparatif.
         _map = builder._plan_situation_html(db, ids[0]) if ids else ""
+        if data.get("ignores"):
+            _note_limite = " ".join(filter(None, [_note_limite, "Parcelles introuvables : " + ", ".join(data["ignores"]) + "."]))
         res = builder.construire_comparatif(ids, data.get("parcels") or [],
+                                            capacites_sans_fiche=data.get("capacites_sans_fiche"),
                                             note_limite=_note_limite, map_html=_map)
     except HTTPException:
         raise

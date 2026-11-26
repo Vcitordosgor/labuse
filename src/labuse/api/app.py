@@ -9960,7 +9960,9 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
     from ..faisabilite.db import fiche_payload
     from ..faisabilite.marche_commune import build_marche_commune
     from ..faisabilite.zonage import resolve_zone
+    from ..bilan.reperes import garde_fou_bilan
     out: list[dict] = []
+    capacites_sans_fiche: dict[str, str] = {}
     marche_cache: dict[str, dict] = {}
     sl_ready = _score_labuse_ready(db)   # COMPARER-2 §4 — table candidate q_v15 présente ?
     _run = runs.current()
@@ -10005,7 +10007,16 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
                 row = _compare_row(_pre[0], _pre[1])
             else:
                 row = _compare_row(_fiche_servie(db, idu, _run), fiche_payload(db, pid))
-        except HTTPException:
+        except HTTPException as exc:
+            if exc.status_code in (404, 503):
+                # Le cadastre a retrouvé la parcelle. Le Bilan peut rester lisible
+                # même quand la fiche du classement servi est indisponible.
+                try:
+                    with db.begin_nested():
+                        lecture = garde_fou_bilan(db, idu)["lecture_capacite"]
+                except Exception:
+                    lecture = "Capacité non calculée. Vérifier les données de zonage et de faisabilité."
+                capacites_sans_fiche[idu] = lecture
             continue
         # DOCS-FIX-1 (P5) + CHASSE-DONNEES-FIX-1 (Lot 3, C-06) — la « Zone PLU » du Comparatif =
         # TOUJOURS celle de la fiche (zone DOMINANTE par surface + parts sur bizone), JAMAIS la
@@ -10084,8 +10095,8 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
         # l'Étude) : le Comparatif ne présente jamais le plancher reconstruction (estimation rapide)
         # comme capacité sans cette ligne. Estimation rapide LIVE vs scénario d'implantation PERSISTÉ.
         try:
-            from ..bilan.reperes import garde_fou_bilan
-            garde = garde_fou_bilan(db, idu)
+            with db.begin_nested():
+                garde = garde_fou_bilan(db, idu)
             row["surface_a_retenir"] = garde["surface_reference"]
             row["lecture_capacite"] = garde["lecture_capacite"]
             row["capacite_a_verifier"] = garde["capacite_a_verifier"]
@@ -10118,7 +10129,7 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
     ignores = [i for i in non_rendus if pid_of.get(i) is None]          # introuvables (contrat historique)
     echecs = [i for i in non_rendus if pid_of.get(i) is not None]       # trouvés mais fiche non calculable
     return {"count": len(out), "parcels": out, "demandes": _bruts,
-            "ignores": ignores, "echecs": echecs, "tronques": tronques, "doublons": _doublons,
+            "ignores": ignores, "echecs": echecs, "capacites_sans_fiche": capacites_sans_fiche, "tronques": tronques, "doublons": _doublons,
             "limite": 3}
 
 

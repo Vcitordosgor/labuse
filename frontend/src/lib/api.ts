@@ -1786,7 +1786,7 @@ export interface CompareRow {
 export const getCompare = (idus: string[]) =>
   // OUTIL-ASSEMBLAGE-FIX-1 (LOT 4, pt 7) — `echecs` (trouvées mais fiche non calculable, ex. DH0098)
   // s'ajoute à `ignores` (introuvables) : l'écran nomme TOUT identifiant écarté, jamais en silence.
-  j<{ count: number; parcels: CompareRow[]; ignores?: string[]; echecs?: string[]; tronques?: string[]; doublons?: string[] }>(
+  j<{ count: number; parcels: CompareRow[]; ignores?: string[]; echecs?: string[]; capacites_sans_fiche?: Record<string, string>; tronques?: string[]; doublons?: string[] }>(
     `/compare?idus=${encodeURIComponent(idus.join(','))}`)
 
 // M54-EXPO-2 A6 — marque blanche (logo + libellés) relue par GET, uploadée en body brut.

@@ -304,7 +304,7 @@ export function ComparePanel() {
               <ErrorState message="Comparaison indisponible — réessayez." retry={() => q.refetch()} />
             </div>
           )}
-          {compareIdus.length > 0 && !q.isPending && !q.isError && parcels.length === 0 && (
+          {compareIdus.length > 0 && !q.isPending && !q.isError && parcels.length === 0 && !Object.keys(q.data?.capacites_sans_fiche ?? {}).length && (
             <div data-compare-aucune className="p-4">
               <EmptyState title="Aucune donnée à comparer pour ces parcelles."
                 hint={<>Les parcelles demandées n'ont pas de fiche comparable (hors périmètre ou introuvables). Retirez-en une (✕) ou choisissez-en d'autres.</>} />
@@ -320,6 +320,9 @@ export function ComparePanel() {
             return (
               <div data-compare-ecartees className="mb-2 flex flex-col gap-1.5 rounded-lg border border-amber/40 bg-amber/[0.07] px-3 py-2 text-[11px] leading-snug text-amber">
                 {ec.length > 0 && <div className="flex flex-wrap items-center gap-1"><b>Non comparée(s) — fiche non calculable :</b> {ec.map(chip)}</div>}
+                {Object.entries(q.data?.capacites_sans_fiche ?? {}).map(([idu, lecture]) => (
+                  <p key={idu}><b>{idu}</b> · {lecture}</p>
+                ))}
                 {ig.length > 0 && <div className="flex flex-wrap items-center gap-1"><b>Introuvable(s) :</b> {ig.map(chip)}</div>}
                 {tr.length > 0 && <div className="flex flex-wrap items-center gap-1"><b>Au-delà de 3 (non affichée) :</b> {tr.map(chip)}</div>}
                 {db.length > 0 && <div className="flex flex-wrap items-center gap-1"><b>Doublon(s) retiré(s) :</b> {db.map(chip)}</div>}
