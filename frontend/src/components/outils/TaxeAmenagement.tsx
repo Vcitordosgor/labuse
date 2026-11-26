@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   getTaxeAmenagement, getTaxeConfig, getTaxePrefill,
@@ -13,33 +13,30 @@ import { ErrorState } from '../States'
 import { Case } from '../ui/Case'
 import { Chevron } from '../ui/Chevron'
 
-// K3 (rattrapage KelFoncier) — outil « Taxe d'aménagement » (calculette). 100 % piloté par le backend :
-// le barème (valeur forfaitaire, abattement, forfaits) et les taux viennent de /outils/taxe-amenagement/config
-// et du prefill (taux communal PUBLIC de la parcelle). AUCUN montant ni taux n'est écrit en dur ici. Tant
-// que le taux communal public manque, l'outil n'invente jamais de total.
-// OUTILS-REFONTE-1 (9c) — maquette 9c-taxe : « Votre projet » (surface taxable · Logement/Autre ·
-// abattements) → « Options » (replié : aménagements au forfait + exonérations) → encadré résultat (total,
-// assiette détaillée, parts, archéologie, note). Le calcul back est le MÊME lecteur ; les taux sont LUS
-// (prefill), jamais saisis. (Correction : les forfaits/exonérations, retirés par la 1ʳᵉ passe de la refonte,
-// sont rétablis dans un bloc « Options » replié — mêmes valeurs, même calcul.)
-// DA LABUSE : fond sombre, accent vert mint ; le mauve est réservé à l'IA (interdit ici).
+// Keep the user's text while editing. Invalid entries suspend the whole estimate.
+function readNumber(raw: string, max: number, integer = false, min = 0) {
+  const value = Number(raw.trim().replace(',', '.'))
+  const pattern = integer ? /^\d+$/ : /^\d+(?:[.,]\d+)?$/
+  if (!raw.trim()) return 0
+  return pattern.test(raw.trim()) && value >= min && value <= max ? value : NaN
+}
 
-/** Champ numérique compact (label + input + unité) — aménagements au forfait. */
-function NumField({ label, value, onChange, unit, hint, dataAttr }: {
-  label: string; value: number | null; onChange: (v: number | null) => void
-  unit?: string; hint?: string; dataAttr?: string
+function NumField({ label, value, onChange, unit, hint, dataAttr, max, integer = false, min = 0 }: {
+  label: string; value: string; onChange: (v: string) => void
+  unit?: string; hint?: string; dataAttr: string; max: number; min?: number; integer?: boolean
 }) {
+  const invalid = !Number.isFinite(readNumber(value, max, integer, min))
   return (
-    <label className="flex flex-col gap-1">
-      <span className="label-caps flex min-h-[2.1em] items-start text-[9.5px] leading-tight text-txt-dim">{label}</span>
-      <span className="flex items-center gap-1.5 rounded-lg border border-line-2 bg-surface-3 px-2 py-1.5 focus-within:border-mint">
-        {/* texte + inputMode numérique : pas de flèches haut/bas (cohérent avec la surface taxable). */}
-        <input data-taxe-field={dataAttr} type="text" inputMode="numeric"
-          value={value ?? ''} placeholder="0"
-          onChange={(e) => { const v = e.target.value.replace(/[^\d]/g, ''); onChange(v === '' ? null : Number(v)) }}
-          className="min-w-0 flex-1 bg-transparent font-mono text-xs text-txt tabular-nums focus:outline-none" />
-        {unit && <span className="shrink-0 text-[10px] text-txt-dim">{unit}</span>}
+    <label className="flex min-w-0 flex-col gap-1">
+      <span className="text-[11px] font-medium text-txt-mut">{label}</span>
+      <span className="flex items-center gap-2 rounded-lg border border-line-2 bg-surface-3 px-2.5 py-2 focus-within:border-mint">
+        <input data-taxe-field={dataAttr} type="text" inputMode={integer ? 'numeric' : 'decimal'}
+          aria-label={label} aria-invalid={invalid} value={value} placeholder="0"
+          onChange={(e) => onChange(e.target.value)}
+          className="min-w-0 flex-1 bg-transparent font-mono text-sm text-txt tabular-nums focus:outline-none" />
+        <span className="text-[10px] text-txt-dim">{unit}</span>
       </span>
+      {invalid && <span role="alert" className="text-[11px] text-st-creuser">Saisissez {integer ? 'un entier' : 'un nombre'} entre {fmtInt(min)} et {fmtInt(max)}.</span>}
       {hint && <span className="text-[10px] leading-snug text-txt-dim">{hint}</span>}
     </label>
   )
@@ -68,83 +65,64 @@ function CheckField({ label, checked, onChange, hint, dataAttr }: {
 }
 
 export function TaxeAmenagement() {
-  const cfg = useQuery({ queryKey: ['taxe-config'], queryFn: getTaxeConfig })
-  const selectedIdu = useApp((s) => s.selectedIdu)   // parcelle sélectionnée → ouverture « depuis la parcelle »
-  const focusParcelle = useApp((s) => s.focusParcelle)   // RETOURS-15 C5 — résolution → zoom + contour + fiche
-  const select = useApp((s) => s.select)             // RECETTE-1 F1/F3 — vider la parcelle partagée (fiche)
+  const idu = useApp((s) => s.selectedIdu)
+  const focus = useApp((s) => s.focusParcelle)
+  const select = useApp((s) => s.select)
+  const [picked, setPicked] = useState<{ idu: string; source: SourceParcelle } | null>(null)
+  return <div data-taxe-panel className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+    <EntreeParcelle picked={idu} source={idu && picked?.idu === idu ? picked.source : idu ? 'carte' : null}
+      onChanger={() => { setPicked(null); select(null) }}
+      onPick={(i, source) => { setPicked({ idu: i, source }); focus(i, { fiche: true }) }} />
+    {idu && <ProjetTaxe key={idu} prefillIdu={idu} />}
+  </div>
+}
 
-  // ── saisie ──
-  const [surface, setSurface] = useState<number | null>(null)
-  // OUTILS-REFONTE-1 (9c) — Logement / Autre : « Autre » (non résidentiel) = pas d'abattement RP/social.
+function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
+  const cfg = useQuery({ queryKey: ['taxe-config'], queryFn: getTaxeConfig })
+  const [surface, setSurface] = useState('')
+  const [existant, setExistant] = useState('')
   const [usage, setUsage] = useState<'logement' | 'autre'>('logement')
   const [residencePrincipale, setResidencePrincipale] = useState(false)
   const [logementAide, setLogementAide] = useState(false)
-  const [tauxDepartemental, setTauxDepartemental] = useState<number | null>(null)
-  // ── options (repliées) : aménagements au forfait + exonérations de plein droit ──
   const [optionsOuvertes, setOptionsOuvertes] = useState(false)
-  const [piscine, setPiscine] = useState<number | null>(null)
-  const [pvSol, setPvSol] = useState<number | null>(null)
-  const [stationnement, setStationnement] = useState<number | null>(null)
-  const [eoliennes, setEoliennes] = useState<number | null>(null)
-  // TAXE-FIX-1 point 1 — nature EXONÉRÉE de plein droit (CGI 1635 quater D) : une seule à la fois.
-  const [motifExo, setMotifExo] = useState<'agricole' | 'plai' | 'reconstruction' | null>(null)
-
-  const [prefillIdu, setPrefillIdu] = useState<string | null>(selectedIdu)
-  // RECETTE-1 (F2) — quelle entrée a désigné la parcelle (grise l'autre dans EntreeParcelle).
-  const [source, setSource] = useState<SourceParcelle>(selectedIdu ? 'carte' : null)
-  // RECETTE-1 (F1) — la parcelle de l'outil EST celle de la fiche (selectedIdu) : un clic carte l'adopte ;
-  // FERMER la fiche (selectedIdu → null) VIDE l'outil.
-  useEffect(() => {
-    if (selectedIdu !== prefillIdu) {
-      setPrefillIdu(selectedIdu)
-      setSurface(null); setMotifExo(null)
-      if (selectedIdu == null) setSource(null)
-      else if (source == null) setSource('carte')
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedIdu])
-  const resetAll = () => {
-    select(null)
-    setPrefillIdu(null); setSource(null)
-    setSurface(null); setUsage('logement'); setResidencePrincipale(false); setLogementAide(false)
-    setTauxDepartemental(null); setOptionsOuvertes(false)
-    setPiscine(null); setPvSol(null); setStationnement(null); setEoliennes(null); setMotifExo(null)
-  }
+  const [piscine, setPiscine] = useState('')
+  const [pvSol, setPvSol] = useState('')
+  const [stationnement, setStationnement] = useState('')
+  const [eoliennes, setEoliennes] = useState('')
+  const [tarifPlace, setTarifPlace] = useState('')
+  const [tauxManuel, setTauxManuel] = useState('')
+  const [motifExo, setMotifExo] = useState<TaxeParams['motif_exoneration']>(null)
   const prefill = useQuery({
     queryKey: ['taxe-prefill', prefillIdu], queryFn: () => getTaxePrefill(prefillIdu!),
     enabled: !!prefillIdu, retry: false,
   })
 
-  // Taux départemental = PLAFOND LÉGAL servi (part_departementale_defaut) tant que non surchargé.
-  const depDefaut = cfg.data?.taux.part_departementale_defaut ?? null
-  const tauxDepEffectif = tauxDepartemental ?? depDefaut
-  // Taux communal PUBLIC de la parcelle (prefill, même id que la fiche §7) → envoyé via `insee`.
-  const insee = prefill.data?.insee ?? null
-  const logement = usage === 'logement'
-  // TAXE-FIX-1 point 1 — zone A (agricole) : on propose (sans la cocher) « Locaux agricoles » exonérés.
-  // FRONT-CHIFFRES-2 (F28) — la FAMILLE de zone est servie (cascade) ; plus de regex `/^A(?!U)/`.
   const zoneA = prefill.data?.zone_famille === 'A'
-
-  const params: TaxeParams | null = useMemo(() => {
-    if (surface == null || surface <= 0) return null
-    // nature exonérée : la surface saisie part en `surface_exoneree_m2` (0 €) ; les abattements n'ont plus
-    // d'effet. Sinon, surface taxée au barème. Les forfaits (piscine/PV/stationnement/éoliennes) s'ajoutent.
-    return {
-      surface_taxable_m2: motifExo ? 0 : surface,
-      surface_exoneree_m2: motifExo ? surface : undefined,
-      motif_exoneration: motifExo ?? undefined,
-      residence_principale: (!motifExo && logement && residencePrincipale) || undefined,
-      logement_aide: (!motifExo && logement && logementAide) || undefined,
-      piscine_m2: piscine ?? undefined,
-      pv_sol_m2: pvSol ?? undefined,
-      stationnement_ext_places: stationnement ?? undefined,
-      eoliennes_mats: eoliennes ?? undefined,
-      taux_departemental_pct: tauxDepEffectif,
-      insee: insee ?? undefined,
-      idu: prefillIdu ?? undefined,   // TAXE-FIX-1 point 3 — secteur à taux majoré prioritaire
-    }
-  }, [surface, motifExo, logement, residencePrincipale, logementAide, piscine, pvSol, stationnement, eoliennes, tauxDepEffectif, insee, prefillIdu])
-
+  const logement = usage === 'logement'
+  const manual = prefill.isSuccess && prefill.data.taux_communal_pct == null
+  const created = readNumber(surface, 1_000_000)
+  const quantities = {
+    piscine_m2: readNumber(piscine, 100_000),
+    pv_sol_m2: readNumber(pvSol, 1_000_000),
+    stationnement_ext_places: readNumber(stationnement, 100_000, true),
+    eoliennes_mats: readNumber(eoliennes, 10_000, true),
+  }
+  const inputs = [created, ...Object.values(quantities)]
+  const existing = readNumber(existant, 1_000_000)
+  const rate = manual && tauxManuel.trim() ? readNumber(tauxManuel, 20) : undefined
+  const forfaits = cfg.data?.forfaits
+  const parkingRate = quantities.stationnement_ext_places > 0 && tarifPlace.trim() && forfaits
+    ? readNumber(tarifPlace, forfaits.stationnement_ext_place_max_delib, true, forfaits.stationnement_ext_place)
+    : undefined
+  const valid = [...inputs, existing, rate ?? 0, parkingRate ?? 0].every(Number.isFinite)
+  const params: TaxeParams | null = valid && inputs.some(v => v > 0) && prefill.isSuccess ? {
+    idu: prefillIdu, surface_taxable_m2: motifExo ? 0 : created,
+    surface_existante_m2: existing,
+    surface_exoneree_m2: motifExo ? created : undefined, motif_exoneration: motifExo,
+    residence_principale: logement && residencePrincipale && !motifExo,
+    logement_aide: logement && logementAide && !motifExo,
+    forfait_stationnement_eur: parkingRate, taux_communal_pct: rate, ...quantities,
+  } : null
   const calc = useQuery({
     queryKey: ['taxe-calc', params],
     queryFn: () => getTaxeAmenagement(params!),
@@ -160,11 +138,8 @@ export function TaxeAmenagement() {
   const lignes = r?.lignes ?? []
 
   return (
-    <div data-taxe-panel className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-      {/* RECETTE-1 (F2) — EntreeParcelle (boîte parcelle option A) : adresse/IDU OU clic carte. */}
-      <EntreeParcelle source={source} picked={prefillIdu} onChanger={resetAll}
-        onPick={(i, src) => { setSource(src); setPrefillIdu(i); focusParcelle(i, { fiche: true }) }} />
-
+    <>
+      {prefill.isError && <ErrorState message="Contexte de la parcelle indisponible." retry={() => prefill.refetch()} />}
       {prefillIdu && prefill.isLoading && (
         <div className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2 text-[10.5px] text-txt-mut">
           <Chargement variant="inline" label="Chargement du contexte parcelle…" />
@@ -188,21 +163,18 @@ export function TaxeAmenagement() {
         {/* OUTILS-P1-1 (pt 8) — le champ NOMME explicitement « Surface taxable (différente de la surface
             de plancher) » et donne un exemple incluant un garage (la surface taxable inclut garages et
             annexes clos et couverts, contrairement à la surface de plancher). */}
-        <label data-taxe-surface-label htmlFor="taxe-surface-input" className="label-caps text-[9.5px] leading-tight text-txt-dim">
-          Surface taxable <span className="text-txt-dim">(différente de la surface de plancher)</span>
-        </label>
-        <div className="flex items-center gap-2">
-          <input
-            id="taxe-surface-input"
-            data-taxe-field="surface" type="text" inputMode="numeric" aria-label="Surface taxable (différente de la surface de plancher)"
-            className="h-10 w-28 rounded-lg border border-line-2 bg-surface-3 px-3 text-[16px] font-mono tabular-nums text-txt-hi focus:border-mint focus:outline-none"
-            placeholder="0" value={surface ?? ''}
-            onChange={(e) => { const v = e.target.value.replace(/[^\d]/g, ''); setSurface(v === '' ? null : Number(v)) }} />
-          <span className="text-[11px] text-txt-mut">m² de surface taxable</span>
-        </div>
+        <NumField dataAttr="surface" label="Surface taxable créée (différente de la surface de plancher)" unit="m²" max={1_000_000} value={surface} onChange={setSurface} />
         <p data-taxe-surface-exemple className="text-[10px] leading-snug text-txt-dim">
-          Surface close et couverte, sous une hauteur de plafond de plus de 1,80 m — garages et annexes INCLUS. Ex. : une maison de 100 m² + un garage de 20 m² = 120 m² de surface taxable.
+          Pour une opération soumise à autorisation. Surface close et couverte, sous une hauteur de plafond de plus de 1,80 m — garages et annexes inclus. Ex. : une maison de 100 m² + un garage de 20 m² = 120 m² de surface taxable.
         </p>
+
+        <details className="text-[11px] text-txt-mut">
+          <summary className="cursor-pointer">Extension d’un bâtiment existant</summary>
+          <NumField dataAttr="existant" label="Surface taxable existante conservée" unit="m²" max={1_000_000}
+            value={existant} onChange={setExistant} hint="Pour une résidence principale, l’existant consomme une partie des 100 premiers m²." />
+        </details>
+        {manual && <NumField dataAttr="taux" label="Taux communal de la délibération" unit="%" max={20}
+          value={tauxManuel} onChange={setTauxManuel} hint="Taux public indisponible. Utilisez le taux applicable au secteur de cette parcelle." />}
 
         {/* Logement / Autre — segmented toggle. */}
         <div data-taxe-usage className="flex gap-1.5">
@@ -221,7 +193,7 @@ export function TaxeAmenagement() {
           <div className="flex flex-col gap-1.5">
             <CheckField dataAttr="residence" label={`Résidence principale (abattement ${fmtInt(c.abattement.taux_pct)} % sur ${fmtInt(c.abattement.plafond_m2_residence_principale)} m²)`}
               checked={residencePrincipale} onChange={setResidencePrincipale}
-              hint={`Minore la taxe : abattement de ${fmtInt(c.abattement.taux_pct)} % sur les ${fmtInt(c.abattement.plafond_m2_residence_principale)} premiers m² (CGI 1635 quater I).`} />
+              hint={`Minore la taxe : abattement de ${fmtInt(c.abattement.taux_pct)} % sur les ${fmtInt(c.abattement.plafond_m2_residence_principale)} premiers m². En collectif, simulez chaque logement séparément (CGI 1635 quater I).`} />
             {/* RETOURS-27 (pt 4) — libellé EXACT de l'abattement appliqué. */}
             <CheckField dataAttr="aide" label="Logement social aidé"
               checked={logementAide} onChange={setLogementAide}
@@ -247,13 +219,16 @@ export function TaxeAmenagement() {
           <div>
             <p className="label-caps mb-1.5 text-[9.5px] text-txt-dim">Aménagements au forfait</p>
             <div className="grid grid-cols-2 gap-2">
-              <NumField dataAttr="stationnement" label="Stationnement ext." unit="places" value={stationnement} onChange={setStationnement}
+              <NumField integer max={100_000} dataAttr="stationnement" label="Stationnement ext." unit="places" value={stationnement} onChange={setStationnement}
                 hint={`${fmtEur(c.forfaits.stationnement_ext_place)}/place (jusqu’à ${fmtEur(c.forfaits.stationnement_ext_place_max_delib)} sur délibération)`} />
-              <NumField dataAttr="piscine" label="Piscine" unit="m²" value={piscine} onChange={setPiscine}
+              {quantities.stationnement_ext_places > 0 && <NumField dataAttr="tarif-place" label="Forfait voté par place" unit="€"
+                integer min={c.forfaits.stationnement_ext_place} max={c.forfaits.stationnement_ext_place_max_delib}
+                value={tarifPlace} onChange={setTarifPlace} hint={`Facultatif. Par défaut, ${fmtEur(c.forfaits.stationnement_ext_place)} par place.`} />}
+              <NumField max={100_000} dataAttr="piscine" label="Piscine" unit="m²" value={piscine} onChange={setPiscine}
                 hint={`${fmtEur(c.forfaits.piscine_m2)}/m²`} />
-              <NumField dataAttr="pv" label="Panneaux PV au sol" unit="m²" value={pvSol} onChange={setPvSol}
+              <NumField max={1_000_000} dataAttr="pv" label="Panneaux PV au sol" unit="m²" value={pvSol} onChange={setPvSol}
                 hint={`${fmtEur(c.forfaits.panneau_pv_sol_m2)}/m²`} />
-              <NumField dataAttr="eoliennes" label="Éoliennes" unit="mâts" value={eoliennes} onChange={setEoliennes}
+              <NumField integer max={10_000} dataAttr="eoliennes" label="Éoliennes de plus de 12 m" unit="mâts" value={eoliennes} onChange={setEoliennes}
                 hint={`${fmtEur(c.forfaits.eolienne_mat)}/mât`} />
             </div>
           </div>
@@ -262,7 +237,7 @@ export function TaxeAmenagement() {
             <p className="label-caps text-[9.5px] text-txt-dim">Exonération de plein droit</p>
             <CheckField dataAttr="exo-agricole" label="Locaux agricoles"
               checked={motifExo === 'agricole'} onChange={(v) => setMotifExo(v ? 'agricole' : null)}
-              hint={`Serres, bâtiments d'exploitation, stockage de récoltes, abris d'animaux — exonérés (CGI 1635 quater D, 3°).${zoneA ? ' Parcelle en zone A : exonérés de plein droit.' : ''}`} />
+              hint={`Serres, bâtiments d'exploitation, stockage de récoltes, abris d'animaux — exonérés (CGI 1635 quater D, 3°).${zoneA ? ' Zone A : vérifiez l’usage agricole des locaux.' : ''}`} />
             <CheckField dataAttr="exo-plai" label="Logements PLAI / très sociaux"
               checked={motifExo === 'plai'} onChange={(v) => setMotifExo(v ? 'plai' : null)}
               hint="Prêt locatif aidé d'intégration — exonérés de plein droit (CGI 1635 quater D, 2°). Pour du PLUS/PLS, cocher plutôt « Logement social » ci-dessus." />
@@ -281,13 +256,13 @@ export function TaxeAmenagement() {
       )}
 
       {/* RÉSULTAT — total (gros, vert) · assiette détaillée · parts · archéologie · note. */}
-      {prefillIdu && !params && (
-        <p className="text-[11px] text-txt-dim">Saisissez une surface taxable pour estimer la taxe.</p>
+      {prefill.isSuccess && valid && !params && (
+        <p className="text-[11px] text-txt-dim">Saisissez la surface créée ou ajoutez un aménagement dans les options.</p>
       )}
       {calc.isLoading && <Squelette lignes={3} />}
       {calc.isError && <ErrorState message="Erreur de calcul — vérifiez les valeurs saisies." retry={() => calc.refetch()} />}
 
-      {r && !calc.isLoading && (() => {
+      {params && r && !calc.isLoading && (() => {
         const rap = r.rap_eur != null && r.assiette_eur > 0 ? r.rap_eur : null
         // RETOURS-27 (pt 4) — « Total à prévoir » = Taxe d'aménagement (parts) + Redevance d'archéologie.
         const totalAPrevoir = r.total_eur != null ? r.total_eur + (rap ?? 0) : null
@@ -296,8 +271,8 @@ export function TaxeAmenagement() {
           {/* TOTAL À PRÉVOIR en tête (gros, vert) — ou message honnête si le taux communal manque. */}
           {totalAPrevoir != null ? (
             <div className="flex items-baseline justify-between gap-2 border-b border-line pb-2">
-              <span className="text-[12px] text-txt-mut">Total à prévoir</span>
-              <span data-taxe-total className="font-mono text-[22px] font-bold tabular-nums text-mint">{fmtEur(totalAPrevoir)}</span>
+              <span className="text-[12px] text-txt-mut">Taxe d’aménagement estimée</span>
+              <span data-taxe-total data-taxe-ta className="font-mono text-[22px] font-bold tabular-nums text-mint">{fmtEur(r.total_eur)}</span>
             </div>
           ) : r.taux_communal_manquant && r.message_taux_communal ? (
             <div data-taxe-manque className="rounded-md border border-st-creuser/40 bg-st-creuser/10 px-2.5 py-1.5 text-[10.5px] leading-snug text-st-creuser">
@@ -335,9 +310,9 @@ export function TaxeAmenagement() {
                 <span className="shrink-0 font-mono tabular-nums text-txt">{fmtEur(r.part_communale_eur)}</span>
               </div>
               <p data-taxe-prov-communal className="pl-0.5 text-[9px] leading-snug text-txt-dim">
-                Source : {r.taux_communal_source === 'public' ? 'délibération communale (fichiers DGFiP)' : 'taux saisi'}
+                Source : {r.taux_communal_source === 'public' ? <a className="text-mint hover:underline" href="https://data.economie.gouv.fr/explore/dataset/delta_deliberation_tam_17_01_23/" target="_blank" rel="noreferrer">délibération communale (DGFiP)</a> : 'taux saisi'}
                 {r.taux_communal_delib_date ? ` · effet le ${fmtJMA(r.taux_communal_delib_date)}` : ''}
-                {c.meta.releve_le ? ` · vérifié le ${fmtJMA(c.meta.releve_le)}` : ''}
+                {r.taux_communal_maj_at ? ` · relevé le ${fmtJMA(r.taux_communal_maj_at)}` : ''}
                 {r.taux_communal_perime ? ' · ⚠ non rafraîchi depuis plus d’un an' : ''}
               </p>
             </div>
@@ -361,18 +336,14 @@ export function TaxeAmenagement() {
           {/* RETOURS-27 (pt 4) — le total ventile les DEUX taxes distinctes puis le total à prévoir. */}
           {totalAPrevoir != null && (
             <div className="mt-0.5 flex flex-col gap-1 border-t border-line pt-1.5 text-[11px]">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-txt">Taxe d'aménagement</span>
-                <span data-taxe-ta className="shrink-0 font-mono font-medium tabular-nums text-txt-hi">{fmtEur(r.total_eur)}</span>
-              </div>
               {rap != null && (
                 <div data-taxe-rap className="flex items-baseline justify-between gap-2">
-                  <span className="text-txt">Redevance d'archéologie préventive <span className="text-txt-dim">· {pc(r.rap_pct)}</span></span>
+                  <span className="text-txt">Archéologie préventive si les travaux affectent le sous-sol <span className="text-txt-dim">· {pc(r.rap_pct)}</span></span>
                   <span className="shrink-0 font-mono tabular-nums text-txt">{fmtEur(rap)}</span>
                 </div>
               )}
               <div className="flex items-baseline justify-between gap-2 border-t border-line pt-1">
-                <span className="font-semibold text-mint">Total à prévoir
+                <span className="font-semibold text-mint">Budget estimé si la taxe d’archéologie s’applique
                   {/* OUTILS-P1-1 (pt 8) — quand le taux départemental est SIMULÉ au plafond (non confirmé),
                       « à confirmer » figure à côté du Total à prévoir, pas seulement sur la ligne du taux. */}
                   {!r.part_departementale_confirmee && (
@@ -387,19 +358,19 @@ export function TaxeAmenagement() {
           {/* RETOURS-27 (pt 4) — note = valeur forfaitaire + taux (virgules décimales) ; « Non pris en
               compte » passe dans le « i » (plus de paragraphe discret). Plus de « exigible au permis ». */}
           <p className="mt-0.5 flex flex-wrap items-center gap-1 border-t border-line pt-1.5 text-[9.5px] leading-snug text-txt-dim">
-            <span>Valeur forfaitaire {r.annee} : {fmtEur(r.valeur_forfaitaire_m2)}/m² · taux communal {pc(r.taux_communal_pct)} · taux départemental {pc(r.taux_departemental_pct)}</span>
+            <span>Exonérations facultatives locales à vérifier. Valeur forfaitaire {r.annee} : {fmtEur(r.valeur_forfaitaire_m2)}/m² · taux communal {pc(r.taux_communal_pct)} · taux départemental {pc(r.taux_departemental_pct)}</span>
             {r.non_couvert && r.non_couvert.length > 0 && (
               <Tip garder side="top" tip={`Non pris en compte : ${r.non_couvert.join(' · ')}.`}>
                 <span role="button" tabIndex={0} aria-label="Ce qui n'est pas pris en compte"
                   className="flex h-[13px] w-[13px] shrink-0 items-center justify-center rounded-full border border-line-2 text-[8px] font-bold leading-none text-txt-dim hover:border-mint hover:text-mint">i</span>
               </Tip>
             )}
-            <a href={r.url} target="_blank" rel="noreferrer" className="text-mint hover:underline">{r.source}</a>
+            <a href={r.url} target="_blank" rel="noreferrer" className="text-mint hover:underline">Barème officiel {r.annee}</a>
             {r.taux_communal_perime && <span data-taxe-perime className="font-medium text-st-creuser">⚠ taux non rafraîchi depuis plus d'un an.</span>}
           </p>
         </div>
         )
       })()}
-    </div>
+    </>
   )
 }

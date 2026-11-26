@@ -3913,6 +3913,7 @@ def taxe_amenagement(
     # 0–20 % (plafond légal du secteur majoré, CGI art. 1635 quater F) ; part départementale 0–2,5 %
     # (plafond légal). Une surface négative n'est plus « ramenée à 0 » en silence : elle est refusée.
     surface_taxable_m2: float = Query(0.0, ge=0, le=1_000_000),
+    surface_existante_m2: float = Query(0.0, ge=0, le=1_000_000),
     residence_principale: bool = False, logement_aide: bool = False,
     nb_logements: int | None = Query(None, ge=1, le=100_000),
     surface_exoneree_m2: float = Query(0.0, ge=0, le=1_000_000),
@@ -3920,6 +3921,7 @@ def taxe_amenagement(
     piscine_m2: float = Query(0.0, ge=0, le=100_000),
     pv_sol_m2: float = Query(0.0, ge=0, le=1_000_000),
     stationnement_ext_places: int = Query(0, ge=0, le=100_000),
+    forfait_stationnement_eur: int | None = Query(None, ge=0),
     eoliennes_mats: int = Query(0, ge=0, le=10_000),
     taux_communal_pct: float | None = Query(None, ge=0, le=20),
     taux_departemental_pct: float | None = Query(None, ge=0, le=2.5),
@@ -3934,8 +3936,13 @@ def taxe_amenagement(
     `idu` fourni → le taux résolu PAR PARCELLE (secteur à taux majoré prioritaire) ; sinon `insee`
     → taux communal général. NU5-FIX-1 (A-O4) : saisies bornées (422 hors bornes, comme la Calculette)."""
     from ..taxe_amenagement import calculer, taux_communal_public, taux_parcelle
+    if forfait_stationnement_eur is not None:
+        forfaits = taxe_amenagement_config()["forfaits"]
+        if not forfaits["stationnement_ext_place"] <= forfait_stationnement_eur <= forfaits["stationnement_ext_place_max_delib"]:
+            raise HTTPException(status_code=422, detail="Forfait de stationnement hors du barème annuel.")
     pub = taux_parcelle(db, idu) if idu else (taux_communal_public(db, insee) if insee else None)
     return calculer(
+        forfait_stationnement_eur=forfait_stationnement_eur, surface_existante_m2=surface_existante_m2,
         surface_taxable_m2=surface_taxable_m2, residence_principale=residence_principale,
         logement_aide=logement_aide, nb_logements=nb_logements, surface_exoneree_m2=surface_exoneree_m2,
         motif_exoneration=motif_exoneration, piscine_m2=piscine_m2, pv_sol_m2=pv_sol_m2,
@@ -3945,6 +3952,7 @@ def taxe_amenagement(
         taux_communal_public_source=(pub or {}).get("source"),
         taux_communal_public_millesime=(pub or {}).get("millesime"),
         taux_communal_public_delib_date=(pub or {}).get("delib_date"),
+        taux_communal_public_maj_at=(pub or {}).get("maj_at"),
         taux_communal_public_perime=(pub or {}).get("perime"),
         taux_communal_secteur_majore=bool((pub or {}).get("secteur_majore")))
 

@@ -972,6 +972,7 @@ export const getMoteursConfig = () => j<MoteursConfig>('/moteurs/config')
 
 export interface TaxeLigne { poste: string; detail: string; assiette_eur: number }
 export interface TaxeResult {
+  taux_communal_maj_at?: string | null
   annee: number; source: string; url: string; note: string
   valeur_forfaitaire_m2: number
   lignes: TaxeLigne[]
@@ -1003,6 +1004,8 @@ export interface TaxeResult {
   taux_communal_secteur_majore?: boolean | null
 }
 export interface TaxeParams {
+  forfait_stationnement_eur?: number
+  surface_existante_m2?: number
   surface_taxable_m2: number
   residence_principale?: boolean
   nb_logements?: number   // E-A1 — abattement 100 m² par logement (résidence principale)
@@ -1022,6 +1025,8 @@ export interface TaxeParams {
 }
 export const getTaxeAmenagement = (p: TaxeParams) => {
   const params = new URLSearchParams({ surface_taxable_m2: String(p.surface_taxable_m2) })
+  if (p.forfait_stationnement_eur != null) params.set('forfait_stationnement_eur', String(p.forfait_stationnement_eur))
+  if (p.surface_existante_m2) params.set('surface_existante_m2', String(p.surface_existante_m2))
   if (p.residence_principale) params.set('residence_principale', 'true')
   if (p.nb_logements) params.set('nb_logements', String(p.nb_logements))
   if (p.logement_aide) params.set('logement_aide', 'true')

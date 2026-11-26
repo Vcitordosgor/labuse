@@ -1,13 +1,13 @@
 """K3 (rattrapage KelFoncier) — CALCULETTE de la taxe d'aménagement.
 
-Formule PUBLIQUE (code de l'urbanisme). Assiette = surface taxable × valeur forfaitaire au m²
+Formule publique (code général des impôts). Assiette = surface taxable × valeur forfaitaire au m²
 (+ forfaits d'installations : piscine, PV au sol, stationnement extérieur, éoliennes) ;
 abattement de 50 % sur les 100 premiers m² d'une résidence principale et sur les logements aidés ;
 taxe = assiette × (part communale + part départementale).
 
-DOCTRINE : aucun taux inventé. Le taux COMMUNAL vient des délibérations (ni en base ni devinable) →
+DOCTRINE : aucun taux inventé. Le taux COMMUNAL vient des délibérations (source DGFiP / DELTA) →
 si absent, `taux_communal_pct=None` et le total N'EST PAS calculé (l'appelant dit « taux communal non
-renseigné, à saisir »). Le taux départemental sert le plafond légal 2,5 %, étiqueté « à confirmer ».
+renseigné, à saisir »). Le taux départemental du 974 est fourni par la configuration datée.
 Les valeurs forfaitaires viennent d'une config DATÉE et SOURCÉE (config/taxe_amenagement.yaml).
 
 Résultat DÉTAILLÉ ligne par ligne : un promoteur doit pouvoir vérifier chaque ligne, pas juste un total.
@@ -145,7 +145,7 @@ def taux_secteur(db, idu: str | None, *, today: date | None = None) -> dict | No
     depuis = _fr_date(delib)
     millesime = "Secteur à taux majoré"
     if depuis:
-        millesime += f" en vigueur depuis le {depuis} (délibération communale)"
+        millesime += f" au {depuis} (délibération communale — référence datée, maintien non vérifié)"
     return {"part_communale_pct": float(row[0]), "source": row[1],
             "delib_date": delib.isoformat() if delib else None,
             "maj_at": maj_d.isoformat() if maj_d else None,
@@ -207,6 +207,7 @@ _RAP_SOURCE = ("redevance d'archéologie préventive — 0,40 % de l'assiette de
 def calculer(
     *,
     surface_taxable_m2: float = 0.0,
+    surface_existante_m2: float = 0.0,
     residence_principale: bool = False,
     logement_aide: bool = False,
     nb_logements: int | None = None,
@@ -215,6 +216,7 @@ def calculer(
     piscine_m2: float = 0.0,
     pv_sol_m2: float = 0.0,
     stationnement_ext_places: int = 0,
+    forfait_stationnement_eur: int | None = None,
     eoliennes_mats: int = 0,
     taux_communal_pct: float | None = None,
     taux_departemental_pct: float | None = None,
@@ -222,6 +224,7 @@ def calculer(
     taux_communal_public_source: str | None = None,
     taux_communal_public_millesime: str | None = None,
     taux_communal_public_delib_date: str | None = None,
+    taux_communal_public_maj_at: str | None = None,
     taux_communal_public_perime: bool | None = None,
     taux_communal_secteur_majore: bool = False,
 ) -> dict:
@@ -232,6 +235,11 @@ def calculer(
     fo = cfg["forfaits"]
     taux = cfg["taux"]
     _station_max = fo.get("stationnement_ext_place_max_delib")
+    tarif_stationnement = fo["stationnement_ext_place"]
+    if forfait_stationnement_eur is not None:
+        if not tarif_stationnement <= forfait_stationnement_eur <= _station_max:
+            raise ValueError("Forfait de stationnement hors du barème annuel.")
+        tarif_stationnement = forfait_stationnement_eur
     if taux_departemental_pct is None:
         taux_departemental_pct = taux.get("part_departementale_defaut")
 
@@ -273,7 +281,7 @@ def calculer(
             abattue, pleine = surf, 0.0
         elif residence_principale:
             # 100 premiers m² de CHAQUE logement à −50 % (E-A1) : plafond = 100 × nombre de logements.
-            abattue = min(surf, plafond_rp * nb_rp)
+            abattue = min(surf, max(0.0, plafond_rp * nb_rp - surface_existante_m2))
             pleine = surf - abattue
         taux_ab = float(ab["taux_pct"]) / 100.0
         assiette_surf = pleine * vf + abattue * vf * (1 - taux_ab)
@@ -284,6 +292,8 @@ def calculer(
                            f"{'s' if nb_rp > 1 else ''})")
             else:
                 detail += f" (dont {abattue:g} m² à −{ab['taux_pct']}%)"
+        if residence_principale and not logement_aide and surface_existante_m2:
+            detail += f" ; {surface_existante_m2:g} m² existants pris en compte pour le plafond"
         lignes.append({"poste": "Surface de construction", "detail": detail, "assiette_eur": _eur(assiette_surf)})
     else:
         assiette_surf = 0.0
@@ -309,7 +319,7 @@ def calculer(
     assiette_forfaits = (
         _forfait("Piscine", piscine_m2, fo["piscine_m2"], "m²")
         + _forfait("Panneaux photovoltaïques au sol", pv_sol_m2, fo["panneau_pv_sol_m2"], "m²")
-        + _forfait("Stationnement extérieur", stationnement_ext_places, fo["stationnement_ext_place"], "place(s)")
+        + _forfait("Stationnement extérieur", stationnement_ext_places, tarif_stationnement, "place(s)")
         + _forfait("Éolienne(s) (mât > 12 m)", eoliennes_mats, fo["eolienne_mat"], "mât(s)")
     )
 
@@ -343,8 +353,8 @@ def calculer(
         "détail < 400 m², etc. — CGI art. 1635 quater E) : non appliquées ici — à vérifier dans la "
         "délibération de la commune.",
         (f"Stationnement extérieur au tarif majoré sur délibération (jusqu'à {int(_station_max):g} "
-         f"€/place au lieu de {int(fo['stationnement_ext_place']):g}) : non appliqué sauf saisie."
-         ) if _station_max else None,
+         f"€/place au lieu de {int(fo['stationnement_ext_place']):g}) : calcul au forfait national."
+         ) if _station_max and forfait_stationnement_eur is None else None,
         "Hors barème : taxe d'aménagement à taux majoré sectoriel (au-delà des secteurs ingérés), "
         "versement pour sous-densité (VSD) et participations d'urbanisme (PVR/PFAC).",
     ) if s]
@@ -359,7 +369,8 @@ def calculer(
         "assiette_eur": assiette,
         "taux_communal_pct": taux_communal_pct,
         "taux_departemental_pct": taux_departemental_pct,
-        "part_departementale_confirmee": bool(taux.get("part_departementale_confirmee_974")),
+        "part_departementale_confirmee": bool(taux.get("part_departementale_confirmee_974")
+                                              and taux_departemental_pct == taux.get("part_departementale_defaut")),
         "part_communale_eur": part_com,
         "part_departementale_eur": part_dep,
         "total_eur": total,
@@ -383,6 +394,7 @@ def calculer(
                                     if taux_source == "public" else None),
         "taux_communal_delib_date": (taux_communal_public_delib_date
                                      if taux_source == "public" else None),
+        "taux_communal_maj_at": taux_communal_public_maj_at if taux_source == "public" else None,
         "taux_communal_perime": (bool(taux_communal_public_perime)
                                  if taux_source == "public" else None),
         # TAXE-FIX-1 point 3 — le taux servi vient-il d'un secteur à taux majoré ? (public seulement)
