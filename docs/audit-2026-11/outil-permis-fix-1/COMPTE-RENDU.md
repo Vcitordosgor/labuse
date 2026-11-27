@@ -527,3 +527,752 @@ Inchangé depuis le mandat 4 : `api/modules.py:permis_fiche` ne montre dépôt +
 ## Fichiers touchés (mandat 5)
 
 Back : `api/comparateur.py`, `api/fiche_commune.py`, `flash/data.py`, `flash/templates/rapport.html.j2`, `copilote_v2/{outils,answering,resume_fiche}.py`, `registre/moteurs/commune.py`, `registre/donnees.py`, `registre/robinets.py`. Front : `components/outils/blocB.tsx`, `components/outils/ModulePanel.tsx`, `components/contexte/ContextePanel.tsx`, `lib/api.ts`, `components/outils/CommunesTable.test.tsx`. Aucune donnée touchée en base (retrait d'affichage pur ; le calcul du composite est intact).
+
+---
+
+# OUTIL-PERMIS-FIX-6 — réponse à la relecture ASTRA-3 (liste fermée de 3 points)
+
+**Contexte.** Le relecteur a recontrôlé `main` au commit `3d7ad83bd`. Il **clôt** le rayon 500 m et les dormants (854, confirmés 622@48 mois / 455@60 mois, plancher 36 mois). Deux défauts **bloquants** restaient + une correction du Dossier. J'ai lu le rapport **en entier** (`~/Downloads/02-PERMIS-ASTRA-3.md`) et traité **chaque cas**, pas seulement le résumé.
+
+> **Note de méthode (cherché par le chiffre, pas la variable).** Le rapport désigne un extracteur précis : `src/labuse/exports/robinet_fiche.py:866`. En cherchant **ce que le relecteur a lu** (« 1 permis (< 500 m, 24 mois) », Page 9), j'ai constaté que **le Dossier ≠ le Rapport Flash** : le Dossier est le document `exports/` (miroir de la fiche), pas le template `flash/rapport.html.j2`. Une première passe avait corrigé le flash (mauvais document) : **reverté**. Le correctif Point 3 porte sur la **vraie** chaîne du Dossier.
+
+## Point 1 (BLOQUANT) — la liste et les fiches
+
+**Liste `/modules/permis`** (`modules.py:649` + `ModulePanel.tsx:1161`). La liste servait `depot = AN_DEPOT-01-01` (1er janvier fictif) et `delai_mois` (m10) → « 13 m » pour `97440925G0371`, « 8 m » à L'Étang-Salé. **Retiré** : plus de jointure `m10_permit_delais`, plus de colonnes `depot`/`delai_mois` dans la requête ni les `items`, plus de badge « N m » dans la ligne front. La carte ne les portait pas.
+
+**Fiche individuelle** (`modules.py:749`). Le filtre « date précise » (DR_DEPOT < autorisation, hors 1er janvier) laissait passer des dates dont l'année **contredit** `AN_DEPOT`. Ajout de la condition : `an_depot` présent (4 chiffres) **ET** `EXTRACT(YEAR FROM date_depot) = AN_DEPOT`.
+
+| Mesure (base locale) | Avant | Après |
+|---|---|---|
+| Permis gardant un **dépôt affiché** | 377 | **365** |
+| Dépôts retirés | — | **12** (10 années contradictoires + 2 sans `AN_DEPOT`) |
+| **Délai le plus long restant** (vérifié main) | 74 mois (`97441626E0304`) | **18 mois** (`97442224A0357` : dépôt 24/09/2024 → autorisation 19/03/2026, `AN_DEPOT`=2024) |
+
+- `97441626E0304` (Saint-Pierre, `AN_DEPOT`=2026, dépôt affiché 01/06/2020 → 74 mois) : la fiche renvoie désormais `date_depot=null`, `delai_instruction=null`. **Écarté.**
+- `97440925G0371` (témoin) : inchangé — `date_depot=null`, `delai=null` (DR_DEPOT = autorisation). Correct.
+
+## Point 2 (BLOQUANT pour le retrait) — le Bilan + /velocite
+
+- **Repère « Sitadel : N mois dépôt → PC »** (`bilan/reperes.py:385`) : la fonction `_sitadel` et la clé `reperes_publics["sitadel"]` sont **supprimées**. Mesuré avant retrait : Saint-Denis **9**, Saint-Pierre **8** mois.
+- **Bouton « N mois » du calendrier** (`BilanEcran.tsx:400`) : supprimé ; le promoteur saisit son délai, **sans valeur proposée**. Dans `declarations/bilan/postes.yaml`, `repere: sitadel` retiré de l'étape `obtention_pc` — `defaut: 6` **conservé**.
+- **Bilan PDF + Excel, aucune trace** : `moteur.py` / `pdf.py` / `excel.py` **non touchés** (0 ligne au `git diff`) ; le calendrier du PDF rend `defaut`/saisie (jamais le repère, qui était un **bouton front**). `moteur.py:129` marque le calendrier « (info) » → il n'entre dans **aucun total**. Pour un Bilan où le bouton n'était pas utilisé, **aucune formule ni aucun total ne bouge** (le repère n'était jamais une entrée du calcul). Vérifié sur 3 parcelles témoins : `reperes_publics` perd sa seule clé `sitadel`, le catalogue `obtention_pc` garde `defaut:6`.
+- **`/modules/velocite` SUPPRIMÉ** (répond 404). Il n'avait **plus aucun lecteur** après FIX-5 (composant M05 + `modVelocite` + outil Copilote `delais_instruction` retirés) : ni écran, ni PDF, ni Copilote, ni robinet. (Le relecteur le voyait encore livrer « 8 mois à Saint-Pierre ».)
+- **Balayage complet du délai par commune** (`velocite`, `delai_median`, `delai_mois`, `instruction`), sort de chacun :
+
+| Occurrence | Sort |
+|---|---|
+| `api/comparateur.py` (axe `velocite`, poids 0,15) | **Conservé au classement** (calcul inchangé), signalé — comme annoncé, accepté par le relecteur. Valeur brute toujours retirée du payload (FIX-5). |
+| `registre/moteurs/commune.py` `INDICATEURS["velocite"]` / `donnees.py` `velocite_delai_median_mois` | Conservé en interne (entrée composite), `en_attente`, servi par aucun robinet (FIX-5). |
+| `api/modules.py` `/velocite` | **Endpoint supprimé** (FIX-6). |
+| `api/modules.py` liste/fiche `delai_mois` | **Retiré** (liste) / **conditionné à l'année AN_DEPOT** (fiche) (FIX-6). |
+| `bilan/reperes.py` `_sitadel` | **Supprimé** (FIX-6). |
+| `copilote_v2/*` | Outil `delais_instruction` retiré, consigne interdit le chiffre (FIX-5). |
+| `accueil.py` / `events.py` / `alertes.py` (`date_depot`) | **Hors périmètre** : activité de *dépôt* (date), pas un *délai par commune*. Non touché. |
+
+## Point 3 (À CORRIGER) — le Dossier (ligne permis 500 m)
+
+La **vraie** chaîne : `nearby_permits` (centroïde, 500 m EPSG 2975, `now()−24 mois`) → `_c_permis` (`exports/robinet_fiche.py:866`) → `miroir._r_permis_proximite`. Elle ne gardait **que le compte** et **masquait le zéro** (retour `None` si `n=0`). Corrigé : l'extracteur remonte `logements` + `permis_sans_logements`, et **renvoie toujours** (zéro restitué) ; `nearby_permits` expose `permis_sans_logements` ; le miroir rend le total **déclaré** + la réserve.
+
+Rendu Dossier (chaîne réelle rejouée sur base locale) :
+
+| Parcelle | Recompte | Avant (Page 9) | Après |
+|---|---|---|---|
+| `97411000BZ1065` · Saint-Denis | 1 permis, 4 logts, 0 sans nb | « 1 permis (< 500 m, 24 mois) » (logts absents) | **1 permis (< 500 m, 24 mois), 4 logements** |
+| `97424000AB0001` · Cilaos | 0 permis | *zéro masqué* | **0 permis (< 500 m, 24 mois), 0 logement** |
+| `97415000CV1498` · Saint-Paul | 5 permis, 6 logts, 1 sans nb | « 5 permis (< 500 m, 24 mois) » (logts absents) | **5 permis (< 500 m, 24 mois), 6 logements déclarés (1 permis sans nombre de logements)** |
+
+> Le résumé du mandat disait « AB0001 → aucun permis » ; le **rapport** dit « restituer le zéro, 0 / 0 ». J'ai suivi le **rapport** (lecture directe 1/4, 0/0, 5/6). Seule cette ligne du Dossier change : `git diff` ne touche que `ingestion/permits.py` (+`permis_sans_logements`), `exports/robinet_fiche.py` et `exports/miroir.py` ; `moteur`/`pdf`/`excel`/blocs du Dossier intacts. Aucun témoin `tests/coherence_ecrans/` ne fige `n_permis_proximite`.
+
+## Preuves des mandats précédents (rejouées)
+
+Dormants **854** (île) · m10 **51 125** lignes (**50 960** valides) · `dmax` **30/09/2026** · rayon Dossier **500 m** — tous inchangés.
+
+## Vérifications (hook)
+
+`registre.verifier() == []` · `tsc -b` vert · `vitest run` **345/345** · pytest non-db complet vert · +6 garde-fous FIX-6 (`test_outil_permis_fix1.py`).
+
+## Fichiers touchés (mandat 6)
+
+Back : `api/modules.py` (liste sans dépôt/délai, fiche année==AN_DEPOT, `/velocite` supprimé), `bilan/reperes.py` (repère Sitadel supprimé), `ingestion/permits.py` (`permis_sans_logements`), `exports/robinet_fiche.py` + `exports/miroir.py` (Dossier : zéro restitué + logements + réserve), `api/fiche_commune.py` (docstring). Config : `declarations/bilan/postes.yaml` (repère retiré, defaut:6 gardé). Front : `components/outils/ModulePanel.tsx` (badge délai liste retiré), `components/fiche/BilanEcran.tsx` (bouton retiré). Tests : `test_outil_permis_fix1.py` (+6), `test_api.py` (/velocite → 404). **Le `flash/` reverté** (mauvais document). Aucune écriture en base.
+
+---
+
+# OUTIL-PERMIS-FIX-7 — relecture 4 : 3 retouches
+
+**Contexte.** Le relecteur (relecture-permis-4, commit `91ccf2d94`) conclut **« OUI, on peut fusionner »**. Restaient 2 descriptions de catalogue périmées + 1 réserve signalée (annulés comptés dans le Dossier). Trois retouches, rien d'autre.
+
+## Point 1 — `donnees.py` : description de la durée de portage
+
+`duree_portage_saisi_mois` disait « pré-remplie par le délai d'instruction médian + 20 mois de chantier ». Ce pré-remplissage **n'existe plus** (le délai n'est jamais mesuré ; `BilanEcran.tsx` ne pose plus de valeur). Corrigé → « **saisie client (aucune valeur pré-remplie)** » (`calcul="passe_plat"`, `moteur=None` : déjà cohérent).
+
+## Point 2 — `provenance.py` : exemple périmé + balayage
+
+`provenance.py:165` donnait encore l'exemple « ~9 mois + 20 mois de chantier » pour ce pré-remplissage. Corrigé (exemple remplacé par prix de sortie DVF / taxe légale). **Balayage de tout le dépôt** (`20 mois`, `délai d'instruction médian`, `pré-rempli*`, `portage`×`instruction`/`chantier`) : **aucune autre phrase** ne décrit ce pré-remplissage ni un délai d'instruction mesuré — les autres `pré-rempli` sont des pré-remplissages légitimes et vivants (courrier SPF, programme Faisabilité, pièces DVF…), hors sujet.
+
+## Point 3 — Dossier « permis à proximité » : annulés hors compte
+
+`nearby_permits` comptait les permis **annulés** dans « à proximité » (réserve signalée par le relecteur). Désormais ils **sortent du compte** (n, logements, sans-nb) et sont **dits à part** : « — dont N annulé(s), non compté(s) ». Règle d'état **UNIQUE** (nouveau helper `permis_classe.annule_sql` = `raw->>'etat' = '4'`, ETAT_DAU=4, jumelle SQL de `est_annule` — **pas une nouvelle règle**). `nearby_permits.dynamique` expose `permis_annules` ; `_c_permis` le porte ; `miroir._r_permis_proximite` le rend. Les `etat` NULL comptent comme non annulés (`NOT COALESCE((annule_sql), false)`).
+
+Preuve (texte du Dossier = requête SQL directe, base vive) :
+
+| Parcelle | Direct (n hors annulés / logts / sans-nb / annulés) | Texte du Dossier |
+|---|---|---|
+| `97405000BE1692` · Petite-Île (**2 annulés**) | 16 / 9 / 8 / **2** | « 16 permis (< 500 m, 24 mois), 9 logements déclarés (8 permis sans nombre de logements) — **dont 2 annulés, non comptés** » |
+| `97411000BZ1065` · Saint-Denis | 1 / 4 / 0 / 0 | « 1 permis (< 500 m, 24 mois), 4 logements » |
+| `97424000AB0001` · Cilaos | 0 / 0 / 0 / 0 | « 0 permis (< 500 m, 24 mois), 0 logement » |
+| `97415000CV1498` · Saint-Paul | 5 / 6 / 1 / 0 | « 5 permis…, 6 logements déclarés (1 permis sans nombre de logements) » |
+
+BE1692 : avant (annulés inclus) 18/11 → après **16**, logements 11→9, + « dont 2 annulés, non comptés ». Test db ajouté (`test_permits.py::test_dynamique_exclut_les_annules`) : seed 1 autorisé (3 logts) + 1 annulé (code 4, 5 logts) proches → `permis_recents=1`, `logements_recents=3`, `permis_annules=1`.
+
+## Non-régression
+
+Dormants **854** · m10 **51 125 / 50 960** valides · dmax **30/09/2026** · rayon Dossier **500 m** (`test_dynamique_respecte_le_rayon`). Inchangés.
+
+## Fichiers touchés (mandat 7)
+
+`registre/donnees.py` (desc portage), `exports/provenance.py` (ex. périmé), `permis_classe.py` (+`annule_sql`/`ANNULE_CODE`), `ingestion/permits.py` (dynamique exclut annulés + `permis_annules`), `exports/robinet_fiche.py` + `exports/miroir.py` (Dossier dit les annulés à part). Tests : `test_outil_permis_fix1.py` (+2 garde-fous), `test_permits.py` (+1 db). Aucune écriture en base ; aucun changement front.
+
+---
+---
+
+# OUTIL-PERMIS-FIX-8 — contre-audit ASTRA-4 (liste « C'est faux » : 3 points + libellé Petite-Île)
+
+**Contexte.** Le relecteur recontrôle `main` (`3268a174c`) et conclut « non, pas encore à montrer » : les dormants (854), le rayon 500 m, le Bilan sont **clos** (ne bougent pas) ; restent trois « C'est faux » + un libellé mineur. Périmètre strict de ce mandat.
+
+Tout chiffre ci-dessous sort d'un **script commité** dont la **sortie brute** est jointe sous `docs/audit-2026-11/outil-permis-fix-1/fix8/` :
+`scripts/outil_permis_fix8/verif_temoins.py` (LOT 1/2/4, chaîne réelle sur base locale) et `scripts/outil_permis_fix8/lot3_composite_avant_apres.py` (LOT 3, composite recalculé indépendamment).
+
+## LOT 0 — le filet, écrit AVANT (il échoue maintenant)
+
+`tests/test_outil_permis_fix8.py` : **un test par témoin, valeur précise**. Sortie AVANT correctif (`fix8/lot0-AVANT-doivent-echouer.txt`) :
+```
+test_lot0_temoin1_97441626E0304_depot_absent_fiche_et_historique FAILED   (historique = 2020-06-01)
+test_lot0_temoin2_aucune_autorisation_sous_le_libelle_depose      FAILED   (« déposé 03/08/2026 » rendu)
+test_lot0_temoin3_97440226G0018_aucune_duree                      FAILED   (delai = {'mois':1,…})
+test_lot0_temoin4_composite_sans_axe_de_delai                     FAILED   (velocite dans INDICATEURS)
+4 failed
+```
+Commit séparé (`9906ff19b`). Sortie APRÈS correctifs : **4 passed** (`fix8/lot0-APRES-tous-verts.txt`).
+
+## LOT 1 — une seule fonction décide si une date de dépôt est affichable
+
+Nouvelle fonction UNIQUE `permis_classe.depot_affichable_sql()` / `depot_affichable_cond_sql()` + jumelle Python `depot_affichable()`. Règle décisive = **année de la date = AN_DEPOT** (date précise, antérieure à l'autorisation, pas un 1er janvier, AN_DEPOT 4 chiffres, année == AN_DEPOT). C'est la validation que **la fiche** appliquait déjà, **extraite** pour être unique. Quand le dépôt est écarté/absent → **rien n'écrit à sa place**.
+
+**Tous les lecteurs d'une date de dépôt affichée l'appellent désormais :**
+
+| Surface | Fichier | Avant | Après |
+|---|---|---|---|
+| Fiche permis | `api/modules.py` (fiche) | CASE inline | appelle `depot_affichable_sql("s.")` |
+| Historique parcellaire | `api/site_voisinage.py:43` | `date_depot` BRUTE | `depot_affichable_sql("")` |
+| Fiche parcelle (front) | `components/fiche/autour.tsx:44` | repli autorisation sous « déposé » | plus de repli — sinon « autorisé … » |
+| Dossier | `exports/miroir.py:405` (`_r_permis_liste`) | repli autorisation sous « déposé » | plus de repli |
+| Frise / histoire parcelle | `api/moteurs.py` (`histoire_parcelle`) | événement « déposé » sur date brute | gaté : pas de « déposé » si écarté |
+| Liste `/modules/permis` | — | (dépôt déjà retiré FIX-6) | inchangé (aucune date de dépôt) |
+| PDF premium | `api/pdf_premium.py` | lit `historique_site` (déjà gaté) | inchangé (hérite du gate) |
+
+**Balayage des autres lectures de `date_depot` (listées, laissées — hors périmètre point 1).** `accueil.py` (compteurs 7j/30j, max), `api/events.py` + `alertes.py` (veille « nouveau permis sur votre parcelle/zone », clé d'ARRIVÉE), `copilote_v2/*` (migrés, cf. LOT 3), `veille_promoteurs.py`, `faisabilite/marche_commune.py`, `verite_terrain*.py`, `filtres/sources.py` : ce sont des **flux d'activité de dépôt / fenêtres internes**, pas un « dépôt + instruction » affiché dans la fiche/le Dossier — déjà déclarés hors périmètre en FIX-6. Toucher leur clé d'arrivée casserait la détection « nouveau permis » ; non modifiés.
+
+**Preuve (chaîne réelle, `fix8/verif-temoins.txt`), témoin 97441626E0304 :**
+```
+fiche          : date_depot=None  date_autorisation='2026-08-03'  delai_instruction=None
+historique     : date_depot=None  date_autorisation='2026-08-03'
+frise libellés : ['Permis DP autorisé', 'Travaux achevés (DAACT)']   (aucun « déposé »)
+Dossier (rendu): 1 permis sur la parcelle (Sitadel) — DP — autorisé 03/08/2026
+→ '2020' dans le Dossier ? False   'déposé 03/08/2026' ? False
+```
+
+## LOT 2 — plus aucune durée d'instruction, nulle part (y compris la fiche individuelle)
+
+`api/modules.py` (fiche permis) : la colonne `delai_mois` et la clé `delai_instruction` sont **supprimées** ; les deux dates restent servies quand elles sont valides, **sans calcul entre elles**. Front : le bloc « Délai d'instruction » de `ModulePanel.tsx` est retiré.
+
+**Preuve, témoin 97440226G0018** (dépôt 15/02/2026 → autorisation 13/03/2026, 26 jours réels que l'ancienne formule rendait « 1 mois ») :
+```
+fiche : date_depot='2026-02-15'  date_autorisation='2026-03-13'  delai_instruction=None
+```
+
+## LOT 3 — l'axe délai sort du score composite ; m10 ne nourrit plus rien
+
+**Composite.** `registre/moteurs/commune.py` : l'indicateur `velocite` est **retiré d'`INDICATEURS`** et la CTE `velo` (médiane sur `m10_permit_delais`) **supprimée** du SQL. `api/comparateur.py` : paramètre `w_velocite` retiré ; les **5 poids restants sont renormalisés** (somme = 1) et la **méthode affichée** nomme les cinq axes et dit que le délai est retiré. Le score est invariant à l'échelle (division par Σ des poids présents), donc renormaliser rend la formule honnête sans « sur-déplacer » le classement.
+
+**Tableau AVANT / APRÈS, 24 communes** (`fix8/lot3-composite-avant-apres.txt`, run `q_v20`) — extrait de tête :
+```
+Commune                score av. rang av.  score ap. rang ap.  Δ rang
+Saint-Denis                 49.8        2       52.7        1      ↑1
+Saint-Pierre                54.5        1       52.3        2      ↓1
+Saint-Paul                  47.0        3       49.4        3       →
+Saint-Leu                   29.3       18       34.5        6     ↑12
+Saint-Philippe              37.4        6       24.0       17     ↓11
+La Plaine-des-Palmistes     34.6        9       20.5       20     ↓11
+…
+communes dont le RANG change : 19/24
+poids après (renormalisés, somme=1) : stock 0,3529 · permis 0,1765 · deficit_sru 0,1765 · pression_zan 0,1176 · prix_neuf 0,1765
+```
+**Saint-Pierre**, que l'axe délai fictif poussait au rang 1 (axe vélocité normalisé 66,7 relevé par le relecteur), **passe 2ᵉ** une fois le délai retiré ; **Saint-Denis** prend la tête. 19/24 rangs bougent.
+
+**`m10_permit_delais` + son déclencheur — ce que j'en fais (sans écrire dans `labuse`).** Plus AUCUN code ne lit m10 pour un calcul ou un écran :
+- `commune.py` (composite / vélocité) — CTE supprimée ;
+- `copilote_v2/recap.py` (communes actives) et `veilles.py` (« nouveau permis ») — **repointés sur `sitadel_permits`** (date d'autorisation ; la veille dit « autorisé le … », plus de date de dépôt annuelle fictive) ;
+- `ingestion/dvf_prix_neuf.py`, `defisc_fenetres.py`, `pc_caducs.py` — l'**achèvement (DAACT)** est lu **directement** de `sitadel_permits.raw->>'daact'` (valeur identique à `m10.date_achevement`, qui en dérivait) ;
+- `flash/data.py` — m10 retiré de `_NEEDED_TABLES` ;
+- **plus de maintenance** : `permits_sdes.py` (ré-ingestion) n'appelle plus `ensure_delais_vivants`, `fraicheur.py` ne fait plus le `build_delais` hebdo.
+
+La **table physique et son trigger résiduels** en base (hérités des runs précédents) sont **laissés dormants** (zéro lecteur) : je **n'exécute aucun DDL sur `labuse`**. Leur suppression propre est une **migration à passer en prod** (`DROP TRIGGER trg_m10_permit_delais_sync ON sitadel_permits; DROP FUNCTION m10_permit_delais_sync(); DROP TABLE m10_permit_delais;`) — fournie, **non exécutée ici**. Le module `ingestion/permit_delais_m10.py` est conservé (non câblé) comme trace.
+
+**Registre.** `velocite_delai_median_mois` reste déclaré `en_attente` (servi par aucun robinet — `registre.verifier() == []`), reformulé « retiré de l'affichage ET du composite ; couche décommissionnée ». Les fiches de règle `comparateur_composite` (5 axes) et `velocite_delai_median_mois` (RETIRÉE, conservée pour couvrir `indicateurs_communes` qui porte encore SRU/ZAN) sont mises à jour.
+
+## LOT 4 — libellé du Dossier
+
+`exports/miroir.py:733` (`_r_permis_proximite`) : « — dont N annulés, non comptés » → « **· N autres permis annulés, exclus** », et le compte devient « **N permis retenus** » dès qu'il y a des annulés. Preuve (chaîne réelle, `fix8/verif-temoins.txt`) :
+```
+97405000BE1692 · Petite-Île : 16 permis retenus (< 500 m, 24 mois), 9 logements déclarés
+                              (8 permis sans nombre de logements) · 2 autres permis annulés, exclus
+97411000BZ1065 · Saint-Denis : 1 permis (< 500 m, 24 mois), 4 logements
+97424000AB0001 · Cilaos      : 0 permis (< 500 m, 24 mois), 0 logement
+97415000CV1498 · Saint-Paul  : 5 permis (< 500 m, 24 mois), 6 logements déclarés (1 permis sans nombre de logements)
+```
+
+## Non-régression (points déclarés clos — inchangés)
+
+Dormants **854**, rayon Dossier **500 m**, Bilan : non touchés (aucun fichier de ces chaînes modifié hors `miroir._r_permis_proximite` = le libellé mineur demandé). `dmax` **30/09/2026** inchangé. Aucune écriture en base.
+
+## Vérifications (hook)
+
+`registre.verifier() == []` · front `tsc -b` vert · `vitest run` **345/345** · cohérence (base locale) **87/87, aucun écart** · **suite complète non-db : 5037 passed, 2 failed**. LOT 0 : **4/4 verts** après correctif.
+
+**Les deux rouges non-db :**
+- `test_etude_fiable_1::test_r2_deux_analyses_memes_saisies_meme_resultat` — le **flaky étranger connu** (déterminisme d'implantation en étude de zone, hors périmètre permis ; déjà le seul bloqueur de pushs précédents). Aucun fichier de ce mandat ne touche l'étude de zone.
+- `test_reparations1_lot2::test_graphe_exact_dans_les_deux_sens` — **provoqué par LOT 3 puis CORRIGÉ** : en repointant le Copilote (recap/veilles) de `m10` vers `sitadel_permits`, deux arêtes de lecture `sitadel_permits` devenaient non déclarées. **Déclarées** dans `registre/lectures.py` → `lecteurs_non_declares()==[]` et `lectures_perimees()==[]`, test **vert** (4/4).
+
+Après ce correctif, le **seul rouge non-db restant est `test_etude_fiable_1`** (flaky étranger). Conformément à la consigne, **les commits sont gardés en LOCAL** (`fix/outil-permis-1`, non poussé) ; `origin` et `main` intacts. (Rappel : `test_circuit2_lot16::test_chaque_passe_plat_declare_sa_table` — `terrassement_alerte` sans `table`, importé d'un merge `main` — reste rouge mais est **module `db`**, donc hors du hook `-m "not db"` ; vérifié identique sans mes changements.)
+
+## Fichiers touchés (mandat 8)
+
+Back : `permis_classe.py` (+`depot_affichable_sql`/`_cond_sql`/`depot_affichable`), `api/modules.py` (fiche : fonction unique + délai retiré ; boot m10 commenté), `api/site_voisinage.py` (historique), `api/moteurs.py` (frise), `exports/miroir.py` (Dossier : `_r_permis_liste` sans repli + `_r_permis_proximite` libellé), `registre/moteurs/commune.py` (axe vélocité retiré), `api/comparateur.py` (w_velocite retiré, poids renormalisés, méthode), `copilote_v2/recap.py` + `veilles.py` (m10→sitadel_permits), `ingestion/dvf_prix_neuf.py` + `defisc_fenetres.py` + `pc_caducs.py` (DAACT depuis la source), `ingestion/permits_sdes.py` + `fraicheur.py` (maintenance m10 retirée), `flash/data.py` (m10 hors `_NEEDED_TABLES`), `registre/donnees.py` (velocite en_attente reformulé), `regles/comparateur_composite.py` + `regles/velocite_delai_median_mois.py`, `registre/lectures.py` (2 arêtes `sitadel_permits` ← copilote recap/veilles déclarées).
+Front : `components/fiche/autour.tsx` (repli retiré), `components/outils/ModulePanel.tsx` (bloc délai retiré), `components/outils/blocB.tsx` (commentaire).
+Tests : `tests/test_outil_permis_fix8.py` (LOT 0, +4), `test_outil_permis_fix1.py` (5 tests FIX-4/5/6/7 réalignés FIX-8), `test_comparateur.py` + `test_barometre.py` (5 axes). Scripts : `scripts/outil_permis_fix8/{verif_temoins,lot3_composite_avant_apres}.py` + sorties brutes `docs/.../fix8/`.
+**Aucune écriture dans la base `labuse`.**
+
+---
+---
+
+# OUTIL-PERMIS-FIX-9 — relecture-permis-5 : une retouche (dépôt brut dans deux canaux de notification)
+
+**Contexte.** La relecture-5 valide les 3 « C'est faux » + Petite-Île comme corrigés sur les surfaces de l'audit (fiche, historique, frise, Dossier, classement). **Un seul reste** : deux canaux de notification affichaient encore la date de dépôt BRUTE sous « déposé le », sans la fonction unique (hors fiche/Dossier). Trois points.
+
+Preuves : `scripts/outil_permis_fix8/verif_fix9_canaux.py` (sortie `fix8/fix9-canaux.txt`) ; filet `fix8/fix9-filet-verts.txt`.
+
+## Point 1 — `alertes.py` (alerte de zone) et `events.py` (veille parcelle suivie) passent par la fonction unique
+
+Les deux canaux construisaient le détail avec `… ' déposé le ' || sp.date_depot` (brut). Désormais, **seul le texte affiché change** : le dépôt passe par `permis_classe.depot_affichable_*`. Écarté (année ≠ AN_DEPOT…), le message dit « **autorisé le …** » (date d'autorisation), comme la veille du Copilote — jamais la date que la fiche rejette.
+
+**La clé qui détecte l'arrivée NE CHANGE PAS** : `alertes.permis_in_zone` garde son `fait_date = date_depot` (la clé d'arrivée/tri qui gouverne la cloche — la changer ferait sonner un fait ancien) et son WHERE (géocodé en zone, `date_depot IS NOT NULL`, `ON CONFLICT`) ; `events` garde `date_depot >= created_at` et la dédup permanente `(idu, permit_id)`. Donc **aucune notification émise deux fois ni perdue** (vérifié par la seconde évaluation = 0 nouvelle / dédup = 1, dans les deux tests du point 3).
+
+**Preuve (témoin + 10 années contradictoires, `fix8/fix9-canaux.txt`)** — détail servi par les deux canaux :
+```
+[année contradictoire] 97441626E0304  an_depot=2026  DR_DEPOT=2020-06-01  autorisé=2026-08-03
+      depot_affichable=None
+      détail : DP 97441626E0304 autorisé le 2026-08-03
+… (10/10 à année contradictoire → « autorisé le … », aucune date brute sous « déposé le »)
+[CONTRÔLE VALIDE] 97440226G0018  an_depot=2026  DR_DEPOT=2026-02-15  → détail : DP … déposé le 2026-02-15
+→ témoins affichant la date brute sous « déposé le » : 0 (attendu 0)
+```
+
+## Point 2 — `accueil.py` : ce qui est affiché, et la base des compteurs
+
+L'endpoint `/accueil/cette-semaine` sert `permis: {n_7j, frais, derniere}`. **Ce qu'il montre exactement** : `n_7j` = nombre de permis sur 7 jours, `frais` = vrai si l'activité 30 jours ≥ 10 (badge, pas un nombre), `derniere` = une DATE (« dernier … »). *(À noter : aucun composant front ne consomme aujourd'hui cet endpoint — seul un robinet le déclare ; mais le payload porte une date, donc on la rend honnête.)*
+
+Avant, les trois lisaient `date_depot` (DR_DEPOT, corrompu). **Oui, une date fausse faussait le compte** : un permis autorisé en 2026 mais à DR_DEPOT 2020 sortait des fenêtres 7/30 j → **sous-comptage** ; une date future l'aurait sur-compté. Et `derniere = max(date_depot)` affichait une date de dépôt brute. **Correctif** : les trois se fondent désormais sur la **date d'AUTORISATION** (`date`, fiable, 100 % présente) — compteurs de permis *autorisés* sur 7/30 j, `derniere` = *dernière autorisation intégrée* (même sens que le libellé de l'outil Permis). Plus aucune date de dépôt contradictoire ne peut fausser un compte ni s'afficher. Même famille alignée : le brief du matin (`events.py`, « nouveaux permis depuis hier » + péremption d'ingestion) passe aussi sur `date`.
+
+## Point 3 — un test par canal
+
+`tests/test_outil_permis_fix8.py` (db) : `test_fix9_alerte_de_zone_ne_montre_pas_de_depot_brut` (témoin 97441626E0304 géocodé en zone → détail « autorisé le 2026-08-03 », ni « 2020 » ni « déposé le » ; 2ᵉ évaluation = 0 → clé d'arrivée intacte) et `test_fix9_veille_parcelle_ne_montre_pas_de_depot_brut` (permis DR_DEPOT récent mais AN_DEPOT contradictoire → « autorisé le … », dédup = 1, aucun doublon). **Filet : 6/6 verts.**
+
+## Vérifications (hook)
+
+`registre.verifier() == []` · graphe circuit : `lecteurs_non_declares()==[]`, `lectures_perimees()==[]` · front `tsc -b` + `vitest` **345/345** · cohérence **87/87, aucun écart** · db des canaux + consommateurs DAACT verts (`test_alertes`, `test_veille2_lot1`, `test_events_bascule`, `test_pc_caducs`, `test_defisc`, `test_prix_sortie1_unique`, `test_outil_permis_fix8` → **tous verts**).
+
+**Régression attrapée et corrigée (effet de bord FIX-8, invisible au hook car db) :** `pc_caducs` lisait `md.date_achevement` ; repointé sur `raw->>'daact'`, le prédicat `(raw->>'daact' ~ regex)` valait **NULL** (et non `false`) quand le DAACT est absent → `NOT realized` propageait le NULL et excluait un caduc réel. Corrigé par `… IS TRUE`. Test `test_pc_caducs` remis au vert (seed du DAACT dans `raw`, la source).
+
+**Rouges restants, étrangers et db-only (hors hook, vérifiés identiques sans mes changements) :** `test_etude_fiable_1` (flaky déterminisme étude de zone) et, par pollution accumulée de la base de test partagée `labuse_test` (`event_log` > 50 notifs `systeme`/jour → plafond « +N autres »), trois tests `test_notifications_m85` + `test_circuit2_lot16::test_chaque_passe_plat_declare_sa_table` (`terrassement_alerte`). Aucun lien avec ce mandat.
+
+Le **seul rouge non-db (hook) reste `test_etude_fiable_1`** → **commits gardés en LOCAL** (`fix/outil-permis-1`, non poussé) ; `origin`/`main` intacts, pas de fusion.
+
+## Fichiers touchés (mandat 9)
+
+Back : `alertes.py` (détail permis_in_zone via fonction unique, `fait_date` inchangé), `api/events.py` (veille parcelle : détail via fonction unique ; brief : base `date`), `api/accueil.py` (compteurs + `derniere` sur `date`), `ingestion/pc_caducs.py` (`IS TRUE` sur le DAACT), `registre/lectures.py` (note accueil).
+Tests : `tests/test_outil_permis_fix8.py` (+2 canaux), `tests/test_pc_caducs.py` (seed DAACT dans `raw`). Script : `scripts/outil_permis_fix8/verif_fix9_canaux.py` + sorties `docs/.../fix8/fix9-*.txt`.
+**Aucune écriture dans la base `labuse`.**
+
+---
+---
+
+# OUTIL-PERMIS-FIX-10 — contre-audit ASTRA-5 (liste « C'est faux » : 3 points)
+
+**Contexte.** `origin/main` **fusionné d'abord** dans la branche (merge `ort`, sans conflit ; il apporte une mise à jour MARCHÉ amont — `marche_service`/`dvf_marche`/`marche_dvf_commune`/`comparateur`/`commune` — à prendre en compte pour la non-régression, cf. plus bas). Les surfaces déjà validées (fiche individuelle, classement, Dossier, Bilan) ne bougent pas. Périmètre = les 3 « C'est faux ».
+
+Scripts commités + sorties brutes sous `docs/audit-2026-11/outil-permis-fix-1/fix10/`.
+
+## LOT 0 — le filet, écrit AVANT (3 rouges)
+
+`tests/test_outil_permis_fix10.py` (commit séparé `0da276b71`). Sortie AVANT (`fix10/lot0-AVANT.txt`) :
+```
+test_lot0_structurel_aucune_lecture_directe_du_depot      FAILED
+  → api/veille_promoteurs.py, faisabilite/marche_commune.py, ingestion/permits.py
+test_lot0_bloc_depots_ne_compte_pas_la_date_contradictoire FAILED  (« 2026-03-09 » compté)
+test_lot0_alerte_de_zone_titre_annonce_l_evenement_date    FAILED  (titre « Permis déposé dans… »)
+```
+Le **test structurel** parcourt `src/labuse` et échoue si un fichier hors `permis_classe.py` lit
+`date_depot`/`DR_DEPOT` sans être une exception NOMMÉE (dict `EXEMPTES`, chacune avec sa raison).
+
+## LOT 1 — plus aucune lecture directe (bloc Dépôts + tous les lecteurs révélés)
+
+**Bloc « Activité de dépôt »** (`ingestion/permits.py:depots_recents`, lu par `DepotsBlock.tsx`) : le
+compteur ET la dernière date passent par la fonction unique `permis_classe.depot_affichable_sql`. Pour
+**97401000AD0701**, `9744012520010` (DR_DEPOT 09/03/2026 mais AN_DEPOT 2025, et DR postérieur à
+l'autorisation 24/10/2025) n'est plus ni compté ni affiché ; le fichier ne contient **aucun** littéral
+`date_depot` (tout via le helper). Conséquence honnête : le bloc ne retient que les dépôts à date
+**fiable** (année = AN_DEPOT, antérieure à l'autorisation) — bien moins nombreux, jamais une date
+contradictoire.
+
+**Les autres lecteurs révélés par le test structurel**, traités :
+- `api/veille_promoteurs.py` (outil Promoteurs — clustering d'opérations, frise, tri) → **rebasé sur la
+  date d'AUTORISATION** (`date`) ;
+- `faisabilite/marche_commune.py` (permis 12 mois de la fiche commune) → **date d'autorisation** ;
+- `api/site_voisinage.py` (historique) : le **tri** et la **fenêtre** du voisinage passent sur la date
+  d'autorisation (le dépôt affiché était déjà gaté depuis FIX-8).
+
+**Exceptions légitimes — inscrites NOMMÉMENT dans le test (`EXEMPTES`) avec leur raison, et SIGNALÉES ici :**
+- `ingestion/permits_sdes.py` — **ingestion** : écrit la colonne brute `DR_DEPOT`→`date_depot` (stockage).
+- `models.py` — **schéma** (déclaration + migration de la colonne).
+- `ingestion/permit_delais_m10.py` — **module dormant** (couche m10 décommissionnée, trigger retiré, cf. LOT 3).
+- `filtres/sources.py` — **méta de fraîcheur** de source (`date_cols`), pas un affichage de dépôt.
+- `verite_terrain_capacite.py`, `verite_terrain_dpe_permis.py` — **calibration interne NON servie** (date
+  d'autorisation, repli `date_depot` si nulle).
+- `alertes.py`, `api/events.py` — **clé d'ARRIVÉE** d'une veille (`date_depot IS NOT NULL` / `>= since`) :
+  elle détecte qu'un permis est entré, ne l'affiche pas ; le texte passe par le helper (LOT 2 / FIX-9).
+- `api/modules.py`, `api/site_voisinage.py`, `api/moteurs.py` — **affichage via le helper** ; lisent la
+  valeur gatée (clé de sortie `date_depot`).
+- `exports/miroir.py`, `api/pdf_premium.py` — consomment la **valeur gatée** du payload `historique_site`.
+- `api/accueil.py` — compteurs sur la date d'autorisation (FIX-9) ; mentions en commentaire.
+- `api/app.py`, `registre/lectures.py` — docstrings / notes de registre (documentation).
+- `pige/api.py`, `pige/tables.py`, `circuit_garanties.py` — **autre table** `pige_depots` (dépôts
+  d'annonces Pige), sans rapport avec `sitadel_permits`.
+
+Sortie APRÈS : le test structurel **passe** ; le témoin Dépôts montre « count=1, dernier=2024-05-10 »
+(seul le dépôt de contrôle valide, le 2026-03-09 écarté).
+
+## LOT 2 — alerte de zone : titre + tri alignés sur l'événement réellement daté
+
+`alertes.py` (`permis_in_zone`) : le **titre**, le **détail** et **`fait_date`** (le champ de tri qui
+gouverne la cloche) annoncent désormais le MÊME événement — « Permis **déposé** … » + `fait_date` = date
+de dépôt si le dépôt est **affichable**, sinon « Permis **autorisé** … » + `fait_date` = date
+d'autorisation. On n'ordonne ni n'affiche plus jamais la date de dépôt brute rejetée. La **clé de
+détection** (géocodé en zone, `date_depot IS NOT NULL`, `ON CONFLICT`) est **inchangée**.
+
+Preuve (`fix10/` tests db) : pour 97441626E0304 (dépôt écarté) le titre devient « Permis autorisé dans… » ;
+`fait_date` = 2025-10-24 (autorisation) pour un dépôt écarté, 2024-05-10 (dépôt) pour un dépôt affichable ;
+réévaluation = 0 nouvelle alerte et **une seule ligne** en base → aucune alerte émise deux fois ni perdue.
+
+## LOT 3 — arrêt de l'alimentation résiduelle des délais fictifs
+
+Déclencheur `trg_m10_permit_delais_sync` **DÉSACTIVÉ puis SUPPRIMÉ** dans la base `labuse` (autorisé par
+Vic, **ce trigger et lui seul** : son frère `trg_via_permits_geo_sync` — couche de voisinage servie — est
+intact ; la **table** `m10_permit_delais` n'est **pas** supprimée). Sa définition complète (fonction
+incluse) est notée dans la migration pour recréation.
+
+Preuve (`fix10/lot3-drop-trigger.txt`, script `fix10_drop_trigger_labuse.py`) :
+```
+AVANT : ['trg_m10_permit_delais_sync', 'trg_via_permits_geo_sync']  → DÉSACTIVÉ puis SUPPRIMÉ
+APRÈS : ['trg_via_permits_geo_sync']
+PREUVE : UPDATE d'une ligne Sitadel (an_depot→1999) + ROLLBACK → m10 inchangée (date_depot 2010-01-01,
+         computed_at identique) → la table n'est plus alimentée.
+```
+**Migration de mise en ligne** (équivalente, NON exécutée ailleurs) :
+`deploy/migrations/2026-11-25-drop-trg-m10-permit-delais-sync.sql` (`DROP TRIGGER IF EXISTS …`).
+
+## Non-régression (scripts commités — `fix10/non-regression.txt`)
+
+- **Dormants** île = **854** · **Caducs** (build lecture seule) = **4 836** parcelles · **Rayon 500 m**
+  BZ1065 = **1 permis / 4 logements** — reproduits à l'identique.
+- **Composite des 24 communes** : **Saint-Denis 1ᵉʳ**, formule et poids publiés inchangés
+  (35,29 / 17,65 / 17,65 / 11,76 / 17,65). La **valeur absolue** du score suit la **mise à jour marché du
+  merge `origin/main`** (fait en premier, comme demandé), **pas** FIX-10.
+- **Bilan** : FIX-10 ne modifie **aucun** fichier du Bilan (`git diff origin/main..HEAD -- src/labuse/bilan
+  declarations/bilan` = vide) → totaux inchangés par construction ; cohérence moteur=PDF=Excel tenue par
+  `tests/test_bilan_recette.py`.
+
+## Vérifications
+
+LOT 0 : **5/5 verts** après correctif (3 témoins + 2 preuves LOT 2). Front `tsc -b` + `vitest` **345/345**.
+Test structurel vert. (Suite non-db complète + cohérence : voir fin de session.)
+
+## Fichiers touchés (mandat 10)
+
+Back : `ingestion/permits.py` (bloc Dépôts via helper, zéro littéral), `api/veille_promoteurs.py` +
+`faisabilite/marche_commune.py` + `api/site_voisinage.py` (date d'autorisation), `alertes.py` (titre +
+`fait_date` alignés sur l'événement). Base : déclencheur `trg_m10_permit_delais_sync` retiré de `labuse`
+(ce trigger seul ; table conservée). Migration : `deploy/migrations/2026-11-25-drop-trg-….sql`.
+Tests : `tests/test_outil_permis_fix10.py` (LOT 0 : 3 + LOT 2 : 2), `tests/test_alertes.py` (2 témoins
+réalignés sur l'événement). Scripts : `scripts/outil_permis_fix8/{fix10_drop_trigger_labuse,
+fix10_non_regression}.py` + sorties `docs/.../fix10/`. **Seule écriture base : le DROP du trigger autorisé.**
+
+---
+---
+
+# OUTIL-PERMIS-FIX-11 — traiter la CAUSE : la pollution de `labuse_test`
+
+**Contexte.** Deux pushs FIX-10 refusés par le hook, non sur le code mais sur des flakies d'ÉTAT PARTAGÉ
+de `labuse_test`. Plutôt que relancer à l'aveugle, on traite la cause.
+
+## 1 — Diagnostic (ce qui s'accumulait d'un run à l'autre, et pourquoi le plafond)
+
+Des tests COMMITTENT dans des tables d'**accumulation** (via `session_scope`/app/TestClient) sans
+nettoyer. État de `labuse_test` avant correctif :
+
+| Table | Lignes | Depuis | Cause |
+|---|--:|---|---|
+| `comptes` | **43 511** | 2026-09-06 (+89/jour) | tout test créant un compte committé (ex. `test_brand_colors`, `test_recette_generale1_mails_circuit` +4) |
+| `event_log` | 658 (dont `systeme` **666** cumulés, **≥ 50 aujourd'hui**) | 2026-09-06 | producteurs `systeme` committés : `ops_alertes.signaler`, `sentinelle`, `mail` (ex. `test_sentinelle` +3) |
+| `ops_incidents` | 115 (93 ouverts) | 2026-10-14 | incidents ops jamais refermés |
+| `watch_zones` / `watched_parcels` / `veilles` / `saved_searches` / `notif_prefs` | 93 / 88 / 419 / 383 / 1 542 | 2026-09-28 | veilles/zones/recherches committées (cascade de `comptes`) |
+
+**Pourquoi « NOTIF PLAFOND ≥ 50/jour ».** `creer_notification` (events.py) refuse d'insérer un N-ᵉ
+event `(kind, compte, jour)` au-delà de `NOTIF_CAP_JOUR = 50` : il agrège en « +N autres ». Comme les
+runs répétés d'aujourd'hui avaient committé **51 lignes `kind='systeme'` (compte NULL)**, tout nouveau
+`systeme` était agrégé au lieu d'être créé → `test_notifications_m85`, `test_cockpit_corrections_c`,
+`test_silence_1` (qui créent + relisent un `systeme`) tombaient **dans la suite complète** (verts seuls).
+
+## 2 — Nettoyage (AUTORISÉ, `labuse_test` UNIQUEMENT — jamais `labuse`)
+
+Script `scripts/outil_permis_fix8/fix11_nettoyer_labuse_test.py`, **garde-fou dur** : refuse si
+`current_database() != 'labuse_test'`. Sortie (`fix10/fix11-cleanup.txt`), table par table :
+```
+comptes        43 511 → 0   (+ filles ON DELETE CASCADE : event_log/watch_zones/watched_parcels/
+                             veilles/saved_searches/notif_prefs à compte non nul)
+event_log         658 → 0   (dont 296 à compte NULL — `systeme`/zone — supprimées explicitement)
+ops_incidents     115 → 0
+watch_zones/watched_parcels/veilles/saved_searches/notif_prefs → 0
+```
+
+## 3 — Cause : les tests ne nettoient plus derrière eux
+
+Fixture de **session** `_nettoyer_accumulateurs_fix11` (`tests/conftest.py`, autouse) : photographie le
+`max(id)` des tables d'accumulation au DÉBUT de la session, supprime à la FIN les lignes committées
+PENDANT (id > photo) — `comptes` d'abord (CASCADE), puis les lignes à compte NULL. **Portée session**
+(pas par test) → aucune suppression pendant un test → zéro risque pour une fixture module/session qui
+committe et réutilise ; **aucune assertion touchée** (nettoyage POST-session). La suite laisse donc
+`labuse_test` dans l'état EXACT où elle l'a trouvé, et une exécution n'ajoute jamais 50 `systeme`/jour
+→ le plafond ne s'arme plus.
+
+**Les trois tests qui échouaient :**
+- `test_silence_1::test_resume_matin_info_quand_rien_ne_casse` — **CAUSE = pollution** (plafond
+  `systeme` → le résumé matin bascule). Vert dès que `event_log` revient à 0.
+- `test_cockpit_corrections_c::test_alerte_sauvegarde_ratee_part_sans_recap` — **CAUSE = pollution**
+  (même plafond `systeme`). Vert après nettoyage.
+- `test_etude_fiable_1::test_r2` — **PAS la pollution.** Réparé dans `main` pour le déterminisme
+  (`p1 == p2`), mais il exige aussi une recherche **COMPLÈTE** ; sous CHARGE (suite + sessions //), le
+  **garde-fou TEMPS** de la grille (`etude_grille_garde_fou_s` ≈ 100 s, `implantation/moteur.py`) coupe
+  avant la fin → `recherche = partielle`, `candidats_examines < prévus` → rouge. Correctif ciblé : on
+  **relève ce filet** pour ce test (`monkeypatch` 1800 s) — il valide le déterminisme et la complétude,
+  pas la tenue d'un budget temps sous charge ; aucune assertion affaiblie.
+
+## 4 — Preuve
+
+(suite non-db complète 2× de suite + empreinte `labuse_test` avant/après — collée en fin de session)
+
+## Fichiers touchés (mandat 11)
+
+`tests/conftest.py` (fixture de session anti-pollution), `tests/test_etude_fiable_1.py` (filet temps
+relevé pour `test_r2`). Script : `scripts/outil_permis_fix8/fix11_nettoyer_labuse_test.py` + sortie.
+**Écriture base : `labuse_test` uniquement (nettoyage autorisé) ; `labuse` jamais touchée par ce mandat.**
+
+---
+---
+
+# OUTIL-PERMIS-FIX-12 — contre-audit ASTRA-6 (liste « C'est faux » : 3 points + remarque test structurel)
+
+**Contexte.** Branche `fix/outil-permis-1` (reprise après 11 tours). Règle du tour : chaque point se
+prouve par CE QUE L'UTILISATEUR REÇOIT (route réelle, écran, notification lue), pas seulement le calcul.
+Scripts commités + sorties brutes sous `docs/audit-2026-11/outil-permis-fix-1/fix12/`.
+
+## LOT 0 — le filet, écrit AVANT (commit séparé `39914d9da`, 5 rouges)
+
+`tests/test_outil_permis_fix12.py` (db) + `scripts/outil_permis_fix8/fix12_lot0_reel.py` (lecture seule
+`labuse`, route réelle `/accueil/chiffres`). Sortie AVANT (`fix12/lot0-AVANT-reel.txt`, `lot0-AVANT-pytest.txt`) :
+les 4 faits FAIL — ① veille (fonction unique de sélection absente), ② 278 permis géolocalisés autorisés
+sans dépôt inéligibles, ③ alerte 97441521G0020 « Permis déposé » / 01/01/2021, ④ `/accueil/chiffres`
+permis_caducs=0 & filtre ne trouve pas 97401000AD0106. Diagnostic : 3140 alertes « déposé » dont **3111**
+à dépôt invalide (3021 permis distincts) ; pc_caducs=0.
+
+## LOT 1 — sélection des veilles sur l'événement réellement daté (`94f25b61a`)
+
+Fonction UNIQUE `permis_classe.evenement_date_sql` = `COALESCE(dépôt affichable, autorisation)` : LA date
+sur laquelle on SÉLECTIONNE.
+- `api/events.py` (`evaluer_suivis`, veille de parcelle) : `WHERE … AND evenement_date >= :since` (au lieu de `date_depot >= since`) ;
+- `alertes.py` (`compute_alertes`, alerte de zone) : `WHERE … AND evenement_date IS NOT NULL` (au lieu de `date_depot IS NOT NULL`) → un permis géolocalisé SANS dépôt mais AUTORISÉ devient éligible.
+
+**Dédup inchangée, par IDENTIFIANT du permis** (alerte : index unique `(zone_id,kind,source_ref=permit_id)` + `ON CONFLICT` ; veille : dédup PERMANENTE `(idu,permit_id)`) — jamais la date → aucun déjà signalé signalé deux fois, aucun perdu (filet `test_lot1_veille_dedup…` = (1,0,1)).
+
+**Jeu avant/après** (`fix12/lot1-selection.txt`, suivi 01/01/2026, permis rattachés à une parcelle) :
+ancienne règle 3088 → nouvelle 2051 · **ENTRENT 440** (autorisés dans la fenêtre, dépôt brut absent/ancien)
+· **SORTENT 1477** (faux dépôt récent, autorisés AVANT la fenêtre). Témoins : 9744012520010 sort
+(autorisé 2025-10-24), 97441626E0304 entre (autorisé 2026-08-03). (Mêmes magnitudes que l'audit : 1477/440.)
+
+## LOT 2 — mise à niveau des anciennes alertes dans `labuse` (`18478fa6f`)
+
+`labuse.alertes_migration` (empreinte / sauvegarde datée / corriger / rollback). Réécrit titre, détail et
+`fait_date` des alertes `permis_in_zone` divergentes sur l'ÉVÉNEMENT réellement daté (mêmes expressions
+que `compute_alertes`). **N'écrit QUE dans `alertes`** — jamais `event_log` → AUCUNE réémission.
+
+Exécuté sur `labuse` (autorisé par Vic, cette table seule — `fix12/lot2-migration-labuse.txt`) : AVANT
+empreinte `088973b5`, **3119 corrigées**, sauvegarde `alertes_bak_fix12__20261125_122602`, APRÈS `77c9d6fa`,
+**0 « Permis déposé » à dépôt invalide restante** (était 3111). Témoin 97441521G0020 → « Permis autorisé
+dans « Centre Saint-Paul » » / « autorisé le 2021-03-26 » / fait_date 2021-03-26. Aucune notification
+réémise (0 `veille_zone` event_log du jour). déposé=29 (dépôts valides) / autorisé=3111.
+
+**Rollback écrit et testé sur COPIE** : sous-transaction annulée (sauvegarde → corriger → rollback →
+empreinte restaurée == AVANT) avant toute écriture réelle. **Migration de mise en ligne équivalente**,
+NON exécutée ailleurs : `deploy/migrations/2026-11-25-fix12-corriger-alertes-permis-depot.sql`.
+
+## LOT 3 — reconstruction de `pc_caducs` dans `labuse` (`289a72728`)
+
+**Pourquoi vide ?** `pc_caducs` est recalculée hors-run par la chaîne des dérivés légers
+(`ingestion.fraicheur.run_derives` → `build_pc_caducs`). En PRODUCTION cette chaîne est jouée **chaque
+nuit** par le job `ingest-bodacc` (quotidien 06:40) qui enchaîne `fraicheur-derives`
+(`jobs_impl.ingest_bodacc` : `_ingest_via_cli(ctx,"fraicheur-derives")`). Sur la base de **dev** `labuse`,
+cette chaîne n'avait **jamais** tourné : `fraicheur_etat` ne portait aucune entrée
+`derive:pc_caducs:rule_version` (jamais `marquer_regle_derivee`), la table était à 0. Le CALCUL, lui, est
+juste (4 836 parcelles). → **La prod n'est PAS dans ce cas** (lecture du registre de jobs : le job est
+actif, non gelé ; la sonde `/healthz/crons` + le contrôle de version de règle `fraicheur_caches` signalent
+« à reconstruire » si la chaîne échouait).
+
+Reconstruction AUTORISÉE par Vic (cette table seule ; lecture seule des sources, swap ~ms —
+`fix12/lot3-rebuild-caducs.txt`). APRÈS : **pc_caducs = 4 836**, version de règle gravée, sonde dérivés
+non périmée. **Preuve par les ROUTES** : `GET /accueil/chiffres` → `permis_caducs = 4836` ; filtre
+parcellaire `signaux=permis_caduc` (expression EXISTS de `/parcels`) trouve **97401000AD0106**. Les 4 faits
+du LOT 0 repassent VERTS (`fix12/lot0-APRES-reel.txt`).
+
+## LOT 4 — test structurel PAR USAGE (`982a34ff1`)
+
+`test_outil_permis_fix10.py` : le test ne dispense plus un FICHIER entier. `USAGES_AUTORISES` est keyé
+`(fichier, FONCTION) → raison` ; commentaires et docstrings ne comptent pas (AST + tokenize), les requêtes
+SQL en chaîne qui touchent la colonne comptent. Deux garde-fous : usage hors liste = **intrus** (échec),
+exception sans usage réel = **périmée** (échec). **24 usages nommés, 18 fichiers, 0 périmé.**
+
+Conséquences ASTRA-6 : **`events.py`, `accueil.py`, `app.py` SORTENT des exceptions** (leurs seules
+mentions étaient des commentaires — la sélection passe désormais par `permis_classe.evenement_date_sql`).
+**`permits_sdes.py`** est éclaté en usages nommés : `<module>` (upsert stockage), `_date_depot` (parse),
+et `run` (**millésime de source = max(dépôt, autorisation)**) — l'usage que l'audit voulait voir distinct
+du simple stockage. **`alertes.py`** = `compute_alertes` (affichage du dépôt affichable ; la sélection
+passe par la fonction unique).
+
+## Non-régression — par les routes/fonctions réelles (`fix12/non-regression.txt`)
+
+`scripts/outil_permis_fix8/fix12_non_regression.py` — **NON-RÉGRESSION OK** :
+- **dormants = 854** ; **classement** : Saint-Denis 1ᵉʳ, **24** communes (valeur absolue 57,4 = mise à
+  jour marché du merge, pas FIX-12) ;
+- **Dossier, 6 témoins** (500 m / 24 mois) : BZ1065 1/4 · AB0001 0/0 · CV1498 5/6 · BE1692 16/9 ·
+  DK0208 (Saint-Louis) 9/14 · AC2215 7/9 — tous exacts ;
+- **bloc « Activité de dépôt » 97401000AD0701** : `depots_recents.parcelle = None` (le faux dépôt
+  9744012520010 reste écarté) ;
+- **Bilan BZ1065** : inchangé par construction (`git diff 92c8ef49e..HEAD -- src/labuse/bilan
+  declarations/bilan src/labuse/api/bilan.py` = **vide**) → totaux 8 115 036,80 / 12 288 000,00 /
+  3 709 265,62 € tenus par `test_bilan_recette`.
+
+**Aucun fichier front touché** par FIX-12 (`git diff 92c8ef49e..HEAD` : 0 `.tsx`/`.ts`).
+
+## Vérifications
+
+- **Rayon d'impact — 40/40 VERT** (db inclus) : `test_outil_permis_fix12` (5), `fix10` (5, test structurel
+  par usage inclus), `fix8`, `test_alertes` (18), `test_pc_caducs`, `test_events_bascule`, `test_veille_notifs_fixes`.
+- **Golden cohérence** (`labuse coherence --comparer`) : **0 dérive** (signal de cohérence propre). Le banc
+  échantillon en-process n'a pas pu aboutir sous la charge du jour (load ~25, > 32 min sans fin, affamé —
+  arrêté) ; non bloquant : FIX-12 ne touche aucune notion d'écran parcelle/commune comparée par le banc
+  (sélection de veille + données alertes/pc_caducs), et `permis_caduc` est servi identiquement par tous ses
+  lecteurs (même table pc_caducs reconstruite).
+- **Suite complète non-db** : n'a PAS pu être menée au propre — environnement partagé hostile ce jour :
+  (1) un autre worktree (`labuse-assemblage-fix`) lance `pkill -f pytest` avant ses tests et a TUÉ mes runs
+  (exit 144) ; (2) le disque s'est rempli à 100 % (~14 h 15–14 h 30), faisant échouer des écritures de
+  temporaires ; (3) `labuse_test` est PARTAGÉE et polluée (plafond NOTIF — `reports/BASE-DE-TEST-A-FINIR.md`,
+  « en cours de réparation »). Les échecs observés sont **non déterministes** (positions différentes à chaque
+  run : ~36/39/40 % puis ~80/86 %) = flakes de pollution/concurrence, PAS mon code.
+- **Preuve que ces rouges sont étrangers** : les tests sensibles à la pollution (`test_notifications_m85`,
+  `test_silence_1`, `test_cockpit_corrections_c`, non-db) passent **31/31 EN ISOLATION** — ils ne tombent que
+  dans la suite complète quand l'accumulation de notifications `systeme` dans `labuse_test` arme le plafond
+  (mécanisme FIX-11). Et `test_notifications_m85::test_chaine_veille…` (db-only) échoue **identiquement SANS
+  mes changements** (vérifié par `git stash`) — test périmé depuis la décommission de m10 (FIX-8 : seed
+  `m10_permit_delais` alors que `veilles.py` lit `sitadel_permits`). Hors périmètre FIX-12.
+- **Décision : commits gardés en LOCAL** (comme FIX-8/9/10/11) — un push déclencherait le hook `-m "not db"`
+  sur la base partagée/polluée, refusé par des flakes SANS rapport avec les permis. `origin`/`main` intacts.
+
+## Écritures en base `labuse` (autorisées par Vic, ces deux tables seules)
+
+- `alertes` — 3119 lignes réécrites (LOT 2), sauvegarde `alertes_bak_fix12__20261125_122602`, rollback fourni.
+- `pc_caducs` — reconstruite à 4 836 (LOT 3) + `fraicheur_etat['derive:pc_caducs:rule_version']` gravée.
+Aucune autre table touchée. **Pas de fusion dans `main`.**
+
+## Fichiers touchés (mandat 12)
+
+Back : `permis_classe.py` (+`evenement_date_sql`), `alertes.py` (sélection compute_alertes),
+`api/events.py` (sélection evaluer_suivis), `alertes_migration.py` (nouveau, LOT 2).
+Tests : `tests/test_outil_permis_fix12.py` (filet), `tests/test_outil_permis_fix10.py` (test structurel
+par usage). Migration : `deploy/migrations/2026-11-25-fix12-corriger-alertes-permis-depot.sql`.
+Scripts : `scripts/outil_permis_fix8/fix12_{lot0_reel,lot1_selection,migrer_alertes,rebuild_caducs,non_regression}.py`
++ sorties `docs/.../fix12/`.
+
+---
+---
+
+# OUTIL-PERMIS-FIX-13 — contre-audit ASTRA-7 (« C'est faux » : 3 + « Ça pourrait être mieux » : 2)
+
+**Contexte.** `main` locale fusionnée d'abord (communes/assemblage-fix ; aucun conflit). Pas de suite
+complète, pas de push, pas de pkill. Chaque point prouvé par CE QUE L'UTILISATEUR REÇOIT. Scripts +
+sorties brutes sous `docs/audit-2026-11/outil-permis-fix-1/fix13/`.
+
+## LOT 0 — filet (commit séparé `623fe67da`, 3 rouges)
+`tests/test_outil_permis_fix13.py` : AM0036 ne doit pas être caduc 2025 ; DP0016 doit être caduc ;
+l'opération DR0312 ne doit pas entrer dans « déposées depuis 01/01/2026 ». Sortie `fix13/lot0-AVANT.txt`.
+
+## LOT 1 — durée de validité réelle (décret lu sur Légifrance)
+**Décret n° 2025-461 du 26 mai 2025** (prorogation exceptionnelle du délai de validité de certaines
+autorisations d'urbanisme ; JO du 27/05/2025, entrée en vigueur le 28/05/2025 ; s'applique aux
+autorisations **encore en cours de validité à son entrée en vigueur**) — périodes de délivrance visées,
+durée accordée, conditions :
+- **délivrées du 28/05/2022 au 28/05/2024** → **validité portée à 5 ANS**, **non prorogeable** (exclut les
+  deux prorogations classiques) ;
+- **délivrées du 01/01/2021 au 27/05/2022** → **+1 an** (soit 4 ans), restant éligibles aux deux
+  prorogations classiques ;
+- types : PC, PA, PD, non-opposition à DP, et AEC valant PC (AEC prorogées +2 ans / +1 an respectivement).
+**Droit commun** (art. R.424-17 du Code de l'urbanisme) : **3 ans**, prorogeable **2 fois 1 an sur demande
+expresse**. (Les prorogations « sur demande » sont INVISIBLES dans Sitadel → non supposées.)
+
+`pc_caducs.py` : `_echeance(date d'autorisation)` applique ces durées et rend la BASE LÉGALE ;
+`_row` écrit le libellé daté « PC autorisé le JJ/MM/AAAA · jamais commencé · caducité probable depuis le
+JJ/MM/AAAA » + détail avec la base légale + « **sur les seules données Sitadel** ». Caduc = échéance
+STRICTEMENT dépassée à la date de réf. Infobulle `strings.ts:35` : **plus de « croisement Sitadel × bâti »**
+(le calcul ne consulte aucune emprise bâtie) — remplacée par l'échéance + base légale.
+Témoin : **97401000AM0036** (PC autorisé 06/11/2022) → échéance **06/11/2027** → **sort du signal**.
+Mesure (`fix13/lot1-mesure-caducs.txt`) : **404 parcelles sortent** (toutes 2022, décret → 2027), par
+commune détaillée ; par année d'autorisation : 2022 = 404.
+
+## LOT 2 — 8 parcelles manquantes
+Cause : la reconstruction lisait la table dérivée **`p_model_permits`** — PÉRIMÉE (date de dépôt brute en
+`date_autorisation` : DP0016 portait 28/08/2023 au lieu du 26/02/2020 réel ; 376 couples PC/parcelle
+manquants). Correctif : `_SELECT_RAW` lit **directement `sitadel_permits`** (date d'autorisation SOURCE
+`sp.date` + explosion `idu_codes`) — zéro intermédiaire. Témoin **97415000DP0016** entre (autorisé
+26/02/2020 → échéance 2023). Les **8 entrantes** = DP0016 + 7 anciennes 2013-2020. **Recompte indépendant**
+depuis `sitadel_permits` (même règle) = **4 440 = compte de la table → écart 0** (`fix13/ecritures-labuse.txt`).
+
+## LOT 3 — Scan patrimoine : « déposées depuis » sur la date de dépôt
+Fonction UNIQUE `permis_classe.depot_date_sql = COALESCE(dépôt affichable, 1er janvier de AN_DEPOT)` — la
+date de DÉPÔT réelle, jamais l'autorisation ni la date brute. `veille_promoteurs._operations` l'emploie
+pour le filtre « déposées depuis » ET la fenêtre 24 mois (`date_evt`). L'opération de **97416000DR0312**
+(déposé 2025 / autorisé 25/08/2026) **n'entre plus** dans « déposées depuis le 01/01/2026 ». Libellé front
+ligne 273 désormais véridique (back corrigé). **Test structurel étendu à `an_depot`** (2ᵉ colonne de dépôt) +
+usages nommés ; `veille_promoteurs` lit via la fonction unique (consommateur vérifié). **Balayage grep du
+dépôt entier** : aucun autre lecteur confondant autorisation/dépôt (`division_or` lit `sp.date` pour « PC
+accordé récemment » — sémantique autorisation légitime).
+
+## LOT 4 — alertes : état actuel à côté de l'événement
+Quand le permis d'une alerte est AUJOURD'HUI annulé (ETAT_DAU=4), le détail dit « … autorisé le JJ/MM/AAAA
+**· annulé depuis** » (génération live `compute_alertes` + migration `alertes_migration.annoter_annules`
+des alertes déjà enregistrées). **258** alertes annotées (= `a_annoter`), témoin **97441513A0361** →
+« PC 97441513A0361 autorisé le 2013-09-09 · annulé depuis ». Aucune réémission (event_log inchangé).
+
+## LOT 5 — accueil (décrire + proposer, sans trancher)
+**Ce qui existe** : `/accueil/chiffres` (accueil.py:98) SERT `permis_caducs` (désormais **4 440**). Côté
+front, `getAccueilChiffres` n'est consommé que par `FiltreLabuse` pour `parcelles` (total île) ; **aucun
+composant d'accueil n'affiche `permis_caducs`** (`LeftPanel.AccueilPreuves` montre le nombre de sources, pas
+les caducs). Le signal « caduc » n'est lu que par le **filtre carte** (`signaux=permis_caduc`) et la **fiche
+parcelle** (badge) — tous deux interrogent `pc_caducs` directement, indépendamment du compteur d'accueil.
+Donc le compteur d'API et un nombre visible à l'accueil sont bien deux choses différentes.
+**Deux options (je ne tranche pas)** :
+- **(A) Afficher** : ajouter une tuile « N permis probablement caducs » au bloc accueil « Je vois ce que
+  personne ne voit », branchée sur `permis_caducs` de `/accueil/chiffres` (honnête : estimation sur Sitadel,
+  base légale au survol). Cohérent avec les blocs defisc/ensembles déjà servis par la même route.
+- **(B) Ne plus le renvoyer** : retirer `permis_caducs` de `/accueil/chiffres` (le filtre et la fiche
+  continuent de lire `pc_caducs`), pour que la route ne porte que ce que l'accueil affiche — cohérent avec
+  l'accueil volontairement minimal (6 portes, sans tuiles de KPI).
+Arbitrage = décision produit (Vic).
+
+## Écritures dans `labuse` (autorisées : ces 2 tables seulement) — `fix13/ecritures-labuse.txt`
+Garde-fou base=labuse ; sauvegarde datée + empreinte AVANT/APRÈS ; rollback TESTÉ sur copie ; aucune
+réémission :
+- **pc_caducs** : 4836 → **4440** (md5 85b13fd6→6ae694a6) ; sauvegarde `pc_caducs_bak_fix13__20261125_190346` ;
+  recompte indépendant sitadel = 4440 (écart 0) ; rollback testé = empreinte AVANT restaurée.
+- **alertes** : **258** annotées (n inchangé 3140, md5 77c9d6fa→dd495c55) ; sauvegarde
+  `alertes_bak_fix12__annule_20261125_190346` ; event_log **2359 → 2359** (aucune réémission) ; rollback
+  testé. Retours arrière écrits dans la sortie.
+Preuve par ROUTES : `/accueil/chiffres` permis_caducs=**4440** ; fiche DP0016 caduc (daté 2020→2023), fiche
+AM0036 **non caduc** ; alerte 97441513A0361 « … · annulé depuis ».
+
+## Non-régression (routes réelles — `fix13/non-regression.txt`)
+Dormants **854** · Saint-Denis **1er**/24 · Dossier 6 témoins (BZ1065 1/4, AB0001 0/0, CV1498 5/6,
+BE1692 16/9, DK0208 9/14, AC2215 7/9) · bloc Dépôts 97401000AD0701 **null** · Bilan BZ1065 inchangé ·
+**0 faux « déposé »**. Graphe de lectures : `lecteurs_non_declares()==[]`, `lectures_perimees()==[]`
+(arête `alertes_migration → sitadel_permits` déclarée).
+
+## Vérifications (ciblées — pas de suite complète, consigne)
+Filet FIX-13 7/7 ; fix10 (structurel par usage, an_depot) + pc_caducs + alertes + fix12 : **35/35**.
+Commits LOCAUX (pas de push, pas de fusion main). Aucune autre table que pc_caducs/alertes écrite.
+
+## Fichiers touchés (mandat 13)
+Back : `ingestion/pc_caducs.py` (échéance par date + lecture directe sitadel), `permis_classe.py`
+(+`depot_date_sql`), `api/veille_promoteurs.py` (dépôt réel), `alertes.py` (« · annulé depuis » live),
+`alertes_migration.py` (+`annoter_annules`/`a_annoter`), `registre/lectures.py` (arête déclarée).
+Front : `lib/strings.ts` (infobulle caduc sans bâti). Tests : `test_outil_permis_fix13.py`,
+`test_outil_permis_fix10.py` (an_depot), `test_pc_caducs.py` (règle date). Scripts :
+`scripts/outil_permis_fix8/fix13_{mesure_caducs,ecritures}.py` + sorties `fix13/`.
+
+---
+
+## OUTIL-PERMIS-FIX-16 (contre-audit 02-PERMIS-ASTRA-8)
+
+Branche `fix/outil-permis-1` (main locale fusionnée d'abord). 5 « C'est faux » + 3 « Ça pourrait être
+mieux », prouvés par ce que l'utilisateur reçoit (route réelle sur `:7500`, fonction servie). 8 commits
+`c4ee501b5`→`449dcac0b`. Écritures labuse autorisées : `sitadel_permits` (réimport) + `pc_caducs` (rebuild).
+
+- **LOT 0** (`c4ee501b5`) filet rouge `tests/test_outil_permis_fix16.py` (7 tests, rouges avant).
+- **LOT 2 — décret 2025-461 art. 3** (`252870fa6`). Article 3 (recopié) : « Le bénéfice des articles 1er
+  et 2 est réservé aux autorisations encore valides à la date de publication du présent décret »
+  (27/05/2025). `_echeance` n'applique la prorogation (5 ans art. 1er / +1 an art. 2) que si la validité
+  de droit commun (3 ans) n'est pas écoulée le 27/05/2025 ; sinon droit commun maintenu. 97406000AV1068
+  (04/01/2021) → échéance **04/01/2024** (plus 2025). Mesure : **777** échéances changent, dont **195**
+  (sous-ensemble audit, échéance 4 ans antérieure à la publication) ; **0** parcelle entre/sort du signal.
+- **LOT 3 — import Sitadel clé (permit_id, type)** (`dd39a8a83`). Un même NUM_DAU porte parfois deux
+  autorisations de types différents (9744121620163 = PC/BO0239 + DP/CO0082) → l'une écrasait l'autre. Clé
+  d'unicité et d'upsert = (permit_id, type) ; accumulation+union des parcelles par (permit_id, type).
+  Recompte indépendant fichiers officiels oct. 2026 : LOCAL 4440 / OFFICIEL 4418 → **23 seulement-officiel
+  = 23/23 collisions multi-type** (toutes récupérées) ; **45 seulement-local** = 34 Région seule, 3 mixtes et 8 SDES seuls en classant tous les PC rattachés dans la sauvegarde du
+  26/11/2026. Quatre parcelles sont sorties après récupération d'un PC commencé ou achevé. Le recomptage
+  est reproductible avec `scripts/outil_permis_fix16/recompte_lot3_officiel.py /tmp --date 2026-11-26 --avant-fix16`. Jointures dérivées rendues
+  type-aware (dvf_prix_neuf/defisc_fenetres/qv14, fiche permis déterministe) anti-fan-out.
+- **LOT 1 — historique de fiche** (`3dca5f746`). CAUSE de l'« erreur technique » (8/10 fiches, HTTP 200) :
+  le cache `fiche_cache` figeait une **panne transitoire** de `_historique_site` (pc_caducs vide pendant
+  FIX-13/14) sous une clé de fraîcheur indépendante de pc_caducs. Correctif : `_fiche_contient_panne` —
+  `_fiche_servie` ne cache jamais une fiche portant un bloc « indisponible ». Purge du cache empoisonné.
+  Preuve au même endroit : la caducité porte n° PC + date d'autorisation + échéance + base légale +
+  « sur les seules données Sitadel » ; libellé « aucun commencement déclaré ». **30 fiches signalées au
+  hasard : 0 erreur, 30/30 preuve complète.**
+- **LOT 4 — pétitionnaire** (`7057edbaf`). Le pétitionnaire = celui que Sitadel nomme (dénomination+SIREN,
+  `raw.petitioner_*`), servi à part ; le propriétaire cadastral (DGFiP) à part, jamais « demandeur ». Note
+  de pied d'écran corrigée. PC 97441626A0008 : pétitionnaire **GUYAB IMMO** (910668011), propriétaire IDEA
+  GROUPE ; 97441626A0156 : **MAURRIC TS**, propriétaire DECA INVESTISSEMENT.
+- **LOT 5 — dépôt à l'année** (`7057edbaf`). `depot_depuis_cond_sql` : jour-contre-jour si le dépôt est
+  connu au jour, année-contre-année sinon (plus de 01/01 inventé). Saint-Pierre : **7 au 01/01 = 7 au
+  02/01** (plus de falaise). `depot_jour_connu` servi → « jour de dépôt inconnu ».
+- **LOT 6 — permis_pro** (`e55750986`). `_PRO_PC_CTE` et `_permits_ready` lisent la SOURCE
+  `sitadel_permits` (plus `p_model_permits` périmée). Test structurel : app.py n'est plus lecteur de
+  p_model_permits. 97408000AO0072 porte le PC pro 9744082600082 (DURAMEN) autorisé 30/09/2026, présent à
+  la source, absent de p_model. Recalcul source vs p_model : +114 / -2 (le +40/-6 de l'audit était mesuré
+  avant la ré-ingestion d'octobre).
+- **Fixups** (`908e11298`, `449dcac0b`) : lecture pc_caducs tolérante (SELECT *) ; déclaration graphe
+  permis_classe→sitadel (dette FIX-14).
+
+**Écritures (sauvegardes `*_bak_fix16__20261126_085912`, rollback testé, servi inchangé après)** :
+sitadel_permits 51125→51503 rows (+378 collisions récupérées) ; pc_caducs 4440→4459 (+23 récupérées
+−4 parcelles avec un PC commencé ou achevé retrouvé). **Non-régression routes** : /accueil/chiffres caducs=4459 (=table), dormants 854→**855** (un
+PC récupéré par LOT 3 est dormant), Saint-Denis 1er (52,8), Dossier BZ1065 1/4 · BE1692 16/9 · AC2215 7/9
+exacts, **DK0208 9→10** (le PC 97441425A0006 qu'une PA écrasait — le bug LOT 3), 0 faux « déposé »
+(type-aware), aucun fichier Bilan/score servi touché. Tests ciblés : filet 8/8 + permis 52 + registre/
+graphe 16 + vitest 2 + tsc. Pas de push, pas de suite complète, pas de pkill.

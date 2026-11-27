@@ -99,8 +99,13 @@ def fiche_markdown(fiche: dict) -> str:
                       f"- hors valeur du terrain — le foncier{_fonc} s'ajoute à ce montant"]
         tn = mb.get("terrain_nu")
         if tn:
+            _ntn = tn.get("effectif")   # OUTIL-COMMUNES-FIX-8 (2) — effectif à côté de « Estimé » (3-7 ventes)
+            _utn = tn.get("effectif_unite") or "ventes"   # FIX-9 LOT C (3) — ventes (secteur) / sections (repli)
+            _vtn_n = f" · {_ntn} {_utn}" if _ntn else ""
             lines += [f"- terrain nu au prix du secteur : ~{tn['valeur_libelle']} "
-                      f"({tn['prix_m2']} €/m² × {tn['surface_m2']} m² · Estimé)"]
+                      f"({tn['prix_m2']} €/m² × {tn['surface_m2']} m²{_vtn_n} · Estimé)"]
+        if mb.get("note_seuil"):   # FIX-9 LOT C (3) — explication du seuil (Bilan 3 vs affichage 8)
+            lines += [f"- _{mb['note_seuil']}_"]
         if mb.get("porte_par_terrain"):
             lines += ["- **À ces hypothèses, la valeur de cette parcelle est portée par le "
                       "terrain, pas par le bâti.**"]
@@ -250,8 +255,13 @@ def fiche_html(fiche: dict) -> str:
                     f"<p class='disc'>hors valeur du terrain — le foncier{_fonc} s'ajoute à ce montant</p>")
         tn = mb.get("terrain_nu")
         if tn:
+            _ntn = tn.get("effectif")   # OUTIL-COMMUNES-FIX-8 (2) — effectif à côté de « Estimé » (3-7 ventes)
+            _utn = tn.get("effectif_unite") or "ventes"   # FIX-9 LOT C (3) — ventes (secteur) / sections (repli)
+            _vtn_n = f" · {_ntn} {_utn}" if _ntn else ""
             tete += (f"<p class='disc'>terrain nu au prix du secteur : ~{html.escape(tn['valeur_libelle'])} "
-                     f"({tn['prix_m2']} €/m² × {tn['surface_m2']} m² · Estimé)</p>")
+                     f"({tn['prix_m2']} €/m² × {tn['surface_m2']} m²{_vtn_n} · Estimé)</p>")
+        if mb.get("note_seuil"):   # FIX-9 LOT C (3) — explication du seuil (Bilan 3 vs affichage 8)
+            tete += f"<p class='disc'><em>{html.escape(str(mb['note_seuil']))}</em></p>"
         if mb.get("porte_par_terrain"):
             tete += ("<p><strong>À ces hypothèses, la valeur de cette parcelle est portée par le "
                      "terrain, pas par le bâti.</strong></p>")

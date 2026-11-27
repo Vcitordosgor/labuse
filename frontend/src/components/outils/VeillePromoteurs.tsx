@@ -20,7 +20,7 @@ import { Bouton } from '../ui/Bouton'
 import { Chevron } from '../ui/Chevron'
 import { Select } from '../ui/Select'   // U3 (RECETTE-OUTILS-4) — menu déroulant partagé
 
-const CAT_LABEL: Record<string, string> = { promoteur: 'Promoteur', bailleur: 'Bailleur social', sem: 'SEM' }
+const CAT_LABEL: Record<string, string> = { promoteur: 'Société privée', bailleur: 'Bailleur social', sem: 'SEM' }
 
 function Frise({ siren }: { siren: string }) {
   const q = useQuery({ queryKey: ['promoteur-frise', siren], queryFn: () => getPromoteurFrise(siren) })
@@ -302,6 +302,7 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
                     (définition réelle, étendue). SCAN-FIX-1 — annulés exclus + dits ; ambiguës signalées. */}
                 <p className="flex items-center gap-1.5 text-[11px] text-txt-dim">
                   <span><b className="text-txt-mut">{d.n_total.toLocaleString('fr-FR')}</b> opérations · <b className="text-txt-mut">{d.n_logements_total.toLocaleString('fr-FR')}</b> logements</span>
+                  {(d.n_depots_a_confirmer ?? 0) > 0 && <span>· dépôt à confirmer pour {d.n_depots_a_confirmer} opération{d.n_depots_a_confirmer === 1 ? '' : 's'} (jour inconnu)</span>}
                   <Tip garder tip={`${d.regle.phrase}.`}>
                     <span className="cursor-help rounded-full border border-line-2 px-1 text-[8px] leading-none text-txt-dim">i</span>
                   </Tip>
@@ -336,6 +337,7 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
                 <button data-vp-promoteur-toggle onClick={() => basculerGroupe(gkey)}
                   aria-expanded={ouvert} className="flex w-full items-start justify-between gap-2 text-left">
                   <span className="flex min-w-0 flex-col gap-1">
+                    <span className="text-[10px] text-txt-mut">Propriétaire cadastral</span>
                     <b className="truncate text-[12.5px] text-txt-hi">{g.denomination ?? '(propriétaire non nommé)'}</b>
                     <span className="text-[11px] text-txt-mut">{/* SCAN-FIX-1 (pt 7) — libellé justifié (SIRENE/DGFiP), « Promoteur » jamais par défaut sur le groupe 0. */}{carte?.categorie_label ?? CAT_LABEL[g.categorie] ?? g.categorie} · <b className="text-txt">{nOps}</b> opération{nOps > 1 ? 's' : ''} · <b className="text-txt">{nPermis}</b> permis · <b className="text-txt">{nLgt}</b> logement{nLgt > 1 ? 's' : ''}{nDp > 0 ? <span className="text-txt-dim"> · {nDp} en déclaration préalable</span> : null}{nAnnules > 0 ? <span className="text-txt-dim"> · {nAnnules} annulé{nAnnules > 1 ? 's' : ''} exclu{nAnnules > 1 ? 's' : ''}</span> : null}{carte?.ambigu ? <span className="text-st-creuser"> · propriétaire ambigu</span> : null}</span>
                     {g.siren && <span className="truncate font-mono text-[10px] text-txt-off">SIREN <Siren value={g.siren} className="font-mono text-txt-off" /></span>}
@@ -353,7 +355,12 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
                           {/* OUTILS-FIX-4 A3 — date Sit@del : année seule si seule l'année est connue (fmtDateSitadel),
                               plus jamais un « 01/01/2024 » qui ment sur la précision. A4 — le nombre nu final était
                               le CODE d'état Sit@del brut (etat_dau) : on affiche son LIBELLÉ servi (autorisé/achevé). */}
-                          <span className="text-[10.5px] text-txt">{o.commune} · <b className="text-txt-hi">{o.nb_logements}</b> lgt · {o.n_permis} permis{o.date_max ? ` · ${fmtDateSitadel(o.date_max)}` : ''}{o.etat_libelle ? ` · ${o.etat_libelle}` : ''}</span>
+                          <span className="text-[10.5px] text-txt">{o.commune} · <b className="text-txt-hi">{o.nb_logements}</b> lgt · {o.n_permis} permis{o.date_max ? ` · ${fmtDateSitadel(o.date_max)}` : ''}{o.etat_libelle ? ` · ${o.etat_libelle}` : ''}{o.depot_jour_connu === false ? <span className="text-txt-dim"> · jour de dépôt inconnu</span> : null}</span>
+                          {/* OUTIL-PERMIS-FIX-16 (LOT 4) — PÉTITIONNAIRE que Sitadel nomme (le demandeur), distinct
+                              du propriétaire cadastral (l'en-tête du groupe). Affiché seulement s'il est identifié. */}
+                          {(o.petitionnaires ?? (o.petitionnaire_nom ? [{ nom: o.petitionnaire_nom, siren: o.petitionnaire_siren }] : [])).map(pet => (
+                            <span key={pet.siren ?? pet.nom} data-vp-petitionnaire className="text-[10px] text-txt-mut">Pétitionnaire (Sitadel) · <b className="text-txt">{pet.nom}</b>{pet.siren ? <> · SIREN {pet.siren}</> : null}</span>
+                          ))}
                           {o.idus[0] && (
                             <button data-vp-parcelle onClick={() => select(iduComplet(o.idus[0]))}
                               className="block truncate text-left font-mono text-[10px] text-mint hover:underline">{o.idus[0]} →</button>

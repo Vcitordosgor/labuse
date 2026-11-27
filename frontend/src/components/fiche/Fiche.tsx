@@ -1,3 +1,4 @@
+import { useContraintesParcelle } from '../../lib/contraintesParcelle'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Tip } from '../Tip'
 import { Bouton } from '../ui/Bouton'
@@ -5,7 +6,7 @@ import { Badge } from '../ui/Badge'
 import { Chevron } from '../ui/Chevron'
 import { Select } from '../ui/Select'   // U3 (RECETTE-OUTILS-4) — menu déroulant partagé
 import { useEffect, useMemo, useState, useRef, type ReactNode } from 'react'
-import { addToPipeline, ajouterParcelle, ApiError, archivePipeline, createProjet, docDossierUrl, getDossierStatut, getFaisabilite, getFiche, getGabarit, getParcelExposition, getPipelineForParcel, getPipelineMeta, getProjets, getWatch, is429, modParcelleTitulaires, patchPipeline, postSignalement, projetsPourParcelle, toggleWatch } from '../../lib/api'
+import { addToPipeline, ajouterParcelle, ApiError, archivePipeline, createProjet, docDossierUrl, getDossierStatut, getFaisabilite, getFiche, getGabarit, getParcelExposition, getPipelineForParcel, getPipelineMeta, getProjets, getWatch, is429, messageChargement, modParcelleTitulaires, patchPipeline, postSignalement, projetsPourParcelle, toggleWatch } from '../../lib/api'
 // DOCS-FIX-1 (P3/P4) — ouverture propre des documents de la fiche (fetch + blob + attente + erreur FR
 // au toast), le MÊME comportement que la page Docs et que le Bilan. Plus de lien <a> qui ouvre un
 // onglet blanc puis du JSON sur erreur. P11 — URLs par les builders encodés (docDossierUrl…), plus de littéral.
@@ -439,7 +440,7 @@ function AutresTitulaires({ idu }: { idu: string }) {
  *  calculette interactive DÉMÉNAGE dans l'outil « Calculette foncière » (moteur unique) ; la fiche garde
  *  le bilan en LECTURE (capacité, gabarit, SDP) + une PORTE pré-remplie (rendue au pied du tiroir). */
 export function Fiche({ idu }: { idu: string }) {
-  const select = useApp((s) => s.select)
+  const fermerFiche = useApp((s) => s.fermerFicheParcelle)
   const focusParcelle = useApp((s) => s.focusParcelle)   // CHASSE-NAV-FIX-1 (N-2/C-obs1) — ouvrir une parcelle = recentrer la carte + fiche
   // M55-L point 5 — verdict à la demande : mémoire par parcelle pour la session (store).
   const verdictRevele = useApp((s) => !!s.verdictRevele[idu])
@@ -479,18 +480,8 @@ export function Fiche({ idu }: { idu: string }) {
   const setPluVueF = useApp((s) => s.setPluVue)            // M137-P — porte directe vers une vue de l'outil PLU
   const setCalcPrefill = useApp((s) => s.setCalcPrefill)   // FICHE-RANGEMENT-2 Lot 1 — porte Calculette (§11)
   const modBlock = moduleFiche[idu]
-  const sourceLine = useApp((s) => s.sourceLine)
   // EXPORTS-2 lot 8 — `calculette` ne pilote plus le PDF/Argumentaire (retirés) ; le Financier lit
   // le questionnaire persisté. La calculette de la fiche reste (store), sans sélecteur ici.
-  // Échap ferme la fiche — sauf si le drawer source est ouvert (il consomme Échap en premier)
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !useApp.getState().sourceLine && !useApp.getState().tool) select(null)
-    }
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
-  }, [select])
-  void sourceLine
   // M55-O phase 2.1c : `setTab` retiré (0-caller après retrait de goDrawer) — `tab` reste figé à
   // 'synthese' (le seul contenu), gardé pour le garde de rendu.
   const [tab] = useState<'synthese' | Onglet | 'bilan' | 'faisabilite' | 'pourquoi'>('synthese')
@@ -524,6 +515,9 @@ export function Fiche({ idu }: { idu: string }) {
   const [iaOuvert, setIaOuvert] = useState<'aucun' | 'question'>('aucun')
   useEffect(() => { setIaOuvert('aucun') }, [idu])  // eslint-disable-line react-hooks/exhaustive-deps
   const { data: f, isLoading, isError, error, refetch } = useQuery({ queryKey: ['fiche', idu], queryFn: () => getFiche(idu) })
+  const contraintes = useContraintesParcelle(idu)
+  const nbContraintes = contraintes.data?.groupes.length
+  const etatContraintes = contraintes.isLoading ? 'Chargement…' : 'Indisponible'
   // RECETTE-8 W22 — l'exposition (orientation + pente) remplace la vue mer dans la tête de fiche.
   // Calcul lazy (MNT RGE ALTI + gdaldem ~0,5 s) : la tuile affiche « … » puis la valeur.
   const expo = useQuery({ queryKey: ['exposition', idu], queryFn: () => getParcelExposition(idu),
@@ -634,7 +628,7 @@ export function Fiche({ idu }: { idu: string }) {
       <aside className="fiche-v6 apparition absolute right-0 top-0 z-10 flex h-full w-[400px] max-w-full flex-col border-l border-line shadow-2xl">
         <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3">
           <div className="text-sm font-medium">{iduComplet(idu)}{f.commune ? ` · ${f.commune}` : ''}</div>
-          <button type="button" onClick={() => select(null)} aria-label="Fermer la fiche" className="text-sm">✕</button>
+          <button type="button" onClick={fermerFiche} aria-label="Fermer la fiche" className="text-sm">✕</button>
         </div>
         <div className="space-y-4 p-5 text-sm">
           <div className="border border-st-ecartee/40 bg-st-ecartee/15 px-4 py-3 text-st-ecartee">
@@ -736,7 +730,7 @@ export function Fiche({ idu }: { idu: string }) {
   // cascade (moteur zone_servie, famille via labuse_zone_famille sur le subtype GPU) : même valeur
   // que le Pré-dossier et la garde SDP résiduelle. Le front ne dérive plus par regex sur le libellé.
   const zoneFamille = f?.reglement_plu?.zone_famille ?? null
-  const reglesSdp = f?.potentiel_transformation?.sdp_residuelle_m2
+  const reglesSdp = f?.surface_incertaine ? null : f?.potentiel_transformation?.sdp_residuelle_m2
   // RECETTE-PROD-1 (A1) — LECTURE UNIQUE DU BÂTI pour toute la fiche (tuile, Bâti, Urbanisme, Potentiel) :
   // même règle que BatiBlock (leBien.tsx:58). Sinon la fiche disait « bâti présent » / « bâti conservé »
   // (dérivés de reglesSdp>0) sur une parcelle que ses propres badges déclarent terrain nu (nb=0, emprise=0).
@@ -763,6 +757,17 @@ export function Fiche({ idu }: { idu: string }) {
   // ce qui corrige les libellés-collision (cf. CHANGEMENTS.csv). `null` (famille inconnue) ≠ non
   // constructible : on ne barre pas une parcelle dont la zone n'est pas publiée.
   const nonConstructible = f?.reglement_plu?.constructible_neuf === false
+  const motifSdpAbsente = f?.surface_incertaine ? 'surface incertaine'
+    : f?.potentiel_transformation?.niveau === 'ppr_partiel' ? 'à étudier hors zone rouge'
+    : 'capacité non chiffrée'
+  const tuileSdp = {
+    v: reglesSdp == null ? '—' : `${fmtInt(reglesSdp)} m²`,
+    s: reglesSdp == null ? motifSdpAbsente : reglesSdp === 0 ? 'pas de potentiel résiduel'
+      : bati ? 'bâti conservé' : 'terrain libre',
+    vide: reglesSdp == null,
+    i: f?.surface_incertaine ? f.surface_incertaine_libelle ?? 'Surface du terrain incertaine.'
+      : f?.potentiel_transformation?.libelle ?? 'Surface de plancher restant à bâtir en conservant les bâtiments existants.',
+  }
   // CHIRURGICAL-FIX-1 (LOT A / LOT H pt 10) — le VERDICT servi (potentiel_a_batir) prime sur la seule
   // famille de zone : une parcelle en zone U mais non retenue pour une AUTRE raison (habitat interdit,
   // zone rouge) ne doit PAS afficher « PLU · constructible » dans la tuile Zone — le libellé
@@ -957,7 +962,7 @@ export function Fiche({ idu }: { idu: string }) {
                 </button>
               </Tip>
               <Tip side="bottom" tip="Fermer" garder>
-                <button className="hbtn" onClick={() => select(null)} aria-label="Fermer la fiche">
+                <button className="hbtn" onClick={fermerFiche} aria-label="Fermer la fiche">
                   <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
                 </button>
               </Tip>
@@ -1027,17 +1032,6 @@ export function Fiche({ idu }: { idu: string }) {
           // (« RGE ALTI · 25 % »). La bande verbale (modérée/forte) reste au tiroir Terrain.
           const pentePct = pente != null ? Math.round(Math.tan(pente * Math.PI / 180) * 100) : null
           const penteSous = pentePct != null ? `RGE ALTI · ${pentePct} %` : 'RGE ALTI'
-          // FIX-P-1 (P-02 / J#4) — la tuile « Risques » compte les ALÉAS DISTINCTS (`aleas.n_hazards`,
-          // fonction unique `distinct_hazards`), le MÊME compteur et le MÊME mot (« aléa ») que l'outil
-          // « Estimer » et le Dossier PDF — fin de « 5 vigilances » ici vs « 2 aléas » à l'Estimer. Les
-          // VIGILANCES (notion plus large : servitudes, sols, SUP…) gardent leur libellé propre dans la
-          // section §5 « Risques et environnement » (badge « N vigilances ») et ne s'affichent jamais ici.
-          const nHazards = f.aleas?.n_hazards ?? 0
-          // FRONT-CHIFFRES-2 (F01e) — la synthèse aléa (« rédhibitoire »/« fort ») est DÉCIDÉE au back
-          // (aleas.synthese, moteur qui ordonne la sévérité) ; le front n'inspecte plus les niveaux.
-          const risqueNiveau = f.aleas?.synthese === 'redhibitoire' ? 'aléa rédhibitoire'
-            : f.aleas?.synthese === 'fort' ? 'aléa fort'
-            : nHazards > 0 ? `aléa${nHazards > 1 ? 's' : ''}` : 'rien à signaler'
           type Tuile = { l: string; v: string; s?: string; i?: string; vide?: boolean }
           const tuiles: Tuile[] = [
             (() => {
@@ -1058,7 +1052,7 @@ export function Fiche({ idu }: { idu: string }) {
               // détail « Dessin du plan » (qui reste dans l'infobulle « i » et dans la section Terrain).
               const sous = cadastre ? 'Cadastre' : 'Plan cadastral'
               const info = cadastre
-                ? 'Surface mesurée sur le plan cadastral. Elle diffère souvent un peu de la contenance inscrite au cadastre, qui est celle de l’acte.'
+                ? 'Contenance inscrite au cadastre (DGFiP).'
                 : 'Contenance cadastrale indisponible : surface mesurée sur le contour du plan cadastral (géométrie).'
               return { l: 'Surface', v: st != null ? fmtM2(st) : '—', s: sous, vide: st == null, i: info } as Tuile
             })(),
@@ -1080,16 +1074,10 @@ export function Fiche({ idu }: { idu: string }) {
               return { l: 'Exposition', v, s, vide: !orient,
                 i: 'Orientation du versant de la parcelle (Nord, Sud-Est…), calculée sur le modèle d’altitude RGE ALTI (IGN) dans une fenêtre autour du centroïde. La PENTE affichée est celle de l’emprise (tuile « Pente ») — l’exposition n’en montre pas une seconde. Remplace la « vue mer » (abandonnée). « — » : relief non disponible sur la parcelle.' } as Tuile
             })(),
-            { l: 'Risques', v: nHazards > 0 ? `${nHazards}` : '—', s: risqueNiveau, vide: nHazards === 0,
-              i: 'Aléas naturels distincts sur la parcelle (inondation, mouvement de terrain, submersion…) — le même compteur que l’outil « Estimer » et le Dossier. Les vigilances réglementaires plus larges (servitudes, sols, SUP…) sont détaillées dans « Risques et environnement ».' },
-            // CONTENANCE-1 (garde-fou) : surface incertaine → aucune capacité affichée.
-            f.surface_incertaine
-              ? { l: 'SDP restante', v: '—', s: 'surface incertaine', vide: true,
-                  i: 'Capacité non calculée : la surface du terrain est indéterminée (le plan et le cadastre ne concordent pas).' } as Tuile
-              : { l: 'SDP restante', v: reglesSdp != null && reglesSdp > 0 ? `${fmtInt(reglesSdp)} m²` : '—',
-              s: reglesSdp != null && reglesSdp > 0 ? (bati ? 'bâti conservé' : 'terrain libre') : (nonConstructible ? 'zone non constructible' : 'pas de potentiel résiduel'),
-              vide: !(reglesSdp != null && reglesSdp > 0),
-              i: 'Surface de plancher constructible qui reste à bâtir EN GARDANT les bâtiments existants (le bâti existant est déjà déduit) — ce n’est pas du terrain libre. Pour la capacité après démolition, voir l’outil Faisabilité (« terrain libéré »). « — » : zone non constructible ou plus de potentiel.' },
+            { l: 'Pièges et risques', v: nbContraintes == null ? '—' : nf(nbContraintes),
+              s: nbContraintes == null ? etatContraintes : nbContraintes > 1 ? 'contraintes relevées' : 'contrainte relevée',
+              vide: nbContraintes == null, i: 'Chaque catégorie de contrainte relevée sur la parcelle est comptée une fois, comme dans l’outil Pièges et risques.' },
+            { l: 'SDP restante', ...tuileSdp },
           ]
           return (
             <div className="stats" data-bandeau-chiffres>
@@ -1200,7 +1188,7 @@ export function Fiche({ idu }: { idu: string }) {
           // La fiche lit toujours le run servi via getFiche(idu) = `/parcels/{idu}?source=${SOURCE}`,
           // mais ce détail serveur n'est jamais montré côté client.
           <AnalyseLabuseCard analyse={f.analyse_labuse!} zone={zoneFamille}
-            onClasserPar={() => { setVerdictGlobal(true); select(null) }}
+            onClasserPar={() => { setVerdictGlobal(true); fermerFiche() }}
             onComprendre={() => setComprendreOuvert(true)} />
         )}
         {/* ECRANS-NOV-1 §1 — « Comprendre l'analyse » : même panneau que l'écran d'analyse, en modale. */}
@@ -1432,7 +1420,7 @@ export function Fiche({ idu }: { idu: string }) {
               title="Cette parcelle n'est pas dans le périmètre analysé."
               hint="Sélectionnez une parcelle sur la carte pour afficher sa fiche."
               action={
-                <button onClick={() => select(null)} className="min-h-7 rounded border border-line-2 px-2 py-1 text-txt transition-colors duration-quick hover:border-mint/60 hover:text-txt-hi">Fermer</button>
+                <button onClick={fermerFiche} className="min-h-7 rounded border border-line-2 px-2 py-1 text-txt transition-colors duration-quick hover:border-mint/60 hover:text-txt-hi">Fermer</button>
               } />
           </div>
         ) : (
@@ -1440,9 +1428,9 @@ export function Fiche({ idu }: { idu: string }) {
             {/* Item 3 (UX V1) : wording client — plus jamais « relancer labuse api » face à un
                 utilisateur. Le détail technique reste lisible, en ligne discrète (hint). */}
             <ErrorState
-              message="Connexion au serveur impossible — vérifiez votre réseau ou réessayez."
+              message={messageChargement(error, "Connexion au serveur impossible — vérifiez votre réseau ou réessayez.")}
               retry={() => refetch()}
-              hint={error instanceof Error && error.message
+              hint={!(error instanceof ApiError && error.status === 503) && error instanceof Error && error.message
                 ? <span className="break-all font-mono text-[10px] text-txt-dim">détail : {error.message}</span>
                 : undefined} />
           </div>
@@ -1494,11 +1482,6 @@ export function Fiche({ idu }: { idu: string }) {
             i: 'Orientation du versant de la parcelle (Nord, Sud-Est…), calculée sur le modèle d’altitude RGE ALTI (IGN) dans une fenêtre de 200 m autour du centroïde. La pente affichée est celle de l’emprise (tuile « Pente ») ; l’exposition n’en affiche pas une seconde. « — » : relief non disponible sur la parcelle.' }
           // Taxe foncière → §7 Fiscalité (TFPB part communale, REI DGFiP) — désormais en Tuile (Lot I).
           const tfpb = f.fiscalite?.tfpb_commune_pct
-          // SDP restante → §10 Potentiel (potentiel résiduel autorisé par le PLU).
-          const tuileSdp = { v: reglesSdp != null && reglesSdp > 0 ? `${fmtInt(reglesSdp)} m²` : '—',
-            s: reglesSdp != null && reglesSdp > 0 ? (bati ? 'bâti conservé' : 'terrain libre') : (nonConstructible ? 'zone non constructible' : 'pas de potentiel résiduel'),
-            vide: !(reglesSdp != null && reglesSdp > 0),
-            i: 'Surface de plancher constructible qui reste à bâtir EN GARDANT les bâtiments existants (le bâti existant est déjà déduit) — ce n’est pas du terrain libre. Pour la capacité après démolition, voir l’outil Faisabilité (« terrain libéré »). « — » : zone non constructible ou plus de potentiel.' }
           // ChiffreDissous — présente une ex-tuile d'en-tête comme un fait de section (label · valeur ·
           // sous-titre · « i » source), grammaire FactRow. Reporté verbatim des 6 tuiles (RECETTE-8 W11).
           const ChiffreDissous = ({ l, t }: { l: string; t: { v: string; s?: string; vide?: boolean; i: string } }) => (
@@ -1848,8 +1831,7 @@ export function Fiche({ idu }: { idu: string }) {
                     </div>
                   )
                 })()}
-                {/* FICHE-FIX-4 (Lot F) — PLU en une Ligne : « approuvé le JJ/MM/AAAA » + badge document
-                    (opposable / procédure). Le détail (fait foi, procédure en cours, action) derrière le « i ». */}
+                {/* Le libellé du document conserve la précision de la couverture. */}
                 {f.plu_fraicheur?.libelle && (() => {
                   const pf = f.plu_fraicheur!
                   const paras = [pf.fait_foi ? `✓ ${pf.fait_foi}` : null,
@@ -1858,7 +1840,7 @@ export function Fiche({ idu }: { idu: string }) {
                   return (
                     <div data-plu-fraicheur={pf.statut}><Lignes>
                       <Ligne label={<>PLU{paras.length > 0 ? <InfoI tip={<div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>{paras.map((s, i) => <span key={i}>{s}</span>)}</div>} aria="Sur le document PLU" /> : null}</>}
-                        valeur={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{pf.horizon ? `approuvé le ${fmtDateNum(pf.horizon)}` : (pf.document_servi || 'document')}{pf.statut === 'a_jour' && <Badge ton="vert">document</Badge>}</span>} />
+                        valeur={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{pf.document_servi || 'document'}{pf.statut === 'a_jour' && <Badge ton="vert">document</Badge>}</span>} />
                     </Lignes></div>
                   )
                 })()}
@@ -1875,6 +1857,18 @@ export function Fiche({ idu }: { idu: string }) {
                           Sursis à statuer — {f.radar_procedure.sursis.texte}
                           <span className="block text-txt-dim">{f.radar_procedure.sursis.base_legale}</span>
                         </span>
+                      ) : f.radar_procedure.synthese?.debat_padd_tenu && f.radar_procedure.synthese?.sursis_autorise ? (
+                        /* OUTIL-COMMUNES-FIX-14 LOT 5 — débat tenu ET autorisation expresse de surseoir
+                           (conseil) : les deux faits ensemble, sans conclure à un sursis sur la parcelle
+                           (aucune décision individuelle connue). Saint-Louis : délib. 29/10/2024, art. 2. */
+                        <span className="block text-[10px] text-txt-dim">Débat PADD tenu le {fmtDateNum(f.radar_procedure.synthese.debat_padd_tenu)}. Le conseil a autorisé le maire à surseoir à statuer (délibération du {f.radar_procedure.synthese.sursis_autorise.date_fr ?? fmtDateNum(f.radar_procedure.synthese.sursis_autorise.date)}, {f.radar_procedure.synthese.sursis_autorise.article ?? 'art. 2'}) — aucune décision de sursis connue pour cette parcelle.</span>
+                      ) : f.radar_procedure.synthese?.debat_padd_tenu ? (
+                        /* OUTIL-COMMUNES-FIX-12 LOT 2 — fait daté « débat PADD tenu le … » SÉPARÉ du sursis :
+                           on consigne la tenue du débat sans conclure qu'un sursis s'applique à la parcelle. */
+                        <span className="block text-[10px] text-txt-dim">Débat PADD tenu le {fmtDateNum(f.radar_procedure.synthese.debat_padd_tenu)} — sursis à statuer non armé (décision discrétionnaire du maire, non constatée).</span>
+                      ) : f.radar_procedure.synthese?.debat_recherche_le ? (
+                        /* OUTIL-COMMUNES-FIX-14 LOT 6 — recherche infructueuse DATÉE (Étang-Salé/Saint-Denis/Saint-Paul). */
+                        <span className="block text-[10px] text-txt-dim">Pièce du débat PADD non retrouvée lors de la recherche du {fmtDateNum(f.radar_procedure.synthese.debat_recherche_le)} — pas de sursis servi.</span>
                       ) : (
                         <span className="block text-[10px] text-txt-dim">Sursis à statuer : non servi (débat PADD non constaté à ce jour).</span>
                       )}
@@ -1953,7 +1947,10 @@ export function Fiche({ idu }: { idu: string }) {
                   { label: 'Annuaire PLU', principal: true, data: 'annuaire',
                     onClick: () => { setPluPrefillF({ insee: idu.slice(0, 5), zone: reglesZone ?? null }); setModule('plu') } },
                   { label: 'Vérif procédure', data: 'verif-procedure',
-                    onClick: () => { setPluVueF('procedure'); setModule('plu') } },
+                    // OUTIL-COMMUNES-FIX-14 LOT 1 — setModule('plu') efface selectedIdu : on confie l'IDU
+                    // au prefill PLU (qui survit au changement d'outil) pour que VerifProcedure l'amorce
+                    // sans ressaisie (constat ASTRA-11 n°1 : l'outil redemandait une parcelle, 8/8).
+                    onClick: () => { setPluPrefillF({ insee: idu.slice(0, 5), zone: reglesZone ?? null, idu }); setPluVueF('procedure'); setModule('plu') } },
                 ]} />
                 {/* RTAA DOM (§4) — rappel réglementaire de conception, servi par le bilan (b.rtaa). */}
                 <RtaaFromBilan idu={idu} />
@@ -2043,7 +2040,7 @@ export function Fiche({ idu }: { idu: string }) {
             </RefDrawer>
 
             {/* ⑤ RISQUES ET ENVIRONNEMENT — aléas, sols, vigilances, SUP, lignes HT/MT → risques.tsx. */}
-            <div style={{ order: ordreSection('risques') }}><RisquesSection f={f} idu={idu} /></div>
+            <div style={{ order: ordreSection('risques') }}><RisquesSection f={f} contraintes={contraintes.data} etat={etatContraintes} /></div>
 
             {/* ⑥ RÉSEAUX ET DESSERTE — fibre, accès + transport, gestionnaires, viabilisation (+ solaire),
                 axes et nuisances → reseaux.tsx. */}
@@ -2188,7 +2185,7 @@ export function Fiche({ idu }: { idu: string }) {
                   const inconstructible = !!f.au_ouverture?.bloquant || nonConstructible
                   // FICHE-FIX-5 (Lot J) — le panneau se replie dès que la SDP résiduelle est 0, QUELLE
                   // QUE SOIT la cause (destination interdite, terrain exigu, densité atteinte…).
-                  const sdpNulle = !(reglesSdp != null && reglesSdp > 0)
+                  const sdpNulle = reglesSdp === 0
                   const pourquoi = f.au_ouverture?.motif
                     || (zoneFamille === 'A' ? 'Zone agricole — construction de logements non autorisée.'
                       : zoneFamille === 'N' ? 'Zone naturelle — construction non autorisée.'
@@ -2224,7 +2221,7 @@ export function Fiche({ idu }: { idu: string }) {
                       <Verdict ton={inconstructible ? 'rouge' : (reglesSdp != null && reglesSdp > 0 ? 'vert' : 'ambre')}
                         reponse={inconstructible
                           ? `Construction neuve non autorisée${reglesZone ? ` en ${reglesZone}` : ''}`
-                          : (reglesSdp != null && reglesSdp > 0 ? `${fmtInt(reglesSdp)} m² de SDP constructible restante${bati ? ' · bâti conservé' : ''}` : 'Pas de SDP restante exploitable')}
+                          : (reglesSdp != null && reglesSdp > 0 ? `${fmtInt(reglesSdp)} m² de SDP constructible restante${bati ? ' · bâti conservé' : ''}` : sdpNulle ? 'Pas de SDP restante exploitable' : f.surface_incertaine ? motifSdpAbsente : f.potentiel_transformation?.libelle ?? 'Capacité non chiffrée')}
                         contexte={!inconstructible && fo?.niveaux ? `capacité ${fo.niveaux}` : undefined} />
                       <ChiffreDissous l="SDP restante" t={tuileSdp} />
                       {/* FICHE-ORFEVRERIE-1 (Lot B, pt 16) — « Prix de sortie retenu » : une LIGNE du

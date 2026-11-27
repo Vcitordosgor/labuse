@@ -162,8 +162,9 @@ def nombres_ancres(valeurs: dict[str, Valeur], ctx: dict | None = None) -> dict[
         for x in _scalaires(ctx.get("revente")):
             _poser_argent(x, "prix_revente_saisi_eur")
         # chaque hypothèse résolue EST une donnée *_saisi_*/prefill du registre : sa valeur ET la
-        # source (qui justifie un pré-remplissage, ex. « ~9 mois + 20 mois de chantier ») sont
-        # rattachées à son id.
+        # source (qui justifie un pré-remplissage, ex. le prix de sortie DVF ou une taxe légale) sont
+        # rattachées à son id. (OUTIL-PERMIS-FIX-7 : l'ex. « ~9 mois + 20 mois de chantier » est retiré —
+        # le pré-remplissage du portage par un délai d'instruction n'existe plus, c'est une saisie client.)
         for fid, d in (ctx.get("resolved") or {}).items():
             if isinstance(d, dict):
                 for x in _scalaires(d.get("valeur")):
@@ -181,6 +182,9 @@ def nombres_ancres(valeurs: dict[str, Valeur], ctx: dict | None = None) -> dict[
         # ce résultat ; on le rattache à une donnée-TÊTE du domaine (faute d'un id par champ), comme le
         # bilan Financier. Les ids-tête sont des données réelles du registre (robinets outil_gabarit /
         # outil_etude_zone + chiffres parcelle de Comparer). Sur-rattacher un nombre non imprimé est bénin.
+        # Altitudes, traversées, graduations et pente du profil issu du MNT de la scène imprimée.
+        for x in _scalaires(ctx.get("relief")):
+            _poser(x, "gabarit_plan_3d")
         for x in _scalaires(ctx.get("gabarit")):
             _poser(x, "gabarit_hauteur_m")
         # FAISA-REGLES-1 (D-026) — la mise en garde « parcelle à cheval » imprime la part NON constructible

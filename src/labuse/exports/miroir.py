@@ -412,10 +412,18 @@ def _r_permis_liste(v):
         t = esc(pm.get("type") or "permis")
         dep = pm.get("date_depot")
         aut = pm.get("date_autorisation")
-        dep_txt = esc(_date_permis(dep, depot=True) or _date_permis(aut) or "?")
-        auto = f", autorisé {esc(_date_permis(aut))}" if aut else ""
+        # OUTIL-PERMIS-FIX-8 (LOT 1) — le dépôt vient déjà filtré par la fonction unique (NULL si écarté).
+        # Quand il est absent, on NE RECOPIE PLUS l'autorisation sous « déposé » (contre-audit ASTRA-4,
+        # point 1) : rien n'est écrit à sa place. On dit alors seulement « autorisé … ».
+        dep_txt = _date_permis(dep, depot=True) if dep else None
+        morceaux = []
+        if dep_txt:
+            morceaux.append(f"déposé {esc(dep_txt)}")
+        if aut:
+            morceaux.append(f"autorisé {esc(_date_permis(aut))}")
         note = permis_incoherence_note(dep, aut)   # littéral de confiance (2 valeurs fixes) — pas d'esc
-        lignes.append(f"{t} — déposé {dep_txt}{auto}" + (f" · {note}" if note else ""))
+        ligne = t + (" — " + ", ".join(morceaux) if morceaux else "") + (f" · {note}" if note else "")
+        lignes.append(ligne)
     reste = f" (+{len(v) - 6} autres)" if len(v) > 6 else ""
     return f"{len(v)} permis sur la parcelle (Sitadel) — " + " ; ".join(lignes) + reste
 
@@ -712,11 +720,31 @@ def _r_n(v):
 def _r_permis_proximite(v):
     # EXPORTS-FIX-1 B7 — le compte de permis « à proximité » dit son rayon ET sa fenêtre (définition
     # client 500 m · 24 mois, arbitrage Q7 du 05/09), jamais un « 15 » nu.
+    # OUTIL-PERMIS-FIX-6 (Point 3) — on RESTITUE le total de LOGEMENTS déclarés (plus seulement le compte)
+    # ET on DIT les permis sans nombre de logements. Le zéro n'est plus masqué (0 permis, 0 logement) :
+    # « aucun permis » se distingue d'une donnée indisponible.
+    # OUTIL-PERMIS-FIX-7 puis FIX-8 (LOT 4) — les permis ANNULÉS sont SORTIS du compte (n) et DITS À
+    # PART. Libellé revu (contre-audit ASTRA-4, Petite-Île) : « N permis retenus · M autres permis
+    # annulés, exclus » — plus « dont M annulés, non comptés » (qui invitait à soustraire deux fois).
     if not isinstance(v, dict) or v.get("n") is None:
         return _r_n(v)
     n, r, fen = v.get("n"), v.get("rayon_m"), v.get("fenetre_mois")
+    lg, sans, annules = v.get("logements"), v.get("sans_logements"), v.get("annules")
     suff = f" (< {groupe(r)} m, {fen} mois)" if r and fen else ""
-    return esc(f"{groupe(n)} permis{suff}")
+    # « retenus » n'apparaît que lorsqu'il y a des annulés à exclure (sinon « N permis » suffit).
+    retenu = (" retenu" + ("s" if (n or 0) >= 2 else "")) if annules else ""
+    txt = f"{groupe(n)} permis{retenu}{suff}"
+    if lg is not None:
+        mot = "logement" if lg < 2 else "logements"
+        if sans:
+            txt += (f", {groupe(lg)} {mot} déclaré{'s' if lg >= 2 else ''} "
+                    f"({groupe(sans)} permis sans nombre de logements)")
+        else:
+            txt += f", {groupe(lg)} {mot}"
+    if annules:
+        txt += (f" · {groupe(annules)} autre{'s' if annules >= 2 else ''} permis "
+                f"annulé{'s' if annules >= 2 else ''}, exclu{'s' if annules >= 2 else ''}")
+    return esc(txt)
 
 
 def _r_dvf_liste(v, val: Valeur, zone=None):
@@ -1417,9 +1445,47 @@ def _renvoi_financier() -> str:
         "construction.</p>", variante="projet")
 
 
-def _bloc_reglement(valeurs: dict[str, Valeur]) -> str:
+def _bloc_procedure_plu(fiche: dict | None) -> str:
+    """OUTIL-COMMUNES-FIX-14 LOT 2 — restitue dans le Dossier la PROCÉDURE PLU en cours (stade, débat
+    PADD, sursis), lue du MÊME champ que la fiche parcelle (`fiche['radar_procedure']`, point de calcul
+    unique `veille_plu`). Avant ce correctif, la date du débat ne suivait pas jusqu'au PDF remis au
+    client. Rien si la commune n'est pas en procédure servie (radar_procedure absent). Jamais l'issue."""
+    rp = (fiche or {}).get("radar_procedure")
+    if not isinstance(rp, dict):
+        return ""
+    syn = rp.get("synthese") or {}
+    etat = syn.get("etat")
+    if not etat:
+        return ""
+    lignes = [f"<strong>Procédure PLU en cours</strong> — {esc(_fr_dates(str(etat)))}"]
+    sursis = rp.get("sursis")
+    sa = syn.get("sursis_autorise")
+    tenu = syn.get("debat_padd_tenu")
+    cherche = syn.get("debat_recherche_le")
+    if isinstance(sursis, dict) and sursis.get("texte"):
+        lignes.append(f"Sursis à statuer — {esc(_fr_dates(str(sursis['texte'])))}")
+    elif tenu and isinstance(sa, dict):
+        _d = sa.get("date_fr") or _fr_dates(str(sa.get("date") or ""))
+        lignes.append(f"Débat PADD tenu le {esc(_fr_dates(str(tenu)))}. Le conseil a autorisé le maire "
+                      f"à surseoir à statuer (délibération du {esc(str(_d))}, {esc(str(sa.get('article') or 'art. 2'))}) "
+                      "— aucune décision de sursis connue pour cette parcelle.")
+    elif tenu:
+        lignes.append(f"Débat PADD tenu le {esc(_fr_dates(str(tenu)))} — sursis à statuer non armé "
+                      "(décision discrétionnaire du maire, non constatée).")
+    elif cherche:
+        lignes.append(f"Pièce du débat PADD non retrouvée lors de la recherche du "
+                      f"{esc(_fr_dates(str(cherche)))} — pas de sursis servi.")
+    if rp.get("veille_au"):
+        lignes.append(f"Veille AU — {esc(_fr_dates(str(rp['veille_au'])))}")
+    body = "".join(f'<p style="margin:2pt 0">{l}</p>' for l in lignes)
+    return aside(body, "")
+
+
+def _bloc_reglement(valeurs: dict[str, Valeur], fiche: dict | None = None) -> str:
     """Les extraits du règlement (règles calibrées + destinations + drapeau Q12 + renvoi GPU) —
-    le rendu historique du bloc zonage, réutilisé tel quel (mêmes gardes de mots interdits)."""
+    le rendu historique du bloc zonage, réutilisé tel quel (mêmes gardes de mots interdits).
+    FIX-14 LOT 2 — suivi de la PROCÉDURE PLU (stade / débat PADD / sursis) quand la commune est en
+    révision (même champ que la fiche)."""
     from .blocs.zonage import _destinations, _regles
     v = valeurs.get("reglement_plu_bloc")
     z = (v.valeur if v else None) or {}
@@ -1433,6 +1499,7 @@ def _bloc_reglement(valeurs: dict[str, Valeur]) -> str:
     if z.get("idurba"):
         corps += note(f"Règlement complet : {z['idurba']} sur le Géoportail de l'urbanisme. "
                       "Les valeurs ci-dessus sont une aide à la lecture ; le règlement fait foi.")
+    corps += _bloc_procedure_plu(fiche)
     return corps
 
 
@@ -1449,7 +1516,7 @@ _COVER_TUILES = [
     # à l'Estimer sur la même parcelle. Les « vigilances » (notion plus large : servitudes, sols, SUP…)
     # gardent leur propre libellé en §5 (ligne « Vigilances », n_vigilances) et ne s'affichent jamais
     # sous « Risques ». Rendu spécialement dans la boucle (valeur lue sur la fiche, pas via `valeurs`).
-    ("n_hazards", "Risques", lambda v: esc("aucun aléa" if not v else f"{int(v)} aléa{'s' if v > 1 else ''}")),
+    ("n_hazards", "Aléas naturels", lambda v: esc("aucun aléa" if not v else f"{int(v)} aléa{'s' if v > 1 else ''}")),
     ("sdp_residuelle_m2", "SDP restante (bâti conservé)", lambda v: fmt_m2(v)),
 ]
 
@@ -1710,7 +1777,7 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
                     esc("voir l'Étude de faisabilité"), ""))
                 continue
             if l.quoi == "reglement_plu_bloc":
-                blocs_pleins.append(f'<div data-quoi="reglement_plu_bloc">{_bloc_reglement(valeurs)}</div>')
+                blocs_pleins.append(f'<div data-quoi="reglement_plu_bloc">{_bloc_reglement(valeurs, fiche)}</div>')
                 continue
             if l.quoi in _RENDEURS_BLOC:
                 if l.quoi == "dvf_parcelle_liste":   # EXPORTS-FIX-1 C8 — caveat Terrain en zone A/N

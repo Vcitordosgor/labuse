@@ -39,6 +39,15 @@ OP_PERIODE_MOIS = 24    # « même période » : dépôts dans une fenêtre glis
 OP_PERIODE_JOURS = round(OP_PERIODE_MOIS * 365.25 / 12)   # 730
 PLAFOND = 200
 
+# OUTIL-PERMIS-FIX-16 (LOT 4) — note de pied d'écran HONNÊTE : les opérations sont regroupées par le
+# PROPRIÉTAIRE FONCIER (cadastre DGFiP), qui N'EST PAS le demandeur. Le pétitionnaire = celui que Sitadel
+# nomme (dénomination + SIREN), servi à part. On ne présente plus le propriétaire comme le demandeur.
+NOTE_SOURCE = (
+    "Opérations regroupées par PROPRIÉTAIRE FONCIER personne morale de la parcelle (cadastre DGFiP) — "
+    "ce n'est pas le demandeur. Le PÉTITIONNAIRE est celui que Sitadel nomme (dénomination + SIREN), "
+    "affiché à part quand il est identifié (l'open Sitadel n'identifie pas toujours le pétitionnaire)."
+)
+
 
 def get_db():
     from .app import get_db as _g
@@ -87,16 +96,23 @@ def _permis_proprietaire(db: Session, commune: str | None, depuis: str | None) -
     plusieurs SIREN ex æquo au nombre de parcelles (cas à signaler). Porte aussi le pétitionnaire déclaré
     (`petitioner_siren`), le type (PC/DP…), l'état et la DAACT — pour distinguer déposé/foncier, PC/DP,
     annulé, achevé."""
+    from .. import permis_classe
+    _depot = permis_classe.depot_date_sql("s.")
     where = ["(s.raw->>'nb_lgt') ~ '^[0-9]+$'", "(s.raw->>'nb_lgt')::int >= 1", "s.geom IS NOT NULL"]
     params: dict = {}
     if commune:
         where.append("s.commune = :commune"); params["commune"] = commune
     if depuis:
-        where.append("s.date_depot >= :depuis"); params["depuis"] = depuis
+        # OUTIL-PERMIS-FIX-16 (LOT 5) — « déposées depuis » : jour-contre-jour quand le dépôt est connu au
+        # jour, année-contre-année quand il n'est connu qu'à l'année (plus de jour 01/01 inventé → plus de
+        # falaise au 2 janvier). depot_date_sql (proxy 01-01) reste pour les périodes de 24 mois seulement.
+        where.append(permis_classe.depot_depuis_cond_sql("s.")); params["depuis"] = depuis
     w = " AND ".join(where)
     rows = db.execute(text(f"""
         WITH perm AS (
-          SELECT s.id, s.permit_id, s.commune, s.date_depot, s.type,
+          SELECT s.id, s.permit_id, s.commune, ({_depot})::date AS date_evt, s.type,
+                 s.raw->>'petitioner_name' AS pet_nom, s.raw->>'petitioner_siren' AS pet_siren,
+                 ({permis_classe.depot_jour_connu_sql("s.")}) AS depot_jour_connu,
                  (s.raw->>'nb_lgt')::int AS nb_lgt, s.raw->>'etat' AS etat, s.raw->>'daact' AS daact,
                  NULLIF(s.raw->>'petitioner_siren', '') AS petitioner_siren,
                  ST_X(ST_Centroid(s.geom)) AS lon, ST_Y(ST_Centroid(s.geom)) AS lat, s.idu_codes
@@ -115,8 +131,8 @@ def _permis_proprietaire(db: Session, commune: str | None, depuis: str | None) -
           FROM own WINDOW w AS (PARTITION BY id ORDER BY n_parc DESC, groupe ASC NULLS LAST, siren ASC)
         ),
         ties AS (SELECT id, count(*) FILTER (WHERE n_parc = max_parc) AS n_top FROM ranked GROUP BY id)
-        SELECT perm.id, perm.permit_id, perm.commune, perm.date_depot, perm.type, perm.nb_lgt,
-               perm.etat, perm.daact, perm.petitioner_siren, perm.lon, perm.lat, perm.idu_codes,
+        SELECT perm.id, perm.permit_id, perm.commune, perm.date_evt, perm.type, perm.nb_lgt,
+               perm.pet_nom, perm.pet_siren, perm.depot_jour_connu, perm.etat, perm.daact, perm.petitioner_siren, perm.lon, perm.lat, perm.idu_codes,
                r.siren, r.denomination, r.groupe, r.n_parc, r.n_cand, (t.n_top > 1) AS ambigu
         FROM perm JOIN ranked r ON r.id = perm.id AND r.rk = 1
         JOIN ties t ON t.id = perm.id
@@ -150,7 +166,7 @@ def _operations(db: Session, groupes: list[int], commune: str | None, depuis: st
                 if a["lon"] is None or b["lon"] is None:
                     continue
                 if (_haversine_m(a["lat"], a["lon"], b["lat"], b["lon"]) <= OP_CONTIG_M
-                        and _jours(a["date_depot"], b["date_depot"]) <= OP_PERIODE_JOURS):
+                        and _jours(a["date_evt"], b["date_evt"]) <= OP_PERIODE_JOURS):
                     uf.union(i, jx)
         comps: dict[int, list[dict]] = {}
         for i, p in enumerate(permis):
@@ -164,11 +180,11 @@ def _operations(db: Session, groupes: list[int], commune: str | None, depuis: st
             est_dp = lambda m: (m.get("type") or "") == "DP"
             vivants = [m for m in membres if not est_annule(m)]          # non annulés
             annules = [m for m in membres if est_annule(m)]
-            dates = [m["date_depot"] for m in vivants if m["date_depot"]] or \
-                    [m["date_depot"] for m in membres if m["date_depot"]]
+            dates = [m["date_evt"] for m in vivants if m["date_evt"]] or \
+                    [m["date_evt"] for m in membres if m["date_evt"]]
             # « plus récent » DÉTERMINISTE : date max, départagée par permit_id puis id (M2).
             recent = max(vivants or membres,
-                         key=lambda m: (m["date_depot"] is not None, m["date_depot"],
+                         key=lambda m: (m["date_evt"] is not None, m["date_evt"],
                                         str(m.get("permit_id") or ""), m["id"]))
             lons = [m["lon"] for m in membres if m["lon"] is not None]
             lats = [m["lat"] for m in membres if m["lat"] is not None]
@@ -203,8 +219,21 @@ def _operations(db: Session, groupes: list[int], commune: str | None, depuis: st
                 for jx in range(i + 1, len(pts)):
                     span_m = max(span_m, _haversine_m(pts[i][0], pts[i][1], pts[jx][0], pts[jx][1]))
             span_jours = (max(dates) - min(dates)).days if len(dates) >= 2 else 0
+            pet = {}
+            for m in membres:
+                nom = (m.get("pet_nom") or "").strip()
+                if nom:
+                    pet[nom] = (m.get("pet_siren") or "").strip() or None
+            petitionnaires = [{"nom": n, "siren": s} for n, s in pet.items()]
             operations.append({
                 "siren": siren, "denomination": membres[0]["denomination"],
+                # propriétaire CADASTRAL (DGFiP) — servi à part, jamais appelé demandeur.
+                "proprietaire_cadastral_nom": membres[0]["denomination"],
+                "proprietaire_cadastral_siren": siren,
+                # pétitionnaire(s) SITADEL (le demandeur quand il est identifié) ; None si aucun / plusieurs.
+                "petitionnaires": petitionnaires,
+                "petitionnaire_nom": petitionnaires[0]["nom"] if len(petitionnaires) == 1 else None,
+                "petitionnaire_siren": petitionnaires[0]["siren"] if len(petitionnaires) == 1 else None,
                 "categorie": _GROUPE_CAT.get(membres[0]["groupe"], "promoteur"),
                 "commune": commune_op, "nb_logements": nb, "nb_logements_dp": nb_dp,
                 "nb_logements_annules": nb_annule,
@@ -213,6 +242,14 @@ def _operations(db: Session, groupes: list[int], commune: str | None, depuis: st
                 "n_sans_petitionnaire": sum(1 for m in membres if not m.get("petitioner_siren")),
                 "date_min": min(dates).isoformat() if dates else None,
                 "date_max": max(dates).isoformat() if dates else None,
+                # OUTIL-PERMIS-FIX-16 (LOT 5) — le JOUR de dépôt est-il connu pour TOUS les permis de
+                # l'opération ? Sinon l'écran dit « jour de dépôt inconnu » (dates à l'année seulement).
+                "depot_jour_connu": all(bool(m.get("depot_jour_connu")) for m in membres),
+                # Le 1er janvier est ici la borne basse de l'année de dépôt.
+                "depot_a_confirmer": bool(depuis) and any(
+                    not m["depot_jour_connu"] and m["date_evt"] and m["date_evt"].isoformat() < depuis
+                    for m in membres
+                ),
                 "annee": annee, "etat": recent["etat"],
                 "annule": not vivants,                              # opération ENTIÈREMENT annulée
                 "etat_libelle": etat_op,
@@ -314,7 +351,7 @@ def veille_promoteurs(commune: str | None = Query(None), categorie: str | None =
     n_total = len(ops)
     lim = min(max(limit, 1), PLAFOND)
     tronquee = n_total > lim
-    millesime = db.execute(text("SELECT max(date_depot) FROM sitadel_permits")).scalar()
+    millesime = db.execute(text("SELECT max(date::date) FROM sitadel_permits")).scalar()
     # SCAN-FIX-1 (bloquant 4, pt 7) — CARTES PAR PROMOTEUR calculées sur TOUTES les opérations (jamais sur
     # les seules 200 servies) : le front ne sous-compte plus. Agrégat déterministe trié.
     par_promoteur: dict[str, dict] = {}
@@ -341,6 +378,7 @@ def veille_promoteurs(commune: str | None = Query(None), categorie: str | None =
         "n_logements_annules": sum(o["nb_logements_annules"] for o in ops),
         "n_operations_ambigues": sum(1 for o in ops if o["ambigu"]),
         "par_promoteur": cartes,     # cartes société calculées sur TOUT (pt 7), pas sur les 200 servies
+        "n_depots_a_confirmer": sum(o.get("depot_a_confirmer", False) for o in ops),
         "categories": [{"cle": k, "label": v["label"]} for k, v in CATEGORIES.items()],
         "millesime": millesime.isoformat() if millesime else None,
         "regle": {"contiguite_m": OP_CONTIG_M, "periode_mois": OP_PERIODE_MOIS, "periode_jours": OP_PERIODE_JOURS,
@@ -349,9 +387,7 @@ def veille_promoteurs(commune: str | None = Query(None), categorie: str | None =
                             f"géodésique) et déposés à ≤ {OP_PERIODE_MOIS} mois ({OP_PERIODE_JOURS} jours) "
                             f"d'écart ; l'étendue réelle du groupe (distance et durée max) est affichée par opération"},
         "operations": ops[:lim],
-        "note": "Attribution par le PROPRIÉTAIRE FONCIER de la parcelle (Scan patrimoine, même SIREN), pas "
-                "par le pétitionnaire — l'open Sitadel n'identifie le pétitionnaire que sur une part des "
-                "permis. Voir la frise d'un propriétaire pour « permis qu'elle a déposés » vs « sur son foncier ».",
+        "note": NOTE_SOURCE,   # OUTIL-PERMIS-FIX-16 (LOT 4) — plus de « le demandeur = propriétaire »
     }
 
 
@@ -401,7 +437,7 @@ def promoteur_frise(siren: str, db: Session = Depends(get_db)) -> dict:
     petit = db.execute(text(
         "SELECT count(*) AS n, sum(NULLIF(raw->>'nb_lgt','')::int) AS lgt "
         "FROM sitadel_permits WHERE raw->>'petitioner_siren' = :s "
-        "  AND COALESCE(date_depot, date) >= DATE '2013-01-01'"), {"s": siren}).mappings().first()   # CHASSE-FIX-1 (C40) : le « (2013+) » annoncé est appliqué
+        "  AND date::date >= DATE '2013-01-01'"), {"s": siren}).mappings().first()   # CHASSE-FIX-1 (C40) : « (2013+) » appliqué ; OUTIL-PERMIS-FIX-10 : date d'autorisation
     filles = db.execute(text(
         "SELECT d.siren, count(s.id) AS n, sum(NULLIF(s.raw->>'nb_lgt','')::int) AS lgt, "
         "       max(s.raw->>'petitioner_name') AS nom "
