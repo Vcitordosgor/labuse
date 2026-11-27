@@ -694,7 +694,7 @@ export function FaisabiliteTab({ idu }: { idu: string; embedded?: boolean }) {
             Surfaces : {pan.capacite_mention ?? CAPACITE_MAX_MENTION_COURTE}.
           </p>
         )}
-        {badges.plu_approuve_le && <p className="mt-2 text-[10.5px] text-txt-dim">PLU — {String(badges.plu_approuve_le)}</p>}
+        {badges.plu_approuve_le && <p className="mt-2 text-[10.5px] text-txt-dim">Approbation en couverture · {String(badges.plu_approuve_le)}</p>}
       </div>
 
       {/* 3 · TESTER UN PROJET — deux champs EMPILÉS pleine largeur, unité dans le champ, libellé dessus */}
@@ -726,7 +726,7 @@ export function FaisabiliteTab({ idu }: { idu: string; embedded?: boolean }) {
           même DA Repli que les autres blocs du panneau). */}
       {rv.length > 0 && (
         <Repli defaultOpen compteur={rv.length} label={<>Règles du PLU · zone {pan.zone}{pluDoc ? (
-          <Tip garder tip={<>Règlement : {pluDoc}{badges.plu_approuve_le ? ` · approuvé le ${String(badges.plu_approuve_le)}` : ''}</>}>
+          <Tip garder tip={<>Règlement : {pluDoc}{badges.plu_approuve_le ? ` · approbation en couverture · ${String(badges.plu_approuve_le)}` : ''}</>}>
             <span data-faisa-plu-info tabIndex={0} className="ml-1 inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-line-2 text-[9px] text-txt-dim">i</span>
           </Tip>) : null}</>}>
         <div data-faisa-plu>
@@ -940,9 +940,17 @@ export function ModeBBody({ idu, initial }: { idu: string; initial: import('../.
             // d'incertitude mesurée (backtest VT2) en title. Repli sur l'ancien libellé si absent.
             <p data-mode-b-terrain-nu style={{ margin: 0, fontSize: 10.5, color: '#8FA69A' }} title={mb.terrain_nu.incertitude}>
               terrain nu au prix du secteur : <b style={{ color: 'var(--txt-hi)' }}>~{mb.terrain_nu.valeur_fourchette_libelle ?? mb.terrain_nu.valeur_libelle}</b>{' '}
-              {/* OUTIL-COMMUNES-FIX-8 (2) — l'EFFECTIF (nb de ventes utilisées) est affiché à côté du prix et
-                  de « Estimé », pour que le lecteur voie sur combien de ventes repose ce prix de section. */}
-              <span style={{ fontSize: 10 }}>({fmtInt(mb.terrain_nu.prix_m2)} €/m² × {fmtInt(mb.terrain_nu.surface_m2)} m²{mb.terrain_nu.effectif != null ? ` · ${mb.terrain_nu.effectif} vente${mb.terrain_nu.effectif > 1 ? 's' : ''}` : ''} · Estimé, fourchette ±{FOURCHETTE_DEMI_LARGEUR_PCT} %)</span>
+              {/* OUTIL-COMMUNES-FIX-8 (2) — l'EFFECTIF est affiché à côté du prix et de « Estimé ».
+                  FIX-9 LOT C (3) — l'UNITÉ suit le niveau : « ventes » au secteur (actes), « sections »
+                  au repli communal (jamais « ventes » pour un comptage de sections). */}
+              <span style={{ fontSize: 10 }}>({fmtInt(mb.terrain_nu.prix_m2)} €/m² × {fmtInt(mb.terrain_nu.surface_m2)} m²{mb.terrain_nu.effectif != null ? ` · ${mb.terrain_nu.effectif} ${mb.terrain_nu.effectif_unite ?? 'ventes'}` : ''} · Estimé, fourchette ±{FOURCHETTE_DEMI_LARGEUR_PCT} %)</span>
+            </p>
+          )}
+          {mb.note_seuil && (
+            // FIX-9 LOT C (3) — pourquoi un prix apparaît ici quand Comparer le masque : le Bilan sert une
+            // médiane de section dès 3 ventes, l'affichage public exige 8. Dit en clair à côté du prix.
+            <p data-mode-b-note-seuil style={{ margin: '2px 0 0', fontSize: 10, color: '#8FA69A', fontStyle: 'italic' }}>
+              {mb.note_seuil}
             </p>
           )}
           {mb.porte_par_terrain && (
