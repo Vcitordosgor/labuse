@@ -676,7 +676,11 @@ def construire_etude_zone(idu: str, rayon_km, zone: dict, map_html: str, *,
     cart = _cart("etude-zone", suffixe, idu, numero, j)
     corps = (_entete_doc("etude-zone", suffixe, numero, j)
              + bloc_zone.rendu(zone, map_html=map_html, idu=idu, rayon_km=rayon_km))
-    html = page_html(_LABEL["etude-zone"][0], cart, corps)
+    css = """
+    section table.kv td { padding-top: 4.5pt; padding-bottom: 4.5pt; }
+    section > .note:last-child { break-before: avoid; }
+    """
+    html = page_html(_LABEL["etude-zone"][0], cart, corps, page_extra_css=css)
     return ResultatDoc(html=html, valeurs={}, numero=numero, cartouche=cart,
                        contexte={"zone": zone})
 
