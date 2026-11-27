@@ -622,6 +622,7 @@ def _ref_court(idu: str) -> str:
 
 
 def construire_comparatif(idus: list[str], rows: list[dict], *, jour: date | None = None,
+                          capacites_sans_fiche: dict[str, str] | None = None,
                           note_limite: str | None = None, map_html: str = "") -> ResultatDoc:
     """Le Comparatif, miroir de l'outil Comparer (/compare) : 2-3 parcelles en colonnes sur les lignes
     de Comparer, EN PAGE PAYSAGE. `rows` sont les CompareRow servis (aucun recalcul ici).
@@ -631,7 +632,10 @@ def construire_comparatif(idus: list[str], rows: list[dict], *, jour: date | Non
     j = jour or today_reunion()
     ids = [i.strip() for i in idus if i and i.strip()][:3]
     ref0 = ids[0] if ids else ""
-    suffixe = f"{len(rows)} parcelles"
+    lectures = capacites_sans_fiche or {}
+    suffixe = f"{len(rows)} parcelles" if not lectures else f"{len(ids)} parcelles demandées"
+    partielles = "".join(f"<p><b>{esc(i)}</b> · Fiche de classement indisponible. {esc(lecture)}</p>"
+                         for i, lecture in lectures.items())
     _note_html = (f'<p class="notice" style="color:#b06a2c">{esc(note_limite)}</p>'
                   if note_limite else "")
     # CHIRURGICAL-FIX-1 (LOT L 5 / LOT M mineur) — couverture COMPACTE EN DEUX COLONNES (résumé à
@@ -643,7 +647,7 @@ def construire_comparatif(idus: list[str], rows: list[dict], *, jour: date | Non
     # CHIRURGICAL-FIX-1 (LOT I pt4 / LOT K 3g) — le numéro du Comparatif tient compte de TOUTES ses
     # parcelles ET de TOUT son contenu rendu : deux comparatifs au contenu affiché différent diffèrent.
     corps = (_entete_doc("comparatif", suffixe, _NUMERO_PLACEHOLDER, j)
-             + _cover + _note_html + bloc_comparatif.rendu(rows))
+             + _cover + _note_html + partielles + (bloc_comparatif.rendu(rows) if rows or not lectures else ""))
     numero = numeros.numero_rapport("comparatif", ref0, j,
                                     discriminant="|".join(sorted(ids)) + "|" + _signature_contenu(corps))
     corps = corps.replace(_NUMERO_PLACEHOLDER, numero)

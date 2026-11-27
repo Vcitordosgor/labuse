@@ -1787,7 +1787,7 @@ export interface CompareRow {
   // verdict SERVI (source _q_v2_fiche) — la puce dérive de tier_v2 + etage0 ; fraction + raison M135
   status?: string | null; tier_v2?: string | null; etage0?: boolean | null; rang_v2?: number | null
   label?: string | null; fraction?: string | null; raison?: string | null
-  zone?: string | null; constructible?: boolean | null
+  lecture_capacite?: string; capacite_a_verifier?: boolean; zone?: string | null; constructible?: boolean | null
   // RECETTE-PROD-1 (12) — « zone constructible » (famille ∉ A/N) séparée du potentiel résiduel + cause servie.
   zone_constructible?: boolean | null; cause?: string | null; cause_libelle?: string | null
   sdp_max_m2?: number | null; taux_emprise_pct?: number | null; sdp_residuelle_m2?: number | null; sous_densite?: boolean | null
@@ -1823,7 +1823,7 @@ export interface CompareRow {
 export const getCompare = (idus: string[]) =>
   // OUTIL-ASSEMBLAGE-FIX-1 (LOT 4, pt 7) — `echecs` (trouvées mais fiche non calculable, ex. DH0098)
   // s'ajoute à `ignores` (introuvables) : l'écran nomme TOUT identifiant écarté, jamais en silence.
-  j<{ count: number; parcels: CompareRow[]; ignores?: string[]; echecs?: string[]; tronques?: string[]; doublons?: string[] }>(
+  j<{ count: number; parcels: CompareRow[]; ignores?: string[]; echecs?: string[]; capacites_sans_fiche?: Record<string, string>; tronques?: string[]; doublons?: string[] }>(
     `/compare?idus=${encodeURIComponent(idus.join(','))}`)
 
 // M54-EXPO-2 A6 — marque blanche (logo + libellés) relue par GET, uploadée en body brut.
@@ -3624,7 +3624,7 @@ export interface BilanModele {
     idu: string; parcel_id: number | null; commune: string | null
     terrain: number | null; zonage: string | null
     zonage_parts: { zone: string; fam: string; pct: number }[]
-    non_constructible_pct: number; non_constructible_motif?: string | null; constructible_m2: number | null
+    lecture_capacite?: string; capacite_a_verifier?: boolean; export_constat?: boolean; mention_portion?: string | null; non_constructible_pct: number; non_constructible_motif?: string | null; constructible_m2: number | null
     prix_achat_dvf: { valeur: number; date: string; label: string } | null
   }
   reperes_publics: Record<string, { valeur: number; n?: number; label: string; source: string; parkings?: number | null; logements?: number[] | null }>
@@ -3657,6 +3657,9 @@ export interface BilanResultat {
   cash_flow: number | null; aleas: number | null; resultat_sans_aleas: number | null; marge_sans_aleas_pct: number | null
   ratios: [string, string][]
   prix_max_terrain: number | null; prix_max_terrain_m2: number | null
+  // OUTIL-ASSEMBLAGE-FIX-8 (LOT 1) — mixité SAISIE, même source que le PDF/Excel : la note d'obligation
+  // (+ dénominateur Saint-Paul) et la réserve rattachée à la charge foncière (borne haute / part chiffrée).
+  mixite?: { note: string; charge_reserve: string | null; borne_haute: boolean; declenchee: boolean; avertissements?: string[] } | null
 }
 export const getBilanModele = (idu: string) =>
   j<BilanModele>(`/bilan/${encodeURIComponent(idu)}/modele`)

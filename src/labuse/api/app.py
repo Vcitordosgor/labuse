@@ -7271,6 +7271,22 @@ def _mixite_fiche_block(db: Session, commune: str | None, zone: str | None) -> d
                 "produits": (_prod if isinstance(_prod, list) else None),
                 "article": reg.get("article"), "page_pdf": reg.get("page_pdf"),
                 "citation": reg.get("citation")}
+    # OUTIL-ASSEMBLAGE-FIX-8 (LOT 2) — commune à RÉGIME SECTEUR SMS (Saint-Paul : seuil haut 1 800 m²,
+    # quota 30 % portés par les HYPOTHÈSES de la commune, pas par un leaf par zone). `_zone_mixite_regle`
+    # y porte l'article/la page/la citation mais PAS de quota structuré → la fiche affichait « Aucune
+    # clause » alors que le bilan cite 30 % (audit bloquant 2). On construit ici la MÊME clause que le
+    # bilan : quota = pct_lls, seuil = seuil haut, produits LLTS/LLS/PLS, source = article/page/citation
+    # de la zone. Gardé aux zones réellement en livret de mixité (reg non None : U1–U6/AU1–AU6).
+    if reg:
+        from ..faisabilite.engine import Hypotheses
+        hyp = Hypotheses.charger(commune)
+        s_haut = float(getattr(hyp, "mixite_sdp_seuil_haut_m2", 0.0) or 0.0)
+        if s_haut > 0 and hyp.pct_lls:
+            return {"statut": "valide", "quota_pct": float(hyp.pct_lls),
+                    "seuil_logements": None, "seuil_m2": s_haut,
+                    "produits": ["LLTS", "LLS", "PLS"],
+                    "article": reg.get("article") or getattr(hyp, "mixite_article", None),
+                    "page_pdf": reg.get("page_pdf"), "citation": reg.get("citation")}
     return mx   # inchangé (None / propose) pour les zones sans clause validée
 
 
@@ -9763,6 +9779,7 @@ def _compare_row(qv2: dict, faisab: dict | None) -> dict:
         "constructible": (_pab.get("constructible") if _pab.get("constructible") is not None
                           else fa.get("constructible")),
         "verdict_motif": _pab.get("motif"),
+        "mention_portion": (_pab.get("portion_ouverte") or {}).get("mention"),
         # RECETTE-PROD-1 (12) — « Constructible : oui/non » (verdict faisabilité) MENTAIT : une Um
         # bâtie sur-occupée est « oui » (zone constructible, emprise ≥ seuil) mais a 0 potentiel
         # résiduel ; une voisine trop étroite est « non » (terrain_exigu). On sert donc SÉPARÉMENT
@@ -9776,7 +9793,8 @@ def _compare_row(qv2: dict, faisab: dict | None) -> dict:
         "sdp_max_m2": fr.get("surface_plancher_m2"),
         "taux_emprise_pct": res.get("taux_emprise_pct") if res.get("disponible") else None,
         # SDP-UNIQUE-1 — valeur SERVIE par la fiche (réconciliée), pas le résiduel live brut.
-        "sdp_residuelle_m2": (_pt_serv.get("sdp_residuelle_m2") if _pt_serv
+        "sdp_residuelle_m2": (_pab.get("sdp_restante_m2") if _pab.get("portion_ouverte")
+                              else _pt_serv.get("sdp_residuelle_m2") if _pt_serv
                               else (res.get("sdp_residuelle_m2") if res.get("disponible") else None)),
         "sous_densite": res.get("sous_densite") if res.get("disponible") else None,
         "charge_fonciere_m2": cf.get("par_m2_terrain"),
@@ -10010,7 +10028,9 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
     from ..faisabilite.db import fiche_payload
     from ..faisabilite.marche_commune import build_marche_commune
     from ..faisabilite.zonage import resolve_zone
+    from ..bilan.reperes import garde_fou_bilan
     out: list[dict] = []
+    capacites_sans_fiche: dict[str, str] = {}
     marche_cache: dict[str, dict] = {}
     sl_ready = _score_labuse_ready(db)   # COMPARER-2 §4 — table candidate q_v15 présente ?
     _run = runs.current()
@@ -10055,7 +10075,16 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
                 row = _compare_row(_pre[0], _pre[1])
             else:
                 row = _compare_row(_fiche_servie(db, idu, _run), fiche_payload(db, pid))
-        except HTTPException:
+        except HTTPException as exc:
+            if exc.status_code in (404, 503):
+                # Le cadastre a retrouvé la parcelle. Le Bilan peut rester lisible
+                # même quand la fiche du classement servi est indisponible.
+                try:
+                    with db.begin_nested():
+                        lecture = garde_fou_bilan(db, idu)["lecture_capacite"]
+                except Exception:
+                    lecture = "Capacité non calculée. Vérifier les données de zonage et de faisabilité."
+                capacites_sans_fiche[idu] = lecture
             continue
         # DOCS-FIX-1 (P5) + CHASSE-DONNEES-FIX-1 (Lot 3, C-06) — la « Zone PLU » du Comparatif =
         # TOUJOURS celle de la fiche (zone DOMINANTE par surface + parts sur bizone), JAMAIS la
@@ -10151,12 +10180,14 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
         # l'Étude) : le Comparatif ne présente jamais le plancher reconstruction (estimation rapide)
         # comme capacité sans cette ligne. Estimation rapide LIVE vs scénario d'implantation PERSISTÉ.
         try:
-            from ..faisabilite.surface_retenue import estimation_rapide_m2, surface_a_retenir
-            from ..exports.etude_faisabilite import scenario_etude_persiste
-            _est = estimation_rapide_m2(db, idu)
-            _scn = scenario_etude_persiste(db, idu)
-            if _est not in (None, "") or _scn is not None:
-                row["surface_a_retenir"] = surface_a_retenir(_est, _scn)
+            with db.begin_nested():
+                garde = garde_fou_bilan(db, idu)
+            row["surface_a_retenir"] = garde["surface_reference"]
+            row["lecture_capacite"] = garde["lecture_capacite"]
+            row["capacite_a_verifier"] = garde["capacite_a_verifier"]
+            if garde["bati_detecte"] and (row["bati_etat"] == "nu" or row["bati_existant_pct"] == 0):
+                row["bati_etat"] = "non_mesure"
+                row["bati_existant_pct"] = None
         except Exception:  # noqa: BLE001 — n'empêche jamais la comparaison
             pass
         # CAPACITE-1 (D2) — MÊME liste d'alertes que la fiche : toute alerte de `alertes_fiche` absente
@@ -10207,7 +10238,7 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
     ignores = [i for i in non_rendus if pid_of.get(i) is None]          # introuvables (contrat historique)
     echecs = [i for i in non_rendus if pid_of.get(i) is not None]       # trouvés mais fiche non calculable
     return {"count": len(out), "parcels": out, "demandes": _bruts,
-            "ignores": ignores, "echecs": echecs, "tronques": tronques, "doublons": _doublons,
+            "ignores": ignores, "echecs": echecs, "capacites_sans_fiche": capacites_sans_fiche, "tronques": tronques, "doublons": _doublons,
             "limite": 3}
 
 

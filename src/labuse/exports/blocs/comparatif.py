@@ -142,9 +142,18 @@ def _mixite_txt(r):
     base += esc(m.get("produits") or "logements aidés")
     if cite:
         base += f" ({cite})"
+    # OUTIL-ASSEMBLAGE-FIX-8 (LOT 2 / « mieux » 1) — dénominateur Saint-Paul (secteur SMS) : 30 % de la
+    # SDP affectée aux logements, arrondi supérieur en nombre de logements (Art. 2 p. 106).
+    if m.get("origine") == "secteur_sms" and quota:
+        base += (f" — dénominateur : {int(quota)} % de la SDP affectée aux logements, arrondi supérieur en "
+                 "nombre de logements (Art. 2 p. 106)")
     if m.get("borne_haute"):
         # OUTIL-ASSEMBLAGE-FIX-6 (LOT 3) — « part aidée », pas « accession sociale » (faux pour Saint-Denis).
         base += " — charge = <strong>borne haute</strong> (CA au prix libre, part aidée non chiffrée)"
+    # OUTIL-ASSEMBLAGE-FIX-8 (LOT 2) — l'avertissement d'exclusion ZAC (Marie Caze / Sans Souci) voyage
+    # jusqu'au comparatif (audit bloquant 2 : il était omis du comparatif d'AH0022).
+    for a in (m.get("avertissements") or []):
+        base += f" <em>{esc(a)}</em>"
     return base
 
 
@@ -257,6 +266,7 @@ _LIGNES = [
     # EXPORTS-FIX-3 LOT 2 (#7) — la charge foncière DIT sa surface de référence (« par m² de terrain ») ;
     # ses hypothèses sont données en note sous le tableau (sinon on ne l'affiche pas).
     ("Charge foncière", "e", lambda r: ((f"{_i(r.get('charge_fonciere_m2'))} €/m² de terrain"
+        + (" — capacité à vérifier" if r.get("capacite_a_verifier") else "")
         + (" — bilan déficitaire : à ces hypothèses, le foncier ne se paie pas"
            if (r.get("charge_fonciere_m2") or 0) < 0 else ""))
         if (r.get("charge_fonciere_m2") is not None and r.get("bilan_hypotheses")) else None)),
@@ -280,6 +290,11 @@ _BADGE = {"s": ("s", "sourcé"), "e": ("e", "estimé")}
 _LIGNES_CAPACITE = {"Hauteur autorisée", "Plancher possible · bâti conservé",
                     "Plancher possible · reconstruction", "Surface à retenir",
                     "Part du gabarit déjà occupée", "Charge foncière"}
+# OUTIL-ASSEMBLAGE-FIX-8 (LOT 5 / « mieux » 2) — sous-ensemble des lignes de SURFACE/PLANCHER : sur une
+# parcelle non constructible, elles disent « capacité non calculée » (donnée absente ≠ zéro calculé) ;
+# les autres lignes de capacité (hauteur, charge foncière, taux d'occupation) gardent le tiret.
+_LIGNES_CAPACITE_SDP = {"Plancher possible · bâti conservé", "Plancher possible · reconstruction",
+                        "Surface à retenir"}
 
 
 def _surface_a_retenir_txt(r):
@@ -299,20 +314,22 @@ def _est_non_constructible(r) -> bool:
 
 
 def _ligne_verdict(rows) -> str:
-    """Ligne « Constructibilité » : « Non constructible — <motif> » (la MÊME raison que la fiche) ou
-    « Constructible », sur chaque colonne. Rendue seulement si au moins une parcelle est non
-    constructible (sinon le tableau reste comme avant)."""
-    if not any(_est_non_constructible(r) for r in rows):
+    """Lecture de la capacité pour chacune des parcelles comparées."""
+    if not any(_est_non_constructible(r) or r.get("mention_portion") or r.get("lecture_capacite") or (r.get("au_ouverture") or {}).get("bloquant") for r in rows):
         return ""
     cells = ""
     for r in rows:
-        if _est_non_constructible(r):
-            motif = esc(r.get("verdict_motif") or r.get("cause_libelle") or "zone non constructible")
-            cells += f'<td><strong>Non constructible</strong> — {motif}</td>'
+        if r.get("lecture_capacite"):
+            cells += f'<td>{esc(r["lecture_capacite"])}</td>'
+        elif _est_non_constructible(r):
+            motif = esc(r.get("verdict_motif") or r.get("cause_libelle") or "Capacité non calculée")
+            cells += f'<td>{motif}</td>'
+        elif r.get("mention_portion"):
+            cells += f'<td>{esc(r["mention_portion"])}</td>'
         elif (r.get("au_ouverture") or {}).get("bloquant"):
             cells += f'<td>{esc(r["au_ouverture"]["statut"])}</td>'
         elif r.get("constructible") is True:
-            cells += "<td>Constructible</td>"
+            cells += "<td>Capacité estimée</td>"
         else:
             cells += "<td>—</td>"
     return f'<tr><td class="lbl">Constructibilité</td>{cells}</tr>'
@@ -349,8 +366,13 @@ def rendu(rows) -> str:
         cells = ""
         for r in rows:
             # EXPORTS-FIX-3 LOT 2 — parcelle non constructible : aucune capacité/bilan dans sa colonne.
+            # OUTIL-ASSEMBLAGE-FIX-8 (LOT 5 / « mieux » 2) — pour les lignes de PLANCHER/SURFACE, on écrit
+            # « capacité non calculée » (et non un tiret muet) : le lecteur distingue une donnée ABSENTE
+            # d'une capacité calculée à zéro (DH0120, CV1504 affichaient « — » quand l'Assemblage disait
+            # bien « reconstruction non calculée »).
             if label in _LIGNES_CAPACITE and (_est_non_constructible(r) or (r.get("au_ouverture") or {}).get("bloquant")):
-                cells += "<td>—</td>"
+                cells += ("<td>capacité non calculée</td>" if label in _LIGNES_CAPACITE_SDP
+                          else "<td>—</td>")
                 continue
             v = fn(r)
             cells += f"<td>{v if v is not None else '—'}</td>"

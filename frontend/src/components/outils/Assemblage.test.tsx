@@ -53,6 +53,17 @@ describe('ASSEMBLAGE (H5) — étapes, contiguïté, isolées, plus de Courrier'
   beforeEach(() => { current = STUDY_OK; mockFetch(); useApp.setState({ msel: IDUS, parcelPrefill: null, module: 'assemblage' }) })
   afterEach(() => { vi.restoreAllMocks(); useApp.setState({ msel: [], module: null }) })
 
+  it('montre la réserve de l’union sans écarter une parcelle de capacité inconnue', async () => {
+    const lecture = 'Capacité à vérifier — vérifier le phasage de 2AUb.'
+    current = { ...STUDY_OK, lecture_capacite: lecture, sans_potentiel: true,
+      items: STUDY_OK.items.map(i => ({ ...i, sdp_m2: null })) }
+    renderM16()
+    await verifier('[data-asm-sans-potentiel]')
+    expect(document.body.textContent).toContain(lecture)
+    expect(document.body.textContent).not.toContain('aucun potentiel de projet')
+    expect(document.querySelector('[data-asm-retirer-vides]')).toBeNull()
+  })
+
   it('RETOURS-25 — en-tête « N contiguës » SANS « surface totale » (dédup) + 2 KPI (14 111 / 11 065)', async () => {
     renderM16(); await verifier('[data-asm-charge]')
     const entete = document.querySelector('[data-asm-contigu]')?.textContent ?? ''
@@ -196,5 +207,49 @@ describe('ASSEMBLAGE (H5) — étapes, contiguïté, isolées, plus de Courrier'
     renderM16()
     await waitFor(() => expect(document.querySelector('[data-asm-max]')).toBeTruthy())
     expect(useApp.getState().msel.length).toBe(8)
+  })
+
+  // OUTIL-ASSEMBLAGE-FIX-8 (LOT 4) — un lien `bord_court` (vide_m = null) ne plante plus l'écran.
+  // Avant : la branche « petit vide » faisait (ln.vide_m).toFixed(2) → TypeError à l'init du composant.
+  it('LOT 4 — un bord cadastral court (bord_court, vide_m null) rend sans planter', async () => {
+    current = { ...STUDY_OK, contigu: false, relie: true, tenant_unique: false,
+      liens: [{ a: '97415000CV1134', b: '97415000CV1381', type: 'bord_court', longueur_bord_m: 0.34, vide_m: null }] }
+    renderM16(); await verifier('[data-asm-lien="bord_court"]')
+    const li = document.querySelector('[data-asm-lien="bord_court"]')?.textContent ?? ''
+    expect(li).toContain('0,34 m')
+    expect(li).toContain('à vérifier')
+  })
+
+  // OUTIL-ASSEMBLAGE-FIX-8 (LOT 2) — l'avertissement d'exclusion ZAC (Marie Caze / Sans Souci) est
+  // AFFICHÉ sur l'écran Assemblage (il était omis alors que le moteur le connaît) + dénominateur.
+  it('LOT 2 — l\'avertissement ZAC Marie Caze / Sans Souci et le dénominateur sont affichés', async () => {
+    current = { ...STUDY_OK, mixite: { servitude: true, declenchee: true, regime: 'plein', quota_pct: 30,
+      origine: 'secteur_sms', produits: 'logements locatifs sociaux (LLTS, LLS, PLS)', article: 'Zones U4a-U4b-U4c, Art. 2.2',
+      page: 'p. 168', borne_haute: false, logements: 40,
+      avertissements: ['Exclusion ZAC possible — le règlement de la zone (Art. 2, p. 168-169) exclut cette obligation dans la ZAC Marie Caze et la ZAC Sans Souci.'] } }
+    renderM16(); await verifier('[data-asm-mixite]')
+    expect(document.querySelector('[data-asm-mixite-avert]')?.textContent).toContain('Marie Caze')
+    expect(document.querySelector('[data-asm-mixite-denom]')?.textContent).toContain('arrondi supérieur')
+  })
+
+  // OUTIL-ASSEMBLAGE-FIX-8 (LOT 6) — la surface effectivement retranchée est affichée À CÔTÉ du brut.
+  it('LOT 6 — contrainte : surface brute ET surface effectivement retranchée', async () => {
+    current = { ...STUDY_OK, zones_detail: [{ zone: 'U2h', fam: 'U', surface_m2: 6163, emprise_m2: 573, recul_limites_m: 4, recul_voirie_m: 4, sdp_m2: 774, niveaux: 3, constructible: true },
+                                            { zone: 'U2d', fam: 'U', surface_m2: 2381, emprise_m2: 1242, recul_limites_m: 4, recul_voirie_m: 4, sdp_m2: 107, niveaux: 1, constructible: true }],
+      retranchements: { hors_zone_m2: 0, ppr_rouge_m2: 935, emplacement_reserve_m2: 0, ebc_m2: 0, ppr_rouge_effectif_m2: 41, emplacement_reserve_effectif_m2: 0, ebc_effectif_m2: 0 } }
+    renderM16(); await verifier('[data-asm-retranche-ppr]')
+    const li = document.querySelector('[data-asm-retranche-ppr]')?.textContent ?? ''
+    expect(li).toContain('935 m²')
+    expect(li).toContain('41 m²')
+    expect(li).toContain('enveloppe constructible')
+  })
+
+  // OUTIL-ASSEMBLAGE-FIX-8 (LOT 6) — la phrase « recul sur voie » est présente même sur une assiette mono-zone.
+  it('LOT 6 — recul sur voie affiché sur une assiette mono-zone', async () => {
+    current = { ...STUDY_OK, zones_detail: [{ zone: 'AU3c', fam: 'AU', surface_m2: 3778, emprise_m2: 2703, recul_limites_m: 3, recul_voirie_m: 4, sdp_m2: 3060, niveaux: 3, constructible: true }] }
+    renderM16(); await verifier('[data-asm-recul-voie]')
+    const t = document.querySelector('[data-asm-recul-voie]')?.textContent ?? ''
+    expect(t).toContain('recul sur voie')
+    expect(t).toContain('4 m')
   })
 })

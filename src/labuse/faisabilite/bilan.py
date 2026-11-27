@@ -724,12 +724,13 @@ def _saint_paul_mixite_page(zone: str | None) -> str | None:
 
 
 def _zac_savane_tamarins(commune: str | None, zone: str | None) -> bool:
-    """OUTIL-ASSEMBLAGE-FIX-4 (LOT 2) — périmètre de la ZAC Savane des Tamarins = la zone PLU `AU3st` de
-    Saint-Paul (156 parcelles en base ; l'Art. 2 p. 107 : « Ces dispositions ne s'appliquent pas dans la
-    ZAC Savane des Tamarins »). Les parcelles de CETTE zone — et elles seules — sont exemptées de la clause
-    (programme de logements aidés calculé à l'échelle de l'opération)."""
-    return (bool(commune) and (commune or "").strip().lower().startswith("saint-paul")
-            and (zone or "").strip() == "AU3st")
+    """OUTIL-ASSEMBLAGE-FIX-9 (LOT 3) — exemption automatique RETIRÉE (décision Vic). Aucun périmètre
+    officiel de la ZAC Savane des Tamarins n'existe en base (spatial_layers : que des POI « Tamarins »,
+    aucune géométrie de ZAC). Assimiler le LIBELLÉ `AU3st` au périmètre de la ZAC n'est pas prouvé ; de
+    plus AU3st est une zone à urbaniser FERMÉE (règlement 97415 p. 158 : « ouverture conditionnée à une
+    modification du PLU ») — sans capacité, donc sans clause de mixité à exempter. L'exemption ne s'arme
+    plus (`False` partout) ; si un périmètre officiel est un jour publié, l'exempter sur CETTE géométrie."""
+    return False
 
 
 #: OUTIL-ASSEMBLAGE-FIX-5 (LOT 1) — zones du livret 4 (La Plaine – Bois de Nèfles, Art. 2 PDF pp.168-169)
@@ -945,6 +946,9 @@ def _mixite_obl_dict(mixite: bool, clause: dict | None, declenchee: bool, regime
         "article": clause.get("article"), "page": clause.get("page"),
         "source": clause.get("source") or mixite_src,
         "libelle": (eco.get("mixite_libelle") or "logements aidés"),
+        # OUTIL-ASSEMBLAGE-FIX-8 (LOT 2) — nombre de logements qui a servi au seuil, pour que les écrans
+        # puissent afficher le DÉNOMINATEUR (30 % de N logements, arrondi supérieur) à Saint-Paul.
+        "logements": float(eco.get("logements_mixite") or eco.get("logements_estimes") or 0.0),
         "borne_haute": bool(declenchee and (intermediaire or exclure_lls)),
         # OUTIL-ASSEMBLAGE-FIX-6 (LOT 4) — avertissements propres à la mixité (Marie Caze / Sans Souci),
         # transmis par le canal `mixite` → l'Assemblage les PORTE comme la fiche (assemblage.py:433).
@@ -1169,6 +1173,23 @@ def compute_bilan(shab_vendable_m2: float, surface_terrain_m2: float,
             steps.append(Step("Clause de mixité sociale — non déclenchée",
                               clause["detail"], "pas de quota LLS sur ce programme",
                               mixite_src, prov="derive"))
+        elif intermediaire and _zone_oblig:
+            # OUTIL-ASSEMBLAGE-FIX-8 (LOT 2) — OBLIGATION DE ZONE (Saint-Denis Uavap & sœurs) traitée en
+            # régime intermédiaire au cœur du bilan (quota non chiffré, CA au prix marché), MAIS la part
+            # visée est « logements sociaux et/ou intermédiaires » — JAMAIS « accession sociale » (faux pour
+            # Saint-Denis : audit bloquant 2). Le libellé reprend donc les produits réels de la clause.
+            _prod = clause.get("produits") or "logements sociaux et/ou intermédiaires"
+            _qz = clause.get("quota_pct")
+            _qtxt = f"{int(_qz)} % de " if _qz else ""
+            steps.append(Step("Clause de mixité — obligation de zone (part aidée non chiffrée)",
+                              f"{clause['detail']} — quota au nombre de logements, non chiffré (prix de la "
+                              "part aidée non calibré pour cette commune)",
+                              "CA au prix marché (part aidée non chiffrée)",
+                              mixite_src, prov="estimee"))
+            avert.append(
+                f"Clause de mixité DÉCLENCHÉE ({clause['critere']}) : le règlement impose {_qtxt}{_prod}, "
+                "au nombre de logements. Prix de la part aidée non calibré → impact non chiffré, "
+                f"CA présenté au prix marché (borne haute). Source : {mixite_src}.")
         elif intermediaire:
             # OUTIL-ASSEMBLAGE-FIX-1 (LOT 3) — bande intermédiaire (Saint-Paul, 1500–1800 m²) : le
             # règlement admet l'accession sociale et raisonne au nombre de logements ; le quota n'est

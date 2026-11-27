@@ -5,7 +5,7 @@ import { ListPaginationFooter } from '../ListPagination'
 import { ParcelInput } from '../ParcelInput'   // OUTILS-MUSCLER-1 B1 — entrée par parcelle (omnibox)
 import { ApiError, addProfile, getCommunes, getMoteursConfig, getProfiles, getResults, motAssemblage, motBarometre, motMarcheCommune, motSimulPlu, motSimulPluZones, motZan, promoteursActifs, zanParcelle } from '../../lib/api'
 import { CLIENT } from '../../lib/strings'
-import { fmtEurCompact, fmtInt } from '../../lib/format'
+import { fmtDec, fmtEurCompact, fmtInt } from '../../lib/format'
 import { TOKENS } from '../../lib/tokens'
 import { EMPTY_FILTERS, useApp } from '../../store/useApp'
 import { Chargement, Squelette } from '../Loading'
@@ -311,11 +311,18 @@ export function M16() {
               {(d.liens as Record<string, any>[]).map((ln, k) => (
                 <li key={k} data-asm-lien={ln.type}>
                   <span className="font-mono">{(ln.a as string).slice(8)}–{(ln.b as string).slice(8)}</span>{' '}
+                  {/* OUTIL-ASSEMBLAGE-FIX-8 (LOT 4) — le moteur renvoie QUATRE types (bord / bord_court /
+                      point / vide). `bord_court` (bord cadastral partagé < seuil, vide_m = null) n'avait PAS
+                      de branche : il tombait sur « petit vide » et `(ln.vide_m).toFixed(2)` plantait l'écran
+                      (null → TypeError). On le rend AVEC sa longueur de bord et un « à vérifier », et on
+                      protège la branche vide d'un vide_m absent. */}
                   {ln.type === 'bord'
                     ? <>bord commun <b className="text-mint">{fmt(ln.longueur_bord_m)} m</b></>
-                    : ln.type === 'point'
-                      ? <span className="text-st-creuser">contact par un point (aucun bord commun)</span>
-                      : <span className="text-st-creuser">petit vide cadastral <b>{(ln.vide_m as number).toFixed(2)} m</b></span>}
+                    : ln.type === 'bord_court'
+                      ? <span className="text-st-creuser">bord commun très court <b>{fmtDec(ln.longueur_bord_m as number, 2)} m</b> — à vérifier</span>
+                      : ln.type === 'point'
+                        ? <span className="text-st-creuser">contact par un point (aucun bord commun)</span>
+                        : <span className="text-st-creuser">petit vide cadastral <b>{ln.vide_m != null ? (ln.vide_m as number).toFixed(2) : fmt(ln.longueur_bord_m)} m</b></span>}
                 </li>
               ))}
             </ul>
@@ -329,12 +336,12 @@ export function M16() {
           {/* RETOURS-25 (pt 1) — chips « d'un seul tenant » + « N interlocuteurs » RETIRÉES : doublons
               (« contiguës » dit déjà le seul tenant ; les interlocuteurs sont dans « approche propriétaire »). */}
           {(() => {
-            const vides = (d.items as Record<string, any>[]).filter((i) => !((i.sdp_m2 as number) > 0))
+            const vides = (d.items as Record<string, any>[]).filter((i) => i.sdp_m2 === 0)
             if (vides.length === 0) return null
             const n = vides.length
             return (
               <div data-asm-sans-droits className="flex flex-col gap-1.5 rounded-lg border border-st-creuser/50 bg-st-creuser/[0.09] px-3 py-2 text-[11px] leading-snug text-st-creuser">
-                <span><b>{n} parcelle{n > 1 ? 's' : ''} sans droits à bâtir estimés</b> <span className="text-txt-dim">n'apporte{n > 1 ? 'nt' : ''} rien au bilan (aucune surface de plancher estimée — souvent des terrains non constructibles). Les retirer ?</span></span>
+                <span><b>{n} parcelle{n > 1 ? 's' : ''} avec une reconstruction individuelle estimée à 0 m²</b> <span className="text-txt-dim">Le calcul de l’union tient compte de la géométrie réunie. Les retirer ?</span></span>
                 <Bouton niveau="secondaire" ton="vert" data-asm-retirer-vides onClick={() => { const rm = new Set(vides.map((i) => i.idu as string)); setMsel(msel.filter((x) => !rm.has(x))) }}
                   className="self-start">
                   Retirer {n > 1 ? `ces ${n} parcelles` : 'cette parcelle'}
@@ -357,6 +364,15 @@ export function M16() {
           {d.mixite && (d.mixite as any).servitude && (() => {
             const m = d.mixite as Record<string, any>
             const cite = [m.article, m.page].filter(Boolean).join(' · ')
+            // OUTIL-ASSEMBLAGE-FIX-8 (LOT 2 / « mieux » 1) — à Saint-Paul (secteur SMS), on affiche le
+            // DÉNOMINATEUR : 30 % de la SDP affectée aux logements, arrondi supérieur en nombre de logements.
+            const log = Number(m.logements) || 0
+            const denom = (m.origine === 'secteur_sms' && m.quota_pct)
+              ? `30 % de la SDP affectée aux logements, arrondi supérieur en nombre de logements (Art. 2 p. 106)${log ? ` — soit ≈ ${Math.ceil(m.quota_pct / 100 * log)} sur ${Math.round(log)} logements` : ''}.`
+              : null
+            // OUTIL-ASSEMBLAGE-FIX-8 (LOT 2) — avertissements PORTÉS par le canal mixité (ex. exclusion ZAC
+            // Marie Caze / Sans Souci) : l'écran Assemblage ne les perdait plus que le moteur les connaît.
+            const averts = Array.isArray(m.avertissements) ? (m.avertissements as string[]) : []
             return (
               <div data-asm-mixite className={`rounded-lg border px-3 py-2 text-[11px] leading-snug ${m.borne_haute ? 'border-st-creuser/50 bg-st-creuser/[0.09] text-st-creuser' : 'border-line-2 bg-surface-2 text-txt'}`}>
                 <div className="font-medium">Obligation de mixité sociale{cite ? <span className="text-txt-dim"> · {cite}</span> : null}</div>
@@ -365,15 +381,19 @@ export function M16() {
                     {m.regime === 'plein'
                       ? <>Programme soumis : <b>{m.quota_pct}%</b> {m.produits} ({m.critere}).</>
                       : <>Programme soumis (régime intermédiaire) : <b>{m.quota_pct}%</b> du nombre de logements en {m.produits} ({m.critere}).</>}
+                    {denom && <div data-asm-mixite-denom className="mt-0.5 text-txt-dim">Dénominateur : {denom}</div>}
                   </div>
                 ) : (
                   <div className="mt-0.5 text-txt-dim">Secteur de mixité sociale — clause non déclenchée sur ce programme ({m.detail}).</div>
                 )}
                 {m.borne_haute && (
                   <div data-asm-mixite-borne className="mt-1 font-medium">
-                    ⚠ Charge foncière = <b>borne haute</b> (chiffre d'affaires au prix libre). L'obligation d'accession sociale n'est PAS chiffrée (aucun prix d'accession sourcé) : ce n'est pas le résultat réglementaire de l'opération, mais son plafond.
+                    ⚠ Charge foncière = <b>borne haute</b> (chiffre d'affaires au prix libre). La <b>part aidée</b> n'est PAS chiffrée (aucun prix social/accession sourcé) : ce n'est pas le résultat réglementaire de l'opération, mais son plafond.
                   </div>
                 )}
+                {averts.map((a, k) => (
+                  <div key={k} data-asm-mixite-avert className="mt-1 text-[10.5px] leading-snug text-amber">⚠ {a}</div>
+                ))}
               </div>
             )
           })()}
@@ -381,9 +401,10 @@ export function M16() {
               « Bilan » — avant, les deux blocs étaient collés, et « Bilan » ouvert empiétait sur les tuiles. */}
           <div className="flex flex-col gap-2 rounded-lg border border-line-2 bg-surface-2 px-3 py-2 text-[11px]">
             {/* CAS I — assiette sans potentiel : on le DIT, pas de bloc gain trompeur. */}
+            {d.lecture_capacite && <p data-asm-capacite className="text-[12px] text-txt">{d.lecture_capacite}</p>}
             {d.sans_potentiel ? (
               <div data-asm-sans-potentiel className="rounded-md bg-st-ecartee/[0.08] px-2 py-1.5 text-[11px] leading-snug text-st-ecartee">
-                Assiette sans capacité (ou parcelles écartées du run) — <b>aucun potentiel de projet en l'état</b>. La contiguïté seule ne fait pas une opération.
+                Aucun bilan financier retenu pour cet assemblage.
               </div>
             ) : (
               <>
@@ -439,6 +460,20 @@ export function M16() {
                       </div>
                     </div>
                   )}
+                  {/* OUTIL-ASSEMBLAGE-FIX-8 (LOT 6) — la phrase sur le recul côté voie vivait UNIQUEMENT dans
+                      le tableau multizone (≥ 2 zones) : elle DISPARAISSAIT sur une assiette MONO-zone (trio
+                      CV0724 + CV1506 + CV1507, 1 seule zone AU3c, recul voie 4 m). On la porte aussi quand il
+                      n'y a qu'une zone constructible avec un recul sur voie réel. */}
+                  {Array.isArray(d.zones_detail) && (() => {
+                    const zc = (d.zones_detail as any[]).filter((z) => z.constructible)
+                    const z0 = zc.length === 1 ? zc[0] : null
+                    if (!z0 || !(z0.recul_voirie_m > 0)) return null
+                    return (
+                      <div data-asm-recul-voie className="rounded-md bg-surface-3 px-2 py-1 text-[8.5px] leading-tight text-txt-dim">
+                        Recul des limites séparatives ({z0.recul_limites_m ?? '—'} m) appliqué à tout le contour. Le recul sur voie ({z0.recul_voirie_m} m côté rue) n'est PAS déduit ici : la façade sur rue n'est pas identifiable au cadastre — capacité à minorer d'autant sur la rue.
+                      </div>
+                    )
+                  })()}
                   {/* LOT 2 / OUTIL-ASSEMBLAGE-FIX-6 (LOT 6) — surface AU SOL de chaque contrainte présente sur
                       l'assiette. Seul « hors zone constructible » est RETRANCHÉ du total (surface cumulée −
                       hors zone = surface constructible affichée) ; les emprises PPR rouge / emplacement
@@ -449,12 +484,23 @@ export function M16() {
                   {d.retranchements && (((d.retranchements as any).hors_zone_m2 > 0) || ((d.retranchements as any).ppr_rouge_m2 > 0) || ((d.retranchements as any).emplacement_reserve_m2 > 0) || ((d.retranchements as any).ebc_m2 > 0)) && (
                     <div data-asm-retranche className="rounded-md border border-amber/40 bg-amber/[0.07] px-2 py-1.5 text-[9.5px] leading-snug text-amber">
                       <div className="text-[9px] text-txt-dim">Contraintes présentes sur l'assiette — surface au sol (voir détail)</div>
-                      <ul className="mt-0.5 flex flex-col gap-0.5">
-                        {(d.retranchements as any).hors_zone_m2 > 0 && <li>Hors zone constructible : {fmt((d.retranchements as any).hors_zone_m2)} m² <span className="text-txt-dim">— retranché du total</span></li>}
-                        {(d.retranchements as any).ppr_rouge_m2 > 0 && <li>Zone rouge du PPR : {fmt((d.retranchements as any).ppr_rouge_m2)} m² <span className="text-txt-dim">— surface au sol (effet déjà dans la capacité par zone)</span></li>}
-                        {(d.retranchements as any).emplacement_reserve_m2 > 0 && <li>Emplacement réservé : {fmt((d.retranchements as any).emplacement_reserve_m2)} m² <span className="text-txt-dim">— surface au sol (effet déjà dans la capacité par zone)</span></li>}
-                        {(d.retranchements as any).ebc_m2 > 0 && <li>Espace boisé classé : {fmt((d.retranchements as any).ebc_m2)} m² <span className="text-txt-dim">— surface au sol (effet déjà dans la capacité par zone)</span></li>}
-                      </ul>
+                      {/* OUTIL-ASSEMBLAGE-FIX-8 (LOT 6) — on affiche la surface BRUTE (au sol) ET la surface
+                          EFFECTIVEMENT retranchée de l'enveloppe constructible (contrainte ∩ enveloppe
+                          post-recul) : « 935 m² dont ~41 m² retirés de l'assiette constructible ». */}
+                      {(() => {
+                        const rt = d.retranchements as Record<string, number>
+                        const eff = (brut: number, e?: number) => (e != null && e < brut)
+                          ? <span className="text-txt-dim"> — surface au sol, dont <b className="text-amber">~{fmt(e)} m²</b> retranchés de l'enveloppe constructible</span>
+                          : <span className="text-txt-dim"> — surface au sol (effet déjà dans la capacité par zone)</span>
+                        return (
+                          <ul className="mt-0.5 flex flex-col gap-0.5">
+                            {rt.hors_zone_m2 > 0 && <li>Hors zone constructible : {fmt(rt.hors_zone_m2)} m² <span className="text-txt-dim">— retranché du total</span></li>}
+                            {rt.ppr_rouge_m2 > 0 && <li data-asm-retranche-ppr>Zone rouge du PPR : {fmt(rt.ppr_rouge_m2)} m²{eff(rt.ppr_rouge_m2, rt.ppr_rouge_effectif_m2)}</li>}
+                            {rt.emplacement_reserve_m2 > 0 && <li data-asm-retranche-er>Emplacement réservé : {fmt(rt.emplacement_reserve_m2)} m²{eff(rt.emplacement_reserve_m2, rt.emplacement_reserve_effectif_m2)}</li>}
+                            {rt.ebc_m2 > 0 && <li>Espace boisé classé : {fmt(rt.ebc_m2)} m²{eff(rt.ebc_m2, rt.ebc_effectif_m2)}</li>}
+                          </ul>
+                        )
+                      })()}
                     </div>
                   )}
                   {/* OUTILS-P1-1 (pt 2) — TROIS LECTURES ancrées sur l'existant, au lieu d'empiler
@@ -545,6 +591,7 @@ export function M16() {
                       droite ; la précision (€/m², source DVF) passe EN DESSOUS (petite, alignée à droite)
                       au lieu d'allonger la valeur et de la faire passer à la ligne. */}
                   <div data-asm-bilan-corps className="flex flex-col gap-1.5 px-3 pb-2 text-[11px]">
+                    {d.bilan_conditionnel && <p className="text-amber">Simulation financière incluant la surface à vérifier. Le montant dépend de la confirmation de son ouverture.</p>}
                     {d.charge_fonciere && (() => {
                       const c = d.charge_fonciere.central as number
                       const neg = c < 0

@@ -271,7 +271,19 @@ greve AS (
 )
 SELECT GREATEST(0.0, ST_Area(ass.a) - COALESCE(
          (SELECT ST_Area(ST_Intersection(ass.a, ST_Union(geom))) FROM greve), 0.0)) AS emprise_z,
-       ST_Area(ST_Intersection(ass.g, (SELECT zz FROM zed))) AS surface_z
+       ST_Area(ST_Intersection(ass.g, (SELECT zz FROM zed))) AS surface_z,
+       -- OUTIL-ASSEMBLAGE-FIX-8 (LOT 6) — surface EFFECTIVEMENT retranchée de l'enveloppe constructible
+       -- (contrainte ∩ enveloppe post-recul `ass.a`), par type, pour l'AFFICHER à côté de la surface
+       -- brute (ex. PPR rouge 935 m² dont ~41 m² réellement retirés de l'assiette constructible).
+       COALESCE((SELECT ST_Area(ST_Union(ST_Intersection(ST_MakeValid(g.geom_2975), ass.a)))
+                 FROM spatial_layers g WHERE g.kind = 'ppr' AND g.commune = :commune
+                   AND g.subtype = ANY(:ppr_red) AND ST_Intersects(g.geom_2975, ass.a)), 0.0) AS rouge_eff,
+       COALESCE((SELECT ST_Area(ST_Union(ST_Intersection(ST_MakeValid(e.geom_2975), ass.a)))
+                 FROM spatial_layers e WHERE e.kind = :pkind AND e.commune = :commune
+                   AND e.subtype = ANY(:er_types) AND ST_Intersects(e.geom_2975, ass.a)), 0.0) AS er_eff,
+       COALESCE((SELECT ST_Area(ST_Union(ST_Intersection(ST_MakeValid(e.geom_2975), ass.a)))
+                 FROM spatial_layers e WHERE e.kind = :pkind AND e.commune = :commune
+                   AND e.subtype = ANY(:ebc_types) AND ST_Intersects(e.geom_2975, ass.a)), 0.0) AS ebc_eff
 FROM ass
 """)
 
@@ -283,7 +295,9 @@ WITH u AS (SELECT ST_Union(geom_2975) AS g, ST_Area(ST_Union(geom_2975)) AS surf
            FROM parcels WHERE id = ANY(:ids)),
 uau AS (SELECT ST_Union(ST_MakeValid(z.geom_2975)) AS uu FROM spatial_layers z, u
         WHERE z.kind = :zkind AND z.commune = :commune
-          AND labuse_zone_famille(z.subtype) = ANY(:uau_fams) AND ST_Intersects(z.geom_2975, u.g))
+          AND labuse_zone_famille(z.subtype) = ANY(:uau_fams)
+          AND NOT (labuse_zone_famille(z.subtype) = 'AU' AND {_TOK_ZONE} = ANY(:codes_fermes))
+          AND ST_Intersects(z.geom_2975, u.g))
 SELECT u.surface AS surface_union,
   COALESCE(ST_Area(ST_Intersection(u.g, uau.uu)), 0.0) AS surface_constructible,
   COALESCE((SELECT ST_Area(ST_Union(ST_Intersection(ST_MakeValid(g.geom_2975), u.g))) FROM spatial_layers g
@@ -354,6 +368,9 @@ def _capacite_union(session: Session, parcels: list) -> dict | None:
 
     zones_detail: list[dict] = []
     sdp_tot = emprise_tot = shab_tot = silo_tot = 0.0
+    # OUTIL-ASSEMBLAGE-FIX-8 (LOT 6) — surfaces EFFECTIVEMENT retranchées (contrainte ∩ enveloppe
+    # constructible post-recul), sommées sur les zones CONSTRUCTIBLES, pour les afficher à côté du brut.
+    rouge_eff_tot = er_eff_tot = ebc_eff_tot = 0.0
     # OUTIL-ASSEMBLAGE-FIX-6 (LOT 2) — nombre de logements du programme = SOMME de TOUTES les portions
     # constructibles (comme les surfaces), pour le test des seuils 20/30 de l'Art. 2 de Saint-Paul : en
     # multizone, reprendre l'effectif de la seule zone représentative (f_rep) sous-estimait le programme
@@ -361,15 +378,19 @@ def _capacite_union(session: Session, parcels: list) -> dict | None:
     logements_tot = 0.0
     surf_dom = -1.0
     f_rep = None                    # faisabilité représentative (zone de plus grande surface) pour le bilan
+    codes_fermes = []
     for z in zones:
         rules_z = resolve_zone(z["zone"], commune)
         if rules_z is None:
             continue
+        fermee = z["fam"] == "AU" and not rules_z.constructible_neuf
+        if fermee:
+            codes_fermes.append(z["zone"])
         recul_z = _recul(rules_z)
         er = session.execute(_EMPRISE_ZONE, {
             "ids": ids, "commune": commune, "d": recul_z, "zone": z["zone"],
             "zkind": zkind, "uau_fams": uau_fams, **gparams}).one()
-        emprise_z = max(0.0, float(er.emprise_z or 0.0))
+        emprise_z = 0.0 if fermee else max(0.0, float(er.emprise_z or 0.0))
         surface_z = float(er.surface_z or 0.0)
         detail = {"zone": z["zone"], "fam": z["fam"], "surface_m2": round(surface_z),
                   "emprise_m2": round(emprise_z), "recul_limites_m": recul_z,
@@ -388,6 +409,9 @@ def _capacite_union(session: Session, parcels: list) -> dict | None:
             continue
         sdp_tot += sdp_z
         emprise_tot += emprise_z
+        rouge_eff_tot += float(getattr(er, "rouge_eff", 0.0) or 0.0)   # LOT 6 — effectif retranché
+        er_eff_tot += float(getattr(er, "er_eff", 0.0) or 0.0)
+        ebc_eff_tot += float(getattr(er, "ebc_eff", 0.0) or 0.0)
         shab_tot += float(frz.get("shab_vendable_m2") or 0.0)
         silo_tot += float(frz.get("shab_vendable_silo_m2") or 0.0)
         # OUTIL-ASSEMBLAGE-FIX-6 (LOT 2) — logements de CETTE portion (max au sol / sous-sol, comme les
@@ -403,6 +427,7 @@ def _capacite_union(session: Session, parcels: list) -> dict | None:
         return None
 
     rt = session.execute(_RETRANCH_UNION, {
+        "codes_fermes": codes_fermes,
         "ids": ids, "commune": commune, "zkind": zkind, "uau_fams": uau_fams, **gparams}).one()
     surface_union = float(rt.surface_union or 0.0)
     surface_constructible = float(rt.surface_constructible or 0.0)
@@ -417,6 +442,12 @@ def _capacite_union(session: Session, parcels: list) -> dict | None:
         "ppr_rouge_m2": round(float(rt.rouge or 0.0)),
         "emplacement_reserve_m2": round(float(rt.er or 0.0)),
         "ebc_m2": round(float(rt.ebc or 0.0)),
+        # OUTIL-ASSEMBLAGE-FIX-8 (LOT 6) — surface EFFECTIVEMENT retranchée de l'enveloppe constructible
+        # (contrainte ∩ enveloppe post-recul, sommée sur les zones constructibles) : affichée À CÔTÉ du
+        # brut, pour distinguer « 935 m² de PPR rouge sur l'assiette » de « ~41 m² réellement retirés ».
+        "ppr_rouge_effectif_m2": round(rouge_eff_tot),
+        "emplacement_reserve_effectif_m2": round(er_eff_tot),
+        "ebc_effectif_m2": round(ebc_eff_tot),
     }
 
     # Fourchette AGRÉGÉE : somme PAR ZONE (chaque zone a subi SON plafond de densité et SON % d'emprise).
@@ -514,9 +545,28 @@ def aggregate_assiette(session: Session, parcels: list) -> dict:
             conserve_estimation = True
         zones.append((getattr(p, "commune", None), (fa or {}).get("zone")))
     sdp_existante_totale = round(sum(v for v in existante_par.values() if v))
+    from .faisabilite.lecture_capacite import lecture_union, marques_ouverture, statuts_ouverture
+    from .faisabilite.zone_servie import zone_dominante
+
     u = _capacite_union(session, parcels)
+    reserves = {}
+    fermees = set()
+    marques = marques_ouverture(session, [p.idu for p in parcels])
+    for p in parcels:
+        z = zone_dominante(session, p.id)
+        conditions, exclues = statuts_ouverture(p.idu, p.commune, z.parts if z else [], marques.get(p.idu), union=True)
+        reserves.update(conditions)
+        fermees.update(exclues)
+    details = (u or {}).get("zones_detail") or []
+    # Pour un minimum réglementaire, c'est la portion de l'union dans la zone qui compte.
+    if u and parcels:
+        conditions, exclues = statuts_ouverture(parcels[0].idu, parcels[0].commune, details)
+        reserves.update(conditions)
+        fermees.update(exclues)
+    lecture, conditionnel = lecture_union(details, reserves, u["sdp_m2"] if u else None, fermees)
     if not u:
-        return {"surface_cumulee_m2": surface, "sdp_m2": 0, "ca": None,
+        return {"lecture_capacite": lecture, "bilan_conditionnel": conditionnel,
+                "surface_cumulee_m2": surface, "sdp_m2": 0, "ca": None,
                 "charge_fonciere": None, "n_chiffrables": 0, "sdp_par_parcelle": par_parcelle,
                 "sdp_terrain_libere_m2": 0, "sdp_bati_conserve_m2": 0,
                 "sdp_existante_totale_m2": sdp_existante_totale,
@@ -539,6 +589,7 @@ def aggregate_assiette(session: Session, parcels: list) -> dict:
     pct_hz_aff = (u.get("pct_hors_zone") if u.get("pct_hors_zone") is not None
                   else (max(0, min(100, round(100.0 * (1.0 - part_c)))) if part_c is not None else None))
     return {
+        "lecture_capacite": lecture, "bilan_conditionnel": conditionnel,
         "surface_cumulee_m2": surface,
         # NU-G-007 — surface d'assiette EN ZONE CONSTRUCTIBLE + part hors zone (alignés sur l'Étude du
         # même assemblage) : la SDP cumulée est bornée à cette part, le % hors zone est DIT.
