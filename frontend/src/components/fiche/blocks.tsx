@@ -160,15 +160,17 @@ export function ReglementPluBlock({ rp, tcsp }: { rp: ReglementPlu; tcsp?: { sta
                 // plafond légal qui s'impose au PLU (L151-36, loi 2025-1129 — au plus 1 place/logement).
                 const estStationnement = shortReglLabel(rv.libelle) === 'Stationnement'
                 const tcspSous = estStationnement && tcspPlafond
+                const reference = rv.reference?.replace(/\s*\((PLU|GPU)[^)]*\)/i, '').replace(/^Zone \S+ /, '').replace(/\bp\.(\d)/g, 'p. $1').trim()
                 return {
                   label: shortReglLabel(rv.libelle),
                   valeur,
                   // FICHE-ORFEVRERIE-1 (Lot C, pts 21 & 22) — plus de « (PLU » tronqué : on retire le
                   // parenthétique « (PLU, calibrage validé) » proprement (au lieu de couper au 1ᵉʳ virgule),
                   // et on normalise « p.68 » → « p. 68 » (espace).
-                  sous: tcspSous
-                    ? `plafond TCSP ≤ 800 m (${tcsp!.distance_m} m)`
-                    : rv.reference ? (rv.reference.replace(/\s*\((PLU|GPU)[^)]*\)/i, '').replace(/^Zone \S+ /, '').replace(/\bp\.(\d)/g, 'p. $1').trim() || undefined) : undefined,
+                  sous: estStationnement && rv.url && reference
+                    ? <>{tcspSous && <span>plafond TCSP ≤ 800 m ({tcsp!.distance_m} m) · </span>}
+                        <a className="f-ref" href={rv.url} target="_blank" rel="noreferrer">{reference}</a></>
+                    : tcspSous ? `plafond TCSP ≤ 800 m (${tcsp!.distance_m} m)` : reference,
                   ton: reglee ? undefined : 'gris',
                   // PLU-EXCEPTIONS-1 — la tuile porte un point d'exception + un « i » qui ouvre le
                   // texte (verbatim), l'article et la page. Une règle sans exception n'affiche rien.

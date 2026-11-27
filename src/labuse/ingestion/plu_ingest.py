@@ -10,6 +10,7 @@ from __future__ import annotations
 import json as _json
 import re
 import unicodedata as _ud
+from pathlib import Path
 
 import fitz
 from sqlalchemy import text
@@ -74,6 +75,9 @@ CREATE INDEX IF NOT EXISTS ix_plu_extrait_doc    ON plu_reglement_extrait(insee,
 # la prose, pas des titres) : le mot-clé doit commencer par une MAJUSCULE (ARTICLE/Article, ZONE/Zone,
 # CHAPITRE/Chapitre…). Le drapeau `i` est retiré ; un garde anti-renvoi (`_looks_cross_ref`) écarte en
 # plus les « (voir Article … » capitalisés. Supprime les 76 extraits bidon et rend les articles entiers.
+# OUTIL-PLU-FIX-14 (LOT 2) — forme canonique d'un code de zone réunionnais : préfixe de phase optionnel
+# (1AU, 2AU), classe U/AU/A/N, puis secteur (U3, U2e, AUst, Npnr…). Partagé par les en-têtes d'article.
+_ZCODE = r'[0-9]{0,2}(?:AU|U|A|N)[0-9A-Za-z]{0,4}'
 _HEADER = re.compile(
     # OUTIL-PLU-FIX-6 (point 2, La Possession) — un en-tête peut suivre une FIN DE PHRASE sur la même
     # ligne : « …Sans objet. ARTICLE UB 10 - … » (extraction PDF qui colle la suite) → sinon UB 10 est
@@ -84,15 +88,27 @@ _HEADER = re.compile(
     # STRICTE que ce soit la forme numérotée « Article <n>- » (tiret) — jamais un « article 11 » de prose
     # (minuscule, exclu par la casse) ; les renvois « voir/cf. Article… » restent écartés par _looks_cross_ref.
     r'(?m)(?:^[ \t]*|(?<=\.)[ \t]+|(?<=[a-zà-ÿ])[ \t]+(?=(?:ARTICLE|Article)\s+\d+\s*[-–—]))('
+    # OUTIL-PLU-FIX-14 (LOT 2) — en-tête « ARTICLE <ZONE-à-chiffre> <n°> » (Saint-Joseph « ARTICLE U3 10 -
+    # HAUTEUR ») : la zone porte un chiffre (U1…U5), SUIVIE d'un ESPACE puis du n° d'article. La branche
+    # générique ci-dessous (zone = lettres seules) avalait le chiffre de la zone comme n° d'article et
+    # rabattait U1…U5 sur « U » → toutes les zones numérotées confondues. On capte donc d'abord le code de
+    # zone COMPLET (classe + chiffre + secteur) quand un espace le sépare du n° d'article.
+    r'(?:ARTICLE|Article)\s+' + _ZCODE + r'[ \t]+\d+[A-Za-z0-9.\-]*'
     # OUTIL-PLU-FIX-5 (Saint-Benoît) — séparateur zone→numéro : espace, point, tiret court/en-dash/em-dash
     # (« Article U – 4. Hauteur » n'était pas détecté → 47 en-têtes perdus, commune entière sans article).
-    r'(?:ARTICLE|Article)\s+[A-Za-z]{0,4}\s*[-–—.]?\s*\d+[A-Za-z0-9.\-]*'
+    r'|(?:ARTICLE|Article)\s+[A-Za-z]{0,4}\s*[-–—.]?\s*\d+[A-Za-z0-9.\-]*'
     r'|(?:ZONE|Zone)\s+[0-9A-Za-z]{1,6}\b'
     r'|(?:CHAPITRE|TITRE|SECTION|Chapitre|Titre|Section)\s+[IVXLC0-9]+\b'
     r')')
 # OUTIL-PLU-FIX-4 (critère 4) — tolère le POINT entre la classe et le numéro (« Article N.1 », « N.2 »
 # à Saint-Denis) : sinon z_ref=None → repli bannière → zone fausse (13 « Article N.x » étiquetés A).
-_ZONE_FROM_ART = re.compile(r'(?i)(?:ARTICLE)\s+([A-Za-z]{1,4})\s*[-–—.]?\s*\d')
+# OUTIL-PLU-FIX-14 (LOT 2) — le chiffre qui suit la classe n'appartient à la ZONE que s'il existe un AUTRE
+# numéro ENSUITE (le n° d'article) : « ARTICLE U3 10 - HAUTEUR » → zone « U3 » (deux nombres : U3 puis 10).
+# Dans « Article U8 - Hauteur » (PLU modernisé, Sainte-Rose/Saint-Pierre) le chiffre EST le n° d'article :
+# zone « U ». On capte donc le code complet UNIQUEMENT quand un espace + un chiffre le suivent (lookahead),
+# sinon la classe en lettres seules (forme à un seul nombre, séparée par tiret/point).
+_ZONE_FROM_ART = re.compile(
+    r'(?i)(?:ARTICLE)\s+(' + _ZCODE + r'(?=[ \t]+\d)|[A-Za-z]{1,4})(?:[ \t]+|\s*[-–—.]?\s*)\d')
 _ZONE_FROM_ZONE = re.compile(r'(?i)ZONE\s+([0-9A-Za-z]{1,5})')
 # OUTIL-PLU-FIX-8 (LOT 3) — code de zone à CHIFFRE DE TÊTE (zones À URBANISER futures : Le Port
 # « Article 2AU 9 », « Article 1AUindicée 5 »). _ZONE_FROM_ART échoue dessus (il attend la classe en
@@ -374,7 +390,7 @@ def _detect_chrome(pages: list[str]) -> set[str]:
 _SBANNER_UNSET = object()   # page sans bannière → hérite du chapitre courant (forward-fill)
 
 
-def _clean_pages(pages: list[str]) -> tuple[list[str], list[str | None], list[list[str] | None]]:
+def _clean_pages(pages: list[str], *, banniere_en_premiere_ligne: bool = False) -> tuple[list[str], list[str | None], list[list[str] | None]]:
     """Retire de chaque page le « chrome » (en-têtes/pieds courants — constants OU variables par page,
     D3 —, bannière de zone, n° de page) et renvoie (pages nettoyées, zone de bannière par page,
     secteurs régis par page). Le texte servi est ainsi celui du règlement, sans en-têtes/pieds répétés.
@@ -420,7 +436,7 @@ def _clean_pages(pages: list[str]) -> tuple[list[str], list[str | None], list[li
             bottom = idx >= nlines - 3
             # BANNIÈRE d'ABORD : « Règlement - ZONE UB » (Petite-Île) commence par « Règlement » comme le
             # chrome ; il faut en extraire la zone AVANT de retirer la ligne comme chrome.
-            mb = _BANNER.match(n) if top else None
+            mb = _BANNER.match(n) if top and (not banniere_en_premiere_ligne or idx == 0) else None
             if mb:
                 bz = _banner_zone(mb.group(1))
                 if bz:
@@ -492,7 +508,7 @@ def zone_candidats(zone: str) -> list[str]:
     return list(seen)
 
 
-def _dedup_double_draw(page, sort: bool = False) -> str:
+def _dedup_double_draw(page, sort: bool = False, *, glyphes_imprimes: bool = False) -> str:
     """OUTIL-PLU-FIX-9 (point 3) — certains PDF rendent les TITRES en « fausse graisse » = le texte est
     DESSINÉ DEUX FOIS À LA MÊME POSITION. `get_text()` (texte brut) rend alors la ligne EN DOUBLE
     consécutif (« 10.1 - Définition\\n10.1 - Définition » — Le Tampon : 521 lignes sur 116 pages). On
@@ -506,9 +522,12 @@ def _dedup_double_draw(page, sort: bool = False) -> str:
     règlements où ce défaut existe (identifiés par le scan `plu_fix10_scan_tronques.py`, motif
     « valeurs-fuitees ») : appliqué partout il DÉRÈGLE la détection d'en-têtes d'autres communes (Saint-Paul
     livrets, Le Port) dont l'ordre naturel était correct."""
-    plain = page.get_text(sort=sort)
+    # Certaines annexes contiennent un ActualText sans rapport avec les glyphes
+    # visibles (« ZONE Ur » à la place de « 12.3 »). Lire le dessin pour ces pages.
+    flags = fitz.TEXT_IGNORE_ACTUALTEXT if glyphes_imprimes else 0
+    plain = page.get_text(sort=sort, flags=fitz.TEXTFLAGS_TEXT | flags)
     ys: dict[str, set] = {}
-    for b in page.get_text("dict").get("blocks", []):
+    for b in page.get_text("dict", flags=fitz.TEXTFLAGS_DICT | flags).get("blocks", []):
         for ln in b.get("lines", []):
             t = _norm("".join(s.get("text", "") for s in ln.get("spans", [])))
             if t:
@@ -541,8 +560,17 @@ def _pages(path: str) -> list[str]:
     import os as _os
     insee = _os.path.basename(path)[:5]
     sort = insee in _SORT_INSEE
-    d = fitz.open(path)
-    return [_dedup_double_draw(d[i], sort=sort) for i in range(d.page_count)]
+    with fitz.open(path) as doc:
+        plaine = Path(path).name == "97406_reglement_20230527.pdf"
+        pages = [_dedup_double_draw(page, sort=sort, glyphes_imprimes=plaine and page.number >= 117)
+                 for page in doc]
+        if Path(path).name == "97410_reglement_20200206.pdf":
+            # Les pp. 29–31 reproduisent l’en-tête de colonnes au-dessus de y=132.
+            # La colonne Règles, tableau des usages compris, finit à x=446.
+            for n in (29, 30, 31):
+                pages[n - 1] = doc[n - 1].get_text(
+                    "text", clip=fitz.Rect(65, 132, 446, 550))
+        return pages
 
 
 def _pagination_ambigue(pages: list[str]) -> bool:
@@ -658,6 +686,85 @@ def _zone_de_preambule(texte: str) -> str | None:
     return None
 
 
+# En-têtes attestés dans les éditions de L’Étang-Salé, Bras-Panon et Saint-Louis.
+_ETANG_ART = re.compile(r"(?m)^[ \t]*(" + _ZCODE + r"[ \t]+\d+\.\d+)[ \t]*[-–—][ \t]*(?=[A-ZÀ-Ÿ])")
+_INDICE_ART = re.compile(r"(?im)^[ \t]*(ARTICLE[ \t]+AU[ \t]*INDIC[ÉE]E?[ \t]*\d+)\b")
+_EXPLICATION_AU12 = "AU 12 · Explication des règles"
+_SECTION_SEULE = re.compile(r"(?i)(?:sous-)?section\s+[0-9IVX]+[. \t–—-]+.+")
+
+
+def _fiches_benoit(clean: list[str], page_off: list[int]) -> dict:
+    """Frontières des loupes UE, fiches STECAL Nta/Ntb et immeubles Uap (édition GPU 20200206)."""
+    # N° de fiche et secteurs graphiques explicitement visés par son titre.
+    fiches = {
+        51: ("Loupe L01 · Distillerie Rivière du Mât", ("UE",)),
+        52: ("Loupe L02 · Petit Saint-Pierre", ("UE",)),
+        82: ("Fiche 47 · Takamaka", ("NTA47",)),
+        83: ("Fiche 48 · Piton des Neiges", ("NTA48",)),
+        84: ("Fiche 49 à 52 · Grand Étang", tuple(f"NTA{i}" for i in range(49, 53))),
+        85: ("Fiche 53 · Grand Étang", ("NTA53",)),
+        87: ("Fiche 54 · Cambourg", ("NTA54",)),
+        88: ("Fiche 55 · Bras-Madeleine", ("NTB55",)),
+        91: ("Fiche 57 · Cambourg", ("NTB57",)),
+        95: ("Fiche 59 · Les Orangers", ("NTB59",)),
+    }
+    limites = {}
+    intertitre = re.compile(
+        r"(?im)^[ \t]*((?:Hauteur des constructions|Emprise au sol[^:\n]*|"
+        r"Implantation des constructions|Stationnement des véhicules automobiles|"
+        r"Accès[^:\n]*stationnement|Qualité (?:urbaine|architecturale)[^:\n]*|"
+        r"Traitement environnemental[^:\n]*)[ \t]*:|"
+        r"[12]\)[ \t]*(?:Règles|Orientations)[^:\n]*:)")
+    for n in [51, 52, 53, *range(82, 120)]:
+        t = clean[n - 1]
+        if n >= 97:
+            # Une fiche par immeuble. Le numéro donne accès à la parcelle désignée.
+            ref = f"Fiche d’immeuble Uap n°{n - 37}"
+            cadastre = re.search(r"(?i)FICHE D[’']IMMEUBLE\s+([A-Z]{2}\s*\d+)", t)
+            if cadastre:
+                ref += " · " + cadastre.group(1)
+            limites[page_off[n - 1]] = (ref, ("UAP",))
+            continue
+        if n in fiches:
+            ref, secteurs = fiches[n]
+            contexte = ""
+            limites[page_off[n - 1]] = (ref, secteurs)
+        for m in intertitre.finditer(t):
+            titre = _norm(m.group(1)).rstrip(": ")
+            if titre.startswith(("1)", "2)")):
+                contexte = " · " + titre
+                label = ref + contexte
+            else:
+                label = ref + contexte + " · " + titre
+            limites[page_off[n - 1] + m.start()] = (label, secteurs)
+    return limites
+
+
+# Les deux éditions numérotent quatorze articles par chapitre. Un renvoi dans
+# le corps ou l’une des trois rubriques imprimées au Port ne crée pas d’article.
+_ARTICLE_CHAPITRE = re.compile(
+    r"(?m)^[ \t]*(Article|ARTICLE)[ \t]+(1?AUindicée|AUst|2AU|U[1-6A-Za-z]*|A|N)"
+    r"[ \t]*(\d+)[ \t]*[-–—]")
+_SECTION_PORT = re.compile(
+    r"(?im)^[ \t]*Section\s+[123]\s*:\s*(?:Destination des constructions,\s*usages des\s+"
+    r"sols et natures d['’]activité|Caractéristiques urbaine,\s*architecturale,\s*"
+    r"environnementale et paysagère|[ÉE]quipement et réseaux)[ \t]*$")
+
+
+_RUBRIQUE_SUZANNE = re.compile(
+    r"(?im)^[ \t]*(?:sous-)?section[ \t]+[0-9.]+[ \t]*:[^\n]*(?:\n[ \t]*constructions?[ \t]*$)?")
+
+
+def _inventaire_trois_bassins(clean, page_off, head_ref):
+    """Une fiche par édifice dans l'inventaire des pp. 96–108 (deux adresses par page)."""
+    for i in range(95, 108):
+        t, pos = clean[i], page_off[i]
+        for m in re.finditer(r"(?im)^[ \t]*(?:MAISON|PATRIMOINE)[ \t]*$", t):
+            adresse = re.search(r"ADRESSE POSTALE[ \t]*\n[ \t]*([^\n]+)", t[m.end():])
+            if adresse:
+                head_ref[pos + m.start()] = "Fiche patrimoniale · " + _norm(adresse[1])
+
+
 def _split_articles(path: str) -> tuple[list[dict], bool]:
     """OUTIL-PLU-FIX-3/4 — l'extrait est l'ARTICLE ENTIER : d'un en-tête d'article au suivant, QUEL QUE
     SOIT le nombre de pages, avec ses sous-articles, ses « Toutefois… » et ses exceptions. JAMAIS coupé
@@ -672,9 +779,52 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
     Étiquette de zone (point 5) : d'ABORD l'en-tête de l'article (« ARTICLE N 1 » → N), ensuite la
     bannière de page. L'en-tête PRIME sur la bannière (corrige E2)."""
     import bisect
+    insee = Path(path).name[:5]
     pages = _pages(path)
     ambigu = _pagination_ambigue(pages)       # détecté sur le texte brut (numéros imprimés)
-    clean, zbanner, sbanner = _clean_pages(pages)
+    etang = Path(path).name == "97404_reglement_20250917.pdf"
+    benoit = Path(path).name == "97410_reglement_20200206.pdf"
+    petite_ile = Path(path).name == "97405_reglement_20230609.pdf"
+    sainte_marie = Path(path).name == "97418_reglement_20251126.pdf"
+    joseph = Path(path).name == "97412_Reglement_20251210.pdf"
+    port = Path(path).name == "97407_reglement_20241209.pdf"
+    edition = Path(path).name
+    plaine = edition == "97406_reglement_20230527.pdf"
+    denis = edition == "97411_reglement_20260805.pdf"
+    suzanne = edition == "97420_reglement_20250929.pdf"
+    tampon = edition == "97422_reglement_20230811.pdf"
+    bassins = edition == "97423_reglement_20220602.pdf"
+    sauts_de_page = etang or benoit or petite_ile or sainte_marie or joseph or port or plaine or denis or suzanne or tampon or bassins
+    chapitres = {}
+    ouvertures = set()
+    if etang:
+        # Le titre visuellement en haut est le dernier objet texte de la page.
+        # Le replacer avant le préambule évite de couper le premier article en deux.
+        for i, page in enumerate(pages):
+            lines = page.rstrip().splitlines()
+            if i >= 15 and lines and re.fullmatch(r"ZONE (?:AU|U[A-Z]*|A|N)", lines[-1].strip()):
+                ouvertures.add(i)
+                pages[i] = "\n".join([lines[-1], *lines[:-1]])
+    if tampon:
+        # La dernière ligne « règlement). » termine Ue3 et ressemble au pied courant.
+        pages[72] = re.sub(r"(du présent)[ \t]*\n[ \t]*règlement\)\.", r"\1 règlement).", pages[72])
+    clean, zbanner, sbanner = _clean_pages(pages, banniere_en_premiere_ligne=etang)
+    if sauts_de_page:
+        clean = [t.rstrip() + "\n" for t in clean]
+    if suzanne:
+        for i in range(9, len(clean)):
+            clean[i] = _RUBRIQUE_SUZANNE.sub("", clean[i])
+        for i in range(9, 28):
+            sbanner[i] = ["UA", "UB", "UC"] if i < 19 else ["UE"]
+    if port:
+        for i, page in enumerate(clean):
+            page = re.sub(r"(?im)^\s*\d+\s+PLU - Pièce écrite n°3[^\n]*", "", page)
+            clean[i] = _SECTION_PORT.sub("", page) if 20 <= i < 177 else page
+    if insee == "97403":
+        # Le sommaire à points de suite reproduit sur plusieurs lignes les titres des articles.
+        for i, page in enumerate(pages[:4]):
+            if sum(bool(_TOC_LEADER.search(line)) for line in page.splitlines()) >= 3:
+                clean[i] = ""
     livrets = _livret_par_page(pages)         # OUTIL-PLU-FIX-10 (LOT 3) — bassin de vie par page (Saint-Paul)
     starts, buf, pos = [], [], 0
     for i, t in enumerate(clean):
@@ -696,6 +846,32 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
              # PAS un titre de chapitre : ne pas couper l'article (Sainte-Marie U8).
              and not (_norm(m.group(1)).upper().startswith("ZONE") and _looks_list_item(flat, m.start()))]
     head_ref = {m.start(): _norm(m.group(1)) for m in heads}
+    if etang:
+        # « Zone AUc » à l’intérieur de AU 2.2 est une ligne du barème.
+        head_ref = {pos: ref for pos, ref in head_ref.items() if not ref.upper().startswith("ZONE ")}
+    extra_header = {"97404": _ETANG_ART, "97402": _INDICE_ART, "97414": _INDICE_ART}.get(insee)
+    if extra_header:
+        for match in extra_header.finditer(flat):
+            if not _is_toc_header(flat, match.start()):
+                head_ref[match.start()] = _norm(match.group(1))
+    # Les deux éditions ont des chapitres distincts avec des numéros d’article
+    # identiques. La frontière se situe avant la présentation de la zone.
+    if petite_ile:
+        for n, zone in [(88, "1AU"), (99, "1AUZ"), (109, "AUE")]:
+            chapitres[page_off[n - 1]] = zone
+        motif = re.compile(r"(?im)^[ \t]*(ARTICLE)[ \t]+1[ \t]*(AUZ?)\.(\d+)\b")
+        for m in motif.finditer(flat, page_off[87], page_off[108]):
+            head_ref[m.start()] = f"ARTICLE 1{m[2].upper()}.{m[3]}"
+    if sainte_marie:
+        for n, zone in [(16, "U"), (29, "U"), (41, "AUINDICEE"), (44, "A"), (52, "N")]:
+            chapitres[page_off[n - 1]] = zone
+        for m in _INDICE_ART.finditer(flat, page_off[40], page_off[43]):
+            head_ref[m.start()] = _norm(m[1])
+        for i in range(15, 40):
+            sbanner[i] = (["UA", "UB", "UC", "UD"] if i < 28 else
+                          ["UEA", "UEC", "UEM", "UEP", "UR", "UT"])
+    for pos, zone in chapitres.items():
+        head_ref[pos] = next(line.strip() for line in flat[pos:].splitlines() if line.strip())
     # OUTIL-PLU-FIX-6 (point 2) — un titre de chapitre SANS zone (ANNEXES, DISPOSITIONS GÉNÉRALES,
     # DÉFINITIONS, LEXIQUE, TITRE liminaire) est une FRONTIÈRE de bloc : l'annexe forme son PROPRE bloc
     # (zone None), au lieu d'être avalée par le bloc de zone précédent (Saint-Benoît annexes AU/N → UE).
@@ -724,17 +900,118 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
                 continue                             # intertitre interne à l'article → pas une frontière
         head_ref[m.start()] = _norm(m.group(1))[:60]
         reset_at.add(m.start())
+    if joseph or port:
+        debut, annexe = (14, 136) if joseph else (21, 178)
+        lo, hi = page_off[debut - 1], page_off[annexe - 1]
+        head_ref = {pos: ref for pos, ref in head_ref.items() if not lo <= pos < hi}
+        for m in _ARTICLE_CHAPITRE.finditer(flat, lo, hi):
+            head_ref[m.start()] = f"{m[1]} {m[2]} {m[3]}"
+        # Repartir des pages brutes : _clean_pages retire la bannière ZONE U5
+        # au même titre qu’un en-tête courant, mais sa page ouvre le préambule.
+        ouverture = re.compile(r"(?im)^[ \t]*(?:La zone|ZONE) (1AU|2AU|AUindicée|AUst|U\w*|A|N)[ \t]*$")
+        for i in range(debut - 1, annexe - 1):
+            m = ouverture.search(pages[i])
+            if m:
+                pos = page_off[i]
+                zone = m[1].upper().replace("É", "E")
+                chapitres[pos] = zone
+                head_ref[pos] = ("Caractère de la zone " + m[1] if joseph else "La zone " + m[1])
+            elif joseph and i + 1 in (101, 112, 124):
+                head_ref[page_off[i]] = "Titre intercalaire"
+        head_ref[hi] = "Annexe" if joseph else "Protections patrimoniales"
+    if plaine:
+        # La p. 169 quitte les citations littérales du règlement pour le rapport
+        # de présentation. Les rubriques 4.3.1 à 4.3.4 expliquent les changements.
+        for i in range(168, 176):
+            pos = page_off[i]
+            for m in re.finditer(r"(?m)^[ \t]*((?:[3-5]/|[34]\.\d+(?:\.\d+)?\.)[^\n]+)", clean[i]):
+                head_ref[pos + m.start()] = _norm(m[1])
+        head_ref[page_off[168]] = "Échéancier fixé par les orientations d’aménagement"
+    if denis:
+        # P. 124 : les arrêtés sur les captages et forages ont leur propre périmètre.
+        head_ref[page_off[123]] = "Annexes relatives aux captages et forages"
+        for pos, ref in list(head_ref.items()):
+            if ref == "Zone A" and re.match(r"(?i)\s*zone A urbaniser", flat[pos:pos+45]):
+                # Le code du chapitre est imprimé dans la bannière (AUa, p. 106).
+                zone = zbanner[page_of(pos) - 1]
+                if zone and zone.startswith("AU"):
+                    chapitres[pos] = zone
+                    head_ref[pos] = "Caractère de la zone " + zone
+    if suzanne:
+        for m in _INDICE_ART.finditer(flat, page_off[28], page_off[31]):
+            head_ref[m.start()] = _norm(m[1])
+        for n, zone in [(20, "UE"), (29, "AUINDICEE"), (32, "A")]:
+            pos = page_off[n - 1]
+            # Le titre et le tableau de présentation précèdent le premier article.
+            for h in list(head_ref):
+                if pos <= h < pos + len(clean[n - 1]) and head_ref[h].lower().startswith("titre "):
+                    del head_ref[h]
+            chapitres[pos] = zone
+            head_ref[pos] = "Présentation du chapitre " + zone
+    if bassins:
+        # Le long intitulé de l’article 12 se termine à la ligne suivante.
+        for m in _INDICE_ART.finditer(flat, page_off[63], page_off[70]):
+            head_ref[m.start()] = _norm(m[1])
+        lo, hi = page_off[94], page_off[111]
+        head_ref = {pos: ref for pos, ref in head_ref.items() if not lo <= pos < hi}
+        for m in re.finditer(r"(?m)^(?:SERVITUDE LE LONG DES RIVIERES|AMENAGEMENT DES VOIRIES)[^\n]*", clean[94]):
+            head_ref[lo + m.start()] = _norm(m[0])
+        for i in (94, 95, 100, 108, 111):
+            head_ref[page_off[i]] = next((l.strip() for l in clean[i].splitlines() if l.strip()), "Annexe")
+        _inventaire_trois_bassins(clean, page_off, head_ref)
     # frontières = en-têtes d'article/zone + titres de chapitre sans zone (jamais les frontières de page).
     bounds = sorted(set(head_ref) | {len(flat)})
+    # OUTIL-PLU-FIX-14 (LOT 5) — frontières DURES entre le règlement de base et les dossiers de modification
+    # CONCATÉNÉS dans le même PDF (La Plaine : p.1-117 règlement, p.118 mai 2023, p.150 février 2019, p.177
+    # avril 2016). Aucun extrait ne doit enjamber un acte : « ARTICLE UB 14 » (p.149) ouvrait la couverture
+    # février 2019 p.150 ; un bloc p.176-199 incorporait le dossier 2016. On coupe au DÉBUT de la 1re page de
+    # chaque dossier (et juste après le règlement de base).
+    import os as _os
+    _dcfg = _dossiers_map().get(_os.path.basename(path)[:5])
+    if _dcfg:
+        _fronts = {d["a"] for d in _dcfg["dossiers"]} | {int(_dcfg["reglement_pages"][1]) + 1}
+        bounds = sorted(set(bounds) | {page_off[p - 1] for p in _fronts if 1 <= p <= len(clean)})
+    if etang:
+        # Un préambule a son propre extrait, même si sa bannière a été retirée.
+        for i in ouvertures:
+            head_ref[page_off[i]] = None
+        bounds = sorted(set(bounds) | {page_off[i] for i in ouvertures})
+    fiches = {}
+    if benoit:
+        fiches = _fiches_benoit(clean, page_off)
+        # Les règles de chaque annexe restent groupées par fiche et par rubrique imprimée.
+        for debut, suivant in [(51, 54), (82, 120)]:
+            lo, hi = page_off[debut - 1], page_off[suivant - 1]
+            head_ref = {p: ref for p, ref in head_ref.items() if not lo <= p < hi}
+            bounds = [p for p in bounds if not lo <= p < hi] + [hi]
+        head_ref.update({p: ref for p, (ref, _) in fiches.items()})
+        bounds = sorted(set(bounds) | set(fiches) | {page_off[31], page_off[148], page_off[151]})
+        # Les mentions « Zone AU n°… » sont des lignes de la liste des ER.
+        lo, hi = page_off[148], page_off[151]
+        for pos in list(head_ref):
+            if lo <= pos < hi:
+                del head_ref[pos]
+        head_ref[lo] = "Liste des emplacements réservés"
+        head_ref[hi] = "Schémas relatifs aux voiries"
+        bounds = sorted({p for p in bounds if not lo < p < hi} | {lo, hi})
     head_pos = sorted(head_ref)
 
     _UNSET = object()
 
     def _emit(a: int, b: int, ref: str | None, zone=_UNSET) -> dict | None:
+        if sauts_de_page:
+            # Les blancs avant l’en-tête suivant ne font pas partie de l’article.
+            b = a + len(flat[a:b].rstrip())
         raw = flat[a:b]
         texte = raw.strip()
         if not texte:
             return None
+        if etang and page_of(a) in (14, 73, 87, 97) and page_of(b - 1) == page_of(a):
+            return None  # couvertures des titres II à V, sans prescription
+        if joseph and (ref == "Titre intercalaire" or page_of(a) == page_of(b - 1) == 13):
+            return None
+        if petite_ile and page_of(a) == page_of(b - 1) == 87:
+            return None  # page intercalaire du titre 3, avant les deux chapitres
         letters = len(re.sub(r'[^0-9A-Za-zÀ-ÿ]', '', texte))
         is_zone_title = bool(ref) and ref.upper().startswith("ZONE")
         # entrée de SOMMAIRE (points de suite « ZONE AU1 …… 3 ») ou titre de zone nu : pas un extrait.
@@ -751,6 +1028,8 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
                 if z_ref is None:                 # OUTIL-PLU-FIX-8 (LOT 3) — code à chiffre de tête (2AU, 1AU)
                     mnum = _ZONE_FROM_ART_NUM.match(ref or "")
                     z_ref = _valid_zone(mnum.group(1)) if mnum else None
+                if insee == "97404" and ref and _ETANG_ART.match(flat, a):
+                    z_ref = _valid_zone(ref.split()[0])
                 zone = z_ref or zbanner[page_of(a) - 1]
         if zone is None:                          # OUTIL-PLU-FIX-7 (point 1) — fiche/annexe zonée → sa zone
             zone = _zone_de_fiche(texte) or _zone_de_preambule(texte)   # LOT 3 — préambule de zone
@@ -758,7 +1037,19 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
         # (prime sur toute bannière, ex. Cilaos dont la bannière AUST fuyait sur ces articles).
         if ref and _AUINDICEE_ART.search(_norm(ref)):
             zone = "AUINDICEE"
+        if benoit and page_of(a) in (149, 150, 151, 152):
+            zone = None
         pg0 = page_of(a)
+        if (port and pg0 < 21) or (joseph and pg0 >= 136):
+            zone = None  # inventaire des zones / annexes, hors chapitres réglementaires
+        if (plaine and 169 <= pg0 <= 176) or (bassins and pg0 >= 95) or (denis and pg0 >= 124):
+            zone = None
+        if a in chapitres:
+            zone = chapitres[a]
+        if petite_ile and 88 <= pg0 <= 108:
+            zone = "1AU" if pg0 < 99 else "1AUZ"
+        if petite_ile and pg0 == 167:
+            zone = "UEA"  # annexe 4, croquis de l’article UEa.6
         lead = len(raw) - len(raw.lstrip())
         pmap = [[0, pg0]]                        # page_map : offset dans `texte` → page PDF
         for o in page_off:
@@ -784,6 +1075,15 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
         e = _emit(a, b, ref)
         if not e:
             return []
+        if petite_ile and ref and ref.upper().startswith("SECTION") and 88 <= e["page_debut"] <= 108:
+            if len(e["texte"].strip().splitlines()) == 1:
+                return []
+        if insee == "97410" and ref and ref.lower().startswith("section"):
+            lines = [line.strip() for line in e["texte"].splitlines() if line.strip()]
+            if lines and all(_SECTION_SEULE.fullmatch(line) for line in lines):
+                return []
+        if (joseph or port) and ref and _ARTICLE_CHAPITRE.match(e["texte"]):
+            return [e]
         if e["page_fin"] - e["page_debut"] < _BLOC_SEUIL_PAGES:
             return [e]                           # article normal : entier (D1 préservé)
         # OUTIL-PLU-FIX-7 (point 4) — on ne re-découpe QU'aux vraies LIGNES DE TITRE : capitales dominantes
@@ -818,7 +1118,22 @@ def _split_articles(path: str) -> tuple[list[dict], bool]:
     for a in head_pos:
         j = bisect.bisect_right(bounds, a)
         b = bounds[j] if j < len(bounds) else len(flat)
-        out.extend(_emit_block(a, b, head_ref[a]))
+        if a in fiches:
+            ref, secteurs = fiches[a]
+            for secteur in secteurs:
+                morceau = _emit(a, b, ref, zone=secteur)
+                if morceau:
+                    morceau["secteurs"] = secteur
+                    out.append(morceau)
+        else:
+            out.extend(_emit_block(a, b, head_ref[a]))
+    if benoit:
+        # Le commentaire est conservé séparément et ne participe pas à la recherche de règles.
+        with fitz.open(path) as doc:
+            explication = doc[29].get_text("text", clip=fitz.Rect(447, 132, 810, 550)).strip()
+        out.append({"article_ref": _EXPLICATION_AU12, "zone": None, "page_pdf": 30, "page_debut": 30,
+                    "page_fin": 30, "page_map": [[0, 30]], "livret": None, "secteurs": None,
+                    "texte": explication, "doute": False, "doute_motif": None})
     return _dedup(_fusionne_titres(out)), ambigu
 
 
@@ -841,6 +1156,8 @@ def _dedup(pieces: list[dict]) -> list[dict]:
     out: list[dict] = []
     for e in pieces:
         k = (e.get("zone"), e.get("livret"), re.sub(r'\s+', ' ', e.get("texte") or "").strip())
+        if (e.get("article_ref") or "").startswith("Fiche patrimoniale · "):
+            k += (e["page_pdf"],)  # mêmes mots, photographies et pages distinctes
         if k in seen:
             continue
         seen.add(k)
@@ -908,6 +1225,8 @@ def ensure_fts_config(session: Session) -> None:
 
 
 def ensure_ddl(session: Session) -> None:
+    if session.info.get("plu_data_only"):
+        return
     for stmt in _DDL.strip().split(";"):
         if stmt.strip():
             session.execute(text(stmt))
@@ -1083,6 +1402,9 @@ def zone_renvoi_note(zone: str, insee: str | None, session: Session | None = Non
     # OUTIL-PLU-FIX-10 (LOT 1) — zone AU indicée sectorielle servie par son chapitre générique propre.
     if (insee and _AU_SECTEUR.match(_norm(zone)) and session is not None
             and not _chapitre_propre(session, zone, insee) and _a_chapitre_auindicee(session, insee)):
+        indice = _indice_urbain_ecrit(zone, insee)
+        if indice:
+            return f"{zone} : chapitre AU indicée et articles de la zone {indice} citée par renvoi."
         return (f"{zone} : articles du chapitre « AU indicée » du règlement — chaque article donne la "
                 f"règle propre à {zone} ou renvoie expressément à une autre zone (indiqué dans le texte).")
     cible = _renvoi_cible(zone, insee, session)
@@ -1099,9 +1421,20 @@ def zone_renvoi_note(zone: str, insee: str | None, session: Session | None = Non
             if scands & stored:
                 return f"{zone} : articles de la zone {strip} (phasage du plan de zonage)"
         ueq = _zone_u_equivalente(zone)
-        if ueq and zones_apparentees(session, zone, insee):
-            return (f"{zone} (zone à urbaniser) : le règlement renvoie au règlement de la zone {ueq} "
-                    f"de même indice — articles de {ueq} servis ci-dessous.")
+        za = zones_apparentees(session, zone, insee)
+        if ueq and za:
+            # OUTIL-PLU-FIX-14 (LOT 2, F) — le bandeau doit dire la PROVENANCE RÉELLE des cartes. On
+            # n'annonce « renvoie à la zone U de même indice » QUE si les cartes servies sont bien de la
+            # famille U. Si elles viennent du chapitre AU propre (Le Port « 1AU » indicée servant 1AUmut/
+            # 1AUc ; Saint-Benoît « AU » servant AUb10/AUb15), le bandeau annonçait Umut/Uc/Ub10/Ub15 alors
+            # que l'écran sert des articles AU → faux. On décrit alors le chapitre AU réellement servi.
+            ueq_fam = {c.upper() for c in zone_candidats(ueq)}
+            if set(za) & ueq_fam:
+                return (f"{zone} (zone à urbaniser) : le règlement renvoie au règlement de la zone {ueq} "
+                        f"de même indice — articles de {ueq} servis ci-dessous.")
+            fam = za[0]
+            return (f"{zone} : articles du chapitre « {fam} » du règlement — chaque article donne la règle "
+                    f"propre à {zone} ou renvoie expressément à une autre zone (indiqué dans le texte).")
     return None
 
 
@@ -1132,6 +1465,19 @@ def _a_chapitre_auindicee(session: Session, insee: str | None) -> bool:
     return session.execute(text(sql + " LIMIT 1"), params).first() is not None
 
 
+def _indice_urbain_ecrit(zone: str, insee: str | None) -> str | None:
+    # Sainte-Marie, chap. V p. 41 et Saint-Joseph, chap. AU indicée p. 106.
+    # AUto/AUtok ont leurs propres barèmes, notamment AUindicée 10 p. 110.
+    cible = _zone_u_equivalente(zone.strip().upper())
+    if cible and insee == "97418" and re.fullmatch(r"U(?:[ABCD]\w*|E[ACMP]|R|TP?)", cible):
+        return cible
+    if cible and insee == "97420" and re.fullmatch(r"U[ABCE]\w*", cible):
+        return cible  # le titre III renvoie expressément au règlement U de même indice
+    if cible and insee == "97412" and re.fullmatch(r"U[1-6][A-Z]*", cible):
+        return cible
+    return None
+
+
 def zones_apparentees(session: Session, zone: str, insee: str | None) -> list[str]:
     """Zones STOCKÉES à servir pour le filtre `zone` : la zone et ses ANCÊTRES de famille (le règlement
     commun — JAMAIS les secteurs frères : AU3c ne ramène pas AU3st), PLUS la cible du RENVOI réglementaire
@@ -1143,6 +1489,13 @@ def zones_apparentees(session: Session, zone: str, insee: str | None) -> list[st
     # DANS le texte de l'article servi, article par article.
     if (insee and _AU_SECTEUR.match(_norm(zone)) and session is not None
             and not _chapitre_propre(session, zone, insee) and _a_chapitre_auindicee(session, insee)):
+        indice = _indice_urbain_ecrit(zone, insee)
+        if indice:
+            famille = zone_candidats(indice)
+            stock = session.execute(text(
+                "SELECT DISTINCT upper(zone) FROM plu_reglement_extrait WHERE insee=:i "
+                "AND upper(zone) = ANY(:zones)"), {"i": insee, "zones": famille}).scalars().all()
+            return ["AUINDICEE", *(z for z in famille if z in stock)]
         return ["AUINDICEE"]
     cands = {c.upper() for c in zone_candidats(zone)}
     cible = _renvoi_cible(zone, insee, session)
@@ -1187,7 +1540,10 @@ _ZNAME_SQL = r'\y(zones?|secteurs?)\s+[0-9]{0,2}(AU|U|A|N)[0-9A-Za-z]'
 # le second concerne d'autres zones. On lit l'ensemble énuméré et on écarte l'article si la zone filtrée
 # n'y figure pas (ni elle, ni un de ses sous-secteurs).
 _ENUM_ZONE = re.compile(r'(?i)(?:zones?|secteurs?)\s+([0-9]{0,2}(?:AU|U|A|N)[0-9A-Za-z]{0,5})')
-_ART_NUM = re.compile(r'(?i)(?:article|art\.?)\s*[0-9A-Za-zÀ-ÿ]*?\s*[-–—.]?\s*(\d{1,2})\b')
+# OUTIL-PLU-FIX-14 (LOT 2) — le n° d'article vient APRÈS le code de zone (« ARTICLE U3 10 » → 10, pas 3) :
+# on saute d'abord un code de zone COMPLET séparé par un espace (classe + chiffre + secteur), sinon des
+# lettres de classe + séparateur (« Article U – 4 » → 4), sinon rien (« Article 6- » → 6).
+_ART_NUM = re.compile(r'(?i)(?:article|art\.?)\s*(?:' + _ZCODE + r'[ \t]+|[A-Za-z]{0,4}\s*[-–—.]?\s*)?(\d{1,2})\b')
 
 
 def _zones_enumerees(texte: str) -> set[str]:
@@ -1216,6 +1572,38 @@ def _secteurs_regis(row) -> set[str]:
     return out
 
 
+# Libellés graphiques dont le chapitre de rattachement reste indéterminé après
+# lecture du règlement écrit des Trois-Bassins (2022) et de Cilaos (2024).
+_SANS_RATTACHEMENT = {("97423", "NTO1"), ("97424", "UB1"), ("97424", "NTOPOS")}
+_DOUTE_RATTACHEMENT = "rattachement non établi dans le règlement écrit, à vérifier"
+
+
+def mention_rattachement(row: dict, secteur: str, renvoi: str | None = None) -> str | None:
+    """Qualifier la provenance de cette carte sous le filtre de secteur."""
+    label = _norm(secteur).upper()
+    zone = (row["zone"] or "").upper()
+    if not zone:
+        titre = _norm(row["texte_verbatim"] or "")[:180]
+        if re.search(r"(?i)dispositions (?:générales|communes)|applicables à toutes les zones", titre):
+            return "disposition commune à toutes les zones"
+        return _DOUTE_RATTACHEMENT
+    if (row["insee"], label) in _SANS_RATTACHEMENT:
+        return _DOUTE_RATTACHEMENT
+    if zone == _zone_u_equivalente(label):
+        if row.get("document") == "97406_reglement_20230527.pdf" and label in {"AUB", "AUC", "AUE", "AUR"}:
+            return f"renvoi à la zone {zone.capitalize()} dans le chapitre AU indicée (p. 75)"
+        if row.get("document") == "97422_reglement_20230811.pdf" and re.fullmatch(r"[12]AU[ABCDE]", label):
+            return f"renvoi à la zone {zone.capitalize()} dans le chapitre AU indicée (p. 85)"
+    if zone == label or label in _secteurs_regis(row) or zone == "AUINDICEE":
+        return None
+    if zone in zone_candidats(label):
+        return "règle de la zone mère"
+    phase = _sans_prefixe_chiffre(label)
+    if any(target and zone in zone_candidats(target) for target in (renvoi, phase)):
+        return None
+    return _DOUTE_RATTACHEMENT
+
+
 def _propre_a(row, zf: str) -> bool:
     """L'article est-il PROPRE à la zone filtrée `zf` (et non un simple ancêtre de famille) ? VRAI s'il est
     étiqueté exactement zf, OU si son barème/bannière nomme zf ou un SOUS-secteur de zf (UAb sous UA).
@@ -1225,7 +1613,8 @@ def _propre_a(row, zf: str) -> bool:
     return any(e == zf or e.startswith(zf) for e in _secteurs_regis(row))
 
 
-def _filtre_scope(rows: list, zone: str | None, zones_ok: list[str] | None) -> list:
+def _filtre_scope(rows: list, zone: str | None, zones_ok: list[str] | None,
+                  cible: str | None = None) -> list:
     """OUTIL-PLU-FIX-10/11 (LOT 2) — ARTICLE PROPRE AVANT ARTICLE DE ZONE SŒUR/ANCÊTRE. Quand, pour un même
     NUMÉRO d'article, il existe un extrait PROPRE à la zone filtrée (étiqueté zf, ou dont le barème/bannière
     nomme zf ou un sous-secteur), on ÉCARTE les extraits NON propres du même numéro qui ne sont là que par
@@ -1234,7 +1623,15 @@ def _filtre_scope(rows: list, zone: str | None, zones_ok: list[str] | None) -> l
       · article de SECTEURS disjoints (le 2ᵉ « Article U8 » UEa…/UT sous UA à Sainte-Marie) — FIX-10.
     Sinon on garde tout (article unique : exception interne, renvoi AU3c→U3, disposition commune, La
     Possession UBc←UB sans article UBc propre). Ne s'applique pas au chapitre « AU indicée » (LOT 1)."""
-    if not zone or zones_ok == ["AUINDICEE"] or len(rows) < 2:
+    if zone:
+        # Ces documents restent consultables dans la recherche communale. Une
+        # adresse inventoriée ou un rapport explicatif ne régit pas toute la zone.
+        rows = [r for r in rows if not (
+            (r.get("document") == "97411_reglement_20260805.pdf" and (r.get("page_debut") or 0) >= 124)
+            or (r.get("document") == "97423_reglement_20220602.pdf" and 96 <= (r.get("page_debut") or 0) <= 111)
+            or (r.get("document") == "97406_reglement_20230527.pdf" and
+                not r["zone"] and (r.get("page_debut") or 0) >= 118))]
+    if not zone or zones_ok == ["AUINDICEE"]:
         return rows
     zf = _norm(zone).upper()
     propre_par_num: dict[int, bool] = {}          # un extrait PROPRE à zf existe pour ce n° d'article
@@ -1247,9 +1644,36 @@ def _filtre_scope(rows: list, zone: str | None, zones_ok: list[str] | None) -> l
         za = (r["zone"] or "").upper()
         return bool(za) and za != zf and zf.startswith(za)   # code de r = préfixe strict de zf
 
+    def _banner_sec(r) -> set[str]:
+        sec = r.get("secteurs") if hasattr(r, "get") else r["secteurs"]
+        return {s.strip().upper() for s in str(sec or "").split(",") if s.strip()}
+
+    # Zones CIBLES concrètes (jamais le token de classe nu « U » qui serait couvert par tout secteur) :
+    # la zone filtrée ET, en cas de renvoi, la zone de destination (AU3c→U3c sert les articles de U3c).
+    cibles = {zf} | ({_norm(cible).upper()} if cible else set())
+
+    def _couvre(secs: set[str]) -> bool:
+        # une cible est régie par un secteur énuméré si elle lui est ÉGALE ou en est un SOUS-secteur
+        # (U3c ⊂ {U3a,U3c}) ; U2e n'est NI U2a…U2h ni un de leurs sous-secteurs → non couverte.
+        return any(t == e or t.startswith(e) for e in secs for t in cibles)
+
     out = []
     for r in rows:
+        # OUTIL-PLU-FIX-14 (LOT 2) — un article MUTUALISÉ (bannière « ZONES U2a, U2b, U2c, U2d et U2h »
+        # retirée du corps → colonne `secteurs`) ne régit QUE les secteurs énumérés : s'il n'énumère AUCUNE
+        # zone cible (filtre ou renvoi), on l'écarte INCONDITIONNELLEMENT — même si aucun article propre du
+        # même numéro n'a matché la requête (Saint-Paul : « espaces » ne matchait pas l'article 6 propre à
+        # U2e, donc l'article 6 énumérant U2a…U2h — U2e absente — n'était pas éclipsé et fuyait sous U2e).
+        if (zf == "1AUZ" and r.get("document") == "97405_reglement_20230609.pdf"
+                and r["zone"] == "1AU"):
+            continue  # la ZAC a son propre chapitre, pp. 99–108
+        banner = _banner_sec(r)
+        if banner and not _couvre(banner):
+            continue
         n = _art_num(r["article_ref"])
+        if zones_ok and "AUINDICEE" in zones_ok:
+            out.append(r)
+            continue
         if n is not None and propre_par_num.get(n) and not _propre_a(r, zf) and (
                 _ancetre(r) or bool(_secteurs_regis(r))):
             continue                                   # extrait non propre éclipsé par l'article propre
@@ -1292,7 +1716,8 @@ def _search_where(q: str, insee: str | None, zones_ok: list[str] | None,
     LIKE qui confondait A et AU, B2) ; on inclut les dispositions COMMUNES (`zone IS NULL` qui ne nomment
     PAS une autre zone, point 8)."""
     where = ["tsv @@ websearch_to_tsquery('fr_unaccent', :q)"]
-    params: dict = {"q": q}
+    where.append("article_ref IS DISTINCT FROM :explication")
+    params: dict = {"q": q, "explication": _EXPLICATION_AU12}
     if insee:
         where.append("insee = :insee")
         params["insee"] = insee
@@ -1407,6 +1832,7 @@ def search_reglement(session: Session, q: str, insee: str | None = None, limit: 
     (mots de la requête) sert à CITER la page du mot dans l'article (`page_match`) et à rendre l'extrait
     AUTOUR du mot (`extrait`). `page_debut`/`page_fin` donnent « p. X-Y ». `offset` pagine réellement."""
     zones_ok = zones_apparentees(session, zone, insee) if zone else None
+    cible = (_indice_urbain_ecrit(zone, insee) or _renvoi_cible(zone, insee, session)) if zone else None   # zone de destination d'un renvoi
     where, params = _search_where(q, insee, zones_ok, bool(zone), terms)
     base = f"""
         SELECT insee, commune, idurba, to_char(millesime,'YYYY-MM-DD') AS millesime, document,
@@ -1421,7 +1847,7 @@ def search_reglement(session: Session, q: str, insee: str | None = None, limit: 
         # même numéro ; on récupère donc l'ensemble (borné à la commune+zone, petit), on écarte les articles
         # d'autres secteurs, PUIS on pagine en Python. Requête île/zone-libre : pagination SQL inchangée.
         rows = session.execute(text(base), params).mappings().all()
-        rows = _filtre_scope(list(rows), zone, zones_ok)[offset: offset + limit]
+        rows = _filtre_scope(list(rows), zone, zones_ok, cible)[offset: offset + limit]
     else:
         params["lim"] = limit
         params["off"] = max(0, offset)
@@ -1429,6 +1855,15 @@ def search_reglement(session: Session, q: str, insee: str | None = None, limit: 
     out = []
     for r in rows:
         d = dict(r)
+        if d["document"] == "97410_reglement_20200206.pdf" and d["article_ref"] == "Article AU – 12.":
+            d["explication"] = session.execute(text(
+                "SELECT texte_verbatim AS texte, page_pdf FROM plu_reglement_extrait "
+                "WHERE insee=:insee AND document=:document AND article_ref=:ref LIMIT 1"),
+                {"insee": d["insee"], "document": d["document"], "ref": _EXPLICATION_AU12}).mappings().first()
+            if d["explication"]:
+                d["explication"] = dict(d["explication"])
+        if zone:
+            d["mention_rattachement"] = mention_rattachement(d, zone, cible)
         pg, snip, pages = locate_match(session, d.get("texte_verbatim") or "", d.get("page_map"), q, terms or [])
         d["page_match"] = pg or d.get("page_debut") or d.get("page_pdf")
         d["pages_match"] = pages or [d["page_match"]]   # TOUTES les pages où le mot apparaît (point 1)
@@ -1442,13 +1877,14 @@ def count_reglement(session: Session, q: str, insee: str | None = None,
     """OUT-PLU-008 — nombre TOTAL d'extraits correspondant à la requête (sans le plafond `limit`),
     pour que l'écran dise « N affichés sur M » et non le simple compte de la page servie."""
     zones_ok = zones_apparentees(session, zone, insee) if zone else None
+    cible = (_indice_urbain_ecrit(zone, insee) or _renvoi_cible(zone, insee, session)) if zone else None
     where, params = _search_where(q, insee, zones_ok, bool(zone), terms)
     if zone:
         # même filtre « articles concurrents » que search_reglement → compte COHÉRENT avec l'affiché.
         rows = session.execute(text(
-            f"SELECT zone, article_ref, secteurs, texte_verbatim FROM plu_reglement_extrait "
+            f"SELECT document, page_debut, zone, article_ref, secteurs, texte_verbatim FROM plu_reglement_extrait "
             f"WHERE {' AND '.join(where)}"), params).mappings().all()
-        return len(_filtre_scope(list(rows), zone, zones_ok))
+        return len(_filtre_scope(list(rows), zone, zones_ok, cible))
     return int(session.execute(text(
         f"SELECT count(*) FROM plu_reglement_extrait WHERE {' AND '.join(where)}"),
         params).scalar() or 0)

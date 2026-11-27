@@ -334,5 +334,13 @@ def test_fix13_laplaine_AUs1_modif_non_integree_signalee(sess):
     note = base_aus[0].get("modif_note") or ""
     assert "mai 2023" in note and "non intégrée" in note.lower(), \
         f"modif_note absente/incomplète sur l'article de base AUs : {note!r}"
-    assert any(r.get("dossier") and "mai 2023" in r["dossier"] for r in rows), \
-        "le dossier de modification mai 2023 (AUs1) n'est pas servi/étiqueté"
+    # OUTIL-PLU-FIX-14 (LOT 5) — frontières corrigées : le dossier mai 2023 (p.118-149) modifie en pratique
+    # les zones UB/Ur (le volet AUs1 y est RÉDACTIONNEL, pas des articles AUs). On vérifie donc que ce
+    # dossier EST servi et étiqueté « mai 2023 » sous une zone qu'il régit réellement (UB), et qu'aucun de
+    # ses extraits ne déborde avant p.118 ni après p.149.
+    ub = P.search_reglement(sess, "implantation", insee="97406", zone="UB", terms=["implantation"], limit=40)
+    dmai = [r for r in ub if (r.get("dossier") or "").find("mai 2023") >= 0]
+    assert dmai, "le dossier de modification mai 2023 n'est pas servi/étiqueté (zone UB)"
+    for r in dmai:
+        assert 118 <= (r["page_debut"] or 0) <= 149, \
+            f"extrait du dossier mai 2023 hors de ses frontières p.118-149 : p.{r['page_debut']}"

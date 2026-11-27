@@ -150,7 +150,8 @@ def _regles_valeurs(rules, base_url: str | None, offset: int) -> list[dict]:
             try:
                 from .faisabilite.zonage import _insee as _insee_de
                 from .implantation.regles import charger as _charger_bareme
-                _b = _charger_bareme(_insee_de(rules.bassin), rules.code).stationnement
+                insee = _insee_de(rules.bassin)
+                _b = _charger_bareme(insee, rules.code).stationnement
                 conds = []
                 # OUTIL-PLU-FIX-11 (LOT 3) — les lignes TYPÉES du tableau (logement social, locatif aidé,
                 # hébergement, étudiant…) sont des CONDITIONS à part entière, pas seulement le ratio de base.
@@ -167,9 +168,23 @@ def _regles_valeurs(rules, base_url: str | None, offset: int) -> list[dict]:
                     if dest in ("social", "locatif_aide") and p is not None:
                         base = re.sub(r"\s*\([^)]*\)\s*$", "", lib).strip()
                         n = int(p) if float(p).is_integer() else p
-                        conds.append({"texte": f"{base} : {n} place / logement"})
+                        if re.search(r"\bmax(?:imum)?\b", lib, re.I):
+                            plafond = "une place" if n == 1 else f"{n} places"
+                            conds.append({"texte": f"{base} : {plafond} au maximum par logement"})
+                        else:
+                            conds.append({"texte": f"{base} : {n} place / logement"})
                     else:
                         conds.append({"texte": lib})
+                if insee == "97403" and _b.visiteurs and _b.visiteurs_social:
+                    # U12.2 p. 27 : le lot est une unité de tranche uniquement pour les autres logements.
+                    for libelle, ligne, lots in (
+                        ("Logement locatif aidé", _b.visiteurs_social, False),
+                        ("Autres logements", _b.visiteurs, True),
+                    ):
+                        tranche = f"{ligne.par_logements} logements"
+                        if lots:
+                            tranche += f" ou {ligne.par_logements} lots"
+                        conds.append({"texte": f"{libelle} : {ligne.places:g} place visiteur par tranche de {tranche}"})
                 conds += [{"texte": c} for c in (getattr(_b, "conditions", None) or ())]
                 _vus: set[str] = set()                # dédoublonne (ex. 2 lignes « hébergement » identiques)
                 entry["conditions"] = [c for c in conds if not (c["texte"] in _vus or _vus.add(c["texte"]))]

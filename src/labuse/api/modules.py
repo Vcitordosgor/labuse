@@ -3121,6 +3121,11 @@ def _plu_dates_gpu() -> dict:
         return {}
 
 
+def _date_lot_plu(idurba: str | None) -> str | None:
+    m = re.search(r"_(\d{4})(\d{2})(\d{2})$", idurba or "")
+    return "-".join(m.groups()) if m else None
+
+
 @router.get("/plu-annuaire/communes")
 def plu_annuaire_communes(db: Session = Depends(get_db)) -> dict:
     """M51 — état du corpus par commune : SERVABLE (n extraits), RNU, révision non réconciliée,
@@ -3141,15 +3146,12 @@ def plu_annuaire_communes(db: Session = Depends(get_db)) -> dict:
     # version = date_mairie ; publication GPU ; édition matérielle du PDF), ses actes postérieurs et
     # l'inventaire des procédures. L'écran dira laquelle il affiche ; l'absence de badge n'est plus lue
     # comme « aucune procédure ».
-    mil, dates = _plu_millesimes(), _plu_dates_gpu()
+    dates = _plu_dates_gpu()
     for c in res["communes"]:
         dg = dates.get(c["insee"], {})
-        # OUTIL-PLU-FIX-7 (point 4) — la date d'approbation AFFICHÉE est celle ÉCRITE dans le règlement
-        # (quand elle est vérifiée sur pièce et diffère du lot : L'Étang-Salé 22/06/2017 ≠ lot 17/09/2025) ;
-        # le millésime du LOT (= date du dépôt GPU, date_mairie/idurba) est TOUJOURS nommé comme tel.
-        lot = (mil.get(c["insee"], {}) or {}).get("date_mairie")
-        c["date_approbation"] = dg.get("date_approbation_ecrite") or lot
-        c["millesime_lot"] = lot
+        c["date_approbation"] = dg.get("date_approbation_ecrite")
+        c["derniere_modification_couverture"] = dg.get("derniere_modification_couverture")
+        c["millesime_lot"] = _date_lot_plu(c.get("idurba"))
         c["publication_gpu"] = dg.get("publication_gpu")
         c["edition"] = dg.get("edition")
         c["modifications"] = dg.get("modifications")
@@ -3211,8 +3213,9 @@ def plu_annuaire_pack(insee: str, db: Session = Depends(get_db)) -> dict:
 # titre : l'aperçu 3 lignes de la carte, sans répéter le titre affiché au-dessus. Heuristique pure
 # (aucune ré-ingestion), couverte par tests/test_plu_titre.py.
 _PLU_DASH = "-–—"
-_PLU_REF = re.compile(r"(?i)^\s*(?:ARTICLE|Article|article)\s+[A-Za-zÀ-ÿ]{0,5}\s*\.?\s*\d*[A-Za-z0-9.\-]*\s*")
-_PLU_SUB = re.compile(r"\b\d{1,2}\.\d{1,2}\b")
+_PLU_REF = re.compile(
+    r"(?i)^\s*article\s+(?:\d*AU\s*indic[ée]e\s*\d+|[A-Za-zÀ-ÿ]{0,5}\s*\.?\s*\d*[A-Za-z0-9.\-]*)\s*")
+_PLU_DEBUT_CORPS = re.compile(r"\b(?:\d{1,2}\.\d{1,2}|Se reporter au règlement)\b")
 
 
 def _plu_mot_maj(mot: str) -> bool:
@@ -3234,6 +3237,10 @@ def _plu_nettoie_titre(titre: str) -> str:
 def plu_titre_corps(verbatim: str) -> tuple[str | None, str]:
     """Scinde un extrait d'article en (titre « en clair », corps). `titre` = None si rien d'exploitable
     (le corps vaut alors le verbatim entier)."""
+    court = re.search(r"\n\s*(Non réglementé\.)\s*$", verbatim or "", re.I)
+    if court and len(verbatim[:court.start()].strip().splitlines()) == 1:
+        titre, _ = plu_titre_corps(verbatim[:court.start()])
+        return titre, court[1]
     # les PDF de règlement sèment des puces Wingdings (zone d'usage privé U+F000–F0FF) et des puces
     # Unicode (•, ·, ▪…) en tête de liste → on les remplace par une espace avant de normaliser.
     sans_puces = re.sub(r"[\uf000-\uf0ff\u2022\u2023\u25aa\u25e6\u00b7\u2219]", " ", verbatim or "")
@@ -3243,7 +3250,7 @@ def plu_titre_corps(verbatim: str) -> tuple[str | None, str]:
     reste = re.sub(r"^\d{1,2}\s*[" + _PLU_DASH + r"]\s*", "", reste)   # « 3 - » (sous-numéro collé au ref)
     if not reste:
         return None, plein
-    sub = _PLU_SUB.search(reste)
+    sub = _PLU_DEBUT_CORPS.search(reste)
     tete = reste[: sub.start()].strip() if sub else reste
     mots = tete.split(" ")
     # motif dominant — en-tête TOUT EN MAJUSCULES : le titre = le préfixe majuscule, le corps commence
@@ -3263,6 +3270,48 @@ def plu_titre_corps(verbatim: str) -> tuple[str | None, str]:
     titre_brut = tete if (len(tete) <= 110 and len(mots) <= 14) else " ".join(mots[:14])
     corps = reste[len(titre_brut):].strip()
     return _plu_nettoie_titre(titre_brut), corps
+
+
+# Pages physiques des fiches de l'édition 97410_PLU_20200206.
+_FICHES_BENOIT = {
+    **{f"NS{n}": page for debut, fin, page in (
+        (20, 21, 74), (22, 22, 75), (23, 25, 76), (26, 34, 77), (35, 36, 78),
+        (37, 40, 79), (41, 41, 80), (42, 46, 81)) for n in range(debut, fin + 1)},
+    "NTA47": 82, "NTA48": 83, "NTA49": 84, "NTA50": 84, "NTA51": 84, "NTA52": 84,
+    "NTA53": 86, "NTA54": 87,
+}
+
+
+def _plu_absence_documentaire(insee, idurba, zone, theme):
+    from ..plu.destinations import reglement_meta
+
+    secteur = (zone or "").strip().upper()
+    if (idurba == "97408_PLU_20260625" and secteur == "UP" and theme == "hauteur"):
+        document = "97408_reglement_20260625.pdf"
+        nature, debut, fin = "rattachement_incertain", 7, 7
+        texte = ("Zone Up : rattachement non établi dans le règlement écrit. La liste des zones urbaines "
+                 "ne permet pas de déterminer la règle de hauteur applicable. À vérifier auprès du service urbanisme.")
+    elif (idurba == "97410_PLU_20200206" and theme == "stationnement" and
+          (secteur in {"A", "ACOR", "ACU", "AI", "N", "NCI", "NERL", "NP", "NPNR"} or secteur in _FICHES_BENOIT)):
+        document = "97410_reglement_20200206.pdf"
+        nature = "absence_documentee"
+        debut, fin = (32, 39) if secteur.startswith("A") else (40, 48)
+        texte = (f"Le chapitre de la zone {secteur[0]} ne comporte pas d’article propre au stationnement "
+                 "et n’y fixe aucun nombre de places.")
+    else:
+        return None
+    pdf = (reglement_meta(insee) or {}).get("url") or ""
+    if not pdf.endswith("/" + document):
+        return None
+    carte = {"nature": nature, "document": document, "texte": texte, "page_debut": debut,
+             "page_fin": fin, "url": f"{pdf}#page={debut}"}
+    if secteur in _FICHES_BENOIT:
+        page = _FICHES_BENOIT[secteur]
+        note = "La fiche du secteur ne fixe pas de nombre de places."
+        if secteur == "NTA53":
+            note += " Elle donne une orientation : « Principe d’accès piéton depuis le parking du Grand Etang »."
+        carte["complement"] = {"texte": note, "page": page, "url": f"{pdf}#page={page}"}
+    return carte
 
 
 @router.get("/plu-annuaire/search")
@@ -3308,6 +3357,7 @@ def plu_annuaire_search(q: str, insee: str | None = None, zone: str | None = Non
     fetch = min(n_total, 1000) if n_total else limit
     res = search_reglement(db, q_fts, insee, limit=fetch, zone=zone, offset=0, terms=terms)
     for r in res:
+        r["millesime_lot"] = _date_lot_plu(r.get("idurba"))
         r["gpu_consult"] = "https://www.geoportail-urbanisme.gouv.fr/"
         # OUTIL-PLU-FIX-3 (points 2-3) — la page CITÉE est celle du mot dans l'article (`page_match`) ;
         # « p. X-Y » quand l'article court sur plusieurs pages ; le corps est l'extrait AUTOUR du mot,
@@ -3315,6 +3365,13 @@ def plu_annuaire_search(q: str, insee: str | None = None, zone: str | None = Non
         r["page_pdf"] = r.get("page_match") or r.get("page_debut") or r.get("page_pdf")
         r["titre"], _corps = plu_titre_corps(r.get("texte_verbatim") or "")
         r["corps"] = r.get("extrait") or _corps
+        if (r.get("document") == "97423_reglement_20220602.pdf" and
+                r.get("article_ref") == "ARTICLE AUINDICEE 12" and r.get("page_debut") == 69 and r.get("pdf_url")):
+            indice = re.fullmatch(r"[12]?AU([ABCET])", (zone or "").upper())
+            if indice:
+                cible, page = {"A": ("Ua", 21), "B": ("Ub", 36), "C": ("Uc", 50),
+                               "E": ("Ue", 60), "T": ("Ub", 36)}[indice[1]]
+                r["renvoi_article"] = {"article": cible + " 12", "page": page, "url": f"{r['pdf_url']}#page={page}"}
         r.pop("page_map", None)
         if r.get("pagination_ambigue"):
             r["pagination_note"] = ("pagination du document ambiguë (double numérotation) — la page "
@@ -3327,7 +3384,7 @@ def plu_annuaire_search(q: str, insee: str | None = None, zone: str | None = Non
     # La Saline p.246, Guillaume p.306) reste accessible : on l'affiche UNE fois mais on JOINT la liste
     # (`livrets`) de ses rééditions {livret, page} pour que le lecteur retrouve le bassin de son terrain.
     import re as _re_grp
-    _vus: dict[str, dict] = {}
+    _vus: dict[tuple[str, str | None], dict] = {}
     _group: list[dict] = []
 
     def _liv_entry(r: dict) -> dict:
@@ -3335,8 +3392,9 @@ def plu_annuaire_search(q: str, insee: str | None = None, zone: str | None = Non
                 "page_debut": r.get("page_debut"), "page_fin": r.get("page_fin")}
     for r in res:
         k = _re_grp.sub(r"\s+", " ", (r.get("texte_verbatim") or "")).strip()
-        if k and k in _vus:
-            g = _vus[k]
+        group_key = (k, r.get("mention_rattachement"))
+        if k and group_key in _vus:
+            g = _vus[group_key]
             if r.get("zone") and r["zone"] not in g["zones_concernees"]:
                 g["zones_concernees"].append(r["zone"])
             if r.get("livret") and all(e["livret"] != r.get("livret") for e in g["livrets"]):
@@ -3344,10 +3402,12 @@ def plu_annuaire_search(q: str, insee: str | None = None, zone: str | None = Non
         else:
             r["zones_concernees"] = [r["zone"]] if r.get("zone") else []
             r["livrets"] = [_liv_entry(r)] if r.get("livret") else []
-            _vus[k] = r
+            _vus[group_key] = r
             _group.append(r)
     for g in _group:
         g["zones_concernees"] = sorted(z for z in g["zones_concernees"] if z)
+    if q.casefold() == "stationnement" and any(r.get("renvoi_article") for r in _group):
+        _group.sort(key=lambda r: not r.get("renvoi_article"))
     n_brut = len(res)                              # extraits bruts (avant regroupement d'affichage)
     n_group = len(_group)                          # entrées distinctes après regroupement
     res = _group[offset: offset + limit]           # pagination SUR la liste regroupée
@@ -3391,7 +3451,12 @@ def plu_annuaire_search(q: str, insee: str | None = None, zone: str | None = Non
         res = [r for r in res if r.get("zone") is not None]
     # OUTIL-PLU-FIX-6 (point 1) — si le secteur filtré RENVOIE à une autre zone (AU3c→U3c), on le DIT.
     renvoi_note = zone_renvoi_note(zone, insee, db) if (zone and insee) else None
-    return {"query": q, "insee": insee, "n": len(res), "n_total": n_total,
+    absence_article = None
+    if n_total == 0 and insee and zone:
+        absence_article = _plu_absence_documentaire(insee, (mil or {}).get("idurba"), zone, q.casefold())
+        if absence_article:
+            message = absence_article["texte"]
+    return {"query": q, "insee": insee, "n": len(res), "n_total": n_total, "absence_article": absence_article,
             "n_extraits": n_brut,       # OUTIL-PLU-FIX-9 — total d'extraits bruts (avant regroupement)
             "n_groupes": n_group,       # total d'entrées distinctes après regroupement d'affichage
             "limit": limit, "offset": offset, "message": message,

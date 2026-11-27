@@ -859,6 +859,10 @@ export const verifProcedure = (idu: string) => j<VerifProcedure>(`/modules/verif
 // M51 — Annuaire PLU : recherche verbatim sourcé dans le règlement opposable (article, page PDF, lien).
 // Aucun résumé. doute + pagination_ambigue rendus. RNU / hors-corpus = message honnête.
 export interface PluExtrait {
+  renvoi_article?: { article: string; page: number; url: string }
+  explication?: { texte: string; page_pdf: number } | null
+  millesime_lot?: string | null
+  mention_rattachement?: string | null
   insee: string; commune: string; idurba: string; millesime: string | null; document: string
   zone: string | null; article_ref: string | null; page_pdf: number
   texte_verbatim: string; doute: boolean; doute_motif: string | null
@@ -885,6 +889,11 @@ export interface PluExtrait {
   modif_note?: string | null
 }
 export interface PluSearch {
+  absence_article?: {
+    nature: 'absence_documentee' | 'rattachement_incertain'
+    document: string; texte: string; page_debut: number; page_fin: number; url: string
+    complement?: { texte: string; page: number; url: string }
+  } | null
   query: string; insee: string | null; n: number; n_total?: number; tronque?: boolean; resultats: PluExtrait[]; message?: string; avis?: string
   // OUTIL-PLU-FIX-3 (point 8) — dispositions communes (sans zone) présentées à part sous filtre de zone.
   dispositions_communes?: PluExtrait[]
@@ -910,9 +919,10 @@ export interface PluCommune {
   // OUTIL-PLU-FIX-4 (critère 3) — part indexée à l'article vs au chapitre + drapeau peu structuré.
   pct_article?: number | null; pct_chapitre?: number | null; peu_structure?: boolean | null
   // OUTIL-PLU-FIX-1 (LOT 1) — dates DISTINCTES + actes postérieurs + inventaire des procédures (sourcés).
+  derniere_modification_couverture?: string | null
   date_approbation?: string | null; publication_gpu?: string | null; edition?: string | null
   millesime_lot?: string | null   // OUTIL-PLU-FIX-7 (point 4) — date du dépôt GPU, nommée distinctement
-  modifications?: { type: string; date?: string; source?: string; note?: string }[] | null
+  modifications?: { type: string; date?: string; source?: string; url?: string; note?: string }[] | null
   procedures_inventaire?: { type: string; date?: string; source?: string }[] | null
   note_doc?: string | null
   // RETOURS-12 O4 — procédure PLU EN COURS (source unique veille_plu) : « révision générale »… ou null.

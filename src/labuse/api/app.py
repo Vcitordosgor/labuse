@@ -6868,7 +6868,12 @@ def _plu_fraicheur(idu: str) -> dict | None:
     # (2) qu'il est bien celui qui FAIT FOI à ce jour, (3) ce qui est EN COURS et non servi.
     # `en_cours` dit UNIQUEMENT ce qui est pendant/non servi (jamais ne répète le document servi) ;
     # le `note` config détaillé reste servi à part (traçabilité), il ne se substitue pas aux 3 temps.
-    doc = f"PLU approuvé le {horizon}" if horizon else "PLU"
+    approbation = config.approbation_couverture_plu(insee)
+    doc = "PLU"
+    if c.get("idurba") and statut in ("a_jour", "annule_partiel"):
+        doc = f"Dépôt GPU {c['idurba']}"
+    if approbation:
+        doc = f"Approbation en couverture · {approbation}"
     if statut == "a_jour":
         # EXPORTS-REBRANCHEMENT-1 lot 0 — « à jour du GPU » (fraîcheur de NOTRE synchronisation)
         # ne se dit plus au client (doctrine PAGE-SOURCES-1, 18/09) : on dit le FAIT juridique.
