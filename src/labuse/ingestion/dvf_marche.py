@@ -22,7 +22,6 @@ from __future__ import annotations
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-FENETRE = "2021-2025"   # EXPORTS-REBRANCHEMENT-1 lot 0 — plus de « (millésimes géo-DVF…) » côté client
 
 
 def ensure_dvf_views(engine) -> None:
@@ -115,6 +114,10 @@ def compute_medianes_secteur(session: Session) -> dict:
         conn.execute(text("ALTER TABLE dvf_secteur_medianes ADD COLUMN IF NOT EXISTS millesime_dvf date"))
 
     def charger(conn, staging):
+        fenetre = conn.execute(text(
+            "SELECT to_char(min(date_mutation), 'YYYY') || '–' || "
+            "to_char(max(date_mutation), 'DD/MM/YYYY') FROM dvf_mutations_parcelle"
+        )).scalar_one()
         # BÂTI (maison / appartement) + « autre », par secteur cadastral. Le TERRAIN est désormais
         # produit SÉPARÉMENT par la qualification unique (2ᵉ INSERT ci-dessous) — ici on EXCLUT donc
         # type_bien='terrain' (sa règle inline « bati=0 » laissait passer le local déclaré sans surface
@@ -177,7 +180,7 @@ def compute_medianes_secteur(session: Session) -> dict:
                :fenetre,
                (SELECT max(date_mutation) FROM dvf_mutations_parcelle)   -- NU-E-032 : millésime source
         FROM secteurs GROUP BY secteur, type_bien
-        """), {"fenetre": FENETRE})
+        """), {"fenetre": fenetre})
         # TERRAIN NU par secteur — FIX-4 LOT 1 : MÊME qualification unique que tous les lecteurs du
         # terrain nu (`ACTE_TERRAIN_NU_CTE` : bâti=0, aucun local déclaré, une seule commune, surface =
         # somme des subdivisions distinctes). L'acte compte dans CHAQUE secteur cadastral qu'il touche
@@ -208,7 +211,7 @@ def compute_medianes_secteur(session: Session) -> dict:
         FROM sect s JOIN acte_nu a USING (id_mutation)
         WHERE a.val > 1000 AND a.terr_tot > 0
         GROUP BY s.secteur
-        """), {"fenetre": FENETRE})
+        """), {"fenetre": fenetre})
 
     injection_sure.remplacer_servie(
         session, table="dvf_secteur_medianes", preparer=preparer, charger_staging=charger,

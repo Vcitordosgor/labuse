@@ -1063,6 +1063,12 @@ export interface GabaritResult {
   // « majoritairement inconstructible » et coche « risques intégrés » retirée. null si aucune exclusion.
   partExcluePct?: number | null
   zoneImplantationM2?: number | null
+  batiConserveM2?: number | null
+  empriseSupplementaireM2?: number | null
+  exempleEmpriseM2?: number | null
+  exempleEmpriseGeoJSON?: GabGeom
+  surfacesContinuesM2?: number[]
+  reculSepScenario?: string | null
   batiDeduitM2?: number | null   // RECETTE-OUTILS-3 (S7) — emprise bâti retranchée de la zone d'implantation
   plafondEmpriseM2?: number | null
   plafondEmpriseStatus?: string | null   // 'absent' → « Non réglementé »
@@ -1083,11 +1089,13 @@ export interface GabaritResult {
   // GABARIT-6 P4 — bâti existant (emprise BD TOPO + hauteur LiDAR HD), fait contextuel
   batiExistantGeoJSON?: GabFeatureCollection | null
 }
-export interface GabBatiProps { hauteur_m?: number | null; h_source?: string | null }
+export interface GabBatiProps { hauteur_bdtopo_m?: number | null; hauteur_m?: number | null; h_source?: string | null }
 export interface GabFeatureCollection {
   type: 'FeatureCollection'
   features: Array<{ type: 'Feature'; properties: GabBatiProps; geometry: GabGeom }>
 }
+export const getGabaritRelief = (idu: string) =>
+  j<{ source: string; maille_m: number }>(`/outils/gabarit/relief/${encodeURIComponent(idu)}`)
 export const getGabarit = (idu: string) =>
   j<GabaritResult>(`/outils/gabarit/${encodeURIComponent(idu)}`)
 
@@ -1098,6 +1106,8 @@ export interface GabPoly { ext: number[][]; trous: number[][][] }
 export interface GabSceneBati { empreinte: GabPoly[]; pied_m: number | null; hauteur_m: number | null; attribution: string | null }
 export interface GabScene {
   idu: string; scene_id: string; disponible: boolean; adresse?: string | null
+  regles: Pick<GabaritResult, 'zoneImplantationM2' | 'plafondEmpriseM2' | 'batiConserveM2' | 'empriseSupplementaireM2' | 'surfacesContinuesM2'>
+  exemple_emprise?: GabPoly[]
   etat: { gabarit: string; terrain_couverture: number; fond_disponible: boolean; coupes: Array<{ axe: string; disponible: boolean }> }
   origine_2975: number[]
   contour_cadastral: GabPoly[]; contour_gabarit: GabPoly[]; zone_implantation: GabPoly[]
@@ -1113,6 +1123,8 @@ export const getGabaritScene = (idu: string) =>
 // sid = identifiant de scène TRANSMIS par la visionneuse (parité : même version terrain/plan/coupe/PDF).
 export const gabCoupeSvgUrl = (idu: string, axe: string, theme = 'sombre', sid?: string, detail = false, w?: number, h?: number, header = true) =>
   `/outils/gabarit/scene/${encodeURIComponent(idu)}/coupe/${axe}.svg?theme=${theme}${sid ? `&sid=${sid}` : ''}${detail ? '&detail=1' : ''}${w ? `&w=${w}` : ''}${h ? `&h=${h}` : ''}${header ? '' : '&header=0'}`
+export const gabCoupesPdfUrl = (idu: string, sid: string) =>
+  `/outils/gabarit/scene/${encodeURIComponent(idu)}/coupes.pdf?sid=${encodeURIComponent(sid)}`
 export const gabPlanSvgUrl = (idu: string, theme = 'sombre', sid?: string, w?: number, h?: number) =>
   `/outils/gabarit/scene/${encodeURIComponent(idu)}/plan.svg?theme=${theme}${sid ? `&sid=${sid}` : ''}${w ? `&w=${w}` : ''}${h ? `&h=${h}` : ''}`
 // PHOTO aérienne (étape 3) : orthophoto IGN proxyée par le serveur, mise en cache par identifiant de scène.
@@ -1378,7 +1390,7 @@ export interface CopiloteV2Reponse {
 }
 export const copiloteV2Ask = (message: string, opts?: {
   history?: { role: string; content: string }[]; contexte?: Record<string, unknown>
-  conversation_id?: number | null; confirme?: boolean; scenario?: string | null }) =>
+  request_id?: string; conversation_id?: number | null; confirme?: boolean; scenario?: string | null }) =>
   j<CopiloteV2Reponse>('/api/copilote-v2/ask', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message, ...opts }) })
@@ -1402,10 +1414,14 @@ export interface CopiloteMission {
 }
 export interface CopiloteConversation extends CopiloteMission {
   created_at: string
-  messages: { role: 'client' | 'copilote'; texte: string; intent: string | null; ts: string }[]
+  contexte_ttl_minutes?: number
+  messages: { role: 'client' | 'copilote'; texte: string; intent: string | null; ts: string; reponse?: Partial<CopiloteV2Reponse> | null }[]
 }
 // RETOURS-8 (R11) — `retention_jours` accompagne la liste pour le bandeau « conservées N jours ».
-export const copiloteV2Missions = () => j<{ missions: CopiloteMission[]; retention_jours: number }>('/api/copilote-v2/missions')
+export const copiloteV2Missions = (avant?: CopiloteMission) => {
+  const query = avant ? '?' + new URLSearchParams({ avant: avant.updated_at, avant_id: String(avant.id) }) : ''
+  return j<{ missions: CopiloteMission[]; retention_jours: number; suite?: boolean }>('/api/copilote-v2/missions' + query)
+}
 export const copiloteV2Mission = (id: number) => j<CopiloteConversation>(`/api/copilote-v2/missions/${id}`)
 // COPILOTE-4 — supprimer une conversation de la liste (geste explicite ; cloisonné serveur).
 export const copiloteV2MissionSupprimer = (id: number) =>
@@ -1537,9 +1553,9 @@ export interface SuccessionItem {
   // (« A 65 % · Ua 35 % »), ou null quand la dominante résume la parcelle.
   zone_parts_libelle?: string | null
   sdp_residuelle_m2: number | null   // Estimé — moteur de la fiche (p_model_ext_dataset)
-  dirigeant_age: number | null; dirigeant_nom: string | null; sci_dormante: boolean
+  dirigeant_age: number | null; dirigeant_nom: string | null; age_au_calcul?: boolean; sci_dormante: boolean
   // DONNEES-1 lot 2.3 — dernier dépôt de comptes BODACC du propriétaire PM (null = aucun publié).
-  depot_comptes: { annee: number | null; depuis_ans: number | null; muet?: boolean } | null
+  depot_comptes: { annee: number | null; annee_parution?: number | null; depuis_ans: number | null; muet?: boolean } | null
   proprio: SolaireProprio
 }
 export interface SuccessionsResp {
@@ -1574,7 +1590,7 @@ export const getAssemblageVoisines = (idu: string) =>
 export interface BlocItem {
   bloc_id: number; siren: string; denomination: string | null
   n_parcelles: number; surface_totale_m2: number; communes: string[]
-  sdp_residuelle_m2: number; sdp_couverture: number   // couverture = nb parcelles au résiduel connu
+  sdp_residuelle_m2: number | null; sdp_couverture: number   // couverture = nb parcelles au résiduel connu
   zonages: string[]
   is_public: boolean        // propriétaire de droit public (classify_dgfip) — écarté par défaut
   idu_repr: string | null   // IDU représentatif (min) — résout le propriétaire pour le pont Courrier
@@ -1995,7 +2011,7 @@ export interface CourrierResolution {
   motif: string | null
   // OUTILS-S2 Lot B — code machine du blocage : 'nu'|'sans_adresse'|'sans_canal'|'inconnue' (aucun
   // occupant joignable → l'ajout est refusé, on renvoie au Courrier SPF) ; 'opposition' (traité au dépôt).
-  code: 'nu' | 'sans_adresse' | 'sans_canal' | 'inconnue' | 'opposition' | null
+  code: 'nu' | 'sans_adresse' | 'sans_canal' | 'inconnue' | 'disparue' | 'opposition' | null
   bien: { reference: string; adresse: string | null; commune: string | null }
 }
 export const postCourrierAdressage = (idus: string[]) =>
@@ -2003,7 +2019,7 @@ export const postCourrierAdressage = (idus: string[]) =>
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idus }) })
 // COURRIER-2 Lot 3 — aperçu COMPOSÉ (recto + verso), même source que le PDF (« ne pas reformuler »).
 export interface CourrierApercu {
-  recto: string; verso: string[]; ouverture: string; reference: string
+  recto: string; verso: string[]; ouverture: string | null; reference: string
   destinataire: string | null; adresse_envoi: string | null; bloque: boolean; motif: string | null
 }
 export const postCourrierComposer = (idu: string) =>
@@ -3032,7 +3048,7 @@ export interface ParcoursEtat {
   analyse?: { total: number; priorite: number; a_suivre: number; signalees: number } | null
   // RETOURS-3 R8 — le RESTANT à trier par tier (chips Tous/Priorité/À suivre) = total du cadrage par tier
   // moins les décidées du même tier. Le bandeau garde `analyse` (total) ; les chips lisent `restant`.
-  restant?: { priorite: number; a_suivre: number; signalees: number } | null
+  restant?: { total?: number; priorite: number; a_suivre: number; signalees: number } | null
   proposees: ParcoursItem[]; retenues: ParcoursItem[]; ecartees: ParcoursItem[]; a_analyser: ParcoursItem[]
 }
 export interface CarteDecision {

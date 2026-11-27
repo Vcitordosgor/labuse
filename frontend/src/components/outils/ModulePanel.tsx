@@ -1278,7 +1278,7 @@ export function M08() {
     // (avant : seule l'épingle était posée → aucune fiche, ou la fiche fantôme d'un outil précédent).
     useApp.getState().select(c)
     if (coords) { setFlyTo({ center: coords, zoom: 18 }); return }
-    try { const f = await getFiche(c); if (f.coords) setFlyTo({ center: f.coords, zoom: 18 }) } catch { /* parcelle recentrée au mieux */ }
+    try { const f = await getFiche(c); if (useApp.getState().tempsPinIdu === c && f.coords) setFlyTo({ center: f.coords, zoom: 18 }) } catch { /* parcelle recentrée au mieux */ }
   }
   // parcelPrefill (fiche « 1950 », Copilote) → désigne la parcelle (source carte).
   useEffect(() => {
@@ -1287,7 +1287,7 @@ export function M08() {
   // RECETTE-OUTILS-2 (R1) — clic carte : MapView appelle `select(idu)` → on l'adopte comme les autres
   // outils à parcelle (setIdu + épingle + fiche). Le garde `selectedIdu !== idu` évite toute boucle.
   useEffect(() => {
-    if (selectedIdu && selectedIdu !== idu) void designer(selectedIdu, 'carte')
+    if (!parcelPrefill && selectedIdu && selectedIdu !== idu) void designer(selectedIdu, 'carte')
   }, [selectedIdu])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => setTempsPinIdu(null), [])   // eslint-disable-line react-hooks/exhaustive-deps
   // RECETTE-1 (F3) — Réinitialiser : vide la parcelle épinglée + rend les deux entrées + remet l'année ancienne au défaut.
@@ -1313,29 +1313,19 @@ export function M08() {
         <p className="text-[11px] text-txt-mut">Accès direct depuis toute fiche : bouton « 1950 ».</p>
       ) : (
       <div className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2.5">
-        <p className="label-caps text-[9.5px]">L'année à revoir (avant)</p>
+        <p className="label-caps text-[9.5px]">Vue ancienne</p>
         {/* RETOURS-15 C2 (P16) — une rangée de Chip par millésime (lisible, sans troncature : flex-wrap),
             le millésime actif en vert plein (Chip on). « Aujourd'hui » est la borne « après » verrouillée. */}
         <div data-temps-frise className="mt-2 flex flex-wrap gap-1.5">
-          {TEMPS_MILLESIMES.map((m) => {
-            // libellé COURT : « 1950 », « 1980 », « 2000 »… ; les cartes anciennes (SCAN 50 / EduGéo)
-            // gardent leur année + « (carte) » pour ne pas se confondre avec l'ortho de la même décennie.
-            const carte = m.an.startsWith('scan') || m.an.startsWith('edugeo')
-            const court = m.an.replace('scan', '').replace('edugeo', '')
-            return (
-              <Chip key={m.key} data-cmp-left={m.key} on={cmpLeft === m.key} ton="vert"
-                aria-label={m.label} onClick={() => setCmpLeft(m.key)}>
-                {court}{carte ? ' (carte)' : ''}
-              </Chip>
-            )
-          })}
-          <Chip data-cmp-aujourdhui on disabled ton="vert" aria-label="Aujourd'hui (verrouillé)">Aujourd'hui</Chip>
+          {TEMPS_MILLESIMES.map((m) => (
+            <Chip key={m.key} data-cmp-left={m.key} on={cmpLeft === m.key} ton="vert"
+              aria-label={m.label} onClick={() => setCmpLeft(m.key)}>{m.label}</Chip>
+          ))}
         </div>
         <p className="mt-2 text-[11px] text-txt">
-          <span className="text-mint">{TEMPS_MILLESIMES.find((m) => m.key === cmpLeft)?.label ?? '—'}</span>
-          <span className="text-txt-dim"> vs </span>Aujourd'hui{/* F7 (OUTILS-3) — mention « 🔒 après fixe » retirée : sans sens pour le client. */}
+          À droite · <span data-cmp-aujourdhui>Ortho Express 2025 (IGN)</span>
         </p>
-        <p className="mt-2 text-[10.5px] text-txt-dim">Glissez la poignée au centre de la carte pour révéler l'un ou l'autre.</p>
+        <p className="mt-2 text-[10.5px] text-txt-dim">Glissez la poignée ou utilisez les flèches du clavier. Le contour blanc situe la parcelle actuelle sur les deux vues.</p>
       </div>
       )}
     </>
@@ -1422,13 +1412,12 @@ export function M09() {
   const [dest, setDest] = useState<Dest[]>([])
   // CONNEXIONS-2 Lot 4 (KO-6) — rattachement de la demande à la piste d'origine (courrier depuis le CRM).
   const [rattach, setRattach] = useState<{ pipeline_entry_id: number; projet_id: number | null } | null>(null)
-  const [modele, setModele] = useState('auto')
-  const [corps, setCorps] = useState('')
   const [demande, setDemande] = useState<{ id: number; rang_compte?: number; reference?: string; statut: string; n: number; communes: string | null } | null>(null)
   const [pdfBusy, setPdfBusy] = useState(false)
   const [pdfErr, setPdfErr] = useState<string | null>(null)
   // OUTILS-S2 Lot B — un pli « à l'occupant » n'atteint personne sur un terrain nu ou sans adresse :
   // l'ajout est REFUSÉ et l'on renvoie au Courrier SPF (identification du propriétaire via la fiche).
+  const [ajoutsEnCours, setAjoutsEnCours] = useState(0)
   const [ajoutBloque, setAjoutBloque] = useState<{ idu: string; code: string; motif: string } | null>(null)
   const select = useApp((s) => s.select)
 
@@ -1436,9 +1425,9 @@ export function M09() {
   // recule d'une étape tant qu'on n'est pas à l'étape 1, puis ferme l'outil / revient à l'outil de départ.
   const setOutilSousRetour = useApp((s) => s.setOutilSousRetour)
   useEffect(() => {
-    setOutilSousRetour(step > 1 ? () => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3) : s)) : null)
+    setOutilSousRetour(step > 1 && !demande ? () => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3) : s)) : null)
     return () => setOutilSousRetour(null)
-  }, [step, setOutilSousRetour])
+  }, [step, demande, setOutilSousRetour])
 
   // Enrichit commune + surface depuis la fiche (cache partagé) une fois le destinataire retenu.
   const _enrichir = (id: string) => {
@@ -1451,11 +1440,12 @@ export function M09() {
   // terrain nu / sans adresse (aucun occupant joignable) bloque l'ajout avec un message + renvoi SPF.
   // L'opposition n'est PAS bloquée ici (traitée au dépôt, étape 3). Adressage indisponible → repli : on
   // ajoute sans blocage (jamais un faux blocage sur une panne réseau).
-  const AJOUT_REFUSE = new Set(['nu', 'sans_adresse', 'sans_canal', 'inconnue'])
+  const AJOUT_REFUSE = new Set(['nu', 'sans_adresse', 'sans_canal', 'inconnue', 'disparue'])
   const ajouter = (raw: string) => {
     const id = iduComplet(raw).toUpperCase()
     if (id.length < 10 || dest.some((d) => d.idu === id)) return
     setAjoutBloque(null)
+    setAjoutsEnCours((n) => n + 1)
     postCourrierAdressage([id])
       .then((r) => {
         const res = r.resolutions[0]
@@ -1464,6 +1454,7 @@ export function M09() {
         } else _enrichir(id)
       })
       .catch(() => _enrichir(id))
+      .finally(() => setAjoutsEnCours((n) => n - 1))
   }
   const retirer = (id: string) => setDest((prev) => prev.filter((d) => d.idu !== id))
 
@@ -1503,16 +1494,18 @@ export function M09() {
   // APERÇU (lecture seule) du 1ᵉʳ destinataire — même texte que le PDF. « Ne pas reformuler » (Vic).
   const apercu = useQuery({ queryKey: ['courrier-apercu', dest[0]?.idu], enabled: step === 2 && !!dest[0],
     queryFn: () => postCourrierComposer(dest[0].idu) })
-  useEffect(() => {
-    if (apercu.data) { setCorps(apercu.data.recto); setModele(`auto-${apercu.data.ouverture}`) }
-  }, [apercu.data])
+  const corps = apercu.data?.recto ?? ''
+  const modele = apercu.data?.ouverture ? `auto-${apercu.data.ouverture}` : 'auto'
   // COURRIER-2 Lot 2 — adressage résolu (destinataire + adresse d'envoi + bien + motif de blocage).
   const iduKey = dest.map((d) => d.idu).join(',')
   const adressage = useQuery({ queryKey: ['courrier-adressage', iduKey], enabled: step === 3 && dest.length > 0,
     queryFn: () => postCourrierAdressage(dest.map((d) => d.idu)) })
   const resolutions = adressage.data?.resolutions ?? []
   const bloquees = resolutions.filter((r) => r.bloque)
-  const depotBloque = resolutions.length > 0 && bloquees.length > 0
+  const adresses = new Set(resolutions.map((r) => r.idu))
+  const complet = resolutions.length === dest.length && dest.every((d) => adresses.has(d.idu))
+  const depotBloque = bloquees.length > 0
+  const depotPossible = adressage.isSuccess && !adressage.isFetching && complet && !depotBloque
   const envoyer = useMutation({
     mutationFn: () => postCourrierDemande(dest.map((d) => d.idu), corps, modele, recapCommunes(), rattach ?? undefined),
     onSuccess: (d) => { setDemande(d); qc.invalidateQueries({ queryKey: ['courrier-demandes'] }); qc.invalidateQueries({ queryKey: ['pipeline'] }) },
@@ -1597,18 +1590,18 @@ export function M09() {
               <span className="text-st-ecartee">⛔ {iduCourt(ajoutBloque.idu)} — </span>
               {ajoutBloque.code === 'nu'
                 ? 'Terrain nu, aucun occupant à qui écrire'
-                : ajoutBloque.code === 'inconnue' ? 'Parcelle inconnue'
+                : ['inconnue', 'disparue'].includes(ajoutBloque.code) ? ajoutBloque.motif
                 : 'Aucune adresse d’envoi (aucun occupant joignable)'}
-              {ajoutBloque.code !== 'inconnue' && <> — passez par le <b className="text-txt-mut">Courrier SPF</b> pour identifier le propriétaire.</>}
-              {ajoutBloque.code !== 'inconnue' && (
+              {!['inconnue', 'disparue'].includes(ajoutBloque.code) && <> — passez par le <b className="text-txt-mut">Courrier SPF</b> pour identifier le propriétaire.</>}
+              {!['inconnue', 'disparue'].includes(ajoutBloque.code) && (
                 <button data-courrier-spf-lien onClick={() => select(ajoutBloque.idu)}
                   className="mt-1 block text-mint hover:underline">Ouvrir la fiche (Courrier SPF) →</button>
               )}
             </div>
           )}
           <p className="text-[10px] text-txt-dim">{dest.length} destinataire{dest.length > 1 ? 's' : ''} — un courrier par parcelle.</p>
-          <Bouton niveau="primaire" ton="vert" data-courrier-next onClick={() => dest.length && setStep(2)} disabled={dest.length === 0}
-            className="mt-auto">Relire ›</Bouton>
+          <Bouton niveau="primaire" ton="vert" data-courrier-next onClick={() => dest.length && setStep(2)} disabled={dest.length === 0 || ajoutsEnCours > 0}
+            className="mt-auto">{ajoutsEnCours ? 'Vérification des destinataires…' : 'Relire ›'}</Bouton>
         </div>
       )}
 
@@ -1619,6 +1612,7 @@ export function M09() {
             parcelle — un courrier par destinataire, adapté à ses faits. Aperçu du 1ᵉʳ destinataire :
           </p>
           {apercu.isLoading && <Squelette lignes={4} />}
+          {apercu.isError && <ErrorState message="Impossible de charger la lettre." retry={() => apercu.refetch()} />}
           {apercu.data && (
             <>
               <div data-courrier-apercu className="min-h-[160px] flex-1 overflow-auto whitespace-pre-wrap rounded-lg border border-line-2 bg-surface-3 px-3 py-2 text-[11px] leading-snug text-txt">
@@ -1637,7 +1631,7 @@ export function M09() {
           )}
           {/* RETOURS-23 (pt 1) — « ← Retour » interne retiré : le bouton unique du haut recule d'une étape. */}
           <div className="flex gap-2">
-            <Bouton niveau="primaire" ton="vert" data-courrier-next onClick={() => setStep(3)} disabled={!apercu.data || corps.trim().length < 10}
+            <Bouton niveau="primaire" ton="vert" data-courrier-next onClick={() => setStep(3)} disabled={!apercu.isSuccess || !apercu.data.ouverture || corps.trim().length < 10}
               className="flex-1">Vérifier l'envoi ›</Bouton>
           </div>
         </div>
@@ -1655,6 +1649,9 @@ export function M09() {
               Aucune substitution silencieuse : un blocage (nu / sans adresse / opposition) porte son motif. */}
           <div data-courrier-adressage className="flex flex-col gap-1.5">
             {adressage.isLoading && <Squelette lignes={2} />}
+            {(adressage.isError || (adressage.isSuccess && !complet)) && (
+              <ErrorState message="La vérification des destinataires est incomplète." retry={() => adressage.refetch()} />
+            )}
             {resolutions.map((r) => (
               <div key={r.idu} data-courrier-resolution={r.idu}
                 className={`rounded-lg border px-3 py-2 text-[11px] ${r.bloque ? 'border-st-ecartee/50 bg-st-ecartee/[0.06]' : 'border-line-2 bg-surface-2'}`}>
@@ -1706,7 +1703,7 @@ export function M09() {
           {!demande ? (
             // OUTILS-P1-1 (pt 10) — le bouton dit ce qui se passe VRAIMENT : on DÉPOSE une demande d'envoi
             // (LABUSE la traite à la main), on n'envoie pas le courrier d'un clic.
-            <Bouton niveau="primaire" ton="vert" data-courrier-demander onClick={() => envoyer.mutate()} disabled={envoyer.isPending || depotBloque || adressage.isLoading}>
+            <Bouton niveau="primaire" ton="vert" data-courrier-demander onClick={() => envoyer.mutate()} disabled={envoyer.isPending || !depotPossible}>
               {envoyer.isPending ? 'Dépôt de la demande…' : depotBloque ? 'Dépôt bloqué — voir les motifs' : "Déposer une demande d'envoi"}</Bouton>
           ) : (
             // OUTILS-1 A4/B6 — la confirmation porte la RÉFÉRENCE de la demande et renvoie vers le suivi.
@@ -1733,7 +1730,7 @@ export function M09() {
               <span className="mt-1.5 block text-[10.5px] text-txt-dim">Retrouvez vos demandes dans <b className="text-txt-mut">Projets → Mes courriers</b>.</span>
             </div>
           )}
-          {envoyer.isError && <ErrorState message="La demande n'a pas pu être transmise — réessayez." retry={() => envoyer.mutate()} />}
+          {envoyer.isError && <ErrorState message="La demande n'a pas pu être transmise — réessayez." retry={depotPossible ? () => envoyer.mutate() : undefined} />}
 
           {/* aperçu PDF de RELECTURE (secondaire) — corps rempli pour le 1er destinataire */}
           <Bouton niveau="lien" data-courrier-pdf onClick={apercuPdf} disabled={pdfBusy || dest.length === 0} className="self-start">
