@@ -10697,6 +10697,15 @@ def pipeline_for_parcel(idu: str, request: Request, db: Session = Depends(get_db
     return {"in_pipeline": bool(e), "entry": _entry_dict(db, e) if e else None}
 
 
+def _restore_pipeline_entry(db: Session, entry: models.PipelineEntry, requested: str | None = None) -> None:
+    from . import crm_columns
+    keys = crm_columns.col_keys(db, entry.compte_id)
+    if requested is not None and requested not in keys:
+        raise HTTPException(422, f"Statut invalide : {requested}")
+    entry.status = requested or (entry.status if entry.status in keys else keys[0])
+    entry.archived_at = None
+
+
 @app.post("/pipeline")
 def pipeline_add(body: PipelineAddIn, request: Request, db: Session = Depends(get_db)) -> dict:
     from .tenant import current_compte
@@ -10711,7 +10720,7 @@ def pipeline_add(body: PipelineAddIn, request: Request, db: Session = Depends(ge
     existing = db.execute(_ex).scalar_one_or_none()
     if existing:
         if existing.archived_at is not None:               # M137 — archivée → RESTAURE (garde notes/prospection)
-            existing.archived_at = None
+            _restore_pipeline_entry(db, existing, body.status)
             db.flush()
             return {"ok": True, "already": False, "restored": True, "entry": _entry_dict(db, existing)}
         return {"ok": True, "already": True, "entry": _entry_dict(db, existing)}   # déjà suivie (active)
@@ -10818,7 +10827,8 @@ def pipeline_restore(entry_id: int, request: Request, db: Session = Depends(get_
     e = db.get(models.PipelineEntry, entry_id)
     if not e or (e.compte_id or None) != (current_compte(request) or None):   # SEC-IDOR
         raise HTTPException(404, "Entrée de pipeline inconnue")
-    e.archived_at = None
+    if e.archived_at is not None:
+        _restore_pipeline_entry(db, e)
     db.flush()
     return {"ok": True, "entry": _entry_dict(db, e)}
 
@@ -10917,6 +10927,8 @@ app.include_router(_ops_router)
 app.include_router(_protection_router)
 app.include_router(_tiles_router)
 app.include_router(_couches_tuyau_router)  # COUCHES-TUYAU-1 — chemin dédié /map/tiles/{kind}/…
+from .relief import router as _relief_router
+app.include_router(_relief_router)
 app.include_router(_ortho_proxy_router)
 app.include_router(_recherche_router)
 app.include_router(_ia_router)

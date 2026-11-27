@@ -374,6 +374,7 @@ interface AppState {
   toggleOutils: () => void
   selectedIdu: string | null
   select: (idu: string | null) => void
+  fermerFicheParcelle: () => void
   // RETOURS-12 O1/O12/J1 — FOCUS PARCELLE : zoome + met en surbrillance la parcelle sur la carte.
   // Geste commun réutilisé par « Étudier un bien », « Permis » et l'œil ambre des Projets. `ortho` :
   // bascule le fond en orthophoto (J1).
@@ -570,6 +571,7 @@ interface AppState {
   // sur CHANGEMENT de `commune` ; « Voir ses parcelles » depuis la fiche (où commune est déjà la bonne)
   // ne bougeait donc pas la carte. Ce compteur force un refit sans changer la valeur de commune.
   fitCommuneNonce: number
+  revenirVueIle: () => void
   refitCommune: () => void
   // radar-permis — clic sur un POINT permis de la carte → ouvre la fiche permis (drawer M03).
   // Consommé-puis-reset par M03 (même idiome que parcelPrefill) : MapView écrit, M03 lit et remet à null.
@@ -842,6 +844,7 @@ export const useApp = create<AppState>((set, get) => ({
     const clean = idu === '' || idu === 'undefined' ? null : idu
     return { selectedIdu: clean, contexteCommune: clean ? null : s.contexteCommune }
   }),
+  fermerFicheParcelle: () => set((s) => ({ selectedIdu: null, focusIdu: null, focusNonce: s.focusNonce + 1 })),
   // RETOURS-12 O1/O12/J1 — focus SANS ouvrir la fiche (zoom + surbrillance sur la carte). Bascule
   // sur 'cartes' pour que la carte soit visible ; option ortho (J1). `focusIdu` réamorcé même valeur.
   focusIdu: null,
@@ -1111,6 +1114,11 @@ export const useApp = create<AppState>((set, get) => ({
   flyTo: null,
   setFlyTo: (flyTo) => set({ flyTo }),
   fitCommuneNonce: 0,
+  revenirVueIle: () => set((s) => ({
+    commune: null, filters: { ...s.filters, communes: [] }, zone: null,
+    contexteCommune: null, selectedIdu: null, focusIdu: null, flyTo: null,
+    fitCommuneNonce: s.fitCommuneNonce + 1,
+  })),
   refitCommune: () => set((s) => ({ fitCommuneNonce: (s.fitCommuneNonce ?? 0) + 1 })),
   permitToOpen: null,
   setPermitToOpen: (permitToOpen) => set({ permitToOpen }),

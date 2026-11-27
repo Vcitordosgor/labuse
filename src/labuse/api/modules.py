@@ -281,6 +281,7 @@ def _depots_par_siren(db: Session, sirens: list[str]) -> dict[str, dict]:
         annee = cloture.year if cloture else (parution.year if parution else None)
         depuis = (annee_courante - parution.year) if parution else None
         out[r["siren"]] = {"annee": annee, "depuis_ans": depuis,
+                           "annee_parution": parution.year if parution else None,
                            "muet": depuis is not None and depuis >= SEUIL_DEPOT_MUET_ANS}
     return out
 
@@ -1183,7 +1184,7 @@ def prospection_solaire_parcelle(idu: str, db: Session = Depends(get_db)):
         SELECT ps.idu, p.commune AS commune,
                ST_X(ST_Centroid(p.geom)) AS lon, ST_Y(ST_Centroid(p.geom)) AS lat,  -- RETOURS-12 O7 : photo ortho du toit
                round(ps.prod_spec_kwh_kwc)::int AS productible,
-               ps.prod_mensuel, ps.mois_optimal,
+               ps.prod_mensuel, ps.mois_optimal, ps.source_millesime AS millesime,
                round(ps.azimut_bati_deg)::int AS azimut, ps.azimut_confiance,
                round(t.pente_moy_deg::numeric, 1) AS pente,
                round(b.emprise_bati_m2)::int AS toit_m2,
@@ -1224,9 +1225,7 @@ def prospection_solaire_parcelle(idu: str, db: Session = Depends(get_db)):
     # (Parc national, réserve naturelle), un projet solaire AU SOL y est exclu ; la TOITURE reste possible.
     d["enr_sol_exclu_zone"] = r["enr_sol_exclu_zone"]
     d["enr_au_sol_exclu"] = r["enr_sol_exclu_zone"] is not None
-    mil = db.execute(text("SELECT max(source_millesime) AS mil FROM parcel_solar "
-                          "WHERE prod_spec_kwh_kwc IS NOT NULL")).scalar()
-    d["millesime"] = mil or "PVGIS SARAH3"
+    d["millesime"] = r["millesime"] or "PVGIS SARAH3"
     # A6 — dimensionnement SERVI PAR LE BACK (plus de calcul au front) : puissance installable
     # = emprise toit × ratio kWc/m² (lu de la config, écrit à l'écran) ; production annuelle
     # = kWc × productible PVGIS. Absents → None (jamais un zéro fabriqué).
@@ -1273,8 +1272,7 @@ def _cle_successions(db: Session, commune, sdp_min, limit, offset) -> str:
     from ..fraicheur_caches import empreinte_attendue
     vs = db.execute(text(
         "SELECT coalesce(max(computed_at)::text, '∅') FROM parcel_veille_succession")).scalar()
-    rne = db.execute(text("SELECT coalesce(max(last_sync_at)::text, '∅') FROM data_sources "
-                          "WHERE name = 'INPI RNE (dirigeants)'")).scalar()
+    rne = db.execute(text("SELECT concat(current_date, '/', max(ingested_at)) FROM pm_dirigeants")).scalar()
     return (f"{empreinte_attendue(db)}|vs={vs}|rne={rne}"
             f"|c={commune}|sdp={sdp_min}|lim={limit}|off={offset}")
 
@@ -1289,7 +1287,8 @@ def successions_liste(commune: str | None = None,
     de règle regles/sdp_residuelle_m2.py). Surface/zonage Sourcés ; propriétaire = PM DGFiP (public).
     Le millésime du signal (date du calcul Score V) et la date amont RNE voyagent au bandeau."""
     try:
-        cle = _cle_successions(db, commune, sdp_min, limit, offset)
+        with db.begin_nested():
+            cle = _cle_successions(db, commune, sdp_min, limit, offset)
     except Exception:  # noqa: BLE001 — clé indisponible → calcul direct (jamais un cache menteur)
         return _calcul_successions(db, commune, sdp_min, limit, offset)
     return _SUCCESSIONS_MEMO.get_or_compute(
@@ -1332,6 +1331,8 @@ def _successions_zones_a_cheval(db: Session, idus: list[str]) -> dict[str, str]:
 def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
     if not db.execute(text("SELECT to_regclass('parcel_veille_succession') IS NOT NULL")).scalar():
         raise HTTPException(503, "signal succession non calculé (table absente).")
+    if not db.execute(text("SELECT to_regclass('pm_dirigeants') IS NOT NULL")).scalar():
+        raise HTTPException(503, "Registre des dirigeants indisponible.")
     # `p_model_ext_dataset` n'est PAS une table ORM (bâtie par le feature store) : elle peut manquer
     # sur une base neuve (même garde que models.py) — la SDP est alors servie inconnue, jamais un 500.
     has_ext = bool(db.execute(text("SELECT to_regclass('p_model_ext_dataset') IS NOT NULL")).scalar())
@@ -1345,7 +1346,7 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
     # SA/SAS/SEM/société d'HLM/SCA ne « succède » pas quand son président vieillit → écartée ici. La
     # SCI dormante reste toujours servie. Filtre au SERVICE : corrige le snapshot courant sans re-run
     # Score V ; une fois `veille_succession_eligible` rejouée, la table ne portera plus ces formes.
-    filtre_forme = " AND (v.sci_dormante OR upper(coalesce(pm.forme_juridique,'')) = ANY(:formes))"
+    filtre_forme = " AND (v.sci_dormante OR upper(trim(pm.forme_juridique)) = ANY(:formes))"
     # Filtre « résiduel minimum » : sans seuil, les SDP inconnues (NULL — hors PLU) restent listées
     # (triées en queue) ; avec un seuil, une SDP inconnue ne peut pas le prouver → exclue.
     where = ("WHERE 1=1" + filtre_forme + (" AND p.commune = :c" if commune else "")
@@ -1356,40 +1357,50 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
     # Score V : le couple nom/âge décrit la même personne, daté par la même ingestion (bandeau `rne`).
     join_dir = """
         LEFT JOIN LATERAL (
-            SELECT NULLIF(trim(coalesce(dd.prenoms,'') || ' ' || coalesce(dd.nom,'')), '') AS dirigeant_nom,
-                   (EXTRACT(year FROM current_date)::int - substring(dd.date_naissance, 1, 4)::int) AS age
-              FROM pm_dirigeants dd
-             WHERE dd.siren = pm.siren AND dd.type_personne = 'INDIVIDU'
-               AND dd.date_naissance ~ '^[0-9]{4}'
-             ORDER BY dd.date_naissance ASC LIMIT 1
+            SELECT candidat.*, true AS present
+              FROM (
+                SELECT CASE WHEN dd.diffusible IS TRUE THEN
+                         NULLIF(trim(coalesce(dd.prenoms,'') || ' ' || coalesce(dd.nom,'')), '')
+                       END AS dirigeant_nom,
+                       CASE WHEN dd.actif IS NOT FALSE AND dd.diffusible IS TRUE
+                              AND dd.date_naissance ~ '^[1-9][0-9]{3}-(0[1-9]|1[0-2])$'
+                            THEN extract(year FROM age(current_date, to_date(dd.date_naissance, 'YYYY-MM')))::int
+                       END AS age, dd.id
+                  FROM pm_dirigeants dd
+                 WHERE dd.siren = pm.siren AND dd.type_personne = 'INDIVIDU'
+              ) candidat
+             ORDER BY (age BETWEEN 18 AND 99) DESC NULLS LAST, age DESC NULLS LAST, id
+             LIMIT 1
         ) dir ON true"""
     base = f"""
         FROM parcel_veille_succession v
         JOIN parcels p ON p.idu = v.parcelle_id
         {join_ext}
         LEFT JOIN parcel_zone_plu z ON z.idu = v.parcelle_id
-        LEFT JOIN parcelle_personne_morale pm ON pm.idu = v.parcelle_id{join_dir}"""
-    # OUTILS-P1-1 (pt 1) — un âge AFFICHÉ ≥ 100 ans est invraisemblable (dirigeant décédé, date amont
-    # erronée) : la parcelle SORT de la liste et est COMPTÉE à part (`n_age_ecarte`), jamais écartée en
-    # silence. L'âge affiché = dérivé RNE quand il existe, sinon l'âge figé du signal (SCI dormante : pas
-    # d'âge, jamais écartée ici). Le repère est le même pour l'exclusion et pour l'affichage.
-    age_affiche = "coalesce(dir.age, v.dirigeant_age)"
+        JOIN parcelle_personne_morale pm ON pm.idu = v.parcelle_id AND pm.siren = v.siren{join_dir}"""
+    # Sans dirigeant direct dans le RNE, le calcul historique peut avoir utilisé
+    # un gérant indirect ou Recherche d'entreprises. On date explicitement ce repli.
+    # Une ligne directe inexploitable ne réactive pas un ancien âge.
+    age_affiche = "(CASE WHEN dir.present THEN dir.age ELSE v.dirigeant_age END)"
     ecart_age = f"((NOT v.sci_dormante) AND {age_affiche} >= 100)"
-    where_elig = f"{where} AND NOT {ecart_age}"
+    eligible = f"(v.sci_dormante OR {age_affiche} BETWEEN :age_min AND 99)"
     params = {"c": commune, "smin": sdp_min, "annee": annee,
-              "formes": sorted(score_v_constants.VEILLE_SUCCESSION_FORMES)}
-    total = int(db.execute(text(f"SELECT count(*) {base} {where_elig}"), params).scalar() or 0)
-    n_age_ecarte = int(db.execute(
-        text(f"SELECT count(*) {base} {where} AND {ecart_age}"), params).scalar() or 0)
+              "formes": sorted(score_v_constants.VEILLE_SUCCESSION_FORMES),
+              "age_min": score_v_constants.VEILLE_SUCCESSION_AGE_MIN}
+    total, n_age_ecarte = db.execute(text(f"""
+        SELECT count(*) FILTER (WHERE {eligible}),
+               count(*) FILTER (WHERE {ecart_age})
+        {base} {where}"""), params).one()
     rows = db.execute(text(f"""
         SELECT v.parcelle_id AS idu, p.commune AS commune,
                round(p.surface_m2)::int AS surface_m2,
                coalesce(z.zone_lib, z.zone_fam) AS zone, z.zone_fam AS zone_fam,
                {sdp_expr} AS sdp_residuelle_m2,
-               {age_affiche} AS dirigeant_age, v.sci_dormante,
-               dir.dirigeant_nom,
+               CASE WHEN {age_affiche} BETWEEN 18 AND 99 THEN {age_affiche} END AS dirigeant_age, v.sci_dormante,
+               CASE WHEN dir.age BETWEEN 18 AND 99 THEN dir.dirigeant_nom END AS dirigeant_nom,
+               (dir.present IS NULL AND v.dirigeant_age BETWEEN 18 AND 99) IS TRUE AS age_au_calcul,
                pm.denomination, pm.siren
-        {base} {where_elig}
+        {base} {where} AND {eligible}
         ORDER BY {ordre}
         LIMIT :lim OFFSET :off"""),
         {**params, "lim": limit, "off": offset}).mappings().all()
@@ -1419,23 +1430,14 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
     # il est servi même quand le filtre rend 0 ligne (l'état vide honnête le cite).
     maj = db.execute(text(
         "SELECT to_char(max(computed_at), 'DD/MM/YYYY') FROM parcel_veille_succession")).scalar()
-    # FRAICHEUR-FIX-1 (point 3) — date RNE servie = celle de la DONNÉE (max(ingested_at) de
-    # pm_dirigeants), plus `data_sources.last_sync_at` (une date de catalogue qui pouvait diverger de
-    # l'ingéré : FRAICHEUR-1 §3.3 — l'écran montrait « au 06/10 » sans ingestion correspondante). Repli
-    # sur le catalogue uniquement si la table est absente (base partielle).
     rne = db.execute(text(
-        "SELECT to_char(max(ingested_at), 'DD/MM/YYYY') FROM pm_dirigeants")).scalar() \
-        if db.execute(text("SELECT to_regclass('pm_dirigeants') IS NOT NULL")).scalar() else None
-    if not rne:
-        rne = db.execute(text("SELECT to_char(max(last_sync_at), 'DD/MM/YYYY') FROM data_sources "
-                              "WHERE name = 'INPI RNE (dirigeants)'")).scalar()
+        "SELECT to_char(max(ingested_at), 'DD/MM/YYYY') FROM pm_dirigeants")).scalar()
     return {"total": total, "n": len(items), "items": items,
             "n_age_ecarte": n_age_ecarte,   # OUTILS-P1-1 (pt 1) — parcelles sorties (âge ≥ 100 ans)
             "maj": maj, "rne_sync": rne,
             "source": "RNE INPI (dirigeants) · Recherche d'entreprises (DINUM) · fichiers PM DGFiP",
-            "avertissement": ("Radar patrimonial (horizon 3-7 ans) : dirigeant âgé ou SCI dormante — "
-                              "une succession PROBABLE, pas une succession ouverte ni un décès "
-                              "constaté. Aucune date par parcelle : le signal est daté du calcul.")}
+            "avertissement": ("Ces indices sur la société propriétaire ne permettent de confirmer "
+                              "ni une succession ni une échéance de transmission.")}
 
 
 # ── OUTILS-MUSCLER-3 — outil « Blocs fonciers ». Sert la table `parcel_blocs` (bâtie par le batch
@@ -1470,10 +1472,10 @@ def blocs_liste(commune: str | None = None,
         f"SELECT count(*) FROM parcel_blocs {where} AND is_public = true"), params).scalar() or 0)
     rows = db.execute(text(f"""
         SELECT b.id AS bloc_id, b.siren, b.denomination, b.n_parcelles, b.surface_totale_m2,
-               b.communes, b.sdp_residuelle_m2, b.sdp_couverture, b.zonages, b.is_public,
+               b.communes, CASE WHEN b.sdp_couverture > 0 THEN b.sdp_residuelle_m2 END AS sdp_residuelle_m2, b.sdp_couverture, b.zonages, b.is_public,
                (SELECT min(m.idu) FROM parcel_bloc_membres m WHERE m.bloc_id = b.id) AS idu_repr
         FROM parcel_blocs b {where_f}
-        ORDER BY b.sdp_residuelle_m2 DESC, b.id
+        ORDER BY sdp_residuelle_m2 DESC NULLS LAST, b.id
         LIMIT :lim OFFSET :off"""),
         {**params, "lim": limit, "off": offset}).mappings().all()
     items = [dict(r) for r in rows]
@@ -1485,8 +1487,8 @@ def blocs_liste(commune: str | None = None,
             "n_publics": n_publics, "inclure_publics": inclure_publics,
             "maj": maj, "millesime": millesime,
             "source": "Fichiers des personnes morales (DGFiP) · contiguïté cadastrale (PostGIS)",
-            "avertissement": ("Les parcelles CONTIGUËS d'un même propriétaire personne morale (SIREN), "
-                              "regroupées en une assiette. Uniquement des personnes morales : les "
+            "avertissement": ("Parcelles reliées à 0,5 m ou moins et rattachées au même titulaire DGFiP, "
+                              "y compris par un coin. Uniquement des personnes morales : les "
                               "particuliers n'ont pas d'identité stable d'une parcelle à l'autre. Les "
                               "propriétaires de droit public sont écartés par défaut. La SDP résiduelle "
                               "est Estimée (enveloppe de la fiche), sommée sur le bloc.")}
@@ -1500,7 +1502,8 @@ def bloc_detail(bloc_id: int, db: Session = Depends(get_db)) -> dict:
         raise HTTPException(503, "blocs non calculés (table absente).")
     head = db.execute(text(
         "SELECT id AS bloc_id, siren, denomination, n_parcelles, surface_totale_m2, communes, "
-        "sdp_residuelle_m2, sdp_couverture, zonages FROM parcel_blocs WHERE id = :id"),
+        "CASE WHEN sdp_couverture > 0 THEN sdp_residuelle_m2 END AS sdp_residuelle_m2, "
+        "sdp_couverture, zonages FROM parcel_blocs WHERE id = :id"),
         {"id": bloc_id}).mappings().first()
     if head is None:
         raise HTTPException(404, "bloc introuvable.")
