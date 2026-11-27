@@ -944,7 +944,14 @@ export const getModeB = (idu: string, travauxM2?: number) =>
 // K3 (rattrapage KelFoncier) · calculette « Taxe d'aménagement ». Backend maître : aucun montant/taux
 // écrit en dur côté front — la config (valeurs forfaitaires, abattement, forfaits, taux plafonds/défauts)
 // et le calcul viennent des endpoints. Le taux communal N'A JAMAIS de défaut (l'outil ne l'invente pas).
+export interface VotesTaxe { [categorie: string]: number | string | undefined; effet?: string; social?: number; ptz?: number; monument?: number }
+export interface LotTaxe { nombre: number; surface: number; existant: number; regime: 'rp' | 'ptz' | 'social' | 'plai' | 'plein'; monument?: boolean }
+export interface FormuleTaxe {
+  label: string; vote: string; condition: string; projet_entier?: boolean; seuil_principal_exclusif?: number
+}
 export interface TaxeConfig {
+  formules_locales?: Record<string, FormuleTaxe>
+  exonerations_locales?: { version?: [string, string, number]; communes: Record<string, VotesTaxe>; departement: VotesTaxe; releve_le: string; source: string }
   meta: { annee: number; source: string; url: string; releve_le: string; note: string }
   valeur_forfaitaire_m2: { hors_idf: number; idf: number }
   abattement: { taux_pct: number; plafond_m2_residence_principale: number }
@@ -959,7 +966,7 @@ export interface TaxeConfig {
   }
   exoneration_surface_min_m2: number | null   // RV2-V2 — exonération petites surfaces (CGI 1635 quater D)
 }
-export const getTaxeConfig = () => j<TaxeConfig>('/outils/taxe-amenagement/config')
+export const getTaxeConfig = (idu?: string) => j<TaxeConfig>('/outils/taxe-amenagement/config' + (idu ? '?idu=' + encodeURIComponent(idu) : ''))
 
 // CHASSE-DONNEES-FIX-1 (suite 2, E-77/E-78) — seuils d'écran SERVIS (source unique config/moteurs.yaml) :
 // plafond d'assemblage écran, plafond API, rayons d'Étude de zone. Le front ne code plus ces bornes en dur.
@@ -972,6 +979,8 @@ export const getMoteursConfig = () => j<MoteursConfig>('/moteurs/config')
 
 export interface TaxeLigne { poste: string; detail: string; assiette_eur: number }
 export interface TaxeResult {
+  exonerations_locales?: { base_exoneree_communale: number; base_exoneree_departementale: number }
+  taux_communal_maj_at?: string | null
   annee: number; source: string; url: string; note: string
   valeur_forfaitaire_m2: number
   lignes: TaxeLigne[]
@@ -1003,6 +1012,13 @@ export interface TaxeResult {
   taux_communal_secteur_majore?: boolean | null
 }
 export interface TaxeParams {
+  surfaces?: { categorie: string; surface: number; surface_principale?: number }[]
+  terrain_rehabilite?: boolean
+  lots?: LotTaxe[]
+  ptz?: boolean
+  monument?: boolean
+  forfait_stationnement_eur?: number
+  surface_existante_m2?: number
   surface_taxable_m2: number
   residence_principale?: boolean
   nb_logements?: number   // E-A1 — abattement 100 m² par logement (résidence principale)
@@ -1022,6 +1038,8 @@ export interface TaxeParams {
 }
 export const getTaxeAmenagement = (p: TaxeParams) => {
   const params = new URLSearchParams({ surface_taxable_m2: String(p.surface_taxable_m2) })
+  if (p.forfait_stationnement_eur != null) params.set('forfait_stationnement_eur', String(p.forfait_stationnement_eur))
+  if (p.surface_existante_m2) params.set('surface_existante_m2', String(p.surface_existante_m2))
   if (p.residence_principale) params.set('residence_principale', 'true')
   if (p.nb_logements) params.set('nb_logements', String(p.nb_logements))
   if (p.logement_aide) params.set('logement_aide', 'true')
@@ -1035,7 +1053,13 @@ export const getTaxeAmenagement = (p: TaxeParams) => {
   if (p.taux_departemental_pct != null) params.set('taux_departemental_pct', String(p.taux_departemental_pct))
   if (p.insee) params.set('insee', p.insee)
   if (p.idu) params.set('idu', p.idu)
-  return j<TaxeResult>(`/outils/taxe-amenagement?${params.toString()}`)
+  if (p.ptz) params.set('ptz', 'true')
+  if (p.monument) params.set('monument', 'true')
+  if (p.terrain_rehabilite) params.set('terrain_rehabilite', 'true')
+  const programme = p.surfaces?.length ? { lots: p.lots, surfaces: p.surfaces } : p.lots
+  return j<TaxeResult>(`/outils/taxe-amenagement?${params.toString()}`, programme ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(programme),
+  } : undefined)
 }
 
 // GABARIT-1 — outil « Gabarit réglementaire ». Le front N'AFFICHE que ce que sert le moteur pur
