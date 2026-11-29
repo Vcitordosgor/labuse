@@ -28,6 +28,13 @@ from .. import runs
 from ..config import get_settings
 
 
+def _pmp(db, alias: str) -> str:
+    """CORRECTION-1 — fragment « `alias` est PROPRIÉTAIRE » (famille P/X/U/N/B/V), point unique
+    `proprietaire_servi` : un gérant/syndic/emphytéote n'est jamais présenté comme propriétaire."""
+    from ..proprietaire_servi import sql_pm_proprietaire
+    return sql_pm_proprietaire(db, alias)
+
+
 def _live_enabled() -> bool:
     """Appels externes (RGE ALTI / GPU) actifs ? OFF en test (déterminisme/vitesse)."""
     return os.environ.get("LABUSE_ENRICH_LIVE", "1") != "0"
@@ -372,7 +379,7 @@ def owner(db: Session, parcel_id: int) -> dict[str, Any]:
     # on connaît le type ET le nom du propriétaire morale. Absente → particulier (→ SPF).
     pm = db.execute(text(
         """SELECT pm.groupe, pm.forme_juridique, pm.denomination, pm.millesime
-           FROM parcels p JOIN parcelle_personne_morale pm ON pm.idu = p.idu
+           FROM parcels p JOIN parcelle_personne_morale pm ON pm.idu = p.idu AND """ + _pmp(db, "pm") + """
            WHERE p.id = :pid"""), {"pid": parcel_id}).mappings().first()
     if pm:
         from ..proprietaire_type import classify_dgfip

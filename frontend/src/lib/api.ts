@@ -2063,7 +2063,7 @@ export interface CourrierResolution {
   motif: string | null
   // OUTILS-S2 Lot B — code machine du blocage : 'nu'|'sans_adresse'|'sans_canal'|'inconnue' (aucun
   // occupant joignable → l'ajout est refusé, on renvoie au Courrier SPF) ; 'opposition' (traité au dépôt).
-  code: 'nu' | 'sans_adresse' | 'sans_canal' | 'inconnue' | 'disparue' | 'opposition' | null
+  code: 'nu' | 'sans_adresse' | 'sans_canal' | 'inconnue' | 'disparue' | 'opposition' | 'proprio_non_identifie' | null
   bien: { reference: string; adresse: string | null; commune: string | null }
 }
 export const postCourrierAdressage = (idus: string[]) =>

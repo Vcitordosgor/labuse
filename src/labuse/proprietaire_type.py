@@ -52,6 +52,26 @@ _DGFIP_GROUPE: dict[int, str] = {
 PUBLIC_DGFIP_GROUPES: tuple[int, ...] = (1, 2, 3, 4, 9)
 PUBLIC_GROUPES_SQL: str = "(" + ",".join(str(g) for g in PUBLIC_DGFIP_GROUPES) + ")"
 
+# CORRECTION-1 (décision du 29/11/2026) — « PARAPUBLIC » pour les Blocs fonciers : SEM et bailleurs
+# sociaux. Reconnus par le GROUPE DGFiP (5 office HLM, 6 SEM) OU par la FORME juridique (une SEM peut être
+# classée groupe 5 « Office HLM » — ex. la SIDR — ou groupe 0 « non remarquable »). Ne change PAS le badge
+# « Propriétaire public » de la fiche (PUBLIC_DGFIP_GROUPES), qui reste réservé au public au sens strict.
+PARAPUBLIC_DGFIP_GROUPES: tuple[int, ...] = (5, 6)
+PARAPUBLIC_FORMES: frozenset[str] = frozenset({"SEM", "SAEM", "SEML", "SPL", "SPLA", "SEMOP", "OPH", "OPHLM"})
+
+
+def public_ou_parapublic(groupe: int | None, forme_abregee: str | None, denomination: str | None) -> bool:
+    """Vrai si le propriétaire est PUBLIC (État, collectivité, commune, EPF, établissement public — règle
+    `classify_dgfip`) OU PARAPUBLIC (SEM, bailleur social). Règle UNIQUE du masquage par défaut des
+    Blocs fonciers (case « Inclure les propriétaires publics et parapublics »)."""
+    if classify_dgfip(groupe, forme_abregee, denomination)["public"]:
+        return True
+    if groupe is not None and int(groupe) in PARAPUBLIC_DGFIP_GROUPES:
+        return True
+    forme = (forme_abregee or "").strip().upper()
+    return forme in PARAPUBLIC_FORMES
+
+
 # Heuristiques sur le libellé `categorie` des Fichiers fonciers (mots-clés → type).
 _RULES: list[tuple[tuple[str, ...], str]] = [
     (("epf", "etablissement public foncier", "établissement public foncier"), "epf"),

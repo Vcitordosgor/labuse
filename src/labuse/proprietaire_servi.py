@@ -117,3 +117,33 @@ def libelle_droit(t: dict | None) -> str:
         return ""
     lib = (t.get("droit_label") or t.get("droit_code") or "droit inconnu").strip()
     return lib[:1].lower() + lib[1:]
+
+
+_CACHE_DROITS = {"t": 0.0, "v": None}
+
+
+def sql_pm_proprietaire_global(alias: str = "pm") -> str:
+    """Même règle que `sql_pm_proprietaire`, pour les constructeurs de requêtes SANS session (filtres de
+    la liste/carte) : la présence de `droit_code` est relue sur l'engine applicatif au plus toutes les
+    60 s (le flip de la bascule est pris en compte sans redémarrage)."""
+    import time
+    if _CACHE_DROITS["v"] is None or time.monotonic() - _CACHE_DROITS["t"] > 60:
+        from .db import engine
+        with engine().connect() as c:
+            _CACHE_DROITS["v"] = bool(c.execute(text(
+                "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' "
+                "AND table_name = 'parcelle_personne_morale' AND column_name = 'droit_code')")).scalar())
+        _CACHE_DROITS["t"] = time.monotonic()
+    if not _CACHE_DROITS["v"]:
+        return "TRUE"
+    codes = ", ".join(f"'{c}'" for c in sorted(FAMILLE_PROPRIETE))
+    return f"{alias}.droit_code IN ({codes})"
+
+
+def table_pm_proprietaire_global() -> str:
+    """`parcelle_personne_morale` restreinte aux titulaires PROPRIÉTAIRES, à substituer au nom de table
+    dans les sous-requêtes `EXISTS (SELECT 1 FROM … x WHERE x.idu = p.idu …)` des filtres."""
+    frag = sql_pm_proprietaire_global("ppm_o")
+    if frag == "TRUE":
+        return "parcelle_personne_morale"
+    return f"(SELECT * FROM parcelle_personne_morale ppm_o WHERE {frag})"

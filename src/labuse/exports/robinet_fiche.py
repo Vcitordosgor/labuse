@@ -98,6 +98,9 @@ def _c_proprietaire(db, idu, f):
     pm = f.get("proprietaire_moral")
     if not isinstance(pm, dict):
         return None
+    # CORRECTION-1 — titulaire DGFiP non propriétaire (gérant, emphytéote…) : même phrase que l'écran.
+    if pm.get("est_proprietaire") is False:
+        return pm.get("libelle") or "Propriétaire non identifié"
     denom, siren = pm.get("denomination"), pm.get("siren")
     # DOCS-COHERENCE-1 (A1) — libellé client UNIQUE du registre : « SUCCESSION … » → « Succession — … »,
     # « INDIVISAIRES … » / « CONSORTS … » → « Indivision — … » (ni l'une ni l'autre n'est une « Personne

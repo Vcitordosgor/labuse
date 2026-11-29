@@ -16,6 +16,13 @@ router = APIRouter(prefix="/moteurs", tags=["moteurs"])
 from .. import runs
 
 
+def _pmp(db, alias: str) -> str:
+    """CORRECTION-1 — fragment « `alias` est PROPRIÉTAIRE » (famille P/X/U/N/B/V), point unique
+    `proprietaire_servi` : un gérant/syndic/emphytéote n'est jamais présenté comme propriétaire."""
+    from ..proprietaire_servi import sql_pm_proprietaire
+    return sql_pm_proprietaire(db, alias)
+
+
 def get_db():
     from .app import get_db as _g
     yield from _g()
@@ -210,7 +217,7 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
         FROM parcels p
         LEFT JOIN dryrun_parcel_evaluations d ON d.parcel_id = p.id AND d.run_label = :run
         LEFT JOIN parcel_p_score_v2 s2 ON s2.parcelle_id = p.idu AND s2.run_id = :v2run
-        LEFT JOIN parcelle_personne_morale pm ON pm.idu = p.idu
+        LEFT JOIN parcelle_personne_morale pm ON pm.idu = p.idu AND """ + _pmp(db, "pm") + """
         WHERE p.idu = ANY(:idus)"""), {"idus": idus, "run": runs.cascade(), "v2run": _v2run(db)}).mappings().all()
     # OUTIL-ASSEMBLAGE-FIX-2 (LOT 4, pt 6) — identifiants DEMANDÉS mais INTROUVABLES en base : nommés
     # explicitement (comme /compare), jamais écartés en silence. Le calcul porte sur les parcelles
@@ -466,7 +473,7 @@ def assemblage_voisines(idu: str, db: Session = Depends(get_db)) -> dict:
         JOIN parcels b ON b.id <> a.id AND ST_DWithin(a.geom_2975, b.geom_2975, :buf)
         LEFT JOIN parcel_zone_plu z ON z.idu = b.idu
         {join_ext}
-        LEFT JOIN parcelle_personne_morale pm ON pm.idu = b.idu
+        LEFT JOIN parcelle_personne_morale pm ON pm.idu = b.idu AND {_pmp(db, "pm")}
         WHERE a.id = :pid
         ORDER BY {ordre}"""),
         {"pid": ref["id"], "buf": ADJ_BUFFER_M, "annee": annee,

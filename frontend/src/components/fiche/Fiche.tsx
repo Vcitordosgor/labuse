@@ -715,7 +715,10 @@ export function Fiche({ idu }: { idu: string }) {
     ? ongletLines('proprio').filter((l) => /sans objet|dirigeant|personne morale|bodacc/i.test(l.detail ?? ''))
     : []
   const proprioSignal = proprioLines.filter((l) => (l.weight ?? 0) > 0).sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0))[0]
-  const proprioType = f?.proprietaire_moral?.denomination ?? (f?.proprietaire_moral ? 'personne morale' : 'personne physique / non recensé')
+  // CORRECTION-1 — titulaire DGFiP non propriétaire (gérant, emphytéote…) : jamais « personne morale ».
+  const proprioType = f?.proprietaire_moral?.est_proprietaire === false
+    ? 'propriétaire non identifié'
+    : (f?.proprietaire_moral?.denomination ?? (f?.proprietaire_moral ? 'personne morale' : 'personne physique / non recensé'))
   // MINI-CORRECTIONS-2 (pt 6) — quand il n'y a PAS de personne morale au fichier DGFiP mais que la
   // base RATTACHE une copropriété (RNIC, déjà servie en `f.coproprietes` et affichée dans le tiroir),
   // l'en-tête disait « Non identifié » en contradiction avec son propre corps. On l'étiquette donc
@@ -1552,7 +1555,14 @@ export function Fiche({ idu }: { idu: string }) {
                     servis (SIRENE / DGFiP) et réagencés tels quels. */}
                 {/* ⑤ PROPRIÉTÉ (relocalisée §1) — société (M43) + signaux vendeur. */}
                 <div className="flex flex-col gap-2">
-                {f.proprietaire_moral ? (() => {
+                {f.proprietaire_moral?.est_proprietaire === false ? (
+                  /* CORRECTION-1 — le fichier DGFiP ne porte qu'un titulaire NON propriétaire (gérant,
+                     syndic, emphytéote, preneur…) : on ne le présente JAMAIS comme propriétaire. */
+                  <div data-titulaire-non-proprietaire>
+                    <Verdict ton="ambre" reponse="Propriétaire non identifié"
+                      contexte={f.proprietaire_moral.libelle ?? undefined} />
+                  </div>
+                ) : f.proprietaire_moral ? (() => {
                   const pm = f.proprietaire_moral
                   const id = pm.identite
                   const anc = f.anciennete_detention

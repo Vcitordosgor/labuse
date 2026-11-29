@@ -1940,6 +1940,11 @@ def _q_v2_where(run_label: str,
     M45 (P1) : params `statuts` (matrice morte M37), `v_signal` (Score V retiré, RR 0,51,
     anti-filtre cadrage) et `brulantes` (alias v1.3) RETIRÉS — plus aucun filtre sur une
     source morte. Garde RGPD : `flags`/`flags_exclus` refusent les couches personne physique."""
+    # CORRECTION-1 — toutes les sous-requêtes « propriétaire personne morale » des filtres lisent la
+    # table restreinte aux PROPRIÉTAIRES (famille P/X/U/N/B/V, point unique `proprietaire_servi`) :
+    # un gérant/syndic/emphytéote ne fait plus passer une parcelle pour « détenue par une société ».
+    from ..proprietaire_servi import table_pm_proprietaire_global
+    _PPM = table_pm_proprietaire_global()
     conds: list[str] = []
     params: dict = {"runf": run_label}
     if communes:   # secteurs du copilote cadreur (R2) : plusieurs communes à la fois
@@ -2026,7 +2031,7 @@ def _q_v2_where(run_label: str,
     # SIREN, dénomination, forme juridique) ; une parcelle ABSENTE de la table = personne physique
     # (particulier) → JAMAIS exposée, jamais nommée. Le filtre est un simple test de présence.
     if personne_morale:
-        conds.append("EXISTS (SELECT 1 FROM parcelle_personne_morale pm0 WHERE pm0.idu = p.idu)")
+        conds.append("EXISTS (SELECT 1 FROM " + _PPM + " pm0 WHERE pm0.idu = p.idu)")
     # ── M11 B2 : ZONAGE PLU par famille (U/AU/A/N) — parcel_zone_plu, granularité fiable inter-communes.
     if zonage:
         # FIX-FILTRES F5 — normalisation UNIQUE : le pliage majuscule se fait en PG (upper()), comme
@@ -2045,7 +2050,7 @@ def _q_v2_where(run_label: str,
     if signaux:
         _SIG_SQL = {
             # toute procédure collective connue (arbitrage Vic : 658 — le « i » précise en cours ou récente)
-            "procedure": ("EXISTS (SELECT 1 FROM parcelle_personne_morale pms "
+            "procedure": ("EXISTS (SELECT 1 FROM " + _PPM + " pms "
                           "JOIN bodacc_procedures bps ON bps.siren = pms.siren WHERE pms.idu = p.idu)"),
             "permis_actif": ("EXISTS (SELECT 1 FROM parcel_signaux_vie sv1 "
                              "WHERE sv1.idu = p.idu AND sv1.signal = 'permis_actif')"),
@@ -2055,7 +2060,7 @@ def _q_v2_where(run_label: str,
             # M55-G point 11 (décision Vic) : signal LARGE — parcelle détenue par une société
             # PRIVÉE (groupe MAJIC 0), nu ET bâti confondus.
             # Volumétrie mesurée 12/08/2026 : 33 622 île / 7 460 servables (< plafond 100k).
-            "pm_privee": ("EXISTS (SELECT 1 FROM parcelle_personne_morale pmt "
+            "pm_privee": ("EXISTS (SELECT 1 FROM " + _PPM + " pmt "
                           "WHERE pmt.idu = p.idu AND pmt.groupe = 0)"),
             "friche": ("EXISTS (SELECT 1 FROM parcel_signaux_vie sv2 "
                        "WHERE sv2.idu = p.idu AND sv2.signal = 'friche')"),
@@ -2193,19 +2198,19 @@ def _q_v2_where(run_label: str,
         pt = [x.strip() for x in proprietaire_type.split(",") if x.strip()]
         sub = []
         if "pm" in pt:
-            sub.append("EXISTS (SELECT 1 FROM parcelle_personne_morale pmx WHERE pmx.idu = p.idu)")
+            sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmx WHERE pmx.idu = p.idu)")
         if "bailleur" in pt:
-            sub.append("EXISTS (SELECT 1 FROM parcelle_personne_morale pmb WHERE pmb.idu = p.idu"
+            sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmb WHERE pmb.idu = p.idu"
                        " AND (pmb.groupe_label ILIKE '%HLM%' OR pmb.groupe_label ILIKE '%conomie mixte%'))")
         if "pp" in pt:
-            sub.append("NOT EXISTS (SELECT 1 FROM parcelle_personne_morale pmp WHERE pmp.idu = p.idu)")
+            sub.append("NOT EXISTS (SELECT 1 FROM " + _PPM + " pmp WHERE pmp.idu = p.idu)")
         if "public" in pt:
             # M129-D P3 (dalle : le public négociable est VISIBLE) — groupes DGFiP 1-4/9
             # (État/Région/Département/Commune/établissements publics), la classification
             # de proprietaire_type.py servie en facette. CHASSE-FIX-2 (C35) — MÊME règle que le
             # badge « Propriétaire public » de la liste et de la fiche (PUBLIC_GROUPES_SQL).
             from ..proprietaire_type import PUBLIC_GROUPES_SQL
-            sub.append("EXISTS (SELECT 1 FROM parcelle_personne_morale pmu WHERE pmu.idu = p.idu"
+            sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmu WHERE pmu.idu = p.idu"
                        f" AND pmu.groupe IN {PUBLIC_GROUPES_SQL})")
         if sub:
             conds.append("(" + " OR ".join(sub) + ")")
@@ -2219,10 +2224,10 @@ def _q_v2_where(run_label: str,
         # indistinguable d'une société sans établissement réunionnais). Le filtre « cessée » est donc
         # retiré ; les états publics DATÉS restent servis par le BODACC (radiée, procédure collective).
         if "radiee" in es:
-            sub.append("EXISTS (SELECT 1 FROM parcelle_personne_morale pr JOIN bodacc_annonces_owner br ON br.siren = pr.siren"
+            sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pr JOIN bodacc_annonces_owner br ON br.siren = pr.siren"
                        " WHERE pr.idu = p.idu AND br.famille = 'radiation')")
         if "procedure" in es:
-            sub.append("EXISTS (SELECT 1 FROM parcelle_personne_morale pp2 JOIN bodacc_annonces_owner bp ON bp.siren = pp2.siren"
+            sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pp2 JOIN bodacc_annonces_owner bp ON bp.siren = pp2.siren"
                        " WHERE pp2.idu = p.idu AND bp.famille = 'pcl')")
         if sub:
             conds.append("(" + " OR ".join(sub) + ")")
@@ -2230,31 +2235,31 @@ def _q_v2_where(run_label: str,
     # sur parcelle_personne_morale (jointure idu), + jointures SIREN pour APE (SIRENE — SOURCES-3 lot 0.1,
     # plus DINUM) et dirigeants (v_pm_propension_vendre). Un filtre PM implique la présence d'une PM.
     if pm_denom and pm_denom.strip():
-        conds.append("EXISTS (SELECT 1 FROM parcelle_personne_morale pmd WHERE pmd.idu = p.idu"
+        conds.append("EXISTS (SELECT 1 FROM " + _PPM + " pmd WHERE pmd.idu = p.idu"
                      " AND pmd.denomination ILIKE :pm_denom)")
         params["pm_denom"] = f"%{pm_denom.strip()}%"
     if pm_siren and pm_siren.strip():
         sirens = [x.strip() for x in pm_siren.replace(" ", ",").split(",") if x.strip().isdigit()]
         if sirens:
-            conds.append("EXISTS (SELECT 1 FROM parcelle_personne_morale pms WHERE pms.idu = p.idu"
+            conds.append("EXISTS (SELECT 1 FROM " + _PPM + " pms WHERE pms.idu = p.idu"
                          " AND pms.siren = ANY(:pm_siren))")
             params["pm_siren"] = sirens
     if pm_forme and pm_forme.strip():
         formes = [x.strip().upper() for x in pm_forme.split(",") if x.strip()]
         if formes:
-            conds.append("EXISTS (SELECT 1 FROM parcelle_personne_morale pmf WHERE pmf.idu = p.idu"
+            conds.append("EXISTS (SELECT 1 FROM " + _PPM + " pmf WHERE pmf.idu = p.idu"
                          " AND pmf.forme_juridique = ANY(:pm_forme))")
             params["pm_forme"] = formes
     if pm_ape and pm_ape.strip():
         apes = [x.strip().upper() for x in pm_ape.split(",") if x.strip()]
         if apes:
-            conds.append("EXISTS (SELECT 1 FROM parcelle_personne_morale pma"
+            conds.append("EXISTS (SELECT 1 FROM " + _PPM + " pma"
                          " JOIN sirene_etablissements sea ON sea.siren = pma.siren"
                          " WHERE pma.idu = p.idu"
                          " AND substr(sea.naf,1,2)||'.'||substr(sea.naf,3) = ANY(:pm_ape))")
             params["pm_ape"] = apes
     if pm_dirig_min is not None or pm_dirig_max is not None:
-        cond = ("EXISTS (SELECT 1 FROM parcelle_personne_morale pmg"
+        cond = ("EXISTS (SELECT 1 FROM " + _PPM + " pmg"
                 " JOIN v_pm_propension_vendre vpg ON vpg.siren = pmg.siren"
                 " WHERE pmg.idu = p.idu")
         if pm_dirig_min is not None:
@@ -2276,7 +2281,7 @@ def _q_v2_where(run_label: str,
         }
         picked_age = [_BUCKETS[t] for t in ("moins50", "50_69", "70plus") if t in tranches]
         if picked_age:
-            conds.append("EXISTS (SELECT 1 FROM parcelle_personne_morale pmga"
+            conds.append("EXISTS (SELECT 1 FROM " + _PPM + " pmga"
                          " JOIN v_pm_propension_vendre vpa ON vpa.siren = pmga.siren"
                          " WHERE pmga.idu = p.idu AND vpa.age_max_dirigeant IS NOT NULL"
                          " AND (" + " OR ".join(picked_age) + "))")
@@ -4345,12 +4350,12 @@ def _q_v2_geojson(db: Session, commune: str | None, limit: int, run_label: str |
         LEFT JOIN parcel_p_score_v2 s2 ON s2.parcelle_id = p.idu AND s2.run_id = :v2run
         LEFT JOIN parcel_veille_succession vw ON vw.parcelle_id = p.idu
         LEFT JOIN parcel_v_score vs ON vs.parcelle_id = p.idu
-        LEFT JOIN parcelle_personne_morale own ON own.idu = p.idu
+        LEFT JOIN parcelle_personne_morale own ON own.idu = p.idu AND {_sql_pmp(db, 'own')}
         LEFT JOIN (SELECT pm2.siren, count(*) AS n, max(pm2.denomination) AS denom
                    FROM dryrun_parcel_evaluations d2
                    JOIN parcels p2 ON p2.id = d2.parcel_id
                    JOIN parcel_p_score_v2 s22 ON s22.parcelle_id = p2.idu AND s22.run_id = :v2run
-                   JOIN parcelle_personne_morale pm2 ON pm2.idu = p2.idu
+                   JOIN parcelle_personne_morale pm2 ON pm2.idu = p2.idu AND {_sql_pmp(db, 'pm2')}
                    WHERE d2.run_label = :run AND s22.tier IN ('brulante', 'chaude', 'priorite', 'a_suivre')
                      AND NOT (d2.status IN ('exclue', 'faux_positif_probable'))
                      AND pm2.siren IS NOT NULL
@@ -4759,7 +4764,7 @@ def _q_v2_list(db: Session, commune: str | None, limit: int, offset: int, run_la
             FROM dryrun_parcel_evaluations d2
             JOIN parcels p2 ON p2.id = d2.parcel_id
             JOIN parcel_p_score_v2 s22 ON s22.parcelle_id = p2.idu AND s22.run_id = :v2run
-            JOIN parcelle_personne_morale pm2 ON pm2.idu = p2.idu
+            JOIN parcelle_personne_morale pm2 ON pm2.idu = p2.idu AND {_sql_pmp(db, 'pm2')}
             WHERE d2.run_label = :run AND s22.tier IN ('brulante', 'chaude', 'priorite', 'a_suivre')
               AND NOT (d2.status IN ('exclue', 'faux_positif_probable'))
               AND pm2.siren IS NOT NULL
@@ -4781,7 +4786,7 @@ def _q_v2_list(db: Session, commune: str | None, limit: int, offset: int, run_la
         FROM page pg
         {ban_join}
         LEFT JOIN parcel_veille_succession vw ON vw.parcelle_id = pg.idu
-        LEFT JOIN parcelle_personne_morale own ON own.idu = pg.idu
+        LEFT JOIN parcelle_personne_morale own ON own.idu = pg.idu AND {_sql_pmp(db, 'own')}
         LEFT JOIN parcel_v_score vs ON vs.parcelle_id = pg.idu
         LEFT JOIN parcel_residuel rb ON rb.parcel_id = pg.id   -- M131 P3 : 1 ligne/parcelle
         LEFT JOIN parcel_adresse pa_o ON pa_o.idu = pg.idu     -- RECETTE-3 (T3) : tri « potentiel »
@@ -7046,15 +7051,48 @@ def _etat_unite_legale(db: Session, siren: str | None) -> tuple[str | None, str 
     return (row["etat"], row["maj"]) if row else (None, None)
 
 
+def _sql_pmp(db: Session, alias: str) -> str:
+    """CORRECTION-1 — fragment « `alias` est PROPRIÉTAIRE » (famille P/X/U/N/B/V) pour les jointures
+    de la liste, de la carte et de la shortlist : point unique `proprietaire_servi`."""
+    from ..proprietaire_servi import sql_pm_proprietaire
+    return sql_pm_proprietaire(db, alias)
+
+
 def _pm_block(db: Session, idu: str) -> dict | None:
     """CHASSE-DONNEES-FIX-1 (C-19) — LE bloc propriétaire PERSONNE MORALE (DGFiP + SIRENE/BODACC),
     point unique partagé par la fiche premium (_q_v2_fiche) ET le payload legacy (_build_fiche →
     export md/html, Copilote). L'export affichait « Propriétaire inconnu » (prospection CRM) alors
-    que la PM était connue — désormais il lit CE bloc. None si aucune PM. RGPD : PM uniquement."""
-    pm = db.execute(text(
-        "SELECT denomination, siren, groupe, groupe_label FROM parcelle_personne_morale WHERE idu = :idu"),
-        {"idu": idu}).mappings().first()
-    pm = dict(pm) if pm else None
+    que la PM était connue — désormais il lit CE bloc. None si aucune PM. RGPD : PM uniquement.
+
+    CORRECTION-1 — le propriétaire vient du point UNIQUE `proprietaire_servi.proprietaire_parcelle` :
+    `denomination`/`siren` désignent TOUJOURS le PROPRIÉTAIRE (famille P/X/U/N/B/V). Un titulaire qui
+    n'est pas propriétaire (gérant, syndic, emphytéote, preneur…) n'est plus servi comme tel :
+    `est_proprietaire=False`, `denomination=None`, et le titulaire est rendu à part
+    (`titulaire_non_proprietaire`) avec son droit. Base non basculée (droit inconnu) : comportement
+    d'avant, `est_proprietaire=None` (rien n'est affirmé)."""
+    from ..proprietaire_servi import (STATUT_AUCUNE, STATUT_INCONNU, STATUT_NON_PROPRIETAIRE,
+                                      libelle_droit, proprietaire_parcelle)
+    _ps = proprietaire_parcelle(db, idu)
+    if _ps["statut"] == STATUT_AUCUNE:
+        return None
+    _autres = [{"siren": t.get("siren"), "denomination": t.get("denomination"),
+                "droit_code": t.get("droit_code"), "droit_label": t.get("droit_label")}
+               for t in _ps["autres_titulaires"]]
+    if _ps["statut"] == STATUT_NON_PROPRIETAIRE:
+        _t = _ps["titulaire_principal"] or {}
+        return {"denomination": None, "siren": None, "groupe": None, "groupe_label": None,
+                "est_proprietaire": False, "proprietaire_public": False,
+                "titulaire_non_proprietaire": {
+                    "denomination": _t.get("denomination"), "siren": _t.get("siren"),
+                    "droit_code": _t.get("droit_code"), "droit_label": _t.get("droit_label")},
+                "libelle": (f"{libelle_droit(_t).capitalize()} : {_t.get('denomination') or '—'} ; "
+                            "propriétaire non identifié dans le fichier des personnes morales"),
+                "autres_titulaires": _autres}
+    _src = _ps["proprietaire_pm"] if _ps["statut"] != STATUT_INCONNU else _ps["titulaire_principal"]
+    pm = {k: _src.get(k) for k in ("denomination", "siren", "groupe", "groupe_label")}
+    pm["est_proprietaire"] = None if _ps["statut"] == STATUT_INCONNU else True
+    pm["droit_code"], pm["droit_label"] = _src.get("droit_code"), _src.get("droit_label")
+    pm["autres_titulaires"] = _autres
     if pm and pm.get("siren"):
         pm["etat_societe"] = _pm_etat_societe(db, pm["siren"])   # M43 — fait public société (PM only)
         pm["identite"] = _pm_identite(db, pm["siren"])           # RETOURS-11F3 F11 — activité/siège/date/état
@@ -9015,7 +9053,7 @@ def shortlist(commune: str | None = None, limit: int = Query(5, ge=1, le=20),
                 WHERE parcel_id = p.id AND run_label = :run AND layer_name = 'declassement' LIMIT 1
             ) d ON true
             LEFT JOIN parcel_residuel r ON r.parcel_id = p.id AND r.cause IS NULL
-            LEFT JOIN parcelle_personne_morale own ON own.idu = p.idu
+            LEFT JOIN parcelle_personne_morale own ON own.idu = p.idu AND {_sql_pmp(db, 'own')}
             WHERE p.commune = :c
             """
         ), {"c": commune, "run": runs.current(), "servables": list(TIERS_SERVABLES)}
@@ -10571,9 +10609,12 @@ def _prefetch_maps(db: Session, entries: list) -> tuple[dict, dict, dict, dict]:
                 f"WHERE ap.idu = ANY(:idus) ORDER BY ap.idu, {_BAN_ORDER}"), {"idus": idus}).mappings():
             adr[r["idu"]] = _fmt_ban(r["voie"], r["cp"], r["com"])
     if idus:
+        # CORRECTION-1 — seul un PROPRIÉTAIRE (famille P/X/U/N/B/V) est nommé ; un gérant/syndic/
+        # emphytéote n'est pas le contact propriétaire (règle unique `proprietaire_servi`).
+        from ..proprietaire_servi import sql_pm_proprietaire
         for r in db.execute(text(
-                "SELECT idu, denomination, siren, groupe_label FROM parcelle_personne_morale "
-                "WHERE idu = ANY(:idus)"), {"idus": idus}).mappings():
+                "SELECT idu, denomination, siren, groupe_label FROM parcelle_personne_morale pm "
+                f"WHERE idu = ANY(:idus) AND {sql_pm_proprietaire(db, 'pm')}"), {"idus": idus}).mappings():
             if r["denomination"]:
                 pm[r["idu"]] = {"type": "personne_morale", "denomination": r["denomination"],
                                 "siren": r["siren"], "groupe": r["groupe_label"]}
@@ -10595,12 +10636,16 @@ def _proprietaire_public(db: Session, idu: str) -> dict:
     """Contact propriétaire pour le CRM — PRIVACY (ligne rouge) : `parcelle_personne_morale` ne
     contient QUE des personnes morales (DGFiP public). Présent → dénomination + SIREN affichables ;
     absent → propriétaire PARTICULIER, AUCUNE identité exposée (jamais nommé)."""
-    pm = db.execute(text(
-        "SELECT denomination, siren, groupe_label FROM parcelle_personne_morale WHERE idu = :i"),
-        {"i": idu}).mappings().first()
-    if pm and pm["denomination"]:
+    # CORRECTION-1 — propriétaire lu par le point UNIQUE (`proprietaire_servi`) : un gérant/syndic/
+    # emphytéote n'est jamais présenté comme le propriétaire à contacter.
+    from ..proprietaire_servi import STATUT_NON_PROPRIETAIRE, proprietaire_parcelle
+    ps = proprietaire_parcelle(db, idu)
+    pm = ps["proprietaire_pm"] or (ps["titulaire_principal"] if ps["statut"] == "inconnu_droit" else None)
+    if pm and pm.get("denomination"):
         return {"type": "personne_morale", "denomination": pm["denomination"],
                 "siren": pm["siren"], "groupe": pm["groupe_label"]}
+    if ps["statut"] == STATUT_NON_PROPRIETAIRE:
+        return {"type": "particulier", "titulaire_non_proprietaire": True}   # aucun propriétaire PM
     return {"type": "particulier"}    # aucune identité — non communiqué
 
 

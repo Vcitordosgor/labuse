@@ -956,36 +956,33 @@ def equipements_bpe_zone(session: Session, geom_geojson: dict, lon0: float, lat0
 
 def acquisitions_pm_zone(session: Session, geom_geojson: dict, *, top: int = 5) -> dict:
     """B7 — acquisitions récentes de PERSONNES MORALES dans la zone : parcelles dont un SIREN est
-    propriétaire au DERNIER millésime disponible mais PAS au précédent (pm_proprietaires_millesimes,
-    DGFiP). Signal daté, jamais une projection ; particuliers jamais nommés."""
+    propriétaire au DERNIER millésime disponible mais PAS au précédent (DGFiP). Signal daté, jamais une
+    projection ; particuliers jamais nommés.
+
+    CORRECTION-1 — les millésimes viennent de la source UNIQUE `proprietaire_historique` (archives ∪
+    millésime SERVI) : le couple est le même que Communes (avant : les deux dernières ARCHIVES, 2023 →
+    2024, en ignorant le millésime servi). Une transition « pseudo-SIREN U… → vrai SIREN » de la même
+    entité n'est pas une acquisition (`proprietaire_historique.SQL_MEME_ENTITE`)."""
     if session.execute(text("SELECT to_regclass('pm_proprietaires_millesimes')")).scalar() is None:
         return {"acquereurs": [], "n_parcelles": 0}
-    mills = [int(r[0]) for r in session.execute(text(
-        "SELECT DISTINCT millesime FROM pm_proprietaires_millesimes ORDER BY millesime DESC")).all()]
+    from .proprietaire_historique import SQL_MEME_ENTITE, _millesime_servi, millesimes_disponibles, sql_unifie
+    mills = millesimes_disponibles(session)
     if len(mills) < 2:
         return {"acquereurs": [], "n_parcelles": 0}
-    cur, prev = mills[0], mills[1]
+    cur, prev = mills[-1], mills[-2]
     z = _zone2975()
+    cte = (f"WITH {sql_unifie('idu IN (SELECT p.idu FROM parcels p WHERE ST_Contains(' + z + ', ST_Transform(p.centroid, 2975)))')}, "
+           """nouv AS (
+              SELECT DISTINCT b.siren, b.idu, b.denomination FROM unifie b
+              WHERE b.millesime = :cur AND b.siren IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM unifie a WHERE a.millesime = :prev AND a.idu = b.idu
+                                AND (a.siren = b.siren OR """ + SQL_MEME_ENTITE + """)))""")
+    params = {"zone": json.dumps(geom_geojson), "cur": cur, "prev": prev,
+              "servi": _millesime_servi(session)}
     rows = session.execute(text(
-        f"""WITH cur AS (
-              SELECT DISTINCT pm.siren, pm.idu, pm.denomination
-              FROM pm_proprietaires_millesimes pm JOIN parcels p ON p.idu = pm.idu
-              WHERE pm.millesime = :cur AND ST_Contains({z}, ST_Transform(p.centroid, 2975))),
-            nouv AS (
-              SELECT c.* FROM cur c
-              WHERE NOT EXISTS (SELECT 1 FROM pm_proprietaires_millesimes o
-                                WHERE o.millesime = :prev AND o.idu = c.idu AND o.siren = c.siren))
-            SELECT siren, max(denomination) denom, count(*) n FROM nouv
-            GROUP BY siren ORDER BY n DESC LIMIT :top"""),
-        {"zone": json.dumps(geom_geojson), "cur": cur, "prev": prev, "top": top}).mappings().all()
-    n_total = int(session.execute(text(
-        f"""SELECT count(*) FROM (
-              SELECT DISTINCT pm.siren, pm.idu FROM pm_proprietaires_millesimes pm
-              JOIN parcels p ON p.idu = pm.idu
-              WHERE pm.millesime = :cur AND ST_Contains({z}, ST_Transform(p.centroid, 2975))
-                AND NOT EXISTS (SELECT 1 FROM pm_proprietaires_millesimes o
-                                WHERE o.millesime = :prev AND o.idu = pm.idu AND o.siren = pm.siren)) t"""),
-        {"zone": json.dumps(geom_geojson), "cur": cur, "prev": prev}).scalar() or 0)
+        cte + " SELECT siren, max(denomination) denom, count(*) n FROM nouv "
+              "GROUP BY siren ORDER BY n DESC LIMIT :top"), {**params, "top": top}).mappings().all()
+    n_total = int(session.execute(text(cte + " SELECT count(*) FROM nouv"), params).scalar() or 0)
     return {"acquereurs": [{"siren": r["siren"], "denomination": r["denom"], "n_parcelles": int(r["n"])}
                            for r in rows],
             "n_parcelles": n_total, "millesime_courant": cur, "millesime_precedent": prev,

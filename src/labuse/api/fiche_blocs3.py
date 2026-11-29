@@ -18,6 +18,13 @@ PM_VOISIN_RAYON_M = 300     # rayon des acquisitions de PM voisines (mandat C.13
 PM_VOISIN_MOIS = 36         # fenêtre 36 mois
 
 
+def _pmp(db, alias: str) -> str:
+    """CORRECTION-1 — fragment « `alias` est PROPRIÉTAIRE » (famille P/X/U/N/B/V), point unique
+    `proprietaire_servi` : un gérant/syndic/emphytéote n'est jamais présenté comme propriétaire."""
+    from ..proprietaire_servi import sql_pm_proprietaire
+    return sql_pm_proprietaire(db, alias)
+
+
 def _has(db: Session, *tables: str) -> bool:
     """Toutes les tables/vues existent ? (garde d'ingestion : une table absente ne doit JAMAIS lancer
     une requête qui échoue — elle POISONNERAIT la transaction de la fiche entière → 500. Chaque bloc
@@ -167,6 +174,7 @@ def pm_voisines(db: Session, idu: str) -> dict:
         "FROM parcels p0 "
         "JOIN parcels p2 ON p2.id <> p0.id AND ST_DWithin(p0.geom_2975, p2.geom_2975, :ray) "
         "JOIN parcelle_personne_morale pm ON pm.idu = p2.idu AND pm.siren IS NOT NULL "
+        f"AND {_pmp(db, 'pm')} "
         "JOIN LATERAL (SELECT max(date_mutation) AS date_mutation "
         "              FROM dvf_mutations_parcelle WHERE id_parcelle = p2.idu) dl ON TRUE "
         "WHERE p0.idu = :idu "
@@ -194,6 +202,7 @@ def anciennete_detention(db: Session, idu: str) -> dict:
         "FROM parcelle_personne_morale pm "
         "LEFT JOIN pm_proprietaires_millesimes m ON m.idu = pm.idu AND m.siren = pm.siren "
         "WHERE pm.idu = :idu AND pm.siren IS NOT NULL "
+        f"AND {_pmp(db, 'pm')} "
         "GROUP BY pm.denomination, pm.siren LIMIT 1"), {"idu": idu}).mappings().first()
     if pm and pm["depuis"]:
         depuis = int(pm["depuis"])

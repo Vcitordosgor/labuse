@@ -8,7 +8,8 @@ atomique — rejouer produit le même contenu (bloc_key déterministe).
 Règles de regroupement (B3), explicites :
   - CONTIGUÏTÉ : `ST_DWithin(geom_2975, 0,5 m)` — même contact cadastral que l'Assemblage
     (`assemblage.ADJ_BUFFER_M`, source unique de la constante).
-  - PROPRIÉTAIRE : MÊME SIREN (`parcelle_personne_morale.siren`). Les particuliers, sans identité
+  - PROPRIÉTAIRE : MÊME SIREN (`parcelle_personne_morale.siren`), et ce SIREN doit être PROPRIÉTAIRE
+    (famille P/X/U/N/B/V — CORRECTION-1, `proprietaire_servi`). Les particuliers, sans identité
     stable d'une parcelle à l'autre, sont HORS périmètre — aucun regroupement par nom approché.
   - CADASTRAL SEULEMENT : `parcels` EST la couche cadastrale (IDU 14 caractères) ; le domaine
     public non cadastré n'y figure pas → la règle est satisfaite par construction.
@@ -27,7 +28,8 @@ from sqlalchemy.orm import Session
 from . import models
 from .assemblage import ADJ_BUFFER_M  # 0,5 m — contact cadastral, constante unique
 from .faisabilite import residuel_runs
-from .proprietaire_type import classify_dgfip  # classification juridique UNIQUE de l'app
+from .proprietaire_servi import sql_pm_proprietaire  # CORRECTION-1 — propriétaire servi (point unique)
+from .proprietaire_type import public_ou_parapublic  # classification juridique UNIQUE de l'app
 
 MIN_PARCELLES = 2
 
@@ -74,7 +76,11 @@ def compute_blocs(session: Session) -> list[dict]:
                   round(pa.surface_m2)::int AS surface, pa.commune
            FROM parcelle_personne_morale p
            JOIN parcels pa ON pa.idu = p.idu
-           WHERE p.siren IS NOT NULL AND p.siren <> ''"""))
+           WHERE p.siren IS NOT NULL AND p.siren <> ''
+             AND """ + sql_pm_proprietaire(session, "p")))
+    # CORRECTION-1 — un bloc ne regroupe que des parcelles dont le SIREN est PROPRIÉTAIRE (famille
+    # P/X/U/N/B/V, point unique `proprietaire_servi`) : plus de bloc « SELARL FRANKLIN BACH » (gérant)
+    # ni « SAFER » (emphytéote). Base non basculée (droit inconnu) : fragment `TRUE` (comportement d'avant).
     session.execute(text("CREATE INDEX ON _blocs_pm USING gist(geom_2975)"))
     session.execute(text("CREATE INDEX ON _blocs_pm(siren)"))
 
@@ -127,12 +133,15 @@ def compute_blocs(session: Session) -> list[dict]:
         sdp_total = sum(v for v in sdp_par.values() if v is not None)
         couverture = sum(1 for v in sdp_par.values() if v is not None)
         info = ident.get(siren) or {}
-        cls = classify_dgfip(info.get("groupe"), info.get("forme"), info.get("denomination"))
         out.append({
             "bloc_key": f"{siren}:{min_idu}",
             "siren": siren,
             "denomination": info.get("denomination"),
-            "is_public": bool(cls["public"]),
+            # CORRECTION-1 (décision du 29/11/2026) — `is_public` = PUBLIC OU PARAPUBLIC : les SEM et les
+            # bailleurs sociaux sont masqués par défaut comme les propriétaires publics, et réapparaissent
+            # avec « Inclure les propriétaires publics et parapublics ». Règle unique dans proprietaire_type.
+            "is_public": public_ou_parapublic(info.get("groupe"), info.get("forme"),
+                                              info.get("denomination")),
             "n_parcelles": len(members),
             "surface_totale_m2": sum(m["surface"] or 0 for m in members),
             "communes": communes,

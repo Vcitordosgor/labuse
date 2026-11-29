@@ -67,6 +67,12 @@ def _situee(d: dict) -> str:
     return f"située {d['adresse']}" if d.get("adresse") else d["reference"]
 
 
+def _sql_pm_proprietaire(db, alias: str) -> str:
+    """CORRECTION-1 — `pm` = un PROPRIÉTAIRE personne morale (point unique `proprietaire_servi`)."""
+    from .proprietaire_servi import sql_pm_proprietaire
+    return sql_pm_proprietaire(db, alias)
+
+
 def _synthese(db, idu: str) -> dict:
     """Faits réels de la parcelle pour l'ouverture + le verso. Défensif : une source absente dégrade
     (zone None, n_mutations 0, risques []) — jamais une exception, jamais une valeur inventée."""
@@ -75,7 +81,7 @@ def _synthese(db, idu: str) -> dict:
                (fb.idu IS NOT NULL) AS batie, (pm.idu IS NOT NULL) AS pm
         FROM parcels p
         LEFT JOIN parcel_filtre_bati fb ON fb.idu = p.idu
-        LEFT JOIN parcelle_personne_morale pm ON pm.idu = p.idu
+        LEFT JOIN parcelle_personne_morale pm ON pm.idu = p.idu AND """ + _sql_pm_proprietaire(db, "pm") + """
         WHERE p.idu = :i"""), {"i": idu}).mappings().first()
     reference = idu
     d = {"idu": idu, "reference": idu, "commune": None, "surface": None, "surface_source": None,
