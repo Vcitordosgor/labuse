@@ -251,7 +251,9 @@ function VerdictHero() {
         {algoModale === 'scoring' && <ScoringExplainer onClose={() => setAlgoModale(null)} />}
         {algoModale === 'comprendre' && <ComprendreAnalyse onClose={() => setAlgoModale(null)} />}
         <span className={`min-w-0 flex-1 truncate text-[11.5px] font-medium ${analyse ? 'text-mint' : 'text-txt-mut'}`}>
-          {analyse ? '✓ Analyse LABUSE' : 'Tri factuel — sans analyse'}</span>
+          {/* RETOUCHES-1129 (F, n° 75) — « Liste brute » : le mot du bouton qui l'ouvre ; dit toujours que la
+              liste n'est PAS classée par l'analyse LABUSE. */}
+          {analyse ? '✓ Analyse LABUSE' : 'Liste brute'}</span>
         {analyse && (
           <button data-comprendre-open onClick={() => setAlgoModale('comprendre')}
             className="inline-flex shrink-0 items-center gap-1 rounded-ctl border border-mint/40 px-2 py-0.5 text-[11px] font-medium text-mint hover:bg-mint/10">
