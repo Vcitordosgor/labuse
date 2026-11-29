@@ -20,6 +20,7 @@ import { pointInPolygon } from '../../lib/geo'
 import { carteEtat, etatColor, type PermisEtat, type PermisEtatCarte } from '../../lib/permisEtats'
 import { ChevronSection } from '../panel/ChevronSection'
 import { Tip } from '../Tip'   // MINI-CORRECTIONS-2 (pt 15/16) — infobulles « i » (en-tête permis, états)
+const _cap1 = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)   // RETOUCHES-1129 (F, n° 29)
 import { useApp } from '../../store/useApp'
 import { Chargement, Squelette } from '../Loading'
 import { EmptyState, ErrorState } from '../States'
@@ -333,26 +334,19 @@ export function M02({ embedded, sirenProp }: { embedded?: boolean; sirenProp?: s
                 la donnée, millésime des fichiers fonciers, dépôt de comptes) autrefois en tête, qui
                 mangeaient la hauteur de la liste. Repliées par défaut avec les chiffres. */}
             <div className="flex flex-col gap-1 border-t border-line px-2.5 pb-2.5 pt-2 text-[10px] leading-snug text-txt-dim">
-              <p>Parcelles détenues (fichiers fonciers DGFiP) — c’est ce qu’il possède, pas ce qu’il construit.</p>
-              {/* SCAN-FIX-1 (pt 7) — l'en-tête dit le PÉRIMÈTRE : ce SIREN SEUL, filiales non comprises. */}
-              {d['perimetre'] != null && (
-                <p data-m02-perimetre>Périmètre : {String((d['perimetre'] as { libelle?: string }).libelle ?? 'ce SIREN seul — filiales non comprises')}.</p>
-              )}
-              {d['millesime_majic'] && (
-                <p data-m02-millesime>Fichiers fonciers DGFiP · situation {String(d['millesime_majic'])}</p>
-              )}
-              {d['depot_comptes'] != null && (
-                <p data-m02-depot>
-                  Dépôt de comptes — {(() => {
-                    // SCAN-FIX-1 (bloquant 5) — FAIT DATÉ seulement : « dernier dépôt publié le… / dernier
-                    // exercice déposé : AAAA ». Plus de « société en sommeil probable » (silence ≠ sommeil).
-                    const dc = d['depot_comptes'] as { annee: number | null; depuis_ans: number | null; parution?: string | null }
-                    const pub = dc.parution ? fmtDateNum(dc.parution) : null
-                    if (dc.annee == null && !pub) return 'aucun dépôt de comptes publié à ce jour'
-                    return `dernier exercice déposé : ${dc.annee ?? '—'}${pub ? ` · publié le ${pub}` : ''}`
-                  })()}
-                </p>
-              )}
+              {/* RETOUCHES-1129 (F, n° 29) — UNE ligne : le périmètre (ce SIREN seul, SCAN-FIX-1 pt 7), le millésime
+                  DGFiP et le dernier dépôt de comptes (fait daté, SCAN-FIX-1 bloquant 5) restent dits. La phrase
+                  « ce qu'il possède, pas ce qu'il construit » est portée par les onglets Possession / Construction. */}
+              <p data-m02-perimetre>
+                {d['perimetre'] != null && <>{_cap1(String((d['perimetre'] as { libelle?: string }).libelle ?? 'ce SIREN seul — filiales non comprises')).replace(' — ', ', ')}</>}
+                {d['millesime_majic'] && <span data-m02-millesime> · DGFiP {String(d['millesime_majic'])}</span>}
+                {d['depot_comptes'] != null && <span data-m02-depot> · {(() => {
+                  const dc = d['depot_comptes'] as { annee: number | null; depuis_ans: number | null; parution?: string | null }
+                  const pub = dc.parution ? fmtDateNum(dc.parution) : null
+                  if (dc.annee == null && !pub) return 'aucun dépôt de comptes publié'
+                  return `comptes ${dc.annee ?? '—'}${pub ? ` publiés le ${pub}` : ''}`
+                })()}</span>}
+              </p>
             </div>
           </details>
           {/* RETOURS-15 C9 — pont Blocs fonciers : les GROUPES de parcelles contiguës du propriétaire
