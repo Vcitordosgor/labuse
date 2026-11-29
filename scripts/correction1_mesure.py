@@ -290,6 +290,115 @@ def mesure(args) -> int:
     return 3 if arret else 0
 
 
+# ─────────────────────────── effet du SEUL millésime 2026 (règle nouvelle des deux côtés) ───────────────────────────
+def _effet_millesime(url: str, d25: dict, d26: dict) -> dict:
+    """Compare la règle CORRECTION-1 appliquée au fichier 2025 et au fichier 2026. La base `url` (lecture
+    seule) ne sert qu'à la géométrie (blocs), au bâti (Courrier) et à la liste Successions servie."""
+    p25 = {i: p for i, l in d25.items() if (p := proprietaire(l))}
+    p26 = {i: p for i, l in d26.items() if (p := proprietaire(l))}
+    eng = moteur(url)
+    with Session(eng) as db:
+        assert db.execute(text("SHOW default_transaction_read_only")).scalar() == "on"
+        q_av = empreinte_q_v20(db) if db.execute(text(
+            "SELECT to_regclass('parcel_p_score_v2') IS NOT NULL")).scalar() else None
+        n_parcels = db.execute(text("SELECT count(*) FROM parcels")).scalar()
+        cadastre = {r[0] for r in db.execute(text("SELECT idu FROM parcels"))}
+        bati = ({r[0] for r in db.execute(text("SELECT idu FROM parcel_filtre_bati"))}
+                if db.execute(text("SELECT to_regclass('parcel_filtre_bati') IS NOT NULL")).scalar() else None)
+        # 1 — propriétaire affiché (île entière : ne dépend que des fichiers)
+        pr = Counter()
+        for idu in set(d25) | set(d26):
+            a, b = p25.get(idu), p26.get(idu)
+            if a and b:
+                pr["meme_proprietaire" if a["siren"] == b["siren"] else "proprietaire_change"] += 1
+            elif a and not b:
+                pr["perd_son_proprietaire_PM (cédée à un particulier ou titulaire seul)"] += 1
+            elif b and not a:
+                pr["gagne_un_proprietaire_PM"] += 1
+            else:
+                pr["sans_proprietaire_PM_les_deux_annees"] += 1
+        # 2 — blocs (même règle, même géométrie)
+        b25, b26 = blocs_apres(db, p25), blocs_apres(db, p26)
+        m25 = {frozenset(b["membres"]): b for b in b25.values()}
+        m26 = {frozenset(b["membres"]): b for b in b26.values()}
+        bl = Counter()
+        for m, b in m25.items():
+            if m in m26:
+                bl["inchange" if m26[m]["siren"] == b["siren"] else "tete_changee"] += 1
+            else:
+                bl["disparu_ou_recompose"] += 1
+        bl["nouveau"] = sum(1 for m in m26 if m not in m25)
+        # 3 — Successions servies : lignes gardées avec la règle 2025 puis 2026
+        from labuse.api.modules import _calcul_successions
+        items, off = [], 0
+        try:
+            while True:
+                out = _calcul_successions(db, None, 0, 500, off)
+                items += out["items"]
+                off += 500
+                if off >= out["total"]:
+                    break
+        except Exception:  # noqa: BLE001 — base d'essai incomplète
+            db.rollback()
+        def garde(p, it):
+            q = p.get(it["idu"])
+            return bool(q) and q["siren"] == (it.get("proprio") or {}).get("siren")
+        k25 = {it["idu"] for it in items if garde(p25, it)}
+        k26 = {it["idu"] for it in items if garde(p26, it)}
+        # 4 — Courrier : destinataire (PM nominatif / occupant / bloqué)
+        co = Counter()
+        for idu in (set(d25) | set(d26)) & cadastre:
+            def dest(p):
+                if p.get(idu):
+                    return "PM:" + p[idu]["siren"]
+                if bati is None:
+                    return "non_nominatif"
+                return "occupant" if idu in bati else "bloque"
+            a, b = dest(p25), dest(p26)
+            if a == b:
+                co["inchange"] += 1
+            elif a.startswith("PM") and b.startswith("PM"):
+                co["destinataire_change"] += 1
+            else:
+                co[f"{a.split(':')[0]}->{b.split(':')[0]}"] += 1
+        q_ap = empreinte_q_v20(db) if q_av else None
+    return {"n_parcels": n_parcels, "bati": bati is not None, "pr": pr, "bl": bl, "n_b25": len(b25),
+            "n_b26": len(b26), "succ": (len(items), len(k25), len(k26), len(k25 - k26)), "co": co,
+            "q": (q_av, q_ap)}
+
+
+def millesime_seul(args) -> int:
+    d25, d26 = charger_csv(args)
+    r = ["", "## 6. Effet du SEUL millésime 2026 (règle CORRECTION-1 des deux côtés)", "",
+         f"Mesure du {dt.datetime.now():%d/%m/%Y %H:%M}. Règle nouvelle appliquée au fichier DGFiP 2025 ET au "
+         "fichier 2026 : seules les différences dues au millésime restent. Aucune écriture (lecture seule)."]
+    arret = False
+    for titre, url in (("labuse_scanfix (base d'essai)", args.db_essai), ("île entière (labuse, lecture seule)", args.db)):
+        m = _effet_millesime(url, d25, d26)
+        if m["q"][0] and m["q"][0] != m["q"][1]:
+            arret = True
+        r += ["", f"### {titre} — {m['n_parcels']} parcelles au cadastre de la base", ""]
+        r += ["**Propriétaire affiché** (ne dépend que des fichiers DGFiP, donc identique sur les deux bases) :", "",
+              "| Effet 2025 → 2026 | Parcelles |", "|---|---|"]
+        r += [f"| {k} | {v} |" for k, v in m["pr"].most_common()]
+        r += ["", f"**Blocs** (géométrie de la base) : {m['n_b25']} blocs avec 2025 → {m['n_b26']} avec 2026", "",
+              "| Effet | Blocs |", "|---|---|"]
+        r += [f"| {k} | {v} |" for k, v in m["bl"].most_common()]
+        n, k25, k26, retire = m["succ"]
+        r += ["", f"**Successions** (liste servie de la base : {n} lignes) : gardées {k25} avec 2025, {k26} avec 2026 "
+              f"→ **{retire} lignes retirées par le seul millésime**" + (" (liste vide sur cette base)" if n == 0 else "")]
+        r += ["", "**Courrier** (destinataire par parcelle au cadastre de la base"
+              + ("" if m["bati"] else " ; table du bâti absente : « non_nominatif » = occupant ou bloqué") + ") :", "",
+              "| Effet | Parcelles |", "|---|---|"]
+        r += [f"| {k} | {v} |" for k, v in m["co"].most_common()]
+        if m["q"][0]:
+            r += ["", f"q_v20 : {m['q'][0]} avant, {m['q'][1]} après la mesure"]
+    with (SORTIE / "RESUME.md").open("a", encoding="utf-8") as f:
+        f.write("\n".join(r) + "\n")
+    print("\n".join(r))
+    return 3 if arret else 0
+
+
 # ─────────────────────────── bilans ───────────────────────────
 def bilans(args) -> int:
     from labuse.faisabilite.bilan import compute_bilan_servi
@@ -336,7 +445,11 @@ def main() -> int:
     ap.add_argument("--bilans")
     ap.add_argument("--n-bilans", type=int, default=200)
     ap.add_argument("--comparer-bilans", nargs=2)
+    ap.add_argument("--millesime-seul", action="store_true")
+    ap.add_argument("--db-essai", default="postgresql+psycopg://openclaw@localhost:5432/labuse_scanfix")
     args = ap.parse_args()
+    if args.millesime_seul:
+        return millesime_seul(args)
     if args.comparer_bilans:
         return comparer_bilans(*args.comparer_bilans)
     if args.bilans:

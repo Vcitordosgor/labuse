@@ -86,7 +86,15 @@ Il restaure les 6 tables depuis `_bascule_bak__1__*`, en une transaction. `parce
 
 La branche n'est pas fusionnée (consigne). Après la bascule, l'application de `main` lira donc les nouvelles données avec l'ancien code :
 - **ce qui s'améliore** : les 875 parcelles où le gérant était affiché reçoivent leur propriétaire (principal « propriétaire d'abord »), ainsi que les cessions 2026 ;
-- **ce qui reste faux** : les 1 448 parcelles sans propriétaire PM continuent d'afficher le titulaire (gérant, emphytéote…) comme propriétaire, et Successions comme Courrier ne filtrent pas les non-propriétaires ;
+- **ce qui reste faux** : les **1 577** parcelles sans propriétaire PM au fichier 2026 (1 448 déjà servies + 129 nouvelles) continuent d'afficher le titulaire (gérant, emphytéote…) comme propriétaire, et Successions comme Courrier ne filtrent pas les non-propriétaires ;
 - **les Blocs** sont reconstruits avec la nouvelle règle (owners seulement, SEM et bailleurs sociaux masqués) et s'afficheront ainsi même dans `main`.
 
 La preuve du LOT 5 se fait sur l'application de la branche (ports 7711 / 10511).
+
+## Espace disque (relevé le 29/11/2026 au soir)
+
+- `df -h /` : **22 Go libres** (volume des données, celui de `~/labuse-pgdata`).
+- **Sauvegarde #1 créée par `--go`** : copie des 5 tables existantes = **≈ 197 Mo** (données seules : `pm_proprietaires_millesimes` 132 Mo, `bodacc_depots` 30 Mo, `parcelle_personne_morale` 28 Mo, blocs 7 Mo).
+- **Nouvelles données** : `parcelle_pm_droit` ≈ 254 Mo avec index (mesuré sur `labuse_scanfix`). Tables d'attente temporaires (droits, remplacement atomique) supprimées en fin d'étape.
+- **Pic** : moins de 1 Go, d'où **> 21 Go libres après la sauvegarde**, au-dessus du seuil d'ARRÊT de 10 Go.
+- Sauvegardes d'essai #3 et #4 supprimées de `labuse_scanfix` (`--purge-sauvegarde`) ; restent #1 et #2, qui datent du 24/11, d'une session antérieure.
