@@ -251,7 +251,8 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
             onMore={() => list.fetchNextPage()} />
         </>
       )}
-      <p className="text-[9.5px] leading-snug text-txt-dim">Source unique fusionnée FLAIR ∪ CoSIA (IGN 20 cm, millésime en page Sources) · propriétaire DGFiP</p>
+      {/* RETOUCHES-1129 (F, n° 60) — même source, sans jargon (« fusionnée FLAIR ∪ CoSIA ») ; le millésime reste en page Sources. */}
+      <p className="text-[9.5px] leading-snug text-txt-dim">Source : IGN (FLAIR et CoSIA, images 20 cm) · propriétaire DGFiP</p>
     </div>
   )
 }
