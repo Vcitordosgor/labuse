@@ -1,0 +1,13 @@
+== Blocs (défaut : publics et parapublics masqués)
+Saint-Paul total 741 | publics/parapublics masqués 756 | FRANKLIN BACH: [] | millésime 2026
+GRAND SUD SAUVAGE DEVELOPPEMENT : [(['Saint-Joseph'], 14)]
+SIDR (SEM) par défaut : 0 bloc(s)
+SIDR avec la case cochée : 457 bloc(s)
+== Successions
+lignes servies 5364 | BV1174/AZ0083/IB0065/AE0045 présentes : []
+== Courrier (adressage)
+97415000HM0085 | siege | SAS BATIPRO — au siège social déclaré | IMMEUBLE FUTURA 190 RUE DES DEUX CANONS 97490 SAINT-DENIS | bloqué False None | 
+97419000AH0185 | None | None | None | bloqué True proprio_non_identifie | Propriétaire non identifié : le fichier DGFiP ne porte qu'un titulaire non propriétaire (g
+97411000BX0085 | siege | COMMUNE DE SAINT DENIS | 31 Route des Goyaviers, 97400 Saint-Denis | bloqué False None | 
+== Scan patrimoine SIDR
+millésime None | recensées 4140 | par droit {'propriete': (4118, 4115), 'gestion': (9, 9), 'autres': (13, 13)}

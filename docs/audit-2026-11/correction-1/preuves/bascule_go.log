@@ -1,0 +1,39 @@
+
+── AVANT bascule — serveur labuse@7648954216930168276:5432 ──
+   parcelle_personne_morale          82701 lignes  checksum=-545725838001
+   pm_proprietaires_millesimes      461570 lignes  checksum=-348291045160
+   parcelle_pm_droit              (absente)
+   bodacc_depots                     14078 lignes  checksum=32159547385
+   parcel_blocs                      11222 lignes  checksum=100254397671
+   parcel_bloc_membres               59870 lignes  checksum=-763547523122
+
+[0] SAUVEGARDE #1 (datée, rollback-able) …
+   sauvegarde #1 parcelle_personne_morale
+   sauvegarde #1 pm_proprietaires_millesimes
+   sauvegarde #1 bodacc_depots
+   sauvegarde #1 parcel_blocs
+   sauvegarde #1 parcel_bloc_membres
+
+[1] droits 2025 + 2026 → table d'attente (staging) …
+parcelle_pm_droit 2025 : 95521 lignes 974 → 82701 parcelles, 88431 (parcelle,titulaire,droit) distincts
+parcelle_pm_droit 2026 : 96946 lignes 974 → 84045 parcelles, 89793 (parcelle,titulaire,droit) distincts
+
+[2] TRANSACTION UNIQUE : promotion droits → archive 2025 (même règle) → flip 2026 …
+archive 2025 (règle principal) → pm_proprietaires_millesimes : 82701 parcelles
+✓ injection parcelle_personne_morale servie — 82701 → 84045 lignes
+recompute principal 2026 : 84045 parcelles (1 ligne/idu)
+
+[3] BODACC — SAUTÉ (--sans-bodacc) : bodacc_depots inchangée.
+
+[4] BLOCS — parcel_blocs + parcel_bloc_membres …
+   blocs : 11181 blocs / 60640 membres
+
+── APRÈS bascule — serveur labuse@7648954216930168276:5432 ──
+   parcelle_personne_morale          84045 lignes  checksum=-237445650837
+   pm_proprietaires_millesimes      544271 lignes  checksum=-360363728169
+   parcelle_pm_droit                178224 lignes  checksum=399242977170
+   bodacc_depots                     14078 lignes  checksum=32159547385
+   parcel_blocs                      11181 lignes  checksum=122399566072
+   parcel_bloc_membres               60640 lignes  checksum=-62054401511
+
+[OK] procédure terminée (sauvegarde #1). Retour arrière : --rollback --sauvegarde 1 --confirme <identité>. (Le recalcul & la promotion du V-score NE font PAS partie de cette bascule — chantier séparé.)
