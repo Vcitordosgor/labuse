@@ -640,8 +640,7 @@ export function SectionProprietaire({ open: openProp, onToggle }: { open?: boole
   const badge = nActifsProp > 0 ? `${nActifsProp} choix` : '—'
   return (
     <div data-section-proprietaire className="mt-3">
-      <AccordionCat num="4" titre="Le propriétaire" open={open} onToggle={setOpen} badge={badge}
-        info="Qui détient la parcelle (DGFiP, millésime récent) : particulier ou société, forme juridique, activité, âge du dirigeant.">
+      <AccordionCat num="4" titre="Le propriétaire" open={open} onToggle={setOpen} badge={badge}>
         <div className="flex flex-col gap-4">
           {/* En-tête : source + millésime, et l'état de couverture (jamais un zéro muet). */}
           <p className="text-[10.5px] leading-snug text-txt-dim">
@@ -939,8 +938,7 @@ export function FiltreLabuse({ onRetract, enVeille }: { onRetract?: () => void; 
           ~10 communes puis « … N autres » (montrer plus). Multi-sélection, style unique vert/coche. ─── */}
       <div data-communes-filtre>
         <AccordionCat num="1" titre="Communes" open={openCat === 'communes'} onToggle={() => toggleCat('communes')}
-          badge={filters.communes.length ? (filters.communes.length === 1 ? filters.communes[0] : `${filters.communes.length} choix`) : 'Toute l’île'}
-          info="Le périmètre des résultats. « Toute l’île » = aucune restriction de commune.">
+          badge={filters.communes.length ? (filters.communes.length === 1 ? filters.communes[0] : `${filters.communes.length} choix`) : 'Toute l’île'}>
           <div className="flex flex-col gap-0.5">
             <LigneChoix dataAttr="data-communes-toutes" label="Toute l’île"
               on={filters.communes.length === 0} onClick={() => setCommunesFilter([])} />
@@ -961,8 +959,7 @@ export function FiltreLabuse({ onRetract, enVeille }: { onRetract?: () => void; 
 
       {/* ─── 2 · LE TERRAIN — surface + zonage (sous-accordéons par famille) + état du sol (LigneChoix). ─── */}
       <AccordionCat cls="mt-3" num="2" titre="Le terrain" open={openCat === 'terrain'} onToggle={() => toggleCat('terrain')}
-        badge={terrainBadge}
-        info="Des faits objectifs (surface, zonage, état du sol) — valables sans aucune analyse.">
+        badge={terrainBadge}>
       <div className="flex flex-col gap-4">
         <div>
           <p className="label-caps text-txt-dim">Surface de la parcelle</p>
@@ -989,8 +986,7 @@ export function FiltreLabuse({ onRetract, enVeille }: { onRetract?: () => void; 
 
       {/* ─── 3 · AFFINER LA RECHERCHE — copro / risques / hauteur / emprise / ZFANG / FRR / signaux. ─── */}
       <AccordionCat cls="mt-3" num="3" titre="Affiner la recherche" open={openCat === 'affiner'} onToggle={() => toggleCat('affiner')}
-        badge={nAffiner > 0 ? `${nAffiner} choix` : '—'}
-        info="Des critères complémentaires (copropriété, risques, dispositifs fiscaux, signaux de vie).">
+        badge={nAffiner > 0 ? `${nAffiner} choix` : '—'}>
         <AffinerBody />
       </AccordionCat>
 
