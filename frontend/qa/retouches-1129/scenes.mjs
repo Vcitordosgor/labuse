@@ -263,4 +263,13 @@ export const SCENES = {
     await t.page.locator('[data-scan-porte="proprietaire"]').first().click(); await t.wait(1500)
     await t.shot('C41-scan-exemples-apres-retour', 'aside')
   },
+  // C n° 66 — Blocs : un PETIT bloc (≤ 8 parcelles) — avant sans cases, après cases cochées d'office
+  async blocsPetit(t) {
+    await t.go('')
+    await t.mod('blocs-fonciers'); await t.wait(5000)
+    const carte = t.page.locator('[data-bloc-row]', { hasText: /· [2-6] parcelles/ }).first()
+    await carte.locator('button').first().click(); await t.wait(4000)
+    await carte.scrollIntoViewIfNeeded(); await t.wait(500)
+    await t.shot('C66-blocs-petit-bloc-cases', '[data-bloc-row]:has([data-bloc-membre])')
+  },
 }

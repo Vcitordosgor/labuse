@@ -53,7 +53,8 @@ function BlocDetail({ blocId, siren }: { blocId: number; siren: string | null })
   const pushOutilRetour = useApp((s) => s.pushOutilRetour)
   const q = useQuery({ queryKey: ['bloc', blocId], queryFn: () => getBlocDetail(blocId) })
   const config = useQuery({ queryKey: ['moteurs-config'], queryFn: getMoteursConfig, staleTime: 3600_000 })
-  const [selection, setSelection] = useState<string[]>([])
+  // RETOUCHES-1129 (C, n° 66) — `null` = sélection par défaut (petit bloc : tout ; grand bloc : rien).
+  const [selection, setSelection] = useState<string[] | null>(null)
   const max = config.data?.assemblage_max_ecran ?? 8
   const membres = q.data?.membres ?? []
   // Emprise = les parcelles du bloc surlignées sur la carte tant que le détail est ouvert.
@@ -66,21 +67,28 @@ function BlocDetail({ blocId, siren }: { blocId: number; siren: string | null })
     </div>
   )
   const grandBloc = membres.length > max
-  const idus = grandBloc ? selection.filter((idu) => membres.some((m) => m.idu === idu)) : membres.map((m) => m.idu)
+  // RETOUCHES-1129 (C, n° 66) — chaque parcelle est COCHABLE, quel que soit la taille du bloc (avant : cases
+  // seulement au-delà de `max`, un petit bloc ne s'assemblait qu'en entier). Petit bloc : tout coché d'office
+  // (on décoche ce qu'on laisse) ; grand bloc : rien coché, on choisit de 2 à `max` voisines.
+  const choisies = selection ?? (grandBloc ? [] : membres.map((m) => m.idu))
+  const idus = choisies.filter((idu) => membres.some((m) => m.idu === idu))
+  const toutLeBloc = !grandBloc && idus.length === membres.length
   return (
     <div onClick={(e) => e.stopPropagation()} className="mt-1.5 flex flex-col gap-0.5 border-t border-line-2 pt-1.5">
       {/* RECETTE-1 R21 — cliquer la LIGNE (IDU) ouvre la fiche parcelle. */}
-      {grandBloc && <p className="text-[11px] text-txt-mut">Pour assembler une partie de ce bloc, cochez de 2 à {max} parcelles voisines.</p>}
+      <p className="text-[11px] text-txt-mut">{grandBloc
+        ? <>Pour assembler une partie de ce bloc, cochez de 2 à {max} parcelles voisines.</>
+        : <>Décochez les parcelles à laisser hors de l’assemblage (2 au moins).</>}</p>
       {/* RETOUCHES-1129 (n° 67) — une parcelle = UNE ligne en colonnes alignées (référence · zone ·
           terrain · plancher restant), sous un en-tête de colonnes ; l'IDU complet reste dans l'infobulle. */}
-      <div aria-hidden className={`grid ${BLOC_COLS} items-baseline gap-x-1.5 px-1 pb-0.5 text-[9px] text-txt-dim ${grandBloc ? 'pl-6' : ''}`}>
+      <div aria-hidden className={`grid ${BLOC_COLS} items-baseline gap-x-1.5 px-1 pb-0.5 pl-6 text-[9px] text-txt-dim`}>
         <span>Parcelle</span><span>Zone</span><span className="text-right">Terrain</span><span className="whitespace-nowrap text-right">Plancher rest.</span>
       </div>
       {membres.map((m) => (
         <div key={m.idu} className="flex items-center gap-1">
-          {grandBloc && <Case aria-label={`Inclure ${m.idu} dans l’assemblage`} checked={selection.includes(m.idu)}
-            disabled={!selection.includes(m.idu) && idus.length >= max}
-            onChange={(e) => setSelection(e.target.checked ? [...idus, m.idu] : idus.filter((i) => i !== m.idu))} />}
+          <Case aria-label={`Inclure ${m.idu} dans l’assemblage`} checked={idus.includes(m.idu)}
+            disabled={!idus.includes(m.idu) && idus.length >= max}
+            onChange={(e) => setSelection(e.target.checked ? [...idus, m.idu] : idus.filter((i) => i !== m.idu))} />
           <button type="button" data-bloc-membre data-bloc-fiche onClick={() => select(m.idu)} title={m.idu}
             aria-label={`${m.idu} · terrain ${fmtM2(m.surface_m2)}${m.zone ? ` · zone ${m.zone}` : ''} · plancher restant ${fmtM2(m.sdp_residuelle_m2)}`}
             className={`grid min-w-0 flex-1 ${BLOC_COLS} items-baseline gap-x-1.5 rounded px-1 py-0.5 text-left text-[10px] hover-fill`}>
@@ -96,7 +104,7 @@ function BlocDetail({ blocId, siren }: { blocId: number; siren: string | null })
       <div className="mt-1 flex flex-wrap gap-1.5">
         <Bouton niveau="secondaire" ton="vert" data-bloc-assembler disabled={idus.length < 2 || idus.length > max || config.isLoading}
           onClick={(e) => { e.stopPropagation(); setMselPrefill(idus); setModule('assemblage'); pushOutilRetour({ module: 'blocs-fonciers', label: 'Blocs fonciers' }) }}>
-          {grandBloc ? `Assembler la sélection (${idus.length}) →` : 'Assembler ce bloc →'}
+          {toutLeBloc ? 'Assembler ce bloc →' : `Assembler la sélection (${idus.length}) →`}
         </Bouton>
         {siren && (
           <Bouton niveau="secondaire" ton="vert" data-bloc-scan
