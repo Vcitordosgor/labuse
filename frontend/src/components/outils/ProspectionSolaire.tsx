@@ -58,10 +58,12 @@ function EntreeSolaire({ onChoose }: { onChoose: (m: 'piscines' | 'ensoleillemen
   const Carte = ({ k, ic, titre, desc }: { k: 'piscines' | 'ensoleillement'; ic: string; titre: string; desc: string }) => (
     <button data-solaire-mode={k} onClick={() => onChoose(k)}
       className="hover-fill flex items-center gap-3 rounded-lg border border-line-2 bg-surface-2 px-3 py-3 text-left transition-colors duration-quick">
-      <span className="text-xl">{ic}</span>
-      <span className="min-w-0 flex-1">
-        <b className="text-[13px] text-txt">{titre}</b>
-        <span className="mt-0.5 block text-[10.5px] leading-snug text-txt-dim">{desc}</span>
+      {/* RETOUCHES-1129 (n° 56) — marges haute et basse ÉGALES : titre et description en colonne à
+          interlignes serrés (le <b> en ligne héritait d'une hauteur de ligne plus grande en haut). */}
+      <span className="text-xl leading-none">{ic}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <b className="text-[13px] leading-tight text-txt">{titre}</b>
+        <span className="block text-[10.5px] leading-snug text-txt-dim">{desc}</span>
       </span>
       {/* MINI-CORRECTIONS-2 (pt 31) — flèche « → » retirée des tuiles Piscines et Ensoleillement. */}
     </button>
@@ -71,8 +73,9 @@ function EntreeSolaire({ onChoose }: { onChoose: (m: 'piscines' | 'ensoleillemen
       {/* RETOURS-25 (pt 9) — « Deux métiers, deux entrées. » retiré. */}
       {/* RECETTE-2 (S16) — description RACCOURCIE : elle débordait sur 3 lignes (la carte
           Ensoleillement en fait 2) ; le titre « Piscines » + l'icône disent déjà le sujet. */}
-      <Carte k="piscines" ic="💧" titre="Piscines" desc="Pisciniste — rénovation, couverture, entretien" />
+      {/* RETOUCHES-1129 (n° 57) — Ensoleillement d'abord, Piscines ensuite. */}
       <Carte k="ensoleillement" ic="☀️" titre="Ensoleillement" desc="Installateur PV — potentiel, orientation, toiture" />
+      <Carte k="piscines" ic="💧" titre="Piscines" desc="Pisciniste — rénovation, couverture, entretien" />
       {/* RECETTE-3 (D13) — pied « Détection FLAIR … » retiré de l'écran d'entrée Solaire. */}
     </div>
   )
@@ -221,7 +224,7 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
         <>
           <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
             {items.map((it, i) => (
-              <button type="button" key={`${it.idu}-${i}`} data-piscines-row
+              <button type="button" key={`${it.idu}-${i}`} data-piscines-row aria-label={`Ouvrir la fiche ${it.idu}`}
                 onClick={() => focusParcelle(it.idu, { fiche: true })}
                 className="hover-fill cursor-pointer text-left rounded-lg border border-line-2 bg-surface-3 px-2.5 py-1.5 transition-colors duration-quick">
                 {/* RECETTE-2 (D14b) — colonne SOURCE (CoSIA / FLAIR+CoSIA) et croix « pas une piscine » retirées. */}
@@ -230,7 +233,8 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
                   <span className="shrink-0 text-[10.5px] text-txt-mut">{it.commune}</span>
                   <span className="ml-auto flex shrink-0 items-center gap-2">
                     {/* RECETTE-PROD-1 (#9, précision Vic) — badge « à confirmer » retiré : une seule catégorie. */}
-                    <span className="text-[10px] text-mint hover:underline">Fiche →</span>
+                    {/* RETOUCHES-1129 (n° 59) — « Fiche » retiré (la ligne entière ouvre déjà la fiche) : la flèche reste. */}
+                    <span aria-hidden className="text-[11px] text-mint">→</span>
                   </span>
                 </div>
               </button>
@@ -309,6 +313,9 @@ function ProvTag({ t }: { t: 'Sourcé' | 'Estimé' }) {
 }
 function KPI({ k, v, u, prov }: { k: string; v: string; u?: string; prov?: 'Sourcé' | 'Estimé' }) {
   return (
+    // RETOUCHES-1129 (n° 62) — essayé : titre pleine largeur, étiquette à côté de la valeur. Résultat mesuré :
+    // « Production annuelle théorique » ne tient toujours pas sur une ligne et l'étiquette déborde à côté
+    // des unités longues (« kWh/kWc/an ») → mise en page d'origine gardée (consigne : « si trop grand, on garde »).
     <div className="rounded bg-surface-2 px-2 py-1">
       <div className="flex items-center justify-between gap-1">
         <span className="text-[9px] text-txt-dim">{k}</span>

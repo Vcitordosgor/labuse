@@ -119,4 +119,21 @@ export const SCENES = {
     if (await btn.count()) { await btn.click(); await t.wait(6000) }
     await t.shot('A47-comparer-tableau')
   },
+  // Prospection solaire — n° 56/57 (tuiles), 59 (liste sans « Fiche »), 62 (titres des tuiles de chiffres)
+  async solaire(t) {
+    await t.go('')
+    await t.mod('prospection-solaire'); await t.wait(2000)
+    await t.shot('A56-solaire-entree', 'aside')
+    await t.page.locator('[data-solaire-mode="piscines"]').first().click(); await t.wait(3000)
+    await t.page.locator('[data-piscines-perim="Saint-Paul"]').first().click(); await t.wait(6000)
+    await t.shot('A59-piscines-liste', 'aside')
+  },
+  async soleil(t) {
+    await t.go('')
+    await t.mod('prospection-solaire'); await t.wait(2000)
+    await t.page.locator('[data-solaire-mode="ensoleillement"]').first().click(); await t.wait(2000)
+    const inp = t.page.locator('aside input').first()
+    await inp.fill('97415000AC0003'); await t.wait(1500); await t.page.keyboard.press('Enter'); await t.wait(8000)
+    await t.shot('A62-soleil-tuiles', '[data-solaire-fiche]')
+  },
 }

@@ -141,7 +141,7 @@ export const MODULES: ModuleDef[] = [
 
   // 13. Prospection solaire — M26 : toits exposés + piscines (parcel_solar/PVGIS, gelé 11/07/2026).
   { key: 'prospection-solaire', num: 'M26', group: 'agir',
-    label: 'Prospection solaire', desc: 'Les toits bien exposés, les piscines à équiper.' },
+    label: 'Prospection solaire', desc: 'Les toits bien exposés et les piscines déjà construites.' },   // RETOUCHES-1129 (n° 61)
 
   // DENSIFIER-PLI (PISCINES-2 Lot B) — l'outil « Densifier l'existant » (ex-clé `renouvellement`) est
   // RETIRÉ du menu : plié dans le filtre Capacité (case « Déjà bâti » + « SDP restante ≥ X », run servi).
