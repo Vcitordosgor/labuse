@@ -263,6 +263,22 @@ def etat_pred_sql(etat: str | None, a: str = "", dmax: str = ":dmax", bati: bool
     return f" AND ({etat_case_sql(a, dmax, bati)}) = '{etat}'"
 
 
+#: RETOUCHES-1129 (C, n° 15) — motif servi quand la mesure du bâti manque : on ne peut alors prouver
+#: « aucun bâtiment détecté », donc ni qualifier ni COMPTER un dormant. Jamais « 0 dormant » en silence.
+DORMANT_INDISPONIBLE = ("Mesure du bâti absente sur ce serveur : impossible de dire quels permis sont "
+                        "dormants (aucun bâtiment détecté ne peut être prouvé).")
+
+
+def bati_mesure_disponible(db) -> bool:
+    """RETOUCHES-1129 (C, n° 15) — la mesure du bâti est-elle UTILISABLE : couche `parcel_bati_emprise`
+    présente ET non vide ? (Absente sur une base fraîche ; vide si sa construction a échoué.) Sans elle,
+    le compteur de dormants doit dire « indisponible », pas 0."""
+    from sqlalchemy import text as _t
+    if not bati_table_existe(db):
+        return False
+    return bool(db.execute(_t("SELECT EXISTS (SELECT 1 FROM parcel_bati_emprise)")).scalar())
+
+
 def bati_table_existe(db) -> bool:
     """La couche d'emprise bâtie `parcel_bati_emprise` est-elle présente ? (garde des requêtes dormant,
     cf. _dormant_sql). Lecture catalogue, très légère."""

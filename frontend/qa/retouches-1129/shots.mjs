@@ -22,6 +22,7 @@ page.on('pageerror', (e) => errors.push(String(e)))
 
 const t = {
   page,
+  phase,
   async go(hash = '') {
     await page.goto(BASE + hash, { waitUntil: 'domcontentloaded' })
     await page.waitForFunction(() => window.__labuse, null, { timeout: 30000 })

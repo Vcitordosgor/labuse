@@ -710,7 +710,8 @@ def permis(commune: str | None = None, months: int = 24, nature: str | None = No
     if etat not in (None, *permis_classe.ETATS):
         etat = None
     # OUTIL-PERMIS-FIX-1 — garde : sans la couche d'emprise bâtie, le dormant est inactif (pas de 500).
-    bati_ok = permis_classe.bati_table_existe(db)
+    # RETOUCHES-1129 (C, n° 15) — « disponible » = couche présente ET non vide (vide = rien de prouvable).
+    bati_ok = permis_classe.bati_mesure_disponible(db)
     ep, eps = _permis_etat_pred(etat, "", bati_ok), _permis_etat_pred(etat, "s.", bati_ok)
     # OUTIL-PERMIS-FIX-1 (LOT 5) — chaque permis porte SON état de cycle (liste + carte) : la couleur
     # d'un point est celle de SON état, identique quel que soit le filtre actif (avant, le front peignait
@@ -745,12 +746,17 @@ def permis(commune: str | None = None, months: int = 24, nature: str | None = No
             # OUTIL-PERMIS-FIX-2 (G2) — la fraîcheur de la couche de bâti (qui fonde « aucun bâtiment
             # détecté ») : date de mesure servie pour le « i » des dormants + signal si la BD TOPO a bougé.
             from ..faisabilite.viabilisation_build import bati_emprise_fraicheur
+            etats_n: dict[str, int | None] = {k: parts.get(k, 0) for k in permis_classe.ETATS}
+            # RETOUCHES-1129 (C, n° 15) — sans mesure du bâti, le dormant n'est PAS « 0 » : il est inconnu.
+            if not bati_ok:
+                etats_n["dormant"] = None
             return {"total": sum(parts.values()),
                     "geocodes": sum(int(r["geo"] or 0) for r in rows),
                     "donnees_jusqu_au": dmax.date().isoformat(), "coupure_recent": coupure_recent,
-                    "etats": {k: parts.get(k, 0) for k in permis_classe.ETATS},
+                    "etats": etats_n,
+                    "dormant_indisponible": None if bati_ok else permis_classe.DORMANT_INDISPONIBLE,
                     "sans_date": int(sans_date or 0),
-                    "bati_fraicheur": bati_emprise_fraicheur(db)}
+                    "bati_fraicheur": bati_emprise_fraicheur(db) if bati_ok else None}
         c = db.execute(text(
             f"""SELECT count(*) AS n, count(*) FILTER (WHERE geom IS NOT NULL) AS geo
                FROM sitadel_permits
@@ -1034,9 +1040,12 @@ def promesses(commune: str | None = None, months: int = 36,   # OUTIL-PERMIS-FIX
     limit = max(1, min(limit, 2000))  # 1re page légère (défaut 1000), le reste en « voir plus »
     dmax = db.execute(text("SELECT max(date) FROM sitadel_permits")).scalar()
     # OUTIL-PERMIS-FIX-1 — sans la couche d'emprise bâtie, on ne mesure pas → aucun dormant (jamais un 500).
-    if dmax is None or not permis_classe.bati_table_existe(db):
-        return {"total": 0} if count_only else {"commune": commune or "Toute l'île",
-                "months": months, "total": 0, "affiches": 0, "has_more": False, "items": []}
+    if dmax is None or not permis_classe.bati_mesure_disponible(db):
+        # RETOUCHES-1129 (C, n° 15) — mesure du bâti absente : total INCONNU (None) + motif, jamais « 0 ».
+        motif = permis_classe.DORMANT_INDISPONIBLE if dmax is not None else "Aucun permis Sitadel en base."
+        return {"total": None, "indisponible": motif} if count_only else {
+            "commune": commune or "Toute l'île", "months": months, "total": None, "affiches": 0,
+            "has_more": False, "items": [], "indisponible": motif}
     # OUTIL-PERMIS-FIX-1 (LOT 2) — le compteur dormant lit la MÊME définition mesurée que la liste
     # et la partition (`permis_point_mort`, réécrit) : plus de jointure au run, plus d'horloge `now()`.
     # OUTIL-PERMIS-FIX-3 (Point 2) — la liste lit la DÉFINITION UNIQUE (`permis_classe._dormant_sql`),

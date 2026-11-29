@@ -1997,7 +1997,8 @@ export const modPermisCount = (months: number, etat?: string | null) =>
 // soustraction). `etats.recent+dormant+acheve+autre = total`. Sert les compteurs d'entrée de l'outil.
 export const modPermisEtats = (months = 240) =>
   j<{ total: number; geocodes: number; donnees_jusqu_au?: string; coupure_recent?: string; sans_date: number;
-      etats: { recent: number; dormant: number; acheve: number; autre: number };
+      // RETOUCHES-1129 (C, n° 15) — `dormant` null (+ motif) quand la mesure du bâti manque sur le serveur.
+      etats: { recent: number; dormant: number | null; acheve: number; autre: number }; dormant_indisponible?: string | null;
       // OUTIL-PERMIS-FIX-2 (G2) — fraîcheur de la couche de bâti (fonde « aucun bâtiment détecté »).
       bati_fraicheur?: { perimee: boolean | null; built_at: string | null; note?: string | null } }>(
     `/modules/permis?${cq()}&months=${months}&count_only=true&etats=true`)
@@ -2009,7 +2010,8 @@ export const modParcellePermis = (idu: string) =>
 export const modPromesses = (months: number, limit = 1000, offset = 0, geo = 'tous') =>
   j<Record<string, unknown>>(`/modules/promesses?${cq()}&months=${months}&geo=${geo}&limit=${limit}&offset=${offset}`)
 export const modPromessesCount = (months: number, geo = 'tous') =>
-  j<{ total: number; sources?: { libelle: string; nombre: number }[] }>(`/modules/promesses?${cq()}&months=${months}&geo=${geo}&count_only=true`)
+  // RETOUCHES-1129 (C, n° 15) — `total` null + `indisponible` quand la mesure du bâti manque (jamais « 0 »).
+  j<{ total: number | null; indisponible?: string; sources?: { libelle: string; nombre: number }[] }>(`/modules/promesses?${cq()}&months=${months}&geo=${geo}&count_only=true`)
 // OUTIL-PERMIS-FIX-5 (Point 2) — `modVelocite` (GET /modules/velocite) SUPPRIMÉ : plus aucun écran
 // n'appelle le délai d'instruction (jamais mesuré, non montré). L'endpoint back reste dormant.
 // M137-Z — Rareté (horizon ZAN + stock foncier par commune), pour la fiche commune de l'outil Communes.

@@ -720,6 +720,9 @@ export function M03() {
   const etatsN = qEtats.data?.etats
   const radarEntryTotal = etatsN?.recent
   const pmEntryTotal = etatsN?.dormant
+  // RETOUCHES-1129 (C, n° 15) — mesure du bâti absente sur le serveur : le compte des dormants est INCONNU
+  // (« — » + motif dans le « i »), jamais « 0 ».
+  const dormantIndispo = qEtats.data?.dormant_indisponible ?? qPmCount.data?.indisponible ?? null
   const acheveEntryTotal = etatsN?.acheve
   const autreEntryTotal = etatsN?.autre
   const tousEntryTotal = qEtats.data?.total
@@ -854,7 +857,7 @@ export function M03() {
     // référence (fin des données). « Récent » = 24 mois PARTOUT (plus « 90 derniers jours »). Le dormant
     // dit ce qui est MESURÉ (« aucun bâtiment détecté »), jamais « terrain resté nu » ni « caducité ».
     ['cours', 'Récents', 'recent', radarEntryTotal, 'autorisés depuis 24 mois (fin des données)'],
-    ['mort', 'Permis dormants', 'dormant', pmEntryTotal, `PC autorisés depuis plus de 3 ans, sans achèvement déclaré (DAACT), aucun bâtiment détecté sur leurs parcelles${dormantDefSuffixe}`],
+    ['mort', 'Permis dormants', 'dormant', pmEntryTotal, dormantIndispo ?? `PC autorisés depuis plus de 3 ans, sans achèvement déclaré (DAACT), aucun bâtiment détecté sur leurs parcelles${dormantDefSuffixe}`],
     ['acheve', 'Achevés', 'acheve', acheveEntryTotal, 'travaux déclarés (DAACT)'],
     ['autre', 'Autres', 'autre', autreEntryTotal, 'ni récent, ni dormant, ni achevé'],
     ['tous', 'Tous', null, tousEntryTotal, 'toute la base (autorisations)'],
@@ -1004,7 +1007,8 @@ export function M03() {
                   <span className={`cursor-help rounded-full border px-1 text-[8px] leading-none ${actif ? 'border-mint-ink/40 text-mint-ink/70' : 'border-line-2 text-txt-dim group-hover:border-mint-ink/40 group-hover:text-mint-ink/70'}`}>i</span>
                 </Tip>
               )}
-              <span className="ml-auto shrink-0 tnum text-[12px] font-medium">{nShown != null ? fmt(nShown) : '…'}</span>
+              <span className="ml-auto shrink-0 tnum text-[12px] font-medium" data-permis-seg-n={k}>
+                {nShown != null ? fmt(nShown) : (k === 'mort' && dormantIndispo ? '—' : '…')}</span>
             </button>
               )
             })}
@@ -1073,6 +1077,8 @@ export function M03() {
             {perim
               /* RECETTE-1 (H2.4) — en périmètre : le compte est celui des permis dans les 200 m. */
               ? <>{fmt(perimItems.length)} sur la parcelle et aux alentours de <span className="font-mono">{iduCourt(parcelIdu!)}</span></>
+              : pointMort && dormantIndispo
+              ? <span data-permis-dormant-indispo className="text-amber">{dormantIndispo}</span>
               : pointMort
               ? <>{fmt(cartePm.length)} permis dormants sur la carte{total != null && loaded < total
                   ? <> · <span data-permis-plafond>les {fmt(loaded)} plus anciens chargés — zoomez pour affiner</span></> : ''}</>

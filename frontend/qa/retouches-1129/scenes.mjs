@@ -211,4 +211,22 @@ export const SCENES = {
     await t.shot('C11-plu-recherche-refusee', 'aside')
     await t.page.unroute('**/modules/plu-annuaire/search**')
   },
+  // C n° 15 — base SANS mesure du bâti (simulée) : avant = ce que l'ancien serveur servait (0) ;
+  // après = ce que sert le nouveau (dormant inconnu + motif). Puis le cas normal (base réelle).
+  async dormants(t) {
+    const MOTIF = 'Mesure du bâti absente sur ce serveur : impossible de dire quels permis sont dormants (aucun bâtiment détecté ne peut être prouvé).'
+    await t.page.route('**/modules/permis?*etats=true*', async (r) => {
+      const rep = await r.fetch(); const j = await rep.json()
+      if (t.phase === 'avant') { j.etats.dormant = 0 } else { j.etats.dormant = null; j.dormant_indisponible = MOTIF }
+      await r.fulfill({ response: rep, json: j })
+    })
+    await t.page.route('**/modules/promesses?*count_only=true*', (r) => r.fulfill({ json: t.phase === 'avant' ? { total: 0 } : { total: null, indisponible: MOTIF } }))
+    await t.go('')
+    await t.mod('permis'); await t.wait(6000)
+    await t.shot('C15-permis-dormants-sans-mesure', '[data-permis-bloc="etat"]')
+    await t.page.unrouteAll()
+    await t.go('')
+    await t.mod('permis'); await t.wait(8000)
+    await t.shot('C15-permis-dormants-base-reelle', '[data-permis-bloc="etat"]')
+  },
 }
