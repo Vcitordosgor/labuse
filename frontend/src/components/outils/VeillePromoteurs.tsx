@@ -15,6 +15,7 @@ import { iduComplet, fmtDateSitadel } from '../../lib/format'
 import { AddressAutocomplete } from '../AddressAutocomplete'   // RETOURS-3 R4.2 — recherche adresse/IDU commune
 import { OwnerParcelles } from '../OwnerParcelles'   // RECHERCHE-2 Lot 2 — propriétaire → ses parcelles
 import { Tip } from '../Tip'   // MINI-CORRECTIONS-2 (pt 18) — « i » (définition d'une opération)
+import { InfoI } from '../fiche/formes'
 import { Bouton } from '../ui/Bouton'
 import { Chevron } from '../ui/Chevron'
 import { Select } from '../ui/Select'   // U3 (RECETTE-OUTILS-4) — menu déroulant partagé
@@ -174,9 +175,13 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
           {/* SCAN-FIX-1 (bloquant 2) — plus de titre « ce qu'ils construisent » sur une attribution PAR LE
               FONCIER : le titre dit honnêtement que ce sont les permis SUR SON FONCIER (propriétaire du
               terrain), pas forcément déposés par elle. La frise sépare « déposés » vs « sur son foncier ». */}
-          <h2 className="font-display text-base font-bold text-txt-hi">{strict ? 'Permis sur son foncier' : 'Veille promoteurs'}</h2>
-          {/* RETOURS-23 (pt 15) — en mode général, la phrase générale est RETIRÉE (Vic). Sous-titre strict reste. */}
-          {strict && <p className="mt-0.5 text-[11.5px] text-txt-mut">Opérations sur les parcelles dont ce propriétaire est le PROPRIÉTAIRE FONCIER (groupes de permis proches, même période) — pas nécessairement déposées par lui. Ce qu'il a lui-même déposé est dit sur chaque carte (« Permis qu'elle a déposés »).</p>}
+          {/* RETOUCHES-1129 (F, n° 34) — la note de pied (OUTIL-PERMIS-FIX-16 LOT 4 : regroupement par
+              PROPRIÉTAIRE FONCIER, qui n'est pas le demandeur) passe dans le « i » du titre. */}
+          <h2 className="font-display text-base font-bold text-txt-hi">{strict ? 'Permis sur son foncier' : 'Veille promoteurs'}
+            <InfoI aria="Propriétaire du terrain ou demandeur" tip="Opérations regroupées par propriétaire du terrain (cadastre DGFiP) — ce n’est pas le demandeur. Le demandeur est celui que Sitadel nomme, affiché sur chaque opération quand Sitadel l’identifie. Une opération = des permis proches, déposés sur la même période." /></h2>
+          {/* RETOURS-23 (pt 15) — en mode général, la phrase générale est RETIRÉE (Vic). Sous-titre strict reste,
+              RACCOURCI (RETOUCHES-1129, F n° 31) : propriétaire ≠ demandeur reste dit à l'écran. */}
+          {strict && <p data-vp-sous-titre className="mt-0.5 text-[11.5px] text-txt-mut">Permis déposés sur ses terrains — pas forcément par lui.</p>}
         </div>
       )}
 
@@ -234,7 +239,11 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
         <>
           {strict
             ? (strictVide ? null : <>
-                <p className="text-[12px] text-txt"><b>{d.n_total.toLocaleString('fr-FR')}</b> opération{d.n_total > 1 ? 's' : ''} · <b>{d.n_logements_total.toLocaleString('fr-FR')}</b> logements <span className="text-txt-mut">— construit ou en cours{Number.isFinite(anneeDepuis) ? `, permis depuis ${anneeDepuis}` : ''}{d.millesime ? ` · Sitadel au ${fmtDateSitadel(d.millesime)}` : ''}</span></p>
+                <p className="text-[12px] text-txt"><b>{d.n_total.toLocaleString('fr-FR')}</b> opération{d.n_total > 1 ? 's' : ''} · <b>{d.n_logements_total.toLocaleString('fr-FR')}</b> logements
+                  {/* RETOUCHES-1129 (F, n° 33) — la fraîcheur reste visible (« Sitadel, à jour au … ») ; « construit ou en
+                      cours » et l'année de départ passent dans le « i ». */}
+                  {d.millesime && <span className="text-txt-mut"> · Sitadel, à jour au {fmtDateSitadel(d.millesime)}</span>}
+                  <InfoI aria="Ce que comptent ces totaux" tip={`Construit ou en cours${Number.isFinite(anneeDepuis) ? `, permis déposés depuis ${anneeDepuis}` : ''}.`} /></p>
                 {/* SCAN-FIX-2 (A1)/SCAN-FIX-1 (bloquants 3-4) — DP et annulés comptés à part ; ambiguës signalées ; plafond annoncé AUSSI en mode propriétaire. */}
                 {notesLgt && <p className="text-[10px] leading-snug text-txt-dim">{notesLgt}</p>}
                 {d.tronquee && <p className="text-[10px] leading-snug text-txt-dim">Les {d.plafond} premières sont affichées : affinez la recherche.</p>}
@@ -346,7 +355,7 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
             })}
           </div>
           {/* MINI-CORRECTIONS-2 (pt 20) — note de bas masquée quand l'onglet Construction est vide. */}
-          {!strictVide && <p className="text-[10px] leading-snug text-txt-dim">{d.note}</p>}
+          {/* RETOUCHES-1129 (F, n° 34) — la note (servie par l'API) est dite dans le « i » du titre. */}
 
           {/* LOT S1 — programmes DÉJÀ collectés sur le site du promoteur (référentiel), scopés au SIREN
               courant. Un FAIT (nom · commune · année) + le rattachement à une opération quand connu +
