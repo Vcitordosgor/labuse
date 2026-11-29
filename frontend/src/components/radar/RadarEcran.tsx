@@ -167,7 +167,7 @@ export function RadarEcran() {
             <div className="mt-3 flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <Select data-radar-commune value={f.commune ?? ''} onChange={(e) => setF((p) => ({ ...p, commune: e.target.value || undefined }))} wrapClassName="min-w-[150px] flex-1" className={`${selInput} w-full`}>
-                  <option value="">Toutes les communes</option>
+                  <option value="">Toute l'île</option>
                   {COMMUNES_24.map((c) => <option key={c} value={c}>{c}</option>)}
                 </Select>
                 <input type="number" min={0} placeholder="Prix max" value={f.prix_max ?? ''} onChange={(e) => setNum('prix_max', e.target.value)} className={`${selInput} w-[110px]`} />

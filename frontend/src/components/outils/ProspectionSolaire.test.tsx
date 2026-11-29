@@ -93,7 +93,7 @@ describe('SOLAIRE — deux modes', () => {
     await waitFor(() => expect(document.querySelectorAll('[data-piscines-row]').length).toBe(2))
     expect(document.querySelector('[data-piscines-statut="servie"]')).toBeNull()   // plus d'étape statut
     expect(document.querySelector('[data-piscines-total]')?.textContent).toContain('980')  // 12 480 + 500 (total unique)
-    expect(document.body.textContent).toContain('piscines à La Réunion')
+    expect(document.body.textContent).toContain('piscines sur toute l’île')   // RETOUCHES-1129 — libellé unique « Toute l’île »
     expect(document.body.textContent ?? '').not.toMatch(/confirmée|à confirmer/i)   // aucune notion de statut
     // RECETTE-PROD-1 (9b) — la phrase « la carte montre tout le périmètre » est retirée.
     expect(document.body.textContent ?? '').not.toContain('la carte montre')

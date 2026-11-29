@@ -269,7 +269,7 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
             <label className="flex min-w-0 flex-col gap-1 text-[10.5px] text-txt-mut">
               Commune
               <Select data-vp-commune wrapClassName="w-full" value={commune} onChange={(e) => setCommune(e.target.value)} className={`${sel} w-full`}>
-                <option value="">Toutes</option>
+                <option value="">Toute l'île</option>
                 {CP_COMMUNES.map(([, n]) => <option key={n} value={n}>{n}</option>)}
               </Select>
             </label>

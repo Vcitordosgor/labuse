@@ -207,7 +207,7 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
       <div className="rounded-lg border px-3 py-2.5" style={{ borderColor: `${TOKENS.mint}4d`, background: `${TOKENS.mint}0f` }}>
         <div>
           <b data-piscines-total className="tnum text-2xl font-semibold" style={{ color: TOKENS.mint }}>{fmtInt(nbStatut)}</b>
-          <span className="ml-2 text-[11px] text-txt-mut">piscines {commune ? `à ${commune}` : 'à La Réunion'}</span>
+          <span className="ml-2 text-[11px] text-txt-mut">piscines {commune ? `à ${commune}` : 'sur toute l’île'}</span>
           {carte.isFetching && <Chargement variant="inline" delai={0} className="ml-2" />}
         </div>
       </div>

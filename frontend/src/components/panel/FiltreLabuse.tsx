@@ -989,10 +989,10 @@ export function FiltreLabuse({ onRetract, enVeille }: { onRetract?: () => void; 
           ~10 communes puis « … N autres » (montrer plus). Multi-sélection, style unique vert/coche. ─── */}
       <div data-communes-filtre>
         <AccordionCat num="1" titre="Communes" open={openCat === 'communes'} onToggle={() => toggleCat('communes')}
-          badge={filters.communes.length ? (filters.communes.length === 1 ? filters.communes[0] : `${filters.communes.length} choix`) : 'Toutes'}
-          info="Le périmètre des résultats. « Toutes les communes » = toute l’île (aucune restriction).">
+          badge={filters.communes.length ? (filters.communes.length === 1 ? filters.communes[0] : `${filters.communes.length} choix`) : 'Toute l’île'}
+          info="Le périmètre des résultats. « Toute l’île » = aucune restriction de commune.">
           <div className="flex flex-col gap-0.5">
-            <LigneChoix dataAttr="data-communes-toutes" label="Toutes les communes"
+            <LigneChoix dataAttr="data-communes-toutes" label="Toute l’île"
               on={filters.communes.length === 0} onClick={() => setCommunesFilter([])} />
             {(communesTout ? CP_COMMUNES : CP_COMMUNES.slice(0, COMMUNES_INIT)).map(([cp, nom]) => (
               <LigneChoix key={cp} label={nom} on={filters.communes.includes(nom)}

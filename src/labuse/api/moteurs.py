@@ -1151,7 +1151,7 @@ def _barometre_data(db: Session, insee: str | None = None) -> dict:
     _marque_partiel_couverture(terrain_l, _maj_dvfp)
     _marque_partiel_couverture(permis_l, _maj_sit)
     return {"perimetre": (f"{nom} (DVF communal, Sitadel)" if nom
-                          else "île entière (24 communes DVF, flux Sitadel régional)"),
+                          else "Toute l'île (24 communes DVF, flux Sitadel régional)"),
             "commune": nom, "insee": insee,   # RETOURS-11F M13 — écho du filtre pour le sélecteur front
             "criteres": ("Ventes strictes uniquement (P1-03) : nature 'Vente', prix > 1 000 €, "
                          "€/m² bâti dans [100, 12 000] — médianes ET volumes. Écartées : VEFA (neuf), "

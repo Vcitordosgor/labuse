@@ -933,7 +933,7 @@ export function M18() {
         <label className="text-[10.5px] text-txt-mut">Périmètre</label>
         <Select value={insee} onChange={(e) => setInsee(e.target.value)}
           className="min-h-7 rounded border border-line-2 bg-bg-2 px-2 py-1 text-[11px] text-txt transition-colors duration-quick hover:border-mint/60">
-          <option value="">Île entière (24 communes)</option>
+          <option value="">Toute l'île</option>
           {communesTriees.map((c) => <option key={c.insee} value={c.insee}>{c.commune}</option>)}
         </Select>
         <span className="text-[10px] text-txt-dim">{d?.perimetre ?? ''}{nbTri ? ` — ${nbTri} trimestres affichés.` : ''}</span>

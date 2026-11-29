@@ -595,7 +595,7 @@ function CommunePermisSelect({ value, onChange }: { value: string | null; onChan
     <Select data-permis-commune value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}
       wrapClassName="w-full"
       className="w-full rounded-lg border border-line-2 bg-surface-3 pl-2 py-1 text-[11px] text-txt focus:outline-none">
-      <option value="">{communes.isLoading ? 'Chargement des communes…' : 'Toutes les communes'}</option>
+      <option value="">{communes.isLoading ? 'Chargement des communes…' : 'Toute l\'île'}</option>
       {(communes.data ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
     </Select>
   )
