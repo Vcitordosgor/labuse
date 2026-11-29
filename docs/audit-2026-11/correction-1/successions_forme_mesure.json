@@ -1,0 +1,96 @@
+{
+ "successions_total_avant": 5364,
+ "successions_total_apres": 5552,
+ "ecart": 188,
+ "successions_ste_par_societe": [
+  {
+   "siren": "338509557",
+   "denomination": "GROUPEMENT FONCIER AGRICOLE GRAND MOKA",
+   "forme_servie": "STE",
+   "forme_retenue": "GFA",
+   "lignes": 188
+  }
+ ],
+ "toutes_societes_ste_2026": [
+  {
+   "siren": "338509557",
+   "denomination": "GROUPEMENT FONCIER AGRICOLE GRAND MOKA",
+   "forme_retenue": "GFA",
+   "parcelles": 188
+  },
+  {
+   "siren": "538897976",
+   "denomination": "DECORASUD SA",
+   "forme_retenue": "STE",
+   "parcelles": 6
+  },
+  {
+   "siren": "379043102",
+   "denomination": "SOREPRIM",
+   "forme_retenue": "SCI",
+   "parcelles": 3
+  },
+  {
+   "siren": "825340912",
+   "denomination": "PLANET PROPERTIES LTD",
+   "forme_retenue": "STE",
+   "parcelles": 3
+  },
+  {
+   "siren": "377618483",
+   "denomination": "LES BOUGAINVILLIERS",
+   "forme_retenue": "SCI",
+   "parcelles": 1
+  },
+  {
+   "siren": "652053737",
+   "denomination": "SOC NAT MALGACHE TRANSPORTS AERIENS AIR MADAGASCAR",
+   "forme_retenue": "STE",
+   "parcelles": 1
+  },
+  {
+   "siren": "849230040",
+   "denomination": "FERBER GROUP LLC",
+   "forme_retenue": "STE",
+   "parcelles": 1
+  }
+ ],
+ "passees_en_sas": [
+  {
+   "idu": "97411000EW0154",
+   "denomination": "BETM STRUCTURE",
+   "forme_2025": "SARL",
+   "forme_2026": "SAS"
+  },
+  {
+   "idu": "97420000AC1058",
+   "denomination": "BETM STRUCTURE",
+   "forme_2025": "SARL",
+   "forme_2026": "SAS"
+  },
+  {
+   "idu": "97415000BO0217",
+   "denomination": "LUMYR KING",
+   "forme_2025": "SCI",
+   "forme_2026": "SAS"
+  },
+  {
+   "idu": "97409000AD0011",
+   "denomination": "TOITURES SERVICES REUNION",
+   "forme_2025": "SARL",
+   "forme_2026": "SAS"
+  },
+  {
+   "idu": "97410000BD0568",
+   "denomination": "TOITURES SERVICES REUNION",
+   "forme_2025": "SARL",
+   "forme_2026": "SAS"
+  },
+  {
+   "idu": "97420000AR0802",
+   "denomination": "TOITURES SERVICES REUNION",
+   "forme_2025": "SARL",
+   "forme_2026": "SAS"
+  }
+ ]
+}

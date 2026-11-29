@@ -135,6 +135,13 @@ STATUT_BUCKET = {"demande": "a_deposer", "depose": "en_cours", "envoye": "en_cou
 STATUTS_RETOUR = ("repondu", "sans_reponse")
 
 
+def _pmp(db, alias: str) -> str:
+    """CORRECTION-1 — fragment « `alias` est PROPRIÉTAIRE » (famille P/X/U/N/B/V), point unique
+    `proprietaire_servi` : un gérant/syndic/emphytéote n'est jamais présenté comme propriétaire."""
+    from .proprietaire_servi import sql_pm_proprietaire
+    return sql_pm_proprietaire(db, alias)
+
+
 def normaliser_statut(s: str | None) -> str | None:
     """Ramène un statut (éventuellement legacy) à sa forme canonique unique."""
     return STATUT_ALIAS.get(s, s) if s is not None else None
@@ -367,7 +374,7 @@ def demandes_admin(db, statut: str | None = None) -> list[dict]:
     pm_ok = db.execute(text("SELECT to_regclass('parcelle_personne_morale')")).scalar() is not None
     pm_sub = (
         ", (SELECT count(DISTINCT pm.denomination) FROM parcelle_personne_morale pm"
-        "   WHERE pm.idu IN (SELECT jsonb_array_elements_text("
+        f"   WHERE {_pmp(db, 'pm')} AND pm.idu IN (SELECT jsonb_array_elements_text("
         "     CASE WHEN jsonb_typeof(d.parcelles)='array' THEN d.parcelles ELSE '[]'::jsonb END))) AS n_pm"
     ) if pm_ok else ", 0 AS n_pm"
     rows = db.execute(text(

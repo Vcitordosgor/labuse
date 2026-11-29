@@ -47,19 +47,25 @@ _RANG_DROIT = {
     "P": 1, "X": 1,              # propriétaire (X = La Poste occupant ET propriétaire)
     "U": 2,                      # usufruitier
     "N": 3,                      # nu-propriétaire
-    "B": 4,                      # bailleur à construction
-    "E": 5,                      # emphytéote
-    "F": 6, "D": 6, "T": 6,      # foncier / domanier / ténuyer (domaine congéable)
-    "V": 7,                      # bailleur d'un bail à réhabilitation
+    "B": 4,                      # bailleur à construction (propriétaire du sol)
+    "V": 5,                      # bailleur d'un bail à réhabilitation (propriétaire)
+    # CORRECTION-1 — toute la famille « propriété » (P/X/U/N/B/V) passe AVANT les droits qui n'en
+    # sont pas : V remonte de 7 à 5 (devant l'emphytéote), E et F/D/T reculent d'un rang.
+    "E": 6,                      # emphytéote (preneur d'un bail emphytéotique, pas propriétaire)
+    "F": 7, "D": 7, "T": 7,      # foncier / domanier / ténuyer (domaine congéable)
     "S": 8,                      # syndic de copropriété
     "G": 9, "Q": 9, "Z": 9,      # gérant / mandataire / gestionnaire
 }
 _RANG_AUTRE = 10                 # R, W, A, K, L, H, O, J, Y, vide… (non titulaires de propriété)
 
 #: familles servies à l'écran Possession (comptes + liste séparés).
-FAMILLE_PROPRIETE = {"P", "X", "U", "N"}
+#: CORRECTION-1 — FAMILLE « PROPRIÉTÉ » = P, X, U, N **+ B (bailleur à construction : il reste
+#: propriétaire du sol, le preneur R construit) + V (bailleur d'un bail à réhabilitation)**. C'est la
+#: règle UNIQUE du « propriétaire servi » (`labuse.proprietaire_servi`) : fiche, Blocs, Successions,
+#: Courrier, Copilote. Hors propriété : gestion (G/Q/Z/S) et autres droits (E emphytéote, R preneur…).
+FAMILLE_PROPRIETE = {"P", "X", "U", "N", "B", "V"}
 FAMILLE_GESTION = {"G", "Q", "Z", "S"}
-# tout le reste = « autres droits » (B, E, F, D, T, V, R, W, A, K, L, H, O, J, Y…)
+# tout le reste = « autres droits » (E, F, D, T, R, W, A, K, L, H, O, J, Y…)
 
 
 def rang_droit(code: str | None) -> int:
@@ -163,20 +169,16 @@ def _sniff_header(txt: str) -> list[str]:
     return header
 
 
-def ingest_droits(session: Session, csv_path: str | Path, millesime: str = "2026",
-                  table: str = "parcelle_pm_droit", commit: bool = True, log=print) -> dict:
-    """Charge 974 ENTIER → `table` (défaut `parcelle_pm_droit` ; la bascule charge d'abord une table
-    d'ATTENTE), TOUS titulaires et TOUS droits conservés. Dédoublonnage par (idu, siren, droit_code)
-    seulement. `ordre_titulaire` = rang de priorité du droit sur la parcelle (1 = principal).
-    Idempotent : purge du millésime puis réinsertion. `commit=False` → laisse l'appelant valider."""
-    ensure_table(session, table, commit=False)
+def parse_droits(csv_path: str | Path) -> dict[str, list[dict]]:
+    """Lecture PURE du CSV DGFiP 974 (aucune écriture) : {idu: [titulaires]} avec, pour chaque
+    (idu, siren, droit), son `ordre` de priorité sur la parcelle (1 = principal, propriétaire d'abord).
+    Source UNIQUE de la règle d'ordre : `ingest_droits` (chargement) ET la mesure CORRECTION-1 la lisent."""
     txt = _decode(Path(csv_path).read_bytes())
     _sniff_header(txt)
-    session.execute(text(f'DELETE FROM "{table}" WHERE millesime = :m'), {"m": millesime})
     reader = csv.reader(io.StringIO(txt), delimiter=";")
     next(reader, None)
     seen: set[tuple[str, str, str]] = set()
-    lignes = {}  # idu -> list of dict (pour calcul ordre_titulaire par parcelle)
+    lignes: dict[str, list[dict]] = {}
     n_lignes = 0
     for r in reader:
         if len(r) <= _COL["denomination"] or not _est_974(r):
@@ -200,6 +202,52 @@ def ingest_droits(session: Session, csv_path: str | Path, millesime: str = "2026
             "groupe": groupe, "groupe_label": groupe_label[:80],
             "forme": (r[_COL["forme"]] or "").strip()[:20],
             "denomination": (r[_COL["denomination"]] or "").strip()[:200]})
+    for lst in lignes.values():
+        # rang de priorité par parcelle : (rang du droit, groupe, siren numérique d'abord)
+        for i, x in enumerate(sorted(
+                lst, key=lambda x: (rang_droit(x["droit_code"]), x["groupe"] if x["groupe"] is not None
+                                    else 99, 0 if (x["siren"] or "").isdigit() else 1, x["siren"] or ""))):
+            x["ordre"] = i + 1
+        lst.sort(key=lambda x: x["ordre"])
+    parse_droits.n_lignes = n_lignes   # type: ignore[attr-defined]  (compte informatif pour le journal)
+    return lignes
+
+
+#: Libellés officiels des codes droit (fichiers DGFiP 2024-2026). Les fichiers 2019-2023 ne portent que le
+#: code (« P », « G »…) : le libellé est alors complété d'ici, jamais inventé.
+LIBELLES_DROIT = {
+    "A": "Locataire-attributaire", "B": "Bailleur à construction", "C": "Fiduciaire", "E": "Emphytéote",
+    "F": "Foncier", "G": "Gérant, mandataire, gestionnaire",
+    "H": "Associé dans une société en transparence fiscale", "N": "Nu-propriétaire",
+    "O": "Autorisation d’occupation temporaire", "P": "Propriétaire", "R": "Preneur à construction",
+    "S": "Syndic de copropriété", "U": "Usufruitier", "V": "Bailleur d’un bail à réhabilitation",
+    "W": "Preneur d’un bail à réhabilitation", "Z": "Gestion d’un bien de l’État",
+}
+
+
+def principaux_depuis_csv(csv_path: str | Path) -> dict[str, dict]:
+    """{idu: titulaire PRINCIPAL (ordre 1, propriétaire d'abord)} d'un fichier DGFiP — la règle de
+    `parse_droits`, pour réarchiver un millésime ancien (2019-2024) par la même règle que 2025-2026."""
+    out = {}
+    for idu, lst in parse_droits(csv_path).items():
+        if lst:
+            t = dict(lst[0])
+            t["droit_label"] = t.get("droit_label") or LIBELLES_DROIT.get((t.get("droit_code") or "").upper(), "")
+            out[idu] = t
+    return out
+
+
+def ingest_droits(session: Session, csv_path: str | Path, millesime: str = "2026",
+                  table: str = "parcelle_pm_droit", commit: bool = True, log=print) -> dict:
+    """Charge 974 ENTIER → `table` (défaut `parcelle_pm_droit` ; la bascule charge d'abord une table
+    d'ATTENTE), TOUS titulaires et TOUS droits conservés. Dédoublonnage par (idu, siren, droit_code)
+    seulement. `ordre_titulaire` = rang de priorité du droit sur la parcelle (1 = principal).
+    Idempotent : purge du millésime puis réinsertion. `commit=False` → laisse l'appelant valider.
+    CORRECTION-1 — la lecture et l'ordre viennent de `parse_droits` (fonction pure partagée)."""
+    ensure_table(session, table, commit=False)
+    lignes = parse_droits(csv_path)
+    n_lignes = getattr(parse_droits, "n_lignes", 0)
+    session.execute(text(f'DELETE FROM "{table}" WHERE millesime = :m'), {"m": millesime})
 
     batch: list[dict] = []
 
@@ -213,14 +261,10 @@ def ingest_droits(session: Session, csv_path: str | Path, millesime: str = "2026
             batch.clear()
 
     for idu, lst in lignes.items():
-        # rang de priorité par parcelle : (rang du droit, groupe, siren numérique d'abord)
-        ordre = {id(x): i + 1 for i, x in enumerate(sorted(
-            lst, key=lambda x: (rang_droit(x["droit_code"]), x["groupe"] if x["groupe"] is not None
-                                else 99, 0 if (x["siren"] or "").isdigit() else 1, x["siren"] or "")))}
         for x in lst:
             batch.append({"idu": idu, "s": x["siren"], "d": x["denomination"], "f": x["forme"],
                           "g": x["groupe"], "gl": x["groupe_label"], "dc": x["droit_code"],
-                          "dl": x["droit_label"], "ord": ordre[id(x)], "m": millesime,
+                          "dl": x["droit_label"], "ord": x["ordre"], "m": millesime,
                           "src": SOURCE, "url": url_2026()})
             if len(batch) >= 5000:
                 flush()
@@ -260,10 +304,16 @@ def archive_principal_depuis_droits(session: Session, millesime: str, commit: bo
     ré-insertion). Suppose `parcelle_pm_droit` chargée pour ce millésime."""
     m = int(millesime)
     session.execute(text("DELETE FROM pm_proprietaires_millesimes WHERE millesime = :m"), {"m": m})
+    # CORRECTION-1 (réarchivage) — l'archive porte le DROIT du titulaire principal quand la table a les
+    # colonnes (ajoutées par scripts/correction1_rearchivage.py) : l'historique dit alors « Emphytéote : X ».
+    avec_droit = bool(session.execute(text(
+        "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' "
+        "AND table_name = 'pm_proprietaires_millesimes' AND column_name = 'droit_code')")).scalar())
+    cols_droit = ", droit_code, droit_label" if avec_droit else ""
     n = session.execute(text(
-        """INSERT INTO pm_proprietaires_millesimes
-             (millesime, idu, groupe, groupe_label, forme_juridique, denomination, siren, url_source)
-           SELECT :m, idu, groupe, groupe_label, forme_juridique, denomination, siren, url_source
+        f"""INSERT INTO pm_proprietaires_millesimes
+             (millesime, idu, groupe, groupe_label, forme_juridique, denomination, siren, url_source{cols_droit})
+           SELECT :m, idu, groupe, groupe_label, forme_juridique, denomination, siren, url_source{cols_droit}
            FROM parcelle_pm_droit WHERE millesime = :ms AND ordre_titulaire = 1"""),
         {"m": m, "ms": millesime}).rowcount
     if commit:

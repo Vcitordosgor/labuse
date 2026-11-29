@@ -172,16 +172,8 @@ def fiche_markdown(fiche: dict) -> str:
     lines += ["## Prospection propriétaire", ""]
     # CHASSE-DONNEES-FIX-1 (C-19) — propriétaire PERSONNE MORALE connu (DGFiP/SIRENE) : on le NOMME,
     # plus « Propriétaire inconnu » (qui ne parlait que du contact CRM saisi).
-    _pm = fiche.get("proprietaire_moral") or {}
-    if _pm.get("denomination") or _pm.get("siren"):
-        _idn = (_pm.get("identite") or {})
-        _etat = ("active" if _idn.get("actif") else ("cessée" if _idn.get("actif") is False else "état inconnu"))
-        lines.append(f"- **Propriétaire (société) :** {_pm.get('denomination') or '—'}"
-                     + (f" — SIREN {_pm['siren']}" if _pm.get("siren") else "")
-                     + (f" ({_idn.get('activite')})" if _idn.get("activite") else "")
-                     + f" · {_etat}")
-        if (_pm.get("etat_societe") or {}).get("libelle"):
-            lines.append(f"- **État société :** {_pm['etat_societe']['libelle']}")
+    for _lab, _val in lignes_proprietaire_export(fiche.get("proprietaire_moral")):
+        lines.append(f"- **{_lab} :** {_val}")
     lines += [f"- **Statut propriétaire :** {pv['statut']}",
               f"- **Source :** {pv['source']}  ·  **Niveau de confiance :** {pv['confiance']}"]
     lines.append(f"- **Contact (saisi manuellement) :** {pv['contact']}" if pv["contact"]
@@ -320,18 +312,8 @@ def fiche_html(fiche: dict) -> str:
                   "<li><strong>Contact :</strong> Propriétaire à identifier — aucune donnée nominative "
                   "disponible dans LABUSE.</li>")
     # CHASSE-DONNEES-FIX-1 (C-19) — propriétaire PERSONNE MORALE connu : on le NOMME.
-    _pm = fiche.get("proprietaire_moral") or {}
-    _pm_li = ""
-    if _pm.get("denomination") or _pm.get("siren"):
-        _idn = (_pm.get("identite") or {})
-        _etat = ("active" if _idn.get("actif") else ("cessée" if _idn.get("actif") is False else "état inconnu"))
-        _pm_li = ("<li><strong>Propriétaire (société) :</strong> "
-                  + html.escape(_pm.get("denomination") or "—")
-                  + (f" — SIREN {html.escape(str(_pm['siren']))}" if _pm.get("siren") else "")
-                  + (f" ({html.escape(_idn.get('activite'))})" if _idn.get("activite") else "")
-                  + f" · {_etat}</li>")
-        if (_pm.get("etat_societe") or {}).get("libelle"):
-            _pm_li += f"<li><strong>État société :</strong> {html.escape(_pm['etat_societe']['libelle'])}</li>"
+    _pm_li = "".join(f"<li><strong>{html.escape(_lab)} :</strong> {html.escape(_val)}</li>"
+                     for _lab, _val in lignes_proprietaire_export(fiche.get("proprietaire_moral")))
     prosp_html = (
         "<h2>Prospection propriétaire</h2><ul>"
         + _pm_li
@@ -407,6 +389,30 @@ _SOURCE_LABEL = {"non_renseignee": "non renseignée", "saisi_utilisateur": "sais
                  "deduit_manuellement": "déduit manuellement",
                  "document_externe_utilisateur": "document externe (utilisateur)", "autre": "autre"}
 _CONF_LABEL = {"inconnu": "inconnu", "faible": "faible", "moyen": "moyen", "eleve": "élevé"}
+
+
+def lignes_proprietaire_export(pm: dict | None) -> list[tuple[str, str]]:
+    """Le bloc « propriétaire » des exports Markdown ET HTML (une seule fonction, deux rendus).
+
+    CHASSE-DONNEES-FIX-1 (C-19) — propriétaire PERSONNE MORALE connu : on le NOMME.
+    CORRECTION-1 — titulaire DGFiP NON propriétaire (gérant, emphytéote…) : il reste affiché avec son
+    VRAI rôle (« Emphytéote : X — n'est pas le propriétaire »), jamais sous « Propriétaire »."""
+    pm = pm or {}
+    if pm.get("denomination") or pm.get("siren"):
+        idn = (pm.get("identite") or {})
+        etat = ("active" if idn.get("actif") else ("cessée" if idn.get("actif") is False else "état inconnu"))
+        out = [("Propriétaire (société)",
+                (pm.get("denomination") or "—")
+                + (f" — SIREN {pm['siren']}" if pm.get("siren") else "")
+                + (f" ({idn.get('activite')})" if idn.get("activite") else "")
+                + f" · {etat}")]
+        if (pm.get("etat_societe") or {}).get("libelle"):
+            out.append(("État société", pm["etat_societe"]["libelle"]))
+        return out
+    if pm.get("est_proprietaire") is False:
+        return [("Titulaire (non propriétaire)",
+                 f"{pm.get('role_titulaire') or '—'} — {pm.get('mention') or 'propriétaire non identifié'}")]
+    return []
 
 
 def _prospection_view(fiche: dict) -> dict:

@@ -39,12 +39,13 @@ export function ProprietaireHistorique({ h, pm }: { h: Histo | null | undefined;
   type Seg = { annee: number; nom: string }
   const segs: Seg[] = []
   for (const m of h.millesimes) {
-    const nom = m.denomination ?? 'PM non identifiable'
+    // CORRECTION-1 — un titulaire NON propriétaire (droit connu) est nommé par son rôle, jamais comme propriétaire.
+    const nom = m.est_proprietaire === false && m.role_titulaire ? m.role_titulaire : (m.denomination ?? 'PM non identifiable')
     if (segs.length && segs[segs.length - 1].nom === nom) continue
     segs.push({ annee: m.millesime, nom })
   }
   const friseSegments: Segment[] = segs.length <= 1
-    ? [{ annee: `${premier.millesime} → ${dernier.millesime}`, label: dernier.denomination ?? 'PM non identifiable', ton: 'actuel' }]
+    ? [{ annee: `${premier.millesime} → ${dernier.millesime}`, label: segs[0]?.nom ?? (dernier.denomination ?? 'PM non identifiable'), ton: 'actuel' }]
     : segs.map((s, i) => ({ annee: s.annee, label: s.nom, ton: i === segs.length - 1 ? 'actuel' : 'ancien' }))
 
   // Les 3 explications grises, derrière le « i » (jamais dans le flux).
@@ -58,7 +59,9 @@ export function ProprietaireHistorique({ h, pm }: { h: Histo | null | undefined;
 
   return (
     <div data-proprietaire-historique>
-      <GroupLabel right={<InfoI tip={tip} aria="Sur l'historique du propriétaire" />}>Historique du propriétaire</GroupLabel>
+      <GroupLabel right={<InfoI tip={tip} aria="Sur l'historique du propriétaire" />}>
+        {dernier.est_proprietaire === false ? 'Historique du titulaire (DGFiP)' : 'Historique du propriétaire'}
+      </GroupLabel>
       <Frise segments={friseSegments} />
       {aDesAnciensProprietaires(h) > 0 && (
         <Repli compteur={h.n_millesimes} label={`anciens propriétaires (${premier.millesime}–${dernier.millesime})`}>

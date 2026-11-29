@@ -1,0 +1,12 @@
+AVANT : pm_proprietaires_millesimes 544271 lignes, empreinte -360363728169 ; par millésime {2019: 72709, 2020: 74029, 2021: 76270, 2022: 78056, 2023: 79345, 2024: 81161, 2025: 82701}
+[0] sauvegarde _rearchivage_bak__20261129_215153 : 544271 lignes, empreinte identique
+[1] millésime 2019 : 72709 parcelles réarchivées (règle propriétaire d'abord, avec droit)
+[1] millésime 2020 : 74029 parcelles réarchivées (règle propriétaire d'abord, avec droit)
+[1] millésime 2021 : 76270 parcelles réarchivées (règle propriétaire d'abord, avec droit)
+[1] millésime 2022 : 78056 parcelles réarchivées (règle propriétaire d'abord, avec droit)
+[1] millésime 2023 : 79345 parcelles réarchivées (règle propriétaire d'abord, avec droit)
+[1] millésime 2024 : 81161 parcelles réarchivées (règle propriétaire d'abord, avec droit)
+[2] millésime 2025 : droit renseigné sur 82701 parcelles
+APRÈS : pm_proprietaires_millesimes 544271 lignes, empreinte -1219434981647 ; par millésime {2019: 72709, 2020: 74029, 2021: 76270, 2022: 78056, 2023: 79345, 2024: 81161, 2025: 82701}
+q_v20 : avant (433229, Decimal('-444371845711')) · après (433229, Decimal('-444371845711')) → identique
+[OK] retour arrière : --rollback --sauvegarde _rearchivage_bak__20261129_215153 --confirme <identité>

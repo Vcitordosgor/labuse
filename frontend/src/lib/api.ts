@@ -1979,6 +1979,8 @@ export const getSourcesCalibrages = () => j<Record<string, SourceCalibrage[]>>('
 // M129-C (Vic 19/08/2026) : modDivision retiré — division hors produit (endpoint dormant).
 export const modPatrimoineSearch = (q: string) => j<{ resultats: { siren: string; nom: string; n: number; siren_reel: boolean }[]; total: number; affiches: number; masques: number; plafond: number }>(`/modules/patrimoine/search?q=${encodeURIComponent(q)}`)
 // SCAN-FIX-1 (fiche, écran seul) — autres titulaires d'une parcelle (hors principal) avec leur droit DGFiP.
+// CORRECTION-1 — note « propriétaires N ; classement sur la photo N-1 » (runbook BASCULE-PROD).
+export const getNoteClassement = () => j<{ note: import('./types').NoteClassement | null }>('/proprietaires/note-classement')
 export const modParcelleTitulaires = (idu: string) => j<{ n_autres: number; titulaires: { siren: string | null; denomination: string | null; droit_code: string | null; droit_label: string | null; siren_reel: boolean }[] }>(`/modules/parcelle/${encodeURIComponent(idu)}/titulaires`)
 // RETOURS-11 (T4) — liste PAGINÉE (limit/offset) : l'endpoint sert déjà des pages (géom calculée pour la
 // page seulement) ; le front tranche par 200 via « Voir plus » (jamais de dump). Défauts = 1re page 200.
@@ -2067,7 +2069,7 @@ export interface CourrierResolution {
   motif: string | null
   // OUTILS-S2 Lot B — code machine du blocage : 'nu'|'sans_adresse'|'sans_canal'|'inconnue' (aucun
   // occupant joignable → l'ajout est refusé, on renvoie au Courrier SPF) ; 'opposition' (traité au dépôt).
-  code: 'nu' | 'sans_adresse' | 'sans_canal' | 'inconnue' | 'disparue' | 'opposition' | null
+  code: 'nu' | 'sans_adresse' | 'sans_canal' | 'inconnue' | 'disparue' | 'opposition' | 'proprio_non_identifie' | null
   bien: { reference: string; adresse: string | null; commune: string | null }
 }
 export const postCourrierAdressage = (idus: string[]) =>

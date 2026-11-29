@@ -29,7 +29,7 @@ import { ScoreV2Block } from './ScoreV2Block'
 import { BlocIndisponible } from './BlocIndisponible'
 import { CoproprietesBlock } from './CoproprietesBlock'
 import { ProprietaireHistorique } from './ProprietaireHistorique'
-import type { Onglet } from '../../lib/types'
+import type { NoteClassement, Onglet } from '../../lib/types'
 import { useApp } from '../../store/useApp'
 import { GrilleOutils, OutilCase } from '../shared/GrilleOutils'   // PROJETS-V5 (E9) — grille d'outils partagée
 import { IC, FicheAccordionCtx, RefDrawer, GroupLabel, MicroPastilles, RateLimit429, Line, EligibiliteReplie, PorteOutil, FactRow, FactNote, Vigilance } from './primitives'
@@ -435,6 +435,14 @@ function AutresTitulaires({ idu }: { idu: string }) {
   )
 }
 
+/** CORRECTION-1 — note du runbook (BASCULE-PROD § Classement servi) : tant que le V-score servi n'est
+ *  pas recalculé, le propriétaire affiché (millésime servi) côtoie un classement bâti sur la photo
+ *  précédente. Le texte vient du serveur (point unique) ; rien quand la note est absente. */
+export function NoteClassementLigne({ note }: { note?: NoteClassement | null }) {
+  if (!note) return null
+  return <p data-note-classement className="f-note" style={{ color: 'var(--amber, #E8B44C)' }}>{note.texte}</p>
+}
+
 /** M11 · SURFACE C — onglet FAISABILITÉ : le résultat, le calcul TRACÉ étape par étape (déterministe,
  *  exact, sourcé), l'explication IA À LA DEMANDE (violet premium, ancrée sur les steps). M60 P1a : la
  *  calculette interactive DÉMÉNAGE dans l'outil « Calculette foncière » (moteur unique) ; la fiche garde
@@ -715,7 +723,10 @@ export function Fiche({ idu }: { idu: string }) {
     ? ongletLines('proprio').filter((l) => /sans objet|dirigeant|personne morale|bodacc/i.test(l.detail ?? ''))
     : []
   const proprioSignal = proprioLines.filter((l) => (l.weight ?? 0) > 0).sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0))[0]
-  const proprioType = f?.proprietaire_moral?.denomination ?? (f?.proprietaire_moral ? 'personne morale' : 'personne physique / non recensé')
+  // CORRECTION-1 — titulaire DGFiP non propriétaire (gérant, emphytéote…) : jamais « personne morale ».
+  const proprioType = f?.proprietaire_moral?.est_proprietaire === false
+    ? (f.proprietaire_moral.role_titulaire ?? 'propriétaire non identifié')
+    : (f?.proprietaire_moral?.denomination ?? (f?.proprietaire_moral ? 'personne morale' : 'personne physique / non recensé'))
   // MINI-CORRECTIONS-2 (pt 6) — quand il n'y a PAS de personne morale au fichier DGFiP mais que la
   // base RATTACHE une copropriété (RNIC, déjà servie en `f.coproprietes` et affichée dans le tiroir),
   // l'en-tête disait « Non identifié » en contradiction avec son propre corps. On l'étiquette donc
@@ -1552,7 +1563,15 @@ export function Fiche({ idu }: { idu: string }) {
                     servis (SIRENE / DGFiP) et réagencés tels quels. */}
                 {/* ⑤ PROPRIÉTÉ (relocalisée §1) — société (M43) + signaux vendeur. */}
                 <div className="flex flex-col gap-2">
-                {f.proprietaire_moral ? (() => {
+                {f.proprietaire_moral?.est_proprietaire === false ? (
+                  /* CORRECTION-1 — le fichier DGFiP ne porte qu'un titulaire NON propriétaire (gérant,
+                     syndic, emphytéote, preneur…) : on ne le présente JAMAIS comme propriétaire. */
+                  <div data-titulaire-non-proprietaire>
+                    <Verdict ton="ambre" reponse={f.proprietaire_moral.role_titulaire ?? 'Propriétaire non identifié'}
+                      contexte={f.proprietaire_moral.mention ?? "n'est pas le propriétaire — propriétaire non identifié"} />
+                    <NoteClassementLigne note={f.proprietaire_moral.note_classement} />
+                  </div>
+                ) : f.proprietaire_moral ? (() => {
                   const pm = f.proprietaire_moral
                   const id = pm.identite
                   const anc = f.anciennete_detention
@@ -1607,6 +1626,7 @@ export function Fiche({ idu }: { idu: string }) {
                           construction, usufruitier… que le titulaire principal affiché ci-dessus masque). Le
                           détail (nom · droit) est derrière le « i ». Écran seulement (endpoint dédié). */}
                       <AutresTitulaires idu={idu} />
+                      <NoteClassementLigne note={pm.note_classement} />
                       {proc && (
                         <FactNote>{proc.libelle} (Sourcé {proc.etats.map((e) => e.source).filter((s, i, a) => a.indexOf(s) === i).join(' / ')}) — {proc.note}</FactNote>
                       )}

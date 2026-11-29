@@ -27,7 +27,12 @@ def test_rang_et_famille_droit():
     assert famille_droit("N") == "propriete"
     assert famille_droit("G") == "gestion"
     assert famille_droit("S") == "gestion"            # syndic de copropriété = gestion
-    assert famille_droit("B") == "autres"             # bailleur à construction = autres droits
+    # CORRECTION-1 — le bailleur à construction reste propriétaire du sol (le preneur R construit) :
+    # famille « propriété » (était « autres » avant CORRECTION-1). L'emphytéote, lui, n'est pas propriétaire.
+    assert famille_droit("B") == "propriete"
+    assert famille_droit("V") == "propriete"
+    assert famille_droit("E") == "autres"
+    assert rang_droit("V") < rang_droit("E")          # toute la propriété avant les autres droits
 
 
 def _ddl_droit(db):

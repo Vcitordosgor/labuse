@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { getAnalyse, getAnalyseStats, getCommunes, getFiltre, getParcelsGeojson, getResults, type BandeGroupe, type ClasserKey, type QualiteKey, type SignalNiveauKey, type SortKey } from '../../lib/api'
+import { getAnalyse, getAnalyseStats, getCommunes, getFiltre, getNoteClassement, getParcelsGeojson, getResults, type BandeGroupe, type ClasserKey, type QualiteKey, type SignalNiveauKey, type SortKey } from '../../lib/api'
 import { hasScopeFilters, matchAll, type ParcelProps } from '../../lib/filters'
 import { surfaceTerrain } from '../../lib/surface'
 import { roughCentroid } from '../../lib/geo'
@@ -507,6 +507,15 @@ function BandeHeader({ bande }: { bande: Bande }) {
   )
 }
 
+/** CORRECTION-1 — note du runbook (BASCULE-PROD § Classement servi), servie par le point unique
+ *  `proprietaire_servi.note_millesimes_classement` (GET /proprietaires/note-classement). Rien si null. */
+export function NoteClassementListe() {
+  const q = useQuery({ queryKey: ['note-classement'], queryFn: getNoteClassement, staleTime: 5 * 60_000 })
+  const note = q.data?.note
+  if (!note) return null
+  return <p data-note-classement className="mt-1.5 text-[10px] leading-snug text-amber">{note.texte}</p>
+}
+
 export function ResultsSection() {
   const { filters, query, zone, resetFilters, commune, setCommune } = useApp()
   // CLASSEMENT-USAGE-1 — tri par usage (listes + carte), mémorisé par compte.
@@ -708,6 +717,9 @@ export function ResultsSection() {
           {/* RECETTE-1 R25 — la ligne « Liste groupée par priorité d'action … · trier par Surface »
               est RETIRÉE (demande Vic). Le groupement reste actif ; on ne l'explique plus par ce texte. */}
         </div>}
+        {/* CORRECTION-1 — en mode analyse (liste classée par probabilité de vente), la note du runbook :
+            propriétaires du millésime servi, classement encore sur la photo précédente. */}
+        {analyse && <NoteClassementListe />}
       </div>
 
       {communeNote && (

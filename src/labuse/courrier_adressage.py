@@ -22,6 +22,11 @@ MOTIF_NU = "Parcelle non bâtie : aucun destinataire à l'adresse"
 MOTIF_SANS_ADRESSE = "Aucune adresse postale connue pour la parcelle"
 MOTIF_PM_SANS_CANAL = "Aucune adresse : ni siège déclaré, ni parcelle bâtie adressée"
 MOTIF_INCONNUE = "Parcelle inconnue"
+# CORRECTION-1 — le fichier DGFiP ne porte qu'un titulaire NON propriétaire (gérant, syndic, emphytéote,
+# preneur…) : aucun pli nominatif à ce titulaire ; le propriétaire s'identifie au SPF.
+MOTIF_PROPRIO_NON_IDENTIFIE = ("Propriétaire non identifié : le fichier DGFiP ne porte qu'un titulaire "
+                               "non propriétaire (gérant, emphytéote…) — demande au Service de la "
+                               "publicité foncière")
 MENTION_OCCUPANT = "pli à l'occupant, non nominatif"
 MENTION_SIEGE = "au siège social déclaré"
 # CHASSE-DOCS-FIX-1 (E-03) — personne morale CONNUE mais sans siège enrichi : on l'adresse à SON NOM,
@@ -36,6 +41,7 @@ CODE_PAR_MOTIF = {
     MOTIF_SANS_ADRESSE: "sans_adresse",
     MOTIF_PM_SANS_CANAL: "sans_canal",
     MOTIF_INCONNUE: "inconnue",
+    MOTIF_PROPRIO_NON_IDENTIFIE: "proprio_non_identifie",
 }
 
 
@@ -99,12 +105,19 @@ def resoudre_destinataire(db, idu: str) -> dict:
                 "bloque": True, "code": "disparue", "motif": cadastre_disparue.phrase_disparue(disparue)}
     row = db.execute(text("""
         SELECT p.idu, p.section, p.numero, p.commune, p.surface_m2,
-               (fb.idu IS NOT NULL) AS batie,
-               pm.denomination, pm.siren, pm.forme_juridique
+               (fb.idu IS NOT NULL) AS batie
         FROM parcels p
         LEFT JOIN parcel_filtre_bati fb ON fb.idu = p.idu
-        LEFT JOIN parcelle_personne_morale pm ON pm.idu = p.idu
         WHERE p.idu = :i"""), {"i": idu}).mappings().first()
+    # CORRECTION-1 — le destinataire nominatif est le PROPRIÉTAIRE (point unique `proprietaire_servi`,
+    # famille P/X/U/N/B/V). Un gérant, un syndic, un emphytéote ou un preneur n'est JAMAIS destinataire
+    # d'un pli « Votre parcelle » : la parcelle se traite alors comme sans propriétaire PM connu.
+    from .proprietaire_servi import STATUT_INCONNU, STATUT_NON_PROPRIETAIRE, proprietaire_parcelle
+    _ps = proprietaire_parcelle(db, idu) if row else None
+    _pm = None
+    if _ps is not None:
+        _pm = _ps["proprietaire_pm"] or (_ps["titulaire_principal"] if _ps["statut"] == STATUT_INCONNU else None)
+    titulaire_non_proprio = bool(_ps and _ps["statut"] == STATUT_NON_PROPRIETAIRE)
     ban = courrier.adresse_ban_parcelle(db, idu)
     if not row:
         return _bloque({"idu": idu, "bien": {"reference": idu, "adresse": ban, "commune": None},
@@ -118,6 +131,8 @@ def resoudre_destinataire(db, idu: str) -> dict:
     base = {"idu": idu, "bien": bien, "type": None, "destinataire": None,
             "adresse_envoi": None, "mention": None, "bloque": True, "motif": None, "code": None}
 
+    row = {**dict(row), "denomination": (_pm or {}).get("denomination"), "siren": (_pm or {}).get("siren"),
+           "forme_juridique": (_pm or {}).get("forme_juridique")}
     est_pm = bool(row["denomination"])
     payload = None
     if est_pm and row["siren"]:
@@ -146,7 +161,9 @@ def resoudre_destinataire(db, idu: str) -> dict:
             return _bloque(base, MOTIF_PM_SANS_CANAL)
     else:
         if not row["batie"]:
-            return _bloque(base, MOTIF_NU)
+            # CORRECTION-1 — titulaire DGFiP non propriétaire (gérant, emphytéote…) sur un terrain nu :
+            # le motif le DIT (propriétaire à identifier par le Service de la publicité foncière).
+            return _bloque(base, MOTIF_PROPRIO_NON_IDENTIFIE if titulaire_non_proprio else MOTIF_NU)
         if not ban:
             return _bloque(base, MOTIF_SANS_ADRESSE)
         res = {**base, "type": "occupant", "destinataire": "À l'occupant",

@@ -25,7 +25,7 @@ SÛRETÉS (relecture-scan-3/4) :
 Usage :
     P=.venv/bin/python; S=scripts/bascule_2026_labuse.py; U=postgresql+psycopg://user@host:5432/base
     $P $S --db "$U" --empreinte | --dry-run | --lister-sauvegardes
-    $P $S --db "$U" --go       --confirme base@<system_identifier>:<port> [--malgre-sauvegarde N] [--bodacc-limit K]
+    $P $S --db "$U" --go       --confirme base@<system_identifier>:<port> [--malgre-sauvegarde N] [--bodacc-limit K] [--sans-bodacc]
     $P $S --db "$U" --rollback --sauvegarde N --confirme base@<system_identifier>:<port>
     $P $S --db "$U" --purge-sauvegarde N --confirme base@<system_identifier>:<port>
 """
@@ -159,8 +159,12 @@ def _fail_si_demande(etape: str) -> None:
         raise RuntimeError(f"échec forcé (--_fail-at {etape}) pour la preuve du point 2")
 
 
+class _Saute(Exception):
+    """Étape volontairement sautée (option) — jamais un échec."""
+
+
 # ───────────────────────── GO ─────────────────────────
-def go(session, confirme, malgre, bodacc_limit, log=print) -> None:
+def go(session, confirme, malgre, bodacc_limit, log=print, sans_bodacc: bool = False) -> None:
     _exige_confirme(session, confirme, "--go")
     existantes = _sauvegardes(session)
     if existantes and malgre != existantes[-1]["numero"]:
@@ -211,7 +215,14 @@ def go(session, confirme, malgre, bodacc_limit, log=print) -> None:
         _arret_echec(session, numero, "archive+flip", exc)
 
     # [3] BODACC — écrit bodacc_depots ; le touch data_sources est NEUTRALISÉ (snapshot+restore, même txn).
+    # CORRECTION-1 — `--sans-bodacc` : étape SAUTÉE (bodacc_depots INCHANGÉE). Le rafraîchissement des dépôts
+    # de comptes n'est pas nécessaire au propriétaire servi, et l'API BODACC refuse en rafale (HTTP 429,
+    # constaté sur labuse_scanfix le 29/11/2026) : un 429 au milieu de la fenêtre imposerait un rollback.
+    if sans_bodacc:
+        log("\n[3] BODACC — SAUTÉ (--sans-bodacc) : bodacc_depots inchangée.")
     try:
+        if sans_bodacc:
+            raise _Saute()
         log(f"\n[3] BODACC — dépôts {'(limite %d)' % bodacc_limit if bodacc_limit else '(tous)'} …")
         from labuse.ingestion import bodacc
         avant_ds = session.execute(text(
@@ -227,6 +238,8 @@ def go(session, confirme, malgre, bodacc_limit, log=print) -> None:
         _fail_si_demande("bodacc")
         session.commit()
         log(f"   bodacc_depots : {r.get('depots')} dépôts / {r.get('sirens_queried')} SIREN (data_sources inchangée)")
+    except _Saute:
+        pass
     except SystemExit:
         raise
     except Exception as exc:  # noqa: BLE001
@@ -334,7 +347,7 @@ def main() -> None:
                   "Le V-score (recalcul/promotion) n'est PAS dans cette bascule.")
             return
         if "--go" in args:
-            go(s, confirme, malgre, bodacc_limit); return
+            go(s, confirme, malgre, bodacc_limit, sans_bodacc="--sans-bodacc" in args); return
         if "--rollback" in args:
             rollback(s, numero, confirme); return
         if "--purge-sauvegarde" in args:

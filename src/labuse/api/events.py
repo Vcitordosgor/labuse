@@ -40,6 +40,13 @@ _TIER_RANG = {"brulante": 0, "chaude": 1, "reserve_fonciere": 2, "a_creuser": 3,
               "priorite": 0, "a_suivre": 1, "sans_signal": 3}
 
 
+def _pmp(db, alias: str) -> str:
+    """CORRECTION-1 — fragment « `alias` est PROPRIÉTAIRE » (famille P/X/U/N/B/V), point unique
+    `proprietaire_servi`."""
+    from ..proprietaire_servi import sql_pm_proprietaire
+    return sql_pm_proprietaire(db, alias)
+
+
 def _monte(de: str | None, vers: str | None) -> bool:
     """Bascule MONTANTE : le tier de destination est plus chaud que celui d'origine (rang plus bas)."""
     return _TIER_RANG.get(vers or "", 99) < _TIER_RANG.get(de or "", 99)
@@ -493,7 +500,8 @@ def evaluer_suivis(db: Session) -> dict:
         for b in db.execute(text(
                 "SELECT bp.annonce_id, bp.type_procedure, bp.date_annonce, pm.denomination "
                 "FROM parcelle_personne_morale pm JOIN bodacc_procedures bp ON bp.siren = pm.siren "
-                "WHERE pm.idu = :idu AND pm.siren IS NOT NULL AND bp.date_annonce >= :d"),
+                "WHERE pm.idu = :idu AND pm.siren IS NOT NULL AND bp.date_annonce >= :d AND "
+                + _pmp(db, "pm")),   # CORRECTION-1 — procédure sur le PROPRIÉTAIRE, pas sur un gérant
                 {"idu": idu, "d": depuis}).mappings():
             out["bodacc"] += 1 if creer_notification(
                 db, kind="parcelle_suivie", compte_id=cid, source="BODACC", idu=idu,
@@ -503,12 +511,17 @@ def evaluer_suivis(db: Session) -> dict:
         # 4) CHANGEMENT DE PROPRIÉTAIRE PM — comparaison d'empreinte (le propriétaire n'a pas de date
         #    fiable ; on compare au dernier SIREN vu). Un SIREN différent = la parcelle a changé de mains
         #    morales. Snapshot posé au premier passage → jamais d'alerte de rattrapage sur la pose du suivi.
-        pm = db.execute(text(
-            "SELECT siren, denomination FROM parcelle_personne_morale WHERE idu = :idu AND siren IS NOT NULL"),
-            {"idu": idu}).mappings().first()
-        siren = pm["siren"] if pm else None
+        # CORRECTION-1 — l'empreinte suit le PROPRIÉTAIRE servi (point unique `proprietaire_servi`). Quand
+        # la règle propriétaire-d'abord remplace un ancien titulaire (gérant, emphytéote…) TOUJOURS présent
+        # au fichier, ce n'est pas un changement de mains : on met l'empreinte à jour SANS notifier.
+        from ..proprietaire_servi import proprietaire_parcelle
+        _ps = proprietaire_parcelle(db, idu)
+        pm = _ps["proprietaire_pm"] or (_ps["titulaire_principal"] if _ps["statut"] == "inconnu_droit" else None)
+        siren = pm["siren"] if pm and pm.get("siren") else None
         snap = s["pm_snap"]
-        if siren is not None and snap is not None and siren != snap:
+        _encore_titulaire = snap is not None and any(
+            t.get("siren") == snap for t in _ps["autres_titulaires"])
+        if siren is not None and snap is not None and siren != snap and not _encore_titulaire:
             out["proprietaire"] += 1 if creer_notification(
                 db, kind="parcelle_suivie", compte_id=cid, source="Propriétaire", idu=idu,
                 titre=f"Changement de propriétaire sur votre parcelle {court(idu)}",

@@ -330,6 +330,11 @@ def parcelle_titulaires(idu: str, db: Session = Depends(get_db)) -> dict:
     return {"n_autres": len(titulaires), "titulaires": titulaires}
 
 
+def _note_millesimes_classement(db: Session) -> dict | None:
+    from ..proprietaire_servi import note_millesimes_classement
+    return note_millesimes_classement(db)
+
+
 @router.get("/patrimoine")
 def patrimoine(siren: str, fmt: str = "json",
                limit: int = Query(200, ge=1, le=2000), offset: int = Query(0, ge=0),
@@ -605,6 +610,8 @@ def patrimoine(siren: str, fmt: str = "json",
     return {
         "siren": siren, "nom": nom, "n_parcelles": len(rows),
         "millesime_majic": millesime_majic,   # OUTILS-FIX-4 A1 — fraîcheur des fichiers fonciers servis
+        # CORRECTION-1 — runbook : propriétaires du millésime servi, tier sur la photo précédente.
+        "note_classement": _note_millesimes_classement(db),
         # RETOURS-15 B5 — chiffres factuels de l'onglet Possession (voir plus haut).
         "surface_totale_m2": surface_totale_m2,
         "n_terrains_nus": n_terrains_nus,
@@ -1126,6 +1133,13 @@ def _classement_court(tier_v2: str | None, etage0: bool) -> str:
     return TIER_LABELS.get(tier_v2 or "", "—") if tier_v2 else "—"
 
 
+def _pm_proprio(db: Session, alias: str = "pm") -> str:
+    """CORRECTION-1 — fragment SQL « le titulaire `alias` est PROPRIÉTAIRE » (famille P/X/U/N/B/V),
+    lu du point UNIQUE `proprietaire_servi`. Base non basculée : `TRUE` (comportement d'avant)."""
+    from ..proprietaire_servi import sql_pm_proprietaire
+    return sql_pm_proprietaire(db, alias)
+
+
 def _solaire_proprio(r: dict) -> dict:
     """Type de propriétaire (A2) — MÊME règle privacy que l'Assemblage (api/moteurs.py) : personne
     morale = dénomination + SIREN (donnée publique DGFiP) ; particulier = JAMAIS nommé."""
@@ -1193,7 +1207,7 @@ def prospection_solaire(commune: str | None = None,
         LEFT JOIN parcel_terrain t ON t.idu = ps.idu
         LEFT JOIN p_model_bati b ON b.idu = ps.idu
         LEFT JOIN parcel_equipements e ON e.idu = ps.idu
-        LEFT JOIN parcelle_personne_morale pm ON pm.idu = ps.idu"""
+        LEFT JOIN parcelle_personne_morale pm ON pm.idu = ps.idu AND """ + _pm_proprio(db) + """"""
     params = {"c": commune, "pmin": potentiel_min, "prmin": proba_occ_min, "psmin": piscine_surf_min,
               "cmin": SEUIL_PISCINE_HAUTE}
     total = int(db.execute(text(f"SELECT count(*) {base} {where}"), params).scalar() or 0)
@@ -1438,7 +1452,16 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
     # SA/SAS/SEM/société d'HLM/SCA ne « succède » pas quand son président vieillit → écartée ici. La
     # SCI dormante reste toujours servie. Filtre au SERVICE : corrige le snapshot courant sans re-run
     # Score V ; une fois `veille_succession_eligible` rejouée, la table ne portera plus ces formes.
-    filtre_forme = " AND (v.sci_dormante OR upper(trim(pm.forme_juridique)) = ANY(:formes))"
+    # CORRECTION-1 — forme générique « STE » du fichier 2026 : la DERNIÈRE forme précise archivée de la
+    # même société fait foi (GFA GRAND MOKA), sans élargir le filtre (`proprietaire_servi`).
+    from ..proprietaire_servi import sql_forme_precise, sql_join_forme_precise
+    filtre_forme = (" AND (v.sci_dormante OR upper(trim(" + sql_forme_precise(db, "pm", "fp")
+                    + ")) = ANY(:formes))")
+    # CORRECTION-1 — la société n'est listée que si elle est PROPRIÉTAIRE de la parcelle (famille
+    # P/X/U/N/B/V, point unique `proprietaire_servi`) : un syndic, un gérant, un preneur ou un
+    # emphytéote n'a pas de « succession » qui libère le terrain. Base non basculée : `TRUE`.
+    from ..proprietaire_servi import sql_pm_proprietaire
+    filtre_forme += " AND " + sql_pm_proprietaire(db, "pm")
     # Filtre « résiduel minimum » : sans seuil, les SDP inconnues (NULL — hors PLU) restent listées
     # (triées en queue) ; avec un seuil, une SDP inconnue ne peut pas le prouver → exclue.
     where = ("WHERE 1=1" + filtre_forme + (" AND p.commune = :c" if commune else "")
@@ -1464,12 +1487,13 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
              ORDER BY (age BETWEEN 18 AND 99) DESC NULLS LAST, age DESC NULLS LAST, id
              LIMIT 1
         ) dir ON true"""
+    join_fp = sql_join_forme_precise(db, "pm", "fp")
     base = f"""
         FROM parcel_veille_succession v
         JOIN parcels p ON p.idu = v.parcelle_id
         {join_ext}
         LEFT JOIN parcel_zone_plu z ON z.idu = v.parcelle_id
-        JOIN parcelle_personne_morale pm ON pm.idu = v.parcelle_id AND pm.siren = v.siren{join_dir}"""
+        JOIN parcelle_personne_morale pm ON pm.idu = v.parcelle_id AND pm.siren = v.siren{join_fp}{join_dir}"""
     # Sans dirigeant direct dans le RNE, le calcul historique peut avoir utilisé
     # un gérant indirect ou Recherche d'entreprises. On date explicitement ce repli.
     # Une ligne directe inexploitable ne réactive pas un ancien âge.
@@ -1589,7 +1613,9 @@ def blocs_liste(commune: str | None = None,
             "avertissement": ("Parcelles reliées à 0,5 m ou moins et rattachées au même titulaire DGFiP, "
                               "y compris par un coin. Uniquement des personnes morales : les "
                               "particuliers n'ont pas d'identité stable d'une parcelle à l'autre. Les "
-                              "propriétaires de droit public sont écartés par défaut. La SDP résiduelle "
+                              "propriétaires publics et parapublics (SEM, bailleurs sociaux) sont écartés par défaut. "
+                              "Seuls les titulaires PROPRIÉTAIRES au fichier DGFiP forment un bloc (un gérant, un "
+                              "syndic ou un emphytéote n'en forme pas). La SDP résiduelle "
                               "est Estimée (enveloppe de la fiche), sommée sur le bloc.")}
 
 
@@ -1767,7 +1793,8 @@ def prospection_piscines_liste(commune: str | None = None,
     where = (f"WHERE pi.statut IN {statuts} AND pi.idu IS NOT NULL" + surf_cond + prop_cond
              + " AND NOT EXISTS (SELECT 1 FROM piscine_corrections pc WHERE pc.idu = pi.idu)"
              + (" AND pi.commune = :c" if commune else ""))
-    base = ("FROM piscines pi LEFT JOIN parcelle_personne_morale pm ON pm.idu = pi.idu " + where)
+    base = ("FROM piscines pi LEFT JOIN parcelle_personne_morale pm ON pm.idu = pi.idu AND "
+            + _pm_proprio(db) + " " + where)   # CORRECTION-1 — propriétaire PM seulement
     total = int(db.execute(text(f"SELECT count(*) {base}"), {"c": commune, "smin": surf_min}).scalar() or 0)
     # RECETTE-1 H13.2 — pagination serveur par 50 (bornée [1,200] pour ne pas resservir 1000 d'un coup).
     # RECETTE-1 H13.3 — tri « commune puis SECTION » (idu[8:10]) puis surface.
@@ -1849,7 +1876,7 @@ def fantome(commune: str | None = None, limit: int = 300, offset: int = Query(0,
         FROM parcels p
         JOIN dryrun_parcel_evaluations d ON d.parcel_id = p.id AND d.run_label = :run
         LEFT JOIN parcel_p_score_v2 s2 ON s2.parcelle_id = p.idu AND s2.run_id = :v2run
-        JOIN parcelle_personne_morale pm ON pm.idu = p.idu
+        JOIN parcelle_personne_morale pm ON pm.idu = p.idu AND """ + _pm_proprio(db) + """
         -- M137-L : « constructible » = la parcelle PASSE LA CASCADE (tier v2 hors étage 0), la
         -- définition qui fait foi depuis M129. Remplace le vestige matrice `d.q_score >= 50` (q_score
         -- NULL sur le run servi q_v10_m129 → l'outil renvoyait 0 — cf. PDF M136 / tuiles M137-D).
@@ -1865,7 +1892,7 @@ def fantome(commune: str | None = None, limit: int = 300, offset: int = Query(0,
         """SELECT count(*) FROM parcels p
            JOIN dryrun_parcel_evaluations d ON d.parcel_id = p.id AND d.run_label = :run
            LEFT JOIN parcel_p_score_v2 s2 ON s2.parcelle_id = p.idu AND s2.run_id = :v2run
-           JOIN parcelle_personne_morale pm ON pm.idu = p.idu
+           JOIN parcelle_personne_morale pm ON pm.idu = p.idu AND """ + _pm_proprio(db) + """
            WHERE (CAST(:c AS text) IS NULL OR p.commune = :c)
              AND s2.tier IS NOT NULL AND NOT (d.status IN ('exclue', 'faux_positif_probable'))
              AND pm.groupe NOT IN (1, 2, 3, 4, 9) AND pm.siren IS NOT NULL

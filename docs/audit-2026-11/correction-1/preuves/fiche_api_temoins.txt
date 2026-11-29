@@ -1,0 +1,6 @@
+97415000HM0085 | BATIPRO 310837133 | est_proprietaire True | role None | autres [('SELARL FRANKLIN BACH', 'G')]
+97419000AH0185 | None None | est_proprietaire False | role Emphytéote : BONNE ESPERANCE | autres [('BONNE ESPERANCE', 'E')]
+97411000BX0085 | COMMUNE DE SAINT DENIS 219740115 | est_proprietaire True | role None | autres [('CINOR', 'G')]
+97412000BK0403 | GRAND SUD SAUVAGE DEVELOPPEMENT 820529394 | est_proprietaire True | role None | autres [('CBO TERRITORIA', 'G')]
+97410000BD0026 | TEREOS OCEAN INDIEN 310864269 | est_proprietaire True | role None | autres [("SOCIETE D'AMENAGEMENT FONCIER ET D'ETABLISSEMENT RURAL DE LA", 'E')]
+97411000CH0073 | ETAT MIN DE L'ECONOMIE ET DES FINANCES U23685077 | est_proprietaire True | role None | autres [('ETAT SCE DES DOM', 'G')]

@@ -49,6 +49,13 @@ NOTE_SOURCE = (
 )
 
 
+def _pmp(db, alias: str) -> str:
+    """CORRECTION-1 — fragment « `alias` est PROPRIÉTAIRE » (famille P/X/U/N/B/V), point unique
+    `proprietaire_servi` : un gérant/syndic/emphytéote n'est jamais présenté comme propriétaire."""
+    from ..proprietaire_servi import sql_pm_proprietaire
+    return sql_pm_proprietaire(db, alias)
+
+
 def get_db():
     from .app import get_db as _g
     yield from _g()
@@ -122,7 +129,7 @@ def _permis_proprietaire(db: Session, commune: str | None, depuis: str | None) -
           SELECT p.id, pm.siren, max(pm.denomination) AS denomination, min(pm.groupe) AS groupe,
                  count(*) AS n_parc
           FROM perm p JOIN LATERAL jsonb_array_elements_text(p.idu_codes) j(idu) ON true
-          JOIN parcelle_personne_morale pm ON pm.idu = j.idu AND pm.siren IS NOT NULL
+          JOIN parcelle_personne_morale pm ON pm.idu = j.idu AND pm.siren IS NOT NULL AND {_pmp(db, "pm")}
           GROUP BY p.id, pm.siren
         ),
         ranked AS (
@@ -423,8 +430,8 @@ def promoteur_frise(siren: str, db: Session = Depends(get_db)) -> dict:
         a["n_operations"] += 1
         a["n_logements"] += o["nb_logements"]
     frise = sorted(par_annee.values(), key=lambda a: a["annee"])
-    n_patrimoine = db.execute(text("SELECT count(*) FROM parcelle_personne_morale WHERE siren = :s"),
-                              {"s": siren}).scalar() or 0
+    n_patrimoine = db.execute(text("SELECT count(*) FROM parcelle_personne_morale pm WHERE siren = :s AND "
+                                   + _pmp(db, "pm")), {"s": siren}).scalar() or 0
     # PROMO-1 (P4) — les opérations avec le NOM de programme rattaché (la frise porte les noms) + les
     # programmes NON rattachés (« publiés sur leur site »). Faits + lien seulement, jamais un visuel.
     ops_nommees = [{"annee": o["annee"], "commune": o["commune"], "nb_logements": o["nb_logements"],
@@ -508,8 +515,10 @@ def promoteur_acquisitions(siren: str, db: Session = Depends(get_db)) -> dict:
         {"s": siren}).scalar()
     par_commune = db.execute(text(
         "SELECT p.commune, count(*) AS n FROM parcelle_personne_morale pm JOIN parcels p ON p.idu = pm.idu "
-        "WHERE pm.siren = :s GROUP BY p.commune ORDER BY 2 DESC LIMIT 20"), {"s": siren}).mappings().all()
-    n_total = db.execute(text("SELECT count(*) FROM parcelle_personne_morale WHERE siren = :s"), {"s": siren}).scalar() or 0
+        f"WHERE pm.siren = :s AND {_pmp(db, 'pm')} GROUP BY p.commune ORDER BY 2 DESC LIMIT 20"),
+        {"s": siren}).mappings().all()
+    n_total = db.execute(text("SELECT count(*) FROM parcelle_personne_morale pm WHERE siren = :s AND "
+                              + _pmp(db, "pm")), {"s": siren}).scalar() or 0
     return {
         "siren": siren, "denomination": denom, "n_parcelles": int(n_total),
         "par_commune": [{"commune": r["commune"], "n": int(r["n"])} for r in par_commune],

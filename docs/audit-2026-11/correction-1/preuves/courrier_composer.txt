@@ -1,0 +1,3 @@
+===== 97415000HM0085 | destinataire: SAS BATIPRO — au siège social déclaré | adresse: IMMEUBLE FUTURA 190 RUE DES DEUX CANONS 97490 SAINT-DENIS | bloqué: False None
+Objet : Votre parcelle HM 0085, à Saint-Paul /  / Madame, Monsieur, /  / PROMOTEUR TEST suit le foncier à La Réunion et réunit, pour chaque parcelle, les informations p
+===== 97419000AH0185 | destinataire: None | adresse: None | bloqué: True proprio_non_identifie

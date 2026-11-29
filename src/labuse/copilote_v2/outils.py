@@ -81,6 +81,13 @@ _TIER_ALIAS = {"opportunites": "brulante,chaude", "opportunité": "brulante,chau
 _TOPO_TRANS = str.maketrans("àâäéèêëïîôöùûüç", "aaaeeeeiioouuuc")
 
 
+def _pm_proprio(db) -> str:
+    """CORRECTION-1 — ne compter que les parcelles dont la société est PROPRIÉTAIRE (famille
+    P/X/U/N/B/V, point unique `proprietaire_servi`), pas celles qu'elle gère ou loue."""
+    from ..proprietaire_servi import sql_pm_proprietaire
+    return sql_pm_proprietaire(db, "parcelle_personne_morale")
+
+
 def _plier_toponyme(s: str) -> str:
     import re
     t = s.lower().translate(_TOPO_TRANS)
@@ -326,7 +333,8 @@ def parcelles_par_entreprise(db: Session, *, q: str) -> ToolResult:
         params = {f"t{i}": f"%{_fold_py(t)}%" for i, t in enumerate(toks)}
         rows = db.execute(_text(
             f"SELECT siren, max(denomination) nom, count(*) n FROM parcelle_personne_morale "
-            f"WHERE siren IS NOT NULL AND {conds} GROUP BY siren ORDER BY count(*) DESC LIMIT 3"),
+            f"WHERE siren IS NOT NULL AND {conds} AND {_pm_proprio(db)} "
+            f"GROUP BY siren ORDER BY count(*) DESC LIMIT 3"),
             params).mappings().all()
         if not rows:
             return ToolResult("parcelles_par_entreprise", ok=False,
@@ -403,6 +411,12 @@ def fiche_parcelle(db: Session, *, idu: str) -> ToolResult:
         {"cle": "proprietaire_personne_morale", "libelle": "propriétaire (personne morale)",
          "valeur": pm_denom, "source": _SRC_PM},
     ]
+    # CORRECTION-1 — titulaire DGFiP NON propriétaire : le Copilote le nomme avec son vrai rôle, jamais
+    # comme propriétaire (« Emphytéote : X — n'est pas le propriétaire »).
+    if pm.get("est_proprietaire") is False:
+        data["titulaire_non_proprietaire"] = pm.get("role_titulaire")
+        faits.append({"cle": "titulaire_non_proprietaire", "libelle": "titulaire (non propriétaire)",
+                      "valeur": f"{pm.get('role_titulaire')} — {pm.get('mention')}", "source": _SRC_PM})
     return ToolResult("fiche_parcelle", valeur=f.get("surface_m2"), data=data, faits=faits,
                       source=_SRC_CADASTRE, millesime=CADASTRE_MILLESIME)
 

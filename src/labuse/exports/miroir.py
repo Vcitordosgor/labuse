@@ -361,13 +361,29 @@ def _r_copros(v):
     return f"{n} copropriété{'s' if n > 1 else ''} enregistrée{'s' if n > 1 else ''} (RNIC)"
 
 
+def _segments_timeline(v: list) -> list[tuple[str, int, int]]:
+    """CORRECTION-1 — la frise par SEGMENTS (millésimes consécutifs du même titulaire), comme l'écran :
+    [(libellé, début, fin)]. Un titulaire NON propriétaire (droit connu) est nommé par son rôle
+    (« Emphytéote : X »), jamais comme propriétaire. Avant : le 1er nom couvrait toute la période."""
+    segs: list[list] = []
+    for x in v:
+        if not x.get("millesime"):
+            continue
+        nom = (x.get("role_titulaire") if x.get("est_proprietaire") is False and x.get("role_titulaire")
+               else (x.get("denomination") or "PM non identifiable"))
+        cle = (x.get("siren"), nom)
+        if segs and segs[-1][0] == cle:
+            segs[-1][3] = int(x["millesime"])
+        else:
+            segs.append([cle, nom, int(x["millesime"]), int(x["millesime"])])
+    return [(nom, a, b) for _cle, nom, a, b in segs]
+
+
 def _r_timeline(v):
     if not isinstance(v, list) or not v:
         return ""
-    d = v[0].get("denomination") or ""
-    ans = [str(x.get("millesime")) for x in v if x.get("millesime")]
-    per = f"{ans[0]}–{ans[-1]}" if len(ans) > 1 else (ans[0] if ans else "")
-    return esc(f"{d} ({per})" if d else per)
+    return esc(" · ".join(f"{nom} ({a}–{b})" if a != b else f"{nom} ({a})"
+                          for nom, a, b in _segments_timeline(v)))
 
 
 def permis_incoherence_note(dep, aut) -> str:
@@ -1299,11 +1315,14 @@ def _verdict_factuel(sec_id: str, valeurs: dict[str, Valeur]) -> tuple[str, str,
         if not pm:
             return None
         bout = ""
-        if isinstance(tl, list) and tl:
-            ans = [str(x.get("millesime")) for x in tl if x.get("millesime")]
-            if ans:
-                # EXPORTS-FIX-1 A8 — « au fichier 2019–2025 » (interne) → « propriétaire depuis au moins … ».
-                bout = f" — propriétaire depuis au moins {ans[0]}"
+        # CORRECTION-1 — « propriétaire depuis au moins N » = début de la série CONTINUE du titulaire
+        # ACTUEL (pas le 1er millésime de la frise, qui pouvait être un autre titulaire), et JAMAIS pour
+        # un titulaire non propriétaire (« Propriétaire non identifié (Emphytéote : X) »).
+        non_proprio = str(pm).startswith("Propriétaire non identifié")
+        segs = _segments_timeline(tl) if isinstance(tl, list) and tl else []
+        if segs and not non_proprio:
+            # EXPORTS-FIX-1 A8 — « au fichier 2019–2025 » (interne) → « propriétaire depuis au moins … ».
+            bout = f" — propriétaire depuis au moins {segs[-1][1]}"
         return (esc(str(pm).split(" (SIREN")[0]) + esc(bout) + ".", "neutral", "type_proprietaire")
     if sec_id == "terrain":
         p = _v(valeurs, "pente_deg")

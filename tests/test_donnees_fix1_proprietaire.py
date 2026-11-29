@@ -51,10 +51,12 @@ def test_temoin_onf():
     ]
     ch = changements_millesimes(rows)
     assert [c for c in ch if not c["non_identifiable"]] == []   # aucun vrai changement
-    # 2019→2020 (U == U, dénom identique) n'est même pas listé ; 2020→2021 = non identifiable
-    ids = [(c["de_millesime"], c["a_millesime"], c["non_identifiable"]) for c in ch]
-    assert (2019, 2020, True) not in [(a, b, n) for a, b, n in ids]
-    assert (2020, 2021, True) in ids
+    # 2019→2020 (U == U, dénom identique) n'est même pas listé.
+    # CORRECTION-1 — 2020→2021 (pseudo-SIREN U… → vrai SIREN, dénomination IDENTIQUE une fois normalisée)
+    # est la MÊME entité dont la DGFiP a résolu l'identifiant : plus listée du tout (avant : « non
+    # identifiable »). C'est la règle `proprietaire_historique.meme_entite`, partagée avec Communes et
+    # l'Étude de zone (35 faux changements Communes, dont le Conservatoire du littoral).
+    assert ch == []
 
 
 def test_vrai_changement_deux_siren_reels():

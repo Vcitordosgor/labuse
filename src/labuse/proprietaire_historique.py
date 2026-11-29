@@ -46,7 +46,62 @@ def siren_reel(siren: str | None) -> bool:
     return bool(s) and not s.startswith("U")
 
 
-def changements_millesimes(rows: list[dict]) -> list[dict]:
+def _denom_norm(d: str | None) -> str:
+    """Dénomination comparable : majuscules, sans ponctuation ni espaces ni accents
+    (« CONSERVATOIRE DE L ESPACE … » = « CONSERVATOIRE DE L'ESPACE … »)."""
+    import unicodedata
+    t = unicodedata.normalize("NFKD", (d or "").upper())
+    return "".join(c for c in t if c.isalnum() and c.isascii())
+
+
+def meme_entite(siren_a: str | None, denom_a: str | None, siren_b: str | None, denom_b: str | None) -> bool:
+    """CORRECTION-1 — une transition « pseudo-SIREN U… → vrai SIREN » (ou l'inverse) à dénomination
+    IDENTIQUE (normalisée) est la MÊME entité dont la DGFiP a résolu l'identifiant : ce n'est NI un
+    changement NI une transition à signaler (ex. Conservatoire du littoral, U18885574 → 180005019)."""
+    if siren_a == siren_b:
+        return True
+    if (not siren_reel(siren_a) or not siren_reel(siren_b)) and _denom_norm(denom_a) \
+            and _denom_norm(denom_a) == _denom_norm(denom_b):
+        return True
+    return False
+
+
+# Même règle en SQL (listes) : vrai si la paire (a, b) est la même entité.
+SQL_MEME_ENTITE = (
+    "((a.siren LIKE 'U%' OR b.siren LIKE 'U%' OR a.siren IS NULL OR b.siren IS NULL) "
+    "AND regexp_replace(upper(coalesce(a.denomination, '')), '[^A-Z0-9]', '', 'g') <> '' "
+    "AND regexp_replace(upper(coalesce(a.denomination, '')), '[^A-Z0-9]', '', 'g') "
+    "  = regexp_replace(upper(coalesce(b.denomination, '')), '[^A-Z0-9]', '', 'g'))")
+
+
+def titulaires_par_millesime(db: Session, idu: str) -> dict[int, dict]:
+    """{millésime: {siren: {droit_code, droit_label, denomination}}} d'une parcelle, tous droits
+    (parcelle_pm_droit, millésimes 2025-2026). Vide si la table est absente."""
+    try:
+        if not db.execute(text("SELECT to_regclass('parcelle_pm_droit') IS NOT NULL")).scalar():
+            return {}
+        out: dict[int, dict] = {}
+        for m, s_, c, lab, den in db.execute(text(
+                "SELECT millesime, siren, droit_code, droit_label, denomination FROM parcelle_pm_droit "
+                "WHERE idu = :i ORDER BY ordre_titulaire"), {"i": idu}).all():
+            if str(m).isdigit():
+                out.setdefault(int(m), {}).setdefault(s_, {"droit_code": c, "droit_label": lab,
+                                                           "denomination": den})
+        return out
+    except Exception:  # noqa: BLE001 — jamais bloquant
+        return {}
+
+
+def sql_encore_titulaire(db: Session) -> str:
+    """Même règle en SQL (listes) : vrai si l'ancien SIREN (a) est encore titulaire de la parcelle au
+    millésime b (parcelle_pm_droit) — re-qualification par la règle, pas une acquisition."""
+    if not db.execute(text("SELECT to_regclass('parcelle_pm_droit') IS NOT NULL")).scalar():
+        return "FALSE"
+    return ("EXISTS (SELECT 1 FROM parcelle_pm_droit dt WHERE dt.idu = a.idu AND dt.siren = a.siren "
+            "AND dt.millesime = CAST(b.millesime AS varchar))")
+
+
+def changements_millesimes(rows: list[dict], titulaires: dict | None = None) -> list[dict]:
     """DONNEES-FIX-1 lot B — RÈGLE UNIQUE des changements de propriétaire PM, lue par la fiche
     §Identité ET la frise « Remonter le temps » (une seule règle, pas une copie E3).
 
@@ -60,6 +115,13 @@ def changements_millesimes(rows: list[dict]) -> list[dict]:
     for prev, cur in zip(rows, rows[1:]):
         sa, sb = prev.get("siren"), cur.get("siren")
         da, db_ = prev.get("denomination"), cur.get("denomination")
+        if sa != sb and meme_entite(sa, da, sb, db_):
+            continue                           # CORRECTION-1 — identifiant résolu, même entité
+        # CORRECTION-1 (après bascule) — l'ancien titulaire est TOUJOURS titulaire (gérant, emphytéote…) au
+        # millésime suivant : seule la règle « propriétaire d'abord » a changé le titulaire servi, pas une
+        # cession. `titulaires` = {millésime: {siren, …}} lu de parcelle_pm_droit (droits complets).
+        if titulaires and sa and sa in titulaires.get(int(cur["millesime"]), ()):
+            continue
         base = {
             "de_millesime": prev["millesime"], "a_millesime": cur["millesime"],
             "siren_avant": sa, "denomination_avant": da,
@@ -76,16 +138,46 @@ def changements_millesimes(rows: list[dict]) -> list[dict]:
     return out
 
 
-_TIMELINE_SQL = text("""
+def millesimes_disponibles(db: Session) -> list[int]:
+    """Millésimes PM connus, croissants : archives `pm_proprietaires_millesimes` ∪ millésime SERVI
+    (`parcelle_personne_morale`). Source UNIQUE du couple « précédent → courant » (Communes, Étude de
+    zone, fiche) — CORRECTION-1 : l'Étude de zone ne compare plus les deux dernières ARCHIVES en
+    ignorant le millésime servi (elle disait 2023 → 2024 quand Communes disait 2024 → 2025)."""
+    arch = {int(r[0]) for r in db.execute(text(
+        "SELECT DISTINCT millesime FROM pm_proprietaires_millesimes")).all()}
+    return sorted(arch | {_millesime_servi(db)})
+
+
+def sql_unifie(filtre: str = "TRUE") -> str:
+    """CTE `unifie(millesime, idu, siren, denomination)` = archives ∪ millésime servi (bind :servi).
+    `filtre` : condition SQL sur `idu` commune aux deux branches."""
+    return f"""unifie AS (
+        SELECT millesime, idu, siren, denomination FROM pm_proprietaires_millesimes WHERE {filtre}
+        UNION ALL
+        SELECT :servi, idu, siren, denomination FROM parcelle_personne_morale
+        WHERE {filtre}
+          AND NOT EXISTS (SELECT 1 FROM pm_proprietaires_millesimes WHERE millesime = :servi))"""
+
+
+def _timeline_sql(db: Session):
+    """Timeline archives ∪ millésime servi. CORRECTION-1 (réarchivage) — avec le DROIT du titulaire
+    quand l'archive porte `droit_code` (et la table servie aussi, après la bascule)."""
+    def _col(table):
+        return bool(db.execute(text(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' "
+            "AND table_name = :t AND column_name = 'droit_code')"), {"t": table}).scalar())
+    da = "droit_code, droit_label" if _col("pm_proprietaires_millesimes") else "NULL AS droit_code, NULL AS droit_label"
+    ds = "droit_code, droit_label" if _col("parcelle_personne_morale") else "NULL AS droit_code, NULL AS droit_label"
+    return text(f"""
 WITH unifie AS (
-    SELECT millesime, idu, siren, denomination, forme_juridique, groupe_label
+    SELECT millesime, idu, siren, denomination, forme_juridique, groupe_label, {da}
     FROM pm_proprietaires_millesimes
     UNION ALL
-    SELECT :servi, idu, siren, denomination, forme_juridique, groupe_label
+    SELECT :servi, idu, siren, denomination, forme_juridique, groupe_label, {ds}
     FROM parcelle_personne_morale
     WHERE NOT EXISTS (SELECT 1 FROM pm_proprietaires_millesimes WHERE millesime = :servi)
 )
-SELECT millesime, siren, denomination, forme_juridique, groupe_label
+SELECT millesime, siren, denomination, forme_juridique, groupe_label, droit_code, droit_label
 FROM unifie WHERE idu = :idu ORDER BY millesime
 """)
 
@@ -97,23 +189,44 @@ def historique(db: Session, idu: str) -> dict | None:
     connu — on n'affiche rien plutôt qu'un bloc vide). RGPD : PM uniquement, par construction.
     """
     rows = [dict(r) for r in db.execute(
-        _TIMELINE_SQL, {"idu": idu, "servi": _millesime_servi(db)}).mappings().all()]
+        _timeline_sql(db), {"idu": idu, "servi": _millesime_servi(db)}).mappings().all()]
     if not rows:
         return None
 
-    millesimes = [{
-        "millesime": r["millesime"],
-        "situation": situation_le(r["millesime"]),
-        "siren": r["siren"],
-        "denomination": r["denomination"],
-        "forme_juridique": r["forme_juridique"],
-        "groupe": r["groupe_label"],
-    } for r in rows]
+    titulaires = titulaires_par_millesime(db, idu)
+    from .proprietaire_servi import est_propriete, role_titulaire
+
+    def _role(r):
+        """CORRECTION-1 — droit du titulaire servi ce millésime-là, quand le fichier des droits le donne
+        (2025, 2026). None = inconnu (millésimes 2019-2024 archivés avec l'ancienne règle « 1re ligne »)."""
+        d = titulaires.get(int(r["millesime"]), {}).get(r["siren"])
+        if not d and r.get("droit_code"):          # droit porté par l'archive (réarchivage 2019-2024)
+            d = {"droit_code": r["droit_code"], "droit_label": r.get("droit_label"), "denomination": None}
+        if not d:
+            return None, None
+        if est_propriete(d["droit_code"]):
+            return True, None
+        return False, role_titulaire({**d, "denomination": r["denomination"] or d["denomination"]})
+
+    millesimes = []
+    for r in rows:
+        est_p, role = _role(r)
+        millesimes.append({
+            "millesime": r["millesime"],
+            "situation": situation_le(r["millesime"]),
+            "siren": r["siren"],
+            "denomination": r["denomination"],
+            "forme_juridique": r["forme_juridique"],
+            "groupe": r["groupe_label"],
+            # True propriétaire · False titulaire non propriétaire (role = « Emphytéote : X ») · None inconnu
+            "est_proprietaire": est_p,
+            "role_titulaire": role,
+        })
 
     # DONNEES-FIX-1 lot B — changements via la RÈGLE UNIQUE partagée avec la frise : un changement
     # n'est affirmé que si les deux SIREN sont réels et différents ; sinon « non identifiable ». Plus
     # de faux « changements » dus au pseudo-siren « U… » ou au SIREN absent des premiers millésimes.
-    changements = changements_millesimes(rows)
+    changements = changements_millesimes(rows, titulaires)
     n_reels = sum(1 for c in changements if not c["non_identifiable"])
 
     return {
@@ -154,6 +267,8 @@ def acquisitions_recentes(db: Session, commune_insee: str, depuis_millesime: int
         FROM unifie a JOIN unifie b
           ON b.idu = a.idu AND b.millesime = a.millesime + 1
         WHERE a.siren IS DISTINCT FROM b.siren
+          AND NOT """ + SQL_MEME_ENTITE + """
+          AND NOT """ + sql_encore_titulaire(db) + """
           AND b.millesime >= :depuis
     )
     SELECT idu, de_m, a_m, s_av, d_av, s_ap, d_ap
@@ -161,15 +276,16 @@ def acquisitions_recentes(db: Session, commune_insee: str, depuis_millesime: int
     """)
     count_sql = text("""
     WITH unifie AS (
-        SELECT millesime, idu, siren FROM pm_proprietaires_millesimes WHERE left(idu, 5) = :insee
+        SELECT millesime, idu, siren, denomination FROM pm_proprietaires_millesimes WHERE left(idu, 5) = :insee
         UNION ALL
-        SELECT :servi, idu, siren FROM parcelle_personne_morale
+        SELECT :servi, idu, siren, denomination FROM parcelle_personne_morale
         WHERE left(idu, 5) = :insee
           AND NOT EXISTS (SELECT 1 FROM pm_proprietaires_millesimes WHERE millesime = :servi)
     )
     SELECT count(*) FROM unifie a JOIN unifie b
       ON b.idu = a.idu AND b.millesime = a.millesime + 1
-    WHERE a.siren IS DISTINCT FROM b.siren AND b.millesime >= :depuis
+    WHERE a.siren IS DISTINCT FROM b.siren AND NOT """ + SQL_MEME_ENTITE + """
+      AND NOT """ + sql_encore_titulaire(db) + """ AND b.millesime >= :depuis
     """)
     _servi = _millesime_servi(db)
     n_total = db.execute(count_sql, {"insee": commune_insee, "servi": _servi,

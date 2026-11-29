@@ -23,6 +23,13 @@ from .risques_arbitrage import arbitrer_risques
 # score_v_constants n'importe que la stdlib : aucun cycle.
 
 
+def _pmp(db, alias: str) -> str:
+    """CORRECTION-1 — fragment « `alias` est PROPRIÉTAIRE » (famille P/X/U/N/B/V), point unique
+    `proprietaire_servi` : un gérant/syndic/emphytéote n'est jamais présenté comme propriétaire."""
+    from ..proprietaire_servi import sql_pm_proprietaire
+    return sql_pm_proprietaire(db, alias)
+
+
 def served_cascade_lines(db: Session, idu: str, run: str | None = None) -> list[dict]:
     """Lignes de cascade servies pour la parcelle : dédupliquées + arbitrées + libellées.
 
@@ -139,7 +146,8 @@ def _gardes_lot5(db: Session, idu: str, lignes: list[dict]) -> list[dict]:
                          detail="Aucune installation recensée (Géorisques) à moins de 500 m.")
         elif nom == "proprietaire" and "non renseigné" in (l.get("detail") or ""):
             pm = db.execute(text(
-                "SELECT denomination FROM parcelle_personne_morale WHERE idu = :i LIMIT 1"),
+                "SELECT denomination FROM parcelle_personne_morale pm WHERE idu = :i AND "
+                + _pmp(db, "pm") + " LIMIT 1"),
                 {"i": idu}).scalar() if db.execute(text(
                 "SELECT to_regclass('parcelle_personne_morale') IS NOT NULL")).scalar() else None
             if pm:

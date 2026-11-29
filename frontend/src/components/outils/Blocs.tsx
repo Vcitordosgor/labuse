@@ -274,7 +274,7 @@ export function Blocs() {
           <Case data-blocs-inclure-publics className="min-w-0 flex-1 [&>span:last-child]:truncate [&>span:last-child]:text-[10px]"
             checked={inclurePublics} onChange={(e) => { setInclurePublics(e.target.checked); reset() }}
             label="Inclure les propriétaires publics et parapublics" />
-          <Tip garder tip="Communes, État, Région/Département/EPCI, établissements publics (dont EPF) et SEM — classés par leur catégorie juridique (fichiers des personnes morales, DGFiP), jamais par une liste de noms. Écartés par défaut car rarement cessibles à un promoteur.">
+          <Tip garder tip="Communes, État, Région/Département/EPCI, établissements publics (dont EPF), SEM et bailleurs sociaux — classés par leur catégorie et leur forme juridiques (fichiers des personnes morales, DGFiP), jamais par une liste de noms. Écartés par défaut car rarement cessibles à un promoteur.">
             <span className="cursor-help rounded-full border border-line-2 px-1 text-[8px] text-txt-dim">i</span>
           </Tip>
           {/* MINI-CORRECTIONS-2 (pt 11 bis) — « Réinitialiser » retiré d'ici : remplacé par la croix en haut du bloc. */}
@@ -292,7 +292,7 @@ export function Blocs() {
           {nMin > 2 ? ` (≥ ${nMin} parcelles)` : ''}.
           {/* OUTILS-P1-1 (pt 4) — l'unité comptée est le BLOC (« blocs publics »), pas « propriétaires publics ». */}
           {!inclurePublics && meta.n_publics > 0 && (
-            <> {fmtInt(meta.n_publics)} bloc{meta.n_publics > 1 ? 's' : ''} public{meta.n_publics > 1 ? 's' : ''} écarté{meta.n_publics > 1 ? 's' : ''} (cochez « Inclure les propriétaires publics et parapublics » ci-dessus pour les voir).</>
+            <> {fmtInt(meta.n_publics)} bloc{meta.n_publics > 1 ? 's' : ''} public{meta.n_publics > 1 ? 's' : ''} ou parapublic{meta.n_publics > 1 ? 's' : ''} écarté{meta.n_publics > 1 ? 's' : ''} (cochez « Inclure les propriétaires publics et parapublics » ci-dessus pour les voir).</>
           )}
           {/* OUTILS-P1-1 (pt 4) — millésime de propriété affiché même à l'état vide. */}
           {meta.maj && <> Blocs calculés le {meta.maj}.</>}
@@ -306,7 +306,7 @@ export function Blocs() {
           <div data-blocs-bandeau className="rounded-lg bg-surface-2 px-3 py-2 text-[10.5px] leading-snug text-txt-mut">
             <b data-blocs-total className="tnum text-txt">{fmtInt(total)}</b> bloc{total > 1 ? 's' : ''} rattaché{total > 1 ? 's' : ''} à des personnes morales{commune ? ` — ${commune}` : ''}
             {!inclurePublics && meta.n_publics > 0 && (
-              <span data-blocs-ecartes className="text-txt-dim"> · {fmtInt(meta.n_publics)} bloc{meta.n_publics > 1 ? 's' : ''} public{meta.n_publics > 1 ? 's' : ''} masqué{meta.n_publics > 1 ? 's' : ''}</span>
+              <span data-blocs-ecartes className="text-txt-dim"> · {fmtInt(meta.n_publics)} bloc{meta.n_publics > 1 ? 's' : ''} public{meta.n_publics > 1 ? 's' : ''} ou parapublic{meta.n_publics > 1 ? 's' : ''} masqué{meta.n_publics > 1 ? 's' : ''}</span>
             )}
             {/* OUTILS-P1-1 (pt 4) — millésime de la donnée de propriété (fichiers PM DGFiP) affiché. */}
             {meta.millesime && <span data-blocs-millesime className="text-txt-dim"> · dernier millésime DGFiP chargé : {meta.millesime}</span>}
