@@ -47,19 +47,25 @@ _RANG_DROIT = {
     "P": 1, "X": 1,              # propriétaire (X = La Poste occupant ET propriétaire)
     "U": 2,                      # usufruitier
     "N": 3,                      # nu-propriétaire
-    "B": 4,                      # bailleur à construction
-    "E": 5,                      # emphytéote
-    "F": 6, "D": 6, "T": 6,      # foncier / domanier / ténuyer (domaine congéable)
-    "V": 7,                      # bailleur d'un bail à réhabilitation
+    "B": 4,                      # bailleur à construction (propriétaire du sol)
+    "V": 5,                      # bailleur d'un bail à réhabilitation (propriétaire)
+    # CORRECTION-1 — toute la famille « propriété » (P/X/U/N/B/V) passe AVANT les droits qui n'en
+    # sont pas : V remonte de 7 à 5 (devant l'emphytéote), E et F/D/T reculent d'un rang.
+    "E": 6,                      # emphytéote (preneur d'un bail emphytéotique, pas propriétaire)
+    "F": 7, "D": 7, "T": 7,      # foncier / domanier / ténuyer (domaine congéable)
     "S": 8,                      # syndic de copropriété
     "G": 9, "Q": 9, "Z": 9,      # gérant / mandataire / gestionnaire
 }
 _RANG_AUTRE = 10                 # R, W, A, K, L, H, O, J, Y, vide… (non titulaires de propriété)
 
 #: familles servies à l'écran Possession (comptes + liste séparés).
-FAMILLE_PROPRIETE = {"P", "X", "U", "N"}
+#: CORRECTION-1 — FAMILLE « PROPRIÉTÉ » = P, X, U, N **+ B (bailleur à construction : il reste
+#: propriétaire du sol, le preneur R construit) + V (bailleur d'un bail à réhabilitation)**. C'est la
+#: règle UNIQUE du « propriétaire servi » (`labuse.proprietaire_servi`) : fiche, Blocs, Successions,
+#: Courrier, Copilote. Hors propriété : gestion (G/Q/Z/S) et autres droits (E emphytéote, R preneur…).
+FAMILLE_PROPRIETE = {"P", "X", "U", "N", "B", "V"}
 FAMILLE_GESTION = {"G", "Q", "Z", "S"}
-# tout le reste = « autres droits » (B, E, F, D, T, V, R, W, A, K, L, H, O, J, Y…)
+# tout le reste = « autres droits » (E, F, D, T, R, W, A, K, L, H, O, J, Y…)
 
 
 def rang_droit(code: str | None) -> int:
