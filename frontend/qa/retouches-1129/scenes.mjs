@@ -272,4 +272,14 @@ export const SCENES = {
     await carte.scrollIntoViewIfNeeded(); await t.wait(500)
     await t.shot('C66-blocs-petit-bloc-cases', '[data-bloc-row]:has([data-bloc-membre])')
   },
+  // C n° 77 — Analyse LABUSE pendant le calcul des effectifs (requête ralentie à 8 s)
+  async analyseCalcul(t) {
+    await t.page.route('**/analyse/scenarios**', async (r) => { await new Promise((ok) => setTimeout(ok, 20000)); await r.continue().catch(() => {}) })
+    await t.go('')
+    await t.page.locator('[data-filtres-toggle]').first().click(); await t.wait(1500)
+    await t.page.getByText('Analyser avec LABUSE').first().click()
+    await t.page.locator('[data-ecran="analyse-scenario"]').waitFor({ timeout: 15000 }).catch(() => {}); await t.wait(800)
+    await t.shot('C77-analyse-pendant-calcul', 'aside')
+    await t.page.unrouteAll({ behavior: 'ignoreErrors' })
+  },
 }

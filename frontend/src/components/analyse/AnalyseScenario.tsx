@@ -346,7 +346,9 @@ export function AnalyseScenario() {
             </>
           )}
           <div className="mt-3 flex items-center justify-between">
-            <span className="text-[10px] font-medium uppercase tracking-wide text-txt-dim">{fmtInt(nSelection)} parcelles analysées</span>
+            {/* RETOUCHES-1129 (C, n° 77) — tant que les effectifs ne sont pas arrivés (2,5 à 4,5 s à froid), on ne
+                montre PAS « 0 parcelles analysées » : le compte est inconnu, pas nul. */}
+            <span className="text-[10px] font-medium uppercase tracking-wide text-txt-dim">{data ? `${fmtInt(nSelection)} parcelles analysées` : 'Analyse en cours…'}</span>
             {effQ.isFetching && <Chargement variant="inline" delai={0} />}
           </div>
           <div className="mt-2"><BarreRepartition segments={segments} /></div>
@@ -385,7 +387,7 @@ export function AnalyseScenario() {
               <span className="h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{ background: inclureFoncier ? FONCIER_PUBLIC_COLOR : 'transparent', border: `1.5px solid ${FONCIER_PUBLIC_COLOR}` }} />
               <span className={`min-w-0 flex-1 truncate ${inclureFoncier ? 'text-txt-hi' : 'text-txt-mut'}`}>Inclure le foncier public</span>
-              <span className={`tnum ${inclureFoncier ? 'text-txt' : 'text-txt-dim'}`}>{fmtInt(nFoncierPublic)}</span>
+              <span className={`tnum ${inclureFoncier ? 'text-txt' : 'text-txt-dim'}`}>{data ? fmtInt(nFoncierPublic) : '…'}</span>
               <span className="w-3 shrink-0 text-center text-[12px] font-bold" style={{ color: FONCIER_PUBLIC_COLOR }}>{inclureFoncier ? '✓' : ''}</span>
             </button>
             <p className="px-1.5 text-[10.5px] leading-snug text-txt-ghost">Terrains publics (État, Région, Département, commune) sans équipement en place.</p>
