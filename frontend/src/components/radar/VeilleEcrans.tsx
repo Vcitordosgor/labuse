@@ -145,7 +145,7 @@ function ColonneParcelles({ suivis, isLoading }: { suivis: SuiviItem[]; isLoadin
       <ColonneTete titre="Parcelles suivies" />
       {/* omnibox d'ajout en tête (pas de carte ici → withCarte=false retire l'invite « cliquez la carte ») */}
       <div className="mb-3">
-        <ParcelInput dataAttr="veille-parcelle" placeholder="Adresse, IDU ou référence (BW0917)" withCarte={false}
+        <ParcelInput dataAttr="veille-parcelle" placeholder="Adresse, IDU ou réf. BW0917" withCarte={false}
           onPick={(idu) => suivre.mutate(idu)}
           onAddress={() => setMsg("Cette adresse n'a pas de parcelle rattachée — précisez un IDU pour la suivre.")} />
         {msg && <p className="mt-1.5 text-[11px] text-txt-mut">{msg}</p>}

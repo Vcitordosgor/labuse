@@ -69,4 +69,21 @@ export const SCENES = {
     if (box) await t.page.screenshot({ path: t.chemin('A21-evolution-marche-entete'), clip: { x: box.x, y: box.y, width: box.width, height: 130 } })
     console.log('   A21-evolution-marche-entete')
   },
+  // Scan patrimoine — n° 28 (texte d'exemple du champ)
+  async scan(t) {
+    await t.go('')
+    await t.mod('patrimoine'); await t.wait(2500)
+    await t.shot('A28-scan-champ', 'aside')
+  },
+  // Remonter le temps — n° 54 (texte d'exemple du champ) et n° 79 (liste de la carte 2025 → 1950)
+  async temps(t) {
+    await t.go('')
+    await t.mod('temps'); await t.wait(2500)
+    await t.shot('A54-temps-champ', 'aside')
+  },
+  async fonds(t) {
+    await t.go('')
+    await t.page.locator('button[aria-label^="Fond de plan"]').first().click({ timeout: 8000 }); await t.wait(700)
+    await t.shot('A79-temps-liste-carte', '.floating')
+  },
 }

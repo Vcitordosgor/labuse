@@ -203,7 +203,7 @@ function Porte({ d, onClose, initialIdu }: { d: DocCatalogue; onClose: () => voi
   }
 
   const idusValides = idus.filter((x): x is string => !!x)
-  const placeholder = 'Adresse, IDU ou référence (BW0917)'
+  const placeholder = 'Adresse, IDU ou réf. BW0917'
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(6,10,8,0.72)] p-4" onClick={onClose}>

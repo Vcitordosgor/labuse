@@ -93,7 +93,7 @@ export function EntreeParcelle({ source, onPick, placeholder, titre, picked, adr
       <div className={champGrise ? 'pointer-events-none select-none opacity-40' : ''}
         aria-disabled={champGrise || undefined}>
         <ParcelInput dataAttr="entree-parcelle" withCarte={false} viderApresPick={viderApresPick} onPick={(idu) => { if (!champGrise) onPick(idu, 'adresse') }}
-          placeholder={placeholder ?? 'Adresse, IDU ou référence (BW0917)'} />
+          placeholder={placeholder ?? 'Adresse, IDU ou réf. BW0917'} />
       </div>
       <div data-entree-carte
         className={`flex items-center gap-1.5 text-[10.5px] leading-snug ${carteGrisee ? 'select-none opacity-40' : 'text-txt-mut'}`}

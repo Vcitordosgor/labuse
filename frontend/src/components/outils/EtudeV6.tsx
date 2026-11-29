@@ -965,7 +965,7 @@ function EtapeParcelles({ sel, v, chargement, erreur, onAjouter, onRetirer }: {
       <label className="mb-1 block text-[9px] uppercase tracking-wide text-txt-dim">Référence de parcelle — adresse, IDU ou référence cadastrale</label>
       <div className="max-w-[560px]">
         {/* ETUDE-V6-2 (Lot 5) — le champ est VIDÉ après chaque ajout (remontage via la clé) : prêt pour la suivante. */}
-        <ParcelInput key={sel.length} dataAttr="etude-v6-parcelle" withCarte={false} onPick={onAjouter} placeholder="Adresse, IDU ou référence (BW0917)" />
+        <ParcelInput key={sel.length} dataAttr="etude-v6-parcelle" withCarte={false} onPick={onAjouter} placeholder="Adresse, IDU ou réf. BW0917" />
       </div>
 
       <div className="mt-3 flex items-center justify-between">

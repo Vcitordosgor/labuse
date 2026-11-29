@@ -1600,7 +1600,7 @@ export function M09() {
       {step === 1 && (
         <div className="flex min-h-0 flex-1 flex-col gap-2">
           {/* RETOURS-25 (pt 13) — phrase « Les parcelles à démarcher — une barre… » retirée. */}
-          <ParcelInput dataAttr="courrier-idu" placeholder="Adresse, IDU ou référence (BW0917)"
+          <ParcelInput dataAttr="courrier-idu" placeholder="Adresse, IDU ou réf. BW0917"
             onPick={ajouter} />
           {/* LOT7 — l'import Assemblage passe UNIQUEMENT par le pont one-shot « Préparer les courriers (n) »
               (Assemblage → courrierPrefillIdus, consommé au montage ci-dessus). L'ancien bouton lisait le
@@ -1829,7 +1829,7 @@ export function M10() {
         lot qu'elle touche. Ajoutez-les en tapant une adresse ou un IDU, ou en cliquant la carte.</Banner>
       {/* BARRE UNIQUE (SOCLE) + « + Ajouter » → chips du lot */}
       <div className="flex flex-col gap-1.5 rounded-lg border border-line-2 bg-surface-2 px-2.5 py-2">
-        <ParcelInput dataAttr="diligence-idu" cadre={false} placeholder="Adresse, IDU ou référence (BW0917)"
+        <ParcelInput dataAttr="diligence-idu" cadre={false} placeholder="Adresse, IDU ou réf. BW0917"
           onPick={ajouter}
           onAddress={() => setMsg("Cette adresse n'a pas de parcelle rattachée — saisissez un IDU ou cliquez la parcelle sur la carte.")} />
         {msg && <p data-diligence-msg className="text-[10.5px] leading-snug text-st-creuser">{msg}</p>}

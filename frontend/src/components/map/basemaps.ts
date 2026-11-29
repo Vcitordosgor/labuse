@@ -102,7 +102,9 @@ export const TEMPS_MILLESIMES: { key: keyof typeof BASEMAP_SOURCES; an: string; 
 // jeu de millésimes pour les deux surfaces. Le libellé `an` est l'identifiant OrthoYear (store).
 export const ORTHO_YEARS: { key: keyof typeof BASEMAP_SOURCES; an: OrthoYear; label: string }[] = [
   { key: 'bm-ortho-now', an: 'now', label: 'Actuelle · Ortho Express 2025' },
-  ...TEMPS_MILLESIMES.map((m) => ({ key: m.key, an: m.an as OrthoYear, label: m.label })),
+  // RETOUCHES-1129 (n° 79) — la liste de la carte va du plus RÉCENT au plus ancien (2025 en haut,
+  // la carte de 1950 en bas). TEMPS_MILLESIMES reste chronologique (frise, comparateur).
+  ...[...TEMPS_MILLESIMES].reverse().map((m) => ({ key: m.key, an: m.an as OrthoYear, label: m.label })),
 ]
 
 // FIX-FONDS B2/B5 — mapping UNIQUE (basemap, orthoYear) → clé de fond raster (null pour Sombre ET

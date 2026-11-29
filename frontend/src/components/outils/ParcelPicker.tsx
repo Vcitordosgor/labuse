@@ -10,7 +10,7 @@ export function ParcelPicker({ onPick, picked }: { onPick: (idu: string) => void
           on ne la redouble plus ici (une seule mention). */}
       <p className="text-[10.5px] text-txt-mut">Désignez une parcelle — <b>adresse</b>, <b>IDU</b> ou <b>référence</b> :</p>
       <ParcelInput dataAttr="picker-idu" onPick={(idu) => { if (idu !== picked) onPick(idu) }}
-        placeholder="Adresse, IDU ou référence (BW0917)" />
+        placeholder="Adresse, IDU ou réf. BW0917" />
     </div>
   )
 }
