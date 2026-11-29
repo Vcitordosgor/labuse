@@ -740,7 +740,12 @@ def _zan_indicateur(db: Session, commune: str | None = None) -> list[dict]:
     Aucune fabrication : uniquement les communes présentes dans commune_conso_enaf."""
     rows = db.execute(text(
         "SELECT commune, conso_2011_2021_m2 AS c1121, conso_2021_2024_m2 AS c2124, "
-        "hab_2011_2021_m2 AS h1121, millesime, source_nom FROM commune_conso_enaf "
+        "hab_2011_2021_m2 AS h1121, "
+        "CAST(to_jsonb(e)->>'conso_2024_2025_m2' AS double precision) AS conso_2024_2025_m2, "
+        "CAST(to_jsonb(e)->>'hab_2024_2025_m2' AS double precision) AS hab_2024_2025_m2, "
+        "CAST(to_jsonb(e)->>'conso_2021_2025_m2' AS double precision) AS conso_2021_2025_m2, "
+        "CAST(to_jsonb(e)->>'hab_2021_2025_m2' AS double precision) AS hab_2021_2025_m2, "
+        "millesime, source_nom, source_url FROM commune_conso_enaf e "
         "WHERE (CAST(:c AS text) IS NULL OR commune = :c) ORDER BY conso_2011_2021_m2 DESC NULLS LAST"),
         {"c": commune}).mappings().all()
     out = []
@@ -765,6 +770,11 @@ def _zan_indicateur(db: Session, commune: str | None = None) -> list[dict]:
             traj = "sous la cible" if rythme_recent <= rythme_cible else "au-dessus de la cible"
         out.append({
             "commune": r["commune"],
+            "consommation_observee": {
+                "conso_2024_2025_m2": r["conso_2024_2025_m2"], "hab_2024_2025_m2": r["hab_2024_2025_m2"],
+                "conso_2021_2025_m2": r["conso_2021_2025_m2"], "hab_2021_2025_m2": r["hab_2021_2025_m2"],
+                "source_url": r["source_url"],
+            },
             "conso_2011_2021_ha": round(c1121 / 10000, 1),          # Sourcé
             # COHERENCE-FIX-1 (lot D) — habitat NULL (non ventilé dans la source) → None (« — »),
             # jamais « 0 % » : un zéro affirmerait « aucune conso pour l'habitat », ce qui est faux.

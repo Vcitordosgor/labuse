@@ -328,7 +328,7 @@ export const fmtAns = (n: number | null | undefined, p = 1): string => {
 
 /** RECETTE-2 (T6) — intensité d'aléa : plus de code brut (`tres_fort` → « très fort »). */
 const INTENSITE: Record<string, string> = {
-  tres_faible: 'très faible', faible: 'faible', moyen: 'moyen', modere: 'modéré', moyennement_fort: 'moyennement fort',
+  negligeable: 'négligeable', eleve: 'élevé', tres_eleve: 'très élevé', tres_faible: 'très faible', faible: 'faible', moyen: 'moyen', modere: 'modéré', moyennement_fort: 'moyennement fort',
   fort: 'fort', tres_fort: 'très fort', nul: 'nul', inconnu: 'inconnu',
 }
 export const fmtIntensite = (v: string | null | undefined): string =>

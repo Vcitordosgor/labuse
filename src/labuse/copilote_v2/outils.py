@@ -796,7 +796,7 @@ def regles_plu_zone(db: Session, *, idu: str | None = None, commune: str | None 
     citations = {k: src[k] for k in ("hauteur", "emprise", "recul_voirie", "recul_limites") if src.get(k)}
     # une source affichée au client : la zone + la commune + l'état de calibrage (sinon l'article le plus
     # précis disponible). Le millésime du règlement si connu.
-    meta = reglement_source(commune) or {}
+    meta = reglement_source(commune, zone) or {}
     etat = "règles calibrées" if r.calibree else "estimation générique (PLU non calibré pour cette zone)"
     source = f"PLU {commune} — zone {zone} ({etat})"
     return ToolResult("regles_plu_zone",

@@ -500,11 +500,11 @@ def _regles_affichables(sd: dict) -> list[dict]:
     return out
 
 
-def _plu_doc_url(insee: str) -> Optional[str]:
+def _plu_doc_url(insee: str, zone: str | None = None) -> Optional[str]:
     """ETUDE-AUDIT-FIX-1 LOT 4 (défaut 10) — URL du PDF du RÈGLEMENT OFFICIEL (méta du document calibré),
     pour un lien profond « Lire l'article » à la BONNE PAGE (vs l'ancien viewer Géoportail sans page)."""
     from ..faisabilite.zonage import reglement_source
-    return (reglement_source(insee) or {}).get("url")
+    return (reglement_source(insee, zone) or {}).get("url")
 
 
 def _decore_regles(lignes: list[dict], source_url: Optional[str], millesime: Optional[str]) -> list[dict]:
@@ -647,7 +647,10 @@ def _tcsp_sous_rayon(session, idus: list[str]) -> tuple[bool, Optional[int]]:
     return (d is not None and d < _RAYON_TCSP_M), (int(d) if d is not None else None)
 
 
-def _plu_millesime(session, insee: str) -> Optional[str]:
+def _plu_millesime(session, insee: str, zone: str | None = None) -> Optional[str]:
+    from ..plu.destinations import reglement_meta
+    if zone and (reglement_meta(insee) or {}).get("documents_par_zone"):
+        return (reglement_meta(insee, zone) or {}).get("millesime")
     from sqlalchemy import text
     try:
         m = session.execute(text("SELECT max(millesime) FROM plu_reglement_extrait WHERE insee = :i"),
@@ -671,9 +674,12 @@ def _plu_gpu_url(session, insee: str) -> Optional[str]:
     return f"https://www.geoportail-urbanisme.gouv.fr/document/{idurba}" if idurba else None
 
 
-def _plu_source_url(session, insee: str) -> Optional[str]:
+def _plu_source_url(session, insee: str, zone: str | None = None) -> Optional[str]:
     """ETUDE-V6-7 (item 9) — lien « Lire l'article » = le document sur le Géoportail de l'urbanisme (source
     officielle), remplace l'ancien lien de téléchargement geopf. La page figure dans le texte « p. N »."""
+    from ..plu.destinations import reglement_meta
+    if (reglement_meta(insee) or {}).get("documents_par_zone"):
+        return _plu_doc_url(insee, zone)
     return _plu_gpu_url(session, insee)
 
 
@@ -776,9 +782,9 @@ def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, i
     general = {
         "mode": b.mode, "validee": b.validee,
         "ratio_par_logement": b.flat_places if b.mode == "par_logement" else None,
-        "article": b.article, "page_pdf": b.page_pdf, "millesime": _plu_millesime(session, insee),
+        "article": b.article, "page_pdf": b.page_pdf, "millesime": _plu_millesime(session, insee, getattr(regles, "zone", None)),
         # ETUDE-V6-4 (item 3) — lien doc officiel pour « Lire l'article » dans le bloc stationnement.
-        "source_url": _plu_source_url(session, insee),
+        "source_url": _plu_source_url(session, insee, getattr(regles, "zone", None)),
         "citation": b.citation, "applique": True,
         "etat": ("règle vérifiée" if b.validee else "document manquant — à confirmer"),
         # ETUDE-V6-3 (item 3) — la RÈGLE en clair, pour la DESTINATION réellement appliquée (ex. social :
@@ -865,8 +871,8 @@ def stationnement_payload(session, idus: list[str], type_projet: str) -> dict:
             # (item 3) — lien doc officiel + millésime pour « Lire l'article » dès cette étape.
             "mixite": ({"quota_pct": mx.quota_pct, "seuil_m2": mx.seuil_m2, "article": mx.article,
                         "page_pdf": mx.page_pdf, "citation": mx.citation,
-                        "source_url": _plu_source_url(session, terrain.insee),
-                        "millesime": _plu_millesime(session, terrain.insee)} if mx.validee else None)}
+                        "source_url": _plu_source_url(session, terrain.insee, regles.zone),
+                        "millesime": _plu_millesime(session, terrain.insee, regles.zone)} if mx.validee else None)}
 
 
 # ------------------------------------------------------------------ ETUDE-V6-2 (Lot 4) : jauge d'enveloppe
@@ -1601,14 +1607,14 @@ def etudier_payload(session, entree: dict) -> dict:
         "regles": {
             "zone": ref_scn.regles.zone, "insee": ref_scn.regles.insee,
             # ETUDE-V6-3 (item 2) — toute règle affichée commence par « PLU de [commune] · zone [X] · … · millésime ».
-            "commune": t.commune, "millesime": _plu_millesime(session, t.insee),
+            "commune": t.commune, "millesime": _plu_millesime(session, t.insee, ref_scn.regles.zone),
             # ETUDE-V6-4 (item 3) — lien doc officiel + millésime portés sur CHAQUE règle (« Lire l'article »
             # partout : étapes 1/2, stationnement, contrôles, annexe PDF).
             # ETUDE-AUDIT-FIX-1 LOT 4 (défaut 10) — lien vers le PDF du règlement officiel (par page), plus
             # le viewer Géoportail générique sans page.
-            "source_url": _plu_doc_url(t.insee),
+            "source_url": _plu_doc_url(t.insee, ref_scn.regles.zone),
             "lignes": _decore_regles(_regles_affichables(sd0),
-                                     _plu_doc_url(t.insee), _plu_millesime(session, t.insee)),
+                                     _plu_doc_url(t.insee, ref_scn.regles.zone), _plu_millesime(session, t.insee, ref_scn.regles.zone)),
         },
         "terrain": {
             "contenance_totale_m2": sd0["terrain"]["contenance_totale_m2"],

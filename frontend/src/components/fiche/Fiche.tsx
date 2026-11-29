@@ -40,7 +40,7 @@ import { IC, FicheAccordionCtx, RefDrawer, GroupLabel, MicroPastilles, RateLimit
 // IMPLANTATION-2 (LOT C) — la fiche ne REND plus le panneau de calcul FaisabiliteTab : elle offre un
 // bouton « Étude de faisabilité → » vers l'outil (M22). Le composant reste RÉ-EXPORTÉ (ci-dessous)
 // pour CalculetteFonciere et les tests de non-régression du panneau, mais n'est plus monté ici.
-import { TransformationBlock, BilanTab, TaxeAmenagementBlock, RtaaFromBilan, DispositifsBody, ModeBBody } from './constructibilite'
+import { libellePotentielNonChiffre, TransformationBlock, BilanTab, TaxeAmenagementBlock, RtaaFromBilan, DispositifsBody, ModeBBody } from './constructibilite'
 import { BatiBlock, FiliationBlock } from './leBien'
 // KELFONCIER-FIX-2 (Partie B) — les formes de la maquette v3 (Verdict · Tuiles · BarreEmpilée…).
 import { Verdict, Tuiles, type Tuile, BarreEmpilee, type Part, Lignes, Ligne, Pastilles, type Pastille, OutilsSection, type OutilSection, InfoI, Repli } from './formes'
@@ -768,6 +768,8 @@ export function Fiche({ idu }: { idu: string }) {
     i: f?.surface_incertaine ? f.surface_incertaine_libelle ?? 'Surface du terrain incertaine.'
       : f?.potentiel_transformation?.libelle ?? 'Surface de plancher restant à bâtir en conservant les bâtiments existants.',
   }
+  const libelleNonChiffre = reglesSdp == null && !nonConstructible && !f?.au_ouverture?.bloquant
+    ? libellePotentielNonChiffre(f?.potentiel_a_batir) : null
   // CHIRURGICAL-FIX-1 (LOT A / LOT H pt 10) — le VERDICT servi (potentiel_a_batir) prime sur la seule
   // famille de zone : une parcelle en zone U mais non retenue pour une AUTRE raison (habitat interdit,
   // zone rouge) ne doit PAS afficher « PLU · constructible » dans la tuile Zone — le libellé
@@ -2170,7 +2172,7 @@ export function Fiche({ idu }: { idu: string }) {
                 marge H) + capacité constructible (SHAB vendable, calcul tracé). Lecture ; la simulation
                 interactive (charge foncière, outils) vit en §11. */}
             <RefDrawer id="potentiel" order={ordreSection('potentiel')} icon={IC.potentiel} name="Potentiel"
-              context={fo?.niveaux ? `${fo.niveaux} · calcul tracé` : 'calcul tracé'}
+              context={libelleNonChiffre ? 'surface non chiffrée' : fo?.niveaux ? `${fo.niveaux} · calcul tracé` : 'calcul tracé'}
               value={reglesSdp != null && reglesSdp > 0 ? `${fmtInt(reglesSdp)} m² SDP` : undefined}>
               <div className="flex flex-col gap-3">
                 {/* KELFONCIER-FIX-2 (Lot J) — maquette v3 : Verdict en tête (rouge quand la construction
@@ -2219,10 +2221,10 @@ export function Fiche({ idu }: { idu: string }) {
                   return (
                     <>
                       <Verdict ton={inconstructible ? 'rouge' : (reglesSdp != null && reglesSdp > 0 ? 'vert' : 'ambre')}
-                        reponse={inconstructible
+                        reponse={libelleNonChiffre ?? (inconstructible
                           ? `Construction neuve non autorisée${reglesZone ? ` en ${reglesZone}` : ''}`
-                          : (reglesSdp != null && reglesSdp > 0 ? `${fmtInt(reglesSdp)} m² de SDP constructible restante${bati ? ' · bâti conservé' : ''}` : sdpNulle ? 'Pas de SDP restante exploitable' : f.surface_incertaine ? motifSdpAbsente : f.potentiel_transformation?.libelle ?? 'Capacité non chiffrée')}
-                        contexte={!inconstructible && fo?.niveaux ? `capacité ${fo.niveaux}` : undefined} />
+                          : (reglesSdp != null && reglesSdp > 0 ? `${fmtInt(reglesSdp)} m² de SDP constructible restante${bati ? ' · bâti conservé' : ''}` : sdpNulle ? 'Pas de SDP restante exploitable' : f.surface_incertaine ? motifSdpAbsente : f.potentiel_transformation?.libelle ?? 'Capacité non chiffrée'))}
+                        contexte={!inconstructible && !libelleNonChiffre && fo?.niveaux ? `capacité ${fo.niveaux}` : undefined} />
                       <ChiffreDissous l="SDP restante" t={tuileSdp} />
                       {/* FICHE-ORFEVRERIE-1 (Lot B, pt 16) — « Prix de sortie retenu » : une LIGNE du
                           Potentiel (ex-verdict de « Simulation »), base du bilan de charge foncière. */}
@@ -2246,12 +2248,12 @@ export function Fiche({ idu }: { idu: string }) {
                               tip={`Les droits sont servis à 0 par prudence : la parcelle touche une zone rouge PPR. ${fmtInt(horsRouge.hors_rouge_m2)} m² restent hors de cette zone. Surface brute, reculs non appliqués, accès et unité du terrain à vérifier. Ce n'est pas un certificat de constructibilité.`} /></Badge>
                         </div>
                       )}
-                      {sdpNulle && pourquoi && <p className="text-[11.5px] leading-snug text-txt-mut" data-potentiel-pourquoi>{pourquoi}</p>}
+                      {sdpNulle && !libelleNonChiffre && pourquoi && <p className="text-[11.5px] leading-snug text-txt-mut" data-potentiel-pourquoi>{pourquoi}</p>}
                       {faisa.data?.delaisse && <div data-delaisse><Vigilance title={faisa.data.delaisse.libelle} /></div>}
                       {/* RETOURS-18 (pt 14) — les quatre portes du Projet en UNE colonne, toutes vert-contour (6-projet.png). */}
                       <OutilsSection outils={outils} colonne />
                       {sdpNulle
-                        ? <Repli label="Étudier quand même">{panneau}</Repli>
+                        ? <Repli label={libelleNonChiffre ? "Détails de l’étude" : "Étudier quand même"}>{panneau}</Repli>
                         : panneau}
                       {/* FICHE-ORFEVRERIE-1 (Lot B, pt 16) — la SIMULATION (charge foncière + réhabilitation
                           Mode B) est FONDUE dans le Potentiel : plus une 11e section, un sous-groupe ici. */}

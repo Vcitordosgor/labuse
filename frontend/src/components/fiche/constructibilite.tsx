@@ -16,7 +16,7 @@ import { CAPACITE_MAX_MENTION, CAPACITE_MAX_MENTION_COURTE } from '../../lib/cap
 import { Chargement, Squelette } from '../Loading'
 import { ErrorState } from '../States'
 import { BlocIndisponible } from './BlocIndisponible'
-import type { Fiche, PotentielTransformation } from '../../lib/types'
+import type { Fiche, PotentielABatir, PotentielTransformation } from '../../lib/types'
 import { useApp } from '../../store/useApp'
 import { IC, RefDrawer, MicroTriple, PorteOutil, StepProv, HypInput, GroupLabel, FactRow, FactNote, RefLink, Vigilance } from './primitives'
 import { Badge } from '../ui/Badge'
@@ -37,23 +37,29 @@ const PT_CHIP: Record<string, string> = { differe: 'différé', exclu: 'non rete
 // CLASSEMENT-USAGE-1 — « Potentiel à bâtir » : information À PART (jamais le palier de vente), servie
 // par la SEULE fonction back `potentiel_batir`. SDP restante (0 en zone fermée), zone ouverte/fermée,
 // « rien à bâtir » quand la SDP est nulle. Vert = constructible avec SDP ; gris = rien à bâtir.
-export function PotentielABatirBlock({ pab }: { pab: import('../../lib/types').PotentielABatir }) {
-  const rien = pab.rien_a_batir === true || !(pab.sdp_restante_m2 && pab.sdp_restante_m2 > 0)
-  const color = rien ? '#9AA6A0' : '#4ADE96'
+export function libellePotentielNonChiffre(pab?: PotentielABatir | null): string | null {
+  if (!pab || pab.sdp_restante_m2 !== null || pab.rien_a_batir === true || pab.constructible === false) return null
+  return pab.libelle
+}
+
+export function PotentielABatirBlock({ pab }: { pab: PotentielABatir }) {
+  const nonChiffre = libellePotentielNonChiffre(pab)
+  const rien = pab.rien_a_batir === true || pab.sdp_restante_m2 === 0
+  const color = rien || nonChiffre ? '#9AA6A0' : '#4ADE96'
   return (
     <div data-potentiel-a-batir>
       <GroupLabel right={
         <span className="rounded-full px-2 py-0.5 text-[10.5px] font-medium" style={{ background: `${color}22`, color }}>
-          {rien ? 'rien à bâtir' : 'constructible'}
+          {nonChiffre ? 'non chiffré' : rien ? 'rien à bâtir' : 'constructible'}
         </span>
       }>Potentiel à bâtir</GroupLabel>
       <Lignes>
         <Ligne label="SDP restante"
           valeur={pab.sdp_restante_m2 != null ? <>{fmtInt(pab.sdp_restante_m2)} <small>m²</small></> : <small>non calculée</small>} />
         <Ligne label="Zone"
-          valeur={<small>{pab.zone_lib ? `${pab.zone_lib} — ` : ''}{pab.zone_ouverte === false ? 'fermée à l’urbanisation' : 'ouverte'}</small>} />
+          valeur={<small>{pab.zone_lib ? `${pab.zone_lib} — ` : ''}{pab.zone_ouverte == null ? 'statut à vérifier' : pab.zone_ouverte ? 'ouverte' : 'fermée à l’urbanisation'}</small>} />
       </Lignes>
-      {pab.motif && <FactNote>{pab.libelle}</FactNote>}
+      {(pab.motif || nonChiffre) && <FactNote>{pab.libelle}</FactNote>}
     </div>
   )
 }

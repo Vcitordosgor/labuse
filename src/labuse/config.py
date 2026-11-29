@@ -161,6 +161,7 @@ class Settings(BaseSettings):
     pilot_commune_insee: str = "97415"
     pilot_commune_name: str = "Saint-Paul"
 
+    mnt5m_path: str = "data/mnt5m/reunion.tif"
     config_dir: str = "config"
     http_timeout_s: float = 20.0
 

@@ -132,6 +132,7 @@ export function AutourSection({ f, idu }: { f: Fiche; idu: string }) {
         if (iris.part_bati_avant_1990_pct != null) t.push({ label: 'Bâti avant 1990', valeur: <>{String(iris.part_bati_avant_1990_pct).replace('.', ',')} <small>%</small></> })
         if (iris.taille_menages != null) t.push({ label: 'Pers./ménage', valeur: String(iris.taille_menages).replace('.', ',') })
         if (iris.part_60_plus_pct != null) t.push({ label: '60 ans et +', valeur: <>{String(iris.part_60_plus_pct).replace('.', ',')} <small>%</small></> })
+        else if (iris.part_65_plus_pct != null) t.push({ label: '65 ans et +', valeur: <>{String(iris.part_65_plus_pct).replace('.', ',')} <small>%</small></> })
         if (iris.part_hlm_pct != null) t.push({ label: 'HLM', valeur: <>{String(iris.part_hlm_pct).replace('.', ',')} <small>%</small></> })
         return (
           <div data-iris-quartier>

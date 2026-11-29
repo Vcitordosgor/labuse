@@ -791,10 +791,23 @@ class RisquesLayer(Layer):
         for i in ctx.intersections(parcel.id, kind_alea):
             if i.coverage <= 0:
                 continue
-            niveau = (i.attrs or {}).get("niveau", "moyen")
+            attrs = i.attrs or {}
+            niveau = attrs.get("niveau", "moyen")
+            alea_type = attrs.get("type") or i.subtype or "naturel"
+            classe = attrs.get("classe") or niveau
+            source_document = attrs.get("document")
+            date = attrs.get("date_pac")
+            contexte = (f" Carte d’aléa, document {source_document}." if source_document else "")
+            if date:
+                contexte += f" Porter à connaissance du {date}."
+            if niveau == "negligeable":
+                verdicts.append(passed(self.name, f"Aléa {alea_type} — niveau négligeable.{contexte}",
+                                       source=SRC_DEAL_PPR))
+                continue
             sev = Severity(sev_map.get(niveau, niveau if niveau in ("faible", "moyen", "fort") else "moyen"))
-            alea_type = (i.attrs or {}).get("type", i.subtype or "aléa")
-            verdicts.append(soft_flag(self.name, f"Aléa {alea_type} — niveau {niveau}.", sev, source=SRC_GEORISQUES))
+            libelle = {"tres_fort": "très fort", "tres_eleve": "très élevé", "eleve": "élevé"}.get(classe, niveau)
+            verdicts.append(soft_flag(self.name, f"Aléa {alea_type} — niveau {libelle}.{contexte}",
+                                      sev, source=SRC_DEAL_PPR))
 
         # CHASSE-FIX-1 (C22) — une famille non couverte sur la commune est DITE non couverte
         # (unknown), jamais fondue dans un « Aucun risque ».

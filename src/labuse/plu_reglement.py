@@ -218,7 +218,7 @@ def resolve_reglement(commune: str | None, zone_code: str | None,
                     + (f" Réf. document : {idurba}." if idurba else ""),
         }
 
-    src = _zonage.reglement_source(commune) or {}
+    src = _zonage.reglement_source(commune, zone_code) or {}
     base_url = src.get("url")
     offset = int(src.get("offset") or 0)      # regles portent page_pdf (page PDF réelle) → 0
     rules = _zonage.resolve_zone(zone_code, commune)
@@ -258,7 +258,7 @@ def resolve_reglement(commune: str | None, zone_code: str | None,
         # M57-P1 (Q3) : le repli est LÉGITIME (calibration par TYPE de zone ; A/N n'ont pas
         # d'articles indexés dans le corpus M51). Condition INCHANGÉE ; seul le libellé est
         # reformulé — il ne doit pas laisser croire à un manque de couverture de la commune.
-        "note": None if calibree else
+        "note": src.get("note_locale") if calibree else
                 "Le règlement des zones agricoles et naturelles n'est pas indexé article "
                 "par article dans LABUSE. Consultez le document complet.",
     }

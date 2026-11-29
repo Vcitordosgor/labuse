@@ -741,6 +741,15 @@ function IndicateurCommune({ ind, caveat }: { ind: Record<string, any>; caveat: 
       {/* les hectares restent à côté — la donnée source */}
       <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-txt-mut">
         <span>Consommé 2011-21 : <b className="text-txt">{ind.conso_2011_2021_ha}</b> ha<SrcTag src /></span>
+        {ind.consommation_observee?.conso_2024_2025_m2 != null && (
+          <div className="col-span-full text-txt" data-enaf-observe>
+            <p>Consommation observée 2024–2025 · <b>{(ind.consommation_observee.conso_2024_2025_m2 / 10000).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ha</b>
+              {ind.consommation_observee.hab_2024_2025_m2 != null && <> dont {(ind.consommation_observee.hab_2024_2025_m2 / 10000).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ha pour l’habitat</>}.
+            </p>
+            {ind.consommation_observee.conso_2021_2025_m2 != null && <p>Cumul 2021–2025 · {(ind.consommation_observee.conso_2021_2025_m2 / 10000).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ha.</p>}
+            {ind.consommation_observee.source_url && <a className="f-ref" href={ind.consommation_observee.source_url} target="_blank" rel="noreferrer">Données Cerema</a>}
+          </div>
+        )}
         <span>Consommé 2021-24 : <b className="text-txt">{ind.conso_2021_2024_ha}</b> ha<SrcTag src /></span>
         <span>Budget 2021-31 : <b className="tnum text-st-creuser">{ind.budget_2021_2031_ha}</b> ha<SrcTag src={false} /></span>
         <span>Reste (théorique) : <b className={`tnum ${dep ? 'text-st-ecartee' : 'text-st-creuser'}`}>{ind.reste_theorique_ha}</b> ha<SrcTag src={false} /></span>

@@ -162,6 +162,7 @@ export interface PipelineEntry {
 export interface SourceInfo {
   id: number
   name: string
+  display_name?: string | null
   category: string | null
   provider: string | null
   access_type: string | null
@@ -539,7 +540,7 @@ export interface Fiche {
     n: number
     n_hazards?: number   // NU-3-J#4 — familles d'aléas distinctes (compteur partagé fiche/Estimer/PDF)
     liste: {
-      nature: string; niveau: string | null; libelle: string
+      nature: string; niveau: string | null; libelle: string; provenance_alea?: string | null
       part_pct: number | null; redhibitoire: boolean
       source: string | null; millesime: string | null
       ppr: { document: string; approbation: string | null }[] | null
@@ -597,6 +598,7 @@ export interface Fiche {
     part_bati_avant_1990_pct: number | null
     taille_menages: number | null
     part_60_plus_pct: number | null
+    part_65_plus_pct?: number | null
     part_locataires_pct: number | null
     part_hlm_pct: number | null
     source: string

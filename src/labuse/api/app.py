@@ -1429,6 +1429,15 @@ def _source_pour_run(commune: str | None) -> str | None:
 from ..perf_cache import MemoLRU as _MemoLRU   # VITESSE-3 — mémos in-process (Étude de zone NU-C-003)
 
 
+def _nom_source_affiche(source) -> str:
+    if source.id in (66, 133):
+        import re
+        edition = re.match(r"RP\d{4}\b", source.source_millesime or "")
+        if edition:
+            return re.sub(r"^INSEE RP\d{4}\b", "INSEE " + edition.group(), source.name)
+    return source.name
+
+
 @app.get("/sources")
 def list_sources(db: Session = Depends(get_db)) -> list[dict]:
     # VITESSE-3 (NU-F-006) — la page Sources mettait 14,8 s à froid. Mesure : le coût tient à DEUX
@@ -1526,7 +1535,8 @@ def list_sources(db: Session = Depends(get_db)) -> list[dict]:
     etats_client = {e["id"]: e for e in _es.lister_etats(db)}
     return [
         {
-            "id": s.id, "name": s.name, "category": s.category, "provider": s.provider,
+            "id": s.id, "name": s.name, "display_name": _nom_source_affiche(s),
+            "category": s.category, "provider": s.provider,
             # RETOUCHES-1 lot D.16 — statut exposé : `live` = servie en direct d'un producteur externe
             # SANS réservoir (overlay WMTS relayé) → le front affiche « En direct », jamais « à jour »/vide.
             "statut": (s.status.value if hasattr(s.status, "value") else s.status),
@@ -6075,7 +6085,8 @@ def _taxe_amenagement_block(db: Session, idu: str, parcel_id: int) -> dict | Non
     }
 
 
-_ALEA_NIVEAU_RANG = {"fort": 3, "moyen": 2, "faible": 1}
+_ALEA_NIVEAU_RANG = {"tres_fort": 4, "tres_eleve": 4, "fort": 3, "eleve": 3,
+                     "moyen": 2, "faible": 1, "negligeable": 0}
 
 
 def _alea_nature(detail: str) -> str:
@@ -6139,9 +6150,9 @@ def _aleas_block(db: Session, idu: str, lines: list[dict] | None = None) -> dict
     # de celui qui EXISTE seulement dans la commune. On N'adosse à l'aléa PPR que le(s) document(s) couvrant(s)
     # (AM0838 : le PPR 2016, pas le PPRL 2017) ; les autres plans de la commune sont listés à part.
     _couvrants = _ppr_documents_couvrant(db, idu)
-    ppr_couvre = ([p for p in ppr_ref if p["document"] in _couvrants] or ppr_ref) if ppr_ref else None
+    ppr_couvre = [p for p in (ppr_ref or []) if p["document"] in _couvrants] or None
     ppr_commune_autres = ([p for p in ppr_ref if p["document"] not in _couvrants]
-                          if (ppr_ref and _couvrants) else None) or None
+                          if ppr_ref else None) or None
     items: list[dict] = []
     for a in al:
         is_ppr = a["nature"].startswith("PPR")
@@ -6155,6 +6166,7 @@ def _aleas_block(db: Session, idu: str, lines: list[dict] | None = None) -> dict
             "source": a["source"],
             "millesime": a["millesime"],
             "ppr": ppr_couvre if is_ppr else None,
+            "provenance_alea": a.get("provenance_alea"),
         })
     items.sort(key=lambda a: (not a["redhibitoire"],
                               -_ALEA_NIVEAU_RANG.get((a["niveau"] or "").lower(), 0)))
@@ -8176,7 +8188,7 @@ def parcel_exposition(idu: str, db: Session = Depends(get_db)) -> dict:
         from ..faisabilite.exposition import exposition_parcelle
         res = exposition_parcelle(db, pid)
     except Exception as exc:  # noqa: BLE001 — jamais un 500 sur la fiche
-        log.warning("exposition %s : %s", idu, exc)
+        _FICHE_LOG.warning("exposition %s : %s", idu, exc)
         return {"idu": idu, "orientation": None, "erreur": "relief indisponible"}
     return {"idu": idu, **(res or {"orientation": None})}
 
@@ -8194,7 +8206,7 @@ def parcel_hauteur_lidar(idu: str, db: Session = Depends(get_db)) -> dict:
         from ..faisabilite.hauteur_lidar import hauteur_parcelle_lidar
         res = hauteur_parcelle_lidar(db, pid)
     except Exception as exc:  # noqa: BLE001
-        log.warning("hauteur-lidar %s : %s", idu, exc)
+        _FICHE_LOG.warning("hauteur-lidar %s : %s", idu, exc)
         return {"idu": idu, "faitage_m": None, "erreur": "LiDAR indisponible"}
     if res is None:
         return {"idu": idu, "faitage_m": None, "erreur": "aucun bâti sur la parcelle"}
@@ -8219,7 +8231,7 @@ def parcel_profil_altimetrique(idu: str, db: Session = Depends(get_db)) -> dict:
         from ..faisabilite.profil_altimetrique import profil_parcelle
         res = profil_parcelle(db, idu)
     except Exception as exc:  # noqa: BLE001 — jamais un 500 sur la fiche
-        log.warning("profil-altimetrique %s : %s", idu, exc)
+        _FICHE_LOG.warning("profil-altimetrique %s : %s", idu, exc)
         return {"idu": idu, "disponible": False, "points": [], "motif": "relief indisponible"}
     if res is None:
         raise HTTPException(404, "parcelle inconnue")
@@ -8235,7 +8247,7 @@ def parcel_profil_ligne(inp: ProfilLigneIn, db: Session = Depends(get_db)) -> di
         from ..faisabilite.profil_altimetrique import profil_ligne
         return profil_ligne(db, inp.ligne)
     except Exception as exc:  # noqa: BLE001
-        log.warning("profil-altimetrique (ligne) : %s", exc)
+        _FICHE_LOG.warning("profil-altimetrique (ligne) : %s", exc)
         return {"disponible": False, "points": [], "motif": "relief indisponible"}
 
 

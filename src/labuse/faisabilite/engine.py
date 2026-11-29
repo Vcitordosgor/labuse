@@ -409,8 +409,8 @@ def cause_libelle(cause: str | None, exigu_raison: str | None = None) -> str | N
         return ("Analyse incomplète — capacité à vérifier (constructible, aucune capacité "
                 "chiffrée sans instruction).")
     if head == "regle_plu_non_validee":
-        return f"Analyse incomplète — règle PLU de la zone {zone} non validée." if zone else \
-            "Analyse incomplète — règle PLU non validée."
+        secteur = f" pour la zone {zone}" if zone else ""
+        return f"Analyse incomplète — la surface constructible ne peut pas être chiffrée par Labuse{secteur}."
     if head == "zone_non_resolue":
         return f"Analyse incomplète — zone {zone} hors du PLU outillé." if zone else \
             "Analyse incomplète — zone hors du PLU outillé."

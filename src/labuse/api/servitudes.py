@@ -275,7 +275,7 @@ AVERTISSEMENT = ("Lecture des couches déjà ingérées — sourcée et datée. 
 # (`ppr`, `georisque_alea`) avec le % de la parcelle touché (ST_Union), la source DEAL et le millésime.
 # Miroir des seuils/libellés de la cascade `risques` (RisquesLayer + arbitrage M73), mais 100 % lecture.
 _CAT_RISQUE = "Risque naturel (PPR / aléa)"
-_NIVEAU_RANK = {"faible": 1, "moyen": 3, "modere": 3, "modéré": 3, "eleve": 4, "élevé": 4,
+_NIVEAU_RANK = {"negligeable": 0, "tres_eleve": 6, "faible": 1, "moyen": 3, "modere": 3, "modéré": 3, "eleve": 4, "élevé": 4,
                 "fort": 5, "tres_fort": 6, "très fort": 6}
 
 
@@ -469,6 +469,8 @@ def aleas_parcelle(db: Session, idu: str, *, carte: bool = False) -> list[dict]:
                             AND labuse_ppr_couleur(z.subtype, z.attrs)='bleu'
                             AND ST_Intersects(z.geom_2975, p.g))
            SELECT COALESCE(sl.attrs->>'type', sl.subtype) AS type, lower(sl.attrs->>'niveau') AS niveau,
+                  array_remove(array_agg(DISTINCT NULLIF(sl.attrs->>'document','')),NULL) AS documents,
+                  array_remove(array_agg(DISTINCT NULLIF(sl.attrs->>'date_pac','')),NULL) AS dates_pac,
                   100 * ST_Area({intersection}) / NULLIF(min(p.a), 0) AS pct,
                   {carte_sql}
                   round((100 * ST_Area(ST_Union(ST_Intersection(ST_Intersection(sl.geom_2975, p.g), (SELECT gr FROM rouge)))) / NULLIF(min(p.a), 0))::numeric)::int AS pct_rouge,
@@ -478,7 +480,7 @@ def aleas_parcelle(db: Session, idu: str, *, carte: bool = False) -> list[dict]:
                   max(COALESCE(ds.last_sync_at, ds.updated_at)::date)::text AS ingere_le
            FROM {srctable} sl CROSS JOIN p LEFT JOIN data_sources ds ON ds.id = sl.data_source_id
            WHERE sl.kind = 'georisque_alea' AND sl.geom_2975 IS NOT NULL AND ST_Intersects(sl.geom_2975, p.g)
-           GROUP BY COALESCE(sl.attrs->>'type', sl.subtype), lower(sl.attrs->>'niveau')"""),
+           GROUP BY 1, 2"""),
             {"idu": idu}).mappings().all():
         if (a["pct"] or 0) <= 0:   # intersection au bord → bruit
             continue
@@ -486,19 +488,24 @@ def aleas_parcelle(db: Session, idu: str, *, carte: bool = False) -> list[dict]:
         aleas_par_type.setdefault(typ, []).append(dict(a))
     for typ, niveaux in aleas_par_type.items():
         niveaux.sort(key=lambda a: _NIVEAU_RANK.get(a["niveau"] or "moyen", 3), reverse=True)
-        total = sum(a["pct"] or 0 for a in niveaux)
+        total = sum(a["pct"] or 0 for a in niveaux if a["niveau"] != "negligeable")
         for a in niveaux:
             niveau = a["niveau"] or "moyen"
             pct = a["pct"] or 0
             mill = _date_source(a["source_millesime"], source_horizon_at=a["source_horizon_at"], ingere_le=a["ingere_le"])
             # exposition cumulée du type notée sur la ligne du niveau le plus fort (≥ 2 niveaux).
             cumul = f" — exposition totale au risque {typ} : {_part_affichee(min(total, 100))} % de la parcelle" \
-                if (a is niveaux[0] and len(niveaux) > 1) else ""
-            out.append({"nature": f"Aléa {typ}", "niveau": niveau, "part_pct": pct,
+                if (a is niveaux[0] and len(niveaux) > 1 and total > 0) else ""
+            documents = " / ".join(sorted(a.get("documents") or []))
+            dates = ", ".join(sorted(a.get("dates_pac") or []))
+            provenance = "Carte d’aléa" + (f" (document {documents})" if documents else "")
+            if dates:
+                provenance += f" · porter à connaissance du {dates}"
+            out.append({"nature": f"Aléa {typ}", "provenance_alea": provenance, "niveau": niveau, "part_pct": pct,
                         # CAPACITE-1 (E3) — recouvrement MESURÉ de ce niveau avec la zone rouge/bleue du PPR.
                         **({"geometry": a["geometry"], "urls": a["urls"]} if carte else {}),
                         "part_rouge_pct": a.get("pct_rouge"), "part_bleue_pct": a.get("pct_bleue"),
-                        "libelle": _clean_risque(f"Aléa {typ} — niveau {niveau} sur {_part_affichee(pct)} % de la parcelle{cumul}."),
+                        "libelle": _clean_risque(f"Aléa {typ} — niveau {niveau} sur {_part_affichee(pct)} % de la parcelle{cumul}. {provenance}."),
                         "redhibitoire": False,
                         "source": a["source"] or "DEAL Réunion / Géorisques", "millesime": mill})
     memo[idu, carte] = out
@@ -615,6 +622,8 @@ def contraintes_parcelle(db: Session, idu: str, *, carte: bool = False) -> list[
     # modes : la même donnée que la couche carte et que la fiche §Pièges & risques (le mode parcelle ne
     # voyait le PPR que par l'assiette SUP, sans le zonage ni le niveau).
     for al in aleas:
+        if al.get("niveau") == "negligeable":
+            continue
         # PPR-UNIQUE-1 (D-035) — le drapeau `redhibitoire` atteint l'écran (zone rouge = interdiction,
         # puce rouge/tri en tête côté blocB) au lieu d'une note grise indistincte.
         items.append({"categorie": _CAT_RISQUE, "effet": al["libelle"],
