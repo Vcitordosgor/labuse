@@ -158,4 +158,14 @@ export const SCENES = {
     await t.wait(1000)
     await t.shot('A76-liste-brute-tri', 'aside')
   },
+  // Carte — n° 81 (« 1 020 m » + « i ») et n° 82 (plus d'étiquette en double en bas)
+  async altitude(t) {
+    await t.go('')
+    await t.page.evaluate(() => window.__labuse.setFlyTo?.({ center: [55.4785, -21.2405], zoom: 18 })); await t.wait(5000)
+    await t.page.locator('button[aria-label="Altitude"]').first().click(); await t.wait(800)
+    await t.page.mouse.click(1000, 450); await t.wait(5000)
+    const i = t.page.locator('.alti-i').first()
+    if (await i.count()) { await i.hover(); await t.wait(600) }
+    await t.shot('A81-altitude-carte')
+  },
 }

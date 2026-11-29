@@ -788,3 +788,13 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 /* FICHE-RANGEMENT-2 Lot 4 — tons du filet d'attention (grammaire unique §4) */
 .fiche-v6 .f-vig.mint { border-left-color: var(--mint); }
 .fiche-v6 .f-vig.creuser { border-left-color: #E8B44C; }
+
+/* RETOUCHES-1129 (n° 81) — le « i » de l'étiquette d'altitude posée sur la carte (marqueur HTML) :
+   petite pastille ronde ; au survol ou au focus clavier, l'explication s'affiche au-dessus. */
+.alti-i { position:relative; display:inline-flex; align-items:center; justify-content:center; width:13px; height:13px;
+  margin-left:6px; border:1px solid currentColor; border-radius:9999px; font:600 8px/1 Inter,system-ui,sans-serif;
+  cursor:help; vertical-align:1px; outline:none; }
+.alti-i:focus-visible { box-shadow:0 0 0 2px rgba(92,230,161,.5); }
+.alti-i:hover::after, .alti-i:focus::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 8px); left:50%;
+  transform:translateX(-50%); width:max-content; max-width:240px; white-space:normal; padding:6px 9px; border-radius:8px;
+  background:#0F1A14; border:1px solid #2A3A31; color:#D8E4DC; font:400 11px/1.35 Inter,system-ui,sans-serif; z-index:5; }

@@ -67,6 +67,9 @@ function _ancrePermis(m: maplibregl.Map, lngLat: maplibregl.LngLatLike, centre: 
 }
 
 let _permisPopup: maplibregl.Popup | null = null
+// RETOUCHES-1129 (n° 81) — explication du référentiel d'altitude, portée par le « i » de l'étiquette.
+const ALTI_INFO = 'Altitude officielle, Nivellement Général de La Réunion.'
+
 export function fermerBullePermis() { try { _permisPopup?.remove() } catch { /* noop */ } _permisPopup = null }
 export function ouvrirBullePermis(m: maplibregl.Map, pid: string, lngLat: maplibregl.LngLatLike, centre = false, nature?: string) {
   fermerBullePermis()   // une seule bulle permis à la fois
@@ -2050,7 +2053,9 @@ export function MapView() {
   // ───────────────────────── outils de mesure ─────────────────────────
   const readout = tool === 'distance' && measure.pts.length >= 2 ? fmtDistance(pathLength(measure.pts))
     : tool === 'surface' && measure.pts.length >= 3 ? fmtArea(polygonArea(measure.pts))
-    : tool === 'alti' && measure.alti ? `${measure.alti.z.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m NGR`
+    // RETOUCHES-1129 (n° 81) — « 1 020 m » : mètre entier, sans décimale ni « NGR » (l'explication du
+    // référentiel est dans le « i » de l'étiquette, cf. ALTI_INFO).
+    : tool === 'alti' && measure.alti ? `${Math.round(measure.alti.z).toLocaleString('fr-FR')} m`
     : tool === 'profil' && measure.pts.length >= 2 ? fmtDistance(pathLength(measure.pts))   // RETOURS-13 P6
     : null
 
@@ -2083,6 +2088,20 @@ export function MapView() {
     if (text && at) {
       const el = document.createElement('div')
       el.textContent = text
+      // RETOUCHES-1129 (n° 81) — l'altitude porte son « i » : « altitude officielle, Nivellement Général de
+      // La Réunion » (survol ou focus clavier ; lu par le lecteur d'écran via aria-label).
+      if (tool === 'alti' && measure.alti) {
+        el.setAttribute('data-alti-etiquette', '')
+        el.style.pointerEvents = 'auto'
+        const i = document.createElement('span')
+        i.className = 'alti-i'
+        i.textContent = 'i'
+        i.tabIndex = 0
+        i.setAttribute('role', 'note')
+        i.setAttribute('aria-label', ALTI_INFO)
+        i.setAttribute('data-tip', ALTI_INFO)
+        el.appendChild(i)
+      }
       el.style.cssText = 'background:#0F1A14;border:1px solid #5CE6A1;color:#5CE6A1;font:600 11px "JetBrains Mono",monospace;padding:2px 7px;border-radius:9999px;transform:translateY(-14px);white-space:nowrap'
       labelMarker.current = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(at).addTo(m)
     }
@@ -2334,7 +2353,9 @@ export function MapView() {
           Carte pas à jour — elle affiche encore l’ancien run (reconstruction des tuiles en attente)
         </div>
       )}
-      {tool && (
+      {/* RETOUCHES-1129 (n° 82) — l'altitude lue n'est plus répétée en bas : elle est sur l'étiquette posée
+          sur la carte. Le bandeau du bas reste pour les consignes (« Cliquez un point… », chargement, erreur). */}
+      {tool && !(tool === 'alti' && measure.alti) && (
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-mint bg-surface-2 px-4 py-1.5 text-xs text-mint shadow-elev-2">
           {readout ?? (measure.altitudeStatus === 'loading' ? 'Lecture de l’altitude…'
             : measure.altitudeStatus === 'unavailable' ? 'Altitude indisponible à ce point · Cliquez pour réessayer'
