@@ -8,6 +8,7 @@ import { ListPaginationFooter } from '../ListPagination'
 import { Squelette, Chargement } from '../Loading'
 import { ErrorState } from '../States'
 import { Siren } from '../shared/Siren'
+import { Tip } from '../Tip'
 import { CommuneScope } from './ModulePanel'
 
 const fmtM2 = (v: number | null | undefined) => (v == null ? '—' : `${fmtInt(v)} m²`)
@@ -74,22 +75,24 @@ export function Successions() {
       )}
       {meta && total > 0 && (
         <>
-          {/* bandeau de tête : N parcelles · signal [source] — périmètre · dernier chargement RNE le [millésime] */}
+          {/* RETOUCHES-1129 (F, n° 72) — en-tête en DEUX lignes courtes. Restent visibles : le compte, le tri, la
+              fraîcheur (date du signal, chargement RNE — OUTILS-P1-1 pt 1 : le nom et l'âge en viennent) et la réserve
+              « des indices, pas la preuve d'une succession ». Dans le « i » : l'avertissement complet servi par l'API
+              et les parcelles écartées (âge ≥ 100 ans, OUTILS-P1-1 pt 1). */}
           <div data-successions-bandeau className="rounded-lg bg-surface-2 px-3 py-2 text-[10.5px] leading-snug text-txt-mut">
-            <b data-successions-total className="tnum text-txt">{fmtInt(total)}</b> parcelle{total > 1 ? 's' : ''} ·
-            veille patrimoniale{commune ? ` — ${commune}` : ' — toute l’île'}
-            {/* OUTILS-P1-1 (pt 1) — date de la donnée RNE rétablie (le nom et l'âge en viennent). */}
-            {meta.maj && <> · signal calculé le <b className="text-txt">{meta.maj}</b></>}
-            {rne && <> · dernier chargement RNE le <b className="text-txt">{rne}</b></>}
-            {/* OUTILS-P1-1 LOT3 (pt 5) — on DIT sur quoi la liste est triée (le grand chiffre à droite). */}
-            <div>{meta.avertissement}</div>
-            <div data-successions-tri className="mt-0.5 text-txt-dim">Triées par SDP restante estimée, de la plus grande à la plus petite.</div>
-            {/* OUTILS-P1-1 (pt 1) — les âges ≥ 100 ans sont sortis de la liste ET comptés ici. */}
-            {ageEcarte > 0 && (
-              <div data-successions-age-ecarte className="mt-0.5 text-txt-dim">
-                {fmtInt(ageEcarte)} parcelle{ageEcarte > 1 ? 's' : ''} écartée{ageEcarte > 1 ? 's' : ''} : âge du dirigeant ≥ 100 ans (donnée amont à vérifier).
-              </div>
-            )}
+            <b data-successions-total className="tnum text-txt">{fmtInt(total)}</b> parcelle{total > 1 ? 's' : ''}{commune ? ` — ${commune}` : ''},
+            <span data-successions-tri> triées par plancher restant</span>
+            {meta.maj && <> · signal du <b className="text-txt">{meta.maj}</b></>}
+            {rne && <> · RNE au <b className="text-txt">{rne}</b></>}
+            <div className="mt-0.5 text-txt-dim">Des indices, pas la preuve d’une succession.
+              <Tip garder tip={<span className="flex flex-col gap-1">
+                {meta.avertissement && <span>{meta.avertissement}</span>}
+                <span>Tri : plancher restant estimé (SDP), du plus grand au plus petit.</span>
+                {ageEcarte > 0 && <span data-successions-age-ecarte>{fmtInt(ageEcarte)} parcelle{ageEcarte > 1 ? 's' : ''} écartée{ageEcarte > 1 ? 's' : ''} : âge du dirigeant ≥ 100 ans (donnée amont à vérifier).</span>}
+              </span>}>
+                <span role="button" tabIndex={0} aria-label="Détail du signal de succession" className="ml-1 cursor-help rounded-full border border-line-2 px-1 text-[8px] text-txt-dim">i</span>
+              </Tip>
+            </div>
           </div>
 
           <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
