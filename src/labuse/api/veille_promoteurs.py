@@ -369,8 +369,22 @@ def veille_promoteurs(commune: str | None = Query(None), categorie: str | None =
         g["ambigu"] = g["ambigu"] or o["ambigu"]
     cartes = sorted(par_promoteur.values(),
                     key=lambda c: (-c["n_operations"], -c["nb_logements"], c["siren"] or ""))
+    # RETOUCHES-1129 (C, n° 37) — sous filtre de date, les permis IMPOSSIBLES À DATER (ni jour de dépôt
+    # affichable, ni année `an_depot`) sont écartés par le filtre : on les COMPTE (même périmètre de base :
+    # ≥ 1 logement, géolocalisé, commune) pour que l'écran le dise — jamais un « 0 » sans explication.
+    n_depot_inconnu = None
+    if depuis:
+        from .. import permis_classe
+        _aff = permis_classe.depot_affichable_sql("s.")
+        n_depot_inconnu = int(db.execute(text(
+            "SELECT count(*) FROM sitadel_permits s WHERE (s.raw->>'nb_lgt') ~ '^[0-9]+$' "
+            "AND (s.raw->>'nb_lgt')::int >= 1 AND s.geom IS NOT NULL "
+            "AND (CAST(:c AS text) IS NULL OR s.commune = :c) "
+            f"AND ({_aff}) IS NULL AND NOT (coalesce(s.raw->>'an_depot','') ~ '^[0-9]{{4}}$')"),
+            {"c": commune}).scalar() or 0)
     return {
         "n_total": n_total, "n_servi": min(n_total, lim), "tronquee": tronquee, "plafond": PLAFOND,
+        "n_permis_depot_inconnu": n_depot_inconnu,
         # SCAN-FIX-1 (bloquant 3) + SCAN-FIX-2 (A1) — « construit ou en cours » = HORS annulés ET HORS DP ;
         # les logements de DP et les annulés sont comptés À PART (plus fondus dans le total de tête).
         "n_logements_total": sum(o["nb_logements"] for o in ops),

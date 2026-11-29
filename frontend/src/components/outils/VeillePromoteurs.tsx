@@ -240,6 +240,14 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
                 {d.tronquee && <p className="text-[10px] leading-snug text-txt-dim">Les {d.plafond} premières sont affichées : affinez la recherche.</p>}
               </>)
             : <>
+                {/* RETOUCHES-1129 (C, n° 37) — le filtre de date écarte les permis IMPOSSIBLES À DATER : on le dit
+                    (sinon un « 0 opération » paraît un fait, alors que la date manque dans les données). */}
+                {depuis && (d.n_permis_depot_inconnu ?? 0) > 0 && (
+                  <p data-vp-depot-inconnu className="text-[10px] leading-snug text-amber">
+                    {d.n_permis_depot_inconnu!.toLocaleString('fr-FR')} permis sans date de dépôt connue (ni jour ni année) :
+                    le filtre par date ne peut pas les retenir.
+                  </p>
+                )}
                 {/* MINI-CORRECTIONS-2 (pt 18) — compteur « N opérations · N logements » sur UNE ligne + « i »
                     (définition réelle, étendue). SCAN-FIX-1 — annulés exclus + dits ; ambiguës signalées. */}
                 <p className="flex items-center gap-1.5 text-[11px] text-txt-dim">

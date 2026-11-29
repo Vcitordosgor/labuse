@@ -229,4 +229,28 @@ export const SCENES = {
     await t.mod('permis'); await t.wait(8000)
     await t.shot('C15-permis-dormants-base-reelle', '[data-permis-bloc="etat"]')
   },
+  // C n° 37 — « déposées depuis » : installation dont les permis n'ont pas de date de dépôt exploitable
+  // (simulée : l'API répond 0 opération + 3 237 permis impossibles à dater), puis le cas réel local.
+  async veilleDepuis(t) {
+    const poserDate = async () => {
+      const natif = t.page.locator('input[data-vp-depuis]')
+      if (await natif.count()) { await natif.fill('2020-10-12'); return }
+      await t.page.locator('select[data-vp-depuis]').locator('xpath=..').locator('[data-lselect]').click()
+      await t.wait(300); await t.page.locator('[data-lselect-opt="2020"]').click()
+    }
+    await t.page.route('**/outils/veille-promoteurs?*depuis=*', async (r) => {
+      const rep = await r.fetch(); const j = await rep.json()
+      j.n_total = 0; j.n_logements_total = 0; j.operations = []; j.par_promoteur = []; j.n_permis_depot_inconnu = 3237
+      await r.fulfill({ response: rep, json: j })
+    })
+    await t.go('#m=veille-promoteurs'); await t.wait(2500)
+    await t.page.locator('[data-scan-porte="operations"]').first().click(); await t.wait(5000)
+    await poserDate(); await t.wait(5000)
+    await t.shot('C37-veille-depuis-sans-date', 'aside')
+    await t.page.unrouteAll()
+    await t.go('?recharge=1#m=veille-promoteurs'); await t.wait(2500)
+    await t.page.locator('[data-scan-porte="operations"]').first().click(); await t.wait(5000)
+    await poserDate(); await t.wait(8000)
+    await t.shot('C37-veille-depuis-base-reelle', 'aside')
+  },
 }

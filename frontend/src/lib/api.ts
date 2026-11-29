@@ -1215,6 +1215,8 @@ export interface CartePromoteur {
 }
 export interface VeillePromoteurs {
   n_depots_a_confirmer?: number
+  // RETOUCHES-1129 (C, n° 37) — sous filtre de date : permis impossibles à dater (écartés par le filtre).
+  n_permis_depot_inconnu?: number | null
   n_total: number; n_servi: number; tronquee: boolean; plafond: number; n_logements_total: number
   n_logements_dp: number; n_logements_annules: number; n_operations_ambigues: number; par_promoteur: CartePromoteur[]
   categories: { cle: string; label: string }[]; millesime: string | null
