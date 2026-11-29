@@ -1050,10 +1050,12 @@ export function M03() {
             <CommunePermisSelect value={commune} onChange={setCommune} />
 
             {/* GÉOCODAGE (O17 e) — « non géocodés » filtre à part entière ; U3 : « Tous » en dernier. */}
-            <div className="flex flex-wrap overflow-hidden rounded-lg border border-line-2">
+            {/* RETOUCHES-1129 (n° 16) — les trois choix restent sur UNE ligne, choisis ou non (le gras du
+                choix actif faisait passer « Non géocodés » sur deux lignes). */}
+            <div className="flex overflow-hidden rounded-lg border border-line-2">
               {([['geo', 'Sur la carte'], ['nongeo', 'Non géocodés'], ['tous', 'Tous']] as const).map(([k, l], i) => (
                 <button key={k} data-permis-geo={k} onClick={() => setGeoFiltre(k)}
-                  className={`flex-1 basis-0 border-line-2 px-1.5 py-1 text-[11px] ${i > 0 ? 'border-l' : ''} ${geoFiltre === k ? 'bg-mint font-medium text-mint-ink' : 'text-txt-mut hover:text-txt'}`}>
+                  className={`min-w-0 flex-1 basis-0 whitespace-nowrap border-line-2 px-1.5 py-1 text-[11px] ${i > 0 ? 'border-l' : ''} ${geoFiltre === k ? 'bg-mint font-medium text-mint-ink' : 'text-txt-mut hover:text-txt'}`}>
                   {l}
                 </button>
               ))}

@@ -50,4 +50,13 @@ export const SCENES = {
     await t.page.locator('[data-plu-rechercher]').first().click(); await t.wait(1500)
     await t.shot('A10-plu-recherche-exemples', 'aside')
   },
+  // Permis — n° 16 (« Non géocodés » reste sur une ligne une fois choisi)
+  async permis(t) {
+    await t.go('')
+    await t.mod('permis'); await t.wait(3500)
+    const tog = t.page.locator('[data-permis-bloc-toggle="affiner"]').first()
+    if (await tog.count()) { await tog.click(); await t.wait(800) }
+    await t.page.locator('[data-permis-geo="nongeo"]').first().click(); await t.wait(1500)
+    await t.shot('A16-permis-non-geocodes', '[data-permis-bloc="affiner"]')
+  },
 }
