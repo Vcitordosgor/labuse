@@ -157,10 +157,12 @@ function dedupContraintes(cs: string[]): string[] {
 }
 
 // RETOURS-29 (maquette 15) — badge de provenance en OUTLINE : « sourcé » (vert) / « estimé » (ambre).
+// RETOUCHES-1129 (F, n° 46) — la provenance (donnée publique / calcul de LABUSE) est portée par le BADGE
+// lui-même (survol, clic ou clavier), plus par une légende en pied de tableau.
 function ProvBadge({ prov }: { prov: 'source' | 'estime' }) {
   return prov === 'source'
-    ? <span className="rounded-full border border-mint/50 px-1.5 py-0.5 text-[9px] font-medium text-mint">sourcé</span>
-    : <span className="rounded-full border border-amber-500/50 px-1.5 py-0.5 text-[9px] font-medium text-amber-500">estimé</span>
+    ? <Tip garder side="top" tip="Sourcé : donnée publique (cadastre, PLU, DVF…)."><span role="button" tabIndex={0} data-prov="source" className="cursor-help rounded-full border border-mint/50 px-1.5 py-0.5 text-[9px] font-medium text-mint">sourcé</span></Tip>
+    : <Tip garder side="top" tip="Estimé : calcul de LABUSE à partir de données publiques."><span role="button" tabIndex={0} data-prov="estime" className="cursor-help rounded-full border border-amber-500/50 px-1.5 py-0.5 text-[9px] font-medium text-amber-500">estimé</span></Tip>
 }
 
 // indice de la cellule gagnante. RETOURS-28/29 : AUCUN vert en cas d'égalité (gagnant UNIQUE) ni sur une
@@ -431,12 +433,8 @@ export function ComparePanel() {
               </tbody>
             </table>
           )}
-          {/* RETOURS-29 (maquette 15) — pied : légende des badges + rappel du clic sur une contrainte. */}
-          {parcels.length > 0 && (
-            <p data-compare-pied className="mt-2 border-t border-line px-1 pt-2 text-[10px] text-txt-dim">
-              <span className="text-mint">sourcé</span> : donnée publique · <span className="text-amber-500">estimé</span> : calcul de LABUSE. Un clic sur une contrainte en affiche le détail.
-            </p>
-          )}
+          {/* RETOUCHES-1129 (F, n° 46) — pied retiré : la provenance est sur chaque badge ; « un clic sur une
+              contrainte en affiche le détail » était décoratif (les puces de contrainte ont leur infobulle). */}
         </div>
       </div>
     </div>
