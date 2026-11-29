@@ -1,0 +1,245 @@
+HEAD=272e99400
+
+▶ Scan de secrets
+scan secrets : rien trouvé.
+
+▶ Front — tsc -b
+
+▶ Front — vitest
+
+ RUN  v4.1.10 /Users/openclaw/Desktop/labuse-fusion-1129/frontend
+
+
+ Test Files  89 passed (89)
+      Tests  426 passed (426)
+   Start at  16:52:29
+   Duration  24.51s (transform 10.67s, setup 17.37s, import 24.52s, tests 23.98s, environment 86.27s)
+
+
+▶ Python — tests unitaires (sans base)
+........................................................................ [  1%]
+.......................................s................................ [  2%]
+........................................................................ [  3%]
+........................................................................ [  5%]
+........................................................................ [  6%]
+........................................................................ [  7%]
+........................................................................ [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+........................................................................ [ 26%]
+........................................................................ [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+........................................................................ [ 32%]
+........................................................sssss..........s [ 34%]
+ss...................................................................... [ 35%]
+....s................................................................... [ 36%]
+........................................................................ [ 38%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+.....................................s.................................. [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 53%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+.......................ss....................................... [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+........................................................................ [ 64%]
+........................................................................ [ 65%]
+.....ss................................................................. [ 66%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+.............sssss...................................................... [ 70%]
+........................................................ssssssssssss.... [ 72%]
+........................................................................ [ 73%]
+s.s..................................................................... [ 74%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+........................................................................ [ 78%]
+........................................................................ [ 80%]
+........................................................................ [ 81%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+.......................s................................................ [ 85%]
+........................................................................ [ 86%]
+...............................s........................................ [ 87%]
+.......................ss......ssssssssssss............................. [ 89%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+........................................................................ [ 93%]
+........................................................................ [ 94%]
+........................................................................ [ 95%]
+........................................................................ [ 97%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+................                                                         [100%]
+=============================== warnings summary ===============================
+../labuse/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+
+tests/gabarit/test_relief_carte.py::test_tuile_sur_les_noeuds_maplibre_et_repli_nodata
+tests/gabarit/test_sol.py::test_copie_resservie_sans_appel_exterieur
+tests/gabarit/test_sol.py::test_lire_tif_respecte_le_nodata_declare
+tests/gabarit/test_sol.py::test_fenetre_voisine_couverte_ou_partielle
+tests/gabarit/test_sol.py::test_fond_regional_natif_et_couverture
+tests/test_gabarit_scene.py::test_coupe_oblique_pente_constante
+tests/test_gabarit_scene.py::test_maillage_lacune_propagee
+tests/test_gabarit_scene.py::test_faces_bornees_et_valides
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/rasterio/transform.py:177: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(west, north) * Affine.scale(xsize, -ysize)
+
+tests/gabarit/test_relief_carte.py::test_tuile_sur_les_noeuds_maplibre_et_repli_nodata
+tests/test_relief_carte_api.py::test_tuile_lidar_et_repli_par_pixel
+tests/test_relief_carte_api.py::test_tuile_lidar_et_repli_par_pixel
+tests/test_relief_carte_api.py::test_tuile_lidar_et_repli_par_pixel
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[False]
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[False]
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[True]
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[True]
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/rasterio/transform.py:188: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(west, north) * Affine.scale(
+
+tests/gabarit/test_sol.py::test_lire_tif_respecte_le_nodata_declare
+tests/gabarit/test_sol.py::test_fenetre_voisine_couverte_ou_partielle
+tests/gabarit/test_sol.py::test_fond_regional_natif_et_couverture
+tests/gabarit/test_sol.py::test_fond_regional_natif_et_couverture
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/numpy/ma/core.py:3505: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    super(MaskedArray, type(self)).shape.__set__(self, shape)
+
+tests/gabarit/test_sol.py::test_fenetre_voisine_couverte_ou_partielle
+tests/gabarit/test_sol.py::test_fond_regional_natif_et_couverture
+tests/gabarit/test_sol.py::test_fond_regional_natif_et_couverture
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/rasterio/windows.py:360: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    x, y = transform * (window.col_off or 0.0, window.row_off or 0.0)
+
+tests/gabarit/test_sol.py::test_fenetre_voisine_couverte_ou_partielle
+tests/gabarit/test_sol.py::test_fond_regional_natif_et_couverture
+tests/gabarit/test_sol.py::test_fond_regional_natif_et_couverture
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/rasterio/windows.py:361: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(
+
+tests/test_relief_carte_api.py::test_tuile_lidar_et_repli_par_pixel
+tests/test_relief_carte_api.py::test_tuile_lidar_et_repli_par_pixel
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[False]
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[False]
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[True]
+  /Users/openclaw/Desktop/labuse-fusion-1129/src/labuse/api/relief.py:31: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    a = vrt.read(1)
+
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[False]
+  /Users/openclaw/Desktop/labuse-fusion-1129/src/labuse/api/relief.py:99: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    fenetre = transform * Affine.translation(-marge, -marge)
+
+tests/test_scoring3_qv12.py: 2 warnings
+tests/test_scoring6_garanties.py: 4 warnings
+tests/test_scoring6_signal_v2.py: 24 warnings
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/joblib/numpy_pickle.py:207: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    array.shape = self.shape
+
+tests/test_verif_fix_1.py::test_annee_seule_ne_devient_pas_une_date_de_publication
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py:952: DeprecationWarning: The default date adapter is deprecated as of Python 3.12; see the sqlite3 documentation for suggested replacement recipes
+    cursor.execute(statement, parameters)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/regles/test_calculs_fix1_lot_a.py:43: témoin 97420000AB0002 hors base (dit, pas cassé)
+SKIPPED [1] tests/test_bilan_catalogue.py:97: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_bilan_catalogue.py:103: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_bilan_catalogue.py:123: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_bilan_catalogue.py:134: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_bilan_catalogue.py:140: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_bilan_moteur.py:236: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_bilan_moteur.py:257: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_bilan_moteur.py:282: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_carte_tuiles.py:177: mvt_parcels absente
+SKIPPED [1] tests/test_copilote5_couverture.py:101: témoin 97411000BZ1065 absent de cette base
+SKIPPED [1] tests/test_exigu_grandes.py:49: base applicative indisponible (OperationalError)
+SKIPPED [1] tests/test_exigu_grandes.py:81: base applicative indisponible (OperationalError)
+SKIPPED [1] tests/test_m54ab_projet_perimetre.py:39: données Saint-Paul absentes (0)
+SKIPPED [1] tests/test_m54ab_projet_perimetre.py:53: données Saint-Paul absentes (0)
+SKIPPED [1] tests/test_marche_commune.py:37: base sans données DVF Saint-Paul
+SKIPPED [1] tests/test_marche_commune.py:59: base sans données Salazie
+SKIPPED [1] tests/test_marche_commune.py:68: base sans données
+SKIPPED [1] tests/test_marche_commune.py:85: base sans données
+SKIPPED [1] tests/test_marche_commune.py:99: base sans données
+SKIPPED [4] tests/test_non_contradiction.py:70: 97410000BV0120 : fiche indisponible (404)
+SKIPPED [4] tests/test_non_contradiction.py:70: 97415000AC0253 : fiche indisponible (404)
+SKIPPED [4] tests/test_non_contradiction.py:70: 97417000AE0003 : fiche indisponible (404)
+SKIPPED [1] tests/test_ops_healthz.py:40: CRON-1 lot 0 : artefacts crontab supprimés ; garde deploy.sh reconstruite au lot 3
+SKIPPED [1] tests/test_ops_nuit_1.py:58: bash >= 4 (mapfile) absent — le script prod tourne sur Linux bash 4+
+SKIPPED [1] tests/test_recette1_a1.py:58: base applicative indisponible (OperationalError)
+SKIPPED [1] tests/test_retours11f3.py:259: SIRENE indisponible en base de test
+SKIPPED [1] tests/test_run_serving_coherence.py:69: frontend/dist absent (front non construit sur cette machine)
+SKIPPED [1] tests/test_run_serving_coherence.py:115: LABUSE_QA_TARGET non défini — vérification distante réservée au geste M7
+SKIPPED [1] tests/test_saint_paul_quality.py:54: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:59: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:64: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:76: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:84: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:93: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:102: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:113: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:123: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:135: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:148: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:163: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+5430 passed, 50 skipped, 2254 deselected, 69 warnings, 8 subtests passed in 405.87s (0:06:45)
+sys:1: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+
+▶ Cohérence (12 témoins — base locale)
+[32m✓ base locale OK (run résiduel servi = 17) — suite de cohérence lancée…[0m
+........................................................................ [ 82%]
+...............                                                          [100%]
+=============================== warnings summary ===============================
+tests/coherence_ecrans/test_temoins.py: 11 warnings
+  /Users/openclaw/Desktop/labuse-fusion-1129/src/labuse/faisabilite/exposition.py:71: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    aspect = a.read(1).astype("float64")
+
+tests/coherence_ecrans/test_temoins.py: 11 warnings
+  /Users/openclaw/Desktop/labuse-fusion-1129/src/labuse/faisabilite/exposition.py:73: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    slope = s.read(1).astype("float64")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+87 passed, 22 warnings in 215.94s (0:03:35)
+[32m✓ cohérence : aucun écart (1 €/1 m²) sur les témoins.[0m
+
+✓ Vérifications OK — envoi autorisé.
+rc=0

@@ -1,0 +1,1019 @@
+
+▶ Scan de secrets
+scan secrets : rien trouvé.
+
+▶ Front — tsc -b
+
+▶ Front — vitest
+
+ RUN  v4.1.10 /Users/openclaw/Desktop/labuse-fusion-1129/frontend
+
+ ❯ src/components/outils/PermisDouble.test.tsx (0 test)
+ ❯ src/components/outils/Faisabilite.test.tsx (0 test)
+ ❯ src/components/outils/CourrierService.test.tsx (0 test)
+ ❯ src/components/fiche/contraintesParcelle.test.tsx (0 test)
+ ❯ src/components/outils/Blocs.test.tsx (0 test)
+ ❯ src/components/outils/Successions.test.tsx (0 test)
+ ❯ src/components/outils/TempsMillesimes.test.tsx (0 test)
+ ❯ src/components/outils/PiegesLot.test.tsx (0 test)
+ ❯ src/components/outils/ScanPatrimoine.test.tsx (0 test)
+ ❯ src/components/outils/ScanRetraits.test.tsx (0 test)
+ ❯ src/components/outils/CourrierRecette4.test.tsx (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 11 ⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/fiche/contraintesParcelle.test.tsx [ src/components/fiche/contraintesParcelle.test.tsx ]
+ FAIL  src/components/outils/Blocs.test.tsx [ src/components/outils/Blocs.test.tsx ]
+ FAIL  src/components/outils/CourrierRecette4.test.tsx [ src/components/outils/CourrierRecette4.test.tsx ]
+ FAIL  src/components/outils/CourrierService.test.tsx [ src/components/outils/CourrierService.test.tsx ]
+ FAIL  src/components/outils/Faisabilite.test.tsx [ src/components/outils/Faisabilite.test.tsx ]
+ FAIL  src/components/outils/PiegesLot.test.tsx [ src/components/outils/PiegesLot.test.tsx ]
+ FAIL  src/components/outils/ScanPatrimoine.test.tsx [ src/components/outils/ScanPatrimoine.test.tsx ]
+ FAIL  src/components/outils/ScanRetraits.test.tsx [ src/components/outils/ScanRetraits.test.tsx ]
+ FAIL  src/components/outils/Successions.test.tsx [ src/components/outils/Successions.test.tsx ]
+ FAIL  src/components/outils/TempsMillesimes.test.tsx [ src/components/outils/TempsMillesimes.test.tsx ]
+Error: Denied ID /Users/openclaw/Desktop/labuse-main/frontend/node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url
+  File: /Users/openclaw/Desktop/labuse-main/frontend/node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url
+ ❯ loadAndTransform ../../labuse-main/frontend/node_modules/vite/dist/node/chunks/node.js:20563:31
+ ❯ doTransform ../../labuse-main/frontend/node_modules/vite/dist/node/chunks/node.js:20540:17
+ ❯ fetchModule ../../labuse-main/frontend/node_modules/vite/dist/node/chunks/node.js:34251:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
+
+ FAIL  src/components/outils/PermisDouble.test.tsx [ src/components/outils/PermisDouble.test.tsx ]
+Error: [vitest] There was an error when mocking a module. If you are using "vi.mock" factory, make sure there are no top level variables inside, since this call is hoisted to top of the file. Read more: https://vitest.dev/api/vi.html#vi-mock
+ ❯ src/components/outils/PermisDouble.test.tsx:5:1
+      3| import { QueryClient, QueryClientProvider } from '@tanstack/react-quer…
+      4| import { useApp } from '../../store/useApp'
+      5| import { ouvrirBullePermis } from '../map/MapView'
+       | ^
+      6| vi.mock('../map/MapView', async (importOriginal) => ({
+      7|   ...await importOriginal<typeof import('../map/MapView')>(),
+
+Caused by: Error: Denied ID /Users/openclaw/Desktop/labuse-main/frontend/node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url
+  File: /Users/openclaw/Desktop/labuse-main/frontend/node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url
+ ❯ loadAndTransform ../../labuse-main/frontend/node_modules/vite/dist/node/chunks/node.js:20563:31
+ ❯ doTransform ../../labuse-main/frontend/node_modules/vite/dist/node/chunks/node.js:20540:17
+ ❯ fetchModule ../../labuse-main/frontend/node_modules/vite/dist/node/chunks/node.js:34251:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
+
+
+ Test Files  11 failed | 78 passed (89)
+      Tests  383 passed (383)
+   Start at  15:57:21
+   Duration  18.66s (transform 8.34s, setup 12.82s, import 12.34s, tests 14.06s, environment 66.20s)
+
+
+▶ Python — tests unitaires (sans base)
+........................................................................ [  1%]
+.......................................s................................ [  2%]
+........................................................................ [  3%]
+........................................................................ [  5%]
+........................................................................ [  6%]
+........................................................................ [  7%]
+........................................................................ [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+........................................................................ [ 26%]
+........................................................................ [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+........................................................................ [ 32%]
+........................................................sssss..........s [ 34%]
+ss...................................................................... [ 35%]
+....s................................................................... [ 36%]
+........................................................................ [ 38%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+.....................................s.................................. [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 51%]
+........FFF.F........................................................... [ 52%]
+........................................................................ [ 53%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+.......................ss....................................... [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+........................................................................ [ 64%]
+........................................................................ [ 65%]
+......ss................................................................ [ 66%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+..............sssss..................................................... [ 70%]
+.........................................................ssssssssssss... [ 72%]
+........................................................................ [ 73%]
+.s.s.................................................................... [ 74%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+........................................................................ [ 78%]
+........................................................................ [ 79%]
+........................................................................ [ 81%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+........................s............................................... [ 85%]
+...................FFFFFFFFFF........................................... [ 86%]
+................................s....................................... [ 87%]
+........................ss......ssssssssssss............................ [ 89%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+........................................................................ [ 93%]
+........................................................................ [ 94%]
+........................................................................ [ 95%]
+........................................................................ [ 97%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+.................                                                        [100%]
+=================================== FAILURES ===================================
+_________________________ test_ppr_zone_subtype_degre __________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x16fbe31a0>
+
+    def test_ppr_zone_subtype_degre(monkeypatch):
+        feats = [_ppr("INTERDICTION", "R1"), _ppr("INTERDICTION", "R2"),
+                 _ppr("PRESCRIPTION", "B2"), _ppr("PRESCRIPTION", "rB2")]
+        inserted, calls = _install(monkeypatch, {"PPR_APPROUVE": feats})
+>       n = layers_ingest.ingest_ppr_zone(None, (0, 0, 1, 1), "Saint-Denis", 1, {}, "97411")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deal_risques.py:51: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = None, bbox = (0, 0, 1, 1), commune = 'Saint-Denis', run_id = 1
+sids = {}, insee = '97411'
+
+    def ingest_ppr_zone(session, bbox, commune, run_id, sids, insee) -> int:
+        """Recharge les zonages approuvés intérieurs et littoraux de la commune."""
+        wfs = WfsConnector("deal_reunion")
+        normales = _lire_deal(wfs, "PPR_APPROUVE", insee)
+        if not normales:
+            raise ValueError(f"Zonage PPR DEAL vide pour {commune}")
+        littorales = _lire_deal(wfs, "PPL_approuves", insee)
+>       if not littorales and session.execute(text(
+                              ^^^^^^^^^^^^^^^
+            "SELECT EXISTS (SELECT 1 FROM spatial_layers WHERE commune=:c AND kind='ppr' "
+            "AND attrs->>'document'='PPRL')"), {"c": commune}).scalar():
+E           AttributeError: 'NoneType' object has no attribute 'execute'
+
+src/labuse/ingestion/layers_ingest.py:527: AttributeError
+___________________ test_ppr_zone_ignore_sans_degre_ou_geom ____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x16faf69c0>
+
+    def test_ppr_zone_ignore_sans_degre_ou_geom(monkeypatch):
+        feats = [_ppr("INTERDICTION", "R1"),
+                 {"geometry": _GEOM, "properties": {"DEGRE": ""}},                 # pas de degré
+                 {"geometry": None, "properties": {"DEGRE": "PRESCRIPTION"}}]      # pas de géométrie
+        inserted, _ = _install(monkeypatch, {"PPR_APPROUVE": feats})
+>       n = layers_ingest.ingest_ppr_zone(None, (0, 0, 1, 1), "Saint-Denis", 1, {}, "97411")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deal_risques.py:67: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/labuse/ingestion/layers_ingest.py:523: in ingest_ppr_zone
+    normales = _lire_deal(wfs, "PPR_APPROUVE", insee)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+wfs = <test_deal_risques._install.<locals>.FakeWfs object at 0x16faf4fe0>
+typename = 'PPR_APPROUVE', insee = '97411'
+
+    def _lire_deal(wfs, typename, insee):
+        fc = wfs.fetch_layer("deal_reunion", typename, exp_filter=_filtres_deal(typename, insee))
+        lignes = []
+        for feature in fc["features"]:
+            props = {k.lower(): v for k, v in (feature.get("properties") or {}).items()}
+            source_insee = str(props.get("code_insee") or "")
+            postal = (typename == "ALEA_INONDATION" and insee == "97411" and source_insee == "97400"
+                      and str(props.get("zone_etude") or "").upper() == "SAINT-DENIS")
+            if source_insee != insee and not postal:
+>               raise ValueError(f"{typename} : géographie inattendue {source_insee}, commune {insee}")
+E               ValueError: PPR_APPROUVE : géographie inattendue , commune 97411
+
+src/labuse/ingestion/layers_ingest.py:470: ValueError
+___________________ test_ppr_zone_fallback_pm1_si_zero_deal ____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x2a77f5460>
+
+    def test_ppr_zone_fallback_pm1_si_zero_deal(monkeypatch):
+        inserted, _ = _install(monkeypatch, {"PPR_APPROUVE": []})                  # DEAL ne renvoie rien
+        monkeypatch.setattr(layers_ingest, "ingest_ppr_sup",
+                            lambda session, bbox, commune, run_id, sids: 7)
+>       n = layers_ingest.ingest_ppr_zone(None, (0, 0, 1, 1), "Cilaos", 1, {}, "97414")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deal_risques.py:75: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = None, bbox = (0, 0, 1, 1), commune = 'Cilaos', run_id = 1, sids = {}
+insee = '97414'
+
+    def ingest_ppr_zone(session, bbox, commune, run_id, sids, insee) -> int:
+        """Recharge les zonages approuvés intérieurs et littoraux de la commune."""
+        wfs = WfsConnector("deal_reunion")
+        normales = _lire_deal(wfs, "PPR_APPROUVE", insee)
+        if not normales:
+>           raise ValueError(f"Zonage PPR DEAL vide pour {commune}")
+E           ValueError: Zonage PPR DEAL vide pour Cilaos
+
+src/labuse/ingestion/layers_ingest.py:525: ValueError
+__________________________ test_georisque_alea_insert __________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x2a7476030>
+
+    def test_georisque_alea_insert(monkeypatch):
+        inond = [_alea("FAIBLE", "1"), _alea("FORT", "3"), _alea("RESIDUEL_FORT", "rD3")]
+        inserted, calls = _install(monkeypatch, {"ALEA_INONDATION": inond, "ALEA_MOUVEMENT_TERRAIN": []})
+>       n = layers_ingest.ingest_georisque_alea(None, (0, 0, 1, 1), "Saint-Denis", 1, {}, "97411")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_deal_risques.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = None, bbox = (0, 0, 1, 1), commune = 'Saint-Denis', run_id = 1
+sids = {}, insee = '97411'
+
+    def ingest_georisque_alea(session, bbox, commune, run_id, sids, insee) -> int:
+        """Recharge les quatre couches d’aléa après validation de la réponse de la DEAL."""
+        wfs = WfsConnector("deal_reunion")
+>       src = sids[KIND_SOURCE["georisque_alea"]]
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'DEAL Réunion — PPR / aléas'
+
+src/labuse/ingestion/layers_ingest.py:555: KeyError
+______ test_regime_affiche_par_cas[etudiante-7817-L151-35-0.5-None-False] ______
+
+tcsp = <function tcsp.<locals>._set at 0x2a7e36520>, type_projet = 'etudiante'
+dist = 7817, ref = 'L151-35', ratio = 0.5, ratio_cond = None, cond = False
+
+    @pytest.mark.parametrize("type_projet,dist,ref,ratio,ratio_cond,cond", [
+        ("etudiante", 7817, "L151-35", 0.5, None, False),   # univ → 0,5 ferme ; condition 800 m NON remplie
+        ("etudiante", 120,  "L151-35", 0.5, None, True),
+        ("senior",    300,  "L151-35", 0.5, None, True),
+        ("social",    900,  "L151-35", 1.0, None, False),   # aidé hors 800 m → 1 /logt, pas de 0,5 conditionnel
+        ("social",    600,  "L151-35", 1.0, 0.5,  True),    # FIX-4 : aidé < 800 m → affiché 1, 0,5 CONDITIONNEL
+        ("collectif", 600,  "L151-36", 1.0, None, True),    # collectif < 800 m → plafond possible affiché
+    ])
+    def test_regime_affiche_par_cas(tcsp, type_projet, dist, ref, ratio, ratio_cond, cond):
+        tcsp(dist)
+>       pf = S._stationnement_regimes(None, ["x"], type_projet, _regles(), "97404")["plafond_national"]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_remise1_stationnement_l151.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = None, idus = ['x'], type_projet = 'etudiante'
+regles = namespace(stationnement=namespace(flat_places=2.0, validee=True, mode='par_logement', article='UA 2.7.3', page_pdf=21, citation='PLU', lignes=[]))
+insee = '97404'
+
+    def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, insee: str) -> dict:
+        """Les deux régimes de stationnement du mandat : la RÈGLE GÉNÉRALE du PLU (appliquée, sourcée) et,
+        pour une destination L151-34, le PLAFOND NATIONAL L151-35 « sous condition d'éligibilité » (À confirmer).
+        On ne préremplit jamais un ratio réduit comme s'il était la règle du PLU."""
+        b = regles.stationnement
+        # ETUDE-AUDIT-FIX-1 (relecture) — la règle AFFICHÉE doit être celle APPLIQUÉE : on résout la destination
+        # du calcul (social, individuel…) comme `capacite` et on décrit SA ligne (une seule source).
+        from .regles import DESTINATION_PAR_PROJET
+        _dest_calc = DESTINATION_PAR_PROJET.get(type_projet, "collectif")
+        general = {
+            "mode": b.mode, "validee": b.validee,
+            "ratio_par_logement": b.flat_places if b.mode == "par_logement" else None,
+>           "article": b.article, "page_pdf": b.page_pdf, "millesime": _plu_millesime(session, insee, regles.zone),
+                                                                                                      ^^^^^^^^^^^
+            # ETUDE-V6-4 (item 3) — lien doc officiel pour « Lire l'article » dans le bloc stationnement.
+            "source_url": _plu_source_url(session, insee, regles.zone),
+            "citation": b.citation, "applique": True,
+            "etat": ("règle vérifiée" if b.validee else "document manquant — à confirmer"),
+            # ETUDE-V6-3 (item 3) — la RÈGLE en clair, pour la DESTINATION réellement appliquée (ex. social :
+            # « 1 place / logement » ; collectif : « 1 pl. T1–T2 ; 1,5 pl. T3–T4 »).
+            "regle_courte": _regle_stationnement_courte(b, _dest_calc),
+            # ETUDE-STATIONNEMENT-FIX-9 (point 3) — bornes de surface (seuils) pour l'affichage décimal près d'un seuil.
+            "bornes_surface_m2": (b.bornes_surface_m2() if hasattr(b, "bornes_surface_m2") else []),
+            # OUTIL-PLU-FIX-7 (point 2) — ÉCRAN SEULEMENT : le barème du PLU distingue d'AUTRES cas (logement
+            # social/aidé, senior, étudiant, opération, seuils publics…) au-delà de la valeur « logement
+            # ordinaire » affichée. On le SIGNALE (la fiche renvoie alors à l'article + page), sans changer le
+            # calibrage : Saint-Louis UA 12.2 (1 social / 2 autres / 0,5 public), Saint-Pierre Ud6 (locatif social).
+            "distingue_autres_cas": bool(
+                len(getattr(b, "lignes", ()) or ()) > 1
+                or (getattr(b, "conditions", ()) or ())
+                or any(getattr(l, "role", None) == "operation"
+                       or getattr(l, "destination", None) not in (None, "collectif", "individuel", "logement")
+                       for l in (getattr(b, "lignes", ()) or ()))),
+        }
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'zone'
+
+src/labuse/implantation/service.py:785: AttributeError
+_______ test_regime_affiche_par_cas[etudiante-120-L151-35-0.5-None-True] _______
+
+tcsp = <function tcsp.<locals>._set at 0x2aa0bc900>, type_projet = 'etudiante'
+dist = 120, ref = 'L151-35', ratio = 0.5, ratio_cond = None, cond = True
+
+    @pytest.mark.parametrize("type_projet,dist,ref,ratio,ratio_cond,cond", [
+        ("etudiante", 7817, "L151-35", 0.5, None, False),   # univ → 0,5 ferme ; condition 800 m NON remplie
+        ("etudiante", 120,  "L151-35", 0.5, None, True),
+        ("senior",    300,  "L151-35", 0.5, None, True),
+        ("social",    900,  "L151-35", 1.0, None, False),   # aidé hors 800 m → 1 /logt, pas de 0,5 conditionnel
+        ("social",    600,  "L151-35", 1.0, 0.5,  True),    # FIX-4 : aidé < 800 m → affiché 1, 0,5 CONDITIONNEL
+        ("collectif", 600,  "L151-36", 1.0, None, True),    # collectif < 800 m → plafond possible affiché
+    ])
+    def test_regime_affiche_par_cas(tcsp, type_projet, dist, ref, ratio, ratio_cond, cond):
+        tcsp(dist)
+>       pf = S._stationnement_regimes(None, ["x"], type_projet, _regles(), "97404")["plafond_national"]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_remise1_stationnement_l151.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = None, idus = ['x'], type_projet = 'etudiante'
+regles = namespace(stationnement=namespace(flat_places=2.0, validee=True, mode='par_logement', article='UA 2.7.3', page_pdf=21, citation='PLU', lignes=[]))
+insee = '97404'
+
+    def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, insee: str) -> dict:
+        """Les deux régimes de stationnement du mandat : la RÈGLE GÉNÉRALE du PLU (appliquée, sourcée) et,
+        pour une destination L151-34, le PLAFOND NATIONAL L151-35 « sous condition d'éligibilité » (À confirmer).
+        On ne préremplit jamais un ratio réduit comme s'il était la règle du PLU."""
+        b = regles.stationnement
+        # ETUDE-AUDIT-FIX-1 (relecture) — la règle AFFICHÉE doit être celle APPLIQUÉE : on résout la destination
+        # du calcul (social, individuel…) comme `capacite` et on décrit SA ligne (une seule source).
+        from .regles import DESTINATION_PAR_PROJET
+        _dest_calc = DESTINATION_PAR_PROJET.get(type_projet, "collectif")
+        general = {
+            "mode": b.mode, "validee": b.validee,
+            "ratio_par_logement": b.flat_places if b.mode == "par_logement" else None,
+>           "article": b.article, "page_pdf": b.page_pdf, "millesime": _plu_millesime(session, insee, regles.zone),
+                                                                                                      ^^^^^^^^^^^
+            # ETUDE-V6-4 (item 3) — lien doc officiel pour « Lire l'article » dans le bloc stationnement.
+            "source_url": _plu_source_url(session, insee, regles.zone),
+            "citation": b.citation, "applique": True,
+            "etat": ("règle vérifiée" if b.validee else "document manquant — à confirmer"),
+            # ETUDE-V6-3 (item 3) — la RÈGLE en clair, pour la DESTINATION réellement appliquée (ex. social :
+            # « 1 place / logement » ; collectif : « 1 pl. T1–T2 ; 1,5 pl. T3–T4 »).
+            "regle_courte": _regle_stationnement_courte(b, _dest_calc),
+            # ETUDE-STATIONNEMENT-FIX-9 (point 3) — bornes de surface (seuils) pour l'affichage décimal près d'un seuil.
+            "bornes_surface_m2": (b.bornes_surface_m2() if hasattr(b, "bornes_surface_m2") else []),
+            # OUTIL-PLU-FIX-7 (point 2) — ÉCRAN SEULEMENT : le barème du PLU distingue d'AUTRES cas (logement
+            # social/aidé, senior, étudiant, opération, seuils publics…) au-delà de la valeur « logement
+            # ordinaire » affichée. On le SIGNALE (la fiche renvoie alors à l'article + page), sans changer le
+            # calibrage : Saint-Louis UA 12.2 (1 social / 2 autres / 0,5 public), Saint-Pierre Ud6 (locatif social).
+            "distingue_autres_cas": bool(
+                len(getattr(b, "lignes", ()) or ()) > 1
+                or (getattr(b, "conditions", ()) or ())
+                or any(getattr(l, "role", None) == "operation"
+                       or getattr(l, "destination", None) not in (None, "collectif", "individuel", "logement")
+                       for l in (getattr(b, "lignes", ()) or ()))),
+        }
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'zone'
+
+src/labuse/implantation/service.py:785: AttributeError
+________ test_regime_affiche_par_cas[senior-300-L151-35-0.5-None-True] _________
+
+tcsp = <function tcsp.<locals>._set at 0x2aa8894e0>, type_projet = 'senior'
+dist = 300, ref = 'L151-35', ratio = 0.5, ratio_cond = None, cond = True
+
+    @pytest.mark.parametrize("type_projet,dist,ref,ratio,ratio_cond,cond", [
+        ("etudiante", 7817, "L151-35", 0.5, None, False),   # univ → 0,5 ferme ; condition 800 m NON remplie
+        ("etudiante", 120,  "L151-35", 0.5, None, True),
+        ("senior",    300,  "L151-35", 0.5, None, True),
+        ("social",    900,  "L151-35", 1.0, None, False),   # aidé hors 800 m → 1 /logt, pas de 0,5 conditionnel
+        ("social",    600,  "L151-35", 1.0, 0.5,  True),    # FIX-4 : aidé < 800 m → affiché 1, 0,5 CONDITIONNEL
+        ("collectif", 600,  "L151-36", 1.0, None, True),    # collectif < 800 m → plafond possible affiché
+    ])
+    def test_regime_affiche_par_cas(tcsp, type_projet, dist, ref, ratio, ratio_cond, cond):
+        tcsp(dist)
+>       pf = S._stationnement_regimes(None, ["x"], type_projet, _regles(), "97404")["plafond_national"]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_remise1_stationnement_l151.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = None, idus = ['x'], type_projet = 'senior'
+regles = namespace(stationnement=namespace(flat_places=2.0, validee=True, mode='par_logement', article='UA 2.7.3', page_pdf=21, citation='PLU', lignes=[]))
+insee = '97404'
+
+    def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, insee: str) -> dict:
+        """Les deux régimes de stationnement du mandat : la RÈGLE GÉNÉRALE du PLU (appliquée, sourcée) et,
+        pour une destination L151-34, le PLAFOND NATIONAL L151-35 « sous condition d'éligibilité » (À confirmer).
+        On ne préremplit jamais un ratio réduit comme s'il était la règle du PLU."""
+        b = regles.stationnement
+        # ETUDE-AUDIT-FIX-1 (relecture) — la règle AFFICHÉE doit être celle APPLIQUÉE : on résout la destination
+        # du calcul (social, individuel…) comme `capacite` et on décrit SA ligne (une seule source).
+        from .regles import DESTINATION_PAR_PROJET
+        _dest_calc = DESTINATION_PAR_PROJET.get(type_projet, "collectif")
+        general = {
+            "mode": b.mode, "validee": b.validee,
+            "ratio_par_logement": b.flat_places if b.mode == "par_logement" else None,
+>           "article": b.article, "page_pdf": b.page_pdf, "millesime": _plu_millesime(session, insee, regles.zone),
+                                                                                                      ^^^^^^^^^^^
+            # ETUDE-V6-4 (item 3) — lien doc officiel pour « Lire l'article » dans le bloc stationnement.
+            "source_url": _plu_source_url(session, insee, regles.zone),
+            "citation": b.citation, "applique": True,
+            "etat": ("règle vérifiée" if b.validee else "document manquant — à confirmer"),
+            # ETUDE-V6-3 (item 3) — la RÈGLE en clair, pour la DESTINATION réellement appliquée (ex. social :
+            # « 1 place / logement » ; collectif : « 1 pl. T1–T2 ; 1,5 pl. T3–T4 »).
+            "regle_courte": _regle_stationnement_courte(b, _dest_calc),
+            # ETUDE-STATIONNEMENT-FIX-9 (point 3) — bornes de surface (seuils) pour l'affichage décimal près d'un seuil.
+            "bornes_surface_m2": (b.bornes_surface_m2() if hasattr(b, "bornes_surface_m2") else []),
+            # OUTIL-PLU-FIX-7 (point 2) — ÉCRAN SEULEMENT : le barème du PLU distingue d'AUTRES cas (logement
+            # social/aidé, senior, étudiant, opération, seuils publics…) au-delà de la valeur « logement
+            # ordinaire » affichée. On le SIGNALE (la fiche renvoie alors à l'article + page), sans changer le
+            # calibrage : Saint-Louis UA 12.2 (1 social / 2 autres / 0,5 public), Saint-Pierre Ud6 (locatif social).
+            "distingue_autres_cas": bool(
+                len(getattr(b, "lignes", ()) or ()) > 1
+                or (getattr(b, "conditions", ()) or ())
+                or any(getattr(l, "role", None) == "operation"
+                       or getattr(l, "destination", None) not in (None, "collectif", "individuel", "logement")
+                       for l in (getattr(b, "lignes", ()) or ()))),
+        }
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'zone'
+
+src/labuse/implantation/service.py:785: AttributeError
+________ test_regime_affiche_par_cas[social-900-L151-35-1.0-None-False] ________
+
+tcsp = <function tcsp.<locals>._set at 0x2aa889760>, type_projet = 'social'
+dist = 900, ref = 'L151-35', ratio = 1.0, ratio_cond = None, cond = False
+
+    @pytest.mark.parametrize("type_projet,dist,ref,ratio,ratio_cond,cond", [
+        ("etudiante", 7817, "L151-35", 0.5, None, False),   # univ → 0,5 ferme ; condition 800 m NON remplie
+        ("etudiante", 120,  "L151-35", 0.5, None, True),
+        ("senior",    300,  "L151-35", 0.5, None, True),
+        ("social",    900,  "L151-35", 1.0, None, False),   # aidé hors 800 m → 1 /logt, pas de 0,5 conditionnel
+        ("social",    600,  "L151-35", 1.0, 0.5,  True),    # FIX-4 : aidé < 800 m → affiché 1, 0,5 CONDITIONNEL
+        ("collectif", 600,  "L151-36", 1.0, None, True),    # collectif < 800 m → plafond possible affiché
+    ])
+    def test_regime_affiche_par_cas(tcsp, type_projet, dist, ref, ratio, ratio_cond, cond):
+        tcsp(dist)
+>       pf = S._stationnement_regimes(None, ["x"], type_projet, _regles(), "97404")["plafond_national"]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_remise1_stationnement_l151.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = None, idus = ['x'], type_projet = 'social'
+regles = namespace(stationnement=namespace(flat_places=2.0, validee=True, mode='par_logement', article='UA 2.7.3', page_pdf=21, citation='PLU', lignes=[]))
+insee = '97404'
+
+    def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, insee: str) -> dict:
+        """Les deux régimes de stationnement du mandat : la RÈGLE GÉNÉRALE du PLU (appliquée, sourcée) et,
+        pour une destination L151-34, le PLAFOND NATIONAL L151-35 « sous condition d'éligibilité » (À confirmer).
+        On ne préremplit jamais un ratio réduit comme s'il était la règle du PLU."""
+        b = regles.stationnement
+        # ETUDE-AUDIT-FIX-1 (relecture) — la règle AFFICHÉE doit être celle APPLIQUÉE : on résout la destination
+        # du calcul (social, individuel…) comme `capacite` et on décrit SA ligne (une seule source).
+        from .regles import DESTINATION_PAR_PROJET
+        _dest_calc = DESTINATION_PAR_PROJET.get(type_projet, "collectif")
+        general = {
+            "mode": b.mode, "validee": b.validee,
+            "ratio_par_logement": b.flat_places if b.mode == "par_logement" else None,
+>           "article": b.article, "page_pdf": b.page_pdf, "millesime": _plu_millesime(session, insee, regles.zone),
+                                                                                                      ^^^^^^^^^^^
+            # ETUDE-V6-4 (item 3) — lien doc officiel pour « Lire l'article » dans le bloc stationnement.
+            "source_url": _plu_source_url(session, insee, regles.zone),
+            "citation": b.citation, "applique": True,
+            "etat": ("règle vérifiée" if b.validee else "document manquant — à confirmer"),
+            # ETUDE-V6-3 (item 3) — la RÈGLE en clair, pour la DESTINATION réellement appliquée (ex. social :
+            # « 1 place / logement » ; collectif : « 1 pl. T1–T2 ; 1,5 pl. T3–T4 »).
+            "regle_courte": _regle_stationnement_courte(b, _dest_calc),
+            # ETUDE-STATIONNEMENT-FIX-9 (point 3) — bornes de surface (seuils) pour l'affichage décimal près d'un seuil.
+            "bornes_surface_m2": (b.bornes_surface_m2() if hasattr(b, "bornes_surface_m2") else []),
+            # OUTIL-PLU-FIX-7 (point 2) — ÉCRAN SEULEMENT : le barème du PLU distingue d'AUTRES cas (logement
+            # social/aidé, senior, étudiant, opération, seuils publics…) au-delà de la valeur « logement
+            # ordinaire » affichée. On le SIGNALE (la fiche renvoie alors à l'article + page), sans changer le
+            # calibrage : Saint-Louis UA 12.2 (1 social / 2 autres / 0,5 public), Saint-Pierre Ud6 (locatif social).
+            "distingue_autres_cas": bool(
+                len(getattr(b, "lignes", ()) or ()) > 1
+                or (getattr(b, "conditions", ()) or ())
+                or any(getattr(l, "role", None) == "operation"
+                       or getattr(l, "destination", None) not in (None, "collectif", "individuel", "logement")
+                       for l in (getattr(b, "lignes", ()) or ()))),
+        }
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'zone'
+
+src/labuse/implantation/service.py:785: AttributeError
+_________ test_regime_affiche_par_cas[social-600-L151-35-1.0-0.5-True] _________
+
+tcsp = <function tcsp.<locals>._set at 0x2aa8899e0>, type_projet = 'social'
+dist = 600, ref = 'L151-35', ratio = 1.0, ratio_cond = 0.5, cond = True
+
+    @pytest.mark.parametrize("type_projet,dist,ref,ratio,ratio_cond,cond", [
+        ("etudiante", 7817, "L151-35", 0.5, None, False),   # univ → 0,5 ferme ; condition 800 m NON remplie
+        ("etudiante", 120,  "L151-35", 0.5, None, True),
+        ("senior",    300,  "L151-35", 0.5, None, True),
+        ("social",    900,  "L151-35", 1.0, None, False),   # aidé hors 800 m → 1 /logt, pas de 0,5 conditionnel
+        ("social",    600,  "L151-35", 1.0, 0.5,  True),    # FIX-4 : aidé < 800 m → affiché 1, 0,5 CONDITIONNEL
+        ("collectif", 600,  "L151-36", 1.0, None, True),    # collectif < 800 m → plafond possible affiché
+    ])
+    def test_regime_affiche_par_cas(tcsp, type_projet, dist, ref, ratio, ratio_cond, cond):
+        tcsp(dist)
+>       pf = S._stationnement_regimes(None, ["x"], type_projet, _regles(), "97404")["plafond_national"]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_remise1_stationnement_l151.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = None, idus = ['x'], type_projet = 'social'
+regles = namespace(stationnement=namespace(flat_places=2.0, validee=True, mode='par_logement', article='UA 2.7.3', page_pdf=21, citation='PLU', lignes=[]))
+insee = '97404'
+
+    def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, insee: str) -> dict:
+        """Les deux régimes de stationnement du mandat : la RÈGLE GÉNÉRALE du PLU (appliquée, sourcée) et,
+        pour une destination L151-34, le PLAFOND NATIONAL L151-35 « sous condition d'éligibilité » (À confirmer).
+        On ne préremplit jamais un ratio réduit comme s'il était la règle du PLU."""
+        b = regles.stationnement
+        # ETUDE-AUDIT-FIX-1 (relecture) — la règle AFFICHÉE doit être celle APPLIQUÉE : on résout la destination
+        # du calcul (social, individuel…) comme `capacite` et on décrit SA ligne (une seule source).
+        from .regles import DESTINATION_PAR_PROJET
+        _dest_calc = DESTINATION_PAR_PROJET.get(type_projet, "collectif")
+        general = {
+            "mode": b.mode, "validee": b.validee,
+            "ratio_par_logement": b.flat_places if b.mode == "par_logement" else None,
+>           "article": b.article, "page_pdf": b.page_pdf, "millesime": _plu_millesime(session, insee, regles.zone),
+                                                                                                      ^^^^^^^^^^^
+            # ETUDE-V6-4 (item 3) — lien doc officiel pour « Lire l'article » dans le bloc stationnement.
+            "source_url": _plu_source_url(session, insee, regles.zone),
+            "citation": b.citation, "applique": True,
+            "etat": ("règle vérifiée" if b.validee else "document manquant — à confirmer"),
+            # ETUDE-V6-3 (item 3) — la RÈGLE en clair, pour la DESTINATION réellement appliquée (ex. social :
+            # « 1 place / logement » ; collectif : « 1 pl. T1–T2 ; 1,5 pl. T3–T4 »).
+            "regle_courte": _regle_stationnement_courte(b, _dest_calc),
+            # ETUDE-STATIONNEMENT-FIX-9 (point 3) — bornes de surface (seuils) pour l'affichage décimal près d'un seuil.
+            "bornes_surface_m2": (b.bornes_surface_m2() if hasattr(b, "bornes_surface_m2") else []),
+            # OUTIL-PLU-FIX-7 (point 2) — ÉCRAN SEULEMENT : le barème du PLU distingue d'AUTRES cas (logement
+            # social/aidé, senior, étudiant, opération, seuils publics…) au-delà de la valeur « logement
+            # ordinaire » affichée. On le SIGNALE (la fiche renvoie alors à l'article + page), sans changer le
+            # calibrage : Saint-Louis UA 12.2 (1 social / 2 autres / 0,5 public), Saint-Pierre Ud6 (locatif social).
+            "distingue_autres_cas": bool(
+                len(getattr(b, "lignes", ()) or ()) > 1
+                or (getattr(b, "conditions", ()) or ())
+                or any(getattr(l, "role", None) == "operation"
+                       or getattr(l, "destination", None) not in (None, "collectif", "individuel", "logement")
+                       for l in (getattr(b, "lignes", ()) or ()))),
+        }
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'zone'
+
+src/labuse/implantation/service.py:785: AttributeError
+_______ test_regime_affiche_par_cas[collectif-600-L151-36-1.0-None-True] _______
+
+tcsp = <function tcsp.<locals>._set at 0x2aa889d00>, type_projet = 'collectif'
+dist = 600, ref = 'L151-36', ratio = 1.0, ratio_cond = None, cond = True
+
+    @pytest.mark.parametrize("type_projet,dist,ref,ratio,ratio_cond,cond", [
+        ("etudiante", 7817, "L151-35", 0.5, None, False),   # univ → 0,5 ferme ; condition 800 m NON remplie
+        ("etudiante", 120,  "L151-35", 0.5, None, True),
+        ("senior",    300,  "L151-35", 0.5, None, True),
+        ("social",    900,  "L151-35", 1.0, None, False),   # aidé hors 800 m → 1 /logt, pas de 0,5 conditionnel
+        ("social",    600,  "L151-35", 1.0, 0.5,  True),    # FIX-4 : aidé < 800 m → affiché 1, 0,5 CONDITIONNEL
+        ("collectif", 600,  "L151-36", 1.0, None, True),    # collectif < 800 m → plafond possible affiché
+    ])
+    def test_regime_affiche_par_cas(tcsp, type_projet, dist, ref, ratio, ratio_cond, cond):
+        tcsp(dist)
+>       pf = S._stationnement_regimes(None, ["x"], type_projet, _regles(), "97404")["plafond_national"]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_remise1_stationnement_l151.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = None, idus = ['x'], type_projet = 'collectif'
+regles = namespace(stationnement=namespace(flat_places=2.0, validee=True, mode='par_logement', article='UA 2.7.3', page_pdf=21, citation='PLU', lignes=[]))
+insee = '97404'
+
+    def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, insee: str) -> dict:
+        """Les deux régimes de stationnement du mandat : la RÈGLE GÉNÉRALE du PLU (appliquée, sourcée) et,
+        pour une destination L151-34, le PLAFOND NATIONAL L151-35 « sous condition d'éligibilité » (À confirmer).
+        On ne préremplit jamais un ratio réduit comme s'il était la règle du PLU."""
+        b = regles.stationnement
+        # ETUDE-AUDIT-FIX-1 (relecture) — la règle AFFICHÉE doit être celle APPLIQUÉE : on résout la destination
+        # du calcul (social, individuel…) comme `capacite` et on décrit SA ligne (une seule source).
+        from .regles import DESTINATION_PAR_PROJET
+        _dest_calc = DESTINATION_PAR_PROJET.get(type_projet, "collectif")
+        general = {
+            "mode": b.mode, "validee": b.validee,
+            "ratio_par_logement": b.flat_places if b.mode == "par_logement" else None,
+>           "article": b.article, "page_pdf": b.page_pdf, "millesime": _plu_millesime(session, insee, regles.zone),
+                                                                                                      ^^^^^^^^^^^
+            # ETUDE-V6-4 (item 3) — lien doc officiel pour « Lire l'article » dans le bloc stationnement.
+            "source_url": _plu_source_url(session, insee, regles.zone),
+            "citation": b.citation, "applique": True,
+            "etat": ("règle vérifiée" if b.validee else "document manquant — à confirmer"),
+            # ETUDE-V6-3 (item 3) — la RÈGLE en clair, pour la DESTINATION réellement appliquée (ex. social :
+            # « 1 place / logement » ; collectif : « 1 pl. T1–T2 ; 1,5 pl. T3–T4 »).
+            "regle_courte": _regle_stationnement_courte(b, _dest_calc),
+            # ETUDE-STATIONNEMENT-FIX-9 (point 3) — bornes de surface (seuils) pour l'affichage décimal près d'un seuil.
+            "bornes_surface_m2": (b.bornes_surface_m2() if hasattr(b, "bornes_surface_m2") else []),
+            # OUTIL-PLU-FIX-7 (point 2) — ÉCRAN SEULEMENT : le barème du PLU distingue d'AUTRES cas (logement
+            # social/aidé, senior, étudiant, opération, seuils publics…) au-delà de la valeur « logement
+            # ordinaire » affichée. On le SIGNALE (la fiche renvoie alors à l'article + page), sans changer le
+            # calibrage : Saint-Louis UA 12.2 (1 social / 2 autres / 0,5 public), Saint-Pierre Ud6 (locatif social).
+            "distingue_autres_cas": bool(
+                len(getattr(b, "lignes", ()) or ()) > 1
+                or (getattr(b, "conditions", ()) or ())
+                or any(getattr(l, "role", None) == "operation"
+                       or getattr(l, "destination", None) not in (None, "collectif", "individuel", "logement")
+                       for l in (getattr(b, "lignes", ()) or ()))),
+        }
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'zone'
+
+src/labuse/implantation/service.py:785: AttributeError
+________________ test_regime_collectif_hors_800m_aucun_plafond _________________
+
+tcsp = <function tcsp.<locals>._set at 0x2a9b034c0>
+
+    def test_regime_collectif_hors_800m_aucun_plafond(tcsp):
+        """Au-delà de 800 m, un collectif n'a AUCUN plafond national affiché (seule la règle PLU s'applique)."""
+        tcsp(900)
+>       assert S._stationnement_regimes(None, ["x"], "collectif", _regles(), "97404")["plafond_national"] is None
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_remise1_stationnement_l151.py:117: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = None, idus = ['x'], type_projet = 'collectif'
+regles = namespace(stationnement=namespace(flat_places=2.0, validee=True, mode='par_logement', article='UA 2.7.3', page_pdf=21, citation='PLU', lignes=[]))
+insee = '97404'
+
+    def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, insee: str) -> dict:
+        """Les deux régimes de stationnement du mandat : la RÈGLE GÉNÉRALE du PLU (appliquée, sourcée) et,
+        pour une destination L151-34, le PLAFOND NATIONAL L151-35 « sous condition d'éligibilité » (À confirmer).
+        On ne préremplit jamais un ratio réduit comme s'il était la règle du PLU."""
+        b = regles.stationnement
+        # ETUDE-AUDIT-FIX-1 (relecture) — la règle AFFICHÉE doit être celle APPLIQUÉE : on résout la destination
+        # du calcul (social, individuel…) comme `capacite` et on décrit SA ligne (une seule source).
+        from .regles import DESTINATION_PAR_PROJET
+        _dest_calc = DESTINATION_PAR_PROJET.get(type_projet, "collectif")
+        general = {
+            "mode": b.mode, "validee": b.validee,
+            "ratio_par_logement": b.flat_places if b.mode == "par_logement" else None,
+>           "article": b.article, "page_pdf": b.page_pdf, "millesime": _plu_millesime(session, insee, regles.zone),
+                                                                                                      ^^^^^^^^^^^
+            # ETUDE-V6-4 (item 3) — lien doc officiel pour « Lire l'article » dans le bloc stationnement.
+            "source_url": _plu_source_url(session, insee, regles.zone),
+            "citation": b.citation, "applique": True,
+            "etat": ("règle vérifiée" if b.validee else "document manquant — à confirmer"),
+            # ETUDE-V6-3 (item 3) — la RÈGLE en clair, pour la DESTINATION réellement appliquée (ex. social :
+            # « 1 place / logement » ; collectif : « 1 pl. T1–T2 ; 1,5 pl. T3–T4 »).
+            "regle_courte": _regle_stationnement_courte(b, _dest_calc),
+            # ETUDE-STATIONNEMENT-FIX-9 (point 3) — bornes de surface (seuils) pour l'affichage décimal près d'un seuil.
+            "bornes_surface_m2": (b.bornes_surface_m2() if hasattr(b, "bornes_surface_m2") else []),
+            # OUTIL-PLU-FIX-7 (point 2) — ÉCRAN SEULEMENT : le barème du PLU distingue d'AUTRES cas (logement
+            # social/aidé, senior, étudiant, opération, seuils publics…) au-delà de la valeur « logement
+            # ordinaire » affichée. On le SIGNALE (la fiche renvoie alors à l'article + page), sans changer le
+            # calibrage : Saint-Louis UA 12.2 (1 social / 2 autres / 0,5 public), Saint-Pierre Ud6 (locatif social).
+            "distingue_autres_cas": bool(
+                len(getattr(b, "lignes", ()) or ()) > 1
+                or (getattr(b, "conditions", ()) or ())
+                or any(getattr(l, "role", None) == "operation"
+                       or getattr(l, "destination", None) not in (None, "collectif", "individuel", "logement")
+                       for l in (getattr(b, "lignes", ()) or ()))),
+        }
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'zone'
+
+src/labuse/implantation/service.py:785: AttributeError
+____________________ test_regime_lotissement_aucun_plafond _____________________
+
+tcsp = <function tcsp.<locals>._set at 0x2aa888ea0>
+
+    def test_regime_lotissement_aucun_plafond(tcsp):
+        """Un lotissement n'est pas un programme de logements → aucun plafond L151-35/36."""
+        tcsp(100)
+>       assert S._stationnement_regimes(None, ["x"], "lotissement", _regles(), "97404")["plafond_national"] is None
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_remise1_stationnement_l151.py:123: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = None, idus = ['x'], type_projet = 'lotissement'
+regles = namespace(stationnement=namespace(flat_places=2.0, validee=True, mode='par_logement', article='UA 2.7.3', page_pdf=21, citation='PLU', lignes=[]))
+insee = '97404'
+
+    def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, insee: str) -> dict:
+        """Les deux régimes de stationnement du mandat : la RÈGLE GÉNÉRALE du PLU (appliquée, sourcée) et,
+        pour une destination L151-34, le PLAFOND NATIONAL L151-35 « sous condition d'éligibilité » (À confirmer).
+        On ne préremplit jamais un ratio réduit comme s'il était la règle du PLU."""
+        b = regles.stationnement
+        # ETUDE-AUDIT-FIX-1 (relecture) — la règle AFFICHÉE doit être celle APPLIQUÉE : on résout la destination
+        # du calcul (social, individuel…) comme `capacite` et on décrit SA ligne (une seule source).
+        from .regles import DESTINATION_PAR_PROJET
+        _dest_calc = DESTINATION_PAR_PROJET.get(type_projet, "collectif")
+        general = {
+            "mode": b.mode, "validee": b.validee,
+            "ratio_par_logement": b.flat_places if b.mode == "par_logement" else None,
+>           "article": b.article, "page_pdf": b.page_pdf, "millesime": _plu_millesime(session, insee, regles.zone),
+                                                                                                      ^^^^^^^^^^^
+            # ETUDE-V6-4 (item 3) — lien doc officiel pour « Lire l'article » dans le bloc stationnement.
+            "source_url": _plu_source_url(session, insee, regles.zone),
+            "citation": b.citation, "applique": True,
+            "etat": ("règle vérifiée" if b.validee else "document manquant — à confirmer"),
+            # ETUDE-V6-3 (item 3) — la RÈGLE en clair, pour la DESTINATION réellement appliquée (ex. social :
+            # « 1 place / logement » ; collectif : « 1 pl. T1–T2 ; 1,5 pl. T3–T4 »).
+            "regle_courte": _regle_stationnement_courte(b, _dest_calc),
+            # ETUDE-STATIONNEMENT-FIX-9 (point 3) — bornes de surface (seuils) pour l'affichage décimal près d'un seuil.
+            "bornes_surface_m2": (b.bornes_surface_m2() if hasattr(b, "bornes_surface_m2") else []),
+            # OUTIL-PLU-FIX-7 (point 2) — ÉCRAN SEULEMENT : le barème du PLU distingue d'AUTRES cas (logement
+            # social/aidé, senior, étudiant, opération, seuils publics…) au-delà de la valeur « logement
+            # ordinaire » affichée. On le SIGNALE (la fiche renvoie alors à l'article + page), sans changer le
+            # calibrage : Saint-Louis UA 12.2 (1 social / 2 autres / 0,5 public), Saint-Pierre Ud6 (locatif social).
+            "distingue_autres_cas": bool(
+                len(getattr(b, "lignes", ()) or ()) > 1
+                or (getattr(b, "conditions", ()) or ())
+                or any(getattr(l, "role", None) == "operation"
+                       or getattr(l, "destination", None) not in (None, "collectif", "individuel", "logement")
+                       for l in (getattr(b, "lignes", ()) or ()))),
+        }
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'zone'
+
+src/labuse/implantation/service.py:785: AttributeError
+___________________ test_affiche_egale_applique_sur_le_ratio ___________________
+
+tcsp = <function tcsp.<locals>._set at 0x2aa88a480>
+
+    def test_affiche_egale_applique_sur_le_ratio(tcsp):
+        """Garde-fou de cohérence : pour une étudiante < 800 m, le ratio AFFICHÉ == le ratio APPLIQUÉ (0,5)."""
+        tcsp(120)
+>       pf = S._stationnement_regimes(None, ["x"], "etudiante", _regles(), "97404")["plafond_national"]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_remise1_stationnement_l151.py:129: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = None, idus = ['x'], type_projet = 'etudiante'
+regles = namespace(stationnement=namespace(flat_places=2.0, validee=True, mode='par_logement', article='UA 2.7.3', page_pdf=21, citation='PLU', lignes=[]))
+insee = '97404'
+
+    def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, insee: str) -> dict:
+        """Les deux régimes de stationnement du mandat : la RÈGLE GÉNÉRALE du PLU (appliquée, sourcée) et,
+        pour une destination L151-34, le PLAFOND NATIONAL L151-35 « sous condition d'éligibilité » (À confirmer).
+        On ne préremplit jamais un ratio réduit comme s'il était la règle du PLU."""
+        b = regles.stationnement
+        # ETUDE-AUDIT-FIX-1 (relecture) — la règle AFFICHÉE doit être celle APPLIQUÉE : on résout la destination
+        # du calcul (social, individuel…) comme `capacite` et on décrit SA ligne (une seule source).
+        from .regles import DESTINATION_PAR_PROJET
+        _dest_calc = DESTINATION_PAR_PROJET.get(type_projet, "collectif")
+        general = {
+            "mode": b.mode, "validee": b.validee,
+            "ratio_par_logement": b.flat_places if b.mode == "par_logement" else None,
+>           "article": b.article, "page_pdf": b.page_pdf, "millesime": _plu_millesime(session, insee, regles.zone),
+                                                                                                      ^^^^^^^^^^^
+            # ETUDE-V6-4 (item 3) — lien doc officiel pour « Lire l'article » dans le bloc stationnement.
+            "source_url": _plu_source_url(session, insee, regles.zone),
+            "citation": b.citation, "applique": True,
+            "etat": ("règle vérifiée" if b.validee else "document manquant — à confirmer"),
+            # ETUDE-V6-3 (item 3) — la RÈGLE en clair, pour la DESTINATION réellement appliquée (ex. social :
+            # « 1 place / logement » ; collectif : « 1 pl. T1–T2 ; 1,5 pl. T3–T4 »).
+            "regle_courte": _regle_stationnement_courte(b, _dest_calc),
+            # ETUDE-STATIONNEMENT-FIX-9 (point 3) — bornes de surface (seuils) pour l'affichage décimal près d'un seuil.
+            "bornes_surface_m2": (b.bornes_surface_m2() if hasattr(b, "bornes_surface_m2") else []),
+            # OUTIL-PLU-FIX-7 (point 2) — ÉCRAN SEULEMENT : le barème du PLU distingue d'AUTRES cas (logement
+            # social/aidé, senior, étudiant, opération, seuils publics…) au-delà de la valeur « logement
+            # ordinaire » affichée. On le SIGNALE (la fiche renvoie alors à l'article + page), sans changer le
+            # calibrage : Saint-Louis UA 12.2 (1 social / 2 autres / 0,5 public), Saint-Pierre Ud6 (locatif social).
+            "distingue_autres_cas": bool(
+                len(getattr(b, "lignes", ()) or ()) > 1
+                or (getattr(b, "conditions", ()) or ())
+                or any(getattr(l, "role", None) == "operation"
+                       or getattr(l, "destination", None) not in (None, "collectif", "individuel", "logement")
+                       for l in (getattr(b, "lignes", ()) or ()))),
+        }
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'zone'
+
+src/labuse/implantation/service.py:785: AttributeError
+_________________ test_social_sous_800m_garde_exigence_locale __________________
+
+tcsp = <function tcsp.<locals>._set at 0x2aa88a980>
+
+    def test_social_sous_800m_garde_exigence_locale(tcsp):
+        """FIX-4 (LOT 2) — un logement AIDÉ à moins de 800 m : le 0,5 n'est PAS appliqué d'office (desserte non
+        établie). Le plafond appliqué reste 1 /logt ; le 0,5 est affiché « possible »."""
+        tcsp(600)
+        cap, _art, _c, cond = M._plafond_l151(None, ["x"], "social", _bareme())
+        assert cap == 1.0 and cond == 0.5
+>       pf = S._stationnement_regimes(None, ["x"], "social", _regles(), "97404")["plafond_national"]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_remise1_stationnement_l151.py:140: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+session = None, idus = ['x'], type_projet = 'social'
+regles = namespace(stationnement=namespace(flat_places=2.0, validee=True, mode='par_logement', article='UA 2.7.3', page_pdf=21, citation='PLU', lignes=[]))
+insee = '97404'
+
+    def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, insee: str) -> dict:
+        """Les deux régimes de stationnement du mandat : la RÈGLE GÉNÉRALE du PLU (appliquée, sourcée) et,
+        pour une destination L151-34, le PLAFOND NATIONAL L151-35 « sous condition d'éligibilité » (À confirmer).
+        On ne préremplit jamais un ratio réduit comme s'il était la règle du PLU."""
+        b = regles.stationnement
+        # ETUDE-AUDIT-FIX-1 (relecture) — la règle AFFICHÉE doit être celle APPLIQUÉE : on résout la destination
+        # du calcul (social, individuel…) comme `capacite` et on décrit SA ligne (une seule source).
+        from .regles import DESTINATION_PAR_PROJET
+        _dest_calc = DESTINATION_PAR_PROJET.get(type_projet, "collectif")
+        general = {
+            "mode": b.mode, "validee": b.validee,
+            "ratio_par_logement": b.flat_places if b.mode == "par_logement" else None,
+>           "article": b.article, "page_pdf": b.page_pdf, "millesime": _plu_millesime(session, insee, regles.zone),
+                                                                                                      ^^^^^^^^^^^
+            # ETUDE-V6-4 (item 3) — lien doc officiel pour « Lire l'article » dans le bloc stationnement.
+            "source_url": _plu_source_url(session, insee, regles.zone),
+            "citation": b.citation, "applique": True,
+            "etat": ("règle vérifiée" if b.validee else "document manquant — à confirmer"),
+            # ETUDE-V6-3 (item 3) — la RÈGLE en clair, pour la DESTINATION réellement appliquée (ex. social :
+            # « 1 place / logement » ; collectif : « 1 pl. T1–T2 ; 1,5 pl. T3–T4 »).
+            "regle_courte": _regle_stationnement_courte(b, _dest_calc),
+            # ETUDE-STATIONNEMENT-FIX-9 (point 3) — bornes de surface (seuils) pour l'affichage décimal près d'un seuil.
+            "bornes_surface_m2": (b.bornes_surface_m2() if hasattr(b, "bornes_surface_m2") else []),
+            # OUTIL-PLU-FIX-7 (point 2) — ÉCRAN SEULEMENT : le barème du PLU distingue d'AUTRES cas (logement
+            # social/aidé, senior, étudiant, opération, seuils publics…) au-delà de la valeur « logement
+            # ordinaire » affichée. On le SIGNALE (la fiche renvoie alors à l'article + page), sans changer le
+            # calibrage : Saint-Louis UA 12.2 (1 social / 2 autres / 0,5 public), Saint-Pierre Ud6 (locatif social).
+            "distingue_autres_cas": bool(
+                len(getattr(b, "lignes", ()) or ()) > 1
+                or (getattr(b, "conditions", ()) or ())
+                or any(getattr(l, "role", None) == "operation"
+                       or getattr(l, "destination", None) not in (None, "collectif", "individuel", "logement")
+                       for l in (getattr(b, "lignes", ()) or ()))),
+        }
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'zone'
+
+src/labuse/implantation/service.py:785: AttributeError
+=============================== warnings summary ===============================
+../labuse/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+
+tests/gabarit/test_relief_carte.py::test_tuile_sur_les_noeuds_maplibre_et_repli_nodata
+tests/gabarit/test_sol.py::test_copie_resservie_sans_appel_exterieur
+tests/gabarit/test_sol.py::test_lire_tif_respecte_le_nodata_declare
+tests/gabarit/test_sol.py::test_fenetre_voisine_couverte_ou_partielle
+tests/gabarit/test_sol.py::test_fond_regional_natif_et_couverture
+tests/test_gabarit_scene.py::test_coupe_oblique_pente_constante
+tests/test_gabarit_scene.py::test_maillage_lacune_propagee
+tests/test_gabarit_scene.py::test_faces_bornees_et_valides
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/rasterio/transform.py:177: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(west, north) * Affine.scale(xsize, -ysize)
+
+tests/gabarit/test_relief_carte.py::test_tuile_sur_les_noeuds_maplibre_et_repli_nodata
+tests/test_relief_carte_api.py::test_tuile_lidar_et_repli_par_pixel
+tests/test_relief_carte_api.py::test_tuile_lidar_et_repli_par_pixel
+tests/test_relief_carte_api.py::test_tuile_lidar_et_repli_par_pixel
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[False]
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[False]
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[True]
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[True]
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/rasterio/transform.py:188: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(west, north) * Affine.scale(
+
+tests/gabarit/test_sol.py::test_lire_tif_respecte_le_nodata_declare
+tests/gabarit/test_sol.py::test_fenetre_voisine_couverte_ou_partielle
+tests/gabarit/test_sol.py::test_fond_regional_natif_et_couverture
+tests/gabarit/test_sol.py::test_fond_regional_natif_et_couverture
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/numpy/ma/core.py:3505: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    super(MaskedArray, type(self)).shape.__set__(self, shape)
+
+tests/gabarit/test_sol.py::test_fenetre_voisine_couverte_ou_partielle
+tests/gabarit/test_sol.py::test_fond_regional_natif_et_couverture
+tests/gabarit/test_sol.py::test_fond_regional_natif_et_couverture
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/rasterio/windows.py:360: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    x, y = transform * (window.col_off or 0.0, window.row_off or 0.0)
+
+tests/gabarit/test_sol.py::test_fenetre_voisine_couverte_ou_partielle
+tests/gabarit/test_sol.py::test_fond_regional_natif_et_couverture
+tests/gabarit/test_sol.py::test_fond_regional_natif_et_couverture
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/rasterio/windows.py:361: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    return Affine.translation(
+
+tests/test_relief_carte_api.py::test_tuile_lidar_et_repli_par_pixel
+tests/test_relief_carte_api.py::test_tuile_lidar_et_repli_par_pixel
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[False]
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[False]
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[True]
+  /Users/openclaw/Desktop/labuse-fusion-1129/src/labuse/api/relief.py:31: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    a = vrt.read(1)
+
+tests/test_relief_carte_api.py::test_raccord_cotier_limite_aux_cellules_proches[False]
+  /Users/openclaw/Desktop/labuse-fusion-1129/src/labuse/api/relief.py:99: PendingDeprecationWarning: Use `@` matmul instead of `*` mul operator for matrix multiplication
+    fenetre = transform * Affine.translation(-marge, -marge)
+
+tests/test_scoring3_qv12.py: 2 warnings
+tests/test_scoring6_garanties.py: 4 warnings
+tests/test_scoring6_signal_v2.py: 24 warnings
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/joblib/numpy_pickle.py:207: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    array.shape = self.shape
+
+tests/test_verif_fix_1.py::test_annee_seule_ne_devient_pas_une_date_de_publication
+  /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py:952: DeprecationWarning: The default date adapter is deprecated as of Python 3.12; see the sqlite3 documentation for suggested replacement recipes
+    cursor.execute(statement, parameters)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/regles/test_calculs_fix1_lot_a.py:43: témoin 97420000AB0002 hors base (dit, pas cassé)
+SKIPPED [1] tests/test_bilan_catalogue.py:97: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_bilan_catalogue.py:103: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_bilan_catalogue.py:123: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_bilan_catalogue.py:134: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_bilan_catalogue.py:140: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_bilan_moteur.py:236: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_bilan_moteur.py:257: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_bilan_moteur.py:282: modèle de la promotrice absent (gitignoré)
+SKIPPED [1] tests/test_carte_tuiles.py:177: mvt_parcels absente
+SKIPPED [1] tests/test_copilote5_couverture.py:101: témoin 97411000BZ1065 absent de cette base
+SKIPPED [1] tests/test_exigu_grandes.py:49: base applicative indisponible (OperationalError)
+SKIPPED [1] tests/test_exigu_grandes.py:81: base applicative indisponible (OperationalError)
+SKIPPED [1] tests/test_m54ab_projet_perimetre.py:39: données Saint-Paul absentes (0)
+SKIPPED [1] tests/test_m54ab_projet_perimetre.py:53: données Saint-Paul absentes (0)
+SKIPPED [1] tests/test_marche_commune.py:37: base sans données DVF Saint-Paul
+SKIPPED [1] tests/test_marche_commune.py:59: base sans données Salazie
+SKIPPED [1] tests/test_marche_commune.py:68: base sans données
+SKIPPED [1] tests/test_marche_commune.py:85: base sans données
+SKIPPED [1] tests/test_marche_commune.py:99: base sans données
+SKIPPED [4] tests/test_non_contradiction.py:70: 97410000BV0120 : fiche indisponible (404)
+SKIPPED [4] tests/test_non_contradiction.py:70: 97415000AC0253 : fiche indisponible (404)
+SKIPPED [4] tests/test_non_contradiction.py:70: 97417000AE0003 : fiche indisponible (404)
+SKIPPED [1] tests/test_ops_healthz.py:40: CRON-1 lot 0 : artefacts crontab supprimés ; garde deploy.sh reconstruite au lot 3
+SKIPPED [1] tests/test_ops_nuit_1.py:58: bash >= 4 (mapfile) absent — le script prod tourne sur Linux bash 4+
+SKIPPED [1] tests/test_recette1_a1.py:58: base applicative indisponible (OperationalError)
+SKIPPED [1] tests/test_retours11f3.py:259: SIRENE indisponible en base de test
+SKIPPED [1] tests/test_run_serving_coherence.py:69: frontend/dist absent (front non construit sur cette machine)
+SKIPPED [1] tests/test_run_serving_coherence.py:115: LABUSE_QA_TARGET non défini — vérification distante réservée au geste M7
+SKIPPED [1] tests/test_saint_paul_quality.py:54: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:59: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:64: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:76: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:84: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:93: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:102: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:113: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:123: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:135: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:148: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+SKIPPED [1] tests/test_saint_paul_quality.py:163: base applicative indisponible (OperationalError) — QA Saint-Paul ignorée
+FAILED tests/test_deal_risques.py::test_ppr_zone_subtype_degre - AttributeErr...
+FAILED tests/test_deal_risques.py::test_ppr_zone_ignore_sans_degre_ou_geom - ...
+FAILED tests/test_deal_risques.py::test_ppr_zone_fallback_pm1_si_zero_deal - ...
+FAILED tests/test_deal_risques.py::test_georisque_alea_insert - KeyError: 'DE...
+FAILED tests/test_remise1_stationnement_l151.py::test_regime_affiche_par_cas[etudiante-7817-L151-35-0.5-None-False]
+FAILED tests/test_remise1_stationnement_l151.py::test_regime_affiche_par_cas[etudiante-120-L151-35-0.5-None-True]
+FAILED tests/test_remise1_stationnement_l151.py::test_regime_affiche_par_cas[senior-300-L151-35-0.5-None-True]
+FAILED tests/test_remise1_stationnement_l151.py::test_regime_affiche_par_cas[social-900-L151-35-1.0-None-False]
+FAILED tests/test_remise1_stationnement_l151.py::test_regime_affiche_par_cas[social-600-L151-35-1.0-0.5-True]
+FAILED tests/test_remise1_stationnement_l151.py::test_regime_affiche_par_cas[collectif-600-L151-36-1.0-None-True]
+FAILED tests/test_remise1_stationnement_l151.py::test_regime_collectif_hors_800m_aucun_plafond
+FAILED tests/test_remise1_stationnement_l151.py::test_regime_lotissement_aucun_plafond
+FAILED tests/test_remise1_stationnement_l151.py::test_affiche_egale_applique_sur_le_ratio
+FAILED tests/test_remise1_stationnement_l151.py::test_social_sous_800m_garde_exigence_locale
+14 failed, 5417 passed, 50 skipped, 2254 deselected, 69 warnings, 8 subtests passed in 477.10s (0:07:57)
+sys:1: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+
+▶ Cohérence (12 témoins — base locale)
+[32m✓ base locale OK (run résiduel servi = 17) — suite de cohérence lancée…[0m
+........................................................................ [ 82%]
+...............                                                          [100%]
+=============================== warnings summary ===============================
+tests/coherence_ecrans/test_temoins.py: 11 warnings
+  /Users/openclaw/Desktop/labuse-fusion-1129/src/labuse/faisabilite/exposition.py:71: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    aspect = a.read(1).astype("float64")
+
+tests/coherence_ecrans/test_temoins.py: 11 warnings
+  /Users/openclaw/Desktop/labuse-fusion-1129/src/labuse/faisabilite/exposition.py:73: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    slope = s.read(1).astype("float64")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+87 passed, 22 warnings in 286.16s (0:04:46)
+[32m✓ cohérence : aucun écart (1 €/1 m²) sur les témoins.[0m
+
+✗ PUSH REFUSÉ — une vérification a échoué (détail ci-dessus).
+  Corrige puis repousse. URGENCE réelle uniquement : git push --no-verify
+  (à réserver aux cas où le rouge est connu/sans rapport ET le temps presse —
+   la CI GitHub re-vérifiera de toute façon après l’envoi).
+rc=1
