@@ -788,7 +788,10 @@ export interface DestinationsReferentiel {
 // ETUDE-ZONE-2 Lot B — enrichissements par section (faits sourcés et datés, jamais une projection).
 export interface ZoneAgeStructure {
   n_iris: number; pop_iris: number
-  tranches: { label: string; n: number; pct: number }[]
+  // RETOUCHES-1129 (C, n° 53) — une tranche absente du recensement chargé : n et pct à null (jamais 0 %) ;
+  // `partielle` = connue sur une partie seulement des IRIS ; `complete`/`note` le disent.
+  tranches: { label: string; n: number | null; pct: number | null; partielle?: boolean }[]
+  complete?: boolean; note?: string | null
   millesime: string; evolution_indisponible?: string
 }
 export interface ZonePrixType { type: string; label: string; base: string; n: number; median_eur_m2: number | null; periode: [string, string] | null }

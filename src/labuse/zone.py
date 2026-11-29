@@ -640,27 +640,60 @@ def age_structure_zone(session: Session, geom_geojson: dict) -> dict | None:
     if session.execute(text("SELECT to_regclass('iris_rp')")).scalar() is None:
         return None
     z = _zone2975()
+    # RETOUCHES-1129 (C, n° 53) — pour CHAQUE tranche : somme pondérée, population des IRIS où la tranche
+    # est RENSEIGNÉE, et nombre d'IRIS où elle manque. Une tranche absente n'est plus jamais « 0 % ».
+    cols = ", ".join(
+        f"round(sum(pop_{k}*frac)) p{k}, round(sum(pop*frac) FILTER (WHERE pop_{k} IS NOT NULL)) pop{k}, "
+        f"count(*) FILTER (WHERE pop_{k} IS NULL) null{k}" for k in _TRANCHES_AGE)
     r = session.execute(text(
         f"""WITH w AS (
               SELECT i.pop, i.pop_0014, i.pop_1529, i.pop_3044, i.pop_4559, i.pop_6074, i.pop_75p,
                      ST_Area(ST_Intersection(sl.geom_2975, {z})) / NULLIF(ST_Area(sl.geom_2975), 0) AS frac
               FROM iris_rp i JOIN spatial_layers sl ON sl.kind='iris_insee' AND sl.subtype = i.iris
               WHERE ST_Intersects(sl.geom_2975, {z}))
-            SELECT count(*) n_iris, round(sum(pop*frac)) pop,
-                   round(sum(pop_0014*frac)) p0014, round(sum(pop_1529*frac)) p1529,
-                   round(sum(pop_3044*frac)) p3044, round(sum(pop_4559*frac)) p4559,
-                   round(sum(pop_6074*frac)) p6074, round(sum(pop_75p*frac)) p75p
+            SELECT count(*) n_iris, round(sum(pop*frac)) pop, {cols}
             FROM w"""), {"zone": json.dumps(geom_geojson)}).mappings().first()
     if not r or not r["n_iris"] or not (r["pop"] or 0):
         return None
-    pop = float(r["pop"]) or 1.0
-    tr = [("0–14 ans", r["p0014"]), ("15–29 ans", r["p1529"]), ("30–44 ans", r["p3044"]),
-          ("45–59 ans", r["p4559"]), ("60–74 ans", r["p6074"]), ("75 ans et +", r["p75p"])]
+    t = _tranches_age(r)
     return {"n_iris": int(r["n_iris"]), "pop_iris": int(r["pop"]),
-            "tranches": [{"label": lbl, "n": int(v or 0), "pct": round(100 * float(v or 0) / pop)}
-                         for lbl, v in tr],
+            "tranches": t["tranches"], "complete": t["complete"], "note": t["note"],
             "millesime": "RP 2022 (INSEE, par IRIS — pondéré par la part de surface d'IRIS dans la zone)",
             "evolution_indisponible": "Évolution 2016→2022 non servie : la base ne porte que le millésime RP2022."}
+
+
+#: RETOUCHES-1129 (C, n° 53) — les six tranches du RP (suffixe de colonne `pop_<k>` d'iris_rp) et leur libellé.
+_TRANCHES_AGE = ("0014", "1529", "3044", "4559", "6074", "75p")
+_LIBELLES_AGE = ("0–14 ans", "15–29 ans", "30–44 ans", "45–59 ans", "60–74 ans", "75 ans et +")
+
+
+def _tranches_age(r) -> dict:
+    """RETOUCHES-1129 (C, n° 53) — pourcentages de la structure d'âge À PARTIR des agrégats SQL.
+    · tranche renseignée dans TOUS les IRIS : pct = n / population de la zone (formule d'avant, inchangée) ;
+    · renseignée dans une PARTIE des IRIS : rapportée à la population de ces IRIS, marquée `partielle` ;
+    · renseignée nulle part : n et pct à None (« non renseignée ») — JAMAIS 0 %.
+    Avant : `int(v or 0)` changeait une tranche manquante en 0 % (constat Vic : « 20 % puis 0 % »)."""
+    pop = float(r["pop"]) or 1.0
+    tranches, manque, partiel = [], [], []
+    for k, lbl in zip(_TRANCHES_AGE, _LIBELLES_AGE):
+        v, pop_k, nul = r[f"p{k}"], r[f"pop{k}"], int(r[f"null{k}"] or 0)
+        if v is None or not pop_k:
+            tranches.append({"label": lbl, "n": None, "pct": None, "partielle": False})
+            manque.append(lbl)
+        elif nul == 0:
+            tranches.append({"label": lbl, "n": int(v), "pct": round(100 * float(v) / pop), "partielle": False})
+        else:
+            tranches.append({"label": lbl, "n": int(v), "pct": round(100 * float(v) / float(pop_k)), "partielle": True})
+            partiel.append(lbl)
+    note = None
+    if manque or partiel:
+        morceaux = []
+        if manque:
+            morceaux.append(f"{', '.join(manque)} : non renseignée{'s' if len(manque) > 1 else ''} dans le recensement chargé")
+        if partiel:
+            morceaux.append(f"{', '.join(partiel)} : calculée{'s' if len(partiel) > 1 else ''} sur une partie seulement des IRIS de la zone")
+        note = "Structure d'âge incomplète — " + " ; ".join(morceaux) + "."
+    return {"tranches": tranches, "complete": not (manque or partiel), "note": note}
 
 
 def prix_par_type_zone(session: Session, geom_geojson: dict) -> dict:

@@ -28,7 +28,7 @@ import { EntreeParcelle, type SourceParcelle } from './EntreeParcelle'
 import { ListPaginationFooter, usePagination } from '../ListPagination'
 import { ApiError, docEtudeZoneUrl, etudeZone, etudeZoneEntreprises, getMoteursConfig, parcelAt, type EtudeZoneInput } from '../../lib/api'
 import { useOuvrirDocument } from '../../lib/ouvrirDocument'
-import type { EtudeZoneResult, ZoneEntreprises, ZoneFamille } from '../../lib/types'
+import type { EtudeZoneResult, ZoneAgeStructure, ZoneEntreprises, ZoneFamille } from '../../lib/types'
 import { iduCourt } from '../../lib/format'
 import { useApp } from '../../store/useApp'
 import { Squelette } from '../Loading'
@@ -290,21 +290,7 @@ export function EtudeZone() {
               </div>
             )}
             {/* B1 — structure d'âge (IRIS RP2022, pondérée par la part de surface d'IRIS dans la zone) */}
-            {res.age && res.age.tranches.length > 0 && (
-              <div>
-                <SectionTitle>Structure d’âge</SectionTitle>
-                <div className="mt-1 flex flex-col gap-1">
-                  {res.age.tranches.map((t, i) => (
-                    <div key={i} className="flex items-center gap-2 text-[11px]">
-                      <span className="w-20 shrink-0 text-txt-mut">{t.label}</span>
-                      <span className="h-2 min-w-[2px] rounded-sm bg-mint/45" style={{ width: `${Math.max(2, t.pct)}%` }} />
-                      <span className="shrink-0 font-mono text-[10px] text-txt-dim">{t.pct} %</span>
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-1 text-[9px] leading-snug text-txt-dim">{res.age.millesime}{res.age.evolution_indisponible ? ` — ${res.age.evolution_indisponible}` : ''}</p>
-              </div>
-            )}
+            {res.age && res.age.tranches.length > 0 && <StructureAge age={res.age} />}
           </Section>
 
           {/* 2 · ÉCONOMIE */}
@@ -814,6 +800,29 @@ function Stat({ v, k, variante }: { v: string; k: string; variante?: 'source' | 
         {variante === 'approche' && <span className="rounded bg-cp-amber/15 px-1 py-px font-mono text-[8px] uppercase tracking-wide text-cp-amber">approché</span>}
       </div>
       <div className="mt-0.5 text-[10px] text-txt-mut">{k}</div>
+    </div>
+  )
+}
+
+// RETOUCHES-1129 (C, n° 53) — la structure d'âge (IRIS RP) en composant : une tranche non renseignée
+// s'affiche « — » (jamais « 0 % »), une tranche partielle porte « * », et la note d'incomplétude est dite.
+export function StructureAge({ age }: { age: ZoneAgeStructure }) {
+  return (
+    <div>
+      <SectionTitle>Structure d’âge</SectionTitle>
+      <div className="mt-1 flex flex-col gap-1">
+        {age.tranches.map((t, i) => (
+          <div key={i} data-age-tranche={t.label} className="flex items-center gap-2 text-[11px]">
+            <span className="w-20 shrink-0 text-txt-mut">{t.label}</span>
+            {t.pct != null
+              ? <span className="h-2 min-w-[2px] rounded-sm bg-mint/45" style={{ width: `${Math.max(2, t.pct)}%` }} />
+              : <span className="h-2 w-[2px] shrink-0 rounded-sm bg-line-2" />}
+            <span className="shrink-0 font-mono text-[10px] text-txt-dim">{t.pct != null ? `${t.pct} %${t.partielle ? ' *' : ''}` : '—'}</span>
+          </div>
+        ))}
+      </div>
+      {age.note && <p data-age-incomplete className="mt-1 text-[9.5px] leading-snug text-amber">{age.note}</p>}
+      <p className="mt-1 text-[9px] leading-snug text-txt-dim">{age.millesime}{age.evolution_indisponible ? ` — ${age.evolution_indisponible}` : ''}</p>
     </div>
   )
 }

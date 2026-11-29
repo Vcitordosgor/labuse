@@ -282,4 +282,34 @@ export const SCENES = {
     await t.shot('C77-analyse-pendant-calcul', 'aside')
     await t.page.unrouteAll({ behavior: 'ignoreErrors' })
   },
+  // C n° 53 — Étude de zone, structure d'âge. Cas simulé d'un recensement INCOMPLET (tranches 15-29…75+
+  // vides) : avant = ce que l'ancien serveur servait (0 %), après = ce que sert le nouveau (« — » + note).
+  // Puis le cas réel (base locale complète).
+  async ageZone(t) {
+    const zone = async () => {
+      await t.mod('etude-zone'); await t.wait(1500)
+      const inp = t.page.locator('aside input').first()
+      await inp.fill('97415000CP0755'); await t.wait(1500); await t.page.keyboard.press('Enter'); await t.wait(2500)
+      await t.page.getByText('Lire la zone').first().click()
+      await t.page.locator('[data-zone-section="population"]').waitFor({ timeout: 60000 }); await t.wait(1500)
+      const tog = t.page.locator('[data-zone-section-toggle="population"]')
+      if ((await tog.getAttribute('aria-expanded')) !== 'true') { await tog.click(); await t.wait(800) }
+      await t.page.locator('[data-zone-section="population"]').scrollIntoViewIfNeeded()
+    }
+    await t.page.route('**/outils/etude-zone', async (r) => {
+      if (r.request().method() !== 'POST') return r.continue()
+      const rep = await r.fetch(); const j = await rep.json()
+      if (j.age?.tranches) {
+        j.age.tranches = j.age.tranches.map((tr, i) => i === 0 ? tr
+          : (t.phase === 'avant' ? { ...tr, n: 0, pct: 0 } : { ...tr, n: null, pct: null, partielle: false }))
+        if (t.phase === 'apres') { j.age.complete = false; j.age.note = "Structure d'âge incomplète — 15–29 ans, 30–44 ans, 45–59 ans, 60–74 ans, 75 ans et + : non renseignées dans le recensement chargé." }
+      }
+      await r.fulfill({ response: rep, json: j })
+    })
+    await t.go(''); await zone()
+    await t.shot('C53-age-recensement-incomplet', '[data-zone-section="population"]')
+    await t.page.unrouteAll({ behavior: 'ignoreErrors' })
+    await t.go('?recharge=1'); await zone()
+    await t.shot('C53-age-base-reelle', '[data-zone-section="population"]')
+  },
 }
