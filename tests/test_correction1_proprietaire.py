@@ -111,8 +111,20 @@ def test_blocs_bk0403_sous_le_proprietaire_et_pas_sous_cbo():
 @pytest.mark.db
 @pytest.mark.reel
 def test_blocs_aucun_bloc_fonde_sur_un_emphyteote():
+    """Témoin 9, reformulé après bascule (29/11/2026) : la SAFER (310836309) est emphytéote de BD0026 mais
+    PROPRIÉTAIRE (P) ou bailleur à construction (B) d'autres parcelles — ses blocs sur ces parcelles sont
+    légitimes. L'invariant est : aucun bloc ne contient une parcelle où sa société n'est pas propriétaire."""
     with _ro() as db:
-        assert _blocs(db, "310836309")["total"] == 0, "SAFER : emphytéote (E), pas propriétaire"
+        safer = _blocs(db, "310836309")
+        assert not any("97410000BD0026" in _membres(db, it["bloc_id"]) for it in safer["items"]), \
+            "BD0026 : la SAFER n'y est qu'emphytéote"
+        n = db.execute(text(
+            "SELECT count(*) FROM parcel_bloc_membres m JOIN parcel_blocs b ON b.id = m.bloc_id "
+            "JOIN parcelle_pm_droit d ON d.idu = m.idu AND d.siren = b.siren "
+            " AND d.millesime = (SELECT max(millesime) FROM parcelle_pm_droit) "
+            "WHERE NOT EXISTS (SELECT 1 FROM parcelle_pm_droit d2 WHERE d2.idu = m.idu AND d2.siren = b.siren "
+            " AND d2.millesime = d.millesime AND d2.droit_code IN ('P','X','U','N','B','V'))")).scalar()
+    assert n == 0, f"{n} membre(s) de bloc dont la société n'est pas propriétaire"
 
 
 # ───────────── 10 — Successions ─────────────
