@@ -74,16 +74,19 @@ SQL_MEME_ENTITE = (
     "  = regexp_replace(upper(coalesce(b.denomination, '')), '[^A-Z0-9]', '', 'g'))")
 
 
-def titulaires_par_millesime(db: Session, idu: str) -> dict[int, set]:
-    """{millésime: {siren titulaires}} d'une parcelle, tous droits (parcelle_pm_droit). Vide si absente."""
+def titulaires_par_millesime(db: Session, idu: str) -> dict[int, dict]:
+    """{millésime: {siren: {droit_code, droit_label, denomination}}} d'une parcelle, tous droits
+    (parcelle_pm_droit, millésimes 2025-2026). Vide si la table est absente."""
     try:
         if not db.execute(text("SELECT to_regclass('parcelle_pm_droit') IS NOT NULL")).scalar():
             return {}
-        out: dict[int, set] = {}
-        for m, s_ in db.execute(text(
-                "SELECT millesime, siren FROM parcelle_pm_droit WHERE idu = :i"), {"i": idu}).all():
+        out: dict[int, dict] = {}
+        for m, s_, c, lab, den in db.execute(text(
+                "SELECT millesime, siren, droit_code, droit_label, denomination FROM parcelle_pm_droit "
+                "WHERE idu = :i ORDER BY ordre_titulaire"), {"i": idu}).all():
             if str(m).isdigit():
-                out.setdefault(int(m), set()).add(s_)
+                out.setdefault(int(m), {}).setdefault(s_, {"droit_code": c, "droit_label": lab,
+                                                           "denomination": den})
         return out
     except Exception:  # noqa: BLE001 — jamais bloquant
         return {}
@@ -182,14 +185,32 @@ def historique(db: Session, idu: str) -> dict | None:
         return None
 
     titulaires = titulaires_par_millesime(db, idu)
-    millesimes = [{
-        "millesime": r["millesime"],
-        "situation": situation_le(r["millesime"]),
-        "siren": r["siren"],
-        "denomination": r["denomination"],
-        "forme_juridique": r["forme_juridique"],
-        "groupe": r["groupe_label"],
-    } for r in rows]
+    from .proprietaire_servi import est_propriete, role_titulaire
+
+    def _role(r):
+        """CORRECTION-1 — droit du titulaire servi ce millésime-là, quand le fichier des droits le donne
+        (2025, 2026). None = inconnu (millésimes 2019-2024 archivés avec l'ancienne règle « 1re ligne »)."""
+        d = titulaires.get(int(r["millesime"]), {}).get(r["siren"])
+        if not d:
+            return None, None
+        if est_propriete(d["droit_code"]):
+            return True, None
+        return False, role_titulaire({**d, "denomination": r["denomination"] or d["denomination"]})
+
+    millesimes = []
+    for r in rows:
+        est_p, role = _role(r)
+        millesimes.append({
+            "millesime": r["millesime"],
+            "situation": situation_le(r["millesime"]),
+            "siren": r["siren"],
+            "denomination": r["denomination"],
+            "forme_juridique": r["forme_juridique"],
+            "groupe": r["groupe_label"],
+            # True propriétaire · False titulaire non propriétaire (role = « Emphytéote : X ») · None inconnu
+            "est_proprietaire": est_p,
+            "role_titulaire": role,
+        })
 
     # DONNEES-FIX-1 lot B — changements via la RÈGLE UNIQUE partagée avec la frise : un changement
     # n'est affirmé que si les deux SIREN sont réels et différents ; sinon « non identifiable ». Plus

@@ -267,3 +267,14 @@ def test_hm0085_historique_et_acquisitions_sans_faux_changement():
         acq = acquisitions_recentes(db, "97415", depuis_millesime=2025, limit=5000)
     assert not [c for c in h["changements"] if c["a_millesime"] == 2025], h["changements"]
     assert not [a for a in acq["acquisitions"] if a["idu"] == "97415000HM0085"]
+
+
+@pytest.mark.db
+@pytest.mark.reel
+def test_historique_ne_presente_pas_l_emphyteote_comme_proprietaire():
+    from labuse.proprietaire_historique import historique
+    with _ro() as db:
+        h = historique(db, "97419000AH0185")
+    dernier = h["millesimes"][-1]
+    assert dernier["est_proprietaire"] is False
+    assert dernier["role_titulaire"] == "Emphytéote : BONNE ESPERANCE"
