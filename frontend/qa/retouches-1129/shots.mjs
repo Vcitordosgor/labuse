@@ -30,6 +30,7 @@ const t = {
   async mod(m) { await page.evaluate((x) => window.__labuse.setModule(x), m); await page.waitForTimeout(1500) },
   async view(v) { await page.evaluate((x) => window.__labuse.setView(x), v); await page.waitForTimeout(1200) },
   wait: (ms) => page.waitForTimeout(ms),
+  chemin: (nom) => `${OUT}${nom}__${phase}.png`,
   async shot(nom, clip) {
     const path = `${OUT}${nom}__${phase}.png`
     if (clip) {

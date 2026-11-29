@@ -37,7 +37,7 @@ import { useOuvrirDocument } from '../../lib/ouvrirDocument'
 import { Chargement } from '../Loading'
 import { ErrorState } from '../States'
 import { Bouton } from '../ui/Bouton'
-import { Retour } from '../ui/Retour'
+import { ESPACE_SOUS_RETOUR, Retour } from '../ui/Retour'
 import { Badge } from '../ui/Badge'
 
 // « Exporter en PDF » : le MÊME document que Docs (route /analyse-annonce…), mêmes chiffres que l'écran.
@@ -79,7 +79,7 @@ function Entete({ retour, titre, sous }: { retour: { label: string; onClick: () 
         <button onClick={() => setModule(null)} aria-label="Fermer le module"
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-txt-mut transition-colors duration-quick hover:bg-mint/10 hover:text-txt-hi">✕</button>
       </div>
-      <div className="mt-1">
+      <div className={ESPACE_SOUS_RETOUR}>
         <h2 className="text-sm font-medium leading-snug text-txt-hi">{titre}</h2>
         <p className="mt-0.5 text-[10.5px] leading-snug text-txt-dim">{sous}</p>
       </div>

@@ -24,4 +24,19 @@ export const SCENES = {
     else await t.page.locator('[data-blocs-commune]').first().click().catch(() => {})
     await t.shot('T2-liste-blocs-commune')
   },
+  // Chantier 3 — « Toute l'île » (Veille promoteurs : liste Commune ; filtres de l'Analyse)
+  async touteIle(t) {
+    await t.go('#m=veille-promoteurs'); await t.wait(3000)
+    await t.shot('T3-veille-commune', 'aside')
+  },
+  // Chantier 4 — espace Retour → titre (en-tête du PLU)
+  async retour(t) {
+    await t.go('')
+    await t.mod('plu'); await t.wait(2500)
+    await t.page.setViewportSize({ width: 1440, height: 900 })
+    const h = t.page.locator('aside').first()
+    const box = await h.boundingBox()
+    if (box) await t.page.screenshot({ path: t.chemin('T4-retour-titre-plu'), clip: { x: box.x, y: box.y, width: box.width, height: 170 } })
+    console.log('   T4-retour-titre-plu')
+  },
 }

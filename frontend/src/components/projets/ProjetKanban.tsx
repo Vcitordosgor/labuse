@@ -12,7 +12,7 @@ import { fmtDate, fmtEur, fmtEurCompact, fmtM2, iduCourt } from '../../lib/forma
 import { TOKENS } from '../../lib/tokens'
 import { EMPTY_FILTERS, useApp, type Filters } from '../../store/useApp'
 import { Squelette } from '../Loading'
-import { Retour } from '../ui/Retour'   // DA-FIX-5 P6 — le retour unique de l'app (haut gauche)
+import { ESPACE_SOUS_RETOUR, Retour } from '../ui/Retour'   // DA-FIX-5 P6 — le retour unique de l'app (haut gauche)
 import { EmptyState } from '../States'
 import { Bouton } from '../ui/Bouton'
 import { Chevron } from '../ui/Chevron'
@@ -309,7 +309,7 @@ export function ProjetKanban({ pid, nom }: { pid: number; nom: string }) {
       <div className={`shrink-0 ${carte} px-4 py-3`}>
         {/* DA-FIX-5 P6 — retour unifié (bouton secondaire, haut gauche) au lieu du texte gris fait main. */}
         <Retour label="Mes projets" onClick={() => setOpenProjet(null)} />
-        <div className="mt-1 flex flex-wrap items-center gap-2.5">
+        <div className={`${ESPACE_SOUS_RETOUR} flex flex-wrap items-center gap-2.5`}>
           {editing ? (
             <input data-kanban-nom-input autoFocus value={nomInput} onChange={(e) => setNomInput(e.target.value)}
               onKeyDown={(e) => {

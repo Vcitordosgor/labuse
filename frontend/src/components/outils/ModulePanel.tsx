@@ -58,7 +58,7 @@ import { TierBadge } from './TierBadge'
 import { ListPaginationFooter, PAGE_SIZE } from '../ListPagination'
 import { Bouton } from '../ui/Bouton'
 import { Badge } from '../ui/Badge'   // KELFONCIER-FIX-2 (Lot D) — pastille d'état de permis (vert/rouge)
-import { Retour } from '../ui/Retour'
+import { ESPACE_SOUS_RETOUR, Retour } from '../ui/Retour'
 // RECETTE-1 (H2) — Chevron retiré : le bloc proximité n'est plus un accordéon.
 import { Chip } from '../ui/Chip'
 import { Select } from '../ui/Select'   // U3 (RECETTE-OUTILS-4) — menu déroulant partagé
@@ -2079,7 +2079,7 @@ export function ModulePanel() {
           <button onClick={() => setModule(null)} aria-label="Fermer le module"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-txt-mut transition-colors duration-quick hover:bg-mint/10 hover:text-txt-hi">✕</button>
         </div>
-        <div className="mt-1">
+        <div className={ESPACE_SOUS_RETOUR}>
           {/* P3 (revue Vic n°3) : plus de code M à l'écran — l'intitulé métier + le bénéfice */}
           <h2 className="text-sm font-medium text-txt-hi">{def.label}</h2>
           <p className="mt-0.5 text-[10.5px] leading-snug text-txt-dim">{def.desc}</p>

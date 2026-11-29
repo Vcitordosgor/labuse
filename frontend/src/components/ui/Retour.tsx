@@ -21,4 +21,8 @@ export function Retour({ label, onClick, className = '', ...rest }: { label: str
   )
 }
 
+// RETOUCHES-1129 (Vic) — le MÊME espace entre le bouton Retour et le titre de chaque outil
+// (12 px ; avant 4 px, « trop collé »). Toute en-tête « Retour → titre » le consomme.
+export const ESPACE_SOUS_RETOUR = 'mt-3'
+
 export default Retour

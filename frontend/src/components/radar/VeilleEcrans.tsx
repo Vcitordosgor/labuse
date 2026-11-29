@@ -75,7 +75,7 @@ export function VeilleEcran() {
     <div className="min-h-0 flex-1 overflow-y-auto">
      <div className="mx-auto w-full max-w-[1120px] px-8 py-10">
       {/* ── EN-TÊTE : un seul « ← Radar », surtitre/titre/sous-titre à gauche, chips du mail à droite ── */}
-      <div className="mb-4"><Retour label="Radar" data-veille-retour-radar onClick={() => setRadarEcran('portes')} /></div>
+      <div className="mb-3"><Retour label="Radar" data-veille-retour-radar onClick={() => setRadarEcran('portes')} /></div>
       <div className="mb-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
         <div className="min-w-0">
           <div className="font-mono text-[10.5px] tracking-[0.2em] text-txt-mut">VEILLE</div>
