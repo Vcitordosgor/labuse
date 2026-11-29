@@ -26,7 +26,7 @@ Captures : `captures/retouches-1129/C<n°>-…__avant.png / __apres.png / __comp
 ## ARRÊT — n° 53 (structure d'âge)
 
 - **Ici, pas de 0 %** : `iris_rp` a les 6 tranches remplies pour ses 344 IRIS. Sur trois zones réelles, `zone.age_structure_zone` sert par exemple 22 / 17 / 22 / 21 / 13 / 5 % (Saint-Paul). L'écran est juste.
-- **Cause probable sur l'installation de la capture** : les colonnes `pop_1529` à `pop_75p` y sont vides (ingestion RP partielle) et le calcul convertit une tranche **manquante** en 0 (`int(v or 0)`, `src/labuse/zone.py:659`). Les pourcentages servis sont alors faux, sans avertissement.
+- **Cause probable sur l'installation de la capture** : les colonnes `pop_1529` à `pop_75p` y sont vides (ingestion RP partielle) et le calcul convertit une tranche **manquante** en 0 (`int(v or 0)`, `src/labuse/zone.py:660`). Les pourcentages servis sont alors faux, sans avertissement.
 - **Correction proposée (à valider, elle modifie un chiffre servi)** : une tranche sans donnée est servie « non renseignée » (`null`, « — » à l'écran) et la structure est dite incomplète, au lieu de 0 %. Pour vérifier l'installation (lecture seule) :
   `SELECT count(*), count(pop_1529), count(pop_75p) FROM iris_rp;`
 
