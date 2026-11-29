@@ -1,6 +1,6 @@
 # CORRECTION-1 — réarchivage des millésimes PM 2019-2024 : liste à autoriser (ARRÊT)
 
-**Rien n'a été écrit dans `labuse` pour ce réarchivage.** Le script a été éprouvé sur `labuse_scanfix` (base d'essai) : exécution, retour arrière à l'identique, sauvegarde d'essai supprimée.
+**Exécuté le 29/11/2026 au soir sur « GO RÉARCHIVAGE »** (voir `COMPTE-RENDU.md` § 8). Avant cela, rien n'avait été écrit dans `labuse` pour ce réarchivage. Le script a été éprouvé sur `labuse_scanfix` (base d'essai) : exécution, retour arrière à l'identique, sauvegarde d'essai supprimée.
 
 ## Pourquoi
 
@@ -101,4 +101,4 @@ Jeu `fichiers-des-locaux-et-des-parcelles-des-personnes-morales` (data.economie.
 
 1. ~~Autorisation n° 1 : télécharger les 5 fichiers~~ — fait.
 2. ~~Mesure complète 2019-2024~~ — faite (ci-dessus). **ARRÊT.**
-3. **Autorisation n° 2** (en attente) : `--go`, dans une fenêtre où aucune autre session ne lit la base. Puis garde-fous, purge des caches, preuve à l'écran (frises de HM0085 et AH0185, Acquisitions de Communes) et dans les PDF (Dossier HM0085).
+3. ~~**Autorisation n° 2**~~ — **fait** le 29/11/2026 (« GO RÉARCHIVAGE ») ; compte rendu au § 8 de `COMPTE-RENDU.md` : `--go`, dans une fenêtre où aucune autre session ne lit la base. Puis garde-fous, purge des caches, preuve à l'écran (frises de HM0085 et AH0185, Acquisitions de Communes) et dans les PDF (Dossier HM0085).
