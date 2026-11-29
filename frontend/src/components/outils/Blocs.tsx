@@ -71,17 +71,23 @@ function BlocDetail({ blocId, siren }: { blocId: number; siren: string | null })
     <div onClick={(e) => e.stopPropagation()} className="mt-1.5 flex flex-col gap-0.5 border-t border-line-2 pt-1.5">
       {/* RECETTE-1 R21 — cliquer la LIGNE (IDU) ouvre la fiche parcelle. */}
       {grandBloc && <p className="text-[11px] text-txt-mut">Pour assembler une partie de ce bloc, cochez de 2 à {max} parcelles voisines.</p>}
+      {/* RETOUCHES-1129 (n° 67) — une parcelle = UNE ligne en colonnes alignées (référence · zone ·
+          terrain · plancher restant), sous un en-tête de colonnes ; l'IDU complet reste dans l'infobulle. */}
+      <div aria-hidden className={`grid ${BLOC_COLS} items-baseline gap-x-1.5 px-1 pb-0.5 text-[9px] text-txt-dim ${grandBloc ? 'pl-6' : ''}`}>
+        <span>Parcelle</span><span>Zone</span><span className="text-right">Terrain</span><span className="whitespace-nowrap text-right">Plancher rest.</span>
+      </div>
       {membres.map((m) => (
         <div key={m.idu} className="flex items-center gap-1">
           {grandBloc && <Case aria-label={`Inclure ${m.idu} dans l’assemblage`} checked={selection.includes(m.idu)}
             disabled={!selection.includes(m.idu) && idus.length >= max}
             onChange={(e) => setSelection(e.target.checked ? [...idus, m.idu] : idus.filter((i) => i !== m.idu))} />}
-          <button type="button" data-bloc-membre data-bloc-fiche onClick={() => select(m.idu)}
-            className="flex flex-1 flex-wrap items-baseline gap-x-1.5 rounded px-1 py-0.5 text-left text-[10.5px] hover-fill">
-            <span className="font-mono text-txt-hi">{m.idu}</span>
-            <span className="text-txt-dim">Terrain {fmtM2(m.surface_m2)}</span>
-            {m.zone && <span className="text-txt-dim">· {m.zone}</span>}
-            <span className="ml-auto tnum text-txt-mut">Plancher restant {fmtM2(m.sdp_residuelle_m2)}</span>
+          <button type="button" data-bloc-membre data-bloc-fiche onClick={() => select(m.idu)} title={m.idu}
+            aria-label={`${m.idu} · terrain ${fmtM2(m.surface_m2)}${m.zone ? ` · zone ${m.zone}` : ''} · plancher restant ${fmtM2(m.sdp_residuelle_m2)}`}
+            className={`grid min-w-0 flex-1 ${BLOC_COLS} items-baseline gap-x-1.5 rounded px-1 py-0.5 text-left text-[10px] hover-fill`}>
+            <span className="truncate font-mono text-txt-hi">{m.idu.slice(8)}</span>
+            <span className="truncate text-txt-dim">{m.zone ?? '—'}</span>
+            <span className="tnum whitespace-nowrap text-right text-txt-dim">{fmtM2(m.surface_m2)}</span>
+            <span className="tnum whitespace-nowrap text-right text-txt-mut">{fmtM2(m.sdp_residuelle_m2)}</span>
           </button>
         </div>
       ))}
@@ -170,6 +176,10 @@ function Carte({ it, ouvert, onToggle }: { it: BlocItem; ouvert: boolean; onTogg
   )
 }
 
+// RETOUCHES-1129 (n° 67) — colonnes de la liste des parcelles d'un bloc (référence · zone · terrain · plancher).
+// Largeurs FIXES (sauf la zone) : l'en-tête et chaque ligne sont des grilles distinctes, elles doivent tomber juste.
+const BLOC_COLS = 'grid-cols-[2.875rem_minmax(1.75rem,1fr)_4.25rem_4.5rem]'
+
 export function Blocs() {
   // OUTILS-S1 (Lot D) — plus de pont Courrier ici : `setModule`/`pushOutilRetour` restent portés par
   // les cartes (Scan patrimoine, Assembler), pas par le conteneur.
@@ -250,8 +260,10 @@ export function Blocs() {
             {N_MIN.map((o) => <option key={o.v} value={o.v}>{o.label} parcelles</option>)}
           </Select>
         </div>
-        <div className="flex items-center gap-2 text-[11px] text-txt-mut">
-          <Case data-blocs-inclure-publics
+        {/* RETOUCHES-1129 (n° 69) — la case fait partie des FILTRES : même cadre et même fond que les
+            listes au-dessus, pleine largeur, sur une ligne. */}
+        <div data-blocs-filtre-publics className="-mt-1 flex h-8 items-center gap-2 rounded-md border border-line-2 bg-surface-3 pl-2 pr-2 text-[10px] text-txt">
+          <Case data-blocs-inclure-publics className="min-w-0 flex-1 [&>span:last-child]:truncate [&>span:last-child]:text-[10px]"
             checked={inclurePublics} onChange={(e) => { setInclurePublics(e.target.checked); reset() }}
             label="Inclure les propriétaires publics et parapublics" />
           <Tip garder tip="Communes, État, Région/Département/EPCI, établissements publics (dont EPF) et SEM — classés par leur catégorie juridique (fichiers des personnes morales, DGFiP), jamais par une liste de noms. Écartés par défaut car rarement cessibles à un promoteur.">

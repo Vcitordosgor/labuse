@@ -136,4 +136,14 @@ export const SCENES = {
     await inp.fill('97415000AC0003'); await t.wait(1500); await t.page.keyboard.press('Enter'); await t.wait(8000)
     await t.shot('A62-soleil-tuiles', '[data-solaire-fiche]')
   },
+  // Blocs fonciers — n° 69 (case publics dans les filtres) et n° 67 (une parcelle = une ligne)
+  async blocs(t) {
+    await t.go('')
+    await t.mod('blocs-fonciers'); await t.wait(4000)
+    await t.shot('A69-blocs-filtres', '[data-blocs-filtres]')
+    await t.page.locator('[data-bloc-row]').first().click(); await t.wait(4000)
+    await t.page.locator('[data-bloc-membre]').first().scrollIntoViewIfNeeded().catch(() => {})
+    await t.wait(600)
+    await t.shot('A67-blocs-parcelles', '[data-bloc-row]')
+  },
 }
