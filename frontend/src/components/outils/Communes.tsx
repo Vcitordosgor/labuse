@@ -360,7 +360,7 @@ export function RadarTablePanel() {
             <h2 className="text-sm font-medium text-txt-hi">
               Marché des annonces (Radar)
             </h2>
-            <p className="text-[10.5px] text-txt-dim">Les biens en vente repérés par le Radar (collecte humaine), agrégés par commune. Une médiane ou un taux n'est servi qu'à partir de 5 biens — jamais de fausse précision.</p>
+            <p className="text-[10.5px] text-txt-dim">Les biens en vente repérés par le Radar (collecte humaine), agrégés par commune. Une médiane ou un taux n'est servi qu'à partir de 5 biens.</p>
           </div>
           <button onClick={() => setRadarTableOpen(false)} className="text-txt-mut hover:text-txt" aria-label="Fermer">✕</button>
         </div>

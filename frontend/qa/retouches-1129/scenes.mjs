@@ -212,6 +212,28 @@ export const SCENES = {
     await t.page.locator('[data-o5-non-couvert] [role="button"]').hover(); await t.wait(900)
     await t.shot('C48-pieges-couverture-i')
   },
+  // F — textes décoratifs retirés : n° 24 (Radar), 30 (Scan), 58 (Piscines), 73 (« i » des filtres)
+  async fDeco(t) {
+    await t.go('')
+    await t.mod('communes'); await t.wait(2500)
+    await t.page.locator('[data-communes-porte="radar-marche"]').first().click(); await t.wait(5000)
+    const box = await t.page.locator('[data-radar-table-panel] .floating').first().boundingBox()
+    if (box) await t.page.screenshot({ path: t.chemin('F24-radar-marche-entete'), clip: { x: box.x, y: box.y, width: box.width, height: 110 } })
+    console.log('   F24-radar-marche-entete')
+    await t.go('')
+    await t.mod('patrimoine'); await t.wait(2500)
+    await t.page.locator('[data-scan-porte="proprietaire"]').first().click(); await t.wait(1500)
+    await t.page.locator('[data-scan-exemple="nom"]').first().click(); await t.wait(6000)
+    await t.page.locator('[data-scan-tab="construit"]').first().click(); await t.wait(5000)
+    await t.shot('F30-scan-construction', 'aside')
+    await t.go('')
+    await t.mod('prospection-solaire'); await t.wait(2000)
+    await t.page.locator('[data-solaire-mode="piscines"]').first().click(); await t.wait(4000)
+    await t.shot('F58-piscines-perimetre', 'aside')
+    await t.go('')
+    await t.page.locator('[data-filtres-toggle]').first().click({ timeout: 8000 }); await t.wait(1500)
+    await t.shot('F73-filtres-sections', 'aside')
+  },
   // C n° 11 — recherche PLU refusée par le serveur (503 simulé) : l'écran dit pourquoi
   async pluErreur(t) {
     await t.page.route('**/modules/plu-annuaire/search**', (r) => r.fulfill({ status: 503, contentType: 'application/json',

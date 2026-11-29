@@ -58,8 +58,7 @@ export function RadarMarche() {
       {jeune && (
         <div className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2.5 text-[11.5px] leading-relaxed text-txt-mut">
           Le corpus du Radar se constitue jour après jour (aujourd’hui {data.corpus_total} bien{data.corpus_total > 1 ? 's' : ''} suivi{data.corpus_total > 1 ? 's' : ''}).
-          Les cellules encore vides sont normales : une médiane ou un taux n’est servi qu’à partir de {data.seuil_n} biens
-          — jamais de fausse précision. Les compteurs, eux, sont exacts dès le premier.
+          Les cellules encore vides sont normales : une médiane ou un taux n’est servi qu’à partir de {data.seuil_n} biens. Les compteurs, eux, sont exacts dès le premier.
         </div>
       )}
       {/* DA-FIX-4 Lot 4 (DA-030) — plein écran (overlay 1240px, cf. Communes) : table conservée mais
