@@ -153,13 +153,17 @@ export function O5Servitudes() {
               que la source couvre cette zone (zone blanche / couche non ingérée sur cette commune). */}
           {(d.couverture_inconnue?.length ?? 0) > 0 && (
             <div data-o5-couverture-inconnue className="flex flex-col gap-1.5">
-              <p className="label-caps text-[9.5px] text-amber">Couverture inconnue</p>
+              {/* RETOUCHES-1129 (F, n° 49) — « l'absence d'alerte ne vaut pas absence réelle ; le certificat
+                  d'urbanisme fait foi » : dans le « i » du titre (plus une phrase sous les puces). */}
+              <p className="label-caps text-[9.5px] text-amber">Couverture inconnue
+                <Tip garder tip="LABUSE n’a pas cette couche pour cette commune : l’absence d’alerte ne vaut pas absence réelle. Le certificat d’urbanisme fait foi.">
+                  <span role="button" tabIndex={0} aria-label="Ce que veut dire couverture inconnue" className="ml-1 cursor-help rounded-full border border-line-2 px-1 text-[8px] normal-case tracking-normal text-txt-dim">i</span>
+                </Tip></p>
               <div className="flex flex-wrap gap-1.5">
                 {(d.couverture_inconnue ?? []).map((f) => (
                   <span key={f} className="rounded-full border border-amber/30 bg-amber/5 px-2.5 py-0.5 text-[10.5px] text-txt-mut">{f}</span>
                 ))}
               </div>
-              <p className="text-[9.5px] leading-snug text-txt-dim">La couche n'est pas démontrée ingérée pour cette commune : l'absence d'alerte ne vaut pas absence réelle. Le certificat d'urbanisme fait foi.</p>
             </div>
           )}
           {/* OUTILS-P0-1 (#2) — « LECTURE INDISPONIBLE » : la lecture de la famille a échoué (ex. radar
