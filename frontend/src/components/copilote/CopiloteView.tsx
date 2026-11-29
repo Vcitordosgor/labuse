@@ -266,8 +266,10 @@ export function CopiloteView() {
         <textarea ref={champRef} data-copilote-saisie rows={1} value={saisie}
           onChange={(e) => setSaisie(e.target.value)} onKeyDown={onChamp}
           aria-label="Votre message au Copilote"
-          placeholder={enFil ? 'Continuez la conversation…' : 'Écrivez comme à un collègue…'}
-          className="min-w-0 max-h-32 min-h-[24px] flex-1 resize-none bg-transparent py-1.5 text-[14px] leading-normal text-cp-txt outline-none placeholder:text-cp-faint" />
+          // RETOUCHES-1129 (n° 83) — invite d'accueil ; (n° 84) texte centré verticalement dans la case : la
+          // zone de saisie a la même hauteur que le bouton Envoyer (py-2.5), plus d'espace en trop en haut.
+          placeholder={enFil ? 'Continuez la conversation…' : 'Comment puis-je vous aider aujourd’hui ?'}
+          className="min-w-0 max-h-32 min-h-[24px] flex-1 resize-none bg-transparent py-2.5 text-[14px] leading-normal text-cp-txt outline-none placeholder:text-cp-faint" />
         <button data-copilote-envoyer onClick={soumettre} disabled={!saisie.trim() || dispatching || ouverture}
           className="shrink-0 rounded-lg bg-cp-ia px-2 sm:px-5 py-2.5 text-[13px] font-medium text-cp-ia-on transition-[filter] duration-quick hover:brightness-110 disabled:opacity-50">
           {dispatching ? '…' : 'Envoyer'}
