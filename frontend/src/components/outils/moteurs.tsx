@@ -936,7 +936,9 @@ export function M18() {
           <option value="">Toute l'île</option>
           {communesTriees.map((c) => <option key={c.insee} value={c.insee}>{c.commune}</option>)}
         </Select>
-        <span className="text-[10px] text-txt-dim">{d?.perimetre ?? ''}{nbTri ? ` — ${nbTri} trimestres affichés.` : ''}</span>
+        {/* RETOUCHES-1129 (n° 21) — une seule ligne : sources + nombre de trimestres affichés + lecture du « — »
+            (le périmètre est déjà dit par la liste à gauche). */}
+        <span className="text-[10px] text-txt-dim">DVF ancien bâti · DVF terrain nu · permis Sitadel{nbTri ? ` — ${nbTri} trimestres` : ''} · « — » = aucune vente ce trimestre.</span>
       </div>
       {/* COMMUNE-124 (RETOUCHES-1 lot B) — le back refuse désormais un code qui ne résout aucune commune
           (code postal, code hors 24) par un 400 explicite au lieu de servir l'île entière en silence.

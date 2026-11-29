@@ -59,4 +59,14 @@ export const SCENES = {
     await t.page.locator('[data-permis-geo="nongeo"]').first().click(); await t.wait(1500)
     await t.shot('A16-permis-non-geocodes', '[data-permis-bloc="affiner"]')
   },
+  // Communes — n° 27 (tuile Changements de propriétaires) et n° 21 (Évolution du marché : une ligne)
+  async communes(t) {
+    await t.go('')
+    await t.mod('communes'); await t.wait(2500)
+    await t.shot('A27-communes-tuiles', 'aside')
+    await t.page.locator('[data-communes-porte="evolution"]').first().click(); await t.wait(5000)
+    const box = await t.page.locator('[data-evolution-table-panel] .floating').first().boundingBox()
+    if (box) await t.page.screenshot({ path: t.chemin('A21-evolution-marche-entete'), clip: { x: box.x, y: box.y, width: box.width, height: 130 } })
+    console.log('   A21-evolution-marche-entete')
+  },
 }

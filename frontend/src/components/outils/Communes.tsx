@@ -262,8 +262,10 @@ export function Communes() {
         {/* OUTIL-COMMUNES-FIX-1 (à corriger 7) — « Acquisitions récentes » affirmait plus que la source :
             le fichier DGFiP établit un CHANGEMENT de propriétaire entre deux millésimes, pas un achat
             prouvé. L'entrée nomme donc ce que la source dit vraiment. */}
-        <Porte dataAttr="acquisitions" titre="Changements de propriétaires (personnes morales)"
-          sous="Changements entre deux millésimes DGFiP — pas nécessairement un achat récent."
+        {/* RETOUCHES-1129 (n° 27) — titre et sous-texte tronqués réécrits pour tenir sur une ligne chacun ;
+            la réserve « pas forcément un achat » (vérité de la source) est gardée. */}
+        <Porte dataAttr="acquisitions" titre="Nouveaux propriétaires (sociétés)"
+          sous="D’un millésime DGFiP à l’autre — pas forcément un achat."
           onClick={() => setVue('acquisitions')} />
       </div>
     )
@@ -386,8 +388,10 @@ export function EvolutionTablePanel() {
         <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
           <div>
             {/* COMMUNE-124 Lot B1 — titre resserré ; la source (DVF + Sitadel) est dite dans le sous-titre. */}
+            {/* RETOUCHES-1129 (n° 21) — le sous-titre (sources, « 8 trimestres », « — ») et la ligne Périmètre
+                disaient presque la même chose : UNE seule ligne, sous le titre, à côté du choix de périmètre
+                (moteurs.tsx, M18), avec le nombre de trimestres RÉELLEMENT affichés. */}
             <h2 className="text-sm font-medium text-txt-hi">Évolution du marché : ventes et permis</h2>
-            <p className="text-[10.5px] text-txt-dim">DVF ancien bâti · DVF terrain nu · permis Sitadel — une ligne par trimestre sur 8 trimestres. Un trimestre sans vente reste « — ».</p>
           </div>
           <button onClick={() => setEvolutionTableOpen(false)} className="text-txt-mut hover:text-txt" aria-label="Fermer">✕</button>
         </div>
