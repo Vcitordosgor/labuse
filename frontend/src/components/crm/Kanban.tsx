@@ -13,6 +13,7 @@ import { useApp } from '../../store/useApp'
 import { Squelette } from '../Loading'
 import { Bouton } from '../ui/Bouton'
 import { DeplacerMenu } from './DeplacerMenu'   // DA-FIX-5c — menu « Déplacer vers… » partagé avec la fiche
+import { Select } from '../ui/Select'   // RETOUCHES-1129 — liste LABUSE
 
 /* accents de colonnes = tokens (txt-dim / st-creuser / mint / st-ecartee) en valeur
    hex car servis via style= (pas de classe dynamique). */
@@ -173,13 +174,13 @@ function DeleteColumnDialog({ col, others, onCancel, onConfirm }: {
               Choisissez où les déplacer — aucune carte n'est perdue.
             </p>
             <label className="mt-3 block text-[11px] text-txt-dim">Déplacer les cartes vers</label>
-            <select
+            <Select wrapClassName="mt-1 w-full"
               value={target}
               onChange={(ev) => setTarget(ev.target.value ? Number(ev.target.value) : '')}
-              className="mt-1 w-full rounded-md border border-line-2 bg-surface-2 px-2 py-1.5 text-[12px] text-txt"
+              className="w-full rounded-md border border-line-2 bg-surface-2 px-2 py-1.5 text-[12px] text-txt"
             >
               {others.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-            </select>
+            </Select>
           </>
         ) : (
           <p className="mt-2 text-[12px] text-txt-mut">Cette colonne est vide — suppression immédiate.</p>
@@ -247,22 +248,22 @@ function CardEditPanel({ e, meta, onCancel, onSave, onMove, saving, focusNotes }
           {/* GB-027 (a11y) — déplacer la carte d'étape SANS souris : un sélecteur clavier-accessible
               (le drag-drop reste, ce select est la voie alternative). Déplacement immédiat, comme le drag. */}
           <label className="block text-[11px] text-txt-dim">Étape
-            <select value={e.status} onChange={(ev) => onMove(ev.target.value)} className={inputCls}>
+            <Select wrapClassName="mt-1 w-full" value={e.status} onChange={(ev) => onMove(ev.target.value)} className={inputCls.replace('mt-1 ', '')}>
               {(meta?.columns ?? []).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="block text-[11px] text-txt-dim">Priorité
-            <select value={priority} onChange={(ev) => setPriority(ev.target.value)} className={inputCls}>
+            <Select wrapClassName="mt-1 w-full" value={priority} onChange={(ev) => setPriority(ev.target.value)} className={inputCls.replace('mt-1 ', '')}>
               {(meta?.priorities ?? []).map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="block text-[11px] text-txt-dim">Date de relance
             <input type="date" value={reminder} onChange={(ev) => setReminder(ev.target.value)} className={inputCls} />
           </label>
           <label className="block text-[11px] text-txt-dim">Statut du propriétaire
-            <select value={statutProp} onChange={(ev) => setStatutProp(ev.target.value)} className={inputCls}>
+            <Select wrapClassName="mt-1 w-full" value={statutProp} onChange={(ev) => setStatutProp(ev.target.value)} className={inputCls.replace('mt-1 ', '')}>
               {(meta?.proprietaire_statuts ?? []).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="block text-[11px] text-txt-dim">Prochaine action
             <input value={action} maxLength={2000} onChange={(ev) => setAction(ev.target.value)}

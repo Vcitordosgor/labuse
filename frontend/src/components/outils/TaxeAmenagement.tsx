@@ -12,6 +12,7 @@ import { Chargement, Squelette } from '../Loading'
 import { ErrorState } from '../States'
 import { Case } from '../ui/Case'
 import { Chevron } from '../ui/Chevron'
+import { Select } from '../ui/Select'   // RETOUCHES-1129 — liste LABUSE
 
 // Keep the user's text while editing. Invalid entries suspend the whole estimate.
 function readNumber(raw: string, max: number, integer = false, min = 0) {
@@ -207,10 +208,10 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
           {locaux.map((local, i) => <fieldset key={i} className="mb-2 grid min-w-0 gap-2 rounded border border-line p-2">
             <legend>Local {i + 1}</legend>
             <label>Catégorie du local
-              <select className="block w-full rounded bg-surface-3 p-2" value={local.categorie}
+              <Select wrapClassName="w-full" className="block w-full rounded bg-surface-3 p-2" value={local.categorie}
                 onChange={e => modifierLocal(i, {categorie: e.target.value, principale: ''})}>
                 {categories.map(([id, f]) => <option key={id} value={id}>{f.label}</option>)}
-              </select>
+              </Select>
             </label>
             <p>{formules[local.categorie]?.condition}</p>
             <NumField label="Surface taxable de ce local" unit="m²" dataAttr="categorie-surface" max={1_000_000}
@@ -234,11 +235,11 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
             <NumField label="Surface créée par logement" unit="m²" dataAttr="lot-surface" value={lot.surface} onChange={surface => modifierLot(i, {surface})} max={1_000_000} />
             <NumField label="Existant conservé par logement" unit="m²" dataAttr="lot-existant" value={lot.existant} onChange={existant => modifierLot(i, {existant})} max={1_000_000} />
             <label className="flex min-w-0 flex-col text-[11px]">Régime fiscal
-              <select className="min-w-0 rounded bg-surface-3 p-2" value={lot.regime} onChange={e => modifierLot(i, {regime: e.target.value as LotTaxe['regime']})}>
+              <Select wrapClassName="w-full min-w-0" className="w-full min-w-0 rounded bg-surface-3 p-2" value={lot.regime} onChange={e => modifierLot(i, {regime: e.target.value as LotTaxe['regime']})}>
                 <option value="rp">Résidence principale</option><option value="ptz">Résidence principale avec PTZ</option>
                 <option value="social">Logement social aidé éligible</option><option value="plai">PLAI / LLTS exonéré</option>
                 <option value="plein">Taux plein</option>
-              </select>
+              </Select>
             </label>
             {Boolean(votes?.monument || votesDep?.monument) && <CheckField label="Surface classée ou inscrite" checked={lot.monument} onChange={monument => modifierLot(i, {monument})} />}
             {groupes.length > 1 && <button type="button" onClick={() => setGroupes(groupes.filter((_, n) => n !== i))} className="text-xs text-txt-mut">Retirer le groupe {i + 1}</button>}

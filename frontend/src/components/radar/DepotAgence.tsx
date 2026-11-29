@@ -13,6 +13,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { getMoi, parcelAt, radarDepotAgencePublier, type DepotRec } from '../../lib/api'
 import { AddressAutocomplete, type AddressSelection } from '../AddressAutocomplete'
 import { Bouton } from '../ui/Bouton'
+import { Select } from '../ui/Select'   // RETOUCHES-1129 — liste LABUSE
 
 const TYPES = [['', 'Type…'], ['maison', 'Maison'], ['appartement', 'Appartement'], ['terrain', 'Terrain']] as const
 
@@ -78,9 +79,9 @@ export function DepotAgence({ onClose }: { onClose?: () => void }) {
 
           <div className="grid grid-cols-2 gap-2.5">
             <div><label className={lab}>Type</label>
-              <select data-depot-type className={inp} value={rec.type ?? ''} onChange={(e) => setF('type', e.target.value)}>
+              <Select data-depot-type wrapClassName="w-full" className={`${inp} w-full`} value={rec.type ?? ''} onChange={(e) => setF('type', e.target.value)}>
                 {TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </select></div>
+              </Select></div>
             <div><label className={lab}>Prix (€)</label><input data-depot-prix className={inp} type="number" min={0} value={rec.prix ?? ''} onChange={(e) => setF('prix', e.target.value === '' ? undefined : Number(e.target.value))} placeholder="—" /></div>
             <div><label className={lab}>Surface bâtie (m²)</label><input data-depot-shab className={inp} type="number" min={0} value={rec.surface_hab ?? ''} onChange={(e) => setF('surface_hab', e.target.value === '' ? undefined : Number(e.target.value))} placeholder="—" /></div>
             <div><label className={lab}>Surface terrain (m²)</label><input data-depot-sterr className={inp} type="number" min={0} value={rec.surface_terrain ?? ''} onChange={(e) => setF('surface_terrain', e.target.value === '' ? undefined : Number(e.target.value))} placeholder="—" /></div>
