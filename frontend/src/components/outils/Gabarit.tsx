@@ -574,6 +574,12 @@ export function Gabarit() {
             )}
           </div>
 
+          {/* RETOURS-28 (Gabarit) — phrase du bas : « En pratique, les permis délivrés utilisent environ la
+              moitié de ce maximum (médiane sur 6 601 permis). » (traçable : ratio médian 0,46 surface /
+              0,40 logements, Sit@del post-PLU). Réintroduite : le refactor 3D (275ad6da4) l'avait supprimée. */}
+          <p data-gabarit-plafond className="text-[10px] leading-snug text-txt-dim">
+            En pratique, les permis délivrés utilisent environ la moitié de ce maximum (médiane sur 6 601 permis).
+          </p>
         </>
         )
       })()}
