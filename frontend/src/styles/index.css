@@ -210,6 +210,9 @@
        plus au scroll, quand la ligne sous le curseur change en continu. On leur rend un fond OPAQUE
        sombre + un texte clair : chaque pastille redevient un petit jeton net, contrasté quel que soit
        l'aplat. (Portée : les cartes du listing de résultats seulement.) */
+    /* RETOUCHES-1129 (n° 4) — une PASTILLE D'ÉTAT (révision, modification, RNU…) garde sa couleur
+       au survol de sa carte : fond ambre sombre opaque + texte ambre, jamais avalée par l'aplat vert. */
+    .hover-fill:hover .pastille-fixe { background:#2A2113 !important; color:#F0C97A !important; }
     [data-results-panel] .hover-fill:hover span[class*="rounded-full"] {
       background:var(--bg-2) !important;
       border-color:rgba(255,255,255,.16) !important;

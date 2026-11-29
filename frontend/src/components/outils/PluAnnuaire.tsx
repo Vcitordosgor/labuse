@@ -32,6 +32,9 @@ const RAISON: Record<string, string> = {
 // Historique — RECETTE-OUTILS-1 (T3 / point 1) : `onHub` ramenait à la page des 2 voies. Le retour
 // interne devient UN SEUL « Retour » hiérarchique : dans une commune → les 24 communes ; sur la liste
 // → le choix du chemin (onHub). Les anciens « ← Choix PLU » (wrapper Plu) + « ← Les 24 communes » fusionnent.
+// RETOUCHES-1129 (n° 10) — les règles qu'on cherche le plus dans un règlement de PLU.
+const EXEMPLES_PLU = ['hauteur', 'clôture', 'stationnement', 'emprise au sol', 'recul', 'espaces verts']
+
 export function PluAnnuaire() {
   const LIMIT = 25
   const [q, setQ] = useState('')
@@ -43,10 +46,13 @@ export function PluAnnuaire() {
   const setPluPrefill = useApp((s) => s.setPluPrefill)
   const communes = useQuery({ queryKey: ['plu-communes'], queryFn: pluAnnuaireCommunes })
   // OUTIL-PLU-FIX-1 (LOT 5) — la recherche pagine RÉELLEMENT par offset : mutate(offset).
-  const m = useMutation({ mutationFn: (off: number = 0) => pluAnnuaireSearch(q.trim(), insee || undefined, zone || undefined, off) })
+  // RETOUCHES-1129 (n° 10) — le texte cherché est passé à la mutation (un exemple cliqué lance SA recherche
+  // sans attendre la mise à jour de l'état du champ).
+  const m = useMutation({ mutationFn: ({ off = 0, texte }: { off?: number; texte: string }) => pluAnnuaireSearch(texte, insee || undefined, zone || undefined, off) })
   const d = m.data
-  const run = () => { if (q.trim().length >= 2) { setPage(0); m.mutate(0) } }
-  const goPage = (p: number) => { setPage(p); m.mutate(p * LIMIT) }
+  const run = () => { if (q.trim().length >= 2) { setPage(0); m.mutate({ off: 0, texte: q.trim() }) } }
+  const goPage = (p: number) => { setPage(p); m.mutate({ off: p * LIMIT, texte: q.trim() }) }
+  const chercherExemple = (ex: string) => { setQ(ex); setPage(0); m.mutate({ off: 0, texte: ex }) }
 
   // Ouvert depuis une fiche / le Copilote (zone servie) : commune + zone pré-remplies → droit en RECHERCHE.
   useEffect(() => {
@@ -131,10 +137,10 @@ export function PluAnnuaire() {
                         return (
                       <span className="flex shrink-0 items-center gap-1 whitespace-nowrap">
                         {proc
-                          ? <span data-plu-procedure={c.insee} title={proc} className="whitespace-nowrap rounded bg-cp-amber/15 px-1 font-mono text-[8px] text-cp-amber">{proc.split(' ')[0]}</span>
+                          ? <span data-plu-procedure={c.insee} title={proc} className="pastille-fixe whitespace-nowrap rounded bg-cp-amber/15 px-1 font-mono text-[8px] text-cp-amber">{proc.split(' ')[0]}</span>
                           : evo
-                          ? <span data-plu-evolution={c.insee} title="évolution postérieure connue, non intégrée au lot GPU" className="whitespace-nowrap rounded bg-cp-amber/15 px-1 font-mono text-[8px] text-cp-amber">évolution</span>
-                          : !ok && <span className="whitespace-nowrap font-mono text-[8px] text-cp-amber">
+                          ? <span data-plu-evolution={c.insee} title="évolution postérieure connue, non intégrée au lot GPU" className="pastille-fixe whitespace-nowrap rounded bg-cp-amber/15 px-1 font-mono text-[8px] text-cp-amber">évolution</span>
+                          : !ok && <span className="pastille-fixe whitespace-nowrap rounded px-1 font-mono text-[8px] text-cp-amber">
                               {c.statut === 'rnu' ? 'RNU' : 'non servi'}</span>}
                       </span>
                         ) })()}
@@ -192,14 +198,16 @@ export function PluAnnuaire() {
         <div data-plu-choix className="flex flex-col gap-2">
           {/* OUTIL-PLU-FIX-2 (C6) — le lien « intégral » est résolu EN DIRECT sur le GPU (comme pour une
               commune en révision), pas gelé à l'ingestion : si le dépôt actif change, le lien suit. */}
-          <PackIntegral insee={insee} fallback={cur?.source_url ?? undefined} document={cur?.document ?? undefined} />
+          <PackIntegral insee={insee} fallback={cur?.source_url ?? undefined} />
           <button data-plu-rechercher onClick={() => setMode('recherche')}
             className="hover-fill flex flex-col gap-0.5 rounded-lg border border-line-2 bg-surface-2 px-3 py-2.5 text-left">
             <span className="text-[12.5px] font-medium text-txt">Rechercher dans le PLU →</span>
             {/* OUTIL-PLU-FIX-10 (LOT 5, point 8) — on ne promet plus « le verbatim opposable » : le texte
                 servi est celui du LOT publié au Géoportail (daté), pas nécessairement l'état opposable du
                 jour (une évolution communale postérieure peut ne pas y être intégrée — cf. doc-état). */}
-            <span className="text-[10px] leading-snug text-txt-dim">Le texte du règlement publié au Géoportail{cur?.millesime_lot ? `, lot du ${fmtDateNum(cur.millesime_lot)}` : ''} (article, page, lien) — jamais un résumé</span>
+            {/* RETOUCHES-1129 (n° 5) — sous-texte réécrit (ce qu'on y trouve). La date du lot reste ici tant
+                que la remarque n° 6 (famille F, date de source) n'est pas tranchée. */}
+            <span className="text-[10px] leading-snug text-txt-dim">Une règle précise (hauteur, clôture, stationnement…) : le texte exact de l’article, avec sa page et le lien vers le PDF{cur?.millesime_lot ? ` — lot du ${fmtDateNum(cur.millesime_lot)}` : ''}.</span>
           </button>
         </div>
       )}
@@ -291,6 +299,20 @@ export function PluAnnuaire() {
                 {m.isPending ? '…' : 'Chercher'}
               </Bouton>
             </div>
+            {/* RETOUCHES-1129 (n° 10) — exemples cliquables (comme Scan patrimoine) : un clic lance la
+                recherche sur ce mot, dans le règlement de la commune ouverte. Visibles tant qu'aucune
+                recherche n'a été lancée. */}
+            {!m.data && !m.isPending && !m.isError && (
+              <div data-plu-exemples className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-txt-dim">Exemples</span>
+                {EXEMPLES_PLU.map((ex) => (
+                  <button key={ex} type="button" data-plu-exemple={ex} onClick={() => chercherExemple(ex)}
+                    className="hover-fill rounded-md border border-line-2 bg-surface-3 px-2 py-0.5 text-[11px] text-txt">
+                    {ex}
+                  </button>
+                ))}
+              </div>
+            )}
             {zone && (
               <div className="flex items-center gap-1.5 text-[10.5px] text-txt-mut">
                 <span>Filtré sur la <span className="font-mono text-mint">zone {zone}</span> (depuis la fiche)</span>
@@ -520,7 +542,7 @@ function PluExtraitCard({ r, premier = false }: { r: PluExtrait; premier?: boole
 // OUTIL-PLU-FIX-2 (C6) — bouton « PLU intégral (.zip) » d'une commune SERVABLE, résolu EN DIRECT sur le
 // GPU (comme PackVigueur) : plus de lien gelé à l'ingestion. On garde le lien stocké en REPLI (GPU
 // injoignable) et on ALERTE si le dépôt actif du GPU a dérivé depuis l'ingestion (idurba différent).
-function PackIntegral({ insee, fallback, document }: { insee: string; fallback?: string; document?: string }) {
+function PackIntegral({ insee, fallback }: { insee: string; fallback?: string }) {
   const pack = useQuery({ queryKey: ['plu-pack', insee], queryFn: () => pluAnnuairePack(insee), staleTime: 300_000 })
   const p = pack.data
   const live = p?.disponible && p.url ? p.url : undefined
@@ -530,8 +552,11 @@ function PackIntegral({ insee, fallback, document }: { insee: string; fallback?:
       className="hover-fill flex flex-col gap-0.5 rounded-lg border border-line-2 bg-mint/[0.05] px-3 py-2.5">
       <span className="text-[12.5px] font-medium text-mint">Télécharger le PLU intégral (.zip) ↓</span>
       <span className="text-[10px] leading-snug text-txt-dim">
-        Pack officiel Géoportail de l’Urbanisme — règlement, zonage, annexes{document ? ` · contient ${document}` : ''}
-        {live ? ' · lien vérifié en direct' : (pack.isLoading ? ' · vérification du pack actif…' : '')}
+        {/* RETOUCHES-1129 (n° 5) — sous-texte réécrit : ce que contient le dossier, d'où il vient. Le nom
+            de fichier interne (« contient 97404_reglement_….pdf ») est retiré ; « lien vérifié » reste
+            (le lien est résolu en direct sur le Géoportail, pas figé). */}
+        Le dossier complet tel que publié au Géoportail de l’Urbanisme : règlement écrit, plans de zonage et annexes.
+        {live ? ' Lien vérifié à l’instant.' : (pack.isLoading ? ' Vérification du lien…' : '')}
       </span>
     </a>
   )

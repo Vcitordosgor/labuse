@@ -39,4 +39,15 @@ export const SCENES = {
     if (box) await t.page.screenshot({ path: t.chemin('T4-retour-titre-plu'), clip: { x: box.x, y: box.y, width: box.width, height: 170 } })
     console.log('   T4-retour-titre-plu')
   },
+  // PLU — n° 4 (pastille au survol), 5 (sous-textes des deux cartes), 10 (exemples cliquables)
+  async plu(t) {
+    await t.go('')
+    await t.mod('plu'); await t.wait(3000)
+    await t.page.locator('[data-plu-commune="97410"]').first().hover(); await t.wait(400)
+    await t.shot('A04-plu-pastille-survol', 'aside')
+    await t.page.locator('[data-plu-commune="97404"]').first().click(); await t.wait(2500)
+    await t.shot('A05-plu-cartes-choix', 'aside')
+    await t.page.locator('[data-plu-rechercher]').first().click(); await t.wait(1500)
+    await t.shot('A10-plu-recherche-exemples', 'aside')
+  },
 }
