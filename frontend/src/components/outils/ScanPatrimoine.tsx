@@ -312,11 +312,8 @@ export function ScanPatrimoine({ defaultTab = 'possede' }: { defaultTab?: Tab } 
           {/* MINI-CORRECTIONS-2 (pt 20, 2ᵉ passe) — ce texte d'explication est AUSSI masqué quand l'onglet
               Construction est à zéro opération (nConstruit === 0) : l'onglet vide ne montre QUE
               « Aucune opération pour ce filtre. » (+ le geste admin pour l'admin). */}
-          {tab === 'construit' && nConstruit !== 0 && (
-            <p className="-mt-1 text-[10px] leading-snug text-txt-off">
-              Opérations bâties et programmes (Sitadel + sites promoteurs) — indépendant du nombre de parcelles possédées.
-            </p>
-          )}
+          {/* RETOUCHES-1129 (F, n° 30) — « Opérations bâties et programmes (Sitadel + sites promoteurs) —
+              indépendant du nombre de parcelles possédées. » retiré : redondant avec l'onglet et ses cartes. */}
 
           <div className="flex min-h-0 flex-1 flex-col gap-1.5">
             {tab === 'possede'
