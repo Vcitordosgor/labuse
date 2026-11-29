@@ -304,13 +304,19 @@ export function Blocs() {
           {/* RETOURS-29 (Blocs) — compteur : « N blocs rattaché{total > 1 ? 's' : ''} à des personnes morales · M blocs publics
               masqués » ; la 2ᵉ partie disparaît quand « Inclure les propriétaires publics et parapublics » est coché. */}
           <div data-blocs-bandeau className="rounded-lg bg-surface-2 px-3 py-2 text-[10.5px] leading-snug text-txt-mut">
-            <b data-blocs-total className="tnum text-txt">{fmtInt(total)}</b> bloc{total > 1 ? 's' : ''} rattaché{total > 1 ? 's' : ''} à des personnes morales{commune ? ` — ${commune}` : ''}
+            {/* RETOUCHES-1129 (F, n° 63) — UNE ligne courte. Le nombre de blocs masqués RESTE (la case « Inclure les
+                propriétaires publics et parapublics », juste au-dessus, dit lesquels : pas de redite) ; la fraîcheur
+                (millésime DGFiP, date de calcul) reste visible. (n° 64) la règle de regroupement est dans le « i ». */}
+            <b data-blocs-total className="tnum text-txt">{fmtInt(total)}</b> bloc{total > 1 ? 's' : ''}{commune ? ` — ${commune}` : ''}
             {!inclurePublics && meta.n_publics > 0 && (
-              <span data-blocs-ecartes className="text-txt-dim"> · {fmtInt(meta.n_publics)} bloc{meta.n_publics > 1 ? 's' : ''} public{meta.n_publics > 1 ? 's' : ''} ou parapublic{meta.n_publics > 1 ? 's' : ''} masqué{meta.n_publics > 1 ? 's' : ''}</span>
+              <span data-blocs-ecartes className="text-txt-dim"> · {fmtInt(meta.n_publics)} masqué{meta.n_publics > 1 ? 's' : ''}</span>
             )}
             {/* OUTILS-P1-1 (pt 4) — millésime de la donnée de propriété (fichiers PM DGFiP) affiché. */}
-            {meta.millesime && <span data-blocs-millesime className="text-txt-dim"> · dernier millésime DGFiP chargé : {meta.millesime}</span>}
-            {meta.maj && <span> · blocs calculés le {meta.maj}</span>}
+            {meta.millesime && <span data-blocs-millesime className="text-txt-dim"> · DGFiP {meta.millesime}</span>}
+            {meta.maj && <span>{meta.millesime ? ', ' : ' · '}calcul du {meta.maj}</span>}
+            <Tip garder tip="Un bloc = des parcelles d’une même société propriétaire (personne morale), reliées à 0,5 m ou moins, y compris par un coin. Pour chaque parcelle, l’outil retient le titulaire principal recensé par la DGFiP, et seulement s’il est propriétaire — jamais un gérant, un syndic ni un preneur à bail. Les droits des autres propriétaires (indivision) restent à vérifier.">
+              <span role="button" tabIndex={0} aria-label="Comment un bloc est formé" data-blocs-regle className="ml-1 cursor-help rounded-full border border-line-2 px-1 text-[8px] text-txt-dim">i</span>
+            </Tip>
           </div>
 
           {/* OUTILS-S1 (Lot D) — plus de « Tout sélectionner » ni de case par bloc : la sélection multiple
@@ -325,7 +331,8 @@ export function Blocs() {
             {q.isFetchingNextPage && <Chargement variant="inline" delai={0} />}
           </ListPaginationFooter>
           {/* OUTILS-REFONTE-1 (9d) — ligne discrète : ce qu'un clic sur une carte ouvre. */}
-          <p className="shrink-0 text-[9.5px] leading-snug text-txt-dim">Parcelles reliées à 0,5 m ou moins, y compris par un coin. L’outil utilise un seul des titulaires recensés par la DGFiP pour chaque parcelle. Les droits des cotitulaires restent à vérifier.</p>
+          {/* RETOUCHES-1129 (F, n° 64) — règle de regroupement dans le « i » du bandeau, réécrite sur la règle
+              CORRECTION-1 (propriétaire d'abord : jamais un gérant, un syndic ni un preneur). */}
         </>
       )}
       {/* OUTILS-S1 (Lot D) — pied retiré : « Détail et méthode » remonté dans le « i » de l'en-tête ;
