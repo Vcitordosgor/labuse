@@ -6,79 +6,39 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Siren } from '../shared/Siren'   // RETOURS-12 T2 — SIREN cliquable Pappers
 import { useQuery } from '@tanstack/react-query'
-import { getMoi, getProgrammes, getPromoteurFrise, getVeillePromoteurs, type OperationPromoteur } from '../../lib/api'
+import { getProgrammes, getPromoteurFrise, getVeillePromoteurs, type OperationPromoteur } from '../../lib/api'
 import { CP_COMMUNES } from '../panel/FiltreLabuse'
 import { useApp } from '../../store/useApp'
-import { Squelette } from '../Loading'
+import { Chargement, Squelette } from '../Loading'
 import { EmptyState } from '../States'
 import { iduComplet, fmtDateSitadel } from '../../lib/format'
 import { AddressAutocomplete } from '../AddressAutocomplete'   // RETOURS-3 R4.2 — recherche adresse/IDU commune
 import { OwnerParcelles } from '../OwnerParcelles'   // RECHERCHE-2 Lot 2 — propriétaire → ses parcelles
 import { Tip } from '../Tip'   // MINI-CORRECTIONS-2 (pt 18) — « i » (définition d'une opération)
-import { CollecteProgrammes } from '../admin/Programmes'   // LOT S1 — geste admin discret réutilisant la collecte
 import { Bouton } from '../ui/Bouton'
 import { Chevron } from '../ui/Chevron'
 import { Select } from '../ui/Select'   // U3 (RECETTE-OUTILS-4) — menu déroulant partagé
 
+// RETOUCHES-1129 (n° 38) — années proposées au filtre « déposées depuis » : de l'année en cours à 2013
+// (début de l'open data Sitadel servi).
+const ANNEES_DEPOT: number[] = Array.from({ length: new Date().getFullYear() - 2013 + 1 }, (_, i) => new Date().getFullYear() - i)
+
 const CAT_LABEL: Record<string, string> = { promoteur: 'Société privée', bailleur: 'Bailleur social', sem: 'SEM' }
 
-function Frise({ siren }: { siren: string }) {
+// RETOUCHES-1129 (n° 43, décision Vic) — la frise par année est RETIRÉE de la carte. Reste la ligne
+// « Permis qu'elle a déposés (pétitionnaire) » : c'est elle qui distingue le DEMANDEUR (pétitionnaire
+// Sitadel) du PROPRIÉTAIRE foncier en tête de carte. Lue sur la même route que l'ancienne frise.
+function DeposesPetitionnaire({ siren }: { siren: string }) {
   const q = useQuery({ queryKey: ['promoteur-frise', siren], queryFn: () => getPromoteurFrise(siren) })
-  if (q.isLoading) return <Squelette lignes={3} />
+  if (q.isLoading) return <Chargement variant="inline" delai={0} />
   const f = q.data
   if (!f) return null
-  const maxLgt = Math.max(1, ...f.frise.map((a) => a.n_logements))
   return (
-    <div className="mt-1.5 rounded-md border border-line-2 bg-surface-2 p-2 text-[11px]">
-      {/* RETOURS-13 R29 — le chiffre DIT ce qu'il compte (parcelles encore possédées) ; l'activité
-          de pétitionnaire (permis au nom de la société + filiales identifiées par la gérance INPI)
-          complète — jamais un total gonflé sans méthode. */}
-      {/* SCAN-FIX-1 (bloquant 2) — DEUX listes SÉPARÉES et NOMMÉES. */}
-      <p data-frise-foncier className="text-txt-mut">
-        <b className="text-txt-hi">Permis sur son foncier</b> : <b className="text-txt">{f.sur_son_foncier.n_operations}</b> opération{f.sur_son_foncier.n_operations > 1 ? 's' : ''} · <b className="text-txt">{f.sur_son_foncier.n_permis}</b> permis · <b className="text-txt">{f.sur_son_foncier.n_logements.toLocaleString('fr-FR')}</b> logements
-        {f.sur_son_foncier.n_logements_dp > 0 && <span className="text-txt-dim"> ({f.sur_son_foncier.n_logements_dp} en déclaration préalable comptés à part)</span>}
-        {f.sur_son_foncier.n_logements_annules > 0 && <span className="text-txt-dim"> ({f.sur_son_foncier.n_logements_annules} annulés exclus)</span>}
-        {f.sur_son_foncier.part_petitionnaire_inconnu != null && <span className="text-txt-dim"> — pétitionnaire inconnu sur {f.sur_son_foncier.part_petitionnaire_inconnu}% de ces permis</span>}
-      </p>
-      <p data-frise-deposes className="mt-0.5 text-[10.5px] text-txt-mut">
+      <p data-frise-deposes className="text-[10.5px] leading-snug text-txt-mut">
         <b className="text-txt-hi">Permis qu'elle a déposés</b> (pétitionnaire) : <b className="text-txt">{f.deposes_petitionnaire.n_permis}</b> permis{f.deposes_petitionnaire.n_logements > 0 && <> · <b className="text-txt">{f.deposes_petitionnaire.n_logements.toLocaleString('fr-FR')}</b> logements</>}
         {(f.filiales_identifiees?.length ?? 0) > 0 && <> · +{f.filiales_identifiees.reduce((s, x) => s + x.n_permis, 0)} via {f.filiales_identifiees.length} filiale{f.filiales_identifiees.length > 1 ? 's' : ''} ({f.filiales_identifiees.map((x) => x.nom ?? x.siren).join(', ')})</>}
         {f.deposes_petitionnaire.n_permis === 0 && <span className="text-txt-dim"> — aucun pétitionnaire identifié dans l'open Sitadel</span>}
       </p>
-      {/* frise par année (opérations, logements) */}
-      <div className="mt-1.5 flex flex-col gap-1">
-        {f.frise.map((a) => (
-          <div key={a.annee} className="flex items-center gap-2">
-            <span className="w-9 shrink-0 tabular-nums text-txt-dim">{a.annee}</span>
-            <span className="h-2.5 rounded-sm bg-mint/60" style={{ width: `${Math.round(100 * a.n_logements / maxLgt)}%`, minWidth: a.n_logements ? 6 : 0 }} />
-            <span className="shrink-0 whitespace-nowrap text-[10px] text-txt-mut">{a.n_operations} op · {a.n_logements} lgt</span>
-          </div>
-        ))}
-      </div>
-      {/* PROMO-1 (P4) — les opérations qui portent un NOM de programme rattaché */}
-      {f.operations.some((o) => o.programme) && (
-        <div className="mt-2">
-          <p className="text-[10px] font-medium text-txt-mut">Opérations nommées</p>
-          {f.operations.filter((o) => o.programme).slice(0, 8).map((o, i) => (
-            <p key={i} className="text-[10.5px] text-txt-dim">{o.annee ?? '—'} · <b className="text-txt">{o.programme!.nom}</b>{o.programme!.url && <> · <a href={o.programme!.url} target="_blank" rel="noreferrer" className="text-mint hover:underline">site →</a></>} <span className="text-txt-dim">({o.libelle})</span></p>
-          ))}
-        </div>
-      )}
-      {/* PROMO-1 (P3) — les programmes NON rattachés restent visibles ici : « publiés sur leur site » */}
-      {f.programmes_publies.length > 0 && (
-        <div className="mt-2 border-t border-line-2 pt-1.5">
-          <p className="text-[10px] font-medium text-txt-mut">Publiés sur leur site <span className="text-txt-dim">(non rattachés à une opération)</span></p>
-          {f.programmes_publies.slice(0, 12).map((p) => (
-            <p key={p.id} className="text-[10.5px] text-txt-dim">
-              <b className="text-txt">{p.nom}</b>{p.commune ? ` · ${p.commune}` : ''}{p.annee ? ` · ${p.annee}` : ''}
-              {p.url && <> · <a href={p.url} target="_blank" rel="noreferrer" className="text-mint hover:underline">site →</a></>}
-            </p>
-          ))}
-        </div>
-      )}
-      {/* renvoi vers Scan patrimoine (pas de duplication) */}
-      <p className="mt-1.5 text-[10px] text-txt-dim">Patrimoine foncier détenu : <b className="text-txt-mut">{f.scan_patrimoine.n_parcelles.toLocaleString('fr-FR')}</b> parcelles (Scan patrimoine, même SIREN). {f.note}</p>
-    </div>
   )
 }
 
@@ -98,7 +58,6 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
   const [commune, setCommune] = useState('')
   const [categorie, setCategorie] = useState('')
   const [depuis, setDepuis] = useState('')
-  const [openSiren, setOpenSiren] = useState<string | null>(null)
   // Chaque opération (groupe promoteur) est un accordéon FERMÉ par défaut : on tient les sirens ouverts
   // dans un Set (vide au départ — aucun auto-déploiement). L'en-tête (nom + résumé + SIREN) reste visible ;
   // la liste des opérations/programmes n'apparaît qu'une fois déplié.
@@ -118,7 +77,7 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
   // pont entrant : ouvrir la frise du SIREN ciblé. Embarqué → `focusSiren` (fusion) ; autonome → store (consommé).
   const effFocus = embedded ? (focusSiren ?? null) : storeFocus
   useEffect(() => {
-    if (effFocus) { setOpenSiren(effFocus); if (!embedded) setVeilleFocusSiren(null) }
+    if (effFocus) { setOpenGroupes((prev) => new Set(prev).add(effFocus)); if (!embedded) setVeilleFocusSiren(null) }
   }, [effFocus, embedded, setVeilleFocusSiren])
   // pont sortant : embarqué → bascule d'onglet ; autonome → ouvre le module Scan patrimoine pré-rempli.
   const voirPatrimoine = (siren: string) => { if (embedded && onVoirPatrimoine) onVoirPatrimoine(siren); else { setM02Prefill(siren); setModule('patrimoine') } }
@@ -130,12 +89,8 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
   })
   const d = q.data
 
-  // LOT S1 — geste admin discret + programmes déjà collectés, uniquement quand un propriétaire est ciblé
-  // (Scan patrimoine embarqué). Non-admin : ni le contrôle de collecte, ni rien qui ne soit déjà public.
-  const moi = useQuery({ queryKey: ['moi'], queryFn: getMoi, staleTime: 3_600_000 })
-  const admin = moi.data?.mode === 'compte' && moi.data.role === 'admin'
+  // LOT S1 — programmes déjà collectés, uniquement quand un propriétaire est ciblé (Scan patrimoine embarqué).
   const ownerSiren = embedded ? (focusSiren ?? null) : null
-  const [collecteOuverte, setCollecteOuverte] = useState(false)
   const progs = useQuery({
     queryKey: ['programmes-admin', ownerSiren],
     queryFn: () => getProgrammes(ownerSiren!),
@@ -221,30 +176,12 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
               terrain), pas forcément déposés par elle. La frise sépare « déposés » vs « sur son foncier ». */}
           <h2 className="font-display text-base font-bold text-txt-hi">{strict ? 'Permis sur son foncier' : 'Veille promoteurs'}</h2>
           {/* RETOURS-23 (pt 15) — en mode général, la phrase générale est RETIRÉE (Vic). Sous-titre strict reste. */}
-          {strict && <p className="mt-0.5 text-[11.5px] text-txt-mut">Opérations sur les parcelles dont ce propriétaire est le PROPRIÉTAIRE FONCIER (groupes de permis proches, même période) — pas nécessairement déposées par lui. Voir la frise pour « permis qu'il a déposés ».</p>}
+          {strict && <p className="mt-0.5 text-[11.5px] text-txt-mut">Opérations sur les parcelles dont ce propriétaire est le PROPRIÉTAIRE FONCIER (groupes de permis proches, même période) — pas nécessairement déposées par lui. Ce qu'il a lui-même déposé est dit sur chaque carte (« Permis qu'elle a déposés »).</p>}
         </div>
       )}
 
-      {/* LOT S1 — geste ADMIN discret : collecter les programmes du promoteur courant depuis son site.
-          Réservé au rôle admin (l'endpoint /admin/programmes/* garde exiger_admin côté serveur). Le SIREN
-          est le propriétaire ciblé : il est pré-rempli et verrouillé dans la collecte. Jamais visible pour
-          un non-admin. */}
-      {admin && ownerSiren && (
-        <div data-vp-collecte-admin className="rounded-lg border border-dashed border-line-2 bg-surface-2/40">
-          <button data-vp-collecte-toggle onClick={() => setCollecteOuverte((v) => !v)}
-            className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[10.5px] text-txt-dim transition-colors hover:text-txt-mut">
-            <span className="font-mono uppercase tracking-[0.14em]">Admin · collecter ses programmes depuis son site</span>
-            <Chevron open={collecteOuverte} />
-          </button>
-          {collecteOuverte && (
-            <div className="border-t border-line-2 p-2.5">
-              <CollecteProgrammes sirenFixe={ownerSiren} nomFixe={d?.operations[0]?.denomination ?? undefined}
-                onValide={() => progs.refetch()} />
-            </div>
-          )}
-        </div>
-      )}
-
+      {/* RETOUCHES-1129 (n° 32, Vic) — le bloc « Admin · collecter ses programmes depuis son site » est
+          RETIRÉ de cet écran. La collecte reste dans l'administration (page Programmes). */}
       {/* ADMIN-1 (AD3) — en mode STRICT : pas de « se positionner », pas de filtres, pas de total d'île.
           L'exploration générale est à un clic (« Explorer toutes les opérations → »). */}
       {!strict && (
@@ -281,9 +218,14 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
               </Select>
             </label>
           </div>
+          {/* RETOUCHES-1129 (n° 38) — l'année seulement (le 1er janvier de l'année choisie), plus de jour/mois. */}
           <label className="flex flex-col gap-1 text-[10.5px] text-txt-mut">
             Opérations déposées depuis
-            <input data-vp-depuis type="date" value={depuis} onChange={(e) => setDepuis(e.target.value)} className={`${sel} w-full`} />
+            <Select data-vp-depuis wrapClassName="w-full" value={depuis ? depuis.slice(0, 4) : ''}
+              onChange={(e) => setDepuis(e.target.value ? `${e.target.value}-01-01` : '')} className={`${sel} w-full`}>
+              <option value="">Toutes les années</option>
+              {ANNEES_DEPOT.map((y) => <option key={y} value={String(y)}>{y}</option>)}
+            </Select>
           </label>
         </>
       )}
@@ -381,13 +323,14 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
                         RETOURS-23 (pt 16) — les libellés tiennent DANS leur cadre : plus de `whitespace-nowrap`
                         (qui débordait à largeur minimale, cartes imbriquées) → le texte passe À LA LIGNE,
                         centré, sans jamais sortir du bouton. */}
+                    {/* RETOUCHES-1129 (n° 43) — plus de « Voir sa frise » : la ligne pétitionnaire reste sur la
+                        carte, et « Voir son patrimoine » tient sur UNE ligne, seul. */}
                     {g.siren && (
-                      <div className="mt-1 grid grid-cols-2 gap-2 border-t border-line/60 pt-1.5">
-                        <Bouton niveau="secondaire" ton="vert" data-vp-patrimoine onClick={() => voirPatrimoine(g.siren!)} className="w-full min-w-0 justify-center px-1 text-center text-[11px] leading-snug">Voir son patrimoine →</Bouton>
-                        <Bouton niveau="secondaire" ton="vert" data-vp-frise onClick={() => setOpenSiren((s) => (s === g.siren ? null : g.siren))} className="w-full min-w-0 justify-center gap-1 px-1 text-center text-[11px] leading-snug">{openSiren === g.siren ? 'Masquer sa frise' : 'Sa frise'} <Chevron open={openSiren === g.siren} /></Bouton>
+                      <div className="mt-1 flex flex-col gap-1.5 border-t border-line/60 pt-1.5">
+                        <DeposesPetitionnaire siren={g.siren} />
+                        <Bouton niveau="secondaire" ton="vert" data-vp-patrimoine onClick={() => voirPatrimoine(g.siren!)} className="w-full justify-center whitespace-nowrap text-[11px]">Voir son patrimoine →</Bouton>
                       </div>
                     )}
-                    {openSiren === g.siren && g.siren && <Frise siren={g.siren} />}
                   </>
                 )}
               </div>

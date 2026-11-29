@@ -27,6 +27,7 @@ export const SCENES = {
   // Chantier 3 — « Toute l'île » (Veille promoteurs : liste Commune ; filtres de l'Analyse)
   async touteIle(t) {
     await t.go('#m=veille-promoteurs'); await t.wait(3000)
+    await t.page.locator('[data-scan-porte="operations"]').first().click(); await t.wait(3500)
     await t.shot('T3-veille-commune', 'aside')
   },
   // Chantier 4 — espace Retour → titre (en-tête du PLU)
@@ -73,6 +74,7 @@ export const SCENES = {
   async scan(t) {
     await t.go('')
     await t.mod('patrimoine'); await t.wait(2500)
+    await t.page.locator('[data-scan-porte="proprietaire"]').first().click(); await t.wait(1500)
     await t.shot('A28-scan-champ', 'aside')
   },
   // Remonter le temps — n° 54 (texte d'exemple du champ) et n° 79 (liste de la carte 2025 → 1950)
@@ -85,5 +87,24 @@ export const SCENES = {
     await t.go('')
     await t.page.locator('button[aria-label^="Fond de plan"]').first().click({ timeout: 8000 }); await t.wait(700)
     await t.shot('A79-temps-liste-carte', '.floating')
+  },
+  // Veille promoteurs — n° 38 (filtre à l'année), n° 43 (carte sans frise), n° 32 (bloc admin retiré)
+  async veille(t) {
+    await t.go('#m=veille-promoteurs'); await t.wait(3000)
+    await t.page.locator('[data-scan-porte="operations"]').first().click(); await t.wait(4000)
+    await t.shot('A38-veille-filtres', 'aside')
+    await t.page.locator('[data-vp-promoteur-toggle]').first().click(); await t.wait(2500)
+    await t.page.locator('[data-vp-patrimoine]').first().scrollIntoViewIfNeeded().catch(() => {})
+    await t.wait(800)
+    await t.shot('A43-veille-carte', '[data-vp-promoteur]')
+  },
+  async veilleStrict(t) {
+    await t.go('')
+    await t.mod('patrimoine'); await t.wait(2500)
+    await t.page.locator('[data-scan-porte="proprietaire"]').first().click(); await t.wait(1500)
+    await t.page.locator('[data-scan-exemple="nom"]').first().click(); await t.wait(6000)
+    await t.page.locator('[data-scan-tab="construit"]').first().click()
+    await t.wait(5000)
+    await t.shot('A32-scan-construction', 'aside')
   },
 }
