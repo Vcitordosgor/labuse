@@ -17,7 +17,7 @@ import {
   type NiveauChip, type Objectif, type ScnScenario,
 } from '../../lib/scenario'
 import { useApp } from '../../store/useApp'
-import { Squelette } from '../Loading'
+import { Squelette, Chargement } from '../Loading'
 import { EmptyState, ErrorState } from '../States'
 
 const PAGE = 40
@@ -347,7 +347,7 @@ export function AnalyseScenario() {
           )}
           <div className="mt-3 flex items-center justify-between">
             <span className="text-[10px] font-medium uppercase tracking-wide text-txt-dim">{fmtInt(nSelection)} parcelles analysées</span>
-            {effQ.isFetching && <span className="text-[10px] text-txt-ghost">mise à jour…</span>}
+            {effQ.isFetching && <Chargement variant="inline" delai={0} />}
           </div>
           <div className="mt-2"><BarreRepartition segments={segments} /></div>
           <div className="mt-2.5 flex flex-col">
@@ -392,7 +392,10 @@ export function AnalyseScenario() {
           </div>
           <button data-voir-parcelles onClick={() => setEtape('liste')} disabled={nCoche === 0}
             className="mt-4 shrink-0 rounded-lg bg-mint py-2.5 text-center text-[13px] font-semibold text-mint-on transition-[filter] duration-quick hover:brightness-110 disabled:opacity-40">
-            Voir les {fmtInt(nCoche)} parcelles →
+            {/* RETOUCHES-1129 — pendant l'analyse : l'oiseau de chargement, pas un bouton grisé « 0 parcelle » */}
+            {effQ.isLoading && !data
+              ? <Chargement variant="inline" accent="courant" delai={0} label="Analyse en cours" />
+              : <>Voir les {fmtInt(nCoche)} parcelles →</>}
           </button>
         </div>
       ) : (
@@ -418,7 +421,7 @@ export function AnalyseScenario() {
                 {nCoche > parcelles.length && (
                   <button onClick={() => setLimit((l) => l + PAGE)} disabled={listeQ.isFetching}
                     className="mt-1 shrink-0 rounded-lg border border-line-2 py-2 text-[11.5px] text-txt-mut hover:border-txt-dim hover:text-txt">
-                    {listeQ.isFetching ? 'Chargement…' : `Charger plus (${fmtInt(nCoche - parcelles.length)} restantes)`}
+                    {listeQ.isFetching ? <Chargement variant="inline" delai={0} /> : `Charger plus (${fmtInt(nCoche - parcelles.length)} restantes)`}
                   </button>
                 )}
               </>

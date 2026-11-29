@@ -5,7 +5,7 @@ import { getSuccessions, SUCCESSIONS_PAGE, type SuccessionItem } from '../../lib
 import { fmtInt } from '../../lib/format'
 import { useApp } from '../../store/useApp'
 import { ListPaginationFooter } from '../ListPagination'
-import { Squelette } from '../Loading'
+import { Squelette, Chargement } from '../Loading'
 import { ErrorState } from '../States'
 import { Siren } from '../shared/Siren'
 import { CommuneScope } from './ModulePanel'
@@ -98,7 +98,7 @@ export function Successions() {
             ))}
           </div>
           <ListPaginationFooter shown={items.length} total={total} step={SUCCESSIONS_PAGE} onMore={() => q.fetchNextPage()}>
-            {q.isFetchingNextPage && <span className="text-txt-dim">chargement…</span>}
+            {q.isFetchingNextPage && <Chargement variant="inline" delai={0} />}
           </ListPaginationFooter>
         </>
       )}

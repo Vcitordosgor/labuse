@@ -22,7 +22,7 @@ import { TOKENS } from '../../lib/tokens'
 import { useApp } from '../../store/useApp'
 import { EntreeParcelle, type SourceParcelle } from './EntreeParcelle'   // RECETTE-1 F2
 import { ListPaginationFooter } from '../ListPagination'   // RECETTE-OUTILS-1 T7 — pied de liste unifié
-import { Squelette } from '../Loading'
+import { Squelette, Chargement } from '../Loading'
 import { ErrorState } from '../States'
 
 // A1 — plus de date « gelée » en dur : le millésime affiché à l'écran est celui SERVI par l'endpoint
@@ -208,7 +208,7 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
         <div>
           <b data-piscines-total className="tnum text-2xl font-semibold" style={{ color: TOKENS.mint }}>{fmtInt(nbStatut)}</b>
           <span className="ml-2 text-[11px] text-txt-mut">piscines {commune ? `à ${commune}` : 'à La Réunion'}</span>
-          {carte.isFetching && <span className="ml-2 text-[9.5px] text-txt-dim">· carte en cours…</span>}
+          {carte.isFetching && <Chargement variant="inline" delai={0} className="ml-2" />}
         </div>
       </div>
 

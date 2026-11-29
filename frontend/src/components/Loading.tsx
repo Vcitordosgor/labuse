@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { BATTEMENT_IMAGES, plie } from '../lib/oiseau'
 
-// CHARGEMENT-1 — L'UNIQUE indicateur de chargement de l'app. Trois petits points menthe (le vert de
-// marque) qui défilent en boucle. Deux variantes et RIEN d'autre :
+// CHARGEMENT-1 — L'UNIQUE indicateur de chargement de l'app. RETOUCHES-1129 (Vic) : c'est désormais
+// l'OISEAU LABUSE qui bat des ailes sur place (même tracé et même pli d'aile que l'ouverture,
+// lib/oiseau.ts), en menthe — il remplace les trois points. Deux variantes et RIEN d'autre :
 //   • `inline`  — dans un bouton, une case, une ligne de texte (flux horizontal, hauteur de ligne).
 //   • `bloc`    — centré dans un panneau vide le temps que la donnée arrive.
 // Il ne s'affiche QUE si l'attente dépasse un court délai (300 ms par défaut) : les actions rapides
@@ -41,15 +43,8 @@ export function Chargement({
   const pret = useDelai(delai)
   if (!pret) return null
 
-  const tone = accent === 'courant' ? 'bg-current' : accent === 'ia' ? 'bg-cp-ia' : 'bg-mint'
-  const dots = (
-    <span className="inline-flex items-center gap-1" aria-hidden>
-      {[0, 1, 2].map((i) => (
-        <span key={i} className={`labuse-dot h-1.5 w-1.5 rounded-full ${tone}`}
-          style={{ animationDelay: `${i * 160}ms` }} />
-      ))}
-    </span>
-  )
+  const tone = accent === 'courant' ? 'text-current' : accent === 'ia' ? 'text-cp-ia' : 'text-mint'
+  const dots = <OiseauBat className={`${variant === 'inline' ? 'h-[11px]' : 'h-[18px]'} w-auto shrink-0 ${tone}`} />
 
   if (variant === 'inline') {
     // MINI-CORRECTIONS-2 (pt 12) — `accent='courant'` = chargement DANS un bouton plein (ex. « Calcul
@@ -76,11 +71,28 @@ export function Chargement({
   )
 }
 
+// RETOUCHES-1129 — l'oiseau qui bat des ailes sur place. Le cycle d'aile est joué par SMIL
+// (<animate> sur `d`), supporté par tous les navigateurs ; « animations réduites » → oiseau immobile
+// (la règle CSS .labuse-bat le fait respirer doucement à la place, cf. index.css).
+function reduit(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+export function OiseauBat({ className = 'h-[18px] w-auto' }: { className?: string }) {
+  const fixe = reduit()
+  return (
+    <svg viewBox="0 -34 240 116" className={`labuse-bat ${className}`} fill="currentColor" aria-hidden data-oiseau-chargement="">
+      <path d={plie(0)}>
+        {!fixe && <animate attributeName="d" dur="0.42s" repeatCount="indefinite" values={BATTEMENT_IMAGES.join(';')} />}
+      </path>
+    </svg>
+  )
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Adaptateurs de compatibilité — tous les anciens points d'appel (≈ 90) continuent
 // d'importer `Loading`/`Skeleton`/`Squelette`, mais rendent désormais le MÊME composant.
 // Le nouveau code doit utiliser `Chargement`. `lignes`/`bloc`/`big` sont tolérés et ignorés
-// (le dessin ne dépend plus du nombre de lignes : trois points, point final).
+// (le dessin ne dépend plus du nombre de lignes : l'oiseau, point final).
 
 export function Loading({ label, className = '' }:
   { label?: string; className?: string; big?: boolean }) {

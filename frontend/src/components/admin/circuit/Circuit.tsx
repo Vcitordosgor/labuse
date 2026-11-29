@@ -3,6 +3,7 @@
 // question : « Sonder maintenant » et « Envoyer les agents » sur les deux cartes en tête de Sources ;
 // « Vérifier que tout coule » dans Circuit, son résultat écrit sous le bouton. Les tâches longues
 // (sonde, agents, contrôle, verrous) tournent détachées ; chacune s'affiche là où elle est déclenchée.
+import { Chargement } from '../../Loading'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
@@ -130,7 +131,7 @@ export function CircuitSection() {
   // fiche bascule sur Circuit (ouvrirDetail, qui referme la fiche source).
   const ouvrirSource = (sid: number) => { setSrcDetail(sid); setOnglet('sources') }
 
-  if (q.isLoading) return <div className="cxp"><style>{CIRCUIT_CSS}</style><div className="muted">Circuit — chargement…</div></div>
+  if (q.isLoading) return <div className="cxp"><style>{CIRCUIT_CSS}</style><Chargement variant="bloc" label="Circuit" /></div>
   if (!d) return <div className="cxp"><style>{CIRCUIT_CSS}</style><div className="muted">Circuit indisponible.</div></div>
 
   // ── la ligne de progression / message générique (verrous + messages locaux) sous les onglets.

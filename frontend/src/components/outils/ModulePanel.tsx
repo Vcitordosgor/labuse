@@ -380,7 +380,7 @@ export function M02({ embedded, sirenProp }: { embedded?: boolean; sirenProp?: s
                 {bcAff < bc.n && (
                   <ListPaginationFooter shown={bcAff} total={bc.n} step={PAGE_SIZE} uniteAccord="affichés"
                     onMore={() => setBlocsLimit((l) => Math.min(l + PAGE_SIZE, 500))}>
-                    {blocsPlus.isFetching && <span className="text-txt-dim">chargement…</span>}
+                    {blocsPlus.isFetching && <Chargement variant="inline" delai={0} />}
                   </ListPaginationFooter>
                 )}
               </div>
@@ -437,7 +437,7 @@ export function M02({ embedded, sirenProp }: { embedded?: boolean; sirenProp?: s
             <ListPaginationFooter shown={items.length} total={total} step={M02_PAGE}
               onMore={() => pat.fetchNextPage()}
               countSuffix={<span className="text-txt-off"> · triées par probabilité</span>}>
-              {pat.isFetchingNextPage && <span className="text-txt-dim">chargement…</span>}
+              {pat.isFetchingNextPage && <Chargement variant="inline" delai={0} />}
             </ListPaginationFooter>
           </div>
           </>)}

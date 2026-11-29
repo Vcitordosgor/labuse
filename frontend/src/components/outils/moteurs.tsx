@@ -124,7 +124,7 @@ export function M15({ communeOverride }: { communeOverride?: string | null } = {
             className="flex flex-wrap items-center gap-3 border-t border-line pt-2 text-[11px] text-txt-mut"
             shown={items.length} total={total} step={meta.cap ?? 200}
             onMore={() => sim.fetchNextPage()}>
-            {sim.isFetchingNextPage && <span className="text-txt-dim">chargement…</span>}
+            {sim.isFetchingNextPage && <Chargement variant="inline" delai={0} />}
           </ListPaginationFooter>
         </>
       )}

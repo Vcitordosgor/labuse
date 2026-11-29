@@ -15,7 +15,7 @@ import { BLOCS_PAGE, getBlocDetail, getBlocs, getCommunes, getMoteursConfig, typ
 import { fmtInt } from '../../lib/format'
 import { useApp } from '../../store/useApp'
 import { ListPaginationFooter } from '../ListPagination'
-import { Squelette } from '../Loading'
+import { Squelette, Chargement } from '../Loading'
 import { ErrorState } from '../States'
 import { Siren } from '../shared/Siren'
 import { Tip } from '../Tip'
@@ -302,7 +302,7 @@ export function Blocs() {
             ))}
           </div>
           <ListPaginationFooter shown={items.length} total={total} step={BLOCS_PAGE} onMore={() => q.fetchNextPage()}>
-            {q.isFetchingNextPage && <span className="text-txt-dim">chargement…</span>}
+            {q.isFetchingNextPage && <Chargement variant="inline" delai={0} />}
           </ListPaginationFooter>
           {/* OUTILS-REFONTE-1 (9d) — ligne discrète : ce qu'un clic sur une carte ouvre. */}
           <p className="shrink-0 text-[9.5px] leading-snug text-txt-dim">Parcelles reliées à 0,5 m ou moins, y compris par un coin. L’outil utilise un seul des titulaires recensés par la DGFiP pour chaque parcelle. Les droits des cotitulaires restent à vérifier.</p>

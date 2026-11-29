@@ -4,6 +4,7 @@
 // bouton possible — « Lancer maintenant » (sans risque), « Démarrer » (agents IA, coût/plafond),
 // « Voir le détail » (échec). La famille « Le moteur » porte en tête les étapes Calculer/Basculer/
 // Envoyer en prod. Les gelés vivent dans un bandeau en bas (« Réveiller… », confirmation).
+import { Chargement } from '../../Loading'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -130,7 +131,7 @@ export function Usine({ data }: { data: CircuitData }) {
       </div>
       {d && <div className="us-leg">{d.legende.map(([c, l]) => <span key={c}><i className={`us-dot ${c}`} style={{ display: 'inline-block', ...(c === 'ambre' ? { background: 'var(--ambre)' } : {}) }} />{l}</span>)}</div>}
 
-      {!d ? <div className="muted">L'usine — chargement…</div> : (
+      {!d ? <Chargement variant="bloc" label="L'usine" /> : (
         <>
           <div className="us-cols">
             {d.familles.map((f) => (

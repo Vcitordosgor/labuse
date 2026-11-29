@@ -7,6 +7,7 @@
 // boutons vers l'écran concerné). Une action = une ligne d'état. Plus jamais d'erreur brute : si un outil
 // échoue, John le dit en une phrase (le détail part au journal serveur). L'enquête d'une carte s'affiche
 // comme une QUESTION de John, pas comme un message de Vic. Rendu dans le scope `.cxp` (DA du Circuit).
+import { Chargement } from '../../Loading'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
@@ -376,7 +377,7 @@ export function JohnTaylor({ enquete: enqueteProp }: { enquete?: JohnEnquete | n
     ?? (fil[0]?.enquete ? 'Enquête de John' : 'John Taylor'), [fil])
   const occupe = chat.isPending || faireEnquete.isPending
 
-  if (d.isLoading) return <div className="cxp" style={{ padding: 20 }}><style>{CIRCUIT_CSS}</style><div className="muted">John Taylor — chargement…</div></div>
+  if (d.isLoading) return <div className="cxp" style={{ padding: 20 }}><style>{CIRCUIT_CSS}</style><Chargement variant="bloc" label="John Taylor" /></div>
 
   const sidebar = (mobile = false) => (
     <JohnSidebar conversations={conversations} activeId={convId} retentionJours={retention}

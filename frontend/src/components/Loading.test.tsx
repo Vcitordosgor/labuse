@@ -1,5 +1,6 @@
-// CHARGEMENT-1 — VERROUS de l'indicateur unique : trois points menthe, délai de 300 ms (pas de
-// clignotement sur les actions rapides), deux variantes inline/bloc.
+// CHARGEMENT-1 — VERROUS de l'indicateur unique : délai de 300 ms (pas de clignotement sur les
+// actions rapides), deux variantes inline/bloc. RETOUCHES-1129 (Vic) : le dessin est l'OISEAU LABUSE
+// qui bat des ailes sur place (plus les trois points), menthe par défaut.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render } from '@testing-library/react'
 import { Chargement } from './Loading'
@@ -19,7 +20,7 @@ describe('CHARGEMENT-1 — indicateur unique', () => {
     }
   })
 
-  it('s\'affiche APRÈS 300 ms : trois points menthe', () => {
+  it('s\'affiche APRÈS 300 ms : l\'oiseau menthe qui bat des ailes', () => {
     vi.useFakeTimers()
     try {
       const { container } = render(<Chargement variant="bloc" />)
@@ -27,8 +28,11 @@ describe('CHARGEMENT-1 — indicateur unique', () => {
       const statut = container.querySelector('[role="status"]')
       expect(statut).not.toBeNull()
       expect(statut!.getAttribute('aria-busy')).toBe('true')
-      expect(container.querySelectorAll('.labuse-dot').length).toBe(3)
-      expect(container.querySelector('.labuse-dot')!.className).toContain('bg-mint')
+      expect(container.querySelectorAll('.labuse-dot').length).toBe(0)
+      const oiseau = container.querySelector('[data-oiseau-chargement]')!
+      expect(oiseau.getAttribute('class')).toContain('text-mint')
+      // battement d'ailes : animation SMIL sur le tracé
+      expect(oiseau.querySelector('animate')!.getAttribute('attributeName')).toBe('d')
     } finally {
       vi.useRealTimers()
     }
@@ -40,11 +44,11 @@ describe('CHARGEMENT-1 — indicateur unique', () => {
     expect(container.textContent).toContain('Génération…')
   })
 
-  it('points TOUJOURS menthe (défaut) ; accent courant (bouton plein) = couleur du texte', () => {
+  it('oiseau TOUJOURS menthe (défaut) ; accent courant (bouton plein) = couleur du texte', () => {
     const m = render(<Chargement variant="inline" delai={0} />)
-    expect(m.container.querySelector('.labuse-dot')!.className).toContain('bg-mint')
+    expect(m.container.querySelector('[data-oiseau-chargement]')!.getAttribute('class')).toContain('text-mint')
     cleanup()
     const c = render(<Chargement variant="inline" accent="courant" delai={0} />)
-    expect(c.container.querySelector('.labuse-dot')!.className).toContain('bg-current')
+    expect(c.container.querySelector('[data-oiseau-chargement]')!.getAttribute('class')).toContain('text-current')
   })
 })

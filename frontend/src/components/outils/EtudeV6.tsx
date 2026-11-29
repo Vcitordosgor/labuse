@@ -1275,8 +1275,9 @@ function JaugeEnveloppe({ jauge, chargement, manquant, demande }: {
     return (
       <div data-jauge="chargement" className="mt-3 rounded-md border border-line-2 bg-surface-1 px-3 py-2.5">
         <b className="text-[11.5px] text-txt">Capacité estimée <span className="text-[9px] font-normal uppercase tracking-wide text-txt-dim">· estimé</span></b>
-        <div className="mt-1.5 h-2 w-full animate-pulse rounded-full bg-line-2" />
-        <p className="mt-1 text-[10px] text-txt-dim">{chargement ? 'Estimation en cours…' : 'Capacité estimée dès que l\'assiette est prête.'}</p>
+        {chargement
+          ? <Chargement variant="inline" delai={0} label="Estimation en cours…" className="mt-1.5" />
+          : <p className="mt-1 text-[10px] text-txt-dim">Capacité estimée dès que l'assiette est prête.</p>}
       </div>
     )
   }
