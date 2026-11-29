@@ -333,6 +333,8 @@ export interface Fiche {
     role_titulaire?: string | null   // « Emphytéote : X » — le titulaire avec son VRAI rôle
     mention?: string | null          // « n'est pas le propriétaire — propriétaire non identifié … »
     autres_titulaires?: { denomination: string | null; siren: string | null; droit_code: string | null; droit_label: string | null }[]
+    // CORRECTION-1 — note du runbook : propriétaire servi (millésime N) vs classement (photo N-1).
+    note_classement?: NoteClassement | null
   } | null
   // L1 (KF-2) — historique du propriétaire PM par millésime + diff CONSTATÉ (hors scoring, PM only)
   proprietaire_historique?: {
@@ -1132,4 +1134,13 @@ export interface Gestionnaires extends Indisponible {
 export interface ReferencePermis {
   id: string
   nature?: string
+}
+
+/** CORRECTION-1 — note « propriétaires 2026 ; classement sur la photo 2025 » (runbook BASCULE-PROD),
+ *  servie par `proprietaire_servi.note_millesimes_classement` ; null quand le classement est recalculé. */
+export interface NoteClassement {
+  texte: string
+  proprietaires_millesime: number
+  classement_millesime: number
+  run: string
 }

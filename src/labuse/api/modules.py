@@ -330,6 +330,11 @@ def parcelle_titulaires(idu: str, db: Session = Depends(get_db)) -> dict:
     return {"n_autres": len(titulaires), "titulaires": titulaires}
 
 
+def _note_millesimes_classement(db: Session) -> dict | None:
+    from ..proprietaire_servi import note_millesimes_classement
+    return note_millesimes_classement(db)
+
+
 @router.get("/patrimoine")
 def patrimoine(siren: str, fmt: str = "json",
                limit: int = Query(200, ge=1, le=2000), offset: int = Query(0, ge=0),
@@ -605,6 +610,8 @@ def patrimoine(siren: str, fmt: str = "json",
     return {
         "siren": siren, "nom": nom, "n_parcelles": len(rows),
         "millesime_majic": millesime_majic,   # OUTILS-FIX-4 A1 — fraîcheur des fichiers fonciers servis
+        # CORRECTION-1 — runbook : propriétaires du millésime servi, tier sur la photo précédente.
+        "note_classement": _note_millesimes_classement(db),
         # RETOURS-15 B5 — chiffres factuels de l'onglet Possession (voir plus haut).
         "surface_totale_m2": surface_totale_m2,
         "n_terrains_nus": n_terrains_nus,
@@ -1436,7 +1443,11 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
     # SA/SAS/SEM/société d'HLM/SCA ne « succède » pas quand son président vieillit → écartée ici. La
     # SCI dormante reste toujours servie. Filtre au SERVICE : corrige le snapshot courant sans re-run
     # Score V ; une fois `veille_succession_eligible` rejouée, la table ne portera plus ces formes.
-    filtre_forme = " AND (v.sci_dormante OR upper(trim(pm.forme_juridique)) = ANY(:formes))"
+    # CORRECTION-1 — forme générique « STE » du fichier 2026 : la DERNIÈRE forme précise archivée de la
+    # même société fait foi (GFA GRAND MOKA), sans élargir le filtre (`proprietaire_servi`).
+    from ..proprietaire_servi import sql_forme_precise, sql_join_forme_precise
+    filtre_forme = (" AND (v.sci_dormante OR upper(trim(" + sql_forme_precise(db, "pm", "fp")
+                    + ")) = ANY(:formes))")
     # CORRECTION-1 — la société n'est listée que si elle est PROPRIÉTAIRE de la parcelle (famille
     # P/X/U/N/B/V, point unique `proprietaire_servi`) : un syndic, un gérant, un preneur ou un
     # emphytéote n'a pas de « succession » qui libère le terrain. Base non basculée : `TRUE`.
@@ -1467,12 +1478,13 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
              ORDER BY (age BETWEEN 18 AND 99) DESC NULLS LAST, age DESC NULLS LAST, id
              LIMIT 1
         ) dir ON true"""
+    join_fp = sql_join_forme_precise(db, "pm", "fp")
     base = f"""
         FROM parcel_veille_succession v
         JOIN parcels p ON p.idu = v.parcelle_id
         {join_ext}
         LEFT JOIN parcel_zone_plu z ON z.idu = v.parcelle_id
-        JOIN parcelle_personne_morale pm ON pm.idu = v.parcelle_id AND pm.siren = v.siren{join_dir}"""
+        JOIN parcelle_personne_morale pm ON pm.idu = v.parcelle_id AND pm.siren = v.siren{join_fp}{join_dir}"""
     # Sans dirigeant direct dans le RNE, le calcul historique peut avoir utilisé
     # un gérant indirect ou Recherche d'entreprises. On date explicitement ce repli.
     # Une ligne directe inexploitable ne réactive pas un ancien âge.

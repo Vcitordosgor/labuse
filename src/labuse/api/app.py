@@ -3827,6 +3827,15 @@ def proprietaires_autocomplete(q: str, commune: str | None = None,
 
 # ── L1 (KF-2) — historique propriétaire PM par millésime + acquisitions récentes (CONSTAT, hors scoring) ──
 
+@app.get("/proprietaires/note-classement")
+def proprietaires_note_classement(db: Session = Depends(get_db)) -> dict:
+    """CORRECTION-1 — note du runbook (BASCULE-PROD § Classement servi) pour les listes triées par
+    classement : `{"note": {...}}` tant que le run servi est antérieur au chargement des propriétaires,
+    `{"note": null}` ensuite. Même fonction que la fiche et le Scan patrimoine."""
+    from ..proprietaire_servi import note_millesimes_classement
+    return {"note": note_millesimes_classement(db)}
+
+
 @app.get("/proprietaires/{idu}/historique")
 def proprietaires_historique(idu: str, db: Session = Depends(get_db)) -> dict:
     """Timeline du propriétaire personne morale d'une parcelle (millésimes DGFiP 2019→2025) + les
@@ -7075,6 +7084,8 @@ def _pm_block(db: Session, idu: str) -> dict | None:
     _ps = proprietaire_parcelle(db, idu)
     if _ps["statut"] == STATUT_AUCUNE:
         return None
+    from ..proprietaire_servi import note_millesimes_classement
+    _note = note_millesimes_classement(db)   # runbook : propriétaire servi vs classement (photo précédente)
     _autres = [{"siren": t.get("siren"), "denomination": t.get("denomination"),
                 "droit_code": t.get("droit_code"), "droit_label": t.get("droit_label")}
                for t in _ps["autres_titulaires"]]
@@ -7089,12 +7100,13 @@ def _pm_block(db: Session, idu: str) -> dict | None:
                 "role_titulaire": role_titulaire(_t),
                 "mention": MENTION_PROPRIETAIRE_NON_IDENTIFIE,
                 "libelle": f"{role_titulaire(_t)} — {MENTION_PROPRIETAIRE_NON_IDENTIFIE}",
-                "autres_titulaires": _autres}
+                "autres_titulaires": _autres, "note_classement": _note}
     _src = _ps["proprietaire_pm"] if _ps["statut"] != STATUT_INCONNU else _ps["titulaire_principal"]
     pm = {k: _src.get(k) for k in ("denomination", "siren", "groupe", "groupe_label")}
     pm["est_proprietaire"] = None if _ps["statut"] == STATUT_INCONNU else True
     pm["droit_code"], pm["droit_label"] = _src.get("droit_code"), _src.get("droit_label")
     pm["autres_titulaires"] = _autres
+    pm["note_classement"] = _note
     if pm and pm.get("siren"):
         pm["etat_societe"] = _pm_etat_societe(db, pm["siren"])   # M43 — fait public société (PM only)
         pm["identite"] = _pm_identite(db, pm["siren"])           # RETOURS-11F3 F11 — activité/siège/date/état

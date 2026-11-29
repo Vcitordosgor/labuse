@@ -171,3 +171,78 @@ def table_pm_proprietaire_global() -> str:
     if frag == "TRUE":
         return "parcelle_personne_morale"
     return f"(SELECT * FROM parcelle_personne_morale ppm_o WHERE {frag})"
+
+
+# ── Forme juridique PRÉCISE (CORRECTION-1, Successions) ─────────────────────────────────────────────
+# Le fichier DGFiP 2026 code certaines sociétés avec le générique « STE » (« société ») là où les
+# millésimes précédents portaient leur forme exacte (GFA GRAND MOKA : GFA de 2019 à 2025, « STE » en
+# 2026). On n'élargit PAS les filtres à « STE » (trop large) : quand la forme servie est générique, on
+# reprend la DERNIÈRE forme précise connue de la MÊME société (SIREN) dans les millésimes archivés.
+# Une forme précise servie (ex. SARL → SAS en 2026) n'est jamais remplacée : c'est un fait de la source.
+FORMES_GENERIQUES = ("STE",)
+
+
+def _formes_generiques_sql() -> str:
+    return ", ".join(f"'{f}'" for f in FORMES_GENERIQUES)
+
+
+def sql_join_forme_precise(db: Session, alias: str = "pm", fp: str = "fp") -> str:
+    """Jointure (LEFT JOIN … `fp`) à ajouter après la jointure sur `parcelle_personne_morale` `alias` :
+    `fp.forme_juridique` = dernière forme précise archivée de la société, seulement quand la forme
+    servie est générique. Une seule lecture de l'archive, restreinte aux SIREN à forme générique."""
+    if not _table_existe(db, "pm_proprietaires_millesimes"):
+        return ""
+    g = _formes_generiques_sql()
+    return f"""
+        LEFT JOIN (
+            SELECT DISTINCT ON (a.siren) a.siren, a.forme_juridique
+              FROM pm_proprietaires_millesimes a
+             WHERE a.siren IN (SELECT g.siren FROM parcelle_personne_morale g
+                                WHERE upper(trim(g.forme_juridique)) IN ({g}))
+               AND nullif(trim(a.forme_juridique), '') IS NOT NULL
+               AND upper(trim(a.forme_juridique)) NOT IN ({g})
+             ORDER BY a.siren, a.millesime DESC
+        ) {fp} ON {fp}.siren = {alias}.siren AND upper(trim({alias}.forme_juridique)) IN ({g})"""
+
+
+def sql_forme_precise(db: Session, alias: str = "pm", fp: str = "fp") -> str:
+    """Expression de la forme juridique à retenir (va avec `sql_join_forme_precise`)."""
+    if not _table_existe(db, "pm_proprietaires_millesimes"):
+        return f"{alias}.forme_juridique"
+    return f"coalesce({fp}.forme_juridique, {alias}.forme_juridique)"
+
+
+# ── Note « deux millésimes » (runbook BASCULE-PROD, § Classement servi) ─────────────────────────────
+# Tant que le V-score servi n'a pas été recalculé APRÈS le chargement des propriétaires en service, les
+# écrans montrent un propriétaire d'un millésime à côté d'un classement bâti sur le précédent. La note
+# est servie par CETTE fonction (fiche, Scan patrimoine › Possession, listes triées par classement) et
+# disparaît d'elle-même quand le run servi est plus récent que le chargement des propriétaires.
+def note_millesimes_classement(db: Session) -> dict | None:
+    try:
+        if not (_colonne_existe(db, "parcelle_personne_morale", "date_import")
+                and _table_existe(db, "p_score_v2_runs")
+                and _table_existe(db, "pm_proprietaires_millesimes")):
+            return None
+        servi, charge_le = db.execute(text(
+            "SELECT max(millesime), max(date_import) FROM parcelle_personne_morale")).one()
+        from . import runs
+        run = runs.current()
+        calcule_le = db.execute(text(
+            "SELECT computed_at FROM p_score_v2_runs WHERE run_id = :r"), {"r": run}).scalar()
+        if servi is None or charge_le is None or calcule_le is None or calcule_le >= charge_le:
+            return None
+        servi = int(servi)   # varchar selon les bases : comparé en entier
+        photo = db.execute(text(
+            "SELECT max(millesime::int) FROM pm_proprietaires_millesimes WHERE millesime::int < :s"),
+            {"s": servi}).scalar()
+        if photo is None:
+            return None
+    except Exception:  # noqa: BLE001 — une note d'information ne bloque jamais un écran
+        return None
+    return {
+        "texte": (f"Propriétaires à jour ({int(servi)}) ; classement encore sur la photo {int(photo)}, "
+                  "recalcul à venir."),
+        "proprietaires_millesime": int(servi),
+        "classement_millesime": int(photo),
+        "run": run,
+    }

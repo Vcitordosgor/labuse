@@ -303,6 +303,14 @@ export function M02({ embedded, sirenProp }: { embedded?: boolean; sirenProp?: s
                 {fmt(d['n_recensees'] as number)} recensées (fichiers fonciers DGFiP), dont {fmt(d['n_rattachees'] as number)} rattachées au cadastre — {fmt((d['n_recensees'] as number) - (d['n_rattachees'] as number))} sans géométrie cadastrale (hors carte).
               </p>
             )}
+            {/* CORRECTION-1 — note du runbook (BASCULE-PROD § Classement servi) : propriétaires du
+                millésime servi, tier/classement encore sur la photo précédente. Servie par le point
+                unique `proprietaire_servi.note_millesimes_classement` ; absente après recalcul. */}
+            {d['note_classement'] != null && (
+              <p data-note-classement className="px-2.5 pb-2 text-[10px] leading-snug text-amber">
+                {String((d['note_classement'] as { texte: string }).texte)}
+              </p>
+            )}
             {/* SCAN-FIX-1 (bloquant 1, pt 7) — VENTILATION PAR DROIT DGFiP : la propriété (P/U/N), la
                 gestion (G/mandat/syndic) et les autres droits (bailleur à construction, emphytéote…) sont
                 DISTINGUÉES, dans les comptes comme dans la liste. Un SIREN seulement gestionnaire n'est

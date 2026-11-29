@@ -86,15 +86,12 @@ Extraits dans `preuves/` : `fiche_api_temoins.txt`, `titulaires_HM0085.json`, `e
 ## 7. Reste à décider ou à faire
 
 1. ~~**Archives 2019-2024 construites avec l'ancienne règle.**~~ **Fait** le 29/11/2026 au soir sur « GO RÉARCHIVAGE » : voir § 8.
-2. **Successions, effet de données 2026.**
-   - « GRAND MOKA DE », codée GFA en 2025 puis « STE » dans le fichier 2026, sort du filtre de formes : **188 lignes**, une seule société. 6 autres lignes sont passées en « SAS ».
-   - Au total, Successions : 5 735 → 5 364, soit 177 retirées prévues + 194.
-   - Décision : ajouter « STE » au filtre, ou reprendre la forme d'un millésime précédent.
+2. ~~**Successions, effet de données 2026.**~~ **Traité** (décision : reprendre la dernière forme précise, sans ajouter « STE ») : voir § 9.
 3. **L'application en service (port 8000) tourne avec `main`.** Elle lit les données basculées avec l'ancien code :
    - les propriétaires corrigés s'affichent ;
    - mais les 1 577 titulaires non propriétaires y apparaissent encore comme propriétaires, sans filtre Successions ni Courrier.
    - Fusion de la branche : décision du commanditaire.
-4. **La note du runbook** « propriétaires 2026 ; classement sur la photo 2025 » n'est **pas encore affichée** à l'écran.
+4. ~~**La note du runbook**~~ **affichée** (fiche, Scan patrimoine › Possession, liste classée) : voir § 9.
 
 ## 8. Réarchivage des millésimes 2019-2024 (« GO RÉARCHIVAGE », 29/11/2026 au soir)
 
@@ -193,3 +190,39 @@ cd ~/Desktop/labuse-correction-1 && PYTHONPATH=src LABUSE_DATABASE_URL=postgresq
 ```
 
 Puis purger `fiche_cache` et `commune_contexte_cache`.
+
+## 9. Successions (forme « STE ») et note du runbook — sans écriture en base
+
+### Successions : forme générique « STE »
+
+- **Règle** (`proprietaire_servi.sql_forme_precise` / `sql_join_forme_precise`, lue par `_calcul_successions`) :
+  - quand la forme servie est le générique « STE », la **dernière forme précise** de la même société (SIREN) dans les millésimes archivés fait foi ;
+  - « STE » n'est **pas** ajouté au filtre ;
+  - une forme précise servie n'est jamais remplacée.
+- **Mesure** (`scripts/correction1_successions_forme.py`, lecture seule ; sortie `successions_forme_mesure.json`) : Successions **5 364 → 5 552 (+188)**.
+  - Les 188 lignes sont toutes du GFA GRAND MOKA (SIREN 338509557) : GFA de 2019 à 2025, « STE » en 2026, de nouveau retenu GFA.
+- **Autres sociétés codées « STE » en 2026** (hors Successions, sans effet sur la liste) :
+  - SOREPRIM et LES BOUGAINVILLIERS retrouvent « SCI » ;
+  - DECORASUD SA, PLANET PROPERTIES LTD, AIR MADAGASCAR et FERBER GROUP LLC n'ont jamais eu de forme précise et restent « STE ».
+- **Les 6 lignes passées en « SAS »** restent hors de la liste :
+  - TOITURES SERVICES REUNION (3 parcelles) et BETM STRUCTURE (2) : SARL en 2025, SAS en 2026 ;
+  - LUMYR KING (BO0217) : SCI en 2025, SAS en 2026.
+  - SAS est une forme précise, donc la règle ne l'écrase pas. La source constate un changement de forme, et une SAS n'entre pas dans la doctrine des formes de Successions.
+- **Tests** : `tests/test_correction1_forme_note.py` (GRAND MOKA retenu, dernière forme précise après un « STE » intermédiaire, « STE » sans historique précis exclu, SARL → SAS exclu, témoin SCI inchangé, aucune substitution sans forme générique).
+
+### Note « propriétaires 2026 ; classement sur la photo 2025 »
+
+- **Point unique** `proprietaire_servi.note_millesimes_classement(db)`.
+  - Note présente tant que le run servi (`p_score_v2_runs.computed_at` de `runs.current()`) est **antérieur** au chargement des propriétaires (`max(date_import)` de `parcelle_personne_morale`) ; elle disparaît d'elle-même au recalcul.
+  - Texte : « Propriétaires à jour (2026) ; classement encore sur la photo 2025, recalcul à venir. »
+- **Affichée là où le runbook la prévoit** (`docs/audit-2026-11/outil-scan-fix-1/BASCULE-PROD.md`, § Classement servi) :
+  - **fiche parcelle** (tiroir Identité, propriétaire ou titulaire non propriétaire, champ `proprietaire_moral.note_classement`) ;
+  - **Scan patrimoine › Possession** (réponse `/modules/patrimoine`, champ `note_classement`) ;
+  - **liste classée par probabilité de vente** (mode analyse, `GET /proprietaires/note-classement`).
+  - Les écrans Radar (marché, déclaratif) ne montrent pas le V-score : sans objet.
+- **Preuve sur la base réelle** (branche, API 7711) :
+  - `/proprietaires/note-classement` → la note (2026 / 2025, `q_v20`) ;
+  - fiche HM0085 et Scan BATIPRO : même texte ;
+  - à l'écran, fiche HM0085 › Identité : la ligne est affichée.
+- **Tests** : 3 tests back (même texte fiche / Scan / liste, disparition après recalcul, route Scan) ; 3 tests vitest (`NoteClassement.test.tsx`).
+- **Cache** : la clé de `fiche_cache` porte la révision git, donc les fiches en cache sont recalculées après le commit, sans écriture manuelle.

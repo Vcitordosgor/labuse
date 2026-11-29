@@ -29,7 +29,7 @@ import { ScoreV2Block } from './ScoreV2Block'
 import { BlocIndisponible } from './BlocIndisponible'
 import { CoproprietesBlock } from './CoproprietesBlock'
 import { ProprietaireHistorique } from './ProprietaireHistorique'
-import type { Onglet } from '../../lib/types'
+import type { NoteClassement, Onglet } from '../../lib/types'
 import { useApp } from '../../store/useApp'
 import { GrilleOutils, OutilCase } from '../shared/GrilleOutils'   // PROJETS-V5 (E9) — grille d'outils partagée
 import { IC, FicheAccordionCtx, RefDrawer, GroupLabel, MicroPastilles, RateLimit429, Line, EligibiliteReplie, PorteOutil, FactRow, FactNote, Vigilance } from './primitives'
@@ -433,6 +433,14 @@ function AutresTitulaires({ idu }: { idu: string }) {
       </>} />
     </Lignes>
   )
+}
+
+/** CORRECTION-1 — note du runbook (BASCULE-PROD § Classement servi) : tant que le V-score servi n'est
+ *  pas recalculé, le propriétaire affiché (millésime servi) côtoie un classement bâti sur la photo
+ *  précédente. Le texte vient du serveur (point unique) ; rien quand la note est absente. */
+export function NoteClassementLigne({ note }: { note?: NoteClassement | null }) {
+  if (!note) return null
+  return <p data-note-classement className="f-note" style={{ color: 'var(--amber, #E8B44C)' }}>{note.texte}</p>
 }
 
 /** M11 · SURFACE C — onglet FAISABILITÉ : le résultat, le calcul TRACÉ étape par étape (déterministe,
@@ -1561,6 +1569,7 @@ export function Fiche({ idu }: { idu: string }) {
                   <div data-titulaire-non-proprietaire>
                     <Verdict ton="ambre" reponse={f.proprietaire_moral.role_titulaire ?? 'Propriétaire non identifié'}
                       contexte={f.proprietaire_moral.mention ?? "n'est pas le propriétaire — propriétaire non identifié"} />
+                    <NoteClassementLigne note={f.proprietaire_moral.note_classement} />
                   </div>
                 ) : f.proprietaire_moral ? (() => {
                   const pm = f.proprietaire_moral
@@ -1617,6 +1626,7 @@ export function Fiche({ idu }: { idu: string }) {
                           construction, usufruitier… que le titulaire principal affiché ci-dessus masque). Le
                           détail (nom · droit) est derrière le « i ». Écran seulement (endpoint dédié). */}
                       <AutresTitulaires idu={idu} />
+                      <NoteClassementLigne note={pm.note_classement} />
                       {proc && (
                         <FactNote>{proc.libelle} (Sourcé {proc.etats.map((e) => e.source).filter((s, i, a) => a.indexOf(s) === i).join(' / ')}) — {proc.note}</FactNote>
                       )}
