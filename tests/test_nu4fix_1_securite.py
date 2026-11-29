@@ -78,6 +78,13 @@ _PUBLIQUES = {
     "/login", "/login/2fa", "/logout", "/reset", "/reset-demande", "/invitation",
     "/flash", "/onboarding/paiement", "/stripe/webhook", "/events/desabonner", "/protection/defi",
 }
+#: POST sans écriture : le corps porte les sommets du plan à rendre dans le PDF,
+#: sans persister de donnée.  La route reste derrière le garde de session global ;
+#: elle est donc accessible au client authentifié, sans devoir être administrateur.
+#: Ajoutée par 275ad6da45 (« Travail d'Astra… », 27/11/2026).
+_SANS_ECRITURE = {
+    "/gabarit/{idu}.pdf",
+}
 #: préfixes des routes TENANT (scopées `compte_id` / outils analytiques du client, derrière la
 #: garde de session). Classées APRÈS les deux ensembles exacts ci-dessus/-dessous (priorité).
 _PREFIXES_TENANT = (
@@ -121,6 +128,8 @@ def _routes_mutantes_hors_admin() -> list[str]:
 def _classe(p: str) -> str | None:
     if p in _PUBLIQUES:
         return "publique"
+    if p in _SANS_ECRITURE:
+        return "sans-ecriture"
     if p in _GLOBAL_ADMIN_EXACTS:
         return "global-admin"
     for pref in _PREFIXES_TENANT:
