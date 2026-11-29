@@ -167,7 +167,7 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
         <BackBar titre="💧 Piscines" />
         <p className="text-[11px] font-medium text-txt-hi">Étape 1 · Périmètre</p>
-        <p className="text-[10px] text-txt-mut">Toute l’île ou une commune — le compte est à côté.</p>
+        {/* RETOUCHES-1129 (F, n° 58) — « Toute l’île ou une commune — le compte est à côté. » retiré (décoratif : la liste le montre). */}
         {agg.isLoading && <Squelette bloc />}
         {agg.isError && <ErrorState message="Détection piscines momentanément indisponible." retry={() => agg.refetch()} />}
         {agg.data && (
