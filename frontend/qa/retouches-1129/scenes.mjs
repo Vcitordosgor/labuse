@@ -199,6 +199,19 @@ export const SCENES = {
     await inp.fill('97415000CP0755'); await t.wait(1500); await t.page.keyboard.press('Enter'); await t.wait(9000)
     await t.shot('O1-pieges-procedure-plu', 'aside')
   },
+  // C n° 48 — Pièges et risques : les couches île entière (50 pas, ZNIEFF, ravines, zones humides, ERC)
+  // ne tombent plus en « Couverture inconnue » ; elles passent dans le « i » « sans intersection détectée ».
+  async couverture(t) {
+    await t.go('')
+    await t.mod('risques'); await t.wait(2000)
+    const inp = t.page.locator('aside input').first()
+    await inp.fill('97415000CP0755'); await t.wait(1500); await t.page.keyboard.press('Enter'); await t.wait(9000)
+    await t.page.locator('[data-o5-non-couvert]').scrollIntoViewIfNeeded()
+    await t.wait(600)
+    await t.shot('C48-pieges-couverture', 'aside')
+    await t.page.locator('[data-o5-non-couvert] [role="button"]').hover(); await t.wait(900)
+    await t.shot('C48-pieges-couverture-i')
+  },
   // C n° 11 — recherche PLU refusée par le serveur (503 simulé) : l'écran dit pourquoi
   async pluErreur(t) {
     await t.page.route('**/modules/plu-annuaire/search**', (r) => r.fulfill({ status: 503, contentType: 'application/json',

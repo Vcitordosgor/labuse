@@ -178,7 +178,7 @@ contrôlée, sur toute l'île, et rien n'a été trouvé.
 
 **C'est un défaut** (étiquette fausse). Pour le corriger, il faudrait dire au code que ces 5 couches
 couvrent les 24 communes. **Aucun chiffre servi ne change** : seules des puces passeraient de « Couverture
-inconnue » au « i » « contrôlé, rien trouvé ». À ta décision : je peux le traiter comme un bug C.
+inconnue » au « i » « contrôlé, rien trouvé ». **Corrigé ensuite en famille C, après ton accord** (voir RETOUCHES-1129-FAMILLE-C.md, n° 48).
 
 Preuve :
 
