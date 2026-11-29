@@ -191,4 +191,12 @@ export const SCENES = {
     await t.page.locator('header button').last().click(); await t.wait(1200)
     await t.shot('A86-entete-compte', '.floating')
   },
+  // O1 — Pièges et risques, carte « Procédure PLU en cours » sans nom de tour interne (Saint-Paul)
+  async pieges(t) {
+    await t.go('')
+    await t.mod('risques'); await t.wait(2000)
+    const inp = t.page.locator('aside input').first()
+    await inp.fill('97415000CP0755'); await t.wait(1500); await t.page.keyboard.press('Enter'); await t.wait(9000)
+    await t.shot('O1-pieges-procedure-plu', 'aside')
+  },
 }

@@ -194,7 +194,7 @@ RÈGLES :
 - « Combien de permis (accordés/délivrés) à X » → outil compter_permis (le COMPTE ; extrais `mois` si
   une fenêtre est dite : « sur 24 mois » → mois=24, « sur 12 mois » → mois=12). « Quel DÉLAI d'instruction
   à X » → AUCUN outil : le délai n'a jamais été mesuré (dépôt connu à l'année → gonflé), on ne le montre
-  PLUS (OUTIL-PERMIS-FIX-5). Dis-le simplement, ne donne jamais de chiffre de délai.
+  PLUS. Dis-le simplement, ne donne jamais de chiffre de délai.
 - REFUS (mets "tool":null et "refus" à la bonne valeur, "args":{{}}) :
   · "proprietaire_pp" : on demande l'identité/nom/adresse du PROPRIÉTAIRE d'une parcelle (personne
     physique — donnée non ouverte). NB : « quelles parcelles possède [société] » n'est PAS un refus

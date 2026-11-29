@@ -93,8 +93,10 @@ def test_verif_procedure_source_client_sans_nom_de_tour():
     from labuse.api import modules
     with Session(eng) as db:
         out = modules.verif_procedure("97409000AB0004", db=db)
-    # la preuve que la fuite EXISTAIT : le registre brut porte bien le nom de tour
-    assert "FIX-13" in (veille_plu.entry("97409") or {}).get("source", ""), "sanity : source brute = note interne"
+    # RETOUCHES-1129 (O1) — la note BRUTE du registre a été nettoyée à la source : elle ne porte plus de
+    # nom de tour non plus (elle est servie telle quelle par Pièges et risques et la veille PLU).
+    brut = (veille_plu.entry("97409") or {}).get("source", "")
+    assert brut and "FIX-" not in brut and "LOT " not in brut, f"note brute sans nom de tour : {brut[:120]!r}"
     cit = out.get("source_citation")
     assert cit, f"le vérificateur doit servir une citation propre : {out!r}"
     assert "FIX-" not in cit and "LOT " not in cit, f"la citation ne doit pas porter de nom de tour : {cit!r}"

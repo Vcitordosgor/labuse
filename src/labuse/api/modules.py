@@ -1530,7 +1530,7 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
 
 @router.get("/blocs")
 def blocs_liste(commune: str | None = None,
-                siren: str | None = Query(None, description="SCAN-FIX-2 (M4) — restreindre aux blocs d'UN propriétaire (SIREN)"),
+                siren: str | None = Query(None, description="Restreindre aux blocs d'UN propriétaire (SIREN)"),
                 surface_min: int = Query(0, ge=0),
                 sdp_min: int = Query(0, ge=0),
                 n_min: int = Query(2, ge=2),

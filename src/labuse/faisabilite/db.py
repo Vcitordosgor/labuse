@@ -1646,13 +1646,13 @@ def parcel_faisabilite(session: Session, parcel_id: int,
             vide_raison = None
             assiette_source = "residuel_legacy"         # assiette = inset séparatif (plus la zone d'implant. gabarit)
             ctx.contraintes.libelles.append(
-                f"Assiette ré-examinée (EXIGU-FIX-1) : le plus grand morceau d'un seul tenant "
+                f"Assiette ré-examinée : le plus grand morceau d'un seul tenant "
                 f"exploitable fait ~{rex['net_m2']:.0f} m² (largeur ~{rex['net_larg']:.0f} m) — "
                 "capacité calculée sur ce morceau (le gabarit par côté s'effondrait à tort).")
         elif decision == "verifier":
             vide_raison = "a_verifier"
             ctx.contraintes.libelles.append(
-                f"Assiette à vérifier (EXIGU-FIX-1) : aucune emprise nette fiable établie sur une "
+                f"Assiette à vérifier : aucune emprise nette fiable établie sur une "
                 f"parcelle large (~{rex['parc_larg']:.0f} m) — contraintes superposées ou portion "
                 "constructible à confirmer. Ni capacité ni « trop étroit » affirmés.")
         else:  # 'exigu' — ~0 m² net au recul servi ; le verdict n'est PAS encore ferme
@@ -1664,7 +1664,7 @@ def parcel_faisabilite(session: Session, parcel_id: int,
             if vide_raison == "limite_conditions":
                 vide_raison = "reculs"
             _exigu_pending = (
-                f"Terrain exigu confirmé (EXIGU-FIX-1) : plus grand morceau net ~{rex['net_m2']:.0f} m², "
+                f"Terrain exigu confirmé : plus grand morceau net ~{rex['net_m2']:.0f} m², "
                 f"largeur ~{rex['net_larg']:.1f} m — sous le seuil constructible (preuve géométrique).")
 
     # MOTEUR-VERITE-FIX-7 LOT 2 — PPR ROUGE : TROIS SITUATIONS, TROIS LIBELLÉS. L'emprise rouge est

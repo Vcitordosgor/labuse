@@ -171,7 +171,7 @@ zones:
           implantation_fond:
             liste_blanche:
               declaration: toutes les conditions de l'article sont appliquées
-              justification: 'relecteur FIX-3 : Ub7 p.28 permet une limite AU TOTAL et demande 3,50 m ailleurs — nombre de limites MESURÉ (budget 1, fond compris)'
+              justification: 'relecture du règlement : Ub7 p.28 permet une limite AU TOTAL et demande 3,50 m ailleurs — nombre de limites MESURÉ (budget 1, fond compris)'
               conditions:
                 nombre_de_limites: mesuree
                 lineaire_ou_profondeur_en_limite: absente_du_texte
@@ -195,7 +195,7 @@ zones:
           implantation_laterales:
             liste_blanche:
               declaration: toutes les conditions de l'article sont appliquées
-              justification: 'relecteur FIX-3 : Ub7 p.28 permet une limite AU TOTAL et demande 3,50 m ailleurs — nombre de limites MESURÉ (budget 1, fond compris)'
+              justification: 'relecture du règlement : Ub7 p.28 permet une limite AU TOTAL et demande 3,50 m ailleurs — nombre de limites MESURÉ (budget 1, fond compris)'
               conditions:
                 nombre_de_limites: mesuree
                 lineaire_ou_profondeur_en_limite: absente_du_texte

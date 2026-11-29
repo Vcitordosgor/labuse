@@ -804,7 +804,7 @@ zones:
             article: 'Article Ud 5'
             page_pdf: 68
             citation: 'Les constructions doivent être implantées en limite séparative et/ou suivant l''alignement des constructions limitrophes existantes.'
-            condition_texte: 'alignement sur les constructions limitrophes existantes (décision LOT 5 : ne vise pas le fond) — retrait avec mention'
+            condition_texte: 'alignement sur les constructions limitrophes existantes (ne vise pas le fond) — retrait avec mention'
             condition_modelable: 'non'
           implantation_laterales:
             mode: limite_sous_conditions

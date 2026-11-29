@@ -333,7 +333,7 @@ def _operations(db: Session, groupes: list[int], commune: str | None, depuis: st
 @router.get("")
 def veille_promoteurs(commune: str | None = Query(None), categorie: str | None = Query(None),
                       depuis: str | None = Query(None, description="AAAA-MM-JJ — période de dépôt"),
-                      siren: str | None = Query(None, description="ADMIN-1 AD3 — restreindre à UN propriétaire"),
+                      siren: str | None = Query(None, description="Restreindre à UN propriétaire (SIREN)"),
                       limit: int = Query(100), db: Session = Depends(get_db)) -> dict:
     """Les OPÉRATIONS (groupes de permis) des promoteurs / bailleurs / SEM. Filtrable commune / catégorie
     / période. ADMIN-1 (AD3) : `siren` restreint à UN propriétaire — le Scan patrimoine (mode « ce qu'ils
