@@ -150,3 +150,25 @@ def test_successions_excluent_le_titulaire_non_proprietaire(db_session):
     idus = {it["idu"] for it in out["items"]}
     assert "97499000TT0010" in idus            # propriétaire : listé
     assert "97499000TT0011" not in idus        # emphytéote : jamais « succession » d'un non-propriétaire
+
+
+# ───────────────────────── Dossier PDF : identité (verdict + frise) ─────────────────────────
+def test_dossier_identite_frise_et_anciennete():
+    from types import SimpleNamespace as V
+    from labuse.exports.miroir import _r_timeline, _verdict_factuel
+    tl = [{"millesime": 2019, "siren": "810061713", "denomination": "SELARL FRANKLIN BACH"},
+          {"millesime": 2024, "siren": "810061713", "denomination": "SELARL FRANKLIN BACH"},
+          {"millesime": 2025, "siren": "310837133", "denomination": "BATIPRO", "est_proprietaire": True},
+          {"millesime": 2026, "siren": "310837133", "denomination": "BATIPRO", "est_proprietaire": True}]
+    assert _r_timeline(tl) == "SELARL FRANKLIN BACH (2019–2024) · BATIPRO (2025–2026)"
+    v = {"type_proprietaire": V(valeur="Personne morale — BATIPRO (SIREN 310837133)"),
+         "proprietaire_timeline_liste": V(valeur=tl)}
+    assert _verdict_factuel("identite", v)[0] == "Personne morale — BATIPRO — propriétaire depuis au moins 2025."
+    # titulaire non propriétaire : rôle dans la frise, jamais « propriétaire depuis »
+    tl2 = [{"millesime": 2019, "siren": "490177250", "denomination": "BONNE ESPERANCE"},
+           {"millesime": 2026, "siren": "490177250", "denomination": "BONNE ESPERANCE",
+            "est_proprietaire": False, "role_titulaire": "Emphytéote : BONNE ESPERANCE"}]
+    assert _r_timeline(tl2) == "BONNE ESPERANCE (2019) · Emphytéote : BONNE ESPERANCE (2026)"
+    v2 = {"type_proprietaire": V(valeur="Propriétaire non identifié (Emphytéote : BONNE ESPERANCE)"),
+          "proprietaire_timeline_liste": V(valeur=tl2)}
+    assert "propriétaire depuis" not in _verdict_factuel("identite", v2)[0]
