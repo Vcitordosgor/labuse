@@ -172,3 +172,17 @@ def test_dossier_identite_frise_et_anciennete():
     v2 = {"type_proprietaire": V(valeur="Propriétaire non identifié (Emphytéote : BONNE ESPERANCE)"),
           "proprietaire_timeline_liste": V(valeur=tl2)}
     assert "propriétaire depuis" not in _verdict_factuel("identite", v2)[0]
+
+
+def test_principal_fichier_ancien_libelle_complete():
+    """Fichiers 2019-2023 : le code droit est seul (« P », « G ») ; le libellé est complété du code."""
+    import pathlib
+    import pytest as _pt
+    from labuse.ingestion.pm_droits import LIBELLES_DROIT, principaux_depuis_csv
+    f = pathlib.Path("/tmp/dgfip_pm_millesimes/PM_2019_974.csv")
+    if not f.exists():
+        _pt.skip("fichier DGFiP 2019 absent du cache local")
+    p = principaux_depuis_csv(f)["97415000HM0085"]
+    assert (p["siren"], p["denomination"], p["droit_code"], p["droit_label"]) == \
+        ("310837133", "BATIPRO", "P", "Propriétaire")
+    assert LIBELLES_DROIT["G"] == "Gérant, mandataire, gestionnaire"

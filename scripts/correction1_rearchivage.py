@@ -133,12 +133,36 @@ def mesure(db, args) -> list[str]:
         nouveau[y] = {idu: lst[0]["siren"] for idu, lst in d.items()}
         lignes.append(f"| {y} | `{f.name}` | {len(d)} | {k['inchange']} | {k['remplace']} | {k['copro']} | "
                       f"{k['sans_proprio']} |")
-    tr = ["", "| Transition | Siren différent aujourd'hui | Après réarchivage |", "|---|---|---|"]
+    # Transitions classées par la RÈGLE de l'application (proprietaire_historique) : vrai changement (deux
+    # SIREN réels différents) / non identifiable / même entité (U… → SIREN, ignorée à la lecture).
+    from labuse.proprietaire_historique import meme_entite, siren_reel
+    denoms = {}
+    for m, idu, d_ in db.execute(text(f"SELECT millesime, idu, denomination FROM {TABLE}")).all():
+        denoms.setdefault(int(m), {})[idu] = d_
+    nd = {y: {i: l[0]["denomination"] for i, l in parse_droits(_csv(y, args, False)).items()}
+          for y in annees if _csv(y, args, False)}
+
+    def classe(src, dn, a, b):
+        k = Counter()
+        for i in set(src.get(a, {})) & set(src.get(b, {})):
+            sa, sb = src[a][i], src[b][i]
+            if sa == sb:
+                continue
+            if meme_entite(sa, dn.get(a, {}).get(i), sb, dn.get(b, {}).get(i)):
+                k["meme"] += 1
+            elif siren_reel(sa) and siren_reel(sb):
+                k["vrai"] += 1
+            else:
+                k["nonid"] += 1
+        return k
+    tr = ["", "| Transition | Vrais changements aujourd'hui → après | Non identifiables aujourd'hui → après "
+              "| Même entité (U… → SIREN, ignorée à l'écran) aujourd'hui → après |", "|---|---|---|---|"]
     ms = sorted(set(arch) | set(nouveau))
+    dn_ap = {m: {**denoms.get(m, {}), **nd.get(m, {})} for m in ms}
     for a, b in zip(ms, ms[1:]):
-        av = sum(1 for i in set(arch.get(a, {})) & set(arch.get(b, {})) if arch[a][i] != arch[b][i])
-        ap = sum(1 for i in set(nouveau.get(a, {})) & set(nouveau.get(b, {})) if nouveau[a][i] != nouveau[b][i])
-        tr.append(f"| {a} → {b} | {av} | {ap} |")
+        av, ap = classe(arch, denoms, a, b), classe(nouveau, dn_ap, a, b)
+        tr.append(f"| {a} → {b} | {av['vrai']} → **{ap['vrai']}** | {av['nonid']} → **{ap['nonid']}** "
+                  f"| {av['meme']} → {ap['meme']} |")
     out = lignes + tr
     if manquants:
         out += ["", f"Fichiers absents du cache (non mesurés) : {manquants}."]

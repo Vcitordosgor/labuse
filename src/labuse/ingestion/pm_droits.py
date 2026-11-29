@@ -213,10 +213,28 @@ def parse_droits(csv_path: str | Path) -> dict[str, list[dict]]:
     return lignes
 
 
+#: Libellés officiels des codes droit (fichiers DGFiP 2024-2026). Les fichiers 2019-2023 ne portent que le
+#: code (« P », « G »…) : le libellé est alors complété d'ici, jamais inventé.
+LIBELLES_DROIT = {
+    "A": "Locataire-attributaire", "B": "Bailleur à construction", "C": "Fiduciaire", "E": "Emphytéote",
+    "F": "Foncier", "G": "Gérant, mandataire, gestionnaire",
+    "H": "Associé dans une société en transparence fiscale", "N": "Nu-propriétaire",
+    "O": "Autorisation d’occupation temporaire", "P": "Propriétaire", "R": "Preneur à construction",
+    "S": "Syndic de copropriété", "U": "Usufruitier", "V": "Bailleur d’un bail à réhabilitation",
+    "W": "Preneur d’un bail à réhabilitation", "Z": "Gestion d’un bien de l’État",
+}
+
+
 def principaux_depuis_csv(csv_path: str | Path) -> dict[str, dict]:
     """{idu: titulaire PRINCIPAL (ordre 1, propriétaire d'abord)} d'un fichier DGFiP — la règle de
     `parse_droits`, pour réarchiver un millésime ancien (2019-2024) par la même règle que 2025-2026."""
-    return {idu: lst[0] for idu, lst in parse_droits(csv_path).items() if lst}
+    out = {}
+    for idu, lst in parse_droits(csv_path).items():
+        if lst:
+            t = dict(lst[0])
+            t["droit_label"] = t.get("droit_label") or LIBELLES_DROIT.get((t.get("droit_code") or "").upper(), "")
+            out[idu] = t
+    return out
 
 
 def ingest_droits(session: Session, csv_path: str | Path, millesime: str = "2026",
