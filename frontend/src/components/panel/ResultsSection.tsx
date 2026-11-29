@@ -694,7 +694,8 @@ export function ResultsSection() {
           {/* DA-FIX-3 Lot 3 (DA-027) — barre de tri extraite vers le Tri partagé. Le sens (inversion
               Surface ↓/↑, flèche `dir`) reste calculé ici : `suffix` porte la flèche quand la pill est
               active, `isActive` et `onSelect` gardent EXACTEMENT le comportement d'avant. */}
-          <Tri
+          {/* RETOUCHES-1129 (n° 76) — « Trier par surface » en version compacte (le bouton était trop gros). */}
+          <Tri compact
             options={sorts.map((s) => {
               const actif = sort === s.key || (s.key === 'surface' && sort === 'surface_asc')
               const suffix = s.key === 'surface' && actif ? (sort === 'surface' ? ' ↓' : ' ↑')

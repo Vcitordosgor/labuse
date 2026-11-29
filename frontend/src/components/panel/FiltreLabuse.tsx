@@ -11,7 +11,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
-import { getAccueilChiffres, getFiltre, getFiltreCount, getProprietairesAutocomplete, getProprietairesFacettes, getZonageZones } from '../../lib/api'
+import { getAccueilChiffres, getFiltre, getFiltreCount, getProprietairesFacettes, getZonageZones } from '../../lib/api'
 import { countActiveFilters, resumeCriteres } from '../../lib/filters'
 import { BANDE_META, BANDE_ORDER } from '../../lib/status'
 import { CLIENT } from '../../lib/strings'
@@ -537,16 +537,6 @@ export function AffinerRecherche() {
 // (< 50 / 50-69 / ≥ 70, JAMAIS l'âge exact) sur `v_pm_propension_vendre.age_max_dirigeant` (pmAge).
 // DA : vert #4ADE80 (mint), composants de la charte, jamais de mauve.
 
-// Un débounce court sur la dénomination : on interroge l'autocomplétion au fil de la frappe (250 ms).
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const t = window.setTimeout(() => setV(value), ms)
-    return () => window.clearTimeout(t)
-  }, [value, ms])
-  return v
-}
-
 // RETOURS-18 pt 21 — la puce de facette `FacetteChip` est retirée : les formes/activités sont désormais
 // rendues en `LigneChoix` sous des sous-accordéons (voir SectionProprietaire).
 
@@ -602,17 +592,6 @@ export function SectionProprietaire({ open: openProp, onToggle }: { open?: boole
   const fac = fq.data
   const couvert = fac ? fac.couverture.couvert : true   // avant chargement : on ne grise pas
   const dis = !couvert
-
-  // ── Dénomination + autocomplétion (débounce 250 ms) ──
-  const [denomInput, setDenomInput] = useState(filters.pmDenom ?? '')
-  const [showSug, setShowSug] = useState(false)
-  const debDenom = useDebounced(denomInput.trim(), 250)
-  const aq = useQuery({
-    queryKey: ['prop-autocomplete', debDenom, commune ?? '__ile__'],
-    queryFn: () => getProprietairesAutocomplete(debDenom, commune),
-    enabled: !dis && debDenom.length >= 2,
-    staleTime: 60_000,
-  })
 
   // ── multi-sélections (formes / apes / tranche d'âge) ──
   const toggleForme = (code: string) => setFilter('pmForme',
@@ -691,38 +670,9 @@ export function SectionProprietaire({ open: openProp, onToggle }: { open?: boole
           {/* Les critères FINS ne valent que sur des personnes morales — grisés si « Particulier ». */}
           <fieldset disabled={dis || particulier} className={(dis || particulier) ? 'pointer-events-none opacity-50' : ''}>
           <div className="flex flex-col gap-4">
-            {/* ── Dénomination + autocomplétion (conservée — texte, pas un interrupteur). ── */}
-            <div className="relative">
-              <TitreSection titre="Dénomination" info="Nom de la société (autocomplétion sur les entités réelles)." />
-              <input type="text" value={denomInput} placeholder="Ex. SCI du Littoral"
-                onChange={(e) => { setDenomInput(e.target.value); setShowSug(true); if (e.target.value.trim() === '') setFilter('pmDenom', null) }}
-                onFocus={() => setShowSug(true)}
-                onBlur={() => window.setTimeout(() => setShowSug(false), 150)}
-                className="mt-1 w-full rounded-md border border-line-2 bg-transparent px-2 py-1 text-[11px] text-txt-hi placeholder:text-txt-dim focus:outline-none" />
-              {showSug && debDenom.length >= 2 && aq.data && aq.data.suggestions.length > 0 && (
-                <ul data-prop-suggestions className="absolute z-20 mt-1 max-h-44 w-full overflow-y-auto rounded-md border border-line-2 bg-surface-2 py-1 shadow-lg">
-                  {aq.data.suggestions.map((s) => (
-                    <li key={s.siren || s.denomination}>
-                      <button type="button"
-                        onMouseDown={(e) => { e.preventDefault(); setDenomInput(s.denomination); setFilter('pmDenom', s.denomination); setShowSug(false) }}
-                        className="flex w-full items-center gap-2 px-2 py-1 text-left text-[11px] text-txt transition-colors duration-quick hover:bg-surface-3 hover:text-txt-hi">
-                        <span className="flex-1 truncate">{s.denomination}</span>
-                        <span className="shrink-0 tabular-nums text-[10px] text-txt-dim">{nf.format(s.n)} parc.</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            {/* ── SIREN (un ou plusieurs, séparés par virgule) ── */}
-            <div>
-              <TitreSection titre="SIREN" info="Un ou plusieurs SIREN, séparés par une virgule." />
-              <input type="text" value={filters.pmSiren ?? ''} placeholder="Un ou plusieurs, séparés par une virgule"
-                onChange={(e) => setFilter('pmSiren', e.target.value.trim() === '' ? null : e.target.value)}
-                className="mt-1 w-full rounded-md border border-line-2 bg-transparent px-2 py-1 text-[11px] text-txt-hi placeholder:text-txt-dim focus:outline-none" />
-            </div>
-
+            {/* RETOUCHES-1129 (n° 74, décision Vic) — les champs « Dénomination » et « SIREN » sont RETIRÉS de ce
+                filtre (chercher UNE société passe par Scan patrimoine). Les critères pmDenom / pmSiren restent
+                lus par le moteur s'ils arrivent d'ailleurs (lien, Copilote) ; « Réinitialiser » les vide. */}
             {/* ── FORME JURIDIQUE — sous-accordéons par famille (compte cumulé), formes en LigneChoix. ── */}
             <div>
               <TitreSection titre="Forme juridique" info="Regroupée en familles ; chaque forme (code DGFiP réel) reste cochable individuellement." />

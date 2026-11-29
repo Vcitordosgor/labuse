@@ -146,4 +146,16 @@ export const SCENES = {
     await t.wait(600)
     await t.shot('A67-blocs-parcelles', '[data-bloc-row]')
   },
+  // Analyse — n° 74 (filtre « Le propriétaire » sans Dénomination ni SIREN), n° 76 (tri compact)
+  async analyse(t) {
+    await t.go('')
+    await t.page.locator('[data-filtres-toggle]').first().click({ timeout: 8000 }); await t.wait(1500)
+    await t.page.locator('[data-section-proprietaire]').getByText('Le propriétaire').first().click({ timeout: 8000 }); await t.wait(2500)
+    await t.shot('A74-filtre-proprietaire', '[data-section-proprietaire]')
+    await t.page.getByText('Voir la liste brute').first().click({ timeout: 8000 }); await t.wait(5000)
+    await t.page.locator('[data-tri-bar]').first().waitFor({ timeout: 30000 }).catch(() => {})
+    await t.page.waitForFunction(() => !document.querySelector('aside [data-oiseau-chargement]'), null, { timeout: 60000 }).catch(() => {})
+    await t.wait(1000)
+    await t.shot('A76-liste-brute-tri', 'aside')
+  },
 }
