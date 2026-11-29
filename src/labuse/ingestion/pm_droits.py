@@ -169,20 +169,16 @@ def _sniff_header(txt: str) -> list[str]:
     return header
 
 
-def ingest_droits(session: Session, csv_path: str | Path, millesime: str = "2026",
-                  table: str = "parcelle_pm_droit", commit: bool = True, log=print) -> dict:
-    """Charge 974 ENTIER → `table` (défaut `parcelle_pm_droit` ; la bascule charge d'abord une table
-    d'ATTENTE), TOUS titulaires et TOUS droits conservés. Dédoublonnage par (idu, siren, droit_code)
-    seulement. `ordre_titulaire` = rang de priorité du droit sur la parcelle (1 = principal).
-    Idempotent : purge du millésime puis réinsertion. `commit=False` → laisse l'appelant valider."""
-    ensure_table(session, table, commit=False)
+def parse_droits(csv_path: str | Path) -> dict[str, list[dict]]:
+    """Lecture PURE du CSV DGFiP 974 (aucune écriture) : {idu: [titulaires]} avec, pour chaque
+    (idu, siren, droit), son `ordre` de priorité sur la parcelle (1 = principal, propriétaire d'abord).
+    Source UNIQUE de la règle d'ordre : `ingest_droits` (chargement) ET la mesure CORRECTION-1 la lisent."""
     txt = _decode(Path(csv_path).read_bytes())
     _sniff_header(txt)
-    session.execute(text(f'DELETE FROM "{table}" WHERE millesime = :m'), {"m": millesime})
     reader = csv.reader(io.StringIO(txt), delimiter=";")
     next(reader, None)
     seen: set[tuple[str, str, str]] = set()
-    lignes = {}  # idu -> list of dict (pour calcul ordre_titulaire par parcelle)
+    lignes: dict[str, list[dict]] = {}
     n_lignes = 0
     for r in reader:
         if len(r) <= _COL["denomination"] or not _est_974(r):
@@ -206,6 +202,28 @@ def ingest_droits(session: Session, csv_path: str | Path, millesime: str = "2026
             "groupe": groupe, "groupe_label": groupe_label[:80],
             "forme": (r[_COL["forme"]] or "").strip()[:20],
             "denomination": (r[_COL["denomination"]] or "").strip()[:200]})
+    for lst in lignes.values():
+        # rang de priorité par parcelle : (rang du droit, groupe, siren numérique d'abord)
+        for i, x in enumerate(sorted(
+                lst, key=lambda x: (rang_droit(x["droit_code"]), x["groupe"] if x["groupe"] is not None
+                                    else 99, 0 if (x["siren"] or "").isdigit() else 1, x["siren"] or ""))):
+            x["ordre"] = i + 1
+        lst.sort(key=lambda x: x["ordre"])
+    parse_droits.n_lignes = n_lignes   # type: ignore[attr-defined]  (compte informatif pour le journal)
+    return lignes
+
+
+def ingest_droits(session: Session, csv_path: str | Path, millesime: str = "2026",
+                  table: str = "parcelle_pm_droit", commit: bool = True, log=print) -> dict:
+    """Charge 974 ENTIER → `table` (défaut `parcelle_pm_droit` ; la bascule charge d'abord une table
+    d'ATTENTE), TOUS titulaires et TOUS droits conservés. Dédoublonnage par (idu, siren, droit_code)
+    seulement. `ordre_titulaire` = rang de priorité du droit sur la parcelle (1 = principal).
+    Idempotent : purge du millésime puis réinsertion. `commit=False` → laisse l'appelant valider.
+    CORRECTION-1 — la lecture et l'ordre viennent de `parse_droits` (fonction pure partagée)."""
+    ensure_table(session, table, commit=False)
+    lignes = parse_droits(csv_path)
+    n_lignes = getattr(parse_droits, "n_lignes", 0)
+    session.execute(text(f'DELETE FROM "{table}" WHERE millesime = :m'), {"m": millesime})
 
     batch: list[dict] = []
 
@@ -219,14 +237,10 @@ def ingest_droits(session: Session, csv_path: str | Path, millesime: str = "2026
             batch.clear()
 
     for idu, lst in lignes.items():
-        # rang de priorité par parcelle : (rang du droit, groupe, siren numérique d'abord)
-        ordre = {id(x): i + 1 for i, x in enumerate(sorted(
-            lst, key=lambda x: (rang_droit(x["droit_code"]), x["groupe"] if x["groupe"] is not None
-                                else 99, 0 if (x["siren"] or "").isdigit() else 1, x["siren"] or "")))}
         for x in lst:
             batch.append({"idu": idu, "s": x["siren"], "d": x["denomination"], "f": x["forme"],
                           "g": x["groupe"], "gl": x["groupe_label"], "dc": x["droit_code"],
-                          "dl": x["droit_label"], "ord": ordre[id(x)], "m": millesime,
+                          "dl": x["droit_label"], "ord": x["ordre"], "m": millesime,
                           "src": SOURCE, "url": url_2026()})
             if len(batch) >= 5000:
                 flush()
