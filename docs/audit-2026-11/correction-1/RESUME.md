@@ -55,3 +55,7 @@ Effet de la **seule règle** (fichier 2025, sans changement de millésime) :
 | PM->bloque | 860 |
 
 Détail : `parcelles_proprietaire_avant_apres.csv`, `blocs_avant_apres.csv`, `successions_retirees.csv`, `courrier_avant_apres.csv`.
+
+## 5. Bilans (garde-fou)
+
+`compute_bilan_servi` sur les 14 témoins + 200 parcelles U/AU (graine `"correction-1"`) : 194 bilans calculés, 20 non calculables. Code de `main` contre code de la branche sur la même base : **0 différence sur 214** (`bilans_avant.json`). À rejouer après la bascule (`--comparer-bilans`).
