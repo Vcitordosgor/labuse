@@ -20,7 +20,7 @@ from __future__ import annotations
 
 #: importés par un chemin servi — testés par `jobs.selftest()` (contrôle 5) à CHAQUE déploiement.
 MODULES_TIERS_SERVIS: tuple[str, ...] = (
-    "PIL", "anthropic", "anyio", "argon2", "brotli", "certifi", "cv2", "dotenv", "duckdb",
+    "PIL", "affine", "anthropic", "anyio", "argon2", "brotli", "certifi", "cv2", "dotenv", "duckdb",
     "fastapi", "fitz", "fpdf", "geoalchemy2", "httpx", "jinja2", "joblib", "jsonschema",
     "markupsafe", "numpy", "openpyxl", "pandas", "psycopg", "pydantic", "pydantic_settings",
     "pypdf", "pyproj", "qrcode", "rasterio", "requests", "scipy", "shapefile", "shapely",
