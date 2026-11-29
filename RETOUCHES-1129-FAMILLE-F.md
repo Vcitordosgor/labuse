@@ -45,5 +45,54 @@ viennent de tes captures. **Aucune ligne de l'app n'est modifiée pour ces 18 te
 | 75 | Liste, « Tri factuel — sans analyse » | la liste n'est pas classée par LABUSE | A (« Liste brute ») |
 | 80 | Carte, Relief | source du relief et des bâtiments | A |
 
-Réponse attendue : A ou B par numéro, ou « tes recommandations ». Ensuite, un commit par écran avec
-captures avant/après.
+## 3. Appliqué — tes recommandations, avec tes trois réserves
+
+Avant de toucher aux 18 textes, j'ai fusionné la branche locale main (CORRECTION-1) dans
+`fix/retouches-1129` : commit `24b0b19a0`, **sans conflit**. Mon travail en cours avait été mis de côté en
+patch, puis réappliqué proprement. La référence « avant » des captures est la branche fusionnée, avant les
+textes F.
+
+**Les trois réserves**
+- **n° 64** : relu sur le code fusionné. La règle est maintenant « propriétaire d'abord »
+  (`blocs.py` + `proprietaire_servi`). Le « i » dit : titulaire principal DGFiP retenu **seulement s'il
+  est propriétaire**, jamais un gérant, un syndic ni un preneur ; droits des autres propriétaires
+  (indivision) à vérifier.
+- **n° 63** : la case « Inclure les propriétaires publics et parapublics » le dit déjà. Le bandeau ne
+  garde que « N masqués », sans redite.
+- **n° 29** : la note CORRECTION-1 « Propriétaires à jour (2026) ; classement encore sur la photo 2025 »
+  est au-dessus du pied, **inchangée**.
+- **Fraîcheur (n° 14, 17, 33)** : « Sitadel, à jour au 30/09/2026 » reste visible à côté ; seul le reste
+  va dans le « i ». Même règle appliquée aux Successions (n° 72) : la date du signal et la date RNE restent
+  visibles (un test existant le verrouille).
+
+| N° | Écran | Version | Commit | Capture |
+|---|---|---|---|---|
+| 6, 7, 9, 13 | PLU | B (n° 7 : « i » sur la pastille **et** dans l'en-tête « PLU approuvé · modifié ») | `c75f5dc38` | F13-plu-liste, F07-plu-pastille-i, F06-plu-choix, F09-plu-recherche |
+| 14, 17 | Permis | B + fraîcheur visible | `c44e9fd17` | F14-permis-entete, F17-permis-liste |
+| 29 | Scan, Possession | A | `4c6f59bdd` | F29-scan-possession-pied |
+| 31, 33, 34 | Veille / Scan Construction | 31 A, 33 B + fraîcheur, 34 B | `4eb9e526f` | F31-veille-construction |
+| 46 | Comparateur | A (provenance sur chaque badge, au survol, au clic, au clavier) | `5b54bc6f7` | F46-comparer |
+| 49 | Pièges et risques | B | `53781a51a` | F49-pieges-couverture |
+| 60 | Piscines | A | `6656624ce` | F60-piscines-liste |
+| 63, 64 | Blocs | 63 A, 64 B (réécrit sur la règle CORRECTION-1) | `44b2d9b6b` | F63-blocs-bandeau, F64-blocs-regle-i |
+| 72 | Successions | A (deux lignes, dates visibles) | `2059d522c` | F72-successions-entete |
+| 75 | Liste | A (« Liste brute ») | `7edb77b8c` | F75-liste-brute |
+| 80 | Relief | A | `95be3048b` | F80-relief |
+
+**Ce qui n'est pas perdu**
+- **PLU** : le « i » reprend les dates qualifiées « en couverture » (OUTIL-PLU-FIX-15), l'opposabilité sous
+  réserve et le lien vers l'acte (ex. vote des Zattes, Trois-Bassins). Le test
+  `PluRestitutionFix15.test.tsx` ouvre désormais le « i » pour les vérifier.
+- **Libellés internes** : les sources « relevé relecteur » / « contre-audit » de l'inventaire des
+  procédures ne sont plus montrées au client ; le fait (type de procédure, date de délibération) l'est.
+- **Note de la Veille** : le texte servi par l'API (`NOTE_SOURCE`) n'est pas modifié (test
+  `test_outil_permis_fix16` vert). L'écran en affiche une version sans majuscules criardes, dans le « i ».
+
+**Vérifications**
+- `tsc` vert.
+- Tests d'écran outils, comparateur, panneau, carte, fiche : 52 fichiers, 222 tests verts.
+- Verrou O1 (noms internes) + `test_outil_permis_fix16` : 14 verts.
+- Aucune écriture en base, aucun chiffre servi touché.
+
+**Remarqué, non touché** : le badge « estimé » du comparateur s'affiche en gris et non en ambre, déjà avant
+(classe `text-amber-500` absente de la palette). C'est une retouche A si tu veux.
