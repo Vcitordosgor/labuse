@@ -107,4 +107,16 @@ export const SCENES = {
     await t.wait(5000)
     await t.shot('A32-scan-construction', 'aside')
   },
+  // Comparer — n° 47 (case la plus favorable teintée en entier)
+  async comparer(t) {
+    await t.go('')
+    await t.mod('comparer'); await t.wait(1500)
+    for (const idu of ['97415000CP0755', '97415000CP1357', '97415000CP2072']) {
+      const inp = t.page.locator('aside input').first()
+      await inp.fill(idu); await t.wait(1500); await t.page.keyboard.press('Enter'); await t.wait(2500)
+    }
+    const btn = t.page.locator('[data-compare-ouvrir]').first()
+    if (await btn.count()) { await btn.click(); await t.wait(6000) }
+    await t.shot('A47-comparer-tableau')
+  },
 }

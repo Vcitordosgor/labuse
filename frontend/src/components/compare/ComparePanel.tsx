@@ -272,7 +272,7 @@ export function ComparePanel() {
           {/* RETOURS-29 (maquette 15) — titre + sous-titre « ● Valeur la plus favorable sur ce seul critère ». */}
           <div className="min-w-0">
             <p className="text-sm font-medium text-txt-hi">{q.isSuccess ? `${count} parcelle${count > 1 ? 's comparées' : ' comparée'}` : 'Comparaison de parcelles'}</p>
-            <p className="flex items-center gap-1 text-[10.5px] text-txt-dim"><span className="text-mint">●</span> Valeur la plus favorable sur ce seul critère</p>
+            <p className="flex items-center gap-1.5 text-[10.5px] text-txt-dim"><span aria-hidden className="inline-block h-2.5 w-3.5 rounded-sm bg-mint/[0.18] shadow-[inset_0_0_0_1px_rgba(74,222,128,0.45)]" /> Case verte : valeur la plus favorable sur ce seul critère</p>
           </div>
           <div className="flex items-center gap-3 text-[11px]">
             {/* RECETTE-OUTILS-1 (point 21 / T6) — « Exporter en PDF » = le document « Comparatif » de Docs
@@ -397,12 +397,15 @@ export function ComparePanel() {
                               const v = visible.num(r)
                               const barW = row.bar && bmax > 0 && v != null && v > 0 ? Math.max(4, Math.round((v / bmax) * 100)) : 0
                               return (
-                                <td key={r.idu} className="border-l border-line p-2 align-top">
+                                // RETOUCHES-1129 (n° 47) — la case la plus favorable est TEINTÉE de vert en entier
+                                // (fond + liseré), au lieu d'une petite puce devant la valeur.
+                                <td key={r.idu} data-cmp-meilleure={win || undefined}
+                                  className={`border-l border-line p-2 align-top ${win ? 'bg-mint/[0.10] shadow-[inset_0_0_0_1px_rgba(74,222,128,0.35)]' : ''}`}>
                                   <div className="flex items-baseline gap-1">
-                                    {win && <span aria-hidden className="text-[10px] text-mint">●</span>}
                                     <span className={`break-words ${win ? 'font-semibold text-mint' : 'text-txt'}`}>
                                       {masque(r) ? '—' : row.render ? row.render(r) : row.val(r)}
                                     </span>
+                                    {win && <span className="sr-only">(valeur la plus favorable)</span>}
                                   </div>
                                   {row.label === 'Charge foncière' && !masque(r) && r.charge_fonciere_m2 != null && <>
                                     {r.mixite?.detail && <p>{[r.mixite.detail, r.mixite.article, r.mixite.page].filter(Boolean).join(' · ')}</p>}
