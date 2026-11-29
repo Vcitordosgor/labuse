@@ -253,4 +253,14 @@ export const SCENES = {
     await poserDate(); await t.wait(8000)
     await t.shot('C37-veille-depuis-base-reelle', 'aside')
   },
+  // C n° 41 — Scan patrimoine : recherche, « ← Retour », « Un propriétaire » → les exemples doivent être là
+  async scanRetour(t) {
+    await t.go('')
+    await t.mod('patrimoine'); await t.wait(2500)
+    await t.page.locator('[data-scan-porte="proprietaire"]').first().click(); await t.wait(1500)
+    await t.page.locator('[data-scan-exemple="nom"]').first().click(); await t.wait(6000)
+    await t.page.locator('aside [data-retour]').first().click(); await t.wait(1200)
+    await t.page.locator('[data-scan-porte="proprietaire"]').first().click(); await t.wait(1500)
+    await t.shot('C41-scan-exemples-apres-retour', 'aside')
+  },
 }

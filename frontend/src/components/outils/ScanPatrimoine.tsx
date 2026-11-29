@@ -159,7 +159,10 @@ export function ScanPatrimoine({ defaultTab = 'possede' }: { defaultTab?: Tab } 
   // unique du haut ramène d'abord à l'accueil des chemins (puis à l'outil de départ / au menu Outils).
   const setOutilSousRetour = useApp((s) => s.setOutilSousRetour)
   useEffect(() => {
-    setOutilSousRetour(porte !== null ? () => { setOwner(null); setPorte(null) } : null)
+    // RETOUCHES-1129 (C, n° 41) — le retour aux portes OUBLIE aussi la dernière recherche (`changer` : q,
+    // message, listes de choix) : sinon, en revenant sur « Un propriétaire », le champ affiché était vide
+    // mais `q` gardait l'ancienne saisie et les EXEMPLES restaient masqués.
+    setOutilSousRetour(porte !== null ? () => { changer(); setPorte(null) } : null)
     return () => setOutilSousRetour(null)
   }, [porte, setOutilSousRetour])
 
