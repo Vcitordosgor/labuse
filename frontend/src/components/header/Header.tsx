@@ -678,7 +678,8 @@ function AccountMenu() {
                     montrée QUE si le back dit mode !== 'compte' (jamais en prod, où le rideau d'auth
                     impose une session). */}
                 <div className="rounded-lg bg-surface-2 px-3 py-2">
-                  <p className="text-[10px] uppercase tracking-wide text-txt-dim">Compte</p>
+                  {/* RETOUCHES-1129 (n° 86) — l'intitulé dit ce qu'on lit : l'adresse e-mail (« Mail »). */}
+                  <p className="text-[10px] uppercase tracking-wide text-txt-dim">{d?.mode === 'compte' ? 'Mail' : 'Compte'}</p>
                   {d?.mode === 'compte' ? (
                     <>
                       {d.email && <p className="mt-0.5 truncate text-txt">{d.email}</p>}

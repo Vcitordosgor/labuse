@@ -168,4 +168,27 @@ export const SCENES = {
     if (await i.count()) { await i.hover(); await t.wait(600) }
     await t.shot('A81-altitude-carte')
   },
+  // Copilote — n° 83 (invite) et n° 84 (texte centré dans la case)
+  async copilote(t) {
+    await t.go('')
+    await t.view('copilote'); await t.wait(2500)
+    await t.shot('A83-copilote-saisie', '[data-copilote-champ]')
+  },
+  // CRM — n° 85 (flèche de « Déplacer » entière)
+  async crm(t) {
+    await t.go('')
+    await t.view('crm'); await t.wait(4000)
+    await t.shot('A85-crm-carte', '[data-crm-move]', )
+    const carte = t.page.locator('[data-crm-move]').first()
+    if (await carte.count()) {
+      const box = await carte.boundingBox()
+      if (box) await t.page.screenshot({ path: t.chemin('A85-crm-carte'), clip: { x: box.x - 130, y: box.y - 20, width: 330, height: 60 } })
+    }
+  },
+  // En-tête — n° 86 (« Mail » au lieu de « Compte »)
+  async compte(t) {
+    await t.go('')
+    await t.page.locator('header button').last().click(); await t.wait(1200)
+    await t.shot('A86-entete-compte', '.floating')
+  },
 }
