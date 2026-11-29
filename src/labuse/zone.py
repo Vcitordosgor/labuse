@@ -965,7 +965,8 @@ def acquisitions_pm_zone(session: Session, geom_geojson: dict, *, top: int = 5) 
     entité n'est pas une acquisition (`proprietaire_historique.SQL_MEME_ENTITE`)."""
     if session.execute(text("SELECT to_regclass('pm_proprietaires_millesimes')")).scalar() is None:
         return {"acquereurs": [], "n_parcelles": 0}
-    from .proprietaire_historique import SQL_MEME_ENTITE, _millesime_servi, millesimes_disponibles, sql_unifie
+    from .proprietaire_historique import (SQL_MEME_ENTITE, _millesime_servi, millesimes_disponibles,
+                                          sql_encore_titulaire, sql_unifie)
     mills = millesimes_disponibles(session)
     if len(mills) < 2:
         return {"acquereurs": [], "n_parcelles": 0}
@@ -976,7 +977,9 @@ def acquisitions_pm_zone(session: Session, geom_geojson: dict, *, top: int = 5) 
               SELECT DISTINCT b.siren, b.idu, b.denomination FROM unifie b
               WHERE b.millesime = :cur AND b.siren IS NOT NULL
                 AND NOT EXISTS (SELECT 1 FROM unifie a WHERE a.millesime = :prev AND a.idu = b.idu
-                                AND (a.siren = b.siren OR """ + SQL_MEME_ENTITE + """)))""")
+                                AND (a.siren = b.siren OR """ + SQL_MEME_ENTITE + """))
+                AND NOT EXISTS (SELECT 1 FROM unifie a WHERE a.millesime = :prev AND a.idu = b.idu
+                                AND """ + sql_encore_titulaire(session) + """))""")
     params = {"zone": json.dumps(geom_geojson), "cur": cur, "prev": prev,
               "servi": _millesime_servi(session)}
     rows = session.execute(text(

@@ -245,3 +245,25 @@ def test_regle_proprietaire_parcelle(db_session):
     assert proprietaire_parcelle(s, "97499000CO0009")["statut"] == "aucune_pm"
     # déterministe : deux appels, même résultat
     assert proprietaire_parcelle(s, "97499000CO0001") == r1
+
+
+# ───────────── après bascule : la règle ne fabrique pas de faux changements 2024 → 2025 ─────────────
+def test_regle_seule_pas_un_changement_unitaire():
+    """L'ancien titulaire (gérant) est toujours titulaire au millésime suivant : pas une cession."""
+    from labuse.proprietaire_historique import changements_millesimes
+    rows = [{"millesime": 2024, "siren": "810061713", "denomination": "SELARL FRANKLIN BACH"},
+            {"millesime": 2025, "siren": "310837133", "denomination": "BATIPRO"}]
+    assert changements_millesimes(rows, {2025: {"310837133", "810061713"}}) == []
+    vraie = changements_millesimes(rows, {2025: {"310837133"}})          # le gérant n'est plus là
+    assert len(vraie) == 1 and vraie[0]["non_identifiable"] is False
+
+
+@pytest.mark.db
+@pytest.mark.reel
+def test_hm0085_historique_et_acquisitions_sans_faux_changement():
+    from labuse.proprietaire_historique import acquisitions_recentes, historique
+    with _ro() as db:
+        h = historique(db, "97415000HM0085")
+        acq = acquisitions_recentes(db, "97415", depuis_millesime=2025, limit=5000)
+    assert not [c for c in h["changements"] if c["a_millesime"] == 2025], h["changements"]
+    assert not [a for a in acq["acquisitions"] if a["idu"] == "97415000HM0085"]
