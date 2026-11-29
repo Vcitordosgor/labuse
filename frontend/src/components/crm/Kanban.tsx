@@ -139,7 +139,8 @@ function Card({ e, onDragStart, newEvents, onArchive, onEdit, onEditNote, column
           className="shrink-0 whitespace-nowrap rounded-md border border-line-2 bg-surface-2 px-2 py-1 text-[11px] text-txt-dim transition-colors duration-quick hover:border-mint/40 hover:text-mint min-h-[24px]">
           Ouvrir
         </button>
-        <div className="min-w-0 flex-1">
+        {/* RETOUCHES-1129 (n° 85) — le menu ne rétrécit plus sous sa largeur utile : la flèche n'est plus coupée. */}
+        <div className="min-w-max flex-1">
           <DeplacerMenu columns={columns} currentStatus={e.status} onMove={onMove} onRetirer={onArchive} />
         </div>
         {/* RETOURS-18 (pt 18) — bouton « Note » présent sur TOUTES les cartes, quelle que soit la colonne

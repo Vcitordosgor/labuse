@@ -28,7 +28,7 @@ export function DeplacerMenu({ columns, currentStatus, onMove, onRetirer, classN
       <button data-crm-move type="button" aria-haspopup="menu" aria-expanded={open}
         aria-label="Déplacer la parcelle vers une autre colonne du CRM" onClick={() => setOpen((o) => !o)}
         className="flex min-h-[24px] w-full items-center justify-between gap-1.5 rounded-md border border-line-2 bg-surface-2 px-1.5 py-1 text-[10.5px] text-txt-dim transition-colors duration-quick hover:border-mint/50 hover:text-txt">
-        <span>Déplacer</span>
+        <span className="whitespace-nowrap">Déplacer</span>
         {/* RETOURS-18 (pt 17) — la FLÈCHE (chevron) garde sa MARGE (ml-1), jamais collée au bord. */}
         <svg aria-hidden viewBox="0 0 12 12" className="ml-1 h-2.5 w-2.5 shrink-0"><path d="M2.5 4.5 L6 8 L9.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
