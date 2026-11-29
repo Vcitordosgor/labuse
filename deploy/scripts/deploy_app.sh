@@ -183,13 +183,14 @@ echo "── 2ter. selftest des jobs (PROD-SUITE-1 — « charge chaque job à b
 # (docs/ → reports/ → scripts). Charge CHAQUE job du registre à blanc (callable présent, imports
 # scripts.* résolubles, harnais NU-5 livrés) SANS exécuter aucun job. Tout échec ARRÊTE le
 # déploiement AVANT le restart — plus jamais un job rouge découvert à 01 h/03 h faute d'un fichier.
-if ! ssh -o BatchMode=yes "$HOST" 'sudo -u labuse bash -c "cd /opt/labuse/app && /opt/labuse/venv/bin/labuse jobs selftest"'; then
+if ! ssh -o BatchMode=yes "$HOST" 'sudo -u labuse bash -c "set -e; set -a; . /etc/labuse/labuse.env; set +a; cd /opt/labuse/app && /opt/labuse/venv/bin/labuse jobs selftest"'; then
   echo "✗ REFUS : un ou plusieurs jobs du registre ne chargent pas à blanc (cf. ci-dessus) — déploiement ARRÊTÉ." >&2
   exit 1
 fi
 
 echo "── 3. Front (dist se CONSTRUIT sur le VPS, ne se copie pas ; --base=/ : Caddy le sert à la RACINE) ──"
 ssh -o BatchMode=yes "$HOST" 'sudo -u labuse bash -c "
+  set -euo pipefail
   cd /opt/labuse/app/frontend
   npm ci --silent
   VITE_RUN_LABEL=\${VITE_RUN_LABEL:-q_v7_defisc} npx vite build --base=/ 2>&1 | tail -1
@@ -215,11 +216,19 @@ if ! ssh -o BatchMode=yes "$HOST" 'set -e
     *) echo "✗ fuseau serveur $SRVTZ ni UTC ni Indian/Reunion (le registre est en UTC)" >&2; exit 5 ;;
   esac
   CT=$(mktemp)
-  sudo -u labuse /opt/labuse/venv/bin/labuse jobs crontab --tz "$GENTZ" > "$CT"
+  sudo -u labuse bash -c "set -e; set -a; . /etc/labuse/labuse.env; set +a; /opt/labuse/venv/bin/labuse jobs crontab --tz $GENTZ" > "$CT"
+  # Preserve every currently frozen job before installing the generated crontab.
+  for job in $(sudo sed -n "s/^#.*jobs run \([a-z0-9-]*\).*/\1/p" /etc/cron.d/labuse); do
+    if ! grep -Eq "^#.*jobs run $job([[:space:]]|.$)" "$CT"; then
+      echo "REFUS : le job gelé $job serait réactivé" >&2
+      rm -f "$CT"
+      exit 5
+    fi
+  done
   [ -f /etc/cron.d/labuse ] && sudo cp -p /etc/cron.d/labuse "/etc/cron.d/labuse.bak-deploy-$(date +%Y%m%d-%H%M%S)"
   sudo install -o root -g root -m 644 "$CT" /etc/cron.d/labuse
   rm -f "$CT"
-  sudo -u labuse /opt/labuse/venv/bin/labuse jobs crontab --tz "$GENTZ" --verifier /etc/cron.d/labuse
+  sudo -u labuse bash -c "set -e; set -a; . /etc/labuse/labuse.env; set +a; /opt/labuse/venv/bin/labuse jobs crontab --tz $GENTZ --verifier /etc/cron.d/labuse"
   sudo systemctl restart cron 2>/dev/null || true'; then
   echo "✗ REFUS : crontab non reposé / divergent du registre — déploiement ARRÊTÉ (DONNEES-ETAT-FIX-2 Lot 0)." >&2
   exit 5
@@ -287,28 +296,31 @@ if ! ssh -o BatchMode=yes "$HOST" "test -f /etc/labuse/labuse.env"; then
 fi
 # VITESSE-2 (Lot 7) — INVALIDATION du cache de fiche PARTAGÉ : nouveau code → code_sha change → les
 # fiches de l'ancien code ne seraient plus servies ; on VIDE pour libérer l'espace (best-effort).
-ssh -o BatchMode=yes "$HOST" "sudo -u postgres psql -d labuse -c 'DELETE FROM fiche_cache' 2>/dev/null || true; echo '   fiche_cache vidé (invalidation déploiement)'"
+ssh -o BatchMode=yes "$HOST" "sudo -u postgres psql -v ON_ERROR_STOP=1 -d labuse -c 'DELETE FROM fiche_cache' && echo '   fiche_cache vidé (invalidation déploiement)'"
 echo "   restart du service labuse (nouveau code)…"
-ssh -o BatchMode=yes "$HOST" 'sudo systemctl restart labuse'
-# Attente readyz 200 STABLE : 25 succès CONSÉCUTIFS (un seul 503 remet le compteur à zéro → on ne
-# considère stable que lorsque TOUS les workers ont fini leur heal). Plafond ~180 essais (~3 min).
+# DEPLOY-1127 — suivre cette tentative seule, jusqu'à huit minutes.
 if ssh -o BatchMode=yes "$HOST" "HEALTH_PORT='$HEALTH_PORT' bash -s" <<'REMOTE'
-set -u
-ok=0; tours=0
-while [ "$ok" -lt 25 ]; do
-  tours=$((tours + 1))
-  if [ "$tours" -gt 180 ]; then
-    echo "   ✗ /readyz jamais stable (25/25) après $tours essais" >&2
+set -uo pipefail
+debut=$(date --iso-8601=seconds)
+depart=$SECONDS
+sudo systemctl restart --no-block labuse || exit 1
+while true; do
+  journal=$(sudo journalctl -u labuse -n 80 --no-pager --since "$debut")
+  printf '%s\n' "$journal"
+  etat=$(sudo systemctl show labuse -p ActiveState --value)
+  reponse=$(curl -fsS --max-time 3 "http://127.0.0.1:${HEALTH_PORT}/readyz" 2>/dev/null || true)
+  if [ "$etat" = active ] && printf '%s' "$reponse" | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin).get("ready") is not True)' 2>/dev/null; then
+    printf '%s\n' "$reponse"
+    echo "readyz vert après $((SECONDS-depart)) secondes"
+    exit 0
+  fi
+  if [ "$((SECONDS-depart))" -ge 480 ]; then
+    echo "ECHEC : readyz indisponible après huit minutes" >&2
+    sudo journalctl -u labuse -n 40 --no-pager --since "$debut"
     exit 1
   fi
-  if curl -fsS -o /dev/null "http://127.0.0.1:${HEALTH_PORT}/readyz" 2>/dev/null; then
-    ok=$((ok + 1))
-  else
-    ok=0   # un 503 (heal pas fini sur un worker) → on repart de zéro
-  fi
-  sleep 1
+  sleep 15
 done
-echo "   /readyz 200 STABLE ($ok/25 consécutifs, $tours essais) ✓"
 REMOTE
 then
   # readyz stable → le heal de TOUS les workers a convergé → AUCUN ALTER en vol → on peut réchauffer
