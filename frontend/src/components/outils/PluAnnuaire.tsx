@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { pluAnnuaireSearch, pluAnnuaireCommunes, pluAnnuairePack, type PluExtrait } from '../../lib/api'
+import { ApiError, pluAnnuaireSearch, pluAnnuaireCommunes, pluAnnuairePack, type PluExtrait } from '../../lib/api'
 import { fmtDateNum } from '../../lib/format'
 
 // OUTIL-PLU-FIX-10 (LOT 5, point 7) — une couverture peut ne porter que le MOIS (« DOSSIER APPROUVE
@@ -33,6 +33,13 @@ const RAISON: Record<string, string> = {
 // interne devient UN SEUL « Retour » hiérarchique : dans une commune → les 24 communes ; sur la liste
 // → le choix du chemin (onHub). Les anciens « ← Choix PLU » (wrapper Plu) + « ← Les 24 communes » fusionnent.
 // RETOUCHES-1129 (n° 10) — les règles qu'on cherche le plus dans un règlement de PLU.
+// RETOUCHES-1129 (C, n° 11) — message d'une recherche refusée : le motif servi par l'API quand il existe,
+// sinon une phrase qui distingue « indisponible » (réponse en erreur) de « injoignable » (pas de réponse).
+const messageRecherche = (e: unknown): string =>
+  e instanceof ApiError
+    ? (e.detail || 'Recherche momentanément indisponible — réessayez dans un instant.')
+    : 'Le serveur ne répond pas — réessayez dans un instant.'
+
 const EXEMPLES_PLU = ['hauteur', 'clôture', 'stationnement', 'emprise au sol', 'recul', 'espaces verts']
 
 export function PluAnnuaire() {
@@ -325,8 +332,11 @@ export function PluAnnuaire() {
             )}
           </div>
 
+          {/* RETOUCHES-1129 (C, n° 11) — l'écran dit la RAISON du refus (503 « service momentanément chargé »,
+              serveur injoignable…) au lieu d'un « Erreur de recherche. » muet ; « Réessayer » relance la MÊME
+              recherche (mêmes mot et page), même si le champ a été modifié entre-temps. */}
           {m.isError && (
-            <ErrorState message="Erreur de recherche." retry={() => run()} />
+            <ErrorState message={messageRecherche(m.error)} retry={() => { if (m.variables) m.mutate(m.variables) }} />
           )}
 
           {/* OUTIL-PLU-FIX-2 (M2) — le 🕓 bandeau de STATUT ne vaut que pour RNU / révision (retour

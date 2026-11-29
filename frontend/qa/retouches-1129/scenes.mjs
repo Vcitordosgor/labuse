@@ -199,4 +199,16 @@ export const SCENES = {
     await inp.fill('97415000CP0755'); await t.wait(1500); await t.page.keyboard.press('Enter'); await t.wait(9000)
     await t.shot('O1-pieges-procedure-plu', 'aside')
   },
+  // C n° 11 — recherche PLU refusée par le serveur (503 simulé) : l'écran dit pourquoi
+  async pluErreur(t) {
+    await t.page.route('**/modules/plu-annuaire/search**', (r) => r.fulfill({ status: 503, contentType: 'application/json',
+      body: JSON.stringify({ detail: 'Service momentanément chargé, réessayez dans un instant.' }) }))
+    await t.go('')
+    await t.mod('plu'); await t.wait(3000)
+    await t.page.locator('[data-plu-commune="97404"]').first().click(); await t.wait(2500)
+    await t.page.locator('[data-plu-rechercher]').first().click(); await t.wait(1200)
+    await t.page.locator('[data-plu-q]').fill('cloture'); await t.page.keyboard.press('Enter'); await t.wait(2500)
+    await t.shot('C11-plu-recherche-refusee', 'aside')
+    await t.page.unroute('**/modules/plu-annuaire/search**')
+  },
 }
