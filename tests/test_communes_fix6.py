@@ -81,7 +81,10 @@ def test_plaine_des_palmistes_chronologie_actes_vs_avancement():
     assert "28/09/2022" in (e.get("piece_objet") or "") and "aucune pièce postérieure" not in (e.get("piece_objet") or "").lower()
     chrono = e.get("chronologie") or []
     dates = [p["date"] for p in chrono]
-    assert dates == ["2015-09-24", "2020-02-05", "2022-07-13", "2022-09-28", "2023-05-27", "2025-11-27"], dates
+    # OUTIL-COMMUNES-FIX-13 (516841050) a ajouté le débat PADD du 01/03/2018 (acte, antérieur au retrait)
+    # à la chronologie de La Plaine-des-Palmistes — le dernier acte de la révision reste le 28/09/2022.
+    assert dates == ["2015-09-24", "2018-03-01", "2020-02-05", "2022-07-13", "2022-09-28",
+                     "2023-05-27", "2025-11-27"], dates
     assert all(p.get("source_url", "").startswith("http") for p in chrono)   # chaque pièce a un lien
     # 28/09/2022 = acte, dernier de la révision générale ; la modif n°3 (2023) dite DISTINCTE
     a2809 = next(p for p in chrono if p["date"] == "2022-09-28")

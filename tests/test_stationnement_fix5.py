@@ -59,7 +59,12 @@ def test_message_aucun_plan_coherent_avec_le_titre():
         pytest.skip("base applicative absente")
     s = sessionmaker(bind=make_engine(url=url), future=True)()
     try:
-        idus = ["97404000AM0759", "97404000AM0874"]
+        # Témoins repointés : la commande 2ad1d5800 (« chercher le maximum de logements avec une
+        # composition choisie ») fait désormais tenir un petit plan (3 logts R+2) sur les anciens
+        # témoins 97404000AM0759/AM0874 → verdict « À compléter ». On garde l'invariant du point 3
+        # (message cohérent avec le titre « Aucun plan trouvé ») sur un couple contigu de Saint-Benoît
+        # dont l'assiette après reculs reste trop étroite pour toute barre (verdict inchangé).
+        idus = ["97410000AR1359", "97410000AR1360"]
         if s.execute(text("SELECT count(*) FROM parcels WHERE idu = ANY(:i)"), {"i": idus}).scalar() != 2:
             pytest.skip("parcelles absentes")
         p = etudier_payload(s, {"idus": idus, "type_projet": "collectif", "objectif": "equilibre",

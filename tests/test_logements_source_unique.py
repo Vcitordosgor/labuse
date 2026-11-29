@@ -44,6 +44,10 @@ _LECTEURS_AUTORISES = {
     "src/labuse/exports/robinet_fiche.py",       # accesseur UNIQUE (_fourchette_logements, présence)
     "src/labuse/faisabilite/scenarios.py",       # garde interne « rien à bâtir » (aucun affichage)
     "src/labuse/faisabilite/bilan.py",           # calcul interne (mixité, VRD, places) — pas d'affichage
+    "src/labuse/assemblage.py",                   # OUTIL-ASSEMBLAGE-FIX-6 LOT 2 (2fd9e1841) : somme des logements
+                                                  # par zone pour le SEUIL de mixité (canal logements_mixite) + mesure
+                                                  # euro — calcul interne, aucun nombre affiché (logements_programme/
+                                                  # representatif non consommés au front)
     "src/labuse/verite_terrain_capacite.py",     # module d'AUDIT lecture seule (mesure le moteur)
     "frontend/src/components/fiche/constructibilite.tsx",  # garde front (« rien à bâtir »), aucun nombre
 }

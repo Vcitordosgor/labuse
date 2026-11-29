@@ -26,7 +26,10 @@ from labuse.copilote_v2 import resume_fiche as RF
     ("Y a-t-il des servitudes ?", "dispositifs_parcelle"),
     ("La parcelle est-elle polluée ?", "casias_statut"),
     ("Dans quel quartier est la parcelle ?", "iris_quartier"),
-    ("Quelles écoles à proximité ?", "equipements_proximite_liste"),
+    # COPILOTE recette 62 cas (0aaa68255, cas 13) : une question explicitement « écoles proches » a
+    # désormais sa route DÉDIÉE vers la plus proche école du premier degré (INSEE BPE), plus l'ancienne
+    # liste générique ; « equipements_proximite_liste » reste servi par commerces/commodités/services.
+    ("Quelles écoles à proximité ?", "ecole_premier_degre"),
     ("Quelle est la surface libre au sol ?", "surface_libre_sol_m2"),
     ("Le PLU est-il à jour ?", "statut_plu"),
     # outils du menu → champ dédié

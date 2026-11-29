@@ -135,7 +135,10 @@ def test_reconciliation_ppr_partiel_arme_quand_run_perime(monkeypatch):
                 def all(self_inner):
                     return [{"idu": "X", "pid": 1, "sdp_raw": 0, "resid_cause": "redhibitoire",
                              "constr_label": None, "au_classe": None,
-                             "zone_fam": "U", "zone_lib": "Uh"}]
+                             "zone_fam": "U", "zone_lib": "Uh",
+                             # OUTIL-ASSEMBLAGE-FIX-10 (306da17af) a ajouté la colonne codes_au à _SELECT :
+                             # zone U pure → aucune zone AU dominante, la correction PPR-partiel reste armée.
+                             "codes_au": []}]
             return _R()
 
     out = pb.potentiel_batir_batch(_FakeDB(), ["X"])["X"]

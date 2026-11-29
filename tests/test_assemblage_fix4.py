@@ -54,8 +54,13 @@ def test_lot1_plus_de_repli_commune_wide_14_15():
 # ───────────────── LOT 2 — ZAC Savane des Tamarins = AU3st : exemptée ; U3/AU3c hors ZAC : pas d'avert ─────────────────
 
 def test_lot2_au3st_est_le_perimetre_de_la_zac():
+    # OUTIL-ASSEMBLAGE-FIX-9 LOT 3(b) (f6e17b88d, décision Vic) a RETIRÉ l'exemption automatique :
+    # aucun périmètre officiel de la ZAC Savane des Tamarins n'existe en base, et AU3st est une zone à
+    # urbaniser FERMÉE (0 capacité → aucune clause de mixité à exempter). `_zac_savane_tamarins` ne
+    # s'arme plus nulle part (False partout) ; le rendu « exemption » reste couvert par
+    # test_lot2_au3st_exemptee_et_le_dit (drapeau zac_mixite_exclue posé à la main).
     from labuse.faisabilite.bilan import _zac_savane_tamarins
-    assert _zac_savane_tamarins("Saint-Paul", "AU3st") is True
+    assert _zac_savane_tamarins("Saint-Paul", "AU3st") is False
     assert _zac_savane_tamarins("Saint-Paul", "U3c") is False
     assert _zac_savane_tamarins("Saint-Denis", "AU3st") is False
 
