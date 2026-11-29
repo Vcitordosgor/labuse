@@ -195,7 +195,7 @@ export function ScanPatrimoine({ defaultTab = 'possede' }: { defaultTab?: Tab } 
               cliquez une parcelle sur la carte »). RETOURS-23 (pt 14) — l'outil consomme LUI-MÊME le clic
               carte (effet `selectedIdu` ci-dessus, actif dans tous les états) → ParcelInput en
               `withCarte={false} inviteCarte` : il montre l'invite mais ne double pas la résolution. */}
-          <ParcelInput dataAttr="scan-search" withCarte={false} inviteCarte placeholder="Nom de société, SIREN, adresse ou IDU"
+          <ParcelInput dataAttr="scan-search" withCarte={false} inviteCarte placeholder="Société, SIREN, adresse ou IDU"   /* RETOUCHES-1129 (n° 28) — tenait coupé (« …ou ID ») */
             onPick={(v) => { setQ(v); void resoudre(v) }}
             onProprietaire={(siren, nom) => { setQ(nom ?? siren); choisir(siren, nom) }}
             onAddress={(v) => { setQ(v); void resoudre(v) }} />
