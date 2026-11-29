@@ -234,6 +234,97 @@ export const SCENES = {
     await t.page.locator('[data-filtres-toggle]').first().click({ timeout: 8000 }); await t.wait(1500)
     await t.shot('F73-filtres-sections', 'aside')
   },
+  // F — 18 textes de vérité (recommandations validées + réserves Vic) : un écran = une capture
+  async fPlu(t) {
+    await t.go('')
+    await t.mod('plu'); await t.wait(3500)
+    await t.shot('F13-plu-liste', 'aside')
+    const i = t.page.locator('[data-plu-info="97404"] [role="button"]').first()
+    if (await i.count()) { await i.hover(); await t.wait(700) } else { await t.page.locator('[data-plu-procedure="97404"]').first().hover(); await t.wait(400) }
+    await t.shot('F07-plu-pastille-i')
+    await t.page.mouse.move(5, 5); await t.wait(300)
+    await t.page.locator('[data-plu-commune="97404"]').first().click(); await t.wait(2500)
+    await t.shot('F06-plu-choix', 'aside')
+    await t.page.locator('[data-plu-rechercher]').first().click(); await t.wait(2000)
+    await t.shot('F09-plu-recherche', 'aside')
+  },
+  async fPermis(t) {
+    await t.go('')
+    await t.mod('permis'); await t.wait(4500)
+    await t.shot('F14-permis-entete', '[data-permis-total]')
+    const tog = t.page.locator('[data-permis-bloc-toggle="liste"]').first()
+    if (await tog.count()) { await tog.click(); await t.wait(2500) }
+    await t.shot('F17-permis-liste', 'aside')
+  },
+  async fScan(t) {
+    await t.go('')
+    await t.mod('patrimoine'); await t.wait(2500)
+    await t.page.locator('[data-scan-porte="proprietaire"]').first().click(); await t.wait(1500)
+    await t.page.locator('[data-scan-exemple="nom"]').first().click(); await t.wait(7000)
+    await t.page.evaluate(() => document.querySelectorAll('aside details[data-m02-chiffres]').forEach((d) => { d.open = true }))
+    await t.wait(800)
+    const pied = t.page.locator('[data-m02-perimetre]').first()
+    if (await pied.count()) await pied.scrollIntoViewIfNeeded()
+    await t.wait(500)
+    await t.shot('F29-scan-possession-pied', 'aside')
+    await t.page.locator('[data-scan-tab="construit"]').first().click(); await t.wait(6000)
+    await t.shot('F31-veille-construction', 'aside')
+  },
+  async fComparer(t) {
+    await t.go('')
+    await t.mod('comparer'); await t.wait(1500)
+    for (const idu of ['97415000CP0755', '97415000CP2072']) {
+      const inp = t.page.locator('aside input').first()
+      await inp.fill(idu); await t.wait(1500); await t.page.keyboard.press('Enter'); await t.wait(2500)
+    }
+    const btn = t.page.locator('[data-compare-ouvrir]').first()
+    if (await btn.count()) { await btn.click(); await t.wait(8000) }
+    const b = t.page.locator('[data-prov="estime"]').first()
+    if (await b.count()) { await b.hover(); await t.wait(700) }
+    await t.shot('F46-comparer')
+  },
+  async fPieges(t) {
+    await t.go('')
+    await t.mod('risques'); await t.wait(2000)
+    const inp = t.page.locator('aside input').first()
+    await inp.fill('97415000CP0755'); await t.wait(1500); await t.page.keyboard.press('Enter'); await t.wait(9000)
+    await t.page.locator('[data-o5-non-couvert]').scrollIntoViewIfNeeded(); await t.wait(600)
+    await t.shot('F49-pieges-couverture', 'aside')
+  },
+  async fPiscines(t) {
+    await t.go('')
+    await t.mod('prospection-solaire'); await t.wait(2000)
+    await t.page.locator('[data-solaire-mode="piscines"]').first().click(); await t.wait(3000)
+    await t.page.locator('[data-piscines-perim="Saint-Paul"]').first().click(); await t.wait(7000)
+    await t.page.mouse.move(5, 5); await t.wait(300)
+    await t.shot('F60-piscines-liste', 'aside')
+  },
+  async fBlocs(t) {
+    await t.go('')
+    await t.mod('blocs-fonciers'); await t.wait(5000)
+    await t.shot('F63-blocs-bandeau', 'aside')
+    const i = t.page.locator('[data-blocs-regle]').first()
+    if (await i.count()) { await i.hover(); await t.wait(700) }
+    await t.shot('F64-blocs-regle-i')
+  },
+  async fSuccessions(t) {
+    await t.go('')
+    await t.mod('successions'); await t.wait(5000)
+    await t.shot('F72-successions-entete', 'aside')
+  },
+  async fListe(t) {
+    await t.go('')
+    await t.page.locator('[data-filtres-toggle]').first().click({ timeout: 8000 }); await t.wait(1500)
+    await t.page.getByText('Voir la liste brute').first().click({ timeout: 8000 }); await t.wait(5000)
+    await t.page.waitForFunction(() => !document.querySelector('aside [data-oiseau-chargement]'), null, { timeout: 60000 }).catch(() => {})
+    await t.wait(1000)
+    await t.shot('F75-liste-brute', 'aside')
+  },
+  async fRelief(t) {
+    await t.go('')
+    await t.page.locator('button[aria-label="Relief 3D"]').first().click(); await t.wait(1200)
+    await t.shot('F80-relief', '.floating')
+  },
   // C n° 11 — recherche PLU refusée par le serveur (503 simulé) : l'écran dit pourquoi
   async pluErreur(t) {
     await t.page.route('**/modules/plu-annuaire/search**', (r) => r.fulfill({ status: 503, contentType: 'application/json',

@@ -37,11 +37,22 @@ it('affiche la provenance dans chacune des cartes concernées', async () => {
   expect(cartes[1].textContent).toContain('rattachement non établi')
 })
 
+// RETOUCHES-1129 (F, n° 7) — l'état du document vit dans le « i » de l'en-tête : la date qualifiée « en
+// couverture » et la source de l'acte postérieur y restent (on ouvre le « i » pour les lire).
+async function ouvrirInfo() {
+  const page = ouvrir()
+  fireEvent.click(await page.findByRole('button', { name: 'État du PLU' }))
+  return page
+}
+
 it('qualifie la date de modification en couverture', async () => {
-  expect(await ouvrir().findByText(/Dernière modification en couverture le 02\/06\/2022/)).toBeTruthy()
+  const page = ouvrir()
+  expect(await page.findByText(/PLU approuvé le 21\/02\/2017 · modifié le 02\/06\/2022/)).toBeTruthy()
+  fireEvent.click(await page.findByRole('button', { name: 'État du PLU' }))
+  expect(await page.findByText(/Dernière modification en couverture le 02\/06\/2022/)).toBeTruthy()
 })
 
 it('ouvre la page du vote des Zattes depuis l’avertissement', async () => {
-  const lien = await ouvrir().findByRole('link', { name: 'Conseil municipal, p. 2' })
+  const lien = await (await ouvrirInfo()).findByRole('link', { name: 'Conseil municipal, p. 2' })
   expect(lien.getAttribute('href')).toBe('https://docs.trois-bassins.re/conseil.pdf#page=2')
 })

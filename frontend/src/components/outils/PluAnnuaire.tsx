@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { ApiError, pluAnnuaireSearch, pluAnnuaireCommunes, pluAnnuairePack, type PluExtrait } from '../../lib/api'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ApiError, pluAnnuaireSearch, pluAnnuaireCommunes, pluAnnuairePack, type PluCommune, type PluExtrait } from '../../lib/api'
 import { fmtDateNum } from '../../lib/format'
 
 // OUTIL-PLU-FIX-10 (LOT 5, point 7) — une couverture peut ne porter que le MOIS (« DOSSIER APPROUVE
@@ -16,6 +16,50 @@ import { useApp } from '../../store/useApp'
 import { Squelette } from '../Loading'
 import { ErrorState } from '../States'
 import { Bouton } from '../ui/Bouton'
+import { InfoI } from '../fiche/formes'
+
+// RETOUCHES-1129 (F, n° 7) — l'état du document (procédure en cours, dates d'approbation / de modification /
+// de mise en ligne, opposabilité SOUS RÉSERVE d'un acte postérieur) quitte le bloc de l'étape recherche
+// pour un « i » : sur la pastille de la liste et dans l'en-tête de la commune. Rien n'est perdu ; le
+// libellé interne du relevé (« relecteur », « contre-audit ») n'est pas montré au client.
+const _cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+const _interne = (t?: string) => !t || /relecteur|contre-audit/i.test(t)
+function infoPlu(c: PluCommune | undefined): ReactNode | null {
+  if (!c) return null
+  const lignes: ReactNode[] = []
+  if (c.procedure_active) {
+    lignes.push(<span key="p"><b>{_cap(c.procedure_active)}</b>{c.procedure_date ? ` prescrite le ${fmtDateNum(c.procedure_date)}` : ''}, en cours. Le PLU actuel reste celui qui s’applique.</span>)
+  }
+  for (const [i, pr] of (c.procedures_inventaire ?? []).entries()) {
+    if (pr.type === c.procedure_active) continue
+    const precision = pr.date ? ` (délibération du ${fmtDateNum(pr.date)})` : !_interne(pr.source) ? ` (${pr.source})` : ''
+    lignes.push(<span key={`i${i}`}><b>{_cap(pr.type)}</b>{precision} : signalée en cours, à confirmer en mairie.</span>)
+  }
+  // Dates DISTINCTES, qualifiées comme le règlement les écrit (OUTIL-PLU-FIX-1/FIX-15 : « en couverture »).
+  const dates: string[] = []
+  if (c.date_approbation) {
+    const a = approbationLabel(c.date_approbation)
+    dates.push(`Approbation indiquée en couverture ${a.phrase}${a.sansJour ? ' (jour non précisé)' : ''}`)
+  }
+  if (c.derniere_modification_couverture) dates.push(`Dernière modification en couverture le ${fmtDateNum(c.derniere_modification_couverture)}`)
+  if (c.publication_gpu) dates.push(`mis en ligne au Géoportail le ${fmtDateNum(c.publication_gpu) ?? c.publication_gpu}`)
+  if (dates.length) lignes.push(<span key="d">{dates.join(' · ')}.</span>)
+  for (const [i, mo] of (c.modifications ?? []).entries()) {
+    lignes.push(<span key={`m${i}`} className="text-amber">⚠ Opposabilité sous réserve de la {mo.type}{mo.date ? ` du ${fmtDateNum(mo.date) ?? mo.date}` : ''} : vérifiez en mairie l’état en vigueur.
+      {mo.url && <> Source : <a href={mo.url} target="_blank" rel="noreferrer" className="underline">{mo.source}</a>.</>}</span>)
+  }
+  if (!lignes.length) return null
+  return <span className="flex flex-col gap-1.5 text-left">{lignes}</span>
+}
+
+/** En-tête de la commune : ce que le client attend (approuvé / modifié), pas la date interne du dépôt. */
+function datesPlu(c: PluCommune | undefined): string {
+  if (!c) return ''
+  if (c.date_approbation) {
+    return `PLU approuvé ${approbationLabel(c.date_approbation).phrase}${c.derniere_modification_couverture ? ` · modifié le ${fmtDateNum(c.derniere_modification_couverture)}` : ''}`
+  }
+  return c.publication_gpu ? `texte mis en ligne le ${fmtDateNum(c.publication_gpu) ?? c.publication_gpu}` : ''
+}
 
 // M51 / M82 puis M137-P (fusion outil PLU) — ANNUAIRE PLU en DEUX ÉTAPES : (1) les 24 communes, on
 // clique celle dont on veut le PLU ; (2) deux voies — le PLU INTÉGRAL (pack officiel GPU .zip, à
@@ -112,6 +156,8 @@ export function PluAnnuaire() {
                   vigueur mais non servi par le GPU) au lieu d'un « 21 disponibles » faux. */}
               <p className="mb-0.5 px-0.5 font-mono text-[9px] uppercase tracking-[.14em] text-txt-dim">
                 {communes.data.n_plu_vigueur ?? communes.data.servables} PLU en vigueur ({communes.data.n_communes} communes{communes.data.n_rnu > 0 && <>, {communes.data.n_rnu} au RNU</>})
+                {/* RETOUCHES-1129 (F, n° 13) — « pas de badge ≠ pas de procédure » : dans le « i ». */}
+                <span className="normal-case tracking-normal"><InfoI aria="Ce que disent les badges" tip="Un badge signale une procédure connue de LABUSE (révision, modification). Sans badge, aucune procédure n’est connue — ce n’est pas une garantie : vérifiez en mairie." /></span>
                 {/* RECETTE-1 R26 — « · N procédures en cours » RETIRÉ de ce bandeau (demande Vic). */}
               </p>
               {/* RETOURS-23 (pt 5) — bandeau « N PLU en révision … N règlements non servis … texte à
@@ -143,6 +189,7 @@ export function PluAnnuaire() {
                         const evo = !proc && (c.modifications?.length ?? 0) > 0
                         return (
                       <span className="flex shrink-0 items-center gap-1 whitespace-nowrap">
+                        {(proc || evo) && infoPlu(c) && <span data-plu-info={c.insee}><InfoI aria={`État du PLU de ${c.commune}`} tip={infoPlu(c)} /></span>}
                         {proc
                           ? <span data-plu-procedure={c.insee} title={proc} className="pastille-fixe whitespace-nowrap rounded bg-cp-amber/15 px-1 font-mono text-[8px] text-cp-amber">{proc.split(' ')[0]}</span>
                           : evo
@@ -155,12 +202,8 @@ export function PluAnnuaire() {
                   )
                 })}
               </div>
-              {/* OUTIL-PLU-FIX-1 (LOT 1) — l'absence de badge ne vaut PAS « aucune procédure » : le radar
-                  (Sudocuh/registre) n'est pas exhaustif. On le DIT sous la liste. */}
-              <p className="mt-1.5 px-0.5 text-[9px] leading-snug text-txt-dim">
-                Un badge « révision » signale une procédure connue du radar ; son absence ne garantit pas
-                qu’aucune procédure n’est en cours — vérifiez au GPU / en mairie.
-              </p>
+              {/* OUTIL-PLU-FIX-1 (LOT 1) — l'absence de badge ne vaut PAS « aucune procédure » : dit dans le
+                  « i » du compteur ci-dessus (RETOUCHES-1129, F n° 13). */}
             </div>
           )}
         </>
@@ -172,7 +215,7 @@ export function PluAnnuaire() {
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-txt-mut">
           <b className="text-txt">{nomInsee(insee) ?? insee}</b>
           {servable
-            ? <span className="font-mono text-[9px] text-mint/70">{cur?.millesime_lot && `Lot GPU du ${fmtDateNum(cur.millesime_lot)}`}</span>
+            ? <span data-plu-entete-dates className="text-[10px] text-txt-dim">{datesPlu(cur)}{infoPlu(cur) && <InfoI aria="État du PLU" tip={infoPlu(cur)} />}</span>
             : <span className="font-mono text-[9px] text-cp-amber">{RAISON[cur?.statut ?? ''] ?? ''}</span>}
         </div>
       )}
@@ -208,13 +251,15 @@ export function PluAnnuaire() {
           <PackIntegral insee={insee} fallback={cur?.source_url ?? undefined} />
           <button data-plu-rechercher onClick={() => setMode('recherche')}
             className="hover-fill flex flex-col gap-0.5 rounded-lg border border-line-2 bg-surface-2 px-3 py-2.5 text-left">
-            <span className="text-[12.5px] font-medium text-txt">Rechercher dans le PLU →</span>
+            <span className="text-[12.5px] font-medium text-txt">Rechercher dans le PLU →
+              {/* RETOUCHES-1129 (F, n° 6) — le texte servi est celui d'un dépôt DATÉ au Géoportail : dit ici. */}
+              <InfoI aria="D’où vient le texte" tip={`Texte publié au Géoportail de l’Urbanisme${cur?.publication_gpu ? `, mis en ligne le ${fmtDateNum(cur.publication_gpu) ?? cur.publication_gpu}` : ''}${cur?.idurba ? ` (dépôt ${cur.idurba})` : ''}. Une évolution plus récente de la commune peut ne pas y figurer : la mairie fait foi.`} /></span>
             {/* OUTIL-PLU-FIX-10 (LOT 5, point 8) — on ne promet plus « le verbatim opposable » : le texte
                 servi est celui du LOT publié au Géoportail (daté), pas nécessairement l'état opposable du
                 jour (une évolution communale postérieure peut ne pas y être intégrée — cf. doc-état). */}
-            {/* RETOUCHES-1129 (n° 5) — sous-texte réécrit (ce qu'on y trouve). La date du lot reste ici tant
-                que la remarque n° 6 (famille F, date de source) n'est pas tranchée. */}
-            <span className="text-[10px] leading-snug text-txt-dim">Une règle précise (hauteur, clôture, stationnement…) : le texte exact de l’article, avec sa page et le lien vers le PDF{cur?.millesime_lot ? ` — lot du ${fmtDateNum(cur.millesime_lot)}` : ''}.</span>
+            {/* RETOUCHES-1129 (n° 5) — sous-texte réécrit (ce qu'on y trouve) ; (F, n° 6) la date du dépôt
+                est passée dans le « i » du titre. */}
+            <span className="text-[10px] leading-snug text-txt-dim">Une règle précise (hauteur, clôture, stationnement…) : le texte exact de l’article, avec sa page et le lien vers le PDF.</span>
           </button>
         </div>
       )}
@@ -228,34 +273,11 @@ export function PluAnnuaire() {
               DISTINCTES (approbation / édition / publication, format FR — fini le « édition 17/12/2025 »
               faux), les actes postérieurs, les procédures, et la PART INDEXÉE. On réintroduit donc un
               bloc ÉPURÉ, porteur de cette seule information utile — pas l'ancien encadré. */}
+          {/* RETOUCHES-1129 (F, n° 7) — dépôt, dates, actes postérieurs, opposabilité sous réserve et procédures
+              sont dans le « i » de l'en-tête (et de la pastille de la liste). Le bloc garde ce qui ne vit
+              nulle part ailleurs : la part indexée, les pages en image, la note d'édition. */}
+          {(cur?.pct_indexe != null || cur?.peu_structure || cur?.note_doc) && (
           <div data-plu-doc-etat className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2 text-[10px] leading-snug text-txt-dim">
-            {cur?.idurba && <span className="font-mono text-[9.5px]">dépôt {cur.idurba}</span>}
-            {/* LOT 1 — dates distinctes, nommées, en français. */}
-            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              {cur?.date_approbation && (() => { const a = approbationLabel(cur.date_approbation); return (
-                <span>Approbation indiquée en couverture <b className="text-txt-mut">{a.phrase}</b>{a.sansJour && <span className="text-txt-dim"> (jour non précisé en couverture)</span>}</span>
-              ) })()}
-              {cur?.derniere_modification_couverture && <span>Dernière modification en couverture le {fmtDateNum(cur.derniere_modification_couverture)}</span>}
-              {cur?.edition && <span>· édition PDF {cur.edition}</span>}
-              {/* OUTIL-PLU-FIX-7 (point 4) — le MILLÉSIME DU LOT (dépôt GPU) est nommé comme tel, distinct de
-                  la date d'approbation ÉCRITE (L'Étang-Salé : approuvé 22/06/2017 ≠ lot 17/09/2025). */}
-              {cur?.millesime_lot && <span>· millésime du lot (dépôt GPU) {fmtDateNum(cur.millesime_lot) ?? cur.millesime_lot}</span>}
-              {cur?.publication_gpu && <span>· publiée au GPU le {fmtDateNum(cur.publication_gpu) ?? cur.publication_gpu}</span>}
-            </div>
-            {cur?.modifications && cur.modifications.length > 0 && (
-              <div className="mt-0.5 text-cp-amber">
-                {cur.modifications.map((mo, i) => (
-                  <div key={i}>⚠ {mo.type}{mo.date ? ` du ${fmtDateNum(mo.date) ?? mo.date}` : ''}{mo.note ? ` — ${mo.note}` : ''}
-                    {mo.url && <> <a href={mo.url} target="_blank" rel="noreferrer" className="underline">{mo.source}</a></>}</div>
-                ))}
-                {/* OUTIL-PLU-FIX-6 (point 4) — un acte communal postérieur est connu : le verbatim servi
-                    reste celui du dépôt GPU actif, mais on ne le dit plus « opposable » sans réserve. */}
-                <div className="mt-0.5">Opposabilité SOUS RÉSERVE de cet acte postérieur (vérifiez en mairie l'état en vigueur).</div>
-              </div>
-            )}
-            {cur?.procedures_inventaire && cur.procedures_inventaire.length > 0 && (
-              <div className="mt-0.5">Procédure(s) en cours : {cur.procedures_inventaire.map((p) => p.type).join(', ')} (source : contre-audit).</div>
-            )}
             {/* LOT 3 — part INDEXÉE + pages en image : l'écran ne laisse plus croire qu'une commune
                 sous-couverte « n'a pas la règle ». */}
             {cur?.pct_indexe != null && (
@@ -277,21 +299,17 @@ export function PluAnnuaire() {
                 juin 2026) servie aussi sur une commune SERVABLE, pas seulement en révision. */}
             {cur?.note_doc && <div className="mt-0.5 text-cp-amber">{cur.note_doc} {cur.pdf_url && <a href={cur.pdf_url} target="_blank" rel="noreferrer" className="underline">Règlement écrit ↗</a>}</div>}
           </div>
+          )}
           <div className="flex flex-col gap-2 rounded-lg border border-line-2 bg-surface-2 p-3">
             {/* RETOURS-15 C1 (P1) — le bouton « ← Voies » est retiré de l'annuaire (demande Vic). */}
             <p className="text-[10.5px] leading-snug text-txt-mut">
               Cherchez dans le règlement de <b className="text-txt">{nomInsee(insee)}</b> — verbatim
               sourcé (article, page, lien), jamais un résumé.
+              {/* RETOUCHES-1129 (F, n° 9) — le périmètre de la recherche (texte, pas plans/SUP/PPR) : dans le « i ». */}
+              <InfoI aria="Ce que la recherche ne vérifie pas" tip="Recherche dans le texte du règlement de la commune. Elle ne vérifie pas, à la parcelle, les prescriptions graphiques, les servitudes d’utilité publique ni le PPR : à contrôler sur la fiche parcelle et au plan de zonage." />
             </p>
-            {/* OUTIL-PLU-FIX-1 (LOT 6) — mention VISIBLE du périmètre : la recherche porte sur le TEXTE
-                du règlement de la commune ; elle ne vérifie PAS, pour une parcelle donnée, les
-                prescriptions graphiques, les servitudes (SUP) ni le PPR. L'absence de résultat sur un
-                risque ne vaut pas absence du risque. */}
-            <p data-plu-limites className="rounded-md border border-line/60 bg-surface-3/60 px-2 py-1 text-[9.5px] leading-snug text-txt-dim">
-              ⚠ Recherche <b>communale</b> (texte du règlement). Elle ne vérifie pas, à la parcelle, les
-              prescriptions graphiques, les servitudes d’utilité publique ni le PPR — à contrôler sur la
-              fiche parcelle et au document graphique.
-            </p>
+            {/* OUTIL-PLU-FIX-1 (LOT 6) — le périmètre de la recherche (TEXTE du règlement, pas les plans, SUP ni
+                PPR de la parcelle) reste dit : dans le « i » de la phrase ci-dessus (RETOUCHES-1129, F n° 9). */}
             <div className="flex gap-2">
               {/* RETOURS-5 T6 — plus d'autoFocus (même correction que « Étudier un bien ») : bord neutre au repos. */}
               {/* RECETTE-1 (H1, Vic) — placeholder RACCOURCI : « dans <commune> » était redondant (la
