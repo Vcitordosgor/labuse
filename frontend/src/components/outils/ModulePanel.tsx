@@ -959,23 +959,22 @@ export function M03() {
       <div data-permis-total className="shrink-0 rounded-lg border border-line-2 bg-surface-1 px-3 py-2">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="tnum text-[24px] font-semibold leading-none text-txt-hi">{tousEntryTotal != null ? fmt(tousEntryTotal) : '…'}</span>
-          {/* OUTIL-PERMIS-FIX-1 (LOT 4) — la date affichée est la « dernière autorisation intégrée »
-              (max date Sitadel en base), pas aujourd'hui. */}
-          <span data-permis-sitadel-date className="text-[12px] text-txt-mut">permis autorisés{donneesJusquAu ? ` · dernière autorisation intégrée le ${fmtDateNum(donneesJusquAu)}` : ''}</span>
-          {/* OUTIL-PERMIS-FIX-1 (LOT 6) — la mention dit exactement ce que couvre Sitadel. */}
-          <Tip garder tip="Sitadel recense les autorisations d'urbanisme ACCORDÉES (y compris celles annulées ensuite), pas les refus ni les demandes en cours d'instruction.">
-            <span className="cursor-help rounded-full border border-line-2 px-1 text-[8px] leading-none text-txt-dim">i</span>
+          {/* RETOUCHES-1129 (F, n° 14) — la FRAÎCHEUR reste visible en une courte mention (« Sitadel, à jour au … » =
+              dernière autorisation intégrée, OUTIL-PERMIS-FIX-1 LOT 4) ; ce que couvre Sitadel (LOT 6) et les
+              pertes de couverture (non géolocalisés, sans date : LOT 3/4) passent dans le « i ». */}
+          <span data-permis-sitadel-date className="text-[12px] text-txt-mut">permis autorisés{donneesJusquAu ? ` · Sitadel, à jour au ${fmtDateNum(donneesJusquAu)}` : ''}</span>
+          <Tip garder tip={<span className="flex flex-col gap-1">
+            {donneesJusquAu && <span>« À jour au » = dernière autorisation intégrée, le {fmtDateNum(donneesJusquAu)}.</span>}
+            <span>Sitadel recense les autorisations d'urbanisme ACCORDÉES (y compris celles annulées ensuite), pas les refus ni les demandes en cours d'instruction.</span>
+            {(sansPoint || sansDate) ? <span data-permis-couverture>
+              {sansPoint ? <>{fmt(sansPoint)} sans point sur la carte (non géolocalisés)</> : null}
+              {sansPoint && sansDate ? ' · ' : null}
+              {sansDate ? <>{fmt(sansDate)} sans date (hors fenêtre temporelle)</> : null}
+            </span> : null}
+          </span>}>
+            <span role="button" tabIndex={0} aria-label="Fraîcheur et couverture des permis" className="cursor-help rounded-full border border-line-2 px-1 text-[8px] leading-none text-txt-dim">i</span>
           </Tip>
         </div>
-        {/* OUTIL-PERMIS-FIX-1 (LOT 3/4) — les deux pertes de couverture sont DITES : permis sans point
-            (non géolocalisés, absents du voisinage 200 m) et la ligne sans date (écartée du filtre temporel). */}
-        {(sansPoint || sansDate) ? (
-          <div data-permis-couverture className="mt-1 text-[10.5px] leading-snug text-txt-dim">
-            {sansPoint ? <>{fmt(sansPoint)} sans point sur la carte (non géolocalisés)</> : null}
-            {sansPoint && sansDate ? ' · ' : null}
-            {sansDate ? <>{fmt(sansDate)} sans date (hors fenêtre temporelle)</> : null}
-          </div>
-        ) : null}
       </div>
 
       {/* RETOURS-18 X1/X2 — ACCORDÉON : un seul bloc ouvert à la fois (ouvrir l'un referme les autres).
@@ -1103,7 +1102,8 @@ export function M03() {
               <p data-permis-dossiers className="shrink-0 px-2 text-[10px] leading-snug text-txt-dim">
                 {total != null ? fmt(total) : '…'} dossier{(total ?? 0) > 1 ? 's' : ''}
                 {geocodesSel != null && <> · <span data-permis-geocodes>{fmt(geocodesSel)} géolocalisé{geocodesSel > 1 ? 's' : ''}</span></>}
-                {donneesJusquAu && <> · dernière autorisation intégrée le {fmtDateNum(donneesJusquAu)}</>}
+                {/* RETOUCHES-1129 (F, n° 17) — fraîcheur en courte mention (le détail est dans le « i » de l'en-tête). */}
+                {donneesJusquAu && <> · Sitadel, à jour au {fmtDateNum(donneesJusquAu)}</>}
               </p>
             )
           })()}
