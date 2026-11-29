@@ -181,7 +181,8 @@ export function MapToolbar() {
             <div className="fixed inset-0 z-10" onClick={() => setTerrainOpen(false)} />
             <div ref={menuPanel} id={menuPanelId} className="floating absolute right-0 top-11 z-20 w-64 overflow-y-auto overscroll-contain p-3">
               <p className="label-caps">Relief</p>
-              <p className="mt-0.5 text-[10.5px] text-txt-dim">Terrain IGN · LiDAR HD selon couverture · bâtiments BD TOPO visibles à partir du zoom 15.</p>
+              {/* RETOUCHES-1129 (F, n° 80) — une ligne : la source (IGN) et le geste (zoomer) restent dits. */}
+              <p className="mt-0.5 text-[10.5px] text-txt-dim">Relief IGN · bâtiments 3D en zoomant.</p>
               <div className="mt-2 flex flex-col gap-1">
                 {RELIEFS.map((r) => (
                   <button key={r.key} data-relief={r.key} aria-pressed={r.actif} onClick={() => { r.apply(); terrainButton.current?.focus() }}
