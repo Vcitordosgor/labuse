@@ -411,6 +411,12 @@ def fiche_parcelle(db: Session, *, idu: str) -> ToolResult:
         {"cle": "proprietaire_personne_morale", "libelle": "propriétaire (personne morale)",
          "valeur": pm_denom, "source": _SRC_PM},
     ]
+    # CORRECTION-1 — titulaire DGFiP NON propriétaire : le Copilote le nomme avec son vrai rôle, jamais
+    # comme propriétaire (« Emphytéote : X — n'est pas le propriétaire »).
+    if pm.get("est_proprietaire") is False:
+        data["titulaire_non_proprietaire"] = pm.get("role_titulaire")
+        faits.append({"cle": "titulaire_non_proprietaire", "libelle": "titulaire (non propriétaire)",
+                      "valeur": f"{pm.get('role_titulaire')} — {pm.get('mention')}", "source": _SRC_PM})
     return ToolResult("fiche_parcelle", valeur=f.get("surface_m2"), data=data, faits=faits,
                       source=_SRC_CADASTRE, millesime=CADASTRE_MILLESIME)
 

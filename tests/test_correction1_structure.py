@@ -55,3 +55,20 @@ def test_exemptions_toujours_justifiees():
     trouve = _lectures_non_gardees()
     inutiles = {f for f in EXEMPTES if trouve.get(f, 0) == 0}
     assert not inutiles, f"exemptions sans objet à retirer : {inutiles}"
+
+
+def test_fragment_proprietaire_jamais_dans_une_chaine_ordinaire():
+    """Un appel `{_pmp(...)}` / `{_sql_pmp(...)}` écrit dans une chaîne NON f-string part tel quel en SQL
+    (erreur de syntaxe — la shortlist l'a montré le 29/11/2026). Analyse syntaxique du code servi."""
+    import ast
+    mauvais = []
+    for f in RACINE.rglob("*.py"):
+        arbre = ast.parse(f.read_text(encoding="utf-8"))
+        dans_f = {id(v) for n in ast.walk(arbre) if isinstance(n, ast.JoinedStr)
+                  for v in n.values if isinstance(v, ast.Constant)}
+        for n in ast.walk(arbre):
+            if (isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in dans_f
+                    and any(k in n.value for k in ("{_pmp(", "{_sql_pmp(", "{_pm_proprio(",
+                                                   "{sql_pm_proprietaire("))):
+                mauvais.append(f"{f.relative_to(RACINE)}:{n.lineno}")
+    assert not mauvais, f"fragment propriétaire dans une chaîne non f-string : {mauvais}"

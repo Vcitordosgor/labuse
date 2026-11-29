@@ -7070,8 +7070,8 @@ def _pm_block(db: Session, idu: str) -> dict | None:
     `est_proprietaire=False`, `denomination=None`, et le titulaire est rendu à part
     (`titulaire_non_proprietaire`) avec son droit. Base non basculée (droit inconnu) : comportement
     d'avant, `est_proprietaire=None` (rien n'est affirmé)."""
-    from ..proprietaire_servi import (STATUT_AUCUNE, STATUT_INCONNU, STATUT_NON_PROPRIETAIRE,
-                                      libelle_droit, proprietaire_parcelle)
+    from ..proprietaire_servi import (MENTION_PROPRIETAIRE_NON_IDENTIFIE, STATUT_AUCUNE, STATUT_INCONNU,
+                                      STATUT_NON_PROPRIETAIRE, proprietaire_parcelle, role_titulaire)
     _ps = proprietaire_parcelle(db, idu)
     if _ps["statut"] == STATUT_AUCUNE:
         return None
@@ -7085,8 +7085,10 @@ def _pm_block(db: Session, idu: str) -> dict | None:
                 "titulaire_non_proprietaire": {
                     "denomination": _t.get("denomination"), "siren": _t.get("siren"),
                     "droit_code": _t.get("droit_code"), "droit_label": _t.get("droit_label")},
-                "libelle": (f"{libelle_droit(_t).capitalize()} : {_t.get('denomination') or '—'} ; "
-                            "propriétaire non identifié dans le fichier des personnes morales"),
+                # Le titulaire RESTE affiché, avec son VRAI rôle (« Emphytéote : X »), jamais comme propriétaire.
+                "role_titulaire": role_titulaire(_t),
+                "mention": MENTION_PROPRIETAIRE_NON_IDENTIFIE,
+                "libelle": f"{role_titulaire(_t)} — {MENTION_PROPRIETAIRE_NON_IDENTIFIE}",
                 "autres_titulaires": _autres}
     _src = _ps["proprietaire_pm"] if _ps["statut"] != STATUT_INCONNU else _ps["titulaire_principal"]
     pm = {k: _src.get(k) for k in ("denomination", "siren", "groupe", "groupe_label")}
@@ -9053,7 +9055,7 @@ def shortlist(commune: str | None = None, limit: int = Query(5, ge=1, le=20),
                 WHERE parcel_id = p.id AND run_label = :run AND layer_name = 'declassement' LIMIT 1
             ) d ON true
             LEFT JOIN parcel_residuel r ON r.parcel_id = p.id AND r.cause IS NULL
-            LEFT JOIN parcelle_personne_morale own ON own.idu = p.idu AND {_sql_pmp(db, 'own')}
+            LEFT JOIN parcelle_personne_morale own ON own.idu = p.idu AND """ + _sql_pmp(db, "own") + """
             WHERE p.commune = :c
             """
         ), {"c": commune, "run": runs.current(), "servables": list(TIERS_SERVABLES)}

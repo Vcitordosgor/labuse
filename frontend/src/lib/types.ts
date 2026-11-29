@@ -330,6 +330,8 @@ export interface Fiche {
     droit_code?: string | null; droit_label?: string | null
     titulaire_non_proprietaire?: { denomination: string | null; siren: string | null; droit_code: string | null; droit_label: string | null } | null
     libelle?: string | null
+    role_titulaire?: string | null   // « Emphytéote : X » — le titulaire avec son VRAI rôle
+    mention?: string | null          // « n'est pas le propriétaire — propriétaire non identifié … »
     autres_titulaires?: { denomination: string | null; siren: string | null; droit_code: string | null; droit_label: string | null }[]
   } | null
   // L1 (KF-2) — historique du propriétaire PM par millésime + diff CONSTATÉ (hors scoring, PM only)

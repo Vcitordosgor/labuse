@@ -111,6 +111,30 @@ def proprietaire_parcelle(db: Session, idu: str) -> dict:
             "autres_titulaires": autres, "droits_connus": True}
 
 
+#: Rôle CLIENT d'un titulaire qui n'est PAS propriétaire (code droit DGFiP → libellé court). Sert la
+#: phrase unique « Emphytéote : X » / « Gérant / mandataire : X » (fiche, export, registre, Copilote).
+ROLES_NON_PROPRIETAIRE = {
+    "G": "Gérant / mandataire", "Q": "Gérant / mandataire", "Z": "Gestionnaire d'un bien de l'État",
+    "S": "Syndic de copropriété", "E": "Emphytéote", "R": "Preneur à bail à construction",
+    "A": "Locataire-attributaire", "O": "Titulaire d'une autorisation d'occupation temporaire",
+    "H": "Associé d'une société en transparence fiscale", "C": "Fiduciaire",
+    "F": "Foncier (domaine congéable)", "D": "Domanier", "T": "Ténuyer",
+}
+
+
+def role_titulaire(t: dict | None) -> str:
+    """« Emphytéote : BONNE ESPERANCE » — le titulaire avec son VRAI rôle, jamais « propriétaire »."""
+    if not t:
+        return ""
+    code = (t.get("droit_code") or "").strip().upper()
+    role = ROLES_NON_PROPRIETAIRE.get(code) or (t.get("droit_label") or "Titulaire").strip()
+    return f"{role} : {t.get('denomination') or '—'}"
+
+
+MENTION_PROPRIETAIRE_NON_IDENTIFIE = ("n'est pas le propriétaire — propriétaire non identifié dans le "
+                                      "fichier des personnes morales (DGFiP)")
+
+
 def libelle_droit(t: dict | None) -> str:
     """« emphytéote », « gérant, mandataire, gestionnaire »… (libellé DGFiP en minuscules)."""
     if not t:

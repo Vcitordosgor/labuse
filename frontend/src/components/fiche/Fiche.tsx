@@ -717,7 +717,7 @@ export function Fiche({ idu }: { idu: string }) {
   const proprioSignal = proprioLines.filter((l) => (l.weight ?? 0) > 0).sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0))[0]
   // CORRECTION-1 — titulaire DGFiP non propriétaire (gérant, emphytéote…) : jamais « personne morale ».
   const proprioType = f?.proprietaire_moral?.est_proprietaire === false
-    ? 'propriétaire non identifié'
+    ? (f.proprietaire_moral.role_titulaire ?? 'propriétaire non identifié')
     : (f?.proprietaire_moral?.denomination ?? (f?.proprietaire_moral ? 'personne morale' : 'personne physique / non recensé'))
   // MINI-CORRECTIONS-2 (pt 6) — quand il n'y a PAS de personne morale au fichier DGFiP mais que la
   // base RATTACHE une copropriété (RNIC, déjà servie en `f.coproprietes` et affichée dans le tiroir),
@@ -1559,8 +1559,8 @@ export function Fiche({ idu }: { idu: string }) {
                   /* CORRECTION-1 — le fichier DGFiP ne porte qu'un titulaire NON propriétaire (gérant,
                      syndic, emphytéote, preneur…) : on ne le présente JAMAIS comme propriétaire. */
                   <div data-titulaire-non-proprietaire>
-                    <Verdict ton="ambre" reponse="Propriétaire non identifié"
-                      contexte={f.proprietaire_moral.libelle ?? undefined} />
+                    <Verdict ton="ambre" reponse={f.proprietaire_moral.role_titulaire ?? 'Propriétaire non identifié'}
+                      contexte={f.proprietaire_moral.mention ?? "n'est pas le propriétaire — propriétaire non identifié"} />
                   </div>
                 ) : f.proprietaire_moral ? (() => {
                   const pm = f.proprietaire_moral
