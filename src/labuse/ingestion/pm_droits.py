@@ -213,6 +213,12 @@ def parse_droits(csv_path: str | Path) -> dict[str, list[dict]]:
     return lignes
 
 
+def principaux_depuis_csv(csv_path: str | Path) -> dict[str, dict]:
+    """{idu: titulaire PRINCIPAL (ordre 1, propriétaire d'abord)} d'un fichier DGFiP — la règle de
+    `parse_droits`, pour réarchiver un millésime ancien (2019-2024) par la même règle que 2025-2026."""
+    return {idu: lst[0] for idu, lst in parse_droits(csv_path).items() if lst}
+
+
 def ingest_droits(session: Session, csv_path: str | Path, millesime: str = "2026",
                   table: str = "parcelle_pm_droit", commit: bool = True, log=print) -> dict:
     """Charge 974 ENTIER → `table` (défaut `parcelle_pm_droit` ; la bascule charge d'abord une table
@@ -280,10 +286,16 @@ def archive_principal_depuis_droits(session: Session, millesime: str, commit: bo
     ré-insertion). Suppose `parcelle_pm_droit` chargée pour ce millésime."""
     m = int(millesime)
     session.execute(text("DELETE FROM pm_proprietaires_millesimes WHERE millesime = :m"), {"m": m})
+    # CORRECTION-1 (réarchivage) — l'archive porte le DROIT du titulaire principal quand la table a les
+    # colonnes (ajoutées par scripts/correction1_rearchivage.py) : l'historique dit alors « Emphytéote : X ».
+    avec_droit = bool(session.execute(text(
+        "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' "
+        "AND table_name = 'pm_proprietaires_millesimes' AND column_name = 'droit_code')")).scalar())
+    cols_droit = ", droit_code, droit_label" if avec_droit else ""
     n = session.execute(text(
-        """INSERT INTO pm_proprietaires_millesimes
-             (millesime, idu, groupe, groupe_label, forme_juridique, denomination, siren, url_source)
-           SELECT :m, idu, groupe, groupe_label, forme_juridique, denomination, siren, url_source
+        f"""INSERT INTO pm_proprietaires_millesimes
+             (millesime, idu, groupe, groupe_label, forme_juridique, denomination, siren, url_source{cols_droit})
+           SELECT :m, idu, groupe, groupe_label, forme_juridique, denomination, siren, url_source{cols_droit}
            FROM parcelle_pm_droit WHERE millesime = :ms AND ordre_titulaire = 1"""),
         {"m": m, "ms": millesime}).rowcount
     if commit:

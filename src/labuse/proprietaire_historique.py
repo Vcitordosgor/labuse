@@ -159,16 +159,25 @@ def sql_unifie(filtre: str = "TRUE") -> str:
           AND NOT EXISTS (SELECT 1 FROM pm_proprietaires_millesimes WHERE millesime = :servi))"""
 
 
-_TIMELINE_SQL = text("""
+def _timeline_sql(db: Session):
+    """Timeline archives ∪ millésime servi. CORRECTION-1 (réarchivage) — avec le DROIT du titulaire
+    quand l'archive porte `droit_code` (et la table servie aussi, après la bascule)."""
+    def _col(table):
+        return bool(db.execute(text(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' "
+            "AND table_name = :t AND column_name = 'droit_code')"), {"t": table}).scalar())
+    da = "droit_code, droit_label" if _col("pm_proprietaires_millesimes") else "NULL AS droit_code, NULL AS droit_label"
+    ds = "droit_code, droit_label" if _col("parcelle_personne_morale") else "NULL AS droit_code, NULL AS droit_label"
+    return text(f"""
 WITH unifie AS (
-    SELECT millesime, idu, siren, denomination, forme_juridique, groupe_label
+    SELECT millesime, idu, siren, denomination, forme_juridique, groupe_label, {da}
     FROM pm_proprietaires_millesimes
     UNION ALL
-    SELECT :servi, idu, siren, denomination, forme_juridique, groupe_label
+    SELECT :servi, idu, siren, denomination, forme_juridique, groupe_label, {ds}
     FROM parcelle_personne_morale
     WHERE NOT EXISTS (SELECT 1 FROM pm_proprietaires_millesimes WHERE millesime = :servi)
 )
-SELECT millesime, siren, denomination, forme_juridique, groupe_label
+SELECT millesime, siren, denomination, forme_juridique, groupe_label, droit_code, droit_label
 FROM unifie WHERE idu = :idu ORDER BY millesime
 """)
 
@@ -180,7 +189,7 @@ def historique(db: Session, idu: str) -> dict | None:
     connu — on n'affiche rien plutôt qu'un bloc vide). RGPD : PM uniquement, par construction.
     """
     rows = [dict(r) for r in db.execute(
-        _TIMELINE_SQL, {"idu": idu, "servi": _millesime_servi(db)}).mappings().all()]
+        _timeline_sql(db), {"idu": idu, "servi": _millesime_servi(db)}).mappings().all()]
     if not rows:
         return None
 
@@ -191,6 +200,8 @@ def historique(db: Session, idu: str) -> dict | None:
         """CORRECTION-1 — droit du titulaire servi ce millésime-là, quand le fichier des droits le donne
         (2025, 2026). None = inconnu (millésimes 2019-2024 archivés avec l'ancienne règle « 1re ligne »)."""
         d = titulaires.get(int(r["millesime"]), {}).get(r["siren"])
+        if not d and r.get("droit_code"):          # droit porté par l'archive (réarchivage 2019-2024)
+            d = {"droit_code": r["droit_code"], "droit_label": r.get("droit_label"), "denomination": None}
         if not d:
             return None, None
         if est_propriete(d["droit_code"]):
