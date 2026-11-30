@@ -520,4 +520,16 @@ export const SCENES = {
     await t.wait(500)
     await t.shot('E45-comparateur')
   },
+  async e52(t) {
+    await t.go('')
+    await t.mod('etude-zone'); await t.wait(1500)
+    const inp = t.page.locator('aside input').first()
+    await inp.fill('97415000CP0755'); await t.wait(1500); await t.page.keyboard.press('Enter'); await t.wait(2500)
+    await t.page.getByText('Lire la zone').first().click()
+    await t.page.locator('[data-zone-section="population"]').waitFor({ timeout: 60000 }); await t.wait(1500)
+    const tog = t.page.locator('[data-zone-section-toggle="population"]')
+    if ((await tog.getAttribute('aria-expanded')) !== 'true') { await tog.click(); await t.wait(800) }
+    await t.page.locator('[data-zone-section="population"]').scrollIntoViewIfNeeded(); await t.wait(500)
+    await t.shot('E52-zone-population', '[data-zone-section="population"]')
+  },
 }

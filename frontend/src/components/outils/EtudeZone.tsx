@@ -271,26 +271,30 @@ export function EtudeZone() {
 
           {/* 1 · POPULATION */}
           <Section id="population" titre="Population" openSecs={openSecs} setOpenSecs={setOpenSecs}
-            source={res.population?.millesime}>
+            source={[res.population?.millesime, res.age && res.age.tranches.length > 0 ? [res.age.millesime, res.age.evolution_indisponible].filter(Boolean).join(' — ') : null].filter(Boolean).join(' · ')}>
             {res.population?.inhabitee ? (
               <p className="text-[11px] text-txt-mut">Zone peu ou pas habitée (aucun carreau INSEE peuplé).</p>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
+              /* RETOUCHES-1129 (E, n° 52) — trois chiffres sur UNE rangée égale (plus de tuile orpheline) ; le
+                 nombre de personnes par ménage (habitants ÷ ménages, deux valeurs servies) aide à lire la zone. */
+              <div className="grid grid-cols-3 gap-2">
                 <Stat v={nb(res.population?.habitants)} k="habitants" />
-                <Stat v={nb(res.population?.menages)} k="ménages" />
+                <Stat v={nb(res.population?.menages)} k="ménages"
+                  sous={res.population?.habitants && res.population?.menages ? `${(res.population.habitants / res.population.menages).toLocaleString('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} pers. / ménage` : undefined} />
                 {/* O19(c) — revenu médian = carreau Filosofi (INSEE), donnée SOURCÉE, pas une estimation.
                     Le badge « imputé » ne s'affiche que si le backend a comblé la MAJORITÉ des carreaux. */}
                 {/* CHASSE-DONNEES-FIX-1 (Lot 7, E-71) — sum(ind_snv)/sum(ind) = niveau de vie MOYEN par
                     individu, ni un revenu ni une médiane (l'alias SQL revenu_median_eur est trompeur). */}
                 <Stat v={res.population?.revenu_median_eur != null ? `${nb(res.population.revenu_median_eur)} €` : '—'}
-                  k={res.population?.revenu_majorite_imputee
-                    ? `niveau de vie moyen / an · valeur approchée (${nb(res.population.revenu_impute_n)}/${nb(res.population.revenu_carreaux_n)} carreaux)`
-                    : 'niveau de vie moyen / an · source Filosofi (INSEE)'}
+                  k="niveau de vie moyen / an"
+                  sous={res.population?.revenu_majorite_imputee
+                    ? `${nb(res.population.revenu_impute_n)}/${nb(res.population.revenu_carreaux_n)} carreaux`
+                    : 'Filosofi (INSEE)'}
                   variante={res.population?.revenu_median_eur == null ? undefined : res.population.revenu_majorite_imputee ? 'approche' : 'source'} />
               </div>
             )}
             {/* B1 — structure d'âge (IRIS RP2022, pondérée par la part de surface d'IRIS dans la zone) */}
-            {res.age && res.age.tranches.length > 0 && <StructureAge age={res.age} />}
+            {res.age && res.age.tranches.length > 0 && <StructureAge age={res.age} sourceEnPied />}
           </Section>
 
           {/* 2 · ÉCONOMIE */}
@@ -340,7 +344,7 @@ export function EtudeZone() {
                     </div>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <Stat v={nb(res.marche.ventes_12m)} k="ventes / 12 mois" />
                   <Stat v={nb(res.marche.permis_36m)} k="permis / 36 mois" />
                   <Stat v={nb(res.marche.annonces_actives)} k="annonces suivies par LABUSE" />
@@ -791,38 +795,47 @@ function StepHead({ n, titre, sous, facultatif }: { n: number; titre: string; so
 // O19(c) — le badge dit la NATURE de la donnée, sans jamais mentir : « sourcé » (carreau Filosofi INSEE),
 // « approché » (majorité de carreaux imputés côté backend). Plus de badge « estimé » : le revenu médian
 // est une donnée SOURCÉE, pas une estimation LABUSE.
-function Stat({ v, k, variante }: { v: string; k: string; variante?: 'source' | 'approche' }) {
+function Stat({ v, k, variante, sous }: { v: string; k: string; variante?: 'source' | 'approche'; sous?: string }) {
+  // RETOUCHES-1129 (E, n° 52) — tuile égale : le chiffre seul sur sa ligne (ne passe plus à la ligne), le
+  // libellé dessous, puis le badge de nature et la précision (« approchée… ») sur une petite ligne à part.
   return (
-    <div className="rounded-lg border border-line-2 bg-surface-2 px-2.5 py-2">
-      <div className="flex items-center gap-1.5 text-[13px] font-semibold text-txt-hi">
-        <span>{v}</span>
-        {variante === 'source' && <span className="rounded bg-mint/12 px-1 py-px font-mono text-[8px] uppercase tracking-wide text-mint">sourcé</span>}
-        {variante === 'approche' && <span className="rounded bg-cp-amber/15 px-1 py-px font-mono text-[8px] uppercase tracking-wide text-cp-amber">approché</span>}
-      </div>
-      <div className="mt-0.5 text-[10px] text-txt-mut">{k}</div>
+    <div data-zone-stat className="flex min-w-0 flex-col rounded-lg border border-line-2 bg-surface-2 px-2.5 py-2">
+      <div className="whitespace-nowrap text-[15px] font-semibold leading-tight text-txt-hi tnum">{v}</div>
+      <div className="mt-0.5 text-[10px] leading-snug text-txt-mut">{k}</div>
+      {(variante || sous) && (
+        <div className="mt-1 flex flex-wrap items-center gap-1 text-[9.5px] leading-snug text-txt-dim">
+          {variante === 'source' && <span className="rounded bg-mint/12 px-1 py-px font-mono text-[8px] uppercase tracking-wide text-mint">sourcé</span>}
+          {variante === 'approche' && <span className="rounded bg-cp-amber/15 px-1 py-px font-mono text-[8px] uppercase tracking-wide text-cp-amber">approché</span>}
+          {sous && <span>{sous}</span>}
+        </div>
+      )}
     </div>
   )
 }
 
 // RETOUCHES-1129 (C, n° 53) — la structure d'âge (IRIS RP) en composant : une tranche non renseignée
 // s'affiche « — » (jamais « 0 % »), une tranche partielle porte « * », et la note d'incomplétude est dite.
-export function StructureAge({ age }: { age: ZoneAgeStructure }) {
+export function StructureAge({ age, sourceEnPied = false }: { age: ZoneAgeStructure; sourceEnPied?: boolean }) {
+  // RETOUCHES-1129 (E, n° 52) — barres plus épaisses sur une piste, à l'échelle de la PLUS GRANDE tranche
+  // (lisible même quand toutes valent 15-20 %) ; libellé, barre et pourcentage alignés en grille.
+  // `sourceEnPied` : la source est dite UNE fois, dans le pied de la section (plus de deuxième ligne collée).
+  const max = Math.max(1, ...age.tranches.map((t) => t.pct ?? 0))
   return (
     <div>
       <SectionTitle>Structure d’âge</SectionTitle>
-      <div className="mt-1 flex flex-col gap-1">
+      <div className="mt-1.5 grid grid-cols-[5.5rem_minmax(0,1fr)_3rem] items-center gap-x-2 gap-y-1.5">
         {age.tranches.map((t, i) => (
-          <div key={i} data-age-tranche={t.label} className="flex items-center gap-2 text-[11px]">
-            <span className="w-20 shrink-0 text-txt-mut">{t.label}</span>
-            {t.pct != null
-              ? <span className="h-2 min-w-[2px] rounded-sm bg-mint/45" style={{ width: `${Math.max(2, t.pct)}%` }} />
-              : <span className="h-2 w-[2px] shrink-0 rounded-sm bg-line-2" />}
-            <span className="shrink-0 font-mono text-[10px] text-txt-dim">{t.pct != null ? `${t.pct} %${t.partielle ? ' *' : ''}` : '—'}</span>
+          <div key={i} data-age-tranche={t.label} className="contents text-[11px]">
+            <span className="text-txt-mut">{t.label}</span>
+            <span className="h-2.5 overflow-hidden rounded-sm bg-surface-3">
+              {t.pct != null && <span className="block h-full rounded-sm bg-mint/55" style={{ width: `${Math.max(3, (t.pct / max) * 100)}%` }} />}
+            </span>
+            <span className="text-right font-mono text-[10.5px] text-txt">{t.pct != null ? `${t.pct} %${t.partielle ? ' *' : ''}` : '—'}</span>
           </div>
         ))}
       </div>
       {age.note && <p data-age-incomplete className="mt-1 text-[9.5px] leading-snug text-amber">{age.note}</p>}
-      <p className="mt-1 text-[9px] leading-snug text-txt-dim">{age.millesime}{age.evolution_indisponible ? ` — ${age.evolution_indisponible}` : ''}</p>
+      {!sourceEnPied && <p className="mt-1 text-[9px] leading-snug text-txt-dim">{age.millesime}{age.evolution_indisponible ? ` — ${age.evolution_indisponible}` : ''}</p>}
     </div>
   )
 }
