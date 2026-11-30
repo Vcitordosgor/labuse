@@ -126,8 +126,12 @@ function Carte({ it, ouvert, onToggle }: { it: BlocItem; ouvert: boolean; onTogg
   const [zonesDepliees, setZonesDepliees] = useState(false)
   const communes = it.communes.join(', ')
   const ZONES_MAX = 5
-  const zonesVisibles = zonesDepliees ? it.zonages : it.zonages.slice(0, ZONES_MAX)
+  // RETOUCHES-1129 (D n° 68) — puces triées par poids (nombre de parcelles), le nombre dans la puce.
+  const nZone = (z: string) => it.zonages_n?.[z] ?? 0
+  const zonesTriees = it.zonages_n ? [...it.zonages].sort((a, b) => nZone(b) - nZone(a) || a.localeCompare(b)) : it.zonages
+  const zonesVisibles = zonesDepliees ? zonesTriees : zonesTriees.slice(0, ZONES_MAX)
   const zonesCachees = it.zonages.length - ZONES_MAX
+  const sansZone = it.zonages_n ? it.n_parcelles - it.zonages.reduce((s, z) => s + nZone(z), 0) : 0
   return (
     // OUTILS-REFONTE-1 (9d) — carte CLIQUABLE, SANS bouton : nom · SIREN · commune · N parcelles ·
     // surface · plancher restant · zones. Un clic ouvre le bloc (parcelles, carte, Scan patrimoine).
@@ -171,11 +175,21 @@ function Carte({ it, ouvert, onToggle }: { it: BlocItem; ouvert: boolean; onTogg
       <div className="mt-1.5 flex flex-wrap items-center gap-1">
         {it.zonages.length === 0 && <span className="font-mono text-[10.5px] text-txt-dim">—</span>}
         {zonesVisibles.map((z, i) => (
-          <span key={i} data-bloc-zone className="rounded-full border border-line-2 px-1.5 py-0.5 font-mono text-[10px] text-txt-dim">{z}</span>
+          <span key={i} data-bloc-zone className="rounded-full border border-line-2 px-1.5 py-0.5 font-mono text-[10px] text-txt-dim">
+            {z}{it.zonages_n && nZone(z) > 0 && <span className="tnum text-txt-mut"> ·{nZone(z)}</span>}
+          </span>
         ))}
         {!zonesDepliees && zonesCachees > 0 && (
           <button data-bloc-zones-plus onClick={(e) => { e.stopPropagation(); setZonesDepliees(true) }}
             className="rounded-full border border-line-2 px-1.5 py-0.5 font-mono text-[10px] text-mint hover:underline">+{zonesCachees}</button>
+        )}
+        {it.zonages.length > 0 && (
+          <span onClick={(e) => e.stopPropagation()}>
+            <Tip garder side="top" tip={`Zone du PLU majoritaire de chaque parcelle, et le nombre de parcelles par zone. Une parcelle à cheval ne compte que dans sa zone principale.${sansZone > 0 ? ` ${sansZone} parcelle${sansZone > 1 ? 's' : ''} sans zone du PLU connue (commune au RNU notamment), non comptée${sansZone > 1 ? 's' : ''}.` : ''}`}>
+              <span role="button" tabIndex={0} aria-label="Lecture des zones du bloc" data-bloc-zones-i
+                className="inline-flex h-[13px] w-[13px] items-center justify-center rounded-full border border-line-2 text-[8px] font-bold leading-none text-txt-dim hover:border-mint hover:text-mint">i</span>
+            </Tip>
+          </span>
         )}
       </div>
 

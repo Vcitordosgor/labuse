@@ -438,4 +438,32 @@ export const SCENES = {
     await t.go('?recharge=1'); await zone()
     await t.shot('C53-age-base-reelle', '[data-zone-section="population"]')
   },
+  // D — vérifications appliquées (ordre Vic du 30/11 : « toutes les familles jusqu'à la fin »)
+  async dPieges(t) {
+    for (const [idu, nom] of [['97415000CP0755', 'D51-pieges-toute-parcelle'], ['97411000AB0006', 'D51-pieges-zone-partielle']]) {
+      await t.go('')
+      await t.mod('risques'); await t.wait(2000)
+      const inp = t.page.locator('aside input').first()
+      await inp.fill(idu); await t.wait(1500); await t.page.keyboard.press('Enter'); await t.wait(10000)
+      await t.shot(nom, 'aside')
+    }
+    await t.page.locator('[data-o5-non-couvert]').scrollIntoViewIfNeeded(); await t.wait(500)
+    await t.page.locator('[data-o5-non-couvert] [role="button"]').hover(); await t.wait(900)
+    await t.shot('D50-pieges-i-couverture')
+  },
+  async dBlocs(t) {
+    await t.go('')
+    await t.mod('blocs-fonciers'); await t.wait(5000)
+    await t.shot('D68-blocs-puces', 'aside')
+    const i = t.page.locator('[data-bloc-zones-i]').first()
+    if (await i.count()) { await i.hover(); await t.wait(700); await t.shot('D68-blocs-puces-i') }
+  },
+  async dTaxe(t) {
+    await t.go('')
+    await t.mod('taxe-amenagement'); await t.wait(2000)
+    const inp = t.page.locator('aside input').first()
+    await inp.fill('97415000CP0755'); await t.wait(1500); await t.page.keyboard.press('Enter'); await t.wait(8000)
+    await t.page.locator('[data-taxe-votes]').first().scrollIntoViewIfNeeded().catch(() => {})
+    await t.shot('D55-taxe-exonerations', 'aside')
+  },
 }

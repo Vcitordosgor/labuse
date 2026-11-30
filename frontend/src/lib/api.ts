@@ -1644,6 +1644,7 @@ export interface BlocItem {
   n_parcelles: number; surface_totale_m2: number; communes: string[]
   sdp_residuelle_m2: number | null; sdp_couverture: number   // couverture = nb parcelles au résiduel connu
   zonages: string[]
+  zonages_n?: Record<string, number> | null   // RETOUCHES-1129 (D n° 68) — parcelles par zone (zone majoritaire)
   is_public: boolean        // propriétaire de droit public (classify_dgfip) — écarté par défaut
   idu_repr: string | null   // IDU représentatif (min) — résout le propriétaire pour le pont Courrier
 }

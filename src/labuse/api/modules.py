@@ -1596,7 +1596,13 @@ def blocs_liste(commune: str | None = None,
     rows = db.execute(text(f"""
         SELECT b.id AS bloc_id, b.siren, b.denomination, b.n_parcelles, b.surface_totale_m2,
                b.communes, CASE WHEN b.sdp_couverture > 0 THEN b.sdp_residuelle_m2 END AS sdp_residuelle_m2, b.sdp_couverture, b.zonages, b.is_public,
-               (SELECT min(m.idu) FROM parcel_bloc_membres m WHERE m.bloc_id = b.id) AS idu_repr
+               (SELECT min(m.idu) FROM parcel_bloc_membres m WHERE m.bloc_id = b.id) AS idu_repr,
+               -- RETOUCHES-1129 (D n° 68) — nombre de parcelles par zone (zone majoritaire de chacune, même
+               -- lecture que `zonages` : recalcul des 11 181 blocs = 0 écart). Les puces le montrent.
+               (SELECT json_object_agg(t.z, t.n) FROM (
+                   SELECT coalesce(z.zone_lib, z.zone_fam)::text AS z, count(*) AS n
+                   FROM parcel_bloc_membres m JOIN parcel_zone_plu z ON z.idu = m.idu
+                   WHERE m.bloc_id = b.id AND coalesce(z.zone_lib, z.zone_fam) IS NOT NULL GROUP BY 1) t) AS zonages_n
         FROM parcel_blocs b {where_f}
         ORDER BY sdp_residuelle_m2 DESC NULLS LAST, b.id
         LIMIT :lim OFFSET :off"""),
