@@ -4316,6 +4316,10 @@ def _data_sources_fiche(db: Session, parcel_id: int, run_label: str) -> list[dic
             _mc = _ppr.libelle_millesime_commune(db, _insee_fiche)
             if _mc:
                 mill = _mc
+        # EXPORTS-FIX-4 — personnes morales : le millésime RÉELLEMENT servi (2026), pas le panel 2019→2025.
+        from ..faits_parcelle import SOURCE_PM_NOM, millesime_pm_servi
+        if r["name"] == SOURCE_PM_NOM:
+            mill = millesime_pm_servi(db) or mill
         out.append({
             "nom": r["name"], "categorie": r["category"],
             "fournisseur": nettoyer_notes_internes(r["provider"]),
@@ -5274,6 +5278,33 @@ def _pente_bande(deg: float | None, pente_max: float | None = None,
     return bande
 
 
+def _avec_plancher_a_retenir(db: Session, idu: str, pab: dict | None) -> dict | None:
+    """EXPORTS-FIX-4 (F4) — sur une parcelle NON BÂTIE constructible, la fiche porte LE plancher mis en
+    avant par les documents (règle unique `surface_a_retenir`, comme le Dossier/Comparatif/Bilan), pour que
+    la tuile écran dise le même nombre. Rien ne change sur une parcelle bâtie (SDP « bâti conservé »)."""
+    if not isinstance(pab, dict) or not pab.get("constructible") or not pab.get("sdp_restante_m2"):
+        return pab
+    try:
+        from .. import bati as _bati_mod
+        from ..faits_parcelle import etat_bati
+        if etat_bati({"le_bien": _bati_mod.le_bien_block(db, idu)}) != "nu":
+            return pab
+        from ..faisabilite.surface_retenue import estimation_rapide_m2, surface_a_retenir
+        from ..exports.etude_faisabilite import scenario_etude_persiste
+        est = estimation_rapide_m2(db, idu)
+        scn = scenario_etude_persiste(db, idu)
+        if est in (None, "") and scn is None:
+            return pab
+        sar = surface_a_retenir(est, scn)
+        if sar.get("valeur_m2") is None:
+            return pab
+        return {**pab, "plancher_a_retenir": {"valeur_m2": sar["valeur_m2"], "phrase": sar.get("phrase"),
+                                              "source": sar.get("source")}}
+    except Exception:  # noqa: BLE001 — complément d'affichage, jamais un 500 sur la fiche
+        db.rollback()
+        return pab
+
+
 def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
     """Fiche premium v2 (dryrun) : en-tête matrice + lignes cascade TRACÉES (axe Q/A, onglet,
     source cliquable, date), flags, événement. « La traçabilité EST le produit »."""
@@ -5707,7 +5738,7 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
         # CLASSEMENT-USAGE-1 — « POTENTIEL À BÂTIR », l'information à part servie partout de la même
         # façon (UNE fonction de lecture) : SDP restante bornée à 0 en zone fermée, zone ouverte/fermée,
         # constructibilité, « rien à bâtir » quand la SDP est nulle. Jamais présenté comme le palier.
-        "potentiel_a_batir": _potentiel_a_batir(db, idu),
+        "potentiel_a_batir": _avec_plancher_a_retenir(db, idu, _potentiel_a_batir(db, idu)),
         # KELFONCIER-FIX-1 (Lot H) — « Établissements sur la parcelle » (§3 Bâti), rattachement BAN.
         "etablissements": _etablissements_block(db, idu),
         "completeness_score": head["completeness_score"],  # M129-B : a_completude (matrice) retiré
@@ -6747,7 +6778,10 @@ def _proximites_equipements_block(db: Session, idu: str) -> dict | None:
                 cat = label
                 if kind == "amenite_bpe":
                     cat = SDOM_LABEL.get((r.get("attrs") or {}).get("sdom") or "", label)
-                items.append({"cat": cat, "nom": r["nom"], "distance_m": r["distance_m"]})
+                # EXPORTS-FIX-4 (E15) — une personne physique n'est jamais nommée (fiche + Dossier).
+                from ..faits_parcelle import est_personne_physique as _epp
+                items.append({"cat": cat, "nom": (None if _epp(r["nom"]) else r["nom"]),
+                              "distance_m": r["distance_m"]})
     except Exception:
         db.rollback()
         return _bloc_indisponible("proximites_equipements")   # panne ≠ absence (M125)
@@ -10422,6 +10456,9 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
         from ..faits_parcelle import dedup_contraintes as _dedup_c
         row["contraintes"] = _dedup_c(list(dict.fromkeys(c for c in contraintes if c)))
         row["n_contraintes"] = len(row["contraintes"])
+        # EXPORTS-FIX-4 (F3) — le COMPTE affiché = catégories de Pièges et risques (pastille de la fiche).
+        from ..faits_parcelle import n_categories_contraintes as _ncat
+        row["n_categories_contraintes"] = _ncat(db, idu)
         if row.get("zone_parts"):
             row["zonage_detail"] = " · ".join(
                 f"{part['zone']} {part['pct']:g} %".replace(".", ",")

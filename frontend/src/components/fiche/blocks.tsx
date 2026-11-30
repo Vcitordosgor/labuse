@@ -154,7 +154,9 @@ export function ReglementPluBlock({ rp, tcsp }: { rp: ReglementPlu; tcsp?: { sta
                 const hasVal = !!(rv.valeur && String(rv.valeur).trim())
                 const reglee = (rv.etat === 'chiffre' || rv.etat === 'texte' || rv.etat === 'formule') && hasVal
                 const valeur = reglee ? shortReglValeur(String(rv.valeur))
-                  : rv.etat === 'absent' ? (hasVal ? shortReglValeur(String(rv.valeur)) : 'non réglementé')
+                  // EXPORTS-FIX-4 (F11) — « non réglementé » sans article cité = règle non trouvée : même mot
+                  // que le Dossier et le Comparatif.
+                  : rv.etat === 'absent' ? (!rv.reference ? 'non renseignée' : hasVal ? shortReglValeur(String(rv.valeur)) : 'non réglementé')
                   : hasVal ? shortReglValeur(String(rv.valeur)) : 'non calibré'
                 // FICHE-ORFEVRERIE-1 (Lot A, pt 10) — Stationnement + TCSP sous 800 m : on étiquette le
                 // plafond légal qui s'impose au PLU (L151-36, loi 2025-1129 — au plus 1 place/logement).

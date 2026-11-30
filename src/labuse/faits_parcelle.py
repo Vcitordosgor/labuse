@@ -6,6 +6,9 @@ rend la valeur à imprimer. Aucun calcul nouveau : on choisit la source et on la
 """
 from __future__ import annotations
 
+import re as _re_mod
+_re_note = _re_mod.compile(r" \((?!p\. ?\d)")
+
 from typing import Any
 
 
@@ -47,7 +50,8 @@ def _ref_courte(ref: str | None) -> str:
     """« Art. 10.2 · p.74 (PLU, calibrage validé) » → « Art. 10.2, p. 74 » (sans note interne)."""
     if not ref:
         return ""
-    r = str(ref).split(" : ")[0].split(" (")[0].strip()
+    # EXPORTS-FIX-4 (E14) — on coupe la note « (PLU, calibrage validé) », pas « (p. 33) » d'un renvoi d'annexe.
+    r = _re_note.split(str(ref).split(" : ")[0])[0].strip()
     return r.replace(" · p.", ", p. ")
 
 
@@ -138,3 +142,110 @@ def dedup_contraintes(liste: list[str]) -> list[str]:
             place[th] = len(out)
             out.append(c)
     return out
+
+
+def n_categories_contraintes(db, idu: str) -> int | None:
+    """F3 — LE nombre de contraintes relevées, partout : les CATÉGORIES de l'outil Pièges et risques
+    (`servitudes.contraintes_parcelle`, chaque catégorie comptée une fois) — le compte de la pastille de
+    la fiche. None si la lecture échoue."""
+    try:
+        from .api.servitudes import contraintes_parcelle
+        return len({c.get("categorie") for c in contraintes_parcelle(db, idu) if c.get("categorie")})
+    except Exception:  # noqa: BLE001 — lecture annexe, jamais bloquante
+        getattr(db, "rollback", lambda: None)()
+        return None
+
+
+#: E15 — mots qui désignent un ÉTABLISSEMENT (forme juridique, enseigne, service public) : un libellé qui en
+#: porte un garde son nom. Sans aucun de ces mots, un libellé de 2 à 6 mots alphabétiques est lu comme le
+#: nom d'une PERSONNE PHYSIQUE (entrepreneur individuel, professionnel de santé de la BPE) : on ne l'imprime pas.
+_MOTS_ETABLISSEMENT = {
+    "SARL", "SAS", "SASU", "SA", "EURL", "SCI", "SNC", "SELARL", "SELAS", "SELAFA", "SCM", "SCP", "SEM", "GIE",
+    "SOCIETE", "STE", "STÉ", "GROUPE", "ETS", "ETABLISSEMENTS", "ÉTABLISSEMENTS", "ASSOCIATION", "ASS", "ASSO",
+    "COMMUNE", "MAIRIE", "ECOLE", "ÉCOLE", "COLLEGE", "COLLÈGE", "LYCEE", "LYCÉE", "CRECHE", "CRÈCHE", "UNIVERSITE",
+    "PHARMACIE", "CABINET", "CENTRE", "CLINIQUE", "LABORATOIRE", "HOPITAL", "HÔPITAL", "EHPAD", "MAISON",
+    "BOULANGERIE", "PATISSERIE", "PÂTISSERIE", "BOUCHERIE", "EPICERIE", "ÉPICERIE", "SUPERETTE", "SUPÉRETTE",
+    "SUPERMARCHE", "SUPERMARCHÉ", "HYPERMARCHE", "MARCHE", "MARCHÉ", "LEADER", "CARREFOUR", "PRICE", "SHOP",
+    "GARAGE", "AUTO", "AUTOS", "STATION", "HOTEL", "HÔTEL", "RESTAURANT", "SNACK", "BAR", "CAFE", "CAFÉ",
+    "BANQUE", "CREDIT", "CRÉDIT", "CAISSE", "POSTE", "AGENCE", "BOUTIQUE", "MAGASIN", "DISTRIBUTION",
+    "SERVICES", "SERVICE", "COIFFURE", "SALON", "INSTITUT", "LIBRAIRIE", "PRESSING", "OPTIQUE", "TABAC",
+    "PRESSE", "QUINCAILLERIE", "BRICOLAGE", "JARDINERIE", "FLEURS", "IMMOBILIER", "ASSURANCES", "ASSURANCE",
+    "TRANSPORTS", "TRANSPORT", "TAXI", "AMBULANCES", "AMBULANCE", "POMPES", "FUNEBRES", "FUNÈBRES", "STUDIO",
+    "CLUB", "STADE", "GYMNASE", "PISCINE", "COMPLEXE", "SALLE", "ESPACE", "BIBLIOTHEQUE", "MEDIATHEQUE",
+    "DE", "DU", "DES", "LA", "LE", "LES", "L", "D", "AU", "AUX", "&", "AND", "CO",
+}
+
+
+def est_personne_physique(nom: str | None) -> bool:
+    """E15 — vrai si le libellé est (selon toute vraisemblance) le nom d'une personne physique."""
+    import re as _re
+    if not nom:
+        return False
+    mots = [m for m in _re.split(r"[\s'’\-]+", str(nom).upper().strip()) if m]
+    if not 2 <= len(mots) <= 6:
+        return False
+    if any(m in _MOTS_ETABLISSEMENT for m in mots):
+        return False
+    return all(_re.fullmatch(r"[A-ZÀ-ÖØ-Ý]+", m) for m in mots)
+
+
+SOURCE_PM_NOM = "DGFiP — parcelles des personnes morales"
+
+
+def millesime_pm_servi(db) -> str | None:
+    """Le millésime RÉELLEMENT servi des propriétaires personnes morales (table servie
+    `parcelle_personne_morale`), dit comme les autres sources datées : « millésime 2026 (situation au
+    1ᵉʳ janvier) » — le panel 2019→2025 n'est que l'historique de détention."""
+    try:
+        from sqlalchemy import text
+        m = db.execute(text("SELECT max(millesime) FROM parcelle_personne_morale")).scalar()
+    except Exception:  # noqa: BLE001 — table absente (base de test) : pas d'override
+        getattr(db, "rollback", lambda: None)()
+        return None
+    if not m:
+        return None
+    m = str(m).strip()[:4]
+    return f"millésime {m} (situation au 1ᵉʳ janvier {m}) ; historique de détention depuis 2019"
+
+
+_ANNEXES_CACHE: list | None = None
+
+
+def _renvois_annexe() -> list:
+    """E14 — les articles qui RENVOIENT à une annexe, lus du calibrage (`annexe` + `page_article`) :
+    [(article, page_article, libellé de l'annexe, page de l'annexe)]."""
+    global _ANNEXES_CACHE
+    if _ANNEXES_CACHE is not None:
+        return _ANNEXES_CACHE
+    import yaml
+    from .plu.destinations import _DEST_DIR
+    vus: set = set()
+
+    def _parcourir(o):
+        if isinstance(o, dict):
+            if o.get("annexe") and o.get("page_article") and o.get("article") and o.get("page_pdf"):
+                vus.add((str(o["article"]).strip(), int(o["page_article"]), str(o["annexe"]), int(o["page_pdf"])))
+            for v in o.values():
+                _parcourir(v)
+        elif isinstance(o, list):
+            for v in o:
+                _parcourir(v)
+    try:
+        for f in sorted(_DEST_DIR.glob("*.yaml")):
+            _parcourir(yaml.safe_load(f.read_text(encoding="utf-8")))
+    except Exception:  # noqa: BLE001 — sans calibrage lisible, rien n'est réécrit
+        pass
+    _ANNEXES_CACHE = sorted(vus)
+    return _ANNEXES_CACHE
+
+
+def citer_annexes(texte: str) -> str:
+    """E14 — « art. Ub 12.2 · p. 103 » (page de l'ANNEXE donnée comme page de l'article) devient
+    « art. Ub 12.2 (p. 33), annexe stationnement p. 103 », partout où un texte déjà composé le cite."""
+    import re as _re
+    if not texte:
+        return texte
+    for art, p_art, lib, p_ann in _renvois_annexe():
+        texte = _re.sub(rf"{_re.escape(art)}(?:\s*\(renvoi annexe\))?\s*·\s*p\.\s?{p_ann}\b",
+                        f"{art} (p. {p_art}), {lib} p. {p_ann}", texte)
+    return texte

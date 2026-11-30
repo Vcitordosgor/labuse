@@ -24,6 +24,8 @@ from .rendu import FOOT_LIGNE, Cartouche, esc, page_html
 def _jargon_client(html: str) -> str:
     """EXPORTS-FIX-4 (§4) — vocabulaire client au RENDU du PDF : les libellés produits par le moteur
     d'implantation (hors périmètre, non modifié) disent « servi(es) au PLU » ; le client lit « du PLU »."""
+    from ..faits_parcelle import citer_annexes
+    html = citer_annexes(html)   # EXPORTS-FIX-4 (E14) — article qui renvoie à une annexe
     return (html.replace("règles PLU servies", "règles du PLU")
                 .replace("(servi au PLU)", "(règle du PLU)")
                 .replace("non ingéré pour cette commune", "périmètre non publié par la commune"))

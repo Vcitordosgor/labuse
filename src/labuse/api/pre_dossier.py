@@ -258,6 +258,8 @@ th {{ color: #5F6C65; text-transform: uppercase; font-size: 10.5px;
 
 def _html_pdf(html_body: str, titre: str) -> bytes:
     from weasyprint import HTML
+    from ..faits_parcelle import citer_annexes
+    html_body = citer_annexes(html_body)   # EXPORTS-FIX-4 (E14) — article qui renvoie à une annexe
     css = _PAGE_CSS.format(libelle=LIBELLE.replace('"', ''))
     doc = (f"<!DOCTYPE html><html lang='fr'><head><meta charset='utf-8'>"
            f"<style>{css}</style></head><body>"

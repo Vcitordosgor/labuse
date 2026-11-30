@@ -54,10 +54,14 @@ class Client:
         self.base = base.rstrip("/")
         self.cookie = cookie
 
+    #: routes qui EXIGENT une session (compte) : Apporteur (signé du client) et Bilan. Les autres documents
+    #: passent sans session (mode local), pour ne pas épuiser le plafond quotidien d'exports du compte de test.
+    _AVEC_SESSION = ("/apporteur/", "/bilan/", "/courrier/")
+
     def req(self, method: str, path: str, body=None, timeout=900):
         data = json.dumps(body, ensure_ascii=False).encode() if body is not None else None
         h = {"Content-Type": "application/json"} if data else {}
-        if self.cookie:
+        if self.cookie and path.startswith(self._AVEC_SESSION):
             h["Cookie"] = "labuse_session=" + self.cookie
         r = urllib.request.Request(self.base + path, data=data, method=method, headers=h)
         try:
@@ -297,7 +301,13 @@ def fait_aleas(nom: str, t: str, idu: str) -> list[float]:
     v = []
     for mm in re.finditer(r"(\d+) al[ée]as?\b", t):
         v.append(float(mm.group(1)))
-    for mm in re.finditer(r"^\s*Points de risque\s{2,}(\d+)", t, re.M):
+    return v
+
+
+def fait_contraintes(nom: str, t: str, idu: str) -> list[float]:
+    """F3 — « N contraintes relevées » (catégories de Pièges et risques), Dossier et Comparatif."""
+    v = []
+    for mm in re.finditer(r"^\s*Contraintes relevées\s{2,}(?:sourcé\s{2,})?(\d+)\b", t, re.M):
         v.append(float(mm.group(1)))
     return v
 
@@ -413,6 +423,12 @@ INTERDITS = [
     (r"LABUSE · Gabarit · Étude de faisabilité", "pied des coupes erroné"),
     (r"Version du PLU", "jargon « version du PLU »"),
     (r"aucune Étude reliée", "« aucune Étude reliée »"),
+    # E15 — noms de personnes physiques relevés à l'audit (régression) : jamais réimprimés.
+    (r"STEPHANIE MASSON|BAUDIN MICHEL|BOYER DENIS|CHAN YO THU|NIRLO CORINNE", "nom de personne physique"),
+    (r"préemption SAFER", "couche PAC présentée comme préemption SAFER"),
+    (r"Panel millésimes 2019→2025", "millésime des personnes morales non servi (2026)"),
+    (r"Règle non renseignée\s{2,}estimé", "« Règle non renseignée » étiquetée « estimé »"),
+    (r"(?<!stationnement )p\.\s?103\b", "page d'annexe citée comme page d'article"),
 ]
 
 # E9 — phrases sur un bâti, interdites quand la parcelle n'est pas bâtie.
@@ -475,6 +491,7 @@ def controler(lettre: str, idu: str, voisine: str, t: dict[str, str], zone_const
             (hp if d in HORS_PERIMETRE else ecarts).append({"fait": "surface > parcelle", "doc": d, "valeurs": b})
     noter("nombre d'aléas", {d: fait_aleas(d, x, idu) for d, x in t.items()})
     noter("plancher mis en avant", {d: fait_plancher(d, x, idu) for d, x in t.items()})
+    noter("contraintes relevées", {d: fait_contraintes(d, x, idu) for d, x in t.items()})
     rc = {d: fait_reculs(d, x, idu) for d, x in t.items()}
     noter("recul sur voie", {d: v["voie"] for d, v in rc.items()})
     noter("recul séparatif", {d: v["separatif"] for d, v in rc.items()})
@@ -514,8 +531,13 @@ def controler(lettre: str, idu: str, voisine: str, t: dict[str, str], zone_const
 
 
 def controle_refus(log: list[dict]) -> list[dict]:
-    """E13 — un refus ne fabrique jamais de document ; un document « généré » ne dit jamais « non généré »."""
-    return [e for e in log if e.get("etat") == "refusé" and e.get("fichier")]
+    """E13 — un refus ne fabrique jamais de document ; et un refus TECHNIQUE (plafond d'usage 429, erreur
+    5xx, réseau) n'est pas un refus métier : le document manque, le banc échoue."""
+    bad = [e for e in log if e.get("etat") == "refusé" and e.get("fichier")]
+    bad += [{**e, "motif": "document non produit (refus technique)"} for e in log
+            if e.get("etat") == "refusé" and (e.get("http") in (429,) or (isinstance(e.get("http"), int)
+                                                and e["http"] >= 500))]
+    return bad
 
 
 def main() -> int:

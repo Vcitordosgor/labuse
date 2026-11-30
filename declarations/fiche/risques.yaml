@@ -16,8 +16,8 @@ donnees:
   # ── EN TÊTE : ce qui contraint (compte + aléas + SIS opposable) ──
   - quoi:  n_vigilances
     ou:    { rang: 10, etat: en_tete, section: "Ce qui contraint" }
-    comment: { libelle: "Vigilances risques et nuisances", format: entier, i: "Nombre de vigilances de l'onglet risques (rédhibitoires + vigilances de la cascade, bassin versant exclu) — à ne pas confondre avec le nombre d'aléas naturels. Signaux de risque servis pour la parcelle (rédhibitoires + vigilances de la cascade). 0 = parcelle sans point bloquant." }
-    absence: "Vigilances risques et nuisances : non évaluées pour cette parcelle."
+    comment: { libelle: "Contraintes relevées", format: entier, i: "Nombre de catégories de contraintes relevées sur la parcelle, comptées une fois chacune comme dans l'outil Pièges et risques et la fiche (≠ nombre d'aléas naturels). Signaux de risque servis pour la parcelle (rédhibitoires + vigilances de la cascade). 0 = parcelle sans point bloquant." }
+    absence: "Contraintes relevées : non évaluées pour cette parcelle."
     absence_type: absente_ici
     pourquoi: "Le compte en tête donne la mesure immédiate de la contrainte."
 

@@ -403,6 +403,8 @@ export function M16() {
                             ? <>Programme soumis : <b>{m!.quota_pct}%</b> {m!.produits} ({m!.critere}).</>
                             : <>Programme soumis (régime intermédiaire) : <b>{m!.quota_pct}%</b> du nombre de logements en {m!.produits} ({m!.critere}).</>}
                           {denom && <div data-asm-mixite-denom className="mt-0.5 text-txt-dim">Dénominateur : {denom}</div>}
+                          {/* EXPORTS-FIX-4 (E3) — pourquoi le programme chiffré est sous le plancher du gabarit. */}
+                          {d.phrase_programme && <div data-asm-phrase-programme className="mt-0.5 text-txt-dim">{String(d.phrase_programme)}</div>}
                         </div>
                       ) : (
                         <div className="mt-0.5 text-txt-dim">Secteur de mixité sociale — clause non déclenchée sur ce programme ({m!.detail}).</div>
@@ -449,12 +451,14 @@ export function M16() {
                           {d.sdp_existante_totale_m2 != null
                             ? <div className="tnum whitespace-nowrap text-[15px] font-semibold leading-tight text-txt-hi">{fmt(d.sdp_existante_totale_m2)} m²</div>
                             : <div className="text-[12px] text-txt-dim">non mesuré</div>}
-                          <div className="text-[9px] uppercase tracking-wide text-txt-mut">Existant</div>
+                          <div className="text-[9px] uppercase tracking-wide text-txt-mut">Existant (estimé)</div>
                           {d.existant_partiel && (
                             <div data-asm-existant-partiel className="mt-0.5 text-[9.5px] text-st-creuser">partiel · {d.existant_mesurees} sur {d.n}</div>
                           )}
                         </div>
                       </div>
+                      {/* EXPORTS-FIX-4 (E4) — ce que réunir les parcelles change, en clair (même phrase que le PDF). */}
+                      {d.phrase_gain && <div data-asm-phrase-gain className="px-0.5 text-[10.5px] leading-snug text-txt">{String(d.phrase_gain)}</div>}
                       <div className="flex flex-wrap gap-x-3 gap-y-0.5 px-0.5 text-[10.5px] leading-snug text-txt-dim">
                         {d.sdp_terrain_libere_m2 != null && (d.sdp_existante_totale_m2 != null
                           ? (() => { const ecart = (d.sdp_terrain_libere_m2 as number) - (d.sdp_existante_totale_m2 as number)

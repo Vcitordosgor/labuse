@@ -245,6 +245,16 @@ _PROPRIO = {"morale": "personne morale", "public": "public", "particulier": "par
 _SANS_OBJET_NU = "sans objet (terrain nu)"
 
 
+def _compte_contraintes(r):
+    """F3 — « N contraintes relevées » = catégories de Pièges et risques (pastille de la fiche)."""
+    n = r.get("n_categories_contraintes")
+    if n is None:
+        n = len(_contraintes_liste(r))
+    if not n:
+        return "aucune relevée"
+    return f"{n} contrainte{'s' if n > 1 else ''} relevée{'s' if n > 1 else ''} · détail ci-dessous"
+
+
 def _nu(r) -> bool:
     """EXPORTS-FIX-4 — parcelle non bâtie selon la lecture unique (`faits_parcelle.etat_bati`)."""
     return r.get("bati_etat") == "nu"
@@ -282,7 +292,7 @@ _LIGNES = [
     # plancher reconstruction (estimation rapide) comme capacité sans dire laquelle des deux grandeurs
     # retenir. Même fonction `surface_a_retenir` que le Dossier et l'Étude.
     ("Surface à retenir", "e", lambda r: _surface_a_retenir_txt(r)),
-    ("Part du gabarit déjà occupée", "e", lambda r: _SANS_OBJET_NU if _nu(r) else esc(fmt_taux_emprise(r.get("taux_emprise_pct")))),
+    ("Part de l'emprise au sol déjà occupée", "e", lambda r: _SANS_OBJET_NU if _nu(r) else esc(fmt_taux_emprise(r.get("taux_emprise_pct")))),
     # CHASSE-DOCS-FIX-1 (Lot 5) — charge foncière NÉGATIVE : chiffre + explication, jamais un « -59 €/m² » nu.
     # EXPORTS-FIX-3 LOT 2 (#7) — la charge foncière DIT sa surface de référence (« par m² de terrain ») ;
     # ses hypothèses sont données en note sous le tableau (sinon on ne l'affiche pas).
@@ -299,7 +309,8 @@ _LIGNES = [
     # OUTILS-P1-1 (pt 3) — statistique de SECTEUR préfixée « Secteur : » (comme à l'écran).
     ("Assainissement", "s", lambda r: (f"Secteur : {esc(r.get('assainissement'))}"
                                        if r.get("assainissement") else None)),
-    ("Contraintes relevées", "s", lambda r: (f"{len(cs)} · voir détail ci-dessous" if (cs := _contraintes_liste(r)) else "aucune relevée")),
+    # EXPORTS-FIX-4 (F3) — même compte que la pastille de la fiche (catégories de Pièges et risques).
+    ("Contraintes relevées", "s", lambda r: _compte_contraintes(r)),
 ]
 
 _BADGE = {"s": ("s", "sourcé"), "e": ("e", "estimé")}
@@ -312,7 +323,7 @@ _BADGE = {"s": ("s", "sourcé"), "e": ("e", "estimé")}
 # affichée, avec la même valeur que le Dossier, même quand la capacité n'est pas calculée.
 _LIGNES_CAPACITE = {"Plancher possible · bâti conservé",
                     "Plancher possible · reconstruction", "Surface à retenir",
-                    "Part du gabarit déjà occupée", "Charge foncière"}
+                    "Part de l'emprise au sol déjà occupée", "Charge foncière"}
 # OUTIL-ASSEMBLAGE-FIX-8 (LOT 5 / « mieux » 2) — sous-ensemble des lignes de SURFACE/PLANCHER : sur une
 # parcelle non constructible, elles disent « capacité non calculée » (donnée absente ≠ zéro calculé) ;
 # les autres lignes de capacité (hauteur, charge foncière, taux d'occupation) gardent le tiret.

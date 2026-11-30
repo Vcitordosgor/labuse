@@ -1843,6 +1843,7 @@ export interface CompareRow {
   emprise_ces_detail?: string | null
   bati_etat?: string | null
   proprietaire_nom?: string | null   // EXPORTS-FIX-4 (F10)
+  n_categories_contraintes?: number | null   // EXPORTS-FIX-4 (F3)
   verdict_motif?: string | null
   bilan_hypotheses?: string[]
   mixite?: { borne_haute?: boolean; declenchee?: boolean; detail?: string; article?: string; page?: string } | null

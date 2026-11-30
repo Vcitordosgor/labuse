@@ -190,6 +190,12 @@ def _equipements(z) -> str:
         for x in liste[:_MAX_PAR_CAT]:
             nom = x.get("nom") or "Établissement (nom non renseigné)"
             typ = x.get("type") or ""
+            # EXPORTS-FIX-4 (E15) — une personne physique n'est jamais nommée : catégorie · distance.
+            from ...faits_parcelle import est_personne_physique
+            if x.get("personne_physique") or est_personne_physique(x.get("nom")):
+                _d = x.get("distance_m") or x.get("dist_m")
+                lignes.append(_kv("", esc(typ or label) + (f' <span class="muted">· {_i(_d)} m</span>' if _d else "")))
+                continue
             # une ligne par établissement : nom · type (type en gris discret)
             lignes.append(_kv("", f'{esc(nom)} <span class="muted">· {esc(typ)}</span>'))
         if len(liste) > _MAX_PAR_CAT:

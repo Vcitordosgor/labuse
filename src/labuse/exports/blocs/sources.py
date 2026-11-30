@@ -29,7 +29,7 @@ _LIMITES = [
 ]
 
 
-def corps_sources(valeurs) -> str:
+def corps_sources(valeurs, *, millesime_pm: str | None = None) -> str:
     """EXPORTS-REBRANCHEMENT-2 lot 1 — le CORPS de la clôture (limites + noms des sources), sans
     l'en-tête de section : le miroir le rend en §12 (numérotation unique dans miroir.rendu_sections)."""
     corps = "<h3>Ce que ce document ne peut pas dire</h3>"
@@ -81,6 +81,9 @@ def corps_sources(valeurs) -> str:
         # montre. On sert le millésime DÉJÀ COMPOSÉ par la fiche (millesime_source.composer, notes
         # internes nettoyées) — même source, même vérité écran↔PDF. Cellule vide si pas de millésime.
         mill = s.get("millesime")
+        # EXPORTS-FIX-4 — personnes morales : le millésime RÉELLEMENT servi (2026), comme la fiche.
+        if millesime_pm and nom == "DGFiP — parcelles des personnes morales":
+            mill = millesime_pm
         # LOT K 3e — le plan de 2017 (PPRL) prend son nom « PPR littoral » dans l'annexe.
         if ("ppr" in nom.lower() and "littoral" not in nom.lower() and mill
                 and any(d in str(mill) for d in _dates_littoral)):

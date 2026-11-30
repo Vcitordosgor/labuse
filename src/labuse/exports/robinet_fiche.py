@@ -687,10 +687,15 @@ def _c_vigilances(db, idu, f):
     # et le badge §5 côté React (RisquesSection) : lignes de l'onglet 'risques' en vigilance
     # (SOFT/HARD), BASSIN VERSANT exclu (contexte hydrographique, pas une vigilance). La tuile
     # « Risques » de la garde du Dossier lit CE chiffre → tuile == section == PDF, un seul compteur.
-    n = sum(1 for l in (f.get("lines") or [])
-            if isinstance(l, dict) and l.get("onglet") == "risques"
-            and l.get("layer") != "bassin_versant"
-            and l.get("result") in ("SOFT_FLAG", "HARD_EXCLUDE"))
+    # EXPORTS-FIX-4 (F3) — la ligne du Dossier dit LE compte de la fiche : catégories de Pièges et
+    # risques (pastille « N contraintes relevées »), plus un compte de lignes de cascade.
+    from ..faits_parcelle import n_categories_contraintes
+    n = n_categories_contraintes(db, idu)
+    if n is None:
+        n = sum(1 for l in (f.get("lines") or [])
+                if isinstance(l, dict) and l.get("onglet") == "risques"
+                and l.get("layer") != "bassin_versant"
+                and l.get("result") in ("SOFT_FLAG", "HARD_EXCLUDE"))
     return n or None
 
 

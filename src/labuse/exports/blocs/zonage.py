@@ -3,6 +3,9 @@ calibrées, destinations + verrou CDAC, dispositifs (ER/EBC/DPU/PEB), drapeau «
 vérifiables » (Q12). Références nettoyées des notes internes (jamais un mot interdit imprimé)."""
 from __future__ import annotations
 
+import re as _re_mod
+_re_note = _re_mod.compile(r" \((?!p\. ?\d)")
+
 import re
 
 from ..lignes import a, pied, val
@@ -18,7 +21,8 @@ def _ref_courte(ref: str) -> str:
     pour ne jamais imprimer un mot interdit (« page corrigée », « reglt »…)."""
     if not ref:
         return ""
-    r = str(ref).split(" : ")[0].split(" (")[0].strip()
+    # EXPORTS-FIX-4 (E14) — on coupe la note « (PLU, calibrage validé) », pas « (p. 33) » d'un renvoi d'annexe.
+    r = _re_note.split(str(ref).split(" : ")[0])[0].strip()
     return r
 
 
@@ -46,8 +50,9 @@ def _regles(z: dict) -> str:
         valeur = re.sub(r"(?<=\d)\.(?=\d)", ",", str(valeur))
         ref = _ref_courte(r.get("reference"))
         v = esc(valeur) + (f' <span class="note" style="display:inline">{esc(ref)}</span>' if ref else "")
-        lignes.append(ligne_kv(r.get("libelle") or r.get("cle") or "Règle", v,
-                               _chip_regle(r.get("etat") or "", bool(ref))))
+        # EXPORTS-FIX-4 — « Règle non renseignée » n'est ni sourcée ni estimée : aucune étiquette.
+        _chip = "" if valeur == "Règle non renseignée" else _chip_regle(r.get("etat") or "", bool(ref))
+        lignes.append(ligne_kv(r.get("libelle") or r.get("cle") or "Règle", v, _chip))
     if not lignes:
         return ""
     entete = '<tr><th>Règle</th><th>Valeur retenue</th><th></th></tr>'

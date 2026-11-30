@@ -875,6 +875,10 @@ def _r_equipements(v):
         # CHASSE-DOCS-FIX-1 (E-11) — distance 0 = équipement non géocodé (une distance nulle n'existe
         # pas) : on le DIT, jamais « (0 m) ».
         dist_txt = f" ({groupe(d)} m)" if d else (" (distance non géocodée)" if d == 0 else "")
+        # EXPORTS-FIX-4 (E15) — une personne physique n'est JAMAIS nommée : catégorie et distance seules.
+        from ..faits_parcelle import est_personne_physique
+        if est_personne_physique(nom):
+            nom = None
         s = cat + (f" : {nom}" if nom else "") + dist_txt
         if s:
             bits.append(s)
@@ -2019,5 +2023,5 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
         corps.append(section(titre, "".join(x for x in frags if x)))
     # §12 — ce que ce document ne peut pas dire + les NOMS des sources (bloc dédié, sans millésime).
     from .blocs import sources as bloc_sources
-    corps.append(section(f"{numero + 1}. Limites et sources", bloc_sources.corps_sources(valeurs)))
+    corps.append(section(f"{numero + 1}. Limites et sources", bloc_sources.corps_sources(valeurs, millesime_pm=fiche.get("_millesime_pm"))))
     return "".join(corps)

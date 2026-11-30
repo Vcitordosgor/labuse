@@ -194,6 +194,41 @@ class AssemblageIn(BaseModel):
     idus: list[str]
 
 
+def _m2s(v) -> str:
+    return f"{round(float(v)):,}".replace(",", "\u202f") + " m²"
+
+
+def _phrase_gain(sdp_union, seules: list) -> str | None:
+    """EXPORTS-FIX-4 (E4) — ce que RÉUNIR les parcelles change, dit en clair."""
+    seules = [round(float(x)) for x in seules if isinstance(x, (int, float))]
+    if not isinstance(sdp_union, (int, float)) or not seules:
+        return None
+    somme = sum(seules)
+    gain = round(sdp_union) - somme
+    base = (f"la seule parcelle constructible ({_m2s(somme)})" if len(seules) == 1
+            else "les parcelles seules (" + " + ".join(_m2s(v) for v in seules) + ")")
+    if gain <= 0:
+        return (f"Réunir ces parcelles ne fait rien gagner : {_m2s(sdp_union)} ensemble, autant que {base} — "
+                "les reculs entre elles ne libèrent pas de surface constructible.")
+    return f"Réunir ces parcelles fait gagner {_m2s(gain)} de plancher par rapport à {base}."
+
+
+def _phrase_programme(mixite: dict | None, sdp_gabarit) -> str | None:
+    """EXPORTS-FIX-4 (E3) — pourquoi le programme chiffré (règle de mixité) est sous le plancher du gabarit."""
+    import re as _re
+    m = _re.search(r"programme (?:chiffré ~)?(\d+) m²", " ".join(str((mixite or {}).get(k) or "")
+                                                            for k in ("critere", "detail")))
+    if not m or not isinstance(sdp_gabarit, (int, float)):
+        return None
+    prog = int(m.group(1))
+    if prog >= round(sdp_gabarit):
+        return None
+    return (f"Le programme chiffré ({_m2s(prog)}) est le plancher du programme que le bilan vend réellement "
+            f"(surface vendable ÷ rendement de 80 %) ; il est inférieur au plancher du gabarit "
+            f"({_m2s(sdp_gabarit)}), qui est un maximum réglementaire, pas un programme. C'est lui qui "
+            "décide de la règle de mixité.")
+
+
 @router.post("/assemblage")
 def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
     from types import SimpleNamespace
@@ -450,6 +485,10 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
         # OUTIL-ASSEMBLAGE-FIX-6 (LOT 8) — famille + commune = le périmètre RÉEL de la médiane (toute la
         # famille U/AU de la commune), nommé « zones {famille} de {commune} » à l'écran.
         "terrain_zone_famille": terrain_zone_famille, "terrain_zone_commune": terrain_zone_commune,
+        # EXPORTS-FIX-4 (E3/E4) — phrases d'explication, UNE source pour l'écran et le PDF.
+        "phrase_gain": _phrase_gain(sdp_libere, [sdp_par.get(r["id"]) for r in rows
+                                                 if not agg["capacite_absente_par_parcelle"].get(r["id"])]),
+        "phrase_programme": _phrase_programme(agg.get("mixite"), sdp_libere),
         # EXPORTS-FIX-4 (F6) — périmètre du repère quand il vient de la section cadastrale de tête.
         "terrain_secteur_idu": (rows[0]["idu"] if rows and terrain_secteur and terrain_secteur.get("prix_m2") is not None else None),
         # B — approche propriétaire (privacy) — LOT 4 (pt 6) : on compte les PERSONNES MORALES identifiées

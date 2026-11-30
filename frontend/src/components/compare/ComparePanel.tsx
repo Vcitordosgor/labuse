@@ -102,7 +102,7 @@ const ROWS: Row[] = [
     val: (r) => r.bati_etat === 'nu' ? 'sans objet (terrain nu)' : r.sdp_max_m2 != null ? `${fmtInt(r.sdp_max_m2)} m²` : '—',
     title: 'Surface de plancher estimée, terrain libéré (après démolition du bâti existant) — estimation : emprise × occupation (hypothèse) × niveaux, pas un maximum réglementaire.' },
   { label: 'Surface à retenir', prov: 'estime', val: (r) => r.surface_a_retenir?.phrase || '—' },
-  { label: 'Part du gabarit déjà occupée', prov: 'estime', best: 'lo', num: (r) => r.taux_emprise_pct ?? null,
+  { label: 'Part de l’emprise au sol déjà occupée', prov: 'estime', best: 'lo', num: (r) => r.taux_emprise_pct ?? null,
     val: (r) => r.bati_etat === 'nu' ? 'sans objet (terrain nu)' : fmtTauxEmprise(r.taux_emprise_pct),
     title: 'Bâti existant ÷ emprise constructible (plus bas = plus de marge à bâtir). Au-delà de 100 % : « Saturé ».' },
   { label: 'Charge foncière', prov: 'estime', bar: true, best: 'hi', num: (r) => r.charge_fonciere_m2 ?? null,
@@ -114,7 +114,8 @@ const ROWS: Row[] = [
   { label: 'Assainissement', prov: 'source', val: (r) => r.assainissement ? `Secteur : ${r.assainissement}` : '—',
     title: 'Desserte d\'assainissement — constat de SECTEUR (statistique du zonage d\'assainissement), pas un raccordement vérifié à la parcelle. D\'où le préfixe « Secteur : ».' },
   { label: 'Contraintes relevées', prov: 'source',
-    val: (r) => { const n = dedupContraintes(r.contraintes ?? []).length; return n ? `${n} relevée${n > 1 ? 's' : ''}` : 'aucune relevée' },
+    // EXPORTS-FIX-4 (F3) — même compte que la pastille de la fiche (catégories de Pièges et risques).
+    val: (r) => { const n = r.n_categories_contraintes ?? dedupContraintes(r.contraintes ?? []).length; return n ? `${n} contrainte${n > 1 ? 's' : ''} relevée${n > 1 ? 's' : ''}` : 'aucune relevée' },
     render: (r) => {
       const cs = dedupContraintes(r.contraintes ?? [])
       if (!cs.length) return <span className="text-txt-dim">aucune relevée</span>
@@ -138,7 +139,7 @@ const SECTION_OF: Record<string, Section> = {
   'Hauteur autorisée': 'Urbanisme', 'Emprise au sol maximale': 'Urbanisme',
   'Capacité du projet': 'Potentiel constructible',
   'Plancher possible · bâti conservé': 'Potentiel constructible', 'Plancher possible · reconstruction': 'Potentiel constructible',
-  'Surface à retenir': 'Potentiel constructible', 'Part du gabarit déjà occupée': 'Potentiel constructible', 'Charge foncière': 'Potentiel constructible',
+  'Surface à retenir': 'Potentiel constructible', 'Part de l’emprise au sol déjà occupée': 'Potentiel constructible', 'Charge foncière': 'Potentiel constructible',
   'Assainissement': 'Risques et contraintes', 'Contraintes relevées': 'Risques et contraintes',
 }
 

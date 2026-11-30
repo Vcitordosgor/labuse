@@ -771,6 +771,11 @@ def _art(leaf: dict) -> str:
 
 
 def _src_validee(leaf: dict) -> str:
+    # EXPORTS-FIX-4 (E14) — un article qui RENVOIE à une annexe se cite avec sa propre page, puis l'annexe :
+    # « Art. Ub 12.2 (p. 33), annexe stationnement p. 103 » (jamais l'article sous la page de l'annexe).
+    if leaf.get("annexe") and leaf.get("page_article"):
+        return (f"{_art(leaf)} (p. {leaf.get('page_article')}), {leaf.get('annexe')} p. {leaf.get('page_pdf')}"
+                " (PLU, calibrage validé)")
     return f"{_art(leaf)} · p.{leaf.get('page_pdf')} (PLU, calibrage validé)"
 
 

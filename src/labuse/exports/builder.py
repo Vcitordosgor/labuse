@@ -472,6 +472,8 @@ def construire(db, idu: str, document: str = "dossier", *, fiche: dict | None = 
         # (zone humide, bruit, SUP, DPU présent, AU fermée… lus EN DIRECT dans spatial_layers) pour que
         # le §5 les affiche TOUTES, même celles que le run de cascade manque (faute AD0887 : zone humide
         # absente du Dossier). Rendu par `miroir.rendu_sections` (section risques).
+        from ..faits_parcelle import millesime_pm_servi
+        f["_millesime_pm"] = millesime_pm_servi(db)
         # EXPORTS-FIX-4 (A2) — les parcelles voisines du MÊME propriétaire société (Blocs fonciers) : la
         # même lecture que l'Apporteur (`_apporteur_voisines`), désormais dite aussi au Dossier §1.
         try:
@@ -787,8 +789,9 @@ def construire_assemblage(idus: list[str], data: dict, *, jour: date | None = No
         t.append((m2(d.get("sdp_terrain_libere_m2")) if d.get("sdp_terrain_libere_m2") is not None else "non calculé",
                   "Plancher possible · après démolition (estimé)"))
         ex = d.get("sdp_existante_totale_m2")
+        # EXPORTS-FIX-4 (E3) — l'existant est une ESTIMATION (emprise × niveaux supposés), dite comme telle.
         t.append((m2(ex) if ex is not None else "non mesuré",
-                  "Existant" + (f" (partiel · {d.get('existant_mesurees')} sur {d.get('n')})" if d.get("existant_partiel") else "")))
+                  "Existant (estimé)" + (f" (partiel · {d.get('existant_mesurees')} sur {d.get('n')})" if d.get("existant_partiel") else "")))
         cf = (d.get("charge_fonciere") or {}).get("central")
         if cf is not None:
             t.append((eur(cf), "Charge foncière de l'assiette réunie (estimée)"))   # EXPORTS-FIX-4 (F7)
@@ -814,7 +817,10 @@ def construire_assemblage(idus: list[str], data: dict, *, jour: date | None = No
         tete = f"{d.get('n', len(ids))} parcelles reliées, pas d'un seul tenant."
     else:
         tete = "Ces parcelles ne se touchent pas : pas d'assemblage possible."
-    contig = (f'<p>{esc(tete)}</p>' + ("<ul>" + "".join(f"<li>{esc(x)}</li>" for x in liens) + "</ul>" if liens else "")
+    contig = (f'<p>{esc(tete)}</p>'
+              # EXPORTS-FIX-4 (E4) — ce que réunir les parcelles change, en clair (gain nul compris).
+              + (f'<p>{esc(d["phrase_gain"])}</p>' if d.get("phrase_gain") else "")
+              + ("<ul>" + "".join(f"<li>{esc(x)}</li>" for x in liens) + "</ul>" if liens else "")
               + (f'<p class="notice">{esc(d.get("tenant_avertissement"))}</p>' if d.get("tenant_avertissement") else ""))
 
     # bilan
@@ -850,6 +856,8 @@ def construire_assemblage(idus: list[str], data: dict, *, jour: date | None = No
         if m.get("borne_haute"):
             corps_m += " Charge foncière = borne haute : la part aidée n'est pas chiffrée."
         mix_html = f'<p class="notice">Obligation de mixité sociale{(" · " + esc(cite)) if cite else ""} — {esc(corps_m)}</p>'
+        if d.get("phrase_programme"):
+            mix_html += f'<p class="note">{esc(d["phrase_programme"])}</p>'
 
     # parcelles
     rows = []

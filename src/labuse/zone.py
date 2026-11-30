@@ -987,7 +987,9 @@ def equipements_bpe_zone(session: Session, geom_geojson: dict, lon0: float, lat0
     domaines = []
     for dom, label in _DOMAINES_BPE:
         rows = session.execute(text(
-            f"""SELECT name, attrs->>'sdom' AS sdom, ST_X(geom) AS lon, ST_Y(geom) AS lat
+            f"""SELECT name, attrs->>'sdom' AS sdom, ST_X(geom) AS lon, ST_Y(geom) AS lat,
+                       round(ST_Distance(geom::geography,
+                             ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography)) AS dist_m
                 FROM spatial_layers
                 WHERE kind='amenite_bpe' AND subtype=:dom AND ST_Contains({z}, ST_Transform(geom, 2975))
                 -- RECETTE-OUTILS-3 (S1) — tri STABLE (distance puis nom, id) : liste déterministe.
@@ -1011,10 +1013,19 @@ def equipements_bpe_zone(session: Session, geom_geojson: dict, lon0: float, lat0
             # d'affirmer une catégorie démentie par le nom (« EPICERIE DES CHAMPS » ≠ artisan du bâtiment).
             if _bpe_nom_dement_sdom(cle, r["sdom"]):
                 continue
+            # EXPORTS-FIX-4 (E15) — une PERSONNE PHYSIQUE (entrepreneur individuel, praticien) n'est
+            # jamais nommée, à l'écran comme au PDF : catégorie et distance seules.
+            from .faits_parcelle import est_personne_physique
+            if est_personne_physique(nom):
+                liste.append({"nom": None, "personne_physique": True,
+                              "type": SDOM_LABEL.get(r["sdom"] or "", label), "distance_m": r["dist_m"]})
+                continue
             if nom:
                 vus.add(cle)
-            liste.append({"nom": nom, "type": SDOM_LABEL.get(r["sdom"] or "", label)})
-        proches = [{"nom": r["name"], "temps_min": _bande_min(session, r["lon"], r["lat"], bandes)}
+            liste.append({"nom": nom, "type": SDOM_LABEL.get(r["sdom"] or "", label), "distance_m": r["dist_m"]})
+        from .faits_parcelle import est_personne_physique as _epp
+        proches = [{"nom": (None if _epp(r["name"]) else r["name"]),
+                    "temps_min": _bande_min(session, r["lon"], r["lat"], bandes)}
                    for r in rows[:3]]
         domaines.append({"domaine": dom, "label": label, "n": len(liste),
                          "liste": liste, "proches": proches})
