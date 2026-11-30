@@ -1,0 +1,26 @@
+{
+ "lot": "sru",
+ "base": "labuse_scanfix",
+ "schema": "c2",
+ "tables": {
+  "commune_contexte_sru": {
+   "avant": [
+    24,
+    "-5071165267"
+   ],
+   "apres": [
+    24,
+    "-6902612055"
+   ],
+   "apres_retour": [
+    24,
+    "-5071165267"
+   ],
+   "bak": "commune_contexte_sru_bak_correction2__20261130_101441",
+   "retour_ok": true
+  }
+ },
+ "resultat": {
+  "lignes": 24
+ }
+}

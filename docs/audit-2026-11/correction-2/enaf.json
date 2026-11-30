@@ -1,0 +1,350 @@
+{
+ "apres": {
+  "conso_2021_2024_ha": {
+   "97401": 14.8,
+   "97402": 12.0,
+   "97403": 5.7,
+   "97404": 18.3,
+   "97405": 18.0,
+   "97406": 12.4,
+   "97407": 5.5,
+   "97408": 16.1,
+   "97409": 19.0,
+   "97410": 12.9,
+   "97411": 43.2,
+   "97412": 35.8,
+   "97413": 16.9,
+   "97414": 38.4,
+   "97415": 60.8,
+   "97416": 44.0,
+   "97417": 12.1,
+   "97418": 17.5,
+   "97419": 4.9,
+   "97420": 18.0,
+   "97421": 13.8,
+   "97422": 51.7,
+   "97423": 17.2,
+   "97424": 3.8
+  },
+  "zan": {
+   "97401": {
+    "horizon_epuisement_ans": 0.4,
+    "pct_budget_consomme": 89,
+    "reste_zan_ha": 1.8,
+    "statut": "tension forte"
+   },
+   "97402": {
+    "horizon_epuisement_ans": 0.7,
+    "pct_budget_consomme": 80,
+    "reste_zan_ha": 3.0,
+    "statut": "tension forte"
+   },
+   "97403": {
+    "horizon_epuisement_ans": 3.1,
+    "pct_budget_consomme": 49,
+    "reste_zan_ha": 5.8,
+    "statut": "tension forte"
+   },
+   "97404": {
+    "horizon_epuisement_ans": 2.1,
+    "pct_budget_consomme": 59,
+    "reste_zan_ha": 12.8,
+    "statut": "tension forte"
+   },
+   "97405": {
+    "horizon_epuisement_ans": 0.2,
+    "pct_budget_consomme": 95,
+    "reste_zan_ha": 0.9,
+    "statut": "tension forte"
+   },
+   "97406": {
+    "horizon_epuisement_ans": 3.2,
+    "pct_budget_consomme": 48,
+    "reste_zan_ha": 13.3,
+    "statut": "tension forte"
+   },
+   "97407": {
+    "horizon_epuisement_ans": 8.3,
+    "pct_budget_consomme": 27,
+    "reste_zan_ha": 15.2,
+    "statut": "tension modérée"
+   },
+   "97408": {
+    "horizon_epuisement_ans": 6.9,
+    "pct_budget_consomme": 30,
+    "reste_zan_ha": 36.9,
+    "statut": "tension modérée"
+   },
+   "97409": {
+    "horizon_epuisement_ans": 4.0,
+    "pct_budget_consomme": 43,
+    "reste_zan_ha": 25.5,
+    "statut": "tension forte"
+   },
+   "97410": {
+    "horizon_epuisement_ans": 9.6,
+    "pct_budget_consomme": 24,
+    "reste_zan_ha": 41.2,
+    "statut": "tension modérée"
+   },
+   "97411": {
+    "horizon_epuisement_ans": 1.9,
+    "pct_budget_consomme": 61,
+    "reste_zan_ha": 27.3,
+    "statut": "tension forte"
+   },
+   "97412": {
+    "horizon_epuisement_ans": 1.1,
+    "pct_budget_consomme": 72,
+    "reste_zan_ha": 13.6,
+    "statut": "tension forte"
+   },
+   "97413": {
+    "horizon_epuisement_ans": 7.3,
+    "pct_budget_consomme": 29,
+    "reste_zan_ha": 41.2,
+    "statut": "tension modérée"
+   },
+   "97414": {
+    "horizon_epuisement_ans": 1.4,
+    "pct_budget_consomme": 68,
+    "reste_zan_ha": 18.1,
+    "statut": "tension forte"
+   },
+   "97415": {
+    "horizon_epuisement_ans": 7.2,
+    "pct_budget_consomme": 29,
+    "reste_zan_ha": 146.5,
+    "statut": "tension modérée"
+   },
+   "97416": {
+    "horizon_epuisement_ans": 5.9,
+    "pct_budget_consomme": 34,
+    "reste_zan_ha": 86.1,
+    "statut": "tension modérée"
+   },
+   "97417": {
+    "horizon_epuisement_ans": 0.2,
+    "pct_budget_consomme": 93,
+    "reste_zan_ha": 0.8,
+    "statut": "tension forte"
+   },
+   "97418": {
+    "horizon_epuisement_ans": 10.7,
+    "pct_budget_consomme": 22,
+    "reste_zan_ha": 62.6,
+    "statut": "tension modérée"
+   },
+   "97419": {
+    "horizon_epuisement_ans": 9.3,
+    "pct_budget_consomme": 24,
+    "reste_zan_ha": 15.1,
+    "statut": "tension modérée"
+   },
+   "97420": {
+    "horizon_epuisement_ans": 4.5,
+    "pct_budget_consomme": 40,
+    "reste_zan_ha": 26.7,
+    "statut": "tension forte"
+   },
+   "97421": {
+    "horizon_epuisement_ans": 1.1,
+    "pct_budget_consomme": 73,
+    "reste_zan_ha": 5.1,
+    "statut": "tension forte"
+   },
+   "97422": {
+    "horizon_epuisement_ans": 3.1,
+    "pct_budget_consomme": 49,
+    "reste_zan_ha": 53.9,
+    "statut": "tension forte"
+   },
+   "97423": {
+    "horizon_epuisement_ans": 0.6,
+    "pct_budget_consomme": 84,
+    "reste_zan_ha": 3.3,
+    "statut": "tension forte"
+   },
+   "97424": {
+    "horizon_epuisement_ans": 7.1,
+    "pct_budget_consomme": 30,
+    "reste_zan_ha": 8.9,
+    "statut": "tension modérée"
+   }
+  }
+ },
+ "avant": {
+  "conso_2021_2024_ha": {
+   "97401": 14.8,
+   "97402": 12.6,
+   "97403": 5.8,
+   "97404": 20.5,
+   "97405": 18.1,
+   "97406": 13.3,
+   "97407": 6.2,
+   "97408": 16.7,
+   "97409": 21.6,
+   "97410": 14.3,
+   "97411": 82.4,
+   "97412": 35.9,
+   "97413": 35.3,
+   "97414": 37.9,
+   "97415": 90.0,
+   "97416": 60.5,
+   "97417": 12.3,
+   "97418": 17.3,
+   "97419": 4.5,
+   "97420": 20.0,
+   "97421": 14.3,
+   "97422": 66.5,
+   "97423": 20.5,
+   "97424": 22.7
+  },
+  "zan": {
+   "97401": {
+    "horizon_epuisement_ans": 0.8,
+    "pct_budget_consomme": 79,
+    "reste_zan_ha": 3.9,
+    "statut": "tension forte"
+   },
+   "97402": {
+    "horizon_epuisement_ans": 0.8,
+    "pct_budget_consomme": 78,
+    "reste_zan_ha": 3.5,
+    "statut": "tension forte"
+   },
+   "97403": {
+    "horizon_epuisement_ans": 3.3,
+    "pct_budget_consomme": 48,
+    "reste_zan_ha": 6.4,
+    "statut": "tension forte"
+   },
+   "97404": {
+    "horizon_epuisement_ans": 1.9,
+    "pct_budget_consomme": 62,
+    "reste_zan_ha": 12.7,
+    "statut": "tension forte"
+   },
+   "97405": {
+    "horizon_epuisement_ans": 0.2,
+    "pct_budget_consomme": 92,
+    "reste_zan_ha": 1.5,
+    "statut": "tension forte"
+   },
+   "97406": {
+    "horizon_epuisement_ans": 3.2,
+    "pct_budget_consomme": 48,
+    "reste_zan_ha": 14.3,
+    "statut": "tension forte"
+   },
+   "97407": {
+    "horizon_epuisement_ans": 7.2,
+    "pct_budget_consomme": 29,
+    "reste_zan_ha": 14.9,
+    "statut": "tension modérée"
+   },
+   "97408": {
+    "horizon_epuisement_ans": 7.1,
+    "pct_budget_consomme": 30,
+    "reste_zan_ha": 39.4,
+    "statut": "tension modérée"
+   },
+   "97409": {
+    "horizon_epuisement_ans": 3.3,
+    "pct_budget_consomme": 48,
+    "reste_zan_ha": 23.9,
+    "statut": "tension forte"
+   },
+   "97410": {
+    "horizon_epuisement_ans": 9.4,
+    "pct_budget_consomme": 24,
+    "reste_zan_ha": 44.5,
+    "statut": "tension modérée"
+   },
+   "97411": {
+    "horizon_epuisement_ans": 1.1,
+    "pct_budget_consomme": 73,
+    "reste_zan_ha": 30.7,
+    "statut": "tension forte"
+   },
+   "97412": {
+    "horizon_epuisement_ans": 1.4,
+    "pct_budget_consomme": 68,
+    "reste_zan_ha": 16.7,
+    "statut": "tension forte"
+   },
+   "97413": {
+    "horizon_epuisement_ans": 2.3,
+    "pct_budget_consomme": 57,
+    "reste_zan_ha": 27.1,
+    "statut": "tension forte"
+   },
+   "97414": {
+    "horizon_epuisement_ans": 2.0,
+    "pct_budget_consomme": 60,
+    "reste_zan_ha": 25.6,
+    "statut": "tension forte"
+   },
+   "97415": {
+    "horizon_epuisement_ans": 4.2,
+    "pct_budget_consomme": 41,
+    "reste_zan_ha": 127.5,
+    "statut": "tension forte"
+   },
+   "97416": {
+    "horizon_epuisement_ans": 4.2,
+    "pct_budget_consomme": 42,
+    "reste_zan_ha": 85.0,
+    "statut": "tension forte"
+   },
+   "97417": {
+    "horizon_epuisement_ans": 0.8,
+    "pct_budget_consomme": 79,
+    "reste_zan_ha": 3.2,
+    "statut": "tension forte"
+   },
+   "97418": {
+    "horizon_epuisement_ans": 12.0,
+    "pct_budget_consomme": 20,
+    "reste_zan_ha": 69.2,
+    "statut": "tension modérée"
+   },
+   "97419": {
+    "horizon_epuisement_ans": 10.8,
+    "pct_budget_consomme": 22,
+    "reste_zan_ha": 16.1,
+    "statut": "tension modérée"
+   },
+   "97420": {
+    "horizon_epuisement_ans": 4.1,
+    "pct_budget_consomme": 42,
+    "reste_zan_ha": 27.5,
+    "statut": "tension forte"
+   },
+   "97421": {
+    "horizon_epuisement_ans": 1.4,
+    "pct_budget_consomme": 69,
+    "reste_zan_ha": 6.5,
+    "statut": "tension forte"
+   },
+   "97422": {
+    "horizon_epuisement_ans": 2.3,
+    "pct_budget_consomme": 57,
+    "reste_zan_ha": 50.9,
+    "statut": "tension forte"
+   },
+   "97423": {
+    "horizon_epuisement_ans": 0.1,
+    "pct_budget_consomme": 97,
+    "reste_zan_ha": 0.6,
+    "statut": "tension forte"
+   },
+   "97424": {
+    "horizon_epuisement_ans": 0.0,
+    "pct_budget_consomme": 137,
+    "reste_zan_ha": -6.2,
+    "statut": "budget dépassé"
+   }
+  }
+ }
+}

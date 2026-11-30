@@ -116,8 +116,16 @@ def ombre(lots=LOTS, log=print):
             conso_enaf.charger(db, conso_enaf.lire_conso(Path(F_ENAF).read_text(encoding="utf-8")),
                                commit=False)
         if "rp" in lots:
-            from labuse.ingestion import iris_rp
+            from labuse.ingestion import iris_rp, iris_rp_2023
+            # fichiers INSEE RP 2023 déjà téléchargés (le téléchargement Melodi est bridé) : même
+            # lecteur `lire_fichiers` que le chargement, seule la source des octets change.
+            loc = Path("/tmp/correction2/rp")
+            if (loc / "LOGEMENT.parquet").exists():
+                iris_rp_2023.telecharger = lambda c, l, p, m: iris_rp_2023.lire_fichiers(
+                    loc / "LOGEMENT.parquet", loc / "POPULATION.parquet", m)
             _copie_temp(db, "iris_rp")
+            for col in iris_rp_2023.NOUVELLES_COLONNES:   # colonnes RP 2023 (iris_rp.ensure_tables)
+                db.execute(text(f"ALTER TABLE pg_temp.iris_rp ADD COLUMN IF NOT EXISTS {col} double precision"))
             r = iris_rp.ingest_iris_rp(db, log=log)
             log(f"  ombre rp : {r} ({time.time() - t:.0f} s)")
         db.commit()

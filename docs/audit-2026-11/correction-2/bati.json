@@ -1,0 +1,48 @@
+{
+ "apres": {
+  "baisse_vs_servie": 14662,
+  "n": 37250,
+  "passe_sous_seuil": 270,
+  "permis_etats_ile": {
+   "acheve": 21609,
+   "autre": 24109,
+   "dormant": 893,
+   "recent": 5364
+  },
+  "permis_etats_la_plaine": {
+   "acheve": 347,
+   "autre": 502,
+   "dormant": 31,
+   "recent": 118
+  },
+  "temoins": {
+   "97401000AD0827": "7.4",
+   "97401000AL0157": "109.7",
+   "97406000AV0879": "8.5",
+   "97414000EO0638": "4.3"
+  }
+ },
+ "avant": {
+  "baisse_vs_servie": 0,
+  "n": 37259,
+  "passe_sous_seuil": 0,
+  "permis_etats_ile": {
+   "acheve": 21609,
+   "autre": 24140,
+   "dormant": 862,
+   "recent": 5364
+  },
+  "permis_etats_la_plaine": {
+   "acheve": 347,
+   "autre": 509,
+   "dormant": 24,
+   "recent": 118
+  },
+  "temoins": {
+   "97401000AD0827": "22.1",
+   "97401000AL0157": "329.2",
+   "97406000AV0879": "25.6",
+   "97414000EO0638": "8.6"
+  }
+ }
+}

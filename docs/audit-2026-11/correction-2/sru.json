@@ -1,0 +1,294 @@
+{
+ "apres": {
+  "97401": {
+   "cible": 25.0,
+   "deficit": 11.7,
+   "statut": "deficitaire",
+   "taux": 13.35
+  },
+  "97402": {
+   "cible": 20.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 33.52
+  },
+  "97403": {
+   "cible": 25.0,
+   "deficit": 14.8,
+   "statut": "carencee",
+   "taux": 10.16
+  },
+  "97404": {
+   "cible": 25.0,
+   "deficit": 6.8,
+   "statut": "deficitaire",
+   "taux": 18.22
+  },
+  "97405": {
+   "cible": 25.0,
+   "deficit": 17.8,
+   "statut": "deficitaire",
+   "taux": 7.17
+  },
+  "97406": {
+   "cible": 20.0,
+   "deficit": 3.6,
+   "statut": "deficitaire",
+   "taux": 16.4
+  },
+  "97407": {
+   "cible": 25.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 60.0
+  },
+  "97408": {
+   "cible": 25.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 32.68
+  },
+  "97409": {
+   "cible": 25.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 27.18
+  },
+  "97410": {
+   "cible": 20.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 34.35
+  },
+  "97411": {
+   "cible": 25.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 38.91
+  },
+  "97412": {
+   "cible": 25.0,
+   "deficit": 10.9,
+   "statut": "deficitaire",
+   "taux": 14.13
+  },
+  "97413": {
+   "cible": 25.0,
+   "deficit": 12.6,
+   "statut": "carencee",
+   "taux": 12.4
+  },
+  "97414": {
+   "cible": 25.0,
+   "deficit": 5.3,
+   "statut": "deficitaire",
+   "taux": 19.74
+  },
+  "97415": {
+   "cible": 25.0,
+   "deficit": 6.7,
+   "statut": "deficitaire",
+   "taux": 18.34
+  },
+  "97416": {
+   "cible": 25.0,
+   "deficit": 1.9,
+   "statut": "deficitaire",
+   "taux": 23.15
+  },
+  "97417": {
+   "cible": 25.0,
+   "deficit": 15.5,
+   "statut": "exemptee",
+   "taux": 9.49
+  },
+  "97418": {
+   "cible": 25.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 29.88
+  },
+  "97419": {
+   "cible": 20.0,
+   "deficit": 3.3,
+   "statut": "exemptee",
+   "taux": 16.69
+  },
+  "97420": {
+   "cible": 25.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 26.14
+  },
+  "97421": {
+   "cible": 20.0,
+   "deficit": 17.2,
+   "statut": "exemptee",
+   "taux": 2.78
+  },
+  "97422": {
+   "cible": 25.0,
+   "deficit": 7.4,
+   "statut": "deficitaire",
+   "taux": 17.55
+  },
+  "97423": {
+   "cible": 25.0,
+   "deficit": 14.3,
+   "statut": "exemptee",
+   "taux": 10.71
+  },
+  "97424": {
+   "cible": 25.0,
+   "deficit": 22.1,
+   "statut": "exemptee",
+   "taux": 2.95
+  }
+ },
+ "avant": {
+  "97401": {
+   "cible": 25.0,
+   "deficit": 11.7,
+   "statut": "deficitaire",
+   "taux": 13.29
+  },
+  "97402": {
+   "cible": 20.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 33.42
+  },
+  "97403": {
+   "cible": 25.0,
+   "deficit": 14.7,
+   "statut": "carencee",
+   "taux": 10.29
+  },
+  "97404": {
+   "cible": 25.0,
+   "deficit": 7.5,
+   "statut": "deficitaire",
+   "taux": 17.53
+  },
+  "97405": {
+   "cible": 25.0,
+   "deficit": 19.3,
+   "statut": "deficitaire",
+   "taux": 5.73
+  },
+  "97406": {
+   "cible": 20.0,
+   "deficit": 3.2,
+   "statut": "deficitaire",
+   "taux": 16.82
+  },
+  "97407": {
+   "cible": 25.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 60.71
+  },
+  "97408": {
+   "cible": 25.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 33.04
+  },
+  "97409": {
+   "cible": 20.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 26.17
+  },
+  "97410": {
+   "cible": 20.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 34.49
+  },
+  "97411": {
+   "cible": 20.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 38.62
+  },
+  "97412": {
+   "cible": 20.0,
+   "deficit": 6.1,
+   "statut": "deficitaire",
+   "taux": 13.88
+  },
+  "97413": {
+   "cible": 25.0,
+   "deficit": 12.7,
+   "statut": "carencee",
+   "taux": 12.26
+  },
+  "97414": {
+   "cible": 25.0,
+   "deficit": 5.4,
+   "statut": "deficitaire",
+   "taux": 19.65
+  },
+  "97415": {
+   "cible": 25.0,
+   "deficit": 6.7,
+   "statut": "deficitaire",
+   "taux": 18.33
+  },
+  "97416": {
+   "cible": 25.0,
+   "deficit": 2.1,
+   "statut": "deficitaire",
+   "taux": 22.85
+  },
+  "97417": {
+   "cible": 20.0,
+   "deficit": 10.4,
+   "statut": "exemptee",
+   "taux": 9.57
+  },
+  "97418": {
+   "cible": 20.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 29.67
+  },
+  "97419": {
+   "cible": 20.0,
+   "deficit": 3.1,
+   "statut": "exemptee",
+   "taux": 16.94
+  },
+  "97420": {
+   "cible": 20.0,
+   "deficit": 0.0,
+   "statut": "conforme",
+   "taux": 26.49
+  },
+  "97421": {
+   "cible": 20.0,
+   "deficit": 17.2,
+   "statut": "exemptee",
+   "taux": 2.8
+  },
+  "97422": {
+   "cible": 25.0,
+   "deficit": 8.2,
+   "statut": "deficitaire",
+   "taux": 16.77
+  },
+  "97423": {
+   "cible": 25.0,
+   "deficit": 14.1,
+   "statut": "exemptee",
+   "taux": 10.93
+  },
+  "97424": {
+   "cible": 25.0,
+   "deficit": 22.1,
+   "statut": "exemptee",
+   "taux": 2.94
+  }
+ }
+}

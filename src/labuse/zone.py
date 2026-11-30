@@ -648,12 +648,16 @@ def age_structure_zone(session: Session, geom_geojson: dict) -> dict | None:
     z = _zone2975()
     # RETOUCHES-1129 (C, n° 53) — pour CHAQUE tranche : somme pondérée, population des IRIS où la tranche
     # est RENSEIGNÉE, et nombre d'IRIS où elle manque. Une tranche absente n'est plus jamais « 0 % ».
+    # CORRECTION-2 — les TRANCHES suivent le millésime chargé (RP 2022 : 6 tranches ; RP 2023 : les 8
+    # tranches de la base INSEE Melodi). Sans cela, charger le RP 2023 rendait 5 tranches sur 6
+    # « non renseignées » (mesuré sur la session ombre, 97411000BH0104).
+    keys, libs = _tranches_pour(session)
     cols = ", ".join(
         f"round(sum(pop_{k}*frac)) p{k}, round(sum(pop*frac) FILTER (WHERE pop_{k} IS NOT NULL)) pop{k}, "
-        f"count(*) FILTER (WHERE pop_{k} IS NULL) null{k}" for k in _TRANCHES_AGE)
+        f"count(*) FILTER (WHERE pop_{k} IS NULL) null{k}" for k in keys)
     r = session.execute(text(
         f"""WITH w AS (
-              SELECT i.pop, i.pop_0014, i.pop_1529, i.pop_3044, i.pop_4559, i.pop_6074, i.pop_75p,
+              SELECT i.pop, {", ".join(f"i.pop_{k}" for k in keys)},
                      ST_Area(ST_Intersection(sl.geom_2975, {z})) / NULLIF(ST_Area(sl.geom_2975), 0) AS frac
               FROM iris_rp i JOIN spatial_layers sl ON sl.kind='iris_insee' AND sl.subtype = i.iris
               WHERE ST_Intersects(sl.geom_2975, {z}))
@@ -661,7 +665,7 @@ def age_structure_zone(session: Session, geom_geojson: dict) -> dict | None:
             FROM w"""), {"zone": json.dumps(geom_geojson)}).mappings().first()
     if not r or not r["n_iris"] or not (r["pop"] or 0):
         return None
-    t = _tranches_age(r)
+    t = _tranches_age(r, keys, libs)
     # CORRECTION-2 LOT 1 — millésime LU EN BASE (iris_rp.millesime), plus « RP 2022 » écrit en dur.
     rp = _rp_mill(session)
     an = rp.split()[-1] if rp.startswith("RP ") else "?"
@@ -677,7 +681,25 @@ _TRANCHES_AGE = ("0014", "1529", "3044", "4559", "6074", "75p")
 _LIBELLES_AGE = ("0–14 ans", "15–29 ans", "30–44 ans", "45–59 ans", "60–74 ans", "75 ans et +")
 
 
-def _tranches_age(r) -> dict:
+#: CORRECTION-2 — tranches de la base INSEE RP 2023 (Melodi, `iris_rp_2023.AGES`).
+_TRANCHES_AGE_2023 = ("0014", "1517", "1824", "2539", "4054", "5564", "6579", "80p")
+_LIBELLES_AGE_2023 = ("0–14 ans", "15–17 ans", "18–24 ans", "25–39 ans", "40–54 ans", "55–64 ans",
+                      "65–79 ans", "80 ans et +")
+
+
+def _tranches_pour(session: Session) -> tuple[tuple, tuple]:
+    """Les tranches d'âge du millésime RP CHARGÉ (lu en base) : RP 2023+ → 8 tranches Melodi."""
+    rp = _rp_mill(session)
+    an = int(rp.split()[-1]) if rp.startswith("RP ") and rp.split()[-1].isdigit() else 0
+    a_cols = session.execute(text(
+        "SELECT count(*) FROM information_schema.columns WHERE table_name = 'iris_rp' "
+        "AND column_name = 'pop_1517'")).scalar()
+    if an >= 2023 and a_cols:
+        return _TRANCHES_AGE_2023, _LIBELLES_AGE_2023
+    return _TRANCHES_AGE, _LIBELLES_AGE
+
+
+def _tranches_age(r, keys=None, libs=None) -> dict:
     """RETOUCHES-1129 (C, n° 53) — pourcentages de la structure d'âge À PARTIR des agrégats SQL.
     · tranche renseignée dans TOUS les IRIS : pct = n / population de la zone (formule d'avant, inchangée) ;
     · renseignée dans une PARTIE des IRIS : rapportée à la population de ces IRIS, marquée `partielle` ;
@@ -685,7 +707,7 @@ def _tranches_age(r) -> dict:
     Avant : `int(v or 0)` changeait une tranche manquante en 0 % (constat Vic : « 20 % puis 0 % »)."""
     pop = float(r["pop"]) or 1.0
     tranches, manque, partiel = [], [], []
-    for k, lbl in zip(_TRANCHES_AGE, _LIBELLES_AGE):
+    for k, lbl in zip(keys or _TRANCHES_AGE, libs or _LIBELLES_AGE):
         v, pop_k, nul = r[f"p{k}"], r[f"pop{k}"], int(r[f"null{k}"] or 0)
         if v is None or not pop_k:
             tranches.append({"label": lbl, "n": None, "pct": None, "partielle": False})

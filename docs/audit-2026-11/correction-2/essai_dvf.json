@@ -1,0 +1,79 @@
+{
+ "lot": "dvf",
+ "base": "labuse_scanfix",
+ "schema": "c2",
+ "tables": {
+  "dvf_mutations_parcelle": {
+   "avant": [
+    102551,
+    "-162592606525"
+   ],
+   "apres": [
+    107385,
+    "-236581135825"
+   ],
+   "apres_retour": [
+    102551,
+    "-162592606525"
+   ],
+   "bak": "dvf_mutations_parcelle_bak_correction2__20261130_101451",
+   "retour_ok": true
+  },
+  "dvf_mutation_detail": {
+   "avant": [
+    55016,
+    "14082722197"
+   ],
+   "apres": [
+    57872,
+    "-4272785914"
+   ],
+   "apres_retour": [
+    55016,
+    "14082722197"
+   ],
+   "bak": "dvf_mutation_detail_bak_correction2__20261130_101451",
+   "retour_ok": true
+  },
+  "fraicheur_etat": {
+   "avant": [
+    8,
+    "-6664081143"
+   ],
+   "apres": [
+    8,
+    "-8783477765"
+   ],
+   "apres_retour": [
+    8,
+    "-6664081143"
+   ],
+   "bak": "fraicheur_etat_bak_correction2__20261130_101451",
+   "retour_ok": true
+  },
+  "data_sources": {
+   "avant": [
+    129,
+    "-4464897525"
+   ],
+   "apres": [
+    129,
+    "-3214264181"
+   ],
+   "apres_retour": [
+    129,
+    "-4464897525"
+   ],
+   "bak": "data_sources_bak_correction2__20261130_101451",
+   "retour_ok": true
+  }
+ },
+ "resultat": {
+  "token": "2026-S1",
+  "version": "20261020-114825",
+  "avant": 0,
+  "apres": 4834,
+  "dispositions": 4834,
+  "couples_detail": 2856
+ }
+}

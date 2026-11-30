@@ -1,0 +1,39 @@
+{
+ "lot": "rp",
+ "base": "labuse_scanfix",
+ "schema": "c2",
+ "tables": {
+  "iris_rp": {
+   "avant": [
+    344,
+    "19120800011"
+   ],
+   "apres": [
+    344,
+    "3172569941"
+   ],
+   "apres_retour": [
+    344,
+    "19120800011"
+   ],
+   "bak": "iris_rp_bak_correction2__20261130_103458",
+   "retour_ok": true
+  }
+ },
+ "resultat": {
+  "iris": 344,
+  "communes": 24,
+  "sans_pop": 0,
+  "colonnes_ajoutees": [
+   "ach_2020",
+   "pop_1517",
+   "pop_1824",
+   "pop_2539",
+   "pop_4054",
+   "pop_5564",
+   "pop_6579",
+   "pop_80p",
+   "pop_65p"
+  ]
+ }
+}

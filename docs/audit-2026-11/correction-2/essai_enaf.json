@@ -1,0 +1,26 @@
+{
+ "lot": "enaf",
+ "base": "labuse_scanfix",
+ "schema": "c2",
+ "tables": {
+  "commune_conso_enaf": {
+   "avant": [
+    24,
+    "8510174091"
+   ],
+   "apres": [
+    24,
+    "-9565868779"
+   ],
+   "apres_retour": [
+    24,
+    "8510174091"
+   ],
+   "bak": "commune_conso_enaf_bak_correction2__20261130_101441",
+   "retour_ok": true
+  }
+ },
+ "resultat": {
+  "lignes": 24
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "lot": "bati",
+ "base": "labuse_scanfix",
+ "schema": "c2",
+ "tables": {
+  "parcel_bati_emprise": {
+   "avant": [
+    37259,
+    "-246083125792"
+   ],
+   "apres": [
+    37250,
+    "67780522132"
+   ],
+   "apres_retour": [
+    37259,
+    "-246083125792"
+   ],
+   "bak": "parcel_bati_emprise_bak_correction2__20261130_101443",
+   "retour_ok": true
+  },
+  "parcel_bati_emprise_meta": {
+   "avant": [
+    1,
+    "572715083"
+   ],
+   "apres": [
+    1,
+    "-756114649"
+   ],
+   "apres_retour": [
+    1,
+    "572715083"
+   ],
+   "bak": "parcel_bati_emprise_meta_bak_correction2__20261130_101443",
+   "retour_ok": true
+  }
+ },
+ "resultat": {
+  "parcelles": 37250
+ }
+}
