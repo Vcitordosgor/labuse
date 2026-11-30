@@ -1209,8 +1209,11 @@ def _message_ne_tient_pas(faisables, programme, regles, conv) -> str:
         manquants = [f"{dem} logements demandés ; chaque type tient séparément mais aucune implantation ne les "
                      f"réunit tous (au mieux {meilleur} logements sur un même plan)"]
     r = regles.hauteur_plafond
+    # ETUDE-REPRISE-2 (étape 3) — même mesure que le moteur (hauteur projet selon la règle et la toiture).
     plafond_h = (r.validee and r.valeur is not None
-                 and (max_niveaux + 1) * conv.hauteur_etage_m > r.valeur + 1e-9)
+                 and (ctrl_mod.hauteur_projet_m(conv, regles, max_niveaux + 1)[0]
+                      if hasattr(conv, "hauteur_egout_m") else (max_niveaux + 1) * conv.hauteur_etage_m)
+                 > r.valeur + 1e-9)
     cause = (f"la hauteur réglementaire ({r.valeur:.0f} m, soit R+{max_niveaux - 1} atteint)"
              if plafond_h else "la largeur de la zone d'implantation après reculs")
     return ("ne tient pas : " + " ; ".join(manquants)

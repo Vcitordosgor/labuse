@@ -114,12 +114,13 @@ def test_fixe_echoue():
 
 # --------------------------------------------------------------------- RELATIVE
 def test_relative_cumulee_echoue():
-    # 0.5 × (H+h) = 0.5 × 18 = 9 m, min 4 → requis 9 ; mesuré 7 → Échoué
+    # 0.5 × (H+h) = 0.5 × 16,8 = 8,4 m, min 4 → requis 8,4 ; mesuré 7 → Échoué
+    # (ETUDE-REPRISE-2 étape 3 : façade = 3 niveaux × 2,80 m, hypothèse d'étage par défaut ; avant 3 × 3,0 m.)
     dc = _dc("{forme: relative, base_hauteur: cumulee, fraction_hauteur: 0.5, min_m: 4, "
              "statut: valide, citation: '(H+h)/2 min 4', article: 'Ui.8', page_pdf: 55}")
     c, *_ = _ctrl_distance(dc, gap_m=7.0, niveaux=3)
     assert c.resultat == ECHOUE
-    assert "9.0 m" in c.regle
+    assert "8.4 m" in c.regle
 
 
 def test_relative_plus_haut_reussi():

@@ -33,11 +33,14 @@ class Conventions:
     max_logements_par_noyau: int
     longueur_max_coursive_par_noyau_m: float
     hauteur_etage_m: float
-    # FAISA-REGLES-1 (E-059) — hauteur de TOITURE / acrotère (Estimé), AJOUTÉE à la hauteur des murs
-    # (niveaux × étage) UNIQUEMENT quand la règle PLU se mesure au FAÎTAGE : un faîtage = l'égout + la
-    # toiture. Une règle à l'égout mesure le haut des murs (toiture au-dessus, non comptée). Marge prudente
-    # dite sur le chiffre servi (« hauteur estimée, toiture comprise »). Jamais une règle PLU.
-    toiture_m: float
+    # ETUDE-REPRISE-2 (étape 3) — TYPE de toiture, hypothèse affichée et modifiable (« pente » ou « terrasse »).
+    # En pente : l'égout est le haut des murs (niveaux × étage) et le faîtage est `toiture_pente_m` au-dessus.
+    # En terrasse : l'acrotère (`acrotere_m`) EST le haut de façade : égout = sommet = niveaux × étage + acrotère.
+    # Remplace l'ancien `toiture_m` figé (2,5 m, FAISA-REGLES-1 E-059), désormais DÉRIVÉ du type. Jamais une
+    # règle PLU : la règle (égout / faîtage / prospect) se mesure sur ces hauteurs « Estimé ».
+    toiture: str
+    toiture_pente_m: float
+    acrotere_m: float
     coef_plancher_habitable: float
     retrait_inter_barre_m: float
     inset_zone_m: float
@@ -57,6 +60,20 @@ class Conventions:
     rampe_pente_max_pct: float
     hauteur_sous_sol_m: float
     source: dict[str, Any]
+
+    @property
+    def toiture_m(self) -> float:
+        """Hauteur de toiture au-dessus du dernier plafond (niveaux × étage) : faîtage en pente, acrotère en
+        terrasse."""
+        return self.toiture_pente_m if self.toiture == "pente" else self.acrotere_m
+
+    def hauteur_egout_m(self, niveaux: int) -> float:
+        """Hauteur à l'égout (haut de façade) d'un volume de `niveaux` niveaux : en terrasse, l'acrotère compte."""
+        return round(niveaux * self.hauteur_etage_m + (self.acrotere_m if self.toiture == "terrasse" else 0.0), 2)
+
+    def hauteur_sommet_m(self, niveaux: int) -> float:
+        """Hauteur au sommet (faîtage ou acrotère) d'un volume de `niveaux` niveaux."""
+        return round(niveaux * self.hauteur_etage_m + self.toiture_m, 2)
 
     def largeur_module(self, type_logement: str) -> float:
         """Largeur d'un module. DOCS-COHERENCE-1 (F5) — `surface_m2` est la surface HABITABLE cible du
@@ -79,9 +96,14 @@ class Conventions:
         return self.surface_noyau_m2 / self.profondeur_logement_m()
 
 
+TOITURES = ("pente", "terrasse")
+
+
 def avec_surcharges(conv: Conventions, *, profondeur_m: float | None = None,
                     coef_plancher_habitable: float | None = None,
-                    surfaces: dict[str, float] | None = None) -> Conventions:
+                    surfaces: dict[str, float] | None = None,
+                    hauteur_etage_m: float | None = None,
+                    toiture: str | None = None) -> Conventions:
     """Conventions avec HYPOTHÈSES surchargées (profondeur, plancher→habitable, surface moyenne par
     type). Les bornes gardent la géométrie saine ; ces valeurs restent « Estimé » et ne peuvent
     jamais rendre un contrôle réglementaire « Réussi ». `source` est mis à jour pour transparence."""
@@ -97,13 +119,22 @@ def avec_surcharges(conv: Conventions, *, profondeur_m: float | None = None,
             if t in mods and s:
                 mods[t] = replace(mods[t], surface_m2=max(20.0, min(160.0, float(s))))
 
+    # ETUDE-REPRISE-2 (étape 3) — hauteur d'étage courant (bornée 2,50–3,50 m) et type de toiture.
+    etage = conv.hauteur_etage_m if hauteur_etage_m is None else max(2.5, min(3.5, float(hauteur_etage_m)))
+    if toiture is not None and toiture not in TOITURES:
+        raise ValueError(f"toiture inconnue : {toiture!r} (attendu : pente ou terrasse)")
+    toit = conv.toiture if toiture is None else toiture
+
     src = copy.deepcopy(conv.source)
     src.setdefault("batiment", {})["profondeur_m"] = prof
     src["batiment"]["coef_plancher_habitable"] = coef
+    src["batiment"]["hauteur_etage_m"] = etage
+    src["batiment"]["toiture"] = toit
     for t, m in mods.items():
         src.setdefault("modules", {}).setdefault(t, {})["surface_m2"] = m.surface_m2
 
-    return replace(conv, profondeur_m=prof, coef_plancher_habitable=coef, modules=mods, source=src)
+    return replace(conv, profondeur_m=prof, coef_plancher_habitable=coef, modules=mods, source=src,
+                   hauteur_etage_m=etage, toiture=toit)
 
 
 def charger(path: str | Path | None = None) -> Conventions:
@@ -122,7 +153,9 @@ def charger(path: str | Path | None = None) -> Conventions:
         max_logements_par_noyau=int(bat["max_logements_par_noyau"]),
         longueur_max_coursive_par_noyau_m=float(bat["longueur_max_coursive_par_noyau_m"]),
         hauteur_etage_m=float(bat["hauteur_etage_m"]),
-        toiture_m=float(bat.get("toiture_m", 2.5)),
+        toiture=str(bat.get("toiture", "pente")),
+        toiture_pente_m=float(bat.get("toiture_pente_m", 2.5)),
+        acrotere_m=float(bat.get("acrotere_m", 0.5)),
         coef_plancher_habitable=float(bat["coef_plancher_habitable"]),
         retrait_inter_barre_m=float(bat["retrait_inter_barre_m"]),
         inset_zone_m=float(bat.get("inset_zone_m", 0.1)),

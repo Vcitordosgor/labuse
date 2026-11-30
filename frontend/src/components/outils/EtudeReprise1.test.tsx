@@ -184,3 +184,40 @@ describe('ETUDE-REPRISE-1 — parcours', () => {
     expect(document.querySelectorAll('[data-num-doc]').length).toBe(1)
   })
 })
+
+
+// ETUDE-REPRISE-2 (étape 3) — hauteur d'étage et toiture : hypothèses AFFICHÉES et MODIFIABLES (rouge d'abord).
+describe('ETUDE-REPRISE-2 — hauteurs', () => {
+  it('étape 3 : étage courant et toiture saisis partent dans la requête, le résultat les affiche, « Modifier » les garde', async () => {
+    vi.mocked(postEtudeParcelles).mockResolvedValue(OUT(true) as any)
+    vi.mocked(postEtude).mockResolvedValue({ ...RESULTAT_T1, hypotheses: { ...RESULTAT_T1.hypotheses,
+      hauteur_etage_m: 3, toiture: 'terrasse', toiture_m: 0.5,
+      toiture_libelle: 'toiture-terrasse — acrotère à 0,50 m au-dessus du dernier plafond (égout = sommet)',
+      hauteur_note: 'hypothèse modifiable' } } as any)
+    renderV6(['97404000AW0099', '97404000AW0451'])
+    await waitFor(() => screen.getByText('AW 99'))
+    fireEvent.click(screen.getByRole('button', { name: /Continuer/ }))
+    await waitFor(() => screen.getByText('Quel type de projet ?'))
+    fireEvent.click(screen.getByText('Collectif'))
+    fireEvent.click(screen.getByRole('button', { name: /Continuer/ }))
+    await waitFor(() => screen.getByText('Combien de logements souhaitez-vous ?'))
+    const etage = document.querySelector('[data-hyp-etage]') as HTMLInputElement
+    expect(etage.placeholder).toBe('2,80')
+    expect((document.querySelector('[data-toiture="pente"]') as HTMLButtonElement).className).toContain('bg-mint')
+    fireEvent.change(etage, { target: { value: '3' } })
+    fireEvent.click(document.querySelector('[data-toiture="terrasse"]') as HTMLButtonElement)
+    fireEvent.change(document.querySelector('[data-etude-count="T1"]') as HTMLInputElement, { target: { value: '10' } })
+    fireEvent.click(screen.getByRole('button', { name: /Analyser mon projet/ }))
+    await waitFor(() => screen.getByText("Verdict de l'étude"))
+    const corps = vi.mocked(postEtude).mock.calls[0][0]
+    expect(corps.hypotheses?.hauteur_etage_m).toBe(3)
+    expect(corps.hypotheses?.toiture).toBe('terrasse')
+    const aff = document.querySelector('[data-hyp-hauteurs]') as HTMLElement
+    expect(aff.textContent).toContain('3,00 m')
+    expect(aff.textContent).toContain('toiture-terrasse')
+    fireEvent.click(screen.getByRole('button', { name: /Modifier le programme/ }))
+    await waitFor(() => screen.getByText('Combien de logements souhaitez-vous ?'))
+    expect((document.querySelector('[data-hyp-etage]') as HTMLInputElement).value).toBe('3')
+    expect((document.querySelector('[data-toiture="terrasse"]') as HTMLButtonElement).className).toContain('bg-mint')
+  })
+})

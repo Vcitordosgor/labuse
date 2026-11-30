@@ -120,8 +120,8 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
   const [nb, setNb] = useState<Record<TypeKey, number>>({ T1: 0, T2: 0, T3: 0, T4: 0 })
   // Hypothèses modifiables (mandat) : surfaces T1–T4, varangues, et hypothèses MOTEUR (profondeur,
   // coef plancher). Vides = valeurs LABUSE par défaut. Édition dans le résultat → recalcul → même PDF.
-  const [hyp, setHyp] = useState<{ surf: Record<TypeKey, string>; varangue: Record<TypeKey, string>; profondeur: string; coef: string; stationnement: 'aerien' | 'sous_sol'; niveauxSousSol: 1 | 2; lotCible: string; voirie: string }>(
-    { surf: { T1: '', T2: '', T3: '', T4: '' }, varangue: { T1: '', T2: '', T3: '', T4: '' }, profondeur: '', coef: '', stationnement: 'aerien', niveauxSousSol: 1, lotCible: '', voirie: '' })
+  const [hyp, setHyp] = useState<{ surf: Record<TypeKey, string>; varangue: Record<TypeKey, string>; profondeur: string; coef: string; stationnement: 'aerien' | 'sous_sol'; niveauxSousSol: 1 | 2; lotCible: string; voirie: string; etage: string; toiture: 'pente' | 'terrasse' }>(
+    { surf: { T1: '', T2: '', T3: '', T4: '' }, varangue: { T1: '', T2: '', T3: '', T4: '' }, profondeur: '', coef: '', stationnement: 'aerien', niveauxSousSol: 1, lotCible: '', voirie: '', etage: '', toiture: 'pente' })
   const pdf = useOuvrirDocument()
   const surfOf = (t: TypeKey) => { const x = parseFloat(hyp.surf[t]); return isNaN(x) ? SURF[t].area : x }
   const varOf = (t: TypeKey) => { const x = parseFloat(hyp.varangue[t]); return isNaN(x) ? SURF[t].varangue : Math.max(0, Math.min(surfOf(t), x)) }
@@ -136,6 +136,10 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
     const lc = parseFloat(hyp.lotCible); const vl = parseFloat(hyp.voirie)
     if (!isNaN(lc) && lc > 0) h.lot_cible_m2 = lc
     if (!isNaN(vl) && vl > 0) h.voirie_largeur_m = vl
+    // ETUDE-REPRISE-2 (étape 3) — hauteur d'étage courant (vide = 2,80 m par défaut) et type de toiture.
+    const et = parseFloat(hyp.etage.replace(',', '.'))
+    if (!isNaN(et) && et > 0) h.hauteur_etage_m = et
+    if (projet !== 'lotissement') h.toiture = hyp.toiture
     return Object.keys(h).length ? h : undefined
   }
   // UNE seule config sert l'analyse ET le PDF (surfaces éditées via les lignes du programme → study_id).
@@ -191,8 +195,9 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
   // ETUDE-V6-2 (Lot 4) — enveloppe ESTIMÉE (jauge) : chargée dès l'étape 3 (rapide, sans moteur). Le
   // collectif seul (le lotissement ne dessine pas de bâtiment). Reste en cache pour le résultat (divergence).
   const jaugeQ = useQuery({
-    queryKey: ['etude-jauge', sel.join(','), projet],
-    queryFn: () => postEtudeJauge(sel, projet!),
+    // ETUDE-REPRISE-2 (étape 3) — la jauge suit les hypothèses de hauteur (étage, toiture).
+    queryKey: ['etude-jauge', sel.join(','), projet, hyp.etage, hyp.toiture],
+    queryFn: () => postEtudeJauge(sel, projet!, hypBody()),
     enabled: step === 3 && !!projet && projet !== 'lotissement' && !!v?.contiguite.ok,
     staleTime: 60_000,
   })
@@ -272,14 +277,16 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
     analyse.reset()
     setRouvrirActif(false)
   }
-  function resetHyp() { setHyp({ surf: { T1: '', T2: '', T3: '', T4: '' }, varangue: { T1: '', T2: '', T3: '', T4: '' }, profondeur: '', coef: '', stationnement: 'aerien', niveauxSousSol: 1, lotCible: '', voirie: '' }) }
+  function resetHyp() { setHyp({ surf: { T1: '', T2: '', T3: '', T4: '' }, varangue: { T1: '', T2: '', T3: '', T4: '' }, profondeur: '', coef: '', stationnement: 'aerien', niveauxSousSol: 1, lotCible: '', voirie: '', etage: '', toiture: 'pente' }) }
   // « Modifier le programme » revient au formulaire ET réinitialise les hypothèses éditées (pas de fuite) ;
   // on quitte aussi le mode « rouvrir » (révision) → le formulaire reprend la main.
   // ETUDE-REPRISE-1 (parcours 17) — le STATIONNEMENT est un choix de l'étape 3 (pas une hypothèse éditée du
   // résultat) : « Modifier le programme » le conserve (plus de retour silencieux à « Aérien »).
   function modifierProgramme() {
     setHyp((h) => ({ surf: { T1: '', T2: '', T3: '', T4: '' }, varangue: { T1: '', T2: '', T3: '', T4: '' }, profondeur: '', coef: '',
-      stationnement: h.stationnement, niveauxSousSol: h.niveauxSousSol, lotCible: '', voirie: '' }))
+      stationnement: h.stationnement, niveauxSousSol: h.niveauxSousSol, lotCible: '', voirie: '',
+      // ETUDE-REPRISE-2 (étape 3) — les hypothèses de HAUTEUR sont des choix de l'étape 3 : conservées.
+      etage: h.etage, toiture: h.toiture }))
     analyse.reset(); setRouvrirActif(false)
   }
   // ETUDE-V6-6 (item 3) — hypothèses du lotissement = taille de lot visée + largeur de voirie (pas T1–T4).
@@ -355,6 +362,15 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
           {/* ETUDE-FIABLE-1 (LOT C2) — parcelle bâtie : l'étude suppose le terrain libéré. */}
           {resultat.terrain_suppose_libere && <span data-terrain-libere className="rounded border border-line-2 bg-surface-2 px-1.5 py-0.5 text-[10px] text-txt-dim">Terrain supposé libéré</span>}
         </div>
+        {/* ETUDE-REPRISE-2 (étape 3) — hypothèses de hauteur AFFICHÉES (les mêmes qu'au PDF), modifiables via
+            « Modifier le programme ». */}
+        {resultat.hypotheses?.hauteur_etage_m != null && (
+          <p data-hyp-hauteurs className="border-b border-line-2 px-4 py-1.5 text-[10.5px] text-txt-mut">
+            Hypothèses de hauteur : étage courant <b className="text-txt">{resultat.hypotheses.hauteur_etage_m.toFixed(2).replace('.', ',')} m</b>
+            {resultat.hypotheses.toiture_libelle ? <> · toiture {resultat.hypotheses.toiture_libelle}</> : null}
+            <span className="text-txt-dim"> — modifiables via « Modifier le programme »</span>
+          </p>
+        )}
 
         {/* ETUDE-AUDIT-FIX-1 LOT 5 (défaut 7) — périmètre explicite : cette étude porte sur le LOGEMENT ;
             un éventuel commerce n'est pas étudié. Même phrase qu'au PDF. */}
@@ -564,7 +580,9 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
           </div>}
           {step === 3 && <EtapeProgramme maximum={maximum} nb={nb} setNb={setNb} totalLogts={totalLogts} surfaceProg={surfaceProg} surfaceVar={surfaceVar} surfaceInt={surfaceInt} lotissement={projet === 'lotissement'}
             jauge={jauge} jaugeChargement={jaugeQ.isFetching} jaugeManquant={jaugeQ.data && !jaugeQ.data.estimable ? jaugeQ.data.manquant : null}
-            statioChoix={hyp.stationnement} onStatioChoix={setStatioEtape3} sousSolDispo={jaugeQ.data?.sous_sol_dispo ?? null} />}
+            statioChoix={hyp.stationnement} onStatioChoix={setStatioEtape3} sousSolDispo={jaugeQ.data?.sous_sol_dispo ?? null}
+            etage={hyp.etage} toiture={hyp.toiture}
+            onEtage={(v) => setHyp((h) => ({ ...h, etage: v }))} onToiture={(t) => setHyp((h) => ({ ...h, toiture: t }))} />}
         </div>
         {/* ETUDE-V6-7 (item 8) — récap + boutons Retour/Continuer/Analyser dans la COLONNE DE DROITE, sous
             le récap, STICKY au défilement (sur les 3 étapes). */}
@@ -878,7 +896,7 @@ function LigneInfo({ l, v, sous }: { l: string; v: string; sous?: string }) {
 }
 
 // ── Hypothèses modifiables (mandat) : surfaces T1–T4, varangues, + hypothèses moteur (collectif) ──
-type HypEtat = { surf: Record<TypeKey, string>; varangue: Record<TypeKey, string>; profondeur: string; coef: string; stationnement: 'aerien' | 'sous_sol'; niveauxSousSol: 1 | 2; lotCible: string; voirie: string }
+type HypEtat = { surf: Record<TypeKey, string>; varangue: Record<TypeKey, string>; profondeur: string; coef: string; stationnement: 'aerien' | 'sous_sol'; niveauxSousSol: 1 | 2; lotCible: string; voirie: string; etage: string; toiture: 'pente' | 'terrasse' }
 
 // ETUDE-V6-6 (item 3) — hypothèses du LOTISSEMENT : taille de lot visée + largeur de voirie (jamais T1–T4).
 function LotissementHypotheses({ hyp, setHyp, onRecalculer, enCours, onModifie }: {
@@ -1185,12 +1203,13 @@ function StationnementRegle({ regimes, lotissement, commune, zone }: { regimes: 
 }
 
 // ── Étape 3 — Programme ──────────────────────────────────────────────────────────────────────────
-function EtapeProgramme({ maximum, nb, setNb, totalLogts, surfaceProg, surfaceVar, surfaceInt, lotissement, jauge, jaugeChargement, jaugeManquant, statioChoix, onStatioChoix, sousSolDispo }: {
+function EtapeProgramme({ maximum, nb, setNb, totalLogts, surfaceProg, surfaceVar, surfaceInt, lotissement, jauge, jaugeChargement, jaugeManquant, statioChoix, onStatioChoix, sousSolDispo, etage, toiture, onEtage, onToiture }: {
   maximum: boolean; nb: Record<TypeKey, number>; setNb: (f: (n: Record<TypeKey, number>) => Record<TypeKey, number>) => void
   totalLogts: number; surfaceProg: number; surfaceVar: number; surfaceInt: number; lotissement: boolean
   jauge: ReturnType<typeof enveloppeJauge>; jaugeChargement: boolean; jaugeManquant: string[] | null
   statioChoix: 'aerien' | 'sous_sol'; onStatioChoix: (c: 'aerien' | 'sous_sol') => void
   sousSolDispo: { disponible: boolean; raison: string } | null
+  etage: string; toiture: 'pente' | 'terrasse'; onEtage: (v: string) => void; onToiture: (t: 'pente' | 'terrasse') => void
 }) {
   const ssDispo = sousSolDispo?.disponible !== false   // disponible par défaut (tant que la jauge n'a pas répondu)
   const set = (t: TypeKey, val: number) => setNb((n) => ({ ...n, [t]: Math.max(0, Math.min(200, val)) }))
@@ -1249,6 +1268,24 @@ function EtapeProgramme({ maximum, nb, setNb, totalLogts, surfaceProg, surfaceVa
           {sousSolDispo && (
             <span data-sous-sol-raison className={`text-[9.5px] ${ssDispo ? 'text-txt-dim' : 'text-amber'}`}>{sousSolDispo.raison}</span>
           )}
+        </div>
+      )}
+      {/* ETUDE-REPRISE-2 (étape 3) — HAUTEURS : hypothèses affichées et modifiables (Estimé, jamais une règle du
+          PLU). Étage courant 2,80 m par défaut ; toiture en pente (faîtage +1,80 m) ou terrasse (acrotère 0,50 m). */}
+      {!lotissement && (
+        <div data-hyp-hauteurs-saisie className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-line-2 bg-surface-1 px-3 py-2 text-[10.5px] text-txt-mut">
+          <label className="flex items-center gap-1.5">Hauteur d'étage courant
+            <input data-hyp-etage type="text" inputMode="decimal" value={etage} placeholder="2,80" onChange={(e) => onEtage(e.target.value)}
+              className="w-14 rounded border border-line-2 bg-surface-2 px-1.5 py-0.5 text-center text-[11px] text-txt-hi" /> m
+          </label>
+          <span className="ml-2">Toiture</span>
+          <div className="inline-flex overflow-hidden rounded border border-line-2" role="group" aria-label="Type de toiture">
+            {([['pente', 'En pente'], ['terrasse', 'Terrasse']] as const).map(([c, lib]) => (
+              <button key={c} type="button" data-toiture={c} onClick={() => onToiture(c)}
+                className={`px-2 py-0.5 text-[10.5px] ${toiture === c ? 'bg-mint font-semibold text-mint-on' : 'text-txt-mut hover:bg-surface-2'}`}>{lib}</button>
+            ))}
+          </div>
+          <span className="text-[9.5px] text-txt-dim">hypothèses (Estimé) : hauteurs à l'égout, au faîtage et du prospect = niveaux × étage + toiture</span>
         </div>
       )}
       {/* ETUDE-V6-6 (item 5) — JAUGE EN LOGEMENTS : ≈ N estimés vs demande. Grise si donnée manquante. */}

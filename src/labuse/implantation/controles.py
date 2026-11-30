@@ -49,10 +49,34 @@ def _fr(x: float) -> str:
     return (f"{x:.1f}".rstrip("0").rstrip(".")).replace(".", ",")
 
 
+def egout_m(conv, niveaux: int) -> float:
+    """ETUDE-REPRISE-2 (étape 3) — hauteur à l'ÉGOUT (haut de façade) selon les hypothèses de hauteur : en
+    pente, niveaux × étage ; en terrasse, + acrotère. Repli `niveaux × étage` pour une convention minimale."""
+    f = getattr(conv, "hauteur_egout_m", None)
+    return round(f(niveaux) if callable(f) else niveaux * conv.hauteur_etage_m, 1)
+
+
 def sommet_m(conv, niveaux: int) -> float:
     """ETUDE-REPRISE-1 (étape 2) — hauteur au SOMMET (murs + toiture, convention « Estimé ») : base prudente
-    des prospects, mesurés « jusqu'au sommet de la construction » (ex. Saint-Denis, Dispositions générales XV)."""
-    return round(niveaux * conv.hauteur_etage_m + conv.toiture_m, 1)
+    des prospects, mesurés « jusqu'au sommet de la construction » (ex. Saint-Denis, Dispositions générales XV).
+    ETUDE-REPRISE-2 (étape 3) — la toiture suit l'hypothèse (pente : faîtage ; terrasse : acrotère)."""
+    f = getattr(conv, "hauteur_sommet_m", None)
+    return round(f(niveaux) if callable(f) else niveaux * conv.hauteur_etage_m + getattr(conv, "toiture_m", 0.0), 1)
+
+
+def niveaux_sous_plafond(conv, regles, plafond_m: float | None = None, n_max: int = 30) -> int | None:
+    """ETUDE-REPRISE-2 (étape 3) — nombre de niveaux dont la hauteur PROJET (mesurée selon la règle : égout, ou
+    faîtage toiture comprise) tient sous le plafond. Remplace `plafond // hauteur d'étage`, qui ignorait la
+    toiture. None si aucune hauteur n'est validée (et pas de plafond explicite)."""
+    if plafond_m is None:
+        r = regles.hauteur_plafond
+        if not (r.validee and r.valeur is not None):
+            return None
+        plafond_m = float(r.valeur)
+    n = 0
+    while n < n_max and hauteur_projet_m(conv, regles, n + 1)[0] <= plafond_m + 1e-9:
+        n += 1
+    return n
 
 
 def _cit_leaf(leaf: dict) -> str:
@@ -166,10 +190,12 @@ def hauteur_projet_m(conv: Conventions, regles: ReglesZone, niveaux: int) -> tup
     non comptée). Renvoie (hauteur_m, base, estimee) : base ∈ {« égout », « faîtage » } ; `estimee`=True
     quand la toiture a été ajoutée (marge prudente à DIRE sur le chiffre). Jamais une règle inventée :
     la hauteur d'étage et la toiture sont des conventions « Estimé »."""
-    h_murs = niveaux * conv.hauteur_etage_m
+    # ETUDE-REPRISE-2 (étape 3) — hauteurs selon les HYPOTHÈSES (étage courant, type de toiture) : à l'égout =
+    # haut de façade (acrotère compris en terrasse) ; au faîtage = sommet (toiture en pente ou acrotère).
     if regles.hauteur_egout.validee:
-        return round(h_murs, 1), "égout", False
-    return round(h_murs + conv.toiture_m, 1), "faîtage", True
+        h = egout_m(conv, niveaux)
+        return h, "égout", h > round(niveaux * conv.hauteur_etage_m, 1)
+    return sommet_m(conv, niveaux), "faîtage", True
 
 
 @dataclass
@@ -808,8 +834,9 @@ def distance_requise(dc, niveaux: int, conv: Conventions, max_logts_bati: int = 
     """(distance requise en m, libellé de règle, mention) pour une règle de distance CHIFFRABLE.
     La hauteur retenue est celle du bâtiment proposé (niveaux × hauteur d'étage) ; `cumulee` = H+h
     (deux volumes identiques dans le modèle → 2×h), `plus_haut` = H du plus haut (= h).
-    `max_logts_bati` = nombre de logements du bâtiment le plus peuplé (seuil « grand bâtiment »)."""
-    h = niveaux * conv.hauteur_etage_m
+    `max_logts_bati` = nombre de logements du bâtiment le plus peuplé (seuil « grand bâtiment »).
+    ETUDE-REPRISE-2 (étape 3) — hauteur de FAÇADE (égout ; « à l'exclusion des toitures ») selon l'hypothèse."""
+    h = egout_m(conv, niveaux)
     if dc.forme == "fixe":
         # ETUDE-STATIONNEMENT-FIX-6 (point 3) — seuil PAR BÂTIMENT : le minimum passe à `min_m_grand_batiment`
         # dès qu'un bâtiment dépasse `seuil_logements_grand_batiment` logements (Le Tampon Ua8.2 : 3 m, porté
@@ -933,8 +960,7 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
         else:
             L_bati = math.sqrt(max(0.0, cap.emprise_sol_m2))
         relief_bati = round(min(denivele_parcelle, pm * L_bati), 1)
-        etage = conv.hauteur_etage_m
-        egout_plat = round(cap.niveaux * etage + relief_bati, 1)   # façade aval d'un volume à toiture plate
+        egout_plat = round(egout_m(conv, cap.niveaux) + relief_bati, 1)   # façade aval d'un volume droit
         src = pente.get("source") or "LiDAR"
         if relief_bati < 0.5:
             out.append(ControleReg("Hauteur sur terrain en pente", "terrain quasi plat",
@@ -949,7 +975,7 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
             # AVAL ; LABUSE SUPPOSE des gradins (R+N conservé) mais c'est une HYPOTHÈSE d'architecte, pas un
             # fait vérifié : le statut n'est donc plus « Réussi » mais « Implantation étagée à vérifier »
             # (À confirmer). Le prospect, lui, reste « À confirmer » (ci-dessous).
-            n_gradins = max(2, math.ceil(relief_bati / etage) + 1)
+            n_gradins = max(2, math.ceil(relief_bati / conv.hauteur_etage_m) + 1)
             out.append(ControleReg(
                 "Implantation étagée à vérifier", f"≤ {he.valeur:.0f} m à l'égout — supposerait un bâtiment EN GRADINS",
                 f"R+{cap.niveaux - 1} en {n_gradins} gradins — relief {relief_bati:.1f} m mesuré, {src}",

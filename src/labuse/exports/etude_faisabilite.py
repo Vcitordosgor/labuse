@@ -1169,7 +1169,10 @@ def _p8_hypotheses(payload: dict, retenu: dict, numero: str) -> str:
         ("Surface moyenne par type", surf_txt, "modifiable"),
         ("Plancher → habitable", _dec(h.get('coef_plancher_habitable')), "circulations et noyaux hors habitable"),
         ("Place · allée", place_txt, "dimensions usuelles"),
-        ("Hauteur de niveau", f"{_grp(h.get('hauteur_etage_m'))} m", "convention"),
+        # ETUDE-REPRISE-2 (étape 3) — hauteur d'étage et toiture : hypothèses modifiables, dites telles quelles.
+        ("Hauteur d'étage courant", f"{_dec(h.get('hauteur_etage_m'))} m",
+         esc(h.get("hauteur_note") or "hypothèse modifiable")),
+        ("Toiture", esc(h.get("toiture_libelle") or "—"), "hypothèse modifiable"),
         # ETUDE-V6-7 (item 5) — le MODE RÉEL seulement (jamais « aérien » dans une étude en sous-sol).
         ("Stationnement", _stationnement_label(retenu, payload["entrees"]),
          "places au sol" if (retenu.get("stationnement", {}).get("mode") != "sous_sol") else "places au niveau −1"),

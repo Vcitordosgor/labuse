@@ -2894,6 +2894,8 @@ class EtudeStationnementIn(BaseModel):
     # ETUDE-V6 (Lot C, étape 2) — la règle de stationnement applicable à l'assiette et à la destination.
     idus: list[str] = Field(default_factory=list)
     type_projet: str = Field("collectif")
+    # ETUDE-REPRISE-2 (étape 3) — hypothèses de hauteur (étage courant, toiture), lues par la jauge seule.
+    hypotheses: dict | None = None
 
 
 @router.post("/etude/stationnement")
@@ -2920,7 +2922,7 @@ def etude_jauge(body: EtudeStationnementIn, db: Session = Depends(get_db)) -> di
     for idu in (body.idus or []):
         idu = _check_idu(idu)
     try:
-        return jauge_payload(db, body.idus, body.type_projet)
+        return jauge_payload(db, body.idus, body.type_projet, body.hypotheses)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
 

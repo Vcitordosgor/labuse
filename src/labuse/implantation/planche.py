@@ -489,7 +489,9 @@ def coupe_svg(scenario, contexte: Contexte, *, ref: str, genere_le: str, numero:
     scene = scenario.scene
     niveaux = max(1, int(scenario.niveaux or 1))
     h_et = float(getattr(conv, "hauteur_etage_m", 3.0) or 3.0)
-    H_bat = niveaux * h_et
+    # ETUDE-REPRISE-2 (étape 3) — façade dessinée jusqu'à l'égout de l'hypothèse (acrotère compris en terrasse).
+    from .controles import egout_m as _egout_m
+    H_bat = _egout_m(conv, niveaux) if conv is not None else niveaux * h_et
     h_eg = regles.hauteur_egout.valeur if regles.hauteur_egout.validee else None
     h_ft = regles.hauteur_faitage.valeur if regles.hauteur_faitage.validee else None
     recul = float(regles.recul_voie.valeur or 0.0)

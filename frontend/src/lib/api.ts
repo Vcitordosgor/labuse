@@ -2779,6 +2779,7 @@ export interface EtudePayload {
     profondeur_m: number; coef_plancher_habitable: number; surfaces: Record<string, number>
     varangues?: Record<string, number>
     largeur_coursive_m: number; hauteur_etage_m: number; place_m: [number, number]
+    toiture?: 'pente' | 'terrasse'; toiture_m?: number; toiture_libelle?: string; hauteur_note?: string
     allee_largeur_m: number; etiquette: string
   }
   programme_saisi: { demande: Record<string, number> } | null
@@ -2912,9 +2913,9 @@ export interface EtudeJaugeOut {
   sous_sol_dispo?: { disponible: boolean; raison: string }
   manquant: string[]; etiquette: string; note?: string
 }
-export const postEtudeJauge = (idus: string[], type_projet: string) =>
+export const postEtudeJauge = (idus: string[], type_projet: string, hypotheses?: EtudeIn['hypotheses']) =>
   j<EtudeJaugeOut>('/modules/etude/jauge', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idus, type_projet }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idus, type_projet, hypotheses: hypotheses ?? null }),
   })
 export interface EtudeGrandeur { valeur_m2: number | null; statut: string; detail: string }
 // Variante PRÉSENTE = tous les champs d'un scénario + rôle/verdict/grandeurs/écart. Une variante
@@ -2953,7 +2954,9 @@ export interface EtudeIn {
   // ETUDE-V6-5 — nombre de niveaux de sous-sol (1 par défaut, 2 au choix) ; sans objet en aérien.
   niveaux_sous_sol?: number
   programme?: { mode: 'propose' | 'saisi' | 'maximum'; parts?: Record<string, number>; fixes?: Record<string, number>; lignes?: Array<{ type: string; nombre: number; surface_m2?: number }> } | null
-  hypotheses?: { profondeur_m?: number; coef_plancher_habitable?: number; surfaces?: Record<string, number>; varangues?: Record<string, number>; lot_cible_m2?: number; voirie_largeur_m?: number } | null
+  hypotheses?: { profondeur_m?: number; coef_plancher_habitable?: number; surfaces?: Record<string, number>; varangues?: Record<string, number>; lot_cible_m2?: number; voirie_largeur_m?: number
+    // ETUDE-REPRISE-2 (étape 3) — hypothèses de hauteur.
+    hauteur_etage_m?: number; toiture?: 'pente' | 'terrasse' } | null
 }
 // ETUDE-V6-2 (Lot 3) — l'étude est bornée côté serveur ; le fetch front abandonne au-delà (aligné sur
 // Caddy), simple garde-fou réseau : en pratique le serveur répond AVANT (résultat ou message « Étude

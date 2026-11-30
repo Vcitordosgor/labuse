@@ -22,6 +22,7 @@ from shapely.geometry import mapping
 from labuse.geo import to_4326
 
 from . import contexte as contexte_mod
+from . import controles as ctrl_mod
 from . import moteur as moteur_mod
 from . import planche as planche_mod
 from . import rendu as rendu_mod
@@ -279,7 +280,8 @@ def _grandeurs(terrain, regles, conv, scenario) -> dict:
                                       "detail": f"CES {ces.valeur:.0f} % = {emprise_max:.0f} m² max − {emprise:.0f} m² dessinés"}
         h = regles.hauteur_plafond
         if h.validee and h.valeur is not None and conv.hauteur_etage_m > 0:
-            niv_max = max(1, int(h.valeur // conv.hauteur_etage_m))
+            # ETUDE-REPRISE-2 (étape 3) — niveaux sous le plafond selon les hypothèses (toiture comprise).
+            niv_max = max(1, ctrl_mod.niveaux_sous_plafond(conv, regles) or 0)
             out["sdp_autorisee"] = {"valeur_m2": round(emprise_max * niv_max, 1), "statut": "dérivé",
                                     "detail": f"{emprise_max:.0f} m² × R+{niv_max - 1} (plafond {h.valeur:.0f} m)"}
         else:
@@ -420,7 +422,7 @@ def _sol_libere_note(scenario, conv, regles) -> Optional[str]:
         return None
     niv = scenario.niveaux
     h = regles.hauteur_plafond
-    niv_max = int(h.valeur // conv.hauteur_etage_m) if (h.validee and h.valeur and conv.hauteur_etage_m) else niv
+    niv_max = (ctrl_mod.niveaux_sous_plafond(conv, regles) or 0) if (h.validee and h.valeur and conv.hauteur_etage_m) else niv
     nb_bat = len({o.ref for o in scenario.scene.of("batiment_emprise")}) or 1
     forme = str(scenario.forme).replace("_", " ")
     base = (f"Le stationnement enterré libère le sol : {cap.logements} logements bâtis "
@@ -565,6 +567,45 @@ def _entrelacer(counts: dict[str, int]) -> list[str]:
         seq.append(best)
         placed[best] += 1
     return seq
+
+
+# ------------------------------------------------------------------ ETUDE-REPRISE-2 (étape 3) : hauteurs
+def conventions_depuis_hypotheses(hyp: dict | None):
+    """Conventions du moteur surchargées par les hypothèses saisies (profondeur, plancher→habitable, surfaces,
+    hauteur d'étage courant, type de toiture). Toiture inconnue → ValueError (→ 400)."""
+    hyp = hyp or {}
+    conv = charger_conventions()
+    if not hyp:
+        return conv
+    etage = hyp.get("hauteur_etage_m")
+    return avec_surcharges(
+        conv,
+        profondeur_m=hyp.get("profondeur_m"),
+        coef_plancher_habitable=hyp.get("coef_plancher_habitable"),
+        surfaces=hyp.get("surfaces"),
+        hauteur_etage_m=float(etage) if isinstance(etage, (int, float)) and etage > 0 else None,
+        toiture=hyp.get("toiture") or None,
+    )
+
+
+def _m(x: float) -> str:
+    return f"{x:.2f}".replace(".", ",")
+
+
+def hypotheses_hauteur_publiques(conv) -> dict:
+    """Hypothèses de hauteur servies à l'écran et au PDF (même source) : valeurs + libellés."""
+    if conv.toiture == "terrasse":
+        lib = f"toiture-terrasse — acrotère à {_m(conv.acrotere_m)} m au-dessus du dernier plafond (égout = sommet)"
+    else:
+        lib = f"en pente — faîtage à {_m(conv.toiture_pente_m)} m au-dessus du dernier plafond (égout = haut des murs)"
+    return {
+        "hauteur_etage_m": round(conv.hauteur_etage_m, 2),
+        "toiture": conv.toiture,
+        "toiture_m": round(conv.toiture_m, 2),
+        "toiture_libelle": lib,
+        "hauteur_note": ("hypothèse modifiable (Estimé, jamais une règle du PLU) : les hauteurs à l'égout, au "
+                         "faîtage et du prospect se mesurent sur niveaux × étage + toiture"),
+    }
 
 
 # ------------------------------------------------------------------ ETUDE-V6 (Lot E) : study_id + bilan
@@ -879,7 +920,7 @@ def stationnement_payload(session, idus: list[str], type_projet: str) -> dict:
 _M2_PAR_PLACE_AERIEN = 18.0   # place + quote-part d'allée/accès (observé sur les plans aériens, Estimé)
 
 
-def jauge_payload(session, idus: list[str], type_projet: str) -> dict:
+def jauge_payload(session, idus: list[str], type_projet: str, hypotheses: dict | None = None) -> dict:
     """ETUDE-V6-2 (Lot 4, étape 3) — ENVELOPPE ESTIMÉE avant le calcul, SANS lancer le moteur (rapide :
     même chargement que la règle de stationnement, sans LiDAR ni recherche). Fournit au client de quoi
     calculer en direct : enveloppe ≈ (zone d'implantation − sol du stationnement) × niveaux (hauteur PLU)
@@ -889,7 +930,8 @@ def jauge_payload(session, idus: list[str], type_projet: str) -> dict:
         raise ValueError("au moins une parcelle est requise")
     if type_projet not in _TYPES_PROJET:
         raise ValueError(f"type de projet inconnu : {type_projet}")
-    conv = charger_conventions()
+    # ETUDE-REPRISE-2 (étape 3) — la jauge suit les hypothèses de hauteur saisies à l'étape 3.
+    conv = conventions_depuis_hypotheses(hypotheses)
     try:
         terrain, regles, _zone = moteur_mod._charger(session, idus, None, conv, avec_pente=False)
     except ValueError:
@@ -922,7 +964,7 @@ def jauge_payload(session, idus: list[str], type_projet: str) -> dict:
     except Exception:  # noqa: BLE001 — la jauge reste robuste (repli sur la zone entière)
         logging.getLogger("labuse").exception("étude v6 : bande/sous-sol de la jauge indisponibles")
     he = regles.hauteur_plafond
-    niveaux = int(he.valeur // conv.hauteur_etage_m) if (he.validee and he.valeur) else 0
+    niveaux = (ctrl_mod.niveaux_sous_plafond(conv, regles) or 0) if (he.validee and he.valeur) else 0
     if niveaux < 1:
         manquant.append("hauteur réglementaire")
     # places imposées par type (barème de la zone) — pour estimer le sol du stationnement aérien
@@ -1273,14 +1315,7 @@ def etudier_payload(session, entree: dict) -> dict:
 
     # hypothèses modifiables → conventions surchargées
     hyp = entree.get("hypotheses") or {}
-    conv = charger_conventions()
-    if hyp:
-        conv = avec_surcharges(
-            conv,
-            profondeur_m=hyp.get("profondeur_m"),
-            coef_plancher_habitable=hyp.get("coef_plancher_habitable"),
-            surfaces=hyp.get("surfaces"),
-        )
+    conv = conventions_depuis_hypotheses(hyp)
 
     # programme : LABUSE propose (None) ou saisi
     programme = entree.get("programme")
@@ -1649,7 +1684,8 @@ def etudier_payload(session, entree: dict) -> dict:
             # résultat « Votre demande » les lit du payload — source unique de ce qui a été analysé).
             "varangues": (hyp.get("varangues") or {}),
             "largeur_coursive_m": conv.largeur_coursive_m,
-            "hauteur_etage_m": conv.hauteur_etage_m,
+            # ETUDE-REPRISE-2 (étape 3) — hauteur d'étage et toiture : hypothèses AFFICHÉES et modifiables.
+            **hypotheses_hauteur_publiques(conv),
             "place_m": [conv.place_largeur_m, conv.place_longueur_m],
             "allee_largeur_m": conv.allee_largeur_m,
             "etiquette": conv.etiquette,
