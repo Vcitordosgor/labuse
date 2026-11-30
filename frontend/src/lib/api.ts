@@ -1836,14 +1836,14 @@ export interface CompareRow {
   emprise_ces_pct?: number | null; emprise_ces_source?: string | null
   // OUTILS-P1-1 (pt 3) — 'plafond' (CES chiffré) · 'sans_plafond' (règle identifiée, pas de plafond) ·
   // 'non_renseigne' (aucune règle d'emprise identifiée pour la zone).
-  surface_a_retenir?: { phrase?: string } | null
+  surface_a_retenir?: { phrase?: string; valeur_m2?: number | null; esquisse_m2?: number | null } | null
   zonage_detail?: string | null
   hauteur_reglement?: string | null
   emprise_ces_detail?: string | null
   bati_etat?: string | null
   verdict_motif?: string | null
   bilan_hypotheses?: string[]
-  mixite?: { borne_haute?: boolean; detail?: string; article?: string; page?: string } | null
+  mixite?: { borne_haute?: boolean; declenchee?: boolean; detail?: string; article?: string; page?: string } | null
   au_ouverture?: { statut?: string; motif?: string; bloquant?: boolean } | null
   emprise_ces_etat?: 'conditionnel' | 'plafond' | 'sans_plafond' | 'non_renseigne' | null
   charge_fonciere_m2?: number | null

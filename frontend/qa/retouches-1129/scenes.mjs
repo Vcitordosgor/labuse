@@ -507,4 +507,17 @@ export const SCENES = {
     if (await bloc.count()) { await bloc.scrollIntoViewIfNeeded(); await t.wait(500); await bloc.screenshot({ path: t.chemin('E35-programmes-publies') }); console.log('   E35-programmes-publies') }
     else await t.shot('E35-programmes-publies', 'aside')
   },
+  async e45(t) {
+    await t.go('')
+    await t.mod('comparer'); await t.wait(1500)
+    for (const idu of ['97415000CP0755', '97415000CP2072']) {
+      const inp = t.page.locator('aside input').first()
+      await inp.fill(idu); await t.wait(1500); await t.page.keyboard.press('Enter'); await t.wait(2500)
+    }
+    const btn = t.page.locator('[data-compare-ouvrir]').first()
+    if (await btn.count()) { await btn.click(); await t.wait(9000) }
+    await t.page.locator('[data-compare-section="Potentiel constructible"]').first().scrollIntoViewIfNeeded().catch(() => {})
+    await t.wait(500)
+    await t.shot('E45-comparateur')
+  },
 }

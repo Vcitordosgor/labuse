@@ -14,6 +14,7 @@ import { Squelette } from '../Loading'
 import { EmptyState, ErrorState } from '../States'
 import { Bouton } from '../ui/Bouton'
 import { Tip } from '../Tip'   // RETOURS-29 — détail d'une contrainte au clic
+import { InfoI } from '../fiche/formes'
 
 // OUTILS-FIX-3 C1 — le verdict de scoring (verdictMeta) n'est plus affiché dans Comparer (badge « Faible »
 // retiré : on n'impose pas l'Analyse LABUSE sur cet écran). Import + helper `verdict` supprimés.
@@ -162,7 +163,7 @@ function dedupContraintes(cs: string[]): string[] {
 function ProvBadge({ prov }: { prov: 'source' | 'estime' }) {
   return prov === 'source'
     ? <Tip garder side="top" tip="Sourcé : donnée publique (cadastre, PLU, DVF…)."><span role="button" tabIndex={0} data-prov="source" className="cursor-help rounded-full border border-mint/50 px-1.5 py-0.5 text-[9px] font-medium text-mint">sourcé</span></Tip>
-    : <Tip garder side="top" tip="Estimé : calcul de LABUSE à partir de données publiques."><span role="button" tabIndex={0} data-prov="estime" className="cursor-help rounded-full border border-amber-500/50 px-1.5 py-0.5 text-[9px] font-medium text-amber-500">estimé</span></Tip>
+    : <Tip garder side="top" tip="Estimé : calcul de LABUSE à partir de données publiques."><span role="button" tabIndex={0} data-prov="estime" className="cursor-help rounded-full border border-amber/50 px-1.5 py-0.5 text-[9px] font-medium text-amber">estimé</span></Tip>
 }
 
 // indice de la cellule gagnante. RETOURS-28/29 : AUCUN vert en cas d'égalité (gagnant UNIQUE) ni sur une
@@ -373,7 +374,15 @@ export function ComparePanel() {
                   avec point vert sur le gagnant + fine barre proportionnelle sur les lignes chiffrées. */}
               <tbody>
                 {SECTIONS.map((sec) => {
-                  const secRows = ROWS.filter((row) => SECTION_OF[row.label] === sec)
+                  // RETOUCHES-1129 (E, n° 45) — une surface = une ligne. Sans Étude dessinée (aucune esquisse),
+                  // « Capacité du projet » et « Surface à retenir » redisent la ligne « reconstruction » : on les
+                  // masque quand elles n'ajoutent rien (chaque colonne a son plancher chiffré et la surface à
+                  // retenir lui est égale). Elles reviennent dès qu'une colonne dit quelque chose de plus.
+                  const sansEtude = parcels.every((r) => r.surface_a_retenir?.esquisse_m2 == null)
+                  const redite = (row: Row) => sansEtude && (
+                    (row.label === 'Capacité du projet' && parcels.every((r) => r.sdp_max_m2 != null && r.constructible !== false && !r.au_ouverture?.bloquant))
+                    || (row.label === 'Surface à retenir' && parcels.every((r) => (r.surface_a_retenir?.valeur_m2 ?? null) === (r.sdp_max_m2 ?? null))))
+                  const secRows = ROWS.filter((row) => SECTION_OF[row.label] === sec && !redite(row))
                   return (
                     <Fragment key={sec}>
                       <tr data-compare-section={sec}>
@@ -410,7 +419,12 @@ export function ComparePanel() {
                                     {win && <span className="sr-only">(valeur la plus favorable)</span>}
                                   </div>
                                   {row.label === 'Charge foncière' && !masque(r) && r.charge_fonciere_m2 != null && <>
-                                    {r.mixite?.detail && <p>{[r.mixite.detail, r.mixite.article, r.mixite.page].filter(Boolean).join(' · ')}</p>}
+                                    {/* RETOUCHES-1129 (E, n° 45) — la mixité en une ligne ; son détail (« programme chiffré
+                                        ~598 m² », autre surface que le plancher ci-dessus) passe dans le « i ». */}
+                                    {/* Une clause qui PÈSE sur le chiffre (déclenchée ou borne haute) reste écrite en entier. */}
+                                    {r.mixite?.detail && (r.mixite.declenchee || r.mixite.borne_haute) && <p>{[r.mixite.detail, r.mixite.article, r.mixite.page].filter(Boolean).join(' · ')}</p>}
+                                    {r.mixite?.detail && !(r.mixite.declenchee || r.mixite.borne_haute) && <p data-cmp-mixite className="flex items-center text-[10.5px] text-txt-dim">Mixité sociale : non déclenchée
+                                      <InfoI aria="Détail de la mixité sociale" tip={`${[r.mixite.detail, r.mixite.article, r.mixite.page].filter(Boolean).join(' · ')}. Le programme chiffré est la surface de logements du bilan (après déductions), qui sert au seuil de mixité — pas le plancher possible.`} /></p>}
                                     {r.mixite?.borne_haute && <p className="text-amber">Borne haute · part aidée à chiffrer</p>}
                                     <details className="mt-1 text-[11px]"><summary>Hypothèses du bilan</summary>
                                       <ul>{r.bilan_hypotheses?.map((h) => <li key={h}>{h}</li>)}</ul>
