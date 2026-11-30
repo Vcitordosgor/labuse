@@ -68,6 +68,14 @@ _KINDS = {
 #   04 zone tendue (fiscal) · 37 non réglementé · 99 renvois du règlement graphique · 24 sentier ·
 #   03/45/48 régimes ponctuels (permis de démolir, ZAC, eaux pluviales).
 _PRESCRIPTION_PIEGE = {"01", "05", "08", "15", "17", "18", "19", "22"}
+def _programme_impose(name, attrs) -> bool:
+    """CORRECTION-6.G (G2) — la prescription porte-t-elle un programme de logements imposé ?"""
+    import re as _re
+    a = attrs or {}
+    txt = " ".join(str(x) for x in (name, a.get("libelle"), a.get("txt"), a.get("libelong")) if x)
+    return bool(_re.search(r"\blogements?\b", txt, _re.I) and _re.search(r"\d+\s*%", txt))
+
+
 # Effet client des typepsc élargis (justif. constructibilité). 01/05 gardent leur libellé dédié.
 _PRESCRIPTION_LABEL = {
     "08": "Terrain cultivé/planté à protéger (art. L151-23) — préservation imposée, constructibilité très restreinte",
@@ -617,7 +625,11 @@ def contraintes_parcelle(db: Session, idu: str, *, carte: bool = False) -> list[
             continue
         # RECETTE-3 (T5) — plu_gpu_prescription : seuls les typepsc « pièges fonciers » sont surfacés.
         if r["kind"] == "plu_gpu_prescription" and (r["subtype"] or "") not in _PRESCRIPTION_PIEGE:
-            continue
+            # CORRECTION-6.G (G2) — une prescription 37 « non réglementé » qui IMPOSE un programme de
+            # logements (Le Port 97407000AS0029 : « 100 % logements libres et intermédiaires ») est une
+            # contrainte de programme : servie, jamais « 0 contrainte ».
+            if not ((r["subtype"] or "") == "37" and _programme_impose(r["name"], r["attrs"])):
+                continue
         detail = _detail(r["kind"], r["subtype"], r["name"], r["attrs"])
         key = (r["kind"], detail)
         attrs = r["attrs"] or {}
@@ -746,9 +758,17 @@ def servitudes_invisibles(idu: str, db: Session = Depends(get_db)) -> dict:
         _e = _V.entry((idu or "")[:5])
         if _e and _V.procedure_active(_e):
             _lib = _V._TYPE_LABEL.get(_e.get("procedure"), _e.get("procedure") or "procédure PLU")
+            # CORRECTION-6.G (G3) — la carte cite la source PROPRE (plu_statut.source_citation, même champ
+            # que la Vérif procédure et la carte commune), jamais la note de registre (« FIX-13 LOT 2 … »).
+            _cit = None
+            try:
+                from .fiche_commune import plu_statut as _plu_statut
+                _cit = _plu_statut(db, (idu or "")[:5], commune).get("source_citation")
+            except Exception:  # noqa: BLE001 — citation optionnelle, jamais un 500
+                _cit = None
             procedure_plu = {
                 "libelle": _V._cap(_lib), "stade": _e.get("stade"),
-                "source": _e.get("source"), "source_url": _e.get("source_url"),
+                "source": _cit or _V._cap(_lib), "source_url": _e.get("source_url"),
                 "date": _e.get("date_acte"), "date_constat": _e.get("date_constat"),
             }
     except Exception:  # noqa: BLE001 — l'outil ne doit jamais 500 sur le radar PLU
@@ -777,6 +797,8 @@ def servitudes_invisibles(idu: str, db: Session = Depends(get_db)) -> dict:
     # « Procédure PLU » dans « Aucune intersection détectée » (côté front). On la retire donc toujours.
     non_couvert = [s for s in _NON_COUVERT if "Procédures PLU en cours" not in s]
     return {"idu": idu, "n": len(items), "servitudes": items,
+            # CORRECTION-6.G (G5) — nombre de CARTES de contrainte affichées (servitudes + procédure PLU)
+            "n_contraintes": len(items) + (1 if procedure_plu else 0),
             "synthese": (f"{len(items)} servitude(s)/contrainte(s) dormante(s) intersecte(nt) cette parcelle."
                          if items else "Aucune servitude dormante détectée dans les couches ingérées."),
             # OUTILS-P0-1 (#2) — état par famille + les trois listes dérivées (l'écran les rend telles quelles).

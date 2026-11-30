@@ -1546,9 +1546,10 @@ export interface SolaireFiche {
   // A6 — dimensionnement servi par le back (plus de calcul au front) : kWc = toit × kwc_par_m2 ;
   // production annuelle = kWc × productible. A1 — inclinaison = paramètre réel du calcul PVGIS.
   kwc?: number | null; prod_annuel?: number | null; kwc_par_m2?: number; inclinaison_deg?: number
+  hypothese?: string | null   // CORRECTION-6.L (L3) — hypothèse PVGIS (inclinaison, orientation) écrite
   // RETOURS-13 R31 / RETOURS-14 S11 — nature de la toiture (Dérivé, LiDAR HD IGN), servie
   // seulement au-dessus du seuil de confiance ; « non déterminée (LiDAR) » sinon.
-  toiture?: { verdict: string; libelle: string; libelle_court: string
+  toiture?: { verdict: string; libelle: string; libelle_court: string; pente_etiquette?: string; pente_note?: string
               pente_mediane_deg: number | null; pans_orientation_deg: number[]
               confiance: number; seuil: number; statut: string; methode: string } | null
   // GEOPF-3 — filtre d'exclusion EnR au sol (loi APER) : parcelle dans une zone exclue (Parc national,

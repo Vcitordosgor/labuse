@@ -33,7 +33,7 @@ describe('FIX-FONDS — fonds de carte', () => {
     // RETOURS-11F4 C6 — « Actuelle » = Ortho Express 2025, millésime réellement le plus récent servi
     // au 974 (GetTile vérifié 8/8 points île, z15/18/19 ; la mosaïque ORTHOPHOTOS ne sert que 2022).
     expect(basemapLabel('bm-ortho-now')).toBe('Actuelle · Ortho Express 2025')
-    expect(basemapLabel('bm-ortho-2011')).toBe('2011-2015')
+    expect(basemapLabel('bm-ortho-2011')).toBe('2013')   // CORRECTION-6.K — année de prise de vue
     expect(basemapLabel('bm-plan')).toBe('Plan IGN')
   })
 

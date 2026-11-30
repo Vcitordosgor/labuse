@@ -55,7 +55,8 @@ describe('TEMPS — la frise (M08) + l\'épingle de la parcelle', () => {
     // un bouton par millésime + les nouveaux millésimes visibles
     const boutons = document.querySelectorAll('[data-cmp-left]')
     expect(boutons.length).toBe(TEMPS_MILLESIMES.length)
-    for (const an of ['Carte SCAN 50 (1950)', '1950-1965', '2006-2010', '2011-2015', '2016-2020', '2021-2023']) expect(screen.getByText(an)).toBeTruthy()
+    // CORRECTION-6.K — l'ANNÉE de la prise de vue, plus la plage de la série IGN
+    for (const an of ['Carte SCAN 50 (1950)', '1950-1965', '2008', '2013', '2017', '2022']) expect(screen.getByText(an)).toBeTruthy()
     // RETOURS-15 C2 — millésimes en Chip ; l'« après » verrouillé = chip « Aujourd'hui » (borne de droite).
     expect(document.querySelector('[data-cmp-aujourdhui]')?.textContent).toContain('Ortho Express 2025')
     // l'épingle est posée dans le store (consommée par TimeMachine sur les deux fonds)

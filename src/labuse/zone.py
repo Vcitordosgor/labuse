@@ -480,6 +480,7 @@ def marche_zone(session: Session, geom_geojson: dict) -> dict:
         permis = session.execute(text(
             f"""SELECT count(*) FROM sitadel_permits s
                 WHERE s.geom IS NOT NULL AND s.date >= ({_ANCRE_SITADEL} - interval '36 months')
+                  AND s.raw->>'etat' IS DISTINCT FROM '4'   -- CORRECTION-6.H (H1) : annulés à part
                   AND ST_Contains({z}, ST_Transform(s.geom, 2975))"""), p).scalar()
     # EXPORTS-1 (5.5) : le compte d'annonces Radar n'est JAMAIS un compteur de marché — la pige
     # est manuelle et partielle (audit B11 : 104 annonces, 12/24 communes, née fin août). Servi
@@ -592,7 +593,8 @@ def zone_demain(session: Session, geom_geojson: dict) -> dict:
     logements = permis = None
     if _existe("sitadel_permits"):
         r = session.execute(text(
-            f"""SELECT count(*) n, coalesce(sum((s.raw->>'nb_lgt')::int) FILTER (WHERE s.raw->>'etat' IS DISTINCT FROM '4'), 0) lgt
+            f"""SELECT count(*) FILTER (WHERE s.raw->>'etat' IS DISTINCT FROM '4') n,  -- CORRECTION-6.H : annulés exclus
+                       coalesce(sum((s.raw->>'nb_lgt')::int) FILTER (WHERE s.raw->>'etat' IS DISTINCT FROM '4'), 0) lgt
                 FROM sitadel_permits s
                 WHERE s.geom IS NOT NULL AND s.date >= ({_ANCRE_SITADEL} - interval '36 months')
                   AND ST_Contains({z}, ST_Transform(s.geom, 2975))"""), p).mappings().first()

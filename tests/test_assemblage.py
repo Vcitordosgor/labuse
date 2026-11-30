@@ -164,11 +164,13 @@ def test_contiguite_vide_au_dela_tolerance_pas_relie(db_session):
     """Un vide > 0,5 m (rue/chemin/ravine du relecteur, 0,68 à 43 m) → isolée, pas d'assemblage."""
     _p2975(db_session, "ASMX0001", _carre(0, 0, 30), 900)
     _p2975(db_session, "ASMX0002", _carre(30.69, 0, 30), 900)    # vide 0,69 m > tolérance
-    out = _endpoint(db_session, ["ASMX0001", "ASMX0002"])
-    assert out["relie"] is False and out["contigu"] is False
-    # aucun lien (vide > tolérance) ; l'autre parcelle (hors du bloc de la 1ʳᵉ) est isolée.
-    assert out["liens"] == [] and len(out["isolees"]) == 1
-    assert out["isolees"][0] in {"ASMX0001", "ASMX0002"}
+    # CORRECTION-6.E (E3) — parcelles NON reliées : l'API refuse (422) au lieu de chiffrer, et nomme
+    # LES DEUX parcelles isolées (aucun lien entre elles).
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as e:
+        _endpoint(db_session, ["ASMX0001", "ASMX0002"])
+    assert e.value.status_code == 422 and e.value.detail["code"] == "parcelles_non_reliees"
+    assert set(e.value.detail["isolees"]) == {"ASMX0001", "ASMX0002"}
 
 
 # ── OUTIL-ASSEMBLAGE-FIX-1 (LOT 2) — capacité PAR ZONE, reproduite À L'EURO sur les témoins ASTRA ──

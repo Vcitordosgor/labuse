@@ -797,7 +797,7 @@ def permis(commune: str | None = None, months: int = 24, nature: str | None = No
                FROM sitadel_permits
                WHERE (CAST(:c AS text) IS NULL OR commune = :c)
                  AND (CAST(:nat AS text) IS NULL OR type = :nat)
-                 AND date >= :dmax - (:m || ' months')::interval{ep}"""),
+                 AND {permis_classe.fenetre_permis_sql(':m', '', ':dmax')}{ep}"""),
             {"c": commune, "m": months, "nat": nature, "dmax": dmax, "run": prun}).mappings().first()
         return {"total": int(c["n"] or 0), "geocodes": int(c["geo"] or 0),
                 "donnees_jusqu_au": dmax.date().isoformat(), "coupure_recent": coupure_recent}
@@ -815,7 +815,7 @@ def permis(commune: str | None = None, months: int = 24, nature: str | None = No
         FROM sitadel_permits s
         WHERE (CAST(:c AS text) IS NULL OR s.commune = :c)
           AND (CAST(:nat AS text) IS NULL OR s.type = :nat)
-          AND s.date >= :dmax - (:m || ' months')::interval{eps}
+          AND {permis_classe.fenetre_permis_sql(':m', 's.', ':dmax')}{eps}
         ORDER BY s.date DESC, s.permit_id ASC, s.type ASC LIMIT :lim OFFSET :off"""),
         {"c": commune, "m": months, "nat": nature, "dmax": dmax, "run": prun, "lim": limit, "off": offset}).mappings().all()
     # MERGE RETOURS×CIRCUIT-2 — les deux apports cohabitent :
@@ -829,7 +829,7 @@ def permis(commune: str | None = None, months: int = 24, nature: str | None = No
                FROM sitadel_permits
                WHERE (CAST(:c AS text) IS NULL OR commune = :c)
                  AND (CAST(:nat AS text) IS NULL OR type = :nat)
-                 AND date >= :dmax - (:m || ' months')::interval{ep}"""),
+                 AND {permis_classe.fenetre_permis_sql(':m', '', ':dmax')}{ep}"""),
             {"c": commune, "m": months, "nat": nature, "dmax": dmax, "run": prun}).mappings().first()
     else:
         from ..registre.moteurs.commune import compte_permis_commune
@@ -850,7 +850,7 @@ def permis(commune: str | None = None, months: int = 24, nature: str | None = No
             FROM sitadel_permits
             WHERE (CAST(:c AS text) IS NULL OR commune = :c)
               AND (CAST(:nat AS text) IS NULL OR type = :nat)
-              AND date >= :dmax - (:m || ' months')::interval AND geom IS NOT NULL{ep}
+              AND {permis_classe.fenetre_permis_sql(':m', '', ':dmax')} AND geom IS NOT NULL{ep}
             ORDER BY date DESC, permit_id ASC, type ASC LIMIT 60000"""),
             {"c": commune, "m": months, "nat": nature, "dmax": dmax, "run": prun}).mappings().all()
         carte = [{"permit_id": r["permit_id"], "type": r["type"], "date": r["date"],
@@ -1401,6 +1401,12 @@ def prospection_solaire_parcelle(idu: str, db: Session = Depends(get_db)):
     # A1 — l'inclinaison affichée est le paramètre RÉEL du calcul PVGIS (config solaire.yaml), pas
     # un littéral recopié au front ; aspect 180° = plein nord (hémisphère sud).
     d["inclinaison_deg"] = int(load_yaml_config("solaire")["pvgis"]["angle_deg"])
+    # CORRECTION-6.L (L3) — l'HYPOTHÈSE du potentiel est dite à côté du chiffre : PVGIS est calculé pour
+    # un toit incliné à {angle}° orienté plein NORD (config/solaire.yaml) ; un pan sud produit moins.
+    _asp = int(load_yaml_config("solaire")["pvgis"].get("aspect_deg", 180))
+    _ori = "plein nord" if _asp == 180 else ("plein sud" if _asp == 0 else f"azimut PVGIS {_asp}°")
+    d["hypothese"] = (f"Potentiel PVGIS calculé pour un toit incliné à {d['inclinaison_deg']}° orienté {_ori} ; "
+                      "un pan orienté autrement produit moins (ex. sud ≈ −13 %).")
     # RETOURS-13 R31 / RETOURS-15 U5 — NATURE DE LA TOITURE (LiDAR HD IGN, calcul à la demande +
     # cache, seuil de confiance S11). TROIS états servis, jamais confondus : verdict (servi) ·
     # non_determine (pans non nets) · indisponible (échec TECHNIQUE — WMS muet, dépendance
@@ -1409,6 +1415,12 @@ def prospection_solaire_parcelle(idu: str, db: Session = Depends(get_db)):
     try:
         from ..solaire_toiture import analyse_toiture
         d["toiture"] = analyse_toiture(db, idu)
+        # CORRECTION-6.L (L2) — sous le seuil de confiance (« non déterminée »), la pente médiane du toit
+        # n'est PAS un fait sourcé : servie « Estimé » avec la confiance, jamais « Sourcé ».
+        _t = d["toiture"] if isinstance(d["toiture"], dict) else {}
+        if _t.get("verdict") == "non_determine" and _t.get("pente_mediane_deg") is not None:
+            _t["pente_etiquette"] = "Estimé"
+            _t["pente_note"] = (f"pente estimée, confiance {_t.get('confiance')} sous le seuil {_t.get('seuil')}")
     except Exception as e:  # noqa: BLE001 — l'échec est DIT à l'écran, la cause au journal
         logging.getLogger("labuse").exception("solaire · toiture LiDAR indisponible (erreur technique)")
         from ..solaire_toiture import payload_indisponible

@@ -90,11 +90,13 @@ export const TEMPS_MILLESIMES: { key: keyof typeof BASEMAP_SOURCES; an: string; 
   // plus dans « Remonter le temps » ni dans le sélecteur de fond d'accueil (tous deux lisent cette
   // liste, ORTHO_YEARS la reprenant). La source reste définie dans BASEMAP_SOURCES (route carte-ancienne
   // intacte) mais n'est plus offerte nulle part. Couverture partielle (St-Denis/Cilaos vides) = motif.
-  { key: 'bm-ortho-2000', an: '2000', label: '2000-2005', periode: [2000, 2005] },
-  { key: 'bm-ortho-2006', an: '2006', label: '2006-2010', periode: [2006, 2010] },
-  { key: 'bm-ortho-2011', an: '2011', label: '2011-2015', periode: [2011, 2015] },
-  { key: 'bm-ortho-2016', an: '2016', label: '2016-2020', periode: [2016, 2020] },
-  { key: 'bm-ortho-2021', an: '2021', label: '2021-2023', periode: [2021, 2023] },
+  // CORRECTION-6.K (K1) — à La Réunion il n'y a qu'UNE prise de vue par période : le libellé dit son
+  // ANNÉE (tuile de la période identique octet pour octet à l'annuelle, vérifié), pas une plage.
+  { key: 'bm-ortho-2000', an: '2000', label: '2003', periode: [2000, 2005] },
+  { key: 'bm-ortho-2006', an: '2006', label: '2008', periode: [2006, 2010] },
+  { key: 'bm-ortho-2011', an: '2011', label: '2013', periode: [2011, 2015] },
+  { key: 'bm-ortho-2016', an: '2016', label: '2017', periode: [2016, 2020] },
+  { key: 'bm-ortho-2021', an: '2021', label: '2022', periode: [2021, 2023] },
 ]
 
 // FIX-FONDS B5 — millésimes d'ortho du SÉLECTEUR PRINCIPAL, dérivés de la MÊME source de vérité que

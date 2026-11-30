@@ -107,8 +107,10 @@ export function O5Servitudes() {
             return (<>
               {/* OUTILS-REFONTE-1 (9a) — compteur « N contrainte(s) relevée(s) sur la parcelle ». */}
               <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 rounded-lg border border-line-2 bg-surface-2 px-3 py-2 text-[11px]">
-                <span className="num-key text-base text-mint">{groupes.length}</span>
-                <span className="text-txt-mut">contrainte{groupes.length > 1 ? 's relevées' : ' relevée'} sur la parcelle</span>
+                {/* CORRECTION-6.G (G5) — la procédure PLU en cours est une carte : elle est comptée. */}
+                {(() => { const nc = groupes.length + (d.procedure_plu ? 1 : 0); return (<>
+                <span data-pieges-compteur className="num-key text-base text-mint">{nc}</span>
+                <span className="text-txt-mut">contrainte{nc > 1 ? 's relevées' : ' relevée'} sur la parcelle</span></>) })()}
               </div>
               {/* RETOURS-27 (pt 2) — PROCÉDURE PLU EN COURS (donnée de l'outil PLU) : carte dédiée ; ce point
                   a quitté « Non couvert » (le back le retire quand une procédure est servie). */}

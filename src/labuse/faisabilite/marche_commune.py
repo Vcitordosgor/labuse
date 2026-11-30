@@ -258,12 +258,13 @@ def ligne5_liquidite(db: Session, commune: str) -> dict:
 
 def ligne6_offre_engagee(db: Session, commune: str) -> dict:
     """Logements AUTORISÉS (Sitadel) sur 12 mois glissants — l'offre engagée."""
+    from ..permis_classe import fenetre_permis_sql   # CORRECTION-6.B — fenêtre UNIQUE (même borne qu'avant)
     r = db.execute(text("""
         WITH ref AS (SELECT max(date) mx FROM sitadel_permits)
         SELECT count(*) permis, max(date)::date dernier,
                sum(CASE WHEN raw->>'nb_lgt' ~ '^[0-9]+$' THEN (raw->>'nb_lgt')::int ELSE 0 END) logements
         FROM sitadel_permits
-        WHERE commune = :c AND date > (SELECT mx FROM ref) - interval '12 months'"""),
+        WHERE commune = :c AND """ + fenetre_permis_sql("12", "", "(SELECT mx FROM ref)")),
         {"c": commune}).mappings().first()
     if not r or not r["permis"]:
         return _ligne("offre_engagee", "OFFRE", valeurs={"logements_12m": 0, "permis_12m": 0},

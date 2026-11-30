@@ -550,7 +550,8 @@ function PluExtraitCard({ r, premier = false }: { r: PluExtrait; premier?: boole
             sur plusieurs pages. « Lire tout » montre l'article ENTIER (exceptions comprises). */}
         {/* OUTIL-PLU-FIX-4 (point 1) — p. = TOUTES les pages où le mot apparaît (pluriels compris) ;
             « article p. X-Y » = étendue de l'article. Le lien ouvre la 1re page du mot. */}
-        <span className="text-txt-mut">Règlement{r.millesime_lot ? ` · lot GPU du ${fmtDateNum(r.millesime_lot)}` : ''} · p. {r.pages_match && r.pages_match.length > 1 ? r.pages_match.join(', ') : r.page_pdf}{r.page_debut != null && r.page_fin != null && r.page_fin !== r.page_debut ? ` (article p. ${r.page_debut}-${r.page_fin})` : ''}</span>
+        {/* CORRECTION-6.A (A5) — la date de l'idurba est celle de l'APPROBATION (pas un « dépôt » GPU). */}
+        <span className="text-txt-mut">Règlement{r.millesime_lot ? ` · approbation de la dernière évolution : ${fmtDateNum(r.millesime_lot)}` : ''} · p. {r.pages_match && r.pages_match.length > 1 ? r.pages_match.join(', ') : r.page_pdf}{r.page_debut != null && r.page_fin != null && r.page_fin !== r.page_debut ? ` (article p. ${r.page_debut}-${r.page_fin})` : ''}</span>
         {long && (
           <button data-plu-lire onClick={() => setOuvert((o) => !o)} className="text-mint hover:underline">
             {ouvert ? 'Réduire ▲' : 'Lire l’article entier ▾'}

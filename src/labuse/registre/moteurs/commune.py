@@ -47,7 +47,10 @@ permis AS (
   SELECT commune, count(*) AS n FROM sitadel_permits
   WHERE date >= (CURRENT_DATE - INTERVAL '5 years')
     AND NOT COALESCE(({_annule_sql()}), false) GROUP BY 1),
-sru AS (SELECT insee, greatest(objectif_pct - taux_lls, 0) AS deficit, statut FROM commune_contexte_sru),
+-- CORRECTION-6.C (C1) — une commune EXEMPTÉE n'a pas d'obligation SRU : son « déficit » n'est pas compté
+-- (neutre dans le composite, dit « exemptée »), jamais un critère favorable (Cilaos : 22,1 pts).
+sru AS (SELECT insee, CASE WHEN statut = 'exemptee' THEN NULL ELSE greatest(objectif_pct - taux_lls, 0) END
+               AS deficit, statut FROM commune_contexte_sru),
 zan AS (SELECT insee, conso_2021_2024_m2 / 10000.0 AS ha FROM commune_conso_enaf)
 -- €/m² ANCIEN : SOURCE UNIQUE `prix_ancien_communes` (moteurs), mappée en Python (cf. _compute) —
 -- plus de CTE recopiée : le tableau Communes et le PDF baromètre lisent la MÊME fonction (§1b).

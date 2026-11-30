@@ -377,6 +377,8 @@ function FicheSoleil({ f }: { f: SolaireFiche }) {
             ne porte aucune analyse/verdict LABUSE, seulement des faits (potentiel, toiture, orientation). */}
         <span className="text-[10px] text-txt-dim">{f.commune}</span>
       </div>
+      {/* CORRECTION-6.L (L3) — l'hypothèse PVGIS est écrite à côté du chiffre. */}
+      {f.hypothese && <p data-solaire-hypothese className="mt-1 text-[9.5px] leading-snug text-txt-dim">{f.hypothese}</p>}
       <div className="mt-2 grid grid-cols-2 gap-1.5">
         <KPI k="Potentiel" v={num(f.productible)} u="kWh/kWc/an" prov="Estimé" />
         <KPI k="Emprise bâtie au sol" v={num(f.toit_m2, ' m²')} prov="Sourcé" />
@@ -390,7 +392,8 @@ function FicheSoleil({ f }: { f: SolaireFiche }) {
             seulement au-dessus du seuil de confiance (LiDAR) ; « non déterminée (LiDAR) » sinon. */}
         <KPI k="Nature du toit" v={f.toiture ? f.toiture.libelle_court : '—'} prov="Estimé" />
         <KPI k="Pente du terrain" v={f.pente == null ? '—' : `${dec(f.pente)}°`} prov="Sourcé" />
-        <KPI k="Pente du toit (médiane)" v={f.toiture?.pente_mediane_deg == null ? '—' : `${String(f.toiture.pente_mediane_deg).replace('.', ',')}°`} prov="Sourcé" />
+        {/* CORRECTION-6.L (L2) — sous le seuil de confiance, la pente est « Estimé », jamais « Sourcé ». */}
+        <KPI k="Pente du toit (médiane)" v={f.toiture?.pente_mediane_deg == null ? '—' : `${String(f.toiture.pente_mediane_deg).replace('.', ',')}°`} prov={f.toiture?.pente_etiquette === 'Estimé' ? 'Estimé' : 'Sourcé'} />
       </div>
       {/* A6 — l'hypothèse de dimensionnement (ratio kWc/m²) est ÉCRITE à côté du résultat, servie de la config. */}
       {kwcParM2 != null && kwc != null && (

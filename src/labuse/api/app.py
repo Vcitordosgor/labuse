@@ -570,10 +570,21 @@ def routes_a_idu() -> list:
     return _ROUTES_IDU
 
 
-def _etat_parcelle_requete(idu: str) -> str:
+def _etat_parcelle_requete(idu: str) -> str | None:
+    """Verdict d'existence pour la garde. La session suit la MÊME source que les routes (surcharge de
+    `get_db` si posée). Une panne de base n'est PAS un verdict : None → la route répond elle-même
+    (503 « service chargé », jamais un faux « introuvable »)."""
     from ..parcelle_existe import etat_parcelle
-    with session_scope() as s:
-        return etat_parcelle(s, idu)
+    try:
+        prov = app.dependency_overrides.get(get_db)
+        if prov is not None:
+            db = prov()
+            db = next(db) if hasattr(db, "__next__") else db
+            return etat_parcelle(db, idu)
+        with session_scope() as s:
+            return etat_parcelle(s, idu)
+    except Exception:  # noqa: BLE001 — panne : la route décide (503), pas la garde
+        return None
 
 
 @app.middleware("http")

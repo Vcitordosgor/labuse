@@ -284,3 +284,21 @@ def bati_table_existe(db) -> bool:
     cf. _dormant_sql). Lecture catalogue, très légère."""
     from sqlalchemy import text as _t
     return bool(db.execute(_t("SELECT to_regclass('parcel_bati_emprise') IS NOT NULL")).scalar())
+
+
+def fenetre_permis_sql(mois_expr: str, a: str = "",
+                       ancre: str = "(SELECT max(date) FROM sitadel_permits)") -> str:
+    """CORRECTION-6.B (B1/B2) — LA fenêtre « N derniers mois » des permis, ancrée sur la FIN DES DONNÉES
+    Sitadel (jamais sur now()), borne STRICTE (`>` : celle de la fiche commune et de la chaîne du marché
+    communal qui nourrit le Bilan — l'aligner sur elle ne bouge aucun bilan). Avant : l'outil comptait
+    `>=` (La Plaine 65 contre 64 à la fiche commune). `mois_expr` = littéral ou paramètre lié (`:m`)."""
+    return f"{a}date > {ancre} - (({mois_expr})::text || ' months')::interval"
+
+
+def compter_fenetre(db, commune: str | None, mois: int) -> int:
+    """Nombre de permis de la fenêtre (tous états, comme le compteur de l'outil)."""
+    from sqlalchemy import text as _t
+    return int(db.execute(_t(
+        "SELECT count(*) FROM sitadel_permits WHERE (CAST(:c AS text) IS NULL OR commune = :c) AND "
+        + fenetre_permis_sql(":m")), {"c": commune, "m": int(mois)}).scalar() or 0)
+

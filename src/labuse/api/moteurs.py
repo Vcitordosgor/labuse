@@ -249,6 +249,15 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
     idu_of = {r["id"]: r["idu"] for r in rows}
     vc = verdicts_contiguite(db, ids)
     relie = vc["relie"]                          # assiette d'un bloc (gate du chiffrage) ; sinon isolées
+    # CORRECTION-6.E (E3) — parcelles NON reliées : AUCUN chiffre (ni capacité, ni surface, ni €). L'API
+    # chiffrait CK0451 (Saint-Joseph) + BD0329 (Sainte-Suzanne) à 2,8 M€ ; on nomme les isolées.
+    if not relie and len(ids) > 1:
+        _lies = {ln["a"] for ln in vc["liens"]} | {ln["b"] for ln in vc["liens"]}
+        iso = [idu_of[i] for i in ids if i not in _lies] or [idu_of[i] for i in vc["isolees_ids"]]
+        raise HTTPException(422, {"code": "parcelles_non_reliees",
+                                  "message": "Parcelles non reliées : un assemblage exige des parcelles "
+                                             "contiguës (bord commun, point ou petit vide cadastral).",
+                                  "isolees": iso})
     tenant_unique = vc["tenant_unique"]          # d'un seul tenant : vrais bords partout
     contigu = vc["contigu"]                      # « contiguës » = STRICTEMENT les vrais bords partagés
     lien_faible = vc["lien_faible"]              # reliée mais par ≥1 point/vide → chiffrage à réserver
