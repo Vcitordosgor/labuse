@@ -169,6 +169,23 @@ def _construire_forme(forme: str, scene: Scene, conv: Conventions, *, niveaux: i
         x0, x1, yb0, yb1 = b
         return poser_aile(scene, conv, rect_xy=(x0, yb0, x1, yb1), axe="x", coursive_min=scene.voie_bas,
                           repartition=rep, niveaux=niveaux, ref="B", remplir=True)
+    if forme == "deux_barres_limites":
+        # ETUDE-REPRISE-3 (étape 6) — DEUX barres, chacune COLLÉE à l'une des deux limites mitoyennes face à
+        # face (parallèles à x dans ce repère), autour d'une COUR qui garde au moins la distance entre
+        # bâtiments du règlement (ou de convention). Coursives côté cour.
+        _, bas, _, haut = scene.zone_local.bounds
+        D = conv.profondeur_m
+        if (haut - bas) - 2 * D < ecart - 1e-9:
+            return 0
+        poses = []
+        for ref, (y0, y1), cours_bas in (("B1", (bas, bas + D), False), ("B2", (haut - D, haut), True)):
+            b = _meilleure_bande(scene.zone_local, y0, y1, D, zx0, x_end, plaquer_bas=True)
+            if b is None:
+                return 0
+            xa, xb, yb0, yb1 = b
+            poses.append(poser_aile(scene, conv, rect_xy=(xa, yb0, xb, yb1), axe="x", coursive_min=cours_bas,
+                                    repartition=rep, niveaux=niveaux, ref=ref))
+        return sum(poses) if all(poses) else 0
     if forme == "plots":
         # ETUDE-REPRISE-2 (étape 4) — PLOTS autour d'un cœur d'îlot : courts bâtiments (un noyau + 4 logements
         # de la répartition) sur une ou deux rangées, espacés de la distance entre bâtiments.
@@ -252,7 +269,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     scene = scene_depuis(terrain, frame)
     scene.__dict__["terrain_etude"] = terrain
     _mit = tuple(getattr(terrain, "mitoyennes", ()) or ())
-    if _mit and forme != "traversante":   # traversante : les limites sont aux BOUTS de la barre (étape 5)
+    if _mit and forme not in ("traversante", "deux_barres_limites"):   # étapes 5-6 : position propre
         # variante EN LIMITE : la barre est plaquée contre la limite mitoyenne (et non à l'opposé de la voie).
         _ey = frame.to_local(terrain.autres_edges[_mit[0]]).centroid.y
         _zy0, _zy1 = scene.zone_local.bounds[1], scene.zone_local.bounds[3]
@@ -397,6 +414,12 @@ def variantes_mitoyennes(terrain, il: Optional[dict]) -> list[tuple]:
     ok = ("side",) if il.get("cotes") == "laterales" else ("side", "rear")
     elig = [i for i, g in enumerate(terrain.autres_edges)
             if i < len(types) and types[i] in ok and (cad[i] if i < len(cad) else True) and g.length >= 3.0]
+    # ETUDE-REPRISE-3 (étape 6) — « le choix de la limite séparative portera sur celle qui accueille déjà une
+    # construction riveraine contiguë » (ex. Saint-Paul U1 7.2) : seules les limites où un bâtiment voisin est
+    # posé (≤ 0,5 m, couche bâti) sont éligibles. Inconnu (non mesuré) → aucune.
+    if il.get("riveraine_contigue"):
+        riv = tuple(getattr(terrain, "limites_riveraines", ()) or ())
+        elig = [i for i in elig if i < len(riv) and riv[i]]
     elig.sort(key=lambda i: terrain.autres_edges[i].length, reverse=True)
     top = elig[:2]
     out = [(i,) for i in top]
@@ -707,6 +730,9 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
             for n in etages:
                 for angle in (90, 270):
                     essais2.append(("traversante", replace(frame, angle_deg=frame.angle_deg + angle), n, 1.0, False))
+                # ETUDE-REPRISE-3 (étape 6) — deux barres, une sur chaque limite face à face (repère de la limite).
+                for f in _FRACTIONS_COMPOSITIONS:
+                    essais2.append(("deux_barres_limites", frame, n, f, False))
         for n in nivs:
             for f in _FRACTIONS_COMPOSITIONS:
                 for forme, angle in _COMPOSITIONS:

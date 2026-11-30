@@ -90,6 +90,17 @@ def morceaux_pour(terrain, *, recul_voie_m: float, reculs_autres: list) -> tuple
     return tuple(morceaux_utiles(z))
 
 
+def _bati_riverain(session, edge, assiette_wkt: str) -> bool:
+    from sqlalchemy import text
+    r = session.execute(text(
+        "SELECT 1 FROM spatial_layers WHERE kind = 'batiment' "
+        "AND ST_DWithin(geom_2975, ST_GeomFromText(:g, 2975), 0.5) "
+        "AND NOT ST_Within(ST_PointOnSurface(geom_2975), ST_GeomFromText(:a, 2975)) "
+        "AND ST_Length(ST_Intersection(ST_Buffer(geom_2975, 0.5), ST_GeomFromText(:g, 2975))) >= 2.0 LIMIT 1"),
+        {"g": edge.wkt, "a": assiette_wkt}).first()
+    return r is not None
+
+
 def voisin_principal(session, edge, idus: list) -> Optional[str]:
     """Parcelle voisine qui borde le plus longuement `edge` (à 0,5 m), hors assiette ; None si aucune."""
     from sqlalchemy import text
@@ -212,6 +223,8 @@ class Terrain:
     # Décision du 30/11/2026 — recul retenu PAR limite sur voie (même ordre que `voie_edges`) et la largeur
     # mesurée de chaque voie avec son libellé ((largeur|None, libellé), …). Vide = recul unique de la règle.
     recul_voie_aretes: tuple = ()
+    # ETUDE-REPRISE-3 (étape 6) — pour chaque limite de `autres_edges` : une construction voisine y est contiguë.
+    limites_riveraines: tuple = ()
     largeurs_voie: tuple = ()
     ppr_rouge: Optional[BaseGeometry] = None      # interdiction, déduite de la zone
     ppr_bleue: Optional[BaseGeometry] = None       # prescription, signalée
@@ -442,6 +455,9 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
     _vois = [voisin_principal(session, g, idus) for g in autres_edges]
     autres_edges, autres_types, autres_cad = fusionner_limites(autres_edges, autres_types, autres_cad, _vois)
     has_voie = bool(res and res.has_voie)
+    # ETUDE-REPRISE-3 (étape 6) — limite « accueillant une construction riveraine contiguë » : un bâtiment de la
+    # couche bâti (hors assiette) à moins de 0,5 m de la limite, sur au moins 2 m de long.
+    limites_riveraines = tuple(_bati_riverain(session, g, aw) for g in autres_edges)
     note = None
     if res and res.non_classees:
         note = ("arêtes non qualifiées (ni voie ni voisin cadastré ≤ 0,5 m), traitées en recul "
@@ -519,7 +535,7 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
         insee=insee, commune=commune, parcelles=parcelles,
         assiette=assiette, contenance_totale_m2=contenance_totale, aire_dessin_m2=aire_dessin,
         zone_implantation=zone, aire_zone_m2=float(zone.area), zone_morceaux=zone_morceaux,
-        recul_voie_aretes=recul_voie_aretes, largeurs_voie=largeurs_voie,
+        recul_voie_aretes=recul_voie_aretes, largeurs_voie=largeurs_voie, limites_riveraines=limites_riveraines,
         voie_edges=voie_edges, autres_edges=autres_edges, has_voie=has_voie, note_limites=note,
         voie_hypothese=voie_hypothese,
         contraintes=contraintes,

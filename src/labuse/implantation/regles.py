@@ -940,6 +940,8 @@ def _implantation_limite(retraits: dict) -> Optional[dict]:
     f = lambda k: float(leaf[k]) if isinstance(leaf.get(k), (int, float)) else None  # noqa: E731
     return {"limites_max": int(n), "cotes": leaf["cotes"], "longueur_max_m": f("longueur_max_m"),
             "longueur_cumulee": bool(leaf.get("longueur_cumulee")),
+            # ETUDE-REPRISE-3 (étape 6) — limite éligible seulement si une construction voisine y est contiguë.
+            "riveraine_contigue": bool(leaf.get("riveraine_contigue")),
             "hauteur_max_m": f("hauteur_max_m"), "a_confirmer": list(leaf.get("a_confirmer") or []),
             "article": leaf["article"], "page_pdf": leaf["page_pdf"], "citation": leaf["citation"]}
 

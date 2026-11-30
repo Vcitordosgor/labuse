@@ -367,6 +367,19 @@ zones:
     renvoi: U1a
     renvoi_src: Chapitre commun "ZONES U1a, U1b, U1c, U1d, U1f, U1g, U1pru, U1pso", p. 13 ; articles 1 et 2 (pp. 14-15) communs à toutes les sous-zones.
   U1d:
+    complements_etude:
+      retraits:
+        implantation_limite_etude:
+          statut: valide
+          article: U1 7.2
+          page_pdf: 21
+          citation: 'U1d, U1f, U1g et U1pso Les constructions pourront s’implanter sur une seule limite séparative. Le choix de la limite séparative portera sur celle qui accueille déjà une construction riveraine contiguë. Dans une bande de 3 mètres à compter de la limite séparative, la hauteur maximale autorisée sera de 9 m. En cas de retrait, un recul de 3 mètres minimum est obligatoire.'
+          limites_max: 1
+          cotes: toutes
+          riveraine_contigue: true
+          hauteur_max_m: 9
+          a_confirmer:
+          - 'hauteur de 9 m appliquée au bâtiment posé en limite tout entier (la règle vise la bande de 3 m) : prudent'
     regles:
       hauteur:
         faitage:
@@ -475,6 +488,19 @@ zones:
     renvoi: U1a
     renvoi_src: Chapitre commun "ZONES U1a, U1b, U1c, U1d, U1f, U1g, U1pru, U1pso", p. 13 ; articles 1 et 2 (pp. 14-15) communs à toutes les sous-zones.
   U1f:
+    complements_etude:
+      retraits:
+        implantation_limite_etude:
+          statut: valide
+          article: U1 7.2
+          page_pdf: 21
+          citation: 'U1d, U1f, U1g et U1pso Les constructions pourront s’implanter sur une seule limite séparative. Le choix de la limite séparative portera sur celle qui accueille déjà une construction riveraine contiguë. Dans une bande de 3 mètres à compter de la limite séparative, la hauteur maximale autorisée sera de 9 m. En cas de retrait, un recul de 3 mètres minimum est obligatoire.'
+          limites_max: 1
+          cotes: toutes
+          riveraine_contigue: true
+          hauteur_max_m: 9
+          a_confirmer:
+          - 'hauteur de 9 m appliquée au bâtiment posé en limite tout entier (la règle vise la bande de 3 m) : prudent'
     regles:
       hauteur:
         faitage:
@@ -582,6 +608,19 @@ zones:
     renvoi: U1a
     renvoi_src: Chapitre commun "ZONES U1a, U1b, U1c, U1d, U1f, U1g, U1pru, U1pso", p. 13 ; articles 1 et 2 (pp. 14-15) communs à toutes les sous-zones.
   U1g:
+    complements_etude:
+      retraits:
+        implantation_limite_etude:
+          statut: valide
+          article: U1 7.2
+          page_pdf: 21
+          citation: 'U1d, U1f, U1g et U1pso Les constructions pourront s’implanter sur une seule limite séparative. Le choix de la limite séparative portera sur celle qui accueille déjà une construction riveraine contiguë. Dans une bande de 3 mètres à compter de la limite séparative, la hauteur maximale autorisée sera de 9 m. En cas de retrait, un recul de 3 mètres minimum est obligatoire.'
+          limites_max: 1
+          cotes: toutes
+          riveraine_contigue: true
+          hauteur_max_m: 9
+          a_confirmer:
+          - 'hauteur de 9 m appliquée au bâtiment posé en limite tout entier (la règle vise la bande de 3 m) : prudent'
     regles:
       hauteur:
         faitage:
@@ -753,6 +792,19 @@ zones:
     renvoi: U1a
     renvoi_src: Chapitre commun "ZONES U1a, U1b, U1c, U1d, U1f, U1g, U1pru, U1pso", p. 13 ; articles 1 et 2 (pp. 14-15) communs à toutes les sous-zones.
   U1pso:
+    complements_etude:
+      retraits:
+        implantation_limite_etude:
+          statut: valide
+          article: U1 7.2
+          page_pdf: 21
+          citation: 'U1d, U1f, U1g et U1pso Les constructions pourront s’implanter sur une seule limite séparative. Le choix de la limite séparative portera sur celle qui accueille déjà une construction riveraine contiguë. Dans une bande de 3 mètres à compter de la limite séparative, la hauteur maximale autorisée sera de 9 m. En cas de retrait, un recul de 3 mètres minimum est obligatoire.'
+          limites_max: 1
+          cotes: toutes
+          riveraine_contigue: true
+          hauteur_max_m: 9
+          a_confirmer:
+          - 'hauteur de 9 m appliquée au bâtiment posé en limite tout entier (la règle vise la bande de 3 m) : prudent'
     regles:
       hauteur:
         faitage:
