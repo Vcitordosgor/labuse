@@ -1,0 +1,17 @@
+{
+ "q_v20": [
+  "433229",
+  "-444371845711"
+ ],
+ "proprietaires": 10162,
+ "enrichis": 9307,
+ "radies": 499,
+ "siege_ferme": 626,
+ "siege_ferme_actives": 127,
+ "parcelles_societe_radiee_ou_siege_ferme": 1424,
+ "proprietaires_sans_enrichissement": 855,
+ "successions_lignes": 5552,
+ "successions_lignes_radiees": 386,
+ "successions_siren_radies": 174,
+ "blocs_tete_radiee": 190
+}

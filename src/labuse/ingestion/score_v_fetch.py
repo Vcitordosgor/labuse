@@ -208,3 +208,42 @@ def fetch_bodacc_annonces(session: Session, connector: BodaccConnector | None = 
             log(f"  … {n} annonces")
     session.commit()
     return n
+
+
+def sirens_proprietaires(session: Session) -> list[str]:
+    """CORRECTION-5 — TOUS les SIREN propriétaires (y compris les personnes morales PUBLIQUES,
+    exclues de `eligible_sirens` : le Département de la Réunion 229740014 n'avait jamais été relevé)."""
+    return [r[0] for r in session.execute(text(
+        "SELECT DISTINCT siren FROM parcelle_personne_morale WHERE siren ~ '^[0-9]{9}$' ORDER BY 1")).all()]
+
+
+def rafraichir_owner_enrichment(session: Session, sirens: list[str] | None = None,
+                                connector: RechercheEntreprisesConnector | None = None,
+                                log=print, commit_every: int = 200) -> dict:
+    """CORRECTION-5 — RAFRAÎCHIT le cache Recherche d'entreprises, y compris les SIREN DÉJÀ relevés
+    (`fetch_owner_enrichment` ne requête que les absents : SCI TECHER restait « active » au relevé du
+    10/07/2026, radiée le 15/07/2026). Upsert par SIREN (même requête que la passe 1). Un SIREN
+    devenu introuvable ne remplace JAMAIS un relevé existant par un « not_found ». ÉCRIT en base."""
+    conn = connector or RechercheEntreprisesConnector()
+    todo = sirens if sirens is not None else sirens_proprietaires(session)
+    n_ok = n_miss = 0
+    for i, siren in enumerate(todo, 1):
+        rec = conn.fetch_by_siren(siren)
+        if rec is None:
+            n_miss += 1
+            if not session.execute(text("SELECT 1 FROM owner_enrichment WHERE siren=:s"), {"s": siren}).first():
+                session.execute(_UPSERT_ENRICH, {"siren": siren, "denom": None, "source": "recherche_entreprises",
+                                                 "payload": json.dumps({"not_found": True})})
+        else:
+            parsed = parse_result(rec)
+            session.execute(_UPSERT_ENRICH, {
+                "siren": siren, "denom": parsed["denomination"], "source": "recherche_entreprises",
+                "payload": json.dumps(_sans_nationalite(rec), ensure_ascii=False)})
+            n_ok += 1
+        if i % commit_every == 0:
+            session.commit()
+            log(f"  … {i}/{len(todo)}")
+        time.sleep(conn.throttle_s)
+    session.commit()
+    return {"requetes": len(todo), "trouves": n_ok, "introuvables": n_miss}
+

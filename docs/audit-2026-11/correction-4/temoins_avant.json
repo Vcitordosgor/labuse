@@ -1,0 +1,293 @@
+{
+ "parcelle-permis": {
+  "97411000ZZ9999": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "3dfa20388aa5fb21",
+   "code": null,
+   "message": null
+  },
+  "97401000ZZ9999": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "a0b4ad784000047e",
+   "code": null,
+   "message": null
+  },
+  "9741100": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "e2c7dbf5f942d774",
+   "code": null,
+   "message": null
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "4b3e0c3e82f645e4",
+   "code": null,
+   "message": null
+  }
+ },
+ "gabarit.pdf": {
+  "97411000ZZ9999": {
+   "status": 200,
+   "type": "application/pdf",
+   "sha": "b0a168b9f31e4f16"
+  },
+  "97401000ZZ9999": {
+   "status": 200,
+   "type": "application/pdf",
+   "sha": "b0a168b9f31e4f16"
+  },
+  "9741100": {
+   "status": 200,
+   "type": "application/pdf",
+   "sha": "b0a168b9f31e4f16"
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/pdf",
+   "sha": "31116ae4935acbbf"
+  }
+ },
+ "courrier/pdf": {
+  "97411000ZZ9999": {
+   "status": 200,
+   "type": "application/pdf",
+   "sha": "a8e6073718d712c2"
+  },
+  "97401000ZZ9999": {
+   "status": 200,
+   "type": "application/pdf",
+   "sha": "a8e6073718d712c2"
+  },
+  "9741100": {
+   "status": 200,
+   "type": "application/pdf",
+   "sha": "a8e6073718d712c2"
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/pdf",
+   "sha": "a8e6073718d712c2"
+  }
+ },
+ "courrier/composer": {
+  "97411000ZZ9999": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "7ab0081f915da417",
+   "code": null,
+   "message": null
+  },
+  "97401000ZZ9999": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "25ff068b5590b93f",
+   "code": null,
+   "message": null
+  },
+  "9741100": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "08eff33add509f4d",
+   "code": null,
+   "message": null
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "5a9366093206e8f5",
+   "code": null,
+   "message": null
+  }
+ },
+ "solaire": {
+  "97411000ZZ9999": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "d73ac881e74c60e7",
+   "code": null,
+   "message": "Aucune donnée solaire pour cette parcelle (hors couverture V1 gelée)."
+  },
+  "97401000ZZ9999": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "85a08ed87d897049",
+   "code": null,
+   "message": "Aucune donnée solaire pour cette parcelle (hors couverture V1 gelée)."
+  },
+  "9741100": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "a62af2044a9f250b",
+   "code": null,
+   "message": "Aucune donnée solaire pour cette parcelle (hors couverture V1 gelée)."
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "d7a59feef6a0f059",
+   "code": null,
+   "message": null
+  }
+ },
+ "servitudes": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "e3b983f848981c08",
+   "code": null,
+   "message": "Parcelle inconnue"
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "e3b983f848981c08",
+   "code": null,
+   "message": "Parcelle inconnue"
+  },
+  "9741100": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "e3b983f848981c08",
+   "code": null,
+   "message": "Parcelle inconnue"
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "31fe6e1a2f70295d",
+   "code": null,
+   "message": null
+  }
+ },
+ "taxe/prefill": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "e3b983f848981c08",
+   "code": null,
+   "message": "Parcelle inconnue"
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "e3b983f848981c08",
+   "code": null,
+   "message": "Parcelle inconnue"
+  },
+  "9741100": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "e3b983f848981c08",
+   "code": null,
+   "message": "Parcelle inconnue"
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "e6c21cd3852ca3eb",
+   "code": null,
+   "message": null
+  }
+ },
+ "estimation3": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "5abdcd65cba6adbc",
+   "code": null,
+   "message": "Parcelle 97411000ZZ9999 inconnue de l'analyse en cours."
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "7eec506ba09b7510",
+   "code": null,
+   "message": "Parcelle 97401000ZZ9999 inconnue de l'analyse en cours."
+  },
+  "9741100": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "8f9aef686b977203",
+   "code": null,
+   "message": "Parcelle 9741100 inconnue de l'analyse en cours."
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "c57b51af7e1094d8",
+   "code": null,
+   "message": null
+  }
+ },
+ "fiche": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "5abdcd65cba6adbc",
+   "code": null,
+   "message": "Parcelle 97411000ZZ9999 inconnue de l'analyse en cours."
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "7eec506ba09b7510",
+   "code": null,
+   "message": "Parcelle 97401000ZZ9999 inconnue de l'analyse en cours."
+  },
+  "9741100": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "8f9aef686b977203",
+   "code": null,
+   "message": "Parcelle 9741100 inconnue de l'analyse en cours."
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "dcda6daa5d89a863",
+   "code": null,
+   "message": null
+  }
+ },
+ "parcelle-etat": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "37ec4665a8102d11",
+   "code": null,
+   "message": "Not Found"
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "37ec4665a8102d11",
+   "code": null,
+   "message": "Not Found"
+  },
+  "9741100": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "37ec4665a8102d11",
+   "code": null,
+   "message": "Not Found"
+  },
+  "97413000DE2314": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "37ec4665a8102d11",
+   "code": null,
+   "message": "Not Found"
+  }
+ },
+ "solaire_sans_calcul": {
+  "status": 200,
+  "type": "application/json",
+  "sha": "6db0899d5fd49e99",
+  "code": null,
+  "message": "Aucune donnée solaire pour cette parcelle (hors couverture V1 gelée)."
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "lot": "owner_enrichment",
+ "base": "labuse_scanfix",
+ "schema": "c2",
+ "resultat": {
+  "requetes": 23,
+  "trouves": 23,
+  "introuvables": 0
+ },
+ "avant": [
+  9685,
+  "-2987570912"
+ ],
+ "apres": [
+  9686,
+  "1476024431"
+ ],
+ "apres_retour": [
+  9685,
+  "-2987570912"
+ ],
+ "retour_ok": true,
+ "bak": "owner_enrichment_bak_correction2__20261130_114231",
+ "temoins_apres_rafraichissement": {
+  "398216812": "société radiée le 15/07/2026",
+  "229740014": "active",
+  "339793523": "société radiée le 02/10/2024"
+ }
+}

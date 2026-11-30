@@ -4467,6 +4467,21 @@ def ingest_pm_millesimes_cmd(
     typer.echo(f"✓ fraîcheur catalogue posée : {pose or 'panel vide'}")
 
 
+@app.command("owner-enrichment-rafraichir")
+def owner_enrichment_rafraichir_cmd(
+    limite: int = typer.Option(None, help="Nombre maximal de SIREN (essai)."),
+) -> None:
+    """CORRECTION-5 — RAFRAÎCHIT le cache Recherche d'entreprises de TOUS les SIREN propriétaires (y
+    compris publics et déjà relevés), ≈ 10 000 appels à ≤ 7/s (≈ 25 min). ÉCRIT `owner_enrichment`
+    (upsert par SIREN) : sauvegarde datée AVANT (A-AUTORISER.md). Ne recalcule AUCUN score."""
+    from .ingestion.score_v_fetch import rafraichir_owner_enrichment, sirens_proprietaires
+
+    with session_scope() as s:
+        sirens = sirens_proprietaires(s)
+        r = rafraichir_owner_enrichment(s, sirens[:limite] if limite else sirens, log=typer.echo)
+    typer.echo(f"✓ owner_enrichment rafraîchi : {r}")
+
+
 @app.command("refresh-dvf")
 def refresh_dvf_cmd(
     periode: str = typer.Option(None, "--periode", help="CORRECTION-2 — force le rechargement PAR "

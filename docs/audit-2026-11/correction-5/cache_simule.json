@@ -1,0 +1,49 @@
+{
+ "q_v20": [
+  "433229",
+  "-444371845711"
+ ],
+ "echantillon": 303,
+ "erreurs": 0,
+ "changements": {
+  "('inconnu', False) → ('active', False)": 24,
+  "('inconnu', False) → ('introuvable', False)": 2,
+  "('inconnu', False) → ('cessee', True)": 2,
+  "('active', True) → ('cessee', True)": 3,
+  "('active', False) → ('cessee', True)": 3,
+  "('cessee', True) → ('active', False)": 1,
+  "('active', True) → ('active', False)": 1
+ },
+ "taux_changement": 0.1188,
+ "extrapolation_sur_proprietaires": 1207,
+ "proprietaires": 10162,
+ "temoins": {
+  "398216812": {
+   "etat": "cessee",
+   "date_fermeture": "2026-07-15",
+   "siege_ferme": true,
+   "siege_date_fermeture": "2026-04-14",
+   "siege_adresse": "SAINT-DENIS 15 RUE DES CANARIS 97400 SAINT-DENIS",
+   "releve_le": null,
+   "date_maj_insee": "2026-11-29T10:58:34"
+  },
+  "229740014": {
+   "etat": "active",
+   "date_fermeture": null,
+   "siege_ferme": false,
+   "siege_date_fermeture": null,
+   "siege_adresse": "2 RUE DE LA SOURCE 97400 SAINT-DENIS",
+   "releve_le": null,
+   "date_maj_insee": "2026-11-29T09:38:52"
+  },
+  "339793523": {
+   "etat": "cessee",
+   "date_fermeture": "2024-10-02",
+   "siege_ferme": true,
+   "siege_date_fermeture": "1997-07-16",
+   "siege_adresse": "ROUTE NATIONALE 2 97470 SAINT-BENOIT",
+   "releve_le": null,
+   "date_maj_insee": "2026-11-29T10:18:31"
+  }
+ }
+}

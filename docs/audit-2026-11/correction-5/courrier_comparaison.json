@@ -1,0 +1,9 @@
+{
+ "parcelles": 304,
+ "changent": 114,
+ "transitions": {
+  "adressé → societe_radiee": 3,
+  "adressé → siege_ferme": 4,
+  "sans_canal → sans_canal": 107
+ }
+}

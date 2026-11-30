@@ -1,0 +1,305 @@
+{
+ "parcelle-permis": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "8372ea386bff9fab",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "c5a470d210275e92",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "9741100": {
+   "status": 422,
+   "type": "application/json",
+   "sha": "dfc682079ca9c5ed",
+   "code": "reference_mal_formee",
+   "message": "Référence cadastrale mal formée : 14 caractères attendus (ex. 97411000BH0104 = commune, préfixe, section, numéro)."
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "4b3e0c3e82f645e4",
+   "code": null,
+   "message": null
+  }
+ },
+ "gabarit.pdf": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "8372ea386bff9fab",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "c5a470d210275e92",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "9741100": {
+   "status": 422,
+   "type": "application/json",
+   "sha": "dfc682079ca9c5ed",
+   "code": "reference_mal_formee",
+   "message": "Référence cadastrale mal formée : 14 caractères attendus (ex. 97411000BH0104 = commune, préfixe, section, numéro)."
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/pdf",
+   "sha": "5a68b6e59b3f7b1d"
+  }
+ },
+ "courrier/pdf": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "8372ea386bff9fab",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "c5a470d210275e92",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "9741100": {
+   "status": 422,
+   "type": "application/json",
+   "sha": "dfc682079ca9c5ed",
+   "code": "reference_mal_formee",
+   "message": "Référence cadastrale mal formée : 14 caractères attendus (ex. 97411000BH0104 = commune, préfixe, section, numéro)."
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/pdf",
+   "sha": "3d162ca524541cb0"
+  }
+ },
+ "courrier/composer": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "8372ea386bff9fab",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "c5a470d210275e92",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "9741100": {
+   "status": 422,
+   "type": "application/json",
+   "sha": "dfc682079ca9c5ed",
+   "code": "reference_mal_formee",
+   "message": "Référence cadastrale mal formée : 14 caractères attendus (ex. 97411000BH0104 = commune, préfixe, section, numéro)."
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "5a9366093206e8f5",
+   "code": null,
+   "message": null
+  }
+ },
+ "solaire": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "8372ea386bff9fab",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "c5a470d210275e92",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "9741100": {
+   "status": 422,
+   "type": "application/json",
+   "sha": "dfc682079ca9c5ed",
+   "code": "reference_mal_formee",
+   "message": "Référence cadastrale mal formée : 14 caractères attendus (ex. 97411000BH0104 = commune, préfixe, section, numéro)."
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "d7a59feef6a0f059",
+   "code": null,
+   "message": null
+  }
+ },
+ "servitudes": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "8372ea386bff9fab",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "c5a470d210275e92",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "9741100": {
+   "status": 422,
+   "type": "application/json",
+   "sha": "dfc682079ca9c5ed",
+   "code": "reference_mal_formee",
+   "message": "Référence cadastrale mal formée : 14 caractères attendus (ex. 97411000BH0104 = commune, préfixe, section, numéro)."
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "31fe6e1a2f70295d",
+   "code": null,
+   "message": null
+  }
+ },
+ "taxe/prefill": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "8372ea386bff9fab",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "c5a470d210275e92",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "9741100": {
+   "status": 422,
+   "type": "application/json",
+   "sha": "dfc682079ca9c5ed",
+   "code": "reference_mal_formee",
+   "message": "Référence cadastrale mal formée : 14 caractères attendus (ex. 97411000BH0104 = commune, préfixe, section, numéro)."
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "e6c21cd3852ca3eb",
+   "code": null,
+   "message": null
+  }
+ },
+ "estimation3": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "8372ea386bff9fab",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "c5a470d210275e92",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "9741100": {
+   "status": 422,
+   "type": "application/json",
+   "sha": "dfc682079ca9c5ed",
+   "code": "reference_mal_formee",
+   "message": "Référence cadastrale mal formée : 14 caractères attendus (ex. 97411000BH0104 = commune, préfixe, section, numéro)."
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "c57b51af7e1094d8",
+   "code": null,
+   "message": null
+  }
+ },
+ "fiche": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "8372ea386bff9fab",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "c5a470d210275e92",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "9741100": {
+   "status": 422,
+   "type": "application/json",
+   "sha": "dfc682079ca9c5ed",
+   "code": "reference_mal_formee",
+   "message": "Référence cadastrale mal formée : 14 caractères attendus (ex. 97411000BH0104 = commune, préfixe, section, numéro)."
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "dcda6daa5d89a863",
+   "code": null,
+   "message": null
+  }
+ },
+ "parcelle-etat": {
+  "97411000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "8372ea386bff9fab",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "97401000ZZ9999": {
+   "status": 404,
+   "type": "application/json",
+   "sha": "c5a470d210275e92",
+   "code": "parcelle_inconnue",
+   "message": "Parcelle introuvable au cadastre : vérifiez la référence."
+  },
+  "9741100": {
+   "status": 422,
+   "type": "application/json",
+   "sha": "dfc682079ca9c5ed",
+   "code": "reference_mal_formee",
+   "message": "Référence cadastrale mal formée : 14 caractères attendus (ex. 97411000BH0104 = commune, préfixe, section, numéro)."
+  },
+  "97413000DE2314": {
+   "status": 200,
+   "type": "application/json",
+   "sha": "16bd3f981ea7c322",
+   "code": null,
+   "message": null
+  }
+ },
+ "solaire_sans_calcul": {
+  "status": 200,
+  "type": "application/json",
+  "sha": "c22096c60de66f38",
+  "code": null,
+  "message": "Pas de calcul solaire pour cette parcelle : elle est entrée au cadastre le 11/10/2026, après le calcul du 23/08/2026."
+ }
+}

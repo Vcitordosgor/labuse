@@ -1,0 +1,2127 @@
+{
+ "q_v20": [
+  "433229",
+  "-444371845711"
+ ],
+ "97410000AI0652": {
+  "bloque": true,
+  "code": "societe_radiee",
+  "type": null,
+  "motif": "Société radiée le 02/10/2024, siège fermé : écrire au liquidateur (annonce BODACC) ou passer par le Service de la publicité foncière",
+  "adresse": null
+ },
+ "97411000ES0132": {
+  "bloque": true,
+  "code": "siege_ferme",
+  "type": null,
+  "motif": "Siège social fermé le 14/04/2026 et nouveau siège inconnu : vérifier l'adresse de la société (Recherche d'entreprises) ou passer par le Service de la publicité foncière",
+  "adresse": null
+ },
+ "97416000CD0062": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000KA0274": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "76 AVENUE PIERRE MENDES FRANCE 97441 SAINTE-SUZANNE"
+ },
+ "97411000IR0343": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000BE0762": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "119 Rue Lory les Bas, 97490 Saint-Denis"
+ },
+ "97417000BI0041": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97413000CA0248": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97418000AS0417": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000HP0403": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000IL0392": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "LA BRETAGNE 204 CHEMIN DE BOIS ROUGE 97490 SAINT-DENIS"
+ },
+ "97416000CR0658": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "16 Chemin Grands Fonds, 97410 Saint-Pierre"
+ },
+ "97413000CG0553": {
+  "bloque": true,
+  "code": "siege_ferme",
+  "type": null,
+  "motif": "Siège social fermé le 02/11/1992 et nouveau siège inconnu : vérifier l'adresse de la société (Recherche d'entreprises) ou passer par le Service de la publicité foncière",
+  "adresse": null
+ },
+ "97415000BV0679": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "53 RUE DE PARIS 97400 SAINT-DENIS"
+ },
+ "97407000AY0096": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97403000AL0146": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97408000BR0148": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "6 Rue Antanifotsy, 97419 La Possession"
+ },
+ "97420000AL0528": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "29 RUE MARTIN LUTHER KING 97441 SAINTE-SUZANNE"
+ },
+ "97407000AO1425": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97422000AL1006": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97418000AX0483": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000AY0369": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97410000AR0774": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000AY0343": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97415000EX0432": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "26 RUE JEAN CHATEL 97400 SAINT-DENIS"
+ },
+ "97422000BZ0313": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000HY0083": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "7 RUE ROGER PAYET 97490 SAINT-DENIS"
+ },
+ "97407000AE0593": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "33 RUE BAGATELLE 97400 SAINT-DENIS"
+ },
+ "97415000DE1252": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "1 RUE DES BRISANTS 97434 SAINT-PAUL"
+ },
+ "97408000AO1153": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "5 Impasse Célimène, 97419 La Possession"
+ },
+ "97407000AE0001": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97414000DH0785": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97407000AY0549": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000DM0612": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "16 Allée des Cotonniers, 97400 Saint-Denis"
+ },
+ "97415000AZ1650": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97414000DH0274": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97408000AO1589": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "25 Rue Emiliano Zapata, 97419 La Possession"
+ },
+ "97410000AI1232": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "16 B RES LE MANCHY RUE LECONTE DE LISLE 97470 SAINT-BENOIT"
+ },
+ "97415000DZ0071": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97418000AC1016": {
+  "bloque": true,
+  "code": "siege_ferme",
+  "type": null,
+  "motif": "Siège social fermé le 25/12/1997 et nouveau siège inconnu : vérifier l'adresse de la société (Recherche d'entreprises) ou passer par le Service de la publicité foncière",
+  "adresse": null
+ },
+ "97423000AK1958": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "ROUTE DE MONTGAILLARD 97400 SAINT-DENIS"
+ },
+ "97405000AD0476": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97424000AC0961": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "ROUTE DE MONTGAILLARD 97400 SAINT-DENIS"
+ },
+ "97416000IL0192": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "53 RUE DE PARIS 97400 SAINT-DENIS"
+ },
+ "97416000EX1789": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "43 B RUE DU PRESBYTERE 97410 SAINT-PIERRE"
+ },
+ "97402000AK0673": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "19 CHEMIN BALANCE 97412 BRAS-PANON"
+ },
+ "97415000CX1480": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "53 RUE DE PARIS 97400 SAINT-DENIS"
+ },
+ "97411000IT0101": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000HV0196": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97413000CW0095": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97422000BH0745": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "23 RUE GEORGES AZEMA 97430 LE TAMPON"
+ },
+ "97418000BD0376": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "LA MONTAGNE 23 RUE PEDRO MASCARENHAS 97417 SAINT-DENIS"
+ },
+ "97411000IS0360": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "8 ter Chemin des Roseaux, 97417 Saint-Denis"
+ },
+ "97411000DR0196": {
+  "bloque": true,
+  "code": "disparue",
+  "type": null,
+  "motif": "Parcelle disparue du cadastre (version du 2026-09-01). Remplacée par : 97411000DR0878. Aucune donnée n'est servie pour cette parcelle ; les documents ne peuvent pas être composés.",
+  "adresse": null
+ },
+ "97416000CY0055": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97415000EY0577": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97402000AH0815": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "RAVINE DES CHEVRES 2 IMPASSE CORBEILLE D’OR 97438 SAINTE-MARIE"
+ },
+ "97408000BO0549": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "52 ROUTE DES SABLES 97427 L'ETANG-SALE"
+ },
+ "97414000HA0388": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97422000AE0538": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "68 ROUTE DE CAMBAIE 97460 SAINT-PAUL"
+ },
+ "97415000BW2037": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "51 Chemin de l'Erythrine, 97460 Saint-Paul"
+ },
+ "97420000AV0539": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "CAMBUSTON 4 RUE BOIS ROUGE 97440 SAINT-ANDRE"
+ },
+ "97419000AC0432": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "IMM RODRIGUES 2 TECHNOPOLE REUNION SA 7 RUE HENRI CORNU 97490 SAINT-DENIS"
+ },
+ "97411000BN0395": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "ZI DU CHAUDRON 3 RUE PIERRE AUBERT 97490 SAINT-DENIS"
+ },
+ "97411000AW0069": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "37 AVENUE STANISLAS GIMART 97490 SAINT-DENIS"
+ },
+ "97415000AW2332": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "CENTRE D'AFFAIRES TAMARUN 8 RUE DES ARGONAUTES 97434 SAINT-PAUL"
+ },
+ "97422000CP0132": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "61 CHEMIN ECOLE DE BERIVE 97430 LE TAMPON"
+ },
+ "97422000CH0279": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "142 RUE JULIETTE DODU 97400 SAINT-DENIS"
+ },
+ "97409000AN0530": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97420000AO0337": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "CAMBUSTON 4 RUE BOIS ROUGE 97440 SAINT-ANDRE"
+ },
+ "97412000BW0490": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "16 B RES LE MANCHY RUE LECONTE DE LISLE 97470 SAINT-BENOIT"
+ },
+ "97413000BM0617": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97416000DT0329": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "58 Boulevard Hubert Delisle, 97410 Saint-Pierre"
+ },
+ "97408000BO0580": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000DT0301": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "SAINT-GILLES LES BAINS 50 RUE DU BOUCAN CANOT 97434 SAINT-PAUL"
+ },
+ "97411000AZ0590": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97409000AD0510": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000IS0233": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "49 Chemin de la Cayenne les Bas, 97417 Saint-Denis"
+ },
+ "97402000AS0013": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97403000AS1790": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "12 RUE DU COMMERCE 97414 ENTRE-DEUX"
+ },
+ "97418000AS0390": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "246 Rue Routier Grandval, 97438 Sainte-Marie"
+ },
+ "97411000DR0651": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97416000EK0536": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "3 Rue Jean XXIII, 97410 Saint-Pierre"
+ },
+ "97416000CX0133": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "RAVINE DES CABRIS DOMAINE DE MON CAPRICE 97432 SAINT-PIERRE"
+ },
+ "97411000BL0152": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "128 RUE JEAN CHATEL 97400 SAINT-DENIS"
+ },
+ "97410000AN0162": {
+  "bloque": false,
+  "code": null,
+  "type": "occupant",
+  "motif": null,
+  "adresse": "11 Ruelle Vellin, 97470 Saint-Benoît"
+ },
+ "97415000CT1658": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "53 RUE DE PARIS 97400 SAINT-DENIS"
+ },
+ "97415000BW0576": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "6 RUE DES ALOES 97460 SAINT-PAUL"
+ },
+ "97410000AR1000": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "3 Rue Salvador Allende, 97470 Saint-Benoît"
+ },
+ "97422000DL0148": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "66 Chemin Notre Dame de la Paix, 97418 Le Tampon"
+ },
+ "97422000AX1479": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "7 RUE ANDRE LARDY 97438 SAINTE-MARIE"
+ },
+ "97415000BW1391": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97418000BD0359": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "39 CHEMIN DES NIAOULIS 97400 SAINT-DENIS"
+ },
+ "97421000AV1130": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97410000BV0575": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97416000IK0437": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97408000AS0451": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "SAINTE-CLOTILDE 127 ROUTE DE BOIS DE NEFLES (C.D. 49) 97490 SAINT-DENIS"
+ },
+ "97413000DA0452": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97405000AC0134": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97401000AM1946": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97412000CD1424": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97406000AD0668": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97410000AX0047": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "CAMBUSTON 4 RUE BOIS ROUGE 97440 SAINT-ANDRE"
+ },
+ "97411000HT0086": {
+  "bloque": true,
+  "code": "inconnue",
+  "type": null,
+  "motif": "Parcelle inconnue",
+  "adresse": null
+ },
+ "97415000HI0509": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "COUR DE L USINE LA MARE 97438 SAINTE-MARIE"
+ },
+ "97414000EL2125": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97415000HN0100": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "CAMBAIE 9 AVENUE PITON TREPORT 97460 SAINT-PAUL"
+ },
+ "97411000BZ1736": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "127 ROUTE DE BOIS DE NEFLES (C.D. 49) 97490 SAINT-DENIS"
+ },
+ "97415000HO0263": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "LE GUILLAUME 172 RUE LOUISE ET JOUAN 97423 SAINT-PAUL"
+ },
+ "97415000ER1335": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "ROUTE DE MONTGAILLARD 97400 SAINT-DENIS"
+ },
+ "97422000BK1634": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "3 Allée des Cannelles, 97430 Le Tampon"
+ },
+ "97416000DE0003": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97413000DC1714": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "53 RUE DE PARIS 97400 SAINT-DENIS"
+ },
+ "97415000DM1499": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97415000BP0954": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "13 RUE ANTOINE ROUSSIN 97460 SAINT-PAUL"
+ },
+ "97416000DL0201": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "45 CITE CANABADY 97410 SAINT-PIERRE"
+ },
+ "97412000BN1364": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "93 RUE MARCEL PAGNOL 97480 SAINT-JOSEPH"
+ },
+ "97419000AM0634": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97412000CX0978": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "95 RUE PAUL HERMANN 97430 LE TAMPON"
+ },
+ "97416000EN0105": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97424000AH0374": {
+  "bloque": false,
+  "code": null,
+  "type": "occupant",
+  "motif": null,
+  "adresse": "5 a Chemin des Trois Mares, 97413 Cilaos"
+ },
+ "97415000AV0867": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "34 CHEMIN GEVIN 97411 SAINT-PAUL"
+ },
+ "97422000BY0846": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "10 RUE FANNY MOUTA 97412 BRAS-PANON"
+ },
+ "97411000AN0125": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "18 LOT LES DATTIERS 2 BOULEVARD DE SAINT FRANCOIS 97400 SAINT-DENIS"
+ },
+ "97413000AC0900": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "7 CHE DES CHOKAS BLEUS 97416 SAINT-LEU"
+ },
+ "97415000AH1359": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "52 ROUTE DES SABLES 97427 L'ETANG-SALE"
+ },
+ "97422000BP2000": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "53 RUE DE PARIS 97400 SAINT-DENIS"
+ },
+ "97419000AL0488": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "22 Lotissement Cimendef, 97439 Sainte-Rose"
+ },
+ "97414000DM0287": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "235 AVENUE DU DOCTEUR RAYMOND VERGES 97450 SAINT-LOUIS"
+ },
+ "97410000AR1017": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97422000AD0496": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "3 Impasse des Topazes, 97418 Le Tampon"
+ },
+ "97411000CH0638": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97422000AK0242": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "80 BOULEVARD HUBERT DELISLE 97410 SAINT-PIERRE"
+ },
+ "97415000CT1733": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "53 RUE DE PARIS 97400 SAINT-DENIS"
+ },
+ "97411000AZ0127": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "90 Rue Léopold Rambaud, 97490 Saint-Denis"
+ },
+ "97422000AK0801": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "33 Voie Cite les Saphirs, 97430 Le Tampon"
+ },
+ "97408000BL0230": {
+  "bloque": true,
+  "code": "inconnue",
+  "type": null,
+  "motif": "Parcelle inconnue",
+  "adresse": null
+ },
+ "97410000AK0484": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "57 CHEMIN PECHE 97470 SAINT-BENOIT"
+ },
+ "97411000BD0900": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "5 Rue du Coeur Bleu, 97490 Saint-Denis"
+ },
+ "97414000DH0208": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "ZI BEL AIR 206 RUE FRANCOIS CUDENET 97450 SAINT-LOUIS"
+ },
+ "97405000BE0657": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "45 CHEMIN CAMBRAI 97429 PETITE-ILE"
+ },
+ "97418000AO0094": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "MOKA 97438 SAINTE MARIE"
+ },
+ "97420000AM0304": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97403000AO0742": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "SAINT GILLES LES BAINS 29 T RUE DES SABLES 97460 SAINT-PAUL"
+ },
+ "97414000DH0879": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "LE GOL 1 ROUTE NATIONALE 5 97450 SAINT-LOUIS"
+ },
+ "97420000AZ0530": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97414000DN0452": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "7 RUE ANDRE LARDY 97438 SAINTE-MARIE"
+ },
+ "97410000AS0592": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "42 Rue la Fayette, 97470 Saint-Benoît"
+ },
+ "97411000DM0801": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97408000AB0276": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "ZAC BALTHAZAR 9 RUE DE HANOI 97419 LA POSSESSION"
+ },
+ "97408000AP1268": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "53 RUE DE PARIS 97400 SAINT-DENIS"
+ },
+ "97415000EO1068": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "SECTION DE LA SALINE 4 T RUE COUSIN 97422 SAINT-PAUL"
+ },
+ "97416000EN1272": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97414000EW0676": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "47 ROUTE DES CANOTS 97427 L'ETANG-SALE"
+ },
+ "97409000AP0902": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97413000DB0193": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97415000DM0323": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "101 Rue Mahatma Gandhi, 97435 Saint-Paul"
+ },
+ "97418000AC1355": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97416000ET2210": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97405000BE0881": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "23 RUE LECONTE DE LISLE 97429 PETITE-ILE"
+ },
+ "97411000ES0224": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "45 RUE ALEXIS DE VILLENEUVE 97400 SAINT-DENIS"
+ },
+ "97416000HN0893": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97415000DR0142": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "53 RUE DE PARIS 97400 SAINT-DENIS"
+ },
+ "97422000EC0105": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "224 RUE DU GENERAL BONNIER 97430 LE TAMPON"
+ },
+ "97415000AW0743": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "33 Chemin Boutique Rouge, 97411 Saint-Paul"
+ },
+ "97411000AD0154": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "17 PLACE AMBROISE VOLLARD 97400 SAINT-DENIS"
+ },
+ "97413000CX0295": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97407000AM1568": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "1 Rue Ambroise Croizat, 97420 Le Port"
+ },
+ "97411000AN0456": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "8 Rue Mazagran, 97400 Saint-Denis"
+ },
+ "97402000AB0673": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "QUARTIER FRANCAIS 23 RUE RAYMOND VERGES 97441 SAINTE-SUZANNE"
+ },
+ "97410000BK0247": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "16 B RES LE MANCHY RUE LECONTE DE LISLE 97470 SAINT-BENOIT"
+ },
+ "97418000AT1999": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97406000AT0692": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "13 Rue Bouvier de Lozier, 97431 La Plaine-des-Palmistes"
+ },
+ "97406000AL0671": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "2 Rue DE LA BUTTE, 97431 La Plaine-des-Palmistes"
+ },
+ "97411000BZ0729": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97409000AL0065": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "78 Chemin Brunet, 97440 Saint-André"
+ },
+ "97422000BW3441": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "LA PLAINE DES CAFRES 7 IMPASSE PIC DU MIDI 97418 LE TAMPON"
+ },
+ "97416000ES1792": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97407000AS0906": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "12 RUE DES LOTUS 97419 LA POSSESSION"
+ },
+ "97414000DI0976": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "LOCAL 2 1 RUE GEORGETTE VASSOR 97427 L'ETANG-SALE"
+ },
+ "97410000CD0764": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97413000CN0103": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "LIGNES DES BAMBOUS 91 CHEMIN CONCESSION 97432 SAINT-PIERRE"
+ },
+ "97414000CP0142": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "ILET A FURCY LA RIVIERE ST LOUIS 30 A RTE NAT 5 PETIT SERRE 97421 SAINT-LOUIS"
+ },
+ "97418000BD0283": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "16 B RES LE MANCHY RUE LECONTE DE LISLE 97470 SAINT-BENOIT"
+ },
+ "97422000BL1521": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "125 A CHEMIN MATA 97430 LE TAMPON"
+ },
+ "97413000CK0174": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000HH0312": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "1 Place de la Julienne, 97490 Saint-Denis"
+ },
+ "97402000AH0740": {
+  "bloque": true,
+  "code": "siege_ferme",
+  "type": null,
+  "motif": "Siège social fermé le 11/06/2026 et nouveau siège inconnu : vérifier l'adresse de la société (Recherche d'entreprises) ou passer par le Service de la publicité foncière",
+  "adresse": null
+ },
+ "97421000AL0545": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "7 RUE ANDRE LARDY 97438 SAINTE-MARIE"
+ },
+ "97416000CW1814": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97419000AC0217": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97407000AO0502": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "52 ROUTE DES SABLES 97427 L'ETANG-SALE"
+ },
+ "97411000AR0106": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97410000BS0012": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "PARC JEAN DE CAMBIAIRE LOT DES LAURIERS 97400 SAINT DENIS"
+ },
+ "97415000DM1413": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97407000AK1020": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "21 Allée Héraclite, 97420 Le Port"
+ },
+ "97407000AY0162": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "8 B RUE LISLET GEOFFROY 97490 SAINT-DENIS"
+ },
+ "97418000AT2136": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "521 Chemin Belle Vue sur Mer, 97438 Sainte-Marie"
+ },
+ "97404000AM0651": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "BAT A LOCAL N 3 14 RUE JULES THIREL 97460 SAINT-PAUL"
+ },
+ "97411000AK0155": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000HY0138": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000AP0177": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97416000DN0385": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97407000AY0560": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "12 PLACE DES ETATS UNIS 92120 MONTROUGE"
+ },
+ "97422000AL0995": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97423000AH0955": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97423000AC0332": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97406000AD0778": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "153 Rue de la République, 97431 La Plaine-des-Palmistes"
+ },
+ "97416000DX0154": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "RESIDENCE LEBLOND LOCAL 4 39 RUE MARIUS ET ARY LEBLOND 97410 SAINT-PIERRE"
+ },
+ "97411000EL0562": {
+  "bloque": true,
+  "code": "societe_radiee",
+  "type": null,
+  "motif": "Société radiée le 12/04/2022, siège fermé : écrire au liquidateur (annonce BODACC) ou passer par le Service de la publicité foncière",
+  "adresse": null
+ },
+ "97411000BD0375": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "SIEGE ADMINSITRATIF ASFA 60 RUE BERTIN 97400 SAINT-DENIS"
+ },
+ "97416000ES1310": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000BE0257": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97410000AR1432": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "18 RUE DE L'ENTREPOT 94220 CHARENTON-LE-PONT"
+ },
+ "97409000AP1843": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "LA SALINE LES BAINS 9 B RUE DES JADES 97434 SAINT-PAUL"
+ },
+ "97410000AT0863": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "BRAS CANOT 10 ILET DANCLAS 97437 SAINT-BENOIT"
+ },
+ "97415000BP0217": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "ROUTE NATIONALE 1 97460 SAINT-PAUL"
+ },
+ "97412000BX1608": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97407000AV0028": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "26 Rue Raymond Vénérosy, 97420 Le Port"
+ },
+ "97416000DN0282": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000AZ0140": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "50 B RUE JULIETTE DODU 97400 SAINT-DENIS"
+ },
+ "97413000CS0797": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97401000AT0489": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97421000AH0031": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "12 Impasse Pierre Emile Papaya, 97433 Salazie"
+ },
+ "97408000AB0187": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97422000CS1292": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "CHEMIN FREDELINE 97410 SAINT-PIERRE"
+ },
+ "97422000AE0030": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "BOIS COURT 3 IMPASSE DES PECHES 97418 LE TAMPON"
+ },
+ "97416000DO0287": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "8 RUE VICTOR HUGO 97410 SAINT-PIERRE"
+ },
+ "97411000CK0011": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97410000AR1608": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "1 Cité Joseph Hubert 2, 97470 Saint-Benoît"
+ },
+ "97416000HV0132": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "2 bis Ligne Cambrai, 97432 Saint-Pierre"
+ },
+ "97410000AR1666": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97408000AC3251": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "492 RUE SAINT LOUIS 97460 SAINT-PAUL"
+ },
+ "97411000AC0189": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000AD0502": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "C/O PHALSBOURG GESTION ZF DE DILLON 4 RUE GEORGES EUCHARIS 97200 FORT-DE-FRANCE"
+ },
+ "97416000EI1022": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97406000AI0201": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "17 RUE EDMOND ROSTAND 97431 LA PLAINE-DES-PALMISTES"
+ },
+ "97417000AT0700": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "635 ROUTE DE SAINT DIDIER 38110 SAINT-CLAIR-DE-LA-TOUR"
+ },
+ "97408000AO1617": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "53 RUE DE PARIS 97400 SAINT-DENIS"
+ },
+ "97416000CS0804": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "22 IMPASSE DES CAMELIAS 97429 PETITE-ILE"
+ },
+ "97412000BV0076": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "6 Rue du Général Lambert, 97480 Saint-Joseph"
+ },
+ "97415000BO0083": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97409000AV0937": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "176 Ruelle Canassabé, 97440 Saint-André"
+ },
+ "97423000AK0274": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "ROUTE DE MONTGAILLARD 97400 SAINT-DENIS"
+ },
+ "97411000HS0530": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "127 Rue de la Picardie, 97490 Saint-Denis"
+ },
+ "97415000AM0080": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97415000HK0107": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "7 RUE DE LA COLLINE 97400 SAINT-DENIS"
+ },
+ "97409000AP1768": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "BP 86 237 AVENUE DE LA REPUBLIQUE 97440 SAINT-ANDRE"
+ },
+ "97416000ES1889": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97405000AK1586": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97411000BC0417": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97416000IH0014": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97410000AX0001": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "CAMBUSTON 4 RUE BOIS ROUGE 97440 SAINT-ANDRE"
+ },
+ "97414000EL1611": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "5 Rue des Merisiers, 97450 Saint-Louis"
+ },
+ "97416000ET1868": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "3 Rue de l’Alidade, 97410 Saint-Pierre"
+ },
+ "97408000AT1405": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "4 Rue de la Chapelle, 97419 La Possession"
+ },
+ "97418000AD0771": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "52 ROUTE DES SABLES 97427 L'ETANG-SALE"
+ },
+ "97411000AP0512": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "173 ter Rue du Général de Gaulle, 97400 Saint-Denis"
+ },
+ "97411000DS0100": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "147 Rue François de Mahy, 97490 Saint-Denis"
+ },
+ "97411000HT0090": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "1 Avenue Georges Brassens, 97400 Saint-Denis"
+ },
+ "97418000AS1269": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "COUR DE L USINE LA MARE 97438 SAINTE-MARIE"
+ },
+ "97411000AO0480": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "82 RUE ROLAND GARROS 97400 SAINT-DENIS"
+ },
+ "97410000AD0550": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "SAINTE-ANNE 781 SAINTE MARGUERITE LES HAUTS 97437 SAINT-BENOIT"
+ },
+ "97412000AH0227": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97407000AB0074": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "1 Rue Djibouti, 97420 Le Port"
+ },
+ "97421000AV0718": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97412000BK1809": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "ZA LA CAFRINE 54 CHEMIN MAXIME RIVIERE 97410 SAINT-PIERRE"
+ },
+ "97415000EP0582": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "35 Chemin Gros Eucalyptus, 97422 Saint-Paul"
+ },
+ "97411000CD1208": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "SAINTE CLOTILDE 45 AVENUE MARECHAL DE LATTRE DE TASSIGNY 97490 SAINT-DENIS"
+ },
+ "97418000AT1534": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97405000BH1012": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97422000AH0346": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "LA PLN. DES CAFRES 4 RUE DU DOMAINE DE BELLEVUE 97418 LE TAMPON"
+ },
+ "97415000CO0360": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "64 Rue Clair de Lune, 97460 Saint-Paul"
+ },
+ "97408000AW0547": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "160 RUE FRANCOIS DE MAHY 97490 SAINT-DENIS"
+ },
+ "97416000EI0978": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "3 Impasse des Bonzes, 97410 Saint-Pierre"
+ },
+ "97416000HV0572": {
+  "bloque": true,
+  "code": "societe_radiee",
+  "type": null,
+  "motif": "Société radiée le 18/04/2023, siège fermé : écrire au liquidateur (annonce BODACC) ou passer par le Service de la publicité foncière",
+  "adresse": null
+ },
+ "97415000AR0083": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "ROUTE DE MONTGAILLARD 97400 SAINT-DENIS"
+ },
+ "97415000EW1941": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97420000AC0921": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "2 Rue du Lycee, 97441 Sainte-Suzanne"
+ },
+ "97407000BA0124": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "4 Rue Charles Fourier, 97420 Le Port"
+ },
+ "97410000AZ0019": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97422000CZ0587": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "183 RUE RAPHAEL DOUYERE 97418 LE TAMPON"
+ },
+ "97415000BN0323": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "4 Rue Edmond Albius, 97460 Saint-Paul"
+ },
+ "97407000BD0169": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "5 Allée Ernst Zermelo, 97420 Le Port"
+ },
+ "97413000BH1172": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "LA CHALOUPE 2 A CHEMIN DE MAINGARD 97416 SAINT-LEU"
+ },
+ "97415000HN0224": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "46 AVENUE DU GRAND PITON 97460 SAINT-PAUL"
+ },
+ "97420000BI0210": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "1 Rue des Fougeres, 97441 Sainte-Suzanne"
+ },
+ "97415000AM0213": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97421000BE0044": {
+  "bloque": true,
+  "code": "inconnue",
+  "type": null,
+  "motif": "Parcelle inconnue",
+  "adresse": null
+ },
+ "97416000EL0138": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "BP 363 128 B RUE LUC LORION 97410 SAINT-PIERRE"
+ },
+ "97415000ER1085": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "LIEU DIT LA SALINE 7 CHEMIN D'EAU ( SALINE) 97460 SAINT-PAUL"
+ },
+ "97420000AR0039": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "CAMBUSTON 4 RUE BOIS ROUGE 97440 SAINT-ANDRE"
+ },
+ "97408000BN0189": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97419000AL1067": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97406000AI0684": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97414000CX0044": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "QUARTIER FRANCAIS 23 RUE RAYMOND VERGES 97441 SAINTE-SUZANNE"
+ },
+ "97408000AC3751": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97420000AT0110": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "CAMBUSTON 4 RUE BOIS ROUGE 97440 SAINT-ANDRE"
+ },
+ "97410000AR1548": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "1 Cité Joseph Hubert 1, 97470 Saint-Benoît"
+ },
+ "97411000AZ0487": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "RESIDENCE LES TUIS TUIS APT 06 33 ALLEE DES RUBIS 97400 SAINT-DENIS"
+ },
+ "97403000AV0256": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97416000CD0638": {
+  "bloque": true,
+  "code": "sans_canal",
+  "type": null,
+  "motif": "Aucune adresse : siège social non relevé (société absente du relevé Recherche d'entreprises) et parcelle non bâtie adressée",
+  "adresse": null
+ },
+ "97415000CH3028": {
+  "bloque": false,
+  "code": null,
+  "type": "siege",
+  "motif": null,
+  "adresse": "354 CHEMIN FEOGA 2 97411 SAINT-PAUL"
+ }
+}

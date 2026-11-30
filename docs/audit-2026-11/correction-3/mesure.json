@@ -1,0 +1,506 @@
+{
+ "q_v20_avant": [
+  433229,
+  "-444371845711"
+ ],
+ "successions": {
+  "lignes": 5552,
+  "plancher_change": 195,
+  "a_zero_apres": 3186,
+  "a_zero_avant": 3255,
+  "top50_apres": [
+   {
+    "rang": 1,
+    "idu": "97411000BL0098",
+    "avant_rang": 2,
+    "avant_m2": 16579,
+    "apres_m2": 16579
+   },
+   {
+    "rang": 2,
+    "idu": "97415000AD0071",
+    "avant_rang": 3,
+    "avant_m2": 15516,
+    "apres_m2": 15516
+   },
+   {
+    "rang": 3,
+    "idu": "97415000EW1491",
+    "avant_rang": 4,
+    "avant_m2": 13455,
+    "apres_m2": 13455
+   },
+   {
+    "rang": 4,
+    "idu": "97407000BB0085",
+    "avant_rang": 5,
+    "avant_m2": 13370,
+    "apres_m2": 13370
+   },
+   {
+    "rang": 5,
+    "idu": "97414000EN4027",
+    "avant_rang": 6,
+    "avant_m2": 12918,
+    "apres_m2": 12918
+   },
+   {
+    "rang": 6,
+    "idu": "97409000AR1232",
+    "avant_rang": 7,
+    "avant_m2": 12340,
+    "apres_m2": 12340
+   },
+   {
+    "rang": 7,
+    "idu": "97409000AY1281",
+    "avant_rang": 8,
+    "avant_m2": 12031,
+    "apres_m2": 12031
+   },
+   {
+    "rang": 8,
+    "idu": "97422000BW1722",
+    "avant_rang": 9,
+    "avant_m2": 11857,
+    "apres_m2": 11857
+   },
+   {
+    "rang": 9,
+    "idu": "97422000AW0358",
+    "avant_rang": 10,
+    "avant_m2": 11814,
+    "apres_m2": 11814
+   },
+   {
+    "rang": 10,
+    "idu": "97422000CS1522",
+    "avant_rang": 11,
+    "avant_m2": 11645,
+    "apres_m2": 11645
+   },
+   {
+    "rang": 11,
+    "idu": "97411000BP0863",
+    "avant_rang": 12,
+    "avant_m2": 11343,
+    "apres_m2": 11343
+   },
+   {
+    "rang": 12,
+    "idu": "97408000AP1204",
+    "avant_rang": 13,
+    "avant_m2": 10830,
+    "apres_m2": 10830
+   },
+   {
+    "rang": 13,
+    "idu": "97410000AV0341",
+    "avant_rang": 16,
+    "avant_m2": 7867,
+    "apres_m2": 7867
+   },
+   {
+    "rang": 14,
+    "idu": "97410000BE1077",
+    "avant_rang": 17,
+    "avant_m2": 7486,
+    "apres_m2": 7486
+   },
+   {
+    "rang": 15,
+    "idu": "97422000BS0419",
+    "avant_rang": 19,
+    "avant_m2": 7091,
+    "apres_m2": 7091
+   },
+   {
+    "rang": 16,
+    "idu": "97420000AB1867",
+    "avant_rang": 21,
+    "avant_m2": 6852,
+    "apres_m2": 6852
+   },
+   {
+    "rang": 17,
+    "idu": "97422000BT0296",
+    "avant_rang": 22,
+    "avant_m2": 6826,
+    "apres_m2": 6826
+   },
+   {
+    "rang": 18,
+    "idu": "97410000AR0224",
+    "avant_rang": 24,
+    "avant_m2": 6665,
+    "apres_m2": 6665
+   },
+   {
+    "rang": 19,
+    "idu": "97401000AS1338",
+    "avant_rang": 25,
+    "avant_m2": 6575,
+    "apres_m2": 6575
+   },
+   {
+    "rang": 20,
+    "idu": "97407000AI0634",
+    "avant_rang": 26,
+    "avant_m2": 6336,
+    "apres_m2": 6336
+   },
+   {
+    "rang": 21,
+    "idu": "97409000BD1580",
+    "avant_rang": 29,
+    "avant_m2": 6191,
+    "apres_m2": 6191
+   },
+   {
+    "rang": 22,
+    "idu": "97411000BP0751",
+    "avant_rang": 30,
+    "avant_m2": 6182,
+    "apres_m2": 6182
+   },
+   {
+    "rang": 23,
+    "idu": "97408000AN0326",
+    "avant_rang": 32,
+    "avant_m2": 6109,
+    "apres_m2": 6109
+   },
+   {
+    "rang": 24,
+    "idu": "97422000AP0844",
+    "avant_rang": 35,
+    "avant_m2": 5936,
+    "apres_m2": 5936
+   },
+   {
+    "rang": 25,
+    "idu": "97414000EN4031",
+    "avant_rang": 36,
+    "avant_m2": 5817,
+    "apres_m2": 5817
+   },
+   {
+    "rang": 26,
+    "idu": "97410000AS1387",
+    "avant_rang": 37,
+    "avant_m2": 5793,
+    "apres_m2": 5793
+   },
+   {
+    "rang": 27,
+    "idu": "97415000AY0610",
+    "avant_rang": 39,
+    "avant_m2": 5555,
+    "apres_m2": 5555
+   },
+   {
+    "rang": 28,
+    "idu": "97412000BW1342",
+    "avant_rang": 40,
+    "avant_m2": 5475,
+    "apres_m2": 5475
+   },
+   {
+    "rang": 29,
+    "idu": "97420000BD1233",
+    "avant_rang": 41,
+    "avant_m2": 5360,
+    "apres_m2": 5360
+   },
+   {
+    "rang": 30,
+    "idu": "97413000CD0573",
+    "avant_rang": 42,
+    "avant_m2": 5340,
+    "apres_m2": 5340
+   },
+   {
+    "rang": 31,
+    "idu": "97402000AI0725",
+    "avant_rang": 43,
+    "avant_m2": 5279,
+    "apres_m2": 5279
+   },
+   {
+    "rang": 32,
+    "idu": "97409000BE0110",
+    "avant_rang": 44,
+    "avant_m2": 5122,
+    "apres_m2": 5122
+   },
+   {
+    "rang": 33,
+    "idu": "97416000DL0142",
+    "avant_rang": 45,
+    "avant_m2": 5073,
+    "apres_m2": 5073
+   },
+   {
+    "rang": 34,
+    "idu": "97401000AS1056",
+    "avant_rang": 46,
+    "avant_m2": 5003,
+    "apres_m2": 5003
+   },
+   {
+    "rang": 35,
+    "idu": "97416000DW0009",
+    "avant_rang": 47,
+    "avant_m2": 4965,
+    "apres_m2": 4965
+   },
+   {
+    "rang": 36,
+    "idu": "97415000HK0106",
+    "avant_rang": 49,
+    "avant_m2": 4912,
+    "apres_m2": 4912
+   },
+   {
+    "rang": 37,
+    "idu": "97408000AT0335",
+    "avant_rang": 50,
+    "avant_m2": 4886,
+    "apres_m2": 4886
+   },
+   {
+    "rang": 38,
+    "idu": "97411000BL0166",
+    "avant_rang": 51,
+    "avant_m2": 4700,
+    "apres_m2": 4700
+   },
+   {
+    "rang": 39,
+    "idu": "97407000AY0145",
+    "avant_rang": 53,
+    "avant_m2": 4611,
+    "apres_m2": 4611
+   },
+   {
+    "rang": 40,
+    "idu": "97415000CZ1202",
+    "avant_rang": 54,
+    "avant_m2": 4608,
+    "apres_m2": 4608
+   },
+   {
+    "rang": 41,
+    "idu": "97422000BX0420",
+    "avant_rang": 56,
+    "avant_m2": 4509,
+    "apres_m2": 4509
+   },
+   {
+    "rang": 42,
+    "idu": "97414000DL0054",
+    "avant_rang": 57,
+    "avant_m2": 4400,
+    "apres_m2": 4400
+   },
+   {
+    "rang": 43,
+    "idu": "97402000AI0225",
+    "avant_rang": 58,
+    "avant_m2": 4340,
+    "apres_m2": 4340
+   },
+   {
+    "rang": 44,
+    "idu": "97410000AD0790",
+    "avant_rang": 59,
+    "avant_m2": 4329,
+    "apres_m2": 4329
+   },
+   {
+    "rang": 45,
+    "idu": "97420000BC1750",
+    "avant_rang": 60,
+    "avant_m2": 4310,
+    "apres_m2": 4310
+   },
+   {
+    "rang": 46,
+    "idu": "97410000AR0838",
+    "avant_rang": 61,
+    "avant_m2": 4200,
+    "apres_m2": 4200
+   },
+   {
+    "rang": 47,
+    "idu": "97422000EH0045",
+    "avant_rang": 62,
+    "avant_m2": 4192,
+    "apres_m2": 4192
+   },
+   {
+    "rang": 48,
+    "idu": "97410000AS1389",
+    "avant_rang": 63,
+    "avant_m2": 4187,
+    "apres_m2": 4187
+   },
+   {
+    "rang": 49,
+    "idu": "97422000AE0743",
+    "avant_rang": 64,
+    "avant_m2": 4065,
+    "apres_m2": 4065
+   },
+   {
+    "rang": 50,
+    "idu": "97409000AR2721",
+    "avant_rang": 65,
+    "avant_m2": 3938,
+    "apres_m2": 3938
+   }
+  ],
+  "premiere_avant": "97414000EN1148",
+  "premiere_apres": "97411000BL0098"
+ },
+ "blocs": {
+  "blocs": 11181,
+  "plancher_change": 350,
+  "total_avant": 34426882,
+  "total_apres": 32239739,
+  "cbo_saint_paul": {
+   "bloc": 44902,
+   "avant": 312077,
+   "apres": 312077
+  }
+ },
+ "scan": {
+  "sirens": 50,
+  "parcelles": 52066,
+  "etat_bati_change": 12296,
+  "plancher_change": 373
+ },
+ "solaire": {
+  "population": 431663,
+  "echantillon": 2000,
+  "toit_change": 1207,
+  "ecart_m2": {
+   "min": -3312,
+   "q1": -46.0,
+   "mediane": -10.0,
+   "q3": 0.0,
+   "max": 267
+  },
+  "baisse": 1203,
+  "hausse": 4
+ },
+ "piscines": {
+  "ile_avant_un_nombre": 24190,
+  "ile_apres": {
+   "confirmees": 12561,
+   "a_confirmer": 11629
+  },
+  "communes": {
+   "Bras-Panon": {
+    "confirmees": 183,
+    "a_confirmer": 186
+   },
+   "Cilaos": {
+    "confirmees": 23,
+    "a_confirmer": 39
+   },
+   "Entre-Deux": {
+    "confirmees": 109,
+    "a_confirmer": 189
+   },
+   "L'Étang-Salé": {
+    "confirmees": 536,
+    "a_confirmer": 409
+   },
+   "La Plaine-des-Palmistes": {
+    "confirmees": 28,
+    "a_confirmer": 71
+   },
+   "La Possession": {
+    "confirmees": 876,
+    "a_confirmer": 707
+   },
+   "Le Port": {
+    "confirmees": 100,
+    "a_confirmer": 99
+   },
+   "Le Tampon": {
+    "confirmees": 764,
+    "a_confirmer": 929
+   },
+   "Les Avirons": {
+    "confirmees": 275,
+    "a_confirmer": 250
+   },
+   "Les Trois-Bassins": {
+    "confirmees": 56,
+    "a_confirmer": 74
+   },
+   "Petite-Île": {
+    "confirmees": 216,
+    "a_confirmer": 275
+   },
+   "Saint-André": {
+    "confirmees": 530,
+    "a_confirmer": 553
+   },
+   "Saint-Benoît": {
+    "confirmees": 421,
+    "a_confirmer": 463
+   },
+   "Saint-Denis": {
+    "confirmees": 1766,
+    "a_confirmer": 1346
+   },
+   "Saint-Joseph": {
+    "confirmees": 487,
+    "a_confirmer": 799
+   },
+   "Saint-Leu": {
+    "confirmees": 665,
+    "a_confirmer": 521
+   },
+   "Saint-Louis": {
+    "confirmees": 667,
+    "a_confirmer": 691
+   },
+   "Saint-Paul": {
+    "confirmees": 2379,
+    "a_confirmer": 1723
+   },
+   "Saint-Philippe": {
+    "confirmees": 53,
+    "a_confirmer": 98
+   },
+   "Saint-Pierre": {
+    "confirmees": 1444,
+    "a_confirmer": 1217
+   },
+   "Sainte-Marie": {
+    "confirmees": 580,
+    "a_confirmer": 493
+   },
+   "Sainte-Rose": {
+    "confirmees": 79,
+    "a_confirmer": 103
+   },
+   "Sainte-Suzanne": {
+    "confirmees": 296,
+    "a_confirmer": 309
+   },
+   "Salazie": {
+    "confirmees": 28,
+    "a_confirmer": 85
+   }
+  }
+ },
+ "q_v20_apres": [
+  433229,
+  "-444371845711"
+ ]
+}
