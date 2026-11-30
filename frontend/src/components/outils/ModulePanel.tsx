@@ -4,7 +4,7 @@ import { Siren } from '../shared/Siren'   // RETOURS-12 T2 — SIREN cliquable P
 import { useEffect, useRef, useState } from 'react'
 import { usePiegeFocus } from '../../lib/usePiegeFocus'
 import {
-  courrierPdf, getCommunes, getCourrierStatut, getFiche, modBailleur,
+  ApiError, courrierPdf, getCommunes, getCourrierStatut, getFiche, modBailleur,
   modDueDiligence, modFantome, modParcellePermis, modPatrimoine, modPermis, modPermisCommunes, modPermisEtats,
   modPermisFiche, modPromesses, modPromessesCount, postCourrierDemande, postCourrierAdressage,
   postCourrierComposer,
@@ -1577,7 +1577,7 @@ export function M09() {
     const first = dest[0]; if (!first) return
     setPdfBusy(true); setPdfErr(null)
     try { await courrierPdf(first.idu, modele, corps || '(aperçu)') }
-    catch { setPdfErr('Le téléchargement du PDF a échoué. Réessayez.') }
+    catch (e) { setPdfErr(e instanceof ApiError && e.status === 422 && e.detail ? e.detail : 'Le téléchargement du PDF a échoué. Réessayez.') }
     finally { setPdfBusy(false) }
   }
 

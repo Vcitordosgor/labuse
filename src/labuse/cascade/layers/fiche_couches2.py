@@ -165,7 +165,7 @@ class BassinVersantLayer(Layer):
             return passed(self.name, "Hors bassin versant cartographié.", source=SRC_BV)
         i = max(inter, key=lambda x: x.coverage)
         code = (i.attrs or {}).get("code_hydro")
-        ref = f"code hydro {code}" if code else (i.name or "bassin")
+        ref = i.name or "bassin versant"   # EXPORTS-FIX-4 (§4) — jamais le code hydrographique brut
         return _trace(soft_flag(
             self.name,
             f"Bassin versant ({ref}) — {_pct(i.coverage)} de la parcelle : contexte hydrographique "

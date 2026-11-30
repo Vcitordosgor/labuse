@@ -1531,9 +1531,7 @@ const solaireQs = (f: SolaireFiltres) => {
 }
 export const getProspectionSolaire = (f: SolaireFiltres) =>
   j<ProspectionSolaireResp>(`/modules/prospection-solaire?${solaireQs(f)}`)
-// export CSV de démarchage — MÊMES colonnes que l'écran, mentions Sourcé/Estimé en en-tête (lien direct).
-export const prospectionSolaireCsvUrl = (f: SolaireFiltres) =>
-  `/modules/prospection-solaire?${solaireQs(f)}&fmt=csv`
+// EXPORTS-FIX-4 (Lot 6) — `prospectionSolaireCsvUrl` supprimé : export CSV sans bouton, route retirée (410).
 // SOLAIRE (refonte) — mode Ensoleillement : la FICHE SOLEIL d'une parcelle (barre unique → IDU). Le
 // profil mensuel (12 valeurs) + le mois optimal, non servis par la liste. Données gelées, lecture seule.
 export interface SolaireFiche {
@@ -1720,15 +1718,7 @@ export interface ParcellaireEpoque {
 export const getParcellaireEpoque = (idu: string) =>
   j<ParcellaireEpoque>(`/moteurs/parcellaire-epoque/${encodeURIComponent(idu)}`)
 
-export const pdfUrl = (idu: string, calc?: { cout_construction_m2: number; marge_frais_pct: number; prix_demande_eur: number | null } | null) => {
-  const p = new URLSearchParams({ source: SOURCE })
-  if (calc) {
-    p.set('cout_construction_m2', String(calc.cout_construction_m2))
-    p.set('marge_frais_pct', String(calc.marge_frais_pct))
-    if (calc.prix_demande_eur != null) p.set('prix_demande_eur', String(calc.prix_demande_eur))
-  }
-  return `/parcels/${idu}/export.pdf?${p.toString()}`
-}
+// EXPORTS-FIX-4 (Lot 6) — `pdfUrl` (/parcels/{idu}/export.pdf) supprimé : route retirée, aucun bouton.
 
 // M54-EXPO — exports « document » orphelins branchés (URLs directes, ouvertes en onglet/téléchargées).
 // M93 — one-pager retiré (onePagerUrl supprimé).
@@ -1852,6 +1842,7 @@ export interface CompareRow {
   hauteur_reglement?: string | null
   emprise_ces_detail?: string | null
   bati_etat?: string | null
+  proprietaire_nom?: string | null   // EXPORTS-FIX-4 (F10)
   verdict_motif?: string | null
   bilan_hypotheses?: string[]
   mixite?: { borne_haute?: boolean; declenchee?: boolean; detail?: string; article?: string; page?: string } | null
@@ -1999,7 +1990,7 @@ export const modParcelleTitulaires = (idu: string) => j<{ n_autres: number; titu
 export const modPatrimoine = (siren: string, limit = 200, offset = 0, blocsLimit?: number) =>
   j<Record<string, unknown>>(`/modules/patrimoine?siren=${siren}&limit=${limit}&offset=${offset}${blocsLimit != null ? `&blocs_limit=${blocsLimit}` : ''}`)
 // GB-017/018 — export CSV du portefeuille d'une PM (raison sociale entière ; notice si plafond serveur).
-export const modPatrimoineCsvUrl = (siren: string) => `/modules/patrimoine?siren=${encodeURIComponent(siren)}&fmt=csv`
+// EXPORTS-FIX-4 (Lot 6) — `modPatrimoineCsvUrl` supprimé : export CSV sans bouton, route retirée (410).
 const cq = () => (commune() ? `commune=${encodeURIComponent(commune()!)}` : '')
 // RETOURS-17 W2 — `etat` (recent|acheve|autre) affine la fenêtre par ÉTAT DE CYCLE ; le dormant garde
 // son endpoint /promesses (jointure parcelle+run). Sans `etat`, comportement d'avant (fenêtre `months`).
@@ -2045,7 +2036,9 @@ export const getOrthoEquipements = (idu: string) => j<Record<string, unknown>>(`
 export const courrierPdf = async (idu: string | null, motif: string, texte: string): Promise<void> => {
   const r = await fetch('/courrier/pdf', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idu, motif, texte }) })
-  if (!r.ok) throw new ApiError('/courrier/pdf', r.status)
+  // EXPORTS-FIX-4 (E13) — le refus serveur (422, ex. « Renseignez le nom de votre société dans Compte »)
+  // remonte AVEC son message : l'écran le montre, plus de PDF « non généré ».
+  if (!r.ok) { const d = (await r.json().catch(() => null))?.detail; throw new ApiError('/courrier/pdf', r.status, typeof d === 'string' ? d : undefined) }
   const url = URL.createObjectURL(await r.blob())
   const a = document.createElement('a')
   a.href = url; a.download = `courrier-${idu ?? 'parcelle'}.pdf`

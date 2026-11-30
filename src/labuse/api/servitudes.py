@@ -273,7 +273,9 @@ def _detail(kind: str, subtype: str | None, name: str | None, attrs: dict | None
     if kind == "zonage_assainissement":   # (déjà filtré au non-collectif en amont)
         return "Dispositif individuel à prévoir (coût à anticiper au budget)"
     if kind == "bruit_route":
-        return f"catégorie {st.removeprefix('cat')}" if st else (name or "voie classée")
+        # EXPORTS-FIX-4 (§4) — jamais « catégorie 2 » seul : on dit ce que c'est.
+        return (f"Classement sonore des voies — catégorie {st.removeprefix('cat')} (isolement acoustique renforcé)"
+                if st else (name or "voie classée (bruit)"))
     if kind == "znieff":
         # distingue type I / type II : ils ne pèsent pas pareil en instruction.
         t = subtype or "ZNIEFF"

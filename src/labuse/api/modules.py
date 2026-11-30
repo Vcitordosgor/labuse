@@ -599,27 +599,9 @@ def patrimoine(siren: str, fmt: str = "json",
              "communes": r["communes"], "sdp_residuelle_m2": r["sdp_residuelle_m2"], "idu_repr": r["idu_repr"]}
             for r in brs[:blocs_limit]]
         blocs_contigus = {"n": len(brs), "affiches": len(_items), "items": _items}
-    # GB-017/018 — EXPORT CSV du portefeuille (raison sociale ENTIÈRE ; notice GB-016 si plafond).
+    # EXPORTS-FIX-4 (Lot 6) — l'export CSV du portefeuille (`fmt=csv`) est RETIRÉ : aucun bouton client.
     if fmt == "csv":
-        import csv as _csv
-        import io as _io
-        CAP = 5000
-        corpus = rows[:CAP]
-        buf = _io.StringIO()
-        w = _csv.writer(buf, delimiter=";")
-        if len(rows) > CAP:
-            w.writerow([f"Export limité aux {CAP} premières lignes sur {len(rows)} — "
-                        "affinez ou paginez pour le reste."])
-        w.writerow(["idu", "commune", "tier_v2", "rang_v2", "surface_m2", "sdp_residuelle_m2",
-                    "siren", "raison_sociale"])
-        for r in corpus:
-            w.writerow([r["idu"], r["commune"], ("ecartee" if r["etage0"] else r["tier_v2"]) or "",
-                        r["rang_v2"] if r["rang_v2"] is not None else "", round(r["surface_m2"] or 0),
-                        round(r["sdp_residuelle_m2"]) if r["sdp_residuelle_m2"] is not None else "",
-                        siren, nom or ""])
-        return Response(buf.getvalue().encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
-                        headers={"Content-Disposition": f'attachment; filename="patrimoine-{siren}.csv"',
-                                 "X-Rows": str(len(corpus)), "X-Total": str(len(rows))})
+        raise HTTPException(410, "Export CSV retiré : aucun bouton ne le propose dans LABUSE.")
     # JSON — liste PAGINÉE ; la géométrie n'est calculée QUE pour la page servie (pas les 4000+ lignes).
     page = rows[offset:offset + limit]
     geoms = {r[0]: r[1] for r in db.execute(text(
@@ -1294,30 +1276,9 @@ def prospection_solaire(commune: str | None = None,
     mil = (meta and meta["mil"]) or "PVGIS SARAH3"
     bandeau = (f"Données {mil} · horizon topographique intégré (PVGIS), ombrage de proximité "
                f"(bâti, arbres) non modélisé · potentiel théorique à confirmer sur site.")
+    # EXPORTS-FIX-4 (Lot 6) — l'export CSV de démarchage (`fmt=csv`) est RETIRÉ : aucun bouton client.
     if fmt == "csv":
-        # export démarchage (A3) — MÊMES colonnes que la liste Piscines (A2) : parcelle, commune,
-        # potentiel, type de propriétaire ; mentions Sourcé/Estimé en en-tête. Surface piscine
-        # volontairement absente (mesure aérienne jugée fausse, décision O12a maintenue).
-        cols = [("idu", "Parcelle (IDU)"),
-                ("commune", "Commune"),
-                ("productible", "Potentiel kWh/kWc/an [Sourcé — PVGIS/SARAH3]"),
-                ("proprietaire", "Propriétaire [Sourcé — DGFiP · PM nommée / particulier non nommé]")]
-        buf = io.StringIO()
-        buf.write("﻿")  # BOM → accents corrects à l'ouverture Excel
-        w = csv.writer(buf, delimiter=";")
-        if total > len(items):   # GB-016 — notice EXPLICITE (le JSON portait déjà `tronquee`, pas le CSV)
-            w.writerow([f"Export limité aux {len(items)} premières lignes sur {total} — "
-                        "affinez les filtres pour un export complet."])
-        w.writerow([h for _, h in cols])
-        for it in items:
-            def _cell(k: str, it=it):
-                if k == "proprietaire":
-                    return _proprio_csv(it["proprio"])
-                v = it.get(k)
-                return "" if v is None else v
-            w.writerow([_cell(k) for k, _ in cols])
-        return Response(buf.getvalue(), media_type="text/csv; charset=utf-8",
-                        headers={"Content-Disposition": 'attachment; filename="prospection_solaire.csv"'})
+        raise HTTPException(410, "Export CSV retiré : aucun bouton ne le propose dans LABUSE.")
     return {"total": total, "n": len(items), "cap": cap, "tronquee": total > len(items),
             "items": items,
             "source": "PVGIS (Commission européenne) · RGE ALTI (IGN) · BD ORTHO 20 cm 2025 (IGN)",
@@ -2705,7 +2666,7 @@ def _attach_contraintes_signalees(db: Session, payload: dict, idus) -> None:
                 "SELECT EXISTS(SELECT 1 FROM spatial_layers WHERE kind='dpu' AND commune=:c)"),
                 {"c": commune}).scalar())
             if not dpu_ing:
-                _ajoute("Droit de préemption urbain (DPU) — non ingéré pour cette commune (non vérifié)")
+                _ajoute("Droit de préemption urbain (DPU) — périmètre non publié par la commune (non vérifié)")
         except Exception:  # noqa: BLE001
             pass
         # EXPORTS-FIX-3 LOT 3 (#5c, relecture) — un risque présent sur la FICHE figure dans l'Étude :

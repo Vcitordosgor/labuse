@@ -267,7 +267,7 @@ def gabarit_coupes_pdf(idu: str, sid: str, request: Request, db: Session = Depen
     if not corps:
         raise HTTPException(404, "Aucune coupe de terrain disponible pour cette parcelle.")
     titre = "Gabarit — coupes du terrain"
-    cartouche = Cartouche(titre, scene.idu, "LABUSE · Gabarit · Étude de faisabilité")
+    cartouche = Cartouche(titre, scene.idu, "LABUSE · Gabarit")   # EXPORTS-FIX-4 (§4)
     html = page_html(titre, cartouche, corps, paysage=True, page_extra_css=
                      ".plan-coupes svg {display:block;width:100%;height:auto} "
                      ".coupes3d:first-child {break-before:auto !important}")

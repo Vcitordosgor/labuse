@@ -172,6 +172,11 @@ def _contraintes(valeurs) -> str:
     # parcelle) », pas « Zone inondable TRI » ; « PPR zone rouge sur 34 % — vigilance forte ».
     natures = [(_desc_alerte(x.get("libelle") or "") or x.get("nature"))
                for x in liste if isinstance(x, dict) and (x.get("nature") or x.get("libelle"))]
+    # EXPORTS-FIX-4 (A4) — libellés courts dits en clair (« Accès voirie », « Emprise linéaire » étaient
+    # obscurs pour un apporteur).
+    _clair = {"Accès voirie": "accès à la voie à vérifier (pas de voie au droit de la parcelle)",
+              "Emprise linéaire": "bande étroite (voirie ou délaissé probable)"}
+    natures = [_clair.get(n, n) for n in natures]
     bits += list(dict.fromkeys(n for n in natures if n))
     # CHIRURGICAL-FIX-1 (LOT H pt2) — ces prescriptions (DPU/ER/EBC/PEB) ne sont ajoutées QUE sur le
     # REPLI aléas : la liste complète les porte déjà (dpu, prescription_plu EBC, sup, peb…) — sinon doublon.
@@ -226,12 +231,14 @@ def _coup_d_oeil(valeurs, ctx) -> str:
             # une date périmée (08/12/2018) divergente de la fiche. Sudocuh ne reste qu'en repli ultime.
             horizon = plu.get("horizon")
             appro = plu.get("approbation_sudocuh")
-            if horizon:
-                y, m, d = (horizon.split("T")[0].split("-") + ["", "", ""])[:3]
-                libelle = f"Version du PLU servie, approuvée le {d}/{m}/{y}"
-            elif appro:
+            # EXPORTS-FIX-4 (A1/A5) — la date d'APPROBATION du PLU (Sudocuh), comme le Dossier ; la date
+            # du Géoportail (`horizon`) n'est qu'une date d'enregistrement, dite comme telle en repli.
+            if appro:
                 y, m, d = (appro.split("T")[0].split("-") + ["", "", ""])[:3]
-                libelle = f"Version du PLU servie, approuvée le {d}/{m}/{y}"
+                libelle = f"PLU approuvé le {d}/{m}/{y}"
+            elif horizon:
+                y, m, d = (horizon.split("T")[0].split("-") + ["", "", ""])[:3]
+                libelle = f"PLU enregistré au Géoportail de l'urbanisme le {d}/{m}/{y}"
             else:
                 libelle = plu.get("libelle")
                 if libelle:
@@ -281,7 +288,8 @@ def _coup_d_oeil(valeurs, ctx) -> str:
     prox = val(valeurs, "distance_arret_m")
     if isinstance(prox, dict) and isinstance(prox.get("arret"), dict) and prox["arret"].get("distance_m") is not None:
         # EXPORTS-FIX-1 E7 — libellé « Arrêt de bus » (capitale), jamais « arrêt de bus » en valeur d'« Accès ».
-        lignes.append(ligne_kv("Accès", esc(f"Arrêt de bus à {prox['arret']['distance_m']} m"), ""))
+        # EXPORTS-FIX-4 (A4) — ce n'est pas l'accès au terrain : c'est la desserte en transport.
+        lignes.append(ligne_kv("Desserte en bus", esc(f"Arrêt de bus à {prox['arret']['distance_m']} m"), ""))
     return table_kv(lignes)
 
 
@@ -500,4 +508,7 @@ def rendu(valeurs, ctx=None) -> str:
     q += _q(nm, "Votre impression", "En trois lignes.", zone=True, hauteur=44)   # E2 — zone haute
     q += _q(nm, "Prochaine étape convenue avec le propriétaire", "Rappel, visite, rien…", zone=True)
     q += _boxes(nm, "Chance que ça aboutisse, selon vous", ["Forte", "Moyenne", "Faible"])
-    return h + q
+    # EXPORTS-FIX-4 (A3) — numérotation CONTINUE : la section « bâti » est omise sur un terrain nu, la
+    # suite ne saute plus de §4 à §6.
+    _n = iter(range(1, 100))
+    return re.sub(r"<h3>\d+\. ", lambda _m: f"<h3>{next(_n)}. ", h + q)

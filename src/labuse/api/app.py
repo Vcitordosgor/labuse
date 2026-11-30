@@ -8708,13 +8708,8 @@ def etude_zone_entreprises(inp: EtudeZoneIn, db: Session = Depends(get_db)) -> d
 # retiré : l'étude de zone vit désormais dans la section 7 du Dossier (builder exports).
 
 
-@app.get("/parcels/{idu}/export.pdf")
-def parcel_export_pdf(idu: str, db: Session = Depends(get_db)) -> Response:
-    """EXPORTS-2 lot 8 — l'export PDF de la fiche (ex-fiche premium) était REMPLACÉ par le Résumé.
-    RECETTE-3 (T2) — le Résumé est supprimé : la redirection pointe désormais vers le Dossier
-    (successeur naturel de la fiche PDF, builder exports)."""
-    from fastapi.responses import RedirectResponse
-    return RedirectResponse(f"/dossier/{idu}.pdf", status_code=308)
+# EXPORTS-FIX-4 (Lot 6) — route `/parcels/{idu}/export.pdf` SUPPRIMÉE : aucun bouton client ne
+# l'appelait (redirection héritée vers le Dossier). Le Dossier se télécharge par /dossier/{idu}.pdf.
 
 
 def _calculette_for_pdf(db: Session, idu: str, cout: float, marge: float, prix_demande: float | None) -> dict | None:
@@ -9650,8 +9645,8 @@ def _build_fiche(db: Session, idu: str, *, with_assistant: bool = True) -> dict:
                 _rt = {"Marge estimée": "Repère sectoriel (barème)",
                        "marge foncière": "repère sectoriel",
                        "charge foncière supportable": "charge au barème sectoriel",
-                       "± 12 %, validée sur cette commune": "écart médian mesuré ~27 % (backtest DVF)",
-                       "± 12 %": "écart médian mesuré ~27 % (backtest DVF)"}
+                       "± 12 %, validée sur cette commune": "écart médian mesuré ~27 % sur les ventes passées",
+                       "± 12 %": "écart médian mesuré ~27 % sur les ventes passées"}
                 for _k in ("libelle_court", "detail"):
                     if score_e_block.get(_k):
                         for _a, _b in _rt.items():
@@ -9829,6 +9824,17 @@ def spf_letter(idu: str, db: Session = Depends(get_db)):
     return PlainTextResponse(letter, media_type="text/plain; charset=utf-8")
 
 
+def _hyp_client(h):
+    """EXPORTS-FIX-4 (§4) — une hypothèse de bilan telle que le client la lit (texte seulement)."""
+    if not isinstance(h, str):
+        return h
+    import re as _re
+    h = _re.sub(r"\s*:\s*majoration VRD paramétrable \(majoration_vrd_pluvial = [^)]*\) → coût inchangé tant\s+que non calibrée\.",
+                " : surcoût de VRD non chiffré (aucune majoration appliquée).", h)
+    h = h.replace("(backtest DVF)", "sur les ventes passées").replace(", backtest DVF)", " sur les ventes passées)")
+    return h
+
+
 def _compare_row(qv2: dict, faisab: dict | None) -> dict:
     """Résumé COMPARABLE d'une parcelle — SOURCE = la fiche SERVIE `_q_v2_fiche` (verdict, rang,
     fraction, raison M135/M137 — miroir exact de la fiche à l'écran) + la faisabilité du MÊME point
@@ -9836,6 +9842,8 @@ def _compare_row(qv2: dict, faisab: dict | None) -> dict:
     fiche legacy `_build_fiche` → `tier_v2`/`rang_v2` absents → puce « Classement historique » et
     rang muet ; ni fraction ni raison. Corrigé : on lit la source servie, comme la carte/la liste."""
     from ..exports.robinet_fiche import _famille_zone   # RECETTE-PROD-1 (12) — zone → famille (U/AU/A/N)
+    from ..faits_parcelle import etat_bati as _etat_bati_unique, nom_proprietaire_societe as _nom_pm_unique
+    from ..faits_parcelle import regle_fiche as _regle_fiche, texte_regle as _texte_regle
     from ..faisabilite.engine import cause_libelle       # RECETTE-PROD-1 (12) — libellé humain de la cause
     s2 = qv2.get("score_v2") or {}
     fa = faisab or {}
@@ -9988,7 +9996,9 @@ def _compare_row(qv2: dict, faisab: dict | None) -> dict:
         # EXPORTS-FIX-3 LOT 2 (#7) — un bilan n'est affiché QUE s'il peut dire ses hypothèses et la
         # surface à laquelle il se rapporte : on sert les hypothèses du bilan (fa.bilan.hypotheses) +
         # la base (par m² de terrain). Sans elles, le rendu n'affiche pas la charge foncière.
-        "bilan_hypotheses": list(_bilan.get("hypotheses") or []),
+        # EXPORTS-FIX-4 (§4) — hypothèses nettoyées À L'AFFICHAGE (le bilan servi reste inchangé, garde-fou
+        # des bilans) : plus de nom de paramètre interne ni de « PLACEHOLDER », plus de « backtest ».
+        "bilan_hypotheses": [_hyp_client(h) for h in (_bilan.get("hypotheses") or [])],
         "charge_fonciere_base": "par m² de terrain",
         "n_contraintes": len(contraintes),
         # CAPACITE-1 (D2) — plus de cap à 5 : toute alerte de la fiche doit pouvoir figurer (le cap
@@ -9996,7 +10006,15 @@ def _compare_row(qv2: dict, faisab: dict | None) -> dict:
         "contraintes": [c["detail"] for c in contraintes_ordonnees],
         # EXPORTS-FIX-3 LOT 3 (#5) — l'état du bâti EXACTEMENT comme la fiche (etat_bien servi) : une
         # seule valeur partout ; non mesuré (trace aérienne seule) → « bâti détecté, à vérifier ».
-        "bati_etat": qv2.get("etat_bien"),
+        # EXPORTS-FIX-4 (F1) — l'état du bâti vient de la lecture UNIQUE `faits_parcelle.etat_bati`
+        # (le_bien BD TOPO + CoSIA) : « non_mesure » ne veut dire « bâti détecté » QUE si CoSIA a vu
+        # quelque chose. Valeurs gardées compatibles avec l'écran Comparer (nu / non_mesure / bati).
+        # EXPORTS-FIX-4 (F11/F12) — hauteur et emprise : la RÈGLE servie par la fiche (même lecture que
+        # le Dossier « Ce que le règlement fixe ici »), plus une relecture séparée du PLU.
+        "regle_hauteur": _texte_regle(_regle_fiche(qv2, "hauteur")),
+        "regle_emprise": _texte_regle(_regle_fiche(qv2, "emprise")),
+        "bati_etat": {"nu": "nu", "a_verifier": "non_mesure", "bati": "bati"}.get(
+            _etat_bati_unique(qv2), qv2.get("etat_bien")),
         # OUTILS-FIX-5 L4 — `contrainte_majeure` REBRANCHÉE : elle était calculée (HARD_EXCLUDE
         # d'abord, sinon 1er SOFT_FLAG) mais absente du payload depuis e6b7b5bb → le front retombait
         # en permanence sur « N signalée(s) ». On sert la valeur, tirée des MÊMES lignes de cascade
@@ -10004,6 +10022,8 @@ def _compare_row(qv2: dict, faisab: dict | None) -> dict:
         "contrainte_majeure": majeure,
         # RETOURS-11F M13 (O9) — colonnes ajoutées :
         "proprietaire": proprietaire,                                   # moral / particulier
+        # EXPORTS-FIX-4 (F10) — le NOM de la société, même lecture que le Dossier et l'Assemblage.
+        "proprietaire_nom": _nom_pm_unique(qv2) if proprietaire in ("morale", "public") else None,
         "bati_existant_pct": bati_pct,                                  # emprise bâtie ÷ terrain
         "gabarit_niveaux_max": res.get("niveaux_max") if res.get("disponible") else None,  # hauteur max (R+N)
         # RETOURS-28 (pt 11) — combles aménageables (faîtage ≫ égout) → affichage « R+N + combles ».
@@ -10333,6 +10353,11 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
         else:
             row["emprise_ces_etat"] = "non_renseigne"
             row["emprise_ces_source"] = None
+        # EXPORTS-FIX-4 (F11/F12) — la valeur IMPRIMÉE (écran + PDF) est celle de la fiche/Dossier.
+        if row.get("regle_hauteur"):
+            row["hauteur_reglement"] = row["regle_hauteur"]
+        if row.get("regle_emprise"):
+            row["emprise_ces_detail"] = row["regle_emprise"]
         # COMPARER-2 §4 / SOURCES-FIX-2 lot B — Classement LABUSE (bande + Signal de mutation) du RUN
         # SERVI (SCORE_LABUSE_RUN = runs.current()), la MÊME source que l'écran Analyse et la fiche
         # (score_labuse). NULL tant que le run servi n'est pas peuplé dans score_labuse — la bascule
@@ -10393,7 +10418,9 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
             for c in row["contraintes"]
             if not c.startswith(("SDP résiduelle ", "Marché du logement neuf (VEFA)"))
         )
-        row["contraintes"] = list(dict.fromkeys(c for c in contraintes if c))
+        # EXPORTS-FIX-4 (§4) — une mention par contrainte (DPU, aléa, PPR… jamais deux fois), écran + PDF.
+        from ..faits_parcelle import dedup_contraintes as _dedup_c
+        row["contraintes"] = _dedup_c(list(dict.fromkeys(c for c in contraintes if c)))
         row["n_contraintes"] = len(row["contraintes"])
         if row.get("zone_parts"):
             row["zonage_detail"] = " · ".join(

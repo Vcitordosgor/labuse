@@ -295,15 +295,15 @@ def synthese_commune(insee: str | None) -> dict | None:
                 f"(délibération du {_autor['date_fr']}, {_autor['article']}) — aucune décision de sursis "
                 "connue pour cette parcelle.")
     elif _tenu:
-        padd = (f"Débat PADD tenu le {_fr(_tenu)} — sursis à statuer non armé (décision discrétionnaire "
-                "du maire, L.153-11, non constatée par LABUSE).")
+        padd = (f"Débat PADD tenu le {_fr(_tenu)} — le maire peut opposer un sursis à statuer "
+                "(L.153-11, décision au cas par cas, aucune connue ici).")
     elif _cherche:
         # FIX-14 LOT 6 — la recherche infructueuse est DATÉE (distincte du constat général) : le client
         # sait QUAND le débat a été cherché sans être retrouvé, sur les trois écrans.
         padd = (f"Pièce du débat PADD non retrouvée lors de la recherche du {_fr(_cherche)} — "
-                "pas de sursis servi.")
+                "aucun sursis à statuer connu.")
     else:
-        padd = "Débat PADD non constaté à ce jour — pas de sursis servi (donnée à curer)."
+        padd = "Débat PADD non constaté à ce jour — aucun sursis à statuer connu."
     return {"etat": etat, "prochaine_etape": padd if active else None,
             "debat_padd_tenu": _tenu,   # FIX-12 LOT 2 — fait daté servi au radar (≠ sursis)
             "sursis_autorise": _autor,       # FIX-14 LOT 5 — autorisation de surseoir (conseil), ou None

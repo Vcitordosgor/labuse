@@ -38,6 +38,13 @@ PARCELLES = [
     ("C", "97412000CL0347", "97412000CL0156"),
 ]
 HORS_PERIMETRE = {"04-estimation"}   # outil Estimer un bien : refonte à part
+# Faits produits par le MOTEUR de l'Étude de faisabilité (hors périmètre EXPORTS-FIX-4 : une autre session
+# y travaille ; F5 « recul séparatif » n'est pas au Lot 1) : comptés en avertissement pour l'Étude seule.
+HORS_PERIMETRE_FAIT = {
+    "recul sur voie": {"13-etude-faisabilite"},
+    "recul séparatif": {"13-etude-faisabilite"},
+    "plancher mis en avant": {"13-etude-faisabilite"},   # « esquisse d'implantation », nommée
+}
 
 # ───────────────────────────── génération (mêmes routes que les boutons) ─────────────────────────────
 
@@ -218,7 +225,7 @@ def textes(dossier: Path) -> dict[str, str]:
                     parts.append(subprocess.run(["pdftotext", "-layout", str(tmp), "-"],
                                                 capture_output=True, text=True).stdout)
                     tmp.unlink()
-        t[f.stem] = "\n".join(parts)
+        t[f.stem] = "\n<<PDF>>\n".join(parts)   # chaque PDF du ZIP reste un document distinct
     return t
 
 
@@ -353,6 +360,8 @@ def fait_charge(nom: str, t: str, idu: str, voisine: str) -> dict[str, list[floa
 
 def fait_proprietaire(nom: str, t: str, idu: str) -> list[str]:
     v = []
+    if nom.startswith(("09", "10")):   # Comparatif/Assemblage : la colonne de la parcelle seulement
+        return [re.sub(r"^Personne morale — ", "", c.strip()) for c in _rangee(t, "Propriétaire")]
     for mm in re.finditer(r"Personne morale — ([A-Z0-9][A-Z0-9 '&.-]+?)(?: \(SIREN| —|\s{2,}|\n|$)", t):
         v.append(mm.group(1).strip())
     for c in _rangee(t, "Propriétaire"):
@@ -366,7 +375,7 @@ def fait_emprise(nom: str, t: str, idu: str) -> list[str]:
         for mm in re.finditer(r"^\s*" + lib + r"\s{2,}(.+)$", t, re.M):
             c = _cols(mm.group(1))
             if c:
-                v.append(re.sub(r"\s*Art\..*$", "", c[0]).strip())
+                v.append(re.sub(r"\s*(\(|Art\.).*$", "", c[0]).strip())
     return v
 
 
@@ -418,13 +427,15 @@ BATI_SUR_NU = [
 def doublons_contraintes(t: str) -> list[str]:
     """Contraintes en double dans une même liste (même puce, ou même thème DPU / aléa / PPR deux fois)."""
     bad = []
-    for bloc in re.split(r"\n(?=97\d{3}000[A-Z]{2}\d{4} · )", t):
+    for bloc in re.split(r"\n(?=97\d{3}000[A-Z]{2}\d{4} · )|\n<<PDF>>\n", t):
         puces = [re.sub(r"\s+", " ", p).strip() for p in re.findall(r"^\s*• (.+)$", bloc, re.M)]
         themes: dict[str, int] = {}
         for p in puces:
             th = ("dpu" if "préemption" in p.lower() else
-                  "ppr" if re.search(r"\bPPR\b", p) else
-                  "mvt" if "mouvement de terrain" in p.lower() else None)
+                  ("ppr_rouge" if re.search(r"\brouge\b", p) else "ppr_bleue" if re.search(r"\bbleue\b", p)
+                   else None) if re.search(r"\bPPR\b", p) else
+                  ("mvt:" + (re.search(r"niveau\s+(\S+)", p).group(1) if re.search(r"niveau\s+(\S+)", p) else ""))
+                  if p.lower().startswith("aléa mouvement de terrain") else None)
             if th:
                 themes[th] = themes.get(th, 0) + 1
         bad += [f"thème « {k} » ×{n}" for k, n in themes.items() if n > 1]
@@ -446,8 +457,9 @@ def controler(lettre: str, idu: str, voisine: str, t: dict[str, str], zone_const
     hp: list[dict] = []
 
     def noter(fait, par_doc, regle="une seule valeur"):
-        dedans = {d: v for d, v in par_doc.items() if v and d not in HORS_PERIMETRE}
-        dehors = {d: v for d, v in par_doc.items() if v and d in HORS_PERIMETRE}
+        hp_docs = HORS_PERIMETRE | HORS_PERIMETRE_FAIT.get(fait, set())
+        dedans = {d: v for d, v in par_doc.items() if v and d not in hp_docs}
+        dehors = {d: v for d, v in par_doc.items() if v and d in hp_docs}
         if len(_valeurs_distinctes(dedans)) > 1:
             ecarts.append({"fait": fait, "regle": regle, "valeurs": dedans})
         if dehors and dedans and _valeurs_distinctes(dehors) - _valeurs_distinctes(dedans):
@@ -488,7 +500,7 @@ def controler(lettre: str, idu: str, voisine: str, t: dict[str, str], zone_const
                 ligne = x[x.rfind("\n", 0, mm.start()) + 1: x.find("\n", mm.end())].strip()
                 (hp if d in HORS_PERIMETRE else mots).append(
                     {"doc": d, "motif": lib, "ligne": re.sub(r"\s{2,}", " ", ligne)[:160]})
-        if nu:
+        if nu and not d.startswith(("09", "10")):   # Comparatif/Assemblage : libellés de colonne communs
             for pat in BATI_SUR_NU:
                 for mm in re.finditer(pat, x):
                     ligne = x[x.rfind("\n", 0, mm.start()) + 1: x.find("\n", mm.end())].strip()

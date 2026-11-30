@@ -21,6 +21,14 @@ from typing import Any, Optional
 from .rendu import FOOT_LIGNE, Cartouche, esc, page_html
 
 
+def _jargon_client(html: str) -> str:
+    """EXPORTS-FIX-4 (§4) — vocabulaire client au RENDU du PDF : les libellés produits par le moteur
+    d'implantation (hors périmètre, non modifié) disent « servi(es) au PLU » ; le client lit « du PLU »."""
+    return (html.replace("règles PLU servies", "règles du PLU")
+                .replace("(servi au PLU)", "(règle du PLU)")
+                .replace("non ingéré pour cette commune", "périmètre non publié par la commune"))
+
+
 def _commit_build() -> Optional[str]:
     """ETUDE-STATIONNEMENT-FIX-2 (LOT 4) — le commit QUI A PRODUIT le document, pour que chaque PDF porte
     sa version de calcul. Priorité à la variable d'env `LABUSE_BUILD_COMMIT` (posée au déploiement) ; à
@@ -837,7 +845,15 @@ def _p3_regles(payload: dict, retenu: dict) -> str:
     # DOCS-COHERENCE-1 (A5) — les contraintes SIGNALÉES par la fiche/Dossier §5 (aléas, DPU, Parc
     # national…) que le moteur d'implantation ne modélise pas : listées « signalée, non interprétée ».
     # Plus jamais « aucune contrainte » quand le Dossier en relève une.
-    for lib in (t.get("contraintes_signalees") or []):
+    # EXPORTS-FIX-4 (§4) — au RENDU (le moteur et ses révisions enregistrées ne sont pas touchés) :
+    # vocabulaire client et une mention par contrainte.
+    import re as _re4
+    from ..faits_parcelle import dedup_contraintes as _dedup4
+
+    def _client4(x: str) -> str:
+        x = str(x).replace("non ingéré pour cette commune", "périmètre non publié par la commune")
+        return _re4.sub(r"^catégorie (\d)$", r"Classement sonore des voies — catégorie \1 (isolement acoustique renforcé)", x.strip())
+    for lib in _dedup4([_client4(x) for x in (t.get("contraintes_signalees") or [])]):
         # DOCS-1 (décision Vic) — PPR listé UNE SEULE FOIS : la zone rouge/bleue a déjà sa ligne dédiée
         # ci-dessus (ppr_rouge/ppr_bleue) ; on ne la re-liste pas parmi les contraintes signalées.
         # EXPORTS-FIX-3 LOT 3 (#5c) — garde ciblé : seules les lignes QUI DÉSIGNENT le PPR (préfixe) sont
@@ -854,12 +870,12 @@ def _p3_regles(payload: dict, retenu: dict) -> str:
             tete, _, reste = _l.partition(" — ")
             raison = reste.replace("(non vérifié)", "").strip(" —").strip()
             trait = ("non vérifié" + (f" — {esc(raison)}" if raison else "")
-                     + " ; à vérifier (voir le Dossier §5)")
+                     + " ; à vérifier (voir le Dossier §4)")
             crows.append(f'<tr><td class="k">{esc(tete.strip())}</td><td>non vérifié</td>'
                          f'<td>{trait}</td></tr>')
         else:
             crows.append(f'<tr><td class="k">{esc(_l)}</td><td>signalée</td>'
-                         f'<td>signalée, non interprétée (voir le Dossier §5)</td></tr>')
+                         f'<td>signalée, non interprétée (voir le Dossier §4)</td></tr>')
     contraintes = ("<h3>Contraintes cartographiées et signalées</h3>"
                    '<table class="kv"><tr><th>Contrainte</th><th>Sur le terrain</th>'
                    '<th>Traitement</th></tr>' + "".join(crows) + "</table>"
@@ -1170,8 +1186,7 @@ def _p8_hypotheses(payload: dict, retenu: dict, numero: str) -> str:
         ("LiDAR HD IGN · BD TOPO", "terrain naturel, limites"),
         # ETUDE-V6-4 (item 12) — plus de nom technique (livrable IMPLANTATION-2, version conventions).
         ("Moteur d'implantation LABUSE",
-         f"hypothèses « {esc(m.get('etiquette') or 'Estimé')} », modifiables dans l'outil"
-         + (f" · version {esc(_commit_build())}" if _commit_build() else "")),
+         f"hypothèses « {esc(m.get('etiquette') or 'Estimé')} », modifiables dans l'outil"),   # EXPORTS-FIX-4 (§4) — plus de hash de version
     ]
     src_html = "".join(f'<tr><td class="k">{esc(a)}</td><td>{esc(b)}</td></tr>' for a, b in sources)
     return (
@@ -1299,7 +1314,7 @@ def rendu_etude(payload: dict, *, genere_le: str, scenario_ref: Optional[str] = 
             doc_ref=f"{refs} · {numero}", doc_foot=FOOT_LIGNE)
         corps = (f"<style>{_STYLE}</style>" + _p1_aucune(payload, numero)
                  + _p3_regles(payload, None) + _annexe_reglement(payload))
-        html = _virgule_sortie(page_html("Étude de faisabilité", cart, corps))
+        html = _jargon_client(_virgule_sortie(page_html("Étude de faisabilité", cart, corps)))
         return {"html": html, "numero": numero, "retenu_ref": None}
     retenu = scenario_retenu(payload, scenario_ref)
     if retenu is None:
@@ -1365,7 +1380,7 @@ def rendu_etude(payload: dict, *, genere_le: str, scenario_ref: Optional[str] = 
     # ETUDE-V6-8 (item 1) — plus d'annexe « autre implantation possible » : le document ne porte QU'UNE
     # implantation, celle du programme du client.
     # DOCS-1 (décision Vic) — un seul format de décimale imposé à la sortie : virgule, jamais le point.
-    html = _virgule_sortie(page_html("Étude de faisabilité", cart, corps))
+    html = _jargon_client(_virgule_sortie(page_html("Étude de faisabilité", cart, corps)))
     return {"html": html, "numero": numero, "retenu_ref": retenu["ref"]}
 
 
@@ -1449,7 +1464,12 @@ def rendu_hors_perimetre(payload: dict, *, genere_le: str) -> dict:
         doc_foot=FOOT_LIGNE)
     # contraintes signalées (texte du payload) — « signalées, non interprétées », comme l'étude normale.
     t = payload.get("terrain") or {}
-    crows = "".join(f"<li>{esc(lib)}</li>" for lib in (t.get("contraintes_signalees") or []))
+    # EXPORTS-FIX-4 (§4) — même nettoyage au rendu que l'étude normale (vocabulaire client, une mention).
+    import re as _re4
+    from ..faits_parcelle import dedup_contraintes as _dedup4
+    _cl = [_re4.sub(r"^catégorie (\d)$", r"Classement sonore des voies — catégorie \1 (isolement acoustique renforcé)",
+                    str(x).strip()) for x in (t.get("contraintes_signalees") or [])]
+    crows = "".join(f"<li>{esc(lib)}</li>" for lib in _dedup4(_cl))
     contr_html = (f"<h2>Contraintes signalées</h2><ul>{crows}</ul>"
                   "<p class='note'>Signalées depuis les sources cartographiques ; non interprétées ici "
                   "(l'étude ne chiffre pas de programme sur cette parcelle).</p>") if crows else ""
@@ -1465,7 +1485,7 @@ def rendu_hors_perimetre(payload: dict, *, genere_le: str) -> dict:
         "chiffrable. Le détail s'apprécie auprès du service instructeur.</p>"
         + contr_html
         + "</section>")
-    html = page_html("Étude de faisabilité — hors périmètre", cart, corps)
+    html = _jargon_client(page_html("Étude de faisabilité — hors périmètre", cart, corps))
     return {"html": html, "numero": numero, "retenu_ref": "hors_perimetre"}
 
 

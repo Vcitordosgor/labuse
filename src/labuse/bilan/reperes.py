@@ -232,7 +232,9 @@ def garde_fou_bilan(db: Session, idu: str, sdp_saisie: float | None = None,
         except Exception:  # noqa: BLE001 — lecture annexe, jamais bloquante
             cap_batie_conservee = None
     cap_terrain_libere = sar_val if terrain_libere else None
-    if not motif and sar.get("valeur_m2") is not None and cap_batie_conservee is not None:
+    # EXPORTS-FIX-4 (B2/E9) — sur une parcelle NON BÂTIE, pas de « Bâti conservé : N m² » (un 2ᵉ plancher
+    # sans objet) : le seul plancher mis en avant est la surface à retenir.
+    if not motif and (bati or reserves) and sar.get("valeur_m2") is not None and cap_batie_conservee is not None:
         from ..faisabilite.lecture_capacite import m2
         scenario = "Hypothèse bâti conservé" if reserves else "Bâti conservé"
         lecture += f" {scenario} : {m2(cap_batie_conservee)} de plancher supplémentaire estimé."

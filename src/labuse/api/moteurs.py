@@ -292,6 +292,23 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
                     "siren": r["siren"], "groupe": r["groupe_label"]}
         return {"type": "particulier"}   # aucune identité — non communiqué
     proprios = [_proprio(r) for r in rows]
+    # EXPORTS-FIX-4 (F9/E9) — AFFICHAGE seulement (aucun calcul de l'assemblage ne lit ces champs) : la
+    # colonne « Bâti conservé » montre la SDP SERVIE par la fiche (run servi, comme le Dossier et le
+    # Comparatif) et l'état du bâti de la lecture unique ; une parcelle nue dit « sans objet ».
+    from ..faits_parcelle import etat_bati as _etat_bati
+    from .. import bati as _bati_mod
+    from .app import _potentiel_transformation_block as _ptb
+    _aff: dict[str, dict] = {}
+    for r in rows:
+        try:
+            _lb = _bati_mod.le_bien_block(db, r["idu"])
+            _pt = _ptb(db, r["idu"], r["commune"]) or {}
+            _aff[r["idu"]] = {"bati_etat": _etat_bati({"le_bien": _lb}),
+                              "sdp_residuelle_fiche_m2": (round(float(_pt["sdp_residuelle_m2"]))
+                                                          if _pt.get("sdp_residuelle_m2") is not None else None)}
+        except Exception:  # noqa: BLE001 — lecture d'affichage, jamais bloquante
+            db.rollback()
+            _aff[r["idu"]] = {"bati_etat": "indetermine", "sdp_residuelle_fiche_m2": None}
     n_particuliers = sum(1 for pr in proprios if pr["type"] == "particulier")
     tous_pm = n_particuliers == 0
     owners_pm = sorted({pr["denomination"] for pr in proprios if pr["type"] == "personne_morale"})
@@ -339,6 +356,22 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
         if terrain_zone:
             terrain_zone_famille = "AU" if str(zone_dom).upper().startswith("AU") else str(zone_dom)[:1].upper()
             terrain_zone_commune = commune_dom
+    # EXPORTS-FIX-4 (F6) — le REPÈRE « terrain nu » affiché (il n'entre pas dans la charge foncière) est
+    # LE prix du terrain nu des documents : médiane de la SECTION cadastrale de la 1re parcelle (même
+    # fonction que le Dossier §8 et le Comparatif), plus une médiane de famille de zone de la commune.
+    from ..faits_parcelle import prix_terrain_nu_section as _ptn
+    terrain_secteur = None
+    try:
+        terrain_secteur = _ptn(db, rows[0]["idu"]) if rows else None
+    except Exception:  # noqa: BLE001 — repère d'affichage, jamais bloquant
+        db.rollback()
+    if terrain_secteur and terrain_secteur.get("prix_m2") is not None:
+        terrain_zone = {"eur_m2": terrain_secteur["prix_m2"], "n": terrain_secteur.get("n"),
+                        "fiabilite": None}
+        terrain_zone_famille = terrain_zone_commune = None
+        zone_marche = None
+    elif terrain_secteur is not None:
+        terrain_zone = None
     # OUTIL-ASSEMBLAGE-FIX-1 (LOT 4, pt 4) — existant PARTIEL : au moins une parcelle sans bâti mesuré
     # (son existant est inconnu, pas zéro) → le total d'existant est PARTIEL et aucun « ajout » précis
     # ne doit en être déduit. On le DIT ; distinct d'un existant mesuré à zéro.
@@ -417,6 +450,8 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
         # OUTIL-ASSEMBLAGE-FIX-6 (LOT 8) — famille + commune = le périmètre RÉEL de la médiane (toute la
         # famille U/AU de la commune), nommé « zones {famille} de {commune} » à l'écran.
         "terrain_zone_famille": terrain_zone_famille, "terrain_zone_commune": terrain_zone_commune,
+        # EXPORTS-FIX-4 (F6) — périmètre du repère quand il vient de la section cadastrale de tête.
+        "terrain_secteur_idu": (rows[0]["idu"] if rows and terrain_secteur and terrain_secteur.get("prix_m2") is not None else None),
         # B — approche propriétaire (privacy) — LOT 4 (pt 6) : on compte les PERSONNES MORALES identifiées
         # et on QUALIFIE les parcelles restantes (« sans personne morale identifiée »), sans inventer un
         # nombre de particuliers distincts (plusieurs parcelles peuvent appartenir au même propriétaire).
@@ -438,6 +473,7 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
                    "capacite_absente": bool(agg["capacite_absente_par_parcelle"].get(r["id"])),
                    "sdp_residuelle_m2": sdp_res_par.get(r["id"]),
                    "sdp_existante_m2": agg["sdp_existante_par_parcelle"].get(r["id"]),
+                   **_aff.get(r["idu"], {}),
                    "tier_v2": r["tier_v2"], "rang_v2": r["rang_v2"], "etage0": bool(r["etage0"]),
                    "proprio": pr}
                   for r, pr in zip(rows, proprios)],

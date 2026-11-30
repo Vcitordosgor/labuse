@@ -28,14 +28,14 @@ donnees:
 
   - quoi:  ventes_retenues_n
     ou:    { rang: 30, etat: en_tete, section: "Constaté — ventes actées (DVF)" }
-    comment: { libelle: "Ventes retenues", format: entier, i: "Nombre de ventes DVF retenues dans le secteur après la garde de vraisemblance — l'assise des médianes ci-dessus." }
+    comment: { libelle: "Ancien bâti — ventes retenues", format: entier, i: "Nombre de ventes DVF retenues dans le secteur après la garde de vraisemblance — l'assise des médianes ci-dessus." }
     absence: "Ventes retenues : aucune vente DVF exploitable dans le secteur."
     absence_type: absente_ici
     pourquoi: "L'assise chiffrée des prix ; en tête pour que le prix soit un argument."
 
   - quoi:  ventes_ecartees_n
     ou:    { rang: 40, etat: replie, section: "Constaté — ventes actées (DVF)" }
-    comment: { libelle: "Ventes écartées", format: entier, i: "Ventes DVF écartées par NOTRE garde de vraisemblance (bornes €/m², seuil de surface par type) — une décision de notre part, dite, jamais une transaction ratée en silence." }
+    comment: { libelle: "Ancien bâti — ventes écartées", format: entier, i: "Ventes DVF écartées par NOTRE garde de vraisemblance (bornes €/m², seuil de surface par type) — une décision de notre part, dite, jamais une transaction ratée en silence." }
     absence: "Ventes écartées : aucune vente écartée (toutes vraisemblables)."
     absence_type: absente_ici
     pourquoi: "Écarter est notre décision : elle se justifie (Vic) — repliée, avec le motif."
@@ -43,14 +43,14 @@ donnees:
   # DOCS-DA-1 — la FOURCHETTE (dispersion) et la TENDANCE (un seul lecteur : prix_ancien).
   - quoi:  dvf_fourchette
     ou:    { rang: 42, etat: replie, section: "Constaté — ventes actées (DVF)" }
-    comment: { libelle: "Fourchette des prix (DVF)", format: texte, i: "Dispersion des prix de l'ancien (DVF) : Q1, médiane, Q3, min et max — la dispersion dit la fiabilité de la médiane." }
+    comment: { libelle: "Ancien bâti — fourchette des prix (DVF)", format: texte, i: "Dispersion des prix de l'ancien (DVF) : Q1, médiane, Q3, min et max — la dispersion dit la fiabilité de la médiane." }
     absence: "Fourchette des prix : non calculable (échantillon insuffisant)."
     absence_type: absente_ici
     masquer_si_absent: true
     pourquoi: "La dispersion éclaire la médiane ; repliée."
   - quoi:  dvf_tendance
     ou:    { rang: 44, etat: replie, section: "Constaté — ventes actées (DVF)" }
-    comment: { libelle: "Tendance des prix (DVF)", format: texte, i: "Sens du marché de l'ancien (DVF) — hausse / baisse / stable, avec sa variation. Un seul lecteur (prix_ancien) ; rien si non servi." }
+    comment: { libelle: "Ancien bâti — tendance des prix (DVF)", format: texte, i: "Sens du marché de l'ancien (DVF) — hausse / baisse / stable, avec sa variation. Un seul lecteur (prix_ancien) ; rien si non servi." }
     absence: "Tendance des prix : non déterminée."
     absence_type: absente_ici
     masquer_si_absent: true
@@ -82,8 +82,8 @@ donnees:
   # ── AFFICHÉ : le neuf déclaré à l'acte (VEFA) — un prix déclaré, pas une vente d'ancien ──
   - quoi:  prix_neuf_vefa_acte_eur_m2
     ou:    { rang: 60, etat: en_tete, section: "Affiché — neuf déclaré (VEFA)" }
-    comment: { libelle: "Neuf VEFA — commune", unite: "€/m²", format: euro_m2, i: "Prix médian du neuf déclaré à l'acte (VEFA), grain commune — un prix AFFICHÉ à la vente sur plan, de nature différente du DVF ancien. Porté avec n ventes et fenêtre." }
-    absence: "Neuf VEFA — commune : échantillon VEFA insuffisant pour une médiane servie."
+    comment: { libelle: "Neuf — prix de sortie", unite: "€/m²", format: euro_m2, i: "Prix médian du neuf (DVF) retenu comme prix de sortie par les bilans du Comparatif et de l'Assemblage — une seule valeur du neuf dans tous les documents (EXPORTS-FIX-4 F8). Porté avec n ventes." }
+    absence: "Neuf — prix de sortie : non calculable sur cette commune."
     absence_type: absente_ici
     pourquoi: "Le neuf est un prix affiché, séparé du constaté ; en tête de son propre bloc."
 

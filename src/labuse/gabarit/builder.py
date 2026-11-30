@@ -691,7 +691,7 @@ def build_gabarit_input(session: Session, idu: str) -> Optional[BuildResult]:
                 _st = (_rz.get("stationnement") or {}).get("par_logement") or {}
                 if _st.get("places") is not None and _st.get("statut") == "valide":
                     _np, _arts = _st["places"], _st.get("article")
-                    _stat_detail = (f"{_np:g} place{'s' if _np >= 2 else ''} / logement — non intégrée au gabarit"
+                    _stat_detail = (f"{_np:g}".replace(".", ",") + f" place{'s' if _np >= 2 else ''} / logement — non intégrée au gabarit"
                                     + (f" (art. {_arts})" if _arts else ""))
                     _stat_src = RegulatorySource(document=f"PLU — {commune}", zone=work_zone,
                                                  article=_arts or None, provider=PLU_PROVIDER)

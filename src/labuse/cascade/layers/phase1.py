@@ -342,7 +342,7 @@ class ZonagePluGpuLayer(Layer):
             verdicts.append(soft_flag(
                 self.name,
                 "Zonage mixte — constructibilité limitée à l'emprise U/AU "
-                f"(« {lib_an} » inconstructible sur ~{an_cov * 100:.0f} % ; emprise clippée en pré-faisabilité).",
+                f"(« {lib_an} » inconstructible sur ~{an_cov * 100:.0f} % ; seule la partie U/AU est retenue en pré-faisabilité).",
                 Severity.MOYEN, source=SRC_GPU,
             ))
         if uau:

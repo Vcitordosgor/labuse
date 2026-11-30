@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from dataclasses import dataclass
-from datetime import date
+from datetime import datetime, date
 
 from ..registre.valeur import Valeur
 from ..tz import today_reunion   # FIX-ORFEVRE-1 pt 3 (ORF-17/D-13) — « généré le » au jour Réunion
@@ -447,6 +447,23 @@ def construire(db, idu: str, document: str = "dossier", *, fiche: dict | None = 
         label, _st = _LABEL["dossier"]
         adresse = f.get("adresse") or ""
         au = f.get("donnees_labuse_au") or _donnees_labuse_au() or f"{j:%d/%m/%Y}"
+        # EXPORTS-FIX-4 (E11) — « données à jour au » = la date RÉELLE de la donnée la plus récente
+        # chargée (dernière synchronisation d'une source : Sitadel, DVF…), plus seulement la bascule du
+        # classement ; et la fenêtre DVF réelle (bornes des ventes chargées), plus « 2014-2025 » figé.
+        try:
+            from sqlalchemy import text as _t
+            _sync = db.execute(_t("SELECT max(last_sync_at)::date FROM data_sources")).scalar()
+            if _sync:
+                _au_d = datetime.strptime(au, "%d/%m/%Y").date() if len(au) == 10 else None
+                if _au_d is None or _sync > _au_d:
+                    au = f"{_sync:%d/%m/%Y}"
+            _b = db.execute(_t("SELECT min(date_mutation), max(date_mutation) FROM dvf_mutations_parcelle")).first()
+            if _b and _b[0] and _b[1]:
+                _mois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
+                         "octobre", "novembre", "décembre"]
+                f["_fenetre_dvf"] = f"ventes publiées de {_b[0].year} à {_mois[_b[1].month - 1]} {_b[1].year}"
+        except Exception:  # noqa: BLE001 — jamais bloquant
+            getattr(db, "rollback", lambda: None)()
         # EXPORTS-REBRANCHEMENT-2 lot 1 — le plan de situation de §1 = le MÊME composant que
         # l'Apporteur (ortho IGN + contour + voisines du même propriétaire). Best-effort : réseau
         # indisponible / parcelle sans géométrie → cadre neutre, jamais une erreur.
@@ -455,6 +472,13 @@ def construire(db, idu: str, document: str = "dossier", *, fiche: dict | None = 
         # (zone humide, bruit, SUP, DPU présent, AU fermée… lus EN DIRECT dans spatial_layers) pour que
         # le §5 les affiche TOUTES, même celles que le run de cascade manque (faute AD0887 : zone humide
         # absente du Dossier). Rendu par `miroir.rendu_sections` (section risques).
+        # EXPORTS-FIX-4 (A2) — les parcelles voisines du MÊME propriétaire société (Blocs fonciers) : la
+        # même lecture que l'Apporteur (`_apporteur_voisines`), désormais dite aussi au Dossier §1.
+        try:
+            f["_voisines_pm"] = _apporteur_voisines(db, idu)
+        except Exception:  # noqa: BLE001 — complément, jamais bloquant
+            getattr(db, "rollback", lambda: None)()
+            f["_voisines_pm"] = None
         try:
             from ..api.servitudes import alertes_fiche
             f["_alertes_dormantes"] = alertes_fiche(db, idu)
@@ -723,6 +747,15 @@ def construire_etude_zone(idu: str, rayon_km, zone: dict, map_html: str, *,
                        contexte={"zone": zone})
 
 
+def _pct_fr(x) -> str:
+    """EXPORTS-FIX-4 (§4) — « 30 » et non « 30.0 » ; décimale à la virgule."""
+    try:
+        f = float(x)
+    except (TypeError, ValueError):
+        return str(x)
+    return (f"{f:g}").replace(".", ",")
+
+
 def construire_assemblage(idus: list[str], data: dict, *, jour: date | None = None,
                           map_html: str = "") -> ResultatDoc:
     """RETOUCHES-1129 (E, n° 44) — l'Assemblage, miroir de l'outil : `data` est la réponse SERVIE par
@@ -758,7 +791,7 @@ def construire_assemblage(idus: list[str], data: dict, *, jour: date | None = No
                   "Existant" + (f" (partiel · {d.get('existant_mesurees')} sur {d.get('n')})" if d.get("existant_partiel") else "")))
         cf = (d.get("charge_fonciere") or {}).get("central")
         if cf is not None:
-            t.append((eur(cf), "Charge foncière (estimée)"))
+            t.append((eur(cf), "Charge foncière de l'assiette réunie (estimée)"))   # EXPORTS-FIX-4 (F7)
     tiles_html = _tuiles(t[:3]) + (_tuiles(t[3:]) if len(t) > 3 else "")
 
     # contiguïté
@@ -788,12 +821,15 @@ def construire_assemblage(idus: list[str], data: dict, *, jour: date | None = No
     bil = []
     if not sans_pot and d.get("charge_fonciere"):
         cfd = d["charge_fonciere"]
-        bil.append(f"<tr><td class=\"k\">Charge foncière (estimée)</td><td>{esc(eur(cfd.get('central')))} · {esc(str(cfd.get('par_m2_terrain', '—')))} €/m² de terrain</td><td class=\"n\"></td></tr>")
+        bil.append(f"<tr><td class=\"k\">Charge foncière de l'assiette réunie (estimée)</td><td>{esc(eur(cfd.get('central')))} · {esc(str(cfd.get('par_m2_terrain', '—')))} €/m² de l'assiette (pas d'une parcelle seule)</td><td class=\"n\"></td></tr>")
     if d.get("prix_sortie_eur_m2") is not None:
         bil.append(f"<tr><td class=\"k\">Prix de sortie</td><td>{esc(groupe(round(d['prix_sortie_eur_m2'])))} €/m²</td><td class=\"n\"></td></tr>")
     if d.get("terrain_zone_eur_m2") is not None:
-        per = (f"zones {d.get('terrain_zone_famille')} de {d.get('terrain_zone_commune')}" if d.get("terrain_zone_famille") else f"zone {d.get('terrain_zone_zone') or '—'}")
-        bil.append(f"<tr><td class=\"k\">Terrain nu · {esc(per)}</td><td>{esc(groupe(round(d['terrain_zone_eur_m2'])))} €/m² · DVF, fiabilité {esc(str(d.get('terrain_zone_fiabilite') or '—'))}"
+        per = (f"section cadastrale de {_ref_court(d['terrain_secteur_idu'])}" if d.get("terrain_secteur_idu")
+               else f"zones {d.get('terrain_zone_famille')} de {d.get('terrain_zone_commune')}" if d.get("terrain_zone_famille")
+               else f"zone {d.get('terrain_zone_zone') or '—'}")
+        _fia = f", fiabilité {d.get('terrain_zone_fiabilite')}" if d.get("terrain_zone_fiabilite") else ""
+        bil.append(f"<tr><td class=\"k\">Terrain nu · {esc(per)}</td><td>{esc(groupe(round(d['terrain_zone_eur_m2'])))} €/m² · DVF{esc(_fia)}"
                    + (f" · {esc(groupe(round(d['terrain_zone_n'])))} ventes" if d.get("terrain_zone_n") is not None else "") + "</td><td class=\"n\"></td></tr>")
     bilan_html = ""
     if sans_pot:
@@ -802,14 +838,14 @@ def construire_assemblage(idus: list[str], data: dict, *, jour: date | None = No
     elif bil:
         bilan_html = _section("Bilan à rebours (estimé)", f'<table class="kv">{"".join(bil)}</table>'
                               + _note("Bilan à rebours, estimé — pas une valeur de marché. Prix de sortie estimé "
-                                      "(écart médian mesuré ~27 % au backtest DVF) et hypothèses de coût."))
+                                      "(écart médian mesuré ~27 % sur les ventes passées) et hypothèses de coût."))
 
     # mixité qui pèse
     m = d.get("mixite") or {}
     mix_html = ""
     if m.get("servitude") and (m.get("declenchee") or m.get("borne_haute")):
         cite = " · ".join(x for x in (m.get("article"), m.get("page")) if x)
-        corps_m = (f"Programme soumis : {m.get('quota_pct')} % {m.get('produits') or ''} ({m.get('critere') or ''})."
+        corps_m = (f"Programme soumis : {_pct_fr(m.get('quota_pct'))} % {m.get('produits') or ''} ({m.get('critere') or ''})."
                    if m.get("declenchee") else f"Clause non déclenchée ({m.get('detail')}).")
         if m.get("borne_haute"):
             corps_m += " Charge foncière = borne haute : la part aidée n'est pas chiffrée."
@@ -821,7 +857,13 @@ def construire_assemblage(idus: list[str], data: dict, *, jour: date | None = No
         pr = i.get("proprio") or {}
         proprio = (esc(pr.get("denomination") or "personne morale") + (f" · SIREN {esc(pr.get('siren'))}" if pr.get("siren") else "")
                    if pr.get("type") == "personne_morale" else "non déterminé")
-        cons = m2(i.get("sdp_residuelle_m2")) if i.get("sdp_residuelle_m2") is not None else "non estimé"
+        # EXPORTS-FIX-4 (F9/E9) — « Bâti conservé » = SDP SERVIE par la fiche (même valeur que le Dossier et
+        # le Comparatif), jamais le résiduel recalculé ; parcelle nue → « sans objet (terrain nu) ».
+        _sdp_c = i.get("sdp_residuelle_fiche_m2", i.get("sdp_residuelle_m2"))
+        if i.get("bati_etat") == "nu":
+            cons = "sans objet (terrain nu)"
+        else:
+            cons = m2(_sdp_c) if _sdp_c is not None else "non estimé"
         rec = "non calculée" if (i.get("capacite_absente") or i.get("sdp_m2") is None) else m2(i.get("sdp_m2"))
         rows.append(f"<tr><td>{esc(_ref_court(i.get('idu', '')))}</td><td>{esc(m2(i.get('surface_m2')))}</td>"
                     f"<td>{esc(cons)}</td><td>{esc(rec)}</td><td>{proprio}</td></tr>")

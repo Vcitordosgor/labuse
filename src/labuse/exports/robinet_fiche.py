@@ -148,7 +148,24 @@ def _c_exposition(db, idu, f):
 def _c_prix_achat(db, idu, f):
     # dernière mutation DVF SUR la parcelle (souvent absente : parcelle jamais mutée seule).
     m = (f.get("dvf_parcelle") or {}).get("derniere_mutation")
-    return m if isinstance(m, dict) and m.get("valeur") else None
+    if not (isinstance(m, dict) and m.get("valeur")):
+        return None
+    # EXPORTS-FIX-4 (Lot 4) — le prix au m² de cette vente, À CÔTÉ du prix du terrain nu du secteur (même
+    # lecture unique que §8, `faits_parcelle.prix_terrain_nu_section`) : une vente mono-parcelle seulement
+    # (une mutation multi-parcelles n'a pas de prix au m² de CETTE parcelle).
+    out = dict(m)
+    try:
+        surf = f.get("surface_terrain_m2") or f.get("contenance_m2")
+        if surf and not m.get("multi_parcelles"):
+            out["prix_m2_parcelle"] = round(float(m["valeur"]) / float(surf))
+            from ..faits_parcelle import prix_terrain_nu_section
+            sec = prix_terrain_nu_section(db, idu) or {}
+            if sec.get("prix_m2") is not None:
+                out["prix_m2_secteur"] = round(float(sec["prix_m2"]))
+                out["n_secteur"] = sec.get("n")
+    except Exception:  # noqa: BLE001 — complément, jamais bloquant
+        getattr(db, "rollback", lambda: None)()
+    return out
 
 
 @extracteur("coproprietes_liste")
@@ -512,6 +529,17 @@ def _c_potentiel(db, idu, f):
         copro = any(c.get("rattachement") != "proche_20m" for c in (f.get("coproprietes") or []))
         if est not in (None, "") or scn is not None:
             pt = {**pt, "surface_a_retenir": surface_a_retenir(est, scn, bati=bati, copropriete=copro)}
+    if isinstance(pt, dict):
+        # EXPORTS-FIX-4 (F4/B2/E9) — parcelle NON BÂTIE (lecture unique `etat_bati`) : aucun chiffre ni
+        # libellé « bâti conservé » ; le seul plancher mis en avant est la surface à retenir.
+        from ..faits_parcelle import etat_bati
+        pt = {**pt, "parcelle_nue": etat_bati(f) == "nu"}
+        # EXPORTS-FIX-4 (E5) — une BANDE ÉTROITE de type voirie/délaissé (ligne de cascade
+        # `emprise_lineaire`) est l'information principale : on la porte jusqu'au verdict du Dossier.
+        _bl = next((l for l in (f.get("lines") or []) if isinstance(l, dict)
+                    and l.get("layer") == "emprise_lineaire" and l.get("result") in ("HARD_EXCLUDE", "SOFT_FLAG")), None)
+        if _bl:
+            pt = {**pt, "bande_etroite": _bl.get("detail") or ""}
     return _nz(pt)
 
 
@@ -819,22 +847,24 @@ def _c_dvf_secteur(db, idu, f):
 
 @extracteur("prix_neuf_vefa_acte_eur_m2")
 def _c_vefa(db, idu, f):
-    # EXPORTS-FIX-1 C5 — CAUSE trouvée : l'ancien code lisait `marche_secteur.neuf_vefa`, une clé
-    # JAMAIS peuplée dans le payload → « échantillon VEFA insuffisant » systématique, alors que le
-    # registre (moteur `neuf_vefa_commune`, VEFA déclaré à l'acte, grain commune, fenêtre 5 ans) SERT
-    # bien la médiane : Saint-Paul n=299 (4 750 €/m²), La Possession n=86 — au-dessus du seuil (8).
-    # On lit désormais LA valeur du registre (fait foi), avec son effectif et sa fenêtre.
+    # EXPORTS-FIX-4 (F8) — UN seul « neuf » dans les documents : le prix de sortie neuf SERVI
+    # (`resolve_prix_neuf_marche`, celui des bilans du Comparatif et de l'Assemblage, et de la fiche —
+    # décision EXPORTS-1 Q3). L'ancien profil VEFA « commune » (4 768 €/m² à Saint-Paul) côtoyait le
+    # prix de sortie (4 730 €/m²) : deux « neuf » pour un même fait. Le profil VEFA reste lu par le
+    # scoring et l'outil VEFA, jamais imprimé ici.
     try:
-        from ..ingestion.dvf_marche import neuf_vefa_commune
-        from ..marche_service import neuf_vefa_seuil
-        r = neuf_vefa_commune(db, (idu or "")[:5])
-        seuil = neuf_vefa_seuil()
+        from sqlalchemy import text as _text
+        from ..ingestion.dvf_prix_neuf import resolve_prix_neuf_marche
+        pid = db.execute(_text("SELECT id FROM parcels WHERE idu = :i"), {"i": idu}).scalar()
+        if not pid:
+            return None
+        prix, niveau, n, _motif = resolve_prix_neuf_marche(db, pid)
     except Exception:  # noqa: BLE001 — table/moteur absent (base de test) : ligne omise, jamais un 500
-        db.rollback()
+        getattr(db, "rollback", lambda: None)()
         return None
-    if not r or r.get("mediane_prix_m2_bati") is None or (r.get("n") or 0) < seuil:
-        return None   # sous le seuil : ligne omise (absence « échantillon insuffisant »), comme la fiche
-    return {"prix_m2": r["mediane_prix_m2_bati"], "n": r.get("n"), "fenetre_ans": r.get("fenetre_ans")}
+    if prix is None:
+        return None
+    return {"prix_m2": round(prix), "n": n, "niveau": niveau}
 
 
 @extracteur("radar_annonces_liste")

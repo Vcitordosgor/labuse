@@ -242,11 +242,30 @@ def _bati_existant(r):
 _PROPRIO = {"morale": "personne morale", "public": "public", "particulier": "particulier",
             "succession": "succession", "indivision": "indivision",
             "non_determine": "non déterminé"}   # CHIRURGICAL-FIX-1 (LOT H pt4) — comme le Dossier
+_SANS_OBJET_NU = "sans objet (terrain nu)"
+
+
+def _nu(r) -> bool:
+    """EXPORTS-FIX-4 — parcelle non bâtie selon la lecture unique (`faits_parcelle.etat_bati`)."""
+    return r.get("bati_etat") == "nu"
+
+
+def _proprietaire(r):
+    """F10 — « Personne morale — NOM » (ou « Propriétaire public — NOM ») : même libellé que le Dossier."""
+    nom = r.get("proprietaire_nom")
+    if nom and r.get("proprietaire") == "morale":
+        return esc(f"Personne morale — {nom}")
+    if nom and r.get("proprietaire") == "public":
+        return esc(f"Propriétaire public — {nom}")
+    return _PROPRIO.get(r.get("proprietaire"))
+
+
 _LIGNES = [
     # TERRAIN
     ("Surface", "s", lambda r: _m2(r, "surface_m2")),
     ("Bâti existant", "s", lambda r: _bati_existant(r)),
-    ("Propriétaire", "s", lambda r: _PROPRIO.get(r.get("proprietaire"))),
+    # EXPORTS-FIX-4 (F10) — la société est NOMMÉE comme au Dossier et à l'Assemblage (jamais un particulier).
+    ("Propriétaire", "s", lambda r: _proprietaire(r)),
     # URBANISME
     ("Hauteur autorisée", "s", lambda r: esc(r.get("hauteur_reglement") or "Règle à vérifier")),
     # OUTILS-P1-1 (pt 3) — même règle qu'à l'écran : « PLU sans plafond d'emprise » seulement si une
@@ -255,13 +274,15 @@ _LIGNES = [
         or ("PLU sans plafond d'emprise" if r.get("emprise_ces_etat") == "sans_plafond"
             else "Règle non renseignée"))),
     # POTENTIEL CONSTRUCTIBLE
-    ("Plancher possible · bâti conservé", "e", lambda r: _sdp_residuelle_cause(r)),
-    ("Plancher possible · reconstruction", "e", lambda r: _m2(r, "sdp_max_m2")),
+    # EXPORTS-FIX-4 (F4/F9/E9) — terrain NU : ni « bâti conservé » ni « reconstruction » (aucun bâti) ;
+    # le seul plancher mis en avant est la « Surface à retenir ».
+    ("Plancher possible · bâti conservé", "e", lambda r: _SANS_OBJET_NU if _nu(r) else _sdp_residuelle_cause(r)),
+    ("Plancher possible · reconstruction", "e", lambda r: _SANS_OBJET_NU if _nu(r) else _m2(r, "sdp_max_m2")),
     # CAPACITE-1 (LOT C) — « surface à retenir » (RÈGLE UNIQUE) : le Comparatif ne présente jamais le
     # plancher reconstruction (estimation rapide) comme capacité sans dire laquelle des deux grandeurs
     # retenir. Même fonction `surface_a_retenir` que le Dossier et l'Étude.
     ("Surface à retenir", "e", lambda r: _surface_a_retenir_txt(r)),
-    ("Part du gabarit déjà occupée", "e", lambda r: esc(fmt_taux_emprise(r.get("taux_emprise_pct")))),
+    ("Part du gabarit déjà occupée", "e", lambda r: _SANS_OBJET_NU if _nu(r) else esc(fmt_taux_emprise(r.get("taux_emprise_pct")))),
     # CHASSE-DOCS-FIX-1 (Lot 5) — charge foncière NÉGATIVE : chiffre + explication, jamais un « -59 €/m² » nu.
     # EXPORTS-FIX-3 LOT 2 (#7) — la charge foncière DIT sa surface de référence (« par m² de terrain ») ;
     # ses hypothèses sont données en note sous le tableau (sinon on ne l'affiche pas).
@@ -287,7 +308,9 @@ _BADGE = {"s": ("s", "sourcé"), "e": ("e", "estimé")}
 # la fiche), elles ne s'affichent pas (« — »). Le mandat : « sans surface de plancher, hauteur, bilan
 # ni charge foncière ». La ligne « Emprise au sol maximale » reste (c'est une RÈGLE de zonage, pas une
 # capacité). Un verdict « Non constructible — <motif> » est affiché à part (voir `rendu`).
-_LIGNES_CAPACITE = {"Hauteur autorisée", "Plancher possible · bâti conservé",
+# EXPORTS-FIX-4 (F12) — « Hauteur autorisée » est une RÈGLE de zone (comme l'emprise) : elle reste
+# affichée, avec la même valeur que le Dossier, même quand la capacité n'est pas calculée.
+_LIGNES_CAPACITE = {"Plancher possible · bâti conservé",
                     "Plancher possible · reconstruction", "Surface à retenir",
                     "Part du gabarit déjà occupée", "Charge foncière"}
 # OUTIL-ASSEMBLAGE-FIX-8 (LOT 5 / « mieux » 2) — sous-ensemble des lignes de SURFACE/PLANCHER : sur une

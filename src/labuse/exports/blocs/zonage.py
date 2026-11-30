@@ -37,6 +37,10 @@ def _regles(z: dict) -> str:
         valeur = r.get("valeur")
         if valeur in (None, ""):
             continue
+        # EXPORTS-FIX-4 (F11) — « non réglementé » sans article = règle non trouvée : même libellé
+        # que le Comparatif (« Règle non renseignée »), lecture unique `faits_parcelle.texte_regle`.
+        if (r.get("etat") or "") == "absent" and not r.get("reference"):
+            valeur = "Règle non renseignée"
         # DOCS-1 — décimale à la virgule : une valeur calibrée figée (« 4.5 m à l'égout ») garde le
         # point ; on le passe à la virgule UNIQUEMENT entre deux chiffres (« Art. Uh.10 », « p.73 » intacts).
         valeur = re.sub(r"(?<=\d)\.(?=\d)", ",", str(valeur))

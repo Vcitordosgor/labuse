@@ -317,11 +317,11 @@ def _regles_et_pieces(db: Session, idu: str, scen: dict | None = None) -> bytes:
     if dispo:
         for e in (dispo.get("er") or []):
             servitudes.append(f"Emplacement réservé : {e.get('libelle') or 'ER'} — "
-                              f"{e.get('part_pct')} % de la parcelle (surface déduite de "
+                              f"{str(e.get('part_pct')).removesuffix('.0').replace('.', ',')} % de la parcelle (surface déduite de "
                               "l'emprise constructible)")
         for e in (dispo.get("ebc") or []):
             servitudes.append(f"Espace boisé classé : {e.get('libelle') or 'EBC'} — "
-                              f"{e.get('part_pct')} % de la parcelle (construction interdite "
+                              f"{str(e.get('part_pct')).removesuffix('.0').replace('.', ',')} % de la parcelle (construction interdite "
                               "sur l'emprise boisée classée, art. L113-1 et L113-2 CU)")
         dpu = dispo.get("dpu") or {}
         if dpu.get("etat") == "servi":
@@ -354,6 +354,9 @@ def _regles_et_pieces(db: Session, idu: str, scen: dict | None = None) -> bytes:
                 _vus.add(_nt(_eff))
     except Exception:  # noqa: BLE001
         pass
+    # EXPORTS-FIX-4 (§4) — une mention par contrainte (PPR, aléa, DPU jamais répétés).
+    from ..faits_parcelle import dedup_contraintes as _dedup4
+    servitudes = _dedup4(servitudes)
     serv_html = "".join(f"<li>{s}</li>" for s in servitudes) or \
                 "<li>Aucune servitude connue dans les couches analysées.</li>"
     # destinations autorisées + fiscalité (TA, redevance d'archéologie) — depuis la fiche parcelle.
@@ -1008,7 +1011,7 @@ def _pcmi4(db: Session, idu: str, parcelle: dict, adr: dict | None = None,
         for e in ((_dispositifs_block(db, idu) or {}).get("sup") or []):
             lignes.append(("Servitude d'utilité publique",
                            f"{e.get('categorie') or 'SUP'} — {e.get('libelle') or 'servitude'} "
-                           f"({e.get('part_pct')} % de la parcelle).", "Servitudes d'utilité publique (GPU)"))
+                           f"({str(e.get('part_pct')).removesuffix('.0').replace('.', ',')} % de la parcelle).", "Servitudes d'utilité publique (GPU)"))
     except Exception:  # noqa: BLE001
         pass
     # CAPACITE-1 (D2) — complétude : toute alerte de la fiche (`alertes_fiche`, lue EN DIRECT) absente de
