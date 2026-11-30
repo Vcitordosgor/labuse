@@ -2107,7 +2107,7 @@ def _fraicheur_couche(db: Session, source_name: str) -> dict:
         from ..ingestion import fraicheur as _fr
         h = _fr.dvf_horizon_servi(db)["horizon"]
         m = re.search(r"millésime (\d{4}(?:-S\d)?)", millesime or "") or re.search(
-            r"publication (\d{4}(?:-S\d)?)", millesime or "")
+            r"(\d{4}(?:-S\d)?) incomplet", millesime or "")
         millesime = _fr.millesime_dvf_libelle(m.group(1) if m else None, h)
     lib = "horizon inconnu"
     if h is not None:

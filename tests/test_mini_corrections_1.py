@@ -30,8 +30,11 @@ def test_dvf_horizon_lu_sur_les_ventes_servies():
 
     date_sql = SOURCES["dvf"]["date_sql"]
     assert "dvf_mutations" in date_sql
-    # c'est bien la table des mutations servies, pas la table de détail par parcelle
-    assert "dvf_mutations_parcelle" not in date_sql
+    # CORRECTION-2 LOT 1 (mandat, AUDIT-2 Assemblage n° 4) — la règle est RENVERSÉE : la table par
+    # parcelle EST servie (terrain nu, comparables Estimer, prix de sortie) ; l'horizon est le PLUS
+    # ANCIEN des deux max(date_mutation) — « 2026-S1 · à jour » alors qu'elle s'arrêtait au 31/12/2025
+    # était le défaut à corriger.
+    assert "dvf_mutations_parcelle" in date_sql and "LEAST(" in date_sql
     assert "max(date_mutation)" in date_sql
 
 

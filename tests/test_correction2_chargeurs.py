@@ -78,7 +78,8 @@ def test_millesime_dvf_ne_dit_charge_que_si_toutes_les_tables_y_sont():
     from labuse.ingestion.fraicheur import millesime_dvf_libelle
     assert "millésime 2026-S1" in millesime_dvf_libelle("2026-S1", date(2026, 6, 30))
     lib = millesime_dvf_libelle("2026-S1", date(2025, 12, 31))
-    assert "millésime 2026-S1" not in lib and "jusqu'au 31/12/2025" in lib
+    assert "millésime 2026-S1" not in lib and "31/12/2025" in lib and "2026-S1 incomplet" in lib
+    assert len(lib) <= 64   # data_sources.source_millesime varchar(64)
 
 
 def test_forcer_periode_ne_grave_pas_la_version_si_echec(monkeypatch):

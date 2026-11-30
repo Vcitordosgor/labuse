@@ -456,9 +456,9 @@ def millesime_dvf_libelle(dernier: str | None, horizon: date | None) -> str:
     fin = dvf_etalab.periode_bornes(int(m.group(1)), int(m.group(2)) if m.group(2) else None)[1] if m else None
     if horizon is not None and fin is not None and horizon >= fin:
         return f"{base} — millésime {dernier} + DGFiP 2014–2020"
+    # data_sources.source_millesime est un varchar(64) : libellé court, dit l'essentiel.
     jusqu = horizon.strftime("%d/%m/%Y") if horizon else "date inconnue"
-    return (f"{base} — ventes chargées jusqu'au {jusqu} (publication {dernier} pas encore "
-            f"chargée dans toutes les tables) + DGFiP 2014–2020")
+    return f"{base} — ventes au {jusqu}, {dernier} incomplet"
 
 
 def _millesime_dvf(session: Session, dernier: str | None, *, commit: bool) -> None:
