@@ -212,7 +212,7 @@ def population_zone(session: Session, geom_geojson: dict) -> dict:
                          "vacance_pct": float(rz["vacance_pct"]) if rz["vacance_pct"] is not None else None,
                          "part_bati_avant_1990_pct": (float(rz["part_bati_avant_1990_pct"])
                                                       if rz["part_bati_avant_1990_pct"] is not None else None),
-                         "source": "INSEE RP2022 par IRIS (quartiers intersectés)"}
+                         "source": f"INSEE {_rp_mill(session)} par IRIS (quartiers intersectés)"}
     return {
         "inhabitee": False,
         "iris": iris_zone,
@@ -633,10 +633,16 @@ def _aire_zone(session: Session, geom_geojson: dict) -> float:
                                  {"zone": json.dumps(geom_geojson)}).scalar() or 0)
 
 
+def _rp_mill(session: Session) -> str:
+    """Millésime RP par IRIS servi (lu en base) — « RP inconnu » si la table ne le dit pas."""
+    from .ingestion.iris_rp import millesime_iris_rp
+    return millesime_iris_rp(session) or "RP (millésime inconnu)"
+
+
 def age_structure_zone(session: Session, geom_geojson: dict) -> dict | None:
     """B1 — structure d'âge de la zone, agrégée sur les IRIS intersectés et PONDÉRÉE par la part de
-    surface de chaque IRIS dans la zone (RP 2022, INSEE). L'ÉVOLUTION 2016→2022 n'est PAS servie :
-    iris_rp ne porte que le millésime RP2022 (aucune population 2016 en base) — on ne l'invente pas."""
+    surface de chaque IRIS dans la zone (millésime RP LU EN BASE, INSEE). L'ÉVOLUTION depuis 2016 n'est
+    PAS servie : iris_rp ne porte qu'un millésime (aucune population 2016 en base) — on ne l'invente pas."""
     if session.execute(text("SELECT to_regclass('iris_rp')")).scalar() is None:
         return None
     z = _zone2975()
@@ -656,10 +662,14 @@ def age_structure_zone(session: Session, geom_geojson: dict) -> dict | None:
     if not r or not r["n_iris"] or not (r["pop"] or 0):
         return None
     t = _tranches_age(r)
+    # CORRECTION-2 LOT 1 — millésime LU EN BASE (iris_rp.millesime), plus « RP 2022 » écrit en dur.
+    rp = _rp_mill(session)
+    an = rp.split()[-1] if rp.startswith("RP ") else "?"
     return {"n_iris": int(r["n_iris"]), "pop_iris": int(r["pop"]),
             "tranches": t["tranches"], "complete": t["complete"], "note": t["note"],
-            "millesime": "RP 2022 (INSEE, par IRIS — pondéré par la part de surface d'IRIS dans la zone)",
-            "evolution_indisponible": "Évolution 2016→2022 non servie : la base ne porte que le millésime RP2022."}
+            "millesime": f"{rp} (INSEE, par IRIS — pondéré par la part de surface d'IRIS dans la zone)",
+            "evolution_indisponible": (f"Évolution 2016→{an} non servie : la base ne porte que le "
+                                       f"millésime {rp}.")}
 
 
 #: RETOUCHES-1129 (C, n° 53) — les six tranches du RP (suffixe de colonne `pop_<k>` d'iris_rp) et leur libellé.

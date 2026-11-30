@@ -84,9 +84,13 @@ CREATE TABLE IF NOT EXISTS parcel_bati_emprise (
     bati_m2 DOUBLE PRECISION NOT NULL
 )
 """
+# CORRECTION-2 LOT 1 — MÊME RÈGLE que le producteur unique `bati.emprise_bati_bdtopo_m2` : ST_Union
+# des intersections AVANT ST_Area. La couche BD TOPO est chargée en double/triple par commune
+# (817 506 lignes pour 513 930 géométries) : le `sum(...)` d'avant comptait 2 à 3 fois le bâti
+# (97401000AL0157 : 329 m² au lieu de ≈ 110-121 m²) et faisait perdre des permis dormants.
 _BATI_FILL = """
 INSERT INTO parcel_bati_emprise (idu, bati_m2)
-SELECT p.idu, coalesce(sum(ST_Area(ST_Intersection(p.geom_2975, bl.geom_2975))), 0)
+SELECT p.idu, coalesce(ST_Area(ST_Union(ST_Intersection(p.geom_2975, bl.geom_2975))), 0)
 FROM (SELECT DISTINCT c.idu FROM sitadel_permits s,
              jsonb_array_elements_text(s.idu_codes) c(idu) WHERE s.type = 'PC') pp
 JOIN parcels p ON p.idu = pp.idu

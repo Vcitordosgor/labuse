@@ -41,7 +41,7 @@ def marche_annonces(db: Session, commune: str) -> dict | None:
     servi à partir de `SEUIL_N` biens, sinon `sous_seuil=True` (le front replie en une phrase). L'écart
     demandé/acté — le signal exclusif LABUSE — est calculé entre le prix demandé (annonces, bâti) et le
     prix acté commune entière (baromètre DVF, cf. `comparable`). None si Radar ne couvre pas la commune."""
-    from ..pige.marche import SEUIL_N, stats
+    from ..pige.marche import SEUIL_N, releve_stock, stats
     # RECETTE-PROD-1 (F) — décision Vic : SEUIL UNIQUE de 5 biens, aligné sur l'outil Radar (qui sert
     # une médiane dès 5 biens). On ne garde plus deux seuils (5 pour l'affichage, 30 pour la robustesse
     # du médian) : un seul comptage, un seul seuil = `SEUIL_N`. En-dessous de 5, « sous le seuil (N biens) ».
@@ -90,6 +90,7 @@ def marche_annonces(db: Session, commune: str) -> dict | None:
         "prix_acte_periode": "DVF commune entière (ventes strictes)",
         "prix_acte_periode_dates": acte_periode_dates,   # [JJ/MM/AAAA, JJ/MM/AAAA] des ventes retenues
         "derniere_collecte": derniere,
+        "releve_libelle": releve_stock(db)["libelle"],   # CORRECTION-2 — « annonces relevées jusqu'au … »
         "source": "Radar LABUSE (annonces relevées) · écart mesuré contre le baromètre DVF commune entière.",
     }
 

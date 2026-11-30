@@ -4468,12 +4468,20 @@ def ingest_pm_millesimes_cmd(
 
 
 @app.command("refresh-dvf")
-def refresh_dvf_cmd() -> None:
+def refresh_dvf_cmd(
+    periode: str = typer.Option(None, "--periode", help="CORRECTION-2 — force le rechargement PAR "
+                                "PARCELLE d'une période (ex. full-2026-s1), même si sa version est "
+                                "enregistrée « à jour ». La version n'est gravée qu'après succès."),
+) -> None:
     """J+2 — DVF : détecte une nouvelle livraison Etalab (Last-Modified) et recharge SEULEMENT
     les millésimes modifiés (idempotent). No-op si rien de neuf — on ne retélécharge pas ce qu'on a."""
     from .ingestion import fraicheur
 
     with session_scope() as s:
+        if periode:
+            r = fraicheur.forcer_periode_dvf(s, periode, log_fn=typer.echo)
+            typer.echo(f"✓ DVF {r['token']} forcé : {r['avant']} → {r['apres']} lignes par parcelle")
+            return
         r = fraicheur.refresh_dvf(s, log_fn=typer.echo)
         typer.echo("✓ DVF : no-op (aucune livraison)" if r["no_op"] else f"✓ DVF rechargé : {r['recharges']}")
 

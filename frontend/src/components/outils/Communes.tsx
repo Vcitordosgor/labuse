@@ -403,7 +403,7 @@ export function RadarTablePanel() {
   const module = useApp((s) => s.module)
   const radarTableOpen = useApp((s) => s.radarTableOpen)
   const setRadarTableOpen = useApp((s) => s.setRadarTableOpen)
-  useQuery({ queryKey: ['radar-marche'], queryFn: getRadarMarche, staleTime: 60_000, enabled: radarTableOpen })
+  const { data: rm } = useQuery({ queryKey: ['radar-marche'], queryFn: getRadarMarche, staleTime: 60_000, enabled: radarTableOpen })
   if (module !== 'communes' || !radarTableOpen) return null
   return (
     <div data-radar-table-panel
@@ -415,7 +415,7 @@ export function RadarTablePanel() {
             <h2 className="text-sm font-medium text-txt-hi">
               Marché des annonces (Radar)
             </h2>
-            <p className="text-[10.5px] text-txt-dim">Les biens en vente repérés par le Radar (collecte humaine), agrégés par commune. Une médiane ou un taux n'est servi qu'à partir de 5 biens.</p>
+            <p className="text-[10.5px] text-txt-dim">Les biens en vente repérés par le Radar (collecte humaine), agrégés par commune. Une médiane ou un taux n'est servi qu'à partir de 5 biens.{rm?.releve?.jusqu_au && <> <b data-radar-releve className="text-txt">{rm.releve.libelle.charAt(0).toUpperCase() + rm.releve.libelle.slice(1)}.</b></>}</p>
           </div>
           <button onClick={() => setRadarTableOpen(false)} className="text-txt-mut hover:text-txt" aria-label="Fermer">✕</button>
         </div>

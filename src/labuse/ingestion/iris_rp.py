@@ -215,3 +215,18 @@ def quartiers_commune(session: Session, insee: str) -> dict | None:
             "vacance_mediane_pct": vac[len(vac) // 2],
             "source": "Insee, recensement par IRIS — " + ", ".join(
                 sorted({r["millesime"] for r in rows if r["millesime"]}))}
+
+
+def millesime_iris_rp(session: Session) -> str | None:
+    """CORRECTION-2 LOT 1 — FONCTION UNIQUE du millésime RP servi par IRIS, LU EN BASE
+    (`max(iris_rp.millesime)`, ex. « RP2022 (parution …) » → « RP 2022 »). None si la table est
+    absente ou vide. Lue par l'Étude de zone (écran, PDF) — jamais un « RP 2022 » écrit en dur."""
+    import re as _re
+    if session.execute(text("SELECT to_regclass('iris_rp')")).scalar() is None:
+        return None
+    m = session.execute(text("SELECT max(millesime) FROM iris_rp")).scalar()
+    if not m:
+        return None
+    g = _re.search(r"RP\s*(\d{4})", m)
+    return f"RP {g.group(1)}" if g else m.strip()
+

@@ -2099,11 +2099,21 @@ def _fraicheur_couche(db: Session, source_name: str) -> dict:
         return {"horizon": None, "horizon_libelle": "horizon inconnu", "millesime": None,
                 "cadence": None, "prochain": None}
     h = r["source_horizon_at"]
+    millesime = r["source_millesime"]
+    if source_name == "DVF / valeurs foncières":
+        # CORRECTION-2 LOT 1 — horizon LU EN DIRECT sur les tables DVF réellement servies (la plus en
+        # retard gagne), jamais le texte figé au dernier refresh (« 2026-S1 » alors que la table par
+        # parcelle s'arrêtait au 31/12/2025).
+        from ..ingestion import fraicheur as _fr
+        h = _fr.dvf_horizon_servi(db)["horizon"]
+        m = re.search(r"millésime (\d{4}(?:-S\d)?)", millesime or "") or re.search(
+            r"publication (\d{4}(?:-S\d)?)", millesime or "")
+        millesime = _fr.millesime_dvf_libelle(m.group(1) if m else None, h)
     lib = "horizon inconnu"
     if h is not None:
         lib = f"jusqu'à {_MOIS_FR.get(f'{h.month:02d}', str(h.month))} {h.year}"
     return {"horizon": h.isoformat() if h else None, "horizon_libelle": lib,
-            "millesime": r["source_millesime"], "cadence": r["source_cadence"],
+            "millesime": millesime, "cadence": r["source_cadence"],
             "prochain": r["prochain_millesime_at"].isoformat() if r["prochain_millesime_at"] else None}
 
 

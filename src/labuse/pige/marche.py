@@ -12,6 +12,21 @@ from sqlalchemy.orm import Session
 
 from ..ingestion.run_all import REUNION_COMMUNES
 
+
+def releve_stock(db: Session) -> dict:
+    """CORRECTION-2 LOT 1 (n° 8) — DATE DU STOCK d'annonces, FONCTION UNIQUE : le dernier relevé
+    (saisie d'annonce ou capture, heure Réunion). La collecte est arrêtée depuis le 29/10/2026 : un
+    compteur « N actives » sans date se lit « en vente aujourd'hui ». Lecture seule."""
+    d = db.execute(text(
+        "SELECT (GREATEST((SELECT max(date_saisie) FROM pige_annonces), "
+        "(SELECT max(captured_at) FROM pige_passes)) AT TIME ZONE 'Indian/Reunion')::date")).scalar()
+    if d is None:
+        return {"jusqu_au": None, "libelle": "aucune annonce relevée", "jours": None}
+    jours = db.execute(text("SELECT (now() AT TIME ZONE 'Indian/Reunion')::date - CAST(:d AS date)"),
+                       {"d": d}).scalar()
+    return {"jusqu_au": d.isoformat(), "jours": int(jours),
+            "libelle": f"annonces relevées jusqu'au {d.strftime('%d/%m/%Y')}"}
+
 SEUIL_N = 5   # seuil INDICATIF Radar (RADAR-FIX-3) — distinct de la médiane de référence marché (8)
 # FRONT-CHIFFRES-2 (F25) — en dessous de ce corpus total, le Radar est « jeune » (bandeau « le
 # corpus se constitue »). Ce seuil vivait EN DUR au front (RadarMarche `corpus_total < 40`) ; il est
@@ -285,6 +300,7 @@ def tableau(db: Session, commune: str | None = None) -> dict:
 
     return {
         "scope": commune or "Toute l'île", "commune": commune,
+        "releve": releve_stock(db),   # CORRECTION-2 — le stock est DATÉ
         "prix_demande_median_eur_m2": _chiffre(dem_v, dem_n),
         # l'acté DVF (baromètre commune) n'est pas gardé par le seuil Radar : il est servi dès qu'il existe.
         # `periode` = la VRAIE fenêtre des ventes retenues (année min–max), pas une fenêtre glissante.
@@ -419,6 +435,7 @@ def stats(db: Session) -> dict:
         capture = db.execute(text("SELECT max(last_seen_at) FROM pige_biens")).scalar()
     return {"communes": lignes, "ile": ile, "seuil_n": SEUIL_N,
             "corpus_total": corpus_total,
+            "releve": releve_stock(db),   # CORRECTION-2 — le stock est DATÉ (collecte arrêtée le 29/10/2026)
             # FRONT-CHIFFRES-2 (F25) — le front lit ce flag au lieu de coder « corpus_total < 40 ».
             "corpus_jeune": corpus_total < SEUIL_CORPUS_JEUNE,
             "corpus_actif": corpus,

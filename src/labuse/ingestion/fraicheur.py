@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from contextlib import contextmanager
 from datetime import date
 
@@ -33,6 +34,12 @@ TABLES_RUN_INTERDITES = ("parcel_p_score_v2", "p_score_v2_runs", "dryrun_cascade
 # `detection` : comment on sait qu'il y a du neuf. `auto` : la chaîne ingère seule ;
 # False = détection/alerte seulement (couches de la CASCADE gelée : réingérer changerait les
 # données sous le run servi → grande passe Mac requise, jamais un cron silencieux).
+#: CORRECTION-2 LOT 1 — tables DVF RÉELLEMENT servies (lecture des écrans/PDF/Bilan) ; l'horizon
+#: de fraîcheur est le plus ancien de leurs max(date_mutation) : la plus en retard gagne.
+DVF_TABLES_SERVIES = ("dvf_mutations", "dvf_mutations_parcelle")
+DVF_HORIZON_SQL = ("SELECT LEAST((SELECT max(date_mutation)::date FROM dvf_mutations), "
+                   "(SELECT max(date_mutation)::date FROM dvf_mutations_parcelle))")
+
 SOURCES = {
     "sitadel": {"label": "SITADEL (permis, SDES/Dido)", "cadence": "mensuelle",
                 "date_sql": "SELECT max(date)::date FROM sitadel_permits WHERE date <= now()",
@@ -57,7 +64,12 @@ SOURCES = {
             # jusqu'au 31/12/2025 » alors que les mutations servies allaient jusqu'au 30/06/2026). Le prix
             # des terrains nus (dvf_secteur_medianes), lui, suit via la reconstruction chaînée au refresh
             # (jobs_impl.ingest_dvf → dvf-marche, dédup (id_mutation, id_parcelle)).
-            "date_sql": "SELECT max(date_mutation)::date FROM dvf_mutations",
+            # CORRECTION-2 LOT 1 — l'horizon est le PLUS ANCIEN des max(date_mutation) des DEUX tables
+            # servies : `dvf_mutations` (agrégat, ventes « jusqu'à ») ET `dvf_mutations_parcelle`
+            # (terrain nu, comparables Estimer, prix de sortie). Avant, seul l'agrégat était lu : le
+            # registre disait « 2026-S1 · à jour » alors que la table par parcelle s'arrêtait au
+            # 31/12/2025 (AUDIT-2 Assemblage n° 4).
+            "date_sql": DVF_HORIZON_SQL,
             "ds_name": "DVF / valeurs foncières", "auto": True,
             # M32 Phase B §2 : millésime amont (vague 1 = DVF). `cadence_norme` = token servi ;
             # `prochain` = prochaine livraison géo-DVF (S1-2026 en octobre) ; `millesime` = édition
@@ -396,9 +408,57 @@ def check_dvf_livraison(session: Session, *, http_get=None) -> dict:
         connu = _etat_get(session, f"dvf:res:{res.token}")
         if res.version and res.version != connu:
             modifies.append({"token": res.token, "version": res.version, "connu": connu})
-    return {"modifies": modifies, "n": len(modifies),
+    # CORRECTION-2 LOT 1 — période « connue » mais ABSENTE de la table par parcelle (version gravée
+    # avant que `dvf_periode.actualiser` n'alimente `dvf_mutations_parcelle`) : SIGNALÉE, jamais
+    # rechargée d'office (le rechargement bouge le Bilan → `labuse refresh-dvf --periode <token>`).
+    incomplets = []
+    for res in ressources:
+        if _etat_get(session, f"dvf:res:{res.token}") and res.version:
+            debut, fin = res.bornes
+            try:
+                with session.begin_nested():
+                    n = session.execute(text(
+                        "SELECT count(*) FROM dvf_mutations_parcelle WHERE date_mutation BETWEEN :d AND :f"),
+                        {"d": debut, "f": fin}).scalar()
+            except Exception:  # noqa: BLE001
+                n = None
+            if n == 0:
+                incomplets.append(res.token)
+    return {"modifies": modifies, "n": len(modifies), "incomplets": incomplets,
             "dernier_millesime": dvf_etalab.dernier_millesime(ressources),
             "last_update": last_update, "ressources": ressources}
+
+
+def dvf_horizon_servi(session: Session) -> dict:
+    """CORRECTION-2 LOT 1 — FONCTION UNIQUE de l'horizon DVF servi : max(date_mutation) de CHAQUE
+    table servie, et le plus ancien (`horizon`) — la table la plus en retard gagne. Lecture seule."""
+    par_table = {}
+    for t in DVF_TABLES_SERVIES:
+        try:
+            with session.begin_nested():
+                v = session.execute(text(f"SELECT max(date_mutation)::date FROM {t}")).scalar()
+        except Exception:  # noqa: BLE001 — table absente = horizon inconnu
+            v = None
+        par_table[t] = v if isinstance(v, date) else None
+    connus = [v for v in par_table.values() if v is not None]
+    horizon = min(connus) if len(connus) == len(par_table) else None
+    return {"horizon": horizon, "par_table": par_table}
+
+
+def millesime_dvf_libelle(dernier: str | None, horizon: date | None) -> str:
+    """Libellé du millésime DVF SERVI : la publication n'est dite « chargée » que si TOUTES les tables
+    servies atteignent la fin de sa période ; sinon on dit jusqu'où les ventes sont chargées."""
+    from . import dvf_etalab
+    base = "géo-DVF Etalab"
+    if not dernier:
+        return f"{base} + DGFiP 2014–2020"
+    m = re.fullmatch(r"(\d{4})(?:-S(\d))?", dernier)
+    fin = dvf_etalab.periode_bornes(int(m.group(1)), int(m.group(2)) if m.group(2) else None)[1] if m else None
+    if horizon is not None and fin is not None and horizon >= fin:
+        return f"{base} — millésime {dernier} + DGFiP 2014–2020"
+    jusqu = horizon.strftime("%d/%m/%Y") if horizon else "date inconnue"
+    return (f"{base} — ventes chargées jusqu'au {jusqu} (publication {dernier} pas encore "
+            f"chargée dans toutes les tables) + DGFiP 2014–2020")
 
 
 def _millesime_dvf(session: Session, dernier: str | None, *, commit: bool) -> None:
@@ -406,7 +466,7 @@ def _millesime_dvf(session: Session, dernier: str | None, *, commit: bool) -> No
     if dernier:
         session.execute(text(
             "UPDATE data_sources SET source_millesime=:m WHERE name='DVF / valeurs foncières'"),
-            {"m": f"géo-DVF Etalab — millésime {dernier} + DGFiP 2014–2020"})
+            {"m": millesime_dvf_libelle(dernier, dvf_horizon_servi(session)["horizon"])})
     if commit:
         session.commit()
 
@@ -471,6 +531,48 @@ def refresh_dvf(session: Session, *, commit: bool = True, log_fn=print, http_get
     # fin de l'ingestion ; FRAICHEUR-FIX-1 — le millésime amont servi suit le dernier fichier publié.
     _millesime_dvf(session, check["dernier_millesime"], commit=commit)
     return {"recharges": recharges, "no_op": False, "dernier_millesime": check["dernier_millesime"]}
+
+
+def _token_periode(periode: str) -> str:
+    """« full-2026-s1 » / « 2026-s1 » / « 2026-S1 » / « 2024 » → token canonique « 2026-S1 » / « 2024 »."""
+    p = periode.strip()
+    p = re.sub(r"^full-", "", p, flags=re.I).replace(".csv.gz", "")
+    m = re.fullmatch(r"(\d{4})(?:-[sS](\d))?", p)
+    if not m:
+        raise ValueError(f"période DVF illisible : {periode!r} (attendu full-AAAA[-sN])")
+    return f"{m.group(1)}-S{m.group(2)}" if m.group(2) else m.group(1)
+
+
+def forcer_periode_dvf(session: Session, periode: str, *, commit: bool = True, log_fn=print,
+                       http_get=None) -> dict:
+    """CORRECTION-2 LOT 1 — force `dvf_periode.actualiser` (table par parcelle + détails) pour UNE
+    période, même si sa version est déjà enregistrée « à jour » dans `fraicheur_etat`. L'agrégat
+    `dvf_mutations` n'est pas touché (il a déjà la période). La version n'est gravée QU'APRÈS succès :
+    une exception laisse l'état inchangé (et la transaction de l'appelant est annulée)."""
+    from . import dvf_etalab, dvf_periode
+    token = _token_periode(periode)
+    session.execute(text("SELECT pg_advisory_xact_lock(hashtext('labuse_refresh_dvf'))"))
+    _ensure(session)
+    ressources, _ = dvf_etalab.lister_ressources(http_get=http_get)
+    par_token = {r.token: r for r in ressources}
+    if token not in par_token:
+        raise ValueError(f"période {token} absente des ressources publiées ({sorted(par_token)})")
+    res = par_token[token]
+    debut, fin = res.bornes
+    avant = session.execute(text(
+        "SELECT count(*) FROM dvf_mutations_parcelle WHERE date_mutation BETWEEN :d AND :f"),
+        {"d": debut, "f": fin}).scalar()
+    lignes = dvf_etalab.lignes_974(res, http_get=http_get)
+    detail = dvf_periode.actualiser(session, res, lignes)
+    apres = session.execute(text(
+        "SELECT count(*) FROM dvf_mutations_parcelle WHERE date_mutation BETWEEN :d AND :f"),
+        {"d": debut, "f": fin}).scalar()
+    _etat_set(session, f"dvf:res:{token}", res.version)
+    _millesime_dvf(session, dvf_etalab.dernier_millesime(ressources), commit=False)
+    if commit:
+        session.commit()
+    log_fn(f"DVF {token} (forcé) : ressource {res.version} — lignes par parcelle {avant} → {apres}")
+    return {"token": token, "version": res.version, "avant": avant, "apres": apres, **detail}
 
 
 def ingest_bodacc_quotidien(session: Session, *, commit: bool = True, log_fn=print) -> dict:

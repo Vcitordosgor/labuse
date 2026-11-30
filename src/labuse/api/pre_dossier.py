@@ -710,7 +710,9 @@ def _terrain_dims(db: Session, idu: str, fiche: dict | None = None) -> dict:
                 "surface_m2": _int(round(float(surf))) if surf is not None else _int(r.get("surface")),
                 "emprise_batie_m2": _int(emp)}
     emp = db.execute(text(
-        """SELECT round(coalesce(sum(ST_Area(ST_Intersection(sl.geom_2975, p.geom_2975))), 0)) AS emprise
+        # CORRECTION-2 LOT 1 — même règle que bati.emprise_bati_bdtopo_m2 (union : la BD TOPO est
+        # chargée en double/triple par commune, le sum comptait 2 à 3 fois le bâti).
+        """SELECT round(coalesce(ST_Area(ST_Union(ST_Intersection(sl.geom_2975, p.geom_2975))), 0)) AS emprise
            FROM spatial_layers sl JOIN parcels p ON ST_Intersects(sl.geom_2975, p.geom_2975)
            WHERE sl.kind = 'batiment' AND p.idu = :idu"""), {"idu": idu}).scalar()
     return {"largeur_m": _int(r.get("larg")), "profondeur_m": _int(r.get("prof")),
