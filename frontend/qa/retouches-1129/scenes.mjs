@@ -466,4 +466,18 @@ export const SCENES = {
     await t.page.locator('[data-taxe-votes]').first().scrollIntoViewIfNeeded().catch(() => {})
     await t.shot('D55-taxe-exonerations', 'aside')
   },
+  async dCommunes(t) {
+    await t.go('')
+    await t.mod('communes'); await t.wait(2500)
+    await t.page.locator('[data-communes-porte="comparaison"]').first().click(); await t.wait(6000)
+    const i = t.page.locator('[data-o6-tri="permis"]').first().locator('xpath=..').locator('[role="button"]').first()
+    await i.hover(); await t.wait(900)
+    await t.shot('D19-communes-permis-i')
+  },
+  async dRadar(t) {
+    await t.go('')
+    await t.mod('communes'); await t.wait(2500)
+    await t.page.locator('[data-communes-porte="radar-marche"]').first().click(); await t.wait(6000)
+    await t.shot('D23-radar-marche', '[data-radar-table-panel] .floating')
+  },
 }

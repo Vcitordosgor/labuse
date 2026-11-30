@@ -28,8 +28,13 @@ def _ecart_niveau(dn: int, an: int, seuil_ecart: int) -> str:
         return "insuffisant"
     return "normal" if (dn >= seuil_ecart and an >= seuil_ecart) else "indicatif"
 
+# RETOUCHES-1129 (D n° 23) — « Actives » et « prix demandés » suivent la règle RADAR-FIX-3 du reste du
+# Radar (`radar_stats`, fiche §Marché) : EN VENTE = active + en vente longue ; les €/m² ne portent que sur
+# les annonces en vente (une annonce retirée n'a plus de prix « demandé »). Délai et taux d'échec portent
+# sur les annonces CLÔTURÉES (leur définition) : inchangés.
+_EN_VENTE = "b.statut IN ('active','en_vente_longue')"
 _AGG = """
-  count(*) FILTER (WHERE b.statut = 'active')                                         AS actives,
+  count(*) FILTER (WHERE """ + _EN_VENTE + """)                                   AS actives,
   count(*) FILTER (WHERE b.date_premiere_saisie AT TIME ZONE 'Indian/Reunion'
                         >= (now() AT TIME ZONE 'Indian/Reunion')::date - 30)          AS nouvelles_30j,
   -- CHASSE-FIX-2 (D07) — UN SEUL lecteur de « retirées (30 j) » : exactement la définition RADAR-FIX-3
@@ -46,11 +51,11 @@ _AGG = """
   count(*) FILTER (WHERE b.statut = 'vendue'
                         AND b.vendue_le >= (now() AT TIME ZONE 'Indian/Reunion')::date - 90) AS vendues_90j,
   percentile_cont(0.5) WITHIN GROUP (ORDER BY f.prix / f.surface_terrain)
-    FILTER (WHERE b.type_bien = 'terrain' AND f.prix IS NOT NULL AND f.surface_terrain > 0) AS med_terrain,
-  count(*) FILTER (WHERE b.type_bien = 'terrain' AND f.prix IS NOT NULL AND f.surface_terrain > 0) AS n_terrain,
+    FILTER (WHERE """ + _EN_VENTE + """ AND b.type_bien = 'terrain' AND f.prix IS NOT NULL AND f.surface_terrain > 0) AS med_terrain,
+  count(*) FILTER (WHERE """ + _EN_VENTE + """ AND b.type_bien = 'terrain' AND f.prix IS NOT NULL AND f.surface_terrain > 0) AS n_terrain,
   percentile_cont(0.5) WITHIN GROUP (ORDER BY f.prix / f.surface_hab)
-    FILTER (WHERE b.type_bien IN ('maison','appartement','immeuble') AND f.prix IS NOT NULL AND f.surface_hab > 0) AS med_bati,
-  count(*) FILTER (WHERE b.type_bien IN ('maison','appartement','immeuble') AND f.prix IS NOT NULL AND f.surface_hab > 0) AS n_bati,
+    FILTER (WHERE """ + _EN_VENTE + """ AND b.type_bien IN ('maison','appartement','immeuble') AND f.prix IS NOT NULL AND f.surface_hab > 0) AS med_bati,
+  count(*) FILTER (WHERE """ + _EN_VENTE + """ AND b.type_bien IN ('maison','appartement','immeuble') AND f.prix IS NOT NULL AND f.surface_hab > 0) AS n_bati,
   percentile_cont(0.5) WITHIN GROUP (ORDER BY COALESCE(b.vendue_delai_j, (b.retiree_le::date - b.date_publication)))
     FILTER (WHERE b.date_publication IS NOT NULL AND (b.vendue_delai_j IS NOT NULL OR b.retiree_le IS NOT NULL)) AS delai_med,
   count(*) FILTER (WHERE b.date_publication IS NOT NULL AND (b.vendue_delai_j IS NOT NULL OR b.retiree_le IS NOT NULL)) AS n_delai,
