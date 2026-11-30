@@ -141,9 +141,7 @@ def generer(cli: Client, x: str, v: str, out: Path) -> list[dict]:
         st2, raw2, _ = cli.req("POST", f"/bilan/{q(x)}/calcul", entrees)
         res = json.loads(raw2) if st2 == 200 else {}
         # Bouton actif = règle de l'écran (BilanEcran.exportDisponible), lue telle que servie.
-        actif = res.get("export_disponible")
-        if actif is None:
-            actif = bool(res.get("ca_ttc")) or bool((m.get("sourcee") or {}).get("export_constat"))
+        actif = bool(res.get("ca_ttc"))   # EXPORTS-FIX-4 (B1) — même règle que l'écran : pas de CA, pas d'export
         if not actif:
             for num, nom in (("11", "Bilan (PDF)"), ("12", "Bilan (Excel)")):
                 log.append({"num": num, "document": nom, "etat": "refusé", "http": None,
