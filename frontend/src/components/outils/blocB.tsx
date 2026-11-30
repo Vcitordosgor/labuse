@@ -238,9 +238,11 @@ const O6_COLS: { k: string; head: string; title: string; tip?: string; best?: 'm
   // « On ne montre pas un délai faux » (Vic). FIX-8 (LOT 3) : l'axe SORT AUSSI du score composite
   // (poids renormalisés sur les 5 axes restants) — plus aucune trace du délai, ni colonne ni classement.
   { k: 'permis', head: 'Permis (5 ans)',
-    title: 'Dynamisme permis — permis SITADEL cumulés sur 5 ans (glissants)' },
+    // RETOUCHES-1129 (D n° 19) — le compte n'est pas que des permis de construire : on le DIT (le chiffre ne
+    // bouge pas, il pèse dans le classement composite).
+    title: 'Dynamisme permis — autorisations SITADEL cumulées sur 5 ans glissants : permis de construire, mais aussi permis d’aménager, de démolir et déclarations préalables, y compris les autorisations annulées depuis.' },
   { k: 'deficit_sru', head: 'Déficit SRU (pts)',
-    title: 'Déficit SRU — objectif de référence − taux de logement social, en points, pour les communes SOUMISES. Les communes EXEMPTÉES (obligations suspendues sur la période, décret) affichent « exon. » et ne portent pas de déficit opposable.' },
+    title: 'Déficit SRU — objectif de référence − taux de logement social, en points, pour les communes SOUMISES. Les communes EXEMPTÉES (obligations suspendues sur la période, décret) affichent « exon. » et ne portent pas de déficit opposable. Inventaire du logement social au 01/01/2024 (DHUP).' },
   { k: 'prix_ancien', head: '€/m² ancien',
     // OUTIL-COMMUNES-FIX-2 #6 — ne plus attribuer un prix « local » à la fiche commune : la fiche sert
     // le MÊME prix communal (commune entière) que cette colonne, pas un prix de secteur de parcelle.
@@ -252,8 +254,8 @@ const O6_COLS: { k: string; head: string; title: string; tip?: string; best?: 'm
     // RECETTE-2 (D3) — on DIT le seuil dans le « i » : « — » = moins de 8 ventes VEFA (médiane instable).
     // PRIX-SORTIE-1 (Vic 05/10/2026) — « prix VEFA commune » (prix observé à l'acte), JAMAIS « prix de
     // sortie » (le prix de sortie servi au bilan est une autre notion, parcellaire, affichée en fiche).
-    title: '€/m² VEFA — prix VEFA observé à l’acte (ventes en l’état futur d’achèvement) de la commune, €/m² habitable. À NE PAS confondre avec l’ancien, ni avec le prix de sortie servi au bilan de la fiche. « — » = moins de 8 ventes VEFA (sous ce seuil la médiane est instable, mesurée ±44 %).',
-    tip: '€/m² VEFA — prix VEFA commune observé à l’acte (DVF), €/m² habitable. Distinct de l’ancien et du prix de sortie servi au bilan. « — » = moins de 8 ventes VEFA (médiane instable sous le seuil).' },
+    title: '€/m² VEFA — prix VEFA observé à l’acte (ventes en l’état futur d’achèvement) de la commune, €/m² habitable. À NE PAS confondre avec l’ancien, ni avec le prix de sortie servi au bilan de la fiche. « — » = moins de 8 ventes VEFA (sous ce seuil la médiane est instable, mesurée ±44 %). Ventes des 5 ans précédant la dernière vente VEFA connue.',
+    tip: '€/m² VEFA — prix VEFA commune observé à l’acte (DVF), €/m² habitable. Distinct de l’ancien et du prix de sortie servi au bilan. « — » = moins de 8 ventes VEFA (médiane instable sous le seuil). Ventes des 5 ans précédant la dernière vente VEFA connue.' },
   // RETOURS-11F O14/M13 — €/m² TERRAIN NU DVF : « le chiffre du promoteur », absent jusqu'ici. MÊME
   // moteur que la fiche (Marché) — médiane DVF terrain nu par zone PLU calibrée (U de préférence, sinon
   // AU). Sous le seuil de cellule → « — ». 23/24 communes servables (mesuré base réelle).
@@ -389,7 +391,7 @@ export function CommunesLegende() {
       <b className="text-txt-mut">Légende :</b>{' '}
       {/* OUTIL-PERMIS-FIX-5 (Point 2) — « Instruction = délai médian dépôt→autorisation » RETIRÉ de la
           légende : colonne supprimée (délai jamais mesuré, dépôt connu à l'année). */}
-      <b>Permis 5 ans</b> = permis SITADEL cumulés sur 5 ans ·{' '}
+      <b>Permis 5 ans</b> = autorisations SITADEL cumulées sur 5 ans (PC, PA, démolitions, déclarations préalables, annulées comprises) ·{' '}
       <b>Déficit SRU</b> = objectif de référence − taux de logement social (points), communes SOUMISES ; les EXEMPTÉES affichent « exon. » ·{' '}
       <b>€/m² ancien</b> = médiane DVF commune entière (ventes strictes) ·{' '}
       <b>€/m² VEFA</b> = prix VEFA commune observé à l’acte ·{' '}
