@@ -86,6 +86,13 @@ FAMILLES: dict[str, Famille] = {f.cle: f for f in (
        source_id=63),
     _F("sol_pollue", "Sites et sols pollués (CASIAS, SIS)", "s.kind = 'sol_pollue'", "par_commune",
        CERTAINES, "Inventaires Géorisques : seulement là où des sites sont recensés.", source_id=32),
+    _F("casias", "Anciens sites industriels (CASIAS)", "s.kind = 'sol_pollue' AND s.subtype = 'casias'",
+       "par_commune", CERTAINES, "Inventaire CASIAS (Géorisques).", source_id=116),
+    _F("sis", "Secteurs d'information sur les sols (SIS)", "s.kind = 'sol_pollue' AND s.subtype = 'sis'",
+       "par_commune", CERTAINES, "4 SIS à La Réunion (Géorisques).", source_id=115),
+    _F("ssp_instruction", "Sites pollués en instruction",
+       "s.kind = 'sol_pollue' AND s.subtype = 'instruction'", "par_commune", CERTAINES,
+       "Sites en instruction (Géorisques).", source_id=32),
     _F("friche", "Friches recensées", "s.kind = 'friche'", "par_commune", CERTAINES,
        "Cartofriches : inventaire déclaratif.", source_id=35),
     _F("ens", "Espaces naturels protégés", "s.kind = 'ens'", "par_commune", CERTAINES,
@@ -195,7 +202,7 @@ DONNEE_FAMILLE: dict[str, str | tuple[str, ...]] = {
     "er_emplacement_reserve": "prescriptions_plu", "ebc_classe": "prescriptions_plu",
     "dpu_perimetre": "dpu", "peb_zone": "peb", "dispositifs_parcelle": "sup",
     "aleas_parcelle_liste": ("ppr", "alea_inondation", "alea_mvt"),
-    "sis_classe": "sol_pollue", "casias_statut": "sol_pollue",
+    "sis_classe": "sis", "casias_statut": "casias",
     "endiguement_zone_protegee": "endiguement", "enr_exclue_parcelle": "enr_exclusion",
     "mesures_compensatoires_parcelle": "mesures_compensatoires", "scot_parcelle": "scot",
     "tri_zone_inondable": "tri_zone", "distance_arret_m": "transport", "ligne_bus_contact": "transport",
@@ -249,9 +256,9 @@ CONTROLE_FAMILLE: dict[str, str | tuple[str, ...]] = {
     "Mesure compensatoire biodiversité (ERC)": "mesures_compensatoires",
     "Zonage PPR réglementaire": "ppr",
     "Aléas naturels": ("alea_inondation", "alea_mvt"),
-    "Anciens sites industriels (CASIAS)": "sol_pollue",
-    "Secteurs d’information sur les sols (SIS)": "sol_pollue",
-    "Sites pollués en instruction": "sol_pollue",
+    "Anciens sites industriels (CASIAS)": "casias",
+    "Secteurs d’information sur les sols (SIS)": "sis",
+    "Sites pollués en instruction": "ssp_instruction",
 }
 
 #: flag de la carte / du Copilote utilisable en EXCLUSION → famille(s) qui le prouvent.
@@ -272,6 +279,9 @@ def vider_cache() -> None:
 
 
 def _cache(cle: tuple, fn):
+    import os
+    if os.environ.get("PYTEST_CURRENT_TEST") and not os.environ.get("LABUSE_COUVERTURE_CACHE_TESTS"):
+        return fn()                  # tests : bases transactionnelles qui changent d'un test à l'autre
     hit = _memo.get(cle)
     now = time.monotonic()
     if hit and now - hit[0] < _TTL_S:
@@ -337,10 +347,9 @@ def comptes_par_commune(db, cle: str) -> dict[str, int]:
         par_norm = {_norm(n): n for n in noms}
         out = {n: 0 for n in noms}
         for c, n in db.execute(text(f"SELECT s.commune, count(*) FROM spatial_layers s WHERE {fam.sql} "
-                                    "GROUP BY 1")).all():
-            nom = par_norm.get(_norm(c))
-            if nom:
-                out[nom] += int(n)
+                                    "AND s.commune IS NOT NULL GROUP BY 1")).all():
+            nom = par_norm.get(_norm(c), c)          # hors référentiel (base de test) : nom tel quel
+            out[nom] = out.get(nom, 0) + int(n)
         return out
     return dict(_cache(("comptes", cle), _f))
 
