@@ -275,7 +275,13 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
   function resetHyp() { setHyp({ surf: { T1: '', T2: '', T3: '', T4: '' }, varangue: { T1: '', T2: '', T3: '', T4: '' }, profondeur: '', coef: '', stationnement: 'aerien', niveauxSousSol: 1, lotCible: '', voirie: '' }) }
   // « Modifier le programme » revient au formulaire ET réinitialise les hypothèses éditées (pas de fuite) ;
   // on quitte aussi le mode « rouvrir » (révision) → le formulaire reprend la main.
-  function modifierProgramme() { resetHyp(); analyse.reset(); setRouvrirActif(false) }
+  // ETUDE-REPRISE-1 (parcours 17) — le STATIONNEMENT est un choix de l'étape 3 (pas une hypothèse éditée du
+  // résultat) : « Modifier le programme » le conserve (plus de retour silencieux à « Aérien »).
+  function modifierProgramme() {
+    setHyp((h) => ({ surf: { T1: '', T2: '', T3: '', T4: '' }, varangue: { T1: '', T2: '', T3: '', T4: '' }, profondeur: '', coef: '',
+      stationnement: h.stationnement, niveauxSousSol: h.niveauxSousSol, lotCible: '', voirie: '' }))
+    analyse.reset(); setRouvrirActif(false)
+  }
   // ETUDE-V6-6 (item 3) — hypothèses du lotissement = taille de lot visée + largeur de voirie (pas T1–T4).
   const editeurLot = () => (
     <LotissementHypotheses hyp={hyp} setHyp={setHyp} onRecalculer={recalculer} enCours={analyse.isPending} onModifie={marquerModifie} />
@@ -294,7 +300,7 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
           <Badge ton="ambre">{resultat.verdict}</Badge>
           <span className="text-[11px] text-txt-dim">{resultat.entrees.commune} · zone {resultat.entrees.zone} · lotissement</span>
         </div>
-        <LotissementResultat lot={resultat.lotissement} hypothese={resultat.logements_hypothese} boutonPdf={<BoutonPdf />} pdfErreur={pdf.erreur ?? undefined} studyId={resultat.study_id} editeur={editeurLot()} />
+        <LotissementResultat lot={resultat.lotissement} hypothese={resultat.logements_hypothese} boutonPdf={<BoutonPdf />} pdfErreur={pdf.erreur ?? undefined} editeur={editeurLot()} />
         <p className="px-4 pb-4 text-[10px] leading-snug text-txt-dim">{resultat.lotissement.note}</p>
       </div>
     )
@@ -742,9 +748,9 @@ function Controles({ v, commune, zone, millesime, lignes }: { v: EtudeVariante; 
 }
 
 // ── Lot D — résultat LOTISSEMENT : plan de division + tableau des lots + voirie/pleine terre/réseaux ──
-function LotissementResultat({ lot, hypothese, boutonPdf, pdfErreur, studyId, editeur }: {
+function LotissementResultat({ lot, hypothese, boutonPdf, pdfErreur, editeur }: {
   lot: EtudeLotissement; hypothese?: { demande: Record<string, number> } | null
-  boutonPdf?: React.ReactNode; pdfErreur?: string; studyId?: string; editeur?: React.ReactNode
+  boutonPdf?: React.ReactNode; pdfErreur?: string; editeur?: React.ReactNode
 }) {
   const tl = lot.tableau_lots
   const hyp = hypothese?.demande ?? {}
@@ -850,7 +856,7 @@ function LotissementResultat({ lot, hypothese, boutonPdf, pdfErreur, studyId, ed
         {editeur}
         {boutonPdf}
         {pdfErreur && <p className="text-[10px] text-coral">{pdfErreur}</p>}
-        {studyId && <p data-num-doc className="text-[9px] text-txt-dim">N° de document {numDoc(studyId)} — le PDF part de la même étude.</p>}
+        {/* ETUDE-REPRISE-1 (parcours 19) — le n° de document est déjà porté par le bouton PDF (une seule fois). */}
         {Object.keys(hyp).length > 0 && (
           <Recit titre="Logements futurs (hypothèse)">
             <p className="text-[11px] text-txt">{Object.entries(hyp).map(([t, n]) => `${n}×${t}`).join(' · ')}</p>
@@ -1249,7 +1255,8 @@ function EtapeProgramme({ maximum, nb, setNb, totalLogts, surfaceProg, surfaceVa
       {!maximum && !lotissement && totalLogts > 0 && (
         <JaugeEnveloppe jauge={jauge} chargement={jaugeChargement} manquant={jaugeManquant} demande={totalLogts} />
       )}
-      <p className="mt-2 text-[10px] text-txt-dim">Ces surfaces sont des hypothèses de programme (varangue comprise). La capacité ci-dessus est une estimation en logements, affinée par le calcul complet.</p>
+      {/* ETUDE-REPRISE-1 (parcours 16) — la phrase sur « la capacité ci-dessus » n'apparaît que si la jauge est affichée. */}
+      <p className="mt-2 text-[10px] text-txt-dim">Ces surfaces sont des hypothèses de programme (varangue comprise).{!maximum && !lotissement && totalLogts > 0 ? ' La capacité ci-dessus est une estimation en logements, affinée par le calcul complet.' : ''}</p>
     </div>
   )
 }

@@ -22,6 +22,41 @@ from shapely.ops import unary_union
 # contraintes cartographiques cherchées sur l'assiette (kind dans spatial_layers)
 _CONTRAINTES = ("ppr", "emplacement_reserve", "ebc", "sup", "servitude")
 
+# ETUDE-REPRISE-1 — prescriptions du PLU (GPU, standard CNIG : 01 = espace boisé classé, 05 = emplacement
+# réservé) déjà en base (`spatial_layers.kind = 'plu_gpu_prescription'`). Surfaciques seulement : elles
+# interdisent le bâti de l'opération sur leur emprise → retirées de la zone d'implantation, et citées.
+_PRESCRIPTIONS_RETIREES = {"05": "emplacement_reserve", "01": "ebc"}
+
+
+def prescriptions_plu(session, commune: str, assiette_wkt: str) -> dict:
+    """Prescriptions surfaciques ER / EBC du PLU touchant l'assiette, et si la commune en a CHARGÉ (sinon on
+    ne peut rien affirmer : « non chargées pour cette commune »). Renvoie {chargees, emplacement_reserve,
+    ebc, geom (union, ou None), m2, libelles}."""
+    from sqlalchemy import text
+    chargees = bool(session.execute(text(
+        "SELECT EXISTS(SELECT 1 FROM spatial_layers WHERE kind='plu_gpu_prescription' AND commune=:c)"),
+        {"c": commune}).scalar())
+    out = {"chargees": chargees, "emplacement_reserve": 0, "ebc": 0, "geom": None, "m2": 0.0, "libelles": []}
+    if not chargees:
+        return out
+    rows = session.execute(text(
+        "SELECT subtype, name, ST_AsText(ST_Intersection(ST_MakeValid(geom_2975), ST_GeomFromText(:g,2975))) AS w "
+        "FROM spatial_layers WHERE kind='plu_gpu_prescription' AND subtype = ANY(:st) "
+        "AND ST_Dimension(geom_2975) = 2 AND ST_Intersects(geom_2975, ST_GeomFromText(:g,2975))"),
+        {"g": assiette_wkt, "st": list(_PRESCRIPTIONS_RETIREES)}).mappings().all()
+    geoms = []
+    for r in rows:
+        g = shp_wkt.loads(r["w"]) if r["w"] else None
+        if g is None or g.is_empty or g.area < 1.0:
+            continue
+        out[_PRESCRIPTIONS_RETIREES[r["subtype"]]] += 1
+        out["libelles"].append(f"{r['name'] or _PRESCRIPTIONS_RETIREES[r['subtype']]} ({g.area:.0f} m²)")
+        geoms.append(g)
+    if geoms:
+        out["geom"] = unary_union(geoms)
+        out["m2"] = round(out["geom"].area, 1)
+    return out
+
 
 @dataclass
 class Parcelle:
@@ -56,6 +91,10 @@ class Terrain:
     aire_hors_zone_m2: float = 0.0         # part non constructible retirée de l'assiette (dessin, 2975)
     pct_constructible: Optional[float] = None   # part constructible de la parcelle (surface dessin)
     note_constructibilite: Optional[str] = None
+    # ETUDE-REPRISE-1 — prescriptions du PLU (ER, EBC) retirées de la zone d'implantation, et leur source.
+    prescriptions_retirees_m2: float = 0.0
+    prescriptions_libelles: list = field(default_factory=list)
+    prescriptions_geom: Optional[BaseGeometry] = None
     ppr_rouge: Optional[BaseGeometry] = None      # interdiction, déduite de la zone
     ppr_bleue: Optional[BaseGeometry] = None       # prescription, signalée
     ppr_rouge_m2: float = 0.0
@@ -296,8 +335,15 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
     zone = assiette.difference(unary_union(bufs)) if bufs else assiette
 
     ppr_rouge, ppr_bleue = _ppr_par_couleur(session, aw)
+    # ETUDE-REPRISE-1 (parcours 12) — PPR DÉCOUPÉ à l'assiette : surfaces citées, bilan et dessin ne portent
+    # plus la part du polygone PPR située hors du terrain.
+    ppr_rouge = ppr_rouge.intersection(assiette) if (ppr_rouge is not None and not ppr_rouge.is_empty) else ppr_rouge
+    ppr_bleue = ppr_bleue.intersection(assiette) if (ppr_bleue is not None and not ppr_bleue.is_empty) else ppr_bleue
     if ppr_rouge is not None and not ppr_rouge.is_empty:
         zone = zone.difference(ppr_rouge)
+    presc = prescriptions_plu(session, commune, aw)
+    if presc["geom"] is not None:
+        zone = zone.difference(presc["geom"])
     zone = _plus_grand_polygone(zone)
     if inset_m > 0 and not zone.is_empty:
         zone = _plus_grand_polygone(zone.buffer(-inset_m))
@@ -309,6 +355,9 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
             "AND ST_Intersects(geom_2975, ST_GeomFromText(:g, 2975))"
         ), {"k": kind, "g": aw}).scalar()
         contraintes[kind] = int(n or 0)
+    contraintes["emplacement_reserve"] = max(contraintes.get("emplacement_reserve", 0), presc["emplacement_reserve"])
+    contraintes["ebc"] = max(contraintes.get("ebc", 0), presc["ebc"])
+    contraintes["prescriptions_non_chargees"] = 0 if presc["chargees"] else 1
     contraintes["ppr_rouge"] = 1 if (ppr_rouge is not None and not ppr_rouge.is_empty) else 0
     contraintes["ppr_bleue"] = 1 if (ppr_bleue is not None and not ppr_bleue.is_empty) else 0
     # ETUDE-STATIONNEMENT-FIX-4 (LOT 2) — COUVERTURE par un inventaire de ZONE HUMIDE : CÂBLÉE dans le terrain
@@ -334,6 +383,8 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
         aire_hors_zone_m2=round(aire_hors_zone, 1), pct_constructible=pct_c,
         note_constructibilite=note_c,
         ppr_rouge=ppr_rouge, ppr_bleue=ppr_bleue,
+        prescriptions_retirees_m2=presc["m2"], prescriptions_libelles=presc["libelles"],
+        prescriptions_geom=presc["geom"],
         ppr_rouge_m2=round(ppr_rouge.area, 1) if (ppr_rouge is not None and not ppr_rouge.is_empty) else 0.0,
         ppr_bleue_m2=round(ppr_bleue.area, 1) if (ppr_bleue is not None and not ppr_bleue.is_empty) else 0.0,
         pente=pente,

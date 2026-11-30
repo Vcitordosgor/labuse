@@ -1135,6 +1135,10 @@ def _payload_hors_perimetre(session, idus: list[str], entree: dict, exc) -> dict
     zone_dom = getattr(exc, "zone_dominante", None)
     verdict = "Étude hors périmètre"
     statut = "hors périmètre"
+    if getattr(exc, "code", None) == "regles_non_validees":
+        # ETUDE-REPRISE-1 — la zone a un règlement, mais ses règles d'enveloppe ne sont pas validées dans LABUSE.
+        verdict = "Capacité non chiffrée — règles à valider"
+        statut = "règles à valider"
     return {
         "moteur": {"livrable": "IMPLANTATION-2", "crs_dessin": "EPSG:2975", "crs_carte": "EPSG:4326"},
         "entrees": {"idus": idus, "commune": commune, "insee": insee, "zone": zone_dom,
@@ -1627,6 +1631,8 @@ def etudier_payload(session, entree: dict) -> dict:
             "contraintes": sd0["terrain"]["contraintes"],
             "ppr_rouge_m2": sd0["terrain"]["ppr_rouge_m2"],
             "ppr_bleue_m2": sd0["terrain"]["ppr_bleue_m2"],
+            "prescriptions_retirees_m2": sd0["terrain"].get("prescriptions_retirees_m2", 0.0),
+            "prescriptions_libelles": sd0["terrain"].get("prescriptions_libelles", []),
             "pente_lidar": sd0["terrain"]["pente_lidar"],
             # DOCS-COHERENCE-1 (A4) — pente de la FICHE (RGE ALTI, parcel_terrain.pente_moy_deg) : la
             # SEULE pente affichée dans les documents (format « 9,7° (17 %) »). La pente LiDAR du profil

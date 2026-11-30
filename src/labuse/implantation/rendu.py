@@ -226,6 +226,8 @@ def scenario_dict(scenario: Scenario, *, genere_le: str | None = None) -> dict[s
             "note_constructibilite": t.note_constructibilite,
             "has_voie": t.has_voie, "voie_hypothese": t.voie_hypothese, "note_limites": t.note_limites,
             "contraintes": t.contraintes, "ppr_rouge_m2": t.ppr_rouge_m2, "ppr_bleue_m2": t.ppr_bleue_m2,
+            "prescriptions_retirees_m2": getattr(t, "prescriptions_retirees_m2", 0.0),
+            "prescriptions_libelles": list(getattr(t, "prescriptions_libelles", []) or []),
             "pente_lidar": t.pente,
             "parcelles": [{"idu": p.idu, "numero": p.numero, "contenance_m2": p.contenance_m2,
                            "aire_dessin_m2": round(p.aire_dessin_m2, 1)} for p in t.parcelles],

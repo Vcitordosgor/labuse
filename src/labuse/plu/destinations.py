@@ -664,10 +664,66 @@ def regle_feuille_defauts(feuille: dict) -> list[str]:
     return manques
 
 
-def _zone_regles_brut(doc: dict, zone: str) -> dict:
+_RUBRIQUES_ENVELOPPE_PROPRE = frozenset({"hauteur", "emprise_sol", "pleine_terre"})
+
+
+def _sans_enveloppe_propre(own: dict) -> bool:
+    """ETUDE-REPRISE-1 — le bloc propre d'une zone à `renvoi` ne porte AUCUNE règle d'enveloppe (hauteur,
+    emprise, pleine terre, recul sur voie) : il ne contient que des feuilles RECOPIÉES du renvoi (ex. AU3c,
+    « Articles 3 à 14 : se reporter au règlement de la zone U3 ayant le même indice », dont seule la feuille
+    d'implantation en limite a été calibrée). Le reste du règlement est alors celui de la zone cible."""
+    if _RUBRIQUES_ENVELOPPE_PROPRE & set(own or {}):
+        return False
+    return not ((own or {}).get("retraits") or {}).get("voie")
+
+
+def _fusion_renvoi(mere: dict, own: dict) -> dict:
+    """Règles de la zone cible complétées par les feuilles propres (prioritaires), sur deux niveaux :
+    rubrique → feuille ; une feuille dict commune est fusionnée clé à clé (les clés propres l'emportent)."""
+    out: dict = {}
+    for rub in set(mere) | set(own):
+        m, o = mere.get(rub), own.get(rub)
+        if not isinstance(o, dict):
+            out[rub] = o if rub in own else m
+            continue
+        if not isinstance(m, dict):
+            out[rub] = o
+            continue
+        fus = dict(m)
+        for k, v in o.items():
+            fus[k] = {**m[k], **v} if (isinstance(v, dict) and isinstance(m.get(k), dict)) else v
+        out[rub] = fus
+    return out
+
+
+def _complements_etude(doc: dict, zone: str, regles: dict) -> dict:
+    """ETUDE-REPRISE-1 — feuilles `complements_etude` d'une zone (ex. CES « Sans objet » cité), lues par la
+    SEULE Étude de faisabilité : le Gabarit et le Bilan gardent leur lecture inchangée tant qu'ils n'ont pas
+    été revus. Fusion rubrique → feuille, les feuilles déjà présentes l'emportent (jamais d'écrasement)."""
+    zones = doc.get("zones") or {}
+    hit = {_norm_zone(z): z for z in zones}.get(_norm_zone(zone))
+    comp = (zones.get(hit) or {}).get("complements_etude") if hit else None
+    if not isinstance(comp, dict) or not comp:
+        return regles
+    out = dict(regles or {})
+    for rub, feuilles in comp.items():
+        if not isinstance(feuilles, dict):
+            continue
+        cur = dict(out.get(rub) or {})
+        for k, v in feuilles.items():
+            cur.setdefault(k, v)
+        out[rub] = cur
+    return out
+
+
+def _zone_regles_brut(doc: dict, zone: str, completer_renvoi: bool = False) -> dict:
     """Le bloc `regles` d'une zone, résolu par clé normalisée. Les règles suivent le `renvoi`
     UNIQUEMENT si la zone n'a pas ses propres règles (un secteur porte souvent ses règles de
-    volumétrie propres tout en renvoyant ses destinations à la zone mère)."""
+    volumétrie propres tout en renvoyant ses destinations à la zone mère).
+
+    ETUDE-REPRISE-1 — `completer_renvoi=True` (Étude de faisabilité seulement ; défaut inchangé pour le
+    Gabarit et le Bilan) : une zone à renvoi dont le bloc propre ne porte AUCUNE règle d'enveloppe lit le
+    reste de son règlement dans la zone cible (`_fusion_renvoi`, feuilles propres prioritaires)."""
     zones = doc.get("zones") or {}
     norm = {_norm_zone(z): z for z in zones}
     hit = norm.get(_norm_zone(zone))
@@ -682,6 +738,11 @@ def _zone_regles_brut(doc: dict, zone: str) -> dict:
         return {}
     v = zones[hit]
     own = v.get("regles") if isinstance(v, dict) else None
+    if (completer_renvoi and own and isinstance(v, dict) and v.get("renvoi")
+            and _sans_enveloppe_propre(own)):
+        mere = _zone_regles_brut(doc, v["renvoi"], completer_renvoi=True) if _norm_zone(v["renvoi"]) != _norm_zone(hit) else {}
+        if mere:
+            return _fusion_renvoi(mere, own)
     if own and isinstance(v, dict) and v.get("renvoi") and "stationnement" not in own:
         # ETUDE-STATIONNEMENT (merge moteur-verite) — un secteur porte ses règles de VOLUMÉTRIE propres MAIS
         # renvoie le STATIONNEMENT à la zone mère (« se reporter au règlement de la zone mère »). On complète
@@ -705,14 +766,17 @@ def _zone_regles_brut(doc: dict, zone: str) -> dict:
     return (v.get("regles") if isinstance(v, dict) else None) or {}
 
 
-def regles_zone(commune: str, zone: str) -> dict:
+def regles_zone(commune: str, zone: str, completer_renvoi: bool = False,
+                complements_etude: bool = False) -> dict:
     """Les règles chiffrées calibrées d'une (commune, zone) — LE point de lecture unique du
     bloc `regles`. {} si la commune n'est pas calibrée, la zone n'existe pas, ou aucune règle
-    n'est lue. Ne fabrique rien : relaie le YAML tel quel (feuilles `propose`/`valide`)."""
+    n'est lue. Ne fabrique rien : relaie le YAML tel quel (feuilles `propose`/`valide`).
+    `completer_renvoi` : voir `_zone_regles_brut` (Étude de faisabilité ; défaut inchangé)."""
     doc = _doc(commune)
     if not doc:
         return {}
-    return _zone_regles_brut(doc, zone)
+    r = _zone_regles_brut(doc, zone, completer_renvoi=completer_renvoi)
+    return _complements_etude(doc, zone, r) if complements_etude else r
 
 
 def regles_commune(commune: str) -> list[dict]:

@@ -121,6 +121,63 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     if n_mod <= 0:
         motif = "configuration sans bâtiment complet" if forme != "barre" else "aucun module implantable"
         return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, motif)
+    def _finir(scene):
+        objets_batiment = list(scene.objets)
+        cap0 = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
+        cible = cap0.places_imposees or 0
+        # ETUDE-V6-2 (Lot 3) — sous-sol : places au niveau −1 (le sol reste libre → plus de logements) ;
+        # aérien par défaut (places + allée + accès au sol).
+        if stationnement_mode == "sous_sol":
+            poser_sous_sol(scene, conv, cible=cible, niveaux=niveaux_sous_sol)
+        else:
+            poser_stationnement(scene, conv, cible=cible)
+            # ETUDE-STATIONNEMENT-FIX-6 (point 1) — APRÈS le pavage, AVANT le contrôle : on prolonge la bouche de
+            # chaque accès jusqu'à la limite sur voie (le dernier demi-mètre, marge interne du couloir) → le plan
+            # DESSINÉ touche réellement la voie. La recherche et l'ordre des candidats sont inchangés ; le contrôle
+            # de passage reste STRICT (contact réel ≥ passage). Un accès arrêté trop loin n'est pas prolongé → refusé.
+            raccorder_acces_voie(scene, conv)
+        poser_espaces_libres(scene)
+        scene.finaliser_monde()
+        cap = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
+        checks = ctrl_mod.verifier_geometrie(scene, terrain, conv, cap, regles)
+        controles = ctrl_mod.controles_reglementaires(scene, terrain, conv, cap, regles)
+        geo_ok = ctrl_mod.geometrie_valide(checks)
+        # ETUDE-STATIONNEMENT-FIX-3 (reliquat) — l'ÉCHEC de HAIE paysagère (aire de stationnement trop proche du
+        # bâti) est un défaut d'AMÉNAGEMENT du pourtour, pas une impossibilité d'implantation : on le MONTRE en
+        # échec mesuré (rouge) sur le scénario dessiné, sans annuler la capacité (comme le contrôle de comptage du
+        # stationnement). Le verdict global le répercute (jamais « Exploitable » avec une haie en échec).
+        _HAIE_NOM = "Stationnement — haie paysagère"
+        # FIX-4 (LOT 1) — la LARGEUR DE DESSERTE (accès dessiné trop étroit) est, comme la haie, un défaut
+        # d'aménagement montré en rouge sans annuler la capacité (le scénario reste dessiné, verdict « À compléter »).
+        _ECHEC_HORS_FAIS = {_HAIE_NOM, "Largeur de desserte"}
+        sans_echec = not any(c.resultat == ctrl_mod.ECHOUE and c.nom not in _ECHEC_HORS_FAIS for c in controles)
+        faisable = geo_ok and sans_echec
+        if maximum:
+            faisable = faisable and not any(c.resultat == ctrl_mod.ECHOUE for c in controles)
+            faisable = faisable and (cap.places_imposees is None or cap.places >= cap.places_imposees)
+        # Mesurer séparément le même bâtiment sans parking. Une allée défectueuse ou
+        # de la pleine terre consommée par les places ne décrit pas cette seconde scène.
+        faisable_sans_stat = faisable
+        if not faisable:
+            bati = replace(scene, objets=objets_batiment, stationnement_note=None,
+                           sous_sol=None, acces_ppr_rouge_m2=0.0)
+            poser_espaces_libres(bati)
+            bati.finaliser_monde()
+            cap_bati = cap_mod.calculer(bati, conv, regles, terrain, type_projet)
+            geo_bati = ctrl_mod.verifier_geometrie(bati, terrain, conv, cap_bati, regles)
+            reg_bati = ctrl_mod.controles_reglementaires(bati, terrain, conv, cap_bati, regles)
+            faisable_sans_stat = (ctrl_mod.geometrie_valide(geo_bati)
+                                  and not any(c.resultat == ctrl_mod.ECHOUE and c.nom != "Stationnement"
+                                              for c in reg_bati))
+        statut = (ctrl_mod.statut_etude(controles, geo_ok, scene=scene, terrain=terrain, regles=regles)
+                  if geo_ok else "simulation impossible")
+        motif = "" if faisable else "; ".join(
+            [c.nom for c in checks if not c.ok] + [c.nom for c in controles if c.resultat == ctrl_mod.ECHOUE])
+        candidat = Candidat(forme, niveaux, fraction, faisable, statut, cap.logements, cap.shab_estimee_m2,
+                            cap.places, cap.places_imposees, motif, faisable_sans_stationnement=faisable_sans_stat)
+        paquet = (scene, cap, controles, checks, geo_ok, statut) if faisable else None
+        return paquet, candidat
+
     if maximum:
         if maximum.fixes:
             total = sum(o.kind == "module" for o in scene.objets)
@@ -128,64 +185,48 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
             n_mod = _construire(forme, scene, conv, niveaux=niveaux, fraction=fraction,
                                 repartition=_entrelacer_counts(maximum.cible(total)),
                                 distance_min_m=distance_min_m)
+        if not n_mod:
+            return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
+                                  "composition demandée non implantée")
+        # ETUDE-REPRISE-1 — RÉPARTITION SOUPLE : on garde d'abord la composition DESSINÉE (proportions = guide
+        # du pavage) dès que les quantités imposées sont tenues — plus jamais 22 logements quand 30 tiennent
+        # parce que le type le plus rare bride une proportion exacte. Si ce plan complet échoue (ex. trop de
+        # places à loger), on retombe sur l'ajustement EXACT historique (modules retirés aux étages).
+        par_type = {}
+        for o in scene.objets:
+            if o.kind == "module":
+                par_type[o.type_logement] = par_type.get(o.type_logement, 0) + 1
+        if maximum.couvre_fixes(par_type):
+            souple = _finir(scene)
+            if souple[0] is not None:
+                return souple
+        scene = scene_depuis(terrain, frame)
+        n_mod = _construire(forme, scene, conv, niveaux=niveaux, fraction=fraction,
+                            repartition=(_entrelacer_counts(maximum.cible(total)) if maximum.fixes else repartition),
+                            distance_min_m=distance_min_m)
         if not n_mod or not maximum.ajuster(scene):
             return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
                                   "composition demandée non implantée")
-    objets_batiment = list(scene.objets)
-    cap0 = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
-    cible = cap0.places_imposees or 0
-    # ETUDE-V6-2 (Lot 3) — sous-sol : places au niveau −1 (le sol reste libre → plus de logements) ;
-    # aérien par défaut (places + allée + accès au sol).
-    if stationnement_mode == "sous_sol":
-        poser_sous_sol(scene, conv, cible=cible, niveaux=niveaux_sous_sol)
-    else:
-        poser_stationnement(scene, conv, cible=cible)
-        # ETUDE-STATIONNEMENT-FIX-6 (point 1) — APRÈS le pavage, AVANT le contrôle : on prolonge la bouche de
-        # chaque accès jusqu'à la limite sur voie (le dernier demi-mètre, marge interne du couloir) → le plan
-        # DESSINÉ touche réellement la voie. La recherche et l'ordre des candidats sont inchangés ; le contrôle
-        # de passage reste STRICT (contact réel ≥ passage). Un accès arrêté trop loin n'est pas prolongé → refusé.
-        raccorder_acces_voie(scene, conv)
-    poser_espaces_libres(scene)
-    scene.finaliser_monde()
-    cap = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
-    checks = ctrl_mod.verifier_geometrie(scene, terrain, conv, cap, regles)
-    controles = ctrl_mod.controles_reglementaires(scene, terrain, conv, cap, regles)
-    geo_ok = ctrl_mod.geometrie_valide(checks)
-    # ETUDE-STATIONNEMENT-FIX-3 (reliquat) — l'ÉCHEC de HAIE paysagère (aire de stationnement trop proche du
-    # bâti) est un défaut d'AMÉNAGEMENT du pourtour, pas une impossibilité d'implantation : on le MONTRE en
-    # échec mesuré (rouge) sur le scénario dessiné, sans annuler la capacité (comme le contrôle de comptage du
-    # stationnement). Le verdict global le répercute (jamais « Exploitable » avec une haie en échec).
-    _HAIE_NOM = "Stationnement — haie paysagère"
-    # FIX-4 (LOT 1) — la LARGEUR DE DESSERTE (accès dessiné trop étroit) est, comme la haie, un défaut
-    # d'aménagement montré en rouge sans annuler la capacité (le scénario reste dessiné, verdict « À compléter »).
-    _ECHEC_HORS_FAIS = {_HAIE_NOM, "Largeur de desserte"}
-    sans_echec = not any(c.resultat == ctrl_mod.ECHOUE and c.nom not in _ECHEC_HORS_FAIS for c in controles)
-    faisable = geo_ok and sans_echec
-    if maximum:
-        faisable = faisable and not any(c.resultat == ctrl_mod.ECHOUE for c in controles)
-        faisable = faisable and (cap.places_imposees is None or cap.places >= cap.places_imposees)
-    # Mesurer séparément le même bâtiment sans parking. Une allée défectueuse ou
-    # de la pleine terre consommée par les places ne décrit pas cette seconde scène.
-    faisable_sans_stat = faisable
-    if not faisable:
-        bati = replace(scene, objets=objets_batiment, stationnement_note=None,
-                       sous_sol=None, acces_ppr_rouge_m2=0.0)
-        poser_espaces_libres(bati)
-        bati.finaliser_monde()
-        cap_bati = cap_mod.calculer(bati, conv, regles, terrain, type_projet)
-        geo_bati = ctrl_mod.verifier_geometrie(bati, terrain, conv, cap_bati, regles)
-        reg_bati = ctrl_mod.controles_reglementaires(bati, terrain, conv, cap_bati, regles)
-        faisable_sans_stat = (ctrl_mod.geometrie_valide(geo_bati)
-                              and not any(c.resultat == ctrl_mod.ECHOUE and c.nom != "Stationnement"
-                                          for c in reg_bati))
-    statut = (ctrl_mod.statut_etude(controles, geo_ok, scene=scene, terrain=terrain, regles=regles)
-              if geo_ok else "simulation impossible")
-    motif = "" if faisable else "; ".join(
-        [c.nom for c in checks if not c.ok] + [c.nom for c in controles if c.resultat == ctrl_mod.ECHOUE])
-    candidat = Candidat(forme, niveaux, fraction, faisable, statut, cap.logements, cap.shab_estimee_m2,
-                        cap.places, cap.places_imposees, motif, faisable_sans_stationnement=faisable_sans_stat)
-    paquet = (scene, cap, controles, checks, geo_ok, statut) if faisable else None
-    return paquet, candidat
+    return _finir(scene)
+
+
+def _regle_connue(r) -> bool:
+    """Une règle est CONNUE si elle est validée (valeur citée) OU si son silence est PROUVÉ (« sans objet » cité)."""
+    return bool(r is not None and (getattr(r, "validee", False) or getattr(r, "absent", False)))
+
+
+def regles_manquantes_pour_chiffrer(regles) -> list[str]:
+    """ETUDE-REPRISE-1 — règles SANS LESQUELLES aucune capacité n'est chiffrée : la hauteur maximale (égout ou
+    faîtage validé) et les deux reculs (voie, limites séparatives ; validés ou silence prouvé). Sans elles le
+    moteur dessinerait jusqu'au R+5 de sa grille : un chiffre inventé. Renvoie les libellés manquants (ordre fixe)."""
+    manque = []
+    if not getattr(regles.hauteur_plafond, "validee", False):
+        manque.append("hauteur maximale")
+    if not _regle_connue(regles.recul_voie):
+        manque.append("recul sur voie")
+    if not _regle_connue(regles.recul_separatives):
+        manque.append("recul sur limites séparatives")
+    return manque
 
 
 class EtudeHorsPerimetre(ValueError):
@@ -516,6 +557,14 @@ def etudier_multi(session=None, *, idus: Optional[list[str]] = None, zone: Optio
     conv = conv or charger_conventions(conv_path)
     terrain, regles, _zone = _charger(session, idus, zone, conv, avec_pente)
     # zone d'implantation vide ou minuscule (après reculs/PPR) : rien à chercher, pas de crash.
+    # ETUDE-REPRISE-1 — jamais de capacité sans règle validée : hauteur ou recul non validés → refus motivé.
+    _manque = regles_manquantes_pour_chiffrer(regles)
+    if _manque:
+        raise EtudeHorsPerimetre(
+            "regles_non_validees",
+            f"Capacité non chiffrée : {', '.join(_manque)} non validé(e)s dans LABUSE pour la zone {regles.zone} "
+            f"(règlement non encore lu article par article). LABUSE ne dessine pas de programme sans ces règles.",
+            zone_dominante=regles.zone)
     zi = terrain.zone_implantation
     if zi is None or zi.is_empty or terrain.aire_zone_m2 < 60:
         return [], _message_impossible(terrain, regles, [], conv), terrain, regles, conv
@@ -600,7 +649,11 @@ def _roles(base: list, programme: Optional[dict[str, int]]) -> list[tuple[str, o
 
     # Optimisation : la MEILLEURE occupation, distincte et STRICTEMENT meilleure que « votre programme »
     # (ni doublon, ni dominée par lui) — sinon il n'y a rien à optimiser, et on le dit.
-    optim = next((it for it in by_max if _sig_it(it) not in seen
+    # ETUDE-REPRISE-1 — une « Optimisation » a STRICTEMENT plus de logements que « Votre programme » (la
+    # demande quand elle tient, sinon le plan retenu) : jamais un plan plus petit sous ce nom.
+    seuil = (sum(n for n in programme.values() if n > 0)
+             if (programme and _contient(votre[1][1], programme)) else _logts_it(votre))
+    optim = next((it for it in by_max if _sig_it(it) not in seen and _logts_it(it) > seuil
                   and _metrique_it(it) != m_votre and not _domine(m_votre, _metrique_it(it))), None)
     if optim is not None:
         out.append(("optimisation", optim, None)); seen.add(_sig_it(optim))
@@ -741,6 +794,14 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
     # minimum « validé ». C'est un MAXIMUM : sans minimum local, le stationnement reste « non vérifié » et le
     # plafond n'est affiché que comme borne « à confirmer » (par `_stationnement_regimes.plafond_national`).
     # (Avant, on fabriquait un barème validee=True au ratio du plafond → le plafond servait de minimum, faux.)
+    # ETUDE-REPRISE-1 — jamais de capacité sans règle validée : hauteur ou recul non validés → refus motivé.
+    _manque = regles_manquantes_pour_chiffrer(regles)
+    if _manque:
+        raise EtudeHorsPerimetre(
+            "regles_non_validees",
+            f"Capacité non chiffrée : {', '.join(_manque)} non validé(e)s dans LABUSE pour la zone {regles.zone} "
+            f"(règlement non encore lu article par article). LABUSE ne dessine pas de programme sans ces règles.",
+            zone_dominante=regles.zone)
     zi = terrain.zone_implantation
     if zi is None or zi.is_empty or terrain.aire_zone_m2 < 60:
         return ([], [], None,
@@ -762,6 +823,20 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
     couvrants = faisables
     if programme:
         couvrants = [it for it in faisables if _contient(it[1][1], programme)]
+    if programme and not couvrants:
+        # ETUDE-REPRISE-1 — la saisie ne dit jamais « ne tient pas » pour un programme qu'une implantation
+        # AJUSTÉE à la demande exacte peut tenir (moins de modules → moins de places → plan faisable). 2ᵉ
+        # recherche avec la demande en quantités imposées ; on ne la lance que si la 1ʳᵉ n'a rien couvert.
+        from .programme_maximum import ProgrammeMaximum
+        _exact = ProgrammeMaximum(fixes={t: n for t, n in programme.items() if n > 0}, parts={})
+        faisables2, candidats2 = _rechercher_avec_repli(
+            terrain, regles, conv, objectif, repartition=repartition, stationnement_mode=stationnement_mode,
+            niveaux_sous_sol=niveaux_sous_sol, type_projet=(type_projet or "collectif"), maximum=_exact)
+        couvrants2 = [it for it in faisables2 if _contient(it[1][1], programme)]
+        if couvrants2:
+            couvrants = couvrants2
+            faisables = faisables + faisables2
+            candidats = candidats + candidats2
 
     if programme and not couvrants:
         message = _message_ne_tient_pas(faisables, programme, regles, conv)
@@ -1032,6 +1107,13 @@ def _message_ne_tient_pas(faisables, programme, regles, conv) -> str:
             max_par_type[t] = max(max_par_type.get(t, 0), n)
     manquants = [f"{t} : {programme[t]} demandés, {max_par_type.get(t, 0)} au mieux dessinés"
                  for t in programme if programme[t] > max_par_type.get(t, 0)]
+    if not manquants:
+        # ETUDE-REPRISE-1 — chaque type tient SÉPARÉMENT, mais aucune implantation ne les réunit : on le dit
+        # (plus de « ne tient pas : . »), avec le meilleur total dessiné.
+        dem = sum(n for n in programme.values() if n > 0)
+        meilleur = max((it[1][1].logements for it in faisables), default=0)
+        manquants = [f"{dem} logements demandés ; chaque type tient séparément mais aucune implantation ne les "
+                     f"réunit tous (au mieux {meilleur} logements sur un même plan)"]
     r = regles.hauteur_plafond
     plafond_h = (r.validee and r.valeur is not None
                  and (max_niveaux + 1) * conv.hauteur_etage_m > r.valeur + 1e-9)

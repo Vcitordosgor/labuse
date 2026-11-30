@@ -266,9 +266,14 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
     terrain, regles, zone = moteur_mod._charger(session, idus, None, charger_conv(), avec_pente=False)
     assiette = terrain.assiette
     net = terrain.zone_implantation if terrain.zone_implantation is not None else assiette
-    ebc_geom, ebc_m2 = _ebc(session, idus, assiette)
-    if ebc_geom is not None:
-        net = net.difference(ebc_geom)
+    # ETUDE-REPRISE-1 — prescriptions du PLU (EBC, ER) lues en base par le terrain (déjà retirées de la zone).
+    ebc_geom = getattr(terrain, "prescriptions_geom", None)
+    ebc_m2 = round(float(getattr(terrain, "prescriptions_retirees_m2", 0.0) or 0.0), 1)
+    presc_chargees = not (terrain.contraintes or {}).get("prescriptions_non_chargees")
+    if ebc_geom is None:   # repli : ancienne couche « ebc » si elle existait
+        ebc_geom, ebc_m2 = _ebc(session, idus, assiette)
+        if ebc_geom is not None:
+            net = net.difference(ebc_geom)
     commune = terrain.commune
     contenance = terrain.contenance_totale_m2
 
@@ -345,6 +350,13 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
                       f"la voirie ({voirie_largeur_m:.0f} m) et le recul ({recul_lat:.0f} m), il ne reste que "
                       f"{prof_laterale:.0f} m de profondeur — inférieur au minimum bâtissable d'un lot "
                       f"({LOT_PROFONDEUR_MIN_M:.0f} m). L'assiette est trop étroite.")
+        elif voirie_m2 <= 0:
+            # ETUDE-REPRISE-1 (parcours 9) — aucune voirie n'a pu être tracée : ce n'est PAS un manque de
+            # surface (plus de « il reste X m² sur X m² — insuffisant ») mais une limite du découpage automatique.
+            raison = (f"Aucun lot dessiné : le découpage automatique (voie en peigne ou latérale, droite) n'a "
+                      f"trouvé aucune desserte sur cette forme d'assiette ({net.area:.0f} m² nets). Ce n'est pas "
+                      f"un manque de surface : la forme demande un tracé de voie que LABUSE ne sait pas faire "
+                      f"(voie courbe, plusieurs accès).")
         else:
             raison = (f"Aucun lot de {lot_cible_m2:.0f} m² n'est dessinable : après la voirie de desserte "
                       f"({voirie_m2:.0f} m²), il reste {apres_voirie:.0f} m² sur {net.area:.0f} m² nets — "
@@ -449,7 +461,9 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
         "stationnement": {"par_lot": places_par_lot, "article": stat_article, "servie": stat_servie,
                           "total_lots": places_lots, "visiteurs_estimes": places_visiteurs,
                           "note": _stat_note},
-        "ebc": {"m2": ebc_m2, "statut": "présent" if ebc_m2 > 0 else "non trouvé dans les données LABUSE (à vérifier)"},
+        "ebc": {"m2": ebc_m2, "statut": ("présent (retiré des lots)" if ebc_m2 > 0 else
+                                          "aucun sur le terrain (prescriptions du PLU lues)" if presc_chargees else
+                                          "prescriptions du PLU (EBC, ER) non chargées pour cette commune — à vérifier")},
         "ppr_rouge_m2": terrain.ppr_rouge_m2,
         "raccordements": _raccordements(session, idus),
         "regime_procedural": regime if lots else "Sans objet en l’absence de division.",

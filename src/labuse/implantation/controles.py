@@ -228,7 +228,7 @@ def _cote_exterieur_mesure(assiette, ax, ay, bx, by, nx, ny, t: float = 0.5):
     concave : un creux local ne renverse pas le bilan). FIX-18 : si les DEUX lanières sont quasi vides (R au ras
     d'un SOMMET convexe du terrain tourné), on tranche par l'aire EXTÉRIEURE des deux extrusions profondes."""
     import math as _m
-    from shapely.geometry import Polygon as _P
+    from shapely.geometry import LineString, Polygon as _P
     from shapely.geometry import LineString as _LS
 
     dl = _m.hypot(bx - ax, by - ay)
@@ -1129,11 +1129,28 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
                 f"{_fr(round(larg, 1))} m (goulet du chemin desservant les places)", REUSSI if ok else ECHOUE, _dcit,
                 detail="largeur du goulet du chemin qui dessert les places comptées (même passage roulant que le comptage)"))
         else:
-            out.append(ControleReg(
-                "Largeur de desserte", f"≥ {_fr(req)} m (opération ≥ {int(_dess['seuil_logements'])} logements)",
-                "aucun accès dessiné", A_CONFIRMER,
-                (f"PLU art. {_dess.get('article')}" if _dess.get("article") else None),
-                detail="desserte à vérifier — aucun accès n'a pu être dessiné"))
+            # ETUDE-REPRISE-1 (parcours 5) — en SOUS-SOL l'accès dessiné est la RAMPE : on la mesure et on la
+            # nomme (plus jamais « aucun accès n'a pu être dessiné » sur un plan qui en porte une).
+            _rmp = [o.geom_local for o in scene.of("rampe") if getattr(o, "geom_local", None) is not None]
+            if _rmp:
+                # largeur d'un rectangle par aire et périmètre (w = (P − √(P² − 16A)) / 4), sans enveloppe orientée.
+                _ru = unary_union(_rmp)
+                _P, _A = float(_ru.length), float(_ru.area)
+                _lr = round(max(0.0, (_P - max(0.0, _P * _P - 16.0 * _A) ** 0.5) / 4.0), 1) if _P > 0 else 0.0
+                out.append(ControleReg(
+                    "Largeur de desserte", f"≥ {_fr(req)} m (opération ≥ {int(_dess['seuil_logements'])} logements)",
+                    f"rampe d'accès au sous-sol de {_fr(_lr)} m (plan de principe)",
+                    REUSSI if _lr >= req - 0.05 else A_CONFIRMER,
+                    (f"PLU art. {_dess.get('article')}" if _dess.get("article") else None),
+                    detail=("la rampe de principe dessinée est plus étroite que la desserte exigée : à élargir ou à "
+                            "confirmer au projet (largeur de l'accès sur voie)") if _lr < req - 0.05 else
+                           "rampe d'accès au sous-sol mesurée au plan"))
+            else:
+                out.append(ControleReg(
+                    "Largeur de desserte", f"≥ {_fr(req)} m (opération ≥ {int(_dess['seuil_logements'])} logements)",
+                    "aucun accès dessiné", A_CONFIRMER,
+                    (f"PLU art. {_dess.get('article')}" if _dess.get("article") else None),
+                    detail="desserte à vérifier — aucun accès n'a pu être dessiné"))
 
     # ETUDE-V6-2 (Lot 3) — en SOUS-SOL, l'emprise du parking enterré doit tenir sous l'EMPRISE
     # RÉGLEMENTAIRE (CES × contenance) ; c'est ce contrôle (pas le comptage) qui plafonne la capacité.
@@ -1240,9 +1257,23 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
 
     # ER / EBC / SUP
     autres = [k for k in ("emplacement_reserve", "ebc", "sup", "servitude") if terrain.contraintes.get(k)]
+    _retire = float(getattr(terrain, "prescriptions_retirees_m2", 0.0) or 0.0)
+    _libs = list(getattr(terrain, "prescriptions_libelles", []) or [])
     if autres:
+        _det = "servitude(s) présente(s) non interprétée(s) par ce moteur — à confirmer"
+        if _retire > 0:
+            # ETUDE-REPRISE-1 — ER / EBC du PLU lus en base : retirés de l'implantation, et nommés.
+            _det = (f"retiré(s) de la zone d'implantation ({_retire:.0f} m²) : " + " ; ".join(_libs)
+                    + (" — autres servitudes non interprétées, à confirmer"
+                       if any(k in autres for k in ("sup", "servitude")) else " — à confirmer au règlement"))
         out.append(ControleReg("ER / EBC / SUP / servitudes", "présente(s)", ", ".join(autres),
-                               A_CONFIRMER, detail="servitude(s) présente(s) non interprétée(s) par ce moteur — à confirmer"))
+                               A_CONFIRMER, detail=_det))
+    elif terrain.contraintes.get("prescriptions_non_chargees"):
+        out.append(ControleReg("ER / EBC / SUP / servitudes", "prescriptions du PLU non chargées",
+                               "non vérifié pour cette commune", A_CONFIRMER,
+                               detail="les prescriptions du PLU (emplacements réservés, espaces boisés classés) ne "
+                                      "sont pas chargées dans LABUSE pour cette commune : leur absence n'est pas "
+                                      "établie — à vérifier sur le plan de zonage"))
     else:
         out.append(ControleReg("ER / EBC / SUP / servitudes", "absentes du terrain", "—", NON_APPLICABLE))
 
@@ -1279,6 +1310,13 @@ def statut_etude(controles: list[ControleReg], geo_ok: bool, *, scene: Scene, te
         return "simulation impossible"
     if any(c.resultat == ECHOUE for c in controles):
         return "à compléter"
+    # ETUDE-REPRISE-1 — jamais « exploitable » si une règle d'enveloppe (hauteur, reculs, emprise, pleine terre)
+    # n'est pas validée : un silence PROUVÉ (« sans objet » cité) n'est pas une règle manquante.
+    for _r in (getattr(regles, "hauteur_plafond", None), getattr(regles, "recul_voie", None),
+               getattr(regles, "recul_separatives", None), getattr(regles, "emprise_ces", None),
+               getattr(regles, "pleine_terre", None)):
+        if _r is not None and not (getattr(_r, "validee", False) or getattr(_r, "absent", False)):
+            return "à compléter"
     # une règle de HAUTEUR non chiffrable (prospect L>H) ne laisse jamais l'étude exploitable
     if regles.hauteur_non_chiffrable:
         return "à compléter"
@@ -1347,7 +1385,8 @@ def afficher_stationnement_a_confirmer(controles, regles) -> None:
     if b is None or not getattr(b, "validee", False) or getattr(b, "mode", None) != "par_logement":
         return
     for c in (controles or []):
-        if c.nom == "Stationnement" and c.resultat in (REUSSI, ECHOUE):
+        # ETUDE-REPRISE-1 — un DÉFICIT de places reste « Échoué » : la réserve ne porte que sur un succès.
+        if c.nom == "Stationnement" and c.resultat == REUSSI:
             c.resultat = A_CONFIRMER
             c.regle = "barème « par logement » — règle collective non vérifiée"
             c.detail = ("barème exprimé par logement, sans distinguer la destination ; la règle de "

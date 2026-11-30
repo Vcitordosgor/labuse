@@ -35,6 +35,10 @@ class ProgrammeMaximum:
             complement[t] += 1
         return {**self.fixes, **complement}
 
+    def couvre_fixes(self, par_type) -> bool:
+        """ETUDE-REPRISE-1 — les quantités IMPOSÉES sont tenues (au moins) par une composition dessinée."""
+        return all((par_type or {}).get(t, 0) >= n for t, n in self.fixes.items())
+
     def ajuster(self, scene):
         """Conserve le RDC entier et enlève uniquement des modules dessinés aux étages."""
 

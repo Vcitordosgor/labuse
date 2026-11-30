@@ -211,11 +211,25 @@ def scenario_etude_persiste(db, idu: str) -> dict | None:
 
 
 def surface_scenario(payload: dict, variante: dict | None) -> dict:
-    from ..faisabilite.surface_retenue import surface_a_retenir
+    from ..faisabilite.surface_retenue import GRANDEUR_ESQUISSE, _m2, surface_a_retenir
     estimation = (payload.get("_garde_fiche") or {}).get("sdp_max_m2")
     sdp = ((variante or {}).get("resume") or {}).get("sdp_m2")
     echec, motif = _plan_en_echec(variante)
-    return surface_a_retenir(estimation, sdp, plan_en_echec=echec, motif_echec=motif)
+    sar = surface_a_retenir(estimation, sdp, plan_en_echec=echec, motif_echec=motif)
+    if sdp in (None, "") or echec:
+        return sar
+    # ETUDE-REPRISE-1 (parcours 4) — dans l'ÉTUDE, l'en-tête annonce la surface du PLAN DESSINÉ (celle que
+    # l'écran et le PDF détaillent), et cite l'estimation rapide de la fiche comme comparaison, sans les
+    # opposer : plus de « 1 305 m² à retenir » au-dessus d'un plan de 2 295 m² qui tient. La règle partagée
+    # (Dossier, Comparatif) n'est pas modifiée. Stationnement : dessiné au plan (aérien ou sous-sol).
+    esq = round(float(sdp))
+    sous_sol = ((variante or {}).get("stationnement") or {}).get("mode") == "sous_sol"
+    phrase = (f"Surface de plancher du plan dessiné : {_m2(esq)} (esquisse d'implantation, places "
+              f"{'au sous-sol' if sous_sol else 'dessinées au sol'} ; à faire valider par un architecte).")
+    est = sar.get("estimation_rapide_m2")
+    if est is not None:
+        phrase += f" Pour comparaison, l'estimation rapide de la fiche (méthode sans dessin) donne {_m2(est)}."
+    return {**sar, "valeur_m2": esq, "source": GRANDEUR_ESQUISSE, "phrase": phrase}
 
 
 def _plan_en_echec(scenario: dict | None) -> tuple[bool, str | None]:
@@ -884,8 +898,12 @@ def _p4_enveloppe(payload: dict, retenu: dict) -> str:
     _zgd = t.get("zone_gabarit_bati_deduit_m2")
     _zone_aff = _zgl if _zgl is not None else t.get("zone_implantation_m2")
     rows = [
-        f'<tr><td class="k">Terrain (contenance)</td><td>{_m2(t.get("contenance_totale_m2"))}</td>'
-        f'<td class="n"><span class="chip s">Sourcé</span></td></tr>',
+        # ETUDE-REPRISE-1 (parcours 6) — part constructible nommée comme telle, contenance cadastrale à côté.
+        (f'<tr><td class="k">Terrain constructible (U/AU)</td><td>{_m2(t.get("contenance_totale_m2"))} sur '
+         f'{_m2((t.get("contenance_totale_m2") or 0) + (t.get("aire_hors_zone_m2") or 0))} au cadastre</td>'
+         if (t.get("aire_hors_zone_m2") or 0) > 0.5 else
+         f'<tr><td class="k">Terrain (contenance)</td><td>{_m2(t.get("contenance_totale_m2"))}</td>')
+        + '<td class="n"><span class="chip s">Sourcé</span></td></tr>',
     ]
     if _zgl is not None:
         rows.append(f'<tr><td class="k">Zone d\'implantation, terrain libéré</td><td>{_m2(_zgl)}</td>'
@@ -968,10 +986,13 @@ def _p5_plan_masse(payload: dict, retenu: dict, *, titre: str = None) -> str:
         f'<div class="verdict">{esc(forme).capitalize()} en {esc(sc.get("niveaux_label", ""))} : '
         f'{sc["resume"]["logements"]} logements, {st.get("places")} places {lieu_places}.</div>'
         + fig + _legende(["batiment_emprise", "place", "allee", "espace_libre", "acces", "zone"])
+        # ETUDE-REPRISE-1 (parcours 11) — le tableau et sa note restent ensemble (plus de page portant une
+        # seule ligne orpheline).
+        + '<div style="break-inside:avoid;page-break-inside:avoid">'
         + '<table class="kv"><tr><th>Élément</th><th>Valeur</th><th class="n">Nature</th></tr>'
         + "".join(rows) + "</table>"
         + '<p class="note">Chaque nombre de ce tableau compte les objets dessinés sur le plan. '
-          'Plan établi à partir de la géométrie de la parcelle.</p>'
+          'Plan établi à partir de la géométrie de la parcelle.</p></div>'
         + (_sous_sol_plan(sc) if sous_sol else '')
         + '</section>')
 
@@ -1456,13 +1477,17 @@ def rendu_hors_perimetre(payload: dict, *, genere_le: str) -> dict:
     zone_html = f" · zone {esc(zone)}" if zone else ""
     corps = (
         f"<style>{_STYLE}</style>"
-        f"<section class='page'><h1>Étude hors périmètre — {esc(commune)}{zone_html}</h1>"
+        f"<section class='page'><h1>{'Capacité non chiffrée' if payload.get('motif_hors_perimetre') == 'regles_non_validees' else 'Étude hors périmètre'} — {esc(commune)}{zone_html}</h1>"
         f"<div class='verdict warn'>{esc(verdict)}</div>"
         f"<p>{esc(message)}</p>"
-        "<p class='note'>Aucun programme n'est chiffré : il n'existe pas de règle de constructibilité "
-        "opposable permettant de dimensionner une capacité sur cette parcelle. Ce n'est ni un refus "
-        "d'urbanisme, ni une affirmation d'inconstructibilité — c'est l'absence de base réglementaire "
-        "chiffrable. Le détail s'apprécie auprès du service instructeur.</p>"
+        + ("<p class='note'>Aucun programme n'est chiffré : les règles nommées ci-dessus existent au "
+           "règlement de la zone mais ne sont pas encore validées dans LABUSE (lecture article par article non "
+           "faite). Ce n'est ni un refus d'urbanisme, ni une affirmation d'inconstructibilité.</p>"
+           if payload.get("motif_hors_perimetre") == "regles_non_validees" else
+           "<p class='note'>Aucun programme n'est chiffré : il n'existe pas de règle de constructibilité "
+           "opposable permettant de dimensionner une capacité sur cette parcelle. Ce n'est ni un refus "
+           "d'urbanisme, ni une affirmation d'inconstructibilité — c'est l'absence de base réglementaire "
+           "chiffrable. Le détail s'apprécie auprès du service instructeur.</p>")
         + contr_html
         + "</section>")
     html = page_html("Étude de faisabilité — hors périmètre", cart, corps)

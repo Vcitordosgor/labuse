@@ -65,6 +65,14 @@ zones:
             role: base
           social:
             places: 1.0
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          etudiant:
+            places: 0.75
+            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
       mixite:
         seuil_logements: 30
         quota_pct: 15
@@ -179,6 +187,14 @@ zones:
             role: base
           social:
             places: 1.0
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          etudiant:
+            places: 0.75
+            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
       mixite:
         seuil_logements: 30
         quota_pct: 15
@@ -460,6 +476,14 @@ zones:
             role: base
           social:
             places: 1.0
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          etudiant:
+            places: 0.75
+            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
       mixite:
         seuil_logements: 30
         quota_pct: 15
@@ -809,6 +833,14 @@ zones:
             role: base
           social:
             places: 1.0
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          etudiant:
+            places: 0.75
+            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
     silence: autorise
     silence_src: 'Le règlement procède par liste fermée d''interdictions : article Uu.1 « Occupations et utilisations du sol interdites — Sont interdits : … » (p. 47) puis article Uu.2 « Occupations et utilisations du sol soumises à des conditions particulières — Sont admis et soumis à des conditions particulières : … » (p. 47). Ce qui n''est ni interdit ni conditionné est admis.'
     sous_destinations:
@@ -947,6 +979,14 @@ zones:
             role: base
           social:
             places: 1.0
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          etudiant:
+            places: 0.75
+            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
       mixite:
         seuil_logements: 30
         quota_pct: 15
@@ -1173,6 +1213,14 @@ zones:
             role: base
           social:
             places: 1.0
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          etudiant:
+            places: 0.75
+            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
       mixite:
         seuil_logements: 30
         quota_pct: 15
@@ -1308,6 +1356,14 @@ zones:
             role: base
           social:
             places: 1.0
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          etudiant:
+            places: 0.75
+            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
       mixite:
         seuil_logements: 30
         quota_pct: 15
@@ -1476,6 +1532,14 @@ zones:
             role: base
           social:
             places: 1.0
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          etudiant:
+            places: 0.75
+            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
       mixite:
         seuil_logements: 30
         quota_pct: 15
@@ -1613,6 +1677,14 @@ zones:
             role: base
           social:
             places: 1.0
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          etudiant:
+            places: 0.75
+            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
     silence: autorise
     silence_src: 'Art. Ua.1 « Occupations et utilisations du sol interdites — Sont interdits : … » (liste fermée de trois tirets, p. 76) et art. Ua.2 « Occupations et utilisations du sol soumises à des conditions particulières » (p. 76) : ce qui n''est ni interdit ni conditionné est autorisé.'
     sous_destinations:
@@ -1699,6 +1771,14 @@ zones:
             role: base
           social:
             places: 1.0
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          etudiant:
+            places: 0.75
+            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
+              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
     silence: interdit
     silence_src: 'Art. Uv.1 (p. 81) : « Sont interdites : toutes les constructions ou installations autres que celles prévues à l''article 2. »'
     note: L'article Uv.2 ne liste les occupations admises que secteur par secteur (Uva, Uvac, Uvl, p. 81-82) ; le zonage sert ces trois codes, pas « Uv » nu — voir les entrées Uva, Uvac, Uvl.

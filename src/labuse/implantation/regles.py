@@ -37,7 +37,8 @@ class Regle:
 
     @property
     def citation_complete(self) -> Optional[str]:
-        if not self.validee:
+        # ETUDE-REPRISE-1 — un silence PROUVÉ (« Sans objet. ») se cite aussi (affiché « non réglementé »).
+        if not (self.validee or self.absent):
             return None
         bout = []
         if self.article:
@@ -899,7 +900,11 @@ def _detect_prospect(reg: dict) -> Optional[Regle]:
 def charger(insee: str, zone: str) -> ReglesZone:
     from labuse.plu.destinations import regles_zone
 
-    reg = regles_zone(insee, zone) or {}
+    # ETUDE-REPRISE-1 — l'Étude suit les renvois de règlement (« se reporter à la zone U3 de même indice »).
+    try:
+        reg = regles_zone(insee, zone, completer_renvoi=True, complements_etude=True) or {}
+    except TypeError:      # lecteur remplacé par un double de test à deux arguments
+        reg = regles_zone(insee, zone) or {}
     hauteur = reg.get("hauteur") or {}
     emprise = reg.get("emprise_sol") or {}
     retraits = reg.get("retraits") or {}

@@ -2652,6 +2652,16 @@ def _lancer_etude_fond(data: dict, idus: list[str], study_id: str) -> None:
             _ETUDE_JOBS[study_id] = {"etat": "echec", "message": _etude_job_echec_message(exc)}
 
 
+def libelle_contrainte(categorie: str, effet: str) -> str:
+    """ETUDE-REPRISE-1 (parcours 22) — un effet court qui ne nomme pas sa nature (« catégorie 3 ») est
+    illisible seul : on le préfixe de sa catégorie (« Classement sonore des voies — catégorie 3 »)."""
+    eff = (effet or "").strip()
+    cat = (categorie or "").split(" (")[0].strip()
+    if cat and len(eff) < 40 and cat.lower() not in eff.lower():
+        return f"{cat} — {eff}"
+    return eff
+
+
 def _attach_au_ouverture(db: Session, payload: dict, idus) -> None:
     """CHASSE-DOCS-FIX-1 (vérif #2) — l'Étude de faisabilité porte, comme la fiche et Comparer, le caveat
     d'ouverture d'une zone AU (« ouverture sous conditions ») : jamais une capacité servie nue sur une AU
@@ -2748,7 +2758,9 @@ def _attach_contraintes_signalees(db: Session, payload: dict, idus) -> None:
                 if cat.startswith("Risque naturel") or cat.startswith("PPR"):
                     continue
                 if c.get("effet"):
-                    _ajoute(str(c["effet"]))
+                    # ETUDE-REPRISE-1 (parcours 22) — un effet court sans sa nature (« catégorie 3 ») est
+                    # illisible : on le préfixe de sa catégorie (« Classement sonore des voies — catégorie 3 »).
+                    _ajoute(libelle_contrainte(cat, str(c["effet"])))
         except Exception:  # noqa: BLE001 — une contrainte absente ne casse jamais l'Étude
             pass
     if items:
