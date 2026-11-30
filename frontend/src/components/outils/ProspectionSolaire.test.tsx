@@ -95,6 +95,14 @@ describe('SOLAIRE — deux modes', () => {
     expect(document.querySelector('[data-piscines-total]')?.textContent).toContain('480')   // 12 480 confirmées
     expect(document.querySelector('[data-piscines-a-confirmer]')?.textContent).toBe('500')   // 500 à confirmer
     expect(document.body.textContent).toContain('piscines confirmées sur toute l’île')
+    // Décision du 30/11/2026 — « N détections à confirmer » en SECONDAIRE, un « i » d'une phrase, JAMAIS de total.
+    expect(document.querySelector('[data-piscines-a-confirmer-libelle]')?.textContent).toBe('détections à confirmer')
+    expect(document.body.textContent ?? '').not.toContain('12 980')                  // 12 480 + 500 jamais affiché
+    expect(document.body.textContent ?? '').not.toContain('non comptées comme piscines')
+    const i = document.querySelector('[data-piscines-info] [role="button"]') as HTMLElement
+    expect(i).toBeTruthy()
+    fireEvent.click(i)
+    await waitFor(() => expect(document.querySelector('[role="tooltip"]')?.textContent).toMatch(/confirmée.*deux détections.*à confirmer/s))
     // RECETTE-PROD-1 (9b) — la phrase « la carte montre tout le périmètre » est retirée.
     expect(document.body.textContent ?? '').not.toContain('la carte montre')
   })
