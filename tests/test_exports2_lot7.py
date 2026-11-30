@@ -52,8 +52,13 @@ def test_regles_gagnent_destinations_ta_redevance():
 # ── P4 — deux bâtiments, EPSG retiré des légendes ───────────────────────────────────────────
 
 def test_pcmi2_deux_batiments_et_sans_epsg():
-    assert "ST_Collect" in SRC and "ST_CollectionExtract" in SRC   # bâtiments distincts (pas ST_Union)
-    assert "ST_Union(ST_Intersection" not in SRC                   # l'union est retirée
+    # le DESSIN du PCMI2 (`_pcmi2`) garde les bâtiments distincts : pas d'union dans cette fonction.
+    # (CORRECTION-2 : la MESURE de l'emprise bâtie de `_terrain_dims` fait, elle, l'union des doublons
+    # BD TOPO — c'est une surface, pas le dessin ; le contrôle est donc porté par la fonction du dessin.)
+    import re
+    pcmi2 = re.search(r"\ndef _pcmi2\(.*?(?=\ndef )", SRC, re.S).group(0)
+    assert "ST_Collect" in pcmi2 and "ST_CollectionExtract" in pcmi2  # bâtiments distincts (pas ST_Union)
+    assert "ST_Union(ST_Intersection" not in pcmi2                    # l'union est retirée du dessin
     assert "contour cadastral 2975" not in SRC                     # plus d'EPSG en légende
 
 

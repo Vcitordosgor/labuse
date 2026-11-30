@@ -143,7 +143,8 @@ def test_lot8_zone_demain_logements_et_au():
         d = Z.zone_demain(s, zone)
         s.execute(text("DELETE FROM sitadel_permits WHERE permit_id IN ('ZDTEST01', 'ZDTEST02')"))
         s.execute(text("DELETE FROM spatial_layers WHERE name='AU test'"))
-    assert d["logements_autorises_36m"] == 12 and d["permis_36m"] == 2
+    # CORRECTION-6 (H1) — le permis ANNULÉ (ZDTEST02, état 4) n'est plus compté : compteur = ventilation.
+    assert d["logements_autorises_36m"] == 12 and d["permis_36m"] == 1
     assert d["au_zones_n"] == 1 and d["au_zones_ha"] == aire_ha
 
 

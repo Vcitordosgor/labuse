@@ -96,7 +96,9 @@ def test_quota_mensuel_essentiel(client, engine, monkeypatch):
         c.execute(text(
             "INSERT INTO usage_compteurs (jour, sujet, kind, n) "
             "VALUES (CURRENT_DATE, :s, 'dossier', 2)"), {"s": sujet})
-    r = client.get("/dossier/97416000AA0001.pdf")
+    from _parcelles_test import parcelles_test   # CORRECTION-4 : parcelle présente au cadastre de test
+    with parcelles_test("97416000AA0001"):
+        r = client.get("/dossier/97416000AA0001.pdf")
     assert r.status_code == 429
     assert r.json()["detail"]["plan_requis"] == "integral"
     # statut : compteur reflété

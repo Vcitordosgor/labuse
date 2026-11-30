@@ -34,7 +34,9 @@ def _clean(client):
                        " jour date DEFAULT current_date, n integer DEFAULT 0, PRIMARY KEY (sujet, idu, jour))"))
         s.execute(text("DELETE FROM ia_cache WHERE kind='fiche_ask' AND idu=:i"), {"i": IDU})
         s.execute(text("DELETE FROM ia_ask_quota WHERE idu=:i"), {"i": IDU})
-    yield
+    from _parcelles_test import parcelles_test   # CORRECTION-4 : la parcelle doit exister au cadastre de test
+    with parcelles_test(IDU):
+        yield
 
 
 # catalogue synthétique (la base de test `labuse_test` n'a pas la fiche q_v6_m8 → on mocke _ask_context)

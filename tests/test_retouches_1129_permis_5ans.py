@@ -13,15 +13,10 @@ import pytest
 
 pytestmark = [pytest.mark.db, pytest.mark.reel]
 
-#: tableau « Sans annulés » (RETOUCHES-1129-FAMILLE-D.md, mesure du 30/11/2026)
-SANS_ANNULES = {
-    "Saint-Denis": 1191, "Saint-Pierre": 1715, "Saint-Paul": 1882, "Les Trois-Bassins": 246,
-    "Petite-Île": 417, "Saint-Leu": 665, "Le Tampon": 1204, "Cilaos": 143, "Les Avirons": 281,
-    "Saint-Joseph": 964, "Saint-Louis": 1079, "Entre-Deux": 233, "Salazie": 163, "Saint-Benoît": 846,
-    "L'Étang-Salé": 430, "La Possession": 533, "Saint-Philippe": 150, "Saint-André": 781, "Le Port": 400,
-    "La Plaine-des-Palmistes": 315, "Sainte-Marie": 596, "Sainte-Rose": 167, "Sainte-Suzanne": 441,
-    "Bras-Panon": 246,
-}
+#: tableau « Sans annulés » (RETOUCHES-1129-FAMILLE-D.md, mesure du 30/11/2026), MIS À JOUR après le chargement
+#: autorisé de Sitadel 2026-11 (+305 permis, 30/11/2026 après-midi) : la colonne reste ÉGALE à la règle de
+#: l'outil Permis sur les 24 communes (vérifié), seules les quantités ont suivi la donnée.
+SANS_ANNULES = {"Bras-Panon": 248, "Cilaos": 148, "Entre-Deux": 235, "L'Étang-Salé": 440, "La Plaine-des-Palmistes": 320, "La Possession": 537, "Le Port": 407, "Le Tampon": 1234, "Les Avirons": 287, "Les Trois-Bassins": 246, "Petite-Île": 422, "Saint-André": 797, "Saint-Benoît": 857, "Saint-Denis": 1216, "Saint-Joseph": 972, "Saint-Leu": 674, "Saint-Louis": 1116, "Saint-Paul": 1926, "Saint-Philippe": 154, "Saint-Pierre": 1754, "Sainte-Marie": 604, "Sainte-Rose": 169, "Sainte-Suzanne": 445, "Salazie": 170}
 
 
 @pytest.fixture()
@@ -49,7 +44,7 @@ def test_meme_compte_que_la_regle_de_l_outil_permis(db):
     from sqlalchemy import text
     from labuse import permis_classe
     col = _colonne(db)
-    for commune, attendu in (("Saint-Denis", 1191), ("Saint-Pierre", 1715)):
+    for commune, attendu in (("Saint-Denis", SANS_ANNULES["Saint-Denis"]), ("Saint-Pierre", SANS_ANNULES["Saint-Pierre"])):
         n = db.execute(text(
             f"""SELECT count(*) FROM sitadel_permits
                 WHERE commune = :c AND date >= (CURRENT_DATE - INTERVAL '5 years')

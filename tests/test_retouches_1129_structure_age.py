@@ -65,4 +65,7 @@ def test_base_reelle_complete_inchangee():
                            "FROM parcels WHERE idu='97415000CP0755'")).scalar()
         out = zone.age_structure_zone(s, json.loads(g))
     assert out["complete"] is True
-    assert [t["pct"] for t in out["tranches"]] == [22, 17, 22, 21, 13, 5]
+    # RP 2023 chargé (écriture autorisée du 30/11/2026) : 8 tranches du millésime 2023 (avant : RP 2022,
+    # 6 tranches [22, 17, 22, 21, 13, 5]).
+    assert "RP 2023" in out["millesime"]
+    assert [t["pct"] for t in out["tranches"]] == [21, 5, 9, 18, 25, 10, 11, 2]

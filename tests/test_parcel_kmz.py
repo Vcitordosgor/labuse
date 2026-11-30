@@ -46,7 +46,9 @@ def test_parcel_kmz_contour_valide(client, engine):
         assert "Saint-Paul" in kml                  # commune dans la description
         assert "1234 m" in kml                      # surface servie dans la description
 
-        assert client.get("/parcels/INEXISTANT0000.kmz").status_code == 404
+        # CORRECTION-4 — référence bien formée mais absente du cadastre → 404 ; mal formée → 422.
+        assert client.get("/parcels/97411000ZZ9999.kmz").status_code == 404
+        assert client.get("/parcels/INEXISTANT0000.kmz").status_code == 422
     finally:
         with engine.begin() as c:
             c.execute(text("DELETE FROM parcels WHERE idu = :i"), {"i": idu})
