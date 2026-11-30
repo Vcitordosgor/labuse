@@ -56,6 +56,22 @@ def egout_m(conv, niveaux: int) -> float:
     return round(f(niveaux) if callable(f) else niveaux * conv.hauteur_etage_m, 1)
 
 
+def libelle_relief_egout(conv, niveaux: int, relief_m: float, plafond_m: float) -> tuple[str, int]:
+    """Relecture du 30/11/2026 — un volume droit sur un terrain en pente dépasse le plafond à l'égout côté aval
+    de (égout + relief − plafond). Un GRADIN est un décrochement d'un étage : on n'en propose que si le relief
+    atteint une hauteur d'étage ; sinon le dépassement se dit tel quel. Renvoie (phrase, nombre de gradins)."""
+    import math
+    exces = round(egout_m(conv, niveaux) + relief_m - plafond_m, 1)
+    if relief_m < conv.hauteur_etage_m:
+        return (f"un volume droit dépasserait de {_fr(exces)} m le plafond de {_fr(plafond_m)} m à l'égout côté "
+                f"aval ; le relief ({_fr(relief_m)} m) est inférieur à une hauteur d'étage : pas de gradin, le "
+                f"dépassement se règle au calage du rez-de-chaussée ou par une hauteur d'étage réduite — à "
+                f"confirmer.", 0)
+    n = max(2, math.ceil(relief_m / conv.hauteur_etage_m) + 1)
+    return (f"un volume droit dépasserait de {_fr(exces)} m à l'égout aval → il faudrait un bâtiment en {n} gradins "
+            f"(un décrochement d'étage chacun) pour tenir {_fr(plafond_m)} m partout.", n)
+
+
 def sommet_m(conv, niveaux: int) -> float:
     """ETUDE-REPRISE-1 (étape 2) — hauteur au SOMMET (murs + toiture, convention « Estimé ») : base prudente
     des prospects, mesurés « jusqu'au sommet de la construction » (ex. Saint-Denis, Dispositions générales XV).
@@ -871,12 +887,12 @@ def distance_requise(dc, niveaux: int, conv: Conventions, max_logts_bati: int = 
             return (float(dc.min_m_grand_batiment),
                     f"≥ {dc.min_m_grand_batiment:.1f} m (bâtiment de {max_logts_bati} logements > "
                     f"{dc.seuil_logements_grand_batiment})",
-                    f"seuil relevé à {dc.min_m_grand_batiment:.0f} m : un bâtiment compte {max_logts_bati} "
+                    f"seuil relevé à {_fr(dc.min_m_grand_batiment)} m : un bâtiment compte {max_logts_bati} "
                     f"logements (> {dc.seuil_logements_grand_batiment})")
         if dc.min_m_grand_batiment is not None and dc.seuil_logements_grand_batiment is not None:
             return (float(dc.min_m or 0.0),
                     f"≥ {dc.min_m:.1f} m (aucun bâtiment > {dc.seuil_logements_grand_batiment} logements)",
-                    f"seuil de base {dc.min_m:.0f} m : le plus grand bâtiment compte {max_logts_bati} "
+                    f"seuil de base {_fr(dc.min_m)} m : le plus grand bâtiment compte {max_logts_bati} "
                     f"logements (≤ {dc.seuil_logements_grand_batiment})")
         return float(dc.min_m or 0.0), f"≥ {dc.min_m:.1f} m (distance fixe)", ""
     if dc.forme == "relative":
@@ -885,7 +901,7 @@ def distance_requise(dc, niveaux: int, conv: Conventions, max_logts_bati: int = 
         plancher = float(dc.min_m or 0.0)
         req_final = max(req, plancher)
         quoi = "H+h" if dc.base_hauteur == "cumulee" else "H"
-        lib = f"≥ {dc.fraction_hauteur:g}×{quoi} = {req:.1f} m" + (f", min {plancher:.0f} m" if plancher else "")
+        lib = f"≥ {dc.fraction_hauteur:g}×{quoi} = {req:.1f} m" + (f", min {_fr(plancher)} m" if plancher else "")
         mention = f"hauteur retenue {h:.1f} m (R+{niveaux - 1})"
         return req_final, lib, mention
     if dc.forme == "conditionnelle":
@@ -992,24 +1008,27 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
                                    f"relief sous bâti {relief_bati:.1f} m ({src})", REUSSI, he.citation))
         elif egout_plat <= he.valeur + 1e-9:
             out.append(ControleReg(
-                "Hauteur sur terrain en pente", f"≤ {he.valeur:.0f} m à l'égout (toiture plate tenable)",
+                "Hauteur sur terrain en pente", f"≤ {_fr(he.valeur)} m à l'égout (toiture plate tenable)",
                 f"R+{cap.niveaux - 1}, relief sous bâti {relief_bati:.1f} m, {src} → {egout_plat:.1f} m aval",
                 REUSSI, he.citation))
         else:
-            # ETUDE-FIABLE-1 (LOT C4) — un volume DROIT à toiture plate dépasserait le plafond à l'égout côté
-            # AVAL ; LABUSE SUPPOSE des gradins (R+N conservé) mais c'est une HYPOTHÈSE d'architecte, pas un
-            # fait vérifié : le statut n'est donc plus « Réussi » mais « Implantation étagée à vérifier »
-            # (À confirmer). Le prospect, lui, reste « À confirmer » (ci-dessous).
-            n_gradins = max(2, math.ceil(relief_bati / conv.hauteur_etage_m) + 1)
-            out.append(ControleReg(
-                "Implantation étagée à vérifier", f"≤ {he.valeur:.0f} m à l'égout — supposerait un bâtiment EN GRADINS",
-                f"R+{cap.niveaux - 1} en {n_gradins} gradins — relief {relief_bati:.1f} m mesuré, {src}",
-                A_CONFIRMER, he.citation,
-                detail=(f"relief sous le bâti {relief_bati:.1f} m (pente moy. {pente.get('pente_moyenne_pct')} %) : "
-                        f"un volume droit à toiture plate dépasserait de {egout_plat - he.valeur:.1f} m à l'égout aval → "
-                        f"il faudrait un bâtiment en {n_gradins} gradins (un décrochement d'étage chacun) pour tenir "
-                        f"{he.valeur:.0f} m partout. LABUSE le suppose (R+{cap.niveaux - 1} conservé) ; à CONFIRMER par "
-                        f"l'architecte (partie aval possiblement R+{max(0, cap.niveaux - 2)}).")))
+            # ETUDE-FIABLE-1 (LOT C4) — un volume DROIT dépasserait le plafond à l'égout côté AVAL. Relecture du
+            # 30/11/2026 — un GRADIN est un décrochement d'UN ÉTAGE : sous une hauteur d'étage de relief, pas de
+            # gradin ; le dépassement (quelques décimètres) est dit tel quel (calage du rez-de-chaussée).
+            _msg, n_gradins = libelle_relief_egout(conv, cap.niveaux, relief_bati, he.valeur)
+            if n_gradins:
+                out.append(ControleReg(
+                    "Implantation étagée à vérifier", f"≤ {_fr(he.valeur)} m à l'égout — supposerait un bâtiment EN GRADINS",
+                    f"R+{cap.niveaux - 1} en {n_gradins} gradins — relief {relief_bati:.1f} m mesuré, {src}",
+                    A_CONFIRMER, he.citation,
+                    detail=(f"relief sous le bâti {relief_bati:.1f} m (pente moy. {pente.get('pente_moyenne_pct')} %) : "
+                            + _msg + f" LABUSE le suppose (R+{cap.niveaux - 1} conservé) ; à CONFIRMER par "
+                            f"l'architecte (partie aval possiblement R+{max(0, cap.niveaux - 2)}).")))
+            else:
+                out.append(ControleReg(
+                    "Hauteur sur terrain en pente", f"≤ {_fr(he.valeur)} m à l'égout",
+                    f"R+{cap.niveaux - 1}, relief sous bâti {relief_bati:.1f} m ({src})", A_CONFIRMER, he.citation,
+                    detail=_msg))
 
     # ETUDE-STATIONNEMENT-FIX-1 — hauteur PRÈS DES LIMITES (ex. Ua10.3, bande de 3,60 m) : la règle EXISTE
     # mais le moteur ne sait pas la chiffrer → « Non vérifié », jamais traitée comme absente.
@@ -1061,7 +1080,7 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
         # rideau → « Non vérifié » avec la règle citée, jamais « Reculs — Réussi ».
         _rideau = "premier rideau" in cit.lower() or "limites séparatives et au maximum" in cit.lower()
         if _rideau:
-            out.append(ControleReg("Reculs", f"voie {rv.valeur:.0f} m · séparatives {rs.valeur:.0f} m",
+            out.append(ControleReg("Reculs", f"voie {_fr(rv.valeur)} m · séparatives {_fr(rs.valeur)} m",
                                    "règle de « premier rideau » (alignement / sur limites) non modélisée",
                                    A_CONFIRMER if dans_zone else ECHOUE, cit,
                                    detail="implantation en premier rideau (à l'alignement ou sur limites "
@@ -1211,7 +1230,7 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
         ok = recul_min >= mp.largeur_m - 1e-6
         lin = f" sur {mp.pct_lineaire:.0f} % du linéaire" if mp.pct_lineaire is not None else ""
         out.append(ControleReg("Marge plantée", f"bande {mp.largeur_m:.1f} m{lin}{hm}",
-                               f"reculs ≥ {recul_min:.0f} m" if ok else f"recul {recul_min:.0f} m < {mp.largeur_m:.1f} m",
+                               f"reculs ≥ {_fr(recul_min)} m" if ok else f"recul {_fr(recul_min)} m < {mp.largeur_m:.1f} m",
                                REUSSI if ok else A_CONFIRMER, mp.citation_complete,
                                detail=("la bande plantée s'inscrit dans les reculs (périphérie végétalisée)"
                                        if ok else "recul insuffisant pour loger la bande plantée — à confirmer")))
@@ -1380,11 +1399,11 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
                                detail="un seul bâtiment : aucune construction en vis-à-vis à mesurer"))
     elif dc.est_silence:
         cmin = conv.retrait_inter_barre_m
-        mes = f"{dmes:.1f} m mesurés · convention {cmin:.0f} m (Estimé)"
+        mes = f"{dmes:.1f} m mesurés · convention {_fr(cmin)} m (Estimé)"
         out.append(ControleReg("Distance entre constructions", "non réglementé (silence prouvé)", mes,
                                NON_APPLICABLE, dc.citation_complete,
                                detail=(f"le règlement ne fixe pas de distance entre constructions ; "
-                                       f"distance de convention {cmin:.0f} m appliquée au tracé (Estimé)")))
+                                       f"distance de convention {_fr(cmin)} m appliquée au tracé (Estimé)")))
     elif dc.est_chiffrable:
         # ETUDE-STATIONNEMENT-FIX-6 (point 3) — nombre de logements du bâtiment le plus peuplé (modules groupés
         # par `ref`) : porte le seuil « grand bâtiment » (Le Tampon Ua8.2, 3 m → 6 m si > 5 logements).

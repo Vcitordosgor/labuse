@@ -129,3 +129,13 @@ def test_pdf_affiche_hauteur_etage_et_toiture():
     html = _h.unescape(_p8_hypotheses(payload, {"stationnement": {"mode": "aerien"}}, "EF-1"))
     assert "Hauteur d'étage courant" in html and "2,8 m" in html
     assert "Toiture" in html and "en pente" in html and "1,80 m" in html
+
+
+def test_pdf_dit_que_balcons_et_debords_ne_sont_pas_modelises():
+    """Décision du 30/11/2026 (lecture A) : le document le dit."""
+    import html as _h
+    from labuse.exports.etude_faisabilite import _p8_hypotheses
+    payload = {"hypotheses": {"surfaces": {}, "place_m": [], "hauteur_etage_m": 2.8},
+               "entrees": {}, "moteur": {"etiquette": "Estimé"}, "regles": {"zone": "Ui"}}
+    html = _h.unescape(_p8_hypotheses(payload, {"stationnement": {"mode": "aerien"}}, "EF-1"))
+    assert "Balcons, varangues, débords de toiture" in html and "non modélisés" in html

@@ -653,7 +653,7 @@ def _p1_synthese(payload: dict, retenu: dict, numero: str, genere_le: str) -> st
     tiles = [
         (_m2(t.get("contenance_totale_m2")), "Contenance cadastrale"),
         ((emp_m2 + " m²") if emp_m2 else "—", "Emprise au sol max"),
-        ((f"{_grp(haut['valeur'])} {esc(str(haut.get('unite') or 'm'))}") if haut and haut.get("valeur") is not None else "—",
+        ((f"{_dec(haut['valeur'])} {esc(str(haut.get('unite') or 'm'))}") if haut and haut.get("valeur") is not None else "—",
          # DOCS-COHERENCE-1 (F9) — « Hauteur à l'égout », jamais « Hauteur (hauteur à l'égout) ».
          esc((haut['nom'][:1].upper() + haut['nom'][1:]) if haut and haut.get('nom') else "Hauteur")),
         (aides_txt, aides_label),
@@ -815,7 +815,10 @@ def _p3_regles(payload: dict, retenu: dict) -> str:
             continue
         val = l.get("valeur")
         unite = l.get("unite") or ""
-        vtxt = (f"{_grp(val)} {esc(str(unite))}" if isinstance(val, (int, float)) and not isinstance(val, bool)
+        # Relecture du 30/11/2026 — une valeur en mètres garde ses décimales (3,5 m) ; seules les surfaces
+        # (m²) sont arrondies à l'entier.
+        vtxt = (f"{_grp(val) if unite == 'm²' else _dec(val)} {esc(str(unite))}"
+                if isinstance(val, (int, float)) and not isinstance(val, bool)
                 else (esc(str(val)) if val is not None else "—"))
         if l.get("seuil_m2") is not None:
             vtxt += f" · seuil {_m2(l['seuil_m2'])}"
@@ -1167,7 +1170,16 @@ def _p8_hypotheses(payload: dict, retenu: dict, numero: str) -> str:
     hrows = [
         ("Profondeur de bâtiment", f"{_grp(h.get('profondeur_m'))} m", "logements traversants, coursive extérieure"),
         ("Surface moyenne par type", surf_txt, "modifiable"),
-        ("Plancher → habitable", _dec(h.get('coef_plancher_habitable')), "circulations et noyaux hors habitable"),
+        # Relecture du 30/11/2026 — le coefficient porte sur le MODULE DE LOGEMENT ; le rapport mesuré habitable /
+        # plancher (coursives, noyaux et escaliers compris au plancher) est dit à côté, avec ses deux surfaces.
+        ("Plancher → habitable (module de logement)", _dec(h.get('coef_plancher_habitable')),
+         "murs, gaines et cloisons du logement hors habitable"),
+        *([("Habitable / plancher mesuré",
+            str(_rat).replace(".", ",") + f" ({_grp(_shab)} m² habitables / {_grp(_sdp)} m² de plancher)",
+            "coursives, noyaux et escaliers comptés au plancher, hors habitable")]
+          if (_rat := (retenu.get("programme") or {}).get("ratio_shab_sdp")) is not None
+          and (_shab := (retenu.get("programme") or {}).get("shab_estimee_m2")) is not None
+          and (_sdp := (retenu.get("resume") or {}).get("sdp_m2")) is not None else []),
         ("Place · allée", place_txt, "dimensions usuelles"),
         # ETUDE-REPRISE-2 (étape 3) — hauteur d'étage et toiture : hypothèses modifiables, dites telles quelles.
         ("Hauteur d'étage courant", f"{_dec(h.get('hauteur_etage_m'))} m",
@@ -1185,6 +1197,11 @@ def _p8_hypotheses(payload: dict, retenu: dict, numero: str) -> str:
         ("Accès véhicule", "limite classée voie ; visibilité et autorisation non vérifiées"),
         ("Sol, réseaux, arbres, vues, voisinage", "aucune donnée publique fiable à la parcelle"),
         ("Conception (plans, façades)", "métier de l'architecte"),
+        # Décision du 30/11/2026 (lecture A) — balcons, varangues, saillies et débords de toiture ne sont pas
+        # dessinés : reculs et prospects sont mesurés au nu des murs.
+        ("Balcons, varangues, débords de toiture",
+         "non modélisés : reculs et prospects mesurés au nu des murs ; leur saillie dans les marges de recul "
+         "est à vérifier au règlement"),
     ]
     conf_html = "".join(f'<tr><td class="k">{esc(a)}</td><td>{esc(b)}</td></tr>' for a, b in confier)
     m = payload["moteur"]
@@ -1487,14 +1504,25 @@ def rendu_hors_perimetre(payload: dict, *, genere_le: str) -> dict:
            "règlement de la zone mais ne sont pas encore validées dans LABUSE (lecture article par article non "
            "faite). Ce n'est ni un refus d'urbanisme, ni une affirmation d'inconstructibilité.</p>"
            if payload.get("motif_hors_perimetre") == "regles_non_validees" else
-           "<p class='note'>Aucun programme n'est chiffré : il n'existe pas de règle de constructibilité "
-           "opposable permettant de dimensionner une capacité sur cette parcelle. Ce n'est ni un refus "
-           "d'urbanisme, ni une affirmation d'inconstructibilité — c'est l'absence de base réglementaire "
-           "chiffrable. Le détail s'apprécie auprès du service instructeur.</p>")
+           f"<p class='note'>{esc(note_hors_perimetre(payload.get('motif_hors_perimetre'), message))}</p>")
         + contr_html
         + "</section>")
     html = page_html("Étude de faisabilité — hors périmètre", cart, corps)
     return {"html": html, "numero": numero, "retenu_ref": "hors_perimetre"}
+
+
+def note_hors_perimetre(code, message) -> str:
+    """Relecture du 30/11/2026 — la note d'un refus dit SON motif. « Absence de règle de constructibilité » est
+    réservé aux cas où il n'y a pas de règle (RNU, zone non chiffrable) ; un terrain trop exigu, une zone
+    fermée, un habitat interdit… ont une règle : on cite le motif, partagé avec la fiche et le Dossier."""
+    if code in ("rnu", "zone_non_constructible") or not message:
+        return ("Aucun programme n'est chiffré : il n'existe pas de règle de constructibilité opposable permettant "
+                "de dimensionner une capacité sur cette parcelle. Ce n'est ni un refus d'urbanisme, ni une "
+                "affirmation d'inconstructibilité — c'est l'absence de base réglementaire chiffrable. Le détail "
+                "s'apprécie auprès du service instructeur.")
+    return (f"Aucun programme n'est chiffré : {str(message).rstrip('. ')}. Ce motif est celui de la fiche et du "
+            "Dossier (même verdict). Ce n'est pas un refus d'urbanisme ; le détail s'apprécie auprès du service "
+            "instructeur.")
 
 
 # ── verrou « toute ligne du PDF est une ligne de l'outil » ────────────────────────────────────

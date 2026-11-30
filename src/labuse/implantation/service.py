@@ -284,7 +284,7 @@ def _grandeurs(terrain, regles, conv, scenario) -> dict:
             # ETUDE-REPRISE-2 (étape 3) — niveaux sous le plafond selon les hypothèses (toiture comprise).
             niv_max = max(1, ctrl_mod.niveaux_sous_plafond(conv, regles) or 0)
             out["sdp_autorisee"] = {"valeur_m2": round(emprise_max * niv_max, 1), "statut": "dérivé",
-                                    "detail": f"{emprise_max:.0f} m² × R+{niv_max - 1} (plafond {h.valeur:.0f} m)"}
+                                    "detail": f"{emprise_max:.0f} m² × R+{niv_max - 1} (plafond {ctrl_mod._fr(h.valeur)} m)"}
         else:
             out["sdp_autorisee"] = {"valeur_m2": None, "statut": "non vérifié", "detail": "hauteur non chiffrée"}
     else:
