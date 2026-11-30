@@ -31,6 +31,11 @@ MOTIF_SOCIETE_RADIEE = ("Société radiée{date}, siège fermé : écrire au liq
 MOTIF_SIEGE_FERME = ("Siège social fermé{date} et nouveau siège inconnu : vérifier l'adresse de la "
                      "société (Recherche d'entreprises) ou passer par le Service de la publicité foncière")
 MOTIF_INCONNUE = "Parcelle inconnue"
+#: Décision C5-D2 (30/11/2026) — une PERSONNE PUBLIQUE (État, Région, Département, commune,
+#: établissement public : règle unique `proprietaire_type.classify_dgfip`) ne reçoit pas de pli
+#: « Votre parcelle », même quand son siège est relevé.
+MOTIF_PERSONNE_PUBLIQUE = ("Personne publique : pas de courrier propriétaire — s'adresser au service "
+                           "foncier de la collectivité ou de l'établissement")
 # CORRECTION-1 — le fichier DGFiP ne porte qu'un titulaire NON propriétaire (gérant, syndic, emphytéote,
 # preneur…) : aucun pli nominatif à ce titulaire ; le propriétaire s'identifie au SPF.
 MOTIF_PROPRIO_NON_IDENTIFIE = ("Propriétaire non identifié : le fichier DGFiP ne porte qu'un titulaire "
@@ -52,6 +57,7 @@ CODE_PAR_MOTIF = {
     MOTIF_PM_SIEGE_NON_RELEVE: "sans_canal",
     MOTIF_INCONNUE: "inconnue",
     MOTIF_PROPRIO_NON_IDENTIFIE: "proprio_non_identifie",
+    MOTIF_PERSONNE_PUBLIQUE: "personne_publique",
 }
 
 
@@ -158,6 +164,10 @@ def resoudre_destinataire(db, idu: str) -> dict:
     if est_pm:
         # OUTILS-LOT-4 (pt 5) — nom AVEC forme juridique (« SARL MOUTOUSSAMY EMILE ») à l'écran ET sur le pli.
         nom_pm = _nom_affiche(row["forme_juridique"], row["denomination"])
+        # Décision C5-D2 — personne publique : bloquée, motif « personne publique » (avant tout siège).
+        from .proprietaire_type import classify_dgfip
+        if classify_dgfip((_pm or {}).get("groupe"), row["forme_juridique"], row["denomination"])["public"]:
+            return _bloque(base, MOTIF_PERSONNE_PUBLIQUE)
         # CORRECTION-5 — l'ÉTAT de la société (point unique `societe_etat`) AVANT d'adresser au siège.
         from .societe_etat import _jj, etat_depuis_payload
         _et = etat_depuis_payload(payload)

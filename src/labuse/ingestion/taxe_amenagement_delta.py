@@ -55,6 +55,7 @@ _WHERE_SECTEUR = ('departement="974" and zone_application="Communale" '
 # secteur à aménager (CGI art. 1635 quater E/F). Un taux hors [0 ; 20] est écarté + listé.
 # (DELTA porte des lignes sentinelles à 99 % au grain parcelle : les bornes les excluent.)
 _BORNE_MIN, _BORNE_MAX = 0.0, 20.0
+from ..taxe_amenagement import TAUX_SECTEUR_NON_PUBLIE  # noqa: E402  (marqueur code 99)
 
 
 def _idu_from_delta(row: dict) -> str | None:
@@ -213,11 +214,19 @@ def ingest_taxe_amenagement(
             taux = float(row.get("taux"))
         except (TypeError, ValueError):
             continue
-        if not (_BORNE_MIN <= taux <= _BORNE_MAX):
+        # Décision C6-D2 (30/11/2026) — le code 99 (« taux non défini », notice DGFiP) est GARDÉ comme
+        # marqueur « taux de secteur non publié » : `taux_parcelle` sert alors le taux GÉNÉRAL en le
+        # disant (aucun montant ne bouge). Jamais lu comme un taux (`taux_secteur` l'écarte).
+        sentinelle = taux == TAUX_SECTEUR_NON_PUBLIE
+        if not sentinelle and not (_BORNE_MIN <= taux <= _BORNE_MAX):
             secteurs_hors_bornes.append(f"{idu}={taux}")
             continue
         effet = (row.get("date_effet") or "").strip() or None
         prev = par_idu.get(idu)
+        if sentinelle and prev is not None and prev["taux"] != TAUX_SECTEUR_NON_PUBLIE:
+            continue                       # un vrai taux publié pour la parcelle prime sur le marqueur
+        if not sentinelle and prev is not None and prev["taux"] == TAUX_SECTEUR_NON_PUBLIE:
+            prev = None
         if prev is None or (effet or "") > (prev.get("date_effet") or ""):
             par_idu[idu] = {"taux": taux, "date_effet": effet,
                             "def_prov": (row.get("def_prov") or "").strip() or "?"}
@@ -237,9 +246,13 @@ def ingest_taxe_amenagement(
         couverture_974_min=0, delta_max_pct=90.0, autoriser_vide=True,
         alerter=alerte_injection("taxe_amenagement_secteur", "Taxe d'aménagement — secteurs majorés (DELTA)"))
     session.flush()
-    secteurs_communes = sorted({idu[:5] for idu in par_idu})
-    if par_idu:
-        log(f"  taxe d'aménagement : {len(par_idu)} parcelles en secteur à taux majoré "
+    non_publies = sorted(i for i, d in par_idu.items() if d["taux"] == TAUX_SECTEUR_NON_PUBLIE)
+    if non_publies:
+        log(f"  taxe d'aménagement : {len(non_publies)} parcelles en code 99 (taux de secteur non publié)")
+    par_idu_majores = {i: d for i, d in par_idu.items() if d["taux"] != TAUX_SECTEUR_NON_PUBLIE}
+    secteurs_communes = sorted({idu[:5] for idu in par_idu_majores})
+    if par_idu_majores:
+        log(f"  taxe d'aménagement : {len(par_idu_majores)} parcelles en secteur à taux majoré "
             f"({len(secteurs_communes)} communes)")
     if secteurs_hors_bornes:
         log(f"  ⚠ taxe d'aménagement : secteurs hors bornes écartés : {len(secteurs_hors_bornes)}")
@@ -247,5 +260,6 @@ def ingest_taxe_amenagement(
     return {"n": len(par_insee), "communes": sorted(vus),
             "manquantes": manquantes, "hors_bornes": hors_bornes,
             "taux_departemental_pct": taux_dep,
-            "secteurs": len(par_idu), "secteurs_communes": secteurs_communes,
+            "secteurs": len(par_idu_majores), "secteurs_communes": secteurs_communes,
+            "secteurs_non_publies": len(non_publies),
             "secteurs_hors_bornes": secteurs_hors_bornes}

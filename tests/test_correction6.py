@@ -143,3 +143,29 @@ def test_L2_L3_solaire_hypothese_et_pente():
 def test_A5_libelle_approbation():
     src = Path("frontend/src/components/outils/PluAnnuaire.tsx").read_text(encoding="utf-8")
     assert "dépôt GPU" not in src and "approbation de la dernière évolution" in src
+
+
+# ───────────── 6.J J2 — code secteur « 99 » (décision C6-D2 du 30/11/2026) ─────────────
+def test_J2_secteur_99_taux_general_dit_non_publie(db_session):
+    """Option 1 : la parcelle en code 99 garde le TAUX GÉNÉRAL (aucun montant ne bouge) et le dit :
+    « taux de secteur non publié — taux général à titre indicatif »."""
+    from labuse.ingestion import taxe_amenagement_delta as ta
+    from labuse.taxe_amenagement import taux_parcelle, taux_secteur
+
+    def _sec(section, parcelle, taux):
+        return {"departement": "974", "commune": "13", "prefixe": "000", "section": section,
+                "parcelle": parcelle, "taux": taux, "date_effet": "2022-01-01", "date_fin": None,
+                "def_prov": "DEFINITIF", "zone_application": "Communale", "libelle_commune": "SAINT-LEU"}
+    res = ta.ingest_taxe_amenagement(
+        db_session,
+        records_communaux=[{"departement": "974", "commune": "13", "taux": 5.0, "date_effet": "2022-01-01",
+                            "date_fin": None, "def_prov": "DEFINITIF", "zone_application": "Communale",
+                            "libelle_commune": "SAINT-LEU"}],
+        records_secteurs=[_sec("AV", "0226", 99.0), _sec("AB", "0001", 14.0)])
+    assert res["secteurs"] == 1 and res["secteurs_non_publies"] == 1
+    t = taux_parcelle(db_session, "97413000AV0226")
+    assert t["part_communale_pct"] == 5.0 and t["secteur_majore"] is False      # montant inchangé
+    assert t["secteur_non_publie"] is True
+    assert "taux de secteur non publié — taux général à titre indicatif" in t["millesime"]
+    assert taux_secteur(db_session, "97413000AV0226") is None                    # 99 jamais servi comme taux
+    assert taux_parcelle(db_session, "97413000AB0001")["part_communale_pct"] == 14.0

@@ -149,10 +149,10 @@ def test_secteur_majore_ingere_et_resolu_par_parcelle(db_session):
         db_session,
         records_communaux=[_rec("15", 5.0, libelle="SAINT-PAUL")],
         records_secteurs=[_sec("15", "CT", "2268", 10.0), _sec("15", "DK", "1053", 10.0),
-                          _sec("15", "ZZ", "9999", 99.0)])   # 99 % = sentinelle → écartée
+                          _sec("15", "ZZ", "9999", 99.0)])   # 99 = marqueur « non publié » (C6-D2)
     assert res["secteurs"] == 2
     assert res["secteurs_communes"] == ["97415"]
-    assert any("=99" in h for h in res["secteurs_hors_bornes"])
+    assert res["secteurs_non_publies"] == 1 and not res["secteurs_hors_bornes"]
     # parcelle DANS un secteur → 10 % majoré ; hors secteur → 5 % général (même commune)
     sec = taux_parcelle(db_session, "97415000CT2268")
     assert sec["part_communale_pct"] == 10.0 and sec["secteur_majore"] is True

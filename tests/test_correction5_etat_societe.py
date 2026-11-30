@@ -115,12 +115,14 @@ def test_08_sci_techer_radiee_apres_rafraichissement():
 
 @pytest.mark.db
 @pytest.mark.reel
-def test_09_departement_adresse_ou_motif_juste():
+def test_09_departement_personne_publique_bloque():
+    """Décision C5-D2 (30/11/2026) : les personnes publiques restent BLOQUÉES au Courrier propriétaire,
+    avec un motif clair « personne publique » — même quand leur siège est relevé."""
     from labuse.courrier_adressage import resoudre_destinataire
     with _ro() as db:
         r = resoudre_destinataire(db, "97416000CD0062")
-    assert not r["bloque"] or "ni siège déclaré" not in (r.get("motif") or ""), r
-    assert not r["bloque"], "après rafraîchissement : adressé au siège du Département"
+    assert r["bloque"] and r["code"] == "personne_publique", r
+    assert "personne publique" in r["motif"].lower() and "ni siège déclaré" not in r["motif"], r
 
 
 # ───────────── 10 — unitaire ─────────────

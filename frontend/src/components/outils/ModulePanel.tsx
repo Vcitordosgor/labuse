@@ -1503,7 +1503,7 @@ export function M09() {
   // terrain nu / sans adresse (aucun occupant joignable) bloque l'ajout avec un message + renvoi SPF.
   // L'opposition n'est PAS bloquée ici (traitée au dépôt, étape 3). Adressage indisponible → repli : on
   // ajoute sans blocage (jamais un faux blocage sur une panne réseau).
-  const AJOUT_REFUSE = new Set(['nu', 'sans_adresse', 'sans_canal', 'inconnue', 'disparue', 'proprio_non_identifie', 'societe_radiee', 'siege_ferme'])  // CORRECTION-5 : société radiée / siège fermé  // CORRECTION-1 : titulaire DGFiP non propriétaire
+  const AJOUT_REFUSE = new Set(['nu', 'sans_adresse', 'sans_canal', 'inconnue', 'disparue', 'proprio_non_identifie', 'societe_radiee', 'siege_ferme', 'personne_publique'])  // CORRECTION-5 : société radiée / siège fermé  // CORRECTION-1 : titulaire DGFiP non propriétaire
   const ajouter = (raw: string) => {
     const id = iduComplet(raw).toUpperCase()
     if (id.length < 10 || dest.some((d) => d.idu === id)) return

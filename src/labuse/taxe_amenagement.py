@@ -69,6 +69,12 @@ def ensure_taux_table(engine) -> None:
 # On les stocke par IDU (la « géométrie » = l'identité cadastrale exacte, jointure sûre, pas une
 # intersection approchée). 6 communes du 974 en ont (Saint-Paul 10 %, Saint-Leu 14 %, Trois-Bassins
 # 20 %, Les Avirons 10 %, Entre-Deux 8,5 %, Le Port 5 % — relevé DELTA 24/09/2026).
+#: Décision C6-D2 (30/11/2026) — code secteur « 99 » de DELTA (taux non défini, notice DGFiP) gardé
+#: comme MARQUEUR dans `taxe_amenagement_secteur` : jamais servi comme taux ; la parcelle reçoit le taux
+#: GÉNÉRAL de sa commune, dit « à titre indicatif » (aucun montant ne bouge).
+TAUX_SECTEUR_NON_PUBLIE = 99.0
+MENTION_SECTEUR_NON_PUBLIE = "taux de secteur non publié — taux général à titre indicatif"
+
 _SECTEUR_DDL = """
 CREATE TABLE IF NOT EXISTS taxe_amenagement_secteur (
   idu varchar(14) PRIMARY KEY,
@@ -139,7 +145,7 @@ def taux_secteur(db, idu: str | None, *, today: date | None = None) -> dict | No
             "WHERE idu = :i"), {"i": str(idu)[:14]}).first()
     except Exception:  # table absente en environnement partiel
         return None
-    if not row:
+    if not row or float(row[0]) == TAUX_SECTEUR_NON_PUBLIE:   # C6-D2 : le marqueur 99 n'est pas un taux
         return None
     delib, maj = row[2], row[3]
     maj_d = maj.date() if isinstance(maj, datetime) else maj
@@ -165,7 +171,23 @@ def taux_parcelle(db, idu: str | None, *, today: date | None = None) -> dict | N
     sec = taux_secteur(db, idu, today=today)
     if sec:
         return sec
-    return taux_communal_public(db, str(idu)[:5], today=today)
+    gen = taux_communal_public(db, str(idu)[:5], today=today)
+    if gen and _secteur_non_publie(db, idu):
+        # C6-D2 — même taux, même montant ; la phrase dit que le taux du secteur n'est pas publié.
+        return {**gen, "secteur_non_publie": True,
+                "millesime": f"{gen['millesime']} · {MENTION_SECTEUR_NON_PUBLIE}"}
+    return gen
+
+
+def _secteur_non_publie(db, idu: str) -> bool:
+    """Vrai si la parcelle porte le marqueur code 99 (C6-D2). Table absente → False."""
+    try:
+        with db.begin_nested():
+            return bool(db.execute(text(
+                "SELECT 1 FROM taxe_amenagement_secteur WHERE idu = :i AND part_communale_pct = :t"),
+                {"i": str(idu)[:14], "t": TAUX_SECTEUR_NON_PUBLIE}).first())
+    except Exception:  # noqa: BLE001 — environnement partiel
+        return False
 
 
 def config(idu: str | None = None) -> dict:
