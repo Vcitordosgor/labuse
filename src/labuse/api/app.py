@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import threading
 import time
 from collections.abc import Iterator
@@ -6301,12 +6302,11 @@ def _territoire_fiscal_block(db: Session, idu: str) -> dict | None:
     # PISCINES-2 — PISCINE détectée SUR la parcelle depuis la source UNIQUE `piscines` (FLAIR ∪ CoSIA
     # dédoublonnées, statut `servie`), la MÊME que l'outil Piscines et la carte. Élément bâti IMPOSABLE
     # (taxe foncière ; à déclarer, art. 1406 CGI). Corrections « pas une piscine » exclues.
-    piscine = 0
-    if db.execute(text("SELECT to_regclass('piscines') IS NOT NULL")).scalar():
-        piscine = db.execute(text(
-            "SELECT count(*) FROM piscines pi WHERE pi.idu = :idu AND pi.statut = 'servie' "
-            "AND NOT EXISTS (SELECT 1 FROM piscine_corrections pc WHERE pc.idu = pi.idu)"),
-            {"idu": idu}).scalar() or 0
+    # CORRECTION-3 LOT 1 — POINT UNIQUE `piscines_servies` (même source et même statut que l'outil
+    # Piscines) : une piscine « à confirmer » de l'outil apparaît aussi sur la fiche, avec son statut.
+    from .. import piscines_servies as _ps
+    _pi = _ps.piscines_parcelle(db, idu)
+    piscine = _pi["confirmees"]
     perimetres = []
     if piscine:
         perimetres.append({
@@ -6315,6 +6315,12 @@ def _territoire_fiscal_block(db: Session, idu: str) -> dict | None:
                       "doit être déclarée aux impôts dans les 90 jours de l'achèvement (art. 1406 CGI). "
                       "Source fusionnée FLAIR ∪ CoSIA (orthophoto 20 cm 2025) — à confirmer sur place.",
             "source": "Détection FLAIR ∪ CoSIA (IGN, 20 cm 2025)", "derive": True})
+    elif _pi["a_confirmer"]:
+        perimetres.append({
+            "libelle": f"Piscine à confirmer — {_pi['a_confirmer']} détection{'s' if _pi['a_confirmer'] > 1 else ''}",
+            "detail": "Détection de précision moyenne (30–60 % mesurés) : listée « à confirmer » dans l'outil "
+                      "Piscines, non comptée comme piscine tant qu'elle n'est pas vérifiée sur place.",
+            "source": "Détection FLAIR ∪ CoSIA (IGN, 20 cm 2025)", "derive": True, "statut": "a_confirmer"})
     if anru:
         perimetres.append({
             "libelle": "Renouvellement urbain — NPNRU / ANRU",
@@ -8140,6 +8146,7 @@ def _fiche_servie(db: Session, idu: str, run: str) -> dict:
                 _sl["cause_libelle"] = _cl(_sl["cause"])
             except Exception:  # noqa: BLE001
                 _sl["cause_libelle"] = None
+        _aligner_analyse_sur_potentiel(_sl, payload.get("potentiel_a_batir"))
         payload["analyse_labuse"] = _sl
     else:
         payload["analyse_labuse"] = None
@@ -8154,6 +8161,38 @@ def _fiche_servie(db: Session, idu: str, run: str) -> dict:
             _fiche_cache_db_put(idu, dbcle, payload)
         payload = dict(payload)   # l'appelant (trace) ne doit jamais muter l'entrée cachée
     return payload
+
+
+_RX_SDP_CONTRIB = re.compile(r"^\d+ m² de surface de plancher constructible restante")
+
+
+def _aligner_analyse_sur_potentiel(sl: dict, pot: dict | None) -> None:
+    """CORRECTION-3 LOT 1 — la contribution « N m² de surface de plancher constructible restante » de
+    l'Analyse LABUSE est écrite par le moteur de score sur le résiduel BRUT (score_labuse.py, NON
+    modifié : la valeur du score ne change pas). À L'AFFICHAGE, elle suit le plancher SERVI par la fiche
+    (`potentiel_batir`) : « Rien à bâtir » ne côtoie plus « 21660 m² … restante » (97414000EN1148)."""
+    if not pot or not isinstance(sl.get("contributions"), list):
+        return
+    rien = bool(pot.get("rien_a_batir"))
+    sdp = pot.get("sdp_restante_m2")
+    out = []
+    for c in sl["contributions"]:
+        lib = (c or {}).get("libelle") or ""
+        if _RX_SDP_CONTRIB.match(lib) or lib == "aucune SDP résiduelle exploitable":
+            if rien:
+                motif = pot.get("motif") or pot.get("libelle") or "rien à bâtir"
+                c = {**c, "sens": "baisse", "libelle": f"rien à bâtir — {motif[0].lower() + motif[1:]}",
+                     "aligne_sur": "potentiel_a_batir"}
+            elif sdp is not None and sdp > 0:
+                c = {**c, "sens": "hausse",
+                     "libelle": f"{sdp} m² de surface de plancher constructible restante (bâti conservé)",
+                     "aligne_sur": "potentiel_a_batir"}
+        out.append(c)
+    sl["contributions"] = out
+    if rien:
+        sl["sdp_residuelle_m2"] = 0 if sl.get("sdp_residuelle_m2") is not None else None
+    elif sdp is not None and sl.get("sdp_residuelle_m2") is not None:
+        sl["sdp_residuelle_m2"] = sdp
 
 
 @app.get("/parcels/{idu}")

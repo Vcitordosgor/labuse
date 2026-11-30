@@ -386,9 +386,8 @@ def patrimoine(siren: str, fmt: str = "json",
             FROM parcelle_personne_morale WHERE siren = :s)"""
     rows = db.execute(text(f"""
         WITH {src_cte}
-        SELECT p.id, p.idu, p.commune, p.surface_m2, p.contenance_m2, z.zone_fam, r.sdp_residuelle_m2,
+        SELECT p.id, p.idu, p.commune, p.surface_m2, p.contenance_m2, z.zone_fam,
                s2.tier AS tier_v2, s2.rang AS rang_v2,
-               pb.emprise_bati_m2 AS emprise_bati,
                {frame_expr} AS dans_frame,
                src.droit_code, src.droit_label,
                (d.status IN ('exclue', 'faux_positif_probable')) AS etage0
@@ -396,12 +395,30 @@ def patrimoine(siren: str, fmt: str = "json",
         JOIN parcels p ON p.idu = src.idu
         LEFT JOIN dryrun_parcel_evaluations d ON d.parcel_id = p.id AND d.run_label = :run
         LEFT JOIN parcel_p_score_v2 s2 ON s2.parcelle_id = p.idu AND s2.run_id = :v2run
-        LEFT JOIN parcel_residuel r ON r.parcel_id = p.id
         LEFT JOIN parcel_zone_plu z ON z.idu = p.idu
-        LEFT JOIN p_model_bati pb ON pb.idu = p.idu
         {frame_join}
         ORDER BY s2.rang ASC NULLS LAST"""),
         {"s": siren, "run": runs.cascade(), "v2run": _score_v2_run_id(db)}).mappings().all()
+    # CORRECTION-3 LOT 1 — plancher et état bâti par les producteurs UNIQUES de la fiche :
+    # `potentiel_batir_batch` (porte comprise) et `bati.stats_batch` + `bati.classify` (BD TOPO, union).
+    # Avant : résiduel brut `parcel_residuel` et `p_model_bati` (emprise de SCORING max(BD TOPO, CoSIA),
+    # « bâti » dès 0,1 m²) — 97416000HS0612 « Terrain bâti » quand la fiche dit « Aucun bâti significatif ».
+    from .. import bati as _bati
+    from ..blocs import sdp_servie
+    from ..faisabilite.potentiel_batir import potentiel_batir_batch
+    _pots = potentiel_batir_batch(db, [r["idu"] for r in rows]) if rows else {}
+    _bati_ok = _bati.layer_available(db)
+    _st = _bati.stats_batch(db, [r["id"] for r in rows]) if (rows and _bati_ok) else {}
+    rows = [dict(r) for r in rows]
+    for r in rows:
+        r["sdp_residuelle_m2"] = sdp_servie(_pots.get(r["idu"]))
+        if _bati_ok:
+            st = _st.get(r["id"], {})
+            cls = _bati.classify(st.get("bati_ratio", 0.0), st.get("bati_count", 0),
+                                 st.get("bati_max_m2", 0.0), r["surface_m2"])
+            r["etat_bati"] = {"code": cls["code"], "label": cls["label"]}
+        else:
+            r["etat_bati"] = None
     bodacc = db.execute(text(
         "SELECT type_procedure, date_annonce FROM v_foncier_sous_pression WHERE siren = :s LIMIT 1"),
         {"s": siren}).mappings().first()
@@ -479,9 +496,11 @@ def patrimoine(siren: str, fmt: str = "json",
     # `p_model_bati` = parcelles bâties, emprise > 0). Le « nu » est RÉEL : parcelle évaluée SANS bâti
     # cartographié (≈ 103 000 à l'échelle de l'île) — pas un « 0 » fabriqué. Les trois classes partitionnent
     # exactement len(rows) : bâti (ligne p_model_bati) · nu (dans la frame, sans bâti) · non renseigné (hors frame).
-    n_terrains_batis = sum(1 for r in rows if (r["emprise_bati"] or 0) > 0)
-    n_terrains_nus = sum(1 for r in rows if (r["emprise_bati"] or 0) <= 0 and r["dans_frame"])
-    n_bati_non_renseigne = sum(1 for r in rows if (r["emprise_bati"] or 0) <= 0 and not r["dans_frame"])
+    # CORRECTION-3 — partition sur l'état de la FICHE : nu = « Aucun bâti significatif » (vacant),
+    # bâti = tout autre état, non renseigné = couche bâtiments absente.
+    n_terrains_batis = sum(1 for r in rows if r["etat_bati"] and r["etat_bati"]["code"] != "vacant")
+    n_terrains_nus = sum(1 for r in rows if r["etat_bati"] and r["etat_bati"]["code"] == "vacant")
+    n_bati_non_renseigne = sum(1 for r in rows if not r["etat_bati"])
     # OUTILS-P1-1 (pt 7) — TROIS comptes sur des ensembles DISTINCTS : RECENSÉES (toutes les parcelles du
     # SIREN aux fichiers fonciers DGFiP, y compris celles sans géométrie cadastrale), RATTACHÉES au cadastre
     # (jointes à `parcels` → une géométrie → `rows`). L'écart (ex. 1 871 vs 1 833) est ainsi ventilé, jamais
@@ -643,6 +662,7 @@ def patrimoine(siren: str, fmt: str = "json",
                    "surface_m2": round(r["surface_m2"] or 0),  # DESSIN (compat)
                    **_surface.champs_terrain(r["surface_m2"], r["contenance_m2"]),  # CONTENANCE-1 (B)
                    "sdp": r["sdp_residuelle_m2"],
+                   "etat_bati": r["etat_bati"],   # CORRECTION-3 — même état que la fiche (bati.classify)
                    # SCAN-FIX-1 (bloquant 1) — droit DGFiP de la parcelle pour ce SIREN (famille propriété/gestion/autres)
                    "droit_code": r["droit_code"], "droit_label": r["droit_label"],
                    "n_etablissements": etab_count.get(r["idu"], 0),   # KELFONCIER-FIX-1 (Lot H)
@@ -1155,6 +1175,10 @@ def _proprio_csv(pr: dict) -> str:
     return "Particulier — non nommé"
 
 
+#: CORRECTION-3 — libellé de la toiture servie (même source que la fiche).
+TOIT_SOURCE = "Emprise bâtie au sol (BD TOPO) — Sourcé"
+
+
 @router.get("/prospection-solaire")
 def prospection_solaire(commune: str | None = None,
                         potentiel_min: int = 0, proba_occ_min: int = 0,
@@ -1176,8 +1200,17 @@ def prospection_solaire(commune: str | None = None,
     # Le potentiel est trié à la MAILLE AFFICHÉE (round kWh/kWc) : à pleine précision, deux parcelles
     # voisines de la même maille PVGIS diffèrent d'un millième et la toiture ne départagerait jamais.
     # En arrondissant comme l'écran, les « 51 lignes à 1 597 » forment un vrai palier que la toiture classe.
-    orders = {"potentiel": "round(ps.prod_spec_kwh_kwc) DESC NULLS LAST, b.emprise_bati_m2 DESC NULLS LAST, ps.idu",
-              "toiture": "b.emprise_bati_m2 DESC NULLS LAST, round(ps.prod_spec_kwh_kwc) DESC NULLS LAST, ps.idu",
+    # CORRECTION-3 LOT 1 — la TOITURE servie ET triée = emprise bâtie BD TOPO (union, `bati`), la MÊME
+    # que la fiche (`le_bien.emprise_batie_m2`), plus l'emprise de SCORING `p_model_bati` (max BD TOPO,
+    # CoSIA), que scoring/p_model/sql.py interdit de servir (97413000DI0361 : 243 m² servis, 59 à la fiche).
+    # Le tri « toiture » sur 431 663 parcelles lit la table précalculée `parcel_emprise_bdtopo` (même règle) ;
+    # tant qu'elle n'est pas construite, la toiture n'entre PAS dans le tri (jamais l'emprise de scoring)
+    # et la page est mesurée à la volée.
+    from .. import bati as _bati
+    be_ok = _bati.emprise_table_disponible(db)
+    toit_tri = "be.emprise_m2 DESC NULLS LAST, " if be_ok else ""
+    orders = {"potentiel": f"round(ps.prod_spec_kwh_kwc) DESC NULLS LAST, {toit_tri}ps.idu",
+              "toiture": f"{toit_tri}round(ps.prod_spec_kwh_kwc) DESC NULLS LAST, ps.idu",
               "proba": "ps.proba_proprio_occupant DESC NULLS LAST, ps.idu",
               # A2 (mode Piscines) — tri par commune puis potentiel (en-têtes cliquables au front).
               "commune": "p.commune, round(ps.prod_spec_kwh_kwc) DESC NULLS LAST, ps.idu"}
@@ -1205,7 +1238,7 @@ def prospection_solaire(commune: str | None = None,
         FROM parcel_solar ps
         JOIN parcels p ON p.idu = ps.idu
         LEFT JOIN parcel_terrain t ON t.idu = ps.idu
-        LEFT JOIN p_model_bati b ON b.idu = ps.idu
+        """ + ("LEFT JOIN parcel_emprise_bdtopo be ON be.idu = ps.idu" if be_ok else "") + """
         LEFT JOIN parcel_equipements e ON e.idu = ps.idu
         LEFT JOIN parcelle_personne_morale pm ON pm.idu = ps.idu AND """ + _pm_proprio(db) + """"""
     params = {"c": commune, "pmin": potentiel_min, "prmin": proba_occ_min, "psmin": piscine_surf_min,
@@ -1219,7 +1252,7 @@ def prospection_solaire(commune: str | None = None,
                round(ps.prod_spec_kwh_kwc)::int AS productible,
                round(ps.azimut_bati_deg)::int AS azimut, ps.azimut_confiance,
                round(t.pente_moy_deg::numeric, 1) AS pente,
-               round(b.emprise_bati_m2)::int AS toit_m2,
+               {"round(be.emprise_m2)::int" if be_ok else "NULL::int"} AS toit_m2,
                (e.piscine IS TRUE) AS piscine, round(e.piscine_surface_m2)::int AS piscine_m2,
                ps.flag_abf AS abf,
                ps.proba_proprio_occupant AS proba_occ,
@@ -1233,8 +1266,12 @@ def prospection_solaire(commune: str | None = None,
         ORDER BY {order} LIMIT :lim"""),
         {**params, "v2run": _v2run(db), "run": runs.cascade(), "lim": lim}).mappings().all()
     items = []
+    emp_page = {} if be_ok else _bati.emprise_bati_bdtopo_batch(db, [r["idu"] for r in rows])
     for r in rows:
         d = dict(r)
+        if not be_ok:
+            d["toit_m2"] = round(emp_page.get(r["idu"], 0.0))
+        d["toit_source"] = TOIT_SOURCE
         d["etage0"] = bool(r["etage0"])
         d["classement"] = _classement_court(r["tier_v2"], d["etage0"])
         d["proprio"] = _solaire_proprio(r)   # A2 — type de propriétaire (PM nommée / particulier)
@@ -1293,12 +1330,7 @@ def prospection_solaire_parcelle(idu: str, db: Session = Depends(get_db)):
                ps.prod_mensuel, ps.mois_optimal, ps.source_millesime AS millesime,
                round(ps.azimut_bati_deg)::int AS azimut, ps.azimut_confiance,
                round(t.pente_moy_deg::numeric, 1) AS pente,
-               round(b.emprise_bati_m2)::int AS toit_m2,
-               -- PISCINES-2 — le croisement piscine de la fiche soleil lit la source UNIQUE `piscines`
-               -- (statut servie, corrections exclues), plus `parcel_equipements`.
-               EXISTS (SELECT 1 FROM piscines pi WHERE pi.idu = ps.idu AND pi.statut = 'servie'
-                       AND NOT EXISTS (SELECT 1 FROM piscine_corrections pc WHERE pc.idu = pi.idu)) AS piscine,
-               (SELECT round(max(pi.surface_m2))::int FROM piscines pi WHERE pi.idu = ps.idu AND pi.statut = 'servie') AS piscine_m2,
+               p.id AS parcel_id,
                ps.flag_abf AS abf, ps.flag_topo_ombrage AS ombrage_topo,
                ps.flag_ombrage_vegetal AS ombrage_vegetal,
                ps.proba_proprio_occupant AS proba_occ,
@@ -1311,7 +1343,6 @@ def prospection_solaire_parcelle(idu: str, db: Session = Depends(get_db)):
         FROM parcel_solar ps
         JOIN parcels p ON p.idu = ps.idu
         LEFT JOIN parcel_terrain t ON t.idu = ps.idu
-        LEFT JOIN p_model_bati b ON b.idu = ps.idu
         LEFT JOIN parcel_p_score_v2 s2 ON s2.parcelle_id = ps.idu AND s2.run_id = :v2run
         LEFT JOIN dryrun_parcel_evaluations d ON d.parcel_id = p.id AND d.run_label = :run
         WHERE ps.idu = :idu"""),
@@ -1320,6 +1351,16 @@ def prospection_solaire_parcelle(idu: str, db: Session = Depends(get_db)):
         return {"ok": False, "idu": idu,
                 "message": "Aucune donnée solaire pour cette parcelle (hors couverture V1 gelée)."}
     d = dict(r)
+    # CORRECTION-3 LOT 1 — toiture = emprise bâtie de la FICHE (BD TOPO, union), producteur unique.
+    from .. import bati as _bati
+    d["toit_m2"] = round(_bati.emprise_bati_bdtopo_m2(db, d.pop("parcel_id")))
+    # CORRECTION-3 — piscine de la fiche soleil = point unique `piscines_servies` (même statut que la fiche)
+    from .. import piscines_servies
+    _pi = piscines_servies.piscines_parcelle(db, idu)
+    d["piscine"] = _pi["confirmees"] > 0
+    d["piscine_m2"] = _pi["surface_m2"] if _pi["confirmees"] else None
+    d["piscine_a_confirmer"] = _pi["confirmees"] == 0 and _pi["a_confirmer"] > 0
+    d["toit_source"] = TOIT_SOURCE
     d["ok"] = True
     d["etage0"] = bool(r["etage0"])
     d["classement"] = _classement_court(r["tier_v2"], d["etage0"])
@@ -1389,7 +1430,7 @@ def successions_liste(commune: str | None = None,
                       limit: int = Query(200, ge=1, le=500), offset: int = Query(0, ge=0),
                       db: Session = Depends(get_db)) -> dict:
     """Parcelles au tag veille_succession, triées par SDP résiduelle décroissante (Estimé — même
-    grandeur que la fiche : `p_model_ext_dataset.sdp_residuelle_m2` à l'année de scoring, cf. fiche
+    grandeur que la fiche : plancher SERVI `potentiel_batir_batch` (CORRECTION-3), cf. fiche
     de règle regles/sdp_residuelle_m2.py). Surface/zonage Sourcés ; propriétaire = PM DGFiP (public).
     Le millésime du signal (date du calcul Score V) et la date amont RNE voyagent au bandeau."""
     try:
@@ -1439,14 +1480,13 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
         raise HTTPException(503, "signal succession non calculé (table absente).")
     if not db.execute(text("SELECT to_regclass('pm_dirigeants') IS NOT NULL")).scalar():
         raise HTTPException(503, "Registre des dirigeants indisponible.")
-    # `p_model_ext_dataset` n'est PAS une table ORM (bâtie par le feature store) : elle peut manquer
-    # sur une base neuve (même garde que models.py) — la SDP est alors servie inconnue, jamais un 500.
-    has_ext = bool(db.execute(text("SELECT to_regclass('p_model_ext_dataset') IS NOT NULL")).scalar())
-    annee = db.execute(text("SELECT max(annee) FROM p_model_ext_dataset")).scalar() if has_ext else None
-    join_ext = ("LEFT JOIN p_model_ext_dataset d ON d.idu = v.parcelle_id AND d.annee = :annee"
-                if has_ext else "")
-    sdp_expr = "round(d.sdp_residuelle_m2)::int" if has_ext else "NULL::int"
-    ordre = "d.sdp_residuelle_m2 DESC NULLS LAST, v.parcelle_id" if has_ext else "v.parcelle_id"
+    join_ext, annee = "", None   # CORRECTION-3 — plus de lecture du brut p_model_ext_dataset
+    # CORRECTION-3 LOT 1 — le plancher listé est celui de la FICHE (`potentiel_batir_batch`, porte de
+    # constructibilité comprise), plus le brut `p_model_ext_dataset` : 97414000EN1148 affichait 21 660 m²
+    # à côté d'une fiche « Rien à bâtir ». Tri et filtre `sdp_min` sur la valeur SERVIE (calculés en
+    # Python sur toutes les lignes éligibles, puis paginés). DÉCISION écrite : une parcelle « rien à
+    # bâtir » RESTE listée (le signal succession porte sur la société, pas sur la capacité), EN QUEUE,
+    # avec 0 m² et la mention `potentiel_libelle` ; les capacités inconnues passent avant elle.
     # OUTILS-S2 Lot A — restreint le signal « dirigeant âgé » aux formes où l'âge d'une personne
     # physique porte le patrimoine (VEILLE_SUCCESSION_FORMES : civiles, familiales, agricoles). Une
     # SA/SAS/SEM/société d'HLM/SCA ne « succède » pas quand son président vieillit → écartée ici. La
@@ -1464,8 +1504,7 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
     filtre_forme += " AND " + sql_pm_proprietaire(db, "pm")
     # Filtre « résiduel minimum » : sans seuil, les SDP inconnues (NULL — hors PLU) restent listées
     # (triées en queue) ; avec un seuil, une SDP inconnue ne peut pas le prouver → exclue.
-    where = ("WHERE 1=1" + filtre_forme + (" AND p.commune = :c" if commune else "")
-             + ((" AND d.sdp_residuelle_m2 >= :smin" if has_ext else " AND false") if sdp_min else ""))
+    where = "WHERE 1=1" + filtre_forme + (" AND p.commune = :c" if commune else "")
     # OUTILS-P1-1 (pt 1) — NOM ET ÂGE du dirigeant pris dans la MÊME requête ET le MÊME millésime :
     # l'aîné des personnes physiques du RNE (`pm_dirigeants`, ingestion courante), avec son âge DÉRIVÉ
     # de sa date de naissance. Fini la divergence entre un nom lu « au présent » et un âge figé au
@@ -1503,23 +1542,39 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
     params = {"c": commune, "smin": sdp_min, "annee": annee,
               "formes": sorted(score_v_constants.VEILLE_SUCCESSION_FORMES),
               "age_min": score_v_constants.VEILLE_SUCCESSION_AGE_MIN}
-    total, n_age_ecarte = db.execute(text(f"""
-        SELECT count(*) FILTER (WHERE {eligible}),
-               count(*) FILTER (WHERE {ecart_age})
-        {base} {where}"""), params).one()
+    n_age_ecarte = db.execute(text(f"""
+        SELECT count(*) FILTER (WHERE {ecart_age})
+        {base} {where}"""), params).scalar()
+    # CORRECTION-3 — toutes les parcelles éligibles, plancher SERVI, tri, filtre, PUIS pagination.
+    from ..blocs import sdp_servie
+    from ..faisabilite.potentiel_batir import potentiel_batir_batch
+    eligibles = [r[0] for r in db.execute(text(
+        f"SELECT DISTINCT v.parcelle_id {base} {where} AND {eligible}"), params).all()]
+    pots = potentiel_batir_batch(db, eligibles)
+    servi = {i: sdp_servie(pots.get(i)) for i in eligibles}
+    if sdp_min:
+        # une capacité inconnue ne peut pas prouver le seuil → exclue (règle d'avant, valeur servie)
+        eligibles = [i for i in eligibles if servi[i] is not None and servi[i] >= sdp_min]
+
+    def _rang(i):
+        v = servi[i]
+        return (0, -v, i) if v else ((1, 0, i) if v is None else (2, 0, i))
+    eligibles.sort(key=_rang)
+    total = len(eligibles)
+    page = eligibles[offset:offset + limit]
+    params["page"] = page
     rows = db.execute(text(f"""
         SELECT v.parcelle_id AS idu, p.commune AS commune,
                round(p.surface_m2)::int AS surface_m2,
                coalesce(z.zone_lib, z.zone_fam) AS zone, z.zone_fam AS zone_fam,
-               {sdp_expr} AS sdp_residuelle_m2,
                CASE WHEN {age_affiche} BETWEEN 18 AND 99 THEN {age_affiche} END AS dirigeant_age, v.sci_dormante,
                CASE WHEN dir.age BETWEEN 18 AND 99 THEN dir.dirigeant_nom END AS dirigeant_nom,
                (dir.present IS NULL AND v.dirigeant_age BETWEEN 18 AND 99) IS TRUE AS age_au_calcul,
                pm.denomination, pm.siren
-        {base} {where} AND {eligible}
-        ORDER BY {ordre}
-        LIMIT :lim OFFSET :off"""),
-        {**params, "lim": limit, "off": offset}).mappings().all()
+        {base} {where} AND {eligible} AND v.parcelle_id = ANY(:page)
+        ORDER BY v.parcelle_id"""), params).mappings().all()
+    _pos = {i: k for k, i in enumerate(page)}
+    rows = sorted(rows, key=lambda r: _pos[r["idu"]])
     # DONNEES-1 lot 2.3 — dernier dépôt de comptes par SIREN de la page (batch, table bodacc_depots).
     depots = _depots_par_siren(db, [r["siren"] for r in rows if r["siren"]])
     # OUTILS-P1-1 LOT3b (pt 4) — parcelle À CHEVAL : zone DOMINANTE A/N mais une partie en zone
@@ -1533,6 +1588,10 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
     for r in rows:
         d_ = dict(r)
         d_["sci_dormante"] = bool(r["sci_dormante"])
+        _p = pots.get(r["idu"]) or {}
+        d_["sdp_residuelle_m2"] = servi.get(r["idu"])          # CORRECTION-3 — valeur de la fiche
+        d_["rien_a_batir"] = bool(_p.get("rien_a_batir"))
+        d_["potentiel_libelle"] = _p.get("libelle")
         d_["zone_parts_libelle"] = parts_lib.get(r["idu"])   # bizone « A 65 % · Ua 35 % » ou None
         d_.pop("zone_fam", None)
         d_["proprio"] = _solaire_proprio(r)   # MÊME règle privacy que Solaire/Assemblage
@@ -1665,7 +1724,7 @@ def prospection_piscines(commune: str | None = None,
                          db: Session = Depends(get_db)):
     """Mode Piscines (pisciniste) — AGRÉGATS de la détection piscines gelée (parcel_equipements) :
     compteur île + par commune (décroissant). Aucun recalcul : une requête d'agrégat (mandat SOLAIRE,
-    garde-fou « requêtes d'agrégats uniquement »). Le « bâti » = présence d'emprise bâtie (p_model_bati).
+    garde-fou « requêtes d'agrégats uniquement »). Le « bâti » = présence d'emprise bâtie (cf. compte_piscines).
     `piscine_surf_min` aligne le compteur sur le même filtre de surface que le listing.
     RETOURS-11F M12 : par défaut seule la CONFIANCE HAUTE (≥ 0,80) est comptée ; `inclure_incertaines`
     ajoute les bandes moyenne/basse. Les parcelles signalées « pas une piscine » sont TOUJOURS exclues."""
@@ -1681,13 +1740,14 @@ def prospection_piscines(commune: str | None = None,
     # PISCINES-2 — bandes par STATUT (informatif, corrections exclues) : combien de piscines `servie`
     # (défaut) et combien la bascule « à confirmer » ajouterait. La règle statut vient de la précision
     # mesurée par classe (cf. docs/audit-2026-09/piscines-2/).
-    bandes = db.execute(text(
-        "SELECT count(*) FILTER (WHERE statut='servie') AS haute, "
-        "count(*) FILTER (WHERE statut='a_confirmer') AS incertaines "
-        "FROM piscines pi WHERE statut IN ('servie','a_confirmer') AND pi.idu IS NOT NULL "  # ORF-14
-        "AND NOT EXISTS (SELECT 1 FROM piscine_corrections pc WHERE pc.idu = pi.idu)")).mappings().first() or {}
+    # CORRECTION-3 LOT 1 — les deux nombres viennent du POINT UNIQUE `piscines_servies` (île entière,
+    # corrections exclues) et sont servis À PART, jamais fondus en un seul compteur.
+    from .. import piscines_servies
+    deux = piscines_servies.comptes(db, None)
+    bandes = {"haute": deux["confirmees"], "incertaines": deux["a_confirmer"]}
     n_corrigees = int(db.execute(text("SELECT count(*) FROM piscine_corrections")).scalar() or 0)
     return {"total": total, "communes": [dict(c) for c in communes],
+            "confirmees": deux["confirmees"], "a_confirmer": deux["a_confirmer"],
             "confiance": {"haute": int(bandes.get("haute") or 0),
                           "incertaines": int(bandes.get("incertaines") or 0),
                           "seuil_haute": SEUIL_PISCINE_HAUTE, "inclure_incertaines": inclure_incertaines},
@@ -1749,8 +1809,8 @@ def prospection_piscines_parcelles(commune: str | None = None,
     from ..ingestion.ortho_equipements import ensure_corrections
     ensure_corrections(db)
     # Même sélection de statut que la liste : servie (défaut) · a_confirmer · tous (les deux, colorés).
-    statuts = ("('servie','a_confirmer')" if statut == "tous"
-               else "('a_confirmer')" if statut == "a_confirmer" else "('servie')")
+    from .. import piscines_servies
+    statuts = piscines_servies.sql_statuts(statut)   # CORRECTION-3 — point unique
     surf_cond = " AND pi.surface_m2 >= :psmin" if piscine_surf_min else ""
     corr_cond = " AND NOT EXISTS (SELECT 1 FROM piscine_corrections pc WHERE pc.idu = pi.idu)"
     # ORF-14 — hors parcelle (idu NULL) exclu du service, comme /points et /liste.
@@ -1791,8 +1851,8 @@ def prospection_piscines_liste(commune: str | None = None,
         raise HTTPException(503, "source piscines indisponible (lancer `labuse piscines-build`).")
     from ..ingestion.ortho_equipements import ensure_corrections
     ensure_corrections(db)
-    statuts = ("('servie','a_confirmer')" if statut == "tous"
-               else "('a_confirmer')" if statut == "a_confirmer" else "('servie')")
+    from .. import piscines_servies
+    statuts = piscines_servies.sql_statuts(statut)   # CORRECTION-3 — point unique
     surf_cond = " AND pi.surface_m2 >= :smin" if surf_min else ""
     prop_cond = " AND pm.idu IS NOT NULL" if proprio == "pm" \
         else " AND pm.idu IS NULL" if proprio == "pp" else ""

@@ -152,6 +152,49 @@ def emprise_bati_bdtopo_m2(session: Session, parcel_id: int) -> float:
     return float(v or 0.0)
 
 
+#: CORRECTION-3 LOT 1 — emprise BD TOPO (union, MÊME règle que `emprise_bati_bdtopo_m2`) PRÉCALCULÉE pour
+#: les parcelles de la Prospection solaire (431 663) : sert le tri « toiture » sans recalcul géométrique
+#: à la volée. Construite par `ensure_parcel_emprise_bdtopo` (écriture : à autoriser).
+EMPRISE_TABLE = "parcel_emprise_bdtopo"
+_EMPRISE_DDL = f"""CREATE TABLE IF NOT EXISTS {EMPRISE_TABLE} (
+    idu VARCHAR(14) PRIMARY KEY, emprise_m2 DOUBLE PRECISION NOT NULL,
+    built_at timestamptz NOT NULL DEFAULT now())"""
+_EMPRISE_FILL = f"""
+INSERT INTO {EMPRISE_TABLE} (idu, emprise_m2)
+SELECT p.idu, COALESCE((SELECT ST_Area(ST_Union(ST_Intersection(b.geom_2975, p.geom_2975)))
+                        FROM spatial_layers b
+                        WHERE b.kind = 'batiment' AND ST_Intersects(b.geom_2975, p.geom_2975)), 0)
+FROM parcels p WHERE p.idu IN (SELECT idu FROM parcel_solar)
+ON CONFLICT (idu) DO UPDATE SET emprise_m2 = EXCLUDED.emprise_m2, built_at = now()
+"""
+
+
+def ensure_parcel_emprise_bdtopo(session: Session) -> int:
+    """Construit/rafraîchit la table d'emprise BD TOPO (union) des parcelles solaires. ÉCRIT en base."""
+    session.execute(text(_EMPRISE_DDL))
+    session.execute(text(_EMPRISE_FILL))
+    return int(session.execute(text(f"SELECT count(*) FROM {EMPRISE_TABLE}")).scalar() or 0)
+
+
+def emprise_table_disponible(session: Session) -> bool:
+    return bool(session.execute(text(
+        f"SELECT to_regclass('{EMPRISE_TABLE}') IS NOT NULL AND EXISTS (SELECT 1 FROM {EMPRISE_TABLE})"
+        if session.execute(text(f"SELECT to_regclass('{EMPRISE_TABLE}') IS NOT NULL")).scalar()
+        else "SELECT false")).scalar())
+
+
+def emprise_bati_bdtopo_batch(session: Session, idus: list[str]) -> dict[str, float]:
+    """{idu → emprise BD TOPO (union)} — MÊME règle que `emprise_bati_bdtopo_m2`, en une requête."""
+    if not idus:
+        return {}
+    rows = session.execute(text(
+        "SELECT p.idu, COALESCE(ST_Area(ST_Union(ST_Intersection(b.geom_2975, p.geom_2975))), 0) "
+        "FROM parcels p LEFT JOIN spatial_layers b ON b.kind = 'batiment' "
+        "AND ST_Intersects(b.geom_2975, p.geom_2975) WHERE p.idu = ANY(:i) GROUP BY p.idu"),
+        {"i": list(idus)}).all()
+    return {r[0]: float(r[1] or 0.0) for r in rows}
+
+
 def fiche_block(session: Session, parcel_id: int, surface_m2: float | None) -> dict:
     """Bloc « Occupation actuelle / bâti détecté » de la fiche (et des exports).
 

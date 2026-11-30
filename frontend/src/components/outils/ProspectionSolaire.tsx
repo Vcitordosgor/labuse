@@ -133,8 +133,7 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
   const cRow = commune ? agg.data?.communes.find((c) => c.commune === commune) : null
   const nbConf = commune ? (cRow?.confirmees ?? 0) : ileConf
   const nbAConf = commune ? (cRow?.a_confirmer ?? 0) : ileAConf
-  // RECETTE-PROD-1 (9c) — mode unique « confirmées et à confirmer » → total = les deux.
-  const nbStatut = nbConf + nbAConf
+  // CORRECTION-3 — les deux nombres restent distincts (plus de total fondu « confirmées + à confirmer »).
 
   const PAGE = 200   // RECETTE-OUTILS-1 (T7) — page unifiée à 200 (« Voir 200 de plus »).
   const list = useInfiniteQuery({
@@ -155,9 +154,11 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
 
   // RECETTE-PROD-1 (#9, précision Vic) — UN SEUL compteur par périmètre (plus de « N conf · N à conf ») :
   // la catégorie « Piscines » est unique, le total agrège les deux bandes de la source.
+  // CORRECTION-3 (mandat du 29/11/2026, revient sur RECETTE-PROD-1 #9) — DEUX nombres distincts :
+  // « confirmées » (précision mesurée ≥ 85 %) et « à confirmer » (30–60 %), jamais fondus en un seul.
   const CompteBadge = ({ c, a }: { c: number; a: number }) => (
-    <span className="tnum shrink-0 text-[11px]">
-      <b style={{ color: TOKENS.mint }}>{fmtInt(c + a)}</b>
+    <span className="tnum shrink-0 text-[11px]" data-piscines-badge>
+      <b style={{ color: TOKENS.mint }}>{fmtInt(c)}</b><span className="text-txt-mut"> conf. · {fmtInt(a)} à conf.</span>
     </span>
   )
 
@@ -209,8 +210,10 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
           compteur, aucune notion de statut (ni « confirmées » ni « à confirmer »), une seule couleur. */}
       <div className="rounded-lg border px-3 py-2.5" style={{ borderColor: `${TOKENS.mint}4d`, background: `${TOKENS.mint}0f` }}>
         <div>
-          <b data-piscines-total className="tnum text-2xl font-semibold" style={{ color: TOKENS.mint }}>{fmtInt(nbStatut)}</b>
-          <span className="ml-2 text-[11px] text-txt-mut">piscines {commune ? `à ${commune}` : 'sur toute l’île'}</span>
+          <b data-piscines-total className="tnum text-2xl font-semibold" style={{ color: TOKENS.mint }}>{fmtInt(nbConf)}</b>
+          <span className="ml-2 text-[11px] text-txt-mut">piscines confirmées {commune ? `à ${commune}` : 'sur toute l’île'}</span>
+          <span data-piscines-a-confirmer className="ml-3 tnum text-[13px] font-medium text-txt">{fmtInt(nbAConf)}</span>
+          <span className="ml-1 text-[11px] text-txt-mut">à confirmer (non comptées comme piscines)</span>
           {carte.isFetching && <Chargement variant="inline" delai={0} className="ml-2" />}
         </div>
       </div>

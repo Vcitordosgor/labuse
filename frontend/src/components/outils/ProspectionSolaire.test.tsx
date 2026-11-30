@@ -87,14 +87,14 @@ describe('SOLAIRE — deux modes', () => {
     expect(screen.getByText('Saint-Pierre')).toBeTruthy()            // les communes sont listées
     expect(document.querySelector('[data-piscines-row]')).toBeNull() // pas de listing à l'étape périmètre
     // RECETTE-PROD-1 (9c/9d + #9 précision Vic) — l'étape « Statut » est SUPPRIMÉE : cliquer un
-    // périmètre mène DIRECTEMENT au résultat. UNE SEULE catégorie « Piscines » : un compteur, aucune
-    // notion de statut (ni « confirmées » ni « à confirmer »).
+    // périmètre mène DIRECTEMENT au résultat.
     fireEvent.click(document.querySelector('[data-piscines-perim="ile"]')!)
     await waitFor(() => expect(document.querySelectorAll('[data-piscines-row]').length).toBe(2))
     expect(document.querySelector('[data-piscines-statut="servie"]')).toBeNull()   // plus d'étape statut
-    expect(document.querySelector('[data-piscines-total]')?.textContent).toContain('980')  // 12 480 + 500 (total unique)
-    expect(document.body.textContent).toContain('piscines sur toute l’île')   // RETOUCHES-1129 — libellé unique « Toute l’île »
-    expect(document.body.textContent ?? '').not.toMatch(/confirmée|à confirmer/i)   // aucune notion de statut
+    // CORRECTION-3 (mandat du 29/11/2026, revient sur #9) — DEUX nombres distincts, jamais fondus.
+    expect(document.querySelector('[data-piscines-total]')?.textContent).toContain('480')   // 12 480 confirmées
+    expect(document.querySelector('[data-piscines-a-confirmer]')?.textContent).toBe('500')   // 500 à confirmer
+    expect(document.body.textContent).toContain('piscines confirmées sur toute l’île')
     // RECETTE-PROD-1 (9b) — la phrase « la carte montre tout le périmètre » est retirée.
     expect(document.body.textContent ?? '').not.toContain('la carte montre')
   })

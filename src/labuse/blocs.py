@@ -15,7 +15,8 @@ Règles de regroupement (B3), explicites :
     public non cadastré n'y figure pas → la règle est satisfaite par construction.
   - TAILLE : un bloc = composante connexe d'AU MOINS 2 parcelles (`MIN_PARCELLES`).
 
-Résiduel SDP : agrégé (SOMME des résiduels par parcelle) depuis la vue SERVIE `parcel_residuel`
+Résiduel SDP : agrégé (SOMME du plancher SERVI par parcelle, `potentiel_batir_batch` — CORRECTION-3) ;
+  avant : SOMME brute de la vue `parcel_residuel`
 — statut Estimé. On épingle le `run_seq` résiduel servi au moment du build.
 """
 from __future__ import annotations
@@ -107,9 +108,12 @@ def compute_blocs(session: Session) -> list[dict]:
     member_idus = [by_pid[pid]["idu"] for pid in member_pids]
 
     resid_run = residuel_runs.served_run_seq(session.connection())
-    resid = dict(session.execute(text(
-        "SELECT parcel_id, sdp_residuelle_m2 FROM parcel_residuel WHERE parcel_id = ANY(:ids)"),
-        {"ids": member_pids}).all()) if member_pids else {}
+    # CORRECTION-3 LOT 1 — plancher SERVI (porte de constructibilité comprise : zone A/N, AU fermée,
+    # PPR rouge, parcelle non constructible) par le producteur UNIQUE `potentiel_batir_batch`, plus le
+    # résiduel brut de `parcel_residuel` sommé (bloc CBO Territoria Saint-Paul : 311 598 m² bruts).
+    from .faisabilite.potentiel_batir import potentiel_batir_batch
+    pots = potentiel_batir_batch(session, member_idus) if member_idus else {}
+    resid = {pid: sdp_servie(pots.get(by_pid[pid]["idu"])) for pid in member_pids}
     zone = dict(session.execute(text(
         "SELECT idu, COALESCE(zone_lib, zone_fam) FROM parcel_zone_plu WHERE idu = ANY(:idus)"),
         {"idus": member_idus}).all()) if member_idus else {}
@@ -157,6 +161,23 @@ def compute_blocs(session: Session) -> list[dict]:
         })
     out.sort(key=lambda b: b["sdp_residuelle_m2"], reverse=True)
     return out
+
+
+def sdp_servie(pot: dict | None) -> int | None:
+    """Le plancher d'UNE parcelle tel que la fiche le sert : 0 quand `potentiel_batir` dit « rien à
+    bâtir », sinon `sdp_restante_m2` (None = inconnu, jamais un 0 fabriqué)."""
+    if not pot:
+        return None
+    if pot.get("rien_a_batir"):
+        return 0
+    return pot.get("sdp_restante_m2")
+
+
+def sdp_servie_membres(pots: dict[str, dict]) -> dict:
+    """Somme du plancher SERVI des membres d'un bloc + couverture (membres chiffrés)."""
+    vals = [sdp_servie(p) for p in pots.values()]
+    return {"sdp_m2": int(sum(v for v in vals if v is not None)),
+            "couverture": sum(1 for v in vals if v is not None)}
 
 
 def build_blocs(session: Session, *, progress_cb=None) -> dict:
