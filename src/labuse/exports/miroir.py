@@ -1978,6 +1978,7 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
             verifie: list[str] = []
             nondispo: list[str] = []
             nonverif: list[str] = []
+            _nv_vus: set[str] = set()
             # COUVERTURE-24 lot 1 — une absence n'est « vérifiée » que si la source couvre la commune
             # (registre de couverture, état porté par la fiche) ; sinon elle passe dans l'encadré
             # « Non vérifié pour cette commune ». Commune au RNU : aucune phrase sur l'ER / l'EBC.
@@ -1991,9 +1992,10 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
                     _nc = _cv.non_couvertes_fiche(fiche, _fam)
                     if _nc:
                         for _k in _nc:
-                            _li = f'<li data-quoi="{esc(q)}">{esc(_cv.phrase(_k))}</li>'
-                            if _li not in nonverif:
-                                nonverif.append(_li)
+                            if _k in _nv_vus:          # ER et EBC partagent la même famille : une ligne
+                                continue
+                            _nv_vus.add(_k)
+                            nonverif.append(f'<li data-quoi="{esc(q)}">{esc(_cv.phrase(_k))}</li>')
                         continue
                 if _has_sdp and q == "surface_plancher_m2":
                     continue

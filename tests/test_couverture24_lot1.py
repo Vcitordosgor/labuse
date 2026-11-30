@@ -110,6 +110,8 @@ def test_prescriptions_non_verifiees_dossier(eng, idu):
         assert faux not in box, f"Dossier : « {faux} » sous « Vérifié : rien à signaler »"
         assert faux not in html
     assert PHRASE in html
+    assert html.count("prescriptions du PLU : " + PHRASE) == 1, "ligne « non vérifié » en double"
+    assert "Secteurs d&#x27;information sur les sols (SIS) : non vérifié" not in html   # inventaire complet
 
 
 @pytest.mark.parametrize("idu", PRESCRIPTIONS)

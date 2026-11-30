@@ -110,7 +110,8 @@ FAMILLES: dict[str, Famille] = {f.cle: f for f in (
     _F("casias", "Anciens sites industriels (CASIAS)", "s.kind = 'sol_pollue' AND s.subtype = 'casias'",
        "par_commune", CERTAINES, "Inventaire CASIAS (Géorisques).", source_id=116),
     _F("sis", "Secteurs d'information sur les sols (SIS)", "s.kind = 'sol_pollue' AND s.subtype = 'sis'",
-       "par_commune", CERTAINES, "4 SIS à La Réunion (Géorisques).", source_id=115),
+       "ile", CERTAINES, "Recensement officiel complet (Géorisques) : 4 SIS à La Réunion — « ce faible nombre "
+       "reflète le recensement officiel, pas une donnée manquante » (note de la source 115).", source_id=115),
     _F("ssp_instruction", "Sites pollués en instruction",
        "s.kind = 'sol_pollue' AND s.subtype = 'instruction'", "par_commune", CERTAINES,
        "Sites en instruction (Géorisques).", source_id=32),
