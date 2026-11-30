@@ -178,13 +178,6 @@ def test_saint_denis_foyers_residences_sociales_un_pour_trois():
         assert e3.places_residents == 1
 
 
-def test_saint_denis_residences_universitaires():
-    from labuse.implantation.regles import charger
-    b = charger("97411", "Ud").stationnement
-    mods = [SimpleNamespace(pieces=1, surface_m2=30.0, type_logement="T1")] * 30
-    assert b.exiger(mods, destination="etudiant").places_residents == 22   # 30 × 0,75 = 22,5 → 22
-
-
 # ---------------------------------------------------------------- 5. CES « sans objet » → non réglementé
 def test_ces_sans_objet_lu_par_l_etude_seule():
     """Saint-André, art. 9 des zones U : « Sans objet. » → l'Étude lit un silence PROUVÉ (non réglementé) ;

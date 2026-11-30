@@ -31,9 +31,13 @@ def _dc(yaml_text: str):
 
 def _regles(dc):
     non = Regle(nom="x", valeur=None, unite="", validee=False)
+    # ETUDE-REPRISE-1 — le statut « exploitable » exige désormais hauteur, reculs, emprise et pleine terre
+    # validés : le témoin de DISTANCE les valide (seule la distance entre bâtiments est éprouvée ici).
+    def oui(v):
+        return Regle(nom="x", valeur=v, unite="", validee=True)
     return ReglesZone(
-        insee="97400", zone="UT", hauteur_egout=non, hauteur_faitage=non, emprise_ces=non,
-        recul_voie=non, recul_separatives=non, pleine_terre=non,
+        insee="97400", zone="UT", hauteur_egout=oui(60.0), hauteur_faitage=oui(60.0), emprise_ces=oui(100.0),
+        recul_voie=oui(0.0), recul_separatives=oui(0.0), pleine_terre=oui(0.0),
         mixite=Mixite(False, None, None, None, None, None, None),
         stationnement=BaremeStationnement(False, "absent", None, "superieur", None, (), None, None, None),
         distance_constructions=dc, prospect=None)

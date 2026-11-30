@@ -453,6 +453,15 @@ zones:
           à 1500 m², au minimum 30% de ce programme doit être affecté à des logements aidés (logements locatifs
           sociaux, logements intermédiaires…). »
   UC:
+    complements_etude:
+      retraits:
+        implantation_limite_etude:
+          statut: valide
+          article: UC 7.2
+          page_pdf: 46
+          citation: Les constructions peuvent être implantées sur une seule limite latérale.
+          limites_max: 1
+          cotes: laterales
     regles:
       hauteur:
         faitage:

@@ -111,7 +111,28 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         _h_proj, _b, _e = ctrl_mod.hauteur_projet_m(conv, regles, niveaux)
         if _h_proj > r.valeur + 1e-9:
             return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, "dépasse la hauteur")
+    # ETUDE-REPRISE-1 (étape 2) — zone d'implantation SELON LA HAUTEUR (prospect chiffré) et la variante de
+    # mitoyenneté : recalculée par la même chaîne que le terrain, mise en cache par (niveaux, limites).
+    if getattr(regles, "prospect_chiffre", None) or getattr(terrain, "mitoyennes", ()):
+        _H = ctrl_mod.sommet_m(conv, niveaux)
+        _cache = terrain.__dict__.setdefault("_zones_hauteur", {})
+        _cle = (niveaux, tuple(getattr(terrain, "mitoyennes", ()) or ()))
+        if _cle not in _cache:
+            _rv, _ra = reculs_pour_hauteur(terrain, regles, _H)
+            _cache[_cle] = terrain_mod.zone_pour(terrain, recul_voie_m=_rv, reculs_autres=_ra)
+        _z = _cache[_cle]
+        if _z is None or _z.is_empty or _z.area < 60:
+            return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
+                                  "zone trop étroite à cette hauteur (prospect)")
+        terrain = replace(terrain, zone_implantation=_z, aire_zone_m2=float(_z.area))
     scene = scene_depuis(terrain, frame)
+    scene.__dict__["terrain_etude"] = terrain
+    _mit = tuple(getattr(terrain, "mitoyennes", ()) or ())
+    if _mit:
+        # variante EN LIMITE : la barre est plaquée contre la limite mitoyenne (et non à l'opposé de la voie).
+        _ey = frame.to_local(terrain.autres_edges[_mit[0]]).centroid.y
+        _zy0, _zy1 = scene.zone_local.bounds[1], scene.zone_local.bounds[3]
+        scene.plaquer_bas_force = _ey < (_zy0 + _zy1) / 2.0
     distance_min_m = 0.0
     dc = regles.distance_constructions
     if forme != "barre" and dc.est_chiffrable:
@@ -138,6 +159,10 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
             raccorder_acces_voie(scene, conv)
         poser_espaces_libres(scene)
         scene.finaliser_monde()
+        if getattr(terrain, "mitoyennes", ()) and not batiment_en_limite(
+                [o.geom_world for o in scene.of("batiment_emprise") if o.geom_world is not None], terrain):
+            return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
+                                  "variante en limite sans bâtiment posé sur la limite")
         cap = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
         checks = ctrl_mod.verifier_geometrie(scene, terrain, conv, cap, regles)
         controles = ctrl_mod.controles_reglementaires(scene, terrain, conv, cap, regles)
@@ -215,12 +240,57 @@ def _regle_connue(r) -> bool:
     return bool(r is not None and (getattr(r, "validee", False) or getattr(r, "absent", False)))
 
 
+def reculs_pour_hauteur(terrain, regles, hauteur_m: float) -> tuple[float, list]:
+    """ETUDE-REPRISE-1 (étape 2) — reculs effectifs pour une hauteur donnée : recul de la règle, porté par le
+    prospect chiffré (voie : H − ligne ; séparatives : max(min, fraction × H)), 0 sur une limite MITOYENNE."""
+    rv = float(getattr(regles.recul_voie, "valeur", None) or 0.0)
+    rs = float(getattr(regles.recul_separatives, "valeur", None) or 0.0)
+    pc = getattr(regles, "prospect_chiffre", None) or {}
+    if pc.get("voie"):
+        rv = max(rv, hauteur_m - float(pc["voie"]["ligne_m"]))
+    if pc.get("separatives"):
+        rs = max(rs, float(pc["separatives"]["min_m"]), float(pc["separatives"]["fraction"]) * hauteur_m)
+    mit = set(getattr(terrain, "mitoyennes", ()) or ())
+    return round(rv, 3), [0.0 if i in mit else round(rs, 3) for i in range(len(terrain.autres_edges))]
+
+
+def variantes_mitoyennes(terrain, il: Optional[dict]) -> list[tuple]:
+    """ETUDE-REPRISE-1 (étape 2) — limites posées en mitoyenneté à essayer : côtés CADASTRAUX admis par la
+    règle (latéraux seuls, ou tous les côtés séparatifs), les plus longs d'abord ; au plus 2 variantes à une
+    limite et 1 à deux limites (si la règle en admet deux) — budget de calcul borné."""
+    if not il or not getattr(terrain, "voie_edges", None) or getattr(terrain, "voie_hypothese", False):
+        return []
+    types = list(getattr(terrain, "autres_types", []) or [])
+    cad = list(getattr(terrain, "autres_cadastrales", []) or [])
+    ok = ("side",) if il.get("cotes") == "laterales" else ("side", "rear")
+    elig = [i for i, g in enumerate(terrain.autres_edges)
+            if i < len(types) and types[i] in ok and (cad[i] if i < len(cad) else True) and g.length >= 3.0]
+    elig.sort(key=lambda i: terrain.autres_edges[i].length, reverse=True)
+    top = elig[:2]
+    out = [(i,) for i in top]
+    if il.get("limites_max", 1) >= 2 and len(top) == 2:
+        out.append(tuple(top))
+    return out
+
+
+def batiment_en_limite(batiments, terrain) -> bool:
+    """ETUDE-REPRISE-1 (étape 2) — un bâtiment est-il réellement POSÉ sur une limite mitoyenne (contact d'au
+    moins 1 m le long de la limite) ? Une variante « en limite » qui n'y pose rien n'est pas retenue."""
+    for i in getattr(terrain, "mitoyennes", ()) or ():
+        e = terrain.autres_edges[i]
+        for b in batiments:
+            if b.distance(e) <= 0.2 and max(0.0, e.intersection(b.buffer(0.25)).length - 0.5) >= 1.0:
+                return True
+    return False
+
+
 def regles_manquantes_pour_chiffrer(regles) -> list[str]:
     """ETUDE-REPRISE-1 — règles SANS LESQUELLES aucune capacité n'est chiffrée : la hauteur maximale (égout ou
     faîtage validé) et les deux reculs (voie, limites séparatives ; validés ou silence prouvé). Sans elles le
     moteur dessinerait jusqu'au R+5 de sa grille : un chiffre inventé. Renvoie les libellés manquants (ordre fixe)."""
     manque = []
-    if not getattr(regles.hauteur_plafond, "validee", False):
+    _pcv = (getattr(regles, "prospect_chiffre", None) or {}).get("voie")
+    if not getattr(regles.hauteur_plafond, "validee", False) and not _pcv:
         manque.append("hauteur maximale")
     if not _regle_connue(regles.recul_voie):
         manque.append("recul sur voie")
@@ -382,6 +452,14 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
             except Exception:  # noqa: BLE001 — la simplification ne doit jamais casser l'étude
                 pass
     frame = Frame.depuis(terrain.zone_implantation)
+    # ETUDE-REPRISE-1 (étape 2) — variante EN LIMITE : le repère suit la limite mitoyenne (grand axe parallèle
+    # à elle) ; les rotations de la grille (0/90/180/270°) posent alors la barre contre elle, ou en bout.
+    _mit = tuple(getattr(terrain, "mitoyennes", ()) or ())
+    if _mit:
+        import math as _m
+        _xy = list(terrain.autres_edges[_mit[0]].coords)
+        _ang = _m.degrees(_m.atan2(_xy[-1][1] - _xy[0][1], _xy[-1][0] - _xy[0][0]))
+        frame = replace(frame, angle_deg=_ang)
     # ETUDE-FIABLE-1 (LOT A) — le RÉSULTAT est décidé par un NOMBRE de candidats (constante de config),
     # pas par le temps : même machine lente ou rapide, on examine les MÊMES N premiers candidats de la
     # grille ordonnée → même meilleur candidat → même chiffre. Le TEMPS (`garde_fou_s`) n'est qu'un FILET :
@@ -520,6 +598,9 @@ def _scenario_vide(terrain, conv, regles, objectif, candidats) -> Scenario:
 def _paquet_en_scenario(terrain, conv, regles, objectif, candidats, item) -> Scenario:
     _clef_, paquet, forme, niveaux, _frac = item
     scene, cap, controles, checks, _geo, statut = paquet
+    # ETUDE-REPRISE-1 (étape 2) — le scénario porte le terrain DE SON candidat (zone selon la hauteur,
+    # limites posées en mitoyenneté) : plan, contrôles et légende décrivent la même implantation.
+    terrain = getattr(scene, "__dict__", {}).get("terrain_etude") or terrain
     # CAPACITE-1 (D1) — AFFICHAGE : la faisabilité/le statut ci-dessus sont DÉJÀ décidés (verdict
     # géométrique du moteur) ; on n'ajuste QUE la ligne affichée du contrôle de stationnement (barème
     # par logement → « À confirmer », jamais « Réussi » avec une règle qui ne s'applique pas).
@@ -811,6 +892,19 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
                                                   stationnement_mode=stationnement_mode,
                                                   niveaux_sous_sol=niveaux_sous_sol,
                                                   type_projet=(type_projet or "collectif"), maximum=maximum)
+    # ETUDE-REPRISE-1 (étape 2) — IMPLANTATION EN LIMITE SÉPARATIVE quand l'article (cité, conditions
+    # modélisées) l'autorise : la même recherche est rejouée sur chaque variante de limites mitoyennes, et les
+    # candidats faisables sont réunis (le meilleur l'emporte selon l'objectif, comme d'habitude).
+    from dataclasses import replace as _rp
+    for _var in variantes_mitoyennes(terrain, getattr(regles, "implantation_limite", None)):
+        _tv = _rp(terrain, mitoyennes=_var)
+        _tv.__dict__.pop("_zones_hauteur", None)
+        _f2, _c2 = _rechercher_avec_repli(_tv, regles, conv, objectif, repartition=repartition,
+                                          stationnement_mode=stationnement_mode, niveaux_sous_sol=niveaux_sous_sol,
+                                          type_projet=(type_projet or "collectif"), maximum=maximum)
+        faisables = faisables + _f2
+        candidats = candidats + _c2
+    faisables.sort(key=lambda it: it[0], reverse=True)
     if not faisables:
         return ([], [], None,
                 _message_impossible(terrain, regles, candidats, conv, stationnement_mode),

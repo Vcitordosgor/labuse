@@ -13,6 +13,14 @@ meta:
   structure: 'Règlement par chapitres de zone (Uavap, Up, Ud, Uu, Ui, Uj, Um, Uh, Ua, Uv, Uma, AUj, AUm, AUh, AUa, AUx, A, N) ; dans chaque chapitre, article 1 = occupations et utilisations du sol interdites, article 2 = soumises à des conditions particulières. Zones U/AU : article 1 en liste fermée (silence = autorisé). Zones A et N : « constructions de toute nature sauf celles prévues à l''article 2 » (silence = interdit). Prescriptions annexées (captages/forages n°5, carrières n°4, PPRNP) prévalent sur le règlement (Dispositions générales IV-V, p. 10-12).'
 zones:
   Uavap:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       retraits:
         limites_separatives:
@@ -65,14 +73,6 @@ zones:
             role: base
           social:
             places: 1.0
-          senior:
-            places: 0.33333334
-            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
-          etudiant:
-            places: 0.75
-            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
       mixite:
         seuil_logements: 30
         quota_pct: 15
@@ -118,6 +118,14 @@ zones:
         page_pdf: 27
         citation: « les opérations nouvelles d'habitat collectif de 30 logements et plus sous réserve qu’elles comportent un minimum de 15% de logements sociaux et/ou intermédiaires dans le respect de la mixité sociale »
   Up:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       hauteur:
         faitage:
@@ -187,14 +195,6 @@ zones:
             role: base
           social:
             places: 1.0
-          senior:
-            places: 0.33333334
-            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
-          etudiant:
-            places: 0.75
-            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
       mixite:
         seuil_logements: 30
         quota_pct: 15
@@ -357,6 +357,50 @@ zones:
     renvoi: Up
     renvoi_src: « La zone comprend un secteur Upi et un secteur Upr. » (caractère de la zone Up, p. 30). Les articles Up.1 et Up.2 (p. 30-31) ne prévoient aucune règle de destination propre au secteur Upr (les seules règles propres à Upr portent sur l'implantation, l'emprise au sol et la hauteur, Up.7/Up.9/Up.10, p. 33-34).
   Ud:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
+      retraits:
+        implantation_limite_etude:
+          statut: valide
+          article: Article Ud.7
+          page_pdf: 42
+          citation: Chaque construction pourra s'implanter sur 1 ou 2 limites séparatives sur une hauteur maximale de
+            18 m par limite. Au-delà de cette hauteur, les constructions seront implantées en tout point à 4 mètres minimum
+            de la limite séparative.
+          limites_max: 2
+          cotes: toutes
+          hauteur_max_m: 18
+          a_confirmer:
+          - 'Ud.7 : en bordure de voie, sur 12 m depuis l''alignement, construction d''une limite latérale à l''autre
+            (sauf front sur voie d''au moins 20 m : une seule limite) — obligation non dessinée par le moteur'
+      prospect_etude:
+        voie:
+          statut: valide
+          article: Article Ud.10
+          page_pdf: 44
+          ligne_m: 10
+          citation: Les constructions devront respecter un prospect L ≥ H, pris par rapport à l'alignement opposé ou,
+            si l'emprise de la voie est inférieure à 10m, ou ne peut être matérialisée, par rapport à une ligne située
+            à 10m de l'alignement de la parcelle concernée.
+        separatives:
+          statut: valide
+          article: Article Ud.7
+          page_pdf: 42
+          fraction: 0.5
+          min_m: 4
+          citation: 'Les constructions ou parties de constructions ne jouxtant pas la ou les limites séparatives devront
+            s''implanter à une distance L (comptée horizontalement de tout point d''une construction au point le plus
+            proche de la limite) supérieure ou égale à la moitié de la différence d''altitude h entre ces deux points,
+            avec un minimum de 4m : 4m ≤ L ≥ h/2.'
+        a_confirmer:
+        - 'Dispositions générales XV (p. 16) : la hauteur peut être limitée par une cote NGR (plan 3, non chargé dans
+          LABUSE)'
     regles:
       pleine_terre:
         # [PLU-MAJ-2] seule règle de pleine terre réelle de la zone Ud (art. Ud.13, p46).
@@ -476,14 +520,6 @@ zones:
             role: base
           social:
             places: 1.0
-          senior:
-            places: 0.33333334
-            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
-          etudiant:
-            places: 0.75
-            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
       mixite:
         seuil_logements: 30
         quota_pct: 15
@@ -742,6 +778,14 @@ zones:
         page_pdf: 38
         citation: '« La construction de nouveaux logements interdits en premier front des axes Blvd Lancastel, Rue L. Rambaud et Blvd Jean Jaurès, ils devront être obligatoirement être en second front » ; « la transformation de locaux commerciaux en logements dans les espaces aux nuisances importantes : Blvd Lancastel, rue Léopold Rambaud, Blvd Sud J. Jaurès »'
   Uu:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       hauteur:
         faitage:
@@ -833,14 +877,6 @@ zones:
             role: base
           social:
             places: 1.0
-          senior:
-            places: 0.33333334
-            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
-          etudiant:
-            places: 0.75
-            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
     silence: autorise
     silence_src: 'Le règlement procède par liste fermée d''interdictions : article Uu.1 « Occupations et utilisations du sol interdites — Sont interdits : … » (p. 47) puis article Uu.2 « Occupations et utilisations du sol soumises à des conditions particulières — Sont admis et soumis à des conditions particulières : … » (p. 47). Ce qui n''est ni interdit ni conditionné est admis.'
     sous_destinations:
@@ -865,6 +901,43 @@ zones:
         page_pdf: 47
         citation: « Les entrepôts » (interdiction sans renvoi à l'article 2)
   Ui:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
+      retraits:
+        implantation_limite_etude:
+          statut: valide
+          article: Article Ui.7
+          page_pdf: 55
+          citation: 'En secteur Ui : Chaque construction pourra s''implanter sur 1 ou 2 limites séparatives sur une longueur
+            maximale de 18 mètres par limite.'
+          limites_max: 2
+          cotes: toutes
+          longueur_max_m: 18
+      prospect_etude:
+        voie:
+          statut: valide
+          article: Article Ui.6
+          page_pdf: 53
+          ligne_m: 10
+          citation: Les constructions devront respecter un prospect L ≥ H, pris par rapport à l'alignement opposé ou,
+            si l'emprise de la voie est inférieure à 10m, ou ne peut être matérialisée, par rapport à une ligne située
+            à 10m de l'alignement de la parcelle concernée
+        separatives:
+          statut: valide
+          article: Article Ui.7
+          page_pdf: 55
+          fraction: 0.5
+          min_m: 4
+          citation: 'Les constructions ou parties de constructions ne jouxtant pas la ou les limites séparatives devront
+            s''implanter à une distance L (comptée horizontalement de tout point d''une construction au point le plus
+            proche de la limite) supérieure ou égale à la moitié de la différence d''altitude h entre ces deux points,
+            avec un minimum de 4m : 4m ≤ L ≥ h/2.'
     regles:
       pleine_terre:
         # [PLU-MAJ-2] seule règle de pleine terre réelle de la zone Ui (art. Ui.13, p58).
@@ -979,14 +1052,6 @@ zones:
             role: base
           social:
             places: 1.0
-          senior:
-            places: 0.33333334
-            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
-          etudiant:
-            places: 0.75
-            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
       mixite:
         seuil_logements: 30
         quota_pct: 15
@@ -1117,6 +1182,14 @@ zones:
         page_pdf: 52
         citation: '« La construction de nouveaux logements interdits en premier front des axes Blvd Lancastel, Rue L. Rambaud et Blvd Jean Jaurès, ils devront être obligatoirement être en second front » ; « la transformation de locaux commerciaux en logements dans les espaces aux nuisances importantes : Blvd Lancastel, rue Léopold Rambaud, Blvd Sud J. Jaurès »'
   Uj:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       hauteur:
         faitage:
@@ -1213,14 +1286,6 @@ zones:
             role: base
           social:
             places: 1.0
-          senior:
-            places: 0.33333334
-            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
-          etudiant:
-            places: 0.75
-            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
       mixite:
         seuil_logements: 30
         quota_pct: 15
@@ -1260,6 +1325,14 @@ zones:
         page_pdf: 60
         citation: « les opérations nouvelles d'habitat collectif de 30 logements et plus sous réserve qu'elles comportent un minimum de 15% de logements sociaux et/ou intermédiaires dans le respect de la mixité sociale »
   Um:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       hauteur:
         faitage:
@@ -1356,14 +1429,6 @@ zones:
             role: base
           social:
             places: 1.0
-          senior:
-            places: 0.33333334
-            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
-          etudiant:
-            places: 0.75
-            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
       mixite:
         seuil_logements: 30
         quota_pct: 15
@@ -1436,6 +1501,14 @@ zones:
         page_pdf: 66
         citation: « les opérations nouvelles d'habitat collectif de 30 logements et plus sous réserve qu'elles comportent un minimum de 15% de logements sociaux et/ou intermédiaires dans le respect de la mixité sociale »
   Uh:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       hauteur:
         faitage:
@@ -1532,14 +1605,6 @@ zones:
             role: base
           social:
             places: 1.0
-          senior:
-            places: 0.33333334
-            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
-          etudiant:
-            places: 0.75
-            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
       mixite:
         seuil_logements: 30
         quota_pct: 15
@@ -1605,6 +1670,14 @@ zones:
         page_pdf: 71
         citation: « les opérations nouvelles d'habitat collectif de 30 logements et plus sous réserve qu'elles comportent un minimum de 15% de logements sociaux et/ou intermédiaires dans le respect de la mixité sociale »
   Ua:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       hauteur:
         faitage:
@@ -1677,14 +1750,6 @@ zones:
             role: base
           social:
             places: 1.0
-          senior:
-            places: 0.33333334
-            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
-          etudiant:
-            places: 0.75
-            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
     silence: autorise
     silence_src: 'Art. Ua.1 « Occupations et utilisations du sol interdites — Sont interdits : … » (liste fermée de trois tirets, p. 76) et art. Ua.2 « Occupations et utilisations du sol soumises à des conditions particulières » (p. 76) : ce qui n''est ni interdit ni conditionné est autorisé.'
     sous_destinations:
@@ -1715,6 +1780,14 @@ zones:
     renvoi: Ua
     renvoi_src: 'Caractère de la zone, p. 76 : « Le secteur Uat recouvrant la ZAC Triangle » ; les articles Ua.1 et Ua.2 (p. 76) ne distinguent aucun secteur.'
   Uv:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       emprise_sol:
         ces:
@@ -1771,14 +1844,6 @@ zones:
             role: base
           social:
             places: 1.0
-          senior:
-            places: 0.33333334
-            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
-          etudiant:
-            places: 0.75
-            tranche: 'Résidences universitaires : 1,5 place de stationnement pour 2 logements (Dispositions
-              générales XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
     silence: interdit
     silence_src: 'Art. Uv.1 (p. 81) : « Sont interdites : toutes les constructions ou installations autres que celles prévues à l''article 2. »'
     note: L'article Uv.2 ne liste les occupations admises que secteur par secteur (Uva, Uvac, Uvl, p. 81-82) ; le zonage sert ces trois codes, pas « Uv » nu — voir les entrées Uva, Uvac, Uvl.

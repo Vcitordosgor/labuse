@@ -711,7 +711,10 @@ def _complements_etude(doc: dict, zone: str, regles: dict) -> dict:
             continue
         cur = dict(out.get(rub) or {})
         for k, v in feuilles.items():
-            cur.setdefault(k, v)
+            if k not in cur:
+                cur[k] = v
+            elif isinstance(cur[k], dict) and isinstance(v, dict):
+                cur[k] = {**v, **cur[k]}       # clés de la feuille partagée prioritaires ; on n'ajoute que le manquant
         out[rub] = cur
     return out
 

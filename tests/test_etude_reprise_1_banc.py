@@ -65,7 +65,12 @@ def test_jamais_exploitable_ni_chiffre_sans_regle_validee(resultats):
             continue
         lv = _lignes_validees(p)
         hauteur_ok = lv.get("hauteur à l'égout") or lv.get("hauteur au faîtage")
-        assert hauteur_ok, (cle, "capacité chiffrée sans hauteur validée")
+        # étape 2 — à défaut de hauteur absolue, la hauteur est bornée par un PROSPECT SUR VOIE chiffré, mesuré
+        # au plan (contrôle « Prospect » portant « voie : H ≤ L + … »).
+        vp = _vp(p) or {}
+        prospect_ok = any(c.get("nom") == "Prospect (hauteur relative)" and str(c.get("regle", "")).startswith("voie : H ≤")
+                          for c in vp.get("controles") or [])
+        assert hauteur_ok or prospect_ok, (cle, "capacité chiffrée sans hauteur validée ni prospect chiffré")
         if str(p.get("statut_global", "")).startswith("exploitable"):
             for nom in ("recul sur voie", "recul sur limites séparatives"):
                 assert lv.get(nom), (cle, nom)

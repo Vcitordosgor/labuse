@@ -265,6 +265,11 @@ def test_hauteur_non_chiffrable_jamais_exploitable(scenario):
         assert scenario.statut != "exploitable en pré-faisabilité"
         c = next(c for c in scenario.controles if c.nom == "Prospect (hauteur relative)")
         assert c.resultat == A_CONFIRMER   # ETUDE-V6 — prospect non chiffrable = « À confirmer »
+    elif getattr(scenario.regles, "prospect_chiffre", None):
+        # ETUDE-REPRISE-1 (étape 2) — prospect TRANSCRIT et cité : il est MESURÉ au plan (jamais « non applicable »).
+        c = next(c for c in scenario.controles if c.nom == "Prospect (hauteur relative)")
+        assert c.resultat in (REUSSI, A_CONFIRMER, ECHOUE) and c.citation
+        assert c.regle.startswith(("voie : H ≤", "séparatives : L ≥"))
     else:
         c = next(c for c in scenario.controles if c.nom == "Prospect (hauteur relative)")
         assert c.resultat == NON_APPLICABLE

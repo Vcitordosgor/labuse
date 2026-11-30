@@ -687,6 +687,13 @@ class ReglesZone:
     # perméable). Dict {pct, part_permeable_fraction, article, page_pdf, citation} ou None. Quand il est servi,
     # les contrôles émettent DEUX lignes distinctes (espaces libres + part perméable), pas une seule.
     espaces_libres: Optional[dict] = None
+    # ETUDE-REPRISE-1 (étape 2) — IMPLANTATION EN LIMITE SÉPARATIVE lue de l'article (calibration Étude,
+    # citée mot pour mot avec sa page) : {limites_max, cotes ('laterales'|'toutes'), longueur_max_m,
+    # hauteur_max_m, a_confirmer[], article, page_pdf, citation}. None = article non transcrit → JAMAIS en limite.
+    implantation_limite: Optional[dict] = None
+    # ETUDE-REPRISE-1 (étape 2) — PROSPECT chiffré : {voie: {ligne_m, …}, separatives: {fraction, min_m, …},
+    # a_confirmer[]}. Une règle de hauteur relative transcrite cesse d'être « non chiffrable ».
+    prospect_chiffre: Optional[dict] = None
 
     @property
     def hauteur_plafond(self) -> Regle:
@@ -698,8 +705,9 @@ class ReglesZone:
     @property
     def hauteur_non_chiffrable(self) -> bool:
         """Vrai s'il existe une règle de hauteur que le moteur ne sait pas chiffrer (prospect L>H).
-        Règle générale : une telle règle ne laisse jamais l'étude exploitable."""
-        return self.prospect is not None
+        Règle générale : une telle règle ne laisse jamais l'étude exploitable.
+        ETUDE-REPRISE-1 (étape 2) — sauf si elle est CHIFFRÉE (`prospect_chiffre`, transcrite et citée)."""
+        return self.prospect is not None and not self.prospect_chiffre
 
 
 def _leaf_val(leaf: Optional[dict], key: str, nom: str, unite: str) -> Regle:
@@ -835,7 +843,11 @@ def _bareme(stat: dict) -> BaremeStationnement:
             return BaremeStationnement(
                 validee=True, mode="par_typologie", base=pt.get("base") or "pieces",
                 arrondi=_norm_arrondi(pt.get("arrondi")), flat_places=None, lignes=tuple(lignes),
-                article=pt.get("article"), page_pdf=pt.get("page_pdf"), citation=pt.get("citation"),
+                article=pt.get("article"), page_pdf=pt.get("page_pdf"),
+                # ETUDE-REPRISE-1 — `citation_suite` (complément lu par l'Étude seule) : ligne du MÊME tableau
+                # citée mot pour mot pour une destination ajoutée (ex. foyers, résidences sociales).
+                citation=(pt.get("citation") + "\n" + pt["citation_suite"]
+                          if pt.get("citation") and pt.get("citation_suite") else pt.get("citation")),
                 retenue=(pt.get("retenue") or "max"),
                 visiteurs=_parse_visiteurs(pt), visiteurs_social=_parse_visiteurs(pt, 'visiteurs_social'),
             visiteur_lotissement=(float(pt['visiteur_lotissement']) if isinstance(pt.get('visiteur_lotissement'),(int,float)) else None),
@@ -895,6 +907,47 @@ def _detect_prospect(reg: dict) -> Optional[Regle]:
                              article=leaf.get("article"), page_pdf=leaf.get("page_pdf"),
                              citation=leaf.get("citation") or leaf.get("formule"))
     return None
+
+
+def _cite(leaf: dict) -> bool:
+    return (leaf.get("statut") == "valide" and str(leaf.get("citation") or "").strip() != ""
+            and bool(leaf.get("article")) and isinstance(leaf.get("page_pdf"), int))
+
+
+def _implantation_limite(retraits: dict) -> Optional[dict]:
+    """ETUDE-REPRISE-1 (étape 2) — feuille `retraits.implantation_limite_etude` (lecture Étude) : servie
+    seulement si citée (article + page + texte) ET si toutes ses conditions sont MODÉLISÉES (nombre de
+    limites, côtés, longueur, hauteur en limite) — sinon None : on ne construit jamais en limite par défaut."""
+    leaf = (retraits or {}).get("implantation_limite_etude")
+    if not isinstance(leaf, dict) or not _cite(leaf):
+        return None
+    n = leaf.get("limites_max")
+    if n not in (1, 2) or leaf.get("cotes") not in ("laterales", "toutes"):
+        return None
+    if leaf.get("conditions_non_modelisees"):
+        return None
+    f = lambda k: float(leaf[k]) if isinstance(leaf.get(k), (int, float)) else None  # noqa: E731
+    return {"limites_max": int(n), "cotes": leaf["cotes"], "longueur_max_m": f("longueur_max_m"),
+            "longueur_cumulee": bool(leaf.get("longueur_cumulee")),
+            "hauteur_max_m": f("hauteur_max_m"), "a_confirmer": list(leaf.get("a_confirmer") or []),
+            "article": leaf["article"], "page_pdf": leaf["page_pdf"], "citation": leaf["citation"]}
+
+
+def _prospect_chiffre(reg: dict) -> Optional[dict]:
+    """ETUDE-REPRISE-1 (étape 2) — feuille `prospect_etude` : {voie: {ligne_m}, separatives: {fraction,
+    min_m}} chacune citée (article + page + texte). Une partie non citée est ignorée."""
+    pe = reg.get("prospect_etude")
+    if not isinstance(pe, dict):
+        return None
+    out: dict = {"a_confirmer": list(pe.get("a_confirmer") or [])}
+    v = pe.get("voie")
+    if isinstance(v, dict) and _cite(v) and isinstance(v.get("ligne_m"), (int, float)):
+        out["voie"] = {**v, "ligne_m": float(v["ligne_m"])}
+    s = pe.get("separatives")
+    if (isinstance(s, dict) and _cite(s) and isinstance(s.get("fraction"), (int, float))
+            and isinstance(s.get("min_m"), (int, float))):
+        out["separatives"] = {**s, "fraction": float(s["fraction"]), "min_m": float(s["min_m"])}
+    return out if ("voie" in out or "separatives" in out) else None
 
 
 def charger(insee: str, zone: str) -> ReglesZone:
@@ -966,6 +1019,8 @@ def charger(insee: str, zone: str) -> ReglesZone:
         stationnement=_bareme(reg.get("stationnement") or {}),
         distance_constructions=_distance_constructions(retraits),
         prospect=_detect_prospect(reg),
+        implantation_limite=_implantation_limite(retraits),
+        prospect_chiffre=_prospect_chiffre(reg),
         espaces_verts=espaces_verts,
         marge_plantee=marge_plantee,
     )

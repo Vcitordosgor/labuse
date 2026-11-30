@@ -28,6 +28,30 @@ _CONTRAINTES = ("ppr", "emplacement_reserve", "ebc", "sup", "servitude")
 _PRESCRIPTIONS_RETIREES = {"05": "emplacement_reserve", "01": "ebc"}
 
 
+def zone_pour(terrain, *, recul_voie_m: float, reculs_autres: list) -> Polygon:
+    """ETUDE-REPRISE-1 (étape 2) — zone d'implantation recalculée avec des reculs DONNÉS (prospect selon la
+    hauteur, recul 0 sur une limite mitoyenne), par la MÊME chaîne que `charger` : assiette − reculs − PPR
+    rouge − prescriptions, plus grand morceau, retrait de sécurité. Pure (aucune base)."""
+    inset = float(getattr(terrain, "inset_m", 0.0) or 0.0)
+    mit = set(getattr(terrain, "mitoyennes", ()) or ())
+    # Variante EN LIMITE : le retrait de sécurité (`inset`) s'ajoute aux reculs des AUTRES côtés, jamais le long
+    # de la limite mitoyenne (sinon aucun bâtiment ne pourrait la toucher). Sans mitoyenneté : chaîne d'origine.
+    plus = inset if mit else 0.0
+    bufs = [g.buffer(recul_voie_m + plus) for g in terrain.voie_edges if recul_voie_m + plus > 0]
+    for i, (g, r) in enumerate(zip(terrain.autres_edges, reculs_autres)):
+        rr = r + (plus if i not in mit else 0.0)
+        if rr > 0:
+            bufs.append(g.buffer(rr))
+    zone = terrain.assiette.difference(unary_union(bufs)) if bufs else terrain.assiette
+    for g in (getattr(terrain, "ppr_rouge", None), getattr(terrain, "prescriptions_geom", None)):
+        if g is not None and not g.is_empty:
+            zone = zone.difference(g.buffer(plus) if plus > 0 else g)
+    zone = _plus_grand_polygone(zone)
+    if inset > 0 and not mit and not zone.is_empty:
+        zone = _plus_grand_polygone(zone.buffer(-inset))
+    return zone
+
+
 def prescriptions_plu(session, commune: str, assiette_wkt: str) -> dict:
     """Prescriptions surfaciques ER / EBC du PLU touchant l'assiette, et si la commune en a CHARGÉ (sinon on
     ne peut rien affirmer : « non chargées pour cette commune »). Renvoie {chargees, emplacement_reserve,
@@ -95,6 +119,13 @@ class Terrain:
     prescriptions_retirees_m2: float = 0.0
     prescriptions_libelles: list = field(default_factory=list)
     prescriptions_geom: Optional[BaseGeometry] = None
+    # ETUDE-REPRISE-1 (étape 2) — type de chaque arête de `autres_edges` ('side' latérale, 'rear' fond,
+    # 'nonclass'), si elle est un côté du contour CADASTRAL (jamais une coupe interne posée en limite), et
+    # les arêtes posées EN LIMITE (recul 0) pour une variante d'implantation (indices dans `autres_edges`).
+    autres_types: list = field(default_factory=list)
+    autres_cadastrales: list = field(default_factory=list)
+    mitoyennes: tuple = ()
+    inset_m: float = 0.0
     ppr_rouge: Optional[BaseGeometry] = None      # interdiction, déduite de la zone
     ppr_bleue: Optional[BaseGeometry] = None       # prescription, signalée
     ppr_rouge_m2: float = 0.0
@@ -307,9 +338,14 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
     aire_dessin = float(assiette.area)
 
     res = classify_parcel_limits(session, ids[0], sub_geom_wkt=aw)
-    voie_edges, autres_edges = [], []
+    voie_edges, autres_edges, autres_types, autres_cad = [], [], [], []
     for e in (res.edges if res else []):
-        (voie_edges if e.type == "voie" else autres_edges).append(e.geom)
+        if e.type == "voie":
+            voie_edges.append(e.geom)
+        else:
+            autres_edges.append(e.geom)
+            autres_types.append(e.type)
+            autres_cad.append(bool(getattr(e, "cadastrale", True)))
     has_voie = bool(res and res.has_voie)
     note = None
     if res and res.non_classees:
@@ -324,7 +360,10 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
         if candidats_arete:
             arete = max(candidats_arete, key=lambda g: g.length)
             voie_edges = [arete]
-            autres_edges = [g for g in autres_edges if g is not arete]
+            _k = [i for i, g in enumerate(autres_edges) if g is not arete]
+            autres_types = [autres_types[i] for i in _k] if len(autres_types) == len(autres_edges) else []
+            autres_cad = [autres_cad[i] for i in _k] if len(autres_cad) == len(autres_edges) else []
+            autres_edges = [autres_edges[i] for i in _k]
             voie_hypothese = True
             note = ((note + " · " if note else "")
                     + "aucune limite classée « voie » : accès supposé sur l'arête la plus longue — à confirmer")
@@ -385,6 +424,7 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
         ppr_rouge=ppr_rouge, ppr_bleue=ppr_bleue,
         prescriptions_retirees_m2=presc["m2"], prescriptions_libelles=presc["libelles"],
         prescriptions_geom=presc["geom"],
+        autres_types=autres_types, autres_cadastrales=autres_cad, inset_m=inset_m,
         ppr_rouge_m2=round(ppr_rouge.area, 1) if (ppr_rouge is not None and not ppr_rouge.is_empty) else 0.0,
         ppr_bleue_m2=round(ppr_bleue.area, 1) if (ppr_bleue is not None and not ppr_bleue.is_empty) else 0.0,
         pente=pente,

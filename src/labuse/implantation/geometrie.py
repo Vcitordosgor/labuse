@@ -102,6 +102,10 @@ class Scene:
     sous_sol: Optional[dict] = None   # ETUDE-V6-2 (Lot 3) — parking enterré : {places, emprise_m2, rampe_m2}
     acces_ppr_rouge_m2: float = 0.0   # FIX-6 — aire de VOIE D'ACCÈS traversant la PPR rouge (bâti/places hors
     #                                   zone ; l'accès peut y passer selon le règlement PPR → contrôle « à confirmer »)
+    # ETUDE-REPRISE-1 (étape 2) — variante EN LIMITE : côté (bas/haut) contre lequel la barre est plaquée (la
+    # limite mitoyenne), au lieu du côté opposé à la voie ; la coursive passe alors du côté opposé à la limite.
+    # None = comportement d'origine (plaquée à l'opposé de la voie). N'affecte pas la rampe (toujours côté voie).
+    plaquer_bas_force: Optional[bool] = None
 
     def ajouter(self, o: Objet) -> None:
         self.objets.append(o)
@@ -171,12 +175,15 @@ def _bande_x(zone: Polygon, y0: float, y1: float, x0: float, x1: float,
 # Le nombre d'étages et le programme ne changent pas la bande géométrique.
 @lru_cache(maxsize=256)
 def _meilleure_bande(zone: Polygon, y_lo: float, y_haut: float, D: float, x0: float, x1: float,
-                     plaquer_bas: bool) -> Optional[tuple[float, float, float, float]]:
+                     plaquer_bas: bool, coller: bool = False) -> Optional[tuple[float, float, float, float]]:
     """Fait glisser une bande de profondeur D entre y_lo et y_haut et garde la position donnant la
     plus longue emprise. `plaquer_bas` privilégie, à longueur égale, la bande la plus proche de y_lo.
-    Renvoie (x_a, x_b, yb0, yb1) ou None."""
+    ETUDE-REPRISE-1 (étape 2) — `coller` : la bande est COLLÉE au bord choisi (implantation en limite), seule
+    position essayée. Renvoie (x_a, x_b, yb0, yb1) ou None."""
     marge = max(0.0, (y_haut - y_lo) - D)
     offsets = [round(k * 0.25, 2) for k in range(int(marge / 0.25) + 1)]
+    if coller:
+        offsets = [0.05] if plaquer_bas else [round(max(0.0, marge - 0.05), 3)]   # 5 cm : bord inclus
     best = None
     for off in offsets:
         yb0 = y_lo + off
@@ -299,12 +306,15 @@ def poser_barre(scene: Scene, conv: Conventions, *, x_start: float, x_end: float
     D = conv.profondeur_m
     # barre plaquée sur la grande limite OPPOSÉE à la voie ; coursive côté voie
     plaquer_bas = not scene.voie_bas       # voie en haut -> barre en bas (plaquer_bas=True)
+    if scene.plaquer_bas_force is not None:
+        plaquer_bas = scene.plaquer_bas_force
     bande = _meilleure_bande(scene.zone_local, zy0, zy1, D, max(x_start, zx0), min(x_end, zx1),
-                             plaquer_bas=plaquer_bas)
+                             plaquer_bas=plaquer_bas, coller=scene.plaquer_bas_force is not None)
     if bande is None:
         return 0
     x0, x1, yb0, yb1 = bande
-    if scene.voie_bas:                     # voie côté y faible -> coursive en bas de la barre
+    coursive_bas = scene.voie_bas if scene.plaquer_bas_force is None else (not plaquer_bas)
+    if coursive_bas:                       # voie côté y faible -> coursive en bas de la barre
         y_coursive = (yb0, yb0 + conv.largeur_coursive_m)
         y_band = (yb0 + conv.largeur_coursive_m, yb1)
     else:                                  # voie côté y fort -> coursive en haut de la barre

@@ -305,6 +305,14 @@ zones:
     - 'Art. UB 2.1 al.3 (p.24) : bande de constructibilité interdite de 35 m de part et d''autre de la RN2 repérée aux documents graphiques (L.111-6 à L.111-8) — règle localisée, pas une règle de destination de zone.'
   UC:
     complements_etude:
+      retraits:
+        implantation_limite_etude:
+          statut: valide
+          article: UC 7.2
+          page_pdf: 39
+          citation: Les constructions peuvent être implantées en retrait ou sur une seule limite séparative latérale.
+          limites_max: 1
+          cotes: laterales
       emprise_sol:
         ces:
           statut: valide
