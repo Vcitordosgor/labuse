@@ -64,6 +64,11 @@ export function RisquesSection({ f, contraintes, etat }: {
         {!!contraintes?.lecture_indisponible?.length && <FactNote>Lecture indisponible · {contraintes.lecture_indisponible.join(', ')}</FactNote>}
         {!!contraintes?.couverture_inconnue?.length && <FactNote>Couverture inconnue · {contraintes.couverture_inconnue.join(', ')}</FactNote>}
         {!!contraintes?.non_couvert?.length && <FactNote>Non couvert · {contraintes.non_couvert.join(', ')}</FactNote>}
+        {/* COUVERTURE-24 lot 1 — aléas dont la carte n'est pas en base pour cette commune : dits, jamais tus */}
+        {!!f.aleas?.non_verifie?.length && (
+          <FactNote>{f.aleas.non_verifie.map((n) => n === 'mouvement_terrain' ? 'Aléa mouvement de terrain'
+            : n === 'inondation' ? 'Aléa inondation' : 'Zonage du PPR').join(', ')} : {f.aleas.non_verifie_phrase}</FactNote>
+        )}
         {/* FICHE-1 lot 3 — ALÉAS : nature · niveau (Jauge3, 3 crans) · part de la parcelle · réf PPR.
             Les aléas sans niveau (PPR — zone bleue) portent une pastille au lieu des crans. Références
             PPR + sources consolidées en note (aucune donnée perdue). */}

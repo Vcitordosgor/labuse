@@ -54,10 +54,23 @@ def _absences_declarees() -> dict[str, str]:
     return out
 
 
+def test_seul_le_dossier_sert_les_absences_declarees():
+    """La phrase d'absence déclarée (`absence:`) n'est servie QUE par le Dossier (exports/miroir), pour
+    les données qui ont un extracteur — c'est là que le registre l'intercepte. Aucun autre lecteur."""
+    lecteurs = set()
+    for p in Path("src/labuse").rglob("*.py"):
+        t = p.read_text(encoding="utf-8")
+        if re.search(r"\.absence\b", t):
+            lecteurs.add(str(p))
+    assert lecteurs <= {"src/labuse/exports/miroir.py", "src/labuse/registre/absences.py",
+                        "src/labuse/registre/declarations.py"}, lecteurs
+
+
 def test_chaque_absence_declaree_passe_par_le_registre():
     from labuse import couverture as cv
+    from labuse.exports.robinet_fiche import EXTRACTEURS
     manquantes = {q: ph for q, ph in _absences_declarees().items()
-                  if q not in cv.DONNEE_FAMILLE and q not in cv.DONNEE_EXEMPTEE}
+                  if q in EXTRACTEURS and q not in cv.DONNEE_FAMILLE and q not in cv.DONNEE_EXEMPTEE}
     assert not manquantes, ("phrases d'absence déclarées sans rattachement au registre : "
                             + "; ".join(f"{q} « {ph} »" for q, ph in sorted(manquantes.items())))
 

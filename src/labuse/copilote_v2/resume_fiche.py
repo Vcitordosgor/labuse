@@ -384,6 +384,15 @@ _SOURCE_CHAMP = {
 }
 
 
+def valeur_dpu_texte(dpu: dict | None) -> str:
+    """Phrase Copilote du droit de préemption, lue de ``fiche.dispositifs.dpu`` (registre de couverture :
+    « hors » n'est servi que si la commune a publié le périmètre de son DPU simple)."""
+    dpu = dpu or {}
+    statut = {"servi": "Parcelle dans le périmètre de préemption publié.",
+              "hors": "Parcelle hors du périmètre de préemption publié."}.get(dpu.get("etat"))
+    return statut or dpu.get("detail") or "Droit de préemption non vérifié."
+
+
 def _source_champ(cid: str) -> str:
     return _SOURCE_CHAMP.get(cid, "fiche LABUSE")
 
@@ -663,10 +672,7 @@ def champ_precis(db: Session, idu: str, message: str) -> dict | None:
         return {"texte": texte, "champ_id": cid, "source": _source_champ(cid), "valeur": date}
     if cid == "dpu_perimetre":
         dpu = (fiche.get("dispositifs") or {}).get("dpu") or {}
-        statut = {"servi": "Parcelle dans le périmètre de préemption publié.",
-                  "hors": "Parcelle hors du périmètre de préemption publié."}.get(dpu.get("etat"))
-        return {"texte": statut or dpu.get("detail") or "Droit de préemption non vérifié.",
-                "champ_id": cid, "source": _source_champ(cid), "valeur": dpu}
+        return {"texte": valeur_dpu_texte(dpu), "champ_id": cid, "source": _source_champ(cid), "valeur": dpu}
     if cid == "hauteur_bati_m":
         bati = fiche.get("le_bien") or {}
         hauteur = bati.get("hauteur_bati_m")
@@ -683,6 +689,14 @@ def champ_precis(db: Session, idu: str, message: str) -> dict | None:
     }
     valeurs = _valeurs(db, idu, fiche, [cid, *dependances.get(cid, [])])
     v = valeurs.get(cid)
+    # COUVERTURE-24 lot 1 — même registre que l'écran et le Dossier : une absence dans une commune
+    # que la source ne couvre pas est « non vérifiée », jamais « rien ».
+    from .. import couverture as _cv
+    _fam = _cv.DONNEE_FAMILLE.get(cid)
+    _nc = _cv.non_couvertes_fiche(fiche, _fam) if _fam else []
+    if _nc and (v is None or v.valeur in (None, "", [], {})):
+        return {"texte": " ; ".join(_cv.phrase(k) for k in _nc) + ".", "champ_id": cid, "valeur": None,
+                "source": _source_champ(cid)}
     if v is None or v.valeur in (None, "", [], {}):
         return {"texte": f"{libelle} : non renseigné pour la parcelle {idu} (donnée absente au run servi).",
                 "champ_id": cid, "valeur": None, "source": _source_champ(cid)}

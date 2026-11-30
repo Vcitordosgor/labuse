@@ -475,8 +475,10 @@ def _r_dpu(v):
     # EXPORTS-FIX-3 LOT 3 (#1) — commune sans périmètre DPU ingéré : le fait est « non vérifié »,
     # jamais « hors périmètre / rien à signaler » (qui affirmerait un contrôle qui n'a pas eu lieu).
     if isinstance(v, dict) and v.get("etat") == "non_ingere":
-        return esc("Périmètre de préemption urbaine (DPU) non publié par cette commune au Géoportail "
-                   "de l'urbanisme — droit de préemption non vérifié (à confirmer en mairie).")
+        # COUVERTURE-24 lot 1 — la phrase standard du registre de couverture.
+        from .. import couverture as _cv
+        return esc(f"Droit de préemption urbain : {_cv.PHRASE_NON_VERIFIE} (périmètre du DPU simple non "
+                   "publié au Géoportail de l'urbanisme).")
     # EXPORTS-FIX-1 A6 — la valeur dit le FAIT, jamais le sigle nu (« DPU : DPU »).
     return esc("Parcelle dans le périmètre du droit de préemption urbain (DPU) : "
                "la commune peut préempter à la vente")
@@ -1975,7 +1977,24 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
             _ppr_partiel = bool((fiche.get("potentiel_transformation") or {}).get("ppr_partiel"))
             verifie: list[str] = []
             nondispo: list[str] = []
+            nonverif: list[str] = []
+            # COUVERTURE-24 lot 1 — une absence n'est « vérifiée » que si la source couvre la commune
+            # (registre de couverture, état porté par la fiche) ; sinon elle passe dans l'encadré
+            # « Non vérifié pour cette commune ». Commune au RNU : aucune phrase sur l'ER / l'EBC.
+            from .. import couverture as _cv
+            _rnu = bool((fiche.get("couverture") or {}).get("rnu"))
             for q, ph in absents:
+                _fam = _cv.DONNEE_FAMILLE.get(q) or _cv.LIGNE_FAMILLE.get(q)
+                if _rnu and q in ("er_emplacement_reserve", "ebc_classe"):
+                    continue
+                if _fam:
+                    _nc = _cv.non_couvertes_fiche(fiche, _fam)
+                    if _nc:
+                        for _k in _nc:
+                            _li = f'<li data-quoi="{esc(q)}">{esc(_cv.phrase(_k))}</li>'
+                            if _li not in nonverif:
+                                nonverif.append(_li)
+                        continue
                 if _has_sdp and q == "surface_plancher_m2":
                     continue
                 if _ppr_partiel and q in ("surface_plancher_m2", "surface_vendable_m2"):
@@ -2017,6 +2036,9 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
             if nondispo:
                 frags.append('<div class="sansobjet"><div class="t">Non disponible ici</div>'
                              f'<ul>{"".join(nondispo)}</ul></div>')
+            if nonverif:
+                frags.append('<div class="sansobjet"><div class="t">Non vérifié pour cette commune — '
+                             f'à confirmer en mairie</div><ul>{"".join(nonverif)}</ul></div>')
         # DOCS-DA-1 (arbitrage Vic) — les sources ne figurent plus SOUS chaque section : elles sont
         # rassemblées au §11 « Limites et sources » (bloc_sources), une seule fois. On NE rend plus le
         # pied de noms par section (vals_lus reste collecté pour le verrou de provenance, non imprimé).

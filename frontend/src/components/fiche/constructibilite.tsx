@@ -1111,6 +1111,13 @@ export function DispositifsBody({ d }: { d: NonNullable<Fiche['dispositifs']> })
               label={<>Espace boisé classé<InfoI aria="Sur l'EBC" tip={`${e.libelle ? `${e.libelle}. ` : ''}Construction interdite sur l'emprise boisée classée (art. L113-1 et L113-2 CU) — part soustraite de l'assiette. Source : GPU.`} /></>}
               valeur={<>{e.part_pct} <small>%</small></>} />
           ))}
+          {/* COUVERTURE-24 lot 1 — commune sans prescriptions publiées : l'absence d'ER/EBC n'est PAS un
+              « rien » ; commune au RNU : rien sur l'ER/l'EBC (pas de PLU). */}
+          {d.prescriptions?.etat === 'non_verifie' && (
+            <Ligne data-dispositifs-prescriptions ton="gris"
+              label={<>Emplacements réservés, EBC<InfoI aria="Sur les prescriptions" tip={d.prescriptions.detail ?? ''} /></>}
+              valeur="non vérifié" />
+          )}
           {d.plu_procedure && (
             <Ligne label={<>Document d'urbanisme<InfoI aria="Sur la procédure PLU" tip={d.plu_procedure.detail} /></>}
               valeur={<a href={d.plu_procedure.lien} target="_blank" rel="noreferrer" className="text-mint hover:underline">enquête publique ↗</a>} />
@@ -1157,7 +1164,9 @@ function DispositifsDrawer({ d }: { d: NonNullable<Fiche['dispositifs']> }) {
       context="ER · EBC · DPU · PEB · SUP"
       value={nEls > 0
         ? <Badge ton="ambre">{nEls} périmètre{nEls > 1 ? 's' : ''}</Badge>
-        : <Badge ton="vert">rien à signaler</Badge>}>
+        : (d.prescriptions?.etat === 'non_verifie' || d.dpu.etat === 'non_determinee')
+          ? <Badge ton="neutre">non vérifié</Badge>
+          : <Badge ton="vert">rien à signaler</Badge>}>
       <DispositifsBody d={d} />
     </RefDrawer>
   )

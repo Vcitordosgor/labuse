@@ -202,7 +202,7 @@ def _identite(db: Session, idu: str, avail: set[str]) -> dict:
         try:
             from ..faisabilite.zone_servie import prescriptions_verifiables
             _cm_p = db.execute(text("SELECT commune FROM parcels WHERE idu = :i"), {"i": idu}).scalar()
-            _ok_p, _motif_p = prescriptions_verifiables(_cm_p)
+            _ok_p, _motif_p = prescriptions_verifiables(_cm_p, db)
             if not _ok_p:
                 out["prescriptions_non_verifiables"] = _motif_p
         except Exception:  # noqa: BLE001

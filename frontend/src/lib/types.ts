@@ -552,6 +552,9 @@ export interface Fiche {
   aleas?: {
     n: number
     n_hazards?: number   // NU-3-J#4 — familles d'aléas distinctes (compteur partagé fiche/Estimer/PDF)
+    // COUVERTURE-24 lot 1 — familles d'aléas NON couvertes sur la commune (registre de couverture)
+    non_verifie?: string[]
+    non_verifie_phrase?: string
     liste: {
       nature: string; niveau: string | null; libelle: string; provenance_alea?: string | null
       part_pct: number | null; redhibitoire: boolean
@@ -578,6 +581,8 @@ export interface Fiche {
     ebc: { libelle: string; part_pct: number }[] | null
     dpu: { etat: 'servi'; statut: 'simple' | 'renforce'; libelle?: string | null }
        | { etat: 'hors' } | { etat: 'non_determinee'; detail: string }
+    // COUVERTURE-24 lot 1 — l'absence d'ER/EBC ne vaut que si la commune a publié ses prescriptions
+    prescriptions?: { etat: 'verifie' | 'non_verifie' | 'rnu'; detail: string | null }
     // SOURCES-2 lot 2 — procédure d'évolution du PLU en cours (Saint-Leu : révision,
     // enquête publique 01/09–09/10/2026), servie sur toutes les parcelles de la commune.
     plu_procedure?: { etat: string; detail: string; lien: string } | null

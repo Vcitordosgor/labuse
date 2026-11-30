@@ -2095,6 +2095,19 @@ def _q_v2_where(run_label: str,
         conds.append("NOT EXISTS (SELECT 1 FROM parcel_flags c2 WHERE c2.parcel_id = p.id"
                      " AND c2.run_label = :runf AND c2.layer_name = ANY(:f_flags_x))")
         params["f_flags_x"] = flx
+        # COUVERTURE-24 lot 1 — « sans X » n'est affirmable que là où la source de X couvre la commune
+        # (registre de couverture) : les communes non couvertes sont ÉCARTÉES du résultat, au lieu d'y
+        # présenter des parcelles comme « sans X » (ex. « sans risque » à Saint-Denis, carte d'aléa
+        # mouvement de terrain absente ; « sans prescription » à Saint-André).
+        from .. import couverture
+        try:
+            with session_scope() as _s_cv:      # registre mémorisé (TTL) : une lecture courte, au 1er appel
+                _nc_flags = couverture.communes_non_couvertes_pour_flags(_s_cv, flx)
+        except Exception:  # noqa: BLE001 — registre illisible : on n'affirme rien, on n'exclut rien de plus
+            _nc_flags = []
+        if _nc_flags:
+            conds.append("p.commune <> ALL(:f_nc_flags)")
+            params["f_nc_flags"] = _nc_flags
     # M45 (P1) : blocs `v_signal` (Score V) et `brulantes` (alias) RETIRÉS — cf. docstring.
     # M30 avait déjà supprimé `v_bands` (Score V, RR 0,51) ; M45 achève le retrait du dernier
     # vestige Score V côté filtre. Pour une brûlante : `tiers=brulante`.
@@ -5466,6 +5479,12 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
     _garde = _gardes_lot5(db, idu, [{**l, "layer_name": l.get("layer_name") or l.get("layer")}
                                     for l in lines])
     lines = [{k: v for k, v in l.items() if k != "layer_name"} for l in _garde]
+    # COUVERTURE-24 lot 1 — le REGISTRE de couverture (calculé depuis la base) s'applique aux lignes
+    # servies (issues du run figé) : une absence (« hors… », « aucun… ») n'est servie que si la source
+    # couvre RÉELLEMENT la commune ; sinon « … non vérifié pour cette commune — à confirmer en mairie ».
+    # Occupation du sol = l'OCS GE à la parcelle ; ravines = le domaine public fluvial de la DEAL.
+    from .. import couverture
+    lines = couverture.filtrer_lignes(db, lines, head["commune"], idu)
     flags = [l for l in lines
              if l["weight"] in (None, 0) and l["result"] in ("SOFT_FLAG", "HARD_EXCLUDE", "UNKNOWN")]
 
@@ -5681,8 +5700,11 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
         _market_signal = None
     # EXPORTS-1 (6.5, Q12) : drapeau « prescriptions non vérifiables » — point de vérité unique
     # (zone_servie), lu par l'écran et tous les documents.
-    from ..faisabilite.zone_servie import prescriptions_verifiables as _presc_verif
-    _presc_ok, _presc_motif = _presc_verif(head["commune"])
+    # COUVERTURE-24 lot 1 — le drapeau est CALCULÉ par le registre de couverture (plus une liste écrite
+    # à la main) : « vérifiable » = la commune a des prescriptions publiées ; commune au RNU à part.
+    _presc_etat = couverture.etat_prescriptions(db, head["commune"])
+    _presc_ok = _presc_etat["etat"] != "non_verifie"
+    _presc_motif = _presc_etat["detail"] if _presc_etat["etat"] == "non_verifie" else None
     from . import fiche_commune as _fiche_commune   # RECETTE-5 (V4) — TFPB part communale sur l'en-tête
     from . import fiche_blocs3 as _blocs3           # RETOUCHES-1 lot C (FICHE-3) — 6 blocs sourcés
     return {
@@ -5690,6 +5712,8 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
         "prix_ancien": _prix_ancien, "marche_synthese": _marche_synthese,
         "market_signal": _market_signal,   # FP-B-039 — signal marché DVF (actes) + Sitadel (autorisations)
         "prescriptions_verifiables": _presc_ok,
+        # COUVERTURE-24 — état de couverture de la commune (registre), lu par le Dossier et le Copilote.
+        "couverture": couverture.etat_fiche(db, head["commune"]),
         "prescriptions_non_verifiables_motif": _presc_motif,
         # M6 2a (§1.8) : la meilleure adresse BAN rattachée — None si aucune (le front
         # affiche « Adresse non disponible », jamais un champ vide)
@@ -6060,12 +6084,26 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
     if dpu is not None:
         dpu_etat = {"etat": "servi", **dpu}
     else:
-        commune_a_publie = bool(db.execute(text(
-            "SELECT 1 FROM spatial_layers WHERE kind = 'dpu' AND commune = :c LIMIT 1"),
-            {"c": commune}).first())
-        dpu_etat = ({"etat": "hors"} if commune_a_publie else
-                    {"etat": "non_determinee",
-                     "detail": _DPU_HORS_GPU.get(commune or "", _DPU_NON_PUBLIE_DEFAUT)})
+        # COUVERTURE-24 lot 1 — « hors périmètre » seulement si le registre prouve que le périmètre
+        # du DPU SIMPLE est connu sur la commune (un périmètre RENFORCÉ seul ne le prouve pas : Le
+        # Tampon, Sainte-Marie). Sinon : non vérifié pour cette commune — à confirmer en mairie.
+        from .. import couverture
+        _cv = couverture
+        if couverture.couvre(db, "dpu", commune):
+            dpu_etat = {"etat": "hors"}
+        elif commune in _cv.communes_rnu():
+            dpu_etat = {"etat": "non_determinee",
+                        "detail": _DPU_HORS_GPU.get(commune or "", _DPU_NON_PUBLIE_DEFAUT)}
+        elif bool(db.execute(text(
+                "SELECT 1 FROM spatial_layers WHERE kind = 'dpu' AND subtype = 'dpu_renforce' "
+                "AND commune = :c LIMIT 1"), {"c": commune}).first()):
+            dpu_etat = {"etat": "non_determinee",
+                        "detail": ("DPU renforcé publié sur une partie de la commune ; périmètre du DPU "
+                                   f"simple non publié — {_cv.PHRASE_NON_VERIFIE}")}
+        else:
+            dpu_etat = {"etat": "non_determinee",
+                        "detail": (f"{_cv.PHRASE_NON_VERIFIE} ("
+                                   + _DPU_HORS_GPU.get(commune or "", _DPU_NON_PUBLIE_DEFAUT) + ")")}
     er.sort(key=lambda x: -x["part_pct"])
     ebc.sort(key=lambda x: -x["part_pct"])
     sup.sort(key=lambda x: (x["categorie"], -x["part_pct"]))
@@ -6080,9 +6118,13 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
         "hors" if db.execute(text(
             "SELECT 1 FROM spatial_layers WHERE kind = 'sup' AND commune = :c LIMIT 1"),
             {"c": commune}).first() else "non_couvert")
+    from .. import couverture as _cv2
     return {
         "er": er or None,
         "ebc": ebc or None,
+        # COUVERTURE-24 lot 1 — l'ABSENCE d'ER/EBC ne vaut que si la commune a publié ses prescriptions
+        # (registre) ; commune au RNU : sans objet (pas de PLU).
+        "prescriptions": _cv2.etat_prescriptions(db, commune),
         "dpu": dpu_etat,
         "sup_etat": sup_etat,
         "sup_note": ("SUP : non couvert par la source sur cette commune (assiettes GPU)."
@@ -6259,9 +6301,14 @@ def _aleas_block(db: Session, idu: str, lines: list[dict] | None = None) -> dict
     reste dans la signature pour ne pas toucher l'appelant. Le « risque » chiffré éventuel de la cascade
     reste du scoring, hors de cette liste."""
     from .servitudes import aleas_parcelle
+    from .. import couverture as _cv
     al = aleas_parcelle(db, idu)
+    _commune_al = db.execute(text("SELECT commune FROM parcels WHERE idu = :i"), {"i": idu}).scalar()
+    # COUVERTURE-24 lot 1 — familles d'aléas NON couvertes sur la commune : dites, jamais tues.
+    _non_verif = [_cv.NOM_ALEA[k] for k in _cv.non_couvertes(db, _cv.LIGNE_FAMILLE["risques"], _commune_al)]
     if not al:
-        return None
+        return ({"n": 0, "n_hazards": 0, "liste": [], "non_verifie": _non_verif,
+                 "non_verifie_phrase": _cv.PHRASE_NON_VERIFIE} if _non_verif else None)
     ppr_ref = _ppr_reference_commune(db, idu[:5])
     # CHIRURGICAL-FIX-1 (LOT J pt3f) — on distingue le plan qui COUVRE la parcelle (son zonage l'intersecte)
     # de celui qui EXISTE seulement dans la commune. On N'adosse à l'aléa PPR que le(s) document(s) couvrant(s)
@@ -6304,7 +6351,9 @@ def _aleas_block(db: Session, idu: str, lines: list[dict] | None = None) -> dict
     return {"n": len(items), "n_hazards": len(_distinct_hazards(items)),
             "liste": items, "synthese": synthese,
             # LOT J pt3f — plans de prévention présents dans la commune mais qui NE COUVRENT PAS la parcelle.
-            "ppr_commune_autres": ppr_commune_autres}
+            "ppr_commune_autres": ppr_commune_autres,
+            # COUVERTURE-24 lot 1 — familles d'aléas non couvertes sur la commune (registre).
+            "non_verifie": _non_verif, "non_verifie_phrase": _cv.PHRASE_NON_VERIFIE}
 
 
 def _dpe_connu_block(db: Session, idu: str) -> dict | None:

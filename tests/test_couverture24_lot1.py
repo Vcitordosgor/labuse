@@ -183,7 +183,7 @@ def test_rnu_aucune_phrase_er_ebc_du_plu(eng):
     f, _, html = _fiche(eng, RNU_SPH)
     motif = re.compile(r"(emplacement réservé|espace boisé classé)[^.<]{0,30}du PLU", re.I)
     assert not motif.search(html), motif.search(html)
-    assert not motif.search(json.dumps(f, ensure_ascii=False))
+    assert not motif.search(json.dumps(f, ensure_ascii=False, default=str))
     assert (f["dispositifs"] or {}).get("prescriptions", {}).get("etat") == "rnu"
 
 

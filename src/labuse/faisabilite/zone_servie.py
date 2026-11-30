@@ -140,20 +140,22 @@ def garde_sdp_residuelle(sdp: float | None, zone_fam: str | None,
 
 #: EXPORTS-1 (6.5, arbitrage Q12 — sondes GPU de l'audit LOT C, 05/09/2026) : communes dont les
 #: prescriptions (ER, EBC, mixité…) sont INVÉRIFIABLES en donnée ouverte — silence ≠ absence.
-COMMUNES_PRESCRIPTIONS_NON_VERIFIABLES = {
-    "Saint-André": "aucun document d'urbanisme téléversé au Géoportail de l'urbanisme",
-    "Saint-Leu": "aucun document d'urbanisme téléversé au Géoportail de l'urbanisme",
-    "Saint-Philippe": "aucun document d'urbanisme téléversé au Géoportail de l'urbanisme",
-    "Petite-Île": "PLU téléversé sans ses prescriptions (emplacements réservés, EBC…)",
-}
-
-
-def prescriptions_verifiables(commune: str | None) -> tuple[bool, str | None]:
+def prescriptions_verifiables(commune: str | None, db=None) -> tuple[bool, str | None]:
     """(vérifiables, motif) — LE point de vérité du drapeau Q12, lu par tous les documents.
     Non vérifiable ≠ « aucune prescription » : une parcelle grevée d'un emplacement réservé y
-    sortirait « constructible » quoi qu'on fasse côté GPU (audit C1) — on le DIT."""
-    motif = COMMUNES_PRESCRIPTIONS_NON_VERIFIABLES.get((commune or "").strip())
-    return (motif is None, motif)
+    sortirait « constructible » quoi qu'on fasse côté GPU (audit C1) — on le DIT.
+
+    COUVERTURE-24 lot 1 — CALCULÉ par le registre de couverture (`labuse.couverture`) depuis la base,
+    plus une liste écrite à la main : une commune est vérifiable si elle a des prescriptions publiées
+    au GPU ; une commune au RNU n'a pas de PLU (sans objet, donc « vérifiable »)."""
+    from .. import couverture
+    if db is None:
+        from ..db import session_scope
+        with session_scope() as s:
+            e = couverture.etat_prescriptions(s, (commune or "").strip())
+    else:
+        e = couverture.etat_prescriptions(db, (commune or "").strip())
+    return (e["etat"] != "non_verifie", e["detail"] if e["etat"] == "non_verifie" else None)
 
 
 def zone_fam_ecran(session: Session, idu: str) -> tuple[str | None, str | None]:

@@ -216,38 +216,26 @@ def etats_familles(items: list[dict], couvertes: set[str] | None = None,
     return out
 
 
-#: RETOUCHES-1129 (C, n° 48) — couches chargées d'un SEUL TENANT pour TOUTE L'ÎLE (commune=NULL par
-#: construction : chaque module d'ingestion purge le kind entier puis recharge la couche île) :
-#:   cinquante_pas (ingestion/cinquante_pas.py, couche LIMITE_HA entière) · znieff (ingestion/znieff.py,
-#:   bbox île) · dpf + zone_humide (ingestion/deal_carmen.py, couches WFS entières) ·
-#:   mesures_compensatoires (ingestion/mesures_compensatoires.py, bbox île).
-#: Leur couverture vaut pour les 24 communes dès qu'elles sont présentes en base. Sans cette liste, elles
-#: n'étaient jamais « démontrées » couvrir une commune et tombaient en « Couverture inconnue » partout.
-#: Liste NOMMÉE, pas une règle « commune NULL = île » : le PEB de Roland Garros est stocké sans commune
-#: alors qu'il vient du seul PLU de Sainte-Marie (ce n'est pas une couche île).
-COUCHES_ILE_ENTIERE = frozenset({"cinquante_pas", "znieff", "dpf", "zone_humide", "mesures_compensatoires"})
+#: COUVERTURE-24 lot 1 — la couverture d'une famille sur la commune est lue au REGISTRE de couverture
+#: (`labuse.couverture`, calculé depuis la base : objets présents sur le territoire de la commune, ou
+#: inventaire publié d'un seul tenant pour l'île). Fin de la liste « île entière » écrite à la main
+#: (RETOUCHES-1129) : elle déclarait les ZONES HUMIDES couvertes partout alors que les inventaires DEAL
+#: sont faits PAR SECTEURS (l'île n'est pas entièrement inventoriée) — une parcelle hors inventaire
+#: recevait « aucune intersection détectée ». Elle est désormais « couverture inconnue ».
 
 
 def couverture_familles(db: Session, commune: str | None) -> set[str]:
-    """Couches inventoriées pour la commune, indépendamment de leurs voisines, plus les couches île
-    entière (`COUCHES_ILE_ENTIERE`) présentes en base."""
+    """Familles de l'outil dont la source couvre DÉMONTRÉMENT la commune (registre de couverture)."""
+    from .. import couverture
     if not commune:
         return set()
     try:
         with db.begin_nested():
-            rows = db.execute(text("""
-                SELECT DISTINCT kind, CASE WHEN kind = 'sol_pollue' THEN subtype END AS subtype
-                FROM spatial_layers
-                WHERE kind = ANY(:kinds)
-                  AND (lower(commune) = lower(:commune)
-                       OR (commune IS NULL AND kind = ANY(:ile)))
-            """), {"commune": commune, "kinds": [*_KINDS, "ppr", "georisque_alea"],
-                   "ile": sorted(COUCHES_ILE_ENTIERE)}).all()
+            return {fam for fam in set(_CONTROLES.values())
+                    if (cle := couverture.CONTROLE_FAMILLE.get(fam)) and couverture.couvre(db, cle, commune)}
     except SQLAlchemyError:
         log.warning("Couverture des sources indisponible pour %s", commune, exc_info=True)
         return set()
-    return {_CONTROLES[key] for kind, subtype in rows
-            if (key := _controle(kind, subtype)) in _CONTROLES}
 
 
 def familles_verifiees(items: list[dict], couvertes: set[str] | None = None) -> list[str]:
