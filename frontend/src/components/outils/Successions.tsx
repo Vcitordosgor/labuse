@@ -24,9 +24,11 @@ export function Successions() {
   // RECETTE-1 (F3) — Réinitialiser : revient à « toute l'île » + ferme la fiche éventuellement ouverte.
   const resetAll = () => { setCommune(null); if (selectedIdu) select(null) }
 
+  // CORRECTION-5 — filtre « sociétés radiées encore propriétaires » (signal distinct du dirigeant âgé).
+  const [radiees, setRadiees] = useState(false)
   const q = useInfiniteQuery({
-    queryKey: ['successions', commune],
-    queryFn: ({ pageParam }) => getSuccessions(commune, 0, pageParam),
+    queryKey: ['successions', commune, radiees],
+    queryFn: ({ pageParam }) => getSuccessions(commune, 0, pageParam, radiees),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => { const n = pages.reduce((s, p) => s + p.items.length, 0); return n < last.total ? n : undefined },
   })
@@ -36,6 +38,7 @@ export function Successions() {
   // OUTILS-P1-1 (pt 1) — parcelles écartées (âge dirigeant ≥ 100 ans, donnée amont invraisemblable) :
   // comptées, jamais écartées en silence ; la date de la donnée RNE est dite au bandeau et à l'état vide.
   const ageEcarte = meta?.n_age_ecarte ?? 0
+  const nRadiees = meta?.n_societes_radiees ?? 0
   const rne = meta?.rne_sync
 
   return (
@@ -84,6 +87,13 @@ export function Successions() {
             <span data-successions-tri> triées par plancher restant</span>
             {meta.maj && <> · signal du <b className="text-txt">{meta.maj}</b></>}
             {rne && <> · RNE au <b className="text-txt">{rne}</b></>}
+            {/* CORRECTION-5 — combien de lignes portent une société RADIÉE encore propriétaire + filtre. */}
+            <div className="mt-0.5">
+              <label data-successions-radiees className="inline-flex cursor-pointer items-center gap-1 text-txt-mut">
+                <input type="checkbox" checked={radiees} onChange={(e) => setRadiees(e.target.checked)} />
+                Sociétés radiées encore propriétaires{!radiees && nRadiees > 0 ? ` (${fmtInt(nRadiees)})` : ''}
+              </label>
+            </div>
             <div className="mt-0.5 text-txt-dim">Des indices, pas la preuve d’une succession.
               <Tip garder tip={<span className="flex flex-col gap-1">
                 {meta.avertissement && <span>{meta.avertissement}</span>}
@@ -169,12 +179,14 @@ function Motif({ it }: { it: SuccessionItem }) {
     : it.dirigeant_age != null
       ? (it.dirigeant_nom ? `${it.dirigeant_nom} · ${it.dirigeant_age} ans` : `Dirigeant de ${it.dirigeant_age} ans`)
       : null
-  if (!base && !depotMuet) return null
+  const radiee = it.societe_etat?.libelle
+  if (!base && !depotMuet && !radiee) return null
   // RECETTE-OUTILS-2 (R23) — plus de troncature (« aucun dépôt de compt… ») : le texte PEUT PASSER à la
   // ligne (`break-words`, plus de `shrink-0`), et la mention de dépôt descend sur SA ligne (« Nom · âge »,
   // puis « aucun dépôt de comptes » dessous), comme le demande le mandat.
   return (
     <span className="min-w-0 break-words text-txt-dim">
+      {radiee && <span data-succ-radiee className="block font-medium text-st-creuser">{radiee.charAt(0).toUpperCase() + radiee.slice(1)} — encore propriétaire</span>}
       {base}{!it.sci_dormante && it.age_au_calcul && ' (âge au calcul du signal)'}
       {depotMuet && it.depot_comptes?.annee_parution != null && (
         <span className="block">Dernière publication de comptes repérée au BODACC en {it.depot_comptes.annee_parution}</span>

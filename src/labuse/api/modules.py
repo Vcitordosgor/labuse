@@ -336,6 +336,11 @@ def _note_millesimes_classement(db: Session) -> dict | None:
     return note_millesimes_classement(db)
 
 
+def _societe_resume(db: Session, siren: str | None) -> dict | None:
+    from .. import societe_etat
+    return societe_etat.resume(societe_etat.etat_societe(db, siren)) if siren else None
+
+
 @router.get("/patrimoine")
 def patrimoine(siren: str, fmt: str = "json",
                limit: int = Query(200, ge=1, le=2000), offset: int = Query(0, ge=0),
@@ -654,6 +659,8 @@ def patrimoine(siren: str, fmt: str = "json",
         "bodacc": dict(bodacc) if bodacc else None,
         "depot_comptes": depot,          # DONNEES-1 lot 2.3 — {annee, depuis_ans} ou None (aucun dépôt)
         "inpi_sans_dirigeant": inpi_sans_dirigeant,
+        # CORRECTION-5 — état de la société (point unique `societe_etat`) en EN-TÊTE du Scan.
+        "societe_etat": _societe_resume(db, siren),
         "assiette_contigue": assiette_contigue,
         "blocs_contigus": blocs_contigus,   # RETOURS-15 C9 — pont Blocs fonciers (compte + groupes)
         "total": len(rows), "affiches": len(page), "offset": offset, "limit": limit,
@@ -1438,6 +1445,7 @@ def _cle_successions(db: Session, commune, sdp_min, limit, offset) -> str:
 def successions_liste(commune: str | None = None,
                       sdp_min: int = Query(0, ge=0),
                       limit: int = Query(200, ge=1, le=500), offset: int = Query(0, ge=0),
+                      radiees: bool = False,   # CORRECTION-5 — « sociétés radiées encore propriétaires »
                       db: Session = Depends(get_db)) -> dict:
     """Parcelles au tag veille_succession, triées par SDP résiduelle décroissante (Estimé — même
     grandeur que la fiche : plancher SERVI `potentiel_batir_batch` (CORRECTION-3), cf. fiche
@@ -1445,11 +1453,11 @@ def successions_liste(commune: str | None = None,
     Le millésime du signal (date du calcul Score V) et la date amont RNE voyagent au bandeau."""
     try:
         with db.begin_nested():
-            cle = _cle_successions(db, commune, sdp_min, limit, offset)
+            cle = _cle_successions(db, commune, sdp_min, limit, offset) + f"|rad={bool(radiees)}"
     except Exception:  # noqa: BLE001 — clé indisponible → calcul direct (jamais un cache menteur)
-        return _calcul_successions(db, commune, sdp_min, limit, offset)
+        return _calcul_successions(db, commune, sdp_min, limit, offset, radiees=radiees)
     return _SUCCESSIONS_MEMO.get_or_compute(
-        cle, lambda: _calcul_successions(db, commune, sdp_min, limit, offset))
+        cle, lambda: _calcul_successions(db, commune, sdp_min, limit, offset, radiees=radiees))
 
 
 def _successions_zones_a_cheval(db: Session, idus: list[str]) -> dict[str, str]:
@@ -1485,7 +1493,7 @@ def _successions_zones_a_cheval(db: Session, idus: list[str]) -> dict[str, str]:
     return out
 
 
-def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
+def _calcul_successions(db: Session, commune, sdp_min, limit, offset, *, radiees: bool = False) -> dict:
     if not db.execute(text("SELECT to_regclass('parcel_veille_succession') IS NOT NULL")).scalar():
         raise HTTPException(503, "signal succession non calculé (table absente).")
     if not db.execute(text("SELECT to_regclass('pm_dirigeants') IS NOT NULL")).scalar():
@@ -1558,8 +1566,20 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
     # CORRECTION-3 — toutes les parcelles éligibles, plancher SERVI, tri, filtre, PUIS pagination.
     from ..blocs import sdp_servie
     from ..faisabilite.potentiel_batir import potentiel_batir_batch
-    eligibles = [r[0] for r in db.execute(text(
-        f"SELECT DISTINCT v.parcelle_id {base} {where} AND {eligible}"), params).all()]
+    _el = db.execute(text(
+        f"SELECT DISTINCT v.parcelle_id, pm.siren {base} {where} AND {eligible}"), params).all()
+    eligibles = sorted({r[0] for r in _el})
+    # CORRECTION-5 — état de la société propriétaire (point unique `societe_etat`) : une société
+    # RADIÉE encore propriétaire est un signal DISTINCT (succession de la société, pas du dirigeant).
+    from .. import societe_etat
+    _sir = {}
+    for idu_, siren_ in _el:
+        _sir.setdefault(idu_, siren_)
+    _etats = societe_etat.etat_societe_batch(db, set(_sir.values()))
+    _radiee = {i for i, sr in _sir.items() if (_etats.get(sr) or {}).get("etat") == "cessee"}
+    n_radiees = len(_radiee)
+    if radiees:
+        eligibles = [i for i in eligibles if i in _radiee]
     pots = potentiel_batir_batch(db, eligibles)
     servi = {i: sdp_servie(pots.get(i)) for i in eligibles}
     if sdp_min:
@@ -1602,6 +1622,7 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
         d_["sdp_residuelle_m2"] = servi.get(r["idu"])          # CORRECTION-3 — valeur de la fiche
         d_["rien_a_batir"] = bool(_p.get("rien_a_batir"))
         d_["potentiel_libelle"] = _p.get("libelle")
+        d_["societe_etat"] = societe_etat.resume(_etats.get(r["siren"])) if r["siren"] else None
         d_["zone_parts_libelle"] = parts_lib.get(r["idu"])   # bizone « A 65 % · Ua 35 % » ou None
         d_.pop("zone_fam", None)
         d_["proprio"] = _solaire_proprio(r)   # MÊME règle privacy que Solaire/Assemblage
@@ -1619,6 +1640,8 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset) -> dict:
         "SELECT to_char(max(ingested_at), 'DD/MM/YYYY') FROM pm_dirigeants")).scalar()
     return {"total": total, "n": len(items), "items": items,
             "n_age_ecarte": n_age_ecarte,   # OUTILS-P1-1 (pt 1) — parcelles sorties (âge ≥ 100 ans)
+            "n_societes_radiees": n_radiees,   # CORRECTION-5 — lignes dont la société est radiée
+            "filtre_radiees": bool(radiees),
             "maj": maj, "rne_sync": rne,
             "source": "RNE INPI (dirigeants) · Recherche d'entreprises (DINUM) · fichiers PM DGFiP",
             "avertissement": ("Ces indices sur la société propriétaire ne permettent de confirmer "
@@ -1677,6 +1700,11 @@ def blocs_liste(commune: str | None = None,
         LIMIT :lim OFFSET :off"""),
         {**params, "lim": limit, "off": offset}).mappings().all()
     items = [dict(r) for r in rows]
+    # CORRECTION-5 — état de la société TÊTE de bloc (point unique `societe_etat`) : badge « radiée le … ».
+    from .. import societe_etat
+    _et = societe_etat.etat_societe_batch(db, {it.get("siren") for it in items})
+    for it in items:
+        it["societe_etat"] = societe_etat.resume(_et.get(it.get("siren"))) if it.get("siren") else None
     # Bandeau : source + millésime des propriétaires PM (jamais en dur) + date du calcul du batch.
     millesime = db.execute(text(
         "SELECT max(millesime) FROM parcelle_personne_morale WHERE millesime IS NOT NULL")).scalar()

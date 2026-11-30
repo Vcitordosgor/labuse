@@ -7079,8 +7079,12 @@ def _pm_etat_societe(db: Session, siren: str | None) -> dict | None:
             # mise à jour INSEE.
             _etat_ul, _etat_maj = _etat_unite_legale(db, siren)
             if _etat_ul == "C":
-                etats.append({"type": "cessée", "date": (_etat_maj or "")[:10] or None,
-                              "libelle": ("société cessée"
+                # CORRECTION-5 — même libellé que Successions / Courrier / Blocs / Scan (point unique
+                # `societe_etat.libelle`) : « société radiée le 02/10/2024 » (date de cessation INSEE).
+                from ..societe_etat import etat_societe as _es, libelle as _es_lib
+                _e = _es(db, siren)
+                etats.append({"type": "cessée", "date": _e.get("date_fermeture") or (_etat_maj or "")[:10] or None,
+                              "libelle": ((_es_lib(_e) or "société radiée")
                                           + (f" (état administratif C, mise à jour INSEE {_etat_maj[:10]})"
                                              if _etat_maj else " (état administratif C)")),
                               "source": "recherche-entreprises (INSEE)", "etiquette": "Sourcé"})
@@ -7109,21 +7113,13 @@ def _pm_etat_societe(db: Session, siren: str | None) -> dict | None:
 
 
 def _etat_unite_legale(db: Session, siren: str | None) -> tuple[str | None, str | None]:
-    """CHASSE-DONNEES-FIX-1 (Lot 5, D-46) — l'état administratif de l'UNITÉ LÉGALE (A actif / C cessé)
-    lu du cache recherche-entreprises (`owner_enrichment.payload.etat_administratif`), seul endroit
-    qui porte le « C ». SIRENE (sirene_etablissements) n'ingère que les établissements ACTIFS → son
-    `actif=t` n'est PAS la preuve que la société vit. Rend (etat, date_maj) ou (None, None)."""
-    if not siren:
-        return None, None
-    try:
-        with db.begin_nested():
-            row = db.execute(text(
-                "SELECT payload->>'etat_administratif' AS etat, payload->>'date_mise_a_jour' AS maj "
-                "FROM owner_enrichment WHERE siren = :s ORDER BY fetched_at DESC LIMIT 1"),
-                {"s": siren}).mappings().first()
-    except Exception:  # noqa: BLE001 — cache optionnel, jamais bloquant
-        return None, None
-    return (row["etat"], row["maj"]) if row else (None, None)
+    """CHASSE-DONNEES-FIX-1 (Lot 5, D-46) — l'état administratif de l'UNITÉ LÉGALE (A actif / C cessé).
+    CORRECTION-5 — délégué au POINT UNIQUE `societe_etat.etat_societe` (même cache owner_enrichment,
+    même dernière ligne) : rend (A|C|None, date de mise à jour INSEE) comme avant (affichage inchangé)."""
+    from ..societe_etat import etat_societe
+    e = etat_societe(db, siren)
+    code = {"cessee": "C", "active": "A"}.get(e["etat"])
+    return (code, e["date_maj_insee"]) if code else (None, None)
 
 
 def _sql_pmp(db: Session, alias: str) -> str:

@@ -21,6 +21,15 @@ from . import cadastre_disparue, courrier
 MOTIF_NU = "Parcelle non bâtie : aucun destinataire à l'adresse"
 MOTIF_SANS_ADRESSE = "Aucune adresse postale connue pour la parcelle"
 MOTIF_PM_SANS_CANAL = "Aucune adresse : ni siège déclaré, ni parcelle bâtie adressée"
+#: CORRECTION-5 — la société n'est pas dans le cache Recherche d'entreprises : son siège n'est pas
+#: « non déclaré », il n'a pas été RELEVÉ (ex. Département de la Réunion, 229740014).
+MOTIF_PM_SIEGE_NON_RELEVE = ("Aucune adresse : siège social non relevé (société absente du relevé "
+                             "Recherche d'entreprises) et parcelle non bâtie adressée")
+#: CORRECTION-5 — jamais de pli « au siège social déclaré » d'une société radiée ou d'un siège fermé.
+MOTIF_SOCIETE_RADIEE = ("Société radiée{date}, siège fermé : écrire au liquidateur (annonce BODACC) "
+                        "ou passer par le Service de la publicité foncière")
+MOTIF_SIEGE_FERME = ("Siège social fermé{date} et nouveau siège inconnu : vérifier l'adresse de la "
+                     "société (Recherche d'entreprises) ou passer par le Service de la publicité foncière")
 MOTIF_INCONNUE = "Parcelle inconnue"
 # CORRECTION-1 — le fichier DGFiP ne porte qu'un titulaire NON propriétaire (gérant, syndic, emphytéote,
 # preneur…) : aucun pli nominatif à ce titulaire ; le propriétaire s'identifie au SPF.
@@ -40,6 +49,7 @@ CODE_PAR_MOTIF = {
     MOTIF_NU: "nu",
     MOTIF_SANS_ADRESSE: "sans_adresse",
     MOTIF_PM_SANS_CANAL: "sans_canal",
+    MOTIF_PM_SIEGE_NON_RELEVE: "sans_canal",
     MOTIF_INCONNUE: "inconnue",
     MOTIF_PROPRIO_NON_IDENTIFIE: "proprio_non_identifie",
 }
@@ -148,6 +158,17 @@ def resoudre_destinataire(db, idu: str) -> dict:
     if est_pm:
         # OUTILS-LOT-4 (pt 5) — nom AVEC forme juridique (« SARL MOUTOUSSAMY EMILE ») à l'écran ET sur le pli.
         nom_pm = _nom_affiche(row["forme_juridique"], row["denomination"])
+        # CORRECTION-5 — l'ÉTAT de la société (point unique `societe_etat`) AVANT d'adresser au siège.
+        from .societe_etat import _jj, etat_depuis_payload
+        _et = etat_depuis_payload(payload)
+        if _et["etat"] == "cessee":
+            d = _jj(_et["date_fermeture"])
+            return {**base, "bloque": True, "code": "societe_radiee", "societe_etat": _et,
+                    "motif": MOTIF_SOCIETE_RADIEE.format(date=f" le {d}" if d else "")}
+        if _et["siege_ferme"]:
+            d = _jj(_et["siege_date_fermeture"])
+            return {**base, "bloque": True, "code": "siege_ferme", "societe_etat": _et,
+                    "motif": MOTIF_SIEGE_FERME.format(date=f" le {d}" if d else "")}
         siege = _siege_adresse(payload) if payload else None
         if siege:
             res = {**base, "type": "siege", "destinataire": f"{nom_pm} — {MENTION_SIEGE}",
@@ -158,7 +179,7 @@ def resoudre_destinataire(db, idu: str) -> dict:
             res = {**base, "type": "siege", "destinataire": nom_pm,
                    "adresse_envoi": ban, "mention": MENTION_PM_BIEN, "bloque": False}
         else:
-            return _bloque(base, MOTIF_PM_SANS_CANAL)
+            return _bloque(base, MOTIF_PM_SANS_CANAL if payload else MOTIF_PM_SIEGE_NON_RELEVE)
     else:
         if not row["batie"]:
             # CORRECTION-1 — titulaire DGFiP non propriétaire (gérant, emphytéote…) sur un terrain nu :

@@ -1604,22 +1604,28 @@ export interface SuccessionItem {
   // OUTILS-P1-1 LOT3b (pt 4) — parcelle À CHEVAL (dominante A/N) : composition bizone au format fiche
   // (« A 65 % · Ua 35 % »), ou null quand la dominante résume la parcelle.
   zone_parts_libelle?: string | null
-  sdp_residuelle_m2: number | null   // Estimé — moteur de la fiche (p_model_ext_dataset)
+  sdp_residuelle_m2: number | null   // CORRECTION-3 — plancher SERVI (potentiel_batir), 0 = rien à bâtir
+  rien_a_batir?: boolean; potentiel_libelle?: string | null
+  // CORRECTION-5 — état de la société propriétaire (point unique societe_etat) : null = rien à signaler.
+  societe_etat?: SocieteEtat | null
   dirigeant_age: number | null; dirigeant_nom: string | null; age_au_calcul?: boolean; sci_dormante: boolean
   // DONNEES-1 lot 2.3 — dernier dépôt de comptes BODACC du propriétaire PM (null = aucun publié).
   depot_comptes: { annee: number | null; annee_parution?: number | null; depuis_ans: number | null; muet?: boolean } | null
   proprio: SolaireProprio
 }
+export interface SocieteEtat { etat: 'active' | 'cessee' | 'inconnu'; siege_ferme: boolean; libelle: string; date_fermeture: string | null; releve_le: string | null }
 export interface SuccessionsResp {
   total: number; n: number; items: SuccessionItem[]
+  n_societes_radiees?: number   // CORRECTION-5 — lignes dont la société propriétaire est radiée
+  filtre_radiees?: boolean
   n_age_ecarte: number     // OUTILS-P1-1 (pt 1) — parcelles sorties de la liste (âge dirigeant ≥ 100 ans)
   maj: string | null       // date du calcul Score V — le millésime du signal
   rne_sync: string | null  // date amont RNE (âges dirigeants)
   source: string; avertissement: string
 }
 export const SUCCESSIONS_PAGE = 200
-export const getSuccessions = (communeNom?: string | null, sdpMin = 0, offset = 0) =>
-  j<SuccessionsResp>(`/modules/successions?limit=${SUCCESSIONS_PAGE}${communeNom ? `&commune=${encodeURIComponent(communeNom)}` : ''}${sdpMin ? `&sdp_min=${sdpMin}` : ''}${offset ? `&offset=${offset}` : ''}`)
+export const getSuccessions = (communeNom?: string | null, sdpMin = 0, offset = 0, radiees = false) =>
+  j<SuccessionsResp>(`/modules/successions?limit=${SUCCESSIONS_PAGE}${communeNom ? `&commune=${encodeURIComponent(communeNom)}` : ''}${sdpMin ? `&sdp_min=${sdpMin}` : ''}${offset ? `&offset=${offset}` : ''}${radiees ? '&radiees=true' : ''}`)
 
 // OUTILS-MUSCLER-1 Lot B (B2) — voisines contiguës (1ᵉʳ anneau cadastral) proposées par l'Assemblage.
 export interface VoisineItem {
@@ -1641,6 +1647,7 @@ export const getAssemblageVoisines = (idu: string) =>
 // TOUJOURS une PM nommée (particuliers hors périmètre). SDP résiduelle agrégée = Estimé.
 export interface BlocItem {
   bloc_id: number; siren: string; denomination: string | null
+  societe_etat?: SocieteEtat | null   // CORRECTION-5 — tête de bloc radiée / siège fermé
   n_parcelles: number; surface_totale_m2: number; communes: string[]
   sdp_residuelle_m2: number | null; sdp_couverture: number   // couverture = nb parcelles au résiduel connu
   zonages: string[]

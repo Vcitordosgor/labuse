@@ -417,6 +417,15 @@ def fiche_parcelle(db: Session, *, idu: str) -> ToolResult:
         data["titulaire_non_proprietaire"] = pm.get("role_titulaire")
         faits.append({"cle": "titulaire_non_proprietaire", "libelle": "titulaire (non propriétaire)",
                       "valeur": f"{pm.get('role_titulaire')} — {pm.get('mention')}", "source": _SRC_PM})
+    # CORRECTION-5 — la réponse « propriétaire » CITE l'état de la société (point unique societe_etat) :
+    # jamais une société radiée présentée comme vivante.
+    if pm.get("siren") and pm_denom:
+        from ..societe_etat import etat_societe, libelle as _lib_soc
+        _lib = _lib_soc(etat_societe(db, str(pm["siren"])))
+        if _lib:
+            data["etat_societe"] = _lib
+            faits.append({"cle": "etat_societe", "libelle": "état de la société", "valeur": _lib,
+                          "source": "Recherche d'entreprises (INSEE)"})
     return ToolResult("fiche_parcelle", valeur=f.get("surface_m2"), data=data, faits=faits,
                       source=_SRC_CADASTRE, millesime=CADASTRE_MILLESIME)
 

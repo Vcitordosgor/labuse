@@ -115,16 +115,22 @@ def test_fiche_verdict_traduit_le_tier_servi(client):
 
 
 def test_fiche_404(client):
-    assert client.get("/parcels/00000000000000").status_code == 404
+    # CORRECTION-4 — référence MAL FORMÉE (pas un IDU 974…) : 422 `reference_mal_formee` (code machine)
+    r = client.get("/parcels/00000000000000")
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "reference_mal_formee"
+    # référence bien formée mais absente du cadastre : 404 `parcelle_inconnue`
+    r = client.get("/parcels/97499000ZZ9999")
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "parcelle_inconnue"
 
 
 def test_idu_malforme_404_jamais_500(client):
     # Audit O5 : un octet nul / caractère de contrôle dans l'IDU provoquait un 500 driver.
     for bad in ("%00", "a b", "x" * 25, "..%2F..", "AB-0001"):
         r = client.get(f"/parcels/{bad}")
-        assert r.status_code == 404, f"{bad!r} → {r.status_code}"
-    assert client.get("/parcels/%00/enrichment").status_code == 404
-    assert client.get("/pipeline/parcel/%00").status_code == 404
+        # CORRECTION-4 — mal formé → 422 reference_mal_formee (jamais 500)
+        assert r.status_code in (404, 422), f"{bad!r} → {r.status_code}"
+    assert client.get("/parcels/%00/enrichment").status_code in (404, 422)
+    assert client.get("/pipeline/parcel/%00").status_code in (404, 422)   # CORRECTION-4 : garde unique
     assert client.post("/feedback", json={"idu": "\x00", "verdict": "good_lead"}).status_code == 404
 
 
@@ -165,7 +171,7 @@ def test_enrichment_endpoint_lazy(client):
     assert "computed_at" in js
     # En test LABUSE_ENRICH_LIVE=0 : altimétrie indisponible PROPREMENT (jamais d'erreur).
     assert js["altimetrie"].get("available") is False
-    assert client.get("/parcels/00000000000000/enrichment").status_code == 404
+    assert client.get("/parcels/00000000000000/enrichment").status_code == 422   # CORRECTION-4 : mal formée
 
 
 def test_enrichment_cache_persiste(client):

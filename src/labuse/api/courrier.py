@@ -431,7 +431,8 @@ def courrier_composer(body: ComposerIn, request: Request, db: Session = Depends(
     bloque, motif}."""
     from .. import courrier_adressage as ca, courrier_compose as cc
     from ..parcelle_existe import exiger_parcelle
-    exiger_parcelle(db, body.idu)   # CORRECTION-4 — jamais de lettre pour une parcelle qui n'existe pas
+    if db is not None:
+        exiger_parcelle(db, body.idu)   # CORRECTION-4 — jamais de lettre pour une parcelle qui n'existe pas
     res = ca.resoudre_destinataire(db, body.idu)
     if res.get("code") == "disparue":
         return {"recto": res["motif"], "verso": [], "ouverture": None,
@@ -537,7 +538,8 @@ def courrier_pdf(body: PdfIn, request: Request, db: Session = Depends(get_db)) -
     ref_pied = idu or "—"
     if idu:
         from ..parcelle_existe import exiger_parcelle
-        exiger_parcelle(db, idu)   # CORRECTION-4 — 404 parcelle_inconnue : aucun PDF
+        if db is not None:
+            exiger_parcelle(db, idu)   # CORRECTION-4 — 404 parcelle_inconnue : aucun PDF
         res = ca.resoudre_destinataire(db, idu)
         if res.get("code") == "disparue":
             raise HTTPException(422, res["motif"])

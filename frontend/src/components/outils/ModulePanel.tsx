@@ -254,6 +254,12 @@ export function M02({ embedded, sirenProp }: { embedded?: boolean; sirenProp?: s
               plus comme un risque en cours (ton neutre), une procédure ouverte garde l'alerte. Le signal
               « aucun dirigeant au registre INPI → succession/sommeil » est RETIRÉ (reposait sur une absence
               dans la base locale, mis en défaut par le contre-audit). */}
+          {/* CORRECTION-5 — état de la société en EN-TÊTE (point unique societe_etat) : « société radiée le … ». */}
+          {(d['societe_etat'] as { libelle?: string } | null)?.libelle && (
+            <div data-m02-societe-etat className="rounded-lg border border-st-creuser/40 bg-st-creuser/10 px-3 py-2 text-[11px] font-medium text-st-creuser">
+              {((d['societe_etat'] as { libelle: string }).libelle).replace(/^./, (c) => c.toUpperCase())}
+            </div>
+          )}
           {d['bodacc'] != null && (() => {
             const b = d['bodacc'] as { type_procedure?: string; date_annonce?: string }
             const cloturee = /clôtur|cloture|clôtur|fin de|radiation/i.test(b.type_procedure ?? '')
@@ -1497,7 +1503,7 @@ export function M09() {
   // terrain nu / sans adresse (aucun occupant joignable) bloque l'ajout avec un message + renvoi SPF.
   // L'opposition n'est PAS bloquée ici (traitée au dépôt, étape 3). Adressage indisponible → repli : on
   // ajoute sans blocage (jamais un faux blocage sur une panne réseau).
-  const AJOUT_REFUSE = new Set(['nu', 'sans_adresse', 'sans_canal', 'inconnue', 'disparue', 'proprio_non_identifie'])  // CORRECTION-1 : titulaire DGFiP non propriétaire
+  const AJOUT_REFUSE = new Set(['nu', 'sans_adresse', 'sans_canal', 'inconnue', 'disparue', 'proprio_non_identifie', 'societe_radiee', 'siege_ferme'])  // CORRECTION-5 : société radiée / siège fermé  // CORRECTION-1 : titulaire DGFiP non propriétaire
   const ajouter = (raw: string) => {
     const id = iduComplet(raw).toUpperCase()
     if (id.length < 10 || dest.some((d) => d.idu === id)) return

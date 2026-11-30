@@ -142,6 +142,9 @@ function Carte({ it, ouvert, onToggle }: { it: BlocItem; ouvert: boolean; onTogg
         <button type="button" aria-expanded={ouvert}
           className="min-w-0 break-words text-left text-[14px] font-semibold leading-tight text-txt">
           {it.denomination || 'Titulaire sans dénomination'}
+          {it.societe_etat?.libelle && (
+            <span data-bloc-radiee className="ml-1.5 align-middle text-[10.5px] font-medium text-st-creuser">· {it.societe_etat.libelle}</span>
+          )}
         </button>
         {it.siren && (
           <span className="shrink-0 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
