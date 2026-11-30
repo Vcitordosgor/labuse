@@ -4,8 +4,8 @@ from . import FicheRegle, Reference, declarer
 declarer(FicheRegle(
     donnees=("permis_5a_n", "permis_12m_n"),
     formule_codee=(
-        "permis_5a_n = count(sitadel_permits) de la commune avec date ≥ aujourd'hui − 5 ans "
-        "(fenêtre calendaire). permis_12m_n = count(sitadel_permits) de la commune (et du type "
+        "permis_5a_n = count(sitadel_permits NON ANNULÉS — permis_classe.annule_sql, règle de l'outil "
+        "Permis) de la commune avec date ≥ aujourd'hui − 5 ans (fenêtre calendaire). permis_12m_n = count(sitadel_permits) de la commune (et du type "
         "s'il est demandé) avec date ≥ dmax − N mois, où dmax = FIN DES DONNÉES (fournie par "
         "l'appelant, pas la date du jour — Sitadel est publié avec retard) ; + sous-compte géocodé "
         "(geom IS NOT NULL)."),

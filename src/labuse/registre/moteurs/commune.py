@@ -29,7 +29,13 @@ INDICATEURS = {
     "prix_neuf": ("Prix de sortie neuf VEFA (DVF, €/m²)", +1, 0.15, "DVF", "Sourcé"),
 }
 
-_SQL_INDICATEURS = """
+# RETOUCHES-1129 (D n° 19, décision Vic du 30/11/2026) — « Permis (5 ans) » SANS les permis ANNULÉS,
+# reconnus par LA règle de l'outil Permis (`permis_classe.annule_sql`, jumelle de `est_annule`) : pas de
+# nouvelle règle ici. `etat` NULL = non annulé (COALESCE). Mesuré avant : 985 annulés sur 16 073, 4 rangs
+# composites sur 24 bougent (RETOUCHES-1129-FAMILLE-D.md).
+from ...permis_classe import annule_sql as _annule_sql
+
+_SQL_INDICATEURS = f"""
 WITH base AS (SELECT DISTINCT left(idu, 5) AS insee, commune FROM parcels),
 stock AS (
   SELECT left(s.parcelle_id, 5) AS insee,
@@ -39,7 +45,8 @@ stock AS (
 -- l'axe vélocité sort du composite et m10 ne nourrit plus aucun calcul (table décommissionnée).
 permis AS (
   SELECT commune, count(*) AS n FROM sitadel_permits
-  WHERE date >= (CURRENT_DATE - INTERVAL '5 years') GROUP BY 1),
+  WHERE date >= (CURRENT_DATE - INTERVAL '5 years')
+    AND NOT COALESCE(({_annule_sql()}), false) GROUP BY 1),
 sru AS (SELECT insee, greatest(objectif_pct - taux_lls, 0) AS deficit, statut FROM commune_contexte_sru),
 zan AS (SELECT insee, conso_2021_2024_m2 / 10000.0 AS ha FROM commune_conso_enaf)
 -- €/m² ANCIEN : SOURCE UNIQUE `prix_ancien_communes` (moteurs), mappée en Python (cf. _compute) —

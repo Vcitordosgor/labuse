@@ -315,7 +315,7 @@ DONNEES: dict[str, Donnee] = {
     en_attente="OUTIL-PERMIS-FIX-8 : délai jamais mesuré — retiré de l'affichage ET du composite ; "
                "couche m10 décommissionnée ; servi par aucun robinet, non calculé (décision Vic)."),
  "permis_5a_n": C("Permis de la commune sur 5 ans (SITADEL)", "nombre", "commune",
-    "count sitadel_permits de la commune, fenêtre 5 ans, sans rayon (commune entière)",
+    "count sitadel_permits NON annulés (permis_classe.annule_sql) de la commune, fenêtre 5 ans, sans rayon (commune entière)",
     moteur="commune_compteurs", calcul="moteur",
     fonction="src/labuse/registre/moteurs/commune.py:indicateurs_communes (CTE permis)",
     reservoirs=("sitadel",), portee="live"),

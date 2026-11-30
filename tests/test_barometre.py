@@ -115,7 +115,8 @@ def test_barometre_commune_inconnue_leve_400(db_session):
         moteurs._barometre_data(db_session, insee="00000")
     assert ei.value.status_code == 400 and "inconnue" in (ei.value.detail or "").lower()
     # (2) île entière (insee None) reste servie — le défaut n'est pas cassé
-    assert "île entière" in moteurs._barometre_data(db_session)["perimetre"]
+    # RETOUCHES-1129 (A, n° 71) — un seul libellé du périmètre complet : « Toute l'île » (décision Vic).
+    assert "Toute l'île" in moteurs._barometre_data(db_session)["perimetre"]
     # (3) un INSEE qui RÉSOUT sert SES chiffres (périmètre = nom de commune, jamais l'île)
     d = moteurs._barometre_data(db_session, insee="97499")
-    assert d["insee"] == "97499" and d["commune"] == "Testville" and "île entière" not in d["perimetre"]
+    assert d["insee"] == "97499" and d["commune"] == "Testville" and "Toute l'île" not in d["perimetre"]

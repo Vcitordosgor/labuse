@@ -363,3 +363,13 @@ Rang = classement composite des communes (5 axes, poids par défaut), servi par 
 | Bras-Panon | 265 | 246 | 19 | 24 | 24 |
 
 4 rangs sur 24 bougent (Le Tampon 7→8, Cilaos 8→7, Saint-Louis 11→12, Entre-Deux 12→11) ; 985 annulés sur 16 073 (6,1 %). Décision Vic attendue.
+
+**Décision Vic (30/11) : annulés retirés — fait.** CTE `permis` de `registre/moteurs/commune.py` filtrée par
+`NOT COALESCE((permis_classe.annule_sql()), false)` : la règle de l'outil Permis, aucune nouvelle. Les 24
+valeurs servies par `/comparateur-communes` sont exactement le tableau « Sans annulés » ci-dessus (vérifié
+sur la route). Le « i » et la légende disent « annulées non comptées ». Test : `tests/test_retouches_1129_permis_5ans.py`
+(3, rouge puis vert). **Réserve** : l'écran de l'outil Permis n'a pas de fenêtre « 5 ans » (12/24/48/72 mois/Tout),
+la termine à la dernière date Sitadel (30/09/2026) au lieu d'aujourd'hui et compte les annulés (Saint-Denis
+1 323 sur 60 mois) ; le test compare donc la colonne à la RÈGLE de l'outil Permis sur la même fenêtre
+(Saint-Denis 1 191, Saint-Pierre 1 715), pas à son écran. Au passage : `tests/test_barometre.py` attendait
+encore « île entière » (libellé devenu « Toute l'île » en famille A, n° 71) — test aligné.

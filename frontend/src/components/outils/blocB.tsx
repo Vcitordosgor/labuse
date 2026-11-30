@@ -238,9 +238,9 @@ const O6_COLS: { k: string; head: string; title: string; tip?: string; best?: 'm
   // « On ne montre pas un délai faux » (Vic). FIX-8 (LOT 3) : l'axe SORT AUSSI du score composite
   // (poids renormalisés sur les 5 axes restants) — plus aucune trace du délai, ni colonne ni classement.
   { k: 'permis', head: 'Permis (5 ans)',
-    // RETOUCHES-1129 (D n° 19) — le compte n'est pas que des permis de construire : on le DIT (le chiffre ne
-    // bouge pas, il pèse dans le classement composite).
-    title: 'Dynamisme permis — autorisations SITADEL cumulées sur 5 ans glissants : permis de construire, mais aussi permis d’aménager, de démolir et déclarations préalables, y compris les autorisations annulées depuis.' },
+    // RETOUCHES-1129 (D n° 19) — le compte n'est pas que des permis de construire : on le DIT. Décision Vic du
+    // 30/11 : les permis ANNULÉS sortent du compte (règle de l'outil Permis, permis_classe.annule_sql).
+    title: 'Dynamisme permis — autorisations SITADEL cumulées sur 5 ans glissants : permis de construire, mais aussi permis d’aménager, de démolir et déclarations préalables. Les autorisations annulées depuis ne sont pas comptées.' },
   { k: 'deficit_sru', head: 'Déficit SRU (pts)',
     title: 'Déficit SRU — objectif de référence − taux de logement social, en points, pour les communes SOUMISES. Les communes EXEMPTÉES (obligations suspendues sur la période, décret) affichent « exon. » et ne portent pas de déficit opposable. Inventaire du logement social au 01/01/2024 (DHUP).' },
   { k: 'prix_ancien', head: '€/m² ancien',
@@ -391,7 +391,7 @@ export function CommunesLegende() {
       <b className="text-txt-mut">Légende :</b>{' '}
       {/* OUTIL-PERMIS-FIX-5 (Point 2) — « Instruction = délai médian dépôt→autorisation » RETIRÉ de la
           légende : colonne supprimée (délai jamais mesuré, dépôt connu à l'année). */}
-      <b>Permis 5 ans</b> = autorisations SITADEL cumulées sur 5 ans (PC, PA, démolitions, déclarations préalables, annulées comprises) ·{' '}
+      <b>Permis 5 ans</b> = autorisations SITADEL cumulées sur 5 ans (PC, PA, démolitions, déclarations préalables), hors annulées ·{' '}
       <b>Déficit SRU</b> = objectif de référence − taux de logement social (points), communes SOUMISES ; les EXEMPTÉES affichent « exon. » ·{' '}
       <b>€/m² ancien</b> = médiane DVF commune entière (ventes strictes) ·{' '}
       <b>€/m² VEFA</b> = prix VEFA commune observé à l’acte ·{' '}
