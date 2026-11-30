@@ -91,7 +91,7 @@ def test_zad_et_ens_gardes_une_commune(gpu):
     assert kinds == ["dpu", "ens_preemption", "zad"], kinds          # la ZAD voisine (autre partition) écartée
     assert not any(k == "peb" for k, *_ in cap), "PEB réinséré par un passage d'une commune"
     assert r["zad_ens"] == {"zad": 1, "ens_preemption": 1}
-    assert any("kind IN ('dpu', 'zad', 'ens_preemption')" in q and "commune" in q for q in s.sql)
+    assert any("kind IN ('dpu', 'zad', 'ens_preemption')" in q and "commune" in q and "deliberation" in q for q in s.sql)
 
 
 def test_passage_complet_ne_purge_pas_pierrefonds(gpu):

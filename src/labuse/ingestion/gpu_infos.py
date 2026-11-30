@@ -47,6 +47,9 @@ TYPEINF_PEB = "27"
 #: 05 « zone d'aménagement différé » (ZAD, R151-52 7°) → kind `zad`. Gardées par partition de commune
 #: comme le DPU, jamais interprétées en DPU.
 TYPEINF_ENS = "03"
+#: COUVERTURE-24 lot 3 — les périmètres DPU établis D'APRÈS UNE DÉLIBÉRATION (zones du PLU, texte cité ;
+#: attrs.origine = 'deliberation') ne viennent pas du GPU : ce chargeur ne les purge jamais.
+_PAS_DELIBERATION = "COALESCE(attrs->>'origine', '') <> 'deliberation'"
 TYPEINF_ZAD = "05"
 CAP_API = 1000
 
@@ -94,11 +97,12 @@ def ingest_gpu_infos(session: Session, run_id: int | None = None,
     if only_insee:
         nom_cible = communes_cibles[0][1] if communes_cibles else None
         session.execute(text("DELETE FROM spatial_layers WHERE kind IN ('dpu', 'zad', 'ens_preemption') "
-                             "AND commune = :c"), {"c": nom_cible})
+                             "AND commune = :c AND " + _PAS_DELIBERATION), {"c": nom_cible})
     else:
         # COUVERTURE-24 lot 3 — on ne purge QUE le PEB venu du GPU : celui de Pierrefonds (FMEP) a son
         # propre chargeur (ingest_peb_pierrefonds) — l'effacer ici faisait perdre Saint-Pierre.
-        session.execute(text("DELETE FROM spatial_layers WHERE kind IN ('dpu', 'zad', 'ens_preemption')"))
+        session.execute(text("DELETE FROM spatial_layers WHERE kind IN ('dpu', 'zad', 'ens_preemption') AND "
+                             + _PAS_DELIBERATION))
         session.execute(text("DELETE FROM spatial_layers WHERE kind = 'peb' "
                              "AND COALESCE(attrs->>'aerodrome', '') <> 'FMEP'"))
     n_dpu = 0
