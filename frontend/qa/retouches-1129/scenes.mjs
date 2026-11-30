@@ -532,4 +532,15 @@ export const SCENES = {
     await t.page.locator('[data-zone-section="population"]').scrollIntoViewIfNeeded(); await t.wait(500)
     await t.shot('E52-zone-population', '[data-zone-section="population"]')
   },
+  async e78(t) {
+    await t.go('')
+    await t.page.locator('[data-filtres-toggle]').first().click(); await t.wait(1500)
+    await t.page.getByText('Analyser avec LABUSE').first().click()
+    await t.page.locator('[data-ecran="analyse-scenario"]').waitFor({ timeout: 15000 }).catch(() => {})
+    await t.page.waitForFunction(() => !/Analyse en cours/.test(document.querySelector('[data-ecran="analyse-scenario"]')?.textContent || ''), null, { timeout: 60000 }).catch(() => {})
+    await t.wait(6000)
+    await t.shot('E78-analyse-un-ecran', 'aside')
+    const f = t.page.locator('[data-scn-filtrer]').first()
+    if (await f.count()) { await f.click(); await t.wait(800); await t.shot('E78-analyse-filtrer', 'aside') }
+  },
 }

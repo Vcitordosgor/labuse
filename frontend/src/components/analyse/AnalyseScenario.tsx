@@ -1,5 +1,6 @@
 // ECRANS-NOV-2 — l'écran « Analyse LABUSE par scénario », DANS le panneau de gauche (à côté de la
-// carte). LIT GET /analyse/scenarios (ALGO-FIX-1) : il n'invente aucun chiffre. DEUX étapes :
+// carte). LIT GET /analyse/scenarios (ALGO-FIX-1) : il n'invente aucun chiffre. RETOUCHES-1129 (E, n° 78) :
+// UN SEUL écran désormais (la liste d'emblée, les cohortes dans « Filtrer »). Historique — DEUX étapes :
 // « Choisir » (objectif/scénario + cases à cocher bandes/statuts avec effectifs) → « La liste » (plein
 // panneau ; « Modifier la recherche » rouvre Choisir). Recette 2 (maquette 7c) : cartes de résultat
 // avec le chiffre principal EN GROS + « capacité − existant » en petit, une raison + une flèche ; TOUTE
@@ -210,7 +211,9 @@ export function AnalyseScenario() {
   const filters = useApp((s) => s.filters)
   const retourFiltres = useApp((s) => s.retourFiltres)
   const setScenarioPaint = useApp((s) => s.setScenarioPaint)
-  const [etape, setEtape] = useState<'choisir' | 'liste'>('choisir')
+  // RETOUCHES-1129 (E, n° 78) — UN SEUL ÉCRAN : la liste est visible d'emblée ; les cohortes (Bonne, À étudier…)
+  // passent dans « Filtrer », fermé par défaut. La bande de répartition reste au-dessus de la liste.
+  const [filtrerOpen, setFiltrerOpen] = useState(false)
   const [objectif, setObjectif] = useState<Objectif>('potential')
   const [scenario, setScenario] = useState<ScnScenario>('keep')
   const [coches, setCoches] = useState<Coches>(COCHES_DEFAUT('potential'))
@@ -222,7 +225,7 @@ export function AnalyseScenario() {
   const [comprendre, setComprendre] = useState(false)
 
   useEffect(() => { setCoches(COCHES_DEFAUT(objectif)); setAutresOpen(false) }, [objectif])
-  useEffect(() => { setLimit(PAGE) }, [filters, objectif, scenario, coches, inclureFoncier, etape])
+  useEffect(() => { setLimit(PAGE) }, [filters, objectif, scenario, coches, inclureFoncier])
   // La carte ne peint la liste choisie que tant que l'écran est monté : on l'efface en quittant.
   useEffect(() => () => setScenarioPaint(null), [setScenarioPaint])
 
@@ -241,10 +244,10 @@ export function AnalyseScenario() {
   // ── LISTE + IDU pour la carte : cohortes cochées. carte=1 → la carte peint EXACTEMENT la liste. ──
   const cochesCsv = { bands: coches.bands, statuts: coches.statuts, niveaux: coches.niveaux }
   const listeQ = useQuery({
-    queryKey: ['scn-liste', filters, objectif, scenario, coches, inclureFoncier, etape === 'liste' ? limit : 0],
+    queryKey: ['scn-liste', filters, objectif, scenario, coches, inclureFoncier, limit],
     queryFn: () => getAnalyseScenarios(filters, {
       mode: objectif, scenario, carte: true, inclureFoncierPublic: inclureFoncier,
-      limit: etape === 'liste' ? limit : 0, ...cochesCsv,
+      limit, ...cochesCsv,
     }),
     placeholderData: (prev) => prev,
   })
@@ -307,9 +310,8 @@ export function AnalyseScenario() {
   const parcelles = listeQ.data?.parcelles ?? []
 
   // ── EN-TÊTE sur UNE ligne : « Analyse LABUSE » + « i » (Comprendre) + UN SEUL bouton « ← Retour »
-  // (règle des outils) : depuis la LISTE il ramène à « Choisir » (choix conservés) ; depuis « Choisir »
-  // il ramène aux filtres. ─────────────────────────────────────────────────────────────────────────
-  const retour = () => (etape === 'liste' ? setEtape('choisir') : retourFiltres())
+  // (règle des outils) : il ramène aux filtres (RETOUCHES-1129 E n° 78 : plus d'étape « Choisir »). ───────
+  const retour = () => retourFiltres()
   const entete = (
     <header className="flex shrink-0 items-center gap-2 px-5 pt-3 pb-2">
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -323,7 +325,7 @@ export function AnalyseScenario() {
   )
 
   return (
-    <div data-ecran="analyse-scenario" data-etape={etape} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div data-ecran="analyse-scenario" className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       {entete}
 
       {data?.run_calcule === false ? (
@@ -332,89 +334,88 @@ export function AnalyseScenario() {
           <EmptyState title="Analyse en cours de mise à jour"
             hint="Les scénarios du run servi sont en cours de calcul — réessayez dans quelques minutes." />
         </div>
-      ) : etape === 'choisir' ? (
-        /* ════════ ÉTAPE « CHOISIR » ════════ */
-        <div data-etape-choisir className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-4">
-          <div className="mb-1.5 text-[10px] font-medium uppercase tracking-wide text-txt-dim">Objectif</div>
-          <Segment value={objectif} onChange={setObjectif}
-            options={[{ v: 'sale', label: 'Prospection' }, { v: 'potential', label: 'Potentiel' }]} />
-          {objectif === 'potential' && (
-            <>
-              <div className="mb-1.5 mt-3 text-[10px] font-medium uppercase tracking-wide text-txt-dim">Projet · logement</div>
-              <Segment value={scenario} onChange={setScenario}
-                options={[{ v: 'keep', label: 'Bâti conservé' }, { v: 'rebuild', label: 'Reconstruction' }]} />
-            </>
-          )}
-          <div className="mt-3 flex items-center justify-between">
-            {/* RETOUCHES-1129 (C, n° 77) — tant que les effectifs ne sont pas arrivés (2,5 à 4,5 s à froid), on ne
-                montre PAS « 0 parcelles analysées » : le compte est inconnu, pas nul. */}
+      ) : (
+        /* ════════ UN SEUL ÉCRAN : réglages compacts + bande + « Filtrer » + LA LISTE ════════ */
+        <div data-scn-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-6">
+          <div className="flex flex-col gap-2">
+            <div>
+              <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-txt-dim">Objectif</div>
+              <Segment value={objectif} onChange={setObjectif}
+                options={[{ v: 'sale', label: 'Prospection' }, { v: 'potential', label: 'Potentiel' }]} />
+            </div>
+            {objectif === 'potential' && (
+              <div>
+                <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-txt-dim">Projet · logement</div>
+                <Segment value={scenario} onChange={setScenario}
+                  options={[{ v: 'keep', label: 'Bâti conservé' }, { v: 'rebuild', label: 'Reconstruction' }]} />
+              </div>
+            )}
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            {/* RETOUCHES-1129 (C, n° 77) — tant que les effectifs ne sont pas arrivés, pas de « 0 » : « Analyse en cours… ». */}
             <span className="text-[10px] font-medium uppercase tracking-wide text-txt-dim">{data ? `${fmtInt(nSelection)} parcelles analysées` : 'Analyse en cours…'}</span>
-            {effQ.isFetching && <Chargement variant="inline" delai={0} />}
+            <span className="flex items-center gap-2">
+              {effQ.isFetching && <Chargement variant="inline" delai={0} />}
+              <button data-scn-filtrer aria-expanded={filtrerOpen} onClick={() => setFiltrerOpen((o) => !o)}
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] transition-colors duration-quick ${filtrerOpen ? 'border-mint bg-mint/10 text-mint' : 'border-mint/50 text-mint hover:bg-mint/10'}`}>
+                Filtrer · {fmtInt(nCoche)} {filtrerOpen ? '▴' : '▾'}
+              </button>
+            </span>
           </div>
           <div className="mt-2"><BarreRepartition segments={segments} /></div>
-          <div className="mt-2.5 flex flex-col">
-            {objectif === 'sale'
-              ? niveauLignes.map((l) => <CheckRow key={l.key} label={l.label} n={l.n} color={l.color} on={l.on} onToggle={l.toggle} />)
-              : (
-                <>
-                  {bandeLignes.map((l) => <CheckRow key={l.key} label={l.label} n={l.n} color={l.color} on={l.on} onToggle={l.toggle} />)}
-                  {/* les statuts repliés sous « Autres parcelles · N ▸ » */}
-                  {autresLignes.length > 0 && (
-                    <>
-                      <button data-autres onClick={() => setAutresOpen((o) => !o)}
-                        className="mt-1 flex w-full items-center gap-1.5 rounded-md px-1.5 py-1.5 text-left text-[12.5px] text-txt-mut transition-colors duration-quick hover:bg-surface-2">
-                        <span className="text-txt-dim">{autresOpen ? '▾' : '▸'}</span>
-                        <span className="flex-1">Autres parcelles</span>
-                        <span className="tnum text-txt-dim">{fmtInt(nAutres)}</span>
-                      </button>
-                      {autresOpen && (
-                        <div className="pl-3">
-                          {autresLignes.map((l) => <CheckRow key={l.key} label={l.label} n={l.n} color={l.color} on={l.on} onToggle={l.toggle} />)}
-                        </div>
-                      )}
-                    </>
-                  )}
-                </>
-              )}
-          </div>
-          {/* FONCIER-PUBLIC-1 — la case « Inclure le foncier public » (décochée par défaut) : elle
-              fait ENTRER le terrain public SANS équipement (État/commune/EP) dans la sélection.
-              Les équipements publics restent toujours visibles, en « Hors projet ». */}
-          <div className="mt-3 border-t border-line-2/60 pt-2.5">
-            <button data-foncier-public role="checkbox" aria-checked={inclureFoncier}
-              onClick={() => setInclureFoncier((v) => !v)}
-              className="flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left text-[12.5px] transition-colors duration-quick hover:bg-surface-2">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ background: inclureFoncier ? FONCIER_PUBLIC_COLOR : 'transparent', border: `1.5px solid ${FONCIER_PUBLIC_COLOR}` }} />
-              <span className={`min-w-0 flex-1 truncate ${inclureFoncier ? 'text-txt-hi' : 'text-txt-mut'}`}>Inclure le foncier public</span>
-              <span className={`tnum ${inclureFoncier ? 'text-txt' : 'text-txt-dim'}`}>{data ? fmtInt(nFoncierPublic) : '…'}</span>
-              <span className="w-3 shrink-0 text-center text-[12px] font-bold" style={{ color: FONCIER_PUBLIC_COLOR }}>{inclureFoncier ? '✓' : ''}</span>
-            </button>
-            <p className="px-1.5 text-[10.5px] leading-snug text-txt-ghost">Terrains publics (État, Région, Département, commune) sans équipement en place.</p>
-          </div>
-          <button data-voir-parcelles onClick={() => setEtape('liste')} disabled={nCoche === 0}
-            className="mt-4 shrink-0 rounded-lg bg-mint py-2.5 text-center text-[13px] font-semibold text-mint-on transition-[filter] duration-quick hover:brightness-110 disabled:opacity-40">
-            {/* RETOUCHES-1129 — pendant l'analyse : l'oiseau de chargement, pas un bouton grisé « 0 parcelle » */}
-            {effQ.isLoading && !data
-              ? <Chargement variant="inline" accent="courant" delai={0} label="Analyse en cours" />
-              : <>Voir les {fmtInt(nCoche)} parcelles →</>}
-          </button>
-        </div>
-      ) : (
-        /* ════════ ÉTAPE « LA LISTE » (prend tout le panneau) ════════ */
-        <>
-          {/* « ← Retour » (en-tête) ramène ici à « Choisir » ; plus de bouton « Modifier la recherche ». */}
-          <div className="mx-5 shrink-0 text-[11px] text-txt-mut">{resumeLigne}</div>
+          {filtrerOpen && (
+            <div data-scn-filtres className="mt-2 rounded-lg border border-line-2 bg-surface-2 px-1.5 py-1">
+              {objectif === 'sale'
+                ? niveauLignes.map((l) => <CheckRow key={l.key} label={l.label} n={l.n} color={l.color} on={l.on} onToggle={l.toggle} />)
+                : (
+                  <>
+                    {bandeLignes.map((l) => <CheckRow key={l.key} label={l.label} n={l.n} color={l.color} on={l.on} onToggle={l.toggle} />)}
+                    {autresLignes.length > 0 && (
+                      <>
+                        <button data-autres onClick={() => setAutresOpen((o) => !o)}
+                          className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1.5 text-left text-[12.5px] text-txt-mut transition-colors duration-quick hover:bg-surface-3">
+                          <span className="text-txt-dim">{autresOpen ? '▾' : '▸'}</span>
+                          <span className="flex-1">Autres parcelles</span>
+                          <span className="tnum text-txt-dim">{fmtInt(nAutres)}</span>
+                        </button>
+                        {autresOpen && (
+                          <div className="pl-3">
+                            {autresLignes.map((l) => <CheckRow key={l.key} label={l.label} n={l.n} color={l.color} on={l.on} onToggle={l.toggle} />)}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+              {/* FONCIER-PUBLIC-1 — « Inclure le foncier public » (décochée par défaut) : fait ENTRER le terrain
+                  public SANS équipement dans la sélection. Les équipements publics restent « Hors projet ». */}
+              <div className="mt-1 border-t border-line-2/60 pt-1">
+                <button data-foncier-public role="checkbox" aria-checked={inclureFoncier}
+                  onClick={() => setInclureFoncier((v) => !v)}
+                  className="flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left text-[12.5px] transition-colors duration-quick hover:bg-surface-3">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ background: inclureFoncier ? FONCIER_PUBLIC_COLOR : 'transparent', border: `1.5px solid ${FONCIER_PUBLIC_COLOR}` }} />
+                  <span className={`min-w-0 flex-1 truncate ${inclureFoncier ? 'text-txt-hi' : 'text-txt-mut'}`}>Inclure le foncier public</span>
+                  <span className={`tnum ${inclureFoncier ? 'text-txt' : 'text-txt-dim'}`}>{data ? fmtInt(nFoncierPublic) : '…'}</span>
+                  <span className="w-3 shrink-0 text-center text-[12px] font-bold" style={{ color: FONCIER_PUBLIC_COLOR }}>{inclureFoncier ? '✓' : ''}</span>
+                </button>
+                <p className="px-1.5 pb-1 text-[10.5px] leading-snug text-txt-ghost">Terrains publics (État, Région, Département, commune) sans équipement en place.</p>
+              </div>
+            </div>
+          )}
+          <div data-scn-resume className="mt-3 shrink-0 text-[11px] text-txt-mut">{resumeLigne}</div>
           {tropLarge && (
-            <div data-trop-large className="mx-5 mt-2 shrink-0 rounded-lg border border-amber/40 bg-amber-bg px-3 py-2 text-[11px] leading-snug text-amber">
+            <div data-trop-large className="mt-2 shrink-0 rounded-lg border border-amber/40 bg-amber-bg px-3 py-2 text-[11px] leading-snug text-amber">
               Liste trop large pour tout peindre ({fmtInt(nFiltre)}). À droite, la carte ne peint pas cette liste au-delà de {fmtInt(PAINT_CAP)} parcelles.
             </div>
           )}
-          <div data-scn-scroll className="mt-2 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-5 pb-6">
+          <div className="mt-2 flex flex-col gap-2">
             {listeQ.isLoading && !listeQ.data ? (
               <Squelette bloc label="LABUSE dresse la liste…" />
             ) : listeQ.isError ? (
               <ErrorState message="Analyse indisponible." />
+            ) : nCoche === 0 ? (
+              <EmptyState title="Aucune cohorte cochée" hint="Ouvrez « Filtrer » et cochez au moins une cohorte." />
             ) : parcelles.length === 0 ? (
               <EmptyState title="Aucune parcelle" hint="Aucune parcelle dans les cohortes cochées." />
             ) : (
@@ -429,7 +430,7 @@ export function AnalyseScenario() {
               </>
             )}
           </div>
-        </>
+        </div>
       )}
 
       {comprendre && <ComprendreModale onClose={() => setComprendre(false)} />}
