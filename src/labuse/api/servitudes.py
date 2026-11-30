@@ -112,10 +112,13 @@ _SOL_POLLUE = {"sis": "Secteur d'Information sur les Sols (SIS) — étude de so
 NON_COUVERT = [
     # RECETTE-3 (T5) — le PEB était ici (couche vide à M137-T) ; il est désormais INGÉRÉ et
     # surfacé comme servitude (kind `peb`), donc retiré des « non couverts ».
-    "Procédures PLU en cours (révision/élaboration) — voir l'outil PLU (radar Sudocuh) ; non reprises ici",
-    "Canalisations de transport de matières dangereuses (gaz, hydrocarbures) — couche non ingérée",
-    "Servitudes d'Utilité Publique hors GPU Réunion — 417 SUP ingérées (8 familles présentes, toutes "
-    "décodées) ; une SUP non publiée au Géoportail de l'urbanisme n'est pas vue (certificat d'urbanisme indispensable)",
+    # RETOUCHES-1129 (D n° 50) — mêmes trois manques, dits sans jargon interne (« ingérée », « GPU »,
+    # décompte des SUP) : c'est la seule liste « Non couvert » de l'écran Pièges et risques.
+    "Procédures PLU en cours (révision, élaboration) : voir l'outil PLU, non reprises ici",
+    "Canalisations de transport de matières dangereuses (gaz, hydrocarbures, dont les oléoducs du Port et "
+    "de Sainte-Marie) : non contrôlées",
+    "Servitudes d'utilité publique non publiées au Géoportail de l'urbanisme : non vues, le certificat "
+    "d'urbanisme fait foi",
 ]
 _NON_COUVERT = NON_COUVERT   # rétro-compat (tests + anciens imports)
 
@@ -141,7 +144,7 @@ ETAT_INDISPONIBLE = "lecture_indisponible"
 _CONTROLES = {
     **_KINDS,
     "bruit_route": "Bruit routier", "peb": "Bruit aéroportuaire",
-    "dpu": "Préemption", "ppr": "Zonage PPR", "georisque_alea": "Aléas naturels",
+    "dpu": "Préemption", "ppr": "Zonage PPR réglementaire", "georisque_alea": "Aléas naturels",
     "sol_pollue:casias": "Anciens sites industriels (CASIAS)",
     "sol_pollue:sis": "Secteurs d’information sur les sols (SIS)",
     "sol_pollue:instruction": "Sites pollués en instruction",
@@ -693,6 +696,31 @@ def alertes_fiche(db: Session, idu: str) -> list[dict]:
             for c in contraintes_parcelle(db, idu) if c.get("effet")]
 
 
+def _parts_parcelle(db: Session, idu: str, items: list[dict]) -> None:
+    """RETOUCHES-1129 (D n° 51) — part de la parcelle couverte par la zone de chaque carte (« Voir la zone
+    sur la carte »). Les géométries servies sont déjà coupées à la parcelle : on mesure leur union rapportée
+    à la parcelle. ≥ 95 % → l'écran écrit « toute la parcelle » au lieu d'un bouton qui rallume la parcelle
+    elle-même (18 cartes de préemption sur 19). Lecture seule ; n'altère aucun chiffre existant."""
+    import json as _json
+    for it in items:
+        geoms = [g for g in (it.get("geometries") or []) if g]
+        if not geoms:
+            continue
+        try:
+            pct = db.execute(text(
+                """WITH p AS (SELECT geom_2975 g FROM parcels WHERE idu = :idu),
+                        z AS (SELECT ST_Union(ST_MakeValid(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(x), 4326), 2975))) g
+                              FROM unnest(CAST(:geoms AS text[])) x)
+                   SELECT round((100 * ST_Area(ST_Intersection(z.g, p.g)) / NULLIF(ST_Area(p.g), 0))::numeric)::int
+                   FROM p, z"""), {"idu": idu, "geoms": [_json.dumps(g) for g in geoms]}).scalar()
+        except Exception:  # noqa: BLE001 — une mesure ratée garde simplement le bouton
+            log.warning("part de parcelle non mesurée pour %s", idu, exc_info=True)
+            db.rollback()
+            continue
+        if pct is not None:
+            it["part_parcelle_pct"] = min(int(pct), 100)
+
+
 @router.get("/{idu}")
 def servitudes_invisibles(idu: str, db: Session = Depends(get_db)) -> dict:
     """IDU → synthèse des servitudes/contraintes dormantes intersectant la parcelle, chacune sourcée + datée."""
@@ -702,6 +730,7 @@ def servitudes_invisibles(idu: str, db: Session = Depends(get_db)) -> dict:
     if not exists:
         raise HTTPException(404, "Parcelle inconnue")
     items = contraintes_parcelle(db, idu, carte=True)
+    _parts_parcelle(db, idu, items)
     commune = db.execute(text("SELECT commune FROM parcels WHERE idu = :i"), {"i": idu}).scalar()
     # RETOURS-27 (pt 2) — PROCÉDURE PLU EN COURS : lue du radar PLU (labuse.veille_plu, MÊME point de
     # calcul que l'outil « Vérif procédure »), par commune. Si une procédure lourde est ACTIVE (SOURCE,

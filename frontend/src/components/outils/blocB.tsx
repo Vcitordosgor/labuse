@@ -69,7 +69,11 @@ export function O5Servitudes() {
       <p className="text-[11px] leading-snug text-txt">{a.effet}</p>
       <p className="text-[9.5px] text-txt-dim">{a.source}{a.date && ' · ' + a.date}</p>
       <div className="flex flex-wrap gap-x-3">
-        {!!a.geometries?.length && <button className={actionStyle} onClick={() => voirZone(a.geometries!)}>Voir la zone sur la carte</button>}
+        {/* RETOUCHES-1129 (D n° 51) — zone sur toute la parcelle (≥ 95 %) : le bouton ne ferait que rallumer la
+            parcelle (préemption 18 fois sur 19) → on l'écrit. Sinon le bouton montre le morceau touché. */}
+        {!!a.geometries?.length && ((a.part_parcelle_pct ?? 0) >= 95
+          ? <span data-toute-parcelle className="text-[11px] text-txt-dim">Toute la parcelle</span>
+          : <button className={actionStyle} onClick={() => voirZone(a.geometries!)}>Voir la zone sur la carte</button>)}
         {a.portee === 'parcelle' && <button className={actionStyle} onClick={() => {
           setModuleMap({ idus: [idu], extra: null }); focusParcelle(idu); setMobilePanelOpen(false)
         }}>Voir la parcelle (emprise AU indisponible)</button>}
@@ -191,8 +195,11 @@ export function O5Servitudes() {
             <Tip garder side="top" tip={
               <div className="flex flex-col gap-1.5 text-left">
                 {(d.verifie?.length ?? 0) > 0 && <span>Couches présentes dans la commune, sans intersection détectée sur la parcelle : {(d.verifie ?? []).join(' · ')}.</span>}
-                <span>Non couvert : oléoducs (Le Port, Sainte-Marie) et servitudes non publiées au Géoportail. Le certificat d'urbanisme fait foi.</span>
-                {(d.non_couvert?.length ?? 0) > 0 && <span>{d.non_couvert.join(' · ')}.</span>}
+                {/* RETOUCHES-1129 (D n° 50) — UN SEUL « Non couvert » : la liste servie par l'API (réécrite sans
+                    jargon), plus le doublon écrit en dur ici. */}
+                {(d.non_couvert?.length ?? 0) > 0
+                  ? <span>Non couvert : {d.non_couvert.join(' · ')}.</span>
+                  : <span>Non couvert : servitudes non publiées au Géoportail de l'urbanisme. Le certificat d'urbanisme fait foi.</span>}
               </div>
             }>
               <span role="button" tabIndex={0} aria-label="Détail de la couverture des contrôles et du non couvert"

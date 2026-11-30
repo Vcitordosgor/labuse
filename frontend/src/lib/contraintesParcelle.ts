@@ -11,6 +11,7 @@ export type Alerte = {
   geometries?: GeoJSON.Geometry[]
   reglements?: string[]
   portee?: 'parcelle'
+  part_parcelle_pct?: number   // RETOUCHES-1129 (D n° 51) — part de la parcelle couverte par la zone
 }
 
 type Servitudes = {

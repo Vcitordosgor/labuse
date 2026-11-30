@@ -55,13 +55,15 @@ def test_peb_remis_dans_les_couvertes():
     assert "peb" in sv._KINDS
     joined = " · ".join(sv.NON_COUVERT)
     assert "Exposition au Bruit" not in joined              # servi → sorti du NON COUVERT
-    for attendu in ("Procédures PLU", "Canalisations", "hors GPU"):
+    for attendu in ("Procédures PLU", "Canalisations", "non publiées au Géoportail"):
         assert attendu in joined
     # LOT3 (OUTILS-FINALE) — RNIC copro RETIRÉ du NON COUVERT : il EST ingéré (rnic_coproprietes) et
     # surfacé (CoproprietesBlock). L'y laisser était un faux « non couvert » (comme ZNIEFF avant M137-U).
     assert not any("Copropriété" in x or "RNIC" in x for x in sv.NON_COUVERT)
     # SUP : chiffre honnête (8 familles présentes sur 417) ; l'ancien « ~17 familles » (faux) a disparu.
-    assert "8 familles" in joined and "417" in joined and "17 familles" not in joined
+    # RETOUCHES-1129 (D n° 50) — le décompte interne (« 417 SUP ingérées, 8 familles ») quitte le texte
+    # client : il reste vrai mais c'était du jargon. Le faux « ~17 familles » ne revient pas, ni « ingérée ».
+    assert "17 familles" not in joined and "ingérée" not in joined
 
 
 def test_recette3_nouveaux_kinds_couverts_et_decodes():
@@ -138,9 +140,9 @@ def test_familles_vide_sans_preuve_est_couverture_inconnue():
 
 def test_famille_couverte_sans_intersection_est_claire():
     # couverture DÉMONTRÉE (famille dans `couvertes`) + rien remonté → « Aucune intersection détectée ».
-    couv = {"Zonage PPR", "Bruit routier"}
+    couv = {"Zonage PPR réglementaire", "Bruit routier"}
     etats = {e["famille"]: e["etat"] for e in sv.etats_familles([], couvertes=couv)}
-    assert etats["Zonage PPR"] == sv.ETAT_CLAIR
+    assert etats["Zonage PPR réglementaire"] == sv.ETAT_CLAIR
     assert etats["Préemption"] == sv.ETAT_INCONNU           # non démontrée couverte → inconnue
     assert set(sv.familles_verifiees([], couv)) == couv
 
@@ -150,13 +152,13 @@ def test_contrainte_visible_meme_si_famille_pas_demontree_couverte():
     # (ici : couverture NON démontrée) — CONTRAINTE prime sur la couverture.
     items = [{"controle": "ppr", "categorie": "Risque naturel (PPR / aléa)", "effet": "PPR inondation — zone rouge sur 40 %"}]
     etats = {e["famille"]: e["etat"] for e in sv.etats_familles(items, couvertes=set())}
-    assert etats["Zonage PPR"] == sv.ETAT_CONTRAINTE
+    assert etats["Zonage PPR réglementaire"] == sv.ETAT_CONTRAINTE
 
 
 def test_lecture_indisponible_prime_sur_tout():
     etats = {e["famille"]: e["etat"] for e in
-             sv.etats_familles([], couvertes={"Zonage PPR"}, indisponibles={"Zonage PPR"})}
-    assert etats["Zonage PPR"] == sv.ETAT_INDISPONIBLE   # une panne n'est jamais « clair »
+             sv.etats_familles([], couvertes={"Zonage PPR réglementaire"}, indisponibles={"Zonage PPR réglementaire"})}
+    assert etats["Zonage PPR réglementaire"] == sv.ETAT_INDISPONIBLE   # une panne n'est jamais « clair »
 
 
 def test_etats_familles_partition_exacte():
