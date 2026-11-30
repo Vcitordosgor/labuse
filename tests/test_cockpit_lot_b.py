@@ -112,8 +112,9 @@ def test_familles_attendues():
     # PLU-VEILLE-FIX-1 : + plu-veille-nuit (F1, la veille PLU/GPU de nuit) → F1 passe de 4 à 5.
     # ESTIMER-2 (fix/estimer-2) : + estimer-banc-precision (F4, le banc de précision de nuit) → F4 24 à 25.
     # Fusion des deux branches : les DEUX jobs sont au registre → 41 jobs.
-    assert par_fam == {1: 5, 2: 8, 3: 3, 4: 25}
-    assert sum(par_fam.values()) == 41
+    # COUVERTURE-24 lot 2 : + couverture-nuit (F1, le contrôle de couverture de nuit) → F1 passe de 5 à 6.
+    assert par_fam == {1: 6, 2: 8, 3: 3, 4: 25}
+    assert sum(par_fam.values()) == 42
 
 
 # ─────────────── endpoints (db) ───────────────

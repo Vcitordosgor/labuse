@@ -3481,6 +3481,36 @@ def restore_db_cmd(
     typer.echo("  vérifier l'état : labuse doctor")
 
 
+@app.command("couverture")
+def couverture_cmd(
+    json_out: str = typer.Option(None, "--json", help="Écrire la grille complète en JSON à ce chemin."),
+) -> None:
+    """COUVERTURE-24 lot 2 — recalcule la grille de couverture (registre ``labuse.couverture``, depuis la
+    base) et ÉCHOUE (code 1) si une source attendue sur toute l'île a une commune vide ou anormalement
+    faible. Les lacunes « amont » (communes à PLU qui n'ont pas publié : DPU, prescriptions, zonage
+    d'assainissement) sont listées sans faire échouer. Lecture seule."""
+    import json as _json
+    from pathlib import Path
+    from sqlalchemy import text
+    from . import couverture as _cv
+    with session_scope() as s:
+        s.execute(text("SET TRANSACTION READ ONLY"))
+        r = _cv.controler(s)
+    for l in r["grille"]:
+        etat = ("ÉCHEC" if l["echec"] else "lacune amont" if l["lacune_amont"] else "ok")
+        detail = ""
+        if l["vides"]:
+            detail += f" vides : {', '.join(l['vides'][:8])}{'…' if len(l['vides']) > 8 else ''}"
+        if l["faibles"]:
+            detail += f" faibles : {', '.join(l['faibles'])}"
+        typer.echo(f"{etat:13} {l['famille']:24} {len(l['couvertes']):2}/24 couvertes · {l['total']:>7} objets{detail}")
+    if json_out:
+        Path(json_out).write_text(_json.dumps(r, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    typer.echo(f"→ {len(r['echecs'])} échec(s), {len(r['lacunes_amont'])} lacune(s) amont")
+    if not r["ok"]:
+        raise typer.Exit(code=1)
+
+
 @app.command("api")
 def api_cmd(host: str = "127.0.0.1", port: int = 8000) -> None:
     """Lance l'API FastAPI (uvicorn)."""

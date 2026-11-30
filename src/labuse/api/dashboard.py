@@ -3061,9 +3061,21 @@ def admin_circuit(request: Request) -> dict:
     #    robinets sont à jour (bandeau du Circuit au clic/à la recherche). Règle unique, côté serveur. ──
     _eau_set = set(_eau_rob)
     _tuiles_perime = bool((_tuiles_af or {}).get("perime"))
+    # COUVERTURE-24 lot 2 — couverture réelle par commune (registre labuse.couverture), à côté de la
+    # fraîcheur. Calculée en arrière-plan au premier affichage (≈ 30 s à froid) puis mémorisée : la page
+    # ne bloque jamais (None = « calcul… »).
+    try:
+        from .. import couverture as _couv
+        _cov_src = _couv.resume_par_source_si_pret()
+    except Exception:  # noqa: BLE001 — la page admin ne casse jamais sur le registre
+        _cov_src = {}
     for _r in reservoirs:
         _r["propagation"] = _cockpit.propagation_reservoir(
             _r, eau_rob=_eau_set, tuiles_perime=_tuiles_perime, chiffres=chiffres)
+        if _cov_src is None:
+            _r["couverture"] = None                  # calcul en cours → « calcul… »
+        elif _r["id"] in _cov_src:
+            _r["couverture"] = _cov_src[_r["id"]]    # source sans famille au registre → clé absente « — »
     # ── COCKPIT-1b (point 4) — chaque cache PÉRIMÉ (/sante/fraicheur) devient une carte « Reconstruire »
     #    du Tableau de bord (le bloc « Fraîcheur des caches » quitte Sources). Jamais bloquant. ──
     try:
