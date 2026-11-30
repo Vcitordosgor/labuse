@@ -1,9 +1,9 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Siren } from '../shared/Siren'   // RETOURS-12 T2 — SIREN cliquable Pappers
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { ListPaginationFooter } from '../ListPagination'
 import { ParcelInput } from '../ParcelInput'   // OUTILS-MUSCLER-1 B1 — entrée par parcelle (omnibox)
-import { ApiError, addProfile, getCommunes, getMoteursConfig, getProfiles, getResults, motAssemblage, motBarometre, motMarcheCommune, motSimulPlu, motSimulPluZones, motZan, promoteursActifs, zanParcelle } from '../../lib/api'
+import { ApiError, addProfile, docAssemblageUrl, getCommunes, getMoteursConfig, getProfiles, getResults, motAssemblage, motBarometre, motMarcheCommune, motSimulPlu, motSimulPluZones, motZan, promoteursActifs, zanParcelle } from '../../lib/api'
 import { CLIENT } from '../../lib/strings'
 import { fmtDec, fmtEurCompact, fmtInt } from '../../lib/format'
 import { TOKENS } from '../../lib/tokens'
@@ -16,6 +16,7 @@ import { trierCommunes } from '../../lib/communes'
 import { Bouton } from '../ui/Bouton'
 import { Badge } from '../ui/Badge'   // MINI-CORRECTIONS-2 (pt 21) — badge « estimé » habituel (neutre)
 import { Select } from '../ui/Select'   // U3 (RECETTE-OUTILS-4) — menu déroulant partagé
+import { useOuvrirDocument } from '../../lib/ouvrirDocument'   // RETOUCHES-1129 (E, n° 44) — export PDF = Docs
 import { EntreeParcelle } from './EntreeParcelle'   // RECETTE-1 H5 — entrée parcelle (adresse OU clic carte)
 
 const fmt = fmtInt
@@ -143,6 +144,7 @@ export function M16() {
   const cfgMot = useQuery({ queryKey: ['moteurs-config'], queryFn: getMoteursConfig, staleTime: 3600_000 })
   const ASM_MAX = cfgMot.data?.assemblage_max_ecran ?? ASM_MAX_DEFAUT
   const run = useMutation({ mutationFn: () => motAssemblage(msel) })
+  const { ouvrir: ouvrirDoc, enCours: docEnCours, erreur: docErreur } = useOuvrirDocument()   // RETOUCHES-1129 (E, n° 44)
   // RECETTE-PROD-1 (1) — ouvrir l'Assemblage FERME la fiche parcelle en cours : sinon une fiche « sans
   // rapport » restait ouverte à droite (état résiduel). Le clic-carte en mode assemblage compose msel
   // (MapView, module='assemblage') et n'ouvre PAS de fiche → l'ancienne ne « ressuscite » pas.
@@ -350,356 +352,259 @@ export function M16() {
             )
           })()}
 
-          {/* OUTIL-ASSEMBLAGE-FIX-1 (LOT 4, pt 6) — l'HYPOTHÈSE de maîtrise foncière est dite AVANT le
-              résultat : le chiffrage suppose la maîtrise de TOUTE l'assiette (acquisition de toutes les
-              parcelles) et la disparition des limites internes. L'outil ne vérifie ni propriétaire unique
-              ni accord. */}
-          <p data-asm-maitrise className="rounded-md border border-line-2 bg-surface-2 px-3 py-1.5 text-[10.5px] leading-snug text-txt-dim">
-            <b className="text-txt">Hypothèse :</b> le chiffrage suppose la maîtrise de toute l'assiette (acquisition des {d.n} parcelles) et la disparition des limites internes. Propriétaires, accords et faisabilité restent à vérifier.
-          </p>
-          {/* OUTIL-ASSEMBLAGE-FIX-2 (LOT 1, pts 1-2) — l'obligation de MIXITÉ portée à l'écran COMME LA
-              FICHE : règle, article, page, part concernée. Et quand le résultat est une BORNE HAUTE
-              (régime intermédiaire / part aidée non chiffrée), on le DIT clairement — ce n'est pas le
-              chiffre réglementaire de l'opération. */}
-          {d.mixite && (d.mixite as any).servitude && (() => {
-            const m = d.mixite as Record<string, any>
-            const cite = [m.article, m.page].filter(Boolean).join(' · ')
-            // OUTIL-ASSEMBLAGE-FIX-8 (LOT 2 / « mieux » 1) — à Saint-Paul (secteur SMS), on affiche le
-            // DÉNOMINATEUR : 30 % de la SDP affectée aux logements, arrondi supérieur en nombre de logements.
-            const log = Number(m.logements)   // NaN si absent → clause omise (jamais « 0 logements » fabriqué)
-            const denom = (m.origine === 'secteur_sms' && m.quota_pct)
-              ? `30 % de la SDP affectée aux logements, arrondi supérieur en nombre de logements (Art. 2 p. 106)${log ? ` — soit ≈ ${Math.ceil(m.quota_pct / 100 * log)} sur ${Math.round(log)} logements` : ''}.`
-              : null
-            // OUTIL-ASSEMBLAGE-FIX-8 (LOT 2) — avertissements PORTÉS par le canal mixité (ex. exclusion ZAC
-            // Marie Caze / Sans Souci) : l'écran Assemblage ne les perdait plus que le moteur les connaît.
-            const averts = Array.isArray(m.avertissements) ? (m.avertissements as string[]) : []
+          {/* RETOUCHES-1129 (E, n° 44) — ÉCRAN REFAIT : les chiffres d'abord (trois tuiles + le bilan), chaque
+              surface dite UNE fois, toutes les réserves regroupées dans « À vérifier ». Les alertes qui changent
+              l'argent (mixité déclenchée / borne haute, contraintes retranchées, pas d'un seul tenant) restent
+              en encadré. Aucun chiffre ne change : mêmes champs servis par /moteurs/assemblage. */}
+          {(() => {
+            const m = (d.mixite ?? null) as Record<string, any> | null
+            const mixPese = !!(m && m.servitude && (m.declenchee || m.borne_haute || (Array.isArray(m.avertissements) && m.avertissements.length)))
+            const zc = Array.isArray(d.zones_detail) ? (d.zones_detail as any[]).filter((z) => z.constructible) : []
+            const z0 = zc.length === 1 ? zc[0] : null
+            const zonesTxt = zc.map((z) => z.zone).join(' · ')
+            const conserveTxt = d.existant_partiel
+              ? <span className="text-st-creuser">ajout non déterminé (existant partiel)</span>
+              : d.sdp_bati_conserve_m2 > 0
+              ? <b className="tnum whitespace-nowrap text-txt">+{fmt(d.sdp_bati_conserve_m2)} m²{d.sdp_conserve_estimation ? ' *' : ''}</b>
+              : <span>aucun ajout estimé</span>
+            const reserves: { k: string; attr?: Record<string, boolean>; node: React.ReactNode }[] = [
+              { k: 'maitrise', attr: { 'data-asm-maitrise': true }, node: <>Maîtrise foncière : le chiffrage suppose l'acquisition des {d.n} parcelles et la disparition des limites internes. Propriétaires, accords et faisabilité restent à vérifier.</> },
+            ]
+            if (d.existant_partiel) reserves.push({ k: 'partiel', node: <>Existant mesuré sur {d.existant_mesurees} parcelle{d.existant_mesurees > 1 ? 's' : ''} sur {d.n} : l'ajout en conservant le bâti n'est pas déterminé.</> })
+            if (z0 && z0.recul_voirie_m > 0) reserves.push({ k: 'voie', attr: { 'data-asm-recul-voie': true }, node: <>Recul des limites séparatives ({z0.recul_limites_m ?? '—'} m) appliqué à tout le contour ; le recul sur voie ({z0.recul_voirie_m} m côté rue) n'est PAS déduit (façade sur rue non identifiable au cadastre) : capacité à minorer d'autant.</> })
+            if (zc.length > 1) reserves.push({ k: 'voie-multi', node: <>Recul des limites séparatives appliqué à tout le contour ; le recul sur voie n'est PAS déduit (façade sur rue non identifiable au cadastre) : capacité à minorer d'autant sur la rue.</> })
+            if (m && m.servitude && !mixPese) reserves.push({ k: 'mixite', attr: { 'data-asm-mixite': true }, node: <>Mixité sociale{[m.article, m.page].filter(Boolean).length ? ` (${[m.article, m.page].filter(Boolean).join(' · ')})` : ''} : clause non déclenchée sur ce programme ({m.detail}).</> })
+            if (d.sdp_conserve_estimation && d.sdp_bati_conserve_m2 > 0 && !d.existant_partiel) reserves.push({ k: 'estim', attr: { 'data-asm-sdp-estimation': true }, node: <>* Plancher « si conservé » estimé : le bâti existant déduit repose sur une hypothèse de niveaux (comme la fiche) quand la mesure manque.</> })
+            const items = d.items as Record<string, any>[]
+            const sansPm = d.n_parcelles_sans_pm ?? d.n_particuliers
             return (
-              <div data-asm-mixite className={`rounded-lg border px-3 py-2 text-[11px] leading-snug ${m.borne_haute ? 'border-st-creuser/50 bg-st-creuser/[0.09] text-st-creuser' : 'border-line-2 bg-surface-2 text-txt'}`}>
-                <div className="font-medium">Obligation de mixité sociale{cite ? <span className="text-txt-dim"> · {cite}</span> : null}</div>
-                {m.declenchee ? (
-                  <div className="mt-0.5">
-                    {m.regime === 'plein'
-                      ? <>Programme soumis : <b>{m.quota_pct}%</b> {m.produits} ({m.critere}).</>
-                      : <>Programme soumis (régime intermédiaire) : <b>{m.quota_pct}%</b> du nombre de logements en {m.produits} ({m.critere}).</>}
-                    {denom && <div data-asm-mixite-denom className="mt-0.5 text-txt-dim">Dénominateur : {denom}</div>}
+              <>
+                {/* Mixité qui PÈSE sur l'opération (déclenchée, borne haute, avertissement) : encadré, comme avant. */}
+                {mixPese && (() => {
+                  const cite = [m!.article, m!.page].filter(Boolean).join(' · ')
+                  const log = Number(m!.logements)
+                  const denom = (m!.origine === 'secteur_sms' && m!.quota_pct)
+                    ? `30 % de la SDP affectée aux logements, arrondi supérieur en nombre de logements (Art. 2 p. 106)${log ? ` — soit ≈ ${Math.ceil(m!.quota_pct / 100 * log)} sur ${Math.round(log)} logements` : ''}.`
+                    : null
+                  const averts = Array.isArray(m!.avertissements) ? (m!.avertissements as string[]) : []
+                  return (
+                    <div data-asm-mixite className={`rounded-lg border px-3 py-2 text-[11px] leading-snug ${m!.borne_haute ? 'border-st-creuser/50 bg-st-creuser/[0.09] text-st-creuser' : 'border-line-2 bg-surface-2 text-txt'}`}>
+                      <div className="font-medium">Obligation de mixité sociale{cite ? <span className="text-txt-dim"> · {cite}</span> : null}</div>
+                      {m!.declenchee ? (
+                        <div className="mt-0.5">
+                          {m!.regime === 'plein'
+                            ? <>Programme soumis : <b>{m!.quota_pct}%</b> {m!.produits} ({m!.critere}).</>
+                            : <>Programme soumis (régime intermédiaire) : <b>{m!.quota_pct}%</b> du nombre de logements en {m!.produits} ({m!.critere}).</>}
+                          {denom && <div data-asm-mixite-denom className="mt-0.5 text-txt-dim">Dénominateur : {denom}</div>}
+                        </div>
+                      ) : (
+                        <div className="mt-0.5 text-txt-dim">Secteur de mixité sociale — clause non déclenchée sur ce programme ({m!.detail}).</div>
+                      )}
+                      {m!.borne_haute && (
+                        <div data-asm-mixite-borne className="mt-1 font-medium">
+                          ⚠ Charge foncière = <b>borne haute</b> (chiffre d'affaires au prix libre). La <b>part aidée</b> n'est PAS chiffrée (aucun prix social/accession sourcé) : ce n'est pas le résultat réglementaire de l'opération, mais son plafond.
+                        </div>
+                      )}
+                      {averts.map((a, k) => <div key={k} data-asm-mixite-avert className="mt-1 text-[10.5px] leading-snug text-amber">⚠ {a}</div>)}
+                    </div>
+                  )
+                })()}
+
+                {/* CAS I — assiette sans potentiel : on le DIT (avec la lecture de capacité), pas de tuiles trompeuses. */}
+                {(d.sans_potentiel || d.sdp_terrain_libere_m2 == null) && d.lecture_capacite && <p data-asm-capacite className="text-[12px] text-txt">{d.lecture_capacite}</p>}
+                {d.sans_potentiel ? (
+                  <div data-asm-sans-potentiel className="rounded-md bg-st-ecartee/[0.08] px-2 py-1.5 text-[11px] leading-snug text-st-ecartee">
+                    Aucun bilan financier retenu pour cet assemblage.
                   </div>
                 ) : (
-                  <div className="mt-0.5 text-txt-dim">Secteur de mixité sociale — clause non déclenchée sur ce programme ({m.detail}).</div>
+                  <>
+                    {/* LES TROIS TUILES — assiette · plancher possible · existant ; dessous, UNE ligne : l'écart à
+                        l'existant et la lecture « si conservé ». Chaque surface n'est dite qu'une fois. */}
+                    <div data-asm-kpi="sdp" className="flex shrink-0 flex-col gap-1.5">
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <div data-asm-kpi="surface" className="flex min-w-0 flex-col rounded-lg border border-line-2 bg-surface-3 px-2 py-1.5">
+                          <div className="tnum whitespace-nowrap text-[15px] font-semibold leading-tight text-txt-hi">{fmt(d.surface_totale_m2)} m²</div>
+                          <div className="text-[9px] uppercase tracking-wide text-txt-mut">Assiette</div>
+                          {zonesTxt && <div className="mt-0.5 font-mono text-[9.5px] text-txt-dim">zone{zc.length > 1 ? 's' : ''} {zonesTxt}</div>}
+                          {/* NU-G-007 — part en zone constructible et % hors zone, dits à côté de l'assiette. */}
+                          {d.pct_hors_zone != null && d.pct_hors_zone > 0 && (
+                            <div data-asm-hors-zone className="mt-0.5 text-[9px] leading-tight text-amber">dont {fmt(d.surface_constructible_m2)} m² constructibles · {d.pct_hors_zone} % hors zone</div>
+                          )}
+                        </div>
+                        <div data-asm-sdp-libere className="flex min-w-0 flex-col rounded-lg border border-mint/30 bg-surface-3 px-2 py-1.5">
+                          {d.sdp_terrain_libere_m2 != null
+                            ? <div className="tnum whitespace-nowrap text-[15px] font-semibold leading-tight text-mint">{fmt(d.sdp_terrain_libere_m2)} m²</div>
+                            : <div className="text-[12px] text-txt-dim">non calculé</div>}
+                          <div className="text-[9px] uppercase tracking-wide text-txt-mut">Plancher possible</div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[9.5px] text-txt-dim">Après démolition <Badge ton="neutre">estimé</Badge></div>
+                        </div>
+                        <div data-asm-sdp-existant className="flex min-w-0 flex-col rounded-lg border border-line-2 bg-surface-3 px-2 py-1.5">
+                          {d.sdp_existante_totale_m2 != null
+                            ? <div className="tnum whitespace-nowrap text-[15px] font-semibold leading-tight text-txt-hi">{fmt(d.sdp_existante_totale_m2)} m²</div>
+                            : <div className="text-[12px] text-txt-dim">non mesuré</div>}
+                          <div className="text-[9px] uppercase tracking-wide text-txt-mut">Existant</div>
+                          {d.existant_partiel && (
+                            <div data-asm-existant-partiel className="mt-0.5 text-[9.5px] text-st-creuser">partiel · {d.existant_mesurees} sur {d.n}</div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-0.5 px-0.5 text-[10.5px] leading-snug text-txt-dim">
+                        {d.sdp_terrain_libere_m2 != null && (d.sdp_existante_totale_m2 != null
+                          ? (() => { const ecart = (d.sdp_terrain_libere_m2 as number) - (d.sdp_existante_totale_m2 as number)
+                              return <span data-asm-sdp-ecart>Après démolition : <b className="text-txt">{ecart >= 0 ? '+' : '−'}{fmt(Math.abs(ecart))} m²</b> par rapport à l'existant</span> })()
+                          : <span data-asm-sdp-ecart-absent>écart non calculé (existant non mesuré)</span>)}
+                        <span data-asm-sdp-conserve title="Plancher constructible en conservant le bâti existant (capacité − existant)">Si conservé : {conserveTxt}</span>
+                      </div>
+                    </div>
+
+                    {/* Capacité par zone — seulement si l'assiette est à cheval sur plusieurs zones constructibles. */}
+                    {zc.length > 1 && (
+                      <div data-asm-zones className="rounded-lg border border-line-2 bg-surface-2 px-2.5 py-1.5">
+                        <div className="text-[9px] uppercase tracking-wide text-txt-dim">Capacité par zone (règles propres à chaque portion)</div>
+                        <table className="mt-1 w-full text-[10px] text-txt">
+                          <thead><tr className="text-txt-dim">
+                            <th className="text-left font-normal">Zone</th><th className="text-right font-normal">emprise</th>
+                            <th className="text-right font-normal">niv.</th><th className="text-right font-normal">recul</th>
+                            <th className="text-right font-normal">SDP</th>
+                          </tr></thead>
+                          <tbody>
+                            {(d.zones_detail as Record<string, any>[]).map((z, k) => (
+                              <tr key={k} data-asm-zone={z.zone} className={z.constructible ? '' : 'text-txt-dim'}>
+                                <td className="text-left font-mono">{z.zone}</td>
+                                <td className="tnum text-right">{fmt(z.emprise_m2)} m²</td>
+                                <td className="tnum text-right">{z.niveaux ?? '—'}</td>
+                                <td className="tnum text-right">{z.recul_limites_m ?? '—'} m{z.recul_voirie_m != null && z.recul_voirie_m !== z.recul_limites_m ? ` · voie ${z.recul_voirie_m} m` : ''}</td>
+                                <td className="tnum text-right font-semibold">{fmt(z.sdp_m2)} m²</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    {/* Contraintes au sol sur l'assiette (surface brute + part effectivement retranchée) — inchangé. */}
+                    {d.retranchements && (((d.retranchements as any).hors_zone_m2 > 0) || ((d.retranchements as any).ppr_rouge_m2 > 0) || ((d.retranchements as any).emplacement_reserve_m2 > 0) || ((d.retranchements as any).ebc_m2 > 0)) && (
+                      <div data-asm-retranche className="rounded-md border border-amber/40 bg-amber/[0.07] px-2 py-1.5 text-[9.5px] leading-snug text-amber">
+                        <div className="text-[9px] text-txt-dim">Contraintes présentes sur l'assiette — surface au sol</div>
+                        {(() => {
+                          const rt = d.retranchements as Record<string, number>
+                          const eff = (brut: number, e?: number) => (e != null && e < brut)
+                            ? <span className="text-txt-dim"> — surface au sol, dont <b className="text-amber">~{fmt(e)} m²</b> retranchés de l'enveloppe constructible</span>
+                            : <span className="text-txt-dim"> — surface au sol (effet déjà dans la capacité par zone)</span>
+                          return (
+                            <ul className="mt-0.5 flex flex-col gap-0.5">
+                              {rt.hors_zone_m2 > 0 && <li>Hors zone constructible : {fmt(rt.hors_zone_m2)} m² <span className="text-txt-dim">— retranché du total</span></li>}
+                              {rt.ppr_rouge_m2 > 0 && <li data-asm-retranche-ppr>Zone rouge du PPR : {fmt(rt.ppr_rouge_m2)} m²{eff(rt.ppr_rouge_m2, rt.ppr_rouge_effectif_m2)}</li>}
+                              {rt.emplacement_reserve_m2 > 0 && <li data-asm-retranche-er>Emplacement réservé : {fmt(rt.emplacement_reserve_m2)} m²{eff(rt.emplacement_reserve_m2, rt.emplacement_reserve_effectif_m2)}</li>}
+                              {rt.ebc_m2 > 0 && <li>Espace boisé classé : {fmt(rt.ebc_m2)} m²{eff(rt.ebc_m2, rt.ebc_effectif_m2)}</li>}
+                            </ul>
+                          )
+                        })()}
+                      </div>
+                    )}
+
+                    {/* LE BILAN — la charge foncière en gros, puis prix de sortie et marché du terrain nu. */}
+                    <div data-asm-bilan className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2 text-[11px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1 text-[9.5px] font-medium uppercase tracking-wide text-txt-mut">Bilan à rebours
+                          <Tip garder tip={[
+                            'Bilan À REBOURS, estimé — pas une valeur de marché. Il repose sur un prix de sortie estimé (écart médian mesuré ~27 % au backtest DVF) et des hypothèses de coût.',
+                            d.ca?.central != null ? `Chiffre d'affaires (CA) cumulé ~${fmtEurCompact(d.ca.central)}.` : '',
+                            d.note_sdp ?? '',
+                          ].filter(Boolean).join(' ')}>
+                            <span className="cursor-help rounded-full border border-line-2 px-1 text-[8px] font-normal normal-case text-txt-dim">i</span>
+                          </Tip>
+                        </span>
+                        <Badge ton="neutre">estimé</Badge>
+                      </div>
+                      <div data-asm-bilan-corps className="mt-1 flex flex-col gap-1">
+                        {d.bilan_conditionnel && <p className="text-amber">Simulation financière incluant la surface à vérifier. Le montant dépend de la confirmation de son ouverture.</p>}
+                        {d.charge_fonciere && (() => {
+                          const c = d.charge_fonciere.central as number
+                          return (
+                            <div data-asm-charge data-neg={c < 0 ? '1' : '0'} className="flex items-baseline justify-between gap-2">
+                              <span className="text-txt-dim">Charge foncière</span>
+                              <span><b className="tnum text-[16px] text-txt-hi">{fmtEurCompact(c)}</b> <span className="text-[10px] text-txt-dim">· {fmt(d.charge_fonciere.par_m2_terrain)} €/m²</span></span>
+                            </div>
+                          )
+                        })()}
+                        {d.prix_sortie_eur_m2 != null && (
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-txt-dim">Prix de sortie</span>
+                            <span data-asm-prix-sortie className="tnum text-txt">{fmt(d.prix_sortie_eur_m2)} €/m²</span>
+                          </div>
+                        )}
+                        {d.terrain_zone_eur_m2 != null && (
+                          <div>
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span className="text-txt-dim">Terrain nu{d.terrain_zone_famille ? <> · zones <span className="font-mono text-txt">{String(d.terrain_zone_famille)}</span>{d.terrain_zone_commune ? ` de ${String(d.terrain_zone_commune)}` : ''}</> : (d.terrain_zone_zone ? <> · zone <span className="font-mono text-txt">{String(d.terrain_zone_zone)}</span></> : '')}</span>
+                              <span className="tnum text-txt">{fmt(d.terrain_zone_eur_m2)} €/m²</span>
+                            </div>
+                            <div className="text-right text-[9px] leading-tight text-txt-dim">
+                              DVF · fiabilité {String(d.terrain_zone_fiabilite ?? '—')}{d.terrain_zone_n != null ? <> · {fmt(d.terrain_zone_n)} ventes</> : ''}{d.zones_mixtes ? ' · zone la plus représentée' : ''}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </>
                 )}
-                {m.borne_haute && (
-                  <div data-asm-mixite-borne className="mt-1 font-medium">
-                    ⚠ Charge foncière = <b>borne haute</b> (chiffre d'affaires au prix libre). La <b>part aidée</b> n'est PAS chiffrée (aucun prix social/accession sourcé) : ce n'est pas le résultat réglementaire de l'opération, mais son plafond.
-                  </div>
-                )}
-                {averts.map((a, k) => (
-                  <div key={k} data-asm-mixite-avert className="mt-1 text-[10.5px] leading-snug text-amber">⚠ {a}</div>
-                ))}
-              </div>
+
+                {/* À VÉRIFIER — toutes les réserves au même endroit, ouvert par défaut (rien n'est caché). */}
+                <details data-asm-reserves open className="group rounded-lg border border-line-2 bg-surface-2">
+                  <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-txt-mut marker:hidden hover:text-mint">
+                    <span aria-hidden className="inline-block w-3 text-mint transition-transform duration-quick group-open:rotate-90">▸</span>
+                    À vérifier <span className="font-normal text-txt-dim">({reserves.length})</span>
+                  </summary>
+                  <ul className="flex list-disc flex-col gap-1 px-3 pb-2 pl-7 text-[10.5px] leading-snug text-txt-dim">
+                    {reserves.map((r) => <li key={r.k} {...(r.attr ?? {})}>{r.node}</li>)}
+                  </ul>
+                </details>
+
+                {/* LES PARCELLES — un tableau ; le propriétaire n'est écrit que s'il est une personne morale identifiée. */}
+                <div data-asm-proprio className="text-[10.5px] text-txt-mut">
+                  {d.tous_personnes_morales
+                    ? <span className="text-mint">✓ Toutes les parcelles rattachées à {d.n_personnes_morales} personne{d.n_personnes_morales > 1 ? 's' : ''} morale{d.n_personnes_morales > 1 ? 's' : ''} identifiée{d.n_personnes_morales > 1 ? 's' : ''}</span>
+                    : <>{d.n_personnes_morales > 0 && <>{d.n_personnes_morales} personne{d.n_personnes_morales > 1 ? 's' : ''} morale{d.n_personnes_morales > 1 ? 's' : ''} identifiée{d.n_personnes_morales > 1 ? 's' : ''} · </>}
+                      <b className="text-txt">{sansPm} parcelle{sansPm > 1 ? 's' : ''} sans personne morale identifiée</b> <span className="text-txt-dim">(particuliers jamais nommés)</span></>}
+                </div>
+                <table data-asm-parcelles className="w-full shrink-0 text-[10.5px]">
+                  <thead><tr className="text-[9px] uppercase tracking-wide text-txt-dim">
+                    <th className="pb-1 text-left font-normal">Parcelle</th><th className="pb-1 text-right font-normal">Terrain</th>
+                    <th className="pb-1 text-right font-normal">Conservé</th><th className="pb-1 text-right font-normal">Reconstr.</th>
+                  </tr></thead>
+                  <tbody>
+                    {items.map((i) => {
+                      const pr = i.proprio as Record<string, any>
+                      return (
+                        <Fragment key={i.idu}>
+                          <tr className="border-t border-line-2">
+                            <td className="py-1 font-mono text-txt-hi">{i.idu.slice(8)}</td>
+                            <td className="tnum py-1 text-right text-txt">{fmt(i.surface_m2)} m²</td>
+                            <td className="tnum py-1 text-right text-txt">{i.sdp_residuelle_m2 != null ? `${fmt(i.sdp_residuelle_m2)} m²` : <span className="text-txt-dim">non estimé</span>}</td>
+                            <td className="tnum py-1 text-right text-txt">{i.capacite_absente || i.sdp_m2 == null ? <span className="text-txt-dim">non calculée</span> : `${fmt(i.sdp_m2)} m²`}</td>
+                          </tr>
+                          {pr.type === 'personne_morale' && (
+                            <tr><td colSpan={4} className="pb-1 text-[10px] text-txt-dim">
+                              <span className="text-txt">{pr.denomination}</span>{pr.siren ? <span> · SIREN <Siren value={pr.siren} className="font-mono text-txt-dim" /></span> : null}
+                            </td></tr>
+                          )}
+                        </Fragment>
+                      )
+                    })}
+                  </tbody>
+                </table>
+                {/* L'EXPORT — même générateur et même DA que le Comparatif et l'Étude de zone. */}
+                <Bouton niveau="secondaire" ton="vert" data-asm-export disabled={docEnCours != null}
+                  onClick={() => ouvrirDoc(docAssemblageUrl(items.map((i) => i.idu as string)), 'assemblage', undefined,
+                    `Assemblage - ${items.map((i) => (i.idu as string).slice(8)).join(' - ')}.pdf`)}
+                  className="w-full shrink-0">
+                  {docEnCours ? 'Génération du PDF…' : 'Exporter en PDF'}
+                </Bouton>
+                {docErreur && <p role="alert" className="text-[11px] text-amber">{docErreur}</p>}
+              </>
             )
           })()}
-          {/* RETOURS-26 (pt 1) — `flex flex-col gap-2` : un espace NORMAL (et constant) entre les tuiles et
-              « Bilan » — avant, les deux blocs étaient collés, et « Bilan » ouvert empiétait sur les tuiles. */}
-          <div className="flex flex-col gap-2 rounded-lg border border-line-2 bg-surface-2 px-3 py-2 text-[11px]">
-            {/* CAS I — assiette sans potentiel : on le DIT, pas de bloc gain trompeur. */}
-            {d.lecture_capacite && <p data-asm-capacite className="text-[12px] text-txt">{d.lecture_capacite}</p>}
-            {d.sans_potentiel ? (
-              <div data-asm-sans-potentiel className="rounded-md bg-st-ecartee/[0.08] px-2 py-1.5 text-[11px] leading-snug text-st-ecartee">
-                Aucun bilan financier retenu pour cet assemblage.
-              </div>
-            ) : (
-              <>
-                {/* point 1 — DEUX GRANDEURS DISTINCTES : surface d'assiette ≠ SDP cumulée (fini
-                    « assiette 11 065 m² SDP » qui mélangeait tout). + logements + ×gain (point 2).
-                    OUTILS-P1-1 (pt 2) — pile verticale pleine largeur : la SDP porte TROIS lectures
-                    (existant / si conservé / après démolition) qui ont besoin de la largeur. */}
-                <div className="flex flex-col gap-1.5">
-                  <div data-asm-kpi="surface" className="rounded-md bg-surface-3 px-2 py-1.5">
-                    <div className="text-[9px] text-txt-dim">Surface d'assiette</div>
-                    {/* RETOURS-29 (Assemblage) — « 196 m² » ne se coupe plus (whitespace-nowrap). */}
-                    <div className="tnum whitespace-nowrap text-[14px] font-semibold text-txt">{fmt(d.surface_totale_m2)} m²</div>
-                    {/* NU-G-007 — la SDP cumulée est bornée à la PART EN ZONE CONSTRUCTIBLE (comme l'Étude
-                        du même assemblage) : on DIT la part constructible et le % hors zone, pour ne pas
-                        laisser croire que toute l'assiette se bâtit (ex. 40 % hors zone → Étude « Impossible »). */}
-                    {d.pct_hors_zone != null && d.pct_hors_zone > 0 && (
-                      <div data-asm-hors-zone className="mt-0.5 text-[9px] leading-tight text-amber">
-                        dont {fmt(d.surface_constructible_m2)} m² en zone constructible · {d.pct_hors_zone} % hors zone
-                      </div>
-                    )}
-                  </div>
-                  {/* OUTIL-ASSEMBLAGE-FIX-1 (LOT 2) — capacité PAR ZONE : chaque portion avec ses règles
-                      (emprise au sol après recul, hauteur en niveaux, recul limites/voie), puis sommée.
-                      Affiché seulement quand l'assiette est à cheval sur plusieurs zones (sinon redondant). */}
-                  {Array.isArray(d.zones_detail) && (d.zones_detail as any[]).filter((z) => z.constructible).length > 1 && (
-                    <div data-asm-zones className="rounded-md bg-surface-3 px-2 py-1.5">
-                      <div className="text-[9px] text-txt-dim">Capacité par zone (règles propres à chaque portion)</div>
-                      <table className="mt-1 w-full text-[10px] text-txt">
-                        <thead><tr className="text-txt-dim">
-                          <th className="text-left font-normal">Zone</th>
-                          <th className="text-right font-normal">emprise</th>
-                          <th className="text-right font-normal">niv.</th>
-                          <th className="text-right font-normal">recul</th>
-                          <th className="text-right font-normal">SDP</th>
-                        </tr></thead>
-                        <tbody>
-                          {(d.zones_detail as Record<string, any>[]).map((z, k) => (
-                            <tr key={k} data-asm-zone={z.zone} className={z.constructible ? '' : 'text-txt-dim'}>
-                              <td className="text-left font-mono">{z.zone}</td>
-                              <td className="tnum text-right">{fmt(z.emprise_m2)} m²</td>
-                              <td className="tnum text-right">{z.niveaux ?? '—'}</td>
-                              <td className="tnum text-right">{z.recul_limites_m ?? '—'} m{z.recul_voirie_m != null && z.recul_voirie_m !== z.recul_limites_m ? ` · voie ${z.recul_voirie_m} m` : ''}</td>
-                              <td className="tnum text-right font-semibold">{fmt(z.sdp_m2)} m²</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      <div className="mt-0.5 text-[8.5px] leading-tight text-txt-dim">
-                        {/* OUTIL-ASSEMBLAGE-FIX-6 (LOT 6) — on DIT clairement que le recul sur voie n'est PAS
-                            appliqué (la façade sur rue n'est pas identifiable au cadastre), au lieu d'un
-                            « s'ajoute » qui pouvait se lire comme déjà fait. */}
-                        Recul des limites séparatives appliqué à tout le contour. Le recul sur voie (ex. 4 m côté rue) n'est PAS déduit ici : la façade sur rue n'est pas identifiable au cadastre — capacité à minorer d'autant sur la rue.
-                      </div>
-                    </div>
-                  )}
-                  {/* OUTIL-ASSEMBLAGE-FIX-8 (LOT 6) — la phrase sur le recul côté voie vivait UNIQUEMENT dans
-                      le tableau multizone (≥ 2 zones) : elle DISPARAISSAIT sur une assiette MONO-zone (trio
-                      CV0724 + CV1506 + CV1507, 1 seule zone AU3c, recul voie 4 m). On la porte aussi quand il
-                      n'y a qu'une zone constructible avec un recul sur voie réel. */}
-                  {Array.isArray(d.zones_detail) && (() => {
-                    const zc = (d.zones_detail as any[]).filter((z) => z.constructible)
-                    const z0 = zc.length === 1 ? zc[0] : null
-                    if (!z0 || !(z0.recul_voirie_m > 0)) return null
-                    return (
-                      <div data-asm-recul-voie className="rounded-md bg-surface-3 px-2 py-1 text-[8.5px] leading-tight text-txt-dim">
-                        Recul des limites séparatives ({z0.recul_limites_m ?? '—'} m) appliqué à tout le contour. Le recul sur voie ({z0.recul_voirie_m} m côté rue) n'est PAS déduit ici : la façade sur rue n'est pas identifiable au cadastre — capacité à minorer d'autant sur la rue.
-                      </div>
-                    )
-                  })()}
-                  {/* LOT 2 / OUTIL-ASSEMBLAGE-FIX-6 (LOT 6) — surface AU SOL de chaque contrainte présente sur
-                      l'assiette. Seul « hors zone constructible » est RETRANCHÉ du total (surface cumulée −
-                      hors zone = surface constructible affichée) ; les emprises PPR rouge / emplacement
-                      réservé / EBC sont la surface VISIBLE de la contrainte — leur effet NET est déjà intégré
-                      dans la capacité (SDP) zone par zone (emprise après contraintes), pas re-déduit ici. On
-                      ne présente donc plus ces footprints bruts comme « déduits de la capacité » (audit
-                      finding 6 : 935 m² de rouge dont ~41 m² nets ; 2 386 m² d'ER dont ~1 827 m² nets). */}
-                  {d.retranchements && (((d.retranchements as any).hors_zone_m2 > 0) || ((d.retranchements as any).ppr_rouge_m2 > 0) || ((d.retranchements as any).emplacement_reserve_m2 > 0) || ((d.retranchements as any).ebc_m2 > 0)) && (
-                    <div data-asm-retranche className="rounded-md border border-amber/40 bg-amber/[0.07] px-2 py-1.5 text-[9.5px] leading-snug text-amber">
-                      <div className="text-[9px] text-txt-dim">Contraintes présentes sur l'assiette — surface au sol (voir détail)</div>
-                      {/* OUTIL-ASSEMBLAGE-FIX-8 (LOT 6) — on affiche la surface BRUTE (au sol) ET la surface
-                          EFFECTIVEMENT retranchée de l'enveloppe constructible (contrainte ∩ enveloppe
-                          post-recul) : « 935 m² dont ~41 m² retirés de l'assiette constructible ». */}
-                      {(() => {
-                        const rt = d.retranchements as Record<string, number>
-                        const eff = (brut: number, e?: number) => (e != null && e < brut)
-                          ? <span className="text-txt-dim"> — surface au sol, dont <b className="text-amber">~{fmt(e)} m²</b> retranchés de l'enveloppe constructible</span>
-                          : <span className="text-txt-dim"> — surface au sol (effet déjà dans la capacité par zone)</span>
-                        return (
-                          <ul className="mt-0.5 flex flex-col gap-0.5">
-                            {rt.hors_zone_m2 > 0 && <li>Hors zone constructible : {fmt(rt.hors_zone_m2)} m² <span className="text-txt-dim">— retranché du total</span></li>}
-                            {rt.ppr_rouge_m2 > 0 && <li data-asm-retranche-ppr>Zone rouge du PPR : {fmt(rt.ppr_rouge_m2)} m²{eff(rt.ppr_rouge_m2, rt.ppr_rouge_effectif_m2)}</li>}
-                            {rt.emplacement_reserve_m2 > 0 && <li data-asm-retranche-er>Emplacement réservé : {fmt(rt.emplacement_reserve_m2)} m²{eff(rt.emplacement_reserve_m2, rt.emplacement_reserve_effectif_m2)}</li>}
-                            {rt.ebc_m2 > 0 && <li>Espace boisé classé : {fmt(rt.ebc_m2)} m²{eff(rt.ebc_m2, rt.ebc_effectif_m2)}</li>}
-                          </ul>
-                        )
-                      })()}
-                    </div>
-                  )}
-                  {/* OUTILS-P1-1 (pt 2) — TROIS LECTURES ancrées sur l'existant, au lieu d'empiler
-                      « Reconstruction » SOUS « Bâti conservé » (qui se lisait comme une sous-ligne) :
-                      • « Existant · N m² » — la surface de plancher déjà bâtie ;
-                      • « Si conservé · aucun ajout estimé » (ou « +N m² estimés ») — le résiduel au-dessus ;
-                      • « Après démolition · N m² estimés · ±Δ m² par rapport à l'existant » — l'ÉCART est
-                        SIGNÉ, et ABSENT AVEC SA RAISON quand l'existant n'est pas mesuré. */}
-                  <div data-asm-kpi="sdp" className="rounded-md bg-surface-3 px-2 py-1.5">
-                    <div data-asm-sdp-existant className="text-[11px] leading-tight text-txt">
-                      <span className="text-txt-dim">Existant · </span>
-                      {d.sdp_existante_totale_m2 != null
-                        ? <b className="tnum whitespace-nowrap">{fmt(d.sdp_existante_totale_m2)} m²</b>
-                        : <span className="text-txt-dim">non mesuré</span>}
-                      {/* OUTIL-ASSEMBLAGE-FIX-1 (LOT 4, pt 4) — existant PARTIEL : total sur une partie
-                          seulement des parcelles (≥1 sans bâti mesuré) — distinct d'un zéro mesuré ; aucun
-                          ajout précis n'en est déduit. */}
-                      {d.existant_partiel && (
-                        <span data-asm-existant-partiel className="ml-1 text-[10px] text-st-creuser">
-                          (partiel — {d.existant_mesurees} parcelle{d.existant_mesurees > 1 ? 's' : ''} mesurée{d.existant_mesurees > 1 ? 's' : ''} sur {d.n})
-                        </span>
-                      )}
-                    </div>
-                    {/* MINI-CORRECTIONS-2 (pt 21) — plus de texte coloré hors charte (le vert/orange
-                        signalaient à tort une opinion sur un simple CHIFFRE estimé) : le nombre est en
-                        texte normal, « estimé » passe par le BADGE habituel (neutre). */}
-                    <div data-asm-sdp-conserve className="mt-0.5 flex flex-wrap items-baseline gap-x-1 text-[11px] leading-tight text-txt">
-                      {/* OUTIL-ASSEMBLAGE-FIX-1 (LOT 4, pt 4) — « Si conservé » dit ce qu'il mesure : le
-                          plancher constructible EN GARDANT le bâti existant (capacité − existant). Quand
-                          l'existant est PARTIEL, ce « + » n'est pas fiable (existant sous-estimé) → on le dit. */}
-                      <span className="text-txt-dim" title="Plancher constructible en conservant le bâti existant (capacité − existant)">Si conservé · </span>
-                      {d.existant_partiel
-                        ? <span className="text-st-creuser">ajout non déterminé (existant partiel)</span>
-                        : d.sdp_bati_conserve_m2 > 0
-                        ? <><b className="tnum whitespace-nowrap text-txt-hi">+{fmt(d.sdp_bati_conserve_m2)} m²{d.sdp_conserve_estimation ? ' *' : ''}</b> <Badge ton="neutre">estimé</Badge></>
-                        : <span className="text-txt-dim">aucun ajout estimé</span>}
-                    </div>
-                    {d.sdp_terrain_libere_m2 != null && (
-                      /* MINI-CORRECTIONS-2 (pt 22) — plus de `whitespace-nowrap` sur l'écart : « par rapport
-                         à l'existant » passe À LA LIGNE au lieu de déborder de la case. */
-                      <div data-asm-sdp-libere className="mt-0.5 flex flex-wrap items-baseline gap-x-1 text-[11px] leading-snug text-txt">
-                        <span className="text-txt-dim">Après démolition · </span>
-                        <b className="tnum whitespace-nowrap text-txt-hi">{fmt(d.sdp_terrain_libere_m2)} m²</b> <Badge ton="neutre">estimé</Badge>
-                        {/* MINI-CORRECTIONS-2 (pt 21-22, 2ᵉ passe) — plus de « · » en tête d'écart : quand la
-                            ligne passe à la ligne, le point médian isolé était orphelin. L'espacement
-                            vient du `gap-x-1` du conteneur flex. */}
-                        {d.sdp_existante_totale_m2 != null
-                          ? (() => {
-                              const ecart = (d.sdp_terrain_libere_m2 as number) - (d.sdp_existante_totale_m2 as number)
-                              return <span data-asm-sdp-ecart className="text-txt-dim">{ecart >= 0 ? '+' : '−'}{fmt(Math.abs(ecart))} m² par rapport à l'existant</span>
-                            })()
-                          : <span data-asm-sdp-ecart-absent className="text-txt-dim">écart non calculé (existant non mesuré)</span>}
-                      </div>
-                    )}
-                  </div>
-                  {/* IMPLANTATION-4 (LOT B) — la tuile « Logements » (fourchette cumulée de l'ancien
-                      moteur) est RETIRÉE : le nombre de logements se lit dans l'Étude de faisabilité
-                      (pont « Étude de faisabilité de cet assemblage » ci-dessous). */}
-                  {/* RETOURS-25 (pt 1) — tuile « vs meilleure seule » RETIRÉE. */}
-                </div>
-                {/* OUTILS-LOT-4 (pt 6) — la note en astérisque ne s'affiche QUE si un astérisque est
-                    réellement posé sur une ligne, c.-à-d. quand une SDP « bâti conservé » > 0 est montrée
-                    (ligne « Si conservé · +N m² estimés * »). Si « aucun ajout estimé » (conservé = 0),
-                    aucun astérisque n'est écrit → pas de note orpheline. */}
-                {d.sdp_conserve_estimation && d.sdp_bati_conserve_m2 > 0 && (
-                  <p data-asm-sdp-estimation className="text-[9px] leading-tight text-txt-dim">* SDP bâti conservé estimée — le bâti existant déduit repose sur une hypothèse de niveaux (comme la fiche) quand la mesure manque.</p>
-                )}
-                {/* RECETTE-OUTILS-1 (point 15) — le bloc rouge « Charge foncière cumulée (estimée) » ET le
-                    paragraphe « Capacité et bilan calculés sur l'UNION… » (note_sdp) passent dans un
-                    accordéon « Bilan » FERMÉ par défaut : l'écran d'arrivée ne montre que le descriptif
-                    (surface, SDP cumulée, ×N, parcelles/interlocuteurs). */}
-                {/* RETOURS-25 (pt 1) — Bilan réduit à L'ESSENTIEL : 4 lignes (charge foncière estimée · prix
-                    de sortie · marché de la zone · parcelles chiffrables). Le texte d'explication (bilan à
-                    rebours, hypothèses, CA, note d'union) part dans le « i » du titre. */}
-                {/* RETOURS-27 (pt 7) — Bilan OUVERT par défaut. */}
-                <details data-asm-bilan open className="group rounded-lg border border-line-2 bg-surface-2">
-                  <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-[11px] font-medium text-txt-dim marker:hidden hover:text-mint">
-                    <span aria-hidden className="inline-block w-3 text-mint transition-transform duration-quick group-open:rotate-90">▸</span> Bilan
-                    <Tip garder tip={[
-                      'Bilan À REBOURS, estimé — pas une valeur de marché. Il repose sur un prix de sortie estimé (écart médian mesuré ~27 % au backtest DVF) et des hypothèses de coût.',
-                      d.ca?.central != null ? `Chiffre d'affaires (CA) cumulé ~${fmtEurCompact(d.ca.central)}.` : '',
-                      d.note_sdp ?? '',
-                    ].filter(Boolean).join(' ')}>
-                      <span className="ml-0.5 cursor-help rounded-full border border-line-2 px-1 text-[8px] font-normal text-txt-dim">i</span>
-                    </Tip>
-                  </summary>
-                  {/* RETOURS-26 (pt 1) — chaque ligne tient sur UNE ligne : libellé à gauche, valeur à
-                      droite ; la précision (€/m², source DVF) passe EN DESSOUS (petite, alignée à droite)
-                      au lieu d'allonger la valeur et de la faire passer à la ligne. */}
-                  <div data-asm-bilan-corps className="flex flex-col gap-1.5 px-3 pb-2 text-[11px]">
-                    {d.bilan_conditionnel && <p className="text-amber">Simulation financière incluant la surface à vérifier. Le montant dépend de la confirmation de son ouverture.</p>}
-                    {d.charge_fonciere && (() => {
-                      const c = d.charge_fonciere.central as number
-                      const neg = c < 0
-                      return (
-                        <div data-asm-charge data-neg={neg ? '1' : '0'}>
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-txt-dim">Charge foncière estimée</span>
-                            {/* MINI-CORRECTIONS-2 (pt 21 suite) — plus de rouge/vert hors charte : la charge
-                                foncière est en texte normal, le SIGNE (− / +) dit le négatif/positif. */}
-                            <span className="font-medium text-txt-hi">{fmtEurCompact(c)}</span>
-                          </div>
-                          <div className="text-right text-[9px] leading-tight text-txt-dim">{fmt(d.charge_fonciere.par_m2_terrain)} €/m²</div>
-                        </div>
-                      )
-                    })()}
-                    {d.prix_sortie_eur_m2 != null && (
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-txt-dim">Prix de sortie</span>
-                        <span data-asm-prix-sortie className="text-txt">{fmt(d.prix_sortie_eur_m2)} €/m²</span>
-                      </div>
-                    )}
-                    {d.terrain_zone_eur_m2 != null && (
-                      <div>
-                        <div className="flex items-baseline justify-between gap-2">
-                          {/* OUTIL-ASSEMBLAGE-FIX-1 (LOT 4, pt 5) — on NOMME la zone du repère (« marché de
-                              la zone Uh ») et sa règle de choix ; ce repère de terrain nu n'entre PAS dans
-                              la charge foncière (qui part du prix de SORTIE, ligne au-dessus). */}
-                          {/* OUTIL-ASSEMBLAGE-FIX-6 (LOT 8) — la médiane porte sur TOUTE la famille U/AU de
-                              la commune (toutes sous-zones confondues), pas la seule sous-zone AU3c : on nomme
-                              « zones AU de {commune} » (le périmètre réel de la médiane). */}
-                          <span className="text-txt-dim">Marché du terrain nu{d.terrain_zone_famille ? <> · zones <span className="font-mono text-txt">{String(d.terrain_zone_famille)}</span>{d.terrain_zone_commune ? ` de ${String(d.terrain_zone_commune)}` : ''}</> : (d.terrain_zone_zone ? <> · zone <span className="font-mono text-txt">{String(d.terrain_zone_zone)}</span></> : '')}</span>
-                          <span className="text-txt">{fmt(d.terrain_zone_eur_m2)} €/m²</span>
-                        </div>
-                        <div className="text-right text-[9px] leading-tight text-txt-dim">
-                          DVF · fiabilité {String(d.terrain_zone_fiabilite ?? '—')}{d.terrain_zone_n != null ? <> · {fmt(d.terrain_zone_n)} ventes</> : ''}{d.zones_mixtes ? ' · zone la plus représentée' : ''}
-                        </div>
-                      </div>
-                    )}
-                    {/* OUTIL-ASSEMBLAGE-FIX-1 (LOT 4, pt 5) — « Prix connu pour N parcelle sur M » RETIRÉ :
-                        ce compteur valait 1 dès que l'union avait un CA (jamais un décompte de parcelles au
-                        prix d'achat connu) — et son infobulle était fausse. Le bilan à rebours part du prix
-                        de SORTIE de l'union (une assiette) ; sa réserve d'estimation est dans le « i » du
-                        Bilan et la note « UNION ». On ne sert plus un chiffre qui ne mesure rien. */}
-                  </div>
-                </details>
-              </>
-            )}
-          </div>
-
-          {/* RETOURS-27 (pt 7) — le bouton « Étude de faisabilité de cet assemblage » est déplacé TOUT EN
-              BAS, après la liste des parcelles (voir en pied du bloc). */}
-
-          {/* B — approche propriétaire (privacy : PM nommée / particulier masqué) */}
-          <div data-asm-proprio className={`rounded-lg border px-3 py-1.5 text-[11px] ${d.tous_personnes_morales ? 'border-mint/40 bg-mint/[0.06]' : 'border-line-2 bg-surface-2'}`}>
-            {/* RETOURS-28/29 (Assemblage) — pluriel résolu sans « (s) » ; RETOURS-29 : « 0 personne morale »
-                n'est PAS affiché (on ne montre la part PM que si > 0). */}
-            {/* OUTIL-ASSEMBLAGE-FIX-1 (LOT 4, pt 6) — on compte les PERSONNES MORALES identifiées et on
-                QUALIFIE les parcelles restantes (« sans personne morale identifiée »), jamais « N
-                particuliers » : plusieurs parcelles peuvent appartenir au même propriétaire, aucun
-                particulier n'est nommé. */}
-            {d.tous_personnes_morales ? (
-              <span className="text-mint">✓ Approche simplifiée — {d.n_personnes_morales} personne{d.n_personnes_morales > 1 ? 's' : ''} morale{d.n_personnes_morales > 1 ? 's' : ''} identifiée{d.n_personnes_morales > 1 ? 's' : ''} ; toutes les parcelles rattachées</span>
-            ) : (
-              <span className="text-txt-mut">
-                {d.n_personnes_morales > 0 && <>{d.n_personnes_morales} personne{d.n_personnes_morales > 1 ? 's' : ''} morale{d.n_personnes_morales > 1 ? 's' : ''} identifiée{d.n_personnes_morales > 1 ? 's' : ''} · </>}
-                <b className="text-txt">{(d.n_parcelles_sans_pm ?? d.n_particuliers)} parcelle{(d.n_parcelles_sans_pm ?? d.n_particuliers) > 1 ? 's' : ''} sans personne morale identifiée</b>
-              </span>
-            )}
-            {/* RECETTE-4 — noms des personnes morales EN ENTIER (plusieurs lignes si besoin) : plus de troncature (break-words). */}
-            {(d.proprietaires_pm as string[]).length > 0 && (
-              <div className="mt-0.5 break-words text-txt-dim">PM : {(d.proprietaires_pm as string[]).join(' · ')}</div>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-1">
-            {(d.items as Record<string, any>[]).map((i) => {
-              const pr = i.proprio as Record<string, any>
-              return (
-              <div key={i.idu} className="rounded-lg border border-line-2 bg-surface-3 px-3 py-1.5 text-[11px]">
-                {/* OUTILS-P1-1 LOT3c (pt 10) — la ligne par parcelle N'EST PLUS TRONQUÉE : `items-baseline`
-                    + `min-w-0 break-words` → le détail passe à la ligne au lieu d'être coupé à droite. */}
-                <div className="flex items-baseline gap-2">
-                  <span className="shrink-0 font-mono text-txt-hi">{i.idu.slice(8)}</span>
-                  {/* OUTILS-P1-1 (pt 2) — « surface · bâti conservé X m² · reconstruction Y m² ». Quand la
-                      SDP du bâti conservé n'est pas estimée, on DIT « non estimé » plutôt que d'y recopier
-                      la valeur de reconstruction (table rase) : la reconstruction n'est plus présentée SOUS
-                      « bâti conservé ». */}
-                  {/* OUTIL-ASSEMBLAGE-FIX-6 (LOT 7) — « reconstruction » dit « non calculée » quand la
-                      parcelle n'a pas de capacité (fiche sans fourchette), au lieu d'un « 0 m² » muet qui
-                      se lisait comme un calcul. */}
-                  <span className="min-w-0 break-words text-txt-dim">{fmt(i.surface_m2)} m² · bâti conservé {i.sdp_residuelle_m2 != null ? `${fmt(i.sdp_residuelle_m2)} m²` : 'non estimé'} · reconstruction {i.capacite_absente || i.sdp_m2 == null ? 'non calculée' : `${fmt(i.sdp_m2)} m²`}</span>
-                  {/* RECETTE-1 R8 — pastille de palier (scoring q_v14) retirée de l'Assemblage. */}
-                </div>
-                <div className="mt-0.5 flex items-center gap-2">
-                  {/* PRIVACY : PM = dénomination + SIREN (public) ; particulier = jamais nommé */}
-                  {/* OUTIL-ASSEMBLAGE-FIX-6 (LOT 8) — « sans personne morale identifiée » : on ne présente
-                      pas l'absence d'identification comme un « propriétaire particulier » (aucun particulier
-                      n'est nommé, et plusieurs parcelles peuvent avoir le même propriétaire). */}
-                  <div className="min-w-0 flex-1 break-words text-[11px] text-txt-dim">
-                    {pr.type === 'personne_morale'
-                      ? <><span className="text-txt">{pr.denomination}</span>{pr.siren ? <span> · SIREN <Siren value={pr.siren} className="font-mono text-txt-dim" /></span> : null}</>
-                      : <span className="italic">sans personne morale identifiée</span>}
-                  </div>
-                  {/* point 4 : plus de bouton courrier PAR parcelle — un seul geste en pied (pont Courrier). */}
-                </div>
-              </div>
-            )})}
-          </div>
           {/* RECETTE-1 (H5, Vic) — bouton « Préparer courrier propriétaire » RETIRÉ de l'Assemblage. */}
           {/* RETOURS-26 (pt 1) — phrase « Indivision : non détectable en open data… » retirée. */}
           {/* MINI-CORRECTIONS-2 (pt 23) — pont « Étude de faisabilité de cet assemblage → » RETIRÉ de

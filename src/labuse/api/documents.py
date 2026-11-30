@@ -287,6 +287,61 @@ def comparatif_pdf(idus: str, request: Request, db: Session = Depends(get_db)) -
     return _pdf_response(res, "comparatif")
 
 
+@router.get("/assemblage.pdf")
+def assemblage_pdf(idus: str, request: Request, db: Session = Depends(get_db)) -> Response:
+    """RETOUCHES-1129 (E, n° 44) — l'Assemblage, miroir de l'outil : les MÊMES chiffres que l'écran
+    (réponse de /moteurs/assemblage, aucun recalcul), mis en page comme le Comparatif. `idus` = IDU
+    séparés par des virgules (2 au moins)."""
+    from ..exports import builder
+    from ..quota import porte_export
+    from .. import cadastre_disparue as _cd
+    ids = list(dict.fromkeys(x.strip().upper() for x in (idus or "").split(",") if x.strip()))
+    if len(ids) < 2:
+        raise HTTPException(422, "au moins deux parcelles sont requises")
+    porte_export(request, db)
+    _disparues = [i for i in ids if _cd.info_disparue(db, i)]
+    if _disparues:
+        raise HTTPException(status_code=422, detail={
+            "erreur": "parcelle_disparue",
+            "message": "Parcelle(s) disparue(s) du cadastre : " + ", ".join(_disparues)
+                       + " — l'assemblage ne peut pas être composé."})
+    try:
+        from .moteurs import AssemblageIn, assemblage as _assemblage_fn
+        data = _assemblage_fn(AssemblageIn(idus=ids), db=db)
+        res = builder.construire_assemblage(ids, data, map_html=_assemblage_map_html(db, data))
+    except HTTPException:
+        raise
+    except Exception:  # noqa: BLE001
+        log.exception("assemblage %s : échec technique", ids)
+        raise HTTPException(status_code=500, detail={"erreur": "erreur_technique",
+                            "message": "Le document n'a pas pu être généré (erreur technique)."})
+    return _pdf_response(res, "assemblage")
+
+
+def _assemblage_map_html(db, data: dict) -> str:
+    """Carte de situation de l'ASSIETTE (union des parcelles), MÊME composant que l'Étude de zone
+    (plan_ortho). Best-effort : réseau/géométrie absents → cadre neutre légendé."""
+    import json
+    from sqlalchemy import text
+    ids = [i.get("idu") for i in (data or {}).get("items") or [] if i.get("idu")]
+    try:
+        geom = db.execute(text("SELECT ST_AsGeoJSON(ST_Transform(ST_Union(geom_2975), 4326))::json "
+                               "FROM parcels WHERE idu = ANY(:i)"), {"i": ids}).scalar()
+        if geom:
+            from .plan_situation import plan_ortho
+            from ..flash.report import storage_dir
+            res = plan_ortho(json.dumps(geom), cache_dir=storage_dir() / "tiles", zoom_delta=0, zoom_max=18)
+            if res.get("ok"):
+                import base64
+                img = "data:image/jpeg;base64," + base64.b64encode(res["jpeg"]).decode()
+                cap = res.get("attribution") or ""
+                return (f'<img class="zone-map" src="{img}" alt="Plan de situation de l\'assiette">'
+                        + (f'<div class="zone-echelle">Assiette réunie · {cap}</div>' if cap else ""))
+    except Exception:  # noqa: BLE001 — la carte est un plus, jamais un bloqueur du document
+        db.rollback()
+    return '<div class="zone-map-ph">Plan de situation de l\'assiette (fond cartographique momentanément indisponible)</div>'
+
+
 @router.get("/etude-zone.pdf")
 def etude_zone_pdf(idu: str, request: Request, rayon_km: float = 2.0,
                    sous_destination: str | None = None,

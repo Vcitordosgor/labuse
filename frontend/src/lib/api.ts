@@ -1740,6 +1740,9 @@ export const docPreDossierUrl = (idu: string) => `/pre-dossier/${encodeURICompon
 export const docGabaritUrl = (idu: string) => `/gabarit/${encodeURIComponent(idu)}.pdf`
 export const docComparatifUrl = (idus: string[]) =>
   `/comparatif.pdf?idus=${encodeURIComponent(idus.filter(Boolean).join(','))}`
+// RETOUCHES-1129 (E, n° 44) — export de l'Assemblage (même builder et même DA que le Comparatif).
+export const docAssemblageUrl = (idus: string[]) =>
+  `/assemblage.pdf?idus=${encodeURIComponent(idus.filter(Boolean).join(','))}`
 export const docEtudeZoneUrl = (idu: string, rayonKm: number, sousDestination?: string | null) =>
   `/etude-zone.pdf?idu=${encodeURIComponent(idu)}&rayon_km=${encodeURIComponent(String(rayonKm))}`
   // RECETTE-OUTILS-3 (S3) — l'activité choisie dans la fenêtre Docs est transmise au PDF (verdict par zone).

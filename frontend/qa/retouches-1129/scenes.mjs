@@ -543,4 +543,14 @@ export const SCENES = {
     const f = t.page.locator('[data-scn-filtrer]').first()
     if (await f.count()) { await f.click(); await t.wait(800); await t.shot('E78-analyse-filtrer', 'aside') }
   },
+  async e44(t) {
+    await t.go('')
+    await t.mod('assemblage'); await t.wait(1500)
+    await t.page.evaluate(() => window.__labuse.setMsel(['97415000CP2072', '97415000CP2073', '97415000CP1645'])); await t.wait(1200)
+    await t.page.locator('[data-asm-verifier]').first().click(); await t.wait(12000)
+    await t.shot('E44-assemblage-haut', 'aside')
+    const sc = t.page.locator('aside .overflow-y-auto').first()
+    await sc.evaluate((el) => { el.scrollTop = el.scrollHeight }).catch(() => {}); await t.wait(800)
+    await t.shot('E44-assemblage-bas', 'aside')
+  },
 }

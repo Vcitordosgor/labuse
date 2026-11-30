@@ -47,7 +47,7 @@ def _donnees_labuse_au() -> str | None:
 # section ; reste le bloc-document Apporteur et la clôture (sources). DOCS-1 : le document
 # builder-exports « financier » est supprimé (le seul Bilan est l'écran Bilan, api/bilan.py).
 from .blocs import apporteur
-from .registre_fmt import fmt_m2
+from .registre_fmt import fmt_m2, groupe
 from .rendu import Cartouche, esc, esc_noms, page_html, render_pdf
 
 MODELE_VERSION = "3.0"   # EXPORTS-REBRANCHEMENT — le Dossier miroir de la fiche (v4)
@@ -73,6 +73,8 @@ _LABEL = {
     "gabarit": ("Gabarit", "L'enveloppe réglementaire de la parcelle : zone d'implantation, plafond d'emprise, hauteur."),
     "comparatif": ("Comparatif", "Deux à trois parcelles côte à côte, sur les lignes de Comparer."),
     "etude-zone": ("Étude de zone", "Le territoire autour de la parcelle, dans le rayon choisi."),
+    # RETOUCHES-1129 (E, n° 44) — miroir de l'outil Assemblage (mêmes chiffres que l'écran).
+    "assemblage": ("Assemblage", "Des parcelles voisines réunies, lues comme une seule assiette."),
   # ANNONCE-3 — miroir de l'outil « Analyser une annonce » : une adresse (rapport parcelle) ou un lien
   # d'annonce (rapport commune). Même source que l'écran ; aucun moteur neuf. ANNONCE-3-FIX : pas de
   # sous-titre (redondant avec le wordmark+titre ; la place va au contenu pour tenir sur une page).
@@ -96,7 +98,7 @@ def titre_document(document: str) -> str:
 from .rendu import FOOT_LIGNE as _FOOT_LIGNE
 _CLAUSE_JURIDIQUE = _FOOT_LIGNE   # alias conservé (lecteurs éventuels)
 _FOOT = {d: _FOOT_LIGNE for d in
-         ("dossier", "flash", "apporteur", "gabarit", "comparatif", "etude-zone", "analyse-annonce")}
+         ("dossier", "flash", "apporteur", "gabarit", "comparatif", "etude-zone", "analyse-annonce", "assemblage")}
 
 #: composition de chaque document. EXPORTS-REBRANCHEMENT-1 lot 1 : le Dossier n'est PLUS une
 #: suite de blocs — il est le MIROIR des déclarations de la fiche (exports/miroir.py, 11
@@ -719,6 +721,159 @@ def construire_etude_zone(idu: str, rayon_km, zone: dict, map_html: str, *,
     html = page_html(_LABEL["etude-zone"][0], cart, corps, page_extra_css=css)
     return ResultatDoc(html=html, valeurs={}, numero=numero, cartouche=cart,
                        contexte={"zone": zone})
+
+
+def construire_assemblage(idus: list[str], data: dict, *, jour: date | None = None,
+                          map_html: str = "") -> ResultatDoc:
+    """RETOUCHES-1129 (E, n° 44) — l'Assemblage, miroir de l'outil : `data` est la réponse SERVIE par
+    /moteurs/assemblage (aucun recalcul ici). Une page : en-tête, quatre tuiles (assiette, plancher
+    possible, existant, charge foncière), carte de situation de l'assiette, contiguïté, bilan, tableau des
+    parcelles, réserves « À vérifier ». Même DA que le Comparatif et l'Étude de zone."""
+    from .rendu import note as _note, section as _section, tuiles as _tuiles
+    j = jour or today_reunion()
+    d = data or {}
+    items = [i for i in (d.get("items") or []) if isinstance(i, dict)]
+    ids = [i.get("idu") for i in items if i.get("idu")] or list(idus)
+    ref0 = ids[0] if ids else ""
+    suffixe = f"{len(ids)} parcelles"
+
+    def m2(v):
+        return fmt_m2(v) if isinstance(v, (int, float)) else "—"
+
+    def eur(v):
+        if not isinstance(v, (int, float)):
+            return "—"
+        a = abs(v)
+        txt = (f"{a / 1_000_000:.2f}".replace(".", ",") + " M€") if a >= 1_000_000 else (f"{round(a / 1000):d} k€" if a >= 1000 else f"{round(a):d} €")
+        return ("−" if v < 0 else "") + txt
+
+    sans_pot = bool(d.get("sans_potentiel"))
+    # tuiles — chaque surface une seule fois (comme l'écran)
+    t = [(m2(d.get("surface_totale_m2")), "Assiette")]
+    if not sans_pot:
+        t.append((m2(d.get("sdp_terrain_libere_m2")) if d.get("sdp_terrain_libere_m2") is not None else "non calculé",
+                  "Plancher possible · après démolition (estimé)"))
+        ex = d.get("sdp_existante_totale_m2")
+        t.append((m2(ex) if ex is not None else "non mesuré",
+                  "Existant" + (f" (partiel · {d.get('existant_mesurees')} sur {d.get('n')})" if d.get("existant_partiel") else "")))
+        cf = (d.get("charge_fonciere") or {}).get("central")
+        if cf is not None:
+            t.append((eur(cf), "Charge foncière (estimée)"))
+    tiles_html = _tuiles(t[:3]) + (_tuiles(t[3:]) if len(t) > 3 else "")
+
+    # contiguïté
+    liens = []
+    for ln in d.get("liens") or []:
+        a, b = _ref_court(ln.get("a", "")), _ref_court(ln.get("b", ""))
+        typ = ln.get("type")
+        if typ == "bord":
+            lb = ln.get("longueur_bord_m")
+            liens.append(f"{a} – {b} : bord commun {groupe(lb, 1) if isinstance(lb, (int, float)) else '—'} m")
+        elif typ == "bord_court":
+            liens.append(f"{a} – {b} : bord commun très court ({ln.get('longueur_bord_m')} m), à vérifier")
+        elif typ == "point":
+            liens.append(f"{a} – {b} : contact par un point (aucun bord commun)")
+        else:
+            liens.append(f"{a} – {b} : petit vide cadastral")
+    if d.get("tenant_unique"):
+        tete = f"{d.get('n', len(ids))} parcelles contiguës (d'un seul tenant)."
+    elif d.get("relie"):
+        tete = f"{d.get('n', len(ids))} parcelles reliées, pas d'un seul tenant."
+    else:
+        tete = "Ces parcelles ne se touchent pas : pas d'assemblage possible."
+    contig = (f'<p>{esc(tete)}</p>' + ("<ul>" + "".join(f"<li>{esc(x)}</li>" for x in liens) + "</ul>" if liens else "")
+              + (f'<p class="notice">{esc(d.get("tenant_avertissement"))}</p>' if d.get("tenant_avertissement") else ""))
+
+    # bilan
+    bil = []
+    if not sans_pot and d.get("charge_fonciere"):
+        cfd = d["charge_fonciere"]
+        bil.append(f"<tr><td class=\"k\">Charge foncière (estimée)</td><td>{esc(eur(cfd.get('central')))} · {esc(str(cfd.get('par_m2_terrain', '—')))} €/m² de terrain</td><td class=\"n\"></td></tr>")
+    if d.get("prix_sortie_eur_m2") is not None:
+        bil.append(f"<tr><td class=\"k\">Prix de sortie</td><td>{esc(groupe(round(d['prix_sortie_eur_m2'])))} €/m²</td><td class=\"n\"></td></tr>")
+    if d.get("terrain_zone_eur_m2") is not None:
+        per = (f"zones {d.get('terrain_zone_famille')} de {d.get('terrain_zone_commune')}" if d.get("terrain_zone_famille") else f"zone {d.get('terrain_zone_zone') or '—'}")
+        bil.append(f"<tr><td class=\"k\">Terrain nu · {esc(per)}</td><td>{esc(groupe(round(d['terrain_zone_eur_m2'])))} €/m² · DVF, fiabilité {esc(str(d.get('terrain_zone_fiabilite') or '—'))}"
+                   + (f" · {esc(groupe(round(d['terrain_zone_n'])))} ventes" if d.get("terrain_zone_n") is not None else "") + "</td><td class=\"n\"></td></tr>")
+    bilan_html = ""
+    if sans_pot:
+        bilan_html = _section("Bilan", (f"<p>{esc(d.get('lecture_capacite'))}</p>" if d.get("lecture_capacite") else "")
+                              + "<p>Aucun bilan financier retenu pour cet assemblage.</p>")
+    elif bil:
+        bilan_html = _section("Bilan à rebours (estimé)", f'<table class="kv">{"".join(bil)}</table>'
+                              + _note("Bilan à rebours, estimé — pas une valeur de marché. Prix de sortie estimé "
+                                      "(écart médian mesuré ~27 % au backtest DVF) et hypothèses de coût."))
+
+    # mixité qui pèse
+    m = d.get("mixite") or {}
+    mix_html = ""
+    if m.get("servitude") and (m.get("declenchee") or m.get("borne_haute")):
+        cite = " · ".join(x for x in (m.get("article"), m.get("page")) if x)
+        corps_m = (f"Programme soumis : {m.get('quota_pct')} % {m.get('produits') or ''} ({m.get('critere') or ''})."
+                   if m.get("declenchee") else f"Clause non déclenchée ({m.get('detail')}).")
+        if m.get("borne_haute"):
+            corps_m += " Charge foncière = borne haute : la part aidée n'est pas chiffrée."
+        mix_html = f'<p class="notice">Obligation de mixité sociale{(" · " + esc(cite)) if cite else ""} — {esc(corps_m)}</p>'
+
+    # parcelles
+    rows = []
+    for i in items:
+        pr = i.get("proprio") or {}
+        proprio = (esc(pr.get("denomination") or "personne morale") + (f" · SIREN {esc(pr.get('siren'))}" if pr.get("siren") else "")
+                   if pr.get("type") == "personne_morale" else "non déterminé")
+        cons = m2(i.get("sdp_residuelle_m2")) if i.get("sdp_residuelle_m2") is not None else "non estimé"
+        rec = "non calculée" if (i.get("capacite_absente") or i.get("sdp_m2") is None) else m2(i.get("sdp_m2"))
+        rows.append(f"<tr><td>{esc(_ref_court(i.get('idu', '')))}</td><td>{esc(m2(i.get('surface_m2')))}</td>"
+                    f"<td>{esc(cons)}</td><td>{esc(rec)}</td><td>{proprio}</td></tr>")
+    parc_html = _section("Les parcelles", '<table class="asm-parc"><thead><tr><th>Parcelle</th><th>Terrain</th>'
+                         '<th>Bâti conservé</th><th>Reconstruction</th><th>Propriétaire</th></tr></thead>'
+                         f'<tbody>{"".join(rows)}</tbody></table>'
+                         + _note("Les particuliers ne sont jamais nommés (« non déterminé »)."))
+
+    # à vérifier (mêmes réserves que l'écran)
+    res = [f"Maîtrise foncière : le chiffrage suppose l'acquisition des {d.get('n', len(ids))} parcelles et la "
+           "disparition des limites internes. Propriétaires, accords et faisabilité restent à vérifier."]
+    if d.get("existant_partiel"):
+        res.append(f"Existant mesuré sur {d.get('existant_mesurees')} parcelle(s) sur {d.get('n')} : l'ajout en "
+                   "conservant le bâti n'est pas déterminé.")
+    zc = [z for z in (d.get("zones_detail") or []) if z.get("constructible")]
+    if zc:
+        res.append("Recul sur voie non déduit (la façade sur rue n'est pas identifiable au cadastre) : capacité à "
+                   "minorer d'autant sur la rue.")
+    if m.get("servitude") and not (m.get("declenchee") or m.get("borne_haute")):
+        cite = " · ".join(x for x in (m.get("article"), m.get("page")) if x)
+        res.append(f"Mixité sociale{(' (' + cite + ')') if cite else ''} : clause non déclenchée ({m.get('detail')}).")
+    rt = d.get("retranchements") or {}
+    if rt.get("hors_zone_m2"):
+        res.append(f"Hors zone constructible : {fmt_m2(rt['hors_zone_m2'])}, retranché du total.")
+    if rt.get("ppr_rouge_m2"):
+        res.append(f"Zone rouge du PPR : {fmt_m2(rt['ppr_rouge_m2'])} au sol.")
+    if rt.get("emplacement_reserve_m2"):
+        res.append(f"Emplacement réservé : {fmt_m2(rt['emplacement_reserve_m2'])} au sol.")
+    if d.get("introuvables"):
+        res.append("Identifiant(s) introuvable(s), écarté(s) du calcul : " + ", ".join(d["introuvables"]) + ".")
+    verif_html = _section("À vérifier", "<ul>" + "".join(f"<li>{esc(x)}</li>" for x in res) + "</ul>")
+
+    cover = (f'<div class="asm-cover"><div class="asm-tiles">{tiles_html}</div>'
+             f'<div class="asm-carte">{map_html}</div></div>')
+    corps = (_entete_doc("assemblage", suffixe + " · " + " · ".join(_ref_court(i) for i in ids), _NUMERO_PLACEHOLDER, j)
+             + cover + mix_html + _section("Contiguïté", contig) + bilan_html + parc_html + verif_html)
+    numero = numeros.numero_rapport("assemblage", ref0, j,
+                                    discriminant="|".join(sorted(ids)) + "|" + _signature_contenu(corps))
+    corps = corps.replace(_NUMERO_PLACEHOLDER, numero)
+    cart = _cart("assemblage", suffixe, " · ".join(ids), numero, j)
+    css = (".asm-cover{display:table;width:100%;margin:2pt 0 6pt}"
+           ".asm-tiles,.asm-carte{display:table-cell;vertical-align:top}"
+           ".asm-carte{width:40%;padding-left:8pt;font-size:10.5px}"
+           ".asm-carte img{width:100%;height:46mm;object-fit:cover;border:1px solid var(--line);border-radius:3pt}"
+           ".asm-carte .zone-map-ph{height:46mm;border:1px solid var(--line);border-radius:3pt;padding:6pt;color:var(--muted)}"
+           ".asm-tiles .tiles{margin:0 0 6pt}"
+           "table.asm-parc{width:100%;border-collapse:collapse;font-size:11px}"
+           "table.asm-parc th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;"
+           "color:var(--muted);border-bottom:1.5px solid var(--ink);padding:3pt 6pt 3pt 0}"
+           "table.asm-parc td{border-bottom:1px solid var(--line);padding:3pt 6pt 3pt 0;vertical-align:top}")
+    html = page_html(_LABEL["assemblage"][0], cart, corps, page_extra_css=css)
+    return ResultatDoc(html=html, valeurs={}, numero=numero, cartouche=cart, contexte={"assemblage": d})
 
 
 # ── ANNONCE-5 — « Analyse d'annonce », REFONTE maquette : deux variantes, miroir de l'outil. ──

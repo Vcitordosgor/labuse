@@ -22,6 +22,8 @@ PREFIXE = {
     "analyse-annonce": "AA",
     # BILAN-1 (Lot 5) — le bilan promoteur (code propre, jamais « Financier » côté client).
     "bilan": "BI",
+    # RETOUCHES-1129 (E, n° 44) — l'Assemblage (miroir de l'outil Assemblage).
+    "assemblage": "AS",
 }
 
 
