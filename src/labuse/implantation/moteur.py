@@ -20,6 +20,7 @@ from . import regles as regles_mod
 from . import terrain as terrain_mod
 from .conventions import Conventions, charger as charger_conventions
 from .geometrie import (etendue_libre, poser_aile, poser_dans_morceau,  # ETUDE-REPRISE-2 (étape 4)
+                        _meilleure_bande,                                  # ETUDE-REPRISE-3 (étape 5)
                         _entrelacer_counts, Frame, Scene, poser_barre, poser_espaces_libres,
                         poser_sous_sol, poser_stationnement, raccorder_acces_voie, scene_depuis)
 
@@ -156,6 +157,18 @@ def _construire_forme(forme: str, scene: Scene, conv: Conventions, *, niveaux: i
         ailes = [_aile_vers_cour(scene, conv, emp, cote=c, fraction=fraction, repartition=rep,
                                  niveaux=niveaux, ref="B") for c in cotes]
         return n0 + sum(ailes) if all(ailes) else 0
+    if forme == "traversante":
+        # ETUDE-REPRISE-3 (étape 5) — barre D'UNE LIMITE MITOYENNE À L'AUTRE : la bande occupe TOUTE la longueur
+        # de la zone (les deux bouts touchent les limites posées en mitoyenneté) ; le reliquat du pavage des
+        # logements devient de la circulation (palier, local), jamais du logement.
+        _, bas, _, haut = scene.zone_local.bounds
+        plaquer_bas = not scene.voie_bas
+        b = _meilleure_bande(scene.zone_local, bas, haut, conv.profondeur_m, zx0, zx1, plaquer_bas=plaquer_bas)
+        if b is None or (b[1] - b[0]) < (zx1 - zx0) - 0.6:
+            return 0
+        x0, x1, yb0, yb1 = b
+        return poser_aile(scene, conv, rect_xy=(x0, yb0, x1, yb1), axe="x", coursive_min=scene.voie_bas,
+                          repartition=rep, niveaux=niveaux, ref="B", remplir=True)
     if forme == "plots":
         # ETUDE-REPRISE-2 (étape 4) — PLOTS autour d'un cœur d'îlot : courts bâtiments (un noyau + 4 logements
         # de la répartition) sur une ou deux rangées, espacés de la distance entre bâtiments.
@@ -239,7 +252,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     scene = scene_depuis(terrain, frame)
     scene.__dict__["terrain_etude"] = terrain
     _mit = tuple(getattr(terrain, "mitoyennes", ()) or ())
-    if _mit:
+    if _mit and forme != "traversante":   # traversante : les limites sont aux BOUTS de la barre (étape 5)
         # variante EN LIMITE : la barre est plaquée contre la limite mitoyenne (et non à l'opposé de la voie).
         _ey = frame.to_local(terrain.autres_edges[_mit[0]]).centroid.y
         _zy0, _zy1 = scene.zone_local.bounds[1], scene.zone_local.bounds[3]
@@ -389,7 +402,36 @@ def variantes_mitoyennes(terrain, il: Optional[dict]) -> list[tuple]:
     out = [(i,) for i in top]
     if il.get("limites_max", 1) >= 2 and len(top) == 2:
         out.append(tuple(top))
+    # ETUDE-REPRISE-3 (étape 5) — deux limites FACE À FACE (sensiblement parallèles, assez écartées pour un
+    # bâtiment) : la variante qui permet un bâtiment D'UNE LIMITE À L'AUTRE, ou deux bâtiments chacun sur sa
+    # limite autour d'une cour. Avant, seules les deux plus longues limites étaient essayées (souvent un côté
+    # et le fond, jamais deux côtés opposés).
+    if il.get("limites_max", 1) >= 2:
+        paire = paire_face_a_face(terrain, elig)
+        if paire and paire not in out and tuple(reversed(paire)) not in out:
+            out.append(paire)
     return out
+
+
+def paire_face_a_face(terrain, elig: list, angle_max_deg: float = 25.0, ecart_min_m: float = 8.0):
+    """Les deux limites éligibles les plus longues qui se font face : directions à moins de `angle_max_deg`,
+    écart (distance entre elles) d'au moins `ecart_min_m`. None s'il n'y en a pas."""
+    import math
+    def _dir(g):
+        (x0, y0), (x1, y1) = g.coords[0], g.coords[-1]
+        return math.degrees(math.atan2(y1 - y0, x1 - x0)) % 180.0
+    meilleur = None
+    for a in range(len(elig)):
+        for b in range(a + 1, len(elig)):
+            ga, gb = terrain.autres_edges[elig[a]], terrain.autres_edges[elig[b]]
+            d = abs(_dir(ga) - _dir(gb))
+            d = min(d, 180.0 - d)
+            if d > angle_max_deg or ga.distance(gb) < ecart_min_m:
+                continue
+            cle = min(ga.length, gb.length)
+            if meilleur is None or cle > meilleur[0]:
+                meilleur = (cle, (elig[a], elig[b]))
+    return meilleur[1] if meilleur else None
 
 
 def batiment_en_limite(batiments, terrain) -> bool:
@@ -659,6 +701,12 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
             if len(nivs) >= 2:
                 break
         nivs = nivs or etages[:2]
+        # ETUDE-REPRISE-3 (étape 5) — deux limites mitoyennes : barre traversante (perpendiculaire à la première
+        # limite, d'un bout à l'autre), à TOUTES les hauteurs possibles (c'est elle qui porte la capacité).
+        if len(tuple(getattr(terrain, "mitoyennes", ()) or ())) >= 2:
+            for n in etages:
+                for angle in (90, 270):
+                    essais2.append(("traversante", replace(frame, angle_deg=frame.angle_deg + angle), n, 1.0, False))
         for n in nivs:
             for f in _FRACTIONS_COMPOSITIONS:
                 for forme, angle in _COMPOSITIONS:

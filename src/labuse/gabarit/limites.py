@@ -481,6 +481,7 @@ def summarize_edges(edges: list[Edge]) -> LimitesResult:
 def classify_parcel_limits(session, parcel_id: int, *, emprises_publiques: bool = False,
                            voies_privees: bool = False,
                            sub_geom_wkt: Optional[str] = None,
+                           cadastre_wkt: Optional[str] = None,
                            extra_neighbors_wkt: Optional[list[str]] = None) -> Optional[LimitesResult]:
     """Requêtes PostGIS (2975) puis cœur pur. Renvoie None si parcelle introuvable.
 
@@ -567,7 +568,12 @@ def classify_parcel_limits(session, parcel_id: int, *, emprises_publiques: bool 
     # contour sont marqués cadastrale=False) ; dans tous les cas, les polylignes séparatives sont
     # découpées en côtés aux angles francs (le budget se compte par côté).
     cadastre_boundary = None
-    if sub_geom_wkt is not None:
+    # ETUDE-REPRISE-3 (étape 5) — `cadastre_wkt` : contour cadastral de RÉFÉRENCE explicite (assiette de
+    # plusieurs parcelles : leur UNION). Sans lui, la référence était la seule première parcelle, et les côtés
+    # des autres parcelles passaient pour des coupes internes (jamais posables en limite). Défaut inchangé.
+    if cadastre_wkt is not None:
+        cadastre_boundary = shp_wkt.loads(cadastre_wkt).boundary
+    elif sub_geom_wkt is not None:
         brow = session.execute(text(
             "SELECT ST_AsText(ST_Boundary(geom_2975)) FROM parcels WHERE id = :pid"),
             {"pid": parcel_id}).first()

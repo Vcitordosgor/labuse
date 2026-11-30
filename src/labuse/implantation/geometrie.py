@@ -342,7 +342,8 @@ def poser_barre(scene: Scene, conv: Conventions, *, x_start: float, x_end: float
 
 
 def poser_aile(scene: Scene, conv: Conventions, *, rect_xy: tuple, axe: str, coursive_min: bool,
-               repartition: list[str], niveaux: int, ref: str, ancre_fin: bool = False) -> int:
+               repartition: list[str], niveaux: int, ref: str, ancre_fin: bool = False,
+               remplir: bool = False) -> int:
     """ETUDE-REPRISE-2 (étape 4) — pose une AILE de bâtiment (même composition qu'une barre : modules
     traversants, noyaux, coursive) dans le rectangle local `rect_xy` = (x0, y0, x1, y1), supposé dans la zone.
     `axe` = « x » (modules le long de x, profondeur en y) ou « y » ; `coursive_min` : coursive côté y0 (axe x)
@@ -358,6 +359,11 @@ def poser_aile(scene: Scene, conv: Conventions, *, rect_xy: tuple, axe: str, cou
     if not modules:
         return 0
     used = max([m[1] for m in modules] + [n[1] for n in noyaux])
+    # ETUDE-REPRISE-3 (étape 5) — `remplir` : l'aile occupe toute la longueur (d'une limite à l'autre) ; le
+    # reliquat du pavage est de la CIRCULATION (palier, local), jamais du logement.
+    reliquat = (used, a1 - a0) if (remplir and (a1 - a0) - used > 0.05) else None
+    if reliquat:
+        used = a1 - a0
 
     def _a(u: float) -> float:
         return (a1 - u) if ancre_fin else (a0 + u)
@@ -375,7 +381,7 @@ def poser_aile(scene: Scene, conv: Conventions, *, rect_xy: tuple, axe: str, cou
     scene.ajouter(Objet("batiment_emprise", R(tout, (d0, d1)), ref=ref))
     for n in range(niveaux):
         scene.ajouter(Objet("coursive", R(tout, cour), niveau=n, ref=ref))
-        for (na, nb) in noyaux:
+        for (na, nb) in noyaux + ([reliquat] if reliquat else []):
             scene.ajouter(Objet("noyau", R(_seg(na, nb), band), niveau=n, ref=ref))
         for (xa, xb, t) in modules:
             scene.ajouter(Objet("module", R(_seg(xa, xb), band), niveau=n, type_logement=t, ref=ref))

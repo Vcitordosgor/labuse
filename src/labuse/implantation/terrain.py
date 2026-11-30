@@ -90,6 +90,49 @@ def morceaux_pour(terrain, *, recul_voie_m: float, reculs_autres: list) -> tuple
     return tuple(morceaux_utiles(z))
 
 
+def voisin_principal(session, edge, idus: list) -> Optional[str]:
+    """Parcelle voisine qui borde le plus longuement `edge` (à 0,5 m), hors assiette ; None si aucune."""
+    from sqlalchemy import text
+    r = session.execute(text(
+        "SELECT idu FROM parcels WHERE ST_DWithin(geom_2975, ST_GeomFromText(:g, 2975), 0.5) "
+        "AND NOT (idu = ANY(:i)) AND cadastre_disparue_le IS NULL "
+        "ORDER BY ST_Length(ST_Intersection(ST_Buffer(geom_2975, 0.5), ST_GeomFromText(:g, 2975))) DESC LIMIT 1"),
+        {"g": edge.wkt, "i": list(idus)}).first()
+    return r[0] if r else None
+
+
+def fusionner_limites(edges: list, types: list, cads: list, voisins: list, angle_max_deg: float = 10.0,
+                      tol_m: float = 0.05) -> tuple[list, list, list]:
+    """ETUDE-REPRISE-3 (étape 5) — fusionne les segments CONSÉCUTIFS (bout à bout), de même type, même
+    caractère cadastral, MÊME voisin (non nul) et dont la direction reste à moins de `angle_max_deg` de celle
+    du premier segment du groupe. Pure ; l'ordre est conservé."""
+    import math
+    from shapely.geometry import LineString as _LS
+
+    def _dir(g):
+        (x0, y0), (x1, y1) = g.coords[0], g.coords[-1]
+        return math.degrees(math.atan2(y1 - y0, x1 - x0))
+
+    def _ecart(a, b):
+        d = abs(a - b) % 360.0
+        return min(d, 360.0 - d)
+
+    n = len(edges)
+    if not n or len(types) != n or len(cads) != n or len(voisins) != n:
+        return list(edges), list(types), list(cads)
+    groupes: list = []
+    for g, t, c, v in zip(edges, types, cads, voisins):
+        if groupes:
+            G = groupes[-1]
+            if (v is not None and G["voisin"] == v and G["type"] == t and G["cad"] == c
+                    and math.dist(G["coords"][-1], g.coords[0]) <= tol_m
+                    and _ecart(G["dir"], _dir(g)) <= angle_max_deg):
+                G["coords"] += list(g.coords)[1:]
+                continue
+        groupes.append({"coords": list(g.coords), "type": t, "cad": c, "voisin": v, "dir": _dir(g)})
+    return ([_LS(G["coords"]) for G in groupes], [G["type"] for G in groupes], [G["cad"] for G in groupes])
+
+
 def prescriptions_plu(session, commune: str, assiette_wkt: str) -> dict:
     """Prescriptions surfaciques ER / EBC du PLU touchant l'assiette, et si la commune en a CHARGÉ (sinon on
     ne peut rien affirmer : « non chargées pour cette commune »). Renvoie {chargees, emplacement_reserve,
@@ -382,7 +425,8 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
             assiette = _plus_grand_polygone(full_c)  # frame d'implantation = plus grand morceau constructible
     aire_dessin = float(assiette.area)
 
-    res = classify_parcel_limits(session, ids[0], sub_geom_wkt=aw)
+    # ETUDE-REPRISE-3 (étape 5) — référence cadastrale = l'UNION des parcelles de l'assiette (`aw`).
+    res = classify_parcel_limits(session, ids[0], sub_geom_wkt=aw, cadastre_wkt=aw if len(ids) > 1 else None)
     voie_edges, autres_edges, autres_types, autres_cad = [], [], [], []
     for e in (res.edges if res else []):
         if e.type == "voie":
@@ -391,6 +435,12 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
             autres_edges.append(e.geom)
             autres_types.append(e.type)
             autres_cad.append(bool(getattr(e, "cadastrale", True)))
+    # ETUDE-REPRISE-3 (étape 5) — une LIMITE séparative est un côté droit partagé avec UNE parcelle voisine
+    # (MOTEUR-VERITE-FIX-4) : les segments consécutifs, alignés, de même nature et bordant le MÊME voisin sont
+    # une seule limite (le cadastre la découpe à chaque sommet ; ces morceaux étaient pris pour autant de
+    # petites limites, jamais posables en mitoyenneté).
+    _vois = [voisin_principal(session, g, idus) for g in autres_edges]
+    autres_edges, autres_types, autres_cad = fusionner_limites(autres_edges, autres_types, autres_cad, _vois)
     has_voie = bool(res and res.has_voie)
     note = None
     if res and res.non_classees:
