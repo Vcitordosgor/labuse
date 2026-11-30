@@ -8,7 +8,7 @@ import { CommunesLegende, O6Comparateur } from './blocB'
 import { M18 } from './moteurs'
 import { RadarMarche } from './RadarMarche'
 import { Bouton } from '../ui/Bouton'
-import { SousAccordion } from '../panel/FiltreLabuse'   // RETOURS-23 (pt 4) — accordéon partagé (DA)
+import { Chevron } from '../ui/Chevron'
 
 // RETOURS-1 R3/R4 (Vic) — OUTIL « COMMUNES » RESTRUCTURÉ : un écran d'entrée à TROIS portes :
 //   1. Comparaison communes — le tableau comparatif (overlay plein écran, patron §4) ;
@@ -169,31 +169,12 @@ function AcquisitionsRecentes() {
               déjà le décompte. */}
           {/* RETOURS-23 (pt 4) — une LIGNE par personne morale via l'accordéon PARTAGÉ de l'app
               (SousAccordion) : libellé = acquéreur, compte = N parcelles ; déplié → scan + parcelles. */}
-          {groupes.map((g) => (
-            <SousAccordion key={g.siren ?? '∅'} dataAttr="data-acq-groupe-tete"
-              label={g.denomination ?? 'Acquéreur non identifié'}
-              count={`${g.items.length} parcelle${g.items.length > 1 ? 's' : ''}`}>
-              {g.siren && (
-                /* RETOURS-23 (pt 3) — lien d'action VERT (plus d'ambre). */
-                <button data-acq-scan={g.siren} onClick={() => ouvrirScanPatrimoine(g.siren!)}
-                  className="self-start px-1.5 py-0.5 text-[11px] text-mint hover:underline">Scan patrimoine →</button>
-              )}
-              {g.items.map((a) => (
-                <button key={`${a.idu}-${a.a_millesime}`} data-acq-ligne
-                  onClick={() => ouvrirParcelle(a.idu)}
-                  /* RETOURS-12 T5/O11 — infobulle « Ouvrir la parcelle {idu} » RETIRÉE : le lien
-                     « parcelle {idu} → » est déjà affiché sous la ligne (rien de non-affiché à ajouter). */
-                  className="hover-fill rounded border border-line-2 bg-surface-3 px-2 py-1 text-left text-[11px] leading-snug text-txt transition-colors duration-quick">
-                  {/* RETOURS-12 T6 — .chip chip-mint : le millésime reste lisible (fond sombre, texte mint) quand la ligne passe en vert plein au survol. */}
-                  <span className="chip chip-mint mr-1.5 bg-mint-bg px-1.5 py-0.5 font-mono text-[10px] text-mint">{a.de_millesime}→{a.a_millesime}</span>
-                  <span className="text-txt-mut">{a.denomination_avant ?? '—'}</span>
-                  <span className="mx-1 text-txt-dim">→</span>
-                  <span className="font-medium text-txt-hi">{a.denomination_apres ?? '—'}</span>
-                  <span className="mt-0.5 block font-mono text-[9.5px] text-txt-dim">parcelle {a.idu} →</span>
-                </button>
-              ))}
-            </SousAccordion>
-          ))}
+          {/* RETOUCHES-1129 (E, n° 25) — UNE CARTE PAR NOUVEAU PROPRIÉTAIRE, sur le modèle du Scan patrimoine :
+              « Nouveau propriétaire » · nom · « N parcelles · M anciens propriétaires · millésimes » · SIREN.
+              Dépliée : un sous-bloc PAR ANCIEN PROPRIÉTAIRE (son nom dit UNE fois), ses parcelles en puces
+              cliquables. Fini les 70 lignes qui répétaient « COMMUNE DU TAMPON → SOCIETE… ». */}
+          {groupes.map((g) => <CarteAcquereur key={g.siren ?? '∅'} g={g}
+            onParcelle={ouvrirParcelle} onScan={ouvrirScanPatrimoine} />)}
           {/* R14 — « Voir plus — N / M chargés », par 200 (règle des listes longues). */}
           {d.tronquee && (
             <Bouton niveau="lien" data-acq-voir-plus onClick={() => setLimite((l) => l + 200)}
@@ -204,6 +185,80 @@ function AcquisitionsRecentes() {
           <p className="shrink-0 pb-1 text-[10px] leading-snug text-txt-dim italic">{d.note}</p>
         </div>
       )}
+    </div>
+  )
+}
+
+type LigneAcq = { idu: string; de_millesime: number; a_millesime: number; siren_avant: string | null; denomination_avant: string | null; siren_apres: string | null; denomination_apres: string | null }
+const PUCES_MAX = 12
+const plage = (items: LigneAcq[]) => {
+  const ans = [...new Set(items.map((a) => `${a.de_millesime}→${a.a_millesime}`))].sort().reverse()
+  return ans.length <= 2 ? ans.join(' · ') : `${ans[ans.length - 1]} à ${ans[0]}`
+}
+
+// RETOUCHES-1129 (E, n° 25) — carte d'un nouveau propriétaire (gabarit des cartes du Scan patrimoine).
+function CarteAcquereur({ g, onParcelle, onScan }: {
+  g: { siren: string | null; denomination: string | null; items: LigneAcq[] }
+  onParcelle: (idu: string) => void; onScan: (siren: string) => void
+}) {
+  const [ouvert, setOuvert] = useState(false)
+  const parVendeur = new Map<string, { nom: string | null; items: LigneAcq[] }>()
+  for (const a of g.items) {
+    const cle = a.siren_avant ?? a.denomination_avant ?? '∅'
+    const v = parVendeur.get(cle)
+    if (v) v.items.push(a); else parVendeur.set(cle, { nom: a.denomination_avant, items: [a] })
+  }
+  const vendeurs = [...parVendeur.values()].sort((x, y) => y.items.length - x.items.length)
+  const n = g.items.length
+  const noms = vendeurs.length <= 2 ? ` (${vendeurs.map((v) => v.nom ?? 'non nommé').join(', ')})` : ''
+  return (
+    <div data-acq-carte className="shrink-0 rounded-lg border border-line-2 bg-surface-2 p-2.5">
+      <button type="button" data-acq-groupe-tete aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}
+        className="flex w-full items-start justify-between gap-2 text-left">
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-[10px] text-txt-mut">Nouveau propriétaire</span>
+          <b className="break-words text-[12.5px] leading-snug text-txt-hi">{g.denomination ?? 'Acquéreur non identifié'}</b>
+          <span className="text-[11px] text-txt-mut">
+            <b className="text-txt">{n}</b> parcelle{n > 1 ? 's' : ''} · <b className="text-txt">{vendeurs.length}</b> ancien{vendeurs.length > 1 ? 's' : ''} propriétaire{vendeurs.length > 1 ? 's' : ''}{noms} · {plage(g.items)}
+          </span>
+          {g.siren && <span className="font-mono text-[10px] text-txt-off">SIREN {g.siren}</span>}
+        </span>
+        <Chevron open={ouvert} className="mt-0.5" />
+      </button>
+      {ouvert && (
+        <div className="mt-2 flex flex-col gap-1.5 border-t border-line/60 pt-2">
+          {vendeurs.map((v, k) => <BlocVendeur key={k} v={v} onParcelle={onParcelle} />)}
+          {g.siren && (
+            <button data-acq-scan={g.siren} onClick={() => onScan(g.siren!)}
+              className="self-start px-0.5 py-0.5 text-[11px] text-mint hover:underline">Scan patrimoine →</button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function BlocVendeur({ v, onParcelle }: { v: { nom: string | null; items: LigneAcq[] }; onParcelle: (idu: string) => void }) {
+  const [tout, setTout] = useState(false)
+  const items = [...v.items].sort((a, b) => a.idu.localeCompare(b.idu))
+  const vis = tout ? items : items.slice(0, PUCES_MAX)
+  return (
+    <div data-acq-vendeur className="rounded-md bg-surface-3 px-2 py-1.5">
+      <div className="break-words text-[11px] leading-snug"><span className="text-txt-dim">Avant : </span><b className="text-txt">{v.nom ?? 'propriétaire non nommé'}</b></div>
+      <div className="text-[10px] text-txt-dim">{items.length} parcelle{items.length > 1 ? 's' : ''} · {plage(items)}</div>
+      <div className="mt-1 flex flex-wrap gap-1">
+        {vis.map((a) => (
+          <button key={`${a.idu}-${a.a_millesime}`} data-acq-ligne onClick={() => onParcelle(a.idu)}
+            title={`Ouvrir la parcelle ${a.idu}`}
+            className="rounded-full border border-mint/40 px-1.5 py-0.5 font-mono text-[10px] text-mint transition-colors duration-quick hover:bg-mint hover:text-mint-ink">
+            {a.idu.slice(8)} →
+          </button>
+        ))}
+        {!tout && items.length > PUCES_MAX && (
+          <button data-acq-plus onClick={() => setTout(true)}
+            className="rounded-full border border-line-2 px-1.5 py-0.5 font-mono text-[10px] text-txt-mut hover:text-txt">+ {items.length - PUCES_MAX}</button>
+        )}
+      </div>
     </div>
   )
 }

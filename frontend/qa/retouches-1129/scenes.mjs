@@ -480,4 +480,14 @@ export const SCENES = {
     await t.page.locator('[data-communes-porte="radar-marche"]').first().click(); await t.wait(6000)
     await t.shot('D23-radar-marche', '[data-radar-table-panel] .floating')
   },
+  // E — refontes
+  async e25(t) {
+    await t.go('')
+    await t.mod('communes'); await t.wait(2500)
+    await t.page.locator('[data-communes-porte="acquisitions"]').first().click(); await t.wait(2000)
+    await t.page.locator('[data-acq-commune]').first().click(); await t.wait(600)
+    await t.page.locator('[data-acq-commune-opt="97422"]').first().click(); await t.wait(5000)
+    await t.page.locator('[data-acq-groupe-tete]').first().click(); await t.wait(1200)
+    await t.shot('E25-nouveaux-proprietaires', 'aside')
+  },
 }
