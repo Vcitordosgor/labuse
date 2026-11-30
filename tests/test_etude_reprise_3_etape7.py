@@ -76,3 +76,25 @@ def test_les_combles_ont_leur_propre_budget():
     from labuse.implantation import moteur
     src = inspect.getsource(moteur._rechercher)
     assert "[:_BUDGET_COMPOSITIONS] + _comb" in src
+
+
+def test_combles_figurent_dans_la_repartition_par_niveau():
+    from labuse.implantation.capacite import calculer
+    from labuse.implantation.conventions import charger
+    from labuse.implantation.geometrie import poser_combles
+    from labuse.implantation.moteur import _construire
+    from labuse.implantation.regles import charger as charger_regles
+    conv = charger()
+    sc = _scene()
+    _construire("barre", sc, conv, niveaux=2, fraction=1.0)
+    poser_combles(sc, conv, niveau=2, ratio=0.647)
+    cap = calculer(sc, conv, charger_regles("97414", "UC"))
+    total = sum(v for d in cap.distribution_niveaux for v in d["par_type"].values())
+    assert total == cap.logements and cap.distribution_niveaux[-1].get("combles")
+
+
+def test_semi_enterre_seulement_si_la_voie_est_en_aval():
+    """Sans donnée sur le côté de la voie (profil LiDAR = amplitudes), la rampe n'est pas raccourcie."""
+    import inspect
+    from labuse.implantation import moteur
+    assert '_pente.get("voie_en_aval") is True' in inspect.getsource(moteur._evaluer)

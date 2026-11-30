@@ -1067,7 +1067,7 @@ def _p6_distribution(payload: dict, retenu: dict) -> str:
             tot[x] += int(pt.get(x, 0))
         cells = "".join(f'<td class="num">{int(pt.get(x, 0))}</td>' for x in types)
         niv = int(d.get("niveau", 0))
-        lab = "RDC" if niv == 0 else f"R+{niv}"
+        lab = "Combles" if d.get("combles") else ("RDC" if niv == 0 else f"R+{niv}")   # étape 7 (REPRISE-3)
         rows.append(f'<tr><td class="k">{lab}</td>{cells}<td class="num">{_grp(d.get("sdp_m2"))}</td></tr>')
     totcells = "".join(f'<td class="num">{tot[x]}</td>' for x in types)
     rows.append(f'<tr><td class="k"><strong>Total</strong></td>{totcells}'

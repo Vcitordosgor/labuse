@@ -293,8 +293,10 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
                 return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
                                       "combles non habitables sous ce faîtage")
         # ETUDE-REPRISE-3 (étape 7) — relief sous le bâti, pour le parking semi-enterré (rampe raccourcie).
+        # L'accès « depuis l'aval » n'est vrai que si la VOIE est du côté aval : ce n'est appliqué que si la
+        # donnée le dit (`voie_en_aval`) — le profil LiDAR actuel ne donne que des amplitudes → non appliqué.
         _pente = getattr(terrain, "pente", None)
-        if isinstance(_pente, dict) and _pente.get("disponible"):
+        if isinstance(_pente, dict) and _pente.get("disponible") and _pente.get("voie_en_aval") is True:
             from shapely.ops import unary_union as _uu
             _b = [o.geom_local for o in scene.of("batiment_emprise")]
             if _b:

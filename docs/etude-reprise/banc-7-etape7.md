@@ -1,6 +1,6 @@
 # Banc Étude de faisabilité — après l’étape 7 (ETUDE-REPRISE-3)
 
-Résultats LABUSE seuls. Étape 7 : combles habitables sous le faîtage permis (hauteurs à l’égout et au faîtage citées), parking semi-enterré sur terrain en pente (rampe raccourcie du relief), gradins seulement au-delà d’une hauteur d’étage de relief.
+Résultats LABUSE seuls. Étape 7 : combles habitables sous le faîtage permis (hauteurs à l’égout et au faîtage citées) ; parking semi-enterré (rampe raccourcie du relief) seulement si la voie est connue en aval — non mesuré aujourd’hui, donc non appliqué ; gradins seulement au-delà d’une hauteur d’étage de relief.
 
 | Clé | Étude | LABUSE logements (ou lots) | Statut | Niveaux | Places |
 |---|---|---|---|---|---|

@@ -180,7 +180,10 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
     ratio_global = round(shab / sdp, 3) if sdp > 0 else None
 
     distribution = []
-    for n in range(niveaux):
+    # ETUDE-REPRISE-3 (étape 7) — les COMBLES forment une ligne de la répartition (« combles »), sans compter
+    # comme un niveau droit : la somme imprimée des logements reste égale au total.
+    _niv_comble = sorted({o.niveau for o in modules if getattr(o, "comble", False)})
+    for n in list(range(niveaux)) + [c for c in _niv_comble if c >= niveaux]:
         mods_n = [o for o in modules if o.niveau == n]
         pt = {}
         for o in mods_n:
@@ -190,7 +193,8 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
         noyau_n = sum(o.geom_local.area for o in scene.of("noyau") if o.niveau == n)
         coursive_n = sum(o.geom_local.area for o in scene.of("coursive") if o.niveau == n)
         distribution.append({"niveau": n, "par_type": pt, "sdp_m2": round(sdp_n, 1),
-                             "noyau_m2": round(noyau_n, 1), "coursive_m2": round(coursive_n, 1)})
+                             "noyau_m2": round(noyau_n, 1), "coursive_m2": round(coursive_n, 1),
+                             **({"combles": True} if n >= niveaux else {})})
 
     # mixité : applicable si seuil en SDP franchi, OU seuil en nombre de logements franchi, OU
     # quota validé sans seuil (s'applique à tout). Quota appliqué à la SDP d'habitation.
