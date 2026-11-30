@@ -59,7 +59,19 @@ def sauvegarder(db, table: str, suffixe: str) -> str:
     return bak
 
 
+#: tables RÉFÉRENCÉES par des clés étrangères dans `labuse` (data_sources : 8 tables) : jamais de
+#: TRUNCATE (refusé, et CASCADE serait destructeur) — restauration ligne à ligne par UPDATE depuis la
+#: sauvegarde, sur les seules colonnes que les lots écrivent.
+_RESTAURE_PAR_UPDATE = {"data_sources": ("id", ["source_millesime", "source_horizon_at", "source_cadence",
+                                                "prochain_millesime_at", "last_sync_at", "updated_at"])}
+
+
 def retour_arriere(db, table: str, bak: str) -> None:
+    if table in _RESTAURE_PAR_UPDATE:
+        cle, cols = _RESTAURE_PAR_UPDATE[table]
+        db.execute(text(f"UPDATE {table} t SET " + ", ".join(f"{c} = b.{c}" for c in cols)
+                        + f" FROM {bak} b WHERE b.{cle} = t.{cle}"))
+        return
     db.execute(text(f"TRUNCATE {table}"))
     db.execute(text(f"INSERT INTO {table} SELECT * FROM {bak}"))
 

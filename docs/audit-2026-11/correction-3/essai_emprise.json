@@ -1,0 +1,25 @@
+{
+ "lot": "emprise",
+ "base": "labuse_scanfix",
+ "schema": "c2",
+ "tables": {
+  "parcel_emprise_bdtopo": {
+   "avant": "absente",
+   "apres": [
+    39354,
+    "-369389886408"
+   ],
+   "apres_retour": "absente",
+   "bak": null,
+   "retour_ok": true
+  }
+ },
+ "resultat": {
+  "parcelles": 39354
+ },
+ "temoins": {
+  "97401000AD0827": "7.4",
+  "97401000AL0157": "109.7",
+  "97414000EO0638": "4.3"
+ }
+}

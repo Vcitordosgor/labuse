@@ -10,13 +10,13 @@
    ],
    "apres": [
     107385,
-    "-236581135825"
+    "-176148943697"
    ],
    "apres_retour": [
     102551,
     "-162592606525"
    ],
-   "bak": "dvf_mutations_parcelle_bak_correction2__20261130_101451",
+   "bak": "dvf_mutations_parcelle_bak_correction2__20261130_110409",
    "retour_ok": true
   },
   "dvf_mutation_detail": {
@@ -26,13 +26,13 @@
    ],
    "apres": [
     57872,
-    "-4272785914"
+    "4008443185"
    ],
    "apres_retour": [
     55016,
     "14082722197"
    ],
-   "bak": "dvf_mutation_detail_bak_correction2__20261130_101451",
+   "bak": "dvf_mutation_detail_bak_correction2__20261130_110409",
    "retour_ok": true
   },
   "fraicheur_etat": {
@@ -42,13 +42,13 @@
    ],
    "apres": [
     8,
-    "-8783477765"
+    "-5816674175"
    ],
    "apres_retour": [
     8,
     "-6664081143"
    ],
-   "bak": "fraicheur_etat_bak_correction2__20261130_101451",
+   "bak": "fraicheur_etat_bak_correction2__20261130_110409",
    "retour_ok": true
   },
   "data_sources": {
@@ -58,13 +58,13 @@
    ],
    "apres": [
     129,
-    "-3214264181"
+    "-5483316788"
    ],
    "apres_retour": [
     129,
     "-4464897525"
    ],
-   "bak": "data_sources_bak_correction2__20261130_101451",
+   "bak": "data_sources_bak_correction2__20261130_110409",
    "retour_ok": true
   }
  },

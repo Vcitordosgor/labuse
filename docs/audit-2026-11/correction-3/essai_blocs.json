@@ -1,0 +1,44 @@
+{
+ "lot": "blocs",
+ "base": "labuse_scanfix",
+ "schema": "public",
+ "tables": {
+  "parcel_blocs": {
+   "avant": [
+    669,
+    "-10279357494"
+   ],
+   "apres": [
+    668,
+    "-3568215723"
+   ],
+   "apres_retour": [
+    669,
+    "-10279357494"
+   ],
+   "bak": "parcel_blocs_bak_correction2__20261130_110339",
+   "retour_ok": true
+  },
+  "parcel_bloc_membres": {
+   "avant": [
+    5367,
+    "64194677169"
+   ],
+   "apres": [
+    5362,
+    "133594300951"
+   ],
+   "apres_retour": [
+    5367,
+    "64194677169"
+   ],
+   "bak": "parcel_bloc_membres_bak_correction2__20261130_110339",
+   "retour_ok": true
+  }
+ },
+ "resultat": {
+  "n_blocs": 668,
+  "n_membres": 5362,
+  "residuel_run_seq": 17
+ }
+}
