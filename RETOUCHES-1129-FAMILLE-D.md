@@ -296,3 +296,37 @@ SELECT count(*) FILTER (WHERE coalesce(zonages, '{}'::text[]) IS DISTINCT FROM c
 
 Le contrôle géométrique du bloc 45376 utilise `spatial_layers` (`plu_gpu_zone`) intersecté avec les
 parcelles.
+
+---
+
+## Appliqué le 30/11/2026 (ordre : « toutes les familles jusqu'à la fin »)
+
+Un commit par écran, captures `captures/retouches-1129/D<n°>-…__avant.png / __apres.png / __compare.png`.
+
+| N° | Ce qui est fait | Chiffre servi | Commit | Capture |
+|---|---|---|---|---|
+| 55 | « Aucune exonération … renseignée par DELTA pour cette parcelle » → « Saint-Paul n'a voté aucune exonération facultative (délibérations publiées par la DGFiP) ». Aide « PLAI : exonéré, voir Options » sous « Logement social aidé ». | aucun | `be54c1967` | D55-taxe-exonerations |
+| 50 | Un seul « Non couvert » : la liste servie, réécrite sans jargon (« 417 SUP ingérées », « couche non ingérée », « hors GPU » retirés) ; le doublon écrit en dur dans l'écran est supprimé. « Zonage PPR » devient « Zonage PPR réglementaire ». | aucun | `5b2d89d9a` | D50-pieges-i-couverture |
+| 51 | Part de la parcelle couverte mesurée par carte. À 95 % et plus, « Toute la parcelle » remplace le bouton « Voir la zone » (il ne rallumait que la parcelle). Sinon le bouton reste. CP0755 : 3 cartes à 100 % ; AB0006 : parts de 0 à 100 %. | aucun (nouvelle mesure, non affichée en chiffre) | `5b2d89d9a` | D51-pieges-toute-parcelle, D51-pieges-zone-partielle |
+| 68 | Puces de zones des Blocs triées par poids, avec le nombre de parcelles (« Acu ·48 ») ; un « i » dit que c'est la zone majoritaire de chaque parcelle et compte les parcelles sans zone connue. Recalcul : 0 écart sur 50 blocs. | aucun | `24ccbe302` | D68-blocs-puces, D68-blocs-puces-i |
+| 19 | Le « i » et la légende de « Permis (5 ans) » disent ce que la colonne compte : PC, PA, démolitions, déclarations préalables, annulées comprises. SRU : inventaire au 01/01/2024. VEFA : 5 ans avant la dernière vente connue. | **inchangé** (voir ci-dessous) | `0566d6712` | D19-communes-permis-i |
+| 23 | Le tableau Radar suit la règle du reste du Radar (RADAR-FIX-3) : « Actives » = en vente + en vente longue ; €/m² sur les seules annonces en vente. | **changé** (voir ci-dessous) | `6f7056377` | D23-radar-marche |
+
+**n° 19 — pourquoi le chiffre n'a pas bougé.** « Permis (5 ans) » pèse 15 % dans le classement composite
+des communes (`registre/moteurs/commune.py`). Retirer les 985 annulés déplacerait des rangs. Le texte
+dit donc maintenant exactement ce qui est compté ; le calcul reste à ta décision.
+
+**n° 23 — mesure avant/après (base locale).** Test rouge puis vert : `tests/test_retouches_1129_radar_marche.py`.
+
+| | Avant | Après |
+|---|---|---|
+| Actives (île) | 164 | **200** (= Radar) |
+| €/m² bâti (île) | 3 144 (n 444, dont 251 retirées) | **3 303** (n 193) |
+| €/m² terrain (île) | 275 (n 22) | 241 (n 5) |
+| Lignes qui bougent | | 24 sur 25 |
+| Médiane bâti sous le seuil de 5 | | 9 communes de plus (Étang-Salé, Trois-Bassins, Petite-Île, Saint-Benoît, Saint-Joseph, Sainte-Marie…) |
+
+L'écart demandé/acté de la fiche commune lit la même ligne : il suit. Délai médian et taux d'échec
+(annonces clôturées, par définition) ne bougent pas. Tests Radar existants : 28 verts.
+
+**n° 45** est traité en famille E (refonte du Comparateur).
