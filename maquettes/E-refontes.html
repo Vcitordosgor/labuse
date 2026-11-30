@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RETOUCHES-1129 — Famille E : maquettes des refontes</title>
+<style>
+  :root{
+    --bg:#0A0C0B; --s1:#0C0F0D; --s2:#111614; --s3:#161C19; --line:#1A211D; --line2:#212A25; --line3:#2C3630;
+    --mint:#4ADE80; --mintbg:#12291D; --amber:#E0A94F; --amberbg:#2A2113; --orange:#E08A4A;
+    --hi:#E8EFEA; --txt:#C9D3CD; --mut:#7E8B82; --dim:#8A968F;
+    --bonne:#5AA9E6; --etudier:#E8B64C; --faible:#C4653C; --autre:#5E6B64;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:40px 28px 80px}
+  h1{color:var(--hi);font-size:22px;margin:0 0 6px;font-weight:600}
+  .lede{color:var(--mut);max-width:860px;margin:0 0 26px}
+  .lede b{color:var(--txt)}
+  section.item{border:1px solid var(--line2);border-radius:12px;background:var(--s1);padding:18px 20px;margin:0 0 26px}
+  .item h2{color:var(--hi);font-size:15px;margin:0 0 2px;font-weight:600}
+  .item h2 .n{font-family:ui-monospace,Menlo,monospace;color:var(--mint);margin-right:8px}
+  .item .pq{color:var(--mut);font-size:12.5px;margin:0 0 14px;max-width:900px}
+  .item .pq b{color:var(--txt)}
+  .cols{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:18px;align-items:start}
+  .lab{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:0 0 6px}
+  .lab.new{color:var(--mint)}
+  ul.avant{margin:0;padding-left:18px;color:var(--mut);font-size:12.5px}
+  ul.avant li{margin:3px 0}
+  /* panneau de l'app (420 px) */
+  .panel{width:400px;max-width:100%;background:var(--s2);border:1px solid var(--line2);border-radius:10px;padding:12px;font-size:12px;color:var(--txt)}
+  .panel.wide{width:100%}
+  .card{border:1px solid var(--line2);background:var(--s3);border-radius:8px;padding:9px 10px;margin-top:6px}
+  .card.flat{background:var(--s2)}
+  .k{font-size:10px;color:var(--mut)}
+  .t{color:var(--hi);font-weight:600}
+  .mut{color:var(--mut)} .dim{color:var(--dim);font-size:10.5px;line-height:1.45}
+  .mono{font-family:ui-monospace,Menlo,monospace}
+  .mint{color:var(--mint)} .amber{color:var(--amber)} .orange{color:var(--orange)}
+  .chip{display:inline-block;border:1px solid var(--line3);border-radius:999px;padding:0 8px;font-size:10.5px;color:var(--mut);margin:2px 3px 2px 0}
+  .chip.on{background:var(--mint);border-color:var(--mint);color:#071009;font-weight:600}
+  .chip.mintc{border-color:rgba(74,222,128,.45);color:var(--mint)}
+  .chip.mono{font-family:ui-monospace,Menlo,monospace;font-size:10px}
+  .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .kpi{border:1px solid var(--line2);background:var(--s3);border-radius:8px;padding:7px 9px}
+  .kpi .v{color:var(--hi);font-size:17px;font-weight:600;line-height:1.1}
+  .kpi .v.m{color:var(--mint)}
+  .kpi .l{font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin-top:2px}
+  .kpi .s{font-size:10px;color:var(--dim);margin-top:2px}
+  .badge{display:inline-block;border:1px solid rgba(224,169,79,.5);color:var(--amber);border-radius:999px;padding:0 6px;font-size:9px;vertical-align:middle}
+  .sel{border:1px solid var(--line3);background:var(--s1);border-radius:6px;padding:4px 8px;font-size:11.5px;display:flex;justify-content:space-between;color:var(--txt)}
+  .sel .l{color:var(--mut);font-size:10px;margin-right:6px}
+  .inp{border:1px solid var(--line3);background:var(--s1);border-radius:6px;padding:6px 9px;color:var(--dim);font-size:11.5px}
+  .btn{display:block;text-align:center;border-radius:8px;padding:7px;font-weight:600;font-size:12px}
+  .btn.p{background:var(--mint);color:#071009}
+  .btn.s{border:1px solid rgba(74,222,128,.55);color:var(--mint)}
+  .bar{display:flex;height:6px;border-radius:999px;overflow:hidden;background:var(--s3)}
+  .bar span{display:block;height:100%}
+  table.t2{width:100%;border-collapse:collapse;font-size:11px}
+  .t2 th{color:var(--dim);font-weight:500;text-align:right;font-size:9.5px;text-transform:uppercase;letter-spacing:.04em;padding:3px 4px;border-bottom:1px solid var(--line3)}
+  .t2 th:first-child,.t2 td:first-child{text-align:left}
+  .t2 td{text-align:right;padding:4px;border-bottom:1px solid var(--line2)}
+  .i{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border:1px solid var(--line3);border-radius:50%;font-size:8px;font-weight:700;color:var(--dim);vertical-align:middle;margin-left:3px}
+  .sep{border-top:1px solid var(--line2);margin:8px 0}
+  .agebar{height:8px;border-radius:2px;background:rgba(74,222,128,.45)}
+  .pdf{background:#fff;color:#1b1f1d;border-radius:6px;padding:16px 18px;font-size:11px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+  .pdf .brand{font-weight:700;color:#1f7a45;letter-spacing:.02em;font-size:12px}
+  .pdf h3{font-size:18px;margin:4px 0 0}
+  .pdf .sub{color:#6b746f;font-size:10px;margin:0 0 8px}
+  .pdf .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+  .pdf .tile{border:1px solid #dfe5e1;border-radius:3px;padding:5px 7px}
+  .pdf .tile b{display:block;font-size:13px}
+  .pdf .tile span{font-size:8.5px;color:#6b746f;text-transform:uppercase;letter-spacing:.03em}
+  .pdf table{width:100%;border-collapse:collapse;font-size:10px}
+  .pdf th{text-align:left;font-size:8.5px;text-transform:uppercase;color:#6b746f;border-bottom:1.5px solid #1b1f1d;padding:3px 6px 3px 0}
+  .pdf td{border-bottom:1px solid #e3e8e5;padding:3px 6px 3px 0}
+  .pdf .note{font-size:9px;color:#6b746f;margin-top:6px}
+  .pdf .map{height:70px;background:linear-gradient(135deg,#dfeee4,#cfe3d6);border:1px solid #dfe5e1;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#6b746f;font-size:9px}
+  .why{color:var(--mut);font-size:12px;margin-top:10px}
+  .why b{color:var(--txt)}
+  @media (max-width:900px){.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Famille E — maquettes des six refontes (+ le Comparateur, n° 45)</h1>
+<p class="lede">
+  Pour chaque écran : <b>ce qui ne va pas aujourd'hui</b>, puis <b>la proposition</b>, aux couleurs et à la largeur
+  du panneau de l'app. Les valeurs sont celles de tes captures ou de la base locale. Règle tenue partout : aucune
+  précision de vérité ne disparaît (elle passe dans une ligne courte ou un « i ») et aucun chiffre servi ne change.
+</p>
+
+<!-- ───────────── n° 25 ───────────── -->
+<section class="item" id="n25">
+  <h2><span class="n">n° 25</span>Communes → Nouveaux propriétaires (sociétés)</h2>
+  <p class="pq">Ton retour : « confusant », « enlever commune du Tampon » répété, prendre le modèle des cartes du Scan patrimoine.</p>
+  <div class="cols">
+    <div>
+      <div class="lab">Aujourd'hui</div>
+      <ul class="avant">
+        <li>Accordéon = le nom de l'acquéreur, puis 70 lignes qui répètent toutes « COMMUNE DU TAMPON → SOCIETE D'EQUIPEMENT DU DEPARTEMENT DE LA REUNION ».</li>
+        <li>Le sens de lecture (ancien → nouveau) n'est dit nulle part.</li>
+        <li>Une ligne = un gros bloc de 3 lignes pour une seule parcelle.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="lab new">Proposé — carte du Scan patrimoine</div>
+      <div class="panel">
+        <div class="card" style="margin-top:0">
+          <div class="row"><span class="k">Nouveau propriétaire</span><span class="mint">▾</span></div>
+          <div class="t">SOCIETE D'EQUIPEMENT DU DEPARTEMENT DE LA REUNION</div>
+          <div class="mut" style="font-size:11px"><b style="color:var(--txt)">66</b> parcelles · <b style="color:var(--txt)">1</b> ancien propriétaire · 2025→2026</div>
+          <div class="dim mono">SIREN 310 863 378</div>
+          <div class="sep"></div>
+          <div class="card flat" style="margin-top:0">
+            <div class="row"><span><span class="k">Avant :</span> <b style="color:var(--txt)">COMMUNE DU TAMPON</b></span><span class="dim">66 parc. · 2025→2026</span></div>
+            <div style="margin-top:5px">
+              <span class="chip mono mintc">BP1944 →</span><span class="chip mono mintc">BP1945 →</span><span class="chip mono mintc">BP1947 →</span><span class="chip mono mintc">BP1948 →</span><span class="chip mono mintc">BP1949 →</span><span class="chip mono mintc">BP1950 →</span>
+              <span class="chip mono">+ 60</span>
+            </div>
+          </div>
+          <div style="margin-top:6px" class="mint">Scan patrimoine →</div>
+        </div>
+        <div class="card">
+          <div class="row"><span class="k">Nouveau propriétaire</span><span class="mut">▸</span></div>
+          <div class="t">SOMABIR</div>
+          <div class="mut" style="font-size:11px"><b style="color:var(--txt)">4</b> parcelles · <b style="color:var(--txt)">2</b> anciens propriétaires (PIANO, MEZZO) · 2023→2024</div>
+        </div>
+      </div>
+      <p class="why"><b>Pourquoi :</b> le nom du vendeur est dit <b>une fois</b> par vendeur, les parcelles deviennent des puces
+        cliquables (qui ouvrent la parcelle). Le résumé dit combien de vendeurs : on voit d'un coup d'œil qu'une société
+        reprend les terrains d'une autre. La note DGFiP (« un changement de millésime n'établit pas un achat ») reste en tête.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── n° 35 ───────────── -->
+<section class="item" id="n35">
+  <h2><span class="n">n° 35</span>Scan / Veille → Programmes publiés sur leur site</h2>
+  <p class="pq">Ton retour : « mieux présenter ça ? c'est pas top ». (Mise à jour : voir la réponse B n° 36, relevé manuel.)</p>
+  <div class="cols">
+    <div>
+      <div class="lab">Aujourd'hui</div>
+      <ul class="avant">
+        <li>Un paragraphe par programme, où le nom, la commune, l'année et « → rattaché à Saint-Paul 2024 » se suivent et passent à la ligne n'importe où.</li>
+        <li>La date du relevé n'est pas dite : on ne sait pas si la liste est fraîche.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="lab new">Proposé — une ligne par programme, la date du relevé en tête</div>
+      <div class="panel">
+        <div class="row"><span class="t" style="font-size:12px">Programmes publiés sur son site <span class="mut" style="font-weight:400">· 9</span></span><span class="dim">relevés le 31/08/2026</span></div>
+        <table class="t2" style="margin-top:6px">
+          <tr><th>Programme</th><th>Commune · année</th><th>Opération liée</th></tr>
+          <tr><td class="mint">Bengali ↗</td><td>Saint-Paul · 2024</td><td><span class="chip mintc">permis 2024</span></td></tr>
+          <tr><td class="mint">Zirondelles ↗</td><td>Saint-Paul · 2023</td><td><span class="chip mintc">permis 2023</span></td></tr>
+          <tr><td class="mint">Zoiseau Blanc ↗</td><td>Saint-Paul · 2023</td><td><span class="chip mintc">permis 2023</span></td></tr>
+          <tr><td class="mint">Kaisary ↗</td><td>Saint-Pierre · 2023</td><td><span class="chip mintc">permis 2023</span></td></tr>
+          <tr><td class="mint">Les Jardins d'Ugo ↗</td><td>Saint-Pierre · 2021</td><td><span class="chip mintc">permis 2022</span></td></tr>
+          <tr><td class="mint">Kaloupilé 2 ↗</td><td>Sainte-Marie · 2025</td><td class="dim">—</td></tr>
+          <tr><td class="mint">Hamélia ↗</td><td>Saint-Leu</td><td class="dim">—</td></tr>
+        </table>
+        <div class="dim" style="margin-top:5px">« Opération liée » : un permis connu du même propriétaire, même commune, année voisine. <span class="i">i</span></div>
+      </div>
+      <p class="why"><b>Pourquoi :</b> trois colonnes qui ne se mélangent plus ; l'opération liée devient une puce. La date du
+        relevé dit, sans phrase, que la liste ne se met pas à jour toute seule.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── n° 40 ───────────── -->
+<section class="item" id="n40">
+  <h2><span class="n">n° 40</span>Veille promoteurs — en-tête et filtres</h2>
+  <p class="pq">Ton retour : « trop d'espace, pas top visuellement, on peut faire mieux ».</p>
+  <div class="cols">
+    <div>
+      <div class="lab">Aujourd'hui</div>
+      <ul class="avant">
+        <li>Recherche, puis un grand blanc, puis Commune et Catégorie (« Promoteur / soc… » coupé), puis « Opérations déposées depuis » sur sa propre ligne, puis le compteur.</li>
+        <li>Quatre blocs empilés pour trois filtres.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="lab new">Proposé — un seul bloc de filtres, la catégorie en puces</div>
+      <div class="panel">
+        <div class="t" style="font-size:14px">Veille promoteurs <span class="i">i</span></div>
+        <div class="card flat" style="padding:8px">
+          <div class="inp">Propriétaire, adresse ou IDU</div>
+          <div class="grid2" style="margin-top:6px">
+            <div class="sel"><span><span class="l">Commune</span>Saint-Denis</span><span class="mut">⌄</span></div>
+            <div class="sel"><span><span class="l">Depuis</span>2020</span><span class="mut">⌄</span></div>
+          </div>
+          <div style="margin-top:6px"><span class="chip">Toutes</span><span class="chip on">Promoteur</span><span class="chip">Bailleur social</span><span class="chip">SEM</span></div>
+          <div class="sep" style="margin:7px 0 5px"></div>
+          <div class="row"><span><b style="color:var(--hi)">214</b> <span class="mut">opérations ·</span> <b style="color:var(--hi)">3 012</b> <span class="mut">logements</span> <span class="i">i</span></span><span class="dim">Sitadel, à jour au 30/09/2026</span></div>
+        </div>
+        <div class="card"><span class="k">Propriétaire cadastral</span><div class="t">SHLMR</div><div class="mut" style="font-size:11px">Bailleur social · <b>38</b> opérations · <b>1 204</b> logements</div></div>
+      </div>
+      <p class="why"><b>Pourquoi :</b> les trois filtres tiennent dans un bloc ; la catégorie (3 valeurs) devient des puces
+        lisibles en entier ; le compteur ferme le bloc. Hauteur de l'en-tête : environ la moitié.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── n° 44 ───────────── -->
+<section class="item" id="n44">
+  <h2><span class="n">n° 44</span>Assemblage — écran refait + export PDF</h2>
+  <p class="pq">Ton retour : « trop le fouillis, les informations importantes sont peu visibles, des doublons… rajouter un export, tu as déjà le modèle de DA des exports. Montre-moi une maquette d'abord. »</p>
+  <div class="cols">
+    <div>
+      <div class="lab">Aujourd'hui (CP2072 + CP2073 + CP1645)</div>
+      <ul class="avant">
+        <li><b>808 m²</b> écrit trois fois : « Capacité estimée — 808 m² … U3c : 808 m² estimés », puis « Après démolition · 808 m² ».</li>
+        <li>« 3 parcelles sans personne morale identifiée » en titre, puis répété en italique sous chaque parcelle.</li>
+        <li>Cinq encadrés de texte avant le premier chiffre utile (hypothèse, mixité, recul, astérisque…).</li>
+        <li>Le chiffre qui compte (charge foncière <b>92 k€</b>) est en bas, en petit.</li>
+        <li>Pas d'export.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="lab new">Proposé — les chiffres d'abord, les réserves regroupées</div>
+      <div class="panel">
+        <div><span class="chip mono mintc">CP2072 ×</span><span class="chip mono mintc">CP2073 ×</span><span class="chip mono mintc">CP1645 ×</span></div>
+        <div class="row" style="margin-top:4px"><span class="mint"><b>3</b> parcelles contiguës</span><span class="dim">bords communs 26 m · 26 m</span></div>
+        <div class="grid3" style="margin-top:8px">
+          <div class="kpi"><div class="v">1 029 m²</div><div class="l">Assiette</div><div class="s">zone U3c</div></div>
+          <div class="kpi"><div class="v m">808 m²</div><div class="l">Plancher possible</div><div class="s">après démolition <span class="badge">estimé</span></div></div>
+          <div class="kpi"><div class="v">248 m²</div><div class="l">Existant</div><div class="s orange">partiel · 2 sur 3</div></div>
+        </div>
+        <div class="card" style="margin-top:8px">
+          <div class="row"><span class="k" style="text-transform:uppercase;letter-spacing:.06em">Bilan à rebours <span class="i">i</span></span><span class="badge">estimé</span></div>
+          <div class="row" style="margin-top:4px"><span class="mut">Charge foncière</span><span class="t" style="font-size:17px">92 k€ <span class="dim" style="font-weight:400">· 90 €/m²</span></span></div>
+          <div class="row"><span class="mut">Prix de sortie</span><span>4 730 €/m²</span></div>
+          <div class="row"><span class="mut">Terrain nu · zones U de Saint-Paul</span><span>274 €/m² <span class="dim">· 918 ventes</span></span></div>
+        </div>
+        <details class="card flat" open>
+          <summary class="mut" style="cursor:pointer">À vérifier <span class="dim">(4)</span></summary>
+          <ul class="dim" style="margin:4px 0 0;padding-left:16px">
+            <li>Maîtrise foncière : le chiffrage suppose l'acquisition des 3 parcelles et la disparition des limites internes.</li>
+            <li>Existant mesuré sur 2 parcelles sur 3 : l'ajout « bâti conservé » n'est pas déterminé.</li>
+            <li>Recul sur voie (4 m) non déduit : la façade sur rue n'est pas identifiable au cadastre.</li>
+            <li>Mixité sociale (U3a-U3h, art. 2.2-3, pp. 106-107) : non déclenchée, programme ~596 m² &lt; 1 500 m².</li>
+          </ul>
+        </details>
+        <table class="t2" style="margin-top:8px">
+          <tr><th>Parcelle</th><th>Terrain</th><th>Conservé</th><th>Reconstr.</th></tr>
+          <tr><td class="mono">CP1645</td><td>329 m²</td><td>61 m²</td><td>172 m²</td></tr>
+          <tr><td class="mono">CP2072</td><td>584 m²</td><td>279 m²</td><td>416 m²</td></tr>
+          <tr><td class="mono">CP2073</td><td>116 m²</td><td class="dim">non estimé</td><td class="dim">non calculée</td></tr>
+        </table>
+        <div class="dim" style="margin-top:4px">Propriétaires : aucune personne morale identifiée (particuliers non nommés).</div>
+        <div class="btn s" style="margin-top:9px">Exporter en PDF</div>
+      </div>
+      <div class="lab new" style="margin-top:16px">L'export — même DA que le Comparatif et l'Étude de zone</div>
+      <div class="pdf">
+        <div class="brand">LABUSE <span style="color:#6b746f;font-weight:400">Assemblage</span></div>
+        <h3>Assemblage</h3>
+        <p class="sub">Trois parcelles réunies, lues comme une seule assiette. · CP1645 · CP2072 · CP2073 · AS-97415-… · 30/11/2026</p>
+        <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px">
+          <div>
+            <div class="tiles" style="grid-template-columns:repeat(2,1fr)">
+              <div class="tile"><b>1 029 m²</b><span>Assiette</span></div>
+              <div class="tile"><b>808 m²</b><span>Plancher possible (estimé)</span></div>
+              <div class="tile"><b>248 m²</b><span>Existant (partiel 2/3)</span></div>
+              <div class="tile"><b>92 k€</b><span>Charge foncière (estimée)</span></div>
+            </div>
+          </div>
+          <div class="map">Plan de situation · contours des 3 parcelles</div>
+        </div>
+        <table style="margin-top:6px">
+          <tr><th>Parcelle</th><th>Terrain</th><th>Bâti conservé</th><th>Reconstruction</th><th>Propriétaire</th></tr>
+          <tr><td>CP 1645</td><td>329 m²</td><td>61 m²</td><td>172 m²</td><td>non déterminé</td></tr>
+          <tr><td>CP 2072</td><td>584 m²</td><td>279 m²</td><td>416 m²</td><td>non déterminé</td></tr>
+          <tr><td>CP 2073</td><td>116 m²</td><td>non estimé</td><td>non calculée</td><td>non déterminé</td></tr>
+        </table>
+        <div class="note"><b>À vérifier.</b> Maîtrise foncière de toute l'assiette · existant partiel · recul sur voie non déduit · mixité non déclenchée (art. 2.2-3, pp. 106-107).</div>
+        <div class="note">Document d'information LABUSE — ni garantie de constructibilité ni avis de valeur. · 1/1</div>
+      </div>
+      <p class="why"><b>Pourquoi :</b> trois tuiles (assiette, plancher, existant) et la charge foncière en gros sont lisibles
+        sans défiler. Chaque surface n'est dite qu'une fois. Toutes les réserves vivent dans « À vérifier » (même texte qu'avant,
+        raccourci) ; les alertes qui changent l'argent (zone rouge, borne haute de mixité, pas d'un seul tenant) restent en encadré
+        au-dessus des tuiles, comme aujourd'hui. L'export reprend l'en-tête, le pied juridique et la carte de situation du Comparatif.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── n° 45 ───────────── -->
+<section class="item" id="n45">
+  <h2><span class="n">n° 45</span>Comparateur — doublons</h2>
+  <p class="pq">Constat D : 810 m² trois fois (Capacité du projet · Plancher possible reconstruction · Surface à retenir), « Terrain libéré » qui se lit comme du terrain.</p>
+  <div class="cols">
+    <div>
+      <div class="lab">Aujourd'hui (CP0755)</div>
+      <ul class="avant">
+        <li><b>Capacité du projet</b> : « 810 m² de plancher retenus en reconstruction… Bâti conservé : 604 m² »</li>
+        <li><b>Plancher possible · reconstruction</b> : 810 m²</li>
+        <li><b>Surface à retenir</b> : « Terrain libéré (démolition) : 810 m² »</li>
+        <li>« Propriétaire : non déterminé » sur toutes les colonnes.</li>
+        <li>Badge « estimé » gris (couleur absente de la palette).</li>
+      </ul>
+    </div>
+    <div>
+      <div class="lab new">Proposé</div>
+      <div class="panel wide">
+        <table class="t2">
+          <tr><th>Potentiel constructible</th><th></th><th>CP0755</th><th>CP2072</th></tr>
+          <tr><td>Plancher possible · bâti conservé</td><td><span class="badge">estimé</span></td><td>604 m²</td><td>279 m²</td></tr>
+          <tr><td>Plancher possible · reconstruction</td><td><span class="badge">estimé</span></td><td class="mint"><b>810 m²</b></td><td>416 m²</td></tr>
+          <tr><td>Part du gabarit déjà occupée</td><td><span class="badge">estimé</span></td><td>43 %</td><td>67 %</td></tr>
+          <tr><td>Charge foncière <span class="i">i</span></td><td><span class="badge">estimé</span></td><td>312 €/m²</td><td>145 €/m²</td></tr>
+        </table>
+        <div class="dim" style="margin-top:6px">« Capacité du projet » et « Surface à retenir » n'apparaissent que si une <b>Étude</b> a été dessinée
+          (sinon elles redisent la ligne « reconstruction »). La ligne Propriétaire se masque si toutes les colonnes disent « non déterminé ».
+          Mixité du bilan (« programme chiffré ~598 m² ») : dans le « i » de Charge foncière.</div>
+      </div>
+      <p class="why"><b>Pourquoi :</b> une surface = une ligne. Les deux lignes masquées reviennent dès qu'elles disent quelque chose
+        de plus (une esquisse d'Étude). Aucun chiffre ne change.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── n° 52 ───────────── -->
+<section class="item" id="n52">
+  <h2><span class="n">n° 52</span>Étude de zone — visuel des sections (ex. Population)</h2>
+  <p class="pq">Ton retour : « je trouve pas ça très beau ».</p>
+  <div class="cols">
+    <div>
+      <div class="lab">Aujourd'hui</div>
+      <ul class="avant">
+        <li>Trois tuiles inégales (la 3ᵉ seule sur sa ligne, « 22 655 € » qui passe à la ligne).</li>
+        <li>Barres d'âge fines, sans échelle, en vert pâle.</li>
+        <li>Deux lignes de source en bas, l'une collée au bloc d'âge.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="lab new">Proposé — une rangée de chiffres, une pyramide lisible</div>
+      <div class="panel">
+        <div class="card" style="margin-top:0">
+          <div class="row"><span class="t">▾ Population</span><span class="dim">RP 2022 · Filosofi 2021</span></div>
+          <div class="grid3" style="margin-top:8px">
+            <div class="kpi"><div class="v">3 214</div><div class="l">habitants</div></div>
+            <div class="kpi"><div class="v">1 156</div><div class="l">ménages</div><div class="s">2,8 pers./ménage</div></div>
+            <div class="kpi"><div class="v">22 655 €</div><div class="l">niveau de vie</div><div class="s"><span class="badge">approché</span> 31/61 carreaux</div></div>
+          </div>
+          <div class="k" style="margin-top:10px;text-transform:uppercase;letter-spacing:.08em">Structure d'âge</div>
+          <div style="display:grid;grid-template-columns:70px 1fr 40px;gap:4px 8px;align-items:center;margin-top:4px;font-size:11px">
+            <span class="mut">0–14 ans</span><div class="agebar" style="width:62%"></div><span class="mono dim">20 %</span>
+            <span class="mut">15–29 ans</span><div class="agebar" style="width:55%"></div><span class="mono dim">18 %</span>
+            <span class="mut">30–44 ans</span><div class="agebar" style="width:60%"></div><span class="mono dim">19 %</span>
+            <span class="mut">45–59 ans</span><div class="agebar" style="width:66%"></div><span class="mono dim">21 %</span>
+            <span class="mut">60–74 ans</span><div class="agebar" style="width:44%"></div><span class="mono dim">14 %</span>
+            <span class="mut">75 ans et +</span><div class="agebar" style="width:16%"></div><span class="mono dim">5 %</span>
+          </div>
+          <div class="dim" style="margin-top:8px">Sources · INSEE RP 2022 par IRIS, pondéré par la surface d'IRIS dans la zone · Filosofi 2021, carreaux 200 m.</div>
+        </div>
+      </div>
+      <p class="why"><b>Pourquoi :</b> trois chiffres sur une rangée égale ; le nombre de personnes par ménage (habitants ÷ ménages,
+        déjà servis) aide à lire la zone ; barres plus épaisses, à l'échelle de la plus grande tranche ; une seule ligne de
+        sources en pied. Même gabarit appliqué aux autres sections (Économie, Immobilier…).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── n° 78 ───────────── -->
+<section class="item" id="n78">
+  <h2><span class="n">n° 78</span>Analyse LABUSE — voir les parcelles tout de suite</h2>
+  <p class="pq">Ton retour : « pourquoi on rajoute une étape ? On voit direct les parcelles, Bonne / À étudier dans un bouton filtrer, et on garde la bande de couleur. »</p>
+  <div class="cols">
+    <div>
+      <div class="lab">Aujourd'hui</div>
+      <ul class="avant">
+        <li>Écran 1 « Choisir » : objectif, projet, la bande, les cases Bonne / À étudier / Faible, « Autres parcelles », foncier public, puis « Voir les 4 parcelles → ».</li>
+        <li>Écran 2 : la liste. « ← Retour » pour changer un réglage.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="lab new">Proposé — un seul écran</div>
+      <div class="panel">
+        <div class="row"><span class="t">Analyse LABUSE <span class="i">i</span></span><span class="chip">← Retour</span></div>
+        <div class="grid2" style="margin-top:6px">
+          <div><span class="chip">Prospection</span><span class="chip on">Potentiel</span></div>
+          <div style="text-align:right"><span class="chip on">Bâti conservé</span><span class="chip">Reconstr.</span></div>
+        </div>
+        <div class="row" style="margin-top:8px"><span class="k" style="text-transform:uppercase;letter-spacing:.06em">10 parcelles analysées</span><span class="chip mintc">Filtrer · 3 ▾</span></div>
+        <div class="bar" style="margin-top:4px"><span style="width:20%;background:var(--bonne)"></span><span style="width:10%;background:var(--etudier)"></span><span style="width:10%;background:var(--faible)"></span><span style="width:60%;background:var(--autre)"></span></div>
+        <div class="card flat" style="padding:6px 8px">
+          <div class="dim" style="margin-bottom:3px">Filtrer (s'ouvre sous le bouton)</div>
+          <div class="row"><span><span style="color:var(--bonne)">●</span> Bonne</span><span>2 <span class="mint">✓</span></span></div>
+          <div class="row"><span><span style="color:var(--etudier)">●</span> À étudier</span><span>1 <span class="mint">✓</span></span></div>
+          <div class="row"><span><span style="color:var(--faible)">●</span> Faible</span><span>1 <span class="mint">✓</span></span></div>
+          <div class="row mut"><span>▸ Autres parcelles</span><span>6</span></div>
+          <div class="row mut"><span>○ Inclure le foncier public</span><span>0</span></div>
+        </div>
+        <div class="mut" style="margin-top:6px;font-size:11px">4 parcelles · Potentiel · Bâti conservé</div>
+        <div class="card"><div class="row"><span class="mono t">BW 0917</span><span class="chip" style="border-color:var(--bonne);color:var(--bonne)">Bonne</span></div><div class="row"><span class="t" style="font-size:16px">+420 m²</span><span class="mint">→</span></div><div class="dim">capacité 610 − existant 190 · Saint-Paul</div></div>
+        <div class="card"><div class="row"><span class="mono t">BW 0921</span><span class="chip" style="border-color:var(--bonne);color:var(--bonne)">Bonne</span></div><div class="row"><span class="t" style="font-size:16px">+310 m²</span><span class="mint">→</span></div></div>
+      </div>
+      <p class="why"><b>Pourquoi :</b> la liste est là dès l'ouverture ; la bande de couleur reste au-dessus ; le choix des
+        cohortes passe dans « Filtrer » (fermé par défaut, le chiffre dit combien sont cochées). « ← Retour » ramène aux filtres.
+        Les cohortes cochées par défaut ne changent pas (mêmes parcelles qu'aujourd'hui).</p>
+    </div>
+  </div>
+</section>
+
+<footer>RETOUCHES-1129 · famille E · maquettes du 30/11/2026. Valeurs illustratives (même forme que l'écran) : les compteurs et la carte de la Veille, les cartes de l'Analyse, les pourcentages d'âge. Les autres viennent de tes captures ou de la base locale (Nouveaux propriétaires du Tampon : 66 parcelles en base locale, 70 sur ta capture).</footer>
+</div>
+</body>
+</html>
