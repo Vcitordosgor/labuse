@@ -6119,7 +6119,37 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
             "SELECT 1 FROM spatial_layers WHERE kind = 'sup' AND commune = :c LIMIT 1"),
             {"c": commune}).first() else "non_couvert")
     from .. import couverture as _cv2
+    # COUVERTURE-24 lot 3 — les AUTRES droits de préemption (ZAD, ENS du Département, Conservatoire du
+    # littoral, SAFER) : intersections live ; chaque ligne porte sa base (texte, date). Rien n'est dit
+    # quand la couche est absente (pas d'absence affirmée).
+    _pre_lib = {"zad": "Zone d'aménagement différé (ZAD)",
+                "ens_preemption": "Zone de préemption ENS (Département)",
+                "cdl_intervention": "Périmètre d'intervention du Conservatoire du littoral",
+                "safer_preemption": "Préemption SAFER possible"}
+    preemption_autres = []
+    try:
+        with db.begin_nested():
+            for _r in db.execute(text(
+                    "SELECT s.kind, s.name, s.attrs, round((ST_Area(ST_Intersection(s.geom_2975, p.geom_2975)) "
+                    "/ NULLIF(ST_Area(p.geom_2975), 0))::numeric * 100, 1) AS part "
+                    "FROM parcels p JOIN spatial_layers s ON s.kind IN ('zad', 'ens_preemption', "
+                    "'cdl_intervention', 'safer_preemption') AND ST_Intersects(s.geom_2975, p.geom_2975) "
+                    "WHERE p.idu = :idu"), {"idu": idu}).mappings():
+                _a = _r["attrs"] or {}
+                if float(_r["part"] or 0) < 0.1:
+                    continue
+                preemption_autres.append({
+                    "type": _r["kind"], "libelle": _pre_lib[_r["kind"]], "nom": _r["name"],
+                    "part_pct": float(_r["part"] or 0),
+                    "detail": _a.get("base_legale") or _a.get("citation") or _a.get("source"),
+                    "date": _a.get("datvalid") or _a.get("deliberation_date")})
+    except Exception:  # noqa: BLE001 — jamais une 500 sur la fiche
+        preemption_autres = []
+    _vus_pre: set = set()
+    preemption_autres = [x for x in sorted(preemption_autres, key=lambda x: -x["part_pct"])
+                         if (x["type"], x["nom"]) not in _vus_pre and not _vus_pre.add((x["type"], x["nom"]))]
     return {
+        "preemption_autres": preemption_autres or None,
         "er": er or None,
         "ebc": ebc or None,
         # COUVERTURE-24 lot 1 — l'ABSENCE d'ER/EBC ne vaut que si la commune a publié ses prescriptions

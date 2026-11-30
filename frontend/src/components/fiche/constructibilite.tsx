@@ -1090,7 +1090,7 @@ const PEB_PHRASES: Record<string, string> = {
 
 // FICHE-RANGEMENT-2 Lot 1 — nombre de périmètres du droit des sols (pour le résumé de §4/tiroir).
 export function dispositifsCount(d: NonNullable<Fiche['dispositifs']>): number {
-  return (d.er?.length ?? 0) + (d.ebc?.length ?? 0) + (d.sup?.length ?? 0)
+  return (d.er?.length ?? 0) + (d.ebc?.length ?? 0) + (d.sup?.length ?? 0) + (d.preemption_autres?.length ?? 0)
     + (d.dpu.etat === 'servi' ? 1 : 0) + (['A', 'B', 'C', 'D'].includes(d.peb.zone) ? 1 : 0)
 }
 
@@ -1127,6 +1127,11 @@ export function DispositifsBody({ d }: { d: NonNullable<Fiche['dispositifs']> })
               ? `${d.dpu.statut === 'renforce' ? 'DPU renforcé' : 'DPU simple'} — la commune peut préempter à la vente (DIA, ~2 mois).`
               : d.dpu.etat === 'hors' ? 'Hors périmètre de préemption publié.' : `Non déterminée — ${d.dpu.detail}.`} /></>}
             valeur={d.dpu.etat === 'servi' ? (d.dpu.statut === 'renforce' ? 'DPU renforcé' : 'DPU simple') : d.dpu.etat === 'hors' ? 'hors périmètre' : 'non déterminée'} />
+          {(d.preemption_autres ?? []).map((x, i) => (
+            <Ligne key={`pre${i}`} data-dispositifs-preemption={x.type} ton="ambre"
+              label={<>{x.libelle}<InfoI aria={`Sur ${x.libelle}`} tip={`${x.nom ? `${x.nom}. ` : ''}${x.detail ?? ''}`} /></>}
+              valeur={<>{x.part_pct} <small>% de la parcelle</small></>} />
+          ))}
           <Ligne data-dispositifs-peb ton={['A', 'B'].includes(d.peb.zone) ? 'ambre' : (['C', 'D'].includes(d.peb.zone) ? undefined : 'gris')}
             label={<>Bruit aérien (PEB)<InfoI aria="Sur le PEB" tip={['A', 'B', 'C', 'D'].includes(d.peb.zone)
               ? `${d.peb.libelle ? `${d.peb.libelle}. ` : ''}${PEB_PHRASES[d.peb.zone]}`

@@ -66,10 +66,26 @@ FAMILLES: dict[str, Famille] = {f.cle: f for f in (
        "l'urbanisme n'a pas publié ses prescriptions (dépublication, ou PLU téléversé sans elles).",
        source_id=105),
     _F("dpu", "Droit de préemption urbain",
-       "s.kind = 'dpu' AND s.subtype = 'dpu'", "par_commune", A_PLU,
+       "s.kind = 'dpu' AND (s.subtype = 'dpu' OR s.attrs->>'origine' = 'deliberation')", "par_commune", A_PLU,
        "Le DPU simple n'est connu que là où la commune a téléversé son périmètre au GPU (code CNIG 04) "
        "ou là où une délibération le définit par zones du PLU ; un périmètre RENFORCÉ seul ne prouve "
        "pas le périmètre simple.", source_id=107),
+    _F("zad", "Zones d'aménagement différé", "s.kind = 'zad'", "par_commune", CERTAINES,
+       "ZAD publiées au GPU (information CNIG 05) : seulement là où l'État ou la commune en a créé.",
+       source_id=107),
+    _F("ens_preemption", "Zones de préemption des espaces naturels sensibles (Département)",
+       "s.kind = 'ens_preemption'", "par_commune", CERTAINES,
+       "Information CNIG 03 publiée au GPU par les communes qui l'ont annexée ; le reste est à demander "
+       "au Département.", source_id=107),
+    _F("cdl_intervention", "Périmètres d'intervention du Conservatoire du littoral",
+       "s.kind = 'cdl_intervention'", "ile", CERTAINES,
+       "Conservatoire du littoral (Géoplateforme) : 27 périmètres à La Réunion, communes littorales.",
+       source_id=25),
+    _F("safer_preemption", "Préemption SAFER (zones A et N du PLU)", "s.kind = 'safer_preemption'",
+       "par_commune", A_PLU,
+       "Décret n° 2017-1127 du 30 juin 2017 (SAFER de La Réunion, sans condition de durée ni de "
+       "superficie minimale) ; art. L143-1 CRPM : terrains à vocation agricole (zones A et N).",
+       source_id=10),
     _F("ppr", "Zonage réglementaire du PPR", "s.kind = 'ppr'", "par_commune", ILE,
        "Les 24 communes ont un PPR approuvé (DEAL, état des PPR).", source_id=30),
     _F("alea_inondation", "Aléa inondation",
@@ -698,15 +714,19 @@ class CouvertureEnBaisse(RuntimeError):
 _RE_DELETE = None
 
 
-def _communes_kind_raw(cur, kind: str) -> set[str]:
-    """Communes couvertes par un ``kind`` (curseur DBAPI brut, dans la transaction en cours)."""
+def _communes_kind_raw(cur, kind: str, subtype: str | None) -> set[str]:
+    """Communes couvertes par un couple (``kind``, ``subtype``) — curseur DBAPI brut, dans la
+    transaction en cours. Le sous-type compte : recharger les aléas d'une commune ne doit pas lui faire
+    perdre l'INONDATION parce que le mouvement de terrain, lui, est revenu."""
+    st = "s.subtype IS NOT DISTINCT FROM %(st)s"
     cur.execute("SELECT to_regclass('mvt_communes') IS NOT NULL")
     if cur.fetchone()[0]:
         cur.execute(_POLY + " SELECT c.commune FROM c WHERE EXISTS (SELECT 1 FROM spatial_layers s "
-                    "WHERE s.kind = %(k)s AND ST_Intersects(s.geom_2975, c.g))", {"k": kind})
+                    f"WHERE s.kind = %(k)s AND {st} AND ST_Intersects(s.geom_2975, c.g))",
+                    {"k": kind, "st": subtype})
     else:
-        cur.execute("SELECT DISTINCT commune FROM spatial_layers WHERE kind = %(k)s AND commune IS NOT NULL",
-                    {"k": kind})
+        cur.execute(f"SELECT DISTINCT s.commune FROM spatial_layers s WHERE s.kind = %(k)s AND {st} "
+                    "AND s.commune IS NOT NULL", {"k": kind, "st": subtype})
     return {r[0] for r in cur.fetchall()}
 
 
@@ -741,10 +761,10 @@ def installer_garde_spatial(engine) -> None:
         snap = conn.info.setdefault("couverture_avant", {})
         cur = conn.connection.dbapi_connection.cursor()
         try:
-            cur.execute("SELECT DISTINCT kind FROM spatial_layers " + m.group(1), parameters)
-            for (k,) in cur.fetchall():
-                if k not in snap:
-                    snap[k] = _communes_kind_raw(cur, k)
+            cur.execute("SELECT DISTINCT kind, subtype FROM spatial_layers " + m.group(1), parameters)
+            for k, st in cur.fetchall():
+                if (k, st) not in snap:
+                    snap[(k, st)] = _communes_kind_raw(cur, k, st)
         finally:
             cur.close()
 
@@ -756,10 +776,10 @@ def installer_garde_spatial(engine) -> None:
         cur = conn.connection.dbapi_connection.cursor()
         try:
             pertes = {}
-            for k, avant in snap.items():
-                apres = _communes_kind_raw(cur, k)
+            for (k, st), avant in snap.items():
+                apres = _communes_kind_raw(cur, k, st)
                 if avant - apres:
-                    pertes[k] = sorted(avant - apres)
+                    pertes[f"{k}/{st}" if st else k] = sorted(avant - apres)
         finally:
             cur.close()
         if pertes:
