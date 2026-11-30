@@ -1,0 +1,2637 @@
+{
+ "apres": {
+  "barometre": {
+   "97401": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 469,
+      "mutations": 1,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 243,
+      "mutations": 5,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 213,
+      "mutations": 7,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 163,
+      "mutations": 3,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 216,
+      "mutations": 3,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 75,
+      "mutations": 7,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 187,
+      "mutations": 9,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 199,
+      "mutations": 9,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97402": {
+    "neuf": {
+     "n": 1,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 119,
+      "mutations": 4,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 282,
+      "mutations": 2,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 155,
+      "mutations": 2,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 339,
+      "mutations": 4,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 207,
+      "mutations": 2,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 71,
+      "mutations": 5,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 166,
+      "mutations": 4,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97403": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 257,
+      "mutations": 2,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 322,
+      "mutations": 4,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 34,
+      "mutations": 1,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 273,
+      "mutations": 5,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 165,
+      "mutations": 3,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 305,
+      "mutations": 2,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 243,
+      "mutations": 6,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 255,
+      "mutations": 7,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97404": {
+    "neuf": {
+     "n": 64,
+     "prix_m2_neuf": 4787,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 464,
+      "mutations": 1,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 269,
+      "mutations": 9,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 308,
+      "mutations": 15,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 358,
+      "mutations": 14,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 393,
+      "mutations": 8,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 392,
+      "mutations": 10,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 323,
+      "mutations": 2,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 400,
+      "mutations": 3,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97405": {
+    "neuf": {
+     "n": 25,
+     "prix_m2_neuf": 5277,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 271,
+      "mutations": 5,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 179,
+      "mutations": 11,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 136,
+      "mutations": 10,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 273,
+      "mutations": 8,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 190,
+      "mutations": 10,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 221,
+      "mutations": 8,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 250,
+      "mutations": 17,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 235,
+      "mutations": 19,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97406": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 138,
+      "mutations": 4,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 181,
+      "mutations": 3,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 130,
+      "mutations": 9,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 131,
+      "mutations": 9,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 129,
+      "mutations": 5,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 117,
+      "mutations": 10,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 83,
+      "mutations": 9,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 104,
+      "mutations": 12,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97407": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 479,
+      "mutations": 1,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 362,
+      "mutations": 9,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 323,
+      "mutations": 6,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 410,
+      "mutations": 7,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 340,
+      "mutations": 10,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 349,
+      "mutations": 13,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 279,
+      "mutations": 15,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 379,
+      "mutations": 7,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97408": {
+    "neuf": {
+     "n": 84,
+     "prix_m2_neuf": 4230,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 338,
+      "mutations": 4,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 475,
+      "mutations": 7,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 365,
+      "mutations": 16,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 424,
+      "mutations": 10,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 344,
+      "mutations": 15,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 244,
+      "mutations": 11,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 274,
+      "mutations": 11,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 185,
+      "mutations": 14,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97409": {
+    "neuf": {
+     "n": 1,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 354,
+      "mutations": 4,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 250,
+      "mutations": 21,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 242,
+      "mutations": 35,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 238,
+      "mutations": 14,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 272,
+      "mutations": 12,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 234,
+      "mutations": 22,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 181,
+      "mutations": 23,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 203,
+      "mutations": 23,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97410": {
+    "neuf": {
+     "n": 6,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 217,
+      "mutations": 8,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 167,
+      "mutations": 15,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 182,
+      "mutations": 27,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 186,
+      "mutations": 17,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 170,
+      "mutations": 15,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 184,
+      "mutations": 18,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 144,
+      "mutations": 25,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 177,
+      "mutations": 24,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97411": {
+    "neuf": {
+     "n": 298,
+     "prix_m2_neuf": 4968,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 211,
+      "mutations": 14,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 378,
+      "mutations": 20,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 337,
+      "mutations": 30,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 249,
+      "mutations": 19,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 342,
+      "mutations": 25,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 394,
+      "mutations": 23,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 213,
+      "mutations": 37,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 90,
+      "mutations": 21,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97412": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 117,
+      "mutations": 6,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 128,
+      "mutations": 25,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 154,
+      "mutations": 27,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 156,
+      "mutations": 30,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 173,
+      "mutations": 23,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 136,
+      "mutations": 27,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 208,
+      "mutations": 34,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 136,
+      "mutations": 27,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97413": {
+    "neuf": {
+     "n": 146,
+     "prix_m2_neuf": 4852,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 555,
+      "mutations": 7,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 305,
+      "mutations": 14,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 324,
+      "mutations": 20,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 418,
+      "mutations": 23,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 183,
+      "mutations": 15,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 258,
+      "mutations": 13,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 301,
+      "mutations": 27,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 200,
+      "mutations": 19,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97414": {
+    "neuf": {
+     "n": 5,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 200,
+      "mutations": 9,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 228,
+      "mutations": 21,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 243,
+      "mutations": 30,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 306,
+      "mutations": 17,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 195,
+      "mutations": 15,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 184,
+      "mutations": 8,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 189,
+      "mutations": 28,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 161,
+      "mutations": 17,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97415": {
+    "neuf": {
+     "n": 300,
+     "prix_m2_neuf": 4768,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 312,
+      "mutations": 17,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 412,
+      "mutations": 38,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 233,
+      "mutations": 57,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 236,
+      "mutations": 55,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 244,
+      "mutations": 31,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 317,
+      "mutations": 26,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 170,
+      "mutations": 53,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 206,
+      "mutations": 45,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97416": {
+    "neuf": {
+     "n": 147,
+     "prix_m2_neuf": 4990,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 300,
+      "mutations": 11,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 243,
+      "mutations": 28,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 310,
+      "mutations": 39,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 331,
+      "mutations": 42,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 291,
+      "mutations": 34,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 368,
+      "mutations": 32,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 304,
+      "mutations": 39,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 303,
+      "mutations": 29,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97417": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 119,
+      "mutations": 3,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 164,
+      "mutations": 1,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 555,
+      "mutations": 2,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 202,
+      "mutations": 2,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 108,
+      "mutations": 1,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 101,
+      "mutations": 8,
+      "trimestre": "2024T4"
+     }
+    ]
+   },
+   "97418": {
+    "neuf": {
+     "n": 71,
+     "prix_m2_neuf": 4219,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 510,
+      "mutations": 5,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 182,
+      "mutations": 9,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 473,
+      "mutations": 8,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 346,
+      "mutations": 15,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 316,
+      "mutations": 11,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 333,
+      "mutations": 7,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 350,
+      "mutations": 14,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 300,
+      "mutations": 19,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97419": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 286,
+      "mutations": 2,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 185,
+      "mutations": 3,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 89,
+      "mutations": 2,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 138,
+      "mutations": 7,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 193,
+      "mutations": 2,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 139,
+      "mutations": 2,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 104,
+      "mutations": 1,
+      "trimestre": "2024T3"
+     },
+     {
+      "median_eur_m2_terrain": 31,
+      "mutations": 2,
+      "trimestre": "2024T2"
+     }
+    ]
+   },
+   "97420": {
+    "neuf": {
+     "n": 1,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 336,
+      "mutations": 3,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 36,
+      "mutations": 5,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 200,
+      "mutations": 11,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 343,
+      "mutations": 10,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 304,
+      "mutations": 12,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 294,
+      "mutations": 15,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 345,
+      "mutations": 11,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 370,
+      "mutations": 7,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97421": {
+    "neuf": {
+     "n": 1,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 63,
+      "mutations": 3,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 79,
+      "mutations": 1,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 103,
+      "mutations": 5,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 121,
+      "mutations": 3,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 83,
+      "mutations": 5,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 168,
+      "mutations": 4,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 41,
+      "mutations": 5,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 92,
+      "mutations": 7,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97422": {
+    "neuf": {
+     "n": 117,
+     "prix_m2_neuf": 4869,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 153,
+      "mutations": 11,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 168,
+      "mutations": 34,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 163,
+      "mutations": 35,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 182,
+      "mutations": 32,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 218,
+      "mutations": 37,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 218,
+      "mutations": 23,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 186,
+      "mutations": 34,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 193,
+      "mutations": 37,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97423": {
+    "neuf": {
+     "n": 15,
+     "prix_m2_neuf": 6370,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 159,
+      "mutations": 2,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 244,
+      "mutations": 3,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 598,
+      "mutations": 5,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 178,
+      "mutations": 9,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 146,
+      "mutations": 9,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 90,
+      "mutations": 7,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 252,
+      "mutations": 13,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 276,
+      "mutations": 5,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97424": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 196,
+      "mutations": 1,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 74,
+      "mutations": 4,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 137,
+      "mutations": 4,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 119,
+      "mutations": 5,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 49,
+      "mutations": 1,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 78,
+      "mutations": 9,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 104,
+      "mutations": 8,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 85,
+      "mutations": 7,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "ile": {
+    "neuf": {
+     "n": 315,
+     "prix_m2_neuf": 4375,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 226,
+      "mutations": 119,
+      "trimestre": "2026T2"
+     },
+     {
+      "median_eur_m2_terrain": 218,
+      "mutations": 295,
+      "trimestre": "2026T1"
+     },
+     {
+      "median_eur_m2_terrain": 232,
+      "mutations": 403,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 239,
+      "mutations": 353,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 231,
+      "mutations": 312,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 245,
+      "mutations": 300,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 198,
+      "mutations": 435,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 190,
+      "mutations": 363,
+      "trimestre": "2024T3"
+     }
+    ]
+   }
+  },
+  "estimer": {
+   "97403000AP2208": {
+    "comparables_desc": "28 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "08/2024",
+    "eur_m2": 2657,
+    "n_comparables": 28
+   },
+   "97404000AH0980": {
+    "comparables_desc": "11 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "01/2025",
+    "eur_m2": 3878,
+    "n_comparables": 11
+   },
+   "97405000AO0696": {
+    "comparables_desc": "12 ventes de maisons semblables (surface, terrain) à moins de 1000 m · 2022–2026",
+    "derniere_vente": "04/2024",
+    "eur_m2": 2522,
+    "n_comparables": 12
+   },
+   "97407000BI0016": {
+    "comparables_desc": "46 ventes de maisons semblables (surface, terrain) à moins de 1000 m · 2022–2026",
+    "derniere_vente": "01/2025",
+    "eur_m2": 2705,
+    "n_comparables": 46
+   },
+   "97408000AO1869": {
+    "comparables_desc": "26 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "01/2024",
+    "eur_m2": 3261,
+    "n_comparables": 26
+   },
+   "97409000BI0740": {
+    "comparables_desc": "18 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "10/2025",
+    "eur_m2": 2826,
+    "n_comparables": 18
+   },
+   "97411000AN0173": {
+    "comparables_desc": "55 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "04/2025",
+    "eur_m2": 3778,
+    "n_comparables": 55
+   },
+   "97411000BD0553": {
+    "comparables_desc": "40 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "12/2024",
+    "eur_m2": 2467,
+    "n_comparables": 40
+   },
+   "97411000BK0021": {
+    "comparables_desc": "234 ventes de appartements semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "08/2025",
+    "eur_m2": 2420,
+    "n_comparables": 234
+   },
+   "97411000CR0580": {
+    "comparables_desc": "10 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "03/2025",
+    "eur_m2": 3180,
+    "n_comparables": 10
+   },
+   "97411000DN0035": {
+    "comparables_desc": "42 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "05/2024",
+    "eur_m2": 3717,
+    "n_comparables": 42
+   },
+   "97411000DR0460": {
+    "comparables_desc": "114 ventes de appartements semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "06/2026",
+    "eur_m2": 2100,
+    "n_comparables": 114
+   },
+   "97412000BP0281": {
+    "comparables_desc": "34 ventes de appartements semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "10/2024",
+    "eur_m2": 1758,
+    "n_comparables": 34
+   },
+   "97413000DK0364": {
+    "comparables_desc": "16 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "03/2025",
+    "eur_m2": 3659,
+    "n_comparables": 16
+   },
+   "97414000HB0059": {
+    "comparables_desc": "55 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "11/2024",
+    "eur_m2": 2557,
+    "n_comparables": 55
+   },
+   "97414000HE0354": {
+    "comparables_desc": "33 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "06/2025",
+    "eur_m2": 2564,
+    "n_comparables": 33
+   },
+   "97414000HI1610": {
+    "comparables_desc": "25 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "04/2025",
+    "eur_m2": 2209,
+    "n_comparables": 25
+   },
+   "97415000AV0418": {
+    "comparables_desc": "23 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "07/2025",
+    "eur_m2": 3431,
+    "n_comparables": 23
+   },
+   "97415000CS0511": {
+    "comparables_desc": "33 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "03/2024",
+    "eur_m2": 4296,
+    "n_comparables": 33
+   },
+   "97415000EW1327": {
+    "comparables_desc": "81 ventes de appartements semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "03/2026",
+    "eur_m2": 5363,
+    "n_comparables": 81
+   },
+   "97415000EY1091": {
+    "comparables_desc": "29 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "05/2025",
+    "eur_m2": 3491,
+    "n_comparables": 29
+   },
+   "97416000ET1510": {
+    "comparables_desc": "21 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "09/2025",
+    "eur_m2": 4681,
+    "n_comparables": 21
+   },
+   "97417000AO0242": {
+    "comparables_desc": "8 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "12/2025",
+    "eur_m2": 1850,
+    "n_comparables": 8
+   },
+   "97418000AR2419": {
+    "comparables_desc": "23 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "11/2025",
+    "eur_m2": 2903,
+    "n_comparables": 23
+   },
+   "97418000AW0291": {
+    "comparables_desc": "12 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "06/2024",
+    "eur_m2": 3177,
+    "n_comparables": 12
+   },
+   "97418000BS0051": {
+    "comparables_desc": "343 ventes de appartements semblables (surface, terrain) à commune entière · 2021–2026",
+    "derniere_vente": "11/2025",
+    "eur_m2": 2222,
+    "n_comparables": 343
+   },
+   "97420000AO0205": {
+    "comparables_desc": "15 ventes de maisons semblables (surface, terrain) à moins de 1500 m · 2022–2025",
+    "derniere_vente": "12/2025",
+    "eur_m2": 2409,
+    "n_comparables": 15
+   },
+   "97422000BM0462": {
+    "comparables_desc": "15 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "02/2025",
+    "eur_m2": 2213,
+    "n_comparables": 15
+   },
+   "97422000BV1174": {
+    "comparables_desc": "12 ventes de appartements semblables (surface, terrain) à moins de 500 m · 2022–2026",
+    "derniere_vente": "06/2026",
+    "eur_m2": 3103,
+    "n_comparables": 12
+   },
+   "97422000DE0988": {
+    "comparables_desc": "26 ventes de maisons semblables (surface, terrain) à moins de 1000 m · 2022–2026",
+    "derniere_vente": "10/2025",
+    "eur_m2": 2052,
+    "n_comparables": 26
+   },
+   "97423000AH0293": {
+    "comparables_desc": "12 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "08/2025",
+    "eur_m2": 2376,
+    "n_comparables": 12
+   }
+  },
+  "fraicheur_dvf": {
+   "cadence": "semestriel",
+   "horizon": "2026-06-30",
+   "horizon_libelle": "jusqu'à juin 2026",
+   "millesime": "géo-DVF Etalab — millésime 2026-S1 + DGFiP 2014–2020",
+   "prochain": "2027-04-01"
+  },
+  "n_2026": 2351
+ },
+ "avant": {
+  "barometre": {
+   "97401": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 213,
+      "mutations": 7,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 163,
+      "mutations": 3,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 216,
+      "mutations": 3,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 75,
+      "mutations": 7,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 187,
+      "mutations": 9,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 199,
+      "mutations": 9,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97402": {
+    "neuf": {
+     "n": 1,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 282,
+      "mutations": 2,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 155,
+      "mutations": 2,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 339,
+      "mutations": 4,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 207,
+      "mutations": 2,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 71,
+      "mutations": 5,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 166,
+      "mutations": 4,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97403": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 34,
+      "mutations": 1,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 273,
+      "mutations": 5,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 165,
+      "mutations": 3,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 305,
+      "mutations": 2,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 243,
+      "mutations": 6,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 255,
+      "mutations": 7,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97404": {
+    "neuf": {
+     "n": 66,
+     "prix_m2_neuf": 4796,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 308,
+      "mutations": 15,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 358,
+      "mutations": 14,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 393,
+      "mutations": 8,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 392,
+      "mutations": 10,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 323,
+      "mutations": 2,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 400,
+      "mutations": 3,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97405": {
+    "neuf": {
+     "n": 25,
+     "prix_m2_neuf": 5277,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 136,
+      "mutations": 10,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 273,
+      "mutations": 8,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 190,
+      "mutations": 10,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 221,
+      "mutations": 8,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 250,
+      "mutations": 17,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 235,
+      "mutations": 19,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97406": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 130,
+      "mutations": 9,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 131,
+      "mutations": 9,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 129,
+      "mutations": 5,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 117,
+      "mutations": 10,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 83,
+      "mutations": 9,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 104,
+      "mutations": 12,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97407": {
+    "neuf": {
+     "n": 1,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 323,
+      "mutations": 6,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 410,
+      "mutations": 7,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 340,
+      "mutations": 10,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 349,
+      "mutations": 13,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 279,
+      "mutations": 15,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 379,
+      "mutations": 7,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97408": {
+    "neuf": {
+     "n": 88,
+     "prix_m2_neuf": 4221,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 365,
+      "mutations": 16,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 424,
+      "mutations": 10,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 344,
+      "mutations": 15,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 244,
+      "mutations": 11,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 274,
+      "mutations": 11,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 185,
+      "mutations": 14,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97409": {
+    "neuf": {
+     "n": 1,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 242,
+      "mutations": 35,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 238,
+      "mutations": 14,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 272,
+      "mutations": 12,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 234,
+      "mutations": 22,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 181,
+      "mutations": 23,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 203,
+      "mutations": 23,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97410": {
+    "neuf": {
+     "n": 6,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 182,
+      "mutations": 27,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 186,
+      "mutations": 17,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 170,
+      "mutations": 15,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 184,
+      "mutations": 18,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 144,
+      "mutations": 25,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 177,
+      "mutations": 24,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97411": {
+    "neuf": {
+     "n": 355,
+     "prix_m2_neuf": 4878,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 337,
+      "mutations": 30,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 249,
+      "mutations": 19,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 342,
+      "mutations": 25,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 394,
+      "mutations": 23,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 213,
+      "mutations": 37,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 90,
+      "mutations": 21,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97412": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 154,
+      "mutations": 27,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 156,
+      "mutations": 30,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 173,
+      "mutations": 23,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 136,
+      "mutations": 27,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 208,
+      "mutations": 34,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 136,
+      "mutations": 27,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97413": {
+    "neuf": {
+     "n": 155,
+     "prix_m2_neuf": 4958,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 324,
+      "mutations": 20,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 418,
+      "mutations": 23,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 183,
+      "mutations": 15,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 258,
+      "mutations": 13,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 301,
+      "mutations": 27,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 200,
+      "mutations": 19,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97414": {
+    "neuf": {
+     "n": 5,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 243,
+      "mutations": 30,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 306,
+      "mutations": 17,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 195,
+      "mutations": 15,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 184,
+      "mutations": 8,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 189,
+      "mutations": 28,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 161,
+      "mutations": 17,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97415": {
+    "neuf": {
+     "n": 326,
+     "prix_m2_neuf": 4745,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 233,
+      "mutations": 57,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 236,
+      "mutations": 55,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 244,
+      "mutations": 31,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 317,
+      "mutations": 26,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 170,
+      "mutations": 53,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 206,
+      "mutations": 45,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97416": {
+    "neuf": {
+     "n": 158,
+     "prix_m2_neuf": 4931,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 310,
+      "mutations": 39,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 331,
+      "mutations": 42,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 291,
+      "mutations": 34,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 368,
+      "mutations": 32,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 304,
+      "mutations": 39,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 303,
+      "mutations": 29,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97417": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 164,
+      "mutations": 1,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 555,
+      "mutations": 2,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 202,
+      "mutations": 2,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 108,
+      "mutations": 1,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 101,
+      "mutations": 8,
+      "trimestre": "2024T4"
+     }
+    ]
+   },
+   "97418": {
+    "neuf": {
+     "n": 83,
+     "prix_m2_neuf": 4190,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 473,
+      "mutations": 8,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 346,
+      "mutations": 15,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 316,
+      "mutations": 11,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 333,
+      "mutations": 7,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 350,
+      "mutations": 14,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 300,
+      "mutations": 19,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97419": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 185,
+      "mutations": 3,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 89,
+      "mutations": 2,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 138,
+      "mutations": 7,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 193,
+      "mutations": 2,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 139,
+      "mutations": 2,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 104,
+      "mutations": 1,
+      "trimestre": "2024T3"
+     },
+     {
+      "median_eur_m2_terrain": 31,
+      "mutations": 2,
+      "trimestre": "2024T2"
+     }
+    ]
+   },
+   "97420": {
+    "neuf": {
+     "n": 1,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 200,
+      "mutations": 11,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 343,
+      "mutations": 10,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 304,
+      "mutations": 12,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 294,
+      "mutations": 15,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 345,
+      "mutations": 11,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 370,
+      "mutations": 7,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97421": {
+    "neuf": {
+     "n": 1,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 103,
+      "mutations": 5,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 121,
+      "mutations": 3,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 83,
+      "mutations": 5,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 168,
+      "mutations": 4,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 41,
+      "mutations": 5,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 92,
+      "mutations": 7,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97422": {
+    "neuf": {
+     "n": 130,
+     "prix_m2_neuf": 4785,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 163,
+      "mutations": 35,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 182,
+      "mutations": 32,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 218,
+      "mutations": 37,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 218,
+      "mutations": 23,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 186,
+      "mutations": 34,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 193,
+      "mutations": 37,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97423": {
+    "neuf": {
+     "n": 15,
+     "prix_m2_neuf": 6370,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 598,
+      "mutations": 5,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 178,
+      "mutations": 9,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 146,
+      "mutations": 9,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 90,
+      "mutations": 7,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 252,
+      "mutations": 13,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 276,
+      "mutations": 5,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "97424": {
+    "neuf": {
+     "n": 0,
+     "prix_m2_neuf": null,
+     "seuil": 8,
+     "suffisant": false
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 137,
+      "mutations": 4,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 119,
+      "mutations": 5,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 49,
+      "mutations": 1,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 78,
+      "mutations": 9,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 104,
+      "mutations": 8,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 85,
+      "mutations": 7,
+      "trimestre": "2024T3"
+     }
+    ]
+   },
+   "ile": {
+    "neuf": {
+     "n": 315,
+     "prix_m2_neuf": 4375,
+     "seuil": 8,
+     "suffisant": true
+    },
+    "terrain": [
+     {
+      "median_eur_m2_terrain": 232,
+      "mutations": 403,
+      "trimestre": "2025T4"
+     },
+     {
+      "median_eur_m2_terrain": 239,
+      "mutations": 353,
+      "trimestre": "2025T3"
+     },
+     {
+      "median_eur_m2_terrain": 231,
+      "mutations": 312,
+      "trimestre": "2025T2"
+     },
+     {
+      "median_eur_m2_terrain": 245,
+      "mutations": 300,
+      "trimestre": "2025T1"
+     },
+     {
+      "median_eur_m2_terrain": 198,
+      "mutations": 435,
+      "trimestre": "2024T4"
+     },
+     {
+      "median_eur_m2_terrain": 190,
+      "mutations": 363,
+      "trimestre": "2024T3"
+     }
+    ]
+   }
+  },
+  "estimer": {
+   "97403000AP2208": {
+    "comparables_desc": "27 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "08/2024",
+    "eur_m2": 2267,
+    "n_comparables": 27
+   },
+   "97404000AH0980": {
+    "comparables_desc": "10 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "01/2025",
+    "eur_m2": 4831,
+    "n_comparables": 10
+   },
+   "97405000AO0696": {
+    "comparables_desc": "11 ventes de maisons semblables (surface, terrain) à moins de 1000 m · 2022–2025",
+    "derniere_vente": "04/2024",
+    "eur_m2": 2584,
+    "n_comparables": 11
+   },
+   "97407000BI0016": {
+    "comparables_desc": "43 ventes de maisons semblables (surface, terrain) à moins de 1000 m · 2022–2025",
+    "derniere_vente": "01/2025",
+    "eur_m2": 2778,
+    "n_comparables": 43
+   },
+   "97408000AO1869": {
+    "comparables_desc": "23 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "01/2024",
+    "eur_m2": 3156,
+    "n_comparables": 23
+   },
+   "97409000BI0740": {
+    "comparables_desc": "18 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "10/2025",
+    "eur_m2": 2826,
+    "n_comparables": 18
+   },
+   "97411000AN0173": {
+    "comparables_desc": "52 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "04/2025",
+    "eur_m2": 3778,
+    "n_comparables": 52
+   },
+   "97411000BD0553": {
+    "comparables_desc": "38 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "12/2024",
+    "eur_m2": 2470,
+    "n_comparables": 38
+   },
+   "97411000BK0021": {
+    "comparables_desc": "216 ventes de appartements semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "08/2025",
+    "eur_m2": 2400,
+    "n_comparables": 216
+   },
+   "97411000CR0580": {
+    "comparables_desc": "10 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "03/2025",
+    "eur_m2": 3180,
+    "n_comparables": 10
+   },
+   "97411000DN0035": {
+    "comparables_desc": "38 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "05/2024",
+    "eur_m2": 3765,
+    "n_comparables": 38
+   },
+   "97411000DR0460": {
+    "comparables_desc": "104 ventes de appartements semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "12/2025",
+    "eur_m2": 2096,
+    "n_comparables": 104
+   },
+   "97412000BP0281": {
+    "comparables_desc": "33 ventes de appartements semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "10/2024",
+    "eur_m2": 1758,
+    "n_comparables": 33
+   },
+   "97413000DK0364": {
+    "comparables_desc": "16 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "03/2025",
+    "eur_m2": 3659,
+    "n_comparables": 16
+   },
+   "97414000HB0059": {
+    "comparables_desc": "52 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "11/2024",
+    "eur_m2": 2557,
+    "n_comparables": 52
+   },
+   "97414000HE0354": {
+    "comparables_desc": "30 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "06/2025",
+    "eur_m2": 2444,
+    "n_comparables": 30
+   },
+   "97414000HI1610": {
+    "comparables_desc": "22 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "04/2025",
+    "eur_m2": 2254,
+    "n_comparables": 22
+   },
+   "97415000AV0418": {
+    "comparables_desc": "23 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "07/2025",
+    "eur_m2": 3431,
+    "n_comparables": 23
+   },
+   "97415000CS0511": {
+    "comparables_desc": "32 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "03/2024",
+    "eur_m2": 4296,
+    "n_comparables": 32
+   },
+   "97415000EW1327": {
+    "comparables_desc": "76 ventes de appartements semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "12/2025",
+    "eur_m2": 5363,
+    "n_comparables": 76
+   },
+   "97415000EY1091": {
+    "comparables_desc": "29 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "05/2025",
+    "eur_m2": 3491,
+    "n_comparables": 29
+   },
+   "97416000ET1510": {
+    "comparables_desc": "21 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "09/2025",
+    "eur_m2": 4681,
+    "n_comparables": 21
+   },
+   "97417000AO0242": {
+    "comparables_desc": "8 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "12/2025",
+    "eur_m2": 1850,
+    "n_comparables": 8
+   },
+   "97418000AR2419": {
+    "comparables_desc": "19 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "11/2025",
+    "eur_m2": 2710,
+    "n_comparables": 19
+   },
+   "97418000AW0291": {
+    "comparables_desc": "11 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "06/2024",
+    "eur_m2": 2901,
+    "n_comparables": 11
+   },
+   "97418000BS0051": {
+    "comparables_desc": "326 ventes de appartements semblables (surface, terrain) à commune entière · 2021–2025",
+    "derniere_vente": "11/2025",
+    "eur_m2": 2222,
+    "n_comparables": 326
+   },
+   "97420000AO0205": {
+    "comparables_desc": "15 ventes de maisons semblables (surface, terrain) à moins de 1500 m · 2022–2025",
+    "derniere_vente": "12/2025",
+    "eur_m2": 2409,
+    "n_comparables": 15
+   },
+   "97422000BM0462": {
+    "comparables_desc": "13 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "02/2025",
+    "eur_m2": 2143,
+    "n_comparables": 13
+   },
+   "97422000BV1174": {
+    "comparables_desc": "11 ventes de appartements semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "09/2025",
+    "eur_m2": 2744,
+    "n_comparables": 11
+   },
+   "97422000DE0988": {
+    "comparables_desc": "23 ventes de maisons semblables (surface, terrain) à moins de 1000 m · 2022–2025",
+    "derniere_vente": "10/2025",
+    "eur_m2": 2052,
+    "n_comparables": 23
+   },
+   "97423000AH0293": {
+    "comparables_desc": "12 ventes de maisons semblables (surface, terrain) à moins de 500 m · 2022–2025",
+    "derniere_vente": "08/2025",
+    "eur_m2": 2376,
+    "n_comparables": 12
+   }
+  },
+  "fraicheur_dvf": {
+   "cadence": "semestriel",
+   "horizon": "2025-12-31",
+   "horizon_libelle": "jusqu'à déc. 2025",
+   "millesime": "géo-DVF Etalab — ventes au 31/12/2025, 2026-S1 incomplet",
+   "prochain": "2027-12-31"
+  },
+  "n_2026": 0
+ }
+}
