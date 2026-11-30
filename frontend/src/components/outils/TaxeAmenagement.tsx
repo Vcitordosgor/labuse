@@ -199,7 +199,7 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
           value={tauxManuel} onChange={setTauxManuel} hint="Taux public indisponible. Utilisez le taux applicable au secteur de cette parcelle." />}
         {releve && <div data-taxe-votes className="text-[11px] text-txt-mut">
           {communal ? <><b>Exonérations communales publiées</b> · {communal}.</>
-            : 'Aucune exonération facultative communale renseignée par DELTA pour cette parcelle.'}
+            : `${prefill.data?.commune ?? 'La commune'} n’a voté aucune exonération facultative (délibérations publiées par la DGFiP).`}
           {' '}{departemental ? `Exonérations départementales · ${departemental}.` : 'Aucune exonération facultative départementale publiée.'} <a className="text-mint" href={releve.source} target="_blank" rel="noreferrer">DGFiP · relevé du {fmtJMA(releve.releve_le)}</a>
         </div>}
         {categories.length > 0 && <details className="rounded border border-line p-2 text-xs text-txt-mut">
@@ -283,7 +283,7 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
             {/* RETOURS-27 (pt 4) — libellé EXACT de l'abattement appliqué. */}
             <CheckField dataAttr="aide" label="Logement social aidé"
               checked={logementAide} onChange={setLogementAide}
-              hint={`Abattement ${fmtInt(c.abattement.taux_pct)} % (logement locatif social / aidé, PLUS-PLS).`} />
+              hint={`Abattement ${fmtInt(c.abattement.taux_pct)} % (logement locatif social / aidé, PLUS-PLS). PLAI : exonéré, voir Options.`} />
           </div>
         )}
         {Boolean(votes?.ptz || votesDep?.ptz) && logement && residencePrincipale && !logementAide && !motifExo && <CheckField label="Résidence financée par un PTZ éligible" checked={ptz} onChange={setPtz} />}
