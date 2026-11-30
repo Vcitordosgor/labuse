@@ -49,10 +49,13 @@ class Famille:
     justification: str
     exceptions: dict = field(default_factory=dict)   # commune -> raison (attendue mais vide, légitime)
     source_id: int | None = None                      # data_sources.id
+    faibles_justifies: dict = field(default_factory=dict)   # commune -> preuve (peu d'objets mais complet)
 
 
-def _F(cle, libelle, sql, mode, attendu, justification, exceptions=None, source_id=None) -> Famille:
-    return Famille(cle, libelle, sql, mode, attendu, justification, exceptions or {}, source_id)
+def _F(cle, libelle, sql, mode, attendu, justification, exceptions=None, source_id=None,
+       faibles_justifies=None) -> Famille:
+    return Famille(cle, libelle, sql, mode, attendu, justification, exceptions or {}, source_id,
+                   faibles_justifies or {})
 
 
 _LITTORAL_ABSENT = {c: "commune sans façade maritime" for c in
@@ -93,7 +96,9 @@ FAMILLES: dict[str, Famille] = {f.cle: f for f in (
        "Cartes d'aléa des PPR et porter-à-connaissance DEAL : 24 communes.", source_id=30),
     _F("alea_mvt", "Aléa mouvement de terrain",
        "s.kind = 'georisque_alea' AND s.subtype = 'mouvement_terrain'", "par_commune", ILE,
-       "Cartes d'aléa des PPR inondation + mouvement de terrain et PAC DEAL : 24 communes.", source_id=30),
+       "Cartes d'aléa des PPR inondation + mouvement de terrain et PAC DEAL : 24 communes.", source_id=30,
+       faibles_justifies={"Saint-Benoît": "4 multipolygones = toute la publication DEAL (PPR 2017), vérifié "
+                                          "en ligne le 30/11/2026 (COUVERTURE-24 lot 4)"}),
     _F("sup", "Servitudes d'utilité publique", "s.kind = 'sup'", "par_commune", ILE,
        "Assiettes SUP publiées au GPU ; chaque commune a au moins la servitude PM1 de son PPR.",
        source_id=44),
@@ -596,6 +601,8 @@ def grille(db) -> list[dict]:
         if tot and fam.attendu == ILE:
             for c in attendues:
                 n = comptes.get(c, 0)
+                if c in fam.faibles_justifies:
+                    continue
                 if n and (n / tot) / (parc.get(c, 0) / P or 1) < SEUIL_FAIBLE \
                         and (n / tot) / ((surf.get(c, 0) / S) or 1) < SEUIL_FAIBLE:
                     faibles.append(c)
