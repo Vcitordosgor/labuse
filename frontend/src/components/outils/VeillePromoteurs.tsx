@@ -23,6 +23,10 @@ import { Select } from '../ui/Select'   // U3 (RECETTE-OUTILS-4) — menu dérou
 // RETOUCHES-1129 (n° 38) — années proposées au filtre « déposées depuis » : de l'année en cours à 2013
 // (début de l'open data Sitadel servi).
 const ANNEES_DEPOT: number[] = Array.from({ length: new Date().getFullYear() - 2013 + 1 }, (_, i) => new Date().getFullYear() - i)
+// RETOUCHES-1129 (E, n° 35) — date ISO → JJ/MM/AAAA.
+const fmtJour = (iso: string) => { const [y, m, j] = iso.slice(0, 10).split('-'); return `${j}/${m}/${y}` }
+// RETOUCHES-1129 (E, n° 40) — libellé COURT des catégories en puces (le libellé complet reste au survol).
+const CAT_COURT: Record<string, string> = { promoteur: 'Promoteur', bailleur: 'Bailleur', sem: 'SEM' }
 
 const CAT_LABEL: Record<string, string> = { promoteur: 'Société privée', bailleur: 'Bailleur social', sem: 'SEM' }
 
@@ -168,7 +172,7 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
   ].filter(Boolean).join(' · ') : ''
 
   return (
-    <div data-veille-promoteurs className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-1 text-[12.5px]">
+    <div data-veille-promoteurs className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-1 text-[12.5px]">
       {/* MINI-CORRECTIONS-2 (pt 20) — titre + explication masqués quand l'onglet Construction est vide. */}
       {!strictVide && (
         <div>
@@ -194,44 +198,52 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
           {/* RETOURS-3 R4.2 — barre de recherche adresse/IDU (se positionner sur la carte).
               RECHERCHE-2 Lot 2 — + propriétaire/SIREN : un pick propriétaire déroule ses parcelles ;
               en choisir une recentre la carte et la sélectionne. */}
-          <AddressAutocomplete placeholder="Propriétaire, adresse ou IDU"
-            className="h-8 w-full rounded-md border border-line-2 bg-surface-1 px-2 text-[11.5px] text-txt placeholder:text-txt-dim focus:outline-none"
-            grammaires={['adresse', 'cadastre', 'proprietaire', 'siren']}
-            onPick={(it) => { if ((it.type === 'proprietaire' || it.type === 'siren') && it.siren) setVeilleOwner({ siren: it.siren, nom: it.label }) }}
-            onSelect={(s2) => { if (s2.lon != null && s2.lat != null) setFlyTo({ center: [s2.lon, s2.lat], zoom: 16 }); if (s2.idu) select(s2.idu) }} />
-          {veilleOwner && (
-            <OwnerParcelles siren={veilleOwner.siren} nom={veilleOwner.nom}
-              onPick={(idu, centre) => { if (centre) setFlyTo({ center: [centre.lon, centre.lat], zoom: 16 }); select(idu); setVeilleOwner(null) }}
-              onChanger={() => setVeilleOwner(null)} />
-          )}
-          {/* MINI-CORRECTIONS-2 (pt 18, 2ᵉ passe) — Commune + Catégorie sur UNE ligne, MÊME largeur ; un
-              petit LIBELLÉ au-dessus de chacune (« Commune », « Catégorie ») et « Toutes » comme valeur
-              par défaut → plus aucun texte coupé (avant : « Toutes les comr » / « Toutes catégori »). */}
-          <div className="grid grid-cols-2 gap-2">
-            <label className="flex min-w-0 flex-col gap-1 text-[10.5px] text-txt-mut">
-              Commune
-              <Select data-vp-commune wrapClassName="w-full" value={commune} onChange={(e) => setCommune(e.target.value)} className={`${sel} w-full`}>
-                <option value="">Toute l'île</option>
-                {CP_COMMUNES.map(([, n]) => <option key={n} value={n}>{n}</option>)}
-              </Select>
-            </label>
-            <label className="flex min-w-0 flex-col gap-1 text-[10.5px] text-txt-mut">
-              Catégorie
-              <Select data-vp-categorie wrapClassName="w-full" value={categorie} onChange={(e) => setCategorie(e.target.value)} className={`${sel} w-full`}>
-                <option value="">Toutes</option>
-                {(d?.categories ?? []).map((c) => <option key={c.cle} value={c.cle}>{c.label}</option>)}
-              </Select>
-            </label>
+          {/* RETOUCHES-1129 (E, n° 40) — UN SEUL BLOC de filtres (au lieu de quatre blocs empilés) :
+              recherche · Commune + Depuis (année) sur une ligne · catégorie en PUCES (3 valeurs, lisibles en
+              entier — plus de « Promoteur / soc… » coupé). */}
+          <div data-vp-filtres className="flex flex-col gap-2 rounded-lg border border-line-2 bg-surface-2 p-2">
+            <AddressAutocomplete placeholder="Propriétaire, adresse ou IDU"
+              className="h-8 w-full rounded-md border border-line-2 bg-surface-1 px-2 text-[11.5px] text-txt placeholder:text-txt-dim focus:outline-none"
+              grammaires={['adresse', 'cadastre', 'proprietaire', 'siren']}
+              onPick={(it) => { if ((it.type === 'proprietaire' || it.type === 'siren') && it.siren) setVeilleOwner({ siren: it.siren, nom: it.label }) }}
+              onSelect={(s2) => { if (s2.lon != null && s2.lat != null) setFlyTo({ center: [s2.lon, s2.lat], zoom: 16 }); if (s2.idu) select(s2.idu) }} />
+            {veilleOwner && (
+              <OwnerParcelles siren={veilleOwner.siren} nom={veilleOwner.nom}
+                onPick={(idu, centre) => { if (centre) setFlyTo({ center: [centre.lon, centre.lat], zoom: 16 }); select(idu); setVeilleOwner(null) }}
+                onChanger={() => setVeilleOwner(null)} />
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex min-w-0 flex-col gap-0.5 text-[10px] text-txt-mut">
+                Commune
+                <Select data-vp-commune wrapClassName="w-full" value={commune} onChange={(e) => setCommune(e.target.value)} className={`${sel} w-full`}>
+                  <option value="">Toute l'île</option>
+                  {CP_COMMUNES.map(([, n]) => <option key={n} value={n}>{n}</option>)}
+                </Select>
+              </label>
+              {/* RETOUCHES-1129 (n° 38) — l'année seulement (le 1er janvier de l'année choisie), plus de jour/mois. */}
+              <label className="flex min-w-0 flex-col gap-0.5 text-[10px] text-txt-mut">
+                Déposées depuis
+                <Select data-vp-depuis wrapClassName="w-full" value={depuis ? depuis.slice(0, 4) : ''}
+                  onChange={(e) => setDepuis(e.target.value ? `${e.target.value}-01-01` : '')} className={`${sel} w-full`}>
+                  <option value="">Toutes</option>
+                  {ANNEES_DEPOT.map((y) => <option key={y} value={String(y)}>{y}</option>)}
+                </Select>
+              </label>
+            </div>
+            <div data-vp-categorie className="flex flex-wrap gap-1">
+              {[{ cle: '', label: 'Toutes' }, ...(d?.categories ?? [])].map((c) => {
+                const actif = categorie === c.cle
+                return (
+                  <button key={c.cle || 'toutes'} type="button" data-vp-categorie-opt={c.cle} aria-pressed={actif}
+                    title={c.label} onClick={() => setCategorie(c.cle)}
+                    className={`rounded-md px-2 py-0.5 text-[11px] transition-colors duration-quick ${
+                      actif ? 'bg-mint text-mint-ink' : 'border border-line-2 text-txt hover:bg-mint hover:text-mint-ink'}`}>
+                    {CAT_COURT[c.cle] ?? c.label}
+                  </button>
+                )
+              })}
+            </div>
           </div>
-          {/* RETOUCHES-1129 (n° 38) — l'année seulement (le 1er janvier de l'année choisie), plus de jour/mois. */}
-          <label className="flex flex-col gap-1 text-[10.5px] text-txt-mut">
-            Opérations déposées depuis
-            <Select data-vp-depuis wrapClassName="w-full" value={depuis ? depuis.slice(0, 4) : ''}
-              onChange={(e) => setDepuis(e.target.value ? `${e.target.value}-01-01` : '')} className={`${sel} w-full`}>
-              <option value="">Toutes les années</option>
-              {ANNEES_DEPOT.map((y) => <option key={y} value={String(y)}>{y}</option>)}
-            </Select>
-          </label>
         </>
       )}
       {q.isLoading && <Squelette lignes={6} className="mt-4" />}
@@ -361,19 +373,40 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
               courant. Un FAIT (nom · commune · année) + le rattachement à une opération quand connu +
               le lien externe. Aucun visuel du promoteur, comme partout ailleurs. */}
           {ownerSiren && (progs.data?.n ?? 0) > 0 && (
+            /* RETOUCHES-1129 (E, n° 35) — une LIGNE par programme en trois colonnes (programme · commune et
+               année · opération liée en puce), et la DATE DU RELEVÉ en tête : la liste vient d'une collecte
+               manuelle (réponse B n° 36), on dit donc quand elle a été relevée. */
             <div data-vp-programmes-publies className="mt-1 rounded-lg border border-line-2 bg-surface-2 p-2.5">
-              <p className="mb-1.5 text-[11px] font-medium text-txt-mut">Programmes publiés sur leur site <span className="text-txt-dim">({progs.data!.n})</span></p>
-              <div className="flex flex-col gap-1">
-                {progs.data!.programmes.map((p) => (
-                  <div key={p.id} data-vp-programme-publie className="text-[10.5px] text-txt-dim">
-                    <b className="text-txt">{p.url ? <a href={p.url} target="_blank" rel="noreferrer" className="text-mint hover:underline">{p.nom}</a> : p.nom}</b>
-                    {p.commune ? ` · ${p.commune}` : ''}{p.annee ? ` · ${p.annee}` : ''}
-                    {p.rattachement_mode
-                      ? <span className="ml-1 text-mint">→ rattaché à {p.op_commune ?? '—'} {p.op_annee ?? ''}</span>
-                      : <span className="ml-1 text-txt-off">· publié sur leur site</span>}
-                  </div>
-                ))}
-              </div>
+              {(() => {
+                const ps = progs.data!.programmes
+                const releves = ps.map((p) => p.date_releve).filter((x): x is string => !!x).sort()
+                const dernier = releves.length ? releves[releves.length - 1] : null
+                return (
+                  <>
+                    <div className="mb-1.5 flex items-baseline justify-between gap-2">
+                      <p className="text-[11.5px] font-medium text-txt-hi">Publiés sur son site <span className="font-normal text-txt-dim">· {progs.data!.n}</span></p>
+                      {dernier && <span data-vp-programmes-releve className="shrink-0 text-[10px] text-txt-dim">relevés le {fmtJour(dernier)}</span>}
+                    </div>
+                    <div className="flex flex-col">
+                      {ps.map((p) => (
+                        <div key={p.id} data-vp-programme-publie className="flex items-center justify-between gap-2 border-t border-line/60 py-1 first:border-t-0">
+                          <span className="min-w-0">
+                            <span className="block break-words text-[11px] font-medium leading-snug">
+                              {p.url ? <a href={p.url} target="_blank" rel="noreferrer" className="text-mint hover:underline">{p.nom} ↗</a> : <span className="text-txt">{p.nom}</span>}
+                            </span>
+                            <span className="block text-[10px] text-txt-mut">{[p.commune, p.annee].filter(Boolean).join(' · ') || '—'}</span>
+                          </span>
+                          {p.rattachement_mode
+                            ? <span className="shrink-0 whitespace-nowrap rounded-full border border-mint/40 px-1.5 py-px text-[10px] text-mint" title={`Rattaché à une opération connue : ${p.op_commune ?? '—'} ${p.op_annee ?? ''}`}>opération {p.op_annee ?? '—'}</span>
+                            : <span className="shrink-0 text-[10px] text-txt-off">sans opération liée</span>}
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-1.5 flex items-center text-[9.5px] leading-snug text-txt-dim">Opération liée : une opération connue (permis Sitadel) du même propriétaire, même commune, année proche.
+                      <InfoI aria="Comment la liste est tenue" tip="Liste relevée sur le site du promoteur par l’administrateur, puis validée ligne par ligne. Elle ne se met pas à jour toute seule : la date du relevé est en tête." /></p>
+                  </>
+                )
+              })()}
             </div>
           )}
         </>

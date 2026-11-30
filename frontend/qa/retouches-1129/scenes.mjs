@@ -490,4 +490,21 @@ export const SCENES = {
     await t.page.locator('[data-acq-groupe-tete]').first().click(); await t.wait(1200)
     await t.shot('E25-nouveaux-proprietaires', 'aside')
   },
+  async e40(t) {
+    await t.go('')
+    await t.mod('patrimoine'); await t.wait(2500)
+    await t.page.locator('[data-scan-porte="operations"]').first().click(); await t.wait(7000)
+    await t.shot('E40-veille-filtres', 'aside')
+  },
+  async e35(t) {
+    await t.go('')
+    await t.mod('patrimoine'); await t.wait(2500)
+    await t.page.locator('[data-scan-porte="proprietaire"]').first().click(); await t.wait(1500)
+    const inp = t.page.locator('aside input').first()
+    await inp.fill('452038805'); await t.wait(2500); await t.page.keyboard.press('Enter'); await t.wait(7000)
+    await t.page.locator('[data-scan-tab="construit"]').first().click(); await t.wait(6000)
+    const bloc = t.page.locator('[data-vp-programmes-publies]').first()
+    if (await bloc.count()) { await bloc.scrollIntoViewIfNeeded(); await t.wait(500); await bloc.screenshot({ path: t.chemin('E35-programmes-publies') }); console.log('   E35-programmes-publies') }
+    else await t.shot('E35-programmes-publies', 'aside')
+  },
 }
