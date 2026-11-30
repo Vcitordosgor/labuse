@@ -18,6 +18,18 @@ q_v20 vérifié à chaque mesure : **433 229 / −444371845711, inchangé**.
 | Sitadel 2026-11 | — (chaîne existante) | — | fichier relu : **305 permis nouveaux** (dernière autorisation 02/11/2026) |
 | RNE, BODACC | — | — | bloqués (identifiants INPI + 2 h ; quota BODACC dépassé jusqu'au 01/12) → DECISIONS.md C2-D5 |
 
+## § DVF 2026-S1 — effet mesuré (session ombre, `docs/audit-2026-11/correction-2/dvf.json`)
+
+- Table par parcelle : 0 → **2 351 mutations 2026** ; registre : « ventes au 31/12/2025, 2026-S1 incomplet »
+  → « millésime 2026-S1 », horizon 30/06/2026.
+- **Estimer** (31 parcelles : HE0354 + 30 tirées parmi les parcelles vendues depuis 2024, graine
+  « correction-2 » ; 200 demandées, réduit faute de temps machine) : **22 estimations changent**.
+  HE0354 : « 30 ventes … · 2022–2025 » → « **33 ventes … · 2022–2026** », 2 444 → **2 564 €/m²**.
+- **Communes, série terrain nu** : 25 séries sur 25 changent ; île 2026T1 = 295 ventes, 218 €/m² ;
+  2026T2 = 119 ventes, 226 €/m² (avant : « — »).
+- Repère « neuf » du baromètre : change dans 9 communes.
+- **Bilans** (garde-fou avec TOUTES les données ombrées : bâti, DVF 2026-S1, SRU, ENAF, RP 2023 ; 43 parcelles = 3 témoins + 40 U/AU graine « correction-2 ») : **0 bilan ne bouge**. Garde-fou code seul (56 bilans, code d'avant la session contre code final) : 0. q_v20 inchangé.
+
 ## Preuves
 
 - Tests : `tests/test_correction2_millesimes.py` (27 tests ; **27 rouges sur le code d'origine** ;
