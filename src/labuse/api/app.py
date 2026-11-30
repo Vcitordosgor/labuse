@@ -37,6 +37,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import DataError as _SA_DataError   # FIX-C5 — handler global 22xxx → 422
 from sqlalchemy.orm import Session, joinedload
 
+from ..parcelle_existe import detail_inconnue as _detail_parcelle_inconnue  # CORRECTION-4
 from .. import config, models, prospection
 from .. import surface as _surface   # CONTENANCE-1 (Lot B) — surface de terrain = contenance|dessin
 from .. import cadastre_disparue as _cadastre_disparue   # CHASSE-DONNEES-FIX-1 (Lot 2) — garde unique
@@ -543,6 +544,65 @@ app.add_middleware(
 # échouaient à travers les tunnels d'aperçu distants ; gzip les divise par ~9 (charge fiable).
 # N'affecte NI la DB NI le scoring NI les verdicts — uniquement le transport.
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+
+#: CORRECTION-4 — routes à IDU EXEMPTÉES de la garde « parcelle introuvable » (nommées une par une) :
+#: elles prennent un IDU qui n'est pas forcément une parcelle du cadastre ingéré, ou gèrent l'absence
+#: elles-mêmes avec un sens métier propre.
+GARDE_IDU_EXEMPTEES: dict[str, str] = {}
+_ROUTES_IDU: list | None = None
+
+
+def routes_a_idu() -> list:
+    """Les routes FastAPI qui prennent un `idu` (chemin ou requête), hors exemptions nommées."""
+    global _ROUTES_IDU
+    if _ROUTES_IDU is None:
+        from fastapi.routing import APIRoute
+        out = []
+        for r in app.routes:
+            if not isinstance(r, APIRoute) or r.path in GARDE_IDU_EXEMPTEES:
+                continue
+            path = any(p.name == "idu" for p in r.dependant.path_params)
+            query = any(p.name == "idu" for p in r.dependant.query_params)
+            if path or query:
+                out.append((r, path, query))
+        _ROUTES_IDU = out
+    return _ROUTES_IDU
+
+
+def _etat_parcelle_requete(idu: str) -> str:
+    from ..parcelle_existe import etat_parcelle
+    with session_scope() as s:
+        return etat_parcelle(s, idu)
+
+
+@app.middleware("http")
+async def _garde_parcelle_introuvable(request, call_next):
+    """CORRECTION-4 — UNE garde pour TOUTES les routes à IDU (`parcelle_existe.exiger_parcelle`) :
+    une référence absente du cadastre → 404 `parcelle_inconnue`, mal formée → 422
+    `reference_mal_formee`, AVANT tout calcul (plus de « 0 permis », de PDF Gabarit ou de lettre pour
+    97411000ZZ9999). Une parcelle réelle passe sans aucun changement ; une parcelle DISPARUE passe aussi
+    (chaque route la refuse déjà à sa façon, B-F1)."""
+    idu = None
+    chemin = request.url.path
+    for r, path, query in routes_a_idu():
+        if request.method not in r.methods:
+            continue
+        m = r.path_regex.match(chemin)
+        if not m:
+            continue
+        idu = m.groupdict().get("idu") if path else None
+        if idu is None and query:
+            idu = request.query_params.get("idu")
+        break
+    if idu:
+        etat = await run_in_threadpool(_etat_parcelle_requete, idu)
+        if etat in ("inconnue", "mal_formee"):
+            from fastapi.responses import JSONResponse
+            from ..parcelle_existe import erreur
+            e = erreur(etat, idu)
+            return JSONResponse({"detail": e.detail}, status_code=e.status_code)
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -3447,7 +3507,7 @@ def parcel_apercu(idu: str, db: Session = Depends(get_db)) -> dict:
     scanne l'île ~3 s) → la boîte s'affiche d'un coup (adresse+IDU+zone+surface ensemble, rien à moitié)."""
     idu = (idu or "").strip().upper().replace(" ", "")
     if not idu:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     ban_ok = _ban_ready(db)
     ban_cols = (", ban.ban_voie, ban.ban_cp, ban.ban_commune" if ban_ok
                 else ", NULL AS ban_voie, NULL AS ban_cp, NULL AS ban_commune")
@@ -3466,7 +3526,7 @@ def parcel_apercu(idu: str, db: Session = Depends(get_db)) -> dict:
         {ban_join}{zone_join}
         """), {"idu": idu}).mappings().first()
     if not r:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     return {"idu": r["idu"], "commune": r["commune"], "surface_m2": r["surface_m2"],
             **_surface.champs_terrain(r["surface_m2"], r["contenance_m2"]),
             "zone_plu": r["zone_plu"],
@@ -3896,7 +3956,7 @@ def taxe_amenagement_prefill(idu: str, db: Session = Depends(get_db)) -> dict:
         " WHERE p.idu = :i"),
         {"i": idu}).mappings().first()
     if not row:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     sdp = row["sdp_gabarit_m2"]
     # OUTILS-FIX-5 L2 — le taux communal PUBLIC de la parcelle, par le MÊME id/résolution que la
     # fiche §7 (_taxe_amenagement_block : taux_communal_public(db, idu[:5])) et le Financier. Avant,
@@ -8195,6 +8255,14 @@ def _aligner_analyse_sur_potentiel(sl: dict, pot: dict | None) -> None:
         sl["sdp_residuelle_m2"] = sdp
 
 
+@app.get("/parcelle-etat/{idu}")
+def parcelle_etat(idu: str, db: Session = Depends(get_db)) -> dict:
+    """CORRECTION-4 — contrôle LÉGER d'existence pour la saisie (puces Assemblage / Comparer) : la garde
+    globale répond 404 `parcelle_inconnue` / 422 `reference_mal_formee` ; sinon {"etat": existe|disparue}."""
+    from ..parcelle_existe import exiger_parcelle
+    return {"idu": idu, "etat": exiger_parcelle(db, idu)}
+
+
 @app.get("/parcels/{idu}")
 def parcel_fiche(idu: str, source: str | None = None, db: Session = Depends(get_db),
                  request: Request = None, trace: int = 0) -> dict:
@@ -8274,7 +8342,7 @@ def parcel_exposition(idu: str, db: Session = Depends(get_db)) -> dict:
     idu = _check_idu(idu)
     pid = db.execute(text("SELECT id FROM parcels WHERE idu = :i"), {"i": idu}).scalar()
     if pid is None:
-        raise HTTPException(404, "parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     try:
         from ..faisabilite.exposition import exposition_parcelle
         res = exposition_parcelle(db, pid)
@@ -8292,7 +8360,7 @@ def parcel_hauteur_lidar(idu: str, db: Session = Depends(get_db)) -> dict:
     idu = _check_idu(idu)
     pid = db.execute(text("SELECT id FROM parcels WHERE idu = :i"), {"i": idu}).scalar()
     if pid is None:
-        raise HTTPException(404, "parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     try:
         from ..faisabilite.hauteur_lidar import hauteur_parcelle_lidar
         res = hauteur_parcelle_lidar(db, pid)
@@ -8317,7 +8385,7 @@ def parcel_profil_altimetrique(idu: str, db: Session = Depends(get_db)) -> dict:
     idu = _check_idu(idu)
     pid = db.execute(text("SELECT id FROM parcels WHERE idu = :i"), {"i": idu}).scalar()
     if pid is None:
-        raise HTTPException(404, "parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     try:
         from ..faisabilite.profil_altimetrique import profil_parcelle
         res = profil_parcelle(db, idu)
@@ -8325,7 +8393,7 @@ def parcel_profil_altimetrique(idu: str, db: Session = Depends(get_db)) -> dict:
         _FICHE_LOG.warning("profil-altimetrique %s : %s", idu, exc)
         return {"idu": idu, "disponible": False, "points": [], "motif": "relief indisponible"}
     if res is None:
-        raise HTTPException(404, "parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     return {"idu": idu, **res}
 
 
@@ -9309,7 +9377,7 @@ def _check_idu(idu: str) -> str:
 
     idu = (idu or "").strip().upper()
     if not _re.fullmatch(r"[0-9A-Z]{1,20}", idu):
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     return idu
 
 
@@ -9317,7 +9385,7 @@ def _build_fiche(db: Session, idu: str, *, with_assistant: bool = True) -> dict:
     idu = _check_idu(idu)   # FIX-NU3-2 (H-m01) — utiliser l'IDU NORMALISÉ (casse/espaces) pour la requête
     p = db.execute(select(models.Parcel).where(models.Parcel.idu == idu)).scalar_one_or_none()
     if not p:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     ev = _latest_eval(db, p.id)
     lon, lat = db.execute(
         select(func.ST_X(p.__class__.centroid), func.ST_Y(p.__class__.centroid)).where(models.Parcel.id == p.id)
@@ -9685,7 +9753,7 @@ def parcel_enrichment(idu: str, db: Session = Depends(get_db)) -> dict:
     _check_idu(idu)
     p = db.execute(select(models.Parcel).where(models.Parcel.idu == idu)).scalar_one_or_none()
     if not p:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     lon, lat = db.execute(
         select(func.ST_X(p.__class__.centroid), func.ST_Y(p.__class__.centroid)).where(models.Parcel.id == p.id)
     ).one()
@@ -9748,7 +9816,7 @@ def spf_letter(idu: str, db: Session = Depends(get_db)):
     _check_idu(idu)
     p = db.execute(select(models.Parcel).where(models.Parcel.idu == idu)).scalar_one_or_none()
     if not p:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     letter = build_letter({"idu": p.idu, "commune": p.commune, "section": p.section,
                            "numero": p.numero, "surface_m2": p.surface_m2})
     return PlainTextResponse(letter, media_type="text/plain; charset=utf-8")
@@ -10363,7 +10431,7 @@ def evaluate_one(idu: str, request: Request, ai: bool = Query(False), db: Sessio
     _check_idu(idu)
     p = db.execute(select(models.Parcel).where(models.Parcel.idu == idu)).scalar_one_or_none()
     if not p:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     provider = get_provider() if ai else None
     out = evaluate_parcels([p.id], db, persist=True, ai_provider=provider)[0]
     return {
@@ -10546,7 +10614,7 @@ def post_feedback(body: FeedbackIn, request: Request, db: Session = Depends(get_
     _check_idu(body.idu)
     p = db.execute(select(models.Parcel).where(models.Parcel.idu == body.idu)).scalar_one_or_none()
     if not p:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     # NU4-FIX-1 (A/m1) — attribution NON forgeable : quand une session existe, l'auteur est le
     # compte authentifié (request.state), jamais le `user_id` que le corps prétend. Sans session
     # (local/anonyme), on retombe sur le corps. Un client ne peut plus signer au nom d'un autre.
@@ -10798,7 +10866,7 @@ def pipeline_for_parcel(idu: str, request: Request, db: Session = Depends(get_db
     cid = current_compte(request)
     p = db.execute(select(models.Parcel).where(models.Parcel.idu == idu)).scalar_one_or_none()
     if not p:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     q = select(models.PipelineEntry).where(models.PipelineEntry.parcel_id == p.id)
     q = q.where(models.PipelineEntry.compte_id.is_(None) if cid is None
                 else models.PipelineEntry.compte_id == cid)   # SEC-IDOR
@@ -10823,7 +10891,7 @@ def pipeline_add(body: PipelineAddIn, request: Request, db: Session = Depends(ge
     cid = current_compte(request)
     p = db.execute(select(models.Parcel).where(models.Parcel.idu == body.idu)).scalar_one_or_none()
     if not p:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     _ex = select(models.PipelineEntry).where(models.PipelineEntry.parcel_id == p.id)
     _ex = _ex.where(models.PipelineEntry.compte_id.is_(None) if cid is None
                     else models.PipelineEntry.compte_id == cid)   # SEC-IDOR

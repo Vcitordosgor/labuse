@@ -63,7 +63,7 @@ export const is429 = (e: unknown): boolean => e instanceof ApiError && e.status 
 
 export { j as lireJson }
 
-async function j<T>(url: string, init?: RequestInit): Promise<T> {
+export async function j<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init)
   if (!r.ok) {
     // CHASSE-DOCS-FIX-1 (vérif #4) — `detail` peut être une CHAÎNE (400) ou un OBJET `{erreur, message}`

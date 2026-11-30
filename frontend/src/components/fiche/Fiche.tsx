@@ -18,7 +18,8 @@ import { surfaceTerrain, surfaceDessin, surfaceSource } from '../../lib/surface'
 import { layerLabel } from '../../lib/layers'
 import { CLIENT } from '../../lib/strings'
 import { Chargement, Squelette } from '../Loading'
-import { EmptyState, ErrorState } from '../States'
+import { EmptyState, ErrorState, ParcelleIntrouvable } from '../States'
+import { estParcelleIntrouvable, messageParcelleIntrouvable } from '../../lib/parcelleIntrouvable'
 import { DeplacerMenu } from '../crm/DeplacerMenu'   // DA-FIX-5c — menu « Déplacer vers… » partagé (kanban CRM)
 import { AskBar } from './AskBar'
 import { GabaritLine } from './GabaritLine'
@@ -1424,6 +1425,9 @@ export function Fiche({ idu }: { idu: string }) {
         {isLoading && <Squelette lignes={6} label="Chargement de la fiche" />}
         {isError && (is429(error) ? (
           <RateLimit429 error={error} refetch={refetch} />
+        ) : estParcelleIntrouvable(error) ? (
+          /* CORRECTION-4 — la référence n'existe pas au cadastre : on le DIT (pas « hors périmètre »). */
+          <ParcelleIntrouvable message={messageParcelleIntrouvable(error)} idu={idu} />
         ) : error instanceof ApiError && error.status === 404 ? (
           /* G1 (M12) : une parcelle absente du run (copro non classée, hors périmètre, ou clic
              sur une trame sans idu) N'EST PAS une panne. Message NEUTRE, sans tonalité d'erreur —

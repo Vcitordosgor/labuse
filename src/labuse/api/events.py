@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 from datetime import date, datetime, timedelta, timezone
 
+from ..parcelle_existe import detail_inconnue as _detail_parcelle_inconnue  # CORRECTION-4
 from ..tz import today_reunion as _today_reunion   # REVUE · R2 — jour métier en heure Réunion
 from .. import veille_grille   # VEILLE-FIX-2 — la grille (config/veille.yaml) fait loi
 
@@ -901,7 +902,7 @@ def reprise_veille(idu: str, payload: dict, request: Request, db: Session = Depe
     if mois not in (3, 6, 12, 24):
         raise HTTPException(422, "mois ∈ {3, 6, 12, 24}")
     if not db.execute(text("SELECT 1 FROM parcels WHERE idu = :i"), {"i": idu}).scalar():
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     # M-K (P2-65) : chemin UNIQUE — current_compte (request.state, posé par la garde d'auth).
     # Plus de lecture cookie à la main : une session invalide est déjà 401 en amont ; None =
     # bucket pilote légitime. Avant, un try/except silencieux rangeait la réalerte dans le feed
@@ -942,7 +943,7 @@ def watch_toggle(idu: str, request: Request, db: Session = Depends(get_db)) -> d
                                  "le suivi ne couvre que ce périmètre.")
     cid = current_compte(request)   # CLOISON : le suivi est privé au compte (A et B peuvent suivre la même parcelle)
     if not db.execute(text("SELECT 1 FROM parcels WHERE idu = :i"), {"i": idu}).scalar():
-        raise HTTPException(404, "Parcelle inconnue — cet IDU n'existe pas dans le cadastre servi.")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     if db.execute(text("SELECT 1 FROM watched_parcels WHERE idu = :i AND compte_id IS NOT DISTINCT FROM :cid"),
                   {"i": idu, "cid": cid}).scalar():
         db.execute(text("DELETE FROM watched_parcels WHERE idu = :i AND compte_id IS NOT DISTINCT FROM :cid"),

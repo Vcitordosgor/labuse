@@ -185,7 +185,8 @@ def test_bf1_garde_disparue_sur_toutes_les_routes(client, monkeypatch):
     # routes DOCUMENT qui REFUSENT (422 + erreur=parcelle_disparue). B-F1 : apporteur / etude-zone /
     # analyse-annonce composaient un document complet — elles refusent désormais ; gabarit / comparatif
     # / financier refusaient déjà.
-    docs = [f"/apporteur/{IDU}.pdf", f"/financier/{IDU}.pdf", f"/gabarit/{IDU}.pdf",
+    # CORRECTION-4 — `/financier/{idu}.pdf` n'existe plus (route retirée) : sortie de la liste.
+    docs = [f"/apporteur/{IDU}.pdf", f"/gabarit/{IDU}.pdf",
             f"/etude-zone.pdf?idu={IDU}", f"/analyse-annonce/{IDU}.pdf",
             f"/comparatif.pdf?idus={IDU},{IDU2}"]
     for url in docs:

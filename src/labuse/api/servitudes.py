@@ -20,6 +20,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from ..parcelle_existe import detail_inconnue as _detail_parcelle_inconnue  # CORRECTION-4
 from ..config import load_yaml_config
 from ..millesime_source import libelle_date_source as _date_source  # RETOUCHES-1 point 7 (repli nommé)
 
@@ -728,7 +729,7 @@ def servitudes_invisibles(idu: str, db: Session = Depends(get_db)) -> dict:
         raise HTTPException(503, "Couche spatial_layers absente.")
     exists = db.execute(text("SELECT 1 FROM parcels WHERE idu = :i"), {"i": idu}).first()
     if not exists:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     items = contraintes_parcelle(db, idu, carte=True)
     _parts_parcelle(db, idu, items)
     commune = db.execute(text("SELECT commune FROM parcels WHERE idu = :i"), {"i": idu}).scalar()

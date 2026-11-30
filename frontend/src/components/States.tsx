@@ -55,3 +55,19 @@ export function ErrorState({ message, retry, hint, className = '' }: {
     </div>
   )
 }
+
+/** CORRECTION-4 — référence absente du cadastre : le MÊME texte partout, SANS « Réessayer »
+ *  (réessayer ne change rien : c'est la référence qu'il faut corriger). */
+export function ParcelleIntrouvable({ message, idu, className = '' }: {
+  message?: string
+  idu?: string | null
+  className?: string
+}) {
+  return (
+    <div data-parcelle-introuvable className={`flex flex-col items-center gap-2 px-6 py-8 text-center ${className}`} role="status">
+      <span className="mb-1 h-1.5 w-8 rounded-full bg-st-ecartee/60" aria-hidden />
+      <p className="text-sm font-medium text-txt">{message || 'Parcelle introuvable au cadastre : vérifiez la référence.'}</p>
+      {idu && <p className="text-xs text-txt-mut tnum">{idu}</p>}
+    </div>
+  )
+}

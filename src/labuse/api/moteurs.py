@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/moteurs", tags=["moteurs"])
+from ..parcelle_existe import detail_inconnue as _detail_parcelle_inconnue  # CORRECTION-4
 from .. import runs
 
 
@@ -454,7 +455,7 @@ def assemblage_voisines(idu: str, db: Session = Depends(get_db)) -> dict:
                           "LEFT JOIN parcelle_personne_morale pm ON pm.idu = p.idu "
                           "WHERE p.idu = :i"), {"i": idu.strip().upper()}).mappings().first()
     if not ref:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     # `p_model_ext_dataset` (feature store, non-ORM) peut manquer sur une base neuve — même garde
     # que models.py : la SDP est alors servie inconnue, jamais un 500.
     has_ext = bool(db.execute(text("SELECT to_regclass('p_model_ext_dataset') IS NOT NULL")).scalar())
@@ -532,7 +533,7 @@ def histoire_parcelle(idu: str, db: Session = Depends(get_db)) -> dict:
     idu = _check_idu(idu)
     idu = idu.strip().upper()
     if not db.execute(text("SELECT 1 FROM parcels WHERE idu = :i"), {"i": idu}).scalar():
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     faits: list[dict] = []
 
     # E2 (REMONTER-TEMPS-2) — date de NAISSANCE DFI de la parcelle courante (1re fois qu'elle apparaît
@@ -711,7 +712,7 @@ def parcellaire_epoque(idu: str, db: Session = Depends(get_db)) -> dict:
     idu = _check_idu(idu)
     idu = idu.strip().upper()
     if not db.execute(text("SELECT 1 FROM parcels WHERE idu = :i"), {"i": idu}).scalar():
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     features: list[dict] = []
     millesimes: set[str] = set()
     a_cad = bool(db.execute(text("SELECT to_regclass('cadastre_historique') IS NOT NULL")).scalar())
@@ -820,7 +821,7 @@ def zan_parcelle(idu: str, db: Session = Depends(get_db)) -> dict:
     ZAN (densification/friche/zone U) ; `contrainte` = consomme de l'ENAF en extension (AU)."""
     p = db.execute(text("SELECT id, commune FROM parcels WHERE idu = :i"), {"i": idu}).mappings().first()
     if not p:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     ocs = db.execute(text(
         "SELECT sl.subtype, sum(ST_Area(ST_Intersection(sl.geom_2975, pp.geom_2975))) AS cov "
         "FROM spatial_layers sl JOIN parcels pp ON pp.id = :pid "

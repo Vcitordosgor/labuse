@@ -15,6 +15,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ParcelInput } from '../ParcelInput'   // DA-FIX-4 verif — entrée canonique + « Cliquez une parcelle sur la carte »
 import { banAutocomplete, getFiche, modPatrimoine, modPatrimoineSearch, parcelAt } from '../../lib/api'
 import { estIdu, iduComplet } from '../../lib/format'
+import { estParcelleIntrouvable, MESSAGE_PARCELLE_INTROUVABLE } from '../../lib/parcelleIntrouvable'
 import { useApp } from '../../store/useApp'
 import { M02 } from './ModulePanel'
 import { VeillePromoteurs } from './VeillePromoteurs'
@@ -85,12 +86,17 @@ export function ScanPatrimoine({ defaultTab = 'possede' }: { defaultTab?: Tab } 
   // inexistant (il ne vit que sous `score_v.owner_siren`) : le cast `as {owner_siren}` masquait
   // l'erreur au compilateur → l'entrée par IDU/adresse rendait TOUJOURS « pas de PM », même quand
   // la fiche affichait le propriétaire (mesuré cassé sur AN0347 avant ce correctif).
+  // CORRECTION-4 — une référence ABSENTE du cadastre n'est pas « sans propriétaire PM » : on le dit.
+  const introuvable = useRef(false)
   const ownerDeIdu = async (idu: string): Promise<string | null> => {
     const clean = iduComplet(idu.toUpperCase().replace(/\s/g, ''))
-    const f = await qc.fetchQuery({ queryKey: ['scan-idu', clean], queryFn: () => getFiche(clean) }).catch(() => null)
+    introuvable.current = false
+    const f = await qc.fetchQuery({ queryKey: ['scan-idu', clean], queryFn: () => getFiche(clean) })
+      .catch((e) => { introuvable.current = estParcelleIntrouvable(e); return null })
     const s = f?.proprietaire_moral?.siren
     return s ? String(s) : null
   }
+  const pasDePm = () => (introuvable.current ? MESSAGE_PARCELLE_INTROUVABLE : PAS_DE_PM)
 
   // RETOURS-6 U1 — résolution ROBUSTE et self-contained (fetchQuery), utilisée par la barre ET les exemples.
   //   SIREN/SIRET → 9 chiffres · IDU → propriétaire de la fiche · sinon NOM (fichiers fonciers, cas
@@ -107,7 +113,7 @@ export function ScanPatrimoine({ defaultTab = 'possede' }: { defaultTab?: Tab } 
       if (/^\d{9}$/.test(dg) || /^\d{14}$/.test(dg)) { choisir(dg.slice(0, 9)); return }   // SIRET → SIREN = 9 premiers
       if (estIdu(val)) {
         const s = await ownerDeIdu(dg)
-        if (s) choisir(s); else setMsg(PAS_DE_PM)
+        if (s) choisir(s); else setMsg(pasDePm())
         return
       }
       // NOM d'entreprise — le cas d'usage principal (recherche sur les dénominations des fichiers fonciers).
@@ -131,7 +137,7 @@ export function ScanPatrimoine({ defaultTab = 'possede' }: { defaultTab?: Tab } 
       }
       if (parcelles.length === 1) {
         const s = await ownerDeIdu(parcelles[0].idu)
-        if (s) choisir(s); else setMsg(PAS_DE_PM)
+        if (s) choisir(s); else setMsg(pasDePm())
         return
       }
       if (parcelles.length > 1) { setCandidatsParcelles(parcelles); return }
@@ -239,7 +245,7 @@ export function ScanPatrimoine({ defaultTab = 'possede' }: { defaultTab?: Tab } 
               <p className="text-[11px] leading-snug text-txt">Plusieurs parcelles à cette adresse — laquelle&nbsp;?</p>
               {candidatsParcelles.map((p) => (
                 <button key={p.idu} data-scan-candidat-parcelle={p.idu} disabled={busy}
-                  onClick={async () => { setBusy(true); try { const s = await ownerDeIdu(p.idu); if (s) choisir(s); else setMsg(PAS_DE_PM) } finally { setBusy(false) } }}
+                  onClick={async () => { setBusy(true); try { const s = await ownerDeIdu(p.idu); if (s) choisir(s); else setMsg(pasDePm()) } finally { setBusy(false) } }}
                   className="hover-fill flex items-center justify-between gap-2.5 rounded-lg border border-line-2 bg-surface-3 px-3 py-2 text-left disabled:opacity-40">
                   <span className="min-w-0 truncate text-[12.5px] text-txt">{p.label}</span>
                   <span className="shrink-0 whitespace-nowrap font-mono text-[10.5px] text-txt-dim">{p.idu}</span>

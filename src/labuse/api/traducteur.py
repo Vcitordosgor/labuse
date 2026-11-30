@@ -14,6 +14,7 @@ vers la page/article (`resolve_reglement`) pour vérification. **Jamais un conse
 """
 from __future__ import annotations
 
+from ..parcelle_existe import detail_inconnue as _detail_parcelle_inconnue  # CORRECTION-4
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -147,7 +148,7 @@ def traducteur_plu(idu: str, body: TraducteurIn, db: Session = Depends(get_db)) 
 
     p = db.execute(text("SELECT id FROM parcels WHERE idu = :i"), {"i": idu}).mappings().first()
     if not p:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     ctx = parcel_context(db, p["id"])
     if not ctx or not ctx.zone:
         return {"ok": False, "idu": idu,

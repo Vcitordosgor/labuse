@@ -8,6 +8,7 @@ import { CLIENT } from '../../lib/strings'
 import { fmtDec, fmtEurCompact, fmtInt } from '../../lib/format'
 import { TOKENS } from '../../lib/tokens'
 import { EMPTY_FILTERS, useApp } from '../../store/useApp'
+import { refusParcelle } from '../../lib/parcelleIntrouvable'
 import { Chargement, Squelette } from '../Loading'
 import { EmptyState, ErrorState } from '../States'
 import { Tip } from '../Tip'
@@ -152,11 +153,16 @@ export function M16() {
   // RECETTE-1 (H5, Vic) — refonte en ÉTAPES (modèle Comparer communes). Étape 1 = choisir les parcelles
   // (EntreeParcelle + clic carte), 8 max. La section « parcelles voisines » (rings/voisines) est RETIRÉE.
   const [max8, setMax8] = useState(false)
-  const addDepart = (idu: string) => {
+  // CORRECTION-4 — une référence absente du cadastre est REFUSÉE à la saisie, en rouge (comme le
+  // Courrier) : plus de puce acceptée puis d'erreur à la vérification.
+  const [refus, setRefus] = useState<{ idu: string; message: string } | null>(null)
+  const addDepart = async (idu: string) => {
     const i = idu.trim().toUpperCase()
     if (!i || msel.includes(i)) return
     if (msel.length >= ASM_MAX) { setMax8(true); return }
-    setMax8(false); setMsel([...msel, i])
+    const r = await refusParcelle(i)
+    if (r) { setRefus({ idu: i, message: r }); return }
+    setRefus(null); setMax8(false); setMsel([...useApp.getState().msel.filter((x) => x !== i), i])
   }
   // garde-fou : un clic carte (MapView, module='assemblage') pousse directement dans msel → on plafonne
   // aussi côté store à 8 et on dit pourquoi (la 9ᵉ est refusée, pas coupée en silence).
@@ -225,6 +231,7 @@ export function M16() {
         ))}
         {msel.length === 0 && <span className="text-[11px] text-txt-dim">aucune parcelle sélectionnée</span>}
       </div>
+      {refus && <p data-asm-refus className="text-[10.5px] text-st-ecartee">{refus.idu} — {refus.message}</p>}
       {max8 && <p data-asm-max className="text-[10.5px] text-st-creuser">{ASM_MAX} parcelles maximum pour un assemblage.</p>}
       {/* RECETTE-PROD-1 (1) — le bouton DISPARAÎT une fois l'assemblage vérifié (résultat `d` présent) :
           il ne reste plus affiché sous le résultat. Il réapparaît dès que la sélection change (run.reset

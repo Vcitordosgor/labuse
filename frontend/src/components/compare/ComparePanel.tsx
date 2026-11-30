@@ -2,11 +2,12 @@
 // L'outil est ANCRÉ dans Outils : `CompareModule` = le panneau gauche (stepper ① clic-carte ②
 // tableau ③ retour, chips de sélection, note SOCLE) ; `ComparePanel` = le TABLEAU en surimpression
 // (contenu/colonnes INCHANGÉS, mandat point 4). La carte reste active à droite pendant le picking.
-import { Fragment, useEffect } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getCompare, type CompareRow } from '../../lib/api'
 import { fmtInt, fmtTauxEmprise, iduCourt } from '../../lib/format'
 import { useApp } from '../../store/useApp'
+import { refusParcelle } from '../../lib/parcelleIntrouvable'
 import { EntreeParcelle } from '../outils/EntreeParcelle'   // RECETTE-OUTILS-1 (point 17) — bloc de saisie unique
 import { useOuvrirDocument } from '../../lib/ouvrirDocument'   // RECETTE-OUTILS-1 (point 21) — export PDF = Docs
 import { docComparatifUrl } from '../../lib/api'
@@ -194,6 +195,7 @@ export function CompareModule() {
   const compareIdus = useApp((s) => s.compareIdus)
   const selectedIdu = useApp((s) => s.selectedIdu)   // O9(e) — parcelle courante (fiche ouverte)
   const addToCompare = useApp((s) => s.addToCompare)
+  const [refus, setRefus] = useState<{ idu: string; message: string } | null>(null)
   const removeFromCompare = useApp((s) => s.removeFromCompare)
   const clearCompare = useApp((s) => s.clearCompare)
   const setCompareOpen = useApp((s) => s.setCompareOpen)
@@ -217,10 +219,17 @@ export function CompareModule() {
           « Réinitialiser » en tête. */}
       {/* MINI-CORRECTIONS-2 (pt 25) — suffixe « — barre ou clic carte » retiré (le bloc de saisie le dit déjà). */}
       <p className="text-[11px] font-medium text-txt">Jusqu'à 3 parcelles.</p>
-      {n < 3 && (
+      {n < 3 && (<>
         <EntreeParcelle source={null} viderApresPick
-          onPick={(idu) => { if (!compareIdus.includes(idu)) addToCompare(idu) }} />
-      )}
+          onPick={async (idu) => {
+            if (compareIdus.includes(idu)) return
+            // CORRECTION-4 — référence absente du cadastre : refusée à la saisie, en rouge (comme le Courrier).
+            const r = await refusParcelle(idu)
+            if (r) { setRefus({ idu, message: r }); return }
+            setRefus(null); addToCompare(idu)
+          }} />
+        {refus && <p data-compare-refus className="text-[10.5px] text-st-ecartee">{refus.idu} — {refus.message}</p>}
+      </>)}
       {n > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {compareIdus.map((i, k) => (

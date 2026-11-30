@@ -105,6 +105,13 @@ def rendre_document(db, idu: str, request: Request, document: str, *,
 def apporteur_pdf(idu: str, request: Request, db: Session = Depends(get_db)) -> Response:
     # DOCS-1 (décision Vic) — l'Apporteur est signé du CLIENT : sans nom exploitable (ni société, ni
     # prénom + nom ; jamais l'e-mail), le document REFUSE de générer et dit quoi renseigner.
+    # CORRECTION-4 (B-F1, test NU5) — la parcelle d'abord : une disparue est refusée AVANT la question du
+    # nom du compte (le refus « Renseignez le nom de votre société » masquait celui de la parcelle).
+    from .. import cadastre_disparue as _cd
+    _disp = _cd.info_disparue(db, idu)
+    if _disp:
+        raise HTTPException(status_code=422, detail={
+            "erreur": "parcelle_disparue", "message": _cd.phrase_disparue(_disp)})
     _exiger_nom_du_compte(db, request)
     return rendre_document(db, idu, request, "apporteur", forms=True, marque=False)
 

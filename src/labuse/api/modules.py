@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 # KELFONCIER-FIX-2 (Lot D) — l'état administratif d'un permis (autorisé / travaux commencés / achevés /
 # annulé) est décodé par UNE seule fonction, celle de la fiche : ingestion/permits.py. L'outil Permis
 # et le drawer s'y adossent (fin de la divergence avec le `_ETAT_LABELS` local, où 4 = « Chantier ouvert »).
+from ..parcelle_existe import detail_inconnue as _detail_parcelle_inconnue  # CORRECTION-4
 from ..ingestion.permits import est_annule, etat_libelle
 from .. import permis_classe  # OUTIL-PERMIS-FIX-1 — LA définition unique de l'état d'un permis
 from ..perf_cache import MemoLRU as _MemoLRU  # VITESSE-3 (NU-D-018) — mémo clé de fraîcheur
@@ -1348,8 +1349,17 @@ def prospection_solaire_parcelle(idu: str, db: Session = Depends(get_db)):
         WHERE ps.idu = :idu"""),
         {"idu": idu, "v2run": _v2run(db), "run": runs.cascade()}).mappings().first()
     if not r or r["productible"] is None:
-        return {"ok": False, "idu": idu,
-                "message": "Aucune donnée solaire pour cette parcelle (hors couverture V1 gelée)."}
+        # CORRECTION-4 — parcelle RÉELLE sans calcul (la référence inconnue est refusée avant, 404) :
+        # message sans jargon, daté ; on dit si la parcelle est entrée au cadastre APRÈS le calcul.
+        calc = db.execute(text("SELECT max(updated_at)::date FROM parcel_solar")).scalar()
+        cree = db.execute(text("SELECT created_at::date FROM parcels WHERE idu = :i"), {"i": idu}).scalar()
+        jj = calc.strftime("%d/%m/%Y") if calc else None
+        if calc and cree and cree > calc:
+            msg = (f"Pas de calcul solaire pour cette parcelle : elle est entrée au cadastre le "
+                   f"{cree.strftime('%d/%m/%Y')}, après le calcul du {jj}.")
+        else:
+            msg = ("Pas de calcul solaire pour cette parcelle" + (f" (calcul du {jj})" if jj else "") + ".")
+        return {"ok": False, "idu": idu, "message": msg}
     d = dict(r)
     # CORRECTION-3 LOT 1 — toiture = emprise bâtie de la FICHE (BD TOPO, union), producteur unique.
     from .. import bati as _bati
@@ -2213,7 +2223,7 @@ def faisabilite_sens1(idu: str, db: Session = Depends(get_db)) -> dict:
 
     row = db.execute(text("SELECT id, round(surface_m2) AS s FROM parcels WHERE idu = :i"), {"i": idu}).mappings().first()
     if not row:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     out: dict = {"idu": idu}
     # M30 item 5 (anomalie AI1886, 9 m² servie avec un bilan R+6) : sous DELAISSE_MAX_M2
     # (50 m² — seuil UNIQUE, celui des délaissés de voisinage d'au_ouverture), un bilan
@@ -2337,7 +2347,7 @@ def faisabilite_recalcul(idu: str, body: RecalculIn, db: Session = Depends(get_d
 
     row = db.execute(text("SELECT id FROM parcels WHERE idu = :i"), {"i": idu}).mappings().first()
     if not row:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     fz = parcel_faisabilite(db, row["id"], hyp_overrides=body.overrides)
     if not fz:
         return {"idu": idu, "capacite": None}
@@ -2376,7 +2386,7 @@ def faisabilite_scenario_route(idu: str, body: ScenarioIn, db: Session = Depends
 
     row = db.execute(text("SELECT id FROM parcels WHERE idu = :i"), {"i": idu}).mappings().first()
     if not row:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     pan = faisabilite_scenario(db, row["id"], body.scenario, hyp_overrides=body.overrides,
                                test=body.test)
     return {"idu": idu, "scenario": pan}
@@ -3117,7 +3127,7 @@ def faisabilite_charge(idu: str, body: ChargeIn, db: Session = Depends(get_db)) 
                 "vrd_m2": CALCULETTE_VRD_DEFAUT_M2}
     row = db.execute(text("SELECT id, commune, round(surface_m2) AS s, contenance_m2 FROM parcels WHERE idu = :i"), {"i": idu}).mappings().first()
     if not row:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     fz = parcel_faisabilite(db, row["id"])
     shab = (fz[1].fourchette or {}).get("shab_vendable_m2") if fz else None
     if not shab:
@@ -3287,7 +3297,7 @@ def faisabilite_explain(idu: str, db: Session = Depends(get_db)) -> dict:
         return {**hit, "cached": True}
     row = db.execute(text("SELECT id, round(surface_m2) AS s FROM parcels WHERE idu = :i"), {"i": idu}).mappings().first()
     if not row:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     facts = _faisa_explain_facts(db, row, core)
     if not facts:
         return {"disponible": False,
@@ -3339,7 +3349,7 @@ def verif_procedure(idu: str, db: Session = Depends(get_db)) -> dict:
 
     p = db.execute(text("SELECT idu, commune FROM parcels WHERE idu = :i"), {"i": idu}).mappings().first()
     if not p:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     insee = idu[:5]
     try:
         tier = (verdict_servi(db, idu) or {}).get("tier")

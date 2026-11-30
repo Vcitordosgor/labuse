@@ -23,7 +23,8 @@ import { Tip } from '../Tip'   // MINI-CORRECTIONS-2 (pt 15/16) — infobulles �
 const _cap1 = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)   // RETOUCHES-1129 (F, n° 29)
 import { useApp } from '../../store/useApp'
 import { Chargement, Squelette } from '../Loading'
-import { EmptyState, ErrorState } from '../States'
+import { EmptyState, ErrorState, ParcelleIntrouvable } from '../States'
+import { estParcelleIntrouvable, messageParcelleIntrouvable } from '../../lib/parcelleIntrouvable'
 import { CalculetteFonciere } from './CalculetteFonciere'
 import { CompareModule } from '../compare/ComparePanel'
 import { M22 } from './M22Programme'
@@ -933,6 +934,10 @@ export function M03() {
               onChanger={() => setPermisOwner(null)} />
           </div>
         )}
+        {/* CORRECTION-4 — référence absente du cadastre : le message unique, jamais « 0 permis ». */}
+        {parcelIdu && qParcelPermis.isError && estParcelleIntrouvable(qParcelPermis.error) && (
+          <ParcelleIntrouvable className="py-3" message={messageParcelleIntrouvable(qParcelPermis.error)} idu={parcelIdu} />
+        )}
         {parcelIdu && qParcelPermis.data && (
           <div data-permis-parcelle-resultat className="mt-1 rounded-lg border border-line px-3 py-2 text-[11px]">
             <b>{iduCourt(parcelIdu)}</b> · {familleParcelle.directs.length} permis sur cette parcelle
@@ -1312,8 +1317,16 @@ export function M08() {
     setCmpRight('bm-ortho-now')
     if (!TEMPS_KEYS.includes(cmpLeft)) setCmpLeft('bm-ortho-1950')
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  // CORRECTION-4 — référence absente du cadastre : ni comparateur, ni phrase sur le contour.
+  const [introuvable, setIntrouvable] = useState<string | null>(null)
   const designer = async (code: string, src: 'adresse' | 'carte', coords?: [number, number]) => {
     const c = code.trim(); if (c.length < 10) return
+    setIntrouvable(null)
+    if (!coords) {
+      try { await getFiche(c) } catch (e) {
+        if (estParcelleIntrouvable(e)) { setIdu(''); setTempsPinIdu(null); setIntrouvable(messageParcelleIntrouvable(e)); return }
+      }
+    }
     setIdu(c); setSource(src)
     setTempsPinIdu(c)   // épingle le contour de LA parcelle sur les deux fonds
     // RECETTE-OUTILS-1 (point 25) — la parcelle désignée (saisie OU clic carte) OUVRE SA fiche parcelle
@@ -1351,7 +1364,9 @@ export function M08() {
         <EntreeParcelle source={source} picked={idu} onChanger={resetAll}
           onPick={(id, src) => void designer(id, src)} />
       </div>
-      {!idu ? (
+      {introuvable ? (
+        <ParcelleIntrouvable className="py-3" message={introuvable} />
+      ) : !idu ? (
         <p className="text-[11px] text-txt-mut">Accès direct depuis toute fiche : bouton « 1950 ».</p>
       ) : (
       <div className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2.5">

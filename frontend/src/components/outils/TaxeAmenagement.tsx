@@ -9,7 +9,8 @@ import { useApp } from '../../store/useApp'
 import { EntreeParcelle, type SourceParcelle } from './EntreeParcelle'   // RECETTE-1 F2
 import { Tip } from '../Tip'
 import { Chargement, Squelette } from '../Loading'
-import { ErrorState } from '../States'
+import { ErrorState, ParcelleIntrouvable } from '../States'
+import { estParcelleIntrouvable, messageParcelleIntrouvable } from '../../lib/parcelleIntrouvable'
 import { Case } from '../ui/Case'
 import { Chevron } from '../ui/Chevron'
 import { Select } from '../ui/Select'   // RETOUCHES-1129 — liste LABUSE
@@ -172,6 +173,11 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
   const departemental = libelleVotes(votesDep)
   const lignes = r?.lignes ?? []
 
+  // CORRECTION-4 — référence absente du cadastre : le message unique SEUL (ni calcul, ni note
+  // d'exonération « pour cette parcelle » sur une parcelle qui n'existe pas).
+  if (prefill.isError && estParcelleIntrouvable(prefill.error)) {
+    return <ParcelleIntrouvable message={messageParcelleIntrouvable(prefill.error)} idu={prefillIdu} />
+  }
   return (
     <>
       {prefill.isError && <ErrorState message="Contexte de la parcelle indisponible." retry={() => prefill.refetch()} />}

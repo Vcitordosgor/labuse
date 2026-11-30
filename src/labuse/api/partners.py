@@ -7,6 +7,7 @@ from __future__ import annotations
 import secrets
 from datetime import date, datetime
 
+from ..parcelle_existe import detail_inconnue as _detail_parcelle_inconnue  # CORRECTION-4
 from ..tz import now_reunion, today_reunion   # REVUE · R2 — jour métier en heure Réunion (bug fuseau consigné)
 # Vert de marque : source unique (config/brand_colors.json). Ces pages avaient gardé l'ANCIEN vert
 # écran #5CE6A1 (orphelin, raté la migration M83-D) — on repointe tout sur le vert de marque #4ADE80.
@@ -148,7 +149,7 @@ def match_compatibilite(idu: str, db: Session = Depends(get_db)) -> dict:
         LEFT JOIN parcel_p_score_v2 s2 ON s2.parcelle_id = p.idu AND s2.run_id = :run
         WHERE p.idu = :idu"""), {"idu": idu, "run": runs.current()}).mappings().first()
     if not p:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     profs = db.execute(text("SELECT id, nom, commune, surface_min, surface_max, sdp_min, demo "
                             "FROM match_profiles ORDER BY id")).mappings().all()
     surf, sdp = float(p["surf"] or 0), float(p["sdp"] or 0)
@@ -222,7 +223,7 @@ def _share_colonnes(db) -> None:
 @router.post("/partners/share/{idu}")
 def share_create(idu: str, request: Request, db: Session = Depends(get_db)) -> dict:
     if not db.execute(text("SELECT 1 FROM parcels WHERE idu = :i"), {"i": idu}).scalar():
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
     _share_colonnes(db)
     # M-K (P2-65) : chemin UNIQUE de résolution du compte (current_compte via request.state,
     # posé par la garde d'auth). Plus de lecture cookie à la main : la garde a déjà 401 une

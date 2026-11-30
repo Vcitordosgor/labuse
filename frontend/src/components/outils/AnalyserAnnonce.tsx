@@ -35,7 +35,8 @@ import { fmtInt, fmtM2, aCommune } from '../../lib/format'
 import { useApp } from '../../store/useApp'
 import { useOuvrirDocument } from '../../lib/ouvrirDocument'
 import { Chargement } from '../Loading'
-import { ErrorState } from '../States'
+import { ErrorState, ParcelleIntrouvable } from '../States'
+import { estParcelleIntrouvable, messageParcelleIntrouvable } from '../../lib/parcelleIntrouvable'
 import { Bouton } from '../ui/Bouton'
 import { ESPACE_SOUS_RETOUR, Retour } from '../ui/Retour'
 import { Badge } from '../ui/Badge'
@@ -483,6 +484,8 @@ function Estimer3({ idu }: { idu: string }) {
   const toggle = (id: string) => setEcartees((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
 
   if (q.isLoading) return <Chargement />
+  // CORRECTION-4 — référence absente du cadastre : le message unique, sans « Réessayer ».
+  if (q.isError && estParcelleIntrouvable(q.error)) return <ParcelleIntrouvable message={messageParcelleIntrouvable(q.error)} />
   if (q.isError || !r || r.erreur) {
     return <ErrorState message={r?.note ?? 'Impossible de charger l’estimation de cette parcelle.'} retry={() => q.refetch()} />
   }

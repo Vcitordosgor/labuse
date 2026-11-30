@@ -8,7 +8,8 @@ import { lireJson, messageChargement } from '../../lib/api'
 import { useApp } from '../../store/useApp'
 import { EntreeParcelle, type SourceParcelle } from './EntreeParcelle'   // RECETTE-1 F2
 import { Squelette } from '../Loading'
-import { EmptyState, ErrorState } from '../States'
+import { EmptyState, ErrorState, ParcelleIntrouvable } from '../States'
+import { estParcelleIntrouvable, messageParcelleIntrouvable } from '../../lib/parcelleIntrouvable'
 import { Tip } from '../Tip'
 import { Retour } from '../ui/Retour'   // DA-FIX-5 P6 — retour unique (haut gauche)
 
@@ -92,7 +93,10 @@ export function O5Servitudes() {
       <EntreeParcelle source={source} picked={idu || null} onChanger={resetAll}
         onPick={(i, src) => { setSource(src); allerA(i) }} />
       {q.isLoading && <Squelette lignes={4} />}
-      {q.isError && <ErrorState className="py-6" message="Servitudes indisponibles." retry={() => q.refetch()} />}
+      {/* CORRECTION-4 — référence absente du cadastre : pas une panne (pas de « Réessayer »). */}
+      {q.isError && (estParcelleIntrouvable(q.error)
+        ? <ParcelleIntrouvable className="py-6" message={messageParcelleIntrouvable(q.error)} idu={idu} />
+        : <ErrorState className="py-6" message="Servitudes indisponibles." retry={() => q.refetch()} />)}
       {d && (
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
           {/* RECETTE-2 (D7) — regroupement par CATÉGORIE : deux voies classées (ex. « Classement sonore

@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from ..parcelle_existe import detail_inconnue as _detail_parcelle_inconnue  # CORRECTION-4
 from .. import runs
 
 log = logging.getLogger("labuse.anti_fiche")
@@ -44,7 +45,7 @@ def anti_fiche(idu: str, db: Session = Depends(get_db)) -> dict:
     """IDU → motifs d'écartement/vigilance hiérarchisés (RÉDHIBITOIRE puis VIGILANCE), chacun sourcé."""
     p = db.execute(text("SELECT id FROM parcels WHERE idu = :i"), {"i": idu}).mappings().first()
     if not p:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, _detail_parcelle_inconnue())
 
     tier = db.execute(text(
         "SELECT tier FROM parcel_p_score_v2 WHERE parcelle_id = :i AND run_id = :r"),
