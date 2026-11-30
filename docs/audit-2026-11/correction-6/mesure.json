@@ -1,0 +1,73 @@
+{
+ "q_v20_avant": [
+  "433229",
+  "-444371845711"
+ ],
+ "q_v20_apres": [
+  "433229",
+  "-444371845711"
+ ],
+ "B1_communes_qui_changent": {
+  "Bras-Panon": {
+   "avant_outil": 49,
+   "apres": 48
+  },
+  "Entre-Deux": {
+   "avant_outil": 61,
+   "apres": 60
+  },
+  "La Plaine-des-Palmistes": {
+   "avant_outil": 65,
+   "apres": 64
+  },
+  "Le Tampon": {
+   "avant_outil": 279,
+   "apres": 276
+  },
+  "Saint-André": {
+   "avant_outil": 174,
+   "apres": 173
+  },
+  "Saint-Benoît": {
+   "avant_outil": 176,
+   "apres": 174
+  },
+  "Sainte-Marie": {
+   "avant_outil": 109,
+   "apres": 108
+  },
+  "Salazie": {
+   "avant_outil": 45,
+   "apres": 44
+  }
+ },
+ "B1_communes": 24,
+ "C1_exemptees_sorties_du_composite": [
+  {
+   "insee": "97417",
+   "commune": "Saint-Philippe",
+   "deficit_avant": "10.4"
+  },
+  {
+   "insee": "97419",
+   "commune": "Sainte-Rose",
+   "deficit_avant": "3.1"
+  },
+  {
+   "insee": "97421",
+   "commune": "Salazie",
+   "deficit_avant": "17.2"
+  },
+  {
+   "insee": "97423",
+   "commune": "Les Trois-Bassins",
+   "deficit_avant": "14.1"
+  },
+  {
+   "insee": "97424",
+   "commune": "Cilaos",
+   "deficit_avant": "22.1"
+  }
+ ],
+ "G2_parcelles_gagnant_contrainte_37_programme": 7913
+}
