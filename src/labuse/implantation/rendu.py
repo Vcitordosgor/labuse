@@ -67,7 +67,8 @@ def rendre_plan_png(scenario: Scenario, path: str | Path, *, dpi: int = 150) -> 
         if p.geom_2975 is not None:
             _fill(ax, p.geom_2975, *_COUL["parcelle"], lw=0.6, z=1)
     _fill(ax, t.assiette, None, _COUL["assiette"][1], lw=1.8, ls=(0, (6, 3)), z=3)
-    _fill(ax, t.zone_implantation, _COUL["zone"][0], _COUL["zone"][1], lw=1.0, alpha=0.12, ls=(0, (4, 3)), z=2)
+    from .controles import zone_totale as _zt   # ETUDE-REPRISE-2 (étape 4) — morceaux compris
+    _fill(ax, _zt(t), _COUL["zone"][0], _COUL["zone"][1], lw=1.0, alpha=0.12, ls=(0, (4, 3)), z=2)
     # PPR
     if t.ppr_rouge is not None:
         _fill(ax, t.ppr_rouge, _COUL["ppr_rouge"][0], _COUL["ppr_rouge"][1], lw=0.8, alpha=0.18, z=1.5, hatch="xx")

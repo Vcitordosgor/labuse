@@ -19,7 +19,8 @@ from . import controles as ctrl_mod
 from . import regles as regles_mod
 from . import terrain as terrain_mod
 from .conventions import Conventions, charger as charger_conventions
-from .geometrie import (_entrelacer_counts, Frame, Scene, poser_barre, poser_espaces_libres,
+from .geometrie import (etendue_libre, poser_aile, poser_dans_morceau,  # ETUDE-REPRISE-2 (étape 4)
+                        _entrelacer_counts, Frame, Scene, poser_barre, poser_espaces_libres,
                         poser_sous_sol, poser_stationnement, raccorder_acces_voie, scene_depuis)
 
 IDUS_ETANG_SALE = ["97404000AW0099", "97404000AW0451", "97404000AW0624", "97404000AW0625"]
@@ -37,6 +38,15 @@ _FRACTIONS_GROSSIERES = [round(1.0 - 0.10 * k, 2) for k in range(0, 8)]   # 1.00
 _SEUIL_GRANDE_M2 = 5000.0
 _IMPLANTATIONS = (("barre", 0), ("barre", 90), ("barre", 180), ("barre", 270), ("deux_barres", 0),
                   ("barres_paralleles", 0), ("barres_paralleles", 180))
+# ETUDE-REPRISE-2 (étape 4) — COMPOSITIONS : formes à plusieurs ailes ou bâtiments (L, U, plots autour d'un
+# cœur d'îlot, trois barres ou plus), examinées dans un 2ᵉ passage À BUDGET PROPRE (nombre de candidats fixe,
+# déterministe) après la grille d'origine : la grille d'origine et ses chiffres restent identiques, les
+# compositions ne peuvent qu'AJOUTER des implantations faisables.
+_COMPOSITIONS = (("en_L", 0), ("en_L", 180), ("en_U", 0), ("en_U", 180), ("plots", 0), ("barres_multiples", 0))
+_FRACTIONS_COMPOSITIONS = (1.0, 0.8)
+_BUDGET_COMPOSITIONS = 48
+# Nombre de meilleurs candidats d'origine rejoués AVEC les autres morceaux constructibles du terrain.
+_REJEU_MORCEAUX = 6
 
 
 @dataclass
@@ -75,11 +85,110 @@ class Scenario:
 
 
 def _construire(forme: str, scene: Scene, conv: Conventions, *, niveaux: int, fraction: float,
-                repartition: Optional[list[str]] = None, distance_min_m: float = 0.0) -> int:
+                repartition: Optional[list[str]] = None, distance_min_m: float = 0.0,
+                morceaux: bool = False) -> int:
+    """Pose la forme dans la zone (plus grand morceau). ETUDE-REPRISE-2 (étape 4) — `morceaux` : pose AUSSI une
+    barre dans chaque autre morceau constructible, à la distance entre bâtiments du règlement (ou de convention)."""
+    n = _construire_forme(forme, scene, conv, niveaux=niveaux, fraction=fraction, repartition=repartition,
+                          distance_min_m=distance_min_m)
+    if n > 0 and morceaux and scene.morceaux_local:
+        n += _construire_morceaux(scene, conv, niveaux=niveaux, repartition=repartition or conv.repartition_equilibre,
+                                  ecart_m=max(conv.retrait_inter_barre_m, distance_min_m))
+    return n
+
+
+def _construire_morceaux(scene: Scene, conv: Conventions, *, niveaux: int, repartition: list[str],
+                         ecart_m: float) -> int:
+    from shapely.ops import unary_union as _uu
+    total = 0
+    for i, part in enumerate(sorted(scene.morceaux_local, key=lambda g: g.area, reverse=True)):
+        bati = _uu([o.geom_local for o in scene.of("batiment_emprise")])
+        libre = part.difference(bati.buffer(ecart_m)) if not bati.is_empty else part
+        if libre.is_empty:
+            continue
+        libre = max(getattr(libre, "geoms", [libre]), key=lambda g: g.area)
+        if libre.area < 60.0:
+            continue
+        total += poser_dans_morceau(scene, conv, libre, repartition=repartition, niveaux=niveaux, ref=f"M{i + 1}")
+    return total
+
+
+def _aile_vers_cour(scene: Scene, conv: Conventions, emprise, *, cote: str, fraction: float,
+                    repartition: list[str], niveaux: int, ref: str) -> int:
+    """Aile perpendiculaire accrochée à l'extrémité `cote` (« debut »/« fin » de x) de la barre `emprise`,
+    dirigée vers l'intérieur de la zone (côté opposé à celui où la barre est plaquée)."""
+    D = conv.profondeur_m
+    bx0, by0, bx1, by1 = emprise.bounds
+    zy0, zy1 = scene.zone_local.bounds[1], scene.zone_local.bounds[3]
+    vers_bas = (by0 + by1) / 2.0 > (zy0 + zy1) / 2.0
+    xa, xb = (bx1 - D, bx1) if cote == "fin" else (bx0, bx0 + D)
+    y_dep = by0 if vers_bas else by1
+    Lmax = etendue_libre(scene.zone_local, xa, xb, y_dep, -1 if vers_bas else 1)
+    Lw = Lmax * fraction
+    if Lw < 8.0:
+        return 0
+    r = (xa, y_dep - Lw, xb, y_dep) if vers_bas else (xa, y_dep, xb, y_dep + Lw)
+    # coursive côté cour (intérieur du L/U) ; pavage accroché à la barre
+    return poser_aile(scene, conv, rect_xy=r, axe="y", coursive_min=(cote == "fin"), repartition=repartition,
+                      niveaux=niveaux, ref=ref, ancre_fin=vers_bas)
+
+
+def _construire_forme(forme: str, scene: Scene, conv: Conventions, *, niveaux: int, fraction: float,
+                      repartition: Optional[list[str]] = None, distance_min_m: float = 0.0) -> int:
     zx0, _zy0, zx1, _zy1 = scene.zone_local.bounds
     L = zx1 - zx0
     x_end = zx0 + fraction * L
     rep = repartition or conv.repartition_equilibre
+    ecart = max(conv.retrait_inter_barre_m, distance_min_m)
+    if forme in ("en_L", "en_U"):
+        # ETUDE-REPRISE-2 (étape 4) — barre plaquée (comme « barre ») + aile(s) perpendiculaire(s) contiguë(s) vers
+        # la cour : UN bâtiment (même `ref`). En U, les deux ailes se font face : la cour garde au moins la
+        # distance entre bâtiments du règlement (ou de convention).
+        n0 = poser_barre(scene, conv, x_start=zx0, x_end=zx1, repartition=rep, niveaux=niveaux, ref="B")
+        if not n0:
+            return 0
+        emp = scene.of("batiment_emprise")[-1].geom_local
+        if forme == "en_U":
+            bx0, _by0, bx1, _by1 = emp.bounds
+            if (bx1 - bx0) - 2 * conv.profondeur_m < ecart - 1e-9:
+                return 0
+        cotes = ("fin",) if forme == "en_L" else ("debut", "fin")
+        ailes = [_aile_vers_cour(scene, conv, emp, cote=c, fraction=fraction, repartition=rep,
+                                 niveaux=niveaux, ref="B") for c in cotes]
+        return n0 + sum(ailes) if all(ailes) else 0
+    if forme == "plots":
+        # ETUDE-REPRISE-2 (étape 4) — PLOTS autour d'un cœur d'îlot : courts bâtiments (un noyau + 4 logements
+        # de la répartition) sur une ou deux rangées, espacés de la distance entre bâtiments.
+        _, bas, _, haut = scene.zone_local.bounds
+        D = conv.profondeur_m
+        P = conv.largeur_noyau_m() + sum(conv.largeur_module(t) for t in (rep * 4)[:4])
+        rangs = ([(bas, haut)] if (haut - bas) < 2 * D + ecart
+                 else [(bas, (bas + haut) / 2 - ecart / 2), ((bas + haut) / 2 + ecart / 2, haut)])
+        total, k = 0, 0
+        for lo, hi in rangs:
+            x = zx0
+            while x + 8.0 <= x_end:
+                m = poser_barre(scene, conv, x_start=x, x_end=min(x + P, x_end), repartition=rep,
+                                niveaux=niveaux, ref=f"P{k + 1}", intervalle_y=(lo, hi))
+                if m:
+                    total += m
+                    k += 1
+                    x = scene.of("batiment_emprise")[-1].geom_local.bounds[2] + ecart
+                else:
+                    x += 2.0
+        return total if k >= 3 else 0
+    if forme == "barres_multiples":
+        # ETUDE-REPRISE-2 (étape 4) — TROIS barres parallèles ou plus, espacées de la distance entre bâtiments.
+        _, bas, _, haut = scene.zone_local.bounds
+        D = conv.profondeur_m
+        nb = int(((haut - bas) + ecart) // (D + ecart))
+        if nb < 3:
+            return 0
+        h = ((haut - bas) - (nb - 1) * ecart) / nb
+        poses = [poser_barre(scene, conv, x_start=zx0, x_end=x_end, repartition=rep, niveaux=niveaux,
+                             ref=f"B{k + 1}", intervalle_y=(bas + k * (h + ecart), bas + k * (h + ecart) + h))
+                 for k in range(nb)]
+        return sum(poses) if sum(1 for p in poses if p) >= 3 else 0
     if forme == "barre":
         return poser_barre(scene, conv, x_start=zx0, x_end=x_end, repartition=rep, niveaux=niveaux, ref="B")
     if forme == "deux_barres":
@@ -102,7 +211,8 @@ def _construire(forme: str, scene: Scene, conv: Conventions, *, niveaux: int, fr
 
 
 def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition=None,
-             stationnement_mode="aerien", niveaux_sous_sol=1, type_projet="collectif", maximum=None):
+             stationnement_mode="aerien", niveaux_sous_sol=1, type_projet="collectif", maximum=None,
+             morceaux=False):
     # hauteur : nb de niveaux borné par la hauteur réglementaire. FAISA-REGLES-1 (E-059) — on compare la
     # hauteur RÉELLE du projet (rez + étages, toiture comptée si la règle se mesure au faîtage), pas le seul
     # niveaux × étage.
@@ -119,12 +229,13 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         _cle = (niveaux, tuple(getattr(terrain, "mitoyennes", ()) or ()))
         if _cle not in _cache:
             _rv, _ra = reculs_pour_hauteur(terrain, regles, _H)
-            _cache[_cle] = terrain_mod.zone_pour(terrain, recul_voie_m=_rv, reculs_autres=_ra)
-        _z = _cache[_cle]
+            _cache[_cle] = (terrain_mod.zone_pour(terrain, recul_voie_m=_rv, reculs_autres=_ra),
+                            terrain_mod.morceaux_pour(terrain, recul_voie_m=_rv, reculs_autres=_ra))
+        _z, _morx = _cache[_cle]
         if _z is None or _z.is_empty or _z.area < 60:
             return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
                                   "zone trop étroite à cette hauteur (prospect)")
-        terrain = replace(terrain, zone_implantation=_z, aire_zone_m2=float(_z.area))
+        terrain = replace(terrain, zone_implantation=_z, aire_zone_m2=float(_z.area), zone_morceaux=_morx)
     scene = scene_depuis(terrain, frame)
     scene.__dict__["terrain_etude"] = terrain
     _mit = tuple(getattr(terrain, "mitoyennes", ()) or ())
@@ -135,10 +246,11 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         scene.plaquer_bas_force = _ey < (_zy0 + _zy1) / 2.0
     distance_min_m = 0.0
     dc = regles.distance_constructions
-    if forme != "barre" and dc.est_chiffrable:
+    # ETUDE-REPRISE-2 (étape 4) — une barre + bâtiments dans les autres morceaux = plusieurs bâtiments.
+    if (forme != "barre" or morceaux) and dc.est_chiffrable:
         distance_min_m = ctrl_mod.distance_requise(dc, niveaux, conv)[0]
     n_mod = _construire(forme, scene, conv, niveaux=niveaux, fraction=fraction,
-                        repartition=repartition, distance_min_m=distance_min_m)
+                        repartition=repartition, distance_min_m=distance_min_m, morceaux=morceaux)
     if n_mod <= 0:
         motif = "configuration sans bâtiment complet" if forme != "barre" else "aucun module implantable"
         return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, motif)
@@ -209,7 +321,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
             scene = scene_depuis(terrain, frame)
             n_mod = _construire(forme, scene, conv, niveaux=niveaux, fraction=fraction,
                                 repartition=_entrelacer_counts(maximum.cible(total)),
-                                distance_min_m=distance_min_m)
+                                distance_min_m=distance_min_m, morceaux=morceaux)
         if not n_mod:
             return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
                                   "composition demandée non implantée")
@@ -228,7 +340,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         scene = scene_depuis(terrain, frame)
         n_mod = _construire(forme, scene, conv, niveaux=niveaux, fraction=fraction,
                             repartition=(_entrelacer_counts(maximum.cible(total)) if maximum.fixes else repartition),
-                            distance_min_m=distance_min_m)
+                            distance_min_m=distance_min_m, morceaux=morceaux)
         if not n_mod or not maximum.ajuster(scene):
             return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
                                   "composition demandée non implantée")
@@ -350,7 +462,7 @@ def _resoudre_zone(session, idus: list[str]) -> str:
 
 def _simplicite_forme(forme: str) -> int:
     """Projet « plus simple » : une barre > un L > deux barres (moins d'ouvrages, plus lisible)."""
-    return {"barre": 2, "L": 1, "deux_barres": 0}.get(forme, 0)
+    return {"barre": 2, "L": 1, "en_L": 1, "deux_barres": 0}.get(forme, 0)
 
 
 def _clef(objectif: str, statut: str, cap: cap_mod.Capacite, niveaux: int, forme: str,
@@ -522,8 +634,44 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
         if (time.monotonic() - t0) > garde_fou_s:
             garde_fou = True
             break
+    # ETUDE-REPRISE-2 (étape 4) — 2ᵉ passage à BUDGET PROPRE (déterministe) : (1) les meilleurs candidats
+    # d'origine rejoués avec les AUTRES morceaux constructibles ; (2) les COMPOSITIONS (L, U, plots, trois barres
+    # ou plus) aux hauteurs des meilleurs candidats. La grille d'origine est intacte : on ne fait qu'ajouter.
+    n_origine = len(candidats)
+    if ordre == "objectif" and not garde_fou:
+        a_morceaux = bool(getattr(terrain, "zone_morceaux", ()))
+        tete = sorted(faisables, key=lambda it: it[0], reverse=True)
+        essais2 = []
+        if a_morceaux:
+            essais2 += [(it[2], it[1][0].frame, it[3], it[4], True) for it in tete[:_REJEU_MORCEAUX]]
+        nivs = []
+        for it in tete:
+            if it[3] not in nivs:
+                nivs.append(it[3])
+            if len(nivs) >= 2:
+                break
+        nivs = nivs or etages[:2]
+        for n in nivs:
+            for f in _FRACTIONS_COMPOSITIONS:
+                for forme, angle in _COMPOSITIONS:
+                    essais2.append((forme, replace(frame, angle_deg=frame.angle_deg + angle), n, f, a_morceaux))
+        for forme, repere, niveaux, fraction, avec_m in essais2[:_BUDGET_COMPOSITIONS]:
+            paquet, cand = _evaluer(terrain, repere, conv, regles, forme, niveaux, fraction,
+                                    repartition=repartition, stationnement_mode=stationnement_mode,
+                                    niveaux_sous_sol=niveaux_sous_sol, type_projet=type_projet,
+                                    maximum=maximum, morceaux=avec_m)
+            candidats.append(cand)
+            if paquet is not None:
+                _scene, cap, _ctrl, _chk, _geo, statut = paquet
+                # forme AFFICHÉE : « … et morceaux » quand les autres morceaux du terrain sont bâtis
+                forme_aff = forme + ("_et_morceaux" if avec_m else "")
+                faisables.append((_clef(objectif, statut, cap, niveaux, forme_aff, fraction), paquet, forme_aff,
+                                  niveaux, fraction))
+            if (time.monotonic() - t0) > garde_fou_s:
+                garde_fou = True
+                break
     # état de recherche : complète = on a examiné tous les candidats PRÉVUS sans que le filet temps coupe.
-    examines = len(candidats)
+    examines = n_origine
     terrain.grille_candidats_examines = examines
     if garde_fou:
         terrain.grille_garde_fou_temps = True          # filet déclenché → recherche partielle (non reproductible)

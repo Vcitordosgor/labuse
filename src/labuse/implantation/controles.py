@@ -678,7 +678,7 @@ def _ground_tiles(scene: Scene):
 def verifier_geometrie(scene: Scene, terrain, conv: Conventions, cap: Capacite,
                        regles: ReglesZone) -> list[CheckGeo]:
     checks: list[CheckGeo] = []
-    zone = terrain.zone_implantation
+    zone = zone_totale(terrain)
     assiette = terrain.assiette
     batis = [o.geom_world for o in scene.of("batiment_emprise")]
     places = [o.geom_world for o in scene.of("place")]
@@ -770,12 +770,8 @@ def verifier_geometrie(scene: Scene, terrain, conv: Conventions, cap: Capacite,
     checks.append(CheckGeo(f"dégagement d'allée ≥ {conv.allee_largeur_m} m au droit des places (mesuré localement)",
                            larg_ok, "" if larg_ok else f"{pince:.1f} m² de dégagement sous la largeur requise"))
 
-    dim_ok = True
-    for o in modules:
-        mnx, mny, mxx, mxy = o.geom_local.bounds
-        if (mxx - mnx) < conv.largeur_module(o.type_logement) - 0.05 or \
-           (mxy - mny) < conv.profondeur_logement_m() - 0.05:
-            dim_ok = False
+    dim_ok = all(module_aux_dimensions(o.geom_local, conv.largeur_module(o.type_logement),
+                                       conv.profondeur_logement_m()) for o in modules)
     checks.append(CheckGeo("dimensions modules ≥ convention", dim_ok))
 
     # ETUDE-V6-2 (Lot 3) — en sous-sol, les places sont au niveau −1 (aucun objet « place » au sol) :
@@ -817,17 +813,46 @@ class ControleReg:
     detail: Optional[str] = None
 
 
-def _n_batiments(scene: Scene) -> int:
-    return len(scene.of("batiment_emprise"))
+def _batiments(scene: Scene) -> list:
+    """ETUDE-REPRISE-2 (étape 4) — un BÂTIMENT = l'union de ses emprises de même `ref` (les ailes contiguës d'un
+    L ou d'un U forment un seul bâtiment) ; une emprise sans `ref` est un bâtiment à elle seule."""
+    par_ref: dict = {}
+    seuls = []
+    for o in scene.of("batiment_emprise"):
+        g = o.geom_world if o.geom_world is not None else o.geom_local
+        if o.ref:
+            par_ref.setdefault(o.ref, []).append(g)
+        else:
+            seuls.append(g)
+    return [unary_union(v) for v in par_ref.values()] + seuls
 
+
+def _n_batiments(scene: Scene) -> int:
+    return len(_batiments(scene))
 
 
 def _distance_min_batiments(scene: Scene) -> Optional[float]:
-    """Plus petite distance MESURÉE (bord à bord) entre deux emprises bâties, en m. None si < 2."""
-    batis = [o.geom_world for o in scene.of("batiment_emprise")]
+    """Plus petite distance MESURÉE (bord à bord) entre deux bâtiments, en m. None si < 2."""
+    batis = _batiments(scene)
     if len(batis) < 2:
         return None
     return min(batis[i].distance(batis[j]) for i in range(len(batis)) for j in range(i + 1, len(batis)))
+
+
+def module_aux_dimensions(geom, largeur_m: float, profondeur_m: float, tol: float = 0.05) -> bool:
+    """Un module respecte ses dimensions de convention, quelle que soit son orientation (ETUDE-REPRISE-2,
+    étape 4 : une aile en y porte des modules dont la largeur est en y et la profondeur en x)."""
+    mnx, mny, mxx, mxy = geom.bounds
+    w, h = mxx - mnx, mxy - mny
+    return ((w >= largeur_m - tol and h >= profondeur_m - tol)
+            or (h >= largeur_m - tol and w >= profondeur_m - tol))
+
+
+def zone_totale(terrain):
+    """ETUDE-REPRISE-2 (étape 4) — zone d'implantation COMPLÈTE : le plus grand morceau et les autres morceaux
+    constructibles gardés (`zone_morceaux`)."""
+    m = [g for g in (getattr(terrain, "zone_morceaux", ()) or ()) if g is not None and not g.is_empty]
+    return unary_union([terrain.zone_implantation, *m]) if m else terrain.zone_implantation
 
 
 def distance_requise(dc, niveaux: int, conv: Conventions, max_logts_bati: int = 0) -> tuple[float, str, str]:
@@ -1027,7 +1052,7 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
 
     rv, rs = regles.recul_voie, regles.recul_separatives
     batis = [o.geom_world for o in scene.of("batiment_emprise")]
-    dans_zone = all(terrain.zone_implantation.buffer(_TOL_CONTENU).contains(b) for b in batis)
+    dans_zone = all(zone_totale(terrain).buffer(_TOL_CONTENU).contains(b) for b in batis)
     if rv.validee and rs.validee:
         cit = " ; ".join(c for c in (rv.citation_complete, rs.citation_complete) if c)
         # ETUDE-STATIONNEMENT-FIX-3 (reliquat) — « premier rideau » (implantation à l'alignement, ou sur les

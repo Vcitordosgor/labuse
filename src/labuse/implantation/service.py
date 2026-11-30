@@ -100,7 +100,8 @@ def _geojson_scenario(scenario) -> dict:
         if p.geom_2975 is not None:
             feats.append(_feature(p.geom_2975, {"kind": "parcelle", "ref": p.numero}))
     feats.append(_feature(t.assiette, {"kind": "assiette"}))
-    feats.append(_feature(t.zone_implantation, {"kind": "zone"}))
+    # ETUDE-REPRISE-2 (étape 4) — la zone dessinée comprend les AUTRES morceaux constructibles bâtis.
+    feats.append(_feature(ctrl_mod.zone_totale(t), {"kind": "zone"}))
     if getattr(t, "ppr_rouge", None) is not None:
         feats.append(_feature(t.ppr_rouge, {"kind": "ppr_rouge"}))
     if getattr(t, "ppr_bleue", None) is not None:

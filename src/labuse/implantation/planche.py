@@ -230,7 +230,8 @@ def _g_zone_limites(terrain, vue) -> str:
     """Zone d'implantation (vert pointillé) + limites des parcelles étudiées (rouge pointillé) +
     limites INTERNES entre parcelles de l'assiette + numéro de chaque parcelle."""
     b = ['<g id="g-zone" clip-path="url(#plan)">']
-    b.append(_poly(terrain.zone_implantation, vue, fill="none", stroke="#15803D",
+    from .controles import zone_totale as _zt   # ETUDE-REPRISE-2 (étape 4) — morceaux compris
+    b.append(_poly(_zt(terrain), vue, fill="none", stroke="#15803D",
                    stroke_width="1", stroke_dasharray="5 4"))
     b.append("</g>")
     b.append('<g id="g-limites" clip-path="url(#plan)">')

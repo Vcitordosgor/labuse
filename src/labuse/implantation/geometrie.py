@@ -106,6 +106,8 @@ class Scene:
     # limite mitoyenne), au lieu du côté opposé à la voie ; la coursive passe alors du côté opposé à la limite.
     # None = comportement d'origine (plaquée à l'opposé de la voie). N'affecte pas la rampe (toujours côté voie).
     plaquer_bas_force: Optional[bool] = None
+    # ETUDE-REPRISE-2 (étape 4) — AUTRES morceaux constructibles (local), hors `zone_local` (le plus grand).
+    morceaux_local: list = field(default_factory=list)
 
     def ajouter(self, o: Objet) -> None:
         self.objets.append(o)
@@ -135,8 +137,10 @@ def scene_depuis(terrain, frame: Frame) -> Scene:
     rouge_l = None
     if getattr(terrain, "ppr_rouge", None) is not None and not terrain.ppr_rouge.is_empty:
         rouge_l = frame.to_local(terrain.ppr_rouge)
+    morceaux_l = [_plus_grand(frame.to_local(g)) for g in (getattr(terrain, "zone_morceaux", ()) or ())
+                  if g is not None and not g.is_empty]
     return Scene(frame=frame, assiette_local=assiette_l, zone_local=zone_l,
-                 voie_bas=voie_bas, voie_local=voie_l, ppr_rouge_local=rouge_l)
+                 voie_bas=voie_bas, voie_local=voie_l, ppr_rouge_local=rouge_l, morceaux_local=morceaux_l)
 
 
 # ---------------------------------------------------------------- bâtiment : barre
@@ -335,6 +339,87 @@ def poser_barre(scene: Scene, conv: Conventions, *, x_start: float, x_end: float
             scene.ajouter(Objet("module", rect(xa, y_band[0], xb, y_band[1]),
                                 niveau=n, type_logement=t, ref=ref))
     return len(modules)
+
+
+def poser_aile(scene: Scene, conv: Conventions, *, rect_xy: tuple, axe: str, coursive_min: bool,
+               repartition: list[str], niveaux: int, ref: str, ancre_fin: bool = False) -> int:
+    """ETUDE-REPRISE-2 (étape 4) — pose une AILE de bâtiment (même composition qu'une barre : modules
+    traversants, noyaux, coursive) dans le rectangle local `rect_xy` = (x0, y0, x1, y1), supposé dans la zone.
+    `axe` = « x » (modules le long de x, profondeur en y) ou « y » ; `coursive_min` : coursive côté y0 (axe x)
+    ou x0 (axe y) ; `ancre_fin` : le pavage part de la FIN de l'axe (aile accrochée à un bâtiment situé de ce
+    côté). Renvoie le nombre de modules par niveau (0 si rien ne tient)."""
+    x0, y0, x1, y1 = rect_xy
+    a0, a1, d0, d1 = (x0, x1, y0, y1) if axe == "x" else (y0, y1, x0, x1)
+    if d1 - d0 < conv.profondeur_m - 1e-6 or a1 - a0 < 1.0:
+        return 0
+    d1 = d0 + conv.profondeur_m if coursive_min else d1
+    d0 = d1 - conv.profondeur_m
+    modules, noyaux = _tiler_modules(conv, 0.0, a1 - a0, repartition)
+    if not modules:
+        return 0
+    used = max([m[1] for m in modules] + [n[1] for n in noyaux])
+
+    def _a(u: float) -> float:
+        return (a1 - u) if ancre_fin else (a0 + u)
+
+    def _seg(u: float, v: float) -> tuple[float, float]:
+        p, q = _a(u), _a(v)
+        return (min(p, q), max(p, q))
+
+    def R(seg: tuple, dd: tuple) -> Polygon:
+        return rect(seg[0], dd[0], seg[1], dd[1]) if axe == "x" else rect(dd[0], seg[0], dd[1], seg[1])
+
+    c = conv.largeur_coursive_m
+    cour, band = ((d0, d0 + c), (d0 + c, d1)) if coursive_min else ((d1 - c, d1), (d0, d1 - c))
+    tout = _seg(0.0, used)
+    scene.ajouter(Objet("batiment_emprise", R(tout, (d0, d1)), ref=ref))
+    for n in range(niveaux):
+        scene.ajouter(Objet("coursive", R(tout, cour), niveau=n, ref=ref))
+        for (na, nb) in noyaux:
+            scene.ajouter(Objet("noyau", R(_seg(na, nb), band), niveau=n, ref=ref))
+        for (xa, xb, t) in modules:
+            scene.ajouter(Objet("module", R(_seg(xa, xb), band), niveau=n, type_logement=t, ref=ref))
+    return len(modules)
+
+
+def etendue_libre(zone: BaseGeometry, x0: float, x1: float, y_depart: float, sens: int,
+                  pas: float = 0.25, max_len: float = 200.0) -> float:
+    """ETUDE-REPRISE-2 (étape 4) — plus grande longueur L telle que le rectangle [x0, x1] × [y_depart,
+    y_depart + sens·L] soit dans la zone (balayage de segments horizontaux, pas de 0,25 m)."""
+    n = int(max_len / pas)
+    ys = y_depart + sens * np.arange(1, n + 1) * pas
+    segments = np.empty((n, 2, 2))
+    segments[:, 0, 0], segments[:, 1, 0] = x0, x1
+    segments[:, :, 1] = ys[:, None]
+    dedans = covers(zone, linestrings(segments))
+    k = 0
+    while k < n and dedans[k]:
+        k += 1
+    return k * pas
+
+
+def poser_dans_morceau(scene: Scene, conv: Conventions, morceau: Polygon, *, repartition: list[str],
+                       niveaux: int, ref: str) -> int:
+    """ETUDE-REPRISE-2 (étape 4) — une barre dans un AUTRE morceau constructible, dans le sens (x ou y) qui
+    donne la plus longue barre. Renvoie les modules par niveau posés (0 si rien ne tient)."""
+    from shapely.affinity import rotate as _rot
+    D = conv.profondeur_m
+    meilleur = None
+    for axe in ("x", "y"):
+        poly = morceau if axe == "x" else _rot(morceau, -90, origin=(0, 0))
+        bx0, by0, bx1, by1 = poly.bounds
+        b = _meilleure_bande(poly, by0, by1, D, bx0, bx1, plaquer_bas=True)
+        if b is None:
+            continue
+        xa, xb, yb0, yb1 = b
+        r = (xa, yb0, xb, yb1) if axe == "x" else (-yb1, xa, -yb0, xb)   # rotation inverse (+90°)
+        if meilleur is None or (xb - xa) > meilleur[0]:
+            meilleur = (xb - xa, axe, r)
+    if meilleur is None:
+        return 0
+    _, axe, r = meilleur
+    return poser_aile(scene, conv, rect_xy=r, axe=axe, coursive_min=True, repartition=repartition,
+                      niveaux=niveaux, ref=ref)
 
 
 # ---------------------------------------------------------------- stationnement aérien

@@ -28,10 +28,24 @@ _CONTRAINTES = ("ppr", "emplacement_reserve", "ebc", "sup", "servitude")
 _PRESCRIPTIONS_RETIREES = {"05": "emplacement_reserve", "01": "ebc"}
 
 
-def zone_pour(terrain, *, recul_voie_m: float, reculs_autres: list) -> Polygon:
-    """ETUDE-REPRISE-1 (étape 2) — zone d'implantation recalculée avec des reculs DONNÉS (prospect selon la
-    hauteur, recul 0 sur une limite mitoyenne), par la MÊME chaîne que `charger` : assiette − reculs − PPR
-    rouge − prescriptions, plus grand morceau, retrait de sécurité. Pure (aucune base)."""
+# ETUDE-REPRISE-2 (étape 4) — largeur minimale d'un AUTRE morceau constructible gardé : un carré de 8 m doit y
+# tenir (la plus petite longueur de barre que le moteur pose, `_bande_x(min_len=8)`). Les éclats plus fins sont
+# des résidus de reculs, jamais un terrain à bâtir.
+LARGEUR_MIN_MORCEAU_M = 8.0
+
+
+def morceaux_utiles(zone_brute, largeur_min_m: float = LARGEUR_MIN_MORCEAU_M) -> list:
+    """ETUDE-REPRISE-2 (étape 4) — les AUTRES morceaux de la zone constructible (hors le plus grand, qui reste
+    `zone_implantation`), assez larges pour un bâtiment. Avant, ils étaient jetés (`_plus_grand_polygone`)."""
+    if zone_brute is None or zone_brute.is_empty:
+        return []
+    geoms = sorted((g for g in getattr(zone_brute, "geoms", [zone_brute])
+                    if isinstance(g, Polygon) and g.area > 1.0), key=lambda g: g.area, reverse=True)
+    return [g for g in geoms[1:] if not g.buffer(-largeur_min_m / 2.0).is_empty]
+
+
+def _zone_brute(terrain, *, recul_voie_m: float, reculs_autres: list):
+    """Assiette − reculs − PPR rouge − prescriptions, TOUS morceaux (avant le choix du plus grand)."""
     inset = float(getattr(terrain, "inset_m", 0.0) or 0.0)
     mit = set(getattr(terrain, "mitoyennes", ()) or ())
     # Variante EN LIMITE : le retrait de sécurité (`inset`) s'ajoute aux reculs des AUTRES côtés, jamais le long
@@ -46,10 +60,30 @@ def zone_pour(terrain, *, recul_voie_m: float, reculs_autres: list) -> Polygon:
     for g in (getattr(terrain, "ppr_rouge", None), getattr(terrain, "prescriptions_geom", None)):
         if g is not None and not g.is_empty:
             zone = zone.difference(g.buffer(plus) if plus > 0 else g)
-    zone = _plus_grand_polygone(zone)
+    return zone
+
+
+def zone_pour(terrain, *, recul_voie_m: float, reculs_autres: list) -> Polygon:
+    """ETUDE-REPRISE-1 (étape 2) — zone d'implantation recalculée avec des reculs DONNÉS (prospect selon la
+    hauteur, recul 0 sur une limite mitoyenne), par la MÊME chaîne que `charger` : assiette − reculs − PPR
+    rouge − prescriptions, plus grand morceau, retrait de sécurité. Pure (aucune base)."""
+    inset = float(getattr(terrain, "inset_m", 0.0) or 0.0)
+    mit = set(getattr(terrain, "mitoyennes", ()) or ())
+    zone = _plus_grand_polygone(_zone_brute(terrain, recul_voie_m=recul_voie_m, reculs_autres=reculs_autres))
     if inset > 0 and not mit and not zone.is_empty:
         zone = _plus_grand_polygone(zone.buffer(-inset))
     return zone
+
+
+def morceaux_pour(terrain, *, recul_voie_m: float, reculs_autres: list) -> tuple:
+    """ETUDE-REPRISE-2 (étape 4) — les AUTRES morceaux constructibles pour ces reculs (même chaîne, même
+    retrait de sécurité)."""
+    inset = float(getattr(terrain, "inset_m", 0.0) or 0.0)
+    mit = set(getattr(terrain, "mitoyennes", ()) or ())
+    z = _zone_brute(terrain, recul_voie_m=recul_voie_m, reculs_autres=reculs_autres)
+    if inset > 0 and not mit and not z.is_empty:
+        z = z.buffer(-inset)
+    return tuple(morceaux_utiles(z))
 
 
 def prescriptions_plu(session, commune: str, assiette_wkt: str) -> dict:
@@ -126,6 +160,8 @@ class Terrain:
     autres_cadastrales: list = field(default_factory=list)
     mitoyennes: tuple = ()
     inset_m: float = 0.0
+    # ETUDE-REPRISE-2 (étape 4) — AUTRES morceaux constructibles (hors `zone_implantation`, le plus grand).
+    zone_morceaux: tuple = ()
     ppr_rouge: Optional[BaseGeometry] = None      # interdiction, déduite de la zone
     ppr_bleue: Optional[BaseGeometry] = None       # prescription, signalée
     ppr_rouge_m2: float = 0.0
@@ -383,6 +419,8 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
     presc = prescriptions_plu(session, commune, aw)
     if presc["geom"] is not None:
         zone = zone.difference(presc["geom"])
+    # ETUDE-REPRISE-2 (étape 4) — les AUTRES morceaux constructibles sont gardés (au lieu d'être jetés).
+    zone_morceaux = tuple(morceaux_utiles(zone.buffer(-inset_m) if (inset_m > 0 and not zone.is_empty) else zone))
     zone = _plus_grand_polygone(zone)
     if inset_m > 0 and not zone.is_empty:
         zone = _plus_grand_polygone(zone.buffer(-inset_m))
@@ -415,7 +453,7 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
     return Terrain(
         insee=insee, commune=commune, parcelles=parcelles,
         assiette=assiette, contenance_totale_m2=contenance_totale, aire_dessin_m2=aire_dessin,
-        zone_implantation=zone, aire_zone_m2=float(zone.area),
+        zone_implantation=zone, aire_zone_m2=float(zone.area), zone_morceaux=zone_morceaux,
         voie_edges=voie_edges, autres_edges=autres_edges, has_voie=has_voie, note_limites=note,
         voie_hypothese=voie_hypothese,
         contraintes=contraintes,

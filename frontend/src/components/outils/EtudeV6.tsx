@@ -429,7 +429,7 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
               {/* plan masse (item 10 : titre sans nom technique de variante) */}
               {active.geojson && (
                 <div className="rounded-lg border border-line-2 bg-surface-2 p-3">
-                  <p className="mb-2 text-[11px] font-semibold text-txt">Plan masse — {active.forme} · {active.niveaux_label}</p>
+                  <p className="mb-2 text-[11px] font-semibold text-txt">Plan masse — {String(active.forme ?? '').replace(/_/g, ' ')} · {active.niveaux_label}</p>
                   <PlanMasseSvg fc={active.geojson} svg={active.planche_svg} groupesCaches={[]} />
                 </div>
               )}
