@@ -1,0 +1,460 @@
+{
+ "par_zone": {
+  "U5vi": {
+   "n": 1181,
+   "changent": 6,
+   "hausse_cf": 0,
+   "baisse_cf": 0,
+   "somme_ecart_cf": 0
+  },
+  "U5": {
+   "n": 5560,
+   "changent": 0,
+   "hausse_cf": 0,
+   "baisse_cf": 0,
+   "somme_ecart_cf": 0
+  },
+  "U5cv": {
+   "n": 47,
+   "changent": 0,
+   "hausse_cf": 0,
+   "baisse_cf": 0,
+   "somme_ecart_cf": 0
+  },
+  "U5ru": {
+   "n": 1674,
+   "changent": 11,
+   "hausse_cf": 0,
+   "baisse_cf": 0,
+   "somme_ecart_cf": 0
+  },
+  "U5ma": {
+   "n": 570,
+   "changent": 0,
+   "hausse_cf": 0,
+   "baisse_cf": 0,
+   "somme_ecart_cf": 0
+  },
+  "U5cvd": {
+   "n": 223,
+   "changent": 0,
+   "hausse_cf": 0,
+   "baisse_cf": 0,
+   "somme_ecart_cf": 0
+  }
+ },
+ "n_changent": 17,
+ "lignes": [
+  {
+   "idu": "97412000AO0497",
+   "zone": "U5vi",
+   "avant": {
+    "zone": "U5vi",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5vi",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000AP0525",
+   "zone": "U5vi",
+   "avant": {
+    "zone": "U5vi",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5vi",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000AP0654",
+   "zone": "U5vi",
+   "avant": {
+    "zone": "U5vi",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5vi",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000AS0532",
+   "zone": "U5vi",
+   "avant": {
+    "zone": "U5vi",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5vi",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000AT1092",
+   "zone": "U5ru",
+   "avant": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000AV0804",
+   "zone": "U5vi",
+   "avant": {
+    "zone": "U5vi",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5vi",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000AV1177",
+   "zone": "U5vi",
+   "avant": {
+    "zone": "U5vi",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5vi",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000AX0976",
+   "zone": "U5ru",
+   "avant": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000CI0386",
+   "zone": "U5ru",
+   "avant": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000CK0513",
+   "zone": "U5ru",
+   "avant": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000CK0815",
+   "zone": "U5ru",
+   "avant": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000CN0207",
+   "zone": "U5ru",
+   "avant": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000CP0318",
+   "zone": "U5ru",
+   "avant": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000CZ1100",
+   "zone": "U5ru",
+   "avant": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000CZ1103",
+   "zone": "U5ru",
+   "avant": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000CZ1105",
+   "zone": "U5ru",
+   "avant": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  },
+  {
+   "idu": "97412000CZ1111",
+   "zone": "U5ru",
+   "avant": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "zone": "U5ru",
+    "cf_central": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": null
+   },
+   "ecart_cf_central": 0
+  }
+ ],
+ "temoin": {
+  "avant": {
+   "zone": "U5",
+   "cf_central": null,
+   "cf_bas": null,
+   "cf_haut": null,
+   "ca": null,
+   "sdp": null,
+   "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+  },
+  "apres": {
+   "zone": "U5",
+   "cf_central": null,
+   "cf_bas": null,
+   "cf_haut": null,
+   "ca": null,
+   "sdp": null,
+   "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+  }
+ }
+}

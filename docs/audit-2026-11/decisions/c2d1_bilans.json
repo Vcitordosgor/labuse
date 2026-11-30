@@ -1,0 +1,4483 @@
+{
+ "q_v20": [
+  [
+   433229,
+   -444371845711
+  ],
+  [
+   433229,
+   -444371845711
+  ]
+ ],
+ "n": 203,
+ "n_bati_double": 99,
+ "n_bilans_changent": 0,
+ "lignes": [
+  {
+   "idu": "97413000DE2314",
+   "bati_somme_m2": 118.5,
+   "bati_union_m2": 118.5,
+   "avant": {
+    "charge_fonciere": 21849,
+    "cf_bas": -6588,
+    "cf_haut": 50287,
+    "ca": 450723,
+    "sdp": 114,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~451 k€ · charge foncière médiane ~22 k€ (fourchette -7 k€–50 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 21849,
+    "cf_bas": -6588,
+    "cf_haut": 50287,
+    "ca": 450723,
+    "sdp": 114,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~451 k€ · charge foncière médiane ~22 k€ (fourchette -7 k€–50 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97414000HE0354",
+   "bati_somme_m2": 266.6,
+   "bati_union_m2": 133.3,
+   "avant": {
+    "charge_fonciere": -24000,
+    "cf_bas": -87000,
+    "cf_haut": 40000,
+    "ca": 892000,
+    "sdp": 255,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 892 k€, charge foncière médiane ≈ -24 k€ (fourchette -87 k€–40 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -24000,
+    "cf_bas": -87000,
+    "cf_haut": 40000,
+    "ca": 892000,
+    "sdp": 255,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 892 k€, charge foncière médiane ≈ -24 k€ (fourchette -87 k€–40 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000ER0425",
+   "bati_somme_m2": 347.1,
+   "bati_union_m2": 347.1,
+   "avant": {
+    "charge_fonciere": -69514,
+    "cf_bas": -178264,
+    "cf_haut": 39236,
+    "ca": 1481784,
+    "sdp": 435,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,48 M€ · charge foncière médiane ~-70 k€ (fourchette -178 k€–39 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -69514,
+    "cf_bas": -178264,
+    "cf_haut": 39236,
+    "ca": 1481784,
+    "sdp": 435,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,48 M€ · charge foncière médiane ~-70 k€ (fourchette -178 k€–39 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97408000AO1309",
+   "bati_somme_m2": 272.2,
+   "bati_union_m2": 136.1,
+   "avant": {
+    "charge_fonciere": -4000,
+    "cf_bas": -61000,
+    "cf_haut": 52000,
+    "ca": 792000,
+    "sdp": 226,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 792 k€, charge foncière médiane ≈ -4 k€ (fourchette -61 k€–52 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -4000,
+    "cf_bas": -61000,
+    "cf_haut": 52000,
+    "ca": 792000,
+    "sdp": 226,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 792 k€, charge foncière médiane ≈ -4 k€ (fourchette -61 k€–52 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000EZ0046",
+   "bati_somme_m2": 163.1,
+   "bati_union_m2": 163.1,
+   "avant": {
+    "charge_fonciere": -14428,
+    "cf_bas": -38491,
+    "cf_haut": 9634,
+    "ca": 329175,
+    "sdp": 96,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~329 k€ · charge foncière médiane ~-14 k€ (fourchette -38 k€–10 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -14428,
+    "cf_bas": -38491,
+    "cf_haut": 9634,
+    "ca": 329175,
+    "sdp": 96,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~329 k€ · charge foncière médiane ~-14 k€ (fourchette -38 k€–10 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97420000BE0961",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": -16000,
+    "cf_bas": -85000,
+    "cf_haut": 54000,
+    "ca": 971000,
+    "sdp": 278,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 971 k€, charge foncière médiane ≈ -16 k€ (fourchette -85 k€–54 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -16000,
+    "cf_bas": -85000,
+    "cf_haut": 54000,
+    "ca": 971000,
+    "sdp": 278,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 971 k€, charge foncière médiane ≈ -16 k€ (fourchette -85 k€–54 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000BN0286",
+   "bati_somme_m2": 135.8,
+   "bati_union_m2": 135.8,
+   "avant": {
+    "charge_fonciere": 270476,
+    "cf_bas": 54226,
+    "cf_haut": 486726,
+    "ca": 3354816,
+    "sdp": 865,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~3,35 M€ · charge foncière médiane ~270 k€ (fourchette 54 k€–487 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 270476,
+    "cf_bas": 54226,
+    "cf_haut": 486726,
+    "ca": 3354816,
+    "sdp": 865,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~3,35 M€ · charge foncière médiane ~270 k€ (fourchette 54 k€–487 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000AD1161",
+   "bati_somme_m2": 449.2,
+   "bati_union_m2": 224.6,
+   "avant": {
+    "charge_fonciere": -29321,
+    "cf_bas": -158383,
+    "cf_haut": 99742,
+    "ca": 1783334,
+    "sdp": 516,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,78 M€ · charge foncière médiane ~-29 k€ (fourchette -158 k€–100 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -29321,
+    "cf_bas": -158383,
+    "cf_haut": 99742,
+    "ca": 1783334,
+    "sdp": 516,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,78 M€ · charge foncière médiane ~-29 k€ (fourchette -158 k€–100 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97413000AV2181",
+   "bati_somme_m2": 16.6,
+   "bati_union_m2": 16.6,
+   "avant": {
+    "charge_fonciere": -6188,
+    "cf_bas": -7751,
+    "cf_haut": -4626,
+    "ca": 26480,
+    "sdp": 6,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~26 k€ · charge foncière médiane ~-6 k€ (fourchette -8 k€–-5 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -6188,
+    "cf_bas": -7751,
+    "cf_haut": -4626,
+    "ca": 26480,
+    "sdp": 6,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~26 k€ · charge foncière médiane ~-6 k€ (fourchette -8 k€–-5 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000AY0624",
+   "bati_somme_m2": 308.7,
+   "bati_union_m2": 154.3,
+   "avant": {
+    "charge_fonciere": 46345,
+    "cf_bas": -44905,
+    "cf_haut": 137595,
+    "ca": 1381160,
+    "sdp": 365,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,38 M€ · charge foncière médiane ~46 k€ (fourchette -45 k€–138 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 46345,
+    "cf_bas": -44905,
+    "cf_haut": 137595,
+    "ca": 1381160,
+    "sdp": 365,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,38 M€ · charge foncière médiane ~46 k€ (fourchette -45 k€–138 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000ID0690",
+   "bati_somme_m2": 413.1,
+   "bati_union_m2": 206.5,
+   "avant": {
+    "charge_fonciere": -24200,
+    "cf_bas": -64825,
+    "cf_haut": 16425,
+    "ca": 553540,
+    "sdp": 162,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~554 k€ · charge foncière médiane ~-24 k€ (fourchette -65 k€–16 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -24200,
+    "cf_bas": -64825,
+    "cf_haut": 16425,
+    "ca": 553540,
+    "sdp": 162,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~554 k€ · charge foncière médiane ~-24 k€ (fourchette -65 k€–16 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000CZ0664",
+   "bati_somme_m2": 354.8,
+   "bati_union_m2": 177.4,
+   "avant": {
+    "charge_fonciere": -26992,
+    "cf_bas": -85117,
+    "cf_haut": 31133,
+    "ca": 791988,
+    "sdp": 232,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~792 k€ · charge foncière médiane ~-27 k€ (fourchette -85 k€–31 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -26992,
+    "cf_bas": -85117,
+    "cf_haut": 31133,
+    "ca": 791988,
+    "sdp": 232,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~792 k€ · charge foncière médiane ~-27 k€ (fourchette -85 k€–31 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97420000AZ0384",
+   "bati_somme_m2": 377.9,
+   "bati_union_m2": 188.9,
+   "avant": {
+    "charge_fonciere": -18000,
+    "cf_bas": -158000,
+    "cf_haut": 122000,
+    "ca": 1956000,
+    "sdp": 559,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,96 M€, charge foncière médiane ≈ -18 k€ (fourchette -158 k€–122 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -18000,
+    "cf_bas": -158000,
+    "cf_haut": 122000,
+    "ca": 1956000,
+    "sdp": 559,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,96 M€, charge foncière médiane ≈ -18 k€ (fourchette -158 k€–122 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97405000AL1298",
+   "bati_somme_m2": 950.8,
+   "bati_union_m2": 475.4,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000BZ0107",
+   "bati_somme_m2": 648.6,
+   "bati_union_m2": 216.2,
+   "avant": {
+    "charge_fonciere": 8811,
+    "cf_bas": -289939,
+    "cf_haut": 307561,
+    "ca": 4128008,
+    "sdp": 1195,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~4,13 M€ · charge foncière médiane ~9 k€ (fourchette -290 k€–308 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 8811,
+    "cf_bas": -289939,
+    "cf_haut": 307561,
+    "ca": 4128008,
+    "sdp": 1195,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~4,13 M€ · charge foncière médiane ~9 k€ (fourchette -290 k€–308 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97404000AD1466",
+   "bati_somme_m2": 417.5,
+   "bati_union_m2": 208.8,
+   "avant": {
+    "charge_fonciere": -18000,
+    "cf_bas": -43000,
+    "cf_haut": 6000,
+    "ca": 346000,
+    "sdp": 99,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 346 k€, charge foncière médiane ≈ -18 k€ (fourchette -43 k€–6 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -18000,
+    "cf_bas": -43000,
+    "cf_haut": 6000,
+    "ca": 346000,
+    "sdp": 99,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 346 k€, charge foncière médiane ≈ -18 k€ (fourchette -43 k€–6 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000AV0982",
+   "bati_somme_m2": 175.9,
+   "bati_union_m2": 175.9,
+   "avant": {
+    "charge_fonciere": -16000,
+    "cf_bas": -103000,
+    "cf_haut": 71000,
+    "ca": 1216000,
+    "sdp": 348,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,22 M€, charge foncière médiane ≈ -16 k€ (fourchette -103 k€–71 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -16000,
+    "cf_bas": -103000,
+    "cf_haut": 71000,
+    "ca": 1216000,
+    "sdp": 348,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,22 M€, charge foncière médiane ≈ -16 k€ (fourchette -103 k€–71 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97420000AD0327",
+   "bati_somme_m2": 152.9,
+   "bati_union_m2": 152.9,
+   "avant": {
+    "charge_fonciere": -4000,
+    "cf_bas": -110000,
+    "cf_haut": 102000,
+    "ca": 1488000,
+    "sdp": 425,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,49 M€, charge foncière médiane ≈ -4 k€ (fourchette -110 k€–102 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -4000,
+    "cf_bas": -110000,
+    "cf_haut": 102000,
+    "ca": 1488000,
+    "sdp": 425,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,49 M€, charge foncière médiane ≈ -4 k€ (fourchette -110 k€–102 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97403000AP1532",
+   "bati_somme_m2": 121.3,
+   "bati_union_m2": 121.3,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97414000EL0686",
+   "bati_somme_m2": 246.6,
+   "bati_union_m2": 123.3,
+   "avant": {
+    "charge_fonciere": 4000,
+    "cf_bas": -108000,
+    "cf_haut": 116000,
+    "ca": 1566000,
+    "sdp": 448,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,57 M€, charge foncière médiane ≈ 4 k€ (fourchette -108 k€–116 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": 4000,
+    "cf_bas": -108000,
+    "cf_haut": 116000,
+    "ca": 1566000,
+    "sdp": 448,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,57 M€, charge foncière médiane ≈ 4 k€ (fourchette -108 k€–116 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97423000AD0343",
+   "bati_somme_m2": 155.8,
+   "bati_union_m2": 77.9,
+   "avant": {
+    "charge_fonciere": -27000,
+    "cf_bas": -50000,
+    "cf_haut": -5000,
+    "ca": 315000,
+    "sdp": 90,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 315 k€, charge foncière médiane ≈ -27 k€ (fourchette -50 k€–-5 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -27000,
+    "cf_bas": -50000,
+    "cf_haut": -5000,
+    "ca": 315000,
+    "sdp": 90,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 315 k€, charge foncière médiane ≈ -27 k€ (fourchette -50 k€–-5 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97418000BT0704",
+   "bati_somme_m2": 901.7,
+   "bati_union_m2": 450.8,
+   "avant": {
+    "charge_fonciere": -16000,
+    "cf_bas": -94000,
+    "cf_haut": 63000,
+    "ca": 1102000,
+    "sdp": 315,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,10 M€, charge foncière médiane ≈ -16 k€ (fourchette -94 k€–63 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -16000,
+    "cf_bas": -94000,
+    "cf_haut": 63000,
+    "ca": 1102000,
+    "sdp": 315,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,10 M€, charge foncière médiane ≈ -16 k€ (fourchette -94 k€–63 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000DO0046",
+   "bati_somme_m2": 676.3,
+   "bati_union_m2": 676.3,
+   "avant": {
+    "charge_fonciere": -58671,
+    "cf_bas": -255234,
+    "cf_haut": 137891,
+    "ca": 2688975,
+    "sdp": 786,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~2,69 M€ · charge foncière médiane ~-59 k€ (fourchette -255 k€–138 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -58671,
+    "cf_bas": -255234,
+    "cf_haut": 137891,
+    "ca": 2688975,
+    "sdp": 786,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~2,69 M€ · charge foncière médiane ~-59 k€ (fourchette -255 k€–138 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000ER0017",
+   "bati_somme_m2": 524.1,
+   "bati_union_m2": 262.0,
+   "avant": {
+    "charge_fonciere": -18314,
+    "cf_bas": -73314,
+    "cf_haut": 36686,
+    "ca": 752400,
+    "sdp": 220,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~752 k€ · charge foncière médiane ~-18 k€ (fourchette -73 k€–37 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -18314,
+    "cf_bas": -73314,
+    "cf_haut": 36686,
+    "ca": 752400,
+    "sdp": 220,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~752 k€ · charge foncière médiane ~-18 k€ (fourchette -73 k€–37 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000DE1101",
+   "bati_somme_m2": 159.1,
+   "bati_union_m2": 159.1,
+   "avant": {
+    "charge_fonciere": 9279,
+    "cf_bas": -22284,
+    "cf_haut": 40841,
+    "ca": 477730,
+    "sdp": 126,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~478 k€ · charge foncière médiane ~9 k€ (fourchette -22 k€–41 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 9279,
+    "cf_bas": -22284,
+    "cf_haut": 40841,
+    "ca": 477730,
+    "sdp": 126,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~478 k€ · charge foncière médiane ~9 k€ (fourchette -22 k€–41 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000BZ1365",
+   "bati_somme_m2": 74.4,
+   "bati_union_m2": 74.4,
+   "avant": {
+    "charge_fonciere": -8170,
+    "cf_bas": -13795,
+    "cf_haut": -2545,
+    "ca": 76950,
+    "sdp": 22,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~77 k€ · charge foncière médiane ~-8 k€ (fourchette -14 k€–-3 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -8170,
+    "cf_bas": -13795,
+    "cf_haut": -2545,
+    "ca": 76950,
+    "sdp": 22,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~77 k€ · charge foncière médiane ~-8 k€ (fourchette -14 k€–-3 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000CW0955",
+   "bati_somme_m2": 562.0,
+   "bati_union_m2": 281.0,
+   "avant": {
+    "charge_fonciere": -70284,
+    "cf_bas": -214659,
+    "cf_haut": 74091,
+    "ca": 1967196,
+    "sdp": 578,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,97 M€ · charge foncière médiane ~-70 k€ (fourchette -215 k€–74 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -70284,
+    "cf_bas": -214659,
+    "cf_haut": 74091,
+    "ca": 1967196,
+    "sdp": 578,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,97 M€ · charge foncière médiane ~-70 k€ (fourchette -215 k€–74 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000BV0758",
+   "bati_somme_m2": 94.6,
+   "bati_union_m2": 94.6,
+   "avant": {
+    "charge_fonciere": 62274,
+    "cf_bas": -28663,
+    "cf_haut": 153212,
+    "ca": 1376430,
+    "sdp": 364,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,38 M€ · charge foncière médiane ~62 k€ (fourchette -29 k€–153 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 62274,
+    "cf_bas": -28663,
+    "cf_haut": 153212,
+    "ca": 1376430,
+    "sdp": 364,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,38 M€ · charge foncière médiane ~62 k€ (fourchette -29 k€–153 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000BT0497",
+   "bati_somme_m2": 377.2,
+   "bati_union_m2": 125.7,
+   "avant": {
+    "charge_fonciere": -7783,
+    "cf_bas": -88721,
+    "cf_haut": 73154,
+    "ca": 1118362,
+    "sdp": 324,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,12 M€ · charge foncière médiane ~-8 k€ (fourchette -89 k€–73 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -7783,
+    "cf_bas": -88721,
+    "cf_haut": 73154,
+    "ca": 1118362,
+    "sdp": 324,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,12 M€ · charge foncière médiane ~-8 k€ (fourchette -89 k€–73 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000BE0144",
+   "bati_somme_m2": 362.8,
+   "bati_union_m2": 181.4,
+   "avant": {
+    "charge_fonciere": -3738,
+    "cf_bas": -6551,
+    "cf_haut": -926,
+    "ca": 38475,
+    "sdp": 11,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~38 k€ · charge foncière médiane ~-4 k€ (fourchette -7 k€–-926 €)"
+   },
+   "apres": {
+    "charge_fonciere": -3738,
+    "cf_bas": -6551,
+    "cf_haut": -926,
+    "ca": 38475,
+    "sdp": 11,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~38 k€ · charge foncière médiane ~-4 k€ (fourchette -7 k€–-926 €)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97410000BM0526",
+   "bati_somme_m2": 184.0,
+   "bati_union_m2": 184.0,
+   "avant": {
+    "charge_fonciere": 4000,
+    "cf_bas": -64000,
+    "cf_haut": 71000,
+    "ca": 945000,
+    "sdp": 270,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 945 k€, charge foncière médiane ≈ 4 k€ (fourchette -64 k€–71 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": 4000,
+    "cf_bas": -64000,
+    "cf_haut": 71000,
+    "ca": 945000,
+    "sdp": 270,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 945 k€, charge foncière médiane ≈ 4 k€ (fourchette -64 k€–71 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97424000AL0508",
+   "bati_somme_m2": 3.6,
+   "bati_union_m2": 1.2,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97407000AZ0064",
+   "bati_somme_m2": 3350.7,
+   "bati_union_m2": 1683.8,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000AL0339",
+   "bati_somme_m2": 181.4,
+   "bati_union_m2": 181.4,
+   "avant": {
+    "charge_fonciere": -6000,
+    "cf_bas": -67000,
+    "cf_haut": 54000,
+    "ca": 849000,
+    "sdp": 242,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 849 k€, charge foncière médiane ≈ -6 k€ (fourchette -67 k€–54 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -6000,
+    "cf_bas": -67000,
+    "cf_haut": 54000,
+    "ca": 849000,
+    "sdp": 242,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 849 k€, charge foncière médiane ≈ -6 k€ (fourchette -67 k€–54 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000CI0525",
+   "bati_somme_m2": 112.1,
+   "bati_union_m2": 112.1,
+   "avant": {
+    "charge_fonciere": 16695,
+    "cf_bas": -22992,
+    "cf_haut": 56383,
+    "ca": 600710,
+    "sdp": 159,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~601 k€ · charge foncière médiane ~17 k€ (fourchette -23 k€–56 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 16695,
+    "cf_bas": -22992,
+    "cf_haut": 56383,
+    "ca": 600710,
+    "sdp": 159,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~601 k€ · charge foncière médiane ~17 k€ (fourchette -23 k€–56 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000BO1633",
+   "bati_somme_m2": 3.0,
+   "bati_union_m2": 1.0,
+   "avant": {
+    "charge_fonciere": -8216,
+    "cf_bas": -46028,
+    "cf_haut": 29597,
+    "ca": 522478,
+    "sdp": 151,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~522 k€ · charge foncière médiane ~-8 k€ (fourchette -46 k€–30 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -8216,
+    "cf_bas": -46028,
+    "cf_haut": 29597,
+    "ca": 522478,
+    "sdp": 151,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~522 k€ · charge foncière médiane ~-8 k€ (fourchette -46 k€–30 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97402000AI0249",
+   "bati_somme_m2": 69.2,
+   "bati_union_m2": 34.6,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97414000ES0160",
+   "bati_somme_m2": 530.8,
+   "bati_union_m2": 265.4,
+   "avant": {
+    "charge_fonciere": -56000,
+    "cf_bas": -298000,
+    "cf_haut": 185000,
+    "ca": 3378000,
+    "sdp": 965,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 3,38 M€, charge foncière médiane ≈ -56 k€ (fourchette -298 k€–185 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -56000,
+    "cf_bas": -298000,
+    "cf_haut": 185000,
+    "ca": 3378000,
+    "sdp": 965,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 3,38 M€, charge foncière médiane ≈ -56 k€ (fourchette -298 k€–185 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97414000HL0763",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": -18000,
+    "cf_bas": -55000,
+    "cf_haut": 19000,
+    "ca": 516000,
+    "sdp": 148,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 516 k€, charge foncière médiane ≈ -18 k€ (fourchette -55 k€–19 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -18000,
+    "cf_bas": -55000,
+    "cf_haut": 19000,
+    "ca": 516000,
+    "sdp": 148,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 516 k€, charge foncière médiane ≈ -18 k€ (fourchette -55 k€–19 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000BR1217",
+   "bati_somme_m2": 230.6,
+   "bati_union_m2": 115.3,
+   "avant": {
+    "charge_fonciere": -16623,
+    "cf_bas": -87561,
+    "cf_haut": 54314,
+    "ca": 980186,
+    "sdp": 284,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~980 k€ · charge foncière médiane ~-17 k€ (fourchette -88 k€–54 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -16623,
+    "cf_bas": -87561,
+    "cf_haut": 54314,
+    "ca": 980186,
+    "sdp": 284,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~980 k€ · charge foncière médiane ~-17 k€ (fourchette -88 k€–54 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000EX0282",
+   "bati_somme_m2": 218.4,
+   "bati_union_m2": 218.4,
+   "avant": {
+    "charge_fonciere": 115669,
+    "cf_bas": -5894,
+    "cf_haut": 237231,
+    "ca": 1839970,
+    "sdp": 486,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,84 M€ · charge foncière médiane ~116 k€ (fourchette -6 k€–237 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 115669,
+    "cf_bas": -5894,
+    "cf_haut": 237231,
+    "ca": 1839970,
+    "sdp": 486,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,84 M€ · charge foncière médiane ~116 k€ (fourchette -6 k€–237 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000IA0570",
+   "bati_somme_m2": 348.5,
+   "bati_union_m2": 174.3,
+   "avant": {
+    "charge_fonciere": -44987,
+    "cf_bas": -141862,
+    "cf_haut": 51888,
+    "ca": 1319980,
+    "sdp": 388,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,32 M€ · charge foncière médiane ~-45 k€ (fourchette -142 k€–52 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -44987,
+    "cf_bas": -141862,
+    "cf_haut": 51888,
+    "ca": 1319980,
+    "sdp": 388,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,32 M€ · charge foncière médiane ~-45 k€ (fourchette -142 k€–52 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97406000AL0108",
+   "bati_somme_m2": 350.5,
+   "bati_union_m2": 116.8,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97414000DM0818",
+   "bati_somme_m2": 160.7,
+   "bati_union_m2": 80.3,
+   "avant": {
+    "charge_fonciere": -2000,
+    "cf_bas": -77000,
+    "cf_haut": 74000,
+    "ca": 1054000,
+    "sdp": 301,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,05 M€, charge foncière médiane ≈ -2 k€ (fourchette -77 k€–74 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -2000,
+    "cf_bas": -77000,
+    "cf_haut": 74000,
+    "ca": 1054000,
+    "sdp": 301,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,05 M€, charge foncière médiane ≈ -2 k€ (fourchette -77 k€–74 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000BK0330",
+   "bati_somme_m2": 322.1,
+   "bati_union_m2": 161.0,
+   "avant": {
+    "charge_fonciere": 4000,
+    "cf_bas": -176000,
+    "cf_haut": 183000,
+    "ca": 2516000,
+    "sdp": 719,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 2,52 M€, charge foncière médiane ≈ 4 k€ (fourchette -176 k€–183 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": 4000,
+    "cf_bas": -176000,
+    "cf_haut": 183000,
+    "ca": 2516000,
+    "sdp": 719,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 2,52 M€, charge foncière médiane ≈ 4 k€ (fourchette -176 k€–183 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97413000CH0655",
+   "bati_somme_m2": 89.8,
+   "bati_union_m2": 89.8,
+   "avant": {
+    "charge_fonciere": 19337,
+    "cf_bas": -663,
+    "cf_haut": 39337,
+    "ca": 316992,
+    "sdp": 80,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~317 k€ · charge foncière médiane ~19 k€ (fourchette -663 €–39 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 19337,
+    "cf_bas": -663,
+    "cf_haut": 39337,
+    "ca": 316992,
+    "sdp": 80,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~317 k€ · charge foncière médiane ~19 k€ (fourchette -663 €–39 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000KD0551",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000DH0070",
+   "bati_somme_m2": 579.1,
+   "bati_union_m2": 289.6,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "change": false
+  },
+  {
+   "idu": "97412000AX1064",
+   "bati_somme_m2": 93.8,
+   "bati_union_m2": 31.3,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97420000AZ0920",
+   "bati_somme_m2": 256.9,
+   "bati_union_m2": 128.5,
+   "avant": {
+    "charge_fonciere": -9000,
+    "cf_bas": -124000,
+    "cf_haut": 106000,
+    "ca": 1614000,
+    "sdp": 461,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,61 M€, charge foncière médiane ≈ -9 k€ (fourchette -124 k€–106 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -9000,
+    "cf_bas": -124000,
+    "cf_haut": 106000,
+    "ca": 1614000,
+    "sdp": 461,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,61 M€, charge foncière médiane ≈ -9 k€ (fourchette -124 k€–106 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97420000AZ0392",
+   "bati_somme_m2": 433.0,
+   "bati_union_m2": 216.5,
+   "avant": {
+    "charge_fonciere": -44000,
+    "cf_bas": -182000,
+    "cf_haut": 95000,
+    "ca": 1934000,
+    "sdp": 552,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,93 M€, charge foncière médiane ≈ -44 k€ (fourchette -182 k€–95 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -44000,
+    "cf_bas": -182000,
+    "cf_haut": 95000,
+    "ca": 1934000,
+    "sdp": 552,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,93 M€, charge foncière médiane ≈ -44 k€ (fourchette -182 k€–95 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97420000AR1000",
+   "bati_somme_m2": 320.4,
+   "bati_union_m2": 160.2,
+   "avant": {
+    "charge_fonciere": -36000,
+    "cf_bas": -289000,
+    "cf_haut": 217000,
+    "ca": 3544000,
+    "sdp": 1012,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 3,54 M€, charge foncière médiane ≈ -36 k€ (fourchette -289 k€–217 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -36000,
+    "cf_bas": -289000,
+    "cf_haut": 217000,
+    "ca": 3544000,
+    "sdp": 1012,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 3,54 M€, charge foncière médiane ≈ -36 k€ (fourchette -289 k€–217 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97413000CW0268",
+   "bati_somme_m2": 98.5,
+   "bati_union_m2": 98.5,
+   "avant": {
+    "charge_fonciere": 3541,
+    "cf_bas": -8959,
+    "cf_haut": 16041,
+    "ca": 198120,
+    "sdp": 50,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~198 k€ · charge foncière médiane ~4 k€ (fourchette -9 k€–16 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 3541,
+    "cf_bas": -8959,
+    "cf_haut": 16041,
+    "ca": 198120,
+    "sdp": 50,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~198 k€ · charge foncière médiane ~4 k€ (fourchette -9 k€–16 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000AV0460",
+   "bati_somme_m2": 388.4,
+   "bati_union_m2": 194.2,
+   "avant": {
+    "charge_fonciere": -60522,
+    "cf_bas": -196460,
+    "cf_haut": 75415,
+    "ca": 1859625,
+    "sdp": 544,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,86 M€ · charge foncière médiane ~-61 k€ (fourchette -196 k€–75 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -60522,
+    "cf_bas": -196460,
+    "cf_haut": 75415,
+    "ca": 1859625,
+    "sdp": 544,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,86 M€ · charge foncière médiane ~-61 k€ (fourchette -196 k€–75 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000BV0422",
+   "bati_somme_m2": 469.7,
+   "bati_union_m2": 156.6,
+   "avant": {
+    "charge_fonciere": -5612,
+    "cf_bas": -181862,
+    "cf_haut": 170638,
+    "ca": 2435352,
+    "sdp": 705,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~2,44 M€ · charge foncière médiane ~-6 k€ (fourchette -182 k€–171 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -5612,
+    "cf_bas": -181862,
+    "cf_haut": 170638,
+    "ca": 2435352,
+    "sdp": 705,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~2,44 M€ · charge foncière médiane ~-6 k€ (fourchette -182 k€–171 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000EL0488",
+   "bati_somme_m2": 18.5,
+   "bati_union_m2": 18.5,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000EX0741",
+   "bati_somme_m2": 351.8,
+   "bati_union_m2": 351.8,
+   "avant": {
+    "charge_fonciere": -44138,
+    "cf_bas": -107263,
+    "cf_haut": 18987,
+    "ca": 860116,
+    "sdp": 252,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~860 k€ · charge foncière médiane ~-44 k€ (fourchette -107 k€–19 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -44138,
+    "cf_bas": -107263,
+    "cf_haut": 18987,
+    "ca": 860116,
+    "sdp": 252,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~860 k€ · charge foncière médiane ~-44 k€ (fourchette -107 k€–19 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97405000AK1489",
+   "bati_somme_m2": 279.2,
+   "bati_union_m2": 139.6,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97413000CX0258",
+   "bati_somme_m2": 181.2,
+   "bati_union_m2": 181.2,
+   "avant": {
+    "charge_fonciere": 11525,
+    "cf_bas": -8475,
+    "cf_haut": 31525,
+    "ca": 316992,
+    "sdp": 80,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~317 k€ · charge foncière médiane ~12 k€ (fourchette -8 k€–32 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 11525,
+    "cf_bas": -8475,
+    "cf_haut": 31525,
+    "ca": 316992,
+    "sdp": 80,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~317 k€ · charge foncière médiane ~12 k€ (fourchette -8 k€–32 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97402000AE0268",
+   "bati_somme_m2": 933.9,
+   "bati_union_m2": 466.9,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97420000BH2050",
+   "bati_somme_m2": 193.9,
+   "bati_union_m2": 96.9,
+   "avant": {
+    "charge_fonciere": -15000,
+    "cf_bas": -81000,
+    "cf_haut": 51000,
+    "ca": 923000,
+    "sdp": 264,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 923 k€, charge foncière médiane ≈ -15 k€ (fourchette -81 k€–51 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -15000,
+    "cf_bas": -81000,
+    "cf_haut": 51000,
+    "ca": 923000,
+    "sdp": 264,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 923 k€, charge foncière médiane ≈ -15 k€ (fourchette -81 k€–51 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000BS1346",
+   "bati_somme_m2": 606.3,
+   "bati_union_m2": 202.1,
+   "avant": {
+    "charge_fonciere": -11806,
+    "cf_bas": -84619,
+    "cf_haut": 61006,
+    "ca": 1006094,
+    "sdp": 291,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,01 M€ · charge foncière médiane ~-12 k€ (fourchette -85 k€–61 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -11806,
+    "cf_bas": -84619,
+    "cf_haut": 61006,
+    "ca": 1006094,
+    "sdp": 291,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,01 M€ · charge foncière médiane ~-12 k€ (fourchette -85 k€–61 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97406000AP0321",
+   "bati_somme_m2": 540.0,
+   "bati_union_m2": 180.0,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97412000BO0362",
+   "bati_somme_m2": 248.7,
+   "bati_union_m2": 248.7,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97412000AV1156",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000BN0042",
+   "bati_somme_m2": 190.8,
+   "bati_union_m2": 95.4,
+   "avant": {
+    "charge_fonciere": -11015,
+    "cf_bas": -77890,
+    "cf_haut": 55860,
+    "ca": 914850,
+    "sdp": 268,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~915 k€ · charge foncière médiane ~-11 k€ (fourchette -78 k€–56 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -11015,
+    "cf_bas": -77890,
+    "cf_haut": 55860,
+    "ca": 914850,
+    "sdp": 268,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~915 k€ · charge foncière médiane ~-11 k€ (fourchette -78 k€–56 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000AW1371",
+   "bati_somme_m2": 264.3,
+   "bati_union_m2": 264.3,
+   "avant": {
+    "charge_fonciere": -12000,
+    "cf_bas": -64000,
+    "cf_haut": 41000,
+    "ca": 735000,
+    "sdp": 210,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 735 k€, charge foncière médiane ≈ -12 k€ (fourchette -64 k€–41 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -12000,
+    "cf_bas": -64000,
+    "cf_haut": 41000,
+    "ca": 735000,
+    "sdp": 210,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 735 k€, charge foncière médiane ≈ -12 k€ (fourchette -64 k€–41 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000ET2135",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": -12027,
+    "cf_bas": -32027,
+    "cf_haut": 7973,
+    "ca": 272512,
+    "sdp": 80,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~273 k€ · charge foncière médiane ~-12 k€ (fourchette -32 k€–8 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -12027,
+    "cf_bas": -32027,
+    "cf_haut": 7973,
+    "ca": 272512,
+    "sdp": 80,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~273 k€ · charge foncière médiane ~-12 k€ (fourchette -32 k€–8 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000HZ0859",
+   "bati_somme_m2": 175.5,
+   "bati_union_m2": 87.7,
+   "avant": {
+    "charge_fonciere": -44040,
+    "cf_bas": -134977,
+    "cf_haut": 46898,
+    "ca": 1239078,
+    "sdp": 364,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,24 M€ · charge foncière médiane ~-44 k€ (fourchette -135 k€–47 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -44040,
+    "cf_bas": -134977,
+    "cf_haut": 46898,
+    "ca": 1239078,
+    "sdp": 364,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,24 M€ · charge foncière médiane ~-44 k€ (fourchette -135 k€–47 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000EW1374",
+   "bati_somme_m2": 167.2,
+   "bati_union_m2": 167.2,
+   "avant": {
+    "charge_fonciere": 16063,
+    "cf_bas": -16125,
+    "cf_haut": 48250,
+    "ca": 487190,
+    "sdp": 129,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~487 k€ · charge foncière médiane ~16 k€ (fourchette -16 k€–48 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 16063,
+    "cf_bas": -16125,
+    "cf_haut": 48250,
+    "ca": 487190,
+    "sdp": 129,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~487 k€ · charge foncière médiane ~16 k€ (fourchette -16 k€–48 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97412000CD1064",
+   "bati_somme_m2": 188.7,
+   "bati_union_m2": 188.7,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97421000AH0176",
+   "bati_somme_m2": 490.1,
+   "bati_union_m2": 245.1,
+   "avant": {
+    "charge_fonciere": -2000,
+    "cf_bas": -92000,
+    "cf_haut": 88000,
+    "ca": 1260000,
+    "sdp": 360,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,26 M€, charge foncière médiane ≈ -2 k€ (fourchette -92 k€–88 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -2000,
+    "cf_bas": -92000,
+    "cf_haut": 88000,
+    "ca": 1260000,
+    "sdp": 360,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,26 M€, charge foncière médiane ≈ -2 k€ (fourchette -92 k€–88 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97414000HL0672",
+   "bati_somme_m2": 121.2,
+   "bati_union_m2": 121.2,
+   "avant": {
+    "charge_fonciere": -18000,
+    "cf_bas": -48000,
+    "cf_haut": 12000,
+    "ca": 420000,
+    "sdp": 120,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 420 k€, charge foncière médiane ≈ -18 k€ (fourchette -48 k€–12 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -18000,
+    "cf_bas": -48000,
+    "cf_haut": 12000,
+    "ca": 420000,
+    "sdp": 120,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 420 k€, charge foncière médiane ≈ -18 k€ (fourchette -48 k€–12 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000EY1784",
+   "bati_somme_m2": 209.7,
+   "bati_union_m2": 209.7,
+   "avant": {
+    "charge_fonciere": 89126,
+    "cf_bas": -6186,
+    "cf_haut": 184439,
+    "ca": 1442650,
+    "sdp": 381,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,44 M€ · charge foncière médiane ~89 k€ (fourchette -6 k€–184 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 89126,
+    "cf_bas": -6186,
+    "cf_haut": 184439,
+    "ca": 1442650,
+    "sdp": 381,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,44 M€ · charge foncière médiane ~89 k€ (fourchette -6 k€–184 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97407000AH0577",
+   "bati_somme_m2": 158.5,
+   "bati_union_m2": 158.5,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000BD0016",
+   "bati_somme_m2": 778.2,
+   "bati_union_m2": 389.1,
+   "avant": {
+    "charge_fonciere": -18203,
+    "cf_bas": -72265,
+    "cf_haut": 35860,
+    "ca": 739575,
+    "sdp": 216,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~740 k€ · charge foncière médiane ~-18 k€ (fourchette -72 k€–36 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -18203,
+    "cf_bas": -72265,
+    "cf_haut": 35860,
+    "ca": 739575,
+    "sdp": 216,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~740 k€ · charge foncière médiane ~-18 k€ (fourchette -72 k€–36 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000BY0226",
+   "bati_somme_m2": 287.9,
+   "bati_union_m2": 96.0,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "change": false
+  },
+  {
+   "idu": "97408000AM0340",
+   "bati_somme_m2": 225.0,
+   "bati_union_m2": 225.0,
+   "avant": {
+    "charge_fonciere": -6000,
+    "cf_bas": -54000,
+    "cf_haut": 42000,
+    "ca": 669000,
+    "sdp": 191,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 669 k€, charge foncière médiane ≈ -6 k€ (fourchette -54 k€–42 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -6000,
+    "cf_bas": -54000,
+    "cf_haut": 42000,
+    "ca": 669000,
+    "sdp": 191,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 669 k€, charge foncière médiane ≈ -6 k€ (fourchette -54 k€–42 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97401000AS0109",
+   "bati_somme_m2": 690.0,
+   "bati_union_m2": 230.0,
+   "avant": {
+    "charge_fonciere": -65000,
+    "cf_bas": -397000,
+    "cf_haut": 266000,
+    "ca": 4638000,
+    "sdp": 1325,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 4,64 M€, charge foncière médiane ≈ -65 k€ (fourchette -397 k€–266 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -65000,
+    "cf_bas": -397000,
+    "cf_haut": 266000,
+    "ca": 4638000,
+    "sdp": 1325,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 4,64 M€, charge foncière médiane ≈ -65 k€ (fourchette -397 k€–266 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000HT0125",
+   "bati_somme_m2": 502.2,
+   "bati_union_m2": 251.1,
+   "avant": {
+    "charge_fonciere": -24339,
+    "cf_bas": -267464,
+    "cf_haut": 218786,
+    "ca": 3312724,
+    "sdp": 972,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~3,31 M€ · charge foncière médiane ~-24 k€ (fourchette -267 k€–219 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -24339,
+    "cf_bas": -267464,
+    "cf_haut": 218786,
+    "ca": 3312724,
+    "sdp": 972,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~3,31 M€ · charge foncière médiane ~-24 k€ (fourchette -267 k€–219 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97412000BN0617",
+   "bati_somme_m2": 275.2,
+   "bati_union_m2": 275.2,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97403000AP0497",
+   "bati_somme_m2": 9.5,
+   "bati_union_m2": 9.5,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000AL1080",
+   "bati_somme_m2": 80.2,
+   "bati_union_m2": 80.2,
+   "avant": {
+    "charge_fonciere": -14000,
+    "cf_bas": -105000,
+    "cf_haut": 78000,
+    "ca": 1282000,
+    "sdp": 366,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,28 M€, charge foncière médiane ≈ -14 k€ (fourchette -105 k€–78 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -14000,
+    "cf_bas": -105000,
+    "cf_haut": 78000,
+    "ca": 1282000,
+    "sdp": 366,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,28 M€, charge foncière médiane ≈ -14 k€ (fourchette -105 k€–78 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000BN0503",
+   "bati_somme_m2": 245.6,
+   "bati_union_m2": 245.6,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "change": false
+  },
+  {
+   "idu": "97412000BL1050",
+   "bati_somme_m2": 223.2,
+   "bati_union_m2": 111.6,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000DE0521",
+   "bati_somme_m2": 59.8,
+   "bati_union_m2": 59.8,
+   "avant": {
+    "charge_fonciere": -7728,
+    "cf_bas": -90853,
+    "cf_haut": 75397,
+    "ca": 1148588,
+    "sdp": 332,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,15 M€ · charge foncière médiane ~-8 k€ (fourchette -91 k€–75 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -7728,
+    "cf_bas": -90853,
+    "cf_haut": 75397,
+    "ca": 1148588,
+    "sdp": 332,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,15 M€ · charge foncière médiane ~-8 k€ (fourchette -91 k€–75 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97404000AE1418",
+   "bati_somme_m2": 167.6,
+   "bati_union_m2": 55.9,
+   "avant": {
+    "charge_fonciere": -9000,
+    "cf_bas": -17000,
+    "cf_haut": -2000,
+    "ca": 109000,
+    "sdp": 31,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 109 k€, charge foncière médiane ≈ -9 k€ (fourchette -17 k€–-2 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -9000,
+    "cf_bas": -17000,
+    "cf_haut": -2000,
+    "ca": 109000,
+    "sdp": 31,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 109 k€, charge foncière médiane ≈ -9 k€ (fourchette -17 k€–-2 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97412000CK0870",
+   "bati_somme_m2": 204.6,
+   "bati_union_m2": 204.6,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97412000AP0618",
+   "bati_somme_m2": 143.9,
+   "bati_union_m2": 143.9,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97410000BE0510",
+   "bati_somme_m2": 222.7,
+   "bati_union_m2": 222.7,
+   "avant": {
+    "charge_fonciere": 6000,
+    "cf_bas": -107000,
+    "cf_haut": 119000,
+    "ca": 1584000,
+    "sdp": 452,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,58 M€, charge foncière médiane ≈ 6 k€ (fourchette -107 k€–119 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": 6000,
+    "cf_bas": -107000,
+    "cf_haut": 119000,
+    "ca": 1584000,
+    "sdp": 452,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,58 M€, charge foncière médiane ≈ 6 k€ (fourchette -107 k€–119 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97424000AH0073",
+   "bati_somme_m2": 196.2,
+   "bati_union_m2": 196.2,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000DN0190",
+   "bati_somme_m2": 252.1,
+   "bati_union_m2": 252.1,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000CZ1592",
+   "bati_somme_m2": 199.1,
+   "bati_union_m2": 99.5,
+   "avant": {
+    "charge_fonciere": -16350,
+    "cf_bas": -44787,
+    "cf_haut": 12088,
+    "ca": 387478,
+    "sdp": 114,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~387 k€ · charge foncière médiane ~-16 k€ (fourchette -45 k€–12 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -16350,
+    "cf_bas": -44787,
+    "cf_haut": 12088,
+    "ca": 387478,
+    "sdp": 114,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~387 k€ · charge foncière médiane ~-16 k€ (fourchette -45 k€–12 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000AH0087",
+   "bati_somme_m2": 201.9,
+   "bati_union_m2": 201.9,
+   "avant": {
+    "charge_fonciere": -17000,
+    "cf_bas": -143000,
+    "cf_haut": 110000,
+    "ca": 1772000,
+    "sdp": 506,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,77 M€, charge foncière médiane ≈ -17 k€ (fourchette -143 k€–110 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -17000,
+    "cf_bas": -143000,
+    "cf_haut": 110000,
+    "ca": 1772000,
+    "sdp": 506,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,77 M€, charge foncière médiane ≈ -17 k€ (fourchette -143 k€–110 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97406000AT0840",
+   "bati_somme_m2": 163.0,
+   "bati_union_m2": 54.3,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97414000EN0592",
+   "bati_somme_m2": 211.4,
+   "bati_union_m2": 105.7,
+   "avant": {
+    "charge_fonciere": -15000,
+    "cf_bas": -338000,
+    "cf_haut": 309000,
+    "ca": 4528000,
+    "sdp": 1294,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 4,53 M€, charge foncière médiane ≈ -15 k€ (fourchette -338 k€–309 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -15000,
+    "cf_bas": -338000,
+    "cf_haut": 309000,
+    "ca": 4528000,
+    "sdp": 1294,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 4,53 M€, charge foncière médiane ≈ -15 k€ (fourchette -338 k€–309 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97408000AP1364",
+   "bati_somme_m2": 39.3,
+   "bati_union_m2": 19.6,
+   "avant": {
+    "charge_fonciere": -29000,
+    "cf_bas": -211000,
+    "cf_haut": 153000,
+    "ca": 2546000,
+    "sdp": 728,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 2,55 M€, charge foncière médiane ≈ -29 k€ (fourchette -211 k€–153 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -29000,
+    "cf_bas": -211000,
+    "cf_haut": 153000,
+    "ca": 2546000,
+    "sdp": 728,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 2,55 M€, charge foncière médiane ≈ -29 k€ (fourchette -211 k€–153 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000HH0243",
+   "bati_somme_m2": 229.7,
+   "bati_union_m2": 114.8,
+   "avant": {
+    "charge_fonciere": -13883,
+    "cf_bas": -35133,
+    "cf_haut": 7367,
+    "ca": 290700,
+    "sdp": 85,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~291 k€ · charge foncière médiane ~-14 k€ (fourchette -35 k€–7 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -13883,
+    "cf_bas": -35133,
+    "cf_haut": 7367,
+    "ca": 290700,
+    "sdp": 85,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~291 k€ · charge foncière médiane ~-14 k€ (fourchette -35 k€–7 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000BK2381",
+   "bati_somme_m2": 151.2,
+   "bati_union_m2": 75.6,
+   "avant": {
+    "charge_fonciere": -9841,
+    "cf_bas": -55153,
+    "cf_haut": 35472,
+    "ca": 626110,
+    "sdp": 181,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~626 k€ · charge foncière médiane ~-10 k€ (fourchette -55 k€–35 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -9841,
+    "cf_bas": -55153,
+    "cf_haut": 35472,
+    "ca": 626110,
+    "sdp": 181,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~626 k€ · charge foncière médiane ~-10 k€ (fourchette -55 k€–35 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000AY1443",
+   "bati_somme_m2": 176.3,
+   "bati_union_m2": 176.3,
+   "avant": {
+    "charge_fonciere": -8783,
+    "cf_bas": -85033,
+    "cf_haut": 67467,
+    "ca": 1053592,
+    "sdp": 305,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,05 M€ · charge foncière médiane ~-9 k€ (fourchette -85 k€–67 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -8783,
+    "cf_bas": -85033,
+    "cf_haut": 67467,
+    "ca": 1053592,
+    "sdp": 305,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,05 M€ · charge foncière médiane ~-9 k€ (fourchette -85 k€–67 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97410000BM0521",
+   "bati_somme_m2": 190.9,
+   "bati_union_m2": 190.9,
+   "avant": {
+    "charge_fonciere": 3000,
+    "cf_bas": -61000,
+    "cf_haut": 67000,
+    "ca": 901000,
+    "sdp": 258,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 901 k€, charge foncière médiane ≈ 3 k€ (fourchette -61 k€–67 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": 3000,
+    "cf_bas": -61000,
+    "cf_haut": 67000,
+    "ca": 901000,
+    "sdp": 258,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 901 k€, charge foncière médiane ≈ 3 k€ (fourchette -61 k€–67 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97421000BC0132",
+   "bati_somme_m2": 246.9,
+   "bati_union_m2": 123.4,
+   "avant": {
+    "charge_fonciere": -4000,
+    "cf_bas": -63000,
+    "cf_haut": 54000,
+    "ca": 822000,
+    "sdp": 235,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 822 k€, charge foncière médiane ≈ -4 k€ (fourchette -63 k€–54 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -4000,
+    "cf_bas": -63000,
+    "cf_haut": 54000,
+    "ca": 822000,
+    "sdp": 235,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 822 k€, charge foncière médiane ≈ -4 k€ (fourchette -63 k€–54 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97410000BX0174",
+   "bati_somme_m2": 267.3,
+   "bati_union_m2": 267.3,
+   "avant": {
+    "charge_fonciere": 5000,
+    "cf_bas": -84000,
+    "cf_haut": 93000,
+    "ca": 1242000,
+    "sdp": 355,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,24 M€, charge foncière médiane ≈ 5 k€ (fourchette -84 k€–93 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": 5000,
+    "cf_bas": -84000,
+    "cf_haut": 93000,
+    "ca": 1242000,
+    "sdp": 355,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,24 M€, charge foncière médiane ≈ 5 k€ (fourchette -84 k€–93 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000EI0308",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": -67252,
+    "cf_bas": -451627,
+    "cf_haut": 317123,
+    "ca": 5311140,
+    "sdp": 1538,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~5,31 M€ · charge foncière médiane ~-67 k€ (fourchette -452 k€–317 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -67252,
+    "cf_bas": -451627,
+    "cf_haut": 317123,
+    "ca": 5311140,
+    "sdp": 1538,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~5,31 M€ · charge foncière médiane ~-67 k€ (fourchette -452 k€–317 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97408000AC3546",
+   "bati_somme_m2": 123.1,
+   "bati_union_m2": 123.1,
+   "avant": {
+    "charge_fonciere": -4000,
+    "cf_bas": -15000,
+    "cf_haut": 6000,
+    "ca": 149000,
+    "sdp": 42,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 149 k€, charge foncière médiane ≈ -4 k€ (fourchette -15 k€–6 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -4000,
+    "cf_bas": -15000,
+    "cf_haut": 6000,
+    "ca": 149000,
+    "sdp": 42,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 149 k€, charge foncière médiane ≈ -4 k€ (fourchette -15 k€–6 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000EK0297",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": -14373,
+    "cf_bas": -117186,
+    "cf_haut": 88439,
+    "ca": 1420622,
+    "sdp": 411,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,42 M€ · charge foncière médiane ~-14 k€ (fourchette -117 k€–88 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -14373,
+    "cf_bas": -117186,
+    "cf_haut": 88439,
+    "ca": 1420622,
+    "sdp": 411,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,42 M€ · charge foncière médiane ~-14 k€ (fourchette -117 k€–88 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000AD0652",
+   "bati_somme_m2": 696.6,
+   "bati_union_m2": 348.3,
+   "avant": {
+    "charge_fonciere": -19000,
+    "cf_bas": -142000,
+    "cf_haut": 104000,
+    "ca": 1724000,
+    "sdp": 492,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,72 M€, charge foncière médiane ≈ -19 k€ (fourchette -142 k€–104 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -19000,
+    "cf_bas": -142000,
+    "cf_haut": 104000,
+    "ca": 1724000,
+    "sdp": 492,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,72 M€, charge foncière médiane ≈ -19 k€ (fourchette -142 k€–104 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000HP0362",
+   "bati_somme_m2": 426.0,
+   "bati_union_m2": 213.0,
+   "avant": {
+    "charge_fonciere": -34893,
+    "cf_bas": -105518,
+    "cf_haut": 35732,
+    "ca": 962308,
+    "sdp": 282,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~962 k€ · charge foncière médiane ~-35 k€ (fourchette -106 k€–36 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -34893,
+    "cf_bas": -105518,
+    "cf_haut": 35732,
+    "ca": 962308,
+    "sdp": 282,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~962 k€ · charge foncière médiane ~-35 k€ (fourchette -106 k€–36 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000AR1875",
+   "bati_somme_m2": 138.8,
+   "bati_union_m2": 138.8,
+   "avant": {
+    "charge_fonciere": -11000,
+    "cf_bas": -67000,
+    "cf_haut": 46000,
+    "ca": 792000,
+    "sdp": 226,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 792 k€, charge foncière médiane ≈ -11 k€ (fourchette -67 k€–46 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -11000,
+    "cf_bas": -67000,
+    "cf_haut": 46000,
+    "ca": 792000,
+    "sdp": 226,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 792 k€, charge foncière médiane ≈ -11 k€ (fourchette -67 k€–46 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000DN0050",
+   "bati_somme_m2": 191.3,
+   "bati_union_m2": 95.6,
+   "avant": {
+    "charge_fonciere": -3672,
+    "cf_bas": -7422,
+    "cf_haut": 78,
+    "ca": 51300,
+    "sdp": 15,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~51 k€ · charge foncière médiane ~-4 k€ (fourchette -7 k€–78 €)"
+   },
+   "apres": {
+    "charge_fonciere": -3672,
+    "cf_bas": -7422,
+    "cf_haut": 78,
+    "ca": 51300,
+    "sdp": 15,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~51 k€ · charge foncière médiane ~-4 k€ (fourchette -7 k€–78 €)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97401000AO0992",
+   "bati_somme_m2": 9.5,
+   "bati_union_m2": 3.2,
+   "avant": {
+    "charge_fonciere": -27000,
+    "cf_bas": -69000,
+    "cf_haut": 15000,
+    "ca": 586000,
+    "sdp": 168,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 586 k€, charge foncière médiane ≈ -27 k€ (fourchette -69 k€–15 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -27000,
+    "cf_bas": -69000,
+    "cf_haut": 15000,
+    "ca": 586000,
+    "sdp": 168,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 586 k€, charge foncière médiane ≈ -27 k€ (fourchette -69 k€–15 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000DM1105",
+   "bati_somme_m2": 267.7,
+   "bati_union_m2": 267.7,
+   "avant": {
+    "charge_fonciere": 84262,
+    "cf_bas": -50426,
+    "cf_haut": 218949,
+    "ca": 2038630,
+    "sdp": 539,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~2,04 M€ · charge foncière médiane ~84 k€ (fourchette -50 k€–219 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 84262,
+    "cf_bas": -50426,
+    "cf_haut": 218949,
+    "ca": 2038630,
+    "sdp": 539,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~2,04 M€ · charge foncière médiane ~84 k€ (fourchette -50 k€–219 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97406000AR0313",
+   "bati_somme_m2": 407.5,
+   "bati_union_m2": 135.8,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000IE0364",
+   "bati_somme_m2": 395.2,
+   "bati_union_m2": 197.6,
+   "avant": {
+    "charge_fonciere": -14004,
+    "cf_bas": -35879,
+    "cf_haut": 7871,
+    "ca": 299250,
+    "sdp": 88,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~299 k€ · charge foncière médiane ~-14 k€ (fourchette -36 k€–8 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -14004,
+    "cf_bas": -35879,
+    "cf_haut": 7871,
+    "ca": 299250,
+    "sdp": 88,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~299 k€ · charge foncière médiane ~-14 k€ (fourchette -36 k€–8 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97419000AX0132",
+   "bati_somme_m2": 49.5,
+   "bati_union_m2": 49.5,
+   "avant": {
+    "charge_fonciere": -13000,
+    "cf_bas": -46000,
+    "cf_haut": 20000,
+    "ca": 459000,
+    "sdp": 131,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 459 k€, charge foncière médiane ≈ -13 k€ (fourchette -46 k€–20 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -13000,
+    "cf_bas": -46000,
+    "cf_haut": 20000,
+    "ca": 459000,
+    "sdp": 131,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 459 k€, charge foncière médiane ≈ -13 k€ (fourchette -46 k€–20 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000AS0073",
+   "bati_somme_m2": 265.9,
+   "bati_union_m2": 265.9,
+   "avant": {
+    "charge_fonciere": -19000,
+    "cf_bas": -131000,
+    "cf_haut": 93000,
+    "ca": 1571000,
+    "sdp": 449,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,57 M€, charge foncière médiane ≈ -19 k€ (fourchette -131 k€–93 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -19000,
+    "cf_bas": -131000,
+    "cf_haut": 93000,
+    "ca": 1571000,
+    "sdp": 449,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,57 M€, charge foncière médiane ≈ -19 k€ (fourchette -131 k€–93 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000AM0230",
+   "bati_somme_m2": 250.4,
+   "bati_union_m2": 250.4,
+   "avant": {
+    "charge_fonciere": -42440,
+    "cf_bas": -144627,
+    "cf_haut": 59748,
+    "ca": 1397925,
+    "sdp": 409,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,40 M€ · charge foncière médiane ~-42 k€ (fourchette -145 k€–60 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -42440,
+    "cf_bas": -144627,
+    "cf_haut": 59748,
+    "ca": 1397925,
+    "sdp": 409,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,40 M€ · charge foncière médiane ~-42 k€ (fourchette -145 k€–60 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97406000AM0817",
+   "bati_somme_m2": 757.6,
+   "bati_union_m2": 252.5,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97413000CX1700",
+   "bati_somme_m2": 141.4,
+   "bati_union_m2": 141.4,
+   "avant": {
+    "charge_fonciere": 15782,
+    "cf_bas": -10155,
+    "cf_haut": 41720,
+    "ca": 411099,
+    "sdp": 104,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~411 k€ · charge foncière médiane ~16 k€ (fourchette -10 k€–42 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 15782,
+    "cf_bas": -10155,
+    "cf_haut": 41720,
+    "ca": 411099,
+    "sdp": 104,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~411 k€ · charge foncière médiane ~16 k€ (fourchette -10 k€–42 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000AO0135",
+   "bati_somme_m2": 777.0,
+   "bati_union_m2": 777.0,
+   "avant": {
+    "charge_fonciere": -86990,
+    "cf_bas": -376677,
+    "cf_haut": 202698,
+    "ca": 3962925,
+    "sdp": 1159,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~3,96 M€ · charge foncière médiane ~-87 k€ (fourchette -377 k€–203 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -86990,
+    "cf_bas": -376677,
+    "cf_haut": 202698,
+    "ca": 3962925,
+    "sdp": 1159,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~3,96 M€ · charge foncière médiane ~-87 k€ (fourchette -377 k€–203 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000IB0141",
+   "bati_somme_m2": 422.5,
+   "bati_union_m2": 211.2,
+   "avant": {
+    "charge_fonciere": -33823,
+    "cf_bas": -107573,
+    "cf_haut": 39927,
+    "ca": 1008900,
+    "sdp": 295,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,01 M€ · charge foncière médiane ~-34 k€ (fourchette -108 k€–40 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -33823,
+    "cf_bas": -107573,
+    "cf_haut": 39927,
+    "ca": 1008900,
+    "sdp": 295,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,01 M€ · charge foncière médiane ~-34 k€ (fourchette -108 k€–40 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000EX0414",
+   "bati_somme_m2": 204.7,
+   "bati_union_m2": 204.7,
+   "avant": {
+    "charge_fonciere": 113878,
+    "cf_bas": -6122,
+    "cf_haut": 233878,
+    "ca": 1816320,
+    "sdp": 480,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,82 M€ · charge foncière médiane ~114 k€ (fourchette -6 k€–234 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 113878,
+    "cf_bas": -6122,
+    "cf_haut": 233878,
+    "ca": 1816320,
+    "sdp": 480,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,82 M€ · charge foncière médiane ~114 k€ (fourchette -6 k€–234 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97410000AI0387",
+   "bati_somme_m2": 112.7,
+   "bati_union_m2": 112.7,
+   "avant": {
+    "charge_fonciere": 4000,
+    "cf_bas": -115000,
+    "cf_haut": 122000,
+    "ca": 1662000,
+    "sdp": 475,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,66 M€, charge foncière médiane ≈ 4 k€ (fourchette -115 k€–122 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": 4000,
+    "cf_bas": -115000,
+    "cf_haut": 122000,
+    "ca": 1662000,
+    "sdp": 475,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,66 M€, charge foncière médiane ≈ 4 k€ (fourchette -115 k€–122 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97410000AV0340",
+   "bati_somme_m2": 203.4,
+   "bati_union_m2": 101.7,
+   "avant": {
+    "charge_fonciere": 4000,
+    "cf_bas": -100000,
+    "cf_haut": 109000,
+    "ca": 1461000,
+    "sdp": 418,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,46 M€, charge foncière médiane ≈ 4 k€ (fourchette -100 k€–109 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": 4000,
+    "cf_bas": -100000,
+    "cf_haut": 109000,
+    "ca": 1461000,
+    "sdp": 418,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,46 M€, charge foncière médiane ≈ 4 k€ (fourchette -100 k€–109 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000BT0947",
+   "bati_somme_m2": 640.9,
+   "bati_union_m2": 213.6,
+   "avant": {
+    "charge_fonciere": -24385,
+    "cf_bas": -208760,
+    "cf_haut": 159990,
+    "ca": 2547620,
+    "sdp": 738,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~2,55 M€ · charge foncière médiane ~-24 k€ (fourchette -209 k€–160 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -24385,
+    "cf_bas": -208760,
+    "cf_haut": 159990,
+    "ca": 2547620,
+    "sdp": 738,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~2,55 M€ · charge foncière médiane ~-24 k€ (fourchette -209 k€–160 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000AY0727",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": -8164,
+    "cf_bas": -47227,
+    "cf_haut": 30898,
+    "ca": 539750,
+    "sdp": 156,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~540 k€ · charge foncière médiane ~-8 k€ (fourchette -47 k€–31 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -8164,
+    "cf_bas": -47227,
+    "cf_haut": 30898,
+    "ca": 539750,
+    "sdp": 156,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~540 k€ · charge foncière médiane ~-8 k€ (fourchette -47 k€–31 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000AZ1652",
+   "bati_somme_m2": 1.9,
+   "bati_union_m2": 1.0,
+   "avant": {
+    "charge_fonciere": -990,
+    "cf_bas": -21302,
+    "cf_haut": 19323,
+    "ca": 307450,
+    "sdp": 81,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~307 k€ · charge foncière médiane ~-990 € (fourchette -21 k€–19 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -990,
+    "cf_bas": -21302,
+    "cf_haut": 19323,
+    "ca": 307450,
+    "sdp": 81,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~307 k€ · charge foncière médiane ~-990 € (fourchette -21 k€–19 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000CT1648",
+   "bati_somme_m2": 100.0,
+   "bati_union_m2": 100.0,
+   "avant": {
+    "charge_fonciere": 47769,
+    "cf_bas": -24731,
+    "cf_haut": 120269,
+    "ca": 1097360,
+    "sdp": 290,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,10 M€ · charge foncière médiane ~48 k€ (fourchette -25 k€–120 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 47769,
+    "cf_bas": -24731,
+    "cf_haut": 120269,
+    "ca": 1097360,
+    "sdp": 290,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,10 M€ · charge foncière médiane ~48 k€ (fourchette -25 k€–120 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97412000BY0849",
+   "bati_somme_m2": 184.8,
+   "bati_union_m2": 184.8,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000BV1601",
+   "bati_somme_m2": 4.8,
+   "bati_union_m2": 4.8,
+   "avant": {
+    "charge_fonciere": 6208,
+    "cf_bas": -11292,
+    "cf_haut": 23708,
+    "ca": 264880,
+    "sdp": 70,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~265 k€ · charge foncière médiane ~6 k€ (fourchette -11 k€–24 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 6208,
+    "cf_bas": -11292,
+    "cf_haut": 23708,
+    "ca": 264880,
+    "sdp": 70,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~265 k€ · charge foncière médiane ~6 k€ (fourchette -11 k€–24 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000BD1248",
+   "bati_somme_m2": 338.8,
+   "bati_union_m2": 169.4,
+   "avant": {
+    "charge_fonciere": -13000,
+    "cf_bas": -108000,
+    "cf_haut": 82000,
+    "ca": 1330000,
+    "sdp": 380,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,33 M€, charge foncière médiane ≈ -13 k€ (fourchette -108 k€–82 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -13000,
+    "cf_bas": -108000,
+    "cf_haut": 82000,
+    "ca": 1330000,
+    "sdp": 380,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,33 M€, charge foncière médiane ≈ -13 k€ (fourchette -108 k€–82 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000CZ2373",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": -15452,
+    "cf_bas": -38265,
+    "cf_haut": 7360,
+    "ca": 310834,
+    "sdp": 91,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~311 k€ · charge foncière médiane ~-15 k€ (fourchette -38 k€–7 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -15452,
+    "cf_bas": -38265,
+    "cf_haut": 7360,
+    "ca": 310834,
+    "sdp": 91,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~311 k€ · charge foncière médiane ~-15 k€ (fourchette -38 k€–7 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97401000AP0636",
+   "bati_somme_m2": 316.7,
+   "bati_union_m2": 105.6,
+   "avant": {
+    "charge_fonciere": -18000,
+    "cf_bas": -41000,
+    "cf_haut": 4000,
+    "ca": 319000,
+    "sdp": 91,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 319 k€, charge foncière médiane ≈ -18 k€ (fourchette -41 k€–4 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -18000,
+    "cf_bas": -41000,
+    "cf_haut": 4000,
+    "ca": 319000,
+    "sdp": 91,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 319 k€, charge foncière médiane ≈ -18 k€ (fourchette -41 k€–4 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000AZ0679",
+   "bati_somme_m2": 319.7,
+   "bati_union_m2": 159.8,
+   "avant": {
+    "charge_fonciere": 9783,
+    "cf_bas": -33030,
+    "cf_haut": 52595,
+    "ca": 648010,
+    "sdp": 171,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~648 k€ · charge foncière médiane ~10 k€ (fourchette -33 k€–53 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 9783,
+    "cf_bas": -33030,
+    "cf_haut": 52595,
+    "ca": 648010,
+    "sdp": 171,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~648 k€ · charge foncière médiane ~10 k€ (fourchette -33 k€–53 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97414000DV0523",
+   "bati_somme_m2": 37.3,
+   "bati_union_m2": 37.3,
+   "avant": {
+    "charge_fonciere": -9000,
+    "cf_bas": -16000,
+    "cf_haut": -3000,
+    "ca": 88000,
+    "sdp": 25,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 88 k€, charge foncière médiane ≈ -9 k€ (fourchette -16 k€–-3 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -9000,
+    "cf_bas": -16000,
+    "cf_haut": -3000,
+    "ca": 88000,
+    "sdp": 25,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 88 k€, charge foncière médiane ≈ -9 k€ (fourchette -16 k€–-3 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000BD1056",
+   "bati_somme_m2": 195.4,
+   "bati_union_m2": 97.7,
+   "avant": {
+    "charge_fonciere": -11000,
+    "cf_bas": -83000,
+    "cf_haut": 61000,
+    "ca": 1011000,
+    "sdp": 289,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,01 M€, charge foncière médiane ≈ -11 k€ (fourchette -83 k€–61 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -11000,
+    "cf_bas": -83000,
+    "cf_haut": 61000,
+    "ca": 1011000,
+    "sdp": 289,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,01 M€, charge foncière médiane ≈ -11 k€ (fourchette -83 k€–61 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000BE0504",
+   "bati_somme_m2": 233.1,
+   "bati_union_m2": 233.1,
+   "avant": {
+    "charge_fonciere": -10000,
+    "cf_bas": -113000,
+    "cf_haut": 93000,
+    "ca": 1444000,
+    "sdp": 412,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,44 M€, charge foncière médiane ≈ -10 k€ (fourchette -113 k€–93 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -10000,
+    "cf_bas": -113000,
+    "cf_haut": 93000,
+    "ca": 1444000,
+    "sdp": 412,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,44 M€, charge foncière médiane ≈ -10 k€ (fourchette -113 k€–93 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000AE0276",
+   "bati_somme_m2": 294.4,
+   "bati_union_m2": 147.2,
+   "avant": {
+    "charge_fonciere": -13174,
+    "cf_bas": -127549,
+    "cf_haut": 101201,
+    "ca": 1580388,
+    "sdp": 458,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,58 M€ · charge foncière médiane ~-13 k€ (fourchette -128 k€–101 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -13174,
+    "cf_bas": -127549,
+    "cf_haut": 101201,
+    "ca": 1580388,
+    "sdp": 458,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,58 M€ · charge foncière médiane ~-13 k€ (fourchette -128 k€–101 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000BO0192",
+   "bati_somme_m2": 114.4,
+   "bati_union_m2": 114.4,
+   "avant": {
+    "charge_fonciere": 118394,
+    "cf_bas": -2231,
+    "cf_haut": 239019,
+    "ca": 1825780,
+    "sdp": 482,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,83 M€ · charge foncière médiane ~118 k€ (fourchette -2 k€–239 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 118394,
+    "cf_bas": -2231,
+    "cf_haut": 239019,
+    "ca": 1825780,
+    "sdp": 482,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,83 M€ · charge foncière médiane ~118 k€ (fourchette -2 k€–239 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000AV0304",
+   "bati_somme_m2": 413.8,
+   "bati_union_m2": 206.7,
+   "avant": {
+    "charge_fonciere": -28556,
+    "cf_bas": -165744,
+    "cf_haut": 108631,
+    "ca": 1895602,
+    "sdp": 549,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,90 M€ · charge foncière médiane ~-29 k€ (fourchette -166 k€–109 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -28556,
+    "cf_bas": -165744,
+    "cf_haut": 108631,
+    "ca": 1895602,
+    "sdp": 549,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,90 M€ · charge foncière médiane ~-29 k€ (fourchette -166 k€–109 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000HB0194",
+   "bati_somme_m2": 913.7,
+   "bati_union_m2": 456.8,
+   "avant": {
+    "charge_fonciere": -23803,
+    "cf_bas": -90991,
+    "cf_haut": 43384,
+    "ca": 919125,
+    "sdp": 269,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~919 k€ · charge foncière médiane ~-24 k€ (fourchette -91 k€–43 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -23803,
+    "cf_bas": -90991,
+    "cf_haut": 43384,
+    "ca": 919125,
+    "sdp": 269,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~919 k€ · charge foncière médiane ~-24 k€ (fourchette -91 k€–43 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97404000AW0556",
+   "bati_somme_m2": 258.7,
+   "bati_union_m2": 258.7,
+   "avant": {
+    "charge_fonciere": 20000,
+    "cf_bas": -233000,
+    "cf_haut": 274000,
+    "ca": 3552000,
+    "sdp": 1015,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 3,55 M€, charge foncière médiane ≈ 20 k€ (fourchette -233 k€–274 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": 20000,
+    "cf_bas": -233000,
+    "cf_haut": 274000,
+    "ca": 3552000,
+    "sdp": 1015,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 3,55 M€, charge foncière médiane ≈ 20 k€ (fourchette -233 k€–274 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97418000AS0655",
+   "bati_somme_m2": 79.1,
+   "bati_union_m2": 79.1,
+   "avant": {
+    "charge_fonciere": -2000,
+    "cf_bas": -16000,
+    "cf_haut": 11000,
+    "ca": 188000,
+    "sdp": 54,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 188 k€, charge foncière médiane ≈ -2 k€ (fourchette -16 k€–11 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -2000,
+    "cf_bas": -16000,
+    "cf_haut": 11000,
+    "ca": 188000,
+    "sdp": 54,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 188 k€, charge foncière médiane ≈ -2 k€ (fourchette -16 k€–11 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97408000AC0863",
+   "bati_somme_m2": 105.9,
+   "bati_union_m2": 105.9,
+   "avant": {
+    "charge_fonciere": -6000,
+    "cf_bas": -29000,
+    "cf_haut": 18000,
+    "ca": 328000,
+    "sdp": 94,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 328 k€, charge foncière médiane ≈ -6 k€ (fourchette -29 k€–18 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -6000,
+    "cf_bas": -29000,
+    "cf_haut": 18000,
+    "ca": 328000,
+    "sdp": 94,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 328 k€, charge foncière médiane ≈ -6 k€ (fourchette -29 k€–18 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97414000EN0879",
+   "bati_somme_m2": 620.1,
+   "bati_union_m2": 310.0,
+   "avant": {
+    "charge_fonciere": -5000,
+    "cf_bas": -198000,
+    "cf_haut": 188000,
+    "ca": 2704000,
+    "sdp": 772,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 2,70 M€, charge foncière médiane ≈ -5 k€ (fourchette -198 k€–188 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -5000,
+    "cf_bas": -198000,
+    "cf_haut": 188000,
+    "ca": 2704000,
+    "sdp": 772,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 2,70 M€, charge foncière médiane ≈ -5 k€ (fourchette -198 k€–188 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97412000BS0273",
+   "bati_somme_m2": 203.9,
+   "bati_union_m2": 203.9,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97414000EN2828",
+   "bati_somme_m2": 301.6,
+   "bati_union_m2": 150.8,
+   "avant": {
+    "charge_fonciere": -8000,
+    "cf_bas": -85000,
+    "cf_haut": 70000,
+    "ca": 1081000,
+    "sdp": 309,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,08 M€, charge foncière médiane ≈ -8 k€ (fourchette -85 k€–70 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -8000,
+    "cf_bas": -85000,
+    "cf_haut": 70000,
+    "ca": 1081000,
+    "sdp": 309,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,08 M€, charge foncière médiane ≈ -8 k€ (fourchette -85 k€–70 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97407000BC0388",
+   "bati_somme_m2": 642.5,
+   "bati_union_m2": 642.5,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000BD1828",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": 10000,
+    "cf_bas": -370000,
+    "cf_haut": 390000,
+    "ca": 5316000,
+    "sdp": 1519,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 5,32 M€, charge foncière médiane ≈ 10 k€ (fourchette -370 k€–390 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": 10000,
+    "cf_bas": -370000,
+    "cf_haut": 390000,
+    "ca": 5316000,
+    "sdp": 1519,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 5,32 M€, charge foncière médiane ≈ 10 k€ (fourchette -370 k€–390 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97414000HH0195",
+   "bati_somme_m2": 425.5,
+   "bati_union_m2": 212.8,
+   "avant": {
+    "charge_fonciere": -9000,
+    "cf_bas": -25000,
+    "cf_haut": 7000,
+    "ca": 228000,
+    "sdp": 65,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 228 k€, charge foncière médiane ≈ -9 k€ (fourchette -25 k€–7 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -9000,
+    "cf_bas": -25000,
+    "cf_haut": 7000,
+    "ca": 228000,
+    "sdp": 65,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 228 k€, charge foncière médiane ≈ -9 k€ (fourchette -25 k€–7 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000CM0411",
+   "bati_somme_m2": 199.7,
+   "bati_union_m2": 99.8,
+   "avant": {
+    "charge_fonciere": -16841,
+    "cf_bas": -82466,
+    "cf_haut": 48784,
+    "ca": 906780,
+    "sdp": 262,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~907 k€ · charge foncière médiane ~-17 k€ (fourchette -82 k€–49 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -16841,
+    "cf_bas": -82466,
+    "cf_haut": 48784,
+    "ca": 906780,
+    "sdp": 262,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~907 k€ · charge foncière médiane ~-17 k€ (fourchette -82 k€–49 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000DV0165",
+   "bati_somme_m2": 405.7,
+   "bati_union_m2": 405.7,
+   "avant": {
+    "charge_fonciere": -12473,
+    "cf_bas": -123723,
+    "cf_haut": 98777,
+    "ca": 1515848,
+    "sdp": 445,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,52 M€ · charge foncière médiane ~-12 k€ (fourchette -124 k€–99 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -12473,
+    "cf_bas": -123723,
+    "cf_haut": 98777,
+    "ca": 1515848,
+    "sdp": 445,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,52 M€ · charge foncière médiane ~-12 k€ (fourchette -124 k€–99 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000HO0021",
+   "bati_somme_m2": 591.9,
+   "bati_union_m2": 197.3,
+   "avant": {
+    "charge_fonciere": -26992,
+    "cf_bas": -85117,
+    "cf_haut": 31133,
+    "ca": 791988,
+    "sdp": 232,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~792 k€ · charge foncière médiane ~-27 k€ (fourchette -85 k€–31 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -26992,
+    "cf_bas": -85117,
+    "cf_haut": 31133,
+    "ca": 791988,
+    "sdp": 232,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~792 k€ · charge foncière médiane ~-27 k€ (fourchette -85 k€–31 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000DN0192",
+   "bati_somme_m2": 193.0,
+   "bati_union_m2": 193.0,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000AB0651",
+   "bati_somme_m2": 156.4,
+   "bati_union_m2": 156.4,
+   "avant": {
+    "charge_fonciere": -24000,
+    "cf_bas": -126000,
+    "cf_haut": 79000,
+    "ca": 1439000,
+    "sdp": 411,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,44 M€, charge foncière médiane ≈ -24 k€ (fourchette -126 k€–79 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -24000,
+    "cf_bas": -126000,
+    "cf_haut": 79000,
+    "ca": 1439000,
+    "sdp": 411,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,44 M€, charge foncière médiane ≈ -24 k€ (fourchette -126 k€–79 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000ER0009",
+   "bati_somme_m2": 321.8,
+   "bati_union_m2": 160.9,
+   "avant": {
+    "charge_fonciere": -7971,
+    "cf_bas": -23909,
+    "cf_haut": 7966,
+    "ca": 218025,
+    "sdp": 64,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~218 k€ · charge foncière médiane ~-8 k€ (fourchette -24 k€–8 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -7971,
+    "cf_bas": -23909,
+    "cf_haut": 7966,
+    "ca": 218025,
+    "sdp": 64,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~218 k€ · charge foncière médiane ~-8 k€ (fourchette -24 k€–8 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97405000AO0508",
+   "bati_somme_m2": 910.4,
+   "bati_union_m2": 303.5,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000EY0188",
+   "bati_somme_m2": 130.3,
+   "bati_union_m2": 65.1,
+   "avant": {
+    "charge_fonciere": -35125,
+    "cf_bas": -91062,
+    "cf_haut": 20813,
+    "ca": 762182,
+    "sdp": 224,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~762 k€ · charge foncière médiane ~-35 k€ (fourchette -91 k€–21 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -35125,
+    "cf_bas": -91062,
+    "cf_haut": 20813,
+    "ca": 762182,
+    "sdp": 224,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~762 k€ · charge foncière médiane ~-35 k€ (fourchette -91 k€–21 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97423000AH1544",
+   "bati_somme_m2": 75.3,
+   "bati_union_m2": 37.6,
+   "avant": {
+    "charge_fonciere": -18000,
+    "cf_bas": -52000,
+    "cf_haut": 16000,
+    "ca": 472000,
+    "sdp": 135,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 472 k€, charge foncière médiane ≈ -18 k€ (fourchette -52 k€–16 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -18000,
+    "cf_bas": -52000,
+    "cf_haut": 16000,
+    "ca": 472000,
+    "sdp": 135,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 472 k€, charge foncière médiane ≈ -18 k€ (fourchette -52 k€–16 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97414000ER0718",
+   "bati_somme_m2": 265.6,
+   "bati_union_m2": 132.8,
+   "avant": {
+    "charge_fonciere": -18000,
+    "cf_bas": -49000,
+    "cf_haut": 13000,
+    "ca": 433000,
+    "sdp": 124,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 433 k€, charge foncière médiane ≈ -18 k€ (fourchette -49 k€–13 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -18000,
+    "cf_bas": -49000,
+    "cf_haut": 13000,
+    "ca": 433000,
+    "sdp": 124,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 433 k€, charge foncière médiane ≈ -18 k€ (fourchette -49 k€–13 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000CE1310",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "change": false
+  },
+  {
+   "idu": "97402000AK1638",
+   "bati_somme_m2": 2495.0,
+   "bati_union_m2": 1247.5,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97418000AT2065",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000BE0794",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": -9000,
+    "cf_bas": -32000,
+    "cf_haut": 14000,
+    "ca": 324000,
+    "sdp": 92,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 324 k€, charge foncière médiane ≈ -9 k€ (fourchette -32 k€–14 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -9000,
+    "cf_bas": -32000,
+    "cf_haut": 14000,
+    "ca": 324000,
+    "sdp": 92,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 324 k€, charge foncière médiane ≈ -9 k€ (fourchette -32 k€–14 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97418000BP0364",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": -12000,
+    "cf_bas": -70000,
+    "cf_haut": 46000,
+    "ca": 809000,
+    "sdp": 231,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 809 k€, charge foncière médiane ≈ -12 k€ (fourchette -70 k€–46 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -12000,
+    "cf_bas": -70000,
+    "cf_haut": 46000,
+    "ca": 809000,
+    "sdp": 231,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 809 k€, charge foncière médiane ≈ -12 k€ (fourchette -70 k€–46 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000CR1272",
+   "bati_somme_m2": 213.8,
+   "bati_union_m2": 213.8,
+   "avant": {
+    "charge_fonciere": 9783,
+    "cf_bas": -33030,
+    "cf_haut": 52595,
+    "ca": 648010,
+    "sdp": 171,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~648 k€ · charge foncière médiane ~10 k€ (fourchette -33 k€–53 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 9783,
+    "cf_bas": -33030,
+    "cf_haut": 52595,
+    "ca": 648010,
+    "sdp": 171,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~648 k€ · charge foncière médiane ~10 k€ (fourchette -33 k€–53 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97406000AT0459",
+   "bati_somme_m2": 338.5,
+   "bati_union_m2": 112.8,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000AX1366",
+   "bati_somme_m2": 164.4,
+   "bati_union_m2": 164.4,
+   "avant": {
+    "charge_fonciere": -20622,
+    "cf_bas": -113122,
+    "cf_haut": 71878,
+    "ca": 1278128,
+    "sdp": 370,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,28 M€ · charge foncière médiane ~-21 k€ (fourchette -113 k€–72 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -20622,
+    "cf_bas": -113122,
+    "cf_haut": 71878,
+    "ca": 1278128,
+    "sdp": 370,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,28 M€ · charge foncière médiane ~-21 k€ (fourchette -113 k€–72 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000AW1227",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": -21000,
+    "cf_bas": -208000,
+    "cf_haut": 166000,
+    "ca": 2621000,
+    "sdp": 749,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 2,62 M€, charge foncière médiane ≈ -21 k€ (fourchette -208 k€–166 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -21000,
+    "cf_bas": -208000,
+    "cf_haut": 166000,
+    "ca": 2621000,
+    "sdp": 749,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 2,62 M€, charge foncière médiane ≈ -21 k€ (fourchette -208 k€–166 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97409000AS0753",
+   "bati_somme_m2": 189.5,
+   "bati_union_m2": 189.5,
+   "avant": {
+    "charge_fonciere": -20000,
+    "cf_bas": -192000,
+    "cf_haut": 153000,
+    "ca": 2415000,
+    "sdp": 690,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 2,42 M€, charge foncière médiane ≈ -20 k€ (fourchette -192 k€–153 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -20000,
+    "cf_bas": -192000,
+    "cf_haut": 153000,
+    "ca": 2415000,
+    "sdp": 690,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 2,42 M€, charge foncière médiane ≈ -20 k€ (fourchette -192 k€–153 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000CD0624",
+   "bati_somme_m2": 339.1,
+   "bati_union_m2": 169.5,
+   "avant": {
+    "charge_fonciere": -12370,
+    "cf_bas": -25183,
+    "cf_haut": 442,
+    "ca": 175275,
+    "sdp": 51,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~175 k€ · charge foncière médiane ~-12 k€ (fourchette -25 k€–442 €)"
+   },
+   "apres": {
+    "charge_fonciere": -12370,
+    "cf_bas": -25183,
+    "cf_haut": 442,
+    "ca": 175275,
+    "sdp": 51,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~175 k€ · charge foncière médiane ~-12 k€ (fourchette -25 k€–442 €)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000EY0174",
+   "bati_somme_m2": 176.9,
+   "bati_union_m2": 176.9,
+   "avant": {
+    "charge_fonciere": -13101,
+    "cf_bas": -27163,
+    "cf_haut": 962,
+    "ca": 192375,
+    "sdp": 56,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~192 k€ · charge foncière médiane ~-13 k€ (fourchette -27 k€–962 €)"
+   },
+   "apres": {
+    "charge_fonciere": -13101,
+    "cf_bas": -27163,
+    "cf_haut": 962,
+    "ca": 192375,
+    "sdp": 56,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~192 k€ · charge foncière médiane ~-13 k€ (fourchette -27 k€–962 €)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97402000AK1603",
+   "bati_somme_m2": 489.9,
+   "bati_union_m2": 245.0,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000DS0746",
+   "bati_somme_m2": 108.1,
+   "bati_union_m2": 108.1,
+   "avant": {
+    "charge_fonciere": -8705,
+    "cf_bas": -69643,
+    "cf_haut": 52232,
+    "ca": 830310,
+    "sdp": 244,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~830 k€ · charge foncière médiane ~-9 k€ (fourchette -70 k€–52 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -8705,
+    "cf_bas": -69643,
+    "cf_haut": 52232,
+    "ca": 830310,
+    "sdp": 244,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~830 k€ · charge foncière médiane ~-9 k€ (fourchette -70 k€–52 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000EN0651",
+   "bati_somme_m2": 302.9,
+   "bati_union_m2": 151.5,
+   "avant": {
+    "charge_fonciere": -7608,
+    "cf_bas": -21670,
+    "cf_haut": 6455,
+    "ca": 192375,
+    "sdp": 56,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~192 k€ · charge foncière médiane ~-8 k€ (fourchette -22 k€–6 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -7608,
+    "cf_bas": -21670,
+    "cf_haut": 6455,
+    "ca": 192375,
+    "sdp": 56,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~192 k€ · charge foncière médiane ~-8 k€ (fourchette -22 k€–6 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97414000DT0739",
+   "bati_somme_m2": 414.3,
+   "bati_union_m2": 207.1,
+   "avant": {
+    "charge_fonciere": -27000,
+    "cf_bas": -78000,
+    "cf_haut": 25000,
+    "ca": 722000,
+    "sdp": 206,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 722 k€, charge foncière médiane ≈ -27 k€ (fourchette -78 k€–25 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -27000,
+    "cf_bas": -78000,
+    "cf_haut": 25000,
+    "ca": 722000,
+    "sdp": 206,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 722 k€, charge foncière médiane ≈ -27 k€ (fourchette -78 k€–25 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000BW3460",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": 6551,
+    "cf_bas": -8761,
+    "cf_haut": 21864,
+    "ca": 222803,
+    "sdp": 61,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~223 k€ · charge foncière médiane ~7 k€ (fourchette -9 k€–22 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 6551,
+    "cf_bas": -8761,
+    "cf_haut": 21864,
+    "ca": 222803,
+    "sdp": 61,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~223 k€ · charge foncière médiane ~7 k€ (fourchette -9 k€–22 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97404000AH0603",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": -17000,
+    "cf_bas": -61000,
+    "cf_haut": 26000,
+    "ca": 604000,
+    "sdp": 172,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 604 k€, charge foncière médiane ≈ -17 k€ (fourchette -61 k€–26 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -17000,
+    "cf_bas": -61000,
+    "cf_haut": 26000,
+    "ca": 604000,
+    "sdp": 172,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 604 k€, charge foncière médiane ≈ -17 k€ (fourchette -61 k€–26 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97401000AM1579",
+   "bati_somme_m2": 140.2,
+   "bati_union_m2": 46.7,
+   "avant": {
+    "charge_fonciere": -18000,
+    "cf_bas": -43000,
+    "cf_haut": 6000,
+    "ca": 346000,
+    "sdp": 99,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 346 k€, charge foncière médiane ≈ -18 k€ (fourchette -43 k€–6 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -18000,
+    "cf_bas": -43000,
+    "cf_haut": 6000,
+    "ca": 346000,
+    "sdp": 99,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 346 k€, charge foncière médiane ≈ -18 k€ (fourchette -43 k€–6 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000BV2029",
+   "bati_somme_m2": 462.7,
+   "bati_union_m2": 154.2,
+   "avant": {
+    "charge_fonciere": -12242,
+    "cf_bas": -129742,
+    "cf_haut": 105258,
+    "ca": 1623568,
+    "sdp": 470,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,62 M€ · charge foncière médiane ~-12 k€ (fourchette -130 k€–105 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -12242,
+    "cf_bas": -129742,
+    "cf_haut": 105258,
+    "ca": 1623568,
+    "sdp": 470,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,62 M€ · charge foncière médiane ~-12 k€ (fourchette -130 k€–105 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97414000HA0428",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": -12000,
+    "cf_bas": -39000,
+    "cf_haut": 14000,
+    "ca": 368000,
+    "sdp": 105,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 368 k€, charge foncière médiane ≈ -12 k€ (fourchette -39 k€–14 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -12000,
+    "cf_bas": -39000,
+    "cf_haut": 14000,
+    "ca": 368000,
+    "sdp": 105,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 368 k€, charge foncière médiane ≈ -12 k€ (fourchette -39 k€–14 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000EX1633",
+   "bati_somme_m2": 158.4,
+   "bati_union_m2": 158.4,
+   "avant": {
+    "charge_fonciere": -25497,
+    "cf_bas": -74247,
+    "cf_haut": 23253,
+    "ca": 664248,
+    "sdp": 195,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~664 k€ · charge foncière médiane ~-25 k€ (fourchette -74 k€–23 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -25497,
+    "cf_bas": -74247,
+    "cf_haut": 23253,
+    "ca": 664248,
+    "sdp": 195,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~664 k€ · charge foncière médiane ~-25 k€ (fourchette -74 k€–23 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000EH0115",
+   "bati_somme_m2": 140.2,
+   "bati_union_m2": 140.2,
+   "avant": {
+    "charge_fonciere": -16570,
+    "cf_bas": -36570,
+    "cf_haut": 3430,
+    "ca": 273600,
+    "sdp": 80,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~274 k€ · charge foncière médiane ~-17 k€ (fourchette -37 k€–3 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -16570,
+    "cf_bas": -36570,
+    "cf_haut": 3430,
+    "ca": 273600,
+    "sdp": 80,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~274 k€ · charge foncière médiane ~-17 k€ (fourchette -37 k€–3 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97422000BW1366",
+   "bati_somme_m2": 602.5,
+   "bati_union_m2": 200.8,
+   "avant": {
+    "charge_fonciere": 334901,
+    "cf_bas": -267599,
+    "cf_haut": 937401,
+    "ca": 8766616,
+    "sdp": 2410,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~8,77 M€ · charge foncière médiane ~335 k€ (fourchette -268 k€–937 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 334901,
+    "cf_bas": -267599,
+    "cf_haut": 937401,
+    "ca": 8766616,
+    "sdp": 2410,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~8,77 M€ · charge foncière médiane ~335 k€ (fourchette -268 k€–937 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97413000DD1273",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": 30273,
+    "cf_bas": -10665,
+    "cf_haut": 71210,
+    "ca": 648843,
+    "sdp": 164,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~649 k€ · charge foncière médiane ~30 k€ (fourchette -11 k€–71 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 30273,
+    "cf_bas": -10665,
+    "cf_haut": 71210,
+    "ca": 648843,
+    "sdp": 164,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~649 k€ · charge foncière médiane ~30 k€ (fourchette -11 k€–71 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000EN1390",
+   "bati_somme_m2": 2295.5,
+   "bati_union_m2": 2295.5,
+   "avant": {
+    "charge_fonciere": -139853,
+    "cf_bas": -1719228,
+    "cf_haut": 1439522,
+    "ca": 21519932,
+    "sdp": 6318,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~21,52 M€ · charge foncière médiane ~-140 k€ (fourchette -1,72 M€–1,44 M€)"
+   },
+   "apres": {
+    "charge_fonciere": -139853,
+    "cf_bas": -1719228,
+    "cf_haut": 1439522,
+    "ca": 21519932,
+    "sdp": 6318,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~21,52 M€ · charge foncière médiane ~-140 k€ (fourchette -1,72 M€–1,44 M€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97420000AI0127",
+   "bati_somme_m2": 551.5,
+   "bati_union_m2": 275.8,
+   "avant": {
+    "charge_fonciere": -2000,
+    "cf_bas": -143000,
+    "cf_haut": 139000,
+    "ca": 1973000,
+    "sdp": 564,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,97 M€, charge foncière médiane ≈ -2 k€ (fourchette -143 k€–139 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -2000,
+    "cf_bas": -143000,
+    "cf_haut": 139000,
+    "ca": 1973000,
+    "sdp": 564,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,97 M€, charge foncière médiane ≈ -2 k€ (fourchette -143 k€–139 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97403000AS0541",
+   "bati_somme_m2": 34.9,
+   "bati_union_m2": 34.9,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97401000AD0420",
+   "bati_somme_m2": 1127.1,
+   "bati_union_m2": 375.7,
+   "avant": {
+    "charge_fonciere": -70000,
+    "cf_bas": -228000,
+    "cf_haut": 88000,
+    "ca": 2214000,
+    "sdp": 632,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 2,21 M€, charge foncière médiane ≈ -70 k€ (fourchette -228 k€–88 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -70000,
+    "cf_bas": -228000,
+    "cf_haut": 88000,
+    "ca": 2214000,
+    "sdp": 632,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 2,21 M€, charge foncière médiane ≈ -70 k€ (fourchette -228 k€–88 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97420000BE0475",
+   "bati_somme_m2": 350.5,
+   "bati_union_m2": 175.2,
+   "avant": {
+    "charge_fonciere": -15000,
+    "cf_bas": -85000,
+    "cf_haut": 55000,
+    "ca": 980000,
+    "sdp": 280,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 980 k€, charge foncière médiane ≈ -15 k€ (fourchette -85 k€–55 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -15000,
+    "cf_bas": -85000,
+    "cf_haut": 55000,
+    "ca": 980000,
+    "sdp": 280,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 980 k€, charge foncière médiane ≈ -15 k€ (fourchette -85 k€–55 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97410000AI0462",
+   "bati_somme_m2": 139.7,
+   "bati_union_m2": 139.7,
+   "avant": {
+    "charge_fonciere": 2000,
+    "cf_bas": -91000,
+    "cf_haut": 94000,
+    "ca": 1295000,
+    "sdp": 370,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,29 M€, charge foncière médiane ≈ 2 k€ (fourchette -91 k€–94 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": 2000,
+    "cf_bas": -91000,
+    "cf_haut": 94000,
+    "ca": 1295000,
+    "sdp": 370,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,29 M€, charge foncière médiane ≈ 2 k€ (fourchette -91 k€–94 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97413000CX2613",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": 135609,
+    "cf_bas": 13109,
+    "cf_haut": 258109,
+    "ca": 1941576,
+    "sdp": 490,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,94 M€ · charge foncière médiane ~136 k€ (fourchette 13 k€–258 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 135609,
+    "cf_bas": 13109,
+    "cf_haut": 258109,
+    "ca": 1941576,
+    "sdp": 490,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~1,94 M€ · charge foncière médiane ~136 k€ (fourchette 13 k€–258 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97407000BL0078",
+   "bati_somme_m2": 117.0,
+   "bati_union_m2": 117.0,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97415000BN0263",
+   "bati_somme_m2": 173.1,
+   "bati_union_m2": 173.1,
+   "avant": {
+    "charge_fonciere": 182530,
+    "cf_bas": 33155,
+    "cf_haut": 331905,
+    "ca": 2317344,
+    "sdp": 598,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~2,32 M€ · charge foncière médiane ~183 k€ (fourchette 33 k€–332 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 182530,
+    "cf_bas": 33155,
+    "cf_haut": 331905,
+    "ca": 2317344,
+    "sdp": 598,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~2,32 M€ · charge foncière médiane ~183 k€ (fourchette 33 k€–332 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97408000AM0995",
+   "bati_somme_m2": 126.0,
+   "bati_union_m2": 126.0,
+   "avant": {
+    "charge_fonciere": -4000,
+    "cf_bas": -8000,
+    "cf_haut": 0,
+    "ca": 52000,
+    "sdp": 15,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 52 k€, charge foncière médiane ≈ -4 k€ (fourchette -8 k€–0 €) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -4000,
+    "cf_bas": -8000,
+    "cf_haut": 0,
+    "ca": 52000,
+    "sdp": 15,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 52 k€, charge foncière médiane ≈ -4 k€ (fourchette -8 k€–0 €) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97402000AB0840",
+   "bati_somme_m2": 565.6,
+   "bati_union_m2": 188.5,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97413000CR0743",
+   "bati_somme_m2": 218.5,
+   "bati_union_m2": 218.5,
+   "avant": {
+    "charge_fonciere": 38913,
+    "cf_bas": -7962,
+    "cf_haut": 85788,
+    "ca": 742950,
+    "sdp": 188,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~743 k€ · charge foncière médiane ~39 k€ (fourchette -8 k€–86 k€)"
+   },
+   "apres": {
+    "charge_fonciere": 38913,
+    "cf_bas": -7962,
+    "cf_haut": 85788,
+    "ca": 742950,
+    "sdp": 188,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~743 k€ · charge foncière médiane ~39 k€ (fourchette -8 k€–86 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97416000CV1742",
+   "bati_somme_m2": 0.0,
+   "bati_union_m2": 0.0,
+   "avant": {
+    "charge_fonciere": -25247,
+    "cf_bas": -72435,
+    "cf_haut": 21940,
+    "ca": 642958,
+    "sdp": 189,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~643 k€ · charge foncière médiane ~-25 k€ (fourchette -72 k€–22 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -25247,
+    "cf_bas": -72435,
+    "cf_haut": 21940,
+    "ca": 642958,
+    "sdp": 189,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~643 k€ · charge foncière médiane ~-25 k€ (fourchette -72 k€–22 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97411000EZ0182",
+   "bati_somme_m2": 189.3,
+   "bati_union_m2": 189.3,
+   "avant": {
+    "charge_fonciere": -7063,
+    "cf_bas": -18313,
+    "cf_haut": 4187,
+    "ca": 153900,
+    "sdp": 45,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~154 k€ · charge foncière médiane ~-7 k€ (fourchette -18 k€–4 k€)"
+   },
+   "apres": {
+    "charge_fonciere": -7063,
+    "cf_bas": -18313,
+    "cf_haut": 4187,
+    "ca": 153900,
+    "sdp": 45,
+    "verdict": "Simulation indicative (prix de sortie fiable) — CA ~154 k€ · charge foncière médiane ~-7 k€ (fourchette -18 k€–4 k€)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97410000AC0228",
+   "bati_somme_m2": 384.5,
+   "bati_union_m2": 192.3,
+   "avant": {
+    "charge_fonciere": 6000,
+    "cf_bas": -106000,
+    "cf_haut": 118000,
+    "ca": 1562000,
+    "sdp": 446,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,56 M€, charge foncière médiane ≈ 6 k€ (fourchette -106 k€–118 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": 6000,
+    "cf_bas": -106000,
+    "cf_haut": 118000,
+    "ca": 1562000,
+    "sdp": 446,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 1,56 M€, charge foncière médiane ≈ 6 k€ (fourchette -106 k€–118 k€) (ordre de grandeur)"
+   },
+   "change": false
+  },
+  {
+   "idu": "97403000AR0783",
+   "bati_somme_m2": 219.7,
+   "bati_union_m2": 219.7,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "Charge foncière de marché non atteignable sur cette commune — le collectif y est majoritairement social ou aidé."
+   },
+   "change": false
+  },
+  {
+   "idu": "97420000BD0433",
+   "bati_somme_m2": 210.5,
+   "bati_union_m2": 105.3,
+   "avant": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "apres": {
+    "charge_fonciere": null,
+    "cf_bas": null,
+    "cf_haut": null,
+    "ca": null,
+    "sdp": null,
+    "verdict": "null"
+   },
+   "change": false
+  },
+  {
+   "idu": "97418000BH0964",
+   "bati_somme_m2": 207.7,
+   "bati_union_m2": 103.9,
+   "avant": {
+    "charge_fonciere": -4000,
+    "cf_bas": -9000,
+    "cf_haut": 2000,
+    "ca": 79000,
+    "sdp": 22,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 79 k€, charge foncière médiane ≈ -4 k€ (fourchette -9 k€–2 k€) (ordre de grandeur)"
+   },
+   "apres": {
+    "charge_fonciere": -4000,
+    "cf_bas": -9000,
+    "cf_haut": 2000,
+    "ca": 79000,
+    "sdp": 22,
+    "verdict": "Simulation indicative (prix de sortie fragile) — CA ≈ 79 k€, charge foncière médiane ≈ -4 k€ (fourchette -9 k€–2 k€) (ordre de grandeur)"
+   },
+   "change": false
+  }
+ ]
+}
