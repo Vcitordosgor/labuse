@@ -51,7 +51,11 @@ def _zone_brute(terrain, *, recul_voie_m: float, reculs_autres: list):
     # Variante EN LIMITE : le retrait de sécurité (`inset`) s'ajoute aux reculs des AUTRES côtés, jamais le long
     # de la limite mitoyenne (sinon aucun bâtiment ne pourrait la toucher). Sans mitoyenneté : chaîne d'origine.
     plus = inset if mit else 0.0
-    bufs = [g.buffer(recul_voie_m + plus) for g in terrain.voie_edges if recul_voie_m + plus > 0]
+    # Décision du 30/11/2026 — `recul_voie_m` peut être une LISTE (un recul par limite sur voie, selon la largeur
+    # mesurée de chaque voie) ; un nombre vaut pour toutes les limites sur voie (comportement d'origine).
+    rvs = (list(recul_voie_m) if isinstance(recul_voie_m, (list, tuple))
+           else [recul_voie_m] * len(terrain.voie_edges))
+    bufs = [g.buffer(r + plus) for g, r in zip(terrain.voie_edges, rvs) if r + plus > 0]
     for i, (g, r) in enumerate(zip(terrain.autres_edges, reculs_autres)):
         rr = r + (plus if i not in mit else 0.0)
         if rr > 0:
@@ -162,6 +166,10 @@ class Terrain:
     inset_m: float = 0.0
     # ETUDE-REPRISE-2 (étape 4) — AUTRES morceaux constructibles (hors `zone_implantation`, le plus grand).
     zone_morceaux: tuple = ()
+    # Décision du 30/11/2026 — recul retenu PAR limite sur voie (même ordre que `voie_edges`) et la largeur
+    # mesurée de chaque voie avec son libellé ((largeur|None, libellé), …). Vide = recul unique de la règle.
+    recul_voie_aretes: tuple = ()
+    largeurs_voie: tuple = ()
     ppr_rouge: Optional[BaseGeometry] = None      # interdiction, déduite de la zone
     ppr_bleue: Optional[BaseGeometry] = None       # prescription, signalée
     ppr_rouge_m2: float = 0.0
@@ -293,7 +301,8 @@ def _pente_lidar(session, parcelles: list[Parcelle]) -> Optional[dict]:
 
 
 def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m: float,
-            inset_m: float = 0.0, avec_pente: bool = True, zone_cible: Optional[str] = None) -> Terrain:
+            inset_m: float = 0.0, avec_pente: bool = True, zone_cible: Optional[str] = None,
+            recul_voie_par_largeur: Optional[dict] = None) -> Terrain:
     from sqlalchemy import text
     from labuse.gabarit.limites import classify_parcel_limits
 
@@ -405,7 +414,13 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
                     + "aucune limite classée « voie » : accès supposé sur l'arête la plus longue — à confirmer")
 
     # zone = assiette − reculs (voie 4 m, séparative 3 m sur tout le reste) − PPR rouge
-    bufs = [g.buffer(recul_voie_m) for g in voie_edges] + \
+    # Décision du 30/11/2026 — recul PAR limite sur voie selon la largeur réelle mesurée (table du règlement).
+    from labuse.plu.largeur_voie import reculs_par_arete
+    _rpa = reculs_par_arete(session, None if voie_hypothese else recul_voie_par_largeur, recul_voie_m,
+                            voie_edges, idus)
+    recul_voie_aretes = tuple(float(r if r is not None else recul_voie_m) for r, _l, _t in _rpa)
+    largeurs_voie = tuple((lg, lib) for _r, lg, lib in _rpa)
+    bufs = [g.buffer(r) for g, r in zip(voie_edges, recul_voie_aretes)] + \
            [g.buffer(recul_separative_m) for g in autres_edges]
     zone = assiette.difference(unary_union(bufs)) if bufs else assiette
 
@@ -454,6 +469,7 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
         insee=insee, commune=commune, parcelles=parcelles,
         assiette=assiette, contenance_totale_m2=contenance_totale, aire_dessin_m2=aire_dessin,
         zone_implantation=zone, aire_zone_m2=float(zone.area), zone_morceaux=zone_morceaux,
+        recul_voie_aretes=recul_voie_aretes, largeurs_voie=largeurs_voie,
         voie_edges=voie_edges, autres_edges=autres_edges, has_voie=has_voie, note_limites=note,
         voie_hypothese=voie_hypothese,
         contraintes=contraintes,

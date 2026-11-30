@@ -450,10 +450,10 @@ zones:
           statut: valide
         voie:
           formule: 'Voies et emprises publiques de 12 m ou plus : les constructions seront implantées soit à l’alignement, soit à 4 m de l''alignement. Voies et emprises publiques de moins de 12 m : les constructions seront implantées à 4 m minimum de l''alignement. Voies et emprises publiques de moins de 3,50 m : les constructions seront implantées à 3 m minimum de l''alignement.'
-          min_m: 3
+          min_m: 4
           article: Article Ud.6
           page_pdf: 40
-          citation: 'Voies et emprises publiques de moins de 3,50 m : les constructions seront implantées à 3 m minimum de l''alignement.'
+          citation: 'Voies et emprises publiques de moins de 12 m : les constructions seront implantées à 4 m minimum de l''alignement.'
           statut: valide
           exceptions:
           - texte: 'Voies et emprises publiques de moins de 12 m : les constructions seront implantées à 4 m minimum de l''alignement. Voies et emprises publiques de moins de 3,50 m : les constructions seront implantées à 3 m minimum de l''alignement.'
@@ -461,6 +461,19 @@ zones:
             page_pdf: 40
             porte: autre
             modifie_calcul: true
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: Article Ud.6
+            page_pdf: 40
+            citation: 'Voies et emprises publiques de 12 m ou plus : les constructions seront implantées soit à l’alignement, soit à 4 m de l''alignement. Voies et emprises publiques de moins de 12 m : les constructions seront implantées à 4 m minimum de l''alignement. Voies et emprises publiques de moins de 3,50 m : les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {moins_de_m: 12, recul_m: 4}
+            - {recul_m: 4, alignement_permis: true}   # « soit à l'alignement, soit à 4 m » : l'alignement n'est pas dessiné
         limites_separatives:
           h_reference: altitude_point_a_point
           implantation_fond:
@@ -626,6 +639,18 @@ zones:
           page_pdf: 41
           citation: 'En secteur Udop : … Pour toutes les voies et emprise publique de 12 m ou plus, les constructions seront implantées à 6 m de l''alignement. Voies et emprises publiques de moins de 12 m : Les constructions seront implantées à 4 m minimum de l''alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: Ud.6
+            page_pdf: 41
+            citation: 'Pour toutes les voies et emprise publique de 12 m ou plus, les constructions seront implantées à 6 m de l''alignement. Voies et emprises publiques de moins de 12 m : Les constructions seront implantées à 4 m minimum de l''alignement'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 12, recul_m: 4}
+            - {recul_m: 6}
         limites_separatives:
           formule: 'H/2, minimum 4 m'
           note_fix4: 'MOTEUR-VERITE-FIX-4 LOT 3 : citation à retrait relatif SANS formule résolue (le moteur gardait le minimum) — formule injectée, exécutée à l''égout prouvé ou en référence prudente faîtage.'
@@ -716,6 +741,20 @@ zones:
           page_pdf: 42
           citation: 'En secteur Udp : … Pour toutes les autres voies et emprise publique de 12 m ou plus, les constructions seront implantées à 6 m de l''alignement, sauf la rue Saint Jacques, 4m. Voies et emprises publiques de moins de 12 m : Les constructions seront implantées à 4 m minimum de l''alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: Ud.6
+            page_pdf: 42
+            citation: 'Pour toutes les autres voies et emprise publique de 12 m ou plus, les constructions seront implantées à 6 m de l''alignement. Voies et emprises publiques de moins de 12 m : Les constructions seront implantées à 4 m minimum de l''alignement'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 12, recul_m: 4}
+            - {recul_m: 6}
+            a_confirmer:
+            - 'rues nommées non distinguées : alignement rue Maréchal Leclerc et av. Jean Jaurès, Bd Lancastel 6–10 m, rue Saint Jacques 4 m'
         limites_separatives:
           formule: 'H/2, minimum 4 m'
           note_fix4: 'MOTEUR-VERITE-FIX-4 LOT 3 : citation à retrait relatif SANS formule résolue (le moteur gardait le minimum) — formule injectée, exécutée à l''égout prouvé ou en référence prudente faîtage.'
@@ -994,6 +1033,19 @@ zones:
             page_pdf: 54
             porte: autre
             modifie_calcul: true
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: Article Ui.6
+            page_pdf: 54
+            citation: 'Voies d’une emprise de 12 m ou plus : les constructions seront implantées soit à l’alignement, soit à 4 m minimum de l''alignement. Voies d’une emprise de moins de 12 m : les constructions seront implantées à 4 m minimum de l''alignement. Voies d’une emprise de moins de 3,50 m : les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {moins_de_m: 12, recul_m: 4}
+            - {recul_m: 4, alignement_permis: true}   # « soit à l'alignement, soit à 4 m » : l'alignement n'est pas dessiné
         limites_separatives:
           h_reference: altitude_point_a_point
           implantation_fond:
@@ -1223,11 +1275,23 @@ zones:
           statut: valide
         voie:
           formule: Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l'alignement.
-          min_m: 3
+          min_m: 4
           article: Article Uj.6
           page_pdf: 61
-          citation: En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l'alignement.
+          citation: 'Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: Article Uj.6
+            page_pdf: 61
+            citation: 'Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {recul_m: 4}
         limites_separatives:
           h_reference: altitude_point_a_point
           implantation_fond:
@@ -1366,11 +1430,23 @@ zones:
           statut: valide
         voie:
           formule: Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l'alignement.
-          min_m: 3
+          min_m: 4
           article: Article Um.6
           page_pdf: 67
-          citation: En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l'alignement.
+          citation: 'Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: Article Um.6
+            page_pdf: 67
+            citation: 'Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {recul_m: 4}
         limites_separatives:
           h_reference: altitude_point_a_point
           implantation_fond:
@@ -1542,11 +1618,23 @@ zones:
           statut: valide
         voie:
           formule: Les constructions seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l'alignement.
-          min_m: 3
+          min_m: 4
           article: Article Uh.6
           page_pdf: 72
-          citation: En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l'alignement.
+          citation: 'Les constructions seront implantées avec un recul de 4 m minimum par rapport à l’alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: Article Uh.6
+            page_pdf: 72
+            citation: 'Les constructions seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {recul_m: 4}
         limites_separatives:
           h_reference: altitude_point_a_point
           implantation_fond:
@@ -2199,6 +2287,18 @@ zones:
           citation: Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement.
           note: 'Règle générale ; exceptions (non modélisées) : prospect L ≥ H à l''axe, 3 m en voies étroites, annexes à l''alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: AUj.6
+            page_pdf: 92
+            citation: 'Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {recul_m: 4}
         limites_separatives:
           formule: 'H/2, minimum 4 m'
           note_fix4: 'MOTEUR-VERITE-FIX-4 LOT 3 : citation à retrait relatif SANS formule résolue (le moteur gardait le minimum) — formule injectée, exécutée à l''égout prouvé ou en référence prudente faîtage.'
@@ -2297,6 +2397,18 @@ zones:
           citation: Les constructions seront implantées avec un recul de 4 m minimum par rapport à l’alignement.
           note: 'Exceptions (non modélisées) : 3 m mini en bordure de voies d''emprise < 3,50 m ; annexes de stationnement à l''alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: AUm.6
+            page_pdf: 97
+            citation: 'Les constructions seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {recul_m: 4}
         limites_separatives:
           formule: 'H/2, minimum 4 m'
           note_fix4: 'MOTEUR-VERITE-FIX-4 LOT 3 : citation à retrait relatif SANS formule résolue (le moteur gardait le minimum) — formule injectée, exécutée à l''égout prouvé ou en référence prudente faîtage.'
@@ -2418,6 +2530,18 @@ zones:
           citation: Les constructions seront implantées avec un recul de 4 m minimum par rapport à l’alignement.
           note: 'Exceptions (non modélisées) : 3 m mini en voies étroites ; annexes de stationnement à l''alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: AUh.6
+            page_pdf: 102
+            citation: 'Les constructions seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {recul_m: 4}
         limites_separatives:
           formule: 'H/2, minimum 4 m'
           note_fix4: 'MOTEUR-VERITE-FIX-4 LOT 3 : citation à retrait relatif SANS formule résolue (le moteur gardait le minimum) — formule injectée, exécutée à l''égout prouvé ou en référence prudente faîtage.'

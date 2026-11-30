@@ -76,6 +76,10 @@ class ZoneRules:
     #  PROPRE validée mais non réductible à un nombre (ex. Saint-Denis Udo, hauteur par rue) —
     #  le repli ne sert JAMAIS une valeur générique à sa place : verdict constructible, SDP ∅
     recul_voirie_alignement: bool = False     # PLU-CALIBRAGE-7 forme 1 : recul 0 = « à l'alignement »
+    # Décision du 30/11/2026 — recul sur voie selon la LARGEUR de la voie (`voie.par_largeur`, validée) :
+    # lu par les écrans qui connaissent chaque limite sur voie (Gabarit, Étude). `recul_voirie_m` reste la
+    # valeur servie quand la largeur est inconnue.
+    recul_voirie_par_largeur: dict | None = None
     recul_limites_alignement: bool = False    #  (idem « en limite séparative ») — 0 EXPLICITE, ≠ absent
     # MOTEUR-VERITE-FIX-1 (LOT 2) — mode d'IMPLANTATION par rapport aux limites séparatives, lu au
     # règlement et calibré SÉPARÉMENT pour les limites latérales et le fond de parcelle :
@@ -170,6 +174,15 @@ def _zonage_commune(commune: str | None) -> dict | None:
 
 # ── valeurs chiffrées reconstruites depuis les regles (TOUTES les feuilles, quel que soit le
 #    statut : la conversion PLU-CALIBRAGE-3 a préservé les valeurs de l'ancien système) ──────────
+def _par_largeur_voie(reg: dict) -> dict | None:
+    """Table de recul par largeur de voie (décision du 30/11/2026), si la feuille `voie` ET la table sont validées."""
+    leaf = (reg.get("retraits") or {}).get("voie")
+    if not isinstance(leaf, dict) or leaf.get("statut") != "valide":
+        return None
+    t = leaf.get("par_largeur")
+    return t if isinstance(t, dict) and t.get("statut") == "valide" and t.get("tranches") else None
+
+
 def _val(reg: dict, rub: str, feuille: str, cle: str):
     """Valeur d'une feuille VALIDÉE seulement.
 
@@ -511,6 +524,7 @@ def _zone_rules_from_regles(commune: str | None, code: str, zmeta: dict) -> Zone
         recul_limites_sep_m=_val(reg, "retraits", "limites_separatives", "min_m"),
         recul_limites_formule=_val(reg, "retraits", "limites_separatives", "formule"),
         recul_voirie_alignement=_recul_alignement(reg, "voie"),
+        recul_voirie_par_largeur=_par_largeur_voie(reg),
         recul_limites_alignement=_recul_alignement(reg, "limites_separatives"),
         # MOTEUR-VERITE-FIX-1 (LOT 2) — mode d'implantation par côté, calibré sous la MÊME feuille
         # VALIDÉE que le retrait (les dicts passent tels quels ; None = non calibré → retrait).

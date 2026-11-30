@@ -694,6 +694,9 @@ class ReglesZone:
     # ETUDE-REPRISE-1 (étape 2) — PROSPECT chiffré : {voie: {ligne_m, …}, separatives: {fraction, min_m, …},
     # a_confirmer[]}. Une règle de hauteur relative transcrite cesse d'être « non chiffrable ».
     prospect_chiffre: Optional[dict] = None
+    # Décision du 30/11/2026 — recul sur voie selon la LARGEUR RÉELLE de la voie (feuille `voie.par_largeur`
+    # validée, citée) : {tranches: [{moins_de_m, recul_m, alignement_permis}], inconnue_m, article, …}.
+    recul_voie_par_largeur: Optional[dict] = None
 
     @property
     def hauteur_plafond(self) -> Regle:
@@ -708,6 +711,14 @@ class ReglesZone:
         Règle générale : une telle règle ne laisse jamais l'étude exploitable.
         ETUDE-REPRISE-1 (étape 2) — sauf si elle est CHIFFRÉE (`prospect_chiffre`, transcrite et citée)."""
         return self.prospect is not None and not self.prospect_chiffre
+
+
+def _par_largeur(leaf: Optional[dict]) -> Optional[dict]:
+    """Table de recul par largeur de voie, seulement si la feuille ET la table sont validées."""
+    if not isinstance(leaf, dict) or leaf.get("statut") != "valide":
+        return None
+    t = leaf.get("par_largeur")
+    return t if isinstance(t, dict) and t.get("statut") == "valide" and t.get("tranches") else None
 
 
 def _leaf_val(leaf: Optional[dict], key: str, nom: str, unite: str) -> Regle:
@@ -1021,6 +1032,7 @@ def charger(insee: str, zone: str) -> ReglesZone:
         prospect=_detect_prospect(reg),
         implantation_limite=_implantation_limite(retraits),
         prospect_chiffre=_prospect_chiffre(reg),
+        recul_voie_par_largeur=_par_largeur(retraits.get("voie")),
         espaces_verts=espaces_verts,
         marge_plantee=marge_plantee,
     )

@@ -1150,9 +1150,21 @@ def build_gabarit_input(session: Session, idu: str) -> Optional[BuildResult]:
                 elif e.type == "rear":
                     _emettre(i, e, dec_fond if fond_expres else dec_lat, id(e) in zero_ids)
                 elif include_voie and e.type == "voie":
+                    # Décision du 30/11/2026 — recul selon la LARGEUR RÉELLE mesurée de CETTE voie (table du
+                    # règlement) ; largeur inconnue → valeur servie (`recul_voie`).
+                    _rv_e = recul_voie
+                    _plg = getattr(zr, "recul_voirie_par_largeur", None) if zr is not None else None
+                    if _plg:
+                        from labuse.plu.largeur_voie import largeur_emprise_m, recul_selon_largeur
+                        _lg = largeur_emprise_m(session, e.geom, [idu])
+                        _r, _lib = recul_selon_largeur(_plg, _lg, recul_voie)
+                        if _r is not None:
+                            _rv_e = _r
+                        racc.setdefault("voies_largeur", []).append(
+                            {"largeur_m": _lg, "recul_m": _rv_e, "libelle": _lib})
                     setbacks.append(Setback(id=f"lim-{i}", ruleId=_ruleid_for(e), type="road",
                                             geometry=geojson_from_shape(to_wgs(e.geom)),
-                                            setbackM=recul_voie, source=_src_for(e)))
+                                            setbackM=_rv_e, source=_src_for(e)))
 
         def _rules_present(edges, include_voie):
             """Déclare une règle applicable par (type, source) réellement servi (V5f / validate)."""

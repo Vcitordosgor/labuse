@@ -1069,13 +1069,20 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
         else:
             # ETUDE-REPRISE-1 (étape 2) — la zone du plan est celle de SA hauteur (prospect chiffré) et de ses
             # limites mitoyennes : le libellé dit les reculs EFFECTIVEMENT appliqués.
-            _lib_r = f"voie {rv.valeur:.0f} m · séparatives {rs.valeur:.0f} m"
+            _lib_r = f"voie {_fr(rv.valeur)} m · séparatives {_fr(rs.valeur)} m"
+            # Décision du 30/11/2026 — recul PAR voie selon sa largeur mesurée : on le dit, voie par voie.
+            _par = tuple(getattr(terrain, "recul_voie_aretes", ()) or ())
+            _lg = tuple(getattr(terrain, "largeurs_voie", ()) or ())
+            if _par and any(t for _l, t in _lg):
+                _lib_r = (f"voie {' / '.join(_fr(r) for r in _par)} m ({' ; '.join(t for _l, t in _lg if t)})"
+                          f" · séparatives {_fr(rs.valeur)} m")
             _mit = tuple(getattr(terrain, "mitoyennes", ()) or ())
             if getattr(regles, "prospect_chiffre", None) or _mit:
                 from .moteur import reculs_pour_hauteur
                 _rv2, _ra2 = reculs_pour_hauteur(terrain, regles, sommet_m(conv, getattr(cap, "niveaux", None) or 1))
                 _hors = [r for i, r in enumerate(_ra2) if i not in _mit]
-                _lib_r = (f"voie {_fr(round(_rv2, 1))} m · séparatives {_fr(round(max(_hors), 1)) if _hors else '—'} m"
+                _rv2t = " / ".join(_fr(round(r, 1)) for r in _rv2) if isinstance(_rv2, list) else _fr(round(_rv2, 1))
+                _lib_r = (f"voie {_rv2t} m · séparatives {_fr(round(max(_hors), 1)) if _hors else '—'} m"
                           + (f" · {len(_mit)} limite(s) mitoyenne(s) à 0 m" if _mit else "")
                           + (" (prospect selon la hauteur)" if getattr(regles, "prospect_chiffre", None) else ""))
             out.append(ControleReg("Reculs", _lib_r,

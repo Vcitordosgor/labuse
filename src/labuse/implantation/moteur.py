@@ -363,7 +363,14 @@ def reculs_pour_hauteur(terrain, regles, hauteur_m: float) -> tuple[float, list]
     if pc.get("separatives"):
         rs = max(rs, float(pc["separatives"]["min_m"]), float(pc["separatives"]["fraction"]) * hauteur_m)
     mit = set(getattr(terrain, "mitoyennes", ()) or ())
-    return round(rv, 3), [0.0 if i in mit else round(rs, 3) for i in range(len(terrain.autres_edges))]
+    ra = [0.0 if i in mit else round(rs, 3) for i in range(len(terrain.autres_edges))]
+    # Décision du 30/11/2026 — recul PAR limite sur voie (largeur mesurée) : chaque limite garde le plus grand de
+    # son recul et du prospect.
+    par_arete = tuple(getattr(terrain, "recul_voie_aretes", ()) or ())
+    if par_arete and len(par_arete) == len(getattr(terrain, "voie_edges", []) or []):
+        h_pros = (hauteur_m - float(pc["voie"]["ligne_m"])) if pc.get("voie") else 0.0
+        return [round(max(r, h_pros), 3) for r in par_arete], ra
+    return round(rv, 3), ra
 
 
 def variantes_mitoyennes(terrain, il: Optional[dict]) -> list[tuple]:
@@ -512,6 +519,7 @@ def _charger(session, idus, zone, conv, avec_pente):
         terrain = terrain_mod.charger(
             session, idus,
             recul_voie_m=regles.recul_voie.valeur or 0.0,
+            recul_voie_par_largeur=getattr(regles, "recul_voie_par_largeur", None),
             recul_separative_m=regles.recul_separatives.valeur or 0.0,
             inset_m=conv.inset_zone_m, avec_pente=avec_pente,
             # assemblage : l'implantation se trace sur la part de la zone RETENUE (habitat admis), pas sur
