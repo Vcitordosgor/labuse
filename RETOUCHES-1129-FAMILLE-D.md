@@ -330,3 +330,36 @@ L'écart demandé/acté de la fiche commune lit la même ligne : il suit. Délai
 (annonces clôturées, par définition) ne bougent pas. Tests Radar existants : 28 verts.
 
 **n° 45** est traité en famille E (refonte du Comparateur).
+
+## n° 19 — mesure seule : sans les permis annulés (30/11/2026, rien changé)
+
+Rang = classement composite des communes (5 axes, poids par défaut), servi par `/comparateur-communes`. Aucun écran ne lit `score_composite` ; la colonne affichée est le compte lui-même. Base locale, lecture seule ; script `mesure19.py`.
+
+| Commune | Permis (5 ans) avec annulés | sans annulés | annulés | rang avant | rang après |
+|---|---|---|---|---|---|
+| Saint-Denis | 1 261 | 1 191 | 70 | 1 | 1 |
+| Saint-Pierre | 1 826 | 1 715 | 111 | 2 | 2 |
+| Saint-Paul | 1 970 | 1 882 | 88 | 3 | 3 |
+| Les Trois-Bassins | 279 | 246 | 33 | 4 | 4 |
+| Petite-Île | 460 | 417 | 43 | 5 | 5 |
+| Saint-Leu | 722 | 665 | 57 | 6 | 6 |
+| Le Tampon | 1 286 | 1 204 | 82 | 7 | 8 ▼ |
+| Cilaos | 145 | 143 | 2 | 8 | 7 ▲ |
+| Les Avirons | 317 | 281 | 36 | 9 | 9 |
+| Saint-Joseph | 980 | 964 | 16 | 10 | 10 |
+| Saint-Louis | 1 177 | 1 079 | 98 | 11 | 12 ▼ |
+| Entre-Deux | 249 | 233 | 16 | 12 | 11 ▲ |
+| Salazie | 169 | 163 | 6 | 13 | 13 |
+| Saint-Benoît | 913 | 846 | 67 | 14 | 14 |
+| L'Étang-Salé | 468 | 430 | 38 | 15 | 15 |
+| La Possession | 564 | 533 | 31 | 16 | 16 |
+| Saint-Philippe | 160 | 150 | 10 | 17 | 17 |
+| Saint-André | 826 | 781 | 45 | 18 | 18 |
+| Le Port | 418 | 400 | 18 | 19 | 19 |
+| La Plaine-des-Palmistes | 335 | 315 | 20 | 20 | 20 |
+| Sainte-Marie | 640 | 596 | 44 | 21 | 21 |
+| Sainte-Rose | 168 | 167 | 1 | 22 | 22 |
+| Sainte-Suzanne | 475 | 441 | 34 | 23 | 23 |
+| Bras-Panon | 265 | 246 | 19 | 24 | 24 |
+
+4 rangs sur 24 bougent (Le Tampon 7→8, Cilaos 8→7, Saint-Louis 11→12, Entre-Deux 12→11) ; 985 annulés sur 16 073 (6,1 %). Décision Vic attendue.
