@@ -72,6 +72,43 @@ def libelle_relief_egout(conv, niveaux: int, relief_m: float, plafond_m: float) 
             f"(un décrochement d'étage chacun) pour tenir {_fr(plafond_m)} m partout.", n)
 
 
+PLANCHER_COMBLES_M = 0.30      # épaisseur du plancher des combles (Estimé)
+HAUTEUR_HABITABLE_M = 1.80     # hauteur sous toiture à partir de laquelle la surface compte habitable
+
+
+def ratio_combles(conv, regles, niveaux: int) -> tuple[float, float]:
+    """ETUDE-REPRISE-3 (étape 7) — (part habitable de la profondeur, hauteur de toiture disponible) pour des
+    combles sous le FAÎTAGE PERMIS. Conditions : toiture en pente, hauteurs à l'égout ET au faîtage validées
+    (citées) ; pas de prospect chiffré (il se mesure au sommet). Toit à deux pentes sans jambette : la bande
+    où la hauteur atteint 1,80 m = 1 − 1,80 / (H toiture − plancher). (0, 0) si les conditions manquent."""
+    he, hf = regles.hauteur_egout, regles.hauteur_faitage
+    if (getattr(conv, "toiture", "pente") != "pente" or not (he.validee and hf.validee)
+            or he.valeur is None or hf.valeur is None or getattr(regles, "prospect_chiffre", None)):
+        return 0.0, 0.0
+    hc = float(hf.valeur) - egout_m(conv, niveaux)
+    utile = hc - PLANCHER_COMBLES_M
+    if utile <= HAUTEUR_HABITABLE_M:
+        return 0.0, round(hc, 2)
+    return round(1.0 - HAUTEUR_HABITABLE_M / utile, 3), round(hc, 2)
+
+
+def controle_combles(scene, conv, regles, niveaux: int):
+    """Contrôle CITÉ des combles habitables (s'il y en a au plan)."""
+    n = len([o for o in scene.of("module") if getattr(o, "comble", False)])
+    if not n:
+        return None
+    r, hc = ratio_combles(conv, regles, niveaux)
+    he, hf = regles.hauteur_egout, regles.hauteur_faitage
+    cit = " ; ".join(c for c in (he.citation_complete, hf.citation_complete) if c)
+    return ControleReg(
+        "Combles habitables", f"sous le faîtage de {_fr(hf.valeur)} m (égout {_fr(he.valeur)} m)",
+        f"{n} logement(s) en combles · toiture de {_fr(hc)} m · bande ≥ {_fr(HAUTEUR_HABITABLE_M)} m sur "
+        f"{round(r * 100)} % de la profondeur", REUSSI, cit,
+        detail=(f"hypothèses (Estimé) : toit à deux pentes jusqu'au faîtage permis, plancher {_fr(PLANCHER_COMBLES_M)} m, "
+                f"surface habitable là où la hauteur atteint {_fr(HAUTEUR_HABITABLE_M)} m ; chaque logement de combles "
+                f"garde la surface du programme"))
+
+
 def sommet_m(conv, niveaux: int) -> float:
     """ETUDE-REPRISE-1 (étape 2) — hauteur au SOMMET (murs + toiture, convention « Estimé ») : base prudente
     des prospects, mesurés « jusqu'au sommet de la construction » (ex. Saint-Denis, Dispositions générales XV).
@@ -1109,6 +1146,11 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
     else:
         out.append(ControleReg("Reculs", "règle non validée", "bâti dans la zone", NON_EFFECTUE))
 
+    # ETUDE-REPRISE-3 (étape 7) — combles habitables, cités (égout + faîtage).
+    _cc = controle_combles(scene, conv, regles, getattr(cap, "niveaux", 0) or 0)
+    if _cc is not None:
+        out.append(_cc)
+
     # RECETTE-4 — contrôle ACCÈS, AJOUTÉ SEULEMENT quand aucune voie n'est classée : l'étude continue sous
     # l'hypothèse d'un accès (arête la plus longue), signalée « À confirmer » (réhibitoire pour un verdict
     # « Exploitable » — cf. _A_CONFIRMER_BLOQUANTS). Voie classée = rien à signaler (comportement d'origine).
@@ -1353,6 +1395,15 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
                     detail=("la rampe de principe dessinée est plus étroite que la desserte exigée : à élargir ou à "
                             "confirmer au projet (largeur de l'accès sur voie)") if _lr < req - 0.05 else
                            "rampe d'accès au sous-sol mesurée au plan"))
+            elif sous_sol and float((scene.sous_sol or {}).get("rampe_longueur_m") or 0.0) <= 0.0:
+                # ETUDE-REPRISE-3 (étape 7) — parking SEMI-ENTERRÉ de plain-pied côté aval (relief ≥ hauteur du
+                # niveau) : pas de rampe ; l'accès se fait sur la façade aval, à vérifier au projet.
+                out.append(ControleReg(
+                    "Largeur de desserte", f"≥ {_fr(req)} m (opération ≥ {int(_dess['seuil_logements'])} logements)",
+                    f"parking semi-enterré de plain-pied côté aval (relief {_fr((scene.sous_sol or {}).get('relief_aval_m') or 0)} m)",
+                    A_CONFIRMER, (f"PLU art. {_dess.get('article')}" if _dess.get("article") else None),
+                    detail="accès au parking par la façade aval, sans rampe : largeur et raccordement à la voie à "
+                           "vérifier au projet"))
             else:
                 out.append(ControleReg(
                     "Largeur de desserte", f"≥ {_fr(req)} m (opération ≥ {int(_dess['seuil_logements'])} logements)",

@@ -20,6 +20,7 @@ from . import regles as regles_mod
 from . import terrain as terrain_mod
 from .conventions import Conventions, charger as charger_conventions
 from .geometrie import (etendue_libre, poser_aile, poser_dans_morceau,  # ETUDE-REPRISE-2 (étape 4)
+                        poser_combles,                                     # ETUDE-REPRISE-3 (étape 7)
                         _meilleure_bande,                                  # ETUDE-REPRISE-3 (étape 5)
                         _entrelacer_counts, Frame, Scene, poser_barre, poser_espaces_libres,
                         poser_sous_sol, poser_stationnement, raccorder_acces_voie, scene_depuis)
@@ -242,7 +243,7 @@ def _construire_forme(forme: str, scene: Scene, conv: Conventions, *, niveaux: i
 
 def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition=None,
              stationnement_mode="aerien", niveaux_sous_sol=1, type_projet="collectif", maximum=None,
-             morceaux=False):
+             morceaux=False, combles=False):
     # hauteur : nb de niveaux borné par la hauteur réglementaire. FAISA-REGLES-1 (E-059) — on compare la
     # hauteur RÉELLE du projet (rez + étages, toiture comptée si la règle se mesure au faîtage), pas le seul
     # niveaux × étage.
@@ -285,6 +286,22 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         motif = "configuration sans bâtiment complet" if forme != "barre" else "aucun module implantable"
         return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, motif)
     def _finir(scene):
+        # ETUDE-REPRISE-3 (étape 7) — combles habitables sous le faîtage permis (règle citée, ratio mesuré).
+        if combles:
+            _r, _hc = ctrl_mod.ratio_combles(conv, regles, niveaux)
+            if _r <= 0 or not poser_combles(scene, conv, niveau=niveaux, ratio=_r):
+                return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
+                                      "combles non habitables sous ce faîtage")
+        # ETUDE-REPRISE-3 (étape 7) — relief sous le bâti, pour le parking semi-enterré (rampe raccourcie).
+        _pente = getattr(terrain, "pente", None)
+        if isinstance(_pente, dict) and _pente.get("disponible"):
+            from shapely.ops import unary_union as _uu
+            _b = [o.geom_local for o in scene.of("batiment_emprise")]
+            if _b:
+                _x0, _y0, _x1, _y1 = _uu(_b).bounds
+                scene.relief_sous_bati_m = round(min(float(_pente.get("denivele_m") or 0.0),
+                                                     float(_pente.get("pente_moyenne_pct") or 0.0) / 100.0
+                                                     * max(_x1 - _x0, _y1 - _y0)), 1)
         objets_batiment = list(scene.objets)
         cap0 = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
         cible = cap0.places_imposees or 0
@@ -737,16 +754,25 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
             for f in _FRACTIONS_COMPOSITIONS:
                 for forme, angle in _COMPOSITIONS:
                     essais2.append((forme, replace(frame, angle_deg=frame.angle_deg + angle), n, f, a_morceaux))
-        for forme, repere, niveaux, fraction, avec_m in essais2[:_BUDGET_COMPOSITIONS]:
+        # ETUDE-REPRISE-3 (étape 7) — les meilleurs candidats d'origine rejoués AVEC combles habitables, quand le
+        # faîtage permis le permet (ratio > 0).
+        _comb = []
+        for it in tete[:_REJEU_MORCEAUX]:
+            if ctrl_mod.ratio_combles(conv, regles, it[3])[0] > 0:
+                _comb.append((it[2], it[1][0].frame, it[3], it[4], a_morceaux, True))
+        # budget PROPRE des combles (≤ _REJEU_MORCEAUX), AJOUTÉ après les compositions : il ne leur prend rien.
+        essais2 = [(*e, False) for e in essais2][:_BUDGET_COMPOSITIONS] + _comb
+        for forme, repere, niveaux, fraction, avec_m, avec_c in essais2:
+            forme = forme.replace("_et_morceaux", "")
             paquet, cand = _evaluer(terrain, repere, conv, regles, forme, niveaux, fraction,
                                     repartition=repartition, stationnement_mode=stationnement_mode,
                                     niveaux_sous_sol=niveaux_sous_sol, type_projet=type_projet,
-                                    maximum=maximum, morceaux=avec_m)
+                                    maximum=maximum, morceaux=avec_m, combles=avec_c)
             candidats.append(cand)
             if paquet is not None:
                 _scene, cap, _ctrl, _chk, _geo, statut = paquet
                 # forme AFFICHÉE : « … et morceaux » quand les autres morceaux du terrain sont bâtis
-                forme_aff = forme + ("_et_morceaux" if avec_m else "")
+                forme_aff = forme + ("_et_morceaux" if avec_m else "") + ("_et_combles" if avec_c else "")
                 faisables.append((_clef(objectif, statut, cap, niveaux, forme_aff, fraction), paquet, forme_aff,
                                   niveaux, fraction))
             if (time.monotonic() - t0) > garde_fou_s:

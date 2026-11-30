@@ -33,6 +33,9 @@ class Objet:
     type_logement: Optional[str] = None
     ref: Optional[str] = None
     geom_world: Optional[Polygon] = None
+    # ETUDE-REPRISE-3 (étape 7) — logement / circulation situés dans les COMBLES (au-dessus de l'égout) : ils
+    # ne comptent pas comme un niveau droit (hauteur à l'égout inchangée).
+    comble: bool = False
 
 
 # ---------------------------------------------------------------- repère local
@@ -102,6 +105,8 @@ class Scene:
     sous_sol: Optional[dict] = None   # ETUDE-V6-2 (Lot 3) — parking enterré : {places, emprise_m2, rampe_m2}
     acces_ppr_rouge_m2: float = 0.0   # FIX-6 — aire de VOIE D'ACCÈS traversant la PPR rouge (bâti/places hors
     #                                   zone ; l'accès peut y passer selon le règlement PPR → contrôle « à confirmer »)
+    # ETUDE-REPRISE-3 (étape 7) — relief du terrain sous le bâti (m, LiDAR), lu pour le parking semi-enterré.
+    relief_sous_bati_m: float = 0.0
     # ETUDE-REPRISE-1 (étape 2) — variante EN LIMITE : côté (bas/haut) contre lequel la barre est plaquée (la
     # limite mitoyenne), au lieu du côté opposé à la voie ; la coursive passe alors du côté opposé à la limite.
     # None = comportement d'origine (plaquée à l'opposé de la voie). N'affecte pas la rampe (toujours côté voie).
@@ -386,6 +391,30 @@ def poser_aile(scene: Scene, conv: Conventions, *, rect_xy: tuple, axe: str, cou
         for (xa, xb, t) in modules:
             scene.ajouter(Objet("module", R(_seg(xa, xb), band), niveau=n, type_logement=t, ref=ref))
     return len(modules)
+
+
+def poser_combles(scene: Scene, conv: Conventions, *, niveau: int, ratio: float) -> int:
+    """ETUDE-REPRISE-3 (étape 7) — combles HABITABLES : pour chaque bâtiment, k = ⌊n × ratio⌋ logements au niveau
+    des combles (n = logements d'un niveau courant, ratio = part de la profondeur où la hauteur sous toiture
+    atteint 1,80 m). Chaque logement de combles garde la surface d'un module (même typologie) : la surface des
+    combles occupée reste ≤ la bande habitable. Les noyaux montent aux combles. Renvoie le nombre ajouté."""
+    total = 0
+    refs: dict = {}
+    for o in scene.of("module"):
+        if o.niveau == 0 and not o.comble:
+            refs.setdefault(o.ref, []).append(o)
+    for ref, mods in refs.items():
+        k = int(len(mods) * ratio + 1e-9)
+        if k < 1:
+            continue
+        mods.sort(key=lambda o: (o.geom_local.bounds[0], o.geom_local.bounds[1]))
+        for o in mods[:k]:
+            scene.ajouter(Objet("module", o.geom_local, niveau=niveau, type_logement=o.type_logement, ref=ref,
+                                comble=True))
+        for nz in [o for o in scene.of("noyau") if o.niveau == 0 and o.ref == ref and not o.comble]:
+            scene.ajouter(Objet("noyau", nz.geom_local, niveau=niveau, ref=ref, comble=True))
+        total += k
+    return total
 
 
 def etendue_libre(zone: BaseGeometry, x0: float, x1: float, y_depart: float, sens: int,
@@ -768,7 +797,12 @@ def poser_sous_sol(scene: Scene, conv: Conventions, *, cible: int, niveaux: int 
         return 0
     # rampe au sol RÉALISTE — profondeur du sous-sol / pente max = longueur ; × largeur = surface.
     w = conv.rampe_largeur_m
-    longueur = conv.hauteur_sous_sol_m / (conv.rampe_pente_max_pct / 100.0)
+    # ETUDE-REPRISE-3 (étape 7) — SEMI-ENTERRÉ : sur un terrain en pente, le niveau de parking est accessible
+    # depuis l'AVAL ; la rampe ne descend que de (hauteur du niveau − relief sous le bâtiment), et disparaît
+    # (accès de plain-pied) si le relief l'égale. La façade aval (relief + niveaux) est contrôlée à part.
+    _relief = float(getattr(scene, "relief_sous_bati_m", 0.0) or 0.0)
+    _prof = max(0.0, conv.hauteur_sous_sol_m - _relief)
+    longueur = _prof / (conv.rampe_pente_max_pct / 100.0)
     rampe_m2 = round(w * longueur, 1)
     batis = [o.geom_local for o in scene.of("batiment_emprise")]
     bati = unary_union(batis) if batis else None
@@ -802,7 +836,7 @@ def poser_sous_sol(scene: Scene, conv: Conventions, *, cible: int, niveaux: int 
     emprise = dessinee if dessinee > 0 else round(places * conv.m2_par_place_sous_sol, 1)
     scene.sous_sol = {"places": places, "emprise_m2": emprise, "rampe_m2": rampe_m2,
                       "m2_par_place": conv.m2_par_place_sous_sol,
-                      "rampe_profondeur_m": conv.hauteur_sous_sol_m, "rampe_pente_pct": conv.rampe_pente_max_pct,
+                      "rampe_profondeur_m": round(_prof, 2), "relief_aval_m": round(_relief, 1), "rampe_pente_pct": conv.rampe_pente_max_pct,
                       "rampe_longueur_m": round(longueur, 1), "rampe_largeur_m": w,
                       # niveaux CHOISI (jamais dérivé), capacité d'un niveau, répartition dessinée.
                       "niveaux_sous_sol": niveaux, "places_par_niveau": per_niveau,

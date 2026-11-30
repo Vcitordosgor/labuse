@@ -116,7 +116,8 @@ def _places_imposees(scene: Scene, conv: Conventions, regles: ReglesZone,
 def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
              type_projet: str = "collectif") -> Capacite:
     modules = scene.of("module")
-    niveaux = (max((o.niveau for o in modules), default=-1) + 1)
+    # ETUDE-REPRISE-3 (étape 7) — les combles ne sont pas un niveau droit (hauteur à l'égout).
+    niveaux = (max((o.niveau for o in modules if not getattr(o, "comble", False)), default=-1) + 1)
     par_type: dict[str, int] = {}
     shab_par_type: dict[str, float] = {}
     for o in modules:
