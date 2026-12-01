@@ -5984,10 +5984,10 @@ _DPU_HORS_GPU: dict[str, str] = {
                        "— le drapeau GPU is_rnu=False n'est corroboré par aucun document) : "
                        "pas de DPU possible sans PLU/POS/carte communale"),
 }
-_DPU_NON_PUBLIE_DEFAUT = (
-    "un DPU s'applique très probablement en zones U/AU (l'EPF Réunion est délégataire du droit "
-    "de préemption pour plus de 80 % des communes — Cour des comptes) mais son périmètre n'est "
-    "pas publié au GPU — vérifier en mairie ou auprès de l'EPF Réunion")
+#: COUVERTURE-24 (décision Vic 01/12/2026) — plus de « un DPU s'applique très probablement en zones U/AU
+#: (… plus de 80 % des communes) » : une probabilité n'est pas un texte. Sans périmètre publié ni texte
+#: par zones : la phrase du registre de couverture, rien de plus.
+_DPU_NON_PUBLIE_DEFAUT = "périmètre du DPU non publié au Géoportail de l'urbanisme"
 
 #: SOURCES-2 lot 2 — procédures d'évolution des PLU EN COURS, servies sur TOUTES les parcelles
 #: de la commune. Saint-Leu : révision générale, enquête publique du 1er septembre au
@@ -6115,7 +6115,7 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
             dpu_etat = {"etat": "hors"}
         elif commune in _cv.communes_rnu():
             dpu_etat = {"etat": "non_determinee",
-                        "detail": _DPU_HORS_GPU.get(commune or "", _DPU_NON_PUBLIE_DEFAUT)}
+                        "detail": _DPU_HORS_GPU.get(commune or "", _cv.PHRASE_NON_VERIFIE)}
         elif bool(db.execute(text(
                 "SELECT 1 FROM spatial_layers WHERE kind = 'dpu' AND subtype = 'dpu_renforce' "
                 "AND commune = :c LIMIT 1"), {"c": commune}).first()):
@@ -6126,6 +6126,7 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
             dpu_etat = {"etat": "non_determinee",
                         "detail": (f"{_cv.PHRASE_NON_VERIFIE} ("
                                    + _DPU_HORS_GPU.get(commune or "", _DPU_NON_PUBLIE_DEFAUT) + ")")}
+            # (Le Port n'arrive jamais ici : son périmètre est servi d'après les annexes du PLU.)
     er.sort(key=lambda x: -x["part_pct"])
     ebc.sort(key=lambda x: -x["part_pct"])
     sup.sort(key=lambda x: (x["categorie"], -x["part_pct"]))
