@@ -261,7 +261,12 @@ def texte_ligne_cascade(ligne: dict[str, Any], fiche: dict[str, Any] | None) -> 
     la mesure de la fiche : moyenne au format unique `pente_courte`, maximum NOMMÉ « au maximum ».
     Autres lignes : texte inchangé (`detail`, sinon `libelle`)."""
     texte = str(ligne.get("detail") or ligne.get("libelle") or "")
-    if ligne.get("layer") != "pente":
+    # La ligne de DÉCLASSEMENT du scoring porte elle aussi le maximum des mailles (« pente 67 % —
+    # aménagement difficile », `scoring/declassement.py`) : même réécriture, même texte que la ligne
+    # pente (le dédoublonnage du Comparatif n'en garde alors qu'une).
+    est_pente = ligne.get("layer") == "pente" or (
+        ligne.get("layer") == "declassement" and texte.lower().startswith("pente "))
+    if not est_pente:
         return texte
     t = (fiche or {}).get("terrain") or {}
     moy, mx = t.get("pente_moy_deg"), t.get("pente_max_deg")
@@ -271,6 +276,6 @@ def texte_ligne_cascade(ligne: dict[str, Any], fiche: dict[str, Any] | None) -> 
     base = f"Pente {pente_courte(float(moy))} en moyenne"
     if mx is not None and float(mx) > float(moy):
         base += f", {str(round(float(mx), 1)).replace('.', ',')}° au maximum"
-    if ligne.get("result") in ("SOFT_FLAG", "HARD_EXCLUDE"):
+    if ligne.get("result") in ("SOFT_FLAG", "HARD_EXCLUDE") or ligne.get("layer") == "declassement":
         return base + " — forte pente par endroits : terrassement et accès renchéris (majoration VRD du bilan), pas une exclusion."
     return base + " — calculée, non éliminatoire."

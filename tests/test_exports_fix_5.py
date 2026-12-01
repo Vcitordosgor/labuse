@@ -230,3 +230,16 @@ def test_lot5_motif_habitat_interdit_avant_zone_fermee():
     r2 = _assemble(sdp_raw=0, cause="zone_transition", constr_label="declasse_zone_fermee",
                    au_classe=None, zone_fam="AU", zone_lib="2AU")
     assert r2["motif"].startswith("Zone fermée à l'urbanisation")
+
+
+def test_lot3_ligne_declassement_pente_meme_texte():
+    """Le déclassement « pente 67 % — aménagement difficile » (max des mailles) dit LA pente de la fiche,
+    au même texte que la ligne pente (dédoublonné au Comparatif)."""
+    from labuse.faits_parcelle import texte_ligne_cascade
+    fiche = {"terrain": {"pente_moy_deg": 19.5, "pente_max_deg": 26.8}}
+    dec = {"layer": "declassement", "result": "SOFT_FLAG", "detail": "pente 67 % — aménagement difficile"}
+    pen = {"layer": "pente", "result": "SOFT_FLAG", "detail": "Pente très forte (~67% > seuil 30%)"}
+    assert "67" not in texte_ligne_cascade(dec, fiche)
+    assert texte_ligne_cascade(dec, fiche) == texte_ligne_cascade(pen, fiche)
+    autre = {"layer": "declassement", "result": "SOFT_FLAG", "detail": "surface réduite 90 m²"}
+    assert texte_ligne_cascade(autre, fiche) == "surface réduite 90 m²"
