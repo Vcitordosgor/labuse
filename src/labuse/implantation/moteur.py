@@ -269,7 +269,7 @@ def retirer_pour_stationnement(scene, conv, regles, type_projet: str, places_des
     tot_c = sum(cible.values())
     n0 = len(scene.of("module"))
     while True:
-        imp, _d, _e = cap_mod._places_imposees(scene, conv, regles, type_projet)
+        imp, _det, _e = cap_mod._places_imposees(scene, conv, regles, type_projet)
         mods = scene.of("module")
         # jamais au rez-de-chaussée : il pave le plan de sol sous l'emprise dessinée (un trou y serait faux)
         etages = [o for o in mods if getattr(o, "comble", False) or (o.niveau or 0) >= 1]
@@ -277,12 +277,16 @@ def retirer_pour_stationnement(scene, conv, regles, type_projet: str, places_des
             break
         haut = max((bool(getattr(o, "comble", False)), o.niveau or 0) for o in etages)
         cand = [o for o in etages if (bool(getattr(o, "comble", False)), o.niveau or 0) == haut]
-        if tot_c:
-            cpt = Counter(o.type_logement for o in mods)
-            n = len(mods)
-            surplus = {t: cpt[t] / n - cible.get(t, 0) / tot_c for t in cpt}
-            t_max = max((o.type_logement for o in cand), key=lambda t: (surplus.get(t, 0.0), t))
-            cand = [o for o in cand if o.type_logement == t_max]
+        # ETUDE-REPRISE-6 — d'abord le type qui LIBÈRE LE PLUS DE PLACES (moins de logements perdus pour servir le
+        # stationnement), puis le plus en surplus de composition. Mesuré sur AW 8 : un surplus au millième faisait
+        # retirer un T2 (1 place) avant un T3 (1,5) → 17 au lieu de 18.
+        _unite = {t: float(u) for t, (_n, u) in (_det or {}).items() if u is not None}
+        cpt = Counter(o.type_logement for o in mods)
+        n = len(mods)
+        surplus = ({t: cpt[t] / n - cible.get(t, 0) / tot_c for t in cpt} if tot_c else {})
+        t_max = max((o.type_logement for o in cand),
+                    key=lambda t: (_unite.get(t, 0.0), surplus.get(t, 0.0), t))
+        cand = [o for o in cand if o.type_logement == t_max]
         dernier = max(cand, key=lambda o: (o.geom_local.bounds[0], o.geom_local.bounds[1]))
         scene.objets.remove(dernier)
     # circulations d'un niveau devenu vide (même bâtiment) : retirées aussi

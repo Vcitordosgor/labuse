@@ -179,7 +179,9 @@ def test_largeur_allee(scenario):
     conv = scenario.conventions
     for o in scenario.scene.of("allee"):
         mnx, mny, mxx, mxy = o.geom_local.bounds
-        assert min(mxx - mnx, mxy - mny) >= conv.allee_largeur_m - 0.05
+        # ETUDE-REPRISE-6 — les bandes d'allée sont posées le long de x dans le repère local : la LARGEUR est leur
+        # étendue en y (une allée courte servant une ou deux places peut mesurer moins de 5 m de LONG).
+        assert (mxy - mny) >= conv.allee_largeur_m - 0.05
 
 
 def test_dimensions_modules(scenario):
@@ -234,7 +236,8 @@ def test_noyau_surface_exposee(scenario):
     for ref, d in cap.noyaux_par_batiment.items():
         # ETUDE-REPRISE-4 (étape 9) — un bâtiment peut être moins haut que le projet quand des logements sont retirés
         # au dernier niveau faute de places : ses noyaux montent jusqu'à SON dernier niveau habité.
-        niv_ref = {o.niveau for o in scenario.scene.of("module") if o.ref == ref and not getattr(o, "comble", False)}
+        # les noyaux montent aussi aux COMBLES habités (ETUDE-REPRISE-3, étape 7) : on compte ces niveaux.
+        niv_ref = {o.niveau for o in scenario.scene.of("module") if o.ref == ref}
         assert d["niveaux"] == len(niv_ref)
         assert abs(d["m2_total"] - d["m2_par_niveau"] * d["niveaux"]) < 0.5
     assert abs(sum(d["m2_total"] for d in cap.noyaux_par_batiment.values()) - cap.noyau_m2) < 0.6
