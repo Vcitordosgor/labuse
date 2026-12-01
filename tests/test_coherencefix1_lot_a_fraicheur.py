@@ -159,9 +159,13 @@ def test_etat_liste_les_perimes(monkeypatch):
     # rester déterministe (il lit la base sinon).
     monkeypatch.setattr(fraicheur_caches, "_etat_marche_medianes",
                         lambda db: {"cache": "dvf_secteur_medianes (médianes DVF par secteur)", "perime": False})
+    # COUVERTURE-24 — contrôle ajouté : tuyau_subdivise (lu par les aléas de la fiche). Ici « à jour ».
+    monkeypatch.setattr(fraicheur_caches, "_etat_tuyau_subdivise",
+                        lambda db: {"cache": "tuyau_subdivise (aléas de la fiche, couches de la carte)",
+                                    "perime": False})
     e = fraicheur_caches.etat(None)
     assert e["perimes"] == ["commune_contexte_cache"]
-    assert len(e["caches"]) == 10
+    assert len(e["caches"]) == 11
 
 
 # ── PRE-DEPLOY-1 (lot C) — le manifeste ne peut plus mentir ──────────────────────────────────

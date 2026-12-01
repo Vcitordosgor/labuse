@@ -49,8 +49,16 @@ def test_dashboard_badge_sources_accueil_concordent():
         accueil = c.get("/accueil/chiffres").json()
     assert circuit["etats_sources"]["vitrine"] == attendu          # badge dashboard
     liste = srcs if isinstance(srcs, list) else (srcs.get("sources") or srcs.get("served") or [])
-    assert len(liste) == attendu                                   # liste /sources (app)
-    assert accueil.get("sources") == attendu                       # compteur d'accueil (site public)
+    # COUVERTURE-24 (décision Vic 01/12/2026) — le NOMBRE client est `compter_sources` (sources qui servent
+    # réellement le client) ; la page Sources le rend en comptant ses lignes `comptee` (elle liste aussi,
+    # pour la traçabilité, les lignes de vitrine non comptées et le cadastre d'époque, interne mais lu).
+    # Le badge admin reste la VITRINE (liste admin) : les lignes de vitrine de la page = le badge.
+    with session_scope() as s2:
+        n_client = sc.compter_sources(s2)
+    assert sum(1 for x in liste if x.get("comptee")) == n_client   # page Sources = nombre client
+    assert accueil.get("sources") == n_client                      # compteur d'accueil = nombre client
+    vitrine_page = sum(1 for x in liste if sc.est_affichee(x["name"], x.get("technical_notes"), x.get("status")))
+    assert vitrine_page == attendu                                 # lignes de vitrine de la page = badge
     # et le badge n'est PLUS la liste des réservoirs admin (vitrine ∪ interne).
     assert circuit["etats_sources"]["vitrine"] <= len(circuit["reservoirs"])
 
