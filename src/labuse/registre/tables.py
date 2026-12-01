@@ -396,6 +396,9 @@ TABLES_FABRIQUEES: dict[str, str] = {
     # build_* de api/couches_tuyau.py, reconstruites au run — pas des réservoirs). Enregistrées ici
     # pour qu'elles appartiennent à la carte (V1c) et ne soient plus des orphelines.
     "tuyau_subdivise": "tuyau (build_tuyau_subdivise — méga-polygones en morceaux ST_Subdivide, dédup SUP)",
+    # COUVERTURE-24 — clé de fraîcheur de tuyau_subdivise (spatial_layers au moment du build), lue par
+    # `labuse rebuild` : la fiche lit ses aléas dans tuyau_subdivise, une couche rechargée doit l'y retrouver.
+    "tuyau_subdivise_meta": "clé de fraîcheur de tuyau_subdivise (build_tuyau_subdivise, COUVERTURE-24)",
     "mvt_communes": "tuyau (build_mvt_communes — contours IGN des 24 communes)",
     "tuyau_piscines": "tuyau (build_tuyau_piscines — piscines dédoublonnées + niveau de confiance)",
     # PISCINES-2 — source UNIQUE fusionnée FLAIR ∪ CoSIA (dédoublonnées à 5 m, statut selon la
