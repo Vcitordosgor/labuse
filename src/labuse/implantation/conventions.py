@@ -78,6 +78,9 @@ class Conventions:
     # sur choix explicite du client ; et rez-de-chaussée réservé (commerce / local commun) {usage, surface_m2}.
     modules_optionnels: dict = None  # type: ignore[assignment]
     rdc_activite: Any = None
+    # ETUDE-FORMES-2 (point 2) — profondeurs ESSAYÉES en plus de `profondeur_m` (Estimé) ; vide = profondeur
+    # imposée (saisie client ou rejeu à une profondeur donnée).
+    profondeurs_essai: tuple = ()
 
     @property
     def toiture_m(self) -> float:
@@ -227,4 +230,5 @@ def charger(path: str | Path | None = None, insee: str | None = None) -> Convent
         hauteur_sous_sol_m=float(st.get("hauteur_sous_sol_m", 3.0)),
         source=raw,
         modules_optionnels={k: dict(v) for k, v in (raw.get("modules_optionnels") or {}).items()},
+        profondeurs_essai=tuple(max(8.0, min(20.0, float(x))) for x in (bat.get("profondeurs_essai_m") or ())),
     )

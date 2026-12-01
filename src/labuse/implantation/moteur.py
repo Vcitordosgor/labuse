@@ -49,6 +49,8 @@ _FRACTIONS_COMPOSITIONS = (1.0, 0.8)
 _BUDGET_COMPOSITIONS = 48
 # Nombre de meilleurs candidats d'origine rejoués AVEC les autres morceaux constructibles du terrain.
 _REJEU_MORCEAUX = 6
+# ETUDE-FORMES-2 (point 2) — meilleures implantations rejouées à chaque profondeur d'essai (en plus des compositions).
+_REJEU_PROFONDEUR = 3
 
 
 @dataclass
@@ -844,16 +846,18 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
         essais2 = [(*e, False) for e in essais2][:_BUDGET_COMPOSITIONS] + _comb
         n_fais_avant = len(faisables)
 
-        def _jouer(essais) -> bool:
+        def _jouer(essais, conv_j=conv) -> bool:
             for forme, repere, niveaux, fraction, avec_m, avec_c in essais:
                 forme = forme.replace("_et_morceaux", "")
-                paquet, cand = _evaluer(terrain, repere, conv, regles, forme, niveaux, fraction,
+                paquet, cand = _evaluer(terrain, repere, conv_j, regles, forme, niveaux, fraction,
                                         repartition=repartition, stationnement_mode=stationnement_mode,
                                         niveaux_sous_sol=niveaux_sous_sol, type_projet=type_projet,
                                         maximum=maximum, morceaux=avec_m, combles=avec_c)
                 candidats.append(cand)
                 if paquet is not None:
                     _scene, cap, _ctrl, _chk, _geo, statut = paquet
+                    if conv_j is not conv:       # ETUDE-FORMES-2 — la scène garde SA profondeur (plan = contrôles)
+                        _scene.conv_etude = conv_j
                     # forme AFFICHÉE : « … et morceaux » quand les autres morceaux du terrain sont bâtis
                     forme_aff = forme + ("_et_morceaux" if avec_m else "") + ("_et_combles" if avec_c else "")
                     faisables.append((_clef(objectif, statut, cap, niveaux, forme_aff, fraction), paquet,
@@ -875,6 +879,25 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
                            for it in _deux[:_REJEU_MORCEAUX]
                            if ctrl_mod.ratio_combles(conv, regles, it[3])[0] > 0]
             garde_fou = _jouer(_comb_compo)
+        # ETUDE-FORMES-2 (point 2) — PROFONDEURS : les architectes du banc dessinent des corps de 9,6 à 14 m, LABUSE
+        # toujours `profondeur_m`. Les meilleures implantations faisables (toutes formes) et les compositions à la
+        # hauteur des meilleures sont rejouées à chaque profondeur d'essai (Estimé), avec TOUTES les règles et le
+        # stationnement (même `_evaluer`) ; le classement garde la meilleure. Budget PROPRE, ajouté après le reste.
+        _profs = [d for d in (getattr(conv, "profondeurs_essai", ()) or ()) if abs(d - conv.profondeur_m) > 1e-6]
+        if _profs and not garde_fou:
+            _tete2 = sorted(faisables, key=lambda it: it[0], reverse=True)
+            _base = [(it[2].replace("_et_combles", ""), it[1][0].frame, it[3], it[4], "_et_morceaux" in it[2],
+                      it[2].endswith("_et_combles")) for it in _tete2[:_REJEU_PROFONDEUR]]
+            _n_best = _tete2[0][3] if _tete2 else (etages[0] if etages else 1)
+            _base += [(f, replace(frame, angle_deg=frame.angle_deg + a), _n_best, 1.0, a_morceaux, False)
+                      for f, a in _COMPOSITIONS]
+            from dataclasses import replace as _rep_conv
+            for d in _profs:
+                conv_d = _rep_conv(conv, profondeur_m=d, profondeurs_essai=())
+                ess = [e for e in _base if not e[5] or ctrl_mod.ratio_combles(conv_d, regles, e[2])[0] > 0]
+                if _jouer(ess, conv_d):
+                    garde_fou = True
+                    break
     # état de recherche : complète = on a examiné tous les candidats PRÉVUS sans que le filet temps coupe.
     examines = n_origine
     terrain.grille_candidats_examines = examines
@@ -951,6 +974,8 @@ def _scenario_vide(terrain, conv, regles, objectif, candidats) -> Scenario:
 def _paquet_en_scenario(terrain, conv, regles, objectif, candidats, item) -> Scenario:
     _clef_, paquet, forme, niveaux, _frac = item
     scene, cap, controles, checks, _geo, statut = paquet
+    # ETUDE-FORMES-2 (point 2) — le scénario porte la profondeur DE SA scène (essai de profondeur).
+    conv = getattr(scene, "__dict__", {}).get("conv_etude") or conv
     # ETUDE-REPRISE-1 (étape 2) — le scénario porte le terrain DE SON candidat (zone selon la hauteur,
     # limites posées en mitoyenneté) : plan, contrôles et légende décrivent la même implantation.
     terrain = getattr(scene, "__dict__", {}).get("terrain_etude") or terrain
