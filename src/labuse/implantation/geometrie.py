@@ -16,6 +16,8 @@ from typing import Optional
 
 import numpy as np
 from shapely import box, covers, linestrings, minimum_rotated_rectangle
+from shapely import clip_by_rect as _decouper_rect
+from shapely import prepare as _preparer
 from shapely.affinity import rotate, translate
 from shapely.geometry import LineString, MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
@@ -162,6 +164,7 @@ def _bande_x(zone: Polygon, y0: float, y1: float, x0: float, x1: float,
     segments = np.empty((n + 1, 2, 2))
     segments[:, :, 0] = xs[:, None]
     segments[:, :, 1] = (y0, y1)
+    _preparer(zone)   # ETUDE-REPRISE-4 (temps) — prédicats préparés : même réponse, beaucoup plus vite
     dedans = covers(zone, linestrings(segments))
     best = (0.0, None)
     i = 0
@@ -453,6 +456,7 @@ def etendue_libre(zone: BaseGeometry, x0: float, x1: float, y_depart: float, sen
     segments = np.empty((n, 2, 2))
     segments[:, 0, 0], segments[:, 1, 0] = x0, x1
     segments[:, :, 1] = ys[:, None]
+    _preparer(zone)   # ETUDE-REPRISE-4 (temps) — prédicats préparés : même réponse
     dedans = covers(zone, linestrings(segments))
     k = 0
     while k < n and dedans[k]:
@@ -499,9 +503,12 @@ def _bandes_stationnement(free, bounds, pl, pw, aw):
     colonnes = np.arange(int((ax1 - ax0 + 1e-9) / pw)) * pw + ax0
 
     bandes = []
+    _preparer(free)   # ETUDE-REPRISE-4 (temps) — `covers(free, …)` en prédicat préparé : même réponse
     yc = ay0 + aw / 2.0
     while yc + aw / 2.0 <= ay1 + 1e-9:
-        allee_g = free.intersection(rect(ax0, yc - aw / 2.0, ax1, yc + aw / 2.0))
+        # ETUDE-REPRISE-4 (temps) — découpe RECTANGULAIRE de GEOS (même géométrie, bien plus rapide qu'une
+        # intersection générale) ; l'ouverture qui suit nettoie la bande comme avant.
+        allee_g = _decouper_rect(free, ax0, yc - aw / 2.0, ax1, yc + aw / 2.0)
         allee_g = _plus_grand(allee_g) if not allee_g.is_empty else allee_g
         yc += 0.5
         if allee_g.is_empty or not isinstance(allee_g, Polygon):
