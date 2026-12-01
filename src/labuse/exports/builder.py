@@ -937,7 +937,7 @@ _ANNONCE_PAGE_CSS = """
   font-family:"JetBrains Mono","DejaVu Sans Mono",monospace; }
 .atitre { font-size:var(--fs-xl); font-weight:700; margin:0 0 2pt; letter-spacing:-.01em; line-height:1.12; }
 .asub { font-size:var(--fs-lg); color:var(--muted); margin:0 0 8pt; }
-.amaps { display:grid; grid-template-columns:1fr 1fr; gap:7pt; margin:2pt 0 5pt; }
+.amaps { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:7pt; margin:2pt 0 5pt; }
 .mapcell { position:relative; border:1px solid var(--line); border-radius:3pt; overflow:hidden; }
 .mapcell img { display:block; width:100%; height:37mm; object-fit:cover; }
 .mcap { font-size:var(--fs-xs); color:var(--muted); padding:2pt 6pt; background:#fff; border-top:1px solid var(--line); }
@@ -953,7 +953,7 @@ h2 { font-size:var(--fs-xl); margin:8pt 0 4pt; }
 .anote { font-size:var(--fs-xs); color:var(--muted); margin:3pt 0 2pt; line-height:1.3; }
 .muted { color:var(--muted); }
 .kicker { font-size:var(--fs-xs); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:600; margin-bottom:3pt; }
-.estgrid { display:grid; grid-template-columns:1.1fr 1fr; gap:9pt; align-items:start; page-break-inside:avoid; }
+.estgrid { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:9pt; align-items:start; page-break-inside:avoid; }
 .estleft { background:var(--mint-bg); border-radius:4pt; padding:8pt 11pt; }
 .estkicker { font-size:var(--fs-xs); font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:2pt; }
 .estbig { font-size:var(--fs-xl); font-weight:700; color:var(--mint-ink); line-height:1; }
@@ -979,13 +979,13 @@ h2 { font-size:var(--fs-xl); margin:8pt 0 4pt; }
 .acomp th.r, .acomp td.r { text-align:right; padding-right:0; }
 .acomp tr { page-break-inside:avoid; }
 .apage2 { page-break-before:always; }
-.fongrid { display:grid; grid-template-columns:1fr 1fr; gap:18pt; page-break-inside:avoid; }
+.fongrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18pt; page-break-inside:avoid; }
 .arisq { width:100%; border-collapse:collapse; font-size:var(--fs-md); }
 .arisq th { text-align:left; font-size:var(--fs-xs); text-transform:uppercase; letter-spacing:.04em;
   color:var(--muted); border-bottom:1.5px solid var(--ink); padding:4pt 8pt 4pt 0; }
 .arisq td { padding:4pt 8pt 4pt 0; border-bottom:1px solid var(--line); vertical-align:top; }
 .arisq th:last-child, .arisq td:last-child { width:45%; padding-right:0; }
-.mkgrid { display:grid; grid-template-columns:1fr 1fr; gap:18pt; align-items:start; page-break-inside:avoid; }
+.mkgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18pt; align-items:start; page-break-inside:avoid; }
 .chart { border:1px solid var(--line); border-radius:4pt; padding:8pt 11pt; }
 .barchart { width:100%; border-collapse:collapse; margin-top:7pt; table-layout:fixed; }
 .barchart td { text-align:center; padding:0; }
@@ -996,14 +996,14 @@ h2 { font-size:var(--fs-xl); margin:8pt 0 4pt; }
 .barchart .bl { font-size:var(--fs-xs); color:var(--muted); padding-top:3pt; }
 .averif { margin:3pt 0; padding-left:15pt; font-size:var(--fs-md); }
 .averif li { margin:2.5pt 0; }
-.liengrid { display:grid; grid-template-columns:1fr 1fr; gap:10pt; align-items:start; margin-bottom:4pt; }
+.liengrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10pt; align-items:start; margin-bottom:4pt; }
 .lienmap { position:relative; border:1px solid var(--line); border-radius:3pt; height:52mm;
   background:var(--mint-bg); overflow:hidden; }
 .lienmap .mcap { position:absolute; left:0; right:0; bottom:0; }
 .lienmap .zlabel { }
 .lienextr { font-size:var(--fs-xs); color:var(--ink); font-style:italic; margin:6pt 0 0;
   border-left:2px solid var(--line); padding-left:8pt; line-height:1.4; }
-.lgrid { display:grid; grid-template-columns:1fr 1fr; gap:10pt; page-break-inside:avoid; }
+.lgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10pt; page-break-inside:avoid; }
 .lcard { border:1px solid var(--line); border-radius:4pt; padding:9pt 12pt; }
 .lcard .estbig { color:var(--ink); }
 .lcard .estbig.pos { color:var(--mint-ink); }

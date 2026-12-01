@@ -242,3 +242,22 @@ def test_d7_vue_3d_dessinee_inchangee(monkeypatch):
     from labuse.exports import miroir, robinet_fiche as rf
     monkeypatch.setattr(rf, "_gabarit", lambda db, idu: {"served": True, "svg3d": "<svg>v</svg>"})
     assert "<svg>v</svg>" in miroir._r_gabarit_plan_3d(rf._c_gab_plan_3d(None, "x", {}))
+
+
+# ── Décision 9 — « sur_place » remplacé par son libellé client ; colonne coupée de l'Estimation ───────
+
+@pytest.mark.parametrize("code, libelle", [("sur_place", "site recensé sur la parcelle"),
+                                          ("proche_100m", "site recensé à moins de 100 m")])
+def test_d9_casias_libelle_client(code, libelle):
+    from labuse.exports import robinet_fiche as rf
+    v = rf._c_casias(None, "x", {"sols": {"casias_statut": code}})
+    assert v == libelle and "_" not in v
+
+
+def test_d9_grilles_de_l_estimation_ne_debordent_pas():
+    """Une colonne de grille « 1fr » s'élargit à son contenu le plus long et sort de la page (colonne
+    « Sur cette parcelle » coupée) : les colonnes sont bornées (minmax(0, 1fr))."""
+    from labuse.exports.builder import _ANNONCE_PAGE_CSS
+    for g in ("fongrid", "mkgrid", "estgrid", "lgrid", "liengrid", "amaps"):
+        regle = re.search(r"\." + g + r"\s*\{([^}]*)\}", _ANNONCE_PAGE_CSS).group(1)
+        assert "minmax(0" in regle, g

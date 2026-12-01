@@ -736,7 +736,14 @@ def _c_sis(db, idu, f):
 @extracteur("casias_statut")
 def _c_casias(db, idu, f):
     v = (f.get("sols") or {}).get("casias_statut")
-    return v if v and v != "hors" else None
+    if not v or v == "hors":
+        return None
+    # EXPORTS-DA-FIX-1 (décision 9) — le code interne (« sur_place ») n'est jamais imprimé : son libellé client.
+    return _LIBELLE_CASIAS.get(v, v.replace("_", " "))
+
+
+_LIBELLE_CASIAS = {"sur_place": "site recensé sur la parcelle",
+                   "proche_100m": "site recensé à moins de 100 m"}
 
 
 @extracteur("endiguement_zone_protegee")
