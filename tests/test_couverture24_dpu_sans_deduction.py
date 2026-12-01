@@ -63,3 +63,33 @@ def test_le_port_servi_avec_sa_base(eng):
             pytest.skip("DPU du Port non chargé")
         dpu = parcel_fiche(idu, db=s, request=None)["dispositifs"]["dpu"]
     assert dpu["etat"] == "servi" and dpu.get("base") == "d'après les annexes du PLU approuvé le 02/10/2018", dpu
+
+
+# ── Saint-Benoît (décision Vic 01/12/2026) : la « délib. DEL 079 09 2022 » n'a pas été retrouvée avec son
+# URL (dossier public « SUITE DEL/30 sept 22 » de saint-benoit.re : 075 en ligne, 079 → 404 ; GPU : seule la
+# délib. 078-10-2015 visant le PLU de 2006). Citation retirée ; la commune passe à la phrase du registre.
+
+SB_RETIRES = ("079", "2022", "06/02/2020", "EPF", "institué", "saint-benoit.re")
+
+
+def test_saint_benoit_sans_citation_non_retrouvee():
+    from labuse.api import app
+    assert "Saint-Benoît" not in app._DPU_HORS_GPU, app._DPU_HORS_GPU.get("Saint-Benoît")
+
+
+@pytest.mark.local
+@pytest.mark.reel
+def test_saint_benoit_fiche_et_copilote_non_verifie(eng):
+    from sqlalchemy.orm import Session
+    from labuse.api.app import parcel_fiche
+    from labuse.api.fiche_ask import _ask_context
+    idu = "97410000AN0347"
+    with Session(eng) as s:
+        dpu = (parcel_fiche(idu, db=s, request=None).get("dispositifs") or {}).get("dpu") or {}
+        facts, _ = _ask_context(s, idu)
+    assert dpu.get("etat") == "non_determinee", dpu
+    assert dpu.get("detail", "").startswith(PHRASE), dpu
+    copilote = json.dumps(facts["droits_de_preemption"].value, ensure_ascii=False)
+    for mot in SB_RETIRES:
+        assert mot not in dpu.get("detail", ""), (mot, dpu)
+        assert mot not in copilote, (mot, copilote)

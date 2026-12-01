@@ -5977,9 +5977,11 @@ _DPU_HORS_GPU: dict[str, str] = {
     "Saint-Pierre": ("DPU institué, périmètre non publié au GPU — délégataire EPF Réunion "
                      "(convention n°16 24 01, délib. 35/1689-1690 du CM du 21/10/2024, simple + "
                      "renforcé) ; périmètre consultable en mairie (saintpierre.re)"),
-    "Saint-Benoît": ("DPU institué, périmètre non publié au GPU — portage EPF Réunion "
-                     "(périmètre ajusté au PLU du 06/02/2020, délib. DEL 079 09 2022) ; "
-                     "périmètre consultable en mairie (saint-benoit.re)"),
+    # Saint-Benoît RETIRÉ (COUVERTURE-24, décision Vic 01/12/2026) : la « délib. DEL 079 09 2022 » citée
+    # ici n'a pas été retrouvée avec son URL (dossier public « SUITE DEL/30 sept 22 » de saint-benoit.re :
+    # DEL 075 en ligne, DEL 079 → 404 ; GPU : seule la délib. 078-10-2015 visant le PLU de 2006). Sans
+    # texte, la commune reçoit la phrase du registre (« non vérifié pour cette commune — à confirmer en
+    # mairie »), comme toute commune sans périmètre publié.
     "Saint-Philippe": ("commune au RNU (aucun document d'urbanisme au GPU, zonage quasi absent "
                        "— le drapeau GPU is_rnu=False n'est corroboré par aucun document) : "
                        "pas de DPU possible sans PLU/POS/carte communale"),
