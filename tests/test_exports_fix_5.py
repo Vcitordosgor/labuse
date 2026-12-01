@@ -250,3 +250,22 @@ def test_lot5_compte_contraintes_sans_categories_pas_d_autre_nombre():
     r = {"n_categories_contraintes": None, "contraintes": ["a", "b", "c"]}
     assert _compte_contraintes(r) == "voir le détail ci-dessous"
     assert _compte_contraintes({"n_categories_contraintes": 2, "contraintes": ["a"] * 7}).startswith("2 contraintes")
+
+
+@pytest.mark.reel
+def test_preuve_an0446_dossier_lit_zone_au_fermee():
+    """Banc de 30 nouvelles : La Possession AN0446 (AUst) — le Dossier lit le verdict de la fiche
+    (« capacité non calculée — zone à urbaniser fermée »), plus le potentiel différé ≈ 1 883 m²."""
+    from labuse import runs
+    from labuse.api.app import _fiche_servie
+    from labuse.exports.robinet_fiche import _c_potentiel
+    from labuse.exports.verdicts import verdict_potentiel
+    s = _session()
+    try:
+        f = _fiche_servie(s, "97408000AN0446", runs.current())
+        pt = _c_potentiel(s, "97408000AN0446", f)
+        assert pt["capacite"]["ferme"] is True
+        txt, _, _ = verdict_potentiel({"potentiel_verdict": _valeur(pt)})
+        assert txt.startswith("Capacité non calculée — Zone à urbaniser fermée") and "1 883" not in txt
+    finally:
+        s.close()

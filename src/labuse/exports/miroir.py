@@ -1685,7 +1685,9 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
             _pv = valeurs.get("potentiel_verdict")
             _cap = ((_pv.valeur or {}).get("capacite") if _pv is not None
                     and isinstance(_pv.valeur, dict) else None)
-            if isinstance(_cap, dict) and _cap.get("a_verifier"):
+            if isinstance(_cap, dict) and _cap.get("ferme"):
+                aff = "non calculé — zone à urbaniser fermée"
+            elif isinstance(_cap, dict) and _cap.get("a_verifier"):
                 aff = f"{aff} — " + ("à vérifier" if _cap.get("seule", True) else "pas constructible seule")
         # EXPORTS-FIX-1 C7 — aucun champ vide imprimé : une tuile sans valeur est OMISE (pas de « — »).
         if aff is None:

@@ -543,6 +543,14 @@ def _c_potentiel(db, idu, f):
                                          "seule": not _g["pas_constructible_seule"]}}
         except Exception:  # noqa: BLE001 — garde indisponible : le verdict reste celui du moteur
             pass
+    _pab = f.get("potentiel_a_batir") or {}
+    if (isinstance(pt, dict) and not pt.get("cause") and _pab.get("fermeture_au")
+            and _pab.get("constructible") is False and str(_pab.get("libelle") or "").startswith("Capacité non calculée")):
+        # EXPORTS-FIX-5 (preuve, banc de 30 nouvelles) — ZONE À URBANISER FERMÉE (AUst…) : la fiche
+        # (`potentiel_batir`), le Comparatif, le Bilan et le pré-dossier disent « capacité non calculée — zone à
+        # urbaniser fermée » (décision FIX-9). Le Dossier lisait le potentiel « différé » (≈ 1 883 m² après
+        # ouverture, La Possession AN0446) : il lit désormais LE même verdict, sans plancher.
+        pt = {**pt, "capacite": {"a_verifier": True, "lecture": _pab["libelle"], "seule": True, "ferme": True}}
     if isinstance(pt, dict):
         # EXPORTS-FIX-4 (F4/B2/E9) — parcelle NON BÂTIE (lecture unique `etat_bati`) : aucun chiffre ni
         # libellé « bâti conservé » ; le seul plancher mis en avant est la surface à retenir.
