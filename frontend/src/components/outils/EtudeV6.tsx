@@ -381,6 +381,13 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
         {/* ETUDE-AUDIT-FIX-1 LOT 5 (défaut 7) — périmètre explicite : cette étude porte sur le LOGEMENT ;
             un éventuel commerce n'est pas étudié. Même phrase qu'au PDF. */}
         {resultat.surface_retenue && <p className="mx-4 mt-2 text-[12px]">{resultat.surface_retenue}</p>}
+        {/* ETUDE-REPRISE-4 (étape 11) — aucune limite classée « voie » : accès supposé, et CE QUE CELA FERME
+            (même phrase qu'au PDF, posée par le serveur). */}
+        {resultat.terrain?.voie_non_classee && (
+          <div data-voie-non-classee className="mx-4 mt-2 rounded-md border border-amber/50 bg-amber-bg px-3 py-2 text-[11px] text-amber">
+            <b>Aucune limite n'a pu être classée « voie »</b>{resultat.terrain.note_limites?.includes('accès supposé sur ') ? <> — accès supposé sur {resultat.terrain.note_limites.split('accès supposé sur ')[1]}</> : null}. {resultat.terrain.voie_non_classee}
+          </div>
+        )}
         <div data-perimetre-commerce className="mx-4 mt-2 rounded-md border border-line-2 bg-surface-1 px-3 py-2 text-[10.5px] text-txt-dim">
           <b className="text-txt">Périmètre de l'étude : logement.</b> Un éventuel commerce (en rez-de-chaussée par exemple) n'est pas étudié — ses surfaces, son stationnement et ses accès propres sont à vérifier séparément.
         </div>

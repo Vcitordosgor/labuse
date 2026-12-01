@@ -258,6 +258,23 @@ def _plus_grand_polygone(geom: BaseGeometry) -> Polygon:
     return geom
 
 
+def _distances_voirie(session, edges: list, portee_m: float = 40.0) -> list:
+    """ETUDE-REPRISE-4 (étape 11) — distance de chaque arête au plus proche axe de voirie carrossable (BD TOPO,
+    hors sentiers/escaliers), None au-delà de `portee_m`. Sert à choisir le côté d'accès SUPPOSÉ."""
+    from sqlalchemy import text
+    out = []
+    for g in edges:
+        try:
+            d = session.execute(text(
+                "SELECT min(ST_Distance(v.geom_2975, ST_GeomFromText(:g, 2975))) FROM spatial_layers v "
+                "WHERE v.kind='voirie' AND v.subtype NOT IN ('Sentier','Escalier') "
+                "AND ST_DWithin(v.geom_2975, ST_GeomFromText(:g, 2975), :r)"), {"g": g.wkt, "r": portee_m}).scalar()
+        except Exception:  # noqa: BLE001
+            d = None
+        out.append(round(float(d), 2) if d is not None else None)
+    return out
+
+
 def _contour_segments(poly: Polygon) -> list[LineString]:
     """RECETTE-4 — le contour extérieur découpé en segments (une arête = deux sommets consécutifs).
     Repli pour l'accès hypothétique quand aucune arête n'est servie par la classification."""
@@ -439,7 +456,10 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
     aire_dessin = float(assiette.area)
 
     # ETUDE-REPRISE-3 (étape 5) — référence cadastrale = l'UNION des parcelles de l'assiette (`aw`).
-    res = classify_parcel_limits(session, ids[0], sub_geom_wkt=aw, cadastre_wkt=aw if len(ids) > 1 else None)
+    # ETUDE-REPRISE-4 (étape 11) — une parcelle de voirie (allée cadastrée) n'est plus perdue parce qu'un
+    # bâtiment riverain la touche d'un bord (0 m² de recouvrement) : option de la fonction partagée, Étude seule.
+    res = classify_parcel_limits(session, ids[0], sub_geom_wkt=aw, cadastre_wkt=aw if len(ids) > 1 else None,
+                                 bati_contact_tolere=True)
     voie_edges, autres_edges, autres_types, autres_cad = [], [], [], []
     for e in (res.edges if res else []):
         if e.type == "voie":
@@ -467,17 +487,41 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
     # signale « accès à confirmer » (verdict + PDF). `has_voie` reste False (l'accès n'est pas établi).
     voie_hypothese = False
     if not has_voie:
+        # ETUDE-REPRISE-4 (étape 11) — sans voie, la classification rend souvent TOUT le contour comme une seule
+        # limite (DH 232 : un « fond » de 175,7 m) ; la promouvoir en voie supposée appliquait le recul de voie
+        # partout et ne laissait aucune séparative. On découpe donc le contour en CÔTÉS (segments consécutifs
+        # alignés bordant le même voisin, règle FIX-4) et on suppose l'accès sur UN côté : le plus proche d'un
+        # axe de voirie (BD TOPO, ≤ 40 m), à défaut le plus long. Les autres côtés gardent le type rendu par la
+        # classification (prudent : le fond n'est jamais moins exigeant qu'une latérale).
+        _perim = assiette.exterior.length if hasattr(assiette, "exterior") else 0.0
+        if len(autres_edges) == 1 and _perim and autres_edges[0].length >= 0.9 * _perim:
+            _t0 = autres_types[0] if autres_types else "rear"
+            _segs = _contour_segments(assiette)
+            _vs = [voisin_principal(session, g, idus) for g in _segs]
+            autres_edges, autres_types, autres_cad = fusionner_limites(
+                _segs, [_t0] * len(_segs), [True] * len(_segs), _vs)
+            limites_riveraines = tuple(_bati_riverain(session, g, aw) for g in autres_edges)
         candidats_arete = autres_edges or _contour_segments(assiette)
         if candidats_arete:
-            arete = max(candidats_arete, key=lambda g: g.length)
+            _d_route = _distances_voirie(session, candidats_arete)
+            if any(d is not None for d in _d_route):
+                arete = min((g for g, d in zip(candidats_arete, _d_route) if d is not None),
+                            key=lambda g: (_d_route[candidats_arete.index(g)], -g.length))
+            else:
+                arete = max(candidats_arete, key=lambda g: g.length)
             voie_edges = [arete]
             _k = [i for i, g in enumerate(autres_edges) if g is not arete]
             autres_types = [autres_types[i] for i in _k] if len(autres_types) == len(autres_edges) else []
             autres_cad = [autres_cad[i] for i in _k] if len(autres_cad) == len(autres_edges) else []
+            if len(limites_riveraines) == len(autres_edges):
+                limites_riveraines = tuple(limites_riveraines[i] for i in _k)
             autres_edges = [autres_edges[i] for i in _k]
             voie_hypothese = True
+            _da = _d_route[candidats_arete.index(arete)] if candidats_arete and arete in candidats_arete else None
+            _ou = (f"le côté le plus proche d'une voirie (à {str(_da).replace('.', ',')} m)" if _da is not None
+                   else "l'arête la plus longue")
             note = ((note + " · " if note else "")
-                    + "aucune limite classée « voie » : accès supposé sur l'arête la plus longue — à confirmer")
+                    + f"aucune limite classée « voie » : accès supposé sur {_ou} — à confirmer")
 
     # zone = assiette − reculs (voie 4 m, séparative 3 m sur tout le reste) − PPR rouge
     # Décision du 30/11/2026 — recul PAR limite sur voie selon la largeur réelle mesurée (table du règlement).

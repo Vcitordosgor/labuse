@@ -165,9 +165,23 @@ def _construire_forme(forme: str, scene: Scene, conv: Conventions, *, niveaux: i
         _, bas, _, haut = scene.zone_local.bounds
         plaquer_bas = not scene.voie_bas
         b = _meilleure_bande(scene.zone_local, bas, haut, conv.profondeur_m, zx0, zx1, plaquer_bas=plaquer_bas)
-        if b is None or (b[1] - b[0]) < (zx1 - zx0) - 0.6:
+        if b is None:
             return 0
         x0, x1, yb0, yb1 = b
+        # ETUDE-REPRISE-4 (étape 11) — « d'une limite à l'autre » = les deux bouts TOUCHENT les deux limites posées
+        # en mitoyenneté (≤ 0,6 m), pas les bords de la boîte englobante de la zone : sur une zone non
+        # rectangulaire (coin d'accès, côté découpé entre plusieurs voisins — DH 232), la barre était toujours
+        # refusée. Sans limites connues (scène de test), on garde l'ancienne condition.
+        _t = scene.__dict__.get("terrain_etude")
+        _mit = tuple(getattr(_t, "mitoyennes", ()) or ()) if _t is not None else ()
+        if len(_mit) >= 2:
+            from shapely.geometry import box as _box
+            _r = _box(x0, yb0, x1, yb1)
+            _lims = [scene.frame.to_local(_t.autres_edges[i]) for i in _mit[:2]]
+            if not all(_r.distance(g) <= 0.6 + conv.inset_zone_m for g in _lims):
+                return 0
+        elif (x1 - x0) < (zx1 - zx0) - 0.6:
+            return 0
         return poser_aile(scene, conv, rect_xy=(x0, yb0, x1, yb1), axe="x", coursive_min=scene.voie_bas,
                           repartition=rep, niveaux=niveaux, ref="B", remplir=True)
     if forme == "deux_barres_limites":
@@ -501,12 +515,23 @@ def variantes_mitoyennes(terrain, il: Optional[dict]) -> list[tuple]:
         paire = paire_face_a_face(terrain, elig)
         if paire and paire not in out and tuple(reversed(paire)) not in out:
             out.append(paire)
+        # ETUDE-REPRISE-4 (étape 11) — aussi la paire face à face la PLUS ÉCARTÉE dont chaque limite peut recevoir
+        # le bout d'un bâtiment (longueur ≥ profondeur) : c'est elle qui porte la barre la plus longue d'une limite
+        # à l'autre. Mesuré sur DH 232 (architecte : barre posée sur les limites ouest et est, ≈ 55 m) : seule la
+        # paire nord-sud était essayée.
+        _prof = float(getattr(getattr(terrain, "conv_etude", None), "profondeur_m", 0.0) or 13.0)
+        loin = paire_face_a_face(terrain, [i for i in elig if terrain.autres_edges[i].length >= _prof],
+                                 critere="ecart")
+        if loin and loin not in out and tuple(reversed(loin)) not in out:
+            out.append(loin)
     return out
 
 
-def paire_face_a_face(terrain, elig: list, angle_max_deg: float = 25.0, ecart_min_m: float = 8.0):
+def paire_face_a_face(terrain, elig: list, angle_max_deg: float = 25.0, ecart_min_m: float = 8.0,
+                      critere: str = "longueur"):
     """Les deux limites éligibles les plus longues qui se font face : directions à moins de `angle_max_deg`,
-    écart (distance entre elles) d'au moins `ecart_min_m`. None s'il n'y en a pas."""
+    écart (distance entre elles) d'au moins `ecart_min_m`. None s'il n'y en a pas. `critere="ecart"`
+    (ETUDE-REPRISE-4) : la paire la plus écartée (barre d'une limite à l'autre la plus longue)."""
     import math
     def _dir(g):
         (x0, y0), (x1, y1) = g.coords[0], g.coords[-1]
@@ -519,7 +544,7 @@ def paire_face_a_face(terrain, elig: list, angle_max_deg: float = 25.0, ecart_mi
             d = min(d, 180.0 - d)
             if d > angle_max_deg or ga.distance(gb) < ecart_min_m:
                 continue
-            cle = min(ga.length, gb.length)
+            cle = ga.distance(gb) if critere == "ecart" else min(ga.length, gb.length)
             if meilleur is None or cle > meilleur[0]:
                 meilleur = (cle, (elig[a], elig[b]))
     return meilleur[1] if meilleur else None

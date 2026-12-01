@@ -789,6 +789,10 @@ def _p2_terrain(payload: dict, retenu: dict) -> str:
     if note:
         trows.append(f'<tr><td class="k">Limites</td><td>{esc(str(note))}</td>'
                      f'<td class="n"><span class="chip s">BD TOPO · cadastre</span></td></tr>')
+    # ETUDE-REPRISE-4 (étape 11) — aucune voie classée : ce que cela ferme (même phrase qu'à l'écran).
+    if t.get("voie_non_classee"):
+        trows.append(f'<tr><td class="k">Sans voie classée</td><td>{esc(str(t["voie_non_classee"]))}</td>'
+                     f'<td class="n"><span class="chip d">Dérivé</span></td></tr>')
     acces = retenu.get("stationnement", {}).get("acces")
     if acces:
         # DOCS-COHERENCE-1 (F9) — ne pas redoubler « à confirmer » si la note le dit déjà.

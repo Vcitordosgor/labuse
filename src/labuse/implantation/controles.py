@@ -856,6 +856,22 @@ def verifier_geometrie(scene: Scene, terrain, conv: Conventions, cap: Capacite,
     return checks
 
 
+def ce_que_ferme_sans_voie(regles) -> str:
+    """ETUDE-REPRISE-4 (étape 11) — LA phrase (écran + PDF) qui dit au client ce que ferme l'absence de limite
+    classée « voie », selon les règles réellement servies pour la zone."""
+    ferme = []
+    if getattr(regles, "implantation_limite", None):
+        ferme.append("les implantations sur limite séparative ne sont pas essayées (les latérales se repèrent "
+                     "depuis la voie)")
+    if getattr(regles, "recul_voie_par_largeur", None):
+        ferme.append("la largeur de la voie n'est pas mesurée : recul sur voie pris par défaut")
+    if (getattr(regles, "prospect_chiffre", None) or {}).get("voie"):
+        ferme.append("le prospect sur voie n'est pas vérifiable")
+    ferme.append("l'accès véhicule et la rampe sont dessinés sur le côté supposé")
+    ferme.append("le verdict reste au mieux « à compléter » tant que l'accès n'est pas confirmé")
+    return "Ce que cela ferme : " + " ; ".join(ferme) + "."
+
+
 def geometrie_valide(checks: list[CheckGeo]) -> bool:
     # les checks CONSULTATIFS (ex. dégagement sur assemblage) sont affichés mais n'invalident pas le candidat.
     return all(c.ok for c in checks if not getattr(c, "advisory", False))
@@ -1172,9 +1188,12 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
     # l'hypothèse d'un accès (arête la plus longue), signalée « À confirmer » (réhibitoire pour un verdict
     # « Exploitable » — cf. _A_CONFIRMER_BLOQUANTS). Voie classée = rien à signaler (comportement d'origine).
     if getattr(terrain, "voie_hypothese", False):
+        _n = getattr(terrain, "note_limites", "") or ""
+        _ou = _n.split("accès supposé sur ", 1)[1].split(" — ", 1)[0] if "accès supposé sur " in _n else "un côté"
         out.append(ControleReg("Accès (voie)", "aucune limite classée « voie »",
-                               "accès supposé sur l'arête la plus longue", A_CONFIRMER,
-                               detail="classement de la limite « voie » non établi — accès à confirmer"))
+                               f"accès supposé sur {_ou}", A_CONFIRMER,
+                               detail="classement de la limite « voie » non établi — accès à confirmer. "
+                                      + ce_que_ferme_sans_voie(regles)))
 
     # ETUDE-AUDIT-FIX-1 LOT 4 (défaut 4) — obligation de sol À DEUX VOLETS (ex. Saint-André UC 13.1 :
     # 40 % d'ESPACES LIBRES DONT au moins la moitié PERMÉABLE). Quand elle est servie, on émet DEUX

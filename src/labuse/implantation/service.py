@@ -1802,6 +1802,8 @@ def etudier_payload(session, entree: dict) -> dict:
             "pct_constructible": sd0["terrain"]["pct_constructible"],
             "note_constructibilite": sd0["terrain"]["note_constructibilite"],
             "has_voie": t.has_voie, "voie_hypothese": t.voie_hypothese, "note_limites": t.note_limites,
+            # ETUDE-REPRISE-4 (étape 11) — aucune voie classée : ce que cela ferme, dit au client (écran + PDF).
+            "voie_non_classee": (ctrl_mod.ce_que_ferme_sans_voie(regles) if t.voie_hypothese else None),
             "contraintes": sd0["terrain"]["contraintes"],
             "ppr_rouge_m2": sd0["terrain"]["ppr_rouge_m2"],
             "ppr_bleue_m2": sd0["terrain"]["ppr_bleue_m2"],
