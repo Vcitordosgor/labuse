@@ -138,14 +138,28 @@ def test_dpu_renforce_seul_non_verifie(eng, idu):
 # ── 3. Aléa mouvement de terrain à Saint-Denis ─────────────────────────────────────────────────
 
 def test_mvt_saint_denis_non_verifie(eng):
+    """Avant le chargement (base sans aléa MVT à Saint-Denis) : « non vérifié », jamais « aucun aléa ».
+    Après le chargement autorisé du 01/12/2026 (PAC DEAL du 26/11/2026, 17 zones) : l'aléa est NOMMÉ avec son
+    niveau (AI0197 : fort 17,8 %, moyen 48,3 %, faible 30,0 %, négligeable 3,9 %), plus de « non vérifié »."""
+    from sqlalchemy.orm import Session
+    from labuse import couverture as cv
+    with Session(eng) as s:
+        charge = cv.couvre(s, "alea_mvt", "Saint-Denis")
     f, serv, html = _fiche(eng, MVT_STD)
     assert not [l for l in _lignes(f, "risques") if l["result"] == "PASS"], "« Aucun risque PPR/aléa »"
-    assert any(l["result"] == "UNKNOWN" and "mouvement de terrain" in l["detail"].lower()
-               and PHRASE in l["detail"] for l in f["lines"]), [l["detail"] for l in _lignes(f, "risques")]
-    assert "Aléas naturels" not in serv["verifie"]
     assert "aucun aléa réglementaire ne touche cette parcelle" not in html
-    assert "mouvement de terrain" in html and PHRASE in html
-    assert "mouvement_terrain" in (f.get("aleas") or {}).get("non_verifie", []), f.get("aleas")
+    al = f.get("aleas") or {}
+    if charge:
+        natures = [(a["nature"], a.get("niveau")) for a in al.get("liste") or []]
+        assert any("mouvement" in n.lower() and (niv or "").lower() == "fort" for n, niv in natures), natures
+        assert "mouvement_terrain" not in (al.get("non_verifie") or []), al
+        assert "Aléas naturels" not in serv.get("non_couvert", [])
+    else:
+        assert any(l["result"] == "UNKNOWN" and "mouvement de terrain" in l["detail"].lower()
+                   and PHRASE in l["detail"] for l in f["lines"]), [l["detail"] for l in _lignes(f, "risques")]
+        assert "Aléas naturels" not in serv["verifie"]
+        assert "mouvement de terrain" in html and PHRASE in html
+        assert "mouvement_terrain" in (al.get("non_verifie") or []), al
 
 
 # ── 4. Zones humides : jamais « aucune intersection » (inventaire par secteurs) ─────────────────
@@ -197,4 +211,6 @@ def test_filtre_exclusion_ecarte_les_communes_non_couvertes(eng):
     with Session(eng) as s:
         non = cv.communes_non_couvertes_pour_flags(s, ["prescription_plu"])
         assert {"Saint-André", "Saint-Leu", "Petite-Île"} <= set(non)
-        assert "Saint-Denis" in cv.communes_non_couvertes_pour_flags(s, ["risques"])
+        # Saint-Denis : non couvert pour les risques tant que l'aléa MVT n'est pas chargé ; couvert après.
+        assert ("Saint-Denis" in cv.communes_non_couvertes_pour_flags(s, ["risques"])) == (
+            not cv.couvre(s, "alea_mvt", "Saint-Denis"))

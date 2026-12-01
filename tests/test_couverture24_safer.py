@@ -97,6 +97,20 @@ def test_fiche_zone_agricole(eng):
 
 @pytest.mark.local
 @pytest.mark.reel
+def test_parcelle_a_cheval_a_et_n_une_seule_ligne_additionnee(eng):
+    """Sainte-Marie AT2092 : zone A (79 %) + zone N (21 %) → UNE ligne SAFER ≈ 100 % (pas 79,3 %)."""
+    from sqlalchemy import text
+    with eng.connect() as c:
+        if not c.execute(text("SELECT 1 FROM spatial_layers WHERE kind = 'safer_preemption' LIMIT 1")).first():
+            pytest.skip("couche safer_preemption non chargée dans cette base")
+    lignes = [x for x in (_dispositifs(eng, "97418000AT2092").get("preemption_autres") or [])
+              if x["type"] == "safer_preemption"]
+    assert len(lignes) == 1, lignes
+    assert lignes[0]["part_pct"] >= 99, lignes
+
+
+@pytest.mark.local
+@pytest.mark.reel
 def test_saint_philippe_non_verifie(eng):
     lignes = [x for x in (_dispositifs(eng, "97417000BC0831").get("preemption_autres") or [])
               if x["type"] == "safer_preemption"]

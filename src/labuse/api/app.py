@@ -226,6 +226,16 @@ def _rechauffer_worker() -> None:
         from ..db import session_scope
         t0 = time.monotonic()
         with session_scope() as db:
+            # COUVERTURE-24 — le registre de couverture d'abord : la fiche le lit (phrases d'absence) ; à froid
+            # il coûte jusqu'à ~1 min sous charge (01/12/2026). Ensuite il se rafraîchit en arrière-plan.
+            try:
+                from .. import couverture as _cv_warm
+                t_cv = time.monotonic()
+                n_cv = _cv_warm.rafraichir(db)
+                log.info("réchauffage : registre de couverture (%s familles) en %.1fs", n_cv, time.monotonic() - t_cv)
+            except Exception as e:  # noqa: BLE001 — jamais bloquant
+                db.rollback()
+                log.warning("réchauffage couverture impossible : %s", e)
             try:
                 from .comparateur import raw_rows
                 n = len(raw_rows(db))   # L1 depuis le cache partagé DB (ou calcule+persiste si vide)
@@ -6155,9 +6165,16 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
                     "date": _a.get("datvalid") or _a.get("deliberation_date")})
     except Exception:  # noqa: BLE001 — jamais une 500 sur la fiche
         preemption_autres = []
-    _vus_pre: set = set()
-    preemption_autres = [x for x in sorted(preemption_autres, key=lambda x: -x["part_pct"])
-                         if (x["type"], x["nom"]) not in _vus_pre and not _vus_pre.add((x["type"], x["nom"]))]
+    # une ligne par (type, nom) ; les zones de même libellé sont DISJOINTES (zones A et N du PLU pour la
+    # SAFER, constaté à l'écran sur AT2092 : A 79 % + N 21 % affichait 79,3 %) → parts ADDITIONNÉES.
+    _par_cle: dict = {}
+    for x in preemption_autres:
+        k = (x["type"], x["nom"])
+        if k in _par_cle:
+            _par_cle[k]["part_pct"] = min(100.0, round(_par_cle[k]["part_pct"] + x["part_pct"], 1))
+        else:
+            _par_cle[k] = dict(x)
+    preemption_autres = sorted(_par_cle.values(), key=lambda x: -x["part_pct"])
     # SAFER : la règle lit le zonage A/N du PLU — commune où elle n'est pas couverte (RNU : Saint-Philippe,
     # ou couche non chargée) ⇒ « non vérifié », jamais un silence qui vaudrait « pas de préemption ».
     try:

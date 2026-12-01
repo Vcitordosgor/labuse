@@ -300,17 +300,72 @@ def vider_cache() -> None:
     _memo.clear()
 
 
+import threading as _threading
+
+_tl = _threading.local()
+_rafraichissement = {"actif": False}
+
+
 def _cache(cle: tuple, fn):
+    """Mémo du registre. PÉRIMÉ (TTL) : la DERNIÈRE valeur est servie et le recalcul part en arrière-plan
+    (constaté le 01/12/2026 : à froid, une fiche payait jusqu'à ~1 min de calcul du registre, à chaque
+    expiration — plus jamais une requête bloquée après le premier calcul). `rafraichir()` force le recalcul."""
     import os
     if os.environ.get("PYTEST_CURRENT_TEST") and not os.environ.get("LABUSE_COUVERTURE_CACHE_TESTS"):
         return fn()                  # tests : bases transactionnelles qui changent d'un test à l'autre
     hit = _memo.get(cle)
     now = time.monotonic()
-    if hit and now - hit[0] < _TTL_S:
-        return hit[1]
+    if not getattr(_tl, "force", False):
+        if hit and now - hit[0] < _TTL_S:
+            return hit[1]
+        if hit:
+            rafraichir_en_fond()
+            return hit[1]
     v = fn()
     _memo[cle] = (now, v)
     return v
+
+
+def rafraichir(db) -> int:
+    """Recalcule TOUT le registre (communes, RNU, chaque famille) dans la session donnée et remplit le mémo.
+    Appelé au réchauffage de l'API (thread démon) et en arrière-plan à l'expiration. Rend le nb de familles."""
+    _tl.force = True
+    n = 0
+    try:
+        communes(db)
+        communes_rnu()
+        for k, f in FAMILLES.items():
+            if not f.sql:
+                continue
+            try:
+                if f.mode == "par_commune":
+                    comptes_par_commune(db, k)
+                elif f.mode == "ile":
+                    _present(db, k)
+                n += 1
+            except Exception:  # noqa: BLE001 — une famille illisible n'arrête pas les autres
+                _rollback(db)
+    finally:
+        _tl.force = False
+    return n
+
+
+def rafraichir_en_fond() -> None:
+    """Un seul recalcul à la fois, dans une session courte dédiée (jamais la session d'une requête)."""
+    if _rafraichissement["actif"]:
+        return
+    _rafraichissement["actif"] = True
+
+    def _run():
+        try:
+            from .db import session_scope
+            with session_scope() as s:
+                rafraichir(s)
+        except Exception:  # noqa: BLE001 — l'ancienne valeur reste servie
+            pass
+        finally:
+            _rafraichissement["actif"] = False
+    _threading.Thread(target=_run, name="couverture-rafraichir", daemon=True).start()
 
 
 def _norm(s: str | None) -> str:

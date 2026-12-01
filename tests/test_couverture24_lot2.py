@@ -77,7 +77,7 @@ def test_couverture_nuit_signale_les_echecs(monkeypatch):
 @pytest.mark.local
 @pytest.mark.reel
 def test_controle_echoue_sur_la_base_reelle():
-    """Base réelle (lecture seule) : l'aléa mouvement de terrain manque à Saint-Denis → échec."""
+    """Base réelle (lecture seule) : le contrôle échoue sur les trous restants et les nomme."""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import Session
     from labuse import couverture
@@ -88,9 +88,15 @@ def test_controle_echoue_sur_la_base_reelle():
     couverture.vider_cache()
     with Session(e) as s:
         r = couverture.controler(s)
-    assert not r["ok"]
-    mvt = next(l for l in r["echecs"] if l["famille"] == "alea_mvt")
-    assert "Saint-Denis" in mvt["vides"]
+    # chaque échec nomme ses communes (vides ou faibles) ; le contrôle échoue tant qu'il en reste
+    assert r["ok"] == (not r["echecs"])
+    assert all(l["vides"] or l.get("faibles") for l in r["echecs"]), r["echecs"]
+    mvt = next((l for l in r["echecs"] if l["famille"] == "alea_mvt"), None)
+    if mvt:                              # avant le chargement de Saint-Denis (01/12/2026)
+        assert "Saint-Denis" in mvt["vides"]
+    rav = next((l for l in r["echecs"] if l["famille"] == "ravine_bdtopo"), None)
+    if rav:                              # avant le chargement des ravines de Saint-Philippe (à autoriser)
+        assert rav["vides"] == ["Saint-Philippe"], rav
     dpu = next(l for l in r["lacunes_amont"] if l["famille"] == "dpu")
     assert "Saint-Pierre" in dpu["vides"]
 
