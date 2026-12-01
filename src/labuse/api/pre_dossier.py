@@ -641,7 +641,7 @@ def _nord_echelle(pdf, y0: float, disp_w: float, disp_h: float, plan: dict, x_im
         pdf.line(bx, by, bx + bar_mm, by)
         pdf.line(bx, by - 1.2, bx, by + 1.2)
         pdf.line(bx + bar_mm, by - 1.2, bx + bar_mm, by + 1.2)
-        pdf.set_font("mono", size=6)
+        pdf.set_font("mono", size=7.875)
         pdf.set_text_color(*_ENCRE)
         pdf.set_xy(bx, by - 3.4)
         pdf.cell(bar_mm, 2.2, f"{round(nice)} m", align="C")
@@ -649,7 +649,7 @@ def _nord_echelle(pdf, y0: float, disp_w: float, disp_h: float, plan: dict, x_im
     nx = x_img + disp_w - 8
     pdf.set_fill_color(255, 255, 255)
     pdf.rect(nx, y0 + 2, 6, 8, style="F")
-    pdf.set_font("mono", size=7)
+    pdf.set_font("mono", size=7.875)
     pdf.set_text_color(*_ENCRE)
     pdf.set_xy(nx, y0 + 2.2)
     pdf.cell(6, 3.4, "N", align="C", new_x="LMARGIN", new_y="NEXT")
@@ -669,12 +669,12 @@ def _nord_echelle_mm(pdf, ox: float, oy: float, draw_w: float, draw_h: float, mm
     pdf.line(bx, by, bx + bar_mm, by)
     pdf.line(bx, by - 1.2, bx, by + 1.2)
     pdf.line(bx + bar_mm, by - 1.2, bx + bar_mm, by + 1.2)
-    pdf.set_font("mono", size=6.5)
+    pdf.set_font("mono", size=7.875)
     pdf.set_text_color(*_ENCRE)
     pdf.set_xy(bx, by - 3.6)
     pdf.cell(bar_mm, 2.4, f"{round(nice)} m", align="C")
     pdf.set_line_width(0.2)
-    pdf.set_font("mono", size=8)
+    pdf.set_font("mono", size=8.25)
     pdf.set_xy(ox + draw_w - 4, oy - 1)
     pdf.cell(6, 3.4, "N", align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.set_xy(ox + draw_w - 4, oy + 2.2)
@@ -686,11 +686,11 @@ def _carte_page(pdf, titre: str, sous_titre: str, plan: dict, note: str,
     """Une page : titre + sous-titre + carte (ortho + contour) + Nord + échelle + note de source.
     `cotes(pdf, x0, y0, scale)` : rappel optionnel pour tracer des cotes sur la carte (PCMI2)."""
     pdf.add_page()
-    pdf.set_font("display", size=13)
+    pdf.set_font("display", size=15)
     pdf.set_text_color(17, 24, 20)
     pdf.set_x(14)
     pdf.cell(0, 7, titre, new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("inter", size=9)
+    pdf.set_font("inter", size=9.375)
     pdf.set_text_color(95, 108, 101)
     pdf.set_x(14)
     pdf.multi_cell(pdf.w - 28, 4, sous_titre, new_x="LMARGIN", new_y="NEXT")
@@ -712,14 +712,14 @@ def _carte_page(pdf, titre: str, sous_titre: str, plan: dict, note: str,
             cotes(pdf, x_img, y0, disp_w / plan["width"])
         _nord_echelle(pdf, y0, disp_w, disp_h, plan, x_img=x_img)
         pdf.set_y(y0 + disp_h + 1.5)
-        pdf.set_font("inter", size=7)
+        pdf.set_font("inter", size=7.875)
         pdf.set_text_color(120, 130, 124)
         pdf.set_x(14)
         pdf.multi_cell(pdf.w - 28, 3.2,
                        f"Fond : {plan.get('attribution') or 'IGN — BD ORTHO'}. {note}",
                        new_x="LMARGIN", new_y="NEXT")
     else:
-        pdf.set_font("inter", size=8)
+        pdf.set_font("inter", size=8.25)
         pdf.set_text_color(150, 90, 40)
         pdf.set_x(14)
         pdf.multi_cell(pdf.w - 28, 4,
@@ -826,11 +826,11 @@ def _pcmi2(db: Session, parcelle: dict, fiche: dict | None = None) -> bytes:
     br = _rings_2975(bgj)
     pdf = _pdf_a4()
     pdf.add_page()
-    pdf.set_font("display", size=13)
+    pdf.set_font("display", size=15)
     pdf.set_text_color(17, 24, 20)
     pdf.set_x(14)
     pdf.cell(0, 7, "PCMI2 — Plan de masse (état existant, indicatif)", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("inter", size=9)
+    pdf.set_font("inter", size=9.375)
     pdf.set_text_color(95, 108, 101)
     pdf.set_x(14)
     pdf.multi_cell(pdf.w - 28, 4, f"État EXISTANT : contour cadastral + bâti existant (BD TOPO). "
@@ -872,7 +872,7 @@ def _pcmi2(db: Session, parcelle: dict, fiche: dict | None = None) -> bytes:
         yb = oy + draw_h
         pdf.line(x1, yb + 3, x2, yb + 3)
         pdf.line(x1 - 3, oy, x1 - 3, yb)
-        pdf.set_font("mono", size=7)
+        pdf.set_font("mono", size=7.875)
         pdf.set_text_color(*_ENCRE)
         pdf.set_xy(x1, yb + 3.4)
         pdf.cell(draw_w, 3, f"{int(round(w_m))} m", align="C")             # cote largeur (horizontale)
@@ -882,21 +882,21 @@ def _pcmi2(db: Session, parcelle: dict, fiche: dict | None = None) -> bytes:
         # barre d'échelle + Nord + mention d'échelle (sous la barre, sans chevauchement)
         _nord_echelle_mm(pdf, ox, oy, draw_w, draw_h, mm_par_m)
         pdf.set_xy(20, oy + draw_h + 16)
-        pdf.set_font("inter", size=7.5)
+        pdf.set_font("inter", size=7.875)
         pdf.set_text_color(95, 108, 101)
         pdf.cell(0, 4, f"Échelle ~1/{denom} — contour cadastral (IGN), bâti existant en gris (BD TOPO). "
                  f"Emprise du terrain {int(round(w_m))} × {int(round(h_m))} m.",
                  new_x="LMARGIN", new_y="NEXT")
         pdf.set_y(oy + draw_h + 22)
     else:
-        pdf.set_font("inter", size=8)
+        pdf.set_font("inter", size=8.25)
         pdf.set_text_color(150, 90, 40)
         pdf.set_x(14)
         pdf.multi_cell(pdf.w - 28, 4, "Contour cadastral indisponible — plan de masse non traçable.",
                        new_x="LMARGIN", new_y="NEXT")
     # ce que la pièce EST / n'est PAS
     pdf.ln(2)
-    pdf.set_font("inter", size=8.5)
+    pdf.set_font("inter", size=8.25)
     pdf.set_text_color(40, 50, 45)
     pdf.set_x(14)
     d = dims
@@ -1189,7 +1189,7 @@ def _draw_pdv(pdf, x0, y0, scale, plan) -> None:
     ys = [py for r in rings for _, py in r]
     cx, cy = (min(xs) + max(xs)) / 2 * scale + x0, (min(ys) + max(ys)) / 2 * scale + y0
     if not fpx:                                              # §1.5 : aucun point → le dire, ne rien tracer
-        pdf.set_font("inter", size=8)
+        pdf.set_font("inter", size=8.25)
         pdf.set_text_color(150, 90, 40)
         pdf.set_xy(x0 + 4, y0 + 4)
         pdf.multi_cell(90, 4, "Aucune position exploitable identifiée.")
@@ -1201,7 +1201,7 @@ def _draw_pdv(pdf, x0, y0, scale, plan) -> None:
         pdf.line(px, py, cx, cy)                             # visée vers la parcelle
         pdf.set_fill_color(74, 222, 128)
         pdf.ellipse(px - 3.4, py - 3.4, 6.8, 6.8, style="DF")
-        pdf.set_font("display", size=8)
+        pdf.set_font("display", size=8.25)
         pdf.set_text_color(17, 24, 20)
         pdf.set_xy(px - 3.4, py - 2.4)
         pdf.cell(6.8, 4, str(i), align="C")                 # §1.1 numéro lisible dans la pastille
@@ -1214,7 +1214,7 @@ def _draw_pdv(pdf, x0, y0, scale, plan) -> None:
     for (ax, ay, bx, by) in ((0, -r, r, 0), (r, 0, 0, r), (0, r, -r, 0), (-r, 0, 0, -r)):
         pdf.line(cx + ax, cy + ay, cx + bx, cy + by)
     pdf.set_line_width(0.2)
-    pdf.set_font("display", size=7)
+    pdf.set_font("display", size=7.875)
     pdf.set_text_color(220, 38, 38)
     pdf.set_xy(cx - 12, cy + r + 0.4)
     pdf.cell(24, 3, "Terrain", align="C")

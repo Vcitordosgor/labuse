@@ -18,7 +18,7 @@ import hashlib
 import re
 from typing import Any, Optional
 
-from .rendu import FOOT_LIGNE, Cartouche, entete_marque, esc, page_html
+from .rendu import FOOT_LIGNE, Cartouche, entete_marque, esc, page_html, svg_lisible
 
 
 def _jargon_client(html: str) -> str:
@@ -110,26 +110,26 @@ _Z = ["parcelle", "assiette", "ppr_rouge", "ppr_bleue", "zone", "espace_libre",
 _STYLE = """
 .ef-synth { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8pt; margin: 10pt 0 8pt; }
 .ef-synth .tile { border: 1px solid var(--line); border-radius: 3pt; padding: 8pt 10pt; }
-.ef-synth .tile .v { font-size: 15pt; font-weight: 700; line-height: 1.1; }
-.ef-synth .tile .l { font-size: 8pt; color: var(--muted); margin-top: 2pt; }
+.ef-synth .tile .v { font-size: var(--fs-xl); font-weight: 700; line-height: 1.1; }
+.ef-synth .tile .l { font-size: var(--fs-xs); color: var(--muted); margin-top: 2pt; }
 .ef-status { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; margin: 8pt 0; }
-.ef-status > div { border: 1px solid var(--line); border-radius: 3pt; padding: 7pt 10pt; font-size: 9.5pt; }
-.ef-status b { display: block; font-size: 8pt; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 2pt; }
-table.ef-scn { width: 100%; border-collapse: collapse; font-size: 9pt; margin: 6pt 0 4pt; }
+.ef-status > div { border: 1px solid var(--line); border-radius: 3pt; padding: 7pt 10pt; font-size: var(--fs-md); }
+.ef-status b { display: block; font-size: var(--fs-xs); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 2pt; }
+table.ef-scn { width: 100%; border-collapse: collapse; font-size: var(--fs-md); margin: 6pt 0 4pt; }
 table.ef-scn th, table.ef-scn td { padding: 4.5pt 6pt; border-bottom: 1px solid var(--line); text-align: left; }
-table.ef-scn th { font-weight: 600; font-size: 8pt; color: var(--muted); border-bottom: 1.5px solid var(--ink); }
+table.ef-scn th { font-weight: 600; font-size: var(--fs-xs); color: var(--muted); border-bottom: 1.5px solid var(--ink); }
 table.ef-scn td.num, table.ef-scn th.num { text-align: right; }
 table.ef-scn tr.retenu { background: var(--mint-bg); }
 .cite { display: block; font-size: var(--fs-xs); color: var(--muted); margin-top: 1pt; }
 .art { border-left: 2pt solid var(--mint); padding: 2pt 0 2pt 7pt; margin: 5pt 0; }
-.art-ref { font-size: 8pt; font-weight: 600; color: var(--mint-ink); }
-.art-cit { font-size: 8.5pt; font-style: italic; color: var(--ink); margin-top: 1pt; }
+.art-ref { font-size: var(--fs-xs); font-weight: 600; color: var(--mint-ink); }
+.art-cit { font-size: var(--fs-sm); font-style: italic; color: var(--ink); margin-top: 1pt; }
 .url { font-family: "JetBrains Mono", monospace; font-size: var(--fs-xs); word-break: break-all; color: var(--muted); }
 .st { display: inline-block; font-size: var(--fs-xs); padding: 2pt 5pt; border-radius: 2pt; white-space: nowrap; }
 .st.ok { color: var(--mint-ink); background: var(--mint-bg); border: 1px solid var(--mint); }
 .st.cp { color: var(--amber); background: var(--amber-bg); border: 1px solid var(--amber); }
 .st.no { color: var(--rose); background: var(--rose-bg); border: 1px solid #f0b3ac; }
-.res { font-weight: 600; font-size: 8.5pt; }
+.res { font-weight: 600; font-size: var(--fs-sm); }
 .res.ok { color: var(--mint-ink); } .res.ko { color: var(--rose); } .res.ne { color: var(--muted); }
 .ef-fig { border: 1px solid var(--line); border-radius: 3pt; padding: 6pt; margin: 6pt 0; background: #FBFCFB; page-break-inside: avoid; }
 .ef-fig svg { width: 100%; height: auto; display: block; }
@@ -1075,7 +1075,8 @@ def _sous_sol_plan(sc: dict) -> str:
 def _p_planche(payload: dict, retenu: dict) -> str:
     """La PLANCHE plan masse « façon archi » — le MÊME SVG que l'écran (servi dans le payload par
     `service.etudier_payload`), sur une page paysage pleine. Rien n'est redessiné ici."""
-    svg = retenu.get("planche_svg") or ""
+    # EXPORTS-DA-FIX-1 (décision 6) — textes de la planche ≥ 7,875 pt (96 % d'une page paysage).
+    svg = svg_lisible(retenu.get("planche_svg") or "", largeur_pt=760)
     if not svg:
         return ""
     # pas de <h2> ici : la planche porte SON cartouche (titre) ; un en-tête en plus débordait la page
@@ -1106,7 +1107,7 @@ def _p6_distribution(payload: dict, retenu: dict) -> str:
     # COUPE DE PRINCIPE — le MÊME SVG que l'écran (servi dans le payload par service.etudier_payload),
     # dessiné depuis la géométrie (TN LiDAR, limites, bâtiment en coupe + niveaux, hauteurs). Repli : une
     # note seule si le dessin a échoué (jamais l'ancien schéma en dur, qui n'était pas tiré de la donnée).
-    coupe_svg = retenu.get("coupe_svg") or ""
+    coupe_svg = svg_lisible(retenu.get("coupe_svg") or "", largeur_pt=495)   # EXPORTS-DA-FIX-1 (déc. 6)
     # ETUDE-V6-7 (item 5) — la note dit le MODE RÉEL (jamais « aérien » en sous-sol).
     _mode_ss = (retenu.get("stationnement", {}).get("mode") == "sous_sol")
     _statio_note = "le stationnement au niveau −1 (sous-sol)" if _mode_ss else "le stationnement aérien au sol"

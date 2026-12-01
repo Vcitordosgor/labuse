@@ -102,7 +102,7 @@ def _boxes(nm: _Noms, label: str, options: list[str]) -> str:
     # pas » sur UNE ligne, le rond à côté de son libellé. Cases ≥ 4 mm.
     grp = nm.groupe()
     cases = "".join(
-        f'<label style="margin-right:16pt;font-size:9pt;white-space:nowrap">'
+        f'<label style="margin-right:16pt;font-size:var(--fs-md);white-space:nowrap">'
         f'<input type="radio" name="{grp}" value="{esc(o)}" '
         f'style="appearance:auto;display:inline-block;width:4mm;height:4mm;vertical-align:middle"> {esc(o)}</label>'
         for o in options)

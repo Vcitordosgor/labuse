@@ -36,7 +36,7 @@ _ETAT_LABEL = {
 _NUM_BLOC = {"T": 1, "C": 2, "G": 3, "V": 4}
 
 _CSS = """
-.bilan h2{font-size:13px;margin:16px 0 6px;color:#2F4F3E}
+.bilan h2{font-size:13.5px;margin:16px 0 6px;color:#2F4F3E}
 .bilan table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
 .bilan th{text-align:left;color:#6b7a72;border-bottom:1px solid #cdd6d0;padding:4px 6px}
 .bilan td{padding:4px 6px;border-bottom:1px solid #e6ece8;vertical-align:top;overflow-wrap:anywhere}

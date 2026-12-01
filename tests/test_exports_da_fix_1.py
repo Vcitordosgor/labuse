@@ -179,3 +179,43 @@ def test_d5_page_html_imprime_le_format_unique():
     from labuse.exports.rendu import Cartouche, page_html
     h = page_html("t", Cartouche("t", "r", "p"), "<p>Art. Ud.10 · p.44 et (Article Ud.2 · p. 39)</p>")
     assert "Art. Ud.10, p. 44" in h and "Art. Ud.2, p. 39" in h and "· p." not in h
+
+
+# ── Décision 6 — une police, une échelle, aucun texte sous 7 points (figures comprises) ───────────────
+
+def test_d6_svg_lisible_releve_les_petits_textes():
+    from labuse.exports.rendu import svg_lisible
+    svg = '<svg viewBox="0 0 340 250"><text font-size="10">5 m</text><text font-size="40">T</text></svg>'
+    out = svg_lisible(svg, boite_pt=(252, 130.4))      # cadre du Dossier : échelle 0,52
+    tailles = [float(x) for x in re.findall(r'font-size="([\d.]+)"', out)]
+    assert tailles[0] * min(252 / 340, 130.4 / 250) >= 7.87 and tailles[1] == 40
+
+
+def test_d6_figures_du_dossier_imprimees_au_dessus_du_plancher():
+    """Le schéma 2D du Dossier (cadre 46 mm) : « 5 m » et « ↑ Nord » au-dessus de 7 pt une fois rendus."""
+    from labuse.exports import robinet_fiche as rf
+    src = Path(rf.__file__).read_text()
+    assert "svg_lisible(gabarit_svg(res)" in src and "svg_lisible(gabarit_svg_3d(res)" in src
+
+
+def _tailles_litterales(css: str) -> list:
+    return re.findall(r"font-size:\s*[\d.]+(?:pt|px)", css)
+
+
+def test_d6_estimation_et_etude_sur_l_echelle_unique():
+    from labuse.exports import builder, etude_faisabilite
+    assert not _tailles_litterales(builder._ANNONCE_PAGE_CSS)
+    assert not _tailles_litterales(etude_faisabilite._STYLE)
+
+
+def test_d6_pre_dossier_plus_de_verdana_et_aucun_texte_sous_le_plancher():
+    s = (Path(__file__).resolve().parents[1] / "src" / "labuse" / "api" / "pre_dossier.py").read_text()
+    assert "_PAGE_CSS.format" not in s            # pièces WeasyPrint : feuille commune (Inter embarquée)
+    tailles = [float(x) for x in re.findall(r"size=([\d.]+)", s)]
+    sous = [t for t in tailles if t < 7.875 and t != 6.8]    # 6,8 = tampon des CERFA, non touchés
+    assert not sous, sous
+
+
+def test_d6_plus_de_glyphe_hors_inter_dans_le_dossier():
+    s = (Path(__file__).resolve().parents[1] / "src" / "labuse" / "exports" / "miroir.py").read_text()
+    assert "∪" not in s

@@ -60,6 +60,35 @@ def normaliser_refs(texte: str) -> str:
     return rx.sub(lambda m: ref_article(m.group(1), m.group(2)), texte or "")
 
 
+#: EXPORTS-DA-FIX-1 (décision 6) — plancher de lisibilité des textes de figure, en points imprimés
+#: (10,5 px = 7,875 pt, la plus petite taille de l'échelle).
+PLANCHER_PT = 7.875
+
+
+def svg_lisible(svg: str, *, largeur_pt: float | None = None, boite_pt: tuple | None = None,
+                plancher_pt: float = PLANCHER_PT) -> str:
+    """Relève les tailles de police d'un SVG pour qu'AUCUN texte ne s'imprime sous `plancher_pt`, connaissant
+    la place qu'il occupe dans la page : `largeur_pt` (figure en largeur) ou `boite_pt` = (l, h) (figure
+    inscrite dans un cadre). Seules les tailles trop petites changent ; le dessin n'est pas touché."""
+    import re as _r
+    if not svg or not (largeur_pt or boite_pt):
+        return svg or ""
+    vb = _r.search(r'viewBox="\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)', svg)
+    if not vb:
+        return svg
+    w, h = float(vb.group(1)), float(vb.group(2))
+    if w <= 0 or h <= 0:
+        return svg
+    echelle = (largeur_pt / w) if largeur_pt else min(boite_pt[0] / w, boite_pt[1] / h)
+    mini = plancher_pt / echelle
+
+    def _haut(m):
+        v = float(m.group(2))
+        return f'{m.group(1)}{max(v, mini):.2f}{m.group(3) or ""}' if v < mini else m.group(0)
+    svg = _r.sub(r'(font-size=")([\d.]+)(")', _haut, svg)
+    return _r.sub(r'(font-size:\s*)([\d.]+)(px)?', _haut, svg)
+
+
 def esc(s) -> str:
     """Échappe une valeur pour le HTML. `None` → chaîne vide (le bloc décide de « non chiffré »)."""
     return _html.escape("" if s is None else str(s))

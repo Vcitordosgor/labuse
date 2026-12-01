@@ -275,7 +275,7 @@ def _absence_clair(quoi: str, phrase: str) -> str:
     return _ABSENCE_CLAIR.get(quoi, phrase)
 
 
-#: EXPORTS-FIX-1 B2 — une piscine détectée (FLAIR ∪ CoSIA) n'est ni un dispositif fiscal ni un
+#: EXPORTS-FIX-1 B2 — une piscine détectée (FLAIR + CoSIA) n'est ni un dispositif fiscal ni un
 #: périmètre : elle est un élément du terrain (§2), jamais compté au §7. On la repère et la retire.
 def _is_piscine(per: dict) -> bool:
     return isinstance(per, dict) and "piscine" in (per.get("libelle") or "").lower()
@@ -1778,7 +1778,7 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
         absents: list[tuple[str, str]] = []          # (quoi, phrase d'absence déclarée)
         vals_lus: list[Valeur] = []
         from .robinet_fiche import EXTRACTEURS
-        # EXPORTS-FIX-1 B2 — la piscine détectée (FLAIR ∪ CoSIA, confirmée sur l'orthophoto) est
+        # EXPORTS-FIX-1 B2 — la piscine détectée (FLAIR + CoSIA, confirmée sur l'orthophoto) est
         # servie côté fiche dans les périmètres ; au Dossier elle est UN ÉLÉMENT DU TERRAIN (§2),
         # jamais un dispositif fiscal. On la présente ici quand la mesure BD ORTHO (piscine_m2) manque.
         _pdl = valeurs.get("perimetres_dispositifs_liste")
@@ -1831,7 +1831,7 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
                     # la valeur ne répète pas le libellé « Piscine détectée » de la ligne (cf. A6).
                     _pv = _re.sub(r"^\s*Piscine détectée\s*[—-]\s*", "",
                                   _pisc.get("libelle") or "1 bassin")
-                    val_txt = (esc(_pv) + " — détection FLAIR ∪ CoSIA (orthophoto 20 cm), "
+                    val_txt = (esc(_pv) + " — détection FLAIR + CoSIA (orthophoto 20 cm), "
                                "à confirmer sur place")
                     groupes.setdefault("", []).append(
                         _ligne_tr("piscine_m2", "Piscine détectée", val_txt, chip(_pdl, derive=True)))
