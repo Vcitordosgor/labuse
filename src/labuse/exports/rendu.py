@@ -38,8 +38,15 @@ def entete_marque(nom_document: str) -> str:
     """EXPORTS-DA-FIX-1 (décision 3) — L'EN-TÊTE COMMUN du gabarit, une seule source pour tous les
     documents (hors Courrier) : « LABUSE » + nom du document, à l'encre, filet vert dessous (.brand de
     theme.css). Le titre et la ligne d'identité suivent, propres à chaque document."""
+    au = None
+    try:   # la date de la DONNÉE servie (manifeste du run servi), jamais la date de génération
+        from .builder import _donnees_labuse_au
+        au = _donnees_labuse_au()
+    except Exception:  # noqa: BLE001
+        pass
     return (f'<div class="brand"><span class="wordmark">LABUSE</span>'
-            f'<span class="kind">{esc(nom_document)}</span></div>')
+            f'<span class="kind">{esc(nom_document)}</span>'
+            + (f'<span class="tag">données à jour au {esc(au)}</span>' if au else '') + '</div>')
 
 
 def ref_article(article, page=None) -> str:

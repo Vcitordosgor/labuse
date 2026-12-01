@@ -589,7 +589,16 @@ def _pdf_a4():
             self.set_font("display", size=10.125)
             self.cell(self.get_string_width("LABUSE") + 3.5, 4.5, "LABUSE")
             self.set_font("inter", size=8.25)
-            self.cell(0, 4.5, "PRÉ-DOSSIER DE PERMIS")
+            self.cell(90, 4.5, "PRÉ-DOSSIER DE PERMIS")
+            try:   # la date de la donnée servie, comme l'en-tête commun (rendu.entete_marque)
+                from ..exports.builder import _donnees_labuse_au
+                _au = _donnees_labuse_au()
+            except Exception:  # noqa: BLE001
+                _au = None
+            if _au:
+                self.set_font("inter", size=7.875)
+                self.set_text_color(107, 116, 110)
+                self.cell(0, 4.5, f"données à jour au {_au}", align="R")
             self.set_draw_color(74, 222, 128)
             self.set_line_width(0.7)
             self.line(self.l_margin, 14, self.w - self.r_margin, 14)
@@ -614,6 +623,7 @@ def _pdf_a4():
 
     pdf = _Doc(format="A4")
     pdf.alias_nb_pages()
+    pdf.set_margins(16, 10, 16)   # EXPORTS-DA-FIX-1 — marges du gabarit (45 pt)
     pdf.set_auto_page_break(auto=True, margin=16)
     pdf.add_font("inter", fname=str(_FONTS / "Inter-Regular.ttf"))
     pdf.add_font("mono", fname=str(_FONTS / "JetBrainsMono-Regular.ttf"))
@@ -622,7 +632,7 @@ def _pdf_a4():
     return pdf
 
 
-def _nord_echelle(pdf, y0: float, disp_w: float, disp_h: float, plan: dict, x_img: float = 14) -> None:
+def _nord_echelle(pdf, y0: float, disp_w: float, disp_h: float, plan: dict, x_img: float = 16) -> None:
     """Barre d'échelle (bas-gauche, valeur ronde) + flèche Nord (haut-droite) — repris de premium.
     `x_img` : bord gauche de l'image (l'image peut être recentrée si recadrée « portrait »)."""
     mm_par_srcpx = disp_w / plan["width"]
@@ -688,18 +698,18 @@ def _carte_page(pdf, titre: str, sous_titre: str, plan: dict, note: str,
     pdf.add_page()
     pdf.set_font("display", size=15)
     pdf.set_text_color(17, 24, 20)
-    pdf.set_x(14)
+    pdf.set_x(16)
     pdf.cell(0, 7, titre, new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("inter", size=9.375)
     pdf.set_text_color(95, 108, 101)
-    pdf.set_x(14)
-    pdf.multi_cell(pdf.w - 28, 4, sous_titre, new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(16)
+    pdf.multi_cell(pdf.w - 32, 4, sous_titre, new_x="LMARGIN", new_y="NEXT")
     pdf.ln(1)
-    disp_w = pdf.w - 28
+    disp_w = pdf.w - 32
     if plan.get("ok"):
         y0 = pdf.get_y()
         disp_h = disp_w * (plan["height"] / plan["width"])
-        x_img = 14
+        x_img = 16
         # M129-3 : borner par la HAUTEUR dispo (image recadrée parfois « portrait ») pour que Nord,
         # échelle et note restent sur LA MÊME page — jamais de pages vides poussées par un débordement.
         avail_h = pdf.h - y0 - 40
@@ -714,15 +724,15 @@ def _carte_page(pdf, titre: str, sous_titre: str, plan: dict, note: str,
         pdf.set_y(y0 + disp_h + 1.5)
         pdf.set_font("inter", size=7.875)
         pdf.set_text_color(120, 130, 124)
-        pdf.set_x(14)
-        pdf.multi_cell(pdf.w - 28, 3.2,
+        pdf.set_x(16)
+        pdf.multi_cell(pdf.w - 32, 3.2,
                        f"Fond : {plan.get('attribution') or 'IGN — BD ORTHO'}. {note}",
                        new_x="LMARGIN", new_y="NEXT")
     else:
         pdf.set_font("inter", size=8.25)
         pdf.set_text_color(150, 90, 40)
-        pdf.set_x(14)
-        pdf.multi_cell(pdf.w - 28, 4,
+        pdf.set_x(16)
+        pdf.multi_cell(pdf.w - 32, 4,
                        f"Carte indisponible — {plan.get('echec', 'raison inconnue')}. "
                        "Le pétitionnaire fournira cette vue.", new_x="LMARGIN", new_y="NEXT")
 
@@ -828,12 +838,12 @@ def _pcmi2(db: Session, parcelle: dict, fiche: dict | None = None) -> bytes:
     pdf.add_page()
     pdf.set_font("display", size=15)
     pdf.set_text_color(17, 24, 20)
-    pdf.set_x(14)
+    pdf.set_x(16)
     pdf.cell(0, 7, "PCMI2 — Plan de masse (état existant, indicatif)", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("inter", size=9.375)
     pdf.set_text_color(95, 108, 101)
-    pdf.set_x(14)
-    pdf.multi_cell(pdf.w - 28, 4, f"État EXISTANT : contour cadastral + bâti existant (BD TOPO). "
+    pdf.set_x(16)
+    pdf.multi_cell(pdf.w - 32, 4, f"État EXISTANT : contour cadastral + bâti existant (BD TOPO). "
                    f"Commune {_commune_de(parcelle['commune'])} · section {parcelle['section']} "
                    f"n° {parcelle['numero']}.", new_x="LMARGIN", new_y="NEXT")
     if pr:
@@ -860,7 +870,7 @@ def _pcmi2(db: Session, parcelle: dict, fiche: dict | None = None) -> bytes:
         for r in br:
             pdf.polygon([_P(x, y) for x, y in r], style="DF")
         # contour parcellaire (mint épais)
-        pdf.set_draw_color(30, 158, 88)
+        pdf.set_draw_color(74, 222, 128)
         pdf.set_line_width(0.8)
         for r in pr:
             pts_mm = [_P(x, y) for x, y in r]
@@ -891,14 +901,14 @@ def _pcmi2(db: Session, parcelle: dict, fiche: dict | None = None) -> bytes:
     else:
         pdf.set_font("inter", size=8.25)
         pdf.set_text_color(150, 90, 40)
-        pdf.set_x(14)
-        pdf.multi_cell(pdf.w - 28, 4, "Contour cadastral indisponible — plan de masse non traçable.",
+        pdf.set_x(16)
+        pdf.multi_cell(pdf.w - 32, 4, "Contour cadastral indisponible — plan de masse non traçable.",
                        new_x="LMARGIN", new_y="NEXT")
     # ce que la pièce EST / n'est PAS
     pdf.ln(2)
     pdf.set_font("inter", size=8.25)
     pdf.set_text_color(40, 50, 45)
-    pdf.set_x(14)
+    pdf.set_x(16)
     d = dims
     # M129-2 F : la bbox est une ENVELOPPE rectangulaire — dite comme telle, avec la surface RÉELLE
     # du terrain (non rectangulaire). M129-2 E : emprise bâtie CLIPPÉE à la parcelle.
@@ -908,7 +918,7 @@ def _pcmi2(db: Session, parcelle: dict, fiche: dict | None = None) -> bytes:
              if d.get("largeur_m") and d.get("profondeur_m") else "")
     emp = (f"Emprise bâtie existante DANS la parcelle : ~{int(d['emprise_batie_m2'])} m² (BD TOPO). "
            if d.get("emprise_batie_m2") else "")
-    pdf.multi_cell(pdf.w - 28, 4.2,
+    pdf.multi_cell(pdf.w - 32, 4.2,
                    f"{faits}{emp}\n\nCE QUE CETTE PIÈCE EST : l'état EXISTANT du terrain (contour "
                    "cadastral et bâti relevé). CE QU'ELLE N'EST PAS : le plan de masse du PROJET "
                    "(implantation, cotes de la construction projetée, reculs, réseaux raccordés) — "
@@ -1094,7 +1104,7 @@ def _pcmi4(db: Session, idu: str, parcelle: dict, adr: dict | None = None,
                      for t in ("Présentation du projet", "Matériaux et couleurs des façades",
                                "Traitement des toitures", "Clôtures et abords",
                                "Insertion paysagère", "Stationnement"))
-    css_add = " .src{color:#8A9691;font-size:7pt;margin-top:1mm} .vide{color:#9AA89E;font-style:italic}"
+    css_add = " .src{color:#8A9691;font-size:var(--fs-xs);margin-top:1mm} .vide{color:#9AA89E;font-style:italic}"
     body = (f"<style>{css_add}</style>"
             f"<h2>1 — Le terrain (pré-rédigé à partir de données publiques)</h2>"
             f"<table>{rows}</table>"

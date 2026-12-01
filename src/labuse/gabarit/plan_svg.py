@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from typing import Any, Iterator, Optional
 
-C_ZONE = "#36c99a"       # zone d'implantation
+C_ZONE = "#4ADE80"       # zone d'implantation
 C_RETRAIT = "#e0a44a"    # bandes de retrait
 C_EXCL = "#e8491d"       # exclusions (PPR rouge)
 C_CONTOUR = "#9aa0a6"    # contour cadastral

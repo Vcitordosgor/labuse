@@ -261,3 +261,25 @@ def test_d9_grilles_de_l_estimation_ne_debordent_pas():
     for g in ("fongrid", "mkgrid", "estgrid", "lgrid", "liengrid", "amaps"):
         regle = re.search(r"\." + g + r"\s*\{([^}]*)\}", _ANNONCE_PAGE_CSS).group(1)
         assert "minmax(0" in regle, g
+
+
+def test_d9_aucun_identifiant_de_reservoir_dans_les_sources():
+    from labuse.exports.blocs.sources import _SOURCE_ALIAS
+    assert _SOURCE_ALIAS.get("cadastre_epoque", "cadastre_epoque") != "cadastre_epoque"
+
+
+# ── Décision 8 — pages presque vides : le contenu remonte sur la page précédente ───────────────────────
+
+def test_d8_plus_de_saut_force_qui_laisse_une_page_presque_vide():
+    from labuse.exports import builder, etude_faisabilite
+    src = Path(__file__).resolve().parents[1] / "src" / "labuse"
+    assert "page-break-before:always" not in builder._ANNONCE_PAGE_CSS            # Estimation
+    assert ".cover { page-break-after: auto; }" in etude_faisabilite._STYLE        # Étude p. 2
+    assert 'class="vue3d" style="break-before:page"' not in (src / "exports/blocs/gabarit.py").read_text()
+    assert ".coupes3d:first-of-type" in (src / "api/gabarit.py").read_text()       # Coupes p. 1
+
+
+def test_d4_en_tete_commun_porte_la_date_des_donnees(monkeypatch):
+    from labuse.exports import builder, rendu
+    monkeypatch.setattr(builder, "_donnees_labuse_au", lambda: "30/11/2026")
+    assert "données à jour au 30/11/2026" in rendu.entete_marque("Gabarit")
