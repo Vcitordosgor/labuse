@@ -269,3 +269,22 @@ def test_preuve_an0446_dossier_lit_zone_au_fermee():
         assert txt.startswith("Capacité non calculée — Zone à urbaniser fermée") and "1 883" not in txt
     finally:
         s.close()
+
+
+# ── FINITION — hauteur : la règle du règlement, jamais « non réglementé » ni une valeur sans base ──
+@pytest.mark.parametrize("commune,zone,mot,ref", [
+    ("97411", "Ud", "alignement opposé", "Ud.10"),
+    ("97411", "Udo", "50 m", "Ud.10"),
+    ("97407", "1AUmut", "18 m", "1AUindicée 8"),
+    ("97405", "UF", "terrain naturel", "UF.10"),
+    ("97405", "UFcim", "terrain naturel", "UF.10"),
+    ("97405", "AUF", "terrain naturel", "AUF.10"),
+])
+def test_finition_hauteur_regle_ecrite(commune, zone, mot, ref):
+    from labuse.faits_parcelle import texte_regle
+    from labuse.plu_reglement import resolve_reglement
+    r = resolve_reglement(commune, zone, None)
+    h = next(x for x in r["regles_valeurs"] if x["cle"] == "hauteur")
+    txt = texte_regle(h)
+    assert "non réglementé" not in txt and "9 m" not in txt, txt
+    assert mot in txt and ref in txt and "p. " in txt, txt

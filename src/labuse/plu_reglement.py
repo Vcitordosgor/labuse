@@ -60,7 +60,39 @@ def _article_court(source: str | None) -> str | None:
     return f"{m.group(1)} {m.group(2)}" if m else None
 
 
-def _regles_valeurs(rules, base_url: str | None, offset: int) -> list[dict]:
+#: EXPORTS-FIX-5 (finition, AFFICHAGE SEULEMENT) — zones où la hauteur du règlement n'est pas une valeur
+#: chiffrée en base : on écrit LA RÈGLE telle que le règlement la pose, avec article et page, au lieu de
+#: « non réglementé » (faux) ou d'une valeur sans base (« 9 m estimés » en Udo). Le calcul (moteur, Gabarit,
+#: bilans) ne lit pas ce texte. Textes relus au règlement (`plu_reglement_extrait`, mesure Lot 6).
+_HAUTEUR_REGLE_ECRITE: dict[tuple[str, str], tuple[str, str]] = {
+    ("97411", "Ud"): ("hauteur limitée à la distance jusqu'à l'alignement opposé (prospect L ≥ H ; ligne à "
+                      "10 m de l'alignement si la voie fait moins de 10 m), sans hauteur absolue",
+                      "Art. Ud.10 · p.44"),
+    ("97411", "Udo"): ("50 m au plus en bordure de la grande place publique, rue Maréchal Leclerc et "
+                       "boulevard Nehru ; pas d'autre hauteur fixée par l'article", "Art. Ud.10 · p.44"),
+    ("97407", "1AUmut"): ("18 m", "Art. 1AUindicée 8 · p.146"),
+    ("97405", "UF"): ("hauteur fixée selon le terrain naturel avant travaux (schéma du règlement)",
+                      "Art. UF.10 · p.70"),
+    ("97405", "UFcim"): ("hauteur fixée selon le terrain naturel avant travaux (schéma du règlement)",
+                         "Art. UF.10 · p.70"),
+    ("97405", "AUF"): ("hauteur fixée selon le terrain naturel avant travaux (schéma du règlement)",
+                       "Art. AUF.10 · p.120"),
+}
+
+
+def _hauteur_regle_ecrite(commune: str | None, zone: str | None) -> tuple[str, str] | None:
+    if not zone:
+        return None
+    try:
+        from .faisabilite.zonage import _insee
+        insee = _insee(commune) if commune and not str(commune).isdigit() else commune
+    except Exception:  # noqa: BLE001 — commune non résolue : pas de texte particulier
+        return None
+    return _HAUTEUR_REGLE_ECRITE.get((str(insee or ""), str(zone)))
+
+
+def _regles_valeurs(rules, base_url: str | None, offset: int, commune: str | None = None,
+                    zone: str | None = None) -> list[dict]:
     """Le TABLEAU des règles clés de la zone AVEC leurs VALEURS (F4) — pas seulement des références
     d'articles. Chaque ligne : libellé · valeur formatée · état · source (article/page) + lien profond.
     Une hauteur combine faîtage (hf) et égout (he) quand les deux sont chiffrés."""
@@ -91,6 +123,10 @@ def _regles_valeurs(rules, base_url: str | None, offset: int) -> list[dict]:
     else:
         htxt, hetat = "non réglementé", "absent"
     ref_h = src.get("hauteur")
+    _ecrite = _hauteur_regle_ecrite(commune, zone)
+    if _ecrite:
+        htxt, ref_h = _ecrite
+        hetat = "texte"
     out.append({"cle": "hauteur", "libelle": "Hauteur max", "valeur": htxt, "etat": hetat,
                 "reference": ref_h, "url": _url(ref_h), "exceptions": _exc("hauteur")})
     # CHIRURGICAL-FIX-1 (LOT H pt8) — la règle d'« espaces libres » (art. 2.6) garde SON nom : surface
@@ -241,7 +277,8 @@ def resolve_reglement(commune: str | None, zone_code: str | None,
     # RETOURS-11F3 F4 — le TABLEAU des règles de la zone AVEC leurs VALEURS (hauteur, emprise, reculs,
     # pleine terre, stationnement), pas seulement des références d'articles. Servi quand la zone est
     # calibrée (valeurs lues du YAML PLU, jamais inventées).
-    regles_valeurs = _regles_valeurs(rules, base_url, offset) if (rules and rules.calibree) else []
+    regles_valeurs = (_regles_valeurs(rules, base_url, offset, commune=commune, zone=zone_code)
+                      if (rules and rules.calibree) else [])
     return {
         "zone": zone_code,
         "calibree": calibree,
