@@ -193,7 +193,8 @@ def _ask_context(db: Session, idu: str) -> tuple[dict, dict]:
     _dpu = _disp.get("dpu") or {}
     preemption: list[str] = []
     if _dpu.get("etat") == "servi":
-        preemption.append("DPU renforcé" if _dpu.get("statut") == "renforce" else "DPU simple")
+        preemption.append(("DPU renforcé" if _dpu.get("statut") == "renforce" else "DPU simple")
+                          + (f" — {_dpu['base']}" if _dpu.get("base") else ""))
     elif _dpu.get("etat") == "hors":
         preemption.append("DPU : hors périmètre publié")
     elif _dpu:

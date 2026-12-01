@@ -139,3 +139,18 @@ def test_garde_par_sous_type():
             c.execute(text("DELETE FROM spatial_layers WHERE kind = :k"), {"k": k})
             c.commit()
             c.info.pop("couverture_baisse_autorisee")
+
+
+def test_dpu_le_port_etiquette_et_rendu():
+    """COUVERTURE-24 — décision Vic (01/12/2026) : le DPU du Port est servi « d'après les annexes du PLU
+    approuvé le 02/10/2018 » ; le Dossier et le Copilote disent cette base."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location(
+        "ecr", Path(__file__).resolve().parents[1] / "scripts/couverture24_ecritures.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    assert m.PORT["etiquette"] == "d'après les annexes du PLU approuvé le 02/10/2018"
+    from labuse.exports.miroir import _r_dpu
+    html = _r_dpu({"etat": "servi", "statut": "renforce", "base": m.PORT["etiquette"]})
+    assert "approuvé le 02/10/2018" in html

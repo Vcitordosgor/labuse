@@ -480,8 +480,9 @@ def _r_dpu(v):
         return esc(f"Droit de préemption urbain : {_cv.PHRASE_NON_VERIFIE} (périmètre du DPU simple non "
                    "publié au Géoportail de l'urbanisme).")
     # EXPORTS-FIX-1 A6 — la valeur dit le FAIT, jamais le sigle nu (« DPU : DPU »).
+    base = v.get("base") if isinstance(v, dict) else None     # COUVERTURE-24 — périmètre d'après un texte
     return esc("Parcelle dans le périmètre du droit de préemption urbain (DPU) : "
-               "la commune peut préempter à la vente")
+               "la commune peut préempter à la vente" + (f" — {base}" if base else ""))
 
 
 def _r_peb(v):

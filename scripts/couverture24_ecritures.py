@@ -40,8 +40,8 @@ PORT = {
     # Base corrigée le 01/12/2026 (question de Vic « pourquoi Le Port et pas Saint-Benoît ») : la règle par
     # zones est écrite dans les ANNEXES DU PLU EN VIGUEUR (approuvé le 02/10/2018, modifié les 17/12/2019 et
     # 01/02/2024), pas seulement dans la délibération de 2004 (qui visait le PLU du 29/07/2004).
-    "etiquette": ("d'après les annexes du PLU en vigueur (Le Port, GPU 09/12/2024) — DPU institué le 28/10/2004, "
-                  "adapté au PLU révisé le 02/10/2018, mis en conformité le 01/02/2024"),
+    # libellé décidé par Vic (01/12/2026) : la base est l'ANNEXE du PLU EN VIGUEUR (approuvé le 02/10/2018)
+    "etiquette": "d'après les annexes du PLU approuvé le 02/10/2018",
     "citation": ("Droit de Préemption Urbain renforcé — Partie du territoire situées en zone U, 1Au et 2Au du PLU — "
                  "délibération du Conseil Municipal du 28 octobre 2004 ; plan des périmètres particuliers : "
                  "« DPU (zones 1AU, 2AU et U du PLU) »"),
@@ -137,7 +137,7 @@ def etape(s, nom: str, log) -> None:
                        "AND commune = 'Le Port'"))
         n = s.execute(text(
             "INSERT INTO spatial_layers (kind, subtype, name, geom, attrs, data_source_id, commune) "
-            "SELECT 'dpu', 'dpu_renforce', 'DPU renforcé — d''après les annexes du PLU en vigueur', geom, "
+            "SELECT 'dpu', 'dpu_renforce', 'DPU renforcé — d''après les annexes du PLU approuvé le 02/10/2018', geom, "
             "jsonb_build_object('origine', 'deliberation', 'zone', attrs->>'libelle', 'typezone', attrs->>'typezone', "
             "'idurba', attrs->>'idurba', 'etiquette', CAST(:e AS text), 'deliberation_date', '2024-02-01', "
             "'citation', CAST(:c AS text), 'source_citation', CAST(:sc AS text), 'lien', CAST(:l AS text)), "

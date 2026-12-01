@@ -6009,6 +6009,7 @@ _PLU_PROCEDURES: dict[str, dict] = {
 _DISPOSITIFS_SQL = text("""
 SELECT sl.kind, sl.subtype, coalesce(sl.attrs->>'libelle', sl.name) AS libelle,
        sl.attrs->>'nomsuplitt' AS nomsuplitt, sl.attrs->>'zone' AS peb_zone,
+       sl.attrs->>'etiquette' AS etiquette,
        ds.source_millesime, ds.source_horizon_at,
        COALESCE(ds.last_sync_at, ds.updated_at)::date AS ingere_le,
        ST_Area(ST_Intersection(p.geom_2975, sl.geom_2975))
@@ -6027,6 +6028,7 @@ WHERE p.idu = :idu
 _DISPOSITIFS_SQL_MAT = text("""
 SELECT sl.kind, sl.subtype, coalesce(sl.attrs->>'libelle', sl.name) AS libelle,
        sl.attrs->>'nomsuplitt' AS nomsuplitt, sl.attrs->>'zone' AS peb_zone,
+       sl.attrs->>'etiquette' AS etiquette,
        ds.source_millesime, ds.source_horizon_at,
        COALESCE(ds.last_sync_at, ds.updated_at)::date AS ingere_le,
        pci.area_m2 / NULLIF(ST_Area(p.geom_2975), 0) AS part
@@ -6078,7 +6080,10 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
         elif r["kind"] == "dpu":
             renforce = (r["subtype"] == "dpu_renforce")
             if dpu is None or renforce:
-                dpu = {"statut": "renforce" if renforce else "simple", "libelle": r["libelle"]}
+                dpu = {"statut": "renforce" if renforce else "simple", "libelle": r["libelle"],
+                       # COUVERTURE-24 — périmètre établi d'après un TEXTE (annexes du PLU / délibération) :
+                       # sa base est dite (« d'après les annexes du PLU approuvé le 02/10/2018 »).
+                       "base": r.get("etiquette")}
         elif r["kind"] == "peb":
             z = (r["peb_zone"] or (r["subtype"] or "").upper())
             # zone la plus contraignante si multi-zones (A < B < C < D)

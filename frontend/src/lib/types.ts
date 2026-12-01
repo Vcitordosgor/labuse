@@ -583,7 +583,7 @@ export interface Fiche {
   dispositifs?: {
     er: { libelle: string; part_pct: number }[] | null
     ebc: { libelle: string; part_pct: number }[] | null
-    dpu: { etat: 'servi'; statut: 'simple' | 'renforce'; libelle?: string | null }
+    dpu: { etat: 'servi'; statut: 'simple' | 'renforce'; libelle?: string | null; base?: string | null }
        | { etat: 'hors' } | { etat: 'non_determinee'; detail: string }
     // COUVERTURE-24 lot 1 — l'absence d'ER/EBC ne vaut que si la commune a publié ses prescriptions
     prescriptions?: { etat: 'verifie' | 'non_verifie' | 'rnu'; detail: string | null }
