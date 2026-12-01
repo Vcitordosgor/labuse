@@ -137,7 +137,7 @@ table.ef-scn tr.retenu { background: var(--mint-bg); }
 .ef-leg { font-size: var(--fs-xs); color: var(--muted); margin-top: 3pt; display: flex; flex-wrap: wrap; gap: 10pt; }
 .ef-leg i { display: inline-block; width: 9pt; height: 9pt; border-radius: 1.5pt; vertical-align: -1pt; margin-right: 3pt; }
 /* IMPLANTATION-4 — la PLANCHE plan masse (le MÊME SVG qu'à l'écran) sur une page PAYSAGE pleine. */
-@page planche-land { size: A4 landscape; margin: 16mm; }   /* EXPORTS-DA-FIX-1 — marges du gabarit */
+@page planche-land { size: A4 landscape; margin: 9mm; }   /* planche pleine page : marges propres (cartouche d'architecte) */
 .ef-planche-page { page: planche-land; }
 /* le SVG porte width="100%" + viewBox : WeasyPrint le dimensionne seul. Ne PAS forcer height:auto ici
    (sous page paysage nommée, WeasyPrint calcule alors une hauteur nulle → planche blanche). */
@@ -1076,8 +1076,10 @@ def _sous_sol_plan(sc: dict) -> str:
 def _p_planche(payload: dict, retenu: dict) -> str:
     """La PLANCHE plan masse « façon archi » — le MÊME SVG que l'écran (servi dans le payload par
     `service.etudier_payload`), sur une page paysage pleine. Rien n'est redessiné ici."""
-    # EXPORTS-DA-FIX-1 (décision 6) — textes de la planche ≥ 7,875 pt (96 % d'une page paysage).
-    svg = svg_lisible(retenu.get("planche_svg") or "", largeur_pt=715)
+    # EXPORTS-DA-FIX-1 (décision 6) — vert de la palette du gabarit sur la planche.
+    # PAS de svg_lisible : cartouche, légende et tableau de surfaces ont des largeurs fixes, agrandir leurs
+    # textes les fait se chevaucher (mesuré). Textes sous 7 pt : écart résiduel, planche à redessiner.
+    svg = retenu.get("planche_svg") or ""
     svg = svg.replace("#15803D", "#146B47").replace("#15803d", "#146B47")   # vert de la palette du gabarit
     if not svg:
         return ""
@@ -1109,7 +1111,9 @@ def _p6_distribution(payload: dict, retenu: dict) -> str:
     # COUPE DE PRINCIPE — le MÊME SVG que l'écran (servi dans le payload par service.etudier_payload),
     # dessiné depuis la géométrie (TN LiDAR, limites, bâtiment en coupe + niveaux, hauteurs). Repli : une
     # note seule si le dessin a échoué (jamais l'ancien schéma en dur, qui n'était pas tiré de la donnée).
-    coupe_svg = svg_lisible(retenu.get("coupe_svg") or "", largeur_pt=495)   # EXPORTS-DA-FIX-1 (déc. 6)
+    # EXPORTS-DA-FIX-1 — PAS de svg_lisible ici : le cartouche et la légende de la coupe ont une largeur fixe,
+    # agrandir leurs textes les tronque (mesuré). Textes sous 7 pt : écart résiduel, la figure est à redessiner.
+    coupe_svg = retenu.get("coupe_svg") or ""
     # ETUDE-V6-7 (item 5) — la note dit le MODE RÉEL (jamais « aérien » en sous-sol).
     _mode_ss = (retenu.get("stationnement", {}).get("mode") == "sous_sol")
     _statio_note = "le stationnement au niveau −1 (sous-sol)" if _mode_ss else "le stationnement aérien au sol"
