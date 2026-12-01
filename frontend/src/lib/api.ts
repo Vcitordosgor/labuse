@@ -2727,6 +2727,8 @@ export interface EtudeScenario {
     surface_tenue_m2?: number | null
     // ETUDE-AUDIT-FIX-1 (relecture pt5) — true en logement social : mixité satisfaite par nature (100 % aidé).
     mixite_satisfaite_social?: boolean | null
+    // ETUDE-REPRISE-4 (étape 9) — logements retirés faute de places dessinées.
+    logements_retires_stationnement?: number
   }
   distribution_niveaux: Array<{ niveau: number; par_type: Record<string, number>; sdp_m2: number }>
   stationnement: {
@@ -2821,6 +2823,8 @@ export interface EtudePayload {
     demande_logements: number; capacite_maximale_logements: number
     tient: boolean; reserve_logements: number
   } | null
+  // ETUDE-REPRISE-4 (étape 9) — phrase serveur : le terrain porte plus que ce qui est retenu du programme.
+  potentiel?: string | null
   // ETUDE-V6-2 (Lot 3, correction §4) — règles d'aménagement non modélisées par le PLU calibré (ex. UA
   // espaces verts 20 %, marge plantée) : signalées « non vérifiées », jamais appliquées en douce.
   regles_non_verifiees?: Array<{ nom: string; exemple: string; statut: string; note: string }>

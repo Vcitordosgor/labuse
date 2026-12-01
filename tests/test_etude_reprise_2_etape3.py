@@ -138,4 +138,4 @@ def test_pdf_dit_que_balcons_et_debords_ne_sont_pas_modelises():
     payload = {"hypotheses": {"surfaces": {}, "place_m": [], "hauteur_etage_m": 2.8},
                "entrees": {}, "moteur": {"etiquette": "Estimé"}, "regles": {"zone": "Ui"}}
     html = _h.unescape(_p8_hypotheses(payload, {"stationnement": {"mode": "aerien"}}, "EF-1"))
-    assert "Balcons, varangues, débords de toiture" in html and "non modélisés" in html
+    assert "Balcons en saillie, débords de toiture" in html and "non modélisés" in html

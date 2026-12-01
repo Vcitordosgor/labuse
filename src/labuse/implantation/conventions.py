@@ -19,6 +19,10 @@ class Module:
     type: str
     surface_m2: float
     pieces: int
+    # ETUDE-REPRISE-4 (étape 9) — part de varangue COMPRISE dans `surface_m2` (décision F4 : habitable varangue
+    # comprise). Ouverte, elle n'est ni du plancher clos ni soumise au coefficient murs/cloisons. Mêmes défauts
+    # que l'écran (« dont N m² de varangue · intérieur indicatif »), modifiables (Estimé).
+    varangue_m2: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -75,15 +79,28 @@ class Conventions:
         """Hauteur au sommet (faîtage ou acrotère) d'un volume de `niveaux` niveaux."""
         return round(niveaux * self.hauteur_etage_m + self.toiture_m, 2)
 
+    def plancher_clos_m2(self, type_logement: str) -> float:
+        """Plancher CLOS d'un logement : la part intérieure (habitable − varangue) ÷ coef murs/gaines/cloisons."""
+        m = self.modules[type_logement]
+        return max(0.0, m.surface_m2 - m.varangue_m2) / self.coef_plancher_habitable
+
+    def empreinte_module_m2(self, type_logement: str) -> float:
+        """Empreinte DESSINÉE d'un module : plancher clos + varangue (ouverte, comptée à sa surface).
+        ETUDE-REPRISE-4 (étape 9) — avant : (habitable varangue comprise) ÷ coef, ce qui traitait la varangue
+        comme du clos et la majorait de 25 % (T2 56 → 70 m² clos ; architectes du banc : 47 m² + 9 m² ouverts)."""
+        return self.plancher_clos_m2(type_logement) + self.modules[type_logement].varangue_m2
+
+    def shab_module_m2(self, type_logement: str, aire_dessinee_m2: float) -> float:
+        """Habitable (varangue comprise) d'un module dessiné d'aire donnée : (aire − varangue) × coef + varangue."""
+        v = self.modules[type_logement].varangue_m2 if type_logement in self.modules else 0.0
+        return max(0.0, aire_dessinee_m2 - v) * self.coef_plancher_habitable + v
+
     def largeur_module(self, type_logement: str) -> float:
         """Largeur d'un module. DOCS-COHERENCE-1 (F5) — `surface_m2` est la surface HABITABLE cible du
-        type (décision F4, varangue comprise) ; le module DESSINÉ est du PLANCHER, plus large que
-        l'habitable (murs, gaines, cloisons). On dimensionne donc l'empreinte = habitable /
-        coef_plancher_habitable, pour que SHAB = empreinte × coef = l'habitable demandée et que la
-        chaîne SDP × coef = SHAB = programme tienne (sinon SDP×0,8 ≠ programme). Déterministe."""
-        m = self.modules[type_logement]
-        plancher = m.surface_m2 / self.coef_plancher_habitable
-        return plancher / (self.profondeur_m - self.largeur_coursive_m)
+        type (décision F4, varangue comprise) ; le module DESSINÉ est plus large que l'habitable intérieur
+        (murs, gaines, cloisons). Empreinte = plancher clos + varangue (`empreinte_module_m2`), de sorte que
+        SHAB = (empreinte − varangue) × coef + varangue = l'habitable demandée. Déterministe."""
+        return self.empreinte_module_m2(type_logement) / (self.profondeur_m - self.largeur_coursive_m)
 
     def profondeur_logement_m(self) -> float:
         return self.profondeur_m - self.largeur_coursive_m
@@ -102,6 +119,7 @@ TOITURES = ("pente", "terrasse")
 def avec_surcharges(conv: Conventions, *, profondeur_m: float | None = None,
                     coef_plancher_habitable: float | None = None,
                     surfaces: dict[str, float] | None = None,
+                    varangues: dict[str, float] | None = None,
                     hauteur_etage_m: float | None = None,
                     toiture: str | None = None) -> Conventions:
     """Conventions avec HYPOTHÈSES surchargées (profondeur, plancher→habitable, surface moyenne par
@@ -118,6 +136,13 @@ def avec_surcharges(conv: Conventions, *, profondeur_m: float | None = None,
         for t, s in surfaces.items():
             if t in mods and s:
                 mods[t] = replace(mods[t], surface_m2=max(20.0, min(160.0, float(s))))
+    if varangues:
+        for t, v in varangues.items():
+            if t in mods and v is not None:
+                mods[t] = replace(mods[t], varangue_m2=max(0.0, min(mods[t].surface_m2, float(v))))
+    # une varangue ne dépasse jamais la surface (une surface saisie plus petite la borne)
+    mods = {t: (replace(m, varangue_m2=min(m.varangue_m2, m.surface_m2)) if m.varangue_m2 > m.surface_m2 else m)
+            for t, m in mods.items()}
 
     # ETUDE-REPRISE-2 (étape 3) — hauteur d'étage courant (bornée 2,50–3,50 m) et type de toiture.
     etage = conv.hauteur_etage_m if hauteur_etage_m is None else max(2.5, min(3.5, float(hauteur_etage_m)))
@@ -132,6 +157,7 @@ def avec_surcharges(conv: Conventions, *, profondeur_m: float | None = None,
     src["batiment"]["toiture"] = toit
     for t, m in mods.items():
         src.setdefault("modules", {}).setdefault(t, {})["surface_m2"] = m.surface_m2
+        src["modules"][t]["varangue_m2"] = m.varangue_m2
 
     return replace(conv, profondeur_m=prof, coef_plancher_habitable=coef, modules=mods, source=src,
                    hauteur_etage_m=etage, toiture=toit)
@@ -141,7 +167,8 @@ def charger(path: str | Path | None = None) -> Conventions:
     p = Path(path) if path else _DEFAUT
     raw = yaml.safe_load(p.read_text(encoding="utf-8"))
     bat = raw["batiment"]
-    mods = {k: Module(type=k, surface_m2=float(v["surface_m2"]), pieces=int(v["pieces"]))
+    mods = {k: Module(type=k, surface_m2=float(v["surface_m2"]), pieces=int(v["pieces"]),
+                      varangue_m2=float(v.get("varangue_m2", 0.0)))
             for k, v in raw["modules"].items()}
     st = raw["stationnement"]
     return Conventions(

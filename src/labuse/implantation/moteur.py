@@ -241,6 +241,45 @@ def _construire_forme(forme: str, scene: Scene, conv: Conventions, *, niveaux: i
     return 0
 
 
+def retirer_pour_stationnement(scene, conv, regles, type_projet: str, places_dessinees: int,
+                               repartition: Optional[list] = None) -> int:
+    """ETUDE-REPRISE-4 (étape 9) — retire des modules du niveau le plus haut (combles d'abord), un à un, tant que
+    les places imposées dépassent les places DESSINÉES (> 0). Le module retiré est du type le plus EN SURPLUS par
+    rapport à la répartition demandée (la composition du programme est préservée), puis le plus au bout de la
+    barre. Jamais au rez-de-chaussée (il pave le plan de sol) : s'il ne reste que lui, le plan échoue comme avant.
+    Renvoie le nombre de logements retirés."""
+    from collections import Counter
+    if places_dessinees <= 0:
+        return 0
+    cible = Counter(repartition or [])
+    tot_c = sum(cible.values())
+    n0 = len(scene.of("module"))
+    while True:
+        imp, _d, _e = cap_mod._places_imposees(scene, conv, regles, type_projet)
+        mods = scene.of("module")
+        # jamais au rez-de-chaussée : il pave le plan de sol sous l'emprise dessinée (un trou y serait faux)
+        etages = [o for o in mods if getattr(o, "comble", False) or (o.niveau or 0) >= 1]
+        if imp is None or imp <= places_dessinees or not etages:
+            break
+        haut = max((bool(getattr(o, "comble", False)), o.niveau or 0) for o in etages)
+        cand = [o for o in etages if (bool(getattr(o, "comble", False)), o.niveau or 0) == haut]
+        if tot_c:
+            cpt = Counter(o.type_logement for o in mods)
+            n = len(mods)
+            surplus = {t: cpt[t] / n - cible.get(t, 0) / tot_c for t in cpt}
+            t_max = max((o.type_logement for o in cand), key=lambda t: (surplus.get(t, 0.0), t))
+            cand = [o for o in cand if o.type_logement == t_max]
+        dernier = max(cand, key=lambda o: (o.geom_local.bounds[0], o.geom_local.bounds[1]))
+        scene.objets.remove(dernier)
+    # circulations d'un niveau devenu vide (même bâtiment) : retirées aussi
+    occupes = {(o.ref, o.niveau, bool(getattr(o, "comble", False))) for o in scene.objets
+               if o.kind in ("module", "rdc_activite")}
+    for o in [o for o in scene.objets if o.kind in ("noyau", "coursive")]:
+        if (o.ref, o.niveau, bool(getattr(o, "comble", False))) not in occupes:
+            scene.objets.remove(o)
+    return n0 - len(scene.of("module"))
+
+
 def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition=None,
              stationnement_mode="aerien", niveaux_sous_sol=1, type_projet="collectif", maximum=None,
              morceaux=False, combles=False):
@@ -318,6 +357,13 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
             # DESSINÉ touche réellement la voie. La recherche et l'ordre des candidats sont inchangés ; le contrôle
             # de passage reste STRICT (contact réel ≥ passage). Un accès arrêté trop loin n'est pas prolongé → refusé.
             raccorder_acces_voie(scene, conv)
+        # ETUDE-REPRISE-4 (étape 9) — le stationnement DESSINÉ plafonne : au lieu de jeter le plan, on retire des
+        # logements au dernier niveau (combles d'abord, depuis le bout de la barre) jusqu'à ce que les places
+        # dessinées les servent. Le nombre retiré est dit (réserve). Mesuré sur L'Étang-Salé : la barre R+3 passait
+        # de 32 à 36 logements par palier de 4 et 36 demandait 40 places pour 39 → plan jeté, retombée à 32.
+        _places_ok = (scene.sous_sol or {}).get("places") if stationnement_mode == "sous_sol" else len(scene.of("place"))
+        scene.logements_retires_stationnement = retirer_pour_stationnement(scene, conv, regles, type_projet,
+                                                                          _places_ok or 0, repartition)
         poser_espaces_libres(scene)
         scene.finaliser_monde()
         if getattr(terrain, "mitoyennes", ()) and not batiment_en_limite(

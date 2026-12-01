@@ -461,6 +461,11 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
                 {/* ETUDE-V6-7 (item 2) — on DÉCRIT le plan dessiné (la typologie tenue) + la surface tenue : une
                     seule vérité, jamais la surface de la demande. */}
                 <p className="mt-0.5 text-[10.5px] text-txt-dim">Dessiné : {Object.entries(parPlan).filter(([, n]) => n > 0).map(([t, n]) => `${n}×${t}`).join(' · ') || '—'} · {fmtDec(surfaceTenue)} m² de programme tenu</p>
+                {/* ETUDE-REPRISE-4 (étape 9) — « on peut faire plus » dit en clair, phrase du serveur (même texte au PDF). */}
+                {resultat.potentiel && <p data-potentiel className="mt-1 text-[11px] font-medium text-txt-hi">{resultat.potentiel}</p>}
+                {(active.programme?.logements_retires_stationnement ?? 0) > 0 && (
+                  <p data-retires-stationnement className="mt-0.5 text-[10.5px] text-amber">{active.programme!.logements_retires_stationnement} logement(s) retiré(s) au dernier niveau : le stationnement dessiné ne les sert pas.</p>
+                )}
                 {reserve != null && (reserve >= 0
                   ? <p className="mt-1 text-[11px] text-txt">Réserve de <b className="text-mint">{fmtInt(reserve)}</b> logement(s) jusqu'à la meilleure capacité trouvée.</p>
                   : <p className="mt-1 text-[11px] text-txt">Dépassement de <b className="text-amber">{fmtInt(-reserve)}</b> logement(s) au-delà de cette capacité.</p>)}

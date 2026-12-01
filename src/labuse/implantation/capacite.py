@@ -72,11 +72,22 @@ class Capacite:
     stationnement_couvert: bool = True
     type_projet: str = "collectif"
     places_publiques_imposees: int = 0   # places PUBLIQUES exigées (hors parcelle, non dessinées)
+    logements_retires_stationnement: int = 0   # étape 9 : retirés au dernier niveau, faute de places dessinées
 
 
 def _sdp_logement(conv: Conventions, type_logement: str) -> float:
     m = conv.modules.get(type_logement)
     return m.surface_m2 if m else 0.0
+
+
+def _sdp_objet(o, conv: Conventions) -> float:
+    """Surface de plancher d'un objet dessiné : un module compte SANS sa varangue (ouverte, comme la coursive,
+    R111-22) ; un noyau compte entier. ETUDE-REPRISE-4 (étape 9)."""
+    a = o.geom_local.area
+    if o.kind == "module":
+        m = conv.modules.get(o.type_logement)
+        return max(0.0, a - (m.varangue_m2 if m else 0.0))
+    return a
 
 
 def _places_imposees(scene: Scene, conv: Conventions, regles: ReglesZone,
@@ -105,7 +116,7 @@ def _places_imposees(scene: Scene, conv: Conventions, regles: ReglesZone,
         return 0, {}, None
     # Surface de plancher RÉELLE (modules + noyaux, parties closes et couvertes) pour les formules
     # « par tranche de m² de surface de plancher » — pas la seule somme nominale des logements.
-    sdp_total = sum(o.geom_local.area for o in scene.objets if o.kind in ("module", "noyau"))
+    sdp_total = sum(_sdp_objet(o, conv) for o in scene.objets if o.kind in ("module", "noyau"))
     ex = bareme.exiger(mods, destination=destination, sdp_total=sdp_total)
     if ex is None or not ex.couvert:
         # règle validée mais ne couvrant pas le programme dessiné → on ne force pas « Réussi ».
@@ -123,13 +134,14 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
     for o in modules:
         par_type[o.type_logement] = par_type.get(o.type_logement, 0) + 1
         shab_par_type[o.type_logement] = shab_par_type.get(o.type_logement, 0.0) + \
-            o.geom_local.area * conv.coef_plancher_habitable
+            conv.shab_module_m2(o.type_logement, o.geom_local.area)
 
     # PLU-CALIBRAGE-10 LOT D : SDP = modules + noyaux (parties closes et couvertes). La coursive
     # extérieure OUVERTE n'entre PAS dans la surface de plancher (art. R111-22 c. urb.).
-    sdp = sum(o.geom_local.area for o in scene.objets if o.kind in ("module", "noyau"))
+    # ETUDE-REPRISE-4 (étape 9) — la varangue d'un module, ouverte, n'est pas du plancher (même règle).
+    sdp = sum(_sdp_objet(o, conv) for o in scene.objets if o.kind in ("module", "noyau"))
     coursive = sum(o.geom_local.area for o in scene.of("coursive"))
-    shab = sum(o.geom_local.area for o in modules) * conv.coef_plancher_habitable
+    shab = sum(conv.shab_module_m2(o.type_logement, o.geom_local.area) for o in modules)
 
     def aire(kind):
         gs = [o.geom_local for o in scene.of(kind)]
@@ -166,8 +178,8 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
     ratio_bat = {}
     noyaux_bat: dict[str, dict] = {}
     for ref in refs:
-        shab_ref = sum(o.geom_local.area for o in modules if o.ref == ref) * conv.coef_plancher_habitable
-        sdp_ref = sum(o.geom_local.area for o in scene.objets
+        shab_ref = sum(conv.shab_module_m2(o.type_logement, o.geom_local.area) for o in modules if o.ref == ref)
+        sdp_ref = sum(_sdp_objet(o, conv) for o in scene.objets
                       if o.kind in ("module", "noyau") and o.ref == ref)
         if sdp_ref > 0:
             ratio_bat[ref] = round(shab_ref / sdp_ref, 3)
@@ -188,7 +200,7 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
         pt = {}
         for o in mods_n:
             pt[o.type_logement] = pt.get(o.type_logement, 0) + 1
-        sdp_n = sum(o.geom_local.area for o in scene.objets
+        sdp_n = sum(_sdp_objet(o, conv) for o in scene.objets
                     if o.kind in ("module", "noyau") and o.niveau == n)
         noyau_n = sum(o.geom_local.area for o in scene.of("noyau") if o.niveau == n)
         coursive_n = sum(o.geom_local.area for o in scene.of("coursive") if o.niveau == n)
@@ -247,4 +259,5 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
         stationnement_couvert=(exig.couvert if exig is not None else True),
         type_projet=type_projet,
         places_publiques_imposees=(exig.places_publiques if exig is not None else 0),
+        logements_retires_stationnement=int(getattr(scene, "logements_retires_stationnement", 0) or 0),
     )

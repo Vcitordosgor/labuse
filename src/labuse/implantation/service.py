@@ -212,6 +212,9 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
             "ratio_shab_sdp": cap.ratio_shab_sdp,
             "mixite_applicable": cap.mixite_applicable,
             "logements_aides_imposes": cap.logements_aides_imposes,
+            # ETUDE-REPRISE-4 (étape 9) — logements retirés au dernier niveau pour que le stationnement dessiné
+            # les serve (le plan n'est plus jeté).
+            "logements_retires_stationnement": getattr(cap, "logements_retires_stationnement", 0),
             "sdp_aidee_imposee_m2": cap.sdp_aidee_imposee_m2,
             "surface_tenue_m2": surface_tenue,
         },
@@ -571,6 +574,32 @@ def _entrelacer(counts: dict[str, int]) -> list[str]:
 
 
 # ------------------------------------------------------------------ ETUDE-REPRISE-2 (étape 3) : hauteurs
+def phrase_potentiel(total_demande: int | None, total_tiennent: int | None, cap_max: int | None,
+                     par_type_max: dict | None = None) -> str | None:
+    """ETUDE-REPRISE-4 (étape 9) — LA phrase (source unique écran + PDF) qui dit au client quand le terrain porte
+    PLUS que ce qui est retenu de son programme :
+    * programme qui tient, maximum supérieur : « Votre programme tient (N). Ce terrain peut en porter davantage :
+      jusqu'à K logements … » ;
+    * programme qui ne tient pas en entier, maximum supérieur à ce qui tient : « M des N logements demandés
+      tiennent tels que demandés ; le terrain en porte jusqu'à K avec une autre répartition (…) ».
+    Rien sinon (pas de « plus » à annoncer)."""
+    if not total_demande or cap_max is None:
+        return None
+    rep = ""
+    if par_type_max:
+        rep = " · ".join(f"{t} {n}" for t, n in sorted(par_type_max.items()) if n)
+    if total_tiennent is None or total_tiennent >= total_demande:
+        if cap_max > total_demande:
+            return (f"Votre programme tient ({total_demande} logements). Ce terrain peut en porter davantage : "
+                    f"jusqu'à {cap_max} logements" + (f" ({rep})" if rep else "") + " — voir « Capacité maximale ».")
+        return None
+    if cap_max > total_tiennent:
+        return (f"{total_tiennent} des {total_demande} logements demandés tiennent tels que demandés ; le terrain en "
+                f"porte jusqu'à {cap_max} avec une autre répartition" + (f" ({rep})" if rep else "")
+                + " — voir « Capacité maximale ».")
+    return None
+
+
 def conventions_depuis_hypotheses(hyp: dict | None):
     """Conventions du moteur surchargées par les hypothèses saisies (profondeur, plancher→habitable, surfaces,
     hauteur d'étage courant, type de toiture). Toiture inconnue → ValueError (→ 400)."""
@@ -584,6 +613,9 @@ def conventions_depuis_hypotheses(hyp: dict | None):
         profondeur_m=hyp.get("profondeur_m"),
         coef_plancher_habitable=hyp.get("coef_plancher_habitable"),
         surfaces=hyp.get("surfaces"),
+        # ETUDE-REPRISE-4 (étape 9) — les varangues saisies sont enfin LUES par le moteur (avant : renvoyées
+        # seulement) : la varangue sort du plancher clos.
+        varangues=hyp.get("varangues"),
         hauteur_etage_m=float(etage) if isinstance(etage, (int, float)) and etage > 0 else None,
         toiture=hyp.get("toiture") or None,
     )
@@ -1681,9 +1713,9 @@ def etudier_payload(session, entree: dict) -> dict:
             "profondeur_m": conv.profondeur_m,
             "coef_plancher_habitable": conv.coef_plancher_habitable,
             "surfaces": {k: m.surface_m2 for k, m in conv.modules.items()},
-            # ETUDE-V6-2 (Lot 1) — on RENVOIE les varangues saisies (le moteur ne les utilise pas, mais le
-            # résultat « Votre demande » les lit du payload — source unique de ce qui a été analysé).
-            "varangues": (hyp.get("varangues") or {}),
+            # ETUDE-V6-2 (Lot 1) / ETUDE-REPRISE-4 — varangues ANALYSÉES (défauts + saisies), lues par le moteur :
+            # source unique de ce qui a été analysé (« Votre demande », PDF).
+            "varangues": {k: m.varangue_m2 for k, m in conv.modules.items()},
             "largeur_coursive_m": conv.largeur_coursive_m,
             # ETUDE-REPRISE-2 (étape 3) — hauteur d'étage et toiture : hypothèses AFFICHÉES et modifiables.
             **hypotheses_hauteur_publiques(conv),
@@ -1725,6 +1757,12 @@ def etudier_payload(session, entree: dict) -> dict:
             _facteur_limitant_phrase(facteurs_limitants, next((v for v in variantes_pub if not v.get("absente")), None)),
             next((v for v in variantes_pub if not v.get("absente")), None)),
         "confrontation": confrontation,
+        # ETUDE-REPRISE-4 (étape 9) — « on peut faire plus » dit en clair (source unique écran + PDF).
+        "potentiel": (phrase_potentiel(
+            confrontation["demande_logements"],
+            (depassement or {}).get("total_tiennent") if depassement else confrontation["demande_logements"],
+            (capacite_maximale or {}).get("logements"), (capacite_maximale or {}).get("par_type"))
+            if confrontation and capacite_maximale else None),
         "stationnement_regimes": stationnement_regimes,
         "capacite_reduite": capacite_reduite,
         # ETUDE-V6-2 (Lot 3) — règles d'aménagement NON calibrées pour cette zone (là où elles le sont,

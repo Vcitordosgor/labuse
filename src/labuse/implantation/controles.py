@@ -835,7 +835,9 @@ def verifier_geometrie(scene: Scene, terrain, conv: Conventions, cap: Capacite,
     checks.append(CheckGeo("nb annoncé = nb dessiné (logements, places)", nb_ok))
 
     # SDP mesurée = modules + noyaux (coursive ouverte HORS SDP, art. R111-22 c. urb. — LOT D)
-    sdp_mes = round(sum(o.geom_local.area for o in scene.objets
+    # ETUDE-REPRISE-4 (étape 9) — même règle que le tableau : la varangue d'un module (ouverte) hors SDP.
+    from .capacite import _sdp_objet
+    sdp_mes = round(sum(_sdp_objet(o, conv) for o in scene.objets
                         if o.kind in ("module", "noyau")), 1)
     emp_mes = round(unary_union([o.geom_local for o in scene.of("batiment_emprise")]).area, 1) if batis else 0.0
     surf_ok = abs(sdp_mes - cap.sdp_m2) < 0.2 and abs(emp_mes - cap.emprise_sol_m2) < 0.2

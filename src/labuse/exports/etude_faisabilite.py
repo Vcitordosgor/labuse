@@ -595,6 +595,13 @@ def _p1_synthese(payload: dict, retenu: dict, numero: str, genere_le: str) -> st
         elif dep:
             txt += (f" Dépassement : au mieux {dep['total_tiennent']} des {dep['total_demande']} "
                     "logements demandés tiennent sur ce terrain.")
+        # ETUDE-REPRISE-4 (étape 9) — « on peut faire plus », même phrase qu'à l'écran (source unique serveur).
+        if payload.get("potentiel"):
+            txt += " " + payload["potentiel"]
+        _ret = (retenu.get("programme") or {}).get("logements_retires_stationnement") or 0
+        if _ret:
+            txt += (f" {_ret} logement{'s' if _ret > 1 else ''} retiré{'s' if _ret > 1 else ''} au dernier niveau : "
+                    "le stationnement dessiné ne le" + ("s" if _ret > 1 else "") + " sert pas.")
         vclass = "verdict" if confr.get("tient") else "verdict warn"
     elif kmax and _gardes:
         # CAPACITE-1 (B4) — statut « À vérifier » (un garde-fou est tombé : plancher > fiche, ou barème
@@ -1197,11 +1204,13 @@ def _p8_hypotheses(payload: dict, retenu: dict, numero: str) -> str:
         ("Accès véhicule", "limite classée voie ; visibilité et autorisation non vérifiées"),
         ("Sol, réseaux, arbres, vues, voisinage", "aucune donnée publique fiable à la parcelle"),
         ("Conception (plans, façades)", "métier de l'architecte"),
-        # Décision du 30/11/2026 (lecture A) — balcons, varangues, saillies et débords de toiture ne sont pas
-        # dessinés : reculs et prospects sont mesurés au nu des murs.
-        ("Balcons, varangues, débords de toiture",
+        # Décision du 30/11/2026 (lecture A) — balcons, saillies et débords de toiture ne sont pas dessinés :
+        # reculs et prospects sont mesurés au nu des murs. ETUDE-REPRISE-4 (étape 9) — la VARANGUE comprise dans
+        # la surface du logement est désormais dessinée DANS le volume (hors plancher clos), donc dans les reculs.
+        ("Balcons en saillie, débords de toiture",
          "non modélisés : reculs et prospects mesurés au nu des murs ; leur saillie dans les marges de recul "
-         "est à vérifier au règlement"),
+         "est à vérifier au règlement (les varangues comprises dans la surface des logements sont dessinées "
+         "dans le volume, hors surface de plancher)"),
     ]
     conf_html = "".join(f'<tr><td class="k">{esc(a)}</td><td>{esc(b)}</td></tr>' for a, b in confier)
     m = payload["moteur"]

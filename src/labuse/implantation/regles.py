@@ -360,7 +360,12 @@ class BaremeStationnement:
                         raw += (sdp_tot / sp.m2_tranche) * sp.m2_places
                         _m2 = f" + {sp.m2_places:g} places/{sp.m2_tranche:g} m²"
                     tot = self.arrondir(raw, sp.arrondi)
-                    formule = f"{destination} : {sp.places:g} place/logt × {n} logts{_m2}"
+                    # ETUDE-REPRISE-4 — « 1 place par tranche de k logements » se lit tel quel (pas « 0.333333 »).
+                    _k = (1.0 / sp.places) if sp.places else 0.0
+                    if sp.places and sp.places < 1 and abs(_k - round(_k)) < 1e-3:
+                        formule = f"{destination} : 1 place par tranche de {round(_k)} logements × {n} logts{_m2}"
+                    else:
+                        formule = f"{destination} : {sp.places:g} place/logt × {n} logts{_m2}"
                 tot, formule, ecartees = self._cap_plafond(int(tot), n, formule, ())
                 svis, spub = self._parts_visiteurs(destination, n, sdp_tot)
                 det = {"destination": destination}
@@ -810,7 +815,11 @@ def _bareme(stat: dict) -> BaremeStationnement:
         return BaremeStationnement(
             validee=True, mode="par_logement", base=None, arrondi=_norm_arrondi(pl.get("arrondi")),
             flat_places=float(pl["places"]), lignes=tuple(_lignes_destinations(pl)),
-            article=pl.get("article"), page_pdf=pl.get("page_pdf"), citation=pl.get("citation"),
+            article=pl.get("article"), page_pdf=pl.get("page_pdf"),
+            # ETUDE-REPRISE-4 — `citation_suite` lue aussi pour un barème « par logement » (même règle que
+            # par_typologie : ligne du MÊME tableau citée mot pour mot pour une destination ajoutée).
+            citation=(pl.get("citation") + "\n" + pl["citation_suite"]
+                      if pl.get("citation") and pl.get("citation_suite") else pl.get("citation")),
             visiteurs=_parse_visiteurs(pl), visiteurs_social=_parse_visiteurs(pl, 'visiteurs_social'),
             visiteur_lotissement=(float(pl['visiteur_lotissement']) if isinstance(pl.get('visiteur_lotissement'),(int,float)) else None),
             velo=(pl.get('velo') if isinstance(pl.get('velo'),dict) else None),

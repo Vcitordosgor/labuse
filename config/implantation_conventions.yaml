@@ -30,7 +30,12 @@ batiment:
   toiture: pente                # « pente » (faîtage = égout + toiture_pente_m) ou « terrasse » (égout = sommet)
   toiture_pente_m: 1.80         # en pente : du dernier plafond au faîtage
   acrotere_m: 0.50              # en terrasse : dalle de toiture + acrotère, au-dessus du dernier plafond
-  coef_plancher_habitable: 0.80 # plancher -> habitable (murs, gaines, cloisons)
+  coef_plancher_habitable: 0.87 # plancher CLOS -> habitable intérieur (murs, gaines, cloisons) du MODULE de logement.
+                                # ETUDE-REPRISE-4 (étape 9) — 0,80 → 0,87 = 1 / 1,15, la valeur du Bilan
+                                # (hypotheses_ile.coef_plancher_habitable : plancher ≈ habitable × 1,15, murs, gaines
+                                # ET circulations) : un fait, une valeur. Les circulations de l'Étude (coursive, noyau)
+                                # restent dessinées EN PLUS, donc l'Étude reste plus prudente que le Bilan. Relevé banc
+                                # d'architectes (hors dépôt) : logement clos ≈ 1,00 à 1,05 × la surface intérieure.
   retrait_inter_barre_m: 6.0    # jeu entre deux volumes bâtis (formes deux_barres / L). PLU-CALIBRAGE-10 :
                                 # c'est AUSSI la distance inter-bâtiments de CONVENTION (Estimé) appliquée
                                 # quand le règlement ne réglemente pas la distance (silence prouvé) ; le
@@ -38,15 +43,17 @@ batiment:
   inset_zone_m: 0.1             # marge pour garantir bâtiment STRICTEMENT dans la zone d'implantation
 
 # Surface moyenne de plancher par logement (m²). La largeur d'un module se déduit de la géométrie :
-#   largeur = surface_m2 / (profondeur_m - largeur_coursive_m).
-# SHAB estimée = surface du module dessiné × coef_plancher_habitable.
+#   largeur = ((surface_m2 - varangue_m2) / coef_plancher_habitable + varangue_m2) / (profondeur_m - largeur_coursive_m).
+# SHAB estimée = (surface du module dessiné - varangue) × coef_plancher_habitable + varangue = surface saisie.
 modules:
   # DOCS-COHERENCE-1 (F4, décision Vic) — surfaces habitables par type, VARANGUE COMPRISE (Estimé) ;
   # la surface saisie au programme surcharge. 30 / 56 / 70 / 80 m².
-  T1: {surface_m2: 30.0, pieces: 1}
-  T2: {surface_m2: 56.0, pieces: 2}
-  T3: {surface_m2: 70.0, pieces: 3}
-  T4: {surface_m2: 80.0, pieces: 4}
+  # ETUDE-REPRISE-4 (étape 9) — `varangue_m2` : part de varangue COMPRISE dans la surface (mêmes valeurs que
+  # l'écran, EtudeV6.tsx « dont N m² de varangue ») ; ouverte, elle n'entre ni au plancher clos ni dans la SDP.
+  T1: {surface_m2: 30.0, pieces: 1, varangue_m2: 6.0}
+  T2: {surface_m2: 56.0, pieces: 2, varangue_m2: 9.0}
+  T3: {surface_m2: 70.0, pieces: 3, varangue_m2: 12.0}
+  T4: {surface_m2: 80.0, pieces: 4, varangue_m2: 14.0}
 
 # Motif cyclique de typologies pour l'objectif « équilibre ». Proposé par le moteur, étiqueté
 # « Estimé », modifiable. Sur 6 : T2×3, T3×2, T4×1 (≈ 50 % / 33 % / 17 %).
