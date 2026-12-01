@@ -166,7 +166,49 @@ def _ask_context(db: Session, idu: str) -> tuple[dict, dict]:
                  + (f", loyer estimé {_loyer.get('mensuel_eur')} €/mois" if _loyer.get("mensuel_eur") else "")
                  ) if _mb.get("disponible") else None
 
+    # COUVERTURE-24 — rejoué à l'écran le 01/12/2026 : sur Saint-André BI0229, le Copilote répondait « le
+    # contexte ne contient aucune donnée sur les ER, EBC ou le DPU ». Il reçoit désormais les MÊMES faits que
+    # la fiche : ce qui n'est pas vérifiable dans la commune (phrase du registre) et les droits de préemption
+    # servis (DPU + ZAD/ENS/Conservatoire/SAFER avec base et réserve).
+    from .. import couverture as _cv
+    _disp = f.get("dispositifs") or {}
+    non_verif = [ln.get("detail") for ln in (f.get("lines") or [])
+                 if ln.get("result") == "UNKNOWN" and _cv.PHRASE_NON_VERIFIE in (ln.get("detail") or "")]
+    _pres = _disp.get("prescriptions") or {}
+    if _pres.get("etat") == "non_verifie" and _pres.get("detail"):
+        non_verif.append(_pres["detail"])
+    for _x in (_disp.get("preemption_autres") or []):
+        if _x.get("etat") == "non_verifie" and _x.get("detail"):
+            non_verif.append(_x["detail"])
+    _al = f.get("aleas") or {}
+    if _al.get("non_verifie"):
+        non_verif.append(f"{', '.join(_al['non_verifie'])} : {_al.get('non_verifie_phrase') or _cv.PHRASE_NON_VERIFIE}")
+    non_verif = list(dict.fromkeys(x for x in non_verif if x)) or None
+    _dpu = _disp.get("dpu") or {}
+    preemption: list[str] = []
+    if _dpu.get("etat") == "servi":
+        preemption.append("DPU renforcé" if _dpu.get("statut") == "renforce" else "DPU simple")
+    elif _dpu.get("etat") == "hors":
+        preemption.append("DPU : hors périmètre publié")
+    elif _dpu:
+        preemption.append(f"DPU : non déterminé — {_dpu.get('detail') or _cv.PHRASE_NON_VERIFIE}")
+    from .servitudes import part_fr as _part_fr
+    for _x in (_disp.get("preemption_autres") or []):
+        if _x.get("etat") == "non_verifie":
+            continue
+        _t = _x.get("libelle") or ""
+        if _x.get("part_pct") is not None:
+            _t += f" ({_part_fr(_x['part_pct'])} % de la parcelle)"
+        if _x.get("reserve"):
+            _t += f", {_x['reserve']}"
+        if _x.get("detail"):
+            _t += f" — {_x['detail']}"
+        preemption.append(_t)
+
     facts: dict[str, core.Fact] = {
+        # ── COUVERTURE-24 — non vérifié dans la commune + droits de préemption (SOURCÉ) ──
+        "non_verifie_commune": _F(non_verif),
+        "droits_de_preemption": _F(preemption or None),
         # ── identité / zonage (SOURCÉ) ──
         "idu": _F(f.get("idu")),
         "commune": _F(f.get("commune")),

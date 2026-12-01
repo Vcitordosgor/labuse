@@ -117,3 +117,19 @@ def test_saint_philippe_non_verifie(eng):
     assert len(lignes) == 1, lignes
     assert lignes[0]["etat"] == "non_verifie" and PHRASE in lignes[0]["detail"]
     assert lignes[0]["part_pct"] is None
+
+
+@pytest.mark.local
+@pytest.mark.reel
+def test_copilote_fiche_recoit_non_verifie_et_preemptions(eng):
+    """Rejoué à l'écran le 01/12/2026 : le Copilote de la fiche disait « aucune donnée » sur les ER/EBC/DPU
+    de Saint-André. Il reçoit maintenant les mêmes faits que la fiche."""
+    from sqlalchemy.orm import Session
+    from labuse.api.fiche_ask import _ask_context
+    with Session(eng) as s:
+        f1, _ = _ask_context(s, "97409000BI0229")
+        f2, _ = _ask_context(s, "97418000AT2092")
+    nv = " ".join(f1["non_verifie_commune"].value or [])
+    assert PHRASE in nv and "Emplacements réservés" in nv, nv
+    pre = " ".join(f2["droits_de_preemption"].value or [])
+    assert S.LIBELLE in pre and S.RESERVE in pre and "DPU : non déterminé" in pre, pre

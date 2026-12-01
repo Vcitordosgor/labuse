@@ -57,7 +57,15 @@ _KINDS = {
     "peb": "Plan d'exposition au bruit (PEB, aérodrome)",
     # GEOPF-3 — mesures compensatoires ERC (GéoMCE) : obligation écologique dormante sur la parcelle.
     "mesures_compensatoires": "Mesure compensatoire biodiversité (ERC)",
+    # COUVERTURE-24 — les AUTRES droits de préemption (chargés le 01/12/2026). Listés quand ils touchent la
+    # parcelle ; JAMAIS d'absence affirmée (retirés des contrôles ci-dessous : leur publication est partielle).
+    "zad": "Zone d'aménagement différé (ZAD)",
+    "ens_preemption": "Zone de préemption ENS (Département)",
+    "cdl_intervention": "Périmètre d'intervention du Conservatoire du littoral",
+    "safer_preemption": "Préemption SAFER",
 }
+#: COUVERTURE-24 — familles listées SANS contrôle d'absence (aucune « aucune intersection détectée »)
+_SANS_CONTROLE_ABSENCE = ("zad", "ens_preemption", "cdl_intervention", "safer_preemption")
 
 # typepsc CNIG surfacés = ceux qui GRÈVENT LA CONSTRUCTIBILITÉ. PIEGES-RISQUES-2 (Lot B, É3) élargit
 # {01 EBC, 05 ER} — chaque ajout justifié en une ligne dans `_PRESCRIPTION_LABEL` ci-dessous.
@@ -186,6 +194,8 @@ _CONTROLES = {
     "sol_pollue:instruction": "Sites pollués en instruction",
 }
 _CONTROLES.pop("sol_pollue")
+for _k in _SANS_CONTROLE_ABSENCE:
+    _CONTROLES.pop(_k, None)
 
 
 def _controle(kind: str, subtype: str | None) -> str:
@@ -269,6 +279,19 @@ def _detail(kind: str, subtype: str | None, name: str | None, attrs: dict | None
         t = subtype or "ZNIEFF"
         return (f"{t} — {name} : contrainte environnementale (études d'impact renforcées, risque de "
                 f"recours) ; n'interdit pas de construire" if name else t)
+    # COUVERTURE-24 — autres droits de préemption (libellés SAFER : décision Vic 01/12/2026, module unique).
+    if kind == "safer_preemption":
+        from .. import preemption_safer as _S
+        return f"{_S.LIBELLE} — {_S.RESERVE} ({_S.BASE_LEGALE})"
+    if kind == "zad":
+        return ("Zone d'aménagement différé" + (f" — {name}" if name and "ZAD" not in name.upper() else "")
+                + " : le titulaire peut préempter à la vente (DIA)")
+    if kind == "ens_preemption":
+        return ("Zone de préemption des espaces naturels sensibles (Département) : préemption possible à la "
+                "vente" + (f" — {name}" if name else ""))
+    if kind == "cdl_intervention":
+        return ("Périmètre d'intervention du Conservatoire du littoral" + (f" — {name}" if name else "")
+                + " : le Conservatoire peut y acquérir des terrains (amiable, préemption déléguée ou expropriation)")
     # RECETTE-3 (T5) — les six couches rajoutées.
     if kind == "dpu":
         renforce = "renforcé" in st or st == "dpu_renforce"
