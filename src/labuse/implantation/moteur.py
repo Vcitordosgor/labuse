@@ -842,22 +842,39 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
                 _comb.append((it[2], it[1][0].frame, it[3], it[4], a_morceaux, True))
         # budget PROPRE des combles (≤ _REJEU_MORCEAUX), AJOUTÉ après les compositions : il ne leur prend rien.
         essais2 = [(*e, False) for e in essais2][:_BUDGET_COMPOSITIONS] + _comb
-        for forme, repere, niveaux, fraction, avec_m, avec_c in essais2:
-            forme = forme.replace("_et_morceaux", "")
-            paquet, cand = _evaluer(terrain, repere, conv, regles, forme, niveaux, fraction,
-                                    repartition=repartition, stationnement_mode=stationnement_mode,
-                                    niveaux_sous_sol=niveaux_sous_sol, type_projet=type_projet,
-                                    maximum=maximum, morceaux=avec_m, combles=avec_c)
-            candidats.append(cand)
-            if paquet is not None:
-                _scene, cap, _ctrl, _chk, _geo, statut = paquet
-                # forme AFFICHÉE : « … et morceaux » quand les autres morceaux du terrain sont bâtis
-                forme_aff = forme + ("_et_morceaux" if avec_m else "") + ("_et_combles" if avec_c else "")
-                faisables.append((_clef(objectif, statut, cap, niveaux, forme_aff, fraction), paquet, forme_aff,
-                                  niveaux, fraction))
-            if (time.monotonic() - t0) > garde_fou_s:
-                garde_fou = True
-                break
+        n_fais_avant = len(faisables)
+
+        def _jouer(essais) -> bool:
+            for forme, repere, niveaux, fraction, avec_m, avec_c in essais:
+                forme = forme.replace("_et_morceaux", "")
+                paquet, cand = _evaluer(terrain, repere, conv, regles, forme, niveaux, fraction,
+                                        repartition=repartition, stationnement_mode=stationnement_mode,
+                                        niveaux_sous_sol=niveaux_sous_sol, type_projet=type_projet,
+                                        maximum=maximum, morceaux=avec_m, combles=avec_c)
+                candidats.append(cand)
+                if paquet is not None:
+                    _scene, cap, _ctrl, _chk, _geo, statut = paquet
+                    # forme AFFICHÉE : « … et morceaux » quand les autres morceaux du terrain sont bâtis
+                    forme_aff = forme + ("_et_morceaux" if avec_m else "") + ("_et_combles" if avec_c else "")
+                    faisables.append((_clef(objectif, statut, cap, niveaux, forme_aff, fraction), paquet,
+                                      forme_aff, niveaux, fraction))
+                if (time.monotonic() - t0) > garde_fou_s:
+                    return True
+            return False
+
+        garde_fou = _jouer(essais2)
+        # ETUDE-FORMES-2 (point 1) — les combles n'étaient rejoués que sur la grille d'origine (barres), jamais sur
+        # les COMPOSITIONS (L, U, plots…) : sur BV 220 (U1f), le U gagnant restait sans combles alors que la règle
+        # lue (hé + hf validées, ratio > 0) les permet. Les meilleures implantations FAISABLES du 2ᵉ passage sont
+        # rejouées avec combles, même règle, même contrôle cité, à budget PROPRE (≤ _REJEU_MORCEAUX) ajouté après
+        # tout le reste : aucune implantation existante ne disparaît, on ne fait qu'ajouter.
+        if not garde_fou:
+            _deux = sorted((it for it in faisables[n_fais_avant:] if not it[2].endswith("_et_combles")),
+                           key=lambda it: it[0], reverse=True)
+            _comb_compo = [(it[2], it[1][0].frame, it[3], it[4], "_et_morceaux" in it[2], True)
+                           for it in _deux[:_REJEU_MORCEAUX]
+                           if ctrl_mod.ratio_combles(conv, regles, it[3])[0] > 0]
+            garde_fou = _jouer(_comb_compo)
     # état de recherche : complète = on a examiné tous les candidats PRÉVUS sans que le filet temps coupe.
     examines = n_origine
     terrain.grille_candidats_examines = examines
