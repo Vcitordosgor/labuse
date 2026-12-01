@@ -129,7 +129,8 @@ def test_copilote_fiche_recoit_non_verifie_et_preemptions(eng):
     with Session(eng) as s:
         f1, _ = _ask_context(s, "97409000BI0229")
         f2, _ = _ask_context(s, "97418000AT2092")
-    nv = " ".join(f1["non_verifie_commune"].value or [])
-    assert PHRASE in nv and "Emplacements réservés" in nv, nv
+    nv = f1["donnees_non_verifiees_dans_la_commune"].value or {}
+    cle = next(k for k in nv if k.startswith("Emplacements réservés"))
+    assert PHRASE in nv[cle], nv
     pre = " ".join(f2["droits_de_preemption"].value or [])
     assert S.LIBELLE in pre and S.RESERVE in pre and "DPU : non déterminé" in pre, pre

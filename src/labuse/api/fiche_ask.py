@@ -183,7 +183,13 @@ def _ask_context(db: Session, idu: str) -> tuple[dict, dict]:
     _al = f.get("aleas") or {}
     if _al.get("non_verifie"):
         non_verif.append(f"{', '.join(_al['non_verifie'])} : {_al.get('non_verifie_phrase') or _cv.PHRASE_NON_VERIFIE}")
-    non_verif = list(dict.fromkeys(x for x in non_verif if x)) or None
+    # structuré PAR FAMILLE (« zone humide » → constat) : rejoué à l'écran, une liste à plat faisait lire au
+    # modèle l'inventaire des zones humides comme « un droit de préemption non vérifié ».
+    _nv: dict[str, str] = {}
+    for x in dict.fromkeys(x for x in non_verif if x):
+        fam, _, reste = x.partition(" : ")
+        _nv[(fam if reste else "donnée").strip()] = (reste or x).strip()
+    non_verif = _nv or None
     _dpu = _disp.get("dpu") or {}
     preemption: list[str] = []
     if _dpu.get("etat") == "servi":
@@ -207,7 +213,7 @@ def _ask_context(db: Session, idu: str) -> tuple[dict, dict]:
 
     facts: dict[str, core.Fact] = {
         # ── COUVERTURE-24 — non vérifié dans la commune + droits de préemption (SOURCÉ) ──
-        "non_verifie_commune": _F(non_verif),
+        "donnees_non_verifiees_dans_la_commune": _F(non_verif),   # {famille: constat}
         "droits_de_preemption": _F(preemption or None),
         # ── identité / zonage (SOURCÉ) ──
         "idu": _F(f.get("idu")),
