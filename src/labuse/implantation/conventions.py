@@ -184,7 +184,14 @@ def avec_surcharges(conv: Conventions, *, profondeur_m: float | None = None,
                    hauteur_etage_m=etage, toiture=toit)
 
 
-def charger(path: str | Path | None = None) -> Conventions:
+def coef_module_du_bilan(insee: str | None = None) -> float:
+    """ETUDE-REPRISE-5 — coefficient plancher clos → habitable du module = 1 / le coefficient du BILAN, lu par la MÊME
+    fonction que le Bilan (`Hypotheses.charger(commune)` : base île puis surcharge de la commune)."""
+    from ..faisabilite.engine import Hypotheses
+    return 1.0 / float(Hypotheses.charger(insee).coef_plancher_habitable)
+
+
+def charger(path: str | Path | None = None, insee: str | None = None) -> Conventions:
     p = Path(path) if path else _DEFAUT
     raw = yaml.safe_load(p.read_text(encoding="utf-8"))
     bat = raw["batiment"]
@@ -204,7 +211,8 @@ def charger(path: str | Path | None = None) -> Conventions:
         toiture=str(bat.get("toiture", "pente")),
         toiture_pente_m=float(bat.get("toiture_pente_m", 2.5)),
         acrotere_m=float(bat.get("acrotere_m", 0.5)),
-        coef_plancher_habitable=float(bat["coef_plancher_habitable"]),
+        coef_plancher_habitable=(coef_module_du_bilan(insee) if bat["coef_plancher_habitable"] == "bilan"
+                                 else float(bat["coef_plancher_habitable"])),
         retrait_inter_barre_m=float(bat["retrait_inter_barre_m"]),
         inset_zone_m=float(bat.get("inset_zone_m", 0.1)),
         modules=mods,

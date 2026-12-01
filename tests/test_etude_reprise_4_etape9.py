@@ -57,7 +57,7 @@ def test_coef_module_meme_valeur_que_le_bilan():
                     _cherche(v)
     _cherche(ile)
     assert coef_bilan == pytest.approx(1.15)
-    assert charger().coef_plancher_habitable == pytest.approx(round(1 / coef_bilan, 2))
+    assert charger().coef_plancher_habitable == pytest.approx(1 / coef_bilan, abs=1e-12)   # REPRISE-5 : exact, lu au Bilan
 
 
 def test_varangues_par_defaut_identiques_au_front():

@@ -1112,6 +1112,19 @@ def _tcsp_dist_m(session, idus) -> Optional[int]:
         return None
 
 
+def attacher_plafond_national(session, idus, type_projet, regles):
+    """ETUDE-REPRISE-5 — barème APPLIQUÉ par le calcul : le plafond national (L151-35) est attaché au barème local
+    validé quand il s'applique d'office (univ/âgées 0,5, aidé 1). Fonction UNIQUE, appelée par le calcul
+    (`etudier_complet`) ET par la jauge rapide (`service.jauge_payload`)."""
+    if not (type_projet and regles.stationnement.validee):
+        return regles
+    r = _plafond_l151(session, idus, type_projet, regles.stationnement)
+    if r is None or r[0] is None:
+        return regles
+    plaf = {"ratio": r[0], "article": r[1], "citation": r[2]}
+    return replace(regles, stationnement=replace(regles.stationnement, plafond_national=plaf))
+
+
 def _plafond_l151(session, idus, type_projet, bareme):
     """F6 — plafond de stationnement du Code de l'urbanisme s'il est PLUS restrictif que le PLU. Rend
     (ratio, article, citation) ou None. L151-35 (résid. univ/social/RPA) : ≤ 1 /logt, ≤ 0,5 si < 800 m
@@ -1202,7 +1215,8 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
             page_pdf=None, citation=_cite151 or f"plafond {stationnement_ratio:g} place / logement sous condition d'éligibilité"))
     elif _plaf is not None and regles.stationnement.validee:
         # barème local validé : on l'ATTACHE comme borne (ne relève jamais, s'applique à la ligne dédiée).
-        regles = replace(regles, stationnement=replace(regles.stationnement, plafond_national=_plaf))
+        # ETUDE-REPRISE-5 — par la fonction unique partagée avec la jauge.
+        regles = attacher_plafond_national(session, idus, type_projet, regles)
     # ETUDE-STATIONNEMENT-FIX-3 (LOT 3) — barème local ABSENT : le plafond national NE DEVIENT JAMAIS un
     # minimum « validé ». C'est un MAXIMUM : sans minimum local, le stationnement reste « non vérifié » et le
     # plafond n'est affiché que comme borne « à confirmer » (par `_stationnement_regimes.plafond_national`).

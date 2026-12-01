@@ -220,8 +220,9 @@ def test_jauge_enveloppe_estimee(session_reelle):
     assert 0.5 <= j["coef_plancher"] <= 1.0
     assert j["etiquette"] == "estimé"
     assert j["manquant"] == []
-    # barème UA : T2 = 1 place, T3 = 1,5
-    assert j["places_par_type"]["T2"] == 1.0 and j["places_par_type"]["T3"] == 1.5
+    # barème UA : T2 = 1 place, T3 = 1,5 — ETUDE-REPRISE-5 : la jauge applique la MÊME règle que le calcul ; en
+    # projet SOCIAL, le plafond L151-35 (1 place par logement aidé) borne le T3 à 1.
+    assert j["places_par_type"]["T2"] == 1.0 and j["places_par_type"]["T3"] == 1.0
 
 
 @pytest.mark.reel

@@ -106,6 +106,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 31 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -257,6 +258,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 31 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -373,6 +375,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 31 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -502,6 +505,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 31 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -632,6 +636,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 31 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -761,6 +766,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 31 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -1331,6 +1337,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 81 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -1468,6 +1475,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 81 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -1600,6 +1608,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 81 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -1728,6 +1737,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 81 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -2091,6 +2101,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 121 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -2218,6 +2229,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 121 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -2319,6 +2331,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 121 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -2770,6 +2783,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 182 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -2900,6 +2914,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 182 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -3003,6 +3018,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 182 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -3151,6 +3167,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 228 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -3284,6 +3301,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 228 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -3385,6 +3403,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 228 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -3697,6 +3716,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 288 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -3830,6 +3850,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 288 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6
@@ -3931,6 +3952,7 @@ zones:
             tranche: 'Foyers et résidences (résidences pour personnes âgées, pour étudiants, foyers de jeunes travailleurs) : 1 place de stationnement par tranche de 3 logements (art. 12.2, p. 288 ; arrondi à l''entier inférieur)'
           citation_suite: 'Foyers et résidences (Résidences pour personnes âgées, pour étudiants, foyer de jeunes travailleurs…) 1 place de stationnement par tranche de 3 chambres 1 place de stationnement par tranche de 3 logements'
           visiteurs:
+            exclut_destinations: [senior, etudiant]   # REPRISE-5 : 12.2, ligne du bloc « Habitations » ; « Foyers et résidences » = catégorie distincte, sans visiteurs
             par_logements: 5
             places: 1
             logements_min: 6

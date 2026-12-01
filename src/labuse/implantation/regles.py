@@ -97,6 +97,9 @@ class Visiteurs:
     logements_min: Optional[int] = None    # part visiteur due seulement AU-DELÀ de N logements (ex. Saint-Benoît)
     publique: bool = False                 # places PUBLIQUES (hors parcelle) — comptées À PART, pas dans le total à dessiner
     exclut_social: bool = False            # FIX-2 : places publiques rattachées au logement PRIVÉ seul (pas l'aidé) — ex. Sainte-Suzanne
+    # ETUDE-REPRISE-5 — destinations HORS de la catégorie qui porte la ligne visiteurs (ex. Saint-Paul 12.2 : la ligne
+    # appartient au bloc « Habitations » ; « Foyers et résidences » est une catégorie distincte, sans visiteurs).
+    exclut_destinations: tuple = ()
     arrondi: str = "superieur"
     article: Optional[str] = None
     page_pdf: Optional[int] = None
@@ -254,7 +257,8 @@ class BaremeStationnement:
             gv, gp = self._visiteurs_de(self.visiteurs, n, sdp_tot)
             if not (destination == "social" and self.visiteurs.exclut_social):
                 pub += gp                                   # public (universel sauf `exclut_social` pour l'aidé)
-            if destination != "social" and not self.visiteurs.publique:
+            if (destination != "social" and not self.visiteurs.publique
+                    and destination not in self.visiteurs.exclut_destinations):
                 vis += gv                                   # visiteur privé ordinaire (logement non-aidé)
         if destination == "social" and self.visiteurs_social is not None:
             sv, sp = self._visiteurs_de(self.visiteurs_social, n, sdp_tot)
@@ -758,6 +762,7 @@ def _parse_visiteurs(form: dict, key: str = "visiteurs") -> Optional[Visiteurs]:
         par_logements=v.get("par_logements"), par_m2_sdp=v.get("par_m2_sdp"),
         logements_min=v.get("logements_min"), publique=bool(v.get("publique")),
         exclut_social=bool(v.get("exclut_social")),
+        exclut_destinations=tuple(v.get("exclut_destinations") or ()),
         arrondi=_norm_arrondi(v.get("arrondi")),
         article=v.get("article"), page_pdf=v.get("page_pdf"), citation=v.get("citation"))
 

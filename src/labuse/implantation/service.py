@@ -701,11 +701,11 @@ def phrase_potentiel(total_demande: int | None, total_tiennent: int | None, cap_
     return None
 
 
-def conventions_depuis_hypotheses(hyp: dict | None):
+def conventions_depuis_hypotheses(hyp: dict | None, insee: str | None = None):
     """Conventions du moteur surchargées par les hypothèses saisies (profondeur, plancher→habitable, surfaces,
     hauteur d'étage courant, type de toiture). Toiture inconnue → ValueError (→ 400)."""
     hyp = hyp or {}
-    conv = charger_conventions()
+    conv = charger_conventions(insee=insee)   # ETUDE-REPRISE-5 — coef du module lu comme le Bilan, pour la commune
     if not hyp:
         return conv
     etage = hyp.get("hauteur_etage_m")
@@ -1054,6 +1054,15 @@ def stationnement_payload(session, idus: list[str], type_projet: str) -> dict:
 _M2_PAR_PLACE_AERIEN = 18.0   # place + quote-part d'allée/accès (observé sur les plans aériens, Estimé)
 
 
+def bande_batie_m2(l_zone: float, w_zone: float, zone_m2: float, conv) -> float:
+    """ETUDE-REPRISE-5 — surface BÂTIE de la jauge : deux barres (2 × profondeur) si la largeur porte deux barres et
+    leur écart, sinon une barre (profondeur), sinon la largeur ; l'écart entre barres (cour) n'est JAMAIS compté comme
+    bâti (avant : min(largeur, 2 × profondeur + écart), cour comprise). Jamais plus que la zone."""
+    D, g = conv.profondeur_m, conv.retrait_inter_barre_m
+    w = 2 * D if w_zone >= 2 * D + g else (D if w_zone >= D else w_zone)
+    return round(min(zone_m2, l_zone * w), 1)
+
+
 def jauge_payload(session, idus: list[str], type_projet: str, hypotheses: dict | None = None) -> dict:
     """ETUDE-V6-2 (Lot 4, étape 3) — ENVELOPPE ESTIMÉE avant le calcul, SANS lancer le moteur (rapide :
     même chargement que la règle de stationnement, sans LiDAR ni recherche). Fournit au client de quoi
@@ -1065,7 +1074,7 @@ def jauge_payload(session, idus: list[str], type_projet: str, hypotheses: dict |
     if type_projet not in _TYPES_PROJET:
         raise ValueError(f"type de projet inconnu : {type_projet}")
     # ETUDE-REPRISE-2 (étape 3) — la jauge suit les hypothèses de hauteur saisies à l'étape 3.
-    conv = conventions_depuis_hypotheses(hypotheses)
+    conv = conventions_depuis_hypotheses(hypotheses, insee=(str(idus[0])[:5] if idus else None))
     try:
         terrain, regles, _zone = moteur_mod._charger(session, idus, None, conv, avec_pente=False)
     except ValueError:
@@ -1090,10 +1099,24 @@ def jauge_payload(session, idus: list[str], type_projet: str, hypotheses: dict |
         xs, ys = mrr.exterior.coords.xy
         cotes = sorted({round(((xs[i + 1] - xs[i]) ** 2 + (ys[i + 1] - ys[i]) ** 2) ** 0.5, 2) for i in range(4)})
         w_zone, l_zone = (cotes[0], cotes[-1]) if len(cotes) >= 2 else (zone_m2 ** 0.5, zone_m2 ** 0.5)
-        bande_prof = 2 * conv.profondeur_m + conv.retrait_inter_barre_m   # deux rangées + retrait entre barres
-        bande_m2 = round(min(zone_m2, l_zone * min(w_zone, bande_prof)), 1)
+        bande_m2 = bande_batie_m2(l_zone, w_zone, zone_m2, conv)
         frame = Frame.depuis(terrain.zone_implantation)
         scene = scene_depuis(terrain, frame)
+        # ETUDE-REPRISE-5 — la VRAIE bande posable dans la zone (même fonction que le moteur, `_meilleure_bande`),
+        # pas le rectangle englobant ; deux barres seulement si la largeur porte deux barres et leur écart ; la
+        # coursive (non habitable) est déduite : la jauge compte l'emprise des LOGEMENTS.
+        from .geometrie import _meilleure_bande
+        _zl = scene.zone_local
+        _x0, _y0, _x1, _y1 = _zl.bounds
+        _D, _g = conv.profondeur_m, conv.retrait_inter_barre_m
+        _b1 = _meilleure_bande(_zl, _y0, _y1, _D, _x0, _x1, plaquer_bas=True)
+        if _b1 is not None:
+            _bati = (_b1[1] - _b1[0]) * _D
+            if (_y1 - _b1[3]) >= _g + _D:
+                _b2 = _meilleure_bande(_zl, _b1[3] + _g, _y1, _D, _x0, _x1, plaquer_bas=True)
+                if _b2 is not None:
+                    _bati += (_b2[1] - _b2[0]) * _D
+            bande_m2 = round(min(bande_m2, _bati) * (_D - conv.largeur_coursive_m) / _D, 1)
         per_niveau_ss = _capacite_niveau(_footprint_sous_sol(scene), conv) or per_niveau_ss
     except Exception:  # noqa: BLE001 — la jauge reste robuste (repli sur la zone entière)
         logging.getLogger("labuse").exception("étude v6 : bande/sous-sol de la jauge indisponibles")
@@ -1102,11 +1125,19 @@ def jauge_payload(session, idus: list[str], type_projet: str, hypotheses: dict |
     if niveaux < 1:
         manquant.append("hauteur réglementaire")
     # places imposées par type (barème de la zone) — pour estimer le sol du stationnement aérien
-    b = regles.stationnement
+    # ETUDE-REPRISE-5 (décision du 01/12) — places par logement par la MÊME chaîne que le calcul : barème + plafond
+    # national (`moteur.attacher_plafond_national`), puis `exiger` avec la destination du projet (visiteurs et
+    # arrondis compris), sur 100 logements du type (ratio moyen).
+    from types import SimpleNamespace as _NS
+
+    from .regles import DESTINATION_PAR_PROJET
+    regles_s = moteur_mod.attacher_plafond_national(session, idus, type_projet, regles)
+    b = regles_s.stationnement
+    _dest = DESTINATION_PAR_PROJET.get(type_projet, "collectif")
     places_par_type = {}
     for t, m in conv.modules.items():
-        u = b.places_pour(pieces=m.pieces, sdp_m2=m.surface_m2, destination="collectif") if b.validee else None
-        places_par_type[t] = float(u) if u is not None else 1.0
+        ex = b.exiger([_NS(pieces=m.pieces, surface_m2=m.surface_m2)] * 100, destination=_dest) if b.validee else None
+        places_par_type[t] = (float(ex.places) / 100.0) if (ex is not None and ex.couvert) else 1.0
     return {
         "estimable": bool(zone_m2 >= 1.0 and niveaux >= 1),
         "commune": terrain.commune, "zone": regles.zone,
@@ -1454,7 +1485,7 @@ def etudier_payload(session, entree: dict) -> dict:
 
     # hypothèses modifiables → conventions surchargées
     hyp = entree.get("hypotheses") or {}
-    conv = conventions_depuis_hypotheses(hyp)
+    conv = conventions_depuis_hypotheses(hyp, insee=(idus[0][:5] if idus else None))
 
     # programme : LABUSE propose (None) ou saisi
     programme = entree.get("programme")

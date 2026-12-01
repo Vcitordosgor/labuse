@@ -30,12 +30,10 @@ batiment:
   toiture: pente                # « pente » (faîtage = égout + toiture_pente_m) ou « terrasse » (égout = sommet)
   toiture_pente_m: 1.80         # en pente : du dernier plafond au faîtage
   acrotere_m: 0.50              # en terrasse : dalle de toiture + acrotère, au-dessus du dernier plafond
-  coef_plancher_habitable: 0.87 # plancher CLOS -> habitable intérieur (murs, gaines, cloisons) du MODULE de logement.
-                                # ETUDE-REPRISE-4 (étape 9) — 0,80 → 0,87 = 1 / 1,15, la valeur du Bilan
-                                # (hypotheses_ile.coef_plancher_habitable : plancher ≈ habitable × 1,15, murs, gaines
-                                # ET circulations) : un fait, une valeur. Les circulations de l'Étude (coursive, noyau)
-                                # restent dessinées EN PLUS, donc l'Étude reste plus prudente que le Bilan. Relevé banc
-                                # d'architectes (hors dépôt) : logement clos ≈ 1,00 à 1,05 × la surface intérieure.
+  coef_plancher_habitable: bilan # plancher CLOS -> habitable intérieur du MODULE de logement. ETUDE-REPRISE-5 (décision
+                                # du 01/12) : AUCUN chiffre ici — lu au MÊME endroit que le Bilan
+                                # (faisabilite.engine.Hypotheses.charger(commune).coef_plancher_habitable, plancher ≈
+                                # habitable × 1,15) : coef du module = 1 / cette valeur. Un fait, une valeur, écrite une fois.
   retrait_inter_barre_m: 6.0    # jeu entre deux volumes bâtis (formes deux_barres / L). PLU-CALIBRAGE-10 :
                                 # c'est AUSSI la distance inter-bâtiments de CONVENTION (Estimé) appliquée
                                 # quand le règlement ne réglemente pas la distance (silence prouvé) ; le
