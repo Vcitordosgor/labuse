@@ -561,6 +561,28 @@ def _ligne_ravine_dpf(db, idu: str, base: dict) -> dict:
     return out
 
 
+def _aleas_vivants(db, idu: str) -> str | None:
+    """Aléas / PPR qui touchent la parcelle dans les couches ACTUELLES (même lecteur que le bloc aléas de la
+    fiche), en une phrase ; None s'il n'y a rien ou si la lecture échoue (la ligne d'origine reste)."""
+    try:
+        from .api.servitudes import aleas_parcelle
+        al = [a for a in aleas_parcelle(db, idu) if (a.get("part_pct") or 0) > 0]
+    except Exception:  # noqa: BLE001
+        _rollback(db)
+        return None
+    if not al:
+        return None
+    morceaux = []
+    for a in sorted(al, key=lambda a: -(a.get("part_pct") or 0)):
+        lib = (a.get("libelle") or "").split(". ")[0].split(" — exposition")[0].split(" : ")[0].strip()
+        if not lib:
+            pct = f"{round(float(a['part_pct']), 1)}".replace(".", ",")
+            lib = f"{a['nature']} ({pct} % de la parcelle)"
+        morceaux.append(lib)
+    return ("Relevé dans les couches DEAL actuelles : " + " ; ".join(morceaux)
+            + " (détail dans Pièges et risques).")
+
+
 def filtrer_lignes(db, lines: list[dict], commune: str | None, idu: str) -> list[dict]:
     """Applique le registre aux lignes servies par la fiche (issues du run servi, figé) :
       · une ligne PASS dont la famille ne couvre pas la commune devient UNKNOWN « … non vérifié pour
@@ -592,6 +614,14 @@ def filtrer_lignes(db, lines: list[dict], commune: str | None, idu: str) -> list
             manquent = non_couvertes(db, fam, commune)
             if l.get("result") == "PASS" and manquent:
                 continue                     # remplacée par les lignes « non vérifié » ci-dessous
+            if l.get("result") == "PASS":
+                # le run servi est FIGÉ : son « aucun aléa » peut précéder un chargement (Saint-Denis,
+                # aléa MVT chargé le 01/12/2026 : AI0197 disait « Aucun risque PPR/aléa intersecté » à côté
+                # d'un aléa fort à 17,8 %). Revérifié EN DIRECT ; s'il y a quelque chose, on le nomme.
+                vivant = _aleas_vivants(db, idu)
+                if vivant:
+                    out.append({**l, "result": "SOFT_FLAG", "severity": "moyen", "detail": vivant})
+                    continue
             out.append(l)
             continue
         if fam and l.get("result") == "PASS" and non_couvertes(db, fam, commune):
