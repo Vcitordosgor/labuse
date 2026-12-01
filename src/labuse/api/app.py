@@ -6119,13 +6119,14 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
             "SELECT 1 FROM spatial_layers WHERE kind = 'sup' AND commune = :c LIMIT 1"),
             {"c": commune}).first() else "non_couvert")
     from .. import couverture as _cv2
+    from .. import preemption_safer as _safer
     # COUVERTURE-24 lot 3 — les AUTRES droits de préemption (ZAD, ENS du Département, Conservatoire du
     # littoral, SAFER) : intersections live ; chaque ligne porte sa base (texte, date). Rien n'est dit
     # quand la couche est absente (pas d'absence affirmée).
     _pre_lib = {"zad": "Zone d'aménagement différé (ZAD)",
                 "ens_preemption": "Zone de préemption ENS (Département)",
                 "cdl_intervention": "Périmètre d'intervention du Conservatoire du littoral",
-                "safer_preemption": "Préemption SAFER possible"}
+                "safer_preemption": _safer.LIBELLE}
     preemption_autres = []
     try:
         with db.begin_nested():
@@ -6142,12 +6143,24 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
                     "type": _r["kind"], "libelle": _pre_lib[_r["kind"]], "nom": _r["name"],
                     "part_pct": float(_r["part"] or 0),
                     "detail": _a.get("base_legale") or _a.get("citation") or _a.get("source"),
+                    "reserve": _safer.RESERVE if _r["kind"] == "safer_preemption" else None,
+                    "etat": "servi",
                     "date": _a.get("datvalid") or _a.get("deliberation_date")})
     except Exception:  # noqa: BLE001 — jamais une 500 sur la fiche
         preemption_autres = []
     _vus_pre: set = set()
     preemption_autres = [x for x in sorted(preemption_autres, key=lambda x: -x["part_pct"])
                          if (x["type"], x["nom"]) not in _vus_pre and not _vus_pre.add((x["type"], x["nom"]))]
+    # SAFER : la règle lit le zonage A/N du PLU — commune où elle n'est pas couverte (RNU : Saint-Philippe,
+    # ou couche non chargée) ⇒ « non vérifié », jamais un silence qui vaudrait « pas de préemption ».
+    try:
+        if not _cv2.couvre(db, "safer_preemption", commune):
+            preemption_autres.append({
+                "type": "safer_preemption", "libelle": _safer.LIBELLE_COURT, "nom": None, "part_pct": None,
+                "detail": _cv2.phrase("safer_preemption"), "reserve": None, "etat": "non_verifie",
+                "date": None})
+    except Exception:  # noqa: BLE001
+        pass
     return {
         "preemption_autres": preemption_autres or None,
         "er": er or None,

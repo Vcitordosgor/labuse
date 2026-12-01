@@ -86,8 +86,8 @@ FAMILLES: dict[str, Famille] = {f.cle: f for f in (
        source_id=25),
     _F("safer_preemption", "Préemption SAFER (zones A et N du PLU)", "s.kind = 'safer_preemption'",
        "par_commune", A_PLU,
-       "Décret n° 2017-1127 du 30 juin 2017 (SAFER de La Réunion, sans condition de durée ni de "
-       "superficie minimale) ; art. L143-1 CRPM : terrains à vocation agricole (zones A et N).",
+       "Décret n° 2017-1127 du 30 juin 2017 (JO du 2 juillet 2017), art. 1 ; article L. 143-1 du code rural "
+       "— règle LABUSE sur le zonage A/N du PLU (commune sans PLU : non vérifié).",
        source_id=10),
     _F("ppr", "Zonage réglementaire du PPR", "s.kind = 'ppr'", "par_commune", ILE,
        "Les 24 communes ont un PPR approuvé (DEAL, état des PPR).", source_id=30),
@@ -389,7 +389,13 @@ def communes_couvertes(db, cle: str) -> frozenset[str]:
         return frozenset()
     if fam.mode == "ile":
         return frozenset(communes(db)) if _present(db, cle) else frozenset()
-    return frozenset(c for c, n in comptes_par_commune(db, cle).items() if n > 0)
+    out = frozenset(c for c, n in comptes_par_commune(db, cle).items() if n > 0)
+    if fam.attendu == A_PLU:
+        # une famille définie PAR LE PLU DE LA COMMUNE (prescriptions, DPU, zonage, SAFER sur A/N) ne couvre
+        # jamais une commune sans PLU : une zone d'une commune voisine qui déborde dans son contour ne la rend
+        # pas vérifiable (cas réel 01/12/2026 : zones A/N voisines dans le contour de Saint-Philippe).
+        out = out - frozenset(communes_rnu())
+    return out
 
 
 def _cles(fam: str | tuple[str, ...]) -> tuple[str, ...]:

@@ -1127,9 +1127,14 @@ export function DispositifsBody({ d }: { d: NonNullable<Fiche['dispositifs']> })
               ? `${d.dpu.statut === 'renforce' ? 'DPU renforcé' : 'DPU simple'} — la commune peut préempter à la vente (DIA, ~2 mois).`
               : d.dpu.etat === 'hors' ? 'Hors périmètre de préemption publié.' : `Non déterminée — ${d.dpu.detail}.`} /></>}
             valeur={d.dpu.etat === 'servi' ? (d.dpu.statut === 'renforce' ? 'DPU renforcé' : 'DPU simple') : d.dpu.etat === 'hors' ? 'hors périmètre' : 'non déterminée'} />
-          {(d.preemption_autres ?? []).map((x, i) => (
+          {(d.preemption_autres ?? []).map((x, i) => x.etat === 'non_verifie' ? (
+            <Ligne key={`pre${i}`} data-dispositifs-preemption={x.type} data-non-verifie ton="gris"
+              label={<>{x.libelle}<InfoI aria={`Sur ${x.libelle}`} tip={x.detail ?? ''} /></>}
+              valeur="non vérifié" />
+          ) : (
             <Ligne key={`pre${i}`} data-dispositifs-preemption={x.type} ton="ambre"
-              label={<>{x.libelle}<InfoI aria={`Sur ${x.libelle}`} tip={`${x.nom ? `${x.nom}. ` : ''}${x.detail ?? ''}`} /></>}
+              label={<>{x.libelle}<InfoI aria={`Sur ${x.libelle}`} tip={`${x.nom && x.nom !== x.libelle ? `${x.nom}. ` : ''}${x.detail ?? ''}${x.reserve ? ` — ${x.reserve}.` : ''}`} />
+                {x.reserve && <small data-preemption-reserve className="block text-[11px] text-txt-mut">{x.reserve}</small>}</>}
               valeur={<>{x.part_pct} <small>% de la parcelle</small></>} />
           ))}
           <Ligne data-dispositifs-peb ton={['A', 'B'].includes(d.peb.zone) ? 'ambre' : (['C', 'D'].includes(d.peb.zone) ? undefined : 'gris')}
