@@ -272,11 +272,11 @@ def _html_pdf(html_body: str, titre: str) -> bytes:
     html_body = citer_annexes(html_body)   # EXPORTS-FIX-4 (E14) — article qui renvoie à une annexe
     # EXPORTS-DA-FIX-1 (décisions 3, 4, 6) — la feuille COMMUNE du gabarit (theme.css : Inter embarquée,
     # échelle unique, pied d'une ligne) et l'en-tête commun ; le libellé préparatoire reste, en note.
-    from ..exports.rendu import Cartouche, entete_marque, page_html, render_pdf
+    from ..exports.rendu import FOOT_LIGNE, Cartouche, entete_marque, page_html, render_pdf
     corps = (entete_marque("Pré-dossier de permis") + f"<h1>{titre}</h1>"
              + f"<p class='note'>{LIBELLE}</p>" + html_body)
     css = _PIECE_CSS
-    return render_pdf(page_html(titre, Cartouche(titre, "", LIBELLE), corps, page_extra_css=css))
+    return render_pdf(page_html(titre, Cartouche(titre, "", FOOT_LIGNE), corps, page_extra_css=css))
 
 
 def _regles_et_pieces(db: Session, idu: str, scen: dict | None = None) -> bytes:
@@ -593,18 +593,27 @@ def _pdf_a4():
             self.set_draw_color(74, 222, 128)
             self.set_line_width(0.7)
             self.line(self.l_margin, 14, self.w - self.r_margin, 14)
-            self.set_y(18)
+            # le libellé préparatoire (autrefois sur la bande jaune du pied), sous l'en-tête, texte inchangé
+            self.set_xy(self.l_margin, 15.5)
+            self.set_font("inter", size=7.875)
+            self.set_text_color(107, 116, 110)
+            self.multi_cell(self.w - self.l_margin - self.r_margin, 3.4, LIBELLE)
+            self.set_y(self.get_y() + 2)
 
         def footer(self):
+            # EXPORTS-DA-FIX-1 (décision 4) — le pied UNIQUE du gabarit : la mention d'une ligne à gauche,
+            # la pagination à droite, 10,5 px gris (plus de bande jaune) ; le libellé préparatoire est
+            # imprimé sous le titre de chaque pièce.
+            from ..exports.rendu import FOOT_LIGNE
             self.set_y(-12)
-            self.set_fill_color(255, 244, 214)
-            self.rect(6, self.h - 12, self.w - 12, 8, style="F")
-            self.set_font("inter", size=6.6)
-            self.set_text_color(120, 90, 20)
-            self.set_xy(8, self.h - 11)
-            self.multi_cell(self.w - 16, 2.6, LIBELLE, align="C")
+            self.set_font("inter", size=7.875)
+            self.set_text_color(107, 116, 110)
+            self.set_x(self.l_margin)
+            self.cell(self.w - self.l_margin - self.r_margin - 14, 4, FOOT_LIGNE)
+            self.cell(14, 4, f"{self.page_no()} / {{nb}}", align="R")
 
     pdf = _Doc(format="A4")
+    pdf.alias_nb_pages()
     pdf.set_auto_page_break(auto=True, margin=16)
     pdf.add_font("inter", fname=str(_FONTS / "Inter-Regular.ttf"))
     pdf.add_font("mono", fname=str(_FONTS / "JetBrainsMono-Regular.ttf"))

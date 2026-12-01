@@ -269,7 +269,8 @@ def gabarit_coupes_pdf(idu: str, sid: str, request: Request, db: Session = Depen
     titre = "Gabarit — coupes du terrain"
     from ..exports.rendu import entete_marque   # EXPORTS-DA-FIX-1 (décision 3) — en-tête commun
     corps = entete_marque("Gabarit — coupes") + corps
-    cartouche = Cartouche(titre, scene.idu, "LABUSE · Gabarit")   # EXPORTS-FIX-4 (§4)
+    from ..exports.rendu import FOOT_LIGNE   # EXPORTS-DA-FIX-1 (décision 4) — pied unique
+    cartouche = Cartouche(titre, scene.idu, FOOT_LIGNE)
     html = page_html(titre, cartouche, corps, paysage=True, page_extra_css=
                      ".plan-coupes svg {display:block;width:100%;height:auto} "
                      ".coupes3d:first-child {break-before:auto !important}")

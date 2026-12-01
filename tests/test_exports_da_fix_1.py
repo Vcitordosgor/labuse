@@ -111,3 +111,38 @@ def test_d3_estimation_rend_l_en_tete_commun():
     from labuse.exports.blocs.annonce import entete
     h = entete("12 Avenue Leconte de Lisle", "", "AA-1 · 01/12/2026")
     assert 'class="brand"' in h and "abar" not in h and "AA-1 · 01/12/2026" in h
+
+
+# ── Décision 4 — pied d'une seule ligne, sans date, texte d'avertissement partout ; plus de bande jaune ─
+
+@pytest.mark.parametrize("fichier", ["api/gabarit.py", "api/documents.py", "api/pre_dossier.py"])
+def test_d4_pied_unique(fichier):
+    s = (Path(__file__).resolve().parents[1] / "src" / "labuse" / fichier).read_text()
+    assert "LABUSE · Gabarit\")" not in s and "pré-analyse, non contractuel.\")" not in s
+    assert "Cartouche(titre, \"\", LIBELLE)" not in s
+    assert "FOOT_LIGNE" in s
+
+
+def test_d4_pre_dossier_fpdf_sans_bande_jaune():
+    from labuse.api import pre_dossier as pd
+    pdf = pd._pdf_a4()
+    pdf.add_page()
+    pdf.set_font("inter", size=9)
+    pdf.cell(0, 5, "x")
+    out = bytes(pdf.output())
+    p = fitz.open(stream=out)[0]
+    jaunes = [d for d in p.get_drawings() if d.get("fill") and d["fill"][0] > .95 and d["fill"][2] < .9]
+    assert not jaunes
+    from labuse.exports.rendu import FOOT_LIGNE
+    texte = p.get_text()
+    assert FOOT_LIGNE in texte.replace("\n", " ")
+    bas = sorted({round(b[3]) for b in p.get_text("blocks") if b[1] > p.rect.height - 40})
+    assert len(bas) == 1, f"pied sur plusieurs lignes : {bas}"
+
+
+def test_d4_pre_dossier_fpdf_garde_le_libelle_preparatoire():
+    from labuse.api import pre_dossier as pd
+    pdf = pd._pdf_a4()
+    pdf.add_page()
+    texte = fitz.open(stream=bytes(pdf.output()))[0].get_text().replace("\n", " ")
+    assert pd.LIBELLE[:60] in texte
