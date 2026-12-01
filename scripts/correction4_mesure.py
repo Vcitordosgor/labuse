@@ -52,8 +52,38 @@ def _rep(r) -> dict:
     return out
 
 
+def _courrier_comme_un_client_connecte() -> None:
+    """COUVERTURE-24 (01/12/2026) — en production l'authentification est OBLIGATOIRE (fail-closed) : toute
+    requête porte un compte, et tous les comptes ont un nom. Le banc tourne SANS session (TestClient) : sans
+    compte, le Courrier refuse à juste titre de signer « au nom de rien » (EXPORTS-FIX-4 E13 → 422). Pour
+    mesurer le chemin CLIENT, le Courrier reçoit la marque du premier compte dont le nom est UTILISABLE par
+    `expediteur_du_compte` (raison sociale ou signataire qui n'est pas une adresse e-mail — 28 comptes sur 89
+    n'ont que leur e-mail et reçoivent, eux, le refus voulu) ; lecture seule. Le refus anonyme est mesuré à
+    part, AVANT cet appel (`courrier/pdf_anonyme`)."""
+    from types import SimpleNamespace
+
+    from sqlalchemy import text
+
+    from labuse.api import courrier as co
+    from labuse.courrier_compose import ExpediteurSansNom, expediteur_du_compte
+    origine = co._marque_du_compte
+
+    def _marque(db, request):
+        for (cid,) in db.execute(text("SELECT id FROM comptes ORDER BY id")).all():
+            m = origine(db, SimpleNamespace(state=SimpleNamespace(compte_id=cid)))
+            try:
+                expediteur_du_compte(m, None)
+            except ExpediteurSansNom:
+                continue
+            return m
+        return None
+    co._marque_du_compte = _marque
+
+
 def temoins() -> dict:
     c, _ = client()
+    anonyme = _rep(c.post("/courrier/pdf", json={"idu": REELLE}))   # sans compte : refus attendu (422)
+    _courrier_comme_un_client_connecte()
     reqs = {
         "parcelle-permis": lambda i: c.get(f"/modules/parcelle-permis?idu={i}"),
         "gabarit.pdf": lambda i: c.get(f"/gabarit/{i}.pdf"),
@@ -70,6 +100,7 @@ def temoins() -> dict:
     for nom, f in reqs.items():
         out[nom] = {i: _rep(f(i)) for i in FAUX + [MAL_FORME, REELLE]}
     out["solaire_sans_calcul"] = _rep(c.get(f"/modules/prospection-solaire/parcelle/{SANS_SOLAIRE}"))
+    out["courrier/pdf_anonyme"] = anonyme
     return out
 
 
