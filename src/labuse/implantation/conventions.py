@@ -23,6 +23,16 @@ class Module:
     # comprise). Ouverte, elle n'est ni du plancher clos ni soumise au coefficient murs/cloisons. Mêmes défauts
     # que l'écran (« dont N m² de varangue · intérieur indicatif »), modifiables (Estimé).
     varangue_m2: float = 0.0
+    # ETUDE-REPRISE-4 (étape 10) — programme réel : type de base (T1…T5, Studio) d'une ligne saisie, logement
+    # aidé (stationnement du logement aidé), duplex (sur deux niveaux : un demi-module par niveau).
+    base: str = ""
+    social: bool = False
+    duplex: bool = False
+
+    @property
+    def part(self) -> float:
+        """Part de logement portée par UN module dessiné : 0,5 pour un duplex (deux demi-modules superposés)."""
+        return 0.5 if self.duplex else 1.0
 
 
 @dataclass(frozen=True)
@@ -64,6 +74,10 @@ class Conventions:
     rampe_pente_max_pct: float
     hauteur_sous_sol_m: float
     source: dict[str, Any]
+    # ETUDE-REPRISE-4 (étape 10) — catalogue des types OPTIONNELS (Studio, T5), ajoutés au programme SEULEMENT
+    # sur choix explicite du client ; et rez-de-chaussée réservé (commerce / local commun) {usage, surface_m2}.
+    modules_optionnels: dict = None  # type: ignore[assignment]
+    rdc_activite: Any = None
 
     @property
     def toiture_m(self) -> float:
@@ -80,19 +94,26 @@ class Conventions:
         return round(niveaux * self.hauteur_etage_m + self.toiture_m, 2)
 
     def plancher_clos_m2(self, type_logement: str) -> float:
-        """Plancher CLOS d'un logement : la part intérieure (habitable − varangue) ÷ coef murs/gaines/cloisons."""
+        """Plancher CLOS d'un module : la part intérieure (habitable − varangue) ÷ coef murs/gaines/cloisons.
+        Duplex : la moitié par niveau (étape 10)."""
         m = self.modules[type_logement]
-        return max(0.0, m.surface_m2 - m.varangue_m2) / self.coef_plancher_habitable
+        return m.part * max(0.0, m.surface_m2 - m.varangue_m2) / self.coef_plancher_habitable
 
     def empreinte_module_m2(self, type_logement: str) -> float:
         """Empreinte DESSINÉE d'un module : plancher clos + varangue (ouverte, comptée à sa surface).
         ETUDE-REPRISE-4 (étape 9) — avant : (habitable varangue comprise) ÷ coef, ce qui traitait la varangue
         comme du clos et la majorait de 25 % (T2 56 → 70 m² clos ; architectes du banc : 47 m² + 9 m² ouverts)."""
-        return self.plancher_clos_m2(type_logement) + self.modules[type_logement].varangue_m2
+        m = self.modules[type_logement]
+        return self.plancher_clos_m2(type_logement) + m.part * m.varangue_m2
+
+    def varangue_module_m2(self, type_logement: str) -> float:
+        """Varangue portée par UN module dessiné (moitié pour un demi-module de duplex)."""
+        m = self.modules.get(type_logement)
+        return (m.part * m.varangue_m2) if m else 0.0
 
     def shab_module_m2(self, type_logement: str, aire_dessinee_m2: float) -> float:
         """Habitable (varangue comprise) d'un module dessiné d'aire donnée : (aire − varangue) × coef + varangue."""
-        v = self.modules[type_logement].varangue_m2 if type_logement in self.modules else 0.0
+        v = self.varangue_module_m2(type_logement)
         return max(0.0, aire_dessinee_m2 - v) * self.coef_plancher_habitable + v
 
     def largeur_module(self, type_logement: str) -> float:
@@ -168,7 +189,7 @@ def charger(path: str | Path | None = None) -> Conventions:
     raw = yaml.safe_load(p.read_text(encoding="utf-8"))
     bat = raw["batiment"]
     mods = {k: Module(type=k, surface_m2=float(v["surface_m2"]), pieces=int(v["pieces"]),
-                      varangue_m2=float(v.get("varangue_m2", 0.0)))
+                      varangue_m2=float(v.get("varangue_m2", 0.0)), base=k)
             for k, v in raw["modules"].items()}
     st = raw["stationnement"]
     return Conventions(
@@ -197,4 +218,5 @@ def charger(path: str | Path | None = None) -> Conventions:
         rampe_pente_max_pct=float(st.get("rampe_pente_max_pct", 18.0)),
         hauteur_sous_sol_m=float(st.get("hauteur_sous_sol_m", 3.0)),
         source=raw,
+        modules_optionnels={k: dict(v) for k, v in (raw.get("modules_optionnels") or {}).items()},
     )

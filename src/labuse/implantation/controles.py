@@ -723,7 +723,9 @@ def _ground_tiles(scene: Scene):
         # au même titre que l'accès aérien (sinon la somme des surfaces ne boucle pas).
         if o.kind in ("place", "allee", "acces", "rampe", "espace_libre"):
             out.append(o)
-        elif o.kind in ("module", "noyau", "coursive") and o.niveau == 0:
+        elif o.kind in ("module", "noyau", "coursive", "rdc_activite") and o.niveau == 0:
+            # ETUDE-REPRISE-4 (étape 10) — le commerce / local commun du rez-de-chaussée remplace des modules du
+            # plan de sol : il le pave à leur place.
             out.append(o)
     return out
 
@@ -831,7 +833,9 @@ def verifier_geometrie(scene: Scene, terrain, conv: Conventions, cap: Capacite,
     # on confronte alors le nombre annoncé au nombre logé au sous-sol, pas aux places dessinées.
     places_dessinees = (getattr(cap, "places_sous_sol", 0)
                         if getattr(cap, "stationnement_mode", "aerien") == "sous_sol" else len(places))
-    nb_ok = (cap.logements == len(modules)) and (cap.places == places_dessinees)
+    # ETUDE-REPRISE-4 (étape 10) — un demi-module de duplex compte pour ½ logement (deux superposés = un duplex).
+    from .capacite import _logements_par_type
+    nb_ok = (cap.logements == sum(_logements_par_type(modules, conv).values())) and (cap.places == places_dessinees)
     checks.append(CheckGeo("nb annoncé = nb dessiné (logements, places)", nb_ok))
 
     # SDP mesurée = modules + noyaux (coursive ouverte HORS SDP, art. R111-22 c. urb. — LOT D)
@@ -1152,6 +1156,17 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
     _cc = controle_combles(scene, conv, regles, getattr(cap, "niveaux", 0) or 0)
     if _cc is not None:
         out.append(_cc)
+
+    # ETUDE-REPRISE-4 (étape 10) — rez-de-chaussée réservé (commerce / local commun) : surface tenue au plan ;
+    # son stationnement, ses accès et ses règles propres ne sont PAS chiffrés → à confirmer.
+    _rdc_m2 = getattr(cap, "rdc_activite_m2", 0) or 0
+    if _rdc_m2 > 0:
+        _u = "local commun" if getattr(cap, "rdc_usage", None) == "local_commun" else "commerce"
+        out.append(ControleReg(f"Rez-de-chaussée ({_u})", f"{_u} demandé au rez-de-chaussée",
+                               f"{_fr(round(_rdc_m2))} m² réservés au plan (logements du rez-de-chaussée retirés)",
+                               A_CONFIRMER,
+                               detail=f"places de stationnement, accès et règles propres au {_u} non chiffrés — "
+                                      "à vérifier au règlement"))
 
     # RECETTE-4 — contrôle ACCÈS, AJOUTÉ SEULEMENT quand aucune voie n'est classée : l'étude continue sous
     # l'hypothèse d'un accès (arête la plus longue), signalée « À confirmer » (réhibitoire pour un verdict

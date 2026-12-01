@@ -2727,8 +2727,10 @@ export interface EtudeScenario {
     surface_tenue_m2?: number | null
     // ETUDE-AUDIT-FIX-1 (relecture pt5) — true en logement social : mixité satisfaite par nature (100 % aidé).
     mixite_satisfaite_social?: boolean | null
-    // ETUDE-REPRISE-4 (étape 9) — logements retirés faute de places dessinées.
+    // ETUDE-REPRISE-4 — étape 9 : logements retirés faute de places dessinées ; étape 10 : aidés saisis, RDC réservé.
     logements_retires_stationnement?: number
+    logements_sociaux_saisis?: number
+    rdc_activite?: { usage: string; surface_m2: number } | null
   }
   distribution_niveaux: Array<{ niveau: number; par_type: Record<string, number>; sdp_m2: number }>
   stationnement: {
@@ -2957,7 +2959,11 @@ export interface EtudeIn {
   idus: string[]; type_projet?: string; objectif?: string; stationnement?: string; terrain?: string
   // ETUDE-V6-5 — nombre de niveaux de sous-sol (1 par défaut, 2 au choix) ; sans objet en aérien.
   niveaux_sous_sol?: number
-  programme?: { mode: 'propose' | 'saisi' | 'maximum'; parts?: Record<string, number>; fixes?: Record<string, number>; lignes?: Array<{ type: string; nombre: number; surface_m2?: number }> } | null
+  programme?: { mode: 'propose' | 'saisi' | 'maximum'; parts?: Record<string, number>; fixes?: Record<string, number>;
+    // ETUDE-REPRISE-4 (étape 10) — programme réel : Studio/T5, deux tailles d'un type, ligne aidée, duplex ;
+    // rez-de-chaussée réservé (commerce / local commun). Rien n'est ajouté sans saisie du client.
+    lignes?: Array<{ type: string; nombre: number; surface_m2?: number; social?: boolean; duplex?: boolean }>
+    rdc?: { usage: 'commerce' | 'local_commun'; surface_m2: number } } | null
   hypotheses?: { profondeur_m?: number; coef_plancher_habitable?: number; surfaces?: Record<string, number>; varangues?: Record<string, number>; lot_cible_m2?: number; voirie_largeur_m?: number
     // ETUDE-REPRISE-2 (étape 3) — hypothèses de hauteur.
     hauteur_etage_m?: number; toiture?: 'pente' | 'terrasse' } | null

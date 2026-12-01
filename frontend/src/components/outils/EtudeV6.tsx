@@ -118,6 +118,10 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
   const maximum = chercherMax && projet !== 'lotissement'
   const sommeParts = TYPES.reduce((s, t) => s + parts[t], 0)
   const [nb, setNb] = useState<Record<TypeKey, number>>({ T1: 0, T2: 0, T3: 0, T4: 0 })
+  // ETUDE-REPRISE-4 (étape 10) — programme réel : lignes ajoutées par le client (Studio, T1–T5, autre taille,
+  // logements aidés, duplex) + rez-de-chaussée réservé. Vides par défaut : rien n'est ajouté sans choix.
+  const [extras, setExtras] = useState<LigneExtra[]>([])
+  const [rdc, setRdc] = useState<RdcEtat>({ usage: '', surface: '' })
   // Hypothèses modifiables (mandat) : surfaces T1–T4, varangues, et hypothèses MOTEUR (profondeur,
   // coef plancher). Vides = valeurs LABUSE par défaut. Édition dans le résultat → recalcul → même PDF.
   const [hyp, setHyp] = useState<{ surf: Record<TypeKey, string>; varangue: Record<TypeKey, string>; profondeur: string; coef: string; stationnement: 'aerien' | 'sous_sol'; niveauxSousSol: 1 | 2; lotCible: string; voirie: string; etage: string; toiture: 'pente' | 'terrasse' }>(
@@ -151,7 +155,9 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
     niveaux_sous_sol: hyp.stationnement === 'sous_sol' ? hyp.niveauxSousSol : undefined,
     programme: maximum ? { mode: 'maximum', parts, fixes,
       lignes: TYPES.filter(t => parts[t] || fixes[t]).map(t => ({ type: t, nombre: 0, surface_m2: surfOf(t) })) }
-      : { mode: 'saisi', lignes: TYPES.filter((t) => nb[t] > 0).map((t) => ({ type: t, nombre: nb[t], surface_m2: surfOf(t) })) },
+      : { mode: 'saisi', lignes: [...TYPES.filter((t) => nb[t] > 0).map((t) => ({ type: t, nombre: nb[t], surface_m2: surfOf(t) })),
+          ...lignesExtras(extras)],
+          ...(rdcBody(rdc) ? { rdc: rdcBody(rdc)! } : {}) },
     hypotheses: hypBody(),
     ...over,
   })
@@ -243,7 +249,7 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
 
   // ETUDE-V6-2 (Lot 1) — l'étape 3 et le récap lisent TOUJOURS les surfaces par défaut (SURF), source
   // unique. Les hypothèses éditées (dans le résultat) n'affectent QUE le résultat, après « Recalculer ».
-  const totalLogts = TYPES.reduce((s, t) => s + nb[t], 0)
+  const totalLogts = TYPES.reduce((s, t) => s + nb[t], 0) + extras.reduce((s, l) => s + (l.nombre > 0 ? l.nombre : 0), 0)
   const surfaceProg = TYPES.reduce((s, t) => s + nb[t] * SURF[t].area, 0)
   const surfaceVar = TYPES.reduce((s, t) => s + nb[t] * SURF[t].varangue, 0)
   const surfaceInt = surfaceProg - surfaceVar
@@ -587,7 +593,8 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
             jauge={jauge} jaugeChargement={jaugeQ.isFetching} jaugeManquant={jaugeQ.data && !jaugeQ.data.estimable ? jaugeQ.data.manquant : null}
             statioChoix={hyp.stationnement} onStatioChoix={setStatioEtape3} sousSolDispo={jaugeQ.data?.sous_sol_dispo ?? null}
             etage={hyp.etage} toiture={hyp.toiture}
-            onEtage={(v) => setHyp((h) => ({ ...h, etage: v }))} onToiture={(t) => setHyp((h) => ({ ...h, toiture: t }))} />}
+            onEtage={(v) => setHyp((h) => ({ ...h, etage: v }))} onToiture={(t) => setHyp((h) => ({ ...h, toiture: t }))}
+            extras={extras} setExtras={setExtras} rdc={rdc} setRdc={setRdc} />}
         </div>
         {/* ETUDE-V6-7 (item 8) — récap + boutons Retour/Continuer/Analyser dans la COLONNE DE DROITE, sous
             le récap, STICKY au défilement (sur les 3 étapes). */}
@@ -1208,7 +1215,9 @@ function StationnementRegle({ regimes, lotissement, commune, zone }: { regimes: 
 }
 
 // ── Étape 3 — Programme ──────────────────────────────────────────────────────────────────────────
-function EtapeProgramme({ maximum, nb, setNb, totalLogts, surfaceProg, surfaceVar, surfaceInt, lotissement, jauge, jaugeChargement, jaugeManquant, statioChoix, onStatioChoix, sousSolDispo, etage, toiture, onEtage, onToiture }: {
+function EtapeProgramme({ maximum, nb, setNb, totalLogts, surfaceProg, surfaceVar, surfaceInt, lotissement, jauge, jaugeChargement, jaugeManquant, statioChoix, onStatioChoix, sousSolDispo, etage, toiture, onEtage, onToiture, extras, setExtras, rdc, setRdc }: {
+  extras: LigneExtra[]; setExtras: (f: (x: LigneExtra[]) => LigneExtra[]) => void
+  rdc: RdcEtat; setRdc: (f: (r: RdcEtat) => RdcEtat) => void
   maximum: boolean; nb: Record<TypeKey, number>; setNb: (f: (n: Record<TypeKey, number>) => Record<TypeKey, number>) => void
   totalLogts: number; surfaceProg: number; surfaceVar: number; surfaceInt: number; lotissement: boolean
   jauge: ReturnType<typeof enveloppeJauge>; jaugeChargement: boolean; jaugeManquant: string[] | null
@@ -1245,6 +1254,8 @@ function EtapeProgramme({ maximum, nb, setNb, totalLogts, surfaceProg, surfaceVa
           </div>
         ))}
       </div>
+
+      <ProgrammeReel extras={extras} setExtras={setExtras} rdc={rdc} setRdc={setRdc} />
 
       <div className="mt-3 flex items-center justify-between rounded-md border border-line-2 bg-surface-1 px-3 py-2">
         <div>
@@ -1437,3 +1448,65 @@ function PiedEtape({ step, peutContinuer1, peutAnalyser, enAnalyse, erreurAnalys
 }
 
 export default EtudeV6
+
+
+// ── ETUDE-REPRISE-4 (étape 10) — programme réel : lignes ajoutées + rez-de-chaussée réservé ──────────────────
+type LigneExtra = { type: 'Studio' | 'T1' | 'T2' | 'T3' | 'T4' | 'T5'; nombre: number; surface: string; social: boolean; duplex: boolean }
+type RdcEtat = { usage: '' | 'commerce' | 'local_commun'; surface: string }
+const TYPES_EXTRA: LigneExtra['type'][] = ['Studio', 'T1', 'T2', 'T3', 'T4', 'T5']
+
+function lignesExtras(extras: LigneExtra[]) {
+  return extras.filter((l) => l.nombre > 0).map((l) => {
+    const s = parseFloat(l.surface.replace(',', '.'))
+    return { type: l.type, nombre: l.nombre, ...(isNaN(s) || s <= 0 ? {} : { surface_m2: s }),
+      ...(l.social ? { social: true } : {}), ...(l.duplex && (l.type === 'T4' || l.type === 'T5') ? { duplex: true } : {}) }
+  })
+}
+
+function rdcBody(r: RdcEtat): { usage: 'commerce' | 'local_commun'; surface_m2: number } | null {
+  const s = parseFloat(r.surface.replace(',', '.'))
+  return r.usage && !isNaN(s) && s > 0 ? { usage: r.usage, surface_m2: s } : null
+}
+
+function ProgrammeReel({ extras, setExtras, rdc, setRdc }: {
+  extras: LigneExtra[]; setExtras: (f: (x: LigneExtra[]) => LigneExtra[]) => void
+  rdc: RdcEtat; setRdc: (f: (r: RdcEtat) => RdcEtat) => void
+}) {
+  const maj = (i: number, p: Partial<LigneExtra>) => setExtras((xs) => xs.map((l, k) => (k === i ? { ...l, ...p } : l)))
+  return (
+    <div data-programme-reel className="mt-3 rounded-md border border-line-2 bg-surface-1 px-3 py-2 text-[11px] text-txt">
+      <b className="text-[11.5px] text-txt-hi">Programme détaillé</b>
+      <span className="ml-2 text-[10px] text-txt-dim">studio, T5, autre taille d'un type, logements aidés, duplex, rez-de-chaussée — seulement si vous les ajoutez</span>
+      {extras.map((l, i) => (
+        <div key={i} data-ligne-extra={i} className="mt-1.5 flex flex-wrap items-center gap-2">
+          <select aria-label="Type" value={l.type} onChange={(e) => maj(i, { type: e.target.value as LigneExtra['type'], duplex: false })}
+            className="rounded border border-line-2 bg-surface-2 px-1.5 py-1 text-[11px]">
+            {TYPES_EXTRA.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+          <input type="number" min={0} aria-label="Nombre" value={l.nombre} onChange={(e) => maj(i, { nombre: Math.max(0, parseInt(e.target.value || '0', 10)) })}
+            className="w-14 rounded border border-line-2 bg-surface-2 px-2 py-1 text-center" />
+          <input type="text" inputMode="decimal" aria-label="Surface (m²)" placeholder="surface m²" value={l.surface} onChange={(e) => maj(i, { surface: e.target.value })}
+            className="w-20 rounded border border-line-2 bg-surface-2 px-2 py-1" />
+          <label className="inline-flex items-center gap-1"><input type="checkbox" checked={l.social} onChange={(e) => maj(i, { social: e.target.checked })} /> logement aidé</label>
+          {(l.type === 'T4' || l.type === 'T5') && (
+            <label className="inline-flex items-center gap-1"><input type="checkbox" checked={l.duplex} onChange={(e) => maj(i, { duplex: e.target.checked })} /> duplex</label>
+          )}
+          <button type="button" onClick={() => setExtras((xs) => xs.filter((_, k) => k !== i))} aria-label="Retirer la ligne" className="text-txt-dim hover:text-txt">✕</button>
+        </div>
+      ))}
+      <button type="button" data-ajouter-ligne onClick={() => setExtras((xs) => [...xs, { type: 'Studio', nombre: 1, surface: '', social: false, duplex: false }])}
+        className="mt-1.5 rounded border border-line-2 px-2 py-0.5 text-[10.5px] hover:border-mint/60">+ Ajouter une ligne</button>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <span>Rez-de-chaussée</span>
+        <select aria-label="Usage du rez-de-chaussée" value={rdc.usage} onChange={(e) => setRdc((r) => ({ ...r, usage: e.target.value as RdcEtat['usage'] }))}
+          className="rounded border border-line-2 bg-surface-2 px-1.5 py-1 text-[11px]">
+          <option value="">logements</option>
+          <option value="commerce">commerce</option>
+          <option value="local_commun">local commun</option>
+        </select>
+        {rdc.usage && <input type="text" inputMode="decimal" aria-label="Surface du rez-de-chaussée (m²)" placeholder="surface m²" value={rdc.surface}
+          onChange={(e) => setRdc((r) => ({ ...r, surface: e.target.value }))} className="w-20 rounded border border-line-2 bg-surface-2 px-2 py-1" />}
+      </div>
+    </div>
+  )
+}

@@ -417,6 +417,33 @@ def poser_combles(scene: Scene, conv: Conventions, *, niveau: int, ratio: float)
     return total
 
 
+def reserver_rdc(scene: Scene, conv: Conventions) -> float:
+    """ETUDE-REPRISE-4 (étape 10) — commerce ou local commun en REZ-DE-CHAUSSÉE, sur choix du client
+    (`conv.rdc_activite` = {usage, surface_m2}) : les modules du rez-de-chaussée du bâtiment le plus long sont
+    convertis, depuis une extrémité, jusqu'à couvrir la surface demandée. Ces logements disparaissent (ils ne sont
+    pas déplacés ailleurs). Renvoie la surface réservée (0 si rien n'est demandé)."""
+    req = getattr(conv, "rdc_activite", None)
+    if not req:
+        return 0.0
+    besoin = float(req.get("surface_m2") or 0.0)
+    rdc: dict = {}
+    for o in scene.of("module"):
+        if o.niveau == 0 and not o.comble:
+            rdc.setdefault(o.ref, []).append(o)
+    if besoin <= 0 or not rdc:
+        return 0.0
+    ref, mods = max(rdc.items(), key=lambda kv: (len(kv[1]), str(kv[0])))
+    mods.sort(key=lambda o: (o.geom_local.bounds[0], o.geom_local.bounds[1]))
+    fait = 0.0
+    for o in mods:
+        if fait >= besoin - 1e-6:
+            break
+        scene.objets.remove(o)
+        scene.ajouter(Objet("rdc_activite", o.geom_local, niveau=0, ref=ref))
+        fait += o.geom_local.area
+    return round(fait, 1)
+
+
 def etendue_libre(zone: BaseGeometry, x0: float, x1: float, y_depart: float, sens: int,
                   pas: float = 0.25, max_len: float = 200.0) -> float:
     """ETUDE-REPRISE-2 (étape 4) — plus grande longueur L telle que le rectangle [x0, x1] × [y_depart,

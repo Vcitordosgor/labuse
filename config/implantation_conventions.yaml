@@ -55,6 +55,13 @@ modules:
   T3: {surface_m2: 70.0, pieces: 3, varangue_m2: 12.0}
   T4: {surface_m2: 80.0, pieces: 4, varangue_m2: 14.0}
 
+# ETUDE-REPRISE-4 (étape 10) — types OPTIONNELS : jamais proposés d'office, ajoutés au programme SEULEMENT si le
+# client saisit une ligne de ce type (surface modifiable). Défauts relevés au banc d'architectes (hors dépôt) :
+# studio 20,44 m² + 3 m² de balcon (BV 220) ; T5 95,00 m² varangue comprise, varangue ≈ 10,6 m² (HB 208).
+modules_optionnels:
+  Studio: {surface_m2: 20.0, pieces: 1, varangue_m2: 3.0}
+  T5: {surface_m2: 95.0, pieces: 5, varangue_m2: 11.0}
+
 # Motif cyclique de typologies pour l'objectif « équilibre ». Proposé par le moteur, étiqueté
 # « Estimé », modifiable. Sur 6 : T2×3, T3×2, T4×1 (≈ 50 % / 33 % / 17 %).
 repartition_equilibre: [T2, T3, T2, T4, T2, T3]

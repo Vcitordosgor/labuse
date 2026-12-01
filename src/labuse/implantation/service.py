@@ -212,9 +212,14 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
             "ratio_shab_sdp": cap.ratio_shab_sdp,
             "mixite_applicable": cap.mixite_applicable,
             "logements_aides_imposes": cap.logements_aides_imposes,
+            # ETUDE-REPRISE-4 (étape 10) — programme réel : logements aidés SAISIS (lignes « social ») et
+            # rez-de-chaussée réservé (commerce / local commun).
+            "logements_sociaux_saisis": getattr(cap, "logements_sociaux", 0),
             # ETUDE-REPRISE-4 (étape 9) — logements retirés au dernier niveau pour que le stationnement dessiné
             # les serve (le plan n'est plus jeté).
             "logements_retires_stationnement": getattr(cap, "logements_retires_stationnement", 0),
+            "rdc_activite": ({"usage": cap.rdc_usage, "surface_m2": cap.rdc_activite_m2}
+                             if getattr(cap, "rdc_activite_m2", 0) else None),
             "sdp_aidee_imposee_m2": cap.sdp_aidee_imposee_m2,
             "surface_tenue_m2": surface_tenue,
         },
@@ -525,15 +530,107 @@ def _decore_regles(lignes: list[dict], source_url: Optional[str], millesime: Opt
 
 
 # ------------------------------------------------------------------ programme saisi → demande/répartition
+# ETUDE-REPRISE-4 (étape 10) — types de base acceptés dans une ligne de programme. T1–T4 : types du moteur ;
+# Studio et T5 : types OPTIONNELS du catalogue (ajoutés seulement si le client les saisit).
+_BASES_PROGRAMME = {"STUDIO": "Studio", "T1": "T1", "T2": "T2", "T3": "T3", "T4": "T4", "T5": "T5"}
+_PIECES_BASE = {"Studio": 1, "T1": 1, "T2": 2, "T3": 3, "T4": 4, "T5": 5}
+
+
+def specs_programme(programme: dict | None) -> dict[str, dict]:
+    """ETUDE-REPRISE-4 (étape 10) — une ligne saisie = un TYPE DE MODULE : {clé: {base, pieces, surface_m2,
+    varangue_m2, social, duplex}}. La clé reste le type nu (« T2 ») quand le type n'a qu'une variante ordinaire ;
+    sinon elle porte ce qui la distingue (« T2 45 m² », « T2 social », « T5 duplex »). Duplex : T4 ou T5 seulement
+    (ValueError sinon). Rien n'est ajouté que le client n'ait saisi."""
+    lignes = []
+    for ligne in (programme or {}).get("lignes", []) or []:
+        base = _BASES_PROGRAMME.get(str(ligne.get("type", "")).strip().upper())
+        if base is None:
+            continue
+        duplex = bool(ligne.get("duplex"))
+        if duplex and base not in ("T4", "T5"):
+            raise ValueError(f"duplex : réservé aux T4 et T5 (ligne {base})")
+        s = ligne.get("surface_m2")
+        v = ligne.get("varangue_m2")
+        lignes.append({"base": base, "pieces": _PIECES_BASE[base],
+                       "surface_m2": quantifier_surface_m2(s) if s else None,
+                       "varangue_m2": float(v) if isinstance(v, (int, float)) else None,
+                       "social": bool(ligne.get("social")), "duplex": duplex,
+                       "nombre": int(ligne.get("nombre") or 0)})
+    # variantes distinctes par type de base
+    par_base: dict[str, list] = {}
+    for l in lignes:
+        sig = (l["surface_m2"], l["social"], l["duplex"])
+        if sig not in [(x["surface_m2"], x["social"], x["duplex"]) for x in par_base.setdefault(l["base"], [])]:
+            par_base[l["base"]].append(l)
+    out: dict[str, dict] = {}
+    for base, vs in par_base.items():
+        surfaces_distinctes = len({x["surface_m2"] for x in vs}) > 1
+        for x in vs:
+            cle = base
+            if surfaces_distinctes and x["surface_m2"] is not None:
+                cle += f" {x['surface_m2']:g} m²".replace(".", ",")
+            if x["social"]:
+                cle += " social"
+            if x["duplex"]:
+                cle += " duplex"
+            out[cle] = {k: x[k] for k in ("base", "pieces", "surface_m2", "varangue_m2", "social", "duplex")}
+    return out
+
+
+def _cle_ligne(ligne: dict, specs: dict[str, dict]) -> str | None:
+    base = _BASES_PROGRAMME.get(str(ligne.get("type", "")).strip().upper())
+    if base is None:
+        return None
+    s = ligne.get("surface_m2")
+    s = quantifier_surface_m2(s) if s else None
+    for cle, sp in specs.items():
+        if (sp["base"] == base and sp["social"] == bool(ligne.get("social")) and sp["duplex"] == bool(ligne.get("duplex"))
+                and (sp["surface_m2"] == s or sum(1 for x in specs.values() if x["base"] == base
+                                                    and x["social"] == sp["social"] and x["duplex"] == sp["duplex"]) == 1)):
+            return cle
+    return None
+
+
+def conventions_programme(conv, specs: dict[str, dict], programme: dict | None = None):
+    """ETUDE-REPRISE-4 (étape 10) — conventions augmentées des types de module saisis (variantes de taille,
+    Studio/T5 du catalogue, aidé, duplex) et du rez-de-chaussée réservé. Un programme T1–T4 ordinaire rend les
+    conventions INCHANGÉES (mêmes clés, aucun RDC)."""
+    from dataclasses import replace as _rep
+
+    from .conventions import Module
+    mods = dict(conv.modules)
+    opt = conv.modules_optionnels or {}
+    for cle, sp in specs.items():
+        base = sp["base"]
+        ref = mods.get(base) if base in mods else None
+        cat = opt.get(base) or {}
+        surf = sp["surface_m2"] or (ref.surface_m2 if ref else cat.get("surface_m2"))
+        if surf is None:
+            continue
+        var_def = ref.varangue_m2 if ref else float(cat.get("varangue_m2", 0.0))
+        var = sp["varangue_m2"] if sp["varangue_m2"] is not None else var_def
+        mods[cle] = Module(type=cle, surface_m2=float(surf), pieces=int(sp["pieces"]),
+                           varangue_m2=max(0.0, min(float(surf), float(var))), base=base,
+                           social=bool(sp["social"]), duplex=bool(sp["duplex"]))
+    rdc = (programme or {}).get("rdc") if programme else None
+    rdc_activite = None
+    if isinstance(rdc, dict) and rdc.get("usage") in ("commerce", "local_commun") and (rdc.get("surface_m2") or 0) > 0:
+        rdc_activite = {"usage": rdc["usage"], "surface_m2": float(rdc["surface_m2"])}
+    return _rep(conv, modules=mods, rdc_activite=rdc_activite)
+
+
 def _programme_vers_demande(programme: dict) -> tuple[dict[str, int], list[str], dict[str, float]]:
     """{'lignes':[{'type':'T2','nombre':12,'surface_m2':50}]} → (demande, répartition, surfaces).
     La répartition reproduit la PROPORTION demandée (réduite par le PGCD) pour que le pavage du
-    moteur suive le programme ; la demande sert à filtrer les candidats qui le CONTIENNENT."""
+    moteur suive le programme ; la demande sert à filtrer les candidats qui le CONTIENNENT.
+    ETUDE-REPRISE-4 (étape 10) — les clés sont celles de `specs_programme` (type nu pour un programme T1–T4
+    ordinaire, donc INCHANGÉ ; « T2 45 m² », « Studio », « T5 duplex »… pour un programme réel)."""
     demande: dict[str, int] = {}
     surfaces: dict[str, float] = {}
+    specs = specs_programme(programme)
     for ligne in programme.get("lignes", []):
-        t = str(ligne.get("type", "")).upper()
-        if t not in TYPES_LOGEMENT:
+        t = _cle_ligne(ligne, specs)
+        if t is None:
             continue
         n = int(ligne.get("nombre") or 0)
         if n > 0:
@@ -549,7 +646,7 @@ def _programme_vers_demande(programme: dict) -> tuple[dict[str, int], list[str],
     for n in demande.values():
         g = gcd(g, n)
     g = g or 1
-    counts = {t: demande[t] // g for t in TYPES_LOGEMENT if t in demande}
+    counts = {t: demande[t] // g for t in demande}
     # ETUDE-V6-7 (item 1) — répartition ENTRELACÉE (proportionnelle) et non par blocs : quand le pavage
     # tronque la séquence (le programme ne tient pas en entier), les types restent dans LA PROPORTION
     # demandée — jamais « tous les T1 d'abord » (ce qui mettait des T1 à la place des T4).
@@ -564,6 +661,8 @@ def _entrelacer(counts: dict[str, int]) -> list[str]:
     if total <= 0:
         return []
     ordre = {t: i for i, t in enumerate(TYPES_LOGEMENT)}
+    for t in counts:   # ETUDE-REPRISE-4 (étape 10) — types du programme réel : après T1..T4, ordre de saisie
+        ordre.setdefault(t, len(ordre))
     placed = {t: 0 for t in counts}
     seq: list[str] = []
     for k in range(total):
@@ -1308,6 +1407,8 @@ def valider_entree_etude(entree: dict) -> None:
     if type_projet not in _TYPES_PROJET:
         raise ValueError(f"type de projet inconnu : {type_projet}")
     programme = entree.get("programme") or {}
+    if programme.get("mode") == "saisi":
+        specs_programme(programme)   # ETUDE-REPRISE-4 (étape 10) — duplex hors T4/T5 → 400 immédiat
     if programme.get("mode") == "maximum":
         if type_projet == "lotissement":
             raise ValueError("Le maximum de logements concerne les projets de logements collectifs.")
@@ -1362,10 +1463,15 @@ def etudier_payload(session, entree: dict) -> dict:
         _, _, surfaces = _programme_vers_demande(programme)
         if surfaces:
             conv = avec_surcharges(conv, surfaces=surfaces)
+        # ETUDE-REPRISE-4 (étape 10) — rez-de-chaussée réservé (commerce / local commun) si le client l'a saisi.
+        conv = conventions_programme(conv, {}, programme)
     if isinstance(programme, dict) and programme.get("mode") == "saisi":
         demande, repartition, surfaces = _programme_vers_demande(programme)
         if surfaces:                      # les surfaces saisies surchargent aussi les modules
             conv = avec_surcharges(conv, surfaces=surfaces)
+        # ETUDE-REPRISE-4 (étape 10) — programme réel : chaque ligne saisie est un type de module (tailles,
+        # Studio/T5, aidé, duplex) ; RDC réservé. Programme T1–T4 ordinaire : conventions inchangées.
+        conv = conventions_programme(conv, specs_programme(programme), programme)
         if not demande:
             raise ValueError("programme saisi vide : indiquez au moins un type et un nombre")
 

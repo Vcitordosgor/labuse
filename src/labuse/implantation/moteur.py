@@ -20,7 +20,7 @@ from . import regles as regles_mod
 from . import terrain as terrain_mod
 from .conventions import Conventions, charger as charger_conventions
 from .geometrie import (etendue_libre, poser_aile, poser_dans_morceau,  # ETUDE-REPRISE-2 (étape 4)
-                        poser_combles,                                     # ETUDE-REPRISE-3 (étape 7)
+                        poser_combles, reserver_rdc,                       # ETUDE-REPRISE-3 (étape 7) · 4 (étape 10)
                         _meilleure_bande,                                  # ETUDE-REPRISE-3 (étape 5)
                         _entrelacer_counts, Frame, Scene, poser_barre, poser_espaces_libres,
                         poser_sous_sol, poser_stationnement, raccorder_acces_voie, scene_depuis)
@@ -325,6 +325,9 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         motif = "configuration sans bâtiment complet" if forme != "barre" else "aucun module implantable"
         return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, motif)
     def _finir(scene):
+        # ETUDE-REPRISE-4 (étape 10) — commerce / local commun en rez-de-chaussée, sur choix du client.
+        if getattr(conv, "rdc_activite", None):
+            reserver_rdc(scene, conv)
         # ETUDE-REPRISE-3 (étape 7) — combles habitables sous le faîtage permis (règle citée, ratio mesuré).
         if combles:
             _r, _hc = ctrl_mod.ratio_combles(conv, regles, niveaux)
