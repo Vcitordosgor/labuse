@@ -204,8 +204,9 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude, assembleDe 
       return doc_id
     } catch (e) {
       const detail = e instanceof ApiError ? e.detail : undefined
+      // EXPORTS-FIX-4 (B6) — l'erreur de session n'est plus masquée : l'écran dit pourquoi rien ne sort.
       const auth = e instanceof ApiError && (e.status === 401 || /compte|connect|authenti/i.test(detail ?? ''))
-      setErreurGen(auth ? null : (detail || 'Enregistrement impossible.'))
+      setErreurGen(auth ? (detail || 'Session requise — connectez-vous à votre compte.') : (detail || 'Enregistrement impossible.'))
       return null
     }
   }
@@ -221,6 +222,13 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude, assembleDe 
     if (id != null) await ouvrir(docBilanExcelUrl(idu, id), 'bilan-excel')
   }
 
+  // EXPORTS-FIX-4 (B4) — repère « dernière vente de la parcelle » (DVF), en €/m² de terrain.
+  const _pa = modele.sourcee.prix_achat_dvf
+  const _terr = modele.sourcee.terrain
+  const venteParcelle = _pa && _pa.valeur > 0 && _terr && _terr > 0
+    ? { eurM2: Math.round(_pa.valeur / _terr),
+        label: `dernière vente de la parcelle : ${fmtEur(_pa.valeur)}${_pa.date ? ` (${_pa.date.slice(5, 7)}/${_pa.date.slice(0, 4)})` : ''}, soit ${Math.round(_pa.valeur / _terr)} €/m²` }
+    : null
   const suvTot = res?.produits_totaux.suv ?? null
   const lotsTot = res?.produits_totaux.lots ?? null
   const faisa = modele.reperes_publics['faisabilite'] ?? null
@@ -229,7 +237,7 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude, assembleDe 
   // G7 — repères de l'en-tête et des tuiles.
   const nSource = (res?.lignes ?? []).filter((l) => l.etat === 'source').length
   const caNul = !res?.ca_ttc                               // G3 — pas de CA → exports grisés
-  const exportDisponible = !caNul || modele.sourcee.export_constat
+  const exportDisponible = !caNul   // EXPORTS-FIX-4 (B1) — aucun export sans chiffre d'affaires, sur toute parcelle
   const totalPostes = (modele.blocs ?? []).reduce((n, b) => n + b.postes.length, 0)
   const nSections = (modele.blocs ?? []).length
 
@@ -248,10 +256,7 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude, assembleDe 
             <span>Programme :</span>
             {depuisEtude
               ? <span className="text-txt">Étude reliée{depuisEtude.ref ? ` · scénario ${depuisEtude.ref}` : ''}</span>
-              : <>
-                  <span>aucune Étude reliée</span>
-                  <button className="text-mint underline" onClick={onClose}>Choisir une Étude de faisabilité</button>
-                </>}
+              : <span>à saisir ci-dessous</span> /* EXPORTS-FIX-4 (Lot 5) — plus de « aucune Étude reliée » */}
             <span className="text-txt-dim">·</span>
             <span>Prix demandé du terrain : inconnu</span>
           </div>
@@ -268,9 +273,7 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude, assembleDe 
       {/* ── Ligne d'état sous l'en-tête ── */}
       <div className="border-b border-line bg-surface-1 px-5 py-2 text-[12px] text-txt-mut">
         {nSource} poste{nSource > 1 ? 's' : ''} pré-rempli{nSource > 1 ? 's' : ''} (sourcés) · {vides} à renseigner, comptés pour 0 ·
-        {' '}{modele.sourcee.export_constat
-          ? 'Le constat de capacité peut être exporté sans programme.'
-          : 'Les exports s’ouvrent dès que le programme et un prix de vente sont saisis.'}
+        {' '}Les exports s’ouvrent dès que le programme et un prix de vente sont saisis.{/* EXPORTS-FIX-4 (B1) */}
       </div>
 
       <div className="grid gap-4 p-5">
@@ -476,7 +479,7 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude, assembleDe 
                 const tot = res?.blocs.find((x) => x.id === b.id)
                 return (
                   <BlocLignes key={b.id} bloc={b} tot={tot} entrees={entrees} ligne={ligne} rev={rev} vrais={vrais}
-                    reperePoste={reperePoste} adopterRepere={adopterRepere} majPoste={majPoste} />
+                    reperePoste={reperePoste} adopterRepere={adopterRepere} majPoste={majPoste} venteParcelle={venteParcelle} />
                 )
               })}
             </tbody>
@@ -563,7 +566,7 @@ function CellNum({ value, onChange, revKey }: { value: number | null; onChange: 
   )
 }
 
-function BlocLignes({ bloc, tot, entrees, ligne, rev, vrais, reperePoste, adopterRepere, majPoste }: {
+function BlocLignes({ bloc, tot, entrees, ligne, rev, vrais, reperePoste, adopterRepere, majPoste, venteParcelle }: {
   bloc: BilanModele['blocs'][number]
   tot: BilanResultat['blocs'][number] | undefined
   entrees: BilanEntrees
@@ -573,6 +576,9 @@ function BlocLignes({ bloc, tot, entrees, ligne, rev, vrais, reperePoste, adopte
   reperePoste: (p: BilanPoste) => { valeur: number; label: string } | null
   adopterRepere: (p: BilanPoste) => void
   majPoste: (id: string, patch: Partial<BilanSaisie>) => void
+  // EXPORTS-FIX-4 (B4) — la dernière vente connue DE LA PARCELLE, proposée comme repère (étiqueté,
+  // modifiable) sur la ligne « Achat terrain » : jamais appliquée d'office.
+  venteParcelle?: { eurM2: number; label: string } | null
 }) {
   const n = NUM_BLOC[bloc.id]
   // G7 — première section ouverte, les autres repliées.
@@ -619,6 +625,11 @@ function BlocLignes({ bloc, tot, entrees, ligne, rev, vrais, reperePoste, adopte
               {s.valeur == null && rep && (
                 <div className="mt-0.5 text-[11px] text-txt-dim">repère{' '}
                   <button className="text-mint underline" onClick={() => adopterRepere(p)} title={rep.label}>utiliser</button>
+                </div>
+              )}
+              {p.id === 'achat' && venteParcelle && (
+                <div data-bilan-vente-parcelle className="mt-0.5 text-[11px] text-txt-dim">{venteParcelle.label}{' '}
+                  <button className="text-mint underline" onClick={() => majPoste(p.id, { valeur: venteParcelle.eurM2, etat: 'repere' })}>utiliser</button>
                 </div>
               )}
             </td>

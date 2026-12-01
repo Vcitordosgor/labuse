@@ -148,6 +148,11 @@ _ABSENCE_CLAIR = {
                                     "insuffisant pour une médiane fiable."),
 }
 
+#: EXPORTS-FIX-4 (E9) — lignes qui ne parlent QUE d'un bâti : omises sur une parcelle non bâtie.
+_LIGNES_BATI_SEUL = {"hauteur_bati_m", "hauteur_egout_mesuree_m", "cosia_detecte_m2", "pente_toit_deg",
+                     "nature_toit", "marge_surelevation_m", "rnb_batiments_liste", "ban_plus_adresses_bati",
+                     "gabarit_implantation_m2", "dpe_connu"}
+
 #: EXPORTS-FIX-1 C3 — le SAR n'est pas en base : la ligne « Aucune divergence SAR indiquée » ne
 #: doit pas s'imprimer (elle affirme un contrôle qui n'a pas eu lieu). Absence purement masquée.
 # DOCS-COHERENCE-1 (B4) — la mixité sociale tient en UNE ligne (la clause) : le seuil en m² et le
@@ -327,8 +332,12 @@ def non_cables() -> list[str]:
 
 def _fmt_scalaire(fmt: str | None, v: Any) -> str:
     try:
-        if fmt == "entier_m2":
+        # EXPORTS-FIX-4 (§4) — « m2 » / « pct » (déclarations de la mixité) : l'unité est imprimée
+        # (« 1 800 m² », « 30 % »), plus jamais un nombre nu.
+        if fmt in ("entier_m2", "m2"):
             return fmt_m2(v)
+        if fmt == "pct":
+            return fmt_pct(v)
         if fmt == "euro":
             return fmt_eur(v)
         if fmt == "euro_m2":
@@ -353,7 +362,14 @@ def _r_prix_achat(v):
     quand = (v.get("date_mutation") or "")[:4]
     nat = v.get("nature") or ""
     bits = [b for b in (d, nat.lower() if nat else "", quand) if b]
-    return " — ".join(bits[:1] + [", ".join(bits[1:])] if len(bits) > 1 else bits)
+    txt = " — ".join(bits[:1] + [", ".join(bits[1:])] if len(bits) > 1 else bits)
+    # EXPORTS-FIX-4 (Lot 4) — prix au m² de la vente, à côté du terrain nu du secteur.
+    if v.get("prix_m2_parcelle"):
+        txt += f" · soit {groupe(v['prix_m2_parcelle'])} €/m² de terrain"
+        if v.get("prix_m2_secteur"):
+            txt += (f" (terrain nu du secteur : {groupe(v['prix_m2_secteur'])} €/m²"
+                    + (f", {groupe(v['n_secteur'])} ventes" if v.get("n_secteur") else "") + ")")
+    return txt
 
 
 def _r_copros(v):
@@ -459,8 +475,8 @@ def _r_dpu(v):
     # EXPORTS-FIX-3 LOT 3 (#1) — commune sans périmètre DPU ingéré : le fait est « non vérifié »,
     # jamais « hors périmètre / rien à signaler » (qui affirmerait un contrôle qui n'a pas eu lieu).
     if isinstance(v, dict) and v.get("etat") == "non_ingere":
-        return esc("Périmètre de préemption urbaine (DPU) non ingéré pour cette commune — droit de "
-                   "préemption NON VÉRIFIÉ (à confirmer en mairie).")
+        return esc("Périmètre de préemption urbaine (DPU) non publié par cette commune au Géoportail "
+                   "de l'urbanisme — droit de préemption non vérifié (à confirmer en mairie).")
     # EXPORTS-FIX-1 A6 — la valeur dit le FAIT, jamais le sigle nu (« DPU : DPU »).
     return esc("Parcelle dans le périmètre du droit de préemption urbain (DPU) : "
                "la commune peut préempter à la vente")
@@ -505,7 +521,7 @@ def _r_statut_plu(v):
         # CHIRURGICAL-FIX-1 (LOT J pt3g) — UNE SEULE date porte « version servie » (l'approbation de la
         # version que LABUSE sert, ci-dessous) : les autres dates (évolution engagée, approbation
         # enregistrée au GPU) sont des REPÈRES, jamais une seconde « version servie » (ambiguïté levée).
-        s = f"Version du PLU servie, approuvée le {_fr_dates(appro)}"
+        s = f"PLU approuvé le {_fr_dates(appro)}"   # EXPORTS-FIX-4 (A5/§4) — plus de « version servie »
         if evol and evol != appro:
             s += f" — dernière évolution engagée le {_fr_dates(evol)}"
         if gpu and str(gpu) != str(appro):
@@ -705,13 +721,17 @@ def _r_prix_ancien(v):
 
 
 def _r_vefa_prix(v):
-    # EXPORTS-FIX-1 C5 — la médiane VEFA (neuf déclaré à l'acte) avec son effectif et sa fenêtre.
+    # EXPORTS-FIX-4 (F8) — le prix de sortie neuf servi (même valeur que les bilans), avec son assise.
     if not isinstance(v, dict) or v.get("prix_m2") is None:
         return esc(v)
-    det = fmt_eur_m2(v["prix_m2"]) + " — VEFA déclaré à l'acte"
+    niveau = v.get("niveau") or ""
+    perim = ("médiane locale du neuf" if niveau in ("secteur", "commune") else
+             "médiane du neuf de l'île (repli, pas de vente neuve locale)" if niveau.startswith("ile") else
+             "prix du neuf retenu")
+    det = fmt_eur_m2(v["prix_m2"]) + f" — {perim}"
     if v.get("n"):
         det += f", {groupe(v['n'])} ventes"
-    det += f" (commune{', ' + str(v['fenetre_ans']) + ' ans' if v.get('fenetre_ans') else ''})"
+    det += " ; prix de sortie retenu par les bilans"
     return esc(det)
 
 
@@ -855,6 +875,10 @@ def _r_equipements(v):
         # CHASSE-DOCS-FIX-1 (E-11) — distance 0 = équipement non géocodé (une distance nulle n'existe
         # pas) : on le DIT, jamais « (0 m) ».
         dist_txt = f" ({groupe(d)} m)" if d else (" (distance non géocodée)" if d == 0 else "")
+        # EXPORTS-FIX-4 (E15) — une personne physique n'est JAMAIS nommée : catégorie et distance seules.
+        from ..faits_parcelle import est_personne_physique
+        if est_personne_physique(nom):
+            nom = None
         s = cat + (f" : {nom}" if nom else "") + dist_txt
         if s:
             bits.append(s)
@@ -1489,11 +1513,11 @@ def _bloc_procedure_plu(fiche: dict | None) -> str:
                       f"à surseoir à statuer (délibération du {esc(str(_d))}, {esc(str(sa.get('article') or 'art. 2'))}) "
                       "— aucune décision de sursis connue pour cette parcelle.")
     elif tenu:
-        lignes.append(f"Débat PADD tenu le {esc(_fr_dates(str(tenu)))} — sursis à statuer non armé "
-                      "(décision discrétionnaire du maire, non constatée).")
+        lignes.append(f"Débat PADD tenu le {esc(_fr_dates(str(tenu)))} — le maire peut opposer un sursis à statuer "
+                      "(décision au cas par cas, aucune connue ici).")
     elif cherche:
         lignes.append(f"Pièce du débat PADD non retrouvée lors de la recherche du "
-                      f"{esc(_fr_dates(str(cherche)))} — pas de sursis servi.")
+                      f"{esc(_fr_dates(str(cherche)))} — aucun sursis à statuer connu.")
     if rp.get("veille_au"):
         lignes.append(f"Veille AU — {esc(_fr_dates(str(rp['veille_au'])))}")
     body = "".join(f'<p style="margin:2pt 0">{l}</p>' for l in lignes)
@@ -1579,6 +1603,10 @@ def _sous_titre_cover(fiche: dict, valeurs: dict[str, Valeur]) -> str:
         bits.append(f"{etat}, {esc(type_bien)}")
     elif etat:
         bits.append(etat)
+    # EXPORTS-FIX-4 (E5) — bande étroite de type voirie : dite dès le sous-titre de la garde.
+    if any(isinstance(l, dict) and l.get("layer") == "emprise_lineaire"
+           and l.get("result") in ("HARD_EXCLUDE", "SOFT_FLAG") for l in (fiche.get("lines") or [])):
+        bits.append("bande étroite, voirie ou délaissé probable")
     _reg = valeurs.get("reglement_plu_bloc")
     _zcode = (_reg.valeur.get("zone") if _reg is not None and isinstance(_reg.valeur, dict) else None)
     _zfam = valeurs.get("zone_plu_famille")
@@ -1640,6 +1668,27 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
                 # le potentiel réel passe par le « terrain libéré » (démolition), au §Potentiel.
                 elif _v(valeurs, "emprise_batie_m2"):
                     aff = '0 m² — bâti existant saturé (potentiel en terrain libéré)'
+        # EXPORTS-FIX-4 (F4/E9) — parcelle NON BÂTIE : la tuile ne parle pas de « bâti conservé » ; elle
+        # porte LE plancher mis en avant partout (surface à retenir), sinon le motif du 0 m².
+        if cid == "sdp_residuelle_m2":
+            from ..faits_parcelle import etat_bati as _etat_bati
+            if _etat_bati(fiche) == "nu":
+                lib = "Plancher possible"
+                _pv = valeurs.get("potentiel_verdict")
+                _sar = ((_pv.valeur or {}).get("surface_a_retenir") if _pv is not None
+                        and isinstance(_pv.valeur, dict) else None)
+                if isinstance(_sar, dict) and _sar.get("valeur_m2") is not None:
+                    aff = fmt_m2(_sar["valeur_m2"])
+        # EXPORTS-FIX-5 LOT 2 — réserve d'ouverture AU (garde partagée Bilan/Comparatif) : le plancher de la
+        # tuile est une HYPOTHÈSE, on le dit sur la tuile même (« pas constructible seule » / « à vérifier »).
+        if cid == "sdp_residuelle_m2" and aff is not None and " — " not in str(aff):
+            _pv = valeurs.get("potentiel_verdict")
+            _cap = ((_pv.valeur or {}).get("capacite") if _pv is not None
+                    and isinstance(_pv.valeur, dict) else None)
+            if isinstance(_cap, dict) and _cap.get("ferme"):
+                aff = "non calculé — zone à urbaniser fermée"
+            elif isinstance(_cap, dict) and _cap.get("a_verifier"):
+                aff = f"{aff} — " + ("à vérifier" if _cap.get("seule", True) else "pas constructible seule")
         # EXPORTS-FIX-1 C7 — aucun champ vide imprimé : une tuile sans valeur est OMISE (pas de « — »).
         if aff is None:
             continue
@@ -1707,6 +1756,12 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
         titre = f"{numero}. {sec['titre']}" if sec.get("numerote", True) else sec["titre"]
         frags: list[str] = []
         frags.append(_bandeau(sec["id"], valeurs, fiche=fiche))
+        if sec["id"] == "identite" and fiche.get("_voisines_pm"):
+            # EXPORTS-FIX-4 (A2) — information de premier plan : la société détient aussi les voisines.
+            from .blocs.apporteur import _a_cote
+            _ac = _a_cote(fiche.get("_voisines_pm"))
+            if _ac:
+                frags.append(note("À côté : " + esc(_ac) + "."))
         # PPR-PARTIEL-FIX-1 (étape B) — sur une parcelle partiellement rouge servie 0 par prudence, le
         # §risques dit AUSSI qu'il reste du foncier hors zone rouge (MÊME chiffre que le §potentiel et la
         # fiche : source unique db.surface_hors_ppr_rouge, portée par potentiel_verdict.hors_ppr_rouge).
@@ -1728,7 +1783,20 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
         # jamais un dispositif fiscal. On la présente ici quand la mesure BD ORTHO (piscine_m2) manque.
         _pdl = valeurs.get("perimetres_dispositifs_liste")
         _pisc = _piscine_dispositif((_pdl.valeur if _pdl else {}) or {}) if _pdl else None
+        # EXPORTS-FIX-4 (E9) — parcelle NON BÂTIE (lecture unique `etat_bati`) : aucune ligne qui parle
+        # d'un bâti (hauteur du bâti, toit, surélévation, détection IA, zone « bâti existant déduit »).
+        from ..faits_parcelle import etat_bati as _etat_bati_u
+        _nue = _etat_bati_u(fiche) == "nu"
+        # EXPORTS-FIX-4 (§4) — pas de « Rappel RTAA DOM » (logement neuf) sur une parcelle où l'on ne
+        # peut pas construire de logement (zone A/N, AU fermée).
+        _zfam = _v(valeurs, "zone_plu_famille")
+        _non_constr = (str(_zfam or "").upper() in ("A", "N")
+                       or bool((fiche.get("au_ouverture") or {}).get("bloquant")))
         for s, l in sec["lignes"]:
+            if _nue and l.quoi in _LIGNES_BATI_SEUL:
+                continue
+            if _non_constr and l.quoi == "rtaa_exigences":
+                continue
             # EXPORTS-FIX-1 B6 — la ligne « à 100 m » ne s'imprime qu'UNE fois, au §8 (ventes_100m_n) ;
             # le doublon du §9 (voisinage_100m_liste) est omis.
             if l.quoi == "voisinage_100m_liste":
@@ -1773,7 +1841,11 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
                 # contrôle non tenu (SAR hors base).
                 if (l.quoi in EXTRACTEURS and l.absence and not l.masquer_si_absent
                         and l.quoi not in _ABSENCE_MASQUEE):
-                    absents.append((l.quoi, l.absence))
+                    _abs = l.absence
+                    # EXPORTS-FIX-4 (E11) — la fenêtre DVF dite est celle des ventes RÉELLEMENT chargées.
+                    if fiche.get("_fenetre_dvf"):
+                        _abs = _re.sub(r"\(fenêtre \d{4}-\d{4}\)", f"({fiche['_fenetre_dvf']})", _abs)
+                    absents.append((l.quoi, _abs))
                 continue                              # sans extracteur : omis (non_cables le compte)
             # EXPORTS-FIX-1-BIS point 11 — un gabarit NON CHIFFRÉ (motif de blocage servi) est un
             # non-calcul : il va dans « Non disponible ici » SANS étiquette, jamais une ligne « sourcé ».
@@ -1961,5 +2033,5 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
         corps.append(section(titre, "".join(x for x in frags if x)))
     # §12 — ce que ce document ne peut pas dire + les NOMS des sources (bloc dédié, sans millésime).
     from .blocs import sources as bloc_sources
-    corps.append(section(f"{numero + 1}. Limites et sources", bloc_sources.corps_sources(valeurs)))
+    corps.append(section(f"{numero + 1}. Limites et sources", bloc_sources.corps_sources(valeurs, millesime_pm=fiche.get("_millesime_pm"))))
     return "".join(corps)

@@ -73,7 +73,9 @@ const ROWS: Row[] = [
   { label: 'Bâti existant', prov: 'source', best: 'lo', num: (r) => r.bati_etat === 'non_mesure' ? null : r.bati_existant_pct ?? null,
     val: (r) => r.bati_etat === 'non_mesure' ? 'Bâti détecté, à vérifier' : r.bati_etat === 'nu' ? 'aucun' : r.bati_existant_pct == null ? '—' : r.bati_existant_pct <= 0 ? 'aucun' : `${fmtInt(r.bati_existant_pct)} % du terrain`,
     title: 'Part du terrain déjà couverte par le bâti (emprise au sol / surface) — plus bas = plus de place à bâtir.' },
-  { label: 'Propriétaire', prov: 'source', val: (r) => PROPRIO[r.proprietaire as string] ?? '—',
+  // EXPORTS-FIX-4 (F10) — la société est nommée, comme au Dossier et au PDF Comparatif.
+  { label: 'Propriétaire', prov: 'source', val: (r) => (r.proprietaire_nom && r.proprietaire === 'morale') ? `Personne morale — ${r.proprietaire_nom}`
+      : (r.proprietaire_nom && r.proprietaire === 'public') ? `Propriétaire public — ${r.proprietaire_nom}` : PROPRIO[r.proprietaire as string] ?? '—',
     title: 'Public / personne morale / succession / indivision / particulier — issu du fichier DGFiP.' },
   // URBANISME
   { label: 'Hauteur autorisée', prov: 'source', val: (r) => r.hauteur_reglement || 'Règle à vérifier' },
@@ -89,6 +91,7 @@ const ROWS: Row[] = [
   { label: 'Capacité du projet', prov: 'estime', val: (r) => r.lecture_capacite || 'Capacité non calculée' },
   { label: 'Plancher possible · bâti conservé', prov: 'estime', bar: true, best: 'hi', num: (r) => r.sdp_residuelle_m2 ?? null,
     val: (r) => {
+      if (r.bati_etat === 'nu') return 'sans objet (terrain nu)'   // EXPORTS-FIX-4 (F4/E9) — comme le PDF
       if (r.sdp_residuelle_m2 != null && r.sdp_residuelle_m2 > 0) return `${fmtInt(r.sdp_residuelle_m2)} m²`
       const base = r.sdp_residuelle_m2 === 0 ? '0 m²' : '—'
       const sc = causeCourt(r.cause)
@@ -96,11 +99,11 @@ const ROWS: Row[] = [
     },
     title: 'Surface de plancher qui reste à bâtir en gardant le bâti existant.' },
   { label: 'Plancher possible · reconstruction', prov: 'estime', bar: true, best: 'hi', num: (r) => r.sdp_max_m2 ?? null,
-    val: (r) => r.sdp_max_m2 != null ? `${fmtInt(r.sdp_max_m2)} m²` : '—',
+    val: (r) => r.bati_etat === 'nu' ? 'sans objet (terrain nu)' : r.sdp_max_m2 != null ? `${fmtInt(r.sdp_max_m2)} m²` : '—',
     title: 'Surface de plancher estimée, terrain libéré (après démolition du bâti existant) — estimation : emprise × occupation (hypothèse) × niveaux, pas un maximum réglementaire.' },
   { label: 'Surface à retenir', prov: 'estime', val: (r) => r.surface_a_retenir?.phrase || '—' },
-  { label: 'Part du gabarit déjà occupée', prov: 'estime', best: 'lo', num: (r) => r.taux_emprise_pct ?? null,
-    val: (r) => fmtTauxEmprise(r.taux_emprise_pct),
+  { label: 'Part de l’emprise au sol déjà occupée', prov: 'estime', best: 'lo', num: (r) => r.taux_emprise_pct ?? null,
+    val: (r) => r.bati_etat === 'nu' ? 'sans objet (terrain nu)' : fmtTauxEmprise(r.taux_emprise_pct),
     title: 'Bâti existant ÷ emprise constructible (plus bas = plus de marge à bâtir). Au-delà de 100 % : « Saturé ».' },
   { label: 'Charge foncière', prov: 'estime', bar: true, best: 'hi', num: (r) => r.charge_fonciere_m2 ?? null,
     val: (r) => r.charge_fonciere_m2 != null ? `${fmtInt(r.charge_fonciere_m2)} €/m² de terrain${r.capacite_a_verifier ? " · capacité à vérifier" : ""}` : '—',
@@ -111,7 +114,8 @@ const ROWS: Row[] = [
   { label: 'Assainissement', prov: 'source', val: (r) => r.assainissement ? `Secteur : ${r.assainissement}` : '—',
     title: 'Desserte d\'assainissement — constat de SECTEUR (statistique du zonage d\'assainissement), pas un raccordement vérifié à la parcelle. D\'où le préfixe « Secteur : ».' },
   { label: 'Contraintes relevées', prov: 'source',
-    val: (r) => { const n = dedupContraintes(r.contraintes ?? []).length; return n ? `${n} relevée${n > 1 ? 's' : ''}` : 'aucune relevée' },
+    // EXPORTS-FIX-4 (F3) — même compte que la pastille de la fiche (catégories de Pièges et risques).
+    val: (r) => { const n = r.n_categories_contraintes ?? dedupContraintes(r.contraintes ?? []).length; return n ? `${n} contrainte${n > 1 ? 's' : ''} relevée${n > 1 ? 's' : ''}` : 'aucune relevée' },
     render: (r) => {
       const cs = dedupContraintes(r.contraintes ?? [])
       if (!cs.length) return <span className="text-txt-dim">aucune relevée</span>
@@ -135,7 +139,7 @@ const SECTION_OF: Record<string, Section> = {
   'Hauteur autorisée': 'Urbanisme', 'Emprise au sol maximale': 'Urbanisme',
   'Capacité du projet': 'Potentiel constructible',
   'Plancher possible · bâti conservé': 'Potentiel constructible', 'Plancher possible · reconstruction': 'Potentiel constructible',
-  'Surface à retenir': 'Potentiel constructible', 'Part du gabarit déjà occupée': 'Potentiel constructible', 'Charge foncière': 'Potentiel constructible',
+  'Surface à retenir': 'Potentiel constructible', 'Part de l’emprise au sol déjà occupée': 'Potentiel constructible', 'Charge foncière': 'Potentiel constructible',
   'Assainissement': 'Risques et contraintes', 'Contraintes relevées': 'Risques et contraintes',
 }
 
@@ -398,7 +402,7 @@ export function ComparePanel() {
                         <td colSpan={2 + parcels.length} className="px-2 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[.1em] text-mint">{sec}</td>
                       </tr>
                       {secRows.map((row) => {
-                        const masque = (r: CompareRow) => row.label !== 'Capacité du projet' && ((r.constructible === false || r.au_ouverture?.bloquant) && (sec === 'Potentiel constructible' || row.label === 'Hauteur autorisée'))
+                        const masque = (r: CompareRow) => row.label !== 'Capacité du projet' && ((r.constructible === false || r.au_ouverture?.bloquant) && (sec === 'Potentiel constructible')) /* EXPORTS-FIX-4 (F12) — la hauteur est une règle, jamais masquée */
                           || (row.label === 'Charge foncière' && !r.bilan_hypotheses?.length)
                         const visible = { ...row, num: (r: CompareRow) => masque(r) ? null : row.num?.(r) ?? null }
                         const winners = bestIdx(visible, parcels)     // gagnant unique (ou aucun)

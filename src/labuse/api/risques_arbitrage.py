@@ -68,6 +68,7 @@ def libelle_client_detail(detail: str | None) -> str | None:
     # M81 — « intersection marginale » (terme géométrique) → « recouvrement marginal » côté client.
     # Depuis la graduation PPR (M-I), une part rouge marginale n'est plus une CONTRADICTION (elle ne
     # coexiste plus avec une exclusion) mais un verdict à part entière ; on la NOMME proprement.
+    d = d.replace("l'intersection marginale", "le recouvrement marginal")   # EXPORTS-FIX-4 (§4) — « l'recouvrement »
     d = d.replace("intersection marginale", "recouvrement marginal")
     # CHIRURGICAL-FIX-1 (LOT I pt2) — zone rouge marginale (< 50 %) : la PARTIE rouge est
     # inconstructible (exclue de l'implantation), les prescriptions relèvent de la zone bleue. On

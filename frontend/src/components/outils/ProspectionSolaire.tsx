@@ -24,6 +24,12 @@ import { EntreeParcelle, type SourceParcelle } from './EntreeParcelle'   // RECE
 import { ListPaginationFooter } from '../ListPagination'   // RECETTE-OUTILS-1 T7 — pied de liste unifié
 import { Squelette, Chargement } from '../Loading'
 import { ErrorState } from '../States'
+import { Tip } from '../Tip'
+
+/** Décision du 30/11/2026 — la différence entre les deux nombres, en une phrase (jamais additionnés). */
+const INFO_PISCINES = 'Une piscine est confirmée quand deux détections sur la photo aérienne IGN la voient (ou que la '
+  + 'détection CoSIA la juge sûre) ; une détection à confirmer n’est vue que par CoSIA, comme « probable », et '
+  + 'n’est juste qu’environ une fois sur deux : à vérifier sur la photo.'
 
 // A1 — plus de date « gelée » en dur : le millésime affiché à l'écran est celui SERVI par l'endpoint
 // (parcel_solar.source_millesime). Un seul millésime par écran, jamais deux dates contradictoires.
@@ -158,7 +164,7 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
   // « confirmées » (précision mesurée ≥ 85 %) et « à confirmer » (30–60 %), jamais fondus en un seul.
   const CompteBadge = ({ c, a }: { c: number; a: number }) => (
     <span className="tnum shrink-0 text-[11px]" data-piscines-badge>
-      <b style={{ color: TOKENS.mint }}>{fmtInt(c)}</b><span className="text-txt-mut"> conf. · {fmtInt(a)} à conf.</span>
+      <b style={{ color: TOKENS.mint }}>{fmtInt(c)}</b><span className="text-txt-mut"> confirmées · {fmtInt(a)} détections à confirmer</span>
     </span>
   )
 
@@ -212,8 +218,16 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
         <div>
           <b data-piscines-total className="tnum text-2xl font-semibold" style={{ color: TOKENS.mint }}>{fmtInt(nbConf)}</b>
           <span className="ml-2 text-[11px] text-txt-mut">piscines confirmées {commune ? `à ${commune}` : 'sur toute l’île'}</span>
-          <span data-piscines-a-confirmer className="ml-3 tnum text-[13px] font-medium text-txt">{fmtInt(nbAConf)}</span>
-          <span className="ml-1 text-[11px] text-txt-mut">à confirmer (non comptées comme piscines)</span>
+        </div>
+        {/* Décision du 30/11/2026 — « détections à confirmer » en SECONDAIRE, avec un « i » d'une phrase ;
+            jamais de total des deux nombres. */}
+        <div data-piscines-info className="mt-1 flex items-center gap-1 text-[11px] text-txt-mut">
+          <span data-piscines-a-confirmer className="tnum font-medium text-txt">{fmtInt(nbAConf)}</span>
+          <span data-piscines-a-confirmer-libelle>détections à confirmer</span>
+          <Tip garder side="top" tip={<span className="text-left">{INFO_PISCINES}</span>}>
+            <span role="button" tabIndex={0} aria-label="Différence entre piscines confirmées et détections à confirmer"
+              className="inline-flex h-[13px] w-[13px] items-center justify-center rounded-full border border-line-2 text-[8px] font-bold leading-none text-txt-dim hover:border-mint hover:text-mint">i</span>
+          </Tip>
           {carte.isFetching && <Chargement variant="inline" delai={0} className="ml-2" />}
         </div>
       </div>

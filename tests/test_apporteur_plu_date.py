@@ -1,6 +1,7 @@
-"""CHIRURGICAL-FIX-1 (LOT F, E7) — la date d'approbation du PLU imprimée par l'Apporteur est celle de
-la FICHE (document opposable servi, `plu_fraicheur.horizon`), jamais l'approbation d'ORIGINE Sudocuh
-(qui précède une révision et affichait une date périmée divergente de la fiche)."""
+"""EXPORTS-FIX-4 (A1) — la date imprimée par l'Apporteur est la date d'APPROBATION du PLU (Sudocuh), la
+même que le Dossier ; la date du Géoportail (`horizon`) n'est qu'une date d'ENREGISTREMENT, dite comme
+telle en repli (revient sur CHIRURGICAL-FIX-1 LOT F E7 : l'Apporteur affichait 27/05/2023 et 17/12/2025,
+dates d'enregistrement, là où le Dossier donnait les vraies approbations 29/05/2013 et 27/09/2012)."""
 from labuse.exports.blocs.apporteur import _coup_d_oeil
 from labuse.registre.valeur import Valeur
 
@@ -18,17 +19,16 @@ def _valeurs(statut_plu):
     }
 
 
-def test_apporteur_prend_la_date_opposable_de_la_fiche_pas_sudocuh():
-    # Fiche = document opposable 2023-08-11 (97422_PLU_20230811) ; Sudocuh = approbation d'origine 2018.
-    statut = {"horizon": "2023-08-11", "approbation_sudocuh": "2018-12-08",
-              "libelle": "PLU approuvé le 2023-08-11"}
+def test_apporteur_prend_la_date_d_approbation_comme_le_dossier():
+    statut = {"horizon": "2025-12-17", "approbation_sudocuh": "2012-09-27",
+              "libelle": "PLU approuvé le 2025-12-17"}
     html = _coup_d_oeil(_valeurs(statut), ctx={})
-    assert "Version du PLU servie, approuvée le 11/08/2023" in html      # la date de la FICHE
-    assert "08/12/2018" not in html                  # jamais l'approbation d'origine Sudocuh périmée
+    assert "PLU approuvé le 27/09/2012" in html      # la date d'approbation (= Dossier)
+    assert "17/12/2025" not in html                  # jamais la date d'enregistrement présentée en approbation
+    assert "servie" not in html
 
 
-def test_apporteur_repli_sudocuh_si_pas_d_horizon():
-    # Sans date opposable servie, on retombe sur Sudocuh (repli ultime) — comportement conservé.
-    statut = {"approbation_sudocuh": "2019-06-26", "libelle": "PLU"}
+def test_apporteur_repli_geoportail_dit_comme_enregistrement():
+    statut = {"horizon": "2023-05-27", "libelle": "PLU"}
     html = _coup_d_oeil(_valeurs(statut), ctx={})
-    assert "Version du PLU servie, approuvée le 26/06/2019" in html
+    assert "PLU enregistré au Géoportail" in html and "27/05/2023" in html and "approuvé" not in html

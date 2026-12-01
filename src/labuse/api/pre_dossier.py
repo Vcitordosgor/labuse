@@ -14,6 +14,7 @@ Intégral (gating stubbé Phase 0).
 """
 from __future__ import annotations
 
+import html
 import io
 import logging
 import math
@@ -258,6 +259,8 @@ th {{ color: #5F6C65; text-transform: uppercase; font-size: 10.5px;
 
 def _html_pdf(html_body: str, titre: str) -> bytes:
     from weasyprint import HTML
+    from ..faits_parcelle import citer_annexes
+    html_body = citer_annexes(html_body)   # EXPORTS-FIX-4 (E14) — article qui renvoie à une annexe
     css = _PAGE_CSS.format(libelle=LIBELLE.replace('"', ''))
     doc = (f"<!DOCTYPE html><html lang='fr'><head><meta charset='utf-8'>"
            f"<style>{css}</style></head><body>"
@@ -317,11 +320,11 @@ def _regles_et_pieces(db: Session, idu: str, scen: dict | None = None) -> bytes:
     if dispo:
         for e in (dispo.get("er") or []):
             servitudes.append(f"Emplacement réservé : {e.get('libelle') or 'ER'} — "
-                              f"{e.get('part_pct')} % de la parcelle (surface déduite de "
+                              f"{str(e.get('part_pct')).removesuffix('.0').replace('.', ',')} % de la parcelle (surface déduite de "
                               "l'emprise constructible)")
         for e in (dispo.get("ebc") or []):
             servitudes.append(f"Espace boisé classé : {e.get('libelle') or 'EBC'} — "
-                              f"{e.get('part_pct')} % de la parcelle (construction interdite "
+                              f"{str(e.get('part_pct')).removesuffix('.0').replace('.', ',')} % de la parcelle (construction interdite "
                               "sur l'emprise boisée classée, art. L113-1 et L113-2 CU)")
         dpu = dispo.get("dpu") or {}
         if dpu.get("etat") == "servi":
@@ -354,6 +357,9 @@ def _regles_et_pieces(db: Session, idu: str, scen: dict | None = None) -> bytes:
                 _vus.add(_nt(_eff))
     except Exception:  # noqa: BLE001
         pass
+    # EXPORTS-FIX-4 (§4) — une mention par contrainte (PPR, aléa, DPU jamais répétés).
+    from ..faits_parcelle import dedup_contraintes as _dedup4
+    servitudes = _dedup4(servitudes)
     serv_html = "".join(f"<li>{s}</li>" for s in servitudes) or \
                 "<li>Aucune servitude connue dans les couches analysées.</li>"
     # destinations autorisées + fiscalité (TA, redevance d'archéologie) — depuis la fiche parcelle.
@@ -382,7 +388,7 @@ def _regles_et_pieces(db: Session, idu: str, scen: dict | None = None) -> bytes:
             if ta.get("taux_communal_manquant"):
                 ta_txt = "taux communal non renseigné pour cette commune"
             else:
-                ta_txt = f"taux communal {ta['taux_communal_pct']:g} %"
+                ta_txt = f"taux communal {ta['taux_communal_pct']:g} %".replace(".", ",")  # EXPORTS-FIX-5 LOT 5 — virgule décimale
             # EXPORTS-FIX-3 LOT 3f — l'assiette de la taxe d'aménagement est la SURFACE TAXABLE (somme
             # des surfaces closes et couvertes > 1,80 m de hauteur, CU art. L331-10 / L331-12),
             # DISTINCTE de la surface de plancher (le moteur taxe_amenagement le dit déjà). On ne la
@@ -431,6 +437,18 @@ def _regles_et_pieces(db: Session, idu: str, scen: dict | None = None) -> bytes:
                     "(habitat interdit au règlement).</p>")
     except Exception:  # noqa: BLE001 — la capacité est un enrichissement, ne casse pas le pré-dossier
         capa = ""
+    # EXPORTS-FIX-5 LOT 2 — réserve d'ouverture AU : le pré-dossier imprime le MÊME verdict de capacité que
+    # le Dossier, le Bilan et le Comparatif (`garde_fou_bilan`, source unique) — le plancher y est une
+    # hypothèse, la condition d'ouverture est dite. Jamais une « surface de plancher estimée » sèche.
+    try:
+        from ..bilan.reperes import garde_fou_bilan
+        with db.begin_nested():
+            _g = garde_fou_bilan(db, idu)
+        if _g.get("reserves_au"):
+            capa = (f"<h2>Capacité constructible — à vérifier</h2><p><b>{html.escape(_g['lecture_capacite'])}</b> "
+                    "Pré-faisabilité sur règlement public (estimation, pas un certificat d'urbanisme).</p>")
+    except Exception:  # noqa: BLE001 — garde indisponible : on garde la capacité du moteur
+        pass
     pieces = "".join(f"<tr><td>{c}</td><td>{lib}</td><td>{etat}</td></tr>"
                      for c, lib, etat in PIECES_PCMI)
     body = (f"<h2>Zonage du document d'urbanisme</h2>"
@@ -1008,7 +1026,7 @@ def _pcmi4(db: Session, idu: str, parcelle: dict, adr: dict | None = None,
         for e in ((_dispositifs_block(db, idu) or {}).get("sup") or []):
             lignes.append(("Servitude d'utilité publique",
                            f"{e.get('categorie') or 'SUP'} — {e.get('libelle') or 'servitude'} "
-                           f"({e.get('part_pct')} % de la parcelle).", "Servitudes d'utilité publique (GPU)"))
+                           f"({str(e.get('part_pct')).removesuffix('.0').replace('.', ',')} % de la parcelle).", "Servitudes d'utilité publique (GPU)"))
     except Exception:  # noqa: BLE001
         pass
     # CAPACITE-1 (D2) — complétude : toute alerte de la fiche (`alertes_fiche`, lue EN DIRECT) absente de
@@ -1224,6 +1242,22 @@ def pre_dossier_zip(idu: str, request: Request, db: Session = Depends(get_db)) -
             "message": (f"Parcelle non constructible — {_motif}. Aucun pré-dossier de permis "
                         "(ni formulaire CERFA) n'est généré : il n'y a pas de projet constructible "
                         "à instruire sur cette parcelle.")})
+    # EXPORTS-FIX-5 LOT 2 — PAS CONSTRUCTIBLE SEULE (zone à urbaniser, opération d'ensemble minimale non
+    # atteinte) : même verdict que le Bilan/Comparatif/Dossier (`garde_fou_bilan`). Un permis sur cette
+    # seule parcelle n'est pas instruisible — on refuse avec la raison, sans consommer de quota.
+    try:
+        from ..bilan.reperes import garde_fou_bilan
+        with db.begin_nested():
+            _g = garde_fou_bilan(db, idu)
+    except Exception:  # noqa: BLE001 — garde en échec : on ne bloque pas (comme le verdict ci-dessus)
+        _g = {}
+    if _g.get("pas_constructible_seule"):
+        _raison = " ".join(_g.get("reserves_au", {}).values()).strip()
+        raise HTTPException(status_code=422, detail={
+            "erreur": "non_constructible_seule",
+            "message": ("Parcelle pas constructible seule — " + (_raison or "opération d'ensemble requise.")
+                        + " Aucun pré-dossier de permis n'est généré pour cette seule parcelle : le projet "
+                        "passe par un assemblage (outil Assemblage).")})
     # CHIRURGICAL-FIX-1 (LOT J pt2) — UNE parcelle, UNE adresse : le CERFA (PCMI4) choisit EXACTEMENT
     # la même ligne BAN que la fiche/le Dossier/l'Apporteur. Avant, l'ORDER BY différait (il manquait le
     # départage par numéro de voie) → AM0838 : « 14 Rue de la Boulangerie » au CERFA vs « 4 Impasse Henri

@@ -79,7 +79,10 @@ def _image(scene, exemple, hauteur, projet=None):
         ici = masque(_polygones(scene[cle]))
         couleur[ici] = 0.7 * np.array(ImageColor.getrgb(teinte)) + 0.3 * couleur[ici]
     if scene["reculs"]:
-        bandes = unary_union(_polygones(scene["reculs"]))
+        # EXPORTS-FIX-5 (preuve) — une bande de recul invalide (auto-intersection) faisait échouer TOUT le
+        # Gabarit (TopologyException, Sainte-Marie AS1370) : on la rend valide avant l'union.
+        from shapely.validation import make_valid
+        bandes = unary_union([make_valid(g) for g in _polygones(scene["reculs"])])
         couleur[masque([bandes.boundary.buffer(pas)])] = ImageColor.getrgb(C_RETRAIT)
     couleur[masque([parc.boundary.buffer(pas*1.25)])] = ImageColor.getrgb(C_CONTOUR)
     if projet is not None:

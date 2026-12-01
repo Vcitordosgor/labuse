@@ -772,7 +772,16 @@ export function Fiche({ idu }: { idu: string }) {
   const motifSdpAbsente = f?.surface_incertaine ? 'surface incertaine'
     : f?.potentiel_transformation?.niveau === 'ppr_partiel' ? 'à étudier hors zone rouge'
     : 'capacité non chiffrée'
-  const tuileSdp = {
+  // EXPORTS-FIX-4 (F4) — terrain NU : la tuile porte LE plancher des documents (surface à retenir), sous le
+  // nom « Plancher possible » — jamais un second chiffre « bâti conservé » sur une parcelle sans bâti.
+  const plancherNu = f?.potentiel_a_batir?.plancher_a_retenir ?? null
+  const libTuileSdp = plancherNu ? 'Plancher possible' : 'SDP restante'
+  const tuileSdp = plancherNu ? {
+    v: `${fmtInt(plancherNu.valeur_m2)} m²`,
+    s: plancherNu.source === "esquisse d'implantation" ? 'esquisse · terrain nu' : 'estimation rapide · terrain nu',
+    vide: false,
+    i: plancherNu.phrase ?? 'Surface de plancher à retenir (même chiffre que le Dossier, le Comparatif et le Bilan).',
+  } : {
     v: reglesSdp == null ? '—' : `${fmtInt(reglesSdp)} m²`,
     s: reglesSdp == null ? motifSdpAbsente : reglesSdp === 0 ? 'pas de potentiel résiduel'
       : bati ? 'bâti conservé' : 'terrain libre',
@@ -1091,7 +1100,7 @@ export function Fiche({ idu }: { idu: string }) {
             { l: 'Pièges et risques', v: nbContraintes == null ? '—' : nf(nbContraintes),
               s: nbContraintes == null ? etatContraintes : nbContraintes > 1 ? 'contraintes relevées' : 'contrainte relevée',
               vide: nbContraintes == null, i: 'Chaque catégorie de contrainte relevée sur la parcelle est comptée une fois, comme dans l’outil Pièges et risques.' },
-            { l: 'SDP restante', ...tuileSdp },
+            { l: libTuileSdp, ...tuileSdp },
           ]
           return (
             <div className="stats" data-bandeau-chiffres>
@@ -1120,7 +1129,7 @@ export function Fiche({ idu }: { idu: string }) {
                       compacte sous la valeur, dans la DA ». On remplace la pilule par une LIGNE de
                       légende ambre (même échelle 9 px que `.stat-s`), qui passe à la ligne dans la
                       cellule (`min-w-0`, pas de pilule) → plus de débordement. Chiffre/source inchangés. */}
-                  {c.l === 'SDP restante' && horsRouge && (
+                  {c.l === libTuileSdp && horsRouge && (
                     <div data-hors-ppr-rouge className="mt-1 flex items-start gap-1 text-[9px] leading-tight text-amber">
                       <span className="min-w-0 break-words">Hors zone rouge : {fmtInt(horsRouge.hors_rouge_m2)} m² ({horsRouge.pct} %) — à étudier</span>
                       <InfoI aria="Sur la partie hors zone rouge"
@@ -1130,7 +1139,7 @@ export function Fiche({ idu }: { idu: string }) {
                   {/* SDP-UNIQUE-1 (E-007) — le bâti déduit a une hauteur SUPPOSÉE R+1 (ni LiDAR ni BD
                       TOPO) : ligne légende sous la tuile, même échelle 9 px que horsRouge. La SDP
                       restante « bâti conservé » est donc à confirmer. */}
-                  {c.l === 'SDP restante' && hauteurSupposee && (
+                  {c.l === libTuileSdp && hauteurSupposee && (
                     <div data-hauteur-supposee className="mt-1 flex items-start gap-1 text-[9px] leading-tight text-amber">
                       <span className="min-w-0 break-words">Hauteur du bâti supposée R+1 — SDP restante à confirmer</span>
                       <InfoI aria="Hauteur du bâti supposée"
@@ -2197,7 +2206,8 @@ export function Fiche({ idu }: { idu: string }) {
                 interactive (charge foncière, outils) vit en §11. */}
             <RefDrawer id="potentiel" order={ordreSection('potentiel')} icon={IC.potentiel} name="Potentiel"
               context={libelleNonChiffre ? 'surface non chiffrée' : fo?.niveaux ? `${fo.niveaux} · calcul tracé` : 'calcul tracé'}
-              value={reglesSdp != null && reglesSdp > 0 ? `${fmtInt(reglesSdp)} m² SDP` : undefined}>
+              value={plancherNu ? `${fmtInt(plancherNu.valeur_m2)} m² possibles` /* EXPORTS-FIX-4 (F4) — même chiffre que la tuile et les documents */
+                : reglesSdp != null && reglesSdp > 0 ? `${fmtInt(reglesSdp)} m² SDP` : undefined}>
               <div className="flex flex-col gap-3">
                 {/* KELFONCIER-FIX-2 (Lot J) — maquette v3 : Verdict en tête (rouge quand la construction
                     neuve n'est pas autorisée : zone AU non ouverte ou zone A/N). Réagence des faits
@@ -2247,9 +2257,9 @@ export function Fiche({ idu }: { idu: string }) {
                       <Verdict ton={inconstructible ? 'rouge' : (reglesSdp != null && reglesSdp > 0 ? 'vert' : 'ambre')}
                         reponse={libelleNonChiffre ?? (inconstructible
                           ? `Construction neuve non autorisée${reglesZone ? ` en ${reglesZone}` : ''}`
-                          : (reglesSdp != null && reglesSdp > 0 ? `${fmtInt(reglesSdp)} m² de SDP constructible restante${bati ? ' · bâti conservé' : ''}` : sdpNulle ? 'Pas de SDP restante exploitable' : f.surface_incertaine ? motifSdpAbsente : f.potentiel_transformation?.libelle ?? 'Capacité non chiffrée'))}
+                          : (plancherNu ? `${fmtInt(plancherNu.valeur_m2)} m² de plancher possible (terrain nu)` : reglesSdp != null && reglesSdp > 0 ? `${fmtInt(reglesSdp)} m² de SDP constructible restante${bati ? ' · bâti conservé' : ''}` : sdpNulle ? 'Pas de SDP restante exploitable' : f.surface_incertaine ? motifSdpAbsente : f.potentiel_transformation?.libelle ?? 'Capacité non chiffrée'))}
                         contexte={!inconstructible && !libelleNonChiffre && fo?.niveaux ? `capacité ${fo.niveaux}` : undefined} />
-                      <ChiffreDissous l="SDP restante" t={tuileSdp} />
+                      <ChiffreDissous l={libTuileSdp} t={tuileSdp} />
                       {/* FICHE-ORFEVRERIE-1 (Lot B, pt 16) — « Prix de sortie retenu » : une LIGNE du
                           Potentiel (ex-verdict de « Simulation »), base du bilan de charge foncière. */}
                       {prixSortie != null && (

@@ -191,7 +191,9 @@ def test_13_dormants_893_dont_la_plaine_31():
     with _ro() as db:
         ile = modules.permis(db=db, commune=None, **kw)["etats"]["dormant"]
         lp = modules.permis(db=db, commune="La Plaine-des-Palmistes", **kw)["etats"]["dormant"]
-    assert (ile, lp) == (893, 31), (ile, lp)
+    # 893 / 31 mesurés juste après le lot `bati` (30/11/2026 13:52), AVANT Sitadel 2026-11 ; Sitadel (+305
+    # permis, joué ensuite) porte l'île à 907, La Plaine inchangée à 31.
+    assert (ile, lp) == (907, 31), (ile, lp)
 
 
 # ───────────── 14 · 15 — Sitadel, BODACC ─────────────
@@ -199,8 +201,12 @@ def test_13_dormants_893_dont_la_plaine_31():
 @pytest.mark.reel
 def test_14_sitadel_publication_2026_11():
     with _ro() as db:
-        m = db.execute(text("SELECT max(raw->>'sdes_millesime') FROM sitadel_permits")).scalar()
-    assert m >= "2026-11", m
+        # millésime SERVI (registre `data_sources`, écrit par la chaîne) — `raw->>'sdes_millesime'` n'est
+        # rempli que par un chargement épinglé (`--millesime`), pas par la réconciliation mensuelle.
+        m = db.execute(text("SELECT source_millesime FROM data_sources "
+                            "WHERE name = 'SITADEL (autorisations d''urbanisme)'")).scalar()
+        n = db.execute(text("SELECT count(*) FROM sitadel_permits")).scalar()
+    assert m >= "2026-11" and n >= 52281, (m, n)
 
 
 @pytest.mark.db

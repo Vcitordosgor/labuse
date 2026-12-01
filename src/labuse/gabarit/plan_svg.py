@@ -107,7 +107,7 @@ def gabarit_svg(result: Any, *, width: int = 340, height: int = 250) -> Optional
     metres = max(x * ordre for x in (1, 2, 5) if x * ordre <= cible)
     parts.append(f'<path d="M8 {H-6}h{metres*scale:.2f}" stroke="{C_CONTOUR}" stroke-width="2"/>'
                  f'<text x="8" y="{H-10}" font-size="10">{metres:g} m</text>'
-                 f'<text x="{W-8}" y="{H-8}" text-anchor="end" font-size="10">↑ Nord grille · EPSG:2975</text>')
+                 f'<text x="{W-8}" y="{H-8}" text-anchor="end" font-size="10">↑ Nord</text>')
     parts.append("</svg>")
     parts.append(_legende_html(
         "Zone d'implantation réglementaire (schéma — pas un plan de masse).", leg))

@@ -29,7 +29,7 @@ _LIMITES = [
 ]
 
 
-def corps_sources(valeurs) -> str:
+def corps_sources(valeurs, *, millesime_pm: str | None = None) -> str:
     """EXPORTS-REBRANCHEMENT-2 lot 1 — le CORPS de la clôture (limites + noms des sources), sans
     l'en-tête de section : le miroir le rend en §12 (numérotation unique dans miroir.rendu_sections)."""
     corps = "<h3>Ce que ce document ne peut pas dire</h3>"
@@ -40,7 +40,15 @@ def corps_sources(valeurs) -> str:
     # Ainsi RPG (non ingéré ici), ONF, INPN, Parc national, Cartofriches, 50 pas, classement sonore,
     # érosion côtière, BODACC/INPI (silencieuses sur ces parcelles) ne se citent plus « pour rien ».
     from ..pieds import sources_lues
-    _servies = {nom for nom, _m in sources_lues([v for v in valeurs.values()])}
+    # EXPORTS-FIX-4 (E12) — liste des sources = sources RÉELLEMENT CITÉES : celles des valeurs imprimées
+    # (une valeur absente ne cite rien — ABF/Mérimée lu pour dire « rien » ne s'inscrit plus), et TOUTES
+    # celles-là (DVF, Sitadel, INSEE, DGFiP, Arcep… manquaient faute d'être aussi dans la liste de la fiche).
+    _citees = sources_lues([v for v in valeurs.values()
+                            if v is not None and v.valeur not in (None, "", [], {})])
+    _servies = {nom for nom, _m in _citees}
+    _ds_noms = {_SOURCE_ALIAS.get(x.get("nom"), x.get("nom")) for x in ds if isinstance(x, dict)}
+    ds = list(ds) + [{"nom": nom, "millesime": mill} for nom, mill in _citees
+                     if _SOURCE_ALIAS.get(nom, nom) not in _ds_noms]
     # CHIRURGICAL-FIX-1 (LOT K 3e) — dans l'annexe, le plan LITTORAL (PPRL) s'appelle « PPR littoral »,
     # comme au §Risques : on repère sa/ses date(s) d'approbation (via les aléas) pour relabéliser la
     # source PPR dont le millésime correspond (AM0838 : 16/03/2017).
@@ -73,6 +81,9 @@ def corps_sources(valeurs) -> str:
         # montre. On sert le millésime DÉJÀ COMPOSÉ par la fiche (millesime_source.composer, notes
         # internes nettoyées) — même source, même vérité écran↔PDF. Cellule vide si pas de millésime.
         mill = s.get("millesime")
+        # EXPORTS-FIX-4 — personnes morales : le millésime RÉELLEMENT servi (2026), comme la fiche.
+        if millesime_pm and nom == "DGFiP — parcelles des personnes morales":
+            mill = millesime_pm
         # LOT K 3e — le plan de 2017 (PPRL) prend son nom « PPR littoral » dans l'annexe.
         if ("ppr" in nom.lower() and "littoral" not in nom.lower() and mill
                 and any(d in str(mill) for d in _dates_littoral)):

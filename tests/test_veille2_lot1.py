@@ -62,7 +62,8 @@ def test_watch_accepte_idu_du_perimetre_puis_404_si_absent(db_session):
     db_session.execute(text("DELETE FROM parcels WHERE idu='97411000ZZ0001'"))
     with pytest.raises(HTTPException) as e:
         events.watch_toggle("97411000ZZ0001", request=_Req(), db=db_session)
-    assert e.value.status_code == 404 and "inconnue" in e.value.detail.lower()
+    # CORRECTION-4 — détail normalisé {code, message, idu} (code « parcelle_inconnue »).
+    assert e.value.status_code == 404 and e.value.detail["code"] == "parcelle_inconnue"
 
 
 # ─────────────── déclencheur « changement de propriétaire PM » (empreinte SIREN) ───────────────

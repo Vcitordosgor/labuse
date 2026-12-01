@@ -112,6 +112,14 @@ export function O5Servitudes() {
                 <span data-pieges-compteur className="num-key text-base text-mint">{nc}</span>
                 <span className="text-txt-mut">contrainte{nc > 1 ? 's relevées' : ' relevée'} sur la parcelle</span></>) })()}
               </div>
+              {/* Décision C6-D3 (30/11/2026) — information NEUTRE (mixité sociale du Port, article du règlement) :
+                  carte grise, hors compteur, sans badge d'alerte. */}
+              {(d.informations ?? []).map(i => (
+                <div key={i.texte} data-o5-information className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2">
+                  <p className="text-[11px] leading-snug text-txt">{i.texte}</p>
+                  {i.article && <p className="mt-0.5 text-[9.5px] text-txt-dim">Règlement du PLU, {i.article}{i.page ? ` (p. ${i.page})` : ''}</p>}
+                </div>
+              ))}
               {/* RETOURS-27 (pt 2) — PROCÉDURE PLU EN COURS (donnée de l'outil PLU) : carte dédiée ; ce point
                   a quitté « Non couvert » (le back le retire quand une procédure est servie). */}
               {d.procedure_plu && (

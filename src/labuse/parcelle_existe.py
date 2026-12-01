@@ -39,11 +39,18 @@ def forme_valide(idu: str | None) -> bool:
 
 
 def etat_parcelle(db: Session, idu: str | None) -> str:
-    if not forme_valide(idu):
+    if not idu or not str(idu).strip():
         return "mal_formee"
-    idu = str(idu).strip().upper()
+    brut = str(idu).strip()
     if not db.execute(text("SELECT to_regclass('parcels') IS NOT NULL")).scalar():
-        return "existe"          # base sans cadastre : on ne sait pas juger → on ne bloque pas
+        return "existe" if forme_valide(brut) else "mal_formee"   # sans cadastre : on ne juge que la forme
+    # Une parcelle PRÉSENTE au cadastre passe toujours, quel que soit son format (parcelles de test,
+    # identifiants historiques) : la forme n'est jugée que pour une référence ABSENTE.
+    if db.execute(text("SELECT 1 FROM parcels WHERE idu = :i"), {"i": brut}).first():
+        return "existe"
+    if not forme_valide(brut):
+        return "mal_formee"
+    idu = brut.upper()
     from . import cadastre_disparue
     if cadastre_disparue.info_disparue(db, idu):
         return "disparue"

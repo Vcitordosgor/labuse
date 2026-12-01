@@ -660,7 +660,7 @@ def bilan_pdf(
                                programme_saisi=_programme_saisi(corps),
                                suv_saisie=sum(p.suv or 0.0 for p in corps.produits))
     _gf["mixite_note"] = _mixite_note(db, idu, corps)   # OUTIL-ASSEMBLAGE-FIX-6 (LOT 1) — programme SAISI
-    _refuser_si_ca_nul(r, autorise_sans_ca=bool(_gf.get("alertes") or _gf.get("export_constat")))
+    _refuser_si_ca_nul(r)   # EXPORTS-FIX-4 (B1) — aucun export sans chiffre d'affaires, sur TOUTE parcelle
     # DOCS-1 — carte de situation sur la couverture du Bilan (best-effort : jamais un bloqueur).
     try:
         from ..exports.builder import _plan_situation_html
@@ -709,7 +709,7 @@ def bilan_xlsx(
                                programme_saisi=_programme_saisi(corps),
                                suv_saisie=sum(p.suv or 0.0 for p in corps.produits))
     _gf["mixite_note"] = _mixite_note(db, idu, corps)   # OUTIL-ASSEMBLAGE-FIX-6 (LOT 1) — programme SAISI
-    _refuser_si_ca_nul(Moteur().calculer(e), autorise_sans_ca=bool(_gf.get("alertes") or _gf.get("export_constat")))
+    _refuser_si_ca_nul(Moteur().calculer(e))   # EXPORTS-FIX-4 (B1)
     octets = classeur_bilan_bytes(e, titre=f"Bilan — {idu}", garde_fou=_gf)
     return Response(
         content=octets,

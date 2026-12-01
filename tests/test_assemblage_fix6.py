@@ -270,5 +270,10 @@ def test_lot8_marche_terrain_nu_nomme_la_famille_de_zone(db):
     """Le repère de marché du terrain nu porte sur la FAMILLE AU de la commune (median AU toutes
     sous-zones), pas la sous-zone AU3c : l'écran le nomme « zones AU de {commune} »."""
     d = _assemblage(db, ["97415000CV0724", "97415000CV1506", "97415000CV1507"])
-    assert d.get("terrain_zone_famille") == "AU"
-    assert d.get("terrain_zone_commune") == "Saint-Paul"
+    # EXPORTS-FIX-4 (F6) — quand la section cadastrale de tête a un prix servi, le repère EST ce prix
+    # (même valeur que le Dossier §8) et il est nommé par sa section ; sinon, repli famille de zone.
+    if d.get("terrain_secteur_idu"):
+        assert d["terrain_secteur_idu"] == "97415000CV0724" and d.get("terrain_zone_famille") is None
+    else:
+        assert d.get("terrain_zone_famille") == "AU"
+        assert d.get("terrain_zone_commune") == "Saint-Paul"

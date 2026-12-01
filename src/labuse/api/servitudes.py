@@ -68,6 +68,33 @@ _KINDS = {
 #   04 zone tendue (fiscal) · 37 non réglementé · 99 renvois du règlement graphique · 24 sentier ·
 #   03/45/48 régimes ponctuels (permis de démolir, ZAC, eaux pluviales).
 _PRESCRIPTION_PIEGE = {"01", "05", "08", "15", "17", "18", "19", "22"}
+def _information_mixite(db, idu: str, name, attrs) -> dict:
+    """Décision C6-D3 (30/11/2026) — la prescription 37 chiffrée (Le Port : « 100% logements libres et
+    intermédiaires ») n'est PAS une contrainte pour un promoteur privé : INFORMATION neutre, avec l'article
+    du règlement qui la porte (article 3 de la zone de la parcelle ; repli : premier article qui la cite)."""
+    import re as _re
+    a = attrs or {}
+    lib = " ".join(str(x) for x in (a.get("libelle") or name,) if x).strip()
+    lib = _re.sub(r"(\d+)\s*%", r"\1 %", lib)
+    texte = f"Mixité sociale : {lib}"
+    if _re.search(r"\b100\s*%\s*logements? libres", lib, _re.I):
+        texte += " (pas de logement social à prévoir)"
+    art = None
+    try:
+        with db.begin_nested():
+            zone = db.execute(text("SELECT zone_lib FROM parcel_zone_plu WHERE idu = :i"), {"i": idu}).scalar()
+            rows = db.execute(text(
+                "SELECT zone, article_ref, page_pdf, document FROM plu_reglement_extrait "
+                "WHERE insee = :insee AND texte_verbatim ILIKE '%logements libres et interm%' "
+                "AND article_ref ~* '^article [a-z0-9]+ 3$' ORDER BY page_pdf"), {"insee": idu[:5]}).all()
+        art = next((r for r in rows if zone and (r[0] or "").lower() == zone.lower()), rows[0] if rows else None)
+    except Exception:  # noqa: BLE001 — la référence d'article ne bloque jamais l'outil
+        art = None
+    return {"categorie": "Mixité sociale", "texte": texte,
+            "article": art[1] if art else None, "page": art[2] if art else None,
+            "document": art[3] if art else None}
+
+
 def _programme_impose(name, attrs) -> bool:
     """CORRECTION-6.G (G2) — la prescription porte-t-elle un programme de logements imposé ?"""
     import re as _re
@@ -246,7 +273,9 @@ def _detail(kind: str, subtype: str | None, name: str | None, attrs: dict | None
     if kind == "zonage_assainissement":   # (déjà filtré au non-collectif en amont)
         return "Dispositif individuel à prévoir (coût à anticiper au budget)"
     if kind == "bruit_route":
-        return f"catégorie {st.removeprefix('cat')}" if st else (name or "voie classée")
+        # EXPORTS-FIX-4 (§4) — jamais « catégorie 2 » seul : on dit ce que c'est.
+        return (f"Classement sonore des voies — catégorie {st.removeprefix('cat')} (isolement acoustique renforcé)"
+                if st else (name or "voie classée (bruit)"))
     if kind == "znieff":
         # distingue type I / type II : ils ne pèsent pas pareil en instruction.
         t = subtype or "ZNIEFF"
@@ -555,7 +584,8 @@ def _documents(urls) -> list[str]:
     return sorted(documents)
 
 
-def contraintes_parcelle(db: Session, idu: str, *, carte: bool = False) -> list[dict]:
+def contraintes_parcelle(db: Session, idu: str, *, carte: bool = False,
+                         informations: list | None = None) -> list[dict]:
     """PIEGES-RISQUES-2 (Lot A) — FONCTION PARTAGÉE, point de vérité unique des contraintes dormantes
     d'UNE parcelle, lues EN DIRECT dans `spatial_layers`. Utilisée par les trois surfaces :
     l'endpoint « une parcelle » (`servitudes_invisibles`), l'outil « un lot » (`/modules/duediligence`,
@@ -615,6 +645,7 @@ def contraintes_parcelle(db: Session, idu: str, *, carte: bool = False) -> list[
         return cache_plu[idurba]
 
     seen, items = {}, []
+    informations = informations if informations is not None else []   # C6-D3 : rempli pour l'appelant
     for r in rows:
         if r["kind"] == "sup" and (r["subtype"] or "").lower() == "pm1" and ppr_zonal:
             continue
@@ -625,11 +656,14 @@ def contraintes_parcelle(db: Session, idu: str, *, carte: bool = False) -> list[
             continue
         # RECETTE-3 (T5) — plu_gpu_prescription : seuls les typepsc « pièges fonciers » sont surfacés.
         if r["kind"] == "plu_gpu_prescription" and (r["subtype"] or "") not in _PRESCRIPTION_PIEGE:
-            # CORRECTION-6.G (G2) — une prescription 37 « non réglementé » qui IMPOSE un programme de
-            # logements (Le Port 97407000AS0029 : « 100 % logements libres et intermédiaires ») est une
-            # contrainte de programme : servie, jamais « 0 contrainte ».
-            if not ((r["subtype"] or "") == "37" and _programme_impose(r["name"], r["attrs"])):
-                continue
+            # CORRECTION-6.G (G2) puis décision C6-D3 (30/11/2026) — une prescription 37 chiffrée (Le Port
+            # 97407000AS0029 : « 100% logements libres et intermédiaires ») est servie comme INFORMATION
+            # neutre (`informations`), jamais comme contrainte ni « programme imposé ».
+            if (r["subtype"] or "") == "37" and _programme_impose(r["name"], r["attrs"]):
+                info = _information_mixite(db, idu, r["name"], r["attrs"])
+                if all(i["texte"] != info["texte"] for i in informations):
+                    informations.append(info)
+            continue
         detail = _detail(r["kind"], r["subtype"], r["name"], r["attrs"])
         key = (r["kind"], detail)
         attrs = r["attrs"] or {}
@@ -742,7 +776,8 @@ def servitudes_invisibles(idu: str, db: Session = Depends(get_db)) -> dict:
     exists = db.execute(text("SELECT 1 FROM parcels WHERE idu = :i"), {"i": idu}).first()
     if not exists:
         raise HTTPException(404, _detail_parcelle_inconnue())
-    items = contraintes_parcelle(db, idu, carte=True)
+    informations: list[dict] = []
+    items = contraintes_parcelle(db, idu, carte=True, informations=informations)
     _parts_parcelle(db, idu, items)
     commune = db.execute(text("SELECT commune FROM parcels WHERE idu = :i"), {"i": idu}).scalar()
     # RETOURS-27 (pt 2) — PROCÉDURE PLU EN COURS : lue du radar PLU (labuse.veille_plu, MÊME point de
@@ -809,5 +844,7 @@ def servitudes_invisibles(idu: str, db: Session = Depends(get_db)) -> dict:
             "plu_radar_ok": plu_radar_ok,
             # RETOURS-27 (pt 2) — procédure PLU en cours (carte dédiée) ; null si aucune n'est servie.
             "procedure_plu": procedure_plu,
+            # Décision C6-D3 — informations neutres (mixité sociale du Port) : ni contrainte, ni compteur.
+            "informations": informations,
             "non_couvert": non_couvert,
             "avertissement": AVERTISSEMENT}

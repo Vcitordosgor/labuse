@@ -509,7 +509,9 @@ export function EtudeZone() {
                         <ul className="mt-0.5 flex flex-col gap-0.5 text-[9.5px] leading-snug">
                           {d.liste.map((x, i) => (
                             <li key={i} className="break-words text-txt-mut">
-                              {x.nom ?? 'Établissement (nom non renseigné)'}<span className="text-txt-dim"> · {x.type}</span>
+                              {(x as { personne_physique?: boolean }).personne_physique
+                                ? <>{x.type}{(x as { distance_m?: number | null }).distance_m != null && <span className="text-txt-dim"> · {(x as { distance_m?: number | null }).distance_m} m</span>}</>   /* EXPORTS-FIX-4 (E15) — jamais le nom d'une personne */
+                                : <>{x.nom ?? 'Établissement (nom non renseigné)'}<span className="text-txt-dim"> · {x.type}</span></>}
                             </li>
                           ))}
                         </ul>

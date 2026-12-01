@@ -117,4 +117,16 @@ describe('O5 — quatre états, plus de « vérifié » sans preuve', () => {
     expect(document.querySelector('[data-o5-verifie]')).toBeNull()   // rien n'est « vérifié »
     expect(document.querySelector('[data-o5-couverture-inconnue]')!.textContent).toContain('Risques naturels')
   })
+  it('C6-D3 (30/11/2026) — mixité du Port : information NEUTRE (article cité), jamais une contrainte ni comptée', async () => {
+    mockFetch(servitudesPayload({ informations: [{ categorie: 'Mixité sociale',
+      texte: 'Mixité sociale : 100 % logements libres et intermédiaires (pas de logement social à prévoir)',
+      article: 'Article Ua 3', page: 23, document: '97407_reglement_20241209.pdf' }] }))
+    renderO5()
+    await waitFor(() => expect(document.querySelector('[data-o5-information]')).toBeTruthy())
+    const info = document.querySelector('[data-o5-information]')!
+    expect(info.textContent).toContain('Mixité sociale : 100 % logements libres et intermédiaires (pas de logement social à prévoir)')
+    expect(info.textContent).toContain('Article Ua 3')
+    expect(info.textContent).not.toMatch(/programme imposé|contrainte/i)
+    expect(document.querySelector('[data-pieges-compteur]')!.textContent).toBe('0')
+  })
 })

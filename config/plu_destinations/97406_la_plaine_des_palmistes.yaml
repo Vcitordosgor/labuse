@@ -83,6 +83,8 @@ zones:
           arrondi: inferieur
           article: Ua 12.2
           page_pdf: 103
+          page_article: 21   # EXPORTS-FIX-4 (E14) — page de l'article ; page_pdf = annexe
+          annexe: annexe stationnement
           citation: '1 place par logement
 
             - logement de plus de 30 m²
@@ -91,8 +93,10 @@ zones:
           statut: valide
           exceptions:
           - texte: '- logement de moins de 30 m² : 1 place par logement … - logement de plus de 30 m² : 1,5 place par logement arrondi à l’entier inférieur pour l’ensemble de l’opération'
-            article: Ua 12.2 (renvoi annexe)
+            article: Ua 12.2
             page_pdf: 103
+            page_article: 21   # EXPORTS-FIX-4 (E14) — page de l'article ; page_pdf = annexe
+            annexe: annexe stationnement
             porte: majoration_conditionnelle
             modifie_calcul: true
           velo:
@@ -229,6 +233,8 @@ zones:
           arrondi: inferieur
           article: Ub 12.2
           page_pdf: 103
+          page_article: 33   # EXPORTS-FIX-4 (E14) — page de l'article ; page_pdf = annexe
+          annexe: annexe stationnement
           citation: '1 place par logement
 
             - logement de plus de 30 m²
@@ -237,8 +243,10 @@ zones:
           statut: valide
           exceptions:
           - texte: '- logement de moins de 30 m² : 1 place par logement … - logement de plus de 30 m² : 1,5 place par logement arrondi à l’entier inférieur pour l’ensemble de l’opération'
-            article: Ub 12.2 (renvoi annexe)
+            article: Ub 12.2
             page_pdf: 103
+            page_article: 33   # EXPORTS-FIX-4 (E14) — page de l'article ; page_pdf = annexe
+            annexe: annexe stationnement
             porte: majoration_conditionnelle
             modifie_calcul: true
           velo:
@@ -356,6 +364,8 @@ zones:
           arrondi: inferieur
           article: Uc 12.2
           page_pdf: 103
+          page_article: 44   # EXPORTS-FIX-4 (E14) — page de l'article ; page_pdf = annexe
+          annexe: annexe stationnement
           citation: '1 place par logement
 
             - logement de plus de 30 m²
@@ -364,8 +374,10 @@ zones:
           statut: valide
           exceptions:
           - texte: '- logement de moins de 30 m² : 1 place par logement … - logement de plus de 30 m² : 1,5 place par logement arrondi à l’entier inférieur pour l’ensemble de l’opération'
-            article: Uc 12.2 (renvoi annexe)
+            article: Uc 12.2
             page_pdf: 103
+            page_article: 44   # EXPORTS-FIX-4 (E14) — page de l'article ; page_pdf = annexe
+            annexe: annexe stationnement
             porte: majoration_conditionnelle
             modifie_calcul: true
           velo:
@@ -485,6 +497,8 @@ zones:
           arrondi: inferieur
           article: Ur 12.2
           page_pdf: 103
+          page_article: 56   # EXPORTS-FIX-4 (E14) — page de l'article ; page_pdf = annexe
+          annexe: annexe stationnement
           citation: '1 place par logement
 
             - logement de plus de 30 m²
@@ -493,8 +507,10 @@ zones:
           statut: valide
           exceptions:
           - texte: '- logement de moins de 30 m² : 1 place par logement … - logement de plus de 30 m² : 1,5 place par logement arrondi à l’entier inférieur pour l’ensemble de l’opération'
-            article: Ur 12.2 (renvoi annexe)
+            article: Ur 12.2
             page_pdf: 103
+            page_article: 56   # EXPORTS-FIX-4 (E14) — page de l'article ; page_pdf = annexe
+            annexe: annexe stationnement
             porte: majoration_conditionnelle
             modifie_calcul: true
           velo:
@@ -718,6 +734,8 @@ zones:
           arrondi: inferieur
           article: Ub 12.2
           page_pdf: 103
+          page_article: 33   # EXPORTS-FIX-4 (E14) — page de l'article ; page_pdf = annexe
+          annexe: annexe stationnement
           citation: '1 place par logement
 
             - logement de plus de 30 m²
@@ -726,8 +744,10 @@ zones:
           statut: valide
           exceptions:
           - texte: '- logement de moins de 30 m² : 1 place par logement … - logement de plus de 30 m² : 1,5 place par logement arrondi à l’entier inférieur pour l’ensemble de l’opération'
-            article: Ub 12.2 (renvoi annexe)
+            article: Ub 12.2
             page_pdf: 103
+            page_article: 33   # EXPORTS-FIX-4 (E14) — page de l'article ; page_pdf = annexe
+            annexe: annexe stationnement
             porte: majoration_conditionnelle
             modifie_calcul: true
           velo:
@@ -808,6 +828,8 @@ zones:
           arrondi: inferieur
           article: Uc 12.2
           page_pdf: 103
+          page_article: 44   # EXPORTS-FIX-4 (E14) — page de l'article ; page_pdf = annexe
+          annexe: annexe stationnement
           citation: '1 place par logement
 
             - logement de plus de 30 m²
@@ -816,8 +838,10 @@ zones:
           statut: valide
           exceptions:
           - texte: '- logement de moins de 30 m² : 1 place par logement … - logement de plus de 30 m² : 1,5 place par logement arrondi à l’entier inférieur pour l’ensemble de l’opération'
-            article: Uc 12.2 (renvoi annexe)
+            article: Uc 12.2
             page_pdf: 103
+            page_article: 44   # EXPORTS-FIX-4 (E14) — page de l'article ; page_pdf = annexe
+            annexe: annexe stationnement
             porte: majoration_conditionnelle
             modifie_calcul: true
           velo:
@@ -950,6 +974,8 @@ zones:
           arrondi: inferieur
           article: Ur 12.2
           page_pdf: 103
+          page_article: 56   # EXPORTS-FIX-4 (E14) — page de l'article ; page_pdf = annexe
+          annexe: annexe stationnement
           citation: '1 place par logement
 
             - logement de plus de 30 m²
@@ -958,8 +984,10 @@ zones:
           statut: valide
           exceptions:
           - texte: '- logement de moins de 30 m² : 1 place par logement … - logement de plus de 30 m² : 1,5 place par logement arrondi à l’entier inférieur pour l’ensemble de l’opération'
-            article: Ur 12.2 (renvoi annexe)
+            article: Ur 12.2
             page_pdf: 103
+            page_article: 56   # EXPORTS-FIX-4 (E14) — page de l'article ; page_pdf = annexe
+            annexe: annexe stationnement
             porte: majoration_conditionnelle
             modifie_calcul: true
           velo:

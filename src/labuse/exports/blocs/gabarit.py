@@ -163,7 +163,7 @@ def _bloc_coupes_pilote(scene: dict) -> str:
             '<div style="display:flex;align-items:center;gap:20px">'
             '<div style="flex:1"><h2>Coupes du terrain</h2>'
             f'<p>{esc(adr or idu or "")}</p>'
-            f'<p class="src">{esc(idu or "")} · Scène {esc(sid or "")}</p>{provenance}</div>'
+            f'<p class="src">{esc(idu or "")}</p>{provenance}</div>'   # EXPORTS-FIX-4 (§4) — plus d\'identifiant de scène
             f'<div class="plan-coupes" style="width:40mm">{plan}</div></div>'
             f'<div class="plan2d">{figure}</div></section>'
         )

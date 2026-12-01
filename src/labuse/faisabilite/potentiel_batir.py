@@ -139,8 +139,11 @@ def _fmt_m2(v: float) -> str:
     return f"{round(v):,}".replace(",", " ")
 
 
-def _assemble(sdp_raw, cause, constr_label, au_classe, zone_fam, zone_lib) -> dict:
-    """Les cinq signaux bruts → les quatre faits + le libellé. Pur (testable sans DB)."""
+def _assemble(sdp_raw, cause, constr_label, au_classe, zone_fam, zone_lib,
+              uau_reelle: bool = False) -> dict:
+    """Les cinq signaux bruts → les quatre faits + le libellé. Pur (testable sans DB).
+    `uau_reelle` : la parcelle (zone dominante A/N) porte une VRAIE portion U/AU (règle FIX-3,
+    `faisabilite.db._uau_portion_reelle`) — sa partie constructible reste à mesurer."""
     # Rien de connu (ni SDP, ni zone, ni verdict) → POTENTIEL ABSENT, jamais un faux « non calculé
     # constructible » : une parcelle sans aucune donnée (base de test nue, couche manquante) ne doit
     # pas faire apparaître une section « potentiel à bâtir » vide (régression test_flash_report).
@@ -153,6 +156,16 @@ def _assemble(sdp_raw, cause, constr_label, au_classe, zone_fam, zone_lib) -> di
     # « Analyse incomplète » avec sa cause (SDP ∅, jamais le 0 stocké), jamais « rien à bâtir ».
     cause_ferme = cause is not None and cause_certaine(cause)
     ignorance = cause is not None and not cause_certaine(cause) and not constr_ferme and not au_differe
+    # EXPORTS-FIX-5 LOT 1 — UN SEUL VERDICT : la famille de zone A/N est un FAIT CERTAIN (le Dossier la
+    # lit déjà : « Terrain non constructible — zone naturelle »). Une ignorance du run de capacité
+    # (surface incertaine, zone non résolue…) ne porte que sur la MESURE ; elle ne rend pas « peut-être
+    # constructible » une zone agricole ou naturelle. Avant : constructible=None → le pré-dossier PC
+    # passait sa garde (97415000AW1573, Ncor, 99 % en zone rouge, banc EXPORTS-BANC-30).
+    # Exception : une VRAIE portion U/AU (≥ 50 m², non vide à -3 m, règle FIX-3) garde « Analyse
+    # incomplète » — sa partie constructible existe, seule sa mesure manque.
+    if ignorance and str(zone_fam or "").upper() in ("A", "N") and not uau_reelle:
+        ignorance = False
+        cause_ferme = True
     gate_ferme = cause_ferme or constr_ferme or au_differe
 
     if ignorance:
@@ -195,6 +208,11 @@ def _assemble(sdp_raw, cause, constr_label, au_classe, zone_fam, zone_lib) -> di
         motif = f"Zone non constructible{(' (' + zone_lib + ')') if zone_lib else ''}"
     elif _ppr_rouge:
         motif = "Zone rouge du PPR — inconstructible (L562-1)"
+    elif str(cause or "").startswith("habitat_interdit"):
+        # EXPORTS-FIX-5 LOT 5 — le déclassement A (`declasse_zone_fermee`) couvre AUSSI « habitat interdit »
+        # (zones d'activités U : UEm, Ue, Us…). La cause réelle passe devant : AT1026 (UEm) était refusée
+        # « Zone fermée à l'urbanisation » alors que la zone est urbaine (Le Port Uem disait juste).
+        motif = "Habitat interdit dans cette zone"
     elif constr_label == DECLASSE_ZONE_FERMEE:
         motif = f"Zone fermée à l'urbanisation{(' (' + zone_lib + ')') if zone_lib else ''}"
     elif au_differe:
@@ -279,6 +297,22 @@ def _override_ppr_partiel(info: dict, zone_fam, zone_lib) -> dict:
     }
 
 
+def _uau_reelle_si_ignorance_an(db: Session, row) -> bool:
+    """EXPORTS-FIX-5 LOT 1 — pour la SEULE population « cause d'ignorance en zone A/N », la parcelle
+    porte-t-elle une VRAIE portion U/AU (règle FIX-3) ? Ailleurs : False sans requête."""
+    cause = row["resid_cause"]
+    if (cause is None or cause_certaine(cause) or str(row["zone_fam"] or "").upper() not in ("A", "N")
+            or row["constr_label"] in _CONSTR_FERME or row["au_classe"] in AU_CLASSES_DIFFEREES):
+        return False
+    try:
+        from .db import _uau_portion_reelle, _uau_reelle
+        with db.begin_nested():
+            m2, _pct, erode = _uau_reelle(db, row["pid"])
+        return _uau_portion_reelle(m2, erode)
+    except Exception:  # noqa: BLE001 — mesure impossible : on garde l'ignorance (jamais un faux « non constructible »)
+        return True
+
+
 def potentiel_batir_batch(db: Session, idus: list[str]) -> dict[str, dict]:
     """{idu → potentiel à bâtir} en UNE requête. IDU sans donnée → POTENTIEL_ABSENT (présent).
 
@@ -297,7 +331,8 @@ def potentiel_batir_batch(db: Session, idus: list[str]) -> dict[str, dict]:
     rows = {row["idu"]: row for row in db.execute(_SELECT, {"idus": list(idus)}).mappings().all()}
     for idu, row in rows.items():
         out[idu] = _assemble(row["sdp_raw"], row["resid_cause"], row["constr_label"],
-                             row["au_classe"], row["zone_fam"], row["zone_lib"])
+                             row["au_classe"], row["zone_fam"], row["zone_lib"],
+                             uau_reelle=_uau_reelle_si_ignorance_an(db, row))
     # MOTEUR-VERITE-FIX-3 — commune au RNU : « hors du PLU outillé » n'est PAS une ignorance,
     # c'est un RÉGIME NATIONAL connu (rnu.py, doctrine : on n'affirme JAMAIS une constructibilité
     # au RNU). L'ignorance « Analyse incomplète » laissait Estimer servir un prix de terrain À

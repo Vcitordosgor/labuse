@@ -8,6 +8,8 @@ mécanisme et le verrouille par l'exemple du zonage.
 """
 from __future__ import annotations
 
+import re
+
 from ..registre.valeur import Valeur
 
 Verdict = tuple[str, str, str]      # (texte_html, ton, petit_html)
@@ -104,11 +106,26 @@ def verdict_potentiel(valeurs: dict[str, Valeur]) -> Verdict | None:
             nat = {"A": "agricole", "N": "naturelle"}[famU]
             return (f"Terrain non constructible — zone {nat} (zone {fam}) : le potentiel de "
                     f"construction est nul par la règle de zonage.", "warn", "")
+        _be = p.get("bande_etroite") if isinstance(p, dict) else None
+        if _be is not None and cause_base != "zone_non_constructible":
+            # EXPORTS-FIX-4 (E5) — on dit CE QU'EST la parcelle : une bande étroite (voirie ou délaissé).
+            _m = re.search(r"largeur\s+(\d+(?:[.,]\d+)?)\s*m", _be)
+            _larg = f" de {_m.group(1).replace('.', ',')} m de large" if _m else ""
+            return (f"Non constructible en l'état — bande étroite{_larg}, voirie ou délaissé probable : "
+                    "pas de projet de construction possible sur cette seule parcelle.", "warn", "")
         if libelle and cause_base != "zone_non_constructible":
-            return (f"{libelle}", "warn", "")
+            # EXPORTS-FIX-4 (§4) — « Non retenue » est le vocabulaire du classement, pas un verdict client.
+            lib = re.sub(r"^Non retenue\s*[—–-]\s*", "", str(libelle)).strip()
+            lib = lib[:1].upper() + lib[1:] if lib else lib
+            return (f"Non constructible en l'état — {lib}" if lib else str(libelle), "warn", "")
         z = f" (zone {fam})" if fam else ""
         return (f"Terrain non constructible{z} : le potentiel de construction est nul par la règle "
                 f"de zonage.", "warn", "")
+    cap = p.get("capacite")
+    if isinstance(cap, dict) and cap.get("a_verifier") and cap.get("lecture"):
+        # EXPORTS-FIX-5 LOT 2 — réserve d'ouverture AU : MÊME texte que le Bilan et le Comparatif (garde
+        # partagée). Il dit le plancher (hypothèse) ET la condition — jamais un « constructible » sec.
+        return (str(cap["lecture"]), "warn", "")
     if niveau == "nul" or (sdp is not None and float(sdp) <= 0):
         # COHERENCE-FIX-1 (lot B) — même règle d'affichage que la fiche : > 300 → « > 300 % ».
         from ..faisabilite.residuel import fmt_pct_consomme
@@ -117,6 +134,12 @@ def verdict_potentiel(valeurs: dict[str, Valeur]) -> Verdict | None:
         return (f"Parcelle bâtie et saturée : la surface de plancher autorisée est déjà "
                 f"consommée{pct_txt}. La valeur est dans la réhabilitation du bâti ou dans sa "
                 f"reconstruction.", "warn", "")
+    nue = bool(p.get("parcelle_nue")) if isinstance(p, dict) else False
+    sar0 = p.get("surface_a_retenir") if isinstance(p, dict) else None
+    if libelle and nue and isinstance(sar0, dict) and sar0.get("phrase"):
+        # EXPORTS-FIX-4 (F4/E9 + §4 « forte sous-densité ») — terrain NU : pas de « sous-densité » ni de
+        # « bâti conservé » ; UN seul plancher, la surface à retenir (même règle que Comparatif/Étude).
+        return (f"Potentiel de construction : terrain nu constructible. {sar0['phrase']}", "", "")
     if libelle:
         # EXPORTS-FIX-1 B1 — la « SDP restante » de la page de garde (sdp_residuelle_m2) est aussi
         # dite au §10, MÊME valeur, avec ce qu'elle mesure : une surface de PLANCHER résiduelle

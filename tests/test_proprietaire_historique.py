@@ -96,10 +96,13 @@ def test_parcelle_sans_pm_ne_rend_rien(seed):
 
 
 def test_endpoints(client, seed):
-    r = client.get(f"/proprietaires/{seed['idu']}/historique").json()
+    from _parcelles_test import parcelles_test   # CORRECTION-4 : parcelle présente au cadastre de test
+    with parcelles_test(seed["idu"]):
+        r = client.get(f"/proprietaires/{seed['idu']}/historique").json()
     assert r["n_millesimes"] == 4 and r["n_changements"] == 1
-    # parcelle inconnue → {} (jamais une erreur)
-    assert client.get("/proprietaires/00000000XX0000/historique").json() == {}
+    # CORRECTION-4 — référence absente du cadastre : 404 normalisé ; mal formée : 422 (plus de {} muet)
+    assert client.get("/proprietaires/97411000ZZ9999/historique").status_code == 404
+    assert client.get("/proprietaires/00000000XX0000/historique").status_code == 422
     acq = client.get("/proprietaires/acquisitions", params={"commune": "KF-Test-Ville", "depuis": 2022}).json()
     assert acq["n_total"] >= 1
     # commune inconnue → non couvert, jamais un zéro muet inventé

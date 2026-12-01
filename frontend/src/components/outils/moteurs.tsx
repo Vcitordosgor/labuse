@@ -403,6 +403,8 @@ export function M16() {
                             ? <>Programme soumis : <b>{m!.quota_pct}%</b> {m!.produits} ({m!.critere}).</>
                             : <>Programme soumis (régime intermédiaire) : <b>{m!.quota_pct}%</b> du nombre de logements en {m!.produits} ({m!.critere}).</>}
                           {denom && <div data-asm-mixite-denom className="mt-0.5 text-txt-dim">Dénominateur : {denom}</div>}
+                          {/* EXPORTS-FIX-4 (E3) — pourquoi le programme chiffré est sous le plancher du gabarit. */}
+                          {d.phrase_programme && <div data-asm-phrase-programme className="mt-0.5 text-txt-dim">{String(d.phrase_programme)}</div>}
                         </div>
                       ) : (
                         <div className="mt-0.5 text-txt-dim">Secteur de mixité sociale — clause non déclenchée sur ce programme ({m!.detail}).</div>
@@ -449,12 +451,14 @@ export function M16() {
                           {d.sdp_existante_totale_m2 != null
                             ? <div className="tnum whitespace-nowrap text-[15px] font-semibold leading-tight text-txt-hi">{fmt(d.sdp_existante_totale_m2)} m²</div>
                             : <div className="text-[12px] text-txt-dim">non mesuré</div>}
-                          <div className="text-[9px] uppercase tracking-wide text-txt-mut">Existant</div>
+                          <div className="text-[9px] uppercase tracking-wide text-txt-mut">Existant (estimé)</div>
                           {d.existant_partiel && (
                             <div data-asm-existant-partiel className="mt-0.5 text-[9.5px] text-st-creuser">partiel · {d.existant_mesurees} sur {d.n}</div>
                           )}
                         </div>
                       </div>
+                      {/* EXPORTS-FIX-4 (E4) — ce que réunir les parcelles change, en clair (même phrase que le PDF). */}
+                      {d.phrase_gain && <div data-asm-phrase-gain className="px-0.5 text-[10.5px] leading-snug text-txt">{String(d.phrase_gain)}</div>}
                       <div className="flex flex-wrap gap-x-3 gap-y-0.5 px-0.5 text-[10.5px] leading-snug text-txt-dim">
                         {d.sdp_terrain_libere_m2 != null && (d.sdp_existante_totale_m2 != null
                           ? (() => { const ecart = (d.sdp_terrain_libere_m2 as number) - (d.sdp_existante_totale_m2 as number)
@@ -530,7 +534,7 @@ export function M16() {
                           const c = d.charge_fonciere.central as number
                           return (
                             <div data-asm-charge data-neg={c < 0 ? '1' : '0'} className="flex items-baseline justify-between gap-2">
-                              <span className="text-txt-dim">Charge foncière</span>
+                              <span className="text-txt-dim">Charge foncière de l'assiette réunie</span>
                               <span><b className="tnum text-[16px] text-txt-hi">{fmtEurCompact(c)}</b> <span className="text-[10px] text-txt-dim">· {fmt(d.charge_fonciere.par_m2_terrain)} €/m²</span></span>
                             </div>
                           )
@@ -544,7 +548,7 @@ export function M16() {
                         {d.terrain_zone_eur_m2 != null && (
                           <div>
                             <div className="flex items-baseline justify-between gap-2">
-                              <span className="text-txt-dim">Terrain nu{d.terrain_zone_famille ? <> · zones <span className="font-mono text-txt">{String(d.terrain_zone_famille)}</span>{d.terrain_zone_commune ? ` de ${String(d.terrain_zone_commune)}` : ''}</> : (d.terrain_zone_zone ? <> · zone <span className="font-mono text-txt">{String(d.terrain_zone_zone)}</span></> : '')}</span>
+                              <span className="text-txt-dim">Terrain nu{d.terrain_secteur_idu ? <> · section cadastrale de <span className="font-mono text-txt">{String(d.terrain_secteur_idu).slice(8)}</span></> /* EXPORTS-FIX-4 (F6) — même prix que le Dossier */ : d.terrain_zone_famille ? <> · zones <span className="font-mono text-txt">{String(d.terrain_zone_famille)}</span>{d.terrain_zone_commune ? ` de ${String(d.terrain_zone_commune)}` : ''}</> : (d.terrain_zone_zone ? <> · zone <span className="font-mono text-txt">{String(d.terrain_zone_zone)}</span></> : '')}</span>
                               <span className="tnum text-txt">{fmt(d.terrain_zone_eur_m2)} €/m²</span>
                             </div>
                             <div className="text-right text-[9px] leading-tight text-txt-dim">
@@ -588,7 +592,7 @@ export function M16() {
                           <tr className="border-t border-line-2">
                             <td className="py-1 font-mono text-txt-hi">{i.idu.slice(8)}</td>
                             <td className="tnum py-1 text-right text-txt">{fmt(i.surface_m2)} m²</td>
-                            <td className="tnum py-1 text-right text-txt">{i.sdp_residuelle_m2 != null ? `${fmt(i.sdp_residuelle_m2)} m²` : <span className="text-txt-dim">non estimé</span>}</td>
+                            <td className="tnum py-1 text-right text-txt">{/* EXPORTS-FIX-4 (F9/E9) — SDP servie par la fiche ; terrain nu → sans objet (comme le PDF) */}{i.bati_etat === 'nu' ? <span className="text-txt-dim">sans objet (terrain nu)</span> : (i.sdp_residuelle_fiche_m2 ?? i.sdp_residuelle_m2) != null ? `${fmt((i.sdp_residuelle_fiche_m2 ?? i.sdp_residuelle_m2) as number)} m²` : <span className="text-txt-dim">non estimé</span>}</td>
                             <td className="tnum py-1 text-right text-txt">{i.capacite_absente || i.sdp_m2 == null ? <span className="text-txt-dim">non calculée</span> : `${fmt(i.sdp_m2)} m²`}</td>
                           </tr>
                           {pr.type === 'personne_morale' && (

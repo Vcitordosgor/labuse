@@ -65,8 +65,10 @@ def client_non_admin(monkeypatch):
 
 def test_routes_ecriture_globale_exigent_admin(client_non_admin):
     """ROUGE avant NU4-FIX-1 : un client non-admin passait (200/422/500). VERT : 403 partout."""
-    for chemin, (methode, body) in GARDE_ADMIN_A_PROUVER.items():
-        r = client_non_admin.request(methode, chemin, json=body)
+    from _parcelles_test import parcelles_test   # CORRECTION-4 : parcelle présente au cadastre de test
+    with parcelles_test("974110000A0001"):
+        reponses = {c: client_non_admin.request(m, c, json=b) for c, (m, b) in GARDE_ADMIN_A_PROUVER.items()}
+    for chemin, r in reponses.items():
         assert r.status_code == 403, (
             f"{methode} {chemin} devrait être réservé à l'admin (403), reçu {r.status_code}")
 

@@ -1007,6 +1007,8 @@ export interface PotentielABatir {
   rien_a_batir: boolean | null
   motif: string | null
   libelle: string
+  // EXPORTS-FIX-4 (F4) — parcelle NON BÂTIE : le plancher mis en avant par les documents (surface à retenir).
+  plancher_a_retenir?: { valeur_m2: number; phrase?: string | null; source?: string | null } | null
 }
 
 export interface PotentielTransformation extends Indisponible {

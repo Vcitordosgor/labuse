@@ -144,7 +144,7 @@ def _tete(
         # CHIRURGICAL-FIX-1 (LOT M 2) — « non calculable » quand le CA HT est inconnu (TVA de vente vide),
         # comme les autres ratios qui en dépendent ; « — » seulement quand il n'y a pas de CA du tout.
         ("Renta nette / CA HT",
-         "non calculable" if (r.ca_ttc and r.ca_ht is None) else (_pct(r.marge_pct) if r.ca_ttc else "—")),
+         "non calculable — régime de TVA à renseigner" if (r.ca_ttc and r.ca_ht is None) else (_pct(r.marge_pct) if r.ca_ttc else "—")),
         ("Nombre de lots", str(round(pt.get("lots") or 0)) if pt.get("lots") else "—"),
     ]
     cal = calendrier or {}
@@ -236,7 +236,9 @@ def construire_html(
 
     # DOCS-COHERENCE-1 (recette Vic, G6) — en-tête COMPLET : adresse + Étude reliée + prix demandé,
     # comme à l'écran. « — » honnête quand une donnée n'est pas servie (jamais un zéro inventé).
-    _etude = etude_reliee or "aucune Étude reliée"
+    # EXPORTS-FIX-4 (Lot 5) — plus de « aucune Étude reliée » : le programme est celui saisi ; on ne nomme
+    # l'Étude que lorsqu'elle existe.
+    _etude = etude_reliee
     _prix = (f"{round(prix_demande):,}".replace(",", " ") + " €/m²") if prix_demande else "non renseigné"
     # DOCS-1 (décision Vic) — RÉSUMÉ de couverture : chiffre d'affaires et résultat net du programme.
     _eur = lambda x: (f"{round(x):,}".replace(",", " ") + " €") if isinstance(x, (int, float)) else "—"  # noqa: E731
@@ -254,7 +256,8 @@ def construire_html(
         f'<p class="idu">{esc(idu)}'
         + (f" · {esc(adresse)}" if adresse else "")
         + f" · {esc(numero)} · {j:%d/%m/%Y}</p>"
-        f'<p class="tete-doc">Programme : {esc(_etude)} · Prix de vente TTC le plus élevé du programme : {esc(_prix)}</p>'
+        + (f'<p class="tete-doc">Programme : {esc(_etude)} · ' if _etude else '<p class="tete-doc">')
+        + f'Prix de vente TTC le plus élevé du programme : {esc(_prix)}</p>'
         + _resume
         + (map_html or "")   # carte de situation sur la couverture (DOCS-1)
     )
@@ -318,8 +321,9 @@ def construire_html(
     )
     # CHIRURGICAL-FIX-1 (LOT M 2) — TVA de vente vide → le CA HORS TAXES est « non calculable » (pas
     # « — » ni un HT = TTC). Le CA TTC, lui, reste connu (surface vendable × prix TTC).
-    _ca_ht_txt = "non calculable" if (r.ca_ht is None and r.ca_ttc) else _eur_nz(r.ca_ht)
-    _ca_tva_txt = "non calculable" if (r.ca_tva is None and r.ca_ttc) else _eur_nz(r.ca_tva)
+    # EXPORTS-FIX-4 (B3) — on DIT pourquoi : il manque le régime de TVA de vente.
+    _ca_ht_txt = "non calculable — régime de TVA à renseigner" if (r.ca_ht is None and r.ca_ttc) else _eur_nz(r.ca_ht)
+    _ca_tva_txt = "régime de TVA à renseigner" if (r.ca_tva is None and r.ca_ttc) else _eur_nz(r.ca_tva)
     corps.append(
         f"<tr><td>Chiffre d'affaires</td><td class='num'>{_ca_ht_txt}</td>"
         f"<td class='num'>{_ca_tva_txt}</td><td class='num'>{_eur_nz(r.ca_ttc)}</td></tr>"

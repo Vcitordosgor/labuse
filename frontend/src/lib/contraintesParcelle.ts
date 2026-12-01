@@ -27,6 +27,8 @@ type Servitudes = {
   plu_radar_ok?: boolean
   // RETOURS-27 (pt 2) — procédure PLU en cours (carte dédiée) ; null si aucune n'est servie.
   procedure_plu?: { source_url?: string; libelle: string; stade?: string | null; source?: string | null; date?: string | null; date_constat?: string | null } | null
+  // Décision C6-D3 (30/11/2026) — informations NEUTRES (mixité sociale du Port) : ni contrainte, ni compteur.
+  informations?: { categorie: string; texte: string; article: string | null; page: number | null; document?: string | null }[]
   non_couvert: string[]
 }
 

@@ -439,9 +439,9 @@ def test_m136_exports_ne_crashent_pas(client):
             "ON CONFLICT (token) DO UPDATE SET idu = :i"), {"i": idu})
     try:
         # 1) le PDF premium : réparé (bloc Q/A → raisons M135). PLUS jamais 500.
-        r = client.get(f"/parcels/{idu}/export.pdf?source={Q_A_RUN_LABEL}")
-        assert r.status_code == 200 and r.headers["content-type"] == "application/pdf", r.text[:200]
-        assert len(r.content) > 5000
+        # EXPORTS-FIX-4 (Lot 6) — route sans bouton supprimée : plus servie.
+        r = client.get(f"/parcels/{idu}/export.pdf?source={Q_A_RUN_LABEL}", follow_redirects=False)
+        assert r.status_code == 404
         # 2) la page de partage publique : même fiche, même piège q_score — réparée aussi.
         r = client.get("/p/m136gate")
         assert r.status_code == 200, r.text[:200]
@@ -577,7 +577,8 @@ def test_prospection_solaire_ne_leve_pas(client):
 
     # export CSV — même endpoint, fmt=csv ; ne lève pas, en-tête Sourcé/Estimé si servi
     r = client.get("/modules/prospection-solaire?fmt=csv")
-    assert r.status_code in (200, 503), r.text[:300]
+    # EXPORTS-FIX-4 (Lot 6) — export CSV sans bouton retiré : 410 explicite.
+    assert r.status_code in (410, 503), r.text[:300]
     if r.status_code == 200:
         assert "text/csv" in r.headers.get("content-type", "")
         head = r.text.splitlines()[0] if r.text else ""

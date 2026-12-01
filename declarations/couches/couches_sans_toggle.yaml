@@ -198,7 +198,7 @@ donnees:
 # POURRAIT offrir : le périmètre de 100 m matérialisé.
 ---
 surface:   couche_safer
-nom:       "Foncier agricole déclaré — RPG / SAFER"
+nom:       "Parcelles agricoles déclarées à la PAC (RPG)"
 categorie: couche
 parent:    null
 route:     "/map/tiles/safer/{z}/{x}/{y}.pbf"
@@ -206,11 +206,11 @@ rendu:     carte
 donnees:
   - quoi:  safer_couche
     ou:    { rang: 10, etat: replie, section: "Foncier agricole" }
-    comment: { libelle: "Foncier agricole (RPG / SAFER)", format: liste, i: "Parcelles agricoles déclarées (RPG) — même géométrie que le périmètre de préemption SAFER. UNE SEULE couche (le recensement a montré des lignes identiques : ma séparation de la veille était fausse)." }
+    comment: { libelle: "Parcelles agricoles déclarées à la PAC (RPG)", format: liste, i: "Parcelles déclarées par les exploitants à la politique agricole commune (registre parcellaire graphique, IGN/ASP). Une déclaration d'usage agricole : ce n'est PAS le périmètre de préemption de la SAFER, qui n'est pas publié." }
     # COUCHES-RECETTE-2 (retour) : plus de zoom_min — la couche est subdivisée, sa tuile île mesure
     # 0,18 s (821 Ko) malgré 38 460 parcelles / 1,28 M sommets → visible dès l'île comme les autres.
-    carte: { kind: safer, limite: 40000, famille: foncier, geometrie: polygone, zoom_min: 0, rang_carte: 22, style: { couleur: "#8A9A5B", opacite: 0.20, trait: "#5a663b" }, legende: "Foncier agricole déclaré (RPG) / préemption SAFER" }
-    absence: "Foncier agricole : parcelle hors déclaration RPG / périmètre SAFER connu."
+    carte: { kind: safer, limite: 40000, famille: foncier, geometrie: polygone, zoom_min: 0, rang_carte: 22, style: { couleur: "#8A9A5B", opacite: 0.20, trait: "#5a663b" }, legende: "Parcelle agricole déclarée à la PAC (RPG)" }
+    absence: "Parcelles agricoles déclarées : parcelle non déclarée à la PAC (RPG)."
     absence_type: absente_ici
     statut_juridique: informatif
     pourquoi: "FUSION SAFER×RPG (finding recensement, Vic) : une seule couche, le toggle rpg legacy est retiré au profit de celle-ci (bascule lot 6)."

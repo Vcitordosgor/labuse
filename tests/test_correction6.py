@@ -40,11 +40,18 @@ def _ro():
 # ───────────── 6.G — Pièges et risques ─────────────
 @pytest.mark.db
 @pytest.mark.reel
-def test_G2_prescription_37_programme_impose():
+def test_G2_prescription_37_information_neutre():
+    """Décision C6-D3 (30/11/2026) : la mixité du Port n'est PAS une contrainte pour un promoteur privé →
+    information neutre, avec l'article du règlement ; ni carte de contrainte, ni compteur."""
     from labuse.api.servitudes import servitudes_invisibles
     with _ro() as db:
         r = servitudes_invisibles("97407000AS0029", db=db)
-    assert any("logements libres et intermédiaires" in (s.get("effet") or "") for s in r["servitudes"]), r["servitudes"]
+    assert not any("logements libres" in (s.get("effet") or "") for s in r["servitudes"]), r["servitudes"]
+    assert r["n_contraintes"] == len(r["servitudes"]) + (1 if r.get("procedure_plu") else 0)
+    infos = r.get("informations") or []
+    assert [i["texte"] for i in infos] == [
+        "Mixité sociale : 100 % logements libres et intermédiaires (pas de logement social à prévoir)"], infos
+    assert re.match(r"Article U[a-d] 3$", infos[0]["article"]) and infos[0]["page"], infos
 
 
 @pytest.mark.db

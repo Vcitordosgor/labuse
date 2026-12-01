@@ -26,7 +26,7 @@ def _pages_couvertes(path: str) -> set[int]:
     """Pages PDF réellement couvertes par un extrait — par SPAN (de la page de début à la page de fin
     du segment), pas seulement la page de début : un article sur 4 pages couvre ses 4 pages."""
     pages = P._pages(path)
-    clean, _zb = P._clean_pages(pages)
+    clean = P._clean_pages(pages)[0]
     starts, pos = [], 0
     for i, t in enumerate(clean):
         starts.append((pos, i + 1)); pos += len(t)
@@ -110,7 +110,7 @@ def main() -> int:
         # (en-têtes/pieds courants). Une page qui ne porte que le bandeau répété (ex. La Possession
         # p.110-164, ~70 c. d'en-tête, zéro corps) n'est PAS du texte à indexer : ne pas la compter au
         # dénominateur (sinon couverture faussement basse).
-        clean, _zb = P._clean_pages(P._pages(str(cands[-1])))
+        clean = P._clean_pages(P._pages(str(cands[-1])))[0]
         txt = [i + 1 for i in range(n) if len(clean[i].strip()) > 40]
         img = [i + 1 for i in range(n)
                if len(clean[i].strip()) <= 40 and len(d[i].get_images()) > 0]

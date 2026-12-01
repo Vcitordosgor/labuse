@@ -162,6 +162,12 @@ def nettoyer_libelle_client(layer: str | None, detail: str | None) -> str | None
         "quota de logements aidés imposé (impacte le bilan, pas la constructibilité)",
         "quota de logements aidés CONDITIONNEL — déclenché seulement si le programme franchit "
         "les seuils du règlement (voir le bilan ; pas d'effet sur la constructibilité)")
+    # EXPORTS-FIX-4 (§4) — lignes stockées : code hydrographique brut, « emprise clippée », décimale à point.
+    d = re.sub(r"\s*\(code hydro [0-9A-Z]+\)", "", d)
+    d = re.sub(r"code hydro [0-9A-Z]+", "bassin versant", d)
+    d = d.replace("emprise clippée en pré-faisabilité", "seule la partie U/AU est retenue en pré-faisabilité")
+    d = re.sub(r"(\d)\.(\d+)(\s?%)", r"\1,\2\3", d)
+    d = re.sub(r"^catégorie (\d)$", r"Classement sonore des voies — catégorie \1 (isolement acoustique renforcé)", d)
     d = re.sub(r"\bartificialise\b", "artificialisé", d)          # typo OCS (valeur code sans accent)
     d = re.sub(r"\breglt\b", "réglementaire", d)   # EXPORTS-1 lot 6 — abréviation GPU brute (« zone reglt Forte »)
     d = re.sub(r"\s{2,}", " ", d)
