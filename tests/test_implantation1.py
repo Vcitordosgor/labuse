@@ -71,7 +71,10 @@ def test_statut_non_impossible(scenario):
 
 # ----------------------------------------------------------- géométriques
 def test_batiments_dans_la_zone(scenario):
-    zone = scenario.terrain.zone_implantation.buffer(_TOL_CONTENU)
+    # ETUDE-REPRISE-2 (étape 4) — un plan peut bâtir AUSSI les autres morceaux constructibles : la zone de
+    # référence est leur réunion (`zone_totale`, celle que le contrôle dessiné utilise).
+    from labuse.implantation.controles import zone_totale
+    zone = zone_totale(scenario.terrain).buffer(_TOL_CONTENU)
     batis = _w(scenario, "batiment_emprise")
     assert batis
     for b in batis:
@@ -103,7 +106,11 @@ def test_somme_surfaces_egale_assiette(scenario):
 
 
 def test_une_seule_allee(scenario):
-    assert len(scenario.scene.of("allee")) == 1, "le stationnement doit tenir sur une allée unique"
+    # Le pavage peut poser PLUSIEURS bandes d'allée sur une grande assiette (poser_stationnement) : chaque bande
+    # est une allée reliée au réseau ; le nombre d'allées dessinées = le nombre de bandes annoncé.
+    n = len(scenario.scene.of("allee"))
+    note = scenario.scene.stationnement_note or {}
+    assert n >= 1 and n == note.get("bandes", n), "allées dessinées ≠ bandes annoncées"
 
 
 def test_chaque_place_touche_une_allee(scenario):
@@ -197,7 +204,10 @@ def test_surfaces_tableau_egalent_mesures(scenario):
     cap = scenario.capacite
     sc = scenario.scene
     # PLU-CALIBRAGE-10 LOT D : la SDP = modules + noyaux (coursive ouverte HORS SDP, R111-22).
-    sdp_mes = sum(o.geom_world.area for o in sc.objets if o.kind in ("module", "noyau"))
+    # ETUDE-REPRISE-4 (étape 9) — la varangue d'un module (ouverte) est aussi hors SDP.
+    conv = scenario.conventions
+    sdp_mes = sum(o.geom_world.area - (conv.varangue_module_m2(o.type_logement) if o.kind == "module" else 0.0)
+                  for o in sc.objets if o.kind in ("module", "noyau"))
     coursive_mes = sum(o.geom_world.area for o in sc.of("coursive"))
     emp_mes = unary_union(_w(scenario, "batiment_emprise")).area
     pt_mes = sum(o.geom_world.area for o in sc.of("espace_libre"))
@@ -222,7 +232,10 @@ def test_noyau_surface_exposee(scenario):
     cap = scenario.capacite
     assert cap.noyau_m2 > 0 and cap.noyaux_par_batiment
     for ref, d in cap.noyaux_par_batiment.items():
-        assert d["niveaux"] == cap.niveaux
+        # ETUDE-REPRISE-4 (étape 9) — un bâtiment peut être moins haut que le projet quand des logements sont retirés
+        # au dernier niveau faute de places : ses noyaux montent jusqu'à SON dernier niveau habité.
+        niv_ref = {o.niveau for o in scenario.scene.of("module") if o.ref == ref and not getattr(o, "comble", False)}
+        assert d["niveaux"] == len(niv_ref)
         assert abs(d["m2_total"] - d["m2_par_niveau"] * d["niveaux"]) < 0.5
     assert abs(sum(d["m2_total"] for d in cap.noyaux_par_batiment.values()) - cap.noyau_m2) < 0.6
 

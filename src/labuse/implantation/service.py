@@ -394,10 +394,12 @@ def _appliquer_programme_au_scenario(scenario, demande: dict, conv, regles) -> b
     else:
         # on REDESSINE proprement le stationnement aérien à la cible (allée coupée au droit des places,
         # aucun tronçon mort — garanti par poser_stationnement) plutôt que de retirer des places une à une.
-        from .geometrie import poser_stationnement
+        from .geometrie import poser_stationnement, raccorder_acces_voie
         for k in ("place", "allee", "acces"):
             scene.objets = [o for o in scene.objets if o.kind != k]
         poser_stationnement(scene, conv, cible=places_cible)
+        # ETUDE-REPRISE-4 — même chaîne que le moteur (`_finir`) : bouche d'accès prolongée jusqu'à la voie.
+        raccorder_acces_voie(scene, conv)
     # 3) espaces libres RECALCULÉS sur le plan rogné (le sol libéré par les objets retirés redevient libre),
     #    puis RECALCUL de tout depuis la MÊME géométrie.
     from .geometrie import poser_espaces_libres
@@ -1111,6 +1113,9 @@ def jauge_payload(session, idus: list[str], type_projet: str, hypotheses: dict |
         "zone_implantation_m2": zone_m2,
         "niveaux": niveaux, "niveaux_label": f"R+{max(0, niveaux - 1)}",
         "coef_plancher": conv.coef_plancher_habitable,
+        # ETUDE-REPRISE-4 (étape 9) — varangues par type : la varangue (ouverte) n'est pas divisée par le coef ;
+        # emprise d'un logement = (surface − varangue) ÷ coef + varangue, MÊME règle que le moteur.
+        "varangues": {t: m.varangue_m2 for t, m in conv.modules.items()},
         "m2_par_place_aerien": _M2_PAR_PLACE_AERIEN,
         # ETUDE-V6-7 (item 6) — bande de bâtiment (vraie forme) + capacité des places au −1 (borne sous-sol).
         "bande_batiment_m2": bande_m2,

@@ -40,7 +40,10 @@ function enveloppeJauge(jd: EtudeJaugeOut | undefined, demande: Record<string, n
   const total = Object.values(demande).reduce((s, n) => s + n, 0)
   const bande = jd.bande_batiment_m2 ?? jd.zone_implantation_m2 ?? 0
   const niveaux = jd.niveaux ?? 0, coef = jd.coef_plancher ?? 0
-  const surfMoy = total > 0 ? Object.entries(demande).reduce((s, [t, n]) => s + n * surfaceDe(t), 0) / total : 0
+  // ETUDE-REPRISE-4 (étape 9) — surface « équivalente plancher » : la varangue (ouverte) n'est pas divisée par le
+  // coef (même règle que le moteur : emprise = (surface − varangue) ÷ coef + varangue).
+  const surfEq = (t: string) => surfaceDe(t) - (jd.varangues?.[t] ?? 0) * (1 - coef)
+  const surfMoy = total > 0 ? Object.entries(demande).reduce((s, [t, n]) => s + n * surfEq(t), 0) / total : 0
   const placesMoy = total > 0 ? Object.entries(demande).reduce((s, [t, n]) => s + n * (jd.places_par_type?.[t] ?? 1), 0) / total : 0
   const num = bande * niveaux * coef
   let estime: number
