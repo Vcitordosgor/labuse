@@ -1201,7 +1201,12 @@ def _p8_hypotheses(payload: dict, retenu: dict, numero: str) -> str:
         ("Surface moyenne par type", surf_txt, "modifiable"),
         # Relecture du 30/11/2026 — le coefficient porte sur le MODULE DE LOGEMENT ; le rapport mesuré habitable /
         # plancher (coursives, noyaux et escaliers compris au plancher) est dit à côté, avec ses deux surfaces.
-        ("Plancher → habitable (module de logement)", _dec(h.get('coef_plancher_habitable')),
+        # ETUDE-REPRISE-7 — deux décimales et l'origine : 1 / 1,15 lu au Bilan (« 0,9 » arrondissait 0,8696).
+        ("Plancher → habitable (module de logement)",
+         (f"{float(h['coef_plancher_habitable']):.2f}".replace(".", ",")
+          + (f" (= 1 / {1 / float(h['coef_plancher_habitable']):.2f}, coefficient du Bilan)".replace(".", ",")
+             if h.get("coef_plancher_habitable") else ""))
+         if isinstance(h.get("coef_plancher_habitable"), (int, float)) else "—",
          "murs, gaines et cloisons du logement hors habitable"),
         *([("Habitable / plancher mesuré",
             str(_rat).replace(".", ",") + f" ({_grp(_shab)} m² habitables / {_grp(_sdp)} m² de plancher)",
@@ -1212,7 +1217,8 @@ def _p8_hypotheses(payload: dict, retenu: dict, numero: str) -> str:
         ("Place · allée", place_txt, "dimensions usuelles"),
         # ETUDE-REPRISE-2 (étape 3) — hauteur d'étage et toiture : hypothèses modifiables, dites telles quelles.
         ("Hauteur d'étage courant", f"{_dec(h.get('hauteur_etage_m'))} m",
-         esc(h.get("hauteur_note") or "hypothèse modifiable")),
+         # ETUDE-REPRISE-7 — échappée UNE fois, au rendu du tableau (`esc(c)`) : plus de « l&#x27;égout ».
+         h.get("hauteur_note") or "hypothèse modifiable"),
         ("Toiture", esc(h.get("toiture_libelle") or "—"), "hypothèse modifiable"),
         # ETUDE-V6-7 (item 5) — le MODE RÉEL seulement (jamais « aérien » dans une étude en sous-sol).
         ("Stationnement", _stationnement_label(retenu, payload["entrees"]),

@@ -757,3 +757,27 @@ def test_retrait_libere_d_abord_le_plus_de_places():
     retires = retirer_pour_stationnement(sc, conv, regles, "collectif", imp - 3, rep)
     # 3 places à libérer : deux modules à 1,5 place suffisent ; jamais trois retraits dont un T2
     assert retires == 2, (retires, n0)
+
+
+def test_note_de_hauteur_echappee_une_seule_fois():
+    """ETUDE-REPRISE-7 — relu au PDF d'AW 8 : « les hauteurs à l&#x27;égout ». La note de hauteur passait deux fois
+    par `esc` (dans la liste puis au rendu du tableau). Une fois suffit : l'apostrophe sort telle quelle."""
+    import html as _h
+    from labuse.exports.etude_faisabilite import _p8_hypotheses
+    payload = {"hypotheses": {"surfaces": {}, "place_m": [], "hauteur_etage_m": 2.8, "toiture_libelle": "en pente",
+                              "hauteur_note": "les hauteurs à l'égout, au faîtage et du prospect"},
+               "entrees": {"stationnement": "aerien"}, "moteur": {"etiquette": "Estimé"}, "regles": {"zone": "UA"}}
+    brut = _p8_hypotheses(payload, {"stationnement": {"mode": "aerien"}}, "EF-1")
+    assert "&amp;#x27;" not in brut and "&amp;" not in brut.split("hauteurs à l")[1][:20]
+    assert "hauteurs à l'égout" in _h.unescape(brut)
+
+
+def test_coefficient_imprime_sans_arrondi_trompeur():
+    """ETUDE-REPRISE-7 — relu au PDF d'AW 8 : « Plancher → habitable 0,9 » pour 0,8696. Le PDF dit 0,87 et d'où il
+    vient (1 / 1,15, coefficient du Bilan)."""
+    import html as _h
+    from labuse.exports.etude_faisabilite import _p8_hypotheses
+    payload = {"hypotheses": {"surfaces": {}, "place_m": [], "hauteur_etage_m": 2.8, "coef_plancher_habitable": 1 / 1.15},
+               "entrees": {"stationnement": "aerien"}, "moteur": {"etiquette": "Estimé"}, "regles": {"zone": "UA"}}
+    html = _h.unescape(_p8_hypotheses(payload, {"stationnement": {"mode": "aerien"}}, "EF-1"))
+    assert "0,87" in html and "1 / 1,15" in html and "habitable (module de logement)</td><td>0,9<" not in html
