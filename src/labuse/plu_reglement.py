@@ -70,6 +70,9 @@ _HAUTEUR_REGLE_ECRITE: dict[tuple[str, str], tuple[str, str]] = {
                       "Art. Ud.10 · p.44"),
     ("97411", "Udo"): ("50 m au plus en bordure de la grande place publique, rue Maréchal Leclerc et "
                        "boulevard Nehru ; pas d'autre hauteur fixée par l'article", "Art. Ud.10 · p.44"),
+    ("97411", "Uu"): ("pas de hauteur maximale fixée ; hauteur limitée par le prospect de l'article Uu.6 "
+                      "(p. 48) : distance jusqu'à l'alignement opposé (L ≥ H ; ligne à 10 m de l'alignement si "
+                      "la voie fait moins de 10 m)", "Art. Uu.10 · p.49"),
     ("97407", "1AUmut"): ("18 m", "Art. 1AUindicée 8 · p.146"),
     ("97405", "UF"): ("hauteur fixée selon le terrain naturel avant travaux (schéma du règlement)",
                       "Art. UF.10 · p.70"),
@@ -77,6 +80,20 @@ _HAUTEUR_REGLE_ECRITE: dict[tuple[str, str], tuple[str, str]] = {
                          "Art. UF.10 · p.70"),
     ("97405", "AUF"): ("hauteur fixée selon le terrain naturel avant travaux (schéma du règlement)",
                        "Art. AUF.10 · p.120"),
+}
+
+
+#: EXPORTS-FIX-5 (finition 2, AFFICHAGE SEULEMENT) — quand la hauteur que le calcul de capacité RETIENT
+#: diffère de la règle écrite, on le dit sous la règle. Valeurs MESURÉES sur le moteur (étape « Niveaux
+#: constructibles » de `parcel_faisabilite`, toutes les parcelles Uu/Udo, 41 Ud) et sur la largeur de voie
+#: (`_facade_largeur`, toutes les parcelles Ud/Uu) — jamais recalculées ici, le calcul ne lit pas ce texte.
+_HAUTEUR_RETENUE_CALCUL: dict[tuple[str, str], str] = {
+    ("97411", "Ud"): ("Hauteur retenue pour le calcul : 10 m (jusqu'à 12 m selon la largeur de la voie) "
+                      "(hypothèse prudente LABUSE, le règlement ne fixe pas de hauteur absolue)"),
+    ("97411", "Uu"): ("Hauteur retenue pour le calcul : 10 m (davantage si la voie est plus large) "
+                      "(hypothèse prudente LABUSE, le règlement ne fixe pas de hauteur absolue)"),
+    ("97411", "Udo"): ("Hauteur retenue pour le calcul : aucune — la capacité n'est pas chiffrée en Udo "
+                       "(hauteur non réductible à un nombre par parcelle)"),
 }
 
 
@@ -88,7 +105,11 @@ def _hauteur_regle_ecrite(commune: str | None, zone: str | None) -> tuple[str, s
         insee = _insee(commune) if commune and not str(commune).isdigit() else commune
     except Exception:  # noqa: BLE001 — commune non résolue : pas de texte particulier
         return None
-    return _HAUTEUR_REGLE_ECRITE.get((str(insee or ""), str(zone)))
+    cle = (str(insee or ""), str(zone))
+    regle = _HAUTEUR_REGLE_ECRITE.get(cle)
+    if regle and cle in _HAUTEUR_RETENUE_CALCUL:
+        return f"{regle[0]}. {_HAUTEUR_RETENUE_CALCUL[cle]}", regle[1]
+    return regle
 
 
 def _regles_valeurs(rules, base_url: str | None, offset: int, commune: str | None = None,

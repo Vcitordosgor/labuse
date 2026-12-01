@@ -288,3 +288,34 @@ def test_finition_hauteur_regle_ecrite(commune, zone, mot, ref):
     txt = texte_regle(h)
     assert "non réglementé" not in txt and "9 m" not in txt, txt
     assert mot in txt and ref in txt and "p. " in txt, txt
+
+
+# ── FINITION 2 — Uu écrite ; hauteur retenue pour le calcul dite quand elle diffère de la règle ──
+def test_finition2_uu_regle_ecrite():
+    from labuse.faits_parcelle import texte_regle
+    from labuse.plu_reglement import resolve_reglement
+    h = next(x for x in resolve_reglement("97411", "Uu", None)["regles_valeurs"] if x["cle"] == "hauteur")
+    txt = texte_regle(h)
+    assert "non réglementé" not in txt
+    assert "Uu.6" in txt and "Uu.10" in txt and "p. 49" in txt, txt
+
+
+@pytest.mark.parametrize("zone,attendu", [
+    ("Ud", "Hauteur retenue pour le calcul : 10 m"),
+    ("Uu", "Hauteur retenue pour le calcul : 10 m"),
+    ("Udo", "Hauteur retenue pour le calcul : aucune"),
+])
+def test_finition2_hauteur_retenue_pour_le_calcul(zone, attendu):
+    from labuse.faits_parcelle import texte_regle
+    from labuse.plu_reglement import resolve_reglement
+    h = next(x for x in resolve_reglement("Saint-Denis", zone, None)["regles_valeurs"] if x["cle"] == "hauteur")
+    assert attendu in texte_regle(h)
+
+
+def test_finition2_le_calcul_ne_bouge_pas():
+    """La ligne est de l'AFFICHAGE : la règle de zone servie au moteur est inchangée."""
+    from labuse.faisabilite.zonage import resolve_zone
+    ud, uu, udo = (resolve_zone(z, "97411") for z in ("Ud", "Uu", "Udo"))
+    assert ud.hauteur_mode == "prospect" and ud.hf_m is None and (ud.hauteur_plage or {}).get("plage_m", {}).get("min") == 12
+    assert uu.hauteur_mode == "prospect" and uu.hf_m is None
+    assert udo.he_m == 9.0 and udo.hauteur_estimee is True
