@@ -803,7 +803,8 @@ def _rendre_champ(cid: str, libelle: str, valeur: Any, valeurs: dict) -> str:
             return f"Arrêt le plus proche : {a['nom']}{res} à {a.get('distance_m')} m."
         return "Transport en commun : aucun arrêt relevé à proximité."
     if cid == "dispositifs_parcelle" and isinstance(valeur, list):
-        bouts = [f"{d.get('categorie')} sur {str(d.get('part_pct')).replace('.0', '')} %"
+        from ..api.servitudes import part_fr
+        bouts = [f"{d.get('categorie')} sur {part_fr(d.get('part_pct'))} %"
                  for d in valeur[:3] if isinstance(d, dict) and d.get("categorie")]
         return ("Dispositifs / servitudes : " + " ; ".join(bouts) + "."
                 if bouts else "Aucun dispositif ni servitude relevé sur la parcelle.")

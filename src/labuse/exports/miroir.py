@@ -601,7 +601,7 @@ def _r_aleas(v, val: Valeur):
             if _autres:
                 lib += esc(" · Autres plans dans la commune (ne couvrent pas la parcelle) : "
                            + " · ".join(dict.fromkeys(_autres)) + ".")
-        elif mill and not _est_edition_deal:
+        elif mill and not _est_edition_deal and _mill_client(mill) not in lib:
             # la date d'ÉDITION de la couche DEAL (île entière) n'est JAMAIS « la date du PPR » → omise ;
             # les autres millésimes de source restent (jj/mm/aaaa, jamais « ingéré le »).
             lib += esc(f" · {_mill_client(mill)}")

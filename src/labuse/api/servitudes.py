@@ -361,11 +361,23 @@ def _clean_risque(detail: str) -> str:
 
 
 def _part_affichee(pct: float) -> str:
-    if 0 < pct < 1:
-        return "moins de 1"
-    if 99 < pct < 100:
-        return "plus de 99"
-    return str(round(pct))
+    """Part de parcelle affichée : UNE décimale au plus, virgule (décision Vic 01/12/2026 : « 17,8 % », plus
+    jamais « 17.7907176966909 % » ni un entier qui cache 0,4 %). Bords : jamais « 0 » pour une présence,
+    jamais « 100 » pour une parcelle qui n'est pas entièrement couverte."""
+    pct = float(pct or 0)
+    if 0 < pct < 0.05:
+        return "moins de 0,1"
+    if 99.95 <= pct < 100:
+        return "plus de 99,9"
+    return part_fr(pct)
+
+
+def part_fr(pct: float | None) -> str:
+    """17.79 → « 17,8 » ; 100.0 → « 100 » (une décimale au plus, virgule française)."""
+    if pct is None:
+        return "—"
+    s = f"{round(float(pct), 1):.1f}".replace(".", ",")
+    return s[:-2] if s.endswith(",0") else s
 
 
 def _ppr_ligne(couleur: str, risques: str, pct: float, *, entiere: bool | None = None) -> dict:
@@ -489,7 +501,7 @@ def aleas_parcelle(db: Session, idu: str, *, carte: bool = False) -> list[dict]:
             catalogue = load_yaml_config("reglements_ppr")
             urls = [*(r["urls"] or []), *(catalogue.get(plan) for plan in r["plans"] or [])]
             actions = {"geometry": r["geometry"], "urls": _documents(urls)}
-        out.append({"nature": lig["nature"], "niveau": lig["niveau"], "part_pct": pct,
+        out.append({"nature": lig["nature"], "niveau": lig["niveau"], "part_pct": round(float(pct), 1),
                     "statut": lig["statut"],
                     **actions,
                     "libelle": _clean_risque(lig["libelle"]), "redhibitoire": lig["redhibitoire"],
@@ -542,12 +554,17 @@ def aleas_parcelle(db: Session, idu: str, *, carte: bool = False) -> list[dict]:
             # exposition cumulée du type notée sur la ligne du niveau le plus fort (≥ 2 niveaux).
             cumul = f" — exposition totale au risque {typ} : {_part_affichee(min(total, 100))} % de la parcelle" \
                 if (a is niveaux[0] and len(niveaux) > 1 and total > 0) else ""
-            documents = " / ".join(sorted(a.get("documents") or []))
-            dates = ", ".join(sorted(a.get("dates_pac") or []))
+            documents = " / ".join(sorted(d for d in (a.get("documents") or []) if d != "PAC"))
+            # COUVERTURE-24 — la carte d'aléa est nommée POUR CE QU'ELLE EST : un porter-à-connaissance daté
+            # (Saint-Denis : PAC DEAL du 26/11/2026), pas « PPR approuvés » (millésime de la source entière).
+            dates = ", ".join(f"{d[8:10]}/{d[5:7]}/{d[0:4]}" if len(d) >= 10 and d[4] == "-" else d
+                              for d in sorted(a.get("dates_pac") or []))
             provenance = "Carte d’aléa" + (f" (document {documents})" if documents else "")
             if dates:
                 provenance += f" · porter à connaissance du {dates}"
-            out.append({"nature": f"Aléa {typ}", "provenance_alea": provenance, "niveau": niveau, "part_pct": pct,
+                mill = f"porter à connaissance du {dates} (DEAL Réunion)"
+            out.append({"nature": f"Aléa {typ}", "provenance_alea": provenance, "niveau": niveau,
+                        "part_pct": round(float(pct), 1),
                         # CAPACITE-1 (E3) — recouvrement MESURÉ de ce niveau avec la zone rouge/bleue du PPR.
                         **({"geometry": a["geometry"], "urls": a["urls"]} if carte else {}),
                         "part_rouge_pct": a.get("pct_rouge"), "part_bleue_pct": a.get("pct_bleue"),

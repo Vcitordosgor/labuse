@@ -507,7 +507,12 @@ def ingest_georisque_alea(session, bbox, commune, run_id, sids, insee) -> int:
                           {"niveau": niveau, "classe": _classe_alea(degre),   # R6 — classe d'affichage
                            "degre": degre, "code_degre": _prop(p, "code_degre"),
                            "residuel": residuel, "risque": _prop(p, "risque") or _prop(p, "theme"),
-                           "code_insee": _prop(p, "code_insee"), "source": "DEAL Réunion — Lizmap"})
+                           "code_insee": _prop(p, "code_insee"), "source": "DEAL Réunion — Lizmap",
+                           # COUVERTURE-24 — la NATURE du document (PAC / PPR) et ses dates, telles que
+                           # publiées : la fiche dit « porter à connaissance du 26/11/2026 », pas « PPR ».
+                           "document": _prop(p, "document"), "date_pac": _prop(p, "date_pac"),
+                           "date_appro": _prop(p, "date_appro"), "date_reali": _prop(p, "date_reali"),
+                           "auteur": _prop(p, "auteur")})
             n += 1
     return n
 
