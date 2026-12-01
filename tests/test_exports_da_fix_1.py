@@ -1,0 +1,86 @@
+"""EXPORTS-DA-FIX-1 — correction des écarts de EXPORTS-DA-AUDIT-1 (mise en page seulement).
+
+Tests SANS base : la feuille commune, les en-têtes et pieds rendus par WeasyPrint, le format unique des
+références d'article. La preuve sur documents réels (3 parcelles + l'Étude AW 8) vit hors dépôt
+(~/Desktop/exports-audit-6/DA-FIX/), rejouée par la grille de l'audit.
+"""
+from __future__ import annotations
+
+import re
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+fitz = pytest.importorskip("fitz", reason="PyMuPDF (fitz) indisponible")
+
+_THEME = Path(__file__).resolve().parents[1] / "src" / "labuse" / "exports" / "theme.css"
+
+
+def _lum(rgb) -> float:
+    r, g, b = rgb[:3]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _hex_lum(h: str) -> float:
+    h = h.lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    return _lum([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
+
+
+def _aplats_sombres(pdf: bytes) -> list:
+    """Aplats vectoriels sombres (luminance < 0,35) de plus de 1 500 pt² — un filet n'en est pas un."""
+    out = []
+    for p in fitz.open(stream=pdf):
+        for d in p.get_drawings():
+            f = d.get("fill")
+            r = d["rect"]
+            if f is not None and _lum(f) < 0.35 and r.width * r.height > 1500 and min(r.width, r.height) > 4:
+                out.append((p.number + 1, tuple(round(v) for v in r)))
+    return out
+
+
+def _rendu(corps: str, pied: str = "pied") -> bytes:
+    from labuse.exports.rendu import Cartouche, page_html, render_pdf
+    return render_pdf(page_html("t", Cartouche("t", "r", pied), corps))
+
+
+# ── Décision 1 — plus de bandeau noir : fond blanc, logo et titre en noir, filet vert dessous ──────
+
+def test_d1_la_feuille_ne_porte_aucun_fond_sombre():
+    css = _THEME.read_text()
+    variables = dict(re.findall(r"--([\w-]+):\s*(#[0-9A-Fa-f]{3,6})", css))
+    sombres = []
+    for sel, bloc in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        for m in re.finditer(r"background(?:-color)?\s*:\s*([^;]+)", bloc):
+            v = m.group(1).strip()
+            h = re.search(r"#[0-9A-Fa-f]{3,6}\b", v)
+            var = re.search(r"var\(--([\w-]+)\)", v)
+            couleur = h.group(0) if h else (variables.get(var.group(1)) if var else None)
+            # les marques de données (points, barres d'un graphique) ne sont pas des aplats de page
+            if couleur and _hex_lum(couleur) < 0.35 and re.search(r"banner|brand|cover|body|html|page|kicker|h1",
+                                                                     sel.split("*/")[-1]):
+                sombres.append((sel.split("*/")[-1].strip(), v))
+    assert not sombres, f"fonds sombres dans theme.css : {sombres}"
+
+
+def test_d1_entete_commun_rendu_sans_aplat_et_avec_filet_vert():
+    from labuse.exports.builder import _entete_doc
+    pdf = _rendu(_entete_doc("gabarit", "97411000BD0821", "GA-1", date(2026, 12, 1)) + "<p>corps</p>")
+    assert not _aplats_sombres(pdf)
+    p = fitz.open(stream=pdf)[0]
+    verts = [d for d in p.get_drawings() for c in (d.get("fill"), d.get("color"))
+             if c and c[1] > c[0] + 0.15 and c[1] > c[2] + 0.1 and d["rect"].width > 300 and d["rect"].y0 < 140]
+    assert verts, "pas de filet vert LABUSE sous l'en-tête"
+    # logo et titre en noir (encre), pas en blanc
+    spans = [s for b in p.get_text("dict")["blocks"] if b["type"] == 0 for l in b["lines"] for s in l["spans"]]
+    logo = next(s for s in spans if "LABUSE" in s["text"])
+    assert logo["color"] != 0xFFFFFF and _lum([((logo["color"] >> k) & 255) / 255 for k in (16, 8, 0)]) < 0.35
+
+
+def test_d1_plan_masse_de_l_etude_sans_aplat_sombre():
+    from labuse.exports.etude_faisabilite import _COUL
+    # « sombre » = quasi-noir (luminance < 0,25) ; le rouge du PPR (#DC2626, 0,30) est une couleur de sens.
+    sombres = {k: f for k, (f, _t) in _COUL.items() if f and _hex_lum(f) < 0.25}
+    assert not sombres, f"remplissages sombres sur le plan de l'Étude : {sombres}"

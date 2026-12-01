@@ -84,7 +84,9 @@ _COUL = {
     "allee": ("#D1D5DB", "#9CA3AF"),
     "place": ("#FFFFFF", "#6B7280"),
     "acces": ("#B45309", "#B45309"),
-    "batiment_emprise": ("#1F2A24", "#1F2A24"),
+    # EXPORTS-DA-FIX-1 (décision 1) — plus d'aplat sombre : le bâtiment prend le saumon de la planche
+    # (« Bâtiment proposé », implantation/planche.py), contour sombre conservé.
+    "batiment_emprise": ("#F5C6B8", "#1F2A24"),
     "noyau": ("#9CA3AF", "#4B5563"),
     "coursive": ("#E5E7EB", "#9CA3AF"),
     "module": ("#ECFDF3", "#15803D"),
