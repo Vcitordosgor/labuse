@@ -31,6 +31,9 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 KINDS = ("georisque_alea", "dpu", "peb", "zad", "ens_preemption", "cdl_intervention", "safer_preemption")
+#: noms des tables de sauvegarde ; `--fenetre f2` → `spatial_layers_bak_couv24_f2` (une sauvegarde PAR fenêtre
+#: d'écriture : le retour arrière d'une fenêtre ne défait pas les fenêtres précédentes).
+BAK = {"sl": "spatial_layers_bak_couv24", "ds": "data_sources_bak_couv24"}
 ETAPES = ("mvt_sd", "gpu", "cdl", "safer", "dpu_port", "note_peb")
 
 NOTE_PEB = ("Plans d'exposition au bruit des deux aérodromes de l'île : Roland-Garros (zones A, B, C, D, via les "
@@ -71,28 +74,28 @@ def sauvegarder(s, refaire: bool = False) -> bool:
     """Sauvegarde AVANT la première écriture. Une sauvegarde déjà prise est CONSERVÉE (une seconde série
     d'étapes ne doit pas écraser l'état d'origine : le retour arrière ramène toujours l'avant-première-
     écriture). ``refaire`` (``--nouvelle-sauvegarde``) seulement après un retour arrière complet."""
-    if not refaire and s.execute(text("SELECT to_regclass('spatial_layers_bak_couv24') IS NOT NULL")).scalar():
+    if not refaire and s.execute(text(f"SELECT to_regclass('{BAK['sl']}') IS NOT NULL")).scalar():
         return False
-    s.execute(text("DROP TABLE IF EXISTS spatial_layers_bak_couv24"))
-    s.execute(text("CREATE TABLE spatial_layers_bak_couv24 AS SELECT * FROM spatial_layers WHERE kind = ANY(:k)"),
+    s.execute(text(f"DROP TABLE IF EXISTS {BAK['sl']}"))
+    s.execute(text(f"CREATE TABLE {BAK['sl']} AS SELECT * FROM spatial_layers WHERE kind = ANY(:k)"),
               {"k": list(KINDS)})
-    s.execute(text("DROP TABLE IF EXISTS data_sources_bak_couv24"))
-    s.execute(text("CREATE TABLE data_sources_bak_couv24 AS SELECT * FROM data_sources WHERE id = 108"))
+    s.execute(text(f"DROP TABLE IF EXISTS {BAK['ds']}"))
+    s.execute(text(f"CREATE TABLE {BAK['ds']} AS SELECT * FROM data_sources WHERE id = 108"))
     return True
 
 
 def retour_arriere(s) -> None:
-    if not s.execute(text("SELECT to_regclass('spatial_layers_bak_couv24') IS NOT NULL")).scalar():
-        sys.exit("aucune sauvegarde spatial_layers_bak_couv24 — retour arrière impossible")
+    if not s.execute(text(f"SELECT to_regclass('{BAK['sl']}') IS NOT NULL")).scalar():
+        sys.exit(f"aucune sauvegarde {BAK['sl']} — retour arrière impossible")
     s.connection().info["couverture_baisse_autorisee"] = True     # remise à l'état d'avant : voulue
     s.execute(text("DELETE FROM spatial_layers WHERE kind = ANY(:k)"), {"k": list(KINDS)})
     cols = [c for (c,) in s.execute(text(
-        "SELECT column_name FROM information_schema.columns WHERE table_name = 'spatial_layers_bak_couv24' "
+        f"SELECT column_name FROM information_schema.columns WHERE table_name = '{BAK['sl']}' "
         "AND column_name IN (SELECT column_name FROM information_schema.columns WHERE table_name = 'spatial_layers') "
         "ORDER BY ordinal_position"))]
     cl = ", ".join(cols)
-    s.execute(text(f"INSERT INTO spatial_layers ({cl}) SELECT {cl} FROM spatial_layers_bak_couv24"))
-    s.execute(text("UPDATE data_sources d SET couverture_note = b.couverture_note FROM data_sources_bak_couv24 b "
+    s.execute(text(f"INSERT INTO spatial_layers ({cl}) SELECT {cl} FROM {BAK['sl']}"))
+    s.execute(text(f"UPDATE data_sources d SET couverture_note = b.couverture_note FROM {BAK['ds']} b "
                    "WHERE d.id = b.id"))
 
 
@@ -157,9 +160,14 @@ def main() -> int:
     ap.add_argument("--appliquer", action="store_true")
     ap.add_argument("--retour-arriere", action="store_true")
     ap.add_argument("--etapes", default=",".join(ETAPES))
+    ap.add_argument("--fenetre", default="",
+                    help="suffixe de la sauvegarde (ex. f2) : une sauvegarde et un retour arrière PAR fenêtre")
     ap.add_argument("--nouvelle-sauvegarde", action="store_true",
                     help="refaire la sauvegarde (seulement après un retour arrière complet)")
     a = ap.parse_args()
+    if a.fenetre:
+        assert a.fenetre.isalnum(), a.fenetre
+        BAK["sl"], BAK["ds"] = f"spatial_layers_bak_couv24_{a.fenetre}", f"data_sources_bak_couv24_{a.fenetre}"
     from labuse.couverture import installer_garde_spatial
     eng = create_engine(f"postgresql+psycopg://openclaw@localhost:5432/{a.base}")
     installer_garde_spatial(eng)
