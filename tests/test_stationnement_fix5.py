@@ -64,8 +64,12 @@ def test_message_aucun_plan_coherent_avec_le_titre():
         # témoins 97404000AM0759/AM0874 → verdict « À compléter ». On garde l'invariant du point 3
         # (message cohérent avec le titre « Aucun plan trouvé ») sur un couple contigu de Saint-Benoît
         # dont l'assiette après reculs reste trop étroite pour toute barre (verdict inchangé).
-        idus = ["97410000AR1359", "97410000AR1360"]
-        if s.execute(text("SELECT count(*) FROM parcels WHERE idu = ANY(:i)"), {"i": idus}).scalar() != 2:
+        # ETUDE-REPRISE-4 (étape 8) — repointé à nouveau : depuis ETUDE-REPRISE-1 (« rien de faux »), une zone
+        # dont la hauteur ou le recul séparatif ne sont pas validés (Saint-Benoît Ub) rend « Capacité non
+        # chiffrée — règles à valider » AVANT toute recherche. L'invariant du point 3 se vérifie donc sur une
+        # parcelle étroite d'une zone aux règles validées (Saint-Denis Um, zone après reculs ≈ 12 m²).
+        idus = ["97411000ID0301"]
+        if s.execute(text("SELECT count(*) FROM parcels WHERE idu = ANY(:i)"), {"i": idus}).scalar() != len(idus):
             pytest.skip("parcelles absentes")
         p = etudier_payload(s, {"idus": idus, "type_projet": "collectif", "objectif": "equilibre",
                                 "stationnement": "aerien", "terrain": "libere"})
