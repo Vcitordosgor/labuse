@@ -17,7 +17,7 @@ from __future__ import annotations
 from datetime import date
 
 from ..exports import numeros
-from ..exports.rendu import FOOT_LIGNE, Cartouche, esc, page_html, render_pdf
+from ..exports.rendu import FOOT_LIGNE, Cartouche, entete_marque, esc, page_html, render_pdf
 from ..tz import today_reunion   # FIX-ORFEVRE-1 pt 3 (ORF-17/D-13) — jour Réunion, pas process
 from .catalogue import Catalogue, assiette_unite, charger_catalogue
 from .moteur import ResultatBilan
@@ -250,8 +250,7 @@ def construire_html(
     _resume = (f'<p class="tete-doc">CA TTC : {_ca_txt} · '
                f'Résultat net : {_res_txt}</p>')
     tete = (
-        f'<div class="brand"><span class="wordmark">LABUSE</span>'
-        f'<span class="kind">Bilan</span></div>'
+        entete_marque("Bilan") +
         f'<h1>Bilan</h1>'
         f'<p class="idu">{esc(idu)}'
         + (f" · {esc(adresse)}" if adresse else "")

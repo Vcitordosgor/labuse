@@ -267,6 +267,8 @@ def gabarit_coupes_pdf(idu: str, sid: str, request: Request, db: Session = Depen
     if not corps:
         raise HTTPException(404, "Aucune coupe de terrain disponible pour cette parcelle.")
     titre = "Gabarit — coupes du terrain"
+    from ..exports.rendu import entete_marque   # EXPORTS-DA-FIX-1 (décision 3) — en-tête commun
+    corps = entete_marque("Gabarit — coupes") + corps
     cartouche = Cartouche(titre, scene.idu, "LABUSE · Gabarit")   # EXPORTS-FIX-4 (§4)
     html = page_html(titre, cartouche, corps, paysage=True, page_extra_css=
                      ".plan-coupes svg {display:block;width:100%;height:auto} "

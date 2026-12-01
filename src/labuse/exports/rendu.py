@@ -34,6 +34,14 @@ FOOT_LIGNE = ("Document d'information · ne remplace ni un certificat d'urbanism
               "réglementaire, ni un conseil juridique")
 
 
+def entete_marque(nom_document: str) -> str:
+    """EXPORTS-DA-FIX-1 (décision 3) — L'EN-TÊTE COMMUN du gabarit, une seule source pour tous les
+    documents (hors Courrier) : « LABUSE » + nom du document, à l'encre, filet vert dessous (.brand de
+    theme.css). Le titre et la ligne d'identité suivent, propres à chaque document."""
+    return (f'<div class="brand"><span class="wordmark">LABUSE</span>'
+            f'<span class="kind">{esc(nom_document)}</span></div>')
+
+
 def esc(s) -> str:
     """Échappe une valeur pour le HTML. `None` → chaîne vide (le bloc décide de « non chiffré »)."""
     return _html.escape("" if s is None else str(s))

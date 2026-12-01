@@ -18,7 +18,7 @@ import hashlib
 import re
 from typing import Any, Optional
 
-from .rendu import FOOT_LIGNE, Cartouche, esc, page_html
+from .rendu import FOOT_LIGNE, Cartouche, entete_marque, esc, page_html
 
 
 def _jargon_client(html: str) -> str:
@@ -728,8 +728,8 @@ def _p1_synthese(payload: dict, retenu: dict, numero: str, genere_le: str) -> st
         '<div class="cover">'
         # ETUDE-V6-8 (item 2) — le n° reste en casse d'origine (`.kicker` met en majuscules : on le neutralise
         # sur le numéro) pour qu'il n'existe qu'UN SEUL motif « EF-… » dans tout le PDF, égal à celui de l'écran.
-        f'<div class="kicker">LABUSE · Document n° '
-        f'<span style="text-transform:none">{esc(numero)}</span></div>'
+        + entete_marque("Étude de faisabilité")
+        + f'<p class="idu">Document n° {esc(numero)}</p>'
         f'<h1>Étude de faisabilité — {esc(t.get("commune") or e.get("commune") or "")} · '
         f'parcelles {esc(_refs_parcelles(payload))}</h1>'
         f'<p class="idu">{_m2(t.get("contenance_totale_m2"))} · zone {esc(e.get("zone") or "")} · '
@@ -1344,8 +1344,8 @@ def _p1_aucune(payload: dict, numero: str) -> str:
         _dem_line = f'<p class="note">{esc(e["programme_maximum"])}</p>'
     return (
         '<div class="cover">'
-        f'<div class="kicker">LABUSE · Document n° '
-        f'<span style="text-transform:none">{esc(numero)}</span></div>'
+        + entete_marque("Étude de faisabilité")
+        + f'<p class="idu">Document n° {esc(numero)}</p>'
         f'<h1>Étude de faisabilité — {esc(t.get("commune") or e.get("commune") or "")} · '
         f'parcelles {esc(_refs_parcelles(payload))}</h1>'
         f'<p class="idu">{_m2(t.get("contenance_totale_m2"))} · zone {esc(e.get("zone") or "")} · '

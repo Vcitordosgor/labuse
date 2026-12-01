@@ -96,6 +96,7 @@ def titre_document(document: str) -> str:
 # vit qu'en COUVERTURE, « Données à jour au »), SANS « Généré via LABUSE ». Les mentions propres à un
 # document (confidentialité de l'Apporteur, attribution de l'Estimer) vivent dans le CORPS, pas au pied.
 from .rendu import FOOT_LIGNE as _FOOT_LIGNE
+from .rendu import entete_marque
 _CLAUSE_JURIDIQUE = _FOOT_LIGNE   # alias conservé (lecteurs éventuels)
 _FOOT = {d: _FOOT_LIGNE for d in
          ("dossier", "flash", "apporteur", "gabarit", "comparatif", "etude-zone", "analyse-annonce", "assemblage")}
@@ -155,8 +156,7 @@ def _entete_compacte(document: str, idu: str, fiche: dict, numero: str, jour: da
     # « 97417 Saint-Denis » ne se scinde plus (E7 gardant déjà « Saint-Denis » insécable).
     import re as _re
     adr = _re.sub(r"(\b\d{5})\s+", lambda m: m.group(1) + " ", esc_noms(adresse or label))
-    return (f'<div class="brand"><span class="wordmark">LABUSE</span>'
-            f'<span class="kind">{esc(label)}</span></div>'
+    return (entete_marque(label) +
             f'<h1 class="addr-compacte">{adr}</h1>'
             f'<p class="idu">{" · ".join(bits)}</p>')
 
@@ -180,9 +180,8 @@ def _cover(document: str, idu: str, fiche: dict, numero: str, jour: date,
                        '<br><span class="none" style="font-size:8pt">le plan et le cadastre ne '
                        'concordent pas — chiffre à confirmer</span>')
     return (
-        '<div class="cover">'
-        f'<div class="brand"><span class="wordmark">LABUSE</span>'
-        f'<span class="kind">{esc(label)}</span></div>'
+        '<div class="cover">' +
+        entete_marque(label) +
         f'<h1>{esc(label)}</h1>'
         + (f'<p class="subtitle">{esc(subtitle)}</p>' if subtitle else "")
         + (f'<p class="address">{esc_noms(adresse)}</p>' if adresse else "")   # E7 (Saint-Denis)
@@ -539,8 +538,7 @@ def _entete_doc(document: str, ref_ligne: str, numero: str, jour: date) -> str:
     """En-tête compact commun aux 3 nouveaux documents (même marque/typo que l'en-tête Financier) :
     marque + titre + sous-titre + ligne d'identité (référence · n° de rapport · date)."""
     label, sous = _LABEL.get(document, (document, ""))
-    return (f'<div class="brand"><span class="wordmark">LABUSE</span>'
-            f'<span class="kind">{esc(label)}</span></div>'
+    return (entete_marque(label) +
             f'<h1>{esc(label)}</h1>'
             + (f'<p class="subtitle">{esc(sous)}</p>' if sous else "")
             + f'<p class="idu">{esc(ref_ligne)} · {esc(numero)} · {jour:%d/%m/%Y}</p>')

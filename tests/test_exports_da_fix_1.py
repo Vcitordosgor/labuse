@@ -84,3 +84,30 @@ def test_d1_plan_masse_de_l_etude_sans_aplat_sombre():
     # « sombre » = quasi-noir (luminance < 0,25) ; le rouge du PPR (#DC2626, 0,30) est une couleur de sens.
     sombres = {k: f for k, (f, _t) in _COUL.items() if f and _hex_lum(f) < 0.25}
     assert not sombres, f"remplissages sombres sur le plan de l'Étude : {sombres}"
+
+
+# ── Décision 3 — un en-tête commun (une seule source) sur tous les documents, Courrier excepté ────────
+
+def test_d3_en_tete_commun_une_seule_source():
+    src = Path(__file__).resolve().parents[1] / "src" / "labuse"
+    hors = [str(f.relative_to(src)) for f in src.rglob("*.py")
+            if 'class="brand"' in f.read_text() and f.name != "rendu.py"]
+    assert not hors, f"en-têtes de marque écrits à la main : {hors}"
+
+
+@pytest.mark.parametrize("fichier, appel", [
+    ("exports/blocs/annonce.py", "entete_marque("),         # Estimation
+    ("api/gabarit.py", "entete_marque("),                   # Coupes
+    ("api/documents.py", "entete_marque("),                 # Gabarit sans enveloppe
+    ("api/pre_dossier.py", "entete_marque("),               # pièces WeasyPrint du pré-dossier
+    ("exports/etude_faisabilite.py", "entete_marque("),     # Étude de faisabilité
+])
+def test_d3_documents_sans_en_tete_le_recoivent(fichier, appel):
+    src = Path(__file__).resolve().parents[1] / "src" / "labuse" / fichier
+    assert appel in src.read_text()
+
+
+def test_d3_estimation_rend_l_en_tete_commun():
+    from labuse.exports.blocs.annonce import entete
+    h = entete("12 Avenue Leconte de Lisle", "", "AA-1 · 01/12/2026")
+    assert 'class="brand"' in h and "abar" not in h and "AA-1 · 01/12/2026" in h

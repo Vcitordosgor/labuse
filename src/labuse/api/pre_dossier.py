@@ -257,15 +257,26 @@ th {{ color: #5F6C65; text-transform: uppercase; font-size: 10.5px;
 """
 
 
+#: tableaux des pièces WeasyPrint dans la feuille commune (tailles de l'échelle : 11 px / 12,5 px).
+_PIECE_CSS = ("table { width: 100%; border-collapse: collapse; } tr { page-break-inside: avoid; } "
+              "td, th { border-bottom: 1px solid var(--line); padding: 4pt 6pt 4pt 0; text-align: left; "
+              "font-size: var(--fs-sm); vertical-align: top; } "
+              "th { color: var(--muted); text-transform: uppercase; font-size: var(--fs-xs); "
+              "border-bottom: 1.5px solid var(--ink); } "
+              "h1, h2 { page-break-after: avoid; }")
+
+
 def _html_pdf(html_body: str, titre: str) -> bytes:
     from weasyprint import HTML
     from ..faits_parcelle import citer_annexes
     html_body = citer_annexes(html_body)   # EXPORTS-FIX-4 (E14) — article qui renvoie à une annexe
-    css = _PAGE_CSS.format(libelle=LIBELLE.replace('"', ''))
-    doc = (f"<!DOCTYPE html><html lang='fr'><head><meta charset='utf-8'>"
-           f"<style>{css}</style></head><body>"
-           f"<div class='bandeau'>{LIBELLE}</div><h1>{titre}</h1>{html_body}</body></html>")
-    return HTML(string=doc).write_pdf()
+    # EXPORTS-DA-FIX-1 (décisions 3, 4, 6) — la feuille COMMUNE du gabarit (theme.css : Inter embarquée,
+    # échelle unique, pied d'une ligne) et l'en-tête commun ; le libellé préparatoire reste, en note.
+    from ..exports.rendu import Cartouche, entete_marque, page_html, render_pdf
+    corps = (entete_marque("Pré-dossier de permis") + f"<h1>{titre}</h1>"
+             + f"<p class='note'>{LIBELLE}</p>" + html_body)
+    css = _PIECE_CSS
+    return render_pdf(page_html(titre, Cartouche(titre, "", LIBELLE), corps, page_extra_css=css))
 
 
 def _regles_et_pieces(db: Session, idu: str, scen: dict | None = None) -> bytes:
@@ -570,6 +581,20 @@ def _pdf_a4():
     from fpdf import FPDF
 
     class _Doc(FPDF):
+        def header(self):
+            # EXPORTS-DA-FIX-1 (décision 3) — l'en-tête commun du gabarit : « LABUSE » + nom du document à
+            # l'encre, filet vert LABUSE dessous (mêmes couleurs que theme.css .brand).
+            self.set_xy(self.l_margin, 8)
+            self.set_text_color(28, 35, 32)
+            self.set_font("display", size=10.125)
+            self.cell(self.get_string_width("LABUSE") + 3.5, 4.5, "LABUSE")
+            self.set_font("inter", size=8.25)
+            self.cell(0, 4.5, "PRÉ-DOSSIER DE PERMIS")
+            self.set_draw_color(74, 222, 128)
+            self.set_line_width(0.7)
+            self.line(self.l_margin, 14, self.w - self.r_margin, 14)
+            self.set_y(18)
+
         def footer(self):
             self.set_y(-12)
             self.set_fill_color(255, 244, 214)

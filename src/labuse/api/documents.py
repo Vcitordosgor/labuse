@@ -234,6 +234,9 @@ def _gabarit_refus_pdf(db: Session, idu: str, manques: list) -> Response:
             'posé). <b>Cela ne préjuge pas de la constructibilité</b> : la capacité estimée de la '
             'parcelle reste indiquée dans sa fiche (Dossier). Le calcul reprendra dès que la limite '
             'sera renseignée.</p></section>')
+    # EXPORTS-DA-FIX-1 (décision 3) — l'en-tête commun + titre + ligne d'identité, comme le Gabarit calculé.
+    from ..exports.rendu import entete_marque
+    corps = entete_marque("Gabarit") + '<h1>Gabarit</h1>' + f'<p class="idu">{esc(idu)}</p>' + corps
     pdf = render_pdf(page_html("Gabarit", cart, corps))
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="gabarit-{idu}.pdf"',
