@@ -281,5 +281,11 @@ def test_d8_plus_de_saut_force_qui_laisse_une_page_presque_vide():
 
 def test_d4_en_tete_commun_porte_la_date_des_donnees(monkeypatch):
     from labuse.exports import builder, rendu
-    monkeypatch.setattr(builder, "_donnees_labuse_au", lambda: "30/11/2026")
+    monkeypatch.setattr(builder, "donnees_a_jour_au", lambda db=None: "30/11/2026")
     assert "données à jour au 30/11/2026" in rendu.entete_marque("Gabarit")
+
+
+def test_d3_une_seule_date_des_donnees_dossier_et_en_tete():
+    src = Path(__file__).resolve().parents[1] / "src" / "labuse"
+    assert "donnees_a_jour_au(db)" in (src / "exports/builder.py").read_text()
+    assert "donnees_a_jour_au()" in (src / "exports/rendu.py").read_text()

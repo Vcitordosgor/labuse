@@ -23,6 +23,29 @@ from . import archive, numeros
 log = logging.getLogger("labuse.exports.builder")
 
 
+def donnees_a_jour_au(db=None) -> str | None:
+    """EXPORTS-DA-FIX-1 — LA date « données à jour au » (source unique : couverture du Dossier ET en-tête
+    commun de tous les documents) : la plus récente entre la bascule du run servi (manifeste) et la
+    dernière synchronisation d'une source (Sitadel, DVF…). Lecture seule ; None si rien n'est lisible."""
+    au = _donnees_labuse_au()
+    try:
+        from sqlalchemy import text as _t
+        if db is None:
+            from ..db import session_scope
+            with session_scope() as _db:
+                _sync = _db.execute(_t("SELECT max(last_sync_at)::date FROM data_sources")).scalar()
+        else:
+            _sync = db.execute(_t("SELECT max(last_sync_at)::date FROM data_sources")).scalar()
+        if _sync:
+            _au_d = datetime.strptime(au, "%d/%m/%Y").date() if au and len(au) == 10 else None
+            if _au_d is None or _sync > _au_d:
+                au = f"{_sync:%d/%m/%Y}"
+    except Exception:  # noqa: BLE001 — date best-effort, jamais un bloqueur
+        if db is not None:
+            getattr(db, "rollback", lambda: None)()
+    return au
+
+
 def _donnees_labuse_au() -> str | None:
     """CHASSE-DONNEES-FIX-1 (suite 2c, C-36) — « Données LABUSE au » = date de la DONNÉE servie (la
     dernière bascule du run servi, config/served_manifest.json `promoted_at`), PAS la date de
@@ -445,17 +468,12 @@ def construire(db, idu: str, document: str = "dossier", *, fiche: dict | None = 
         valeurs = collecte(db, idu, ids, fiche=f)
         label, _st = _LABEL["dossier"]
         adresse = f.get("adresse") or ""
-        au = f.get("donnees_labuse_au") or _donnees_labuse_au() or f"{j:%d/%m/%Y}"
+        au = f.get("donnees_labuse_au") or donnees_a_jour_au(db) or f"{j:%d/%m/%Y}"
         # EXPORTS-FIX-4 (E11) — « données à jour au » = la date RÉELLE de la donnée la plus récente
-        # chargée (dernière synchronisation d'une source : Sitadel, DVF…), plus seulement la bascule du
-        # classement ; et la fenêtre DVF réelle (bornes des ventes chargées), plus « 2014-2025 » figé.
+        # (donnees_a_jour_au : source UNIQUE, la même que l'en-tête commun des autres documents) ;
+        # et la fenêtre DVF réelle (bornes des ventes chargées), plus « 2014-2025 » figé.
         try:
             from sqlalchemy import text as _t
-            _sync = db.execute(_t("SELECT max(last_sync_at)::date FROM data_sources")).scalar()
-            if _sync:
-                _au_d = datetime.strptime(au, "%d/%m/%Y").date() if len(au) == 10 else None
-                if _au_d is None or _sync > _au_d:
-                    au = f"{_sync:%d/%m/%Y}"
             _b = db.execute(_t("SELECT min(date_mutation), max(date_mutation) FROM dvf_mutations_parcelle")).first()
             if _b and _b[0] and _b[1]:
                 _mois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",

@@ -40,8 +40,8 @@ def entete_marque(nom_document: str) -> str:
     theme.css). Le titre et la ligne d'identité suivent, propres à chaque document."""
     au = None
     try:   # la date de la DONNÉE servie (manifeste du run servi), jamais la date de génération
-        from .builder import _donnees_labuse_au
-        au = _donnees_labuse_au()
+        from .builder import donnees_a_jour_au
+        au = donnees_a_jour_au()
     except Exception:  # noqa: BLE001
         pass
     return (f'<div class="brand"><span class="wordmark">LABUSE</span>'

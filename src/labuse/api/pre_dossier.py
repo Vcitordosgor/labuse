@@ -591,8 +591,8 @@ def _pdf_a4():
             self.set_font("inter", size=8.25)
             self.cell(90, 4.5, "PRÉ-DOSSIER DE PERMIS")
             try:   # la date de la donnée servie, comme l'en-tête commun (rendu.entete_marque)
-                from ..exports.builder import _donnees_labuse_au
-                _au = _donnees_labuse_au()
+                from ..exports.builder import donnees_a_jour_au
+                _au = donnees_a_jour_au()
             except Exception:  # noqa: BLE001
                 _au = None
             if _au:
