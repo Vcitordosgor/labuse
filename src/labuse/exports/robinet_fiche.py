@@ -1279,8 +1279,16 @@ def _c_catnat(db, idu, f):
 
 @extracteur("gabarit_plan_3d")
 def _c_gab_plan_3d(db, idu, f):
+    """La vue 3D (SVG) ; à défaut, EXPORTS-DA-FIX-1 (décision 7) — {"raison": …} : la phrase qui dit
+    pourquoi elle n'est pas dessinée, à la place du vide (aucun calcul : les motifs déjà servis)."""
     g = _gabarit(db, idu)
-    return _nz(g.get("svg3d")) if g.get("served") else None
+    if g.get("served") and _nz(g.get("svg3d")):
+        return g["svg3d"]
+    if g.get("served"):
+        return {"raison": "le règlement ne fixe pas ici de hauteur chiffrée (hauteur limitée par le "
+                          "prospect) : il n'y a pas de volume à élever"}
+    motif = g.get("motif") or ((f or {}).get("potentiel_a_batir") or {}).get("motif")
+    return {"raison": "gabarit non calculable sur cette parcelle" + (f" — {motif}" if motif else "")}
 
 
 # ══ Sources (section de clôture, hors miroir) ═════════════════════════════════════════════

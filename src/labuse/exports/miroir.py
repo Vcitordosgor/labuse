@@ -1170,6 +1170,10 @@ def _r_comparables(v, val=None):
 
 def _r_gabarit_plan_3d(brute, val=None):
     """La vue 3D du gabarit — à côté du schéma 2D (§Potentiel). `brute` = SVG déjà sûr (serveur)."""
+    if isinstance(brute, dict) and brute.get("raison"):
+        # EXPORTS-DA-FIX-1 (décision 7) — la vue manque : on dit pourquoi, à sa place.
+        return (f'<p class="note" data-quoi="gabarit_plan_3d">Vue 3D du gabarit : non dessinée — '
+                f'{esc(brute["raison"])}.</p>')
     svg = brute if isinstance(brute, str) else ""
     return (f'<div class="gabarit-plan" data-quoi="gabarit_plan_3d" '
             f'style="margin:6px 0;text-align:center">{svg}</div>')

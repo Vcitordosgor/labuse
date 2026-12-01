@@ -219,3 +219,26 @@ def test_d6_pre_dossier_plus_de_verdana_et_aucun_texte_sous_le_plancher():
 def test_d6_plus_de_glyphe_hors_inter_dans_le_dossier():
     s = (Path(__file__).resolve().parents[1] / "src" / "labuse" / "exports" / "miroir.py").read_text()
     assert "∪" not in s
+
+
+# ── Décision 7 — Vue 3D du Dossier : quand elle ne peut pas être dessinée, une phrase dit pourquoi ──────
+
+@pytest.mark.parametrize("gab, fiche, attendu", [
+    ({"served": True, "svg3d": None}, {}, "hauteur"),
+    ({"served": False, "motif": "Limite de ravine non qualifiée"}, {}, "Limite de ravine non qualifiée"),
+    ({"served": False, "motif": None}, {"potentiel_a_batir": {"motif": "Zone à urbaniser fermée (1AUmut)"}},
+     "Zone à urbaniser fermée (1AUmut)"),
+])
+def test_d7_vue_3d_absente_dit_pourquoi(monkeypatch, gab, fiche, attendu):
+    from labuse.exports import miroir, robinet_fiche as rf
+    monkeypatch.setattr(rf, "_gabarit", lambda db, idu: gab)
+    v = rf._c_gab_plan_3d(None, "97411000BD0821", fiche)
+    assert v, "la vue 3D absente ne doit plus disparaître en silence"
+    html = miroir._r_gabarit_plan_3d(v)
+    assert "Vue 3D" in html and attendu in html and "<svg" not in html
+
+
+def test_d7_vue_3d_dessinee_inchangee(monkeypatch):
+    from labuse.exports import miroir, robinet_fiche as rf
+    monkeypatch.setattr(rf, "_gabarit", lambda db, idu: {"served": True, "svg3d": "<svg>v</svg>"})
+    assert "<svg>v</svg>" in miroir._r_gabarit_plan_3d(rf._c_gab_plan_3d(None, "x", {}))
