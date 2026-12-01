@@ -1,6 +1,6 @@
 """Ingestion ABF / Monuments Historiques (clôture Vague B) → spatial_layers kind='abf'  [data pure].
 
-Source Mérimée (data.culture.gouv.fr) : 204 MH pour le 974. Pour chaque MH on génère les abords
+Source Mérimée (ministère de la Culture, export POP sur data.gouv.fr — API tabulaire) : 206 MH pour le 974 au 01/12/2026. Pour chaque MH on génère les abords
 par un TAMPON ~500 m (en 2975, métrique) → polygone → intersection parcelles.
 
 ⚠ FLAG QUALITÉ (# TODO étage 1), PAS une exclusion étage 0. Le tampon 500 m SUR-COUVRE vs le
@@ -53,6 +53,8 @@ def ingest(session: Session, connector: MerimeeConnector | None = None) -> dict:
             "denomination": rec.get("denomination_de_l_edifice"),
             "nature_protection": rec.get("nature_de_la_protection"),
             "commune_source": rec.get("commune_forme_editoriale"),
+            "protection": rec.get("typologie_de_la_protection"),
+            "maj_notice": rec.get("date_de_la_derniere_mise_a_jour"),
             "flag": FLAG,
             "buffer_m": BUFFER_M,
         }
