@@ -7040,7 +7040,7 @@ def _plu_fraicheur(idu: str) -> dict | None:
         action = "Vérifier en mairie le document opposable et le calendrier de révision avant engagement."
     elif statut == "rnu":
         document_servi = "Aucun PLU — RNU (règlement national d'urbanisme)."
-        fait_foi = "Le RNU s'applique ; aucun zonage communal servi."
+        fait_foi = "Le RNU s'applique : la commune n'a pas de zonage communal (pas de PLU)."  # EXPORTS-FIX-5 LOT 5
         en_cours = None
         action = "Constructibilité au cas par cas (RNU) — vérifier en mairie."
     else:
@@ -9906,8 +9906,9 @@ def _compare_row(qv2: dict, faisab: dict | None) -> dict:
     _aut = [c for c in contraintes if not _major_contrainte(c.get("detail"))]
     contraintes_ordonnees = _maj + _aut
     # contrainte MAJEURE explicite : HARD_EXCLUDE d'abord, sinon le 1er SOFT_FLAG, sinon rien.
-    majeure = next((c["detail"] for c in contraintes if c["result"] == "HARD_EXCLUDE"),
-                   next((c["detail"] for c in contraintes if c["result"] == "SOFT_FLAG"), None))
+    from ..faits_parcelle import texte_ligne_cascade
+    majeure = next((texte_ligne_cascade(c, qv2) for c in contraintes if c["result"] == "HARD_EXCLUDE"),
+                   next((texte_ligne_cascade(c, qv2) for c in contraintes if c["result"] == "SOFT_FLAG"), None))
     # M135 — la RAISON dominante = même point de calcul que la carte/la liste (raison_dominante,
     # chip court de la 1re contribution positive). `pourquoi` porte signe/feature/bin requis.
     raison = _raison_dom(s2.get("pourquoi"))
@@ -10037,7 +10038,8 @@ def _compare_row(qv2: dict, faisab: dict | None) -> dict:
         "n_contraintes": len(contraintes),
         # CAPACITE-1 (D2) — plus de cap à 5 : toute alerte de la fiche doit pouvoir figurer (le cap
         # masquait des contraintes réelles). La complétude vs `alertes_fiche` est posée dans compare().
-        "contraintes": [c["detail"] for c in contraintes_ordonnees],
+        # EXPORTS-FIX-5 LOT 3 — la ligne pente dit LA pente de la fiche (moyenne + maximum nommé).
+        "contraintes": [texte_ligne_cascade(c, qv2) for c in contraintes_ordonnees],
         # EXPORTS-FIX-3 LOT 3 (#5) — l'état du bâti EXACTEMENT comme la fiche (etat_bien servi) : une
         # seule valeur partout ; non mesuré (trace aérienne seule) → « bâti détecté, à vérifier ».
         # EXPORTS-FIX-4 (F1) — l'état du bâti vient de la lecture UNIQUE `faits_parcelle.etat_bati`
@@ -10427,9 +10429,8 @@ def compare(idus: str = Query(..., description="2 à 3 IDU séparés par des vir
             row["surface_a_retenir"] = garde["surface_reference"]
             row["lecture_capacite"] = garde["lecture_capacite"]
             row["capacite_a_verifier"] = garde["capacite_a_verifier"]
-            if garde["bati_detecte"] and (row["bati_etat"] == "nu" or row["bati_existant_pct"] == 0):
-                row["bati_etat"] = "non_mesure"
-                row["bati_existant_pct"] = None
+            # EXPORTS-FIX-5 LOT 4 — plus d'écrasement de l'état du bâti par la garde : `bati_etat` vient déjà
+            # de la lecture unique `etat_bati` (le_bien), et la garde lit désormais la même source.
         except Exception:  # noqa: BLE001 — n'empêche jamais la comparaison
             pass
         # CAPACITE-1 (D2) — MÊME liste d'alertes que la fiche : toute alerte de `alertes_fiche` absente

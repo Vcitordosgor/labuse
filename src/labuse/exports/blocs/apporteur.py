@@ -22,7 +22,7 @@ from ..rendu import esc, ligne_kv, note, table_kv
 # voisines, plan. RETIRÉS de RECETTE-2/11 (répétés au propriétaire ou devenus l'ancre du vendeur) :
 # la CAPACITÉ CONSTRUCTIBLE (sdp/capacité), le PRIX DE SECTEUR, la HAUTEUR LiDAR (inutile à sa mission).
 IDS = ("surface_parcelle_m2", "zone_plu_famille", "reglement_plu_bloc", "statut_plu",
-       "emprise_batie_m2", "n_batiments", "type_proprietaire", "prix_achat_historique_eur",
+       "emprise_batie_m2", "n_batiments", "cosia_detecte_m2", "type_proprietaire", "prix_achat_historique_eur",
        "distance_arret_m", "aleas_parcelle_liste", "contraintes_parcelle_liste",  # LOT H pt2
        "er_emplacement_reserve", "ebc_classe", "dpu_perimetre", "peb_zone")
 
@@ -118,11 +118,18 @@ def _sur_place(valeurs) -> str:
     # RECETTE-12 E1 — « sur place » = nombre de bâtiments + emprise au sol SEULEMENT. La HAUTEUR
     # LiDAR (ajoutée à tort en RECETTE-11) est retirée : inutile à la mission de l'apporteur.
     bits = []
-    if a(valeurs, "n_batiments"):
-        _n = int(val(valeurs, 'n_batiments'))
+    _n = int(val(valeurs, 'n_batiments') or 0) if a(valeurs, "n_batiments") else 0
+    _emp = val(valeurs, 'emprise_batie_m2') if a(valeurs, "emprise_batie_m2") else None
+    if _n:
         bits.append(f"{_n} bâtiment{'s' if _n > 1 else ''}")   # EXPORTS-FIX-1 E7 — accord (« 1 bâtiment »)
-    if a(valeurs, "emprise_batie_m2"):
-        bits.append(f"{fmt_m2(val(valeurs, 'emprise_batie_m2'))} au sol")
+    if _emp:
+        bits.append(f"{fmt_m2(_emp)} au sol")
+    # EXPORTS-FIX-5 LOT 5 — même état du bâti que le Dossier : aucun bâtiment BD TOPO mais une emprise vue
+    # par détection aérienne (CoSIA) = « bâti détecté, à vérifier », jamais « 0 bâtiment · 0 m² au sol »
+    # (Sainte-Rose AN0340 : 78 m² CoSIA). Un 0 n'est pas imprimé comme une mesure.
+    _cos = val(valeurs, 'cosia_detecte_m2') if a(valeurs, "cosia_detecte_m2") else None
+    if not bits and _cos:
+        return f"bâti détecté, à vérifier — {fmt_m2(_cos)} repérés par détection aérienne (CoSIA)"
     return " · ".join(bits) or "terrain a priori nu"
 
 

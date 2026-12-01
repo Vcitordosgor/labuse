@@ -529,6 +529,20 @@ def _c_potentiel(db, idu, f):
         copro = any(c.get("rattachement") != "proche_20m" for c in (f.get("coproprietes") or []))
         if est not in (None, "") or scn is not None:
             pt = {**pt, "surface_a_retenir": surface_a_retenir(est, scn, bati=bati, copropriete=copro)}
+    if isinstance(pt, dict) and not pt.get("cause"):
+        # EXPORTS-FIX-5 LOT 2 — RÉSERVE D'OUVERTURE AU : le Dossier lit le MÊME verdict de capacité que le
+        # Bilan et le Comparatif (`garde_fou_bilan`, source unique) — même texte, même plancher. Plus de
+        # « terrain nu constructible — 7 394 m² » quand le Bilan dit « capacité à vérifier, ouverture
+        # conditionnée à une opération d'aménagement d'ensemble » (banc EXPORTS-BANC-30, AS1394/IB0059/AL1751).
+        try:
+            from ..bilan.reperes import garde_fou_bilan
+            with db.begin_nested():
+                _g = garde_fou_bilan(db, idu)
+            if _g.get("reserves_au"):
+                pt = {**pt, "capacite": {"a_verifier": True, "lecture": _g["lecture_capacite"],
+                                         "seule": not _g["pas_constructible_seule"]}}
+        except Exception:  # noqa: BLE001 — garde indisponible : le verdict reste celui du moteur
+            pass
     if isinstance(pt, dict):
         # EXPORTS-FIX-4 (F4/B2/E9) — parcelle NON BÂTIE (lecture unique `etat_bati`) : aucun chiffre ni
         # libellé « bâti conservé » ; le seul plancher mis en avant est la surface à retenir.
@@ -674,7 +688,9 @@ def _c_contraintes_parcelle(db, idu, f):
     # Hors ALERTE : contexte de marché (VEFA), motifs de SCORING (déclassement, bâti, SDP résiduelle)
     # et bassin versant (hydrographie) — ce ne sont pas des « contraintes qui gênent le projet ».
     _hors_alerte = {"bassin_versant", "vefa_neuf", "declassement", "bati", "residuel_socle"}
-    out = [{"libelle": l.get("libelle") or l.get("detail") or "", "nature": l.get("layer")}
+    from ..faits_parcelle import texte_ligne_cascade  # EXPORTS-FIX-5 LOT 3 — une pente par parcelle
+    out = [{"libelle": (texte_ligne_cascade(l, f) if l.get("layer") == "pente"
+                        else l.get("libelle") or l.get("detail") or ""), "nature": l.get("layer")}
            for l in (f.get("lines") or [])
            if isinstance(l, dict) and l.get("result") in ("HARD_EXCLUDE", "SOFT_FLAG")
            and l.get("layer") not in _hors_alerte]
@@ -808,7 +824,10 @@ def _c_prix_ancien(db, idu, f):
     # G-010 / NU-G-004 — sur un bien NU (aucun bâti), le « prix ancien médian » bâti n'est PAS le prix
     # du bien : on ne le met pas en tête d'un dossier de terrain nu (le prix du terrain tient ce rôle,
     # via `prix_terrain_secteur_eur_m2`), comme « Estimer un bien » qui refuse d'estimer un terrain nu au bâti.
-    if (f.get("etat_bien") or "") == "nu":
+    # EXPORTS-FIX-5 LOT 4 — état du bâti par la lecture UNIQUE `etat_bati` (le_bien) : `etat_bien` vaut
+    # « non_mesure » sur un terrain nu dont l'emprise n'a pas été calculée → le prix de l'ancien passait.
+    from ..faits_parcelle import etat_bati
+    if etat_bati(f) == "nu":
         return None
     return pa
 

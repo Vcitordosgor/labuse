@@ -172,7 +172,7 @@ def garde_fou_bilan(db: Session, idu: str, sdp_saisie: float | None = None,
     sar = {}
     sar_val = None
     terrain_libere = False
-    bati = bool(_emprise_batie(db, idu))
+    bati = _bati_present(db, idu)
     try:
         from ..faisabilite.surface_retenue import estimation_rapide_m2, surface_a_retenir
         from ..exports.etude_faisabilite import scenario_etude_persiste
@@ -234,7 +234,9 @@ def garde_fou_bilan(db: Session, idu: str, sdp_saisie: float | None = None,
     cap_terrain_libere = sar_val if terrain_libere else None
     # EXPORTS-FIX-4 (B2/E9) — sur une parcelle NON BÂTIE, pas de « Bâti conservé : N m² » (un 2ᵉ plancher
     # sans objet) : le seul plancher mis en avant est la surface à retenir.
-    if not motif and (bati or reserves) and sar.get("valeur_m2") is not None and cap_batie_conservee is not None:
+    # EXPORTS-FIX-5 LOT 4 — « Hypothèse bâti conservé » n'a de sens que s'il y a un bâti à conserver : sur
+    # un terrain nu en zone AU, la ligne citait la surface à retenir comme « plancher supplémentaire » (AS1394).
+    if not motif and bati and sar.get("valeur_m2") is not None and cap_batie_conservee is not None:
         from ..faisabilite.lecture_capacite import m2
         scenario = "Hypothèse bâti conservé" if reserves else "Bâti conservé"
         lecture += f" {scenario} : {m2(cap_batie_conservee)} de plancher supplémentaire estimé."
@@ -275,7 +277,13 @@ def garde_fou_bilan(db: Session, idu: str, sdp_saisie: float | None = None,
         alertes.append(
             f"Surface vendable ({_suv} m²) supérieure à la surface de plancher "
             f"({_sdp_txt}) — incohérent (le chiffre d'affaires est surestimé).")
+    # EXPORTS-FIX-5 LOT 2 — la RÉSERVE D'OUVERTURE AU est portée telle quelle : le Dossier (tuile + §3) et
+    # le Pré-dossier PC lisent CE verdict (même texte, même plancher que le Bilan et le Comparatif).
+    # « Pas constructible seule » = marque `au_sous_plancher` (opération d'ensemble minimale non atteinte).
+    from ..faisabilite.constructibilite import AU_SOUS_PLANCHER as _SOUS
+    pas_seule = bool(marque and marque["classe"] == _SOUS and (marque["zone_lib"] or "Zone AU") in reserves)
     return {"lecture_capacite": lecture, "capacite_a_verifier": a_verifier, "bati_detecte": bati,
+            "reserves_au": reserves, "pas_constructible_seule": pas_seule,
             "export_constat": sar_val is None and bool(src.get("parcel_id")),
             "surface_reference": sar if sar_val is not None else None,
             "mention_portion": src.get("mention_portion"), "alertes": alertes, "surface_a_retenir": sar_val, "terrain_libere": terrain_libere,
@@ -308,6 +316,23 @@ def bandeau_sans_programme(gf: dict[str, Any]) -> tuple[str, str]:
         capacite = "LABUSE n'y retient pas de capacité à bâtir exploitable"
     bas = f"{base} {capacite} — le résultat reste « non calculable »."
     return titre, bas
+
+
+def _bati_present(db: Session, idu: str) -> bool:
+    """EXPORTS-FIX-5 LOT 4 — UN SEUL ÉTAT DU BÂTI : celui de la fiche (`faits_parcelle.etat_bati` sur le
+    bloc `le_bien`, BD TOPO + emprise CoSIA). `p_model_bati` (modèle figé) disait du bâti sur des terrains
+    nus (AS0616 12,9 m², AL1751 27,5 m², aucun bâtiment BD TOPO) → Comparatif « bâti détecté, à vérifier »,
+    Bilan « hypothèse bâti conservé ». Repli sur le modèle seulement si le bloc n'est pas évaluable."""
+    from ..faits_parcelle import etat_bati
+    try:
+        from ..bati import le_bien_block
+        with db.begin_nested():
+            etat = etat_bati({"le_bien": le_bien_block(db, idu)})
+    except Exception:  # noqa: BLE001 — bloc indisponible : repli sur le modèle
+        etat = "indetermine"
+    if etat in ("bati", "nu", "a_verifier"):
+        return etat == "bati"
+    return bool(_emprise_batie(db, idu))
 
 
 def _emprise_batie(db: Session, idu: str) -> float | None:
@@ -442,7 +467,7 @@ def reperes_publics(db: Session, idu: str, sourcee: dict) -> dict[str, dict]:
             except Exception:  # noqa: BLE001 — repère best-effort, jamais un bloqueur
                 recon = None
             residuel = float(sdp)
-            bati = bool(_emprise_batie(db, idu))
+            bati = _bati_present(db, idu)
             if recon and bati and float(recon) - residuel > 1.0:
                 # bâti existant présent ET reconstruction > résiduel : les deux lectures, avec l'écart = existant.
                 label = (f"Surface de plancher estimée — reconstruction {round(float(recon)):g} m² · "

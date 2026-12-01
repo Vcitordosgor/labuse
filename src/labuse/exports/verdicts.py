@@ -121,6 +121,11 @@ def verdict_potentiel(valeurs: dict[str, Valeur]) -> Verdict | None:
         z = f" (zone {fam})" if fam else ""
         return (f"Terrain non constructible{z} : le potentiel de construction est nul par la règle "
                 f"de zonage.", "warn", "")
+    cap = p.get("capacite")
+    if isinstance(cap, dict) and cap.get("a_verifier") and cap.get("lecture"):
+        # EXPORTS-FIX-5 LOT 2 — réserve d'ouverture AU : MÊME texte que le Bilan et le Comparatif (garde
+        # partagée). Il dit le plancher (hypothèse) ET la condition — jamais un « constructible » sec.
+        return (str(cap["lecture"]), "warn", "")
     if niveau == "nul" or (sdp is not None and float(sdp) <= 0):
         # COHERENCE-FIX-1 (lot B) — même règle d'affichage que la fiche : > 300 → « > 300 % ».
         from ..faisabilite.residuel import fmt_pct_consomme

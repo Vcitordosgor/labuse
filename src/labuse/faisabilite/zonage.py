@@ -766,7 +766,8 @@ _ABSENT_SENTINELLE = "pas de règle dans le PLU"
 def _art(leaf: dict) -> str:
     """« Article Ud.7 » ou « Ud 10 » → « Art. Ud.7 » (jamais « Art. Article … »)."""
     a = str(leaf.get("article") or "").strip()
-    a = re.sub(r"^\s*articles?\s+", "", a, flags=re.I)
+    # EXPORTS-FIX-5 LOT 5 — « Art. U8.2 » déjà préfixé au YAML (Sainte-Marie) : plus de « Art. Art. ».
+    a = re.sub(r"^\s*(?:articles?\s+|art\.\s*)", "", a, flags=re.I)
     return f"Art. {a}"
 
 

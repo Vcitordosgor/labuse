@@ -332,7 +332,7 @@ def _feuille_article(commune: str, zone: str, rubrique: str, feuille: str) -> st
     """« Art. U 10.2 » de la feuille (article tel qu'écrit au YAML) — pour citer la source à l'écran."""
     reg = regles_zone(commune, zone) or {}
     leaf = (reg.get(rubrique) or {}).get(feuille) or {}
-    a = re.sub(r"^\s*articles?\s+", "", str(leaf.get("article") or "").strip(), flags=re.I)
+    a = re.sub(r"^\s*(?:articles?\s+|art\.\s*)", "", str(leaf.get("article") or "").strip(), flags=re.I)  # EXPORTS-FIX-5 LOT 5
     return f"Art. {a}" if a else ""
 
 
