@@ -249,7 +249,9 @@ def _compte_contraintes(r):
     """F3 — « N contraintes relevées » = catégories de Pièges et risques (pastille de la fiche)."""
     n = r.get("n_categories_contraintes")
     if n is None:
-        n = len(_contraintes_liste(r))
+        # EXPORTS-FIX-5 — lecture des catégories en échec : on n'imprime PAS un autre nombre (la longueur de
+        # la liste mesure autre chose : 7 lignes contre 2 catégories au Dossier, Saint-André BE0496).
+        return "voir le détail ci-dessous" if _contraintes_liste(r) else "aucune relevée"
     if not n:
         return "aucune relevée"
     return f"{n} contrainte{'s' if n > 1 else ''} relevée{'s' if n > 1 else ''} · détail ci-dessous"

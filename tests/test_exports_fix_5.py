@@ -243,3 +243,10 @@ def test_lot3_ligne_declassement_pente_meme_texte():
     assert texte_ligne_cascade(dec, fiche) == texte_ligne_cascade(pen, fiche)
     autre = {"layer": "declassement", "result": "SOFT_FLAG", "detail": "surface réduite 90 m²"}
     assert texte_ligne_cascade(autre, fiche) == "surface réduite 90 m²"
+
+
+def test_lot5_compte_contraintes_sans_categories_pas_d_autre_nombre():
+    from labuse.exports.blocs.comparatif import _compte_contraintes
+    r = {"n_categories_contraintes": None, "contraintes": ["a", "b", "c"]}
+    assert _compte_contraintes(r) == "voir le détail ci-dessous"
+    assert _compte_contraintes({"n_categories_contraintes": 2, "contraintes": ["a"] * 7}).startswith("2 contraintes")
