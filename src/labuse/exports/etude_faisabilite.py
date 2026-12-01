@@ -79,8 +79,8 @@ def _donnees_labuse_au_etude(genere_le: str) -> str:
 _COUL = {
     "parcelle": ("#FBFCFB", "#9AA0A6"),
     "assiette": (None, "#DC2626"),
-    "zone": ("#4ADE80", "#15803D"),
-    "espace_libre": ("#BBF7D0", "#86EFAC"),
+    "zone": ("#4ADE80", "#146B47"),
+    "espace_libre": ("#EDFAF2", "#4ADE80"),
     "allee": ("#D1D5DB", "#9CA3AF"),
     "place": ("#FFFFFF", "#6B7280"),
     "acces": ("#B45309", "#B45309"),
@@ -89,7 +89,7 @@ _COUL = {
     "batiment_emprise": ("#F5C6B8", "#1F2A24"),
     "noyau": ("#9CA3AF", "#4B5563"),
     "coursive": ("#E5E7EB", "#9CA3AF"),
-    "module": ("#ECFDF3", "#15803D"),
+    "module": ("#ECFDF3", "#146B47"),
     "voie": (None, "#B45309"),
     "ppr_rouge": ("#DC2626", "#991B1B"),
     "ppr_bleue": ("#3B82F6", "#1D4ED8"),
@@ -108,6 +108,7 @@ _Z = ["parcelle", "assiette", "ppr_rouge", "ppr_bleue", "zone", "espace_libre",
 # N'invente aucun nouveau jeton couleur : réutilise les variables de theme.css. Ne porte QUE les
 # formes propres à l'Étude (deux statuts, pastilles de contrôle 4 états, citation, grille de synthèse).
 _STYLE = """
+.cover { page-break-after: auto; }   /* EXPORTS-DA-FIX-1 (décision 8) — la suite remonte sous l'avertissement */
 .ef-synth { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8pt; margin: 10pt 0 8pt; }
 .ef-synth .tile { border: 1px solid var(--line); border-radius: 3pt; padding: 8pt 10pt; }
 .ef-synth .tile .v { font-size: var(--fs-xl); font-weight: 700; line-height: 1.1; }
@@ -136,7 +137,7 @@ table.ef-scn tr.retenu { background: var(--mint-bg); }
 .ef-leg { font-size: var(--fs-xs); color: var(--muted); margin-top: 3pt; display: flex; flex-wrap: wrap; gap: 10pt; }
 .ef-leg i { display: inline-block; width: 9pt; height: 9pt; border-radius: 1.5pt; vertical-align: -1pt; margin-right: 3pt; }
 /* IMPLANTATION-4 — la PLANCHE plan masse (le MÊME SVG qu'à l'écran) sur une page PAYSAGE pleine. */
-@page planche-land { size: A4 landscape; margin: 9mm; }
+@page planche-land { size: A4 landscape; margin: 16mm; }   /* EXPORTS-DA-FIX-1 — marges du gabarit */
 .ef-planche-page { page: planche-land; }
 /* le SVG porte width="100%" + viewBox : WeasyPrint le dimensionne seul. Ne PAS forcer height:auto ici
    (sous page paysage nommée, WeasyPrint calcule alors une hauteur nulle → planche blanche). */
@@ -1076,7 +1077,8 @@ def _p_planche(payload: dict, retenu: dict) -> str:
     """La PLANCHE plan masse « façon archi » — le MÊME SVG que l'écran (servi dans le payload par
     `service.etudier_payload`), sur une page paysage pleine. Rien n'est redessiné ici."""
     # EXPORTS-DA-FIX-1 (décision 6) — textes de la planche ≥ 7,875 pt (96 % d'une page paysage).
-    svg = svg_lisible(retenu.get("planche_svg") or "", largeur_pt=760)
+    svg = svg_lisible(retenu.get("planche_svg") or "", largeur_pt=715)
+    svg = svg.replace("#15803D", "#146B47").replace("#15803d", "#146B47")   # vert de la palette du gabarit
     if not svg:
         return ""
     # pas de <h2> ici : la planche porte SON cartouche (titre) ; un en-tête en plus débordait la page

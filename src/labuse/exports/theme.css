@@ -77,7 +77,7 @@ strong, b { font-weight: 600; }
 .cover-banner {
   background: var(--paper);
   color: var(--ink);
-  margin: 0 0 22pt 0;
+  margin: -8mm 0 12pt 0;               /* remonte dans la marge haute : la couverture garde sa page */
   padding: 0 0 7pt 0;
   border-bottom: 2px solid var(--mint);
   display: flex;
@@ -90,10 +90,11 @@ strong, b { font-weight: 600; }
 .cover-banner .tag { color: var(--muted); font-size: var(--fs-xs); }
 
 /* En-tête des AUTRES documents — le MÊME en-tête blanc à filet vert que la couverture du Dossier. */
-.brand { background: var(--paper); color: var(--ink); margin: 0 0 18pt 0; padding: 0 0 7pt 0;
+.brand { background: var(--paper); color: var(--ink); margin: -8mm 0 9pt 0; padding: 0 0 6pt 0;
          border-bottom: 2px solid var(--mint); display: flex; align-items: baseline; gap: 10pt; }
 .brand .wordmark { font-weight: 700; letter-spacing: .01em; font-size: var(--fs-lg); color: var(--ink); }
 .brand .kind { color: var(--ink); font-size: var(--fs-sm); letter-spacing: .14em; text-transform: uppercase; }
+.brand .tag { margin-left: auto; color: var(--muted); font-size: var(--fs-xs); }
 
 /* ── page de garde — référence mono · adresse 34 · sous-titre · tuiles · sommaire · cartouche ── */
 .kicker { font-size: var(--fs-sm); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 4pt; }

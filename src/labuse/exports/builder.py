@@ -978,7 +978,8 @@ h2 { font-size:var(--fs-xl); margin:8pt 0 4pt; }
 .acomp td { padding:2.7pt 8pt 2.7pt 0; border-bottom:1px solid var(--line); }
 .acomp th.r, .acomp td.r { text-align:right; padding-right:0; }
 .acomp tr { page-break-inside:avoid; }
-.apage2 { page-break-before:always; }
+.apage2 { page-break-before:auto; }   /* EXPORTS-DA-FIX-1 (décision 8) — plus de page presque vide */
+.fongrid .akv td.v { white-space:normal; }
 .fongrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18pt; page-break-inside:avoid; }
 .arisq { width:100%; border-collapse:collapse; font-size:var(--fs-md); }
 .arisq th { text-align:left; font-size:var(--fs-xs); text-transform:uppercase; letter-spacing:.04em;

@@ -273,7 +273,7 @@ def gabarit_coupes_pdf(idu: str, sid: str, request: Request, db: Session = Depen
     cartouche = Cartouche(titre, scene.idu, FOOT_LIGNE)
     html = page_html(titre, cartouche, corps, paysage=True, page_extra_css=
                      ".plan-coupes svg {display:block;width:100%;height:auto} "
-                     ".coupes3d:first-child {break-before:auto !important}")
+                     ".coupes3d:first-of-type {break-before:auto !important}")
     return Response(render_pdf(html), media_type="application/pdf", headers={
         "Content-Disposition": f'attachment; filename="Gabarit-coupes-{scene.scene_id}.pdf"',
         "Cache-Control": "private, no-store",

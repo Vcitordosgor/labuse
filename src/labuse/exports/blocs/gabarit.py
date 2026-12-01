@@ -251,7 +251,7 @@ def rendu(valeurs, ctx=None) -> str:
         scene = ctx["terrain_pdf"]
         figure = vue_relief_pdf(scene, gr, ctx.get("sommets"))
         if figure:
-            corps += ('<div class="vue3d" style="break-before:page"><h2>Vue 3D du gabarit</h2>'
+            corps += ('<div class="vue3d" style="break-inside:avoid"><h2>Vue 3D du gabarit</h2>'
                       f'<div class="plan3d">{figure}</div>')
             cotes = ctx.get("cotes_pdf")
             if cotes:
