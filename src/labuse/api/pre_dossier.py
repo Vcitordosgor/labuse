@@ -306,8 +306,8 @@ def _regles_et_pieces(db: Session, idu: str, scen: dict | None = None) -> bytes:
         # Aide à la lecture : n'entre dans aucun calcul (Lot C).
         import html as _html
         for e in (r.get("exceptions") or []):
-            _ref = " · ".join(x for x in [e.get("article"),
-                                          (f"p. {e['page_pdf']}" if e.get("page_pdf") else None)] if x)
+            from ..exports.rendu import ref_article   # EXPORTS-DA-FIX-1 (décision 5) — format unique
+            _ref = ref_article(e.get("article"), e.get("page_pdf")) if e.get("article") else ""
             regles += (f"<tr><td>Exception au règlement</td><td><em>« "
                        f"{_html.escape(e.get('texte') or '')} »</em>"
                        + (f"<br><small>{_html.escape(_ref)}</small>" if _ref else "") + "</td></tr>")

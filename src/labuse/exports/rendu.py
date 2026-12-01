@@ -42,6 +42,24 @@ def entete_marque(nom_document: str) -> str:
             f'<span class="kind">{esc(nom_document)}</span></div>')
 
 
+def ref_article(article, page=None) -> str:
+    """EXPORTS-DA-FIX-1 (décision 5) — LE format unique d'une référence d'article dans les documents :
+    « Art. Ud.10, p. 44 » (sans page : « Art. Ud.10 »). Accepte « Ud.10 », « Article Ud.2 », « art. UA 2.1 »."""
+    import re as _r
+    a = _r.sub(r"^\s*(?:article|art\.?)\s*", "", str(article or ""), flags=_r.I).strip()
+    p = _r.sub(r"^\s*p\.\s*", "", str(page)).strip() if page not in (None, "") else ""
+    return f"Art. {a}" + (f", p. {p}" if p else "")
+
+
+def normaliser_refs(texte: str) -> str:
+    """Réécrit au format unique (ref_article) les variantes servies par le moteur : « Art. X · p.N »,
+    « Article X · p. N », « art. X · p. N », « (Art. X, p. N) ». La prose (« l'article X (p. N) ») reste."""
+    import re as _r
+    rx = _r.compile(r"\b(?:Article|ARTICLE|Art\.|art\.)\s?([A-Za-z0-9][\w.]*(?:\s\d+(?:\.\d+)*)?)"
+                    r"\s?[·,]\s?p\.\s?(\d+(?:\s?[-–]\s?\d+)?)")
+    return rx.sub(lambda m: ref_article(m.group(1), m.group(2)), texte or "")
+
+
 def esc(s) -> str:
     """Échappe une valeur pour le HTML. `None` → chaîne vide (le bloc décide de « non chiffré »)."""
     return _html.escape("" if s is None else str(s))
@@ -131,6 +149,8 @@ def page_html(titre_html: str, cartouche: Cartouche, corps_html: str, *, lang: s
     DOCS-1 (Lot C) — `paysage=True` enveloppe le corps dans `.paysage` (page A4 paysage, @page
     paysage de theme.css) : le Comparatif met ses parcelles en colonnes. Rien d'autre ne change —
     même couverture/en-tête/pied/tableaux/badges."""
+    # EXPORTS-DA-FIX-1 (décision 5) — une seule forme de référence d'article dans tous les documents.
+    corps_html = normaliser_refs(corps_html)
     corps = f'<div class="paysage">{corps_html}</div>' if paysage else corps_html
     # CHASSE-DONNEES-FIX-1 (suite 2c, C-28) — le pied @bottom-left utilisait `content: string(doc-foot)`
     # que CE WeasyPrint NE REND PAS (0 « Données LABUSE au » dans les PDF testés). On INJECTE le pied en

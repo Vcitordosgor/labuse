@@ -146,3 +146,36 @@ def test_d4_pre_dossier_fpdf_garde_le_libelle_preparatoire():
     pdf.add_page()
     texte = fitz.open(stream=bytes(pdf.output()))[0].get_text().replace("\n", " ")
     assert pd.LIBELLE[:60] in texte
+
+
+# ── Décision 5 — un seul format de référence d'article, « Art. Ud.10, p. 44 », une seule fonction ────
+
+@pytest.mark.parametrize("article, page, attendu", [
+    ("Ud.10", 44, "Art. Ud.10, p. 44"),
+    ("Article Ud.2", 39, "Art. Ud.2, p. 39"),
+    ("art. UA 2.1", "17", "Art. UA 2.1, p. 17"),
+    ("UC.9", 38, "Art. UC.9, p. 38"),
+    ("Ud.10", None, "Art. Ud.10"),
+])
+def test_d5_ref_article(article, page, attendu):
+    from labuse.exports.rendu import ref_article
+    assert ref_article(article, page) == attendu
+
+
+@pytest.mark.parametrize("brut, attendu", [
+    ("Hauteur — Art. Ud.10 · p.44", "Hauteur — Art. Ud.10, p. 44"),
+    ("(Art. Ud.10, p. 44)", "(Art. Ud.10, p. 44)"),
+    ("(Article Ud.2 · p. 39)", "(Art. Ud.2, p. 39)"),
+    ("PLU · art. UA 2.5.2 · p. 19", "PLU · Art. UA 2.5.2, p. 19"),
+    ("Art. 1AUindicée 8 · p.146", "Art. 1AUindicée 8, p. 146"),
+    ("prospect de l'article Uu.6 (p. 48)", "prospect de l'article Uu.6 (p. 48)"),   # prose : intacte
+])
+def test_d5_normaliser_refs(brut, attendu):
+    from labuse.exports.rendu import normaliser_refs
+    assert normaliser_refs(brut) == attendu
+
+
+def test_d5_page_html_imprime_le_format_unique():
+    from labuse.exports.rendu import Cartouche, page_html
+    h = page_html("t", Cartouche("t", "r", "p"), "<p>Art. Ud.10 · p.44 et (Article Ud.2 · p. 39)</p>")
+    assert "Art. Ud.10, p. 44" in h and "Art. Ud.2, p. 39" in h and "· p." not in h
