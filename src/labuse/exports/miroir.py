@@ -63,16 +63,23 @@ _OCS_GE_US = {
     "US4.1.1": "Réseau routier",
     "US4.1.2": "Réseau ferré",
     "US4.1.3": "Transport aérien",
-    "US4.2": "Réseaux d'utilité publique (eau, énergie, télécom)",
-    "US4.3": "Logistique et stockage",
+    # COUVERTURE-24 (01/12/2026) — Dossier rejoué à l'écran : « US6.3 » servi en code brut (59 028 parcelles).
+    # Libellés du descriptif de contenu OCS GE de l'IGN (DC_OCS_GE_1-1, data.geopf.fr) ; US4.2 et US4.3 étaient
+    # INVERSÉS ici (4.2 = logistique et stockage, 4.3 = réseaux d'utilité publique).
+    "US4.1.4": "Réseaux de transport fluvial et maritime",
+    "US4.2": "Services de logistique et de stockage",
+    "US4.3": "Réseaux d'utilité publique",
     "US5": "Usage résidentiel",
     "US6.1": "Zones en transition",
     "US6.2": "Zones abandonnées",
+    "US6.3": "Sans usage",
 }
 
 
 def _ocs_ge_libelle(code: str) -> str:
-    return _OCS_GE_US.get(str(code).strip(), str(code))
+    c = str(code).strip()
+    # jamais un code brut seul au client : un code hors catalogue est dit comme tel
+    return _OCS_GE_US.get(c) or f"usage non libellé dans la nomenclature OCS GE (code {c})"
 
 
 #: EXPORTS-FIX-1 A5 — libellés des catégories de servitudes d'utilité publique (code CNIG → clair).
