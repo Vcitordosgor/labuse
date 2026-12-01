@@ -416,6 +416,8 @@ def composer_a_faire(reservoirs: list[dict], *, residuel: dict | None, candidat:
         "pannes": ec.get("sonde en panne", 0),
         "jamais": ec.get("jamais vérifiée", 0),
         "vitrine": ec.get("total", len(reservoirs)),
+        # COUVERTURE-24 — le nombre CLIENT (sources_catalog.compter_sources), à côté de la vitrine admin
+        "comptees": ec.get("comptees"),
         "derniere_bascule": derniere_bascule,
     }
     return {"total": len(lignes), "lignes": lignes, "contexte": contexte,

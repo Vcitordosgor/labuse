@@ -58,7 +58,7 @@ class Job:
     heure_reunion: str              # affichage humain (heure Réunion = UTC+4)
     fn: Callable[[JobContext], None]
     # CRON-1 lot 1 — un job sans RAISON n'existe pas. Chaque job porte : pourquoi il existe (raison, en
-    # français), ce qu'il touche (`eau` = surveille/ingère/contrôle la donnée des 94 ; `exploitation` =
+    # français), ce qu'il touche (`eau` = surveille/ingère/contrôle la donnée des sources ; `exploitation` =
     # fait tourner le serveur), et le node-id du TEST qui le couvre (vérifié par le méta-test du registre).
     raison: str = ""
     touche: str = "exploitation"    # 'eau' | 'exploitation'
@@ -501,7 +501,7 @@ JOBS: dict[str, Job] = {j.nom: j for j in [
     # ══════════════════ L'EAU — surveillance & ingestion des sources vitrine ══════════════════
     _j("sonde-sources", "Sonde des sources amont — détecte une nouvelle version, n'ingère pas",
        "quotidien", "0 3 * * *", "07:00", touche="eau", timeout_s=1800,
-       raison="L'œil sur les 94 : chaque nuit, une requête HTTP sur toute source à amont interrogeable "
+       raison="L'œil sur les sources : chaque nuit, une requête HTTP sur toute source à amont interrogeable "
               "(millésime API/page, GetCapabilities daté, en-tête de fichier). Une version amont plus "
               "récente ⇒ cloche admin. N'ingère rien : la sentinelle prévient, Vic décide.",
        test="tests/test_cron1_registre.py::test_sonde_sources_couvre_le_max"),

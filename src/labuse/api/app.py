@@ -1525,11 +1525,16 @@ def list_sources(db: Session = Depends(get_db)) -> list[dict]:
     # (accueil.py) : le nombre rendu == le nombre annoncé, par construction. Fini le `status=='connecte'`
     # STRICT qui comptait 58 mais n'en montrait que 56 (les `manuel` Fichiers fonciers / VRD manquaient).
     from .. import sources_catalog as _srccat
+    # COUVERTURE-24 — chaque ligne dit si elle COMPTE (règle unique `sources_comptees`) ; une source
+    # comptée hors vitrine (statut interne lu par un écran : cadastre d'époque) est listée aussi, pour
+    # que le nombre rendu par la page == `compter_sources` partout.
+    _comptage = {c["id"]: c for c in _srccat.sources_comptees(db)}
+    _ids_comptes = [i for i, c in _comptage.items() if c["comptee"]]
     rows = db.execute(
         select(models.DataSource)
-        .where(text(_srccat.WHERE_AFFICHEES))
+        .where(text(f"(({_srccat.WHERE_AFFICHEES}) OR id = ANY(:ids_comptes))"))
         .order_by(models.DataSource.category, models.DataSource.name),
-        {"masquees": _srccat.masquees_param()},
+        {"masquees": _srccat.masquees_param(), "ids_comptes": _ids_comptes},
     ).scalars().all()
     # UX V1 ajout A (page « Sources & fraîcheur ») : la date affichée est LUE dans
     # ingestion_runs (jamais codée en dur) — max(finished_at|started_at) des runs ok par source.
@@ -1597,7 +1602,7 @@ def list_sources(db: Session = Depends(get_db)) -> list[dict]:
                 "FROM data_sources WHERE fraicheur_erreur_at IS NOT NULL")).mappings().all()}
     # M74 C bis / M87 P0 / FIX-SOURCES S1 — la sélection SQL ci-dessus a déjà appliqué la définition
     # canonique ; ce filtre Python (même règle, statut compris) reste en CEINTURE — rows == served.
-    served = [s for s in rows if _srccat.est_affichee(
+    served = [s for s in rows if s.id in _ids_comptes or _srccat.est_affichee(
         s.name, s.technical_notes, s.status.value if s.status else None, s.affichage_desactive)]
     # RETOURS-8 (R2) — l'état CLIENT (deux états seulement) vient du MÊME arbitre unique que le
     # dashboard (etats_sources) : « à jour » sauf nouvelle version détectée par l'agent → « pas à jour »
@@ -1608,6 +1613,8 @@ def list_sources(db: Session = Depends(get_db)) -> list[dict]:
     return [
         {
             "id": s.id, "name": s.name, "display_name": _nom_source_affiche(s),
+            "comptee": bool((_comptage.get(s.id) or {}).get("comptee")),
+            "comptee_motif": (_comptage.get(s.id) or {}).get("motif"),
             "category": s.category, "provider": s.provider,
             # RETOUCHES-1 lot D.16 — statut exposé : `live` = servie en direct d'un producteur externe
             # SANS réservoir (overlay WMTS relayé) → le front affiche « En direct », jamais « à jour »/vide.

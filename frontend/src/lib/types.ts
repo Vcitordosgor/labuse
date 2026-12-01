@@ -217,6 +217,10 @@ export interface SourceInfo {
   // M71 BLOC A : ligne marquée DOUBLON au catalogue (même donnée qu'une autre ligne) —
   // listée pour la traçabilité mais EXCLUE du comptage du bandeau.
   doublon?: boolean
+  // COUVERTURE-24 — la ligne compte-t-elle dans LE nombre de sources (règle serveur unique) ;
+  // sinon le motif (sous-ensemble d'une autre source, hub, aucun lecteur…)
+  comptee?: boolean
+  comptee_motif?: string | null
   // M74 C bis : NATURE de la source (proxy / servi par proxys) — visible, jamais repliée :
   // une source proxy ne doit pas être présentée comme la source officielle.
   // `dashed` (M87) : proxy / servi par proxys / curée manuellement → rendu badge en pointillé.

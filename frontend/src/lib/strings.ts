@@ -83,8 +83,10 @@ export const CLIENT = {
     voirN: (n: number) => `Voir les ${n.toLocaleString('fr-FR')} parcelles`,
     decompte: (n: number) => `application de vos critères aux ${n.toLocaleString('fr-FR')} parcelles`,
     // RETOURS-20 (pt 4) — le texte de CHARGEMENT de l'analyse, avec N et la commune réels.
-    decompteCroise: (n: number, perimetre: string) =>
-      `LABUSE croise ses 99 sources (PLU, risques, cadastre, bâti, ventes) pour classer les ${n.toLocaleString('fr-FR')} parcelles de ${perimetre}`,
+    // COUVERTURE-24 — le nombre de sources n'est JAMAIS écrit en dur : il vient du serveur
+    // (`/accueil/fraicheur` → n_sources = sources_catalog.compter_sources) ; absent → sans nombre.
+    decompteCroise: (n: number, perimetre: string, nSources?: number | null) =>
+      `LABUSE croise ${nSources ? `ses ${nSources} sources` : 'ses sources'} (PLU, risques, cadastre, bâti, ventes) pour classer les ${n.toLocaleString('fr-FR')} parcelles de ${perimetre}`,
     decompteFin: 'parcelles analysées',
     phraseIntro: (n: number, perimetre: string) =>
       `LABUSE a analysé les ${n.toLocaleString('fr-FR')} parcelles de ${perimetre}.`,

@@ -1308,7 +1308,7 @@ def inventaire_markdown(millesimes: dict[str, str] | None = None) -> str:
 
     out: list[str] = []
     A = out.append
-    A("# SENTINELLE-INVENTAIRE — les 64 sources, une par une (SENTINELLE-3)")
+    A(f"# SENTINELLE-INVENTAIRE — les {n_total} entrées du catalogue, une par une (SENTINELLE-3)")
     A("")
     A("> **Fichier GÉNÉRÉ** — ne pas éditer à la main. Régénéré depuis le catalogue (`seed_sources.SOURCES`) "
       "croisé avec `sentinelle.SEED` / `RAPPELS_MANUELS` / `RAISONS_NON_SURVEILLEES` / `DOUBLONS_COUVERTS` "

@@ -2763,6 +2763,11 @@ def admin_circuit(request: Request) -> dict:
         # confond plus « vitrine » (99) avec « réservoirs admin » (100).
         from .. import sources_catalog as _srccat
         _vitrine_n = _srccat.compter_vitrine(c)
+        # COUVERTURE-24 — le nombre CLIENT (règle unique `compter_sources`) servi à côté de la vitrine admin.
+        try:
+            _comptees_n = _srccat.compter_sources(c)
+        except Exception:  # noqa: BLE001
+            _comptees_n = None
         # ── CIRCUIT-P4 (lot 3) — le segment « Hors vitrine » de l'onglet Sources (raison en clair) ──
         try:
             hors_vitrine = _sources_hors_vitrine(c)
@@ -2935,6 +2940,7 @@ def admin_circuit(request: Request) -> dict:
     # pas comme une source vitrine. `vitrine` (= compter_vitrine, cross-check) reste servi explicitement.
     _etats_compte = _etats.compter_etats([r for r in reservoirs if not r.get("interne")])
     _etats_compte["vitrine"] = _vitrine_n
+    _etats_compte["comptees"] = _comptees_n
     _passages = [r["veille"]["passage"] for r in reservoirs
                  if r.get("veille") and r["veille"].get("passage")]
     _derniere_sonde = max(_passages) if _passages else None
@@ -2993,7 +2999,7 @@ def admin_circuit(request: Request) -> dict:
     except Exception:  # noqa: BLE001 — page jamais bloquée par les garanties
         _garanties, _catalogue, _doublons = None, None, None
     # ── DASHBOARD-4 (D1) — les compteurs de la page = ceux des verrous, chacun LU de SA fonction
-    #    (jamais un compte propre au front) : 91 sources vitrine (V2a lit catalogue.vitrine), 55 couches
+    #    (jamais un compte propre au front) : N sources vitrine (V2a lit catalogue.vitrine), 55 couches
     #    (V7a lit couches_tuyau.registre), 266 données (registre.donnees), 22 verrous, 8 garanties. ──
     try:
         from ..api import couches_tuyau as _tuyau

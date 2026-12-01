@@ -26,6 +26,17 @@ class ReservoirTables:
     couches: tuple[str, ...] = ()         # kind dans spatial_layers (si spatial_layers ∈ tables)
     millesime: str = ""                   # millésime servi (texte, tel qu'affiché/inventorié)
     note: str | None = None               # hors vitrine, alias, API directe… (raison lisible)
+    # COUVERTURE-24 (comptage des sources, décision Vic 01/12/2026) — NATURE du réservoir :
+    #   « propre »  ses propres données en base (tables/couches) — défaut ;
+    #   « logique » sous-ensemble des lignes d'un AUTRE réservoir (même canal) : compté une fois, chez lui ;
+    #   « hub »     catalogue/parent sans donnée propre ;
+    #   « flux »    flux externe affiché en direct (raster WMTS, API à la requête) ;
+    #   « code »    règle ou extrait embarqué porté par le code ;
+    #   « sans_donnee » ni table ni flux (saisie manuelle non stockée, chantier).
+    nature: str = "propre"
+    # lecteur client DIRECT hors registre des données (fond de carte, couche raster) : chemin du
+    # fichier front + clé lue. Vérifié par test (le fichier contient la clé).
+    lecteur: str | None = None
 
 
 Rt = ReservoirTables
@@ -73,11 +84,11 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
                   millesime="assiettes SUP GPU (API Carto) — inventaire catégoriel 974 sondé "
                             "(9 en vigueur ; T5/PT1/PT2 restreintes ; AS1 non publiée)"),
     # ── SOURCES-1 lot 1 — droit des sols ────────────────────────────────────────────
-    "gpu_prescriptions_er": Rt(("spatial_layers",), couches=("plu_gpu_prescription",),
+    "gpu_prescriptions_er": Rt(("spatial_layers",), couches=("plu_gpu_prescription",), nature="logique",
                                millesime="GPU — prescriptions typepsc 05 (idurba par commune)",
                                note="réservoir LOGIQUE sur la famille ER du kind plu_gpu_prescription "
                                     "(typepsc 05 + rescue libellé — même canal que gpu_plu_api_carto)"),
-    "gpu_prescriptions_ebc": Rt(("spatial_layers",), couches=("plu_gpu_prescription",),
+    "gpu_prescriptions_ebc": Rt(("spatial_layers",), couches=("plu_gpu_prescription",), nature="logique",
                                 millesime="GPU — prescriptions typepsc 01 (idurba par commune)",
                                 note="réservoir LOGIQUE sur les EBC (typepsc 01) du kind "
                                      "plu_gpu_prescription — même canal que gpu_plu_api_carto"),
@@ -90,7 +101,7 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
     "zppa_culture": Rt((), note="aucune donnée — Atlas des patrimoines injoignable au 06/09/2026, "
                                 "rappel sentinelle 180 j (SOURCES-1 lot 1)"),
     # ── SOURCES-1 lot 4 — le cadre régional ────────────────────────────────────────
-    "sar_region": Rt(("spatial_layers",), couches=("sar",),
+    "sar_region": Rt(("spatial_layers",), couches=("sar",), nature="logique",
                      millesime="PROXY vocations (Potentiel foncier Région) — SAR officiel non diffusé",
                      note="réservoir LOGIQUE sur le proxy kind sar (doctrine D2 : zéro effet, "
                           "divergence en warning) — couche SIG officielle demandée à la Région "
@@ -117,7 +128,7 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
                    millesime="table DGALN vivante — 19 communes 974 (07/09/2026)"),
     "loyers_oll": Rt(("oll_loyers", "oll_zonage"),
                      millesime="OLL 2024 Île de La Réunion (6 zones + agglo, IRIS→zone)"),
-    "loyers_dhup": Rt((), note="extrait embarqué versionné (data/carte_loyers_reunion_2025."
+    "loyers_dhup": Rt((), nature="code", note="extrait embarqué versionné (data/carte_loyers_reunion_2025."
                               "json, loyers.py) — repli de l'OLL, aucun réservoir en base"),
     "cout_construction_sdes": Rt(("cout_construction_ref",),
                                  millesime="EPTB 2024 (contexte) ; choix promotion servi"),
@@ -130,11 +141,11 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
                              millesime="GASPAR azi+tri par commune (07/09/2026) ; scénarios "
                                        "DI v2 fréquent/moyen/extrême (Lizmap 01risque, 13/09/2026)"),
     # ── SOURCES-1 lot 3 — les sols et le bruit ──────────────────────────────────────
-    "georisques_sis": Rt(("spatial_layers",), couches=("sol_pollue",),
+    "georisques_sis": Rt(("spatial_layers",), couches=("sol_pollue",), nature="logique",
                          millesime="4 SIS 974 (MultiPolygon) — canal SSP, vu 07/09/2026",
                          note="réservoir LOGIQUE sur le subtype sis du kind sol_pollue "
                               "(même canal que georisques_ssp)"),
-    "georisques_casias": Rt(("spatial_layers",), couches=("sol_pollue",),
+    "georisques_casias": Rt(("spatial_layers",), couches=("sol_pollue",), nature="logique",
                             millesime="453 CASIAS + 56 instructions (canal SSP, 07/09/2026)",
                             note="réservoir LOGIQUE sur les subtypes casias/instruction du kind "
                                  "sol_pollue (même canal que georisques_ssp)"),
@@ -154,7 +165,7 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
     "gpu_zonage_assainissement": Rt(("spatial_layers", "parcel_anc"), couches=("zonage_assainissement",),
                                     millesime="GPU — idurba par commune ; SIG 4/24 au 11/07/2026"),
     "gpu_assainissement_infosurf": Rt((), note="DOUBLON (canal info-surf de gpu_zonage_assainissement)"),
-    "rtaa_dom": Rt((), note="règles portées par le code (aucune table)"),
+    "rtaa_dom": Rt((), nature="code", note="règles portées par le code (aucune table)"),
     "zfang": Rt(("spatial_layers", "territoire_fiscal_commune"), couches=("zfang",),
                 # COUCHES-REGISTRE-2 lot 1 — `tva_primo` RETIRÉ : buffer QPV+500 m, sa source RÉELLE est
                 # « QPV 2024 (ANCT) ». Rendu à `qpv_2024` (cf. donnees dispositifs_couche, qpv_2024 déjà listé).
@@ -175,7 +186,7 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
     # data_source_id=30 (DEAL — PPR / aléas). Elle appartient donc au réservoir `deal_ppr` (source 30,
     # réglementaire, millésimée), PAS à `georisques_api` (source 4, catch-all sans millésime). Le
     # réservoir `georisques_api` ne porte plus aucune couche servie (hub parent Géorisques).
-    "georisques_api": Rt(("spatial_layers",), couches=(),
+    "georisques_api": Rt(("spatial_layers",), couches=(), nature="hub",
                          note="hub parent Géorisques (source 4, catch-all) — aucune couche servie ne "
                               "lui est propre : l'aléa zoné vient de DEAL (deal_ppr), les cavités/ICPE/"
                               "SIS/CASIAS/MVT de leurs réservoirs Géorisques dédiés."),
@@ -206,9 +217,10 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
                        millesime="OFB — zones exclues aires d'accélération EnR (loi APER)"),
     # GEOPF-3 — BD NYME (lieux-dits, table dédiée) + couches RASTER WMTS (pas de table : overlay/fond).
     "bd_nyme": Rt(("lieux_dits",), millesime="BD TOPO® V3 (IGN) — toponymes / lieux-dits"),
-    "enr_habitation_wmts": Rt((), note="couche RASTER WMTS (ENR.PERIMETRE.HABITATION) — pas de table locale"),
-    "scan50_1950": Rt((), note="couche RASTER WMTS (SCAN 50 de 1950) — carte historique, pas de table locale"),
-    "edugeo_1980": Rt((), note="couche RASTER WMTS (EduGéo Réunion 1980) — carte historique, pas de table locale"),
+    "enr_habitation_wmts": Rt((), nature="flux", lecteur="frontend/src/components/map/CouchesTuyau.tsx#enr_habitation", note="couche RASTER WMTS (ENR.PERIMETRE.HABITATION) — pas de table locale"),
+    "scan50_1950": Rt((), nature="flux", lecteur="frontend/src/components/map/basemaps.ts#{ key: 'bm-scan50-1950'", note="couche RASTER WMTS (SCAN 50 de 1950) — carte historique, pas de table locale"),
+    "edugeo_1980": Rt((), nature="flux", note="couche RASTER WMTS (EduGéo Réunion 1980) — carte historique, pas de table locale ; "
+                            "RETIRÉE des choix proposés (RECETTE-PROD-1, basemaps.ts) : aucun lecteur client"),
     # ── marché / valeurs ────────────────────────────────────────────────────────────
     "dvf": Rt(("dvf_mutations", "dvf_mutations_parcelle", "dvf_mutations_histo",
                "dvf_secteur_medianes", "dvf_prix_sortie_neuf", "spatial_layers",
@@ -223,7 +235,7 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
                       "pige_passes"),   # RADAR-AUTO-1 — agrégat des passes de capture (extension)
                      millesime="collecte manuelle + capture assistée — biens en vente (faits + lien)"),
     # ── entreprises / propriétaires ────────────────────────────────────────────────
-    "sirene_recherche_entreprises": Rt((), note="API INSEE interrogée à la requête (aucune table)"),
+    "sirene_recherche_entreprises": Rt((), nature="flux", note="API INSEE interrogée à la requête (aucune table)"),
     "sirene_etablissements": Rt(("sirene_etablissements",),
                                 millesime="SIRENE géolocalisé — publication mensuelle INSEE"),
     "recherche_entreprises_dinum": Rt(("owner_denom_lookup", "owner_enrichment"),
@@ -252,7 +264,7 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
                                      "commune est porté par l'INSEE RP2022 EGOUL (anc_maille_taux) ; la "
                                      "table anc_office_eau_commune est CONSERVÉE (données non effacées), "
                                      "plus aucun lecteur du code."),
-    "spanc_epci": Rt((), note="manuel — collectif/non collectif saisi, aucune table dédiée"),
+    "spanc_epci": Rt((), nature="sans_donnee", note="manuel — collectif/non collectif saisi, aucune table dédiée"),
     "annuaire_service_public": Rt(("mairies", "annuaire_services"),
                                   millesime="annuaire service-public.fr — 24 mairies + ~436 services 974 (SOURCES-5)"),
     "rnic_anah": Rt(("rnic_coproprietes",), millesime="RNIC (ANAH) — registre des copropriétés"),
