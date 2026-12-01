@@ -37,7 +37,8 @@ class Regle:
 
     @property
     def citation_complete(self) -> Optional[str]:
-        if not self.validee:
+        # ETUDE-REPRISE-1 — un silence PROUVÉ (« Sans objet. ») se cite aussi (affiché « non réglementé »).
+        if not (self.validee or self.absent):
             return None
         bout = []
         if self.article:
@@ -96,6 +97,9 @@ class Visiteurs:
     logements_min: Optional[int] = None    # part visiteur due seulement AU-DELÀ de N logements (ex. Saint-Benoît)
     publique: bool = False                 # places PUBLIQUES (hors parcelle) — comptées À PART, pas dans le total à dessiner
     exclut_social: bool = False            # FIX-2 : places publiques rattachées au logement PRIVÉ seul (pas l'aidé) — ex. Sainte-Suzanne
+    # ETUDE-REPRISE-5 — destinations HORS de la catégorie qui porte la ligne visiteurs (ex. Saint-Paul 12.2 : la ligne
+    # appartient au bloc « Habitations » ; « Foyers et résidences » est une catégorie distincte, sans visiteurs).
+    exclut_destinations: tuple = ()
     arrondi: str = "superieur"
     article: Optional[str] = None
     page_pdf: Optional[int] = None
@@ -253,7 +257,8 @@ class BaremeStationnement:
             gv, gp = self._visiteurs_de(self.visiteurs, n, sdp_tot)
             if not (destination == "social" and self.visiteurs.exclut_social):
                 pub += gp                                   # public (universel sauf `exclut_social` pour l'aidé)
-            if destination != "social" and not self.visiteurs.publique:
+            if (destination != "social" and not self.visiteurs.publique
+                    and destination not in self.visiteurs.exclut_destinations):
                 vis += gv                                   # visiteur privé ordinaire (logement non-aidé)
         if destination == "social" and self.visiteurs_social is not None:
             sv, sp = self._visiteurs_de(self.visiteurs_social, n, sdp_tot)
@@ -359,7 +364,12 @@ class BaremeStationnement:
                         raw += (sdp_tot / sp.m2_tranche) * sp.m2_places
                         _m2 = f" + {sp.m2_places:g} places/{sp.m2_tranche:g} m²"
                     tot = self.arrondir(raw, sp.arrondi)
-                    formule = f"{destination} : {sp.places:g} place/logt × {n} logts{_m2}"
+                    # ETUDE-REPRISE-4 — « 1 place par tranche de k logements » se lit tel quel (pas « 0.333333 »).
+                    _k = (1.0 / sp.places) if sp.places else 0.0
+                    if sp.places and sp.places < 1 and abs(_k - round(_k)) < 1e-3:
+                        formule = f"{destination} : 1 place par tranche de {round(_k)} logements × {n} logts{_m2}"
+                    else:
+                        formule = f"{destination} : {sp.places:g} place/logt × {n} logts{_m2}"
                 tot, formule, ecartees = self._cap_plafond(int(tot), n, formule, ())
                 svis, spub = self._parts_visiteurs(destination, n, sdp_tot)
                 det = {"destination": destination}
@@ -686,6 +696,16 @@ class ReglesZone:
     # perméable). Dict {pct, part_permeable_fraction, article, page_pdf, citation} ou None. Quand il est servi,
     # les contrôles émettent DEUX lignes distinctes (espaces libres + part perméable), pas une seule.
     espaces_libres: Optional[dict] = None
+    # ETUDE-REPRISE-1 (étape 2) — IMPLANTATION EN LIMITE SÉPARATIVE lue de l'article (calibration Étude,
+    # citée mot pour mot avec sa page) : {limites_max, cotes ('laterales'|'toutes'), longueur_max_m,
+    # hauteur_max_m, a_confirmer[], article, page_pdf, citation}. None = article non transcrit → JAMAIS en limite.
+    implantation_limite: Optional[dict] = None
+    # ETUDE-REPRISE-1 (étape 2) — PROSPECT chiffré : {voie: {ligne_m, …}, separatives: {fraction, min_m, …},
+    # a_confirmer[]}. Une règle de hauteur relative transcrite cesse d'être « non chiffrable ».
+    prospect_chiffre: Optional[dict] = None
+    # Décision du 30/11/2026 — recul sur voie selon la LARGEUR RÉELLE de la voie (feuille `voie.par_largeur`
+    # validée, citée) : {tranches: [{moins_de_m, recul_m, alignement_permis}], inconnue_m, article, …}.
+    recul_voie_par_largeur: Optional[dict] = None
 
     @property
     def hauteur_plafond(self) -> Regle:
@@ -697,8 +717,17 @@ class ReglesZone:
     @property
     def hauteur_non_chiffrable(self) -> bool:
         """Vrai s'il existe une règle de hauteur que le moteur ne sait pas chiffrer (prospect L>H).
-        Règle générale : une telle règle ne laisse jamais l'étude exploitable."""
-        return self.prospect is not None
+        Règle générale : une telle règle ne laisse jamais l'étude exploitable.
+        ETUDE-REPRISE-1 (étape 2) — sauf si elle est CHIFFRÉE (`prospect_chiffre`, transcrite et citée)."""
+        return self.prospect is not None and not self.prospect_chiffre
+
+
+def _par_largeur(leaf: Optional[dict]) -> Optional[dict]:
+    """Table de recul par largeur de voie, seulement si la feuille ET la table sont validées."""
+    if not isinstance(leaf, dict) or leaf.get("statut") != "valide":
+        return None
+    t = leaf.get("par_largeur")
+    return t if isinstance(t, dict) and t.get("statut") == "valide" and t.get("tranches") else None
 
 
 def _leaf_val(leaf: Optional[dict], key: str, nom: str, unite: str) -> Regle:
@@ -733,6 +762,7 @@ def _parse_visiteurs(form: dict, key: str = "visiteurs") -> Optional[Visiteurs]:
         par_logements=v.get("par_logements"), par_m2_sdp=v.get("par_m2_sdp"),
         logements_min=v.get("logements_min"), publique=bool(v.get("publique")),
         exclut_social=bool(v.get("exclut_social")),
+        exclut_destinations=tuple(v.get("exclut_destinations") or ()),
         arrondi=_norm_arrondi(v.get("arrondi")),
         article=v.get("article"), page_pdf=v.get("page_pdf"), citation=v.get("citation"))
 
@@ -790,7 +820,11 @@ def _bareme(stat: dict) -> BaremeStationnement:
         return BaremeStationnement(
             validee=True, mode="par_logement", base=None, arrondi=_norm_arrondi(pl.get("arrondi")),
             flat_places=float(pl["places"]), lignes=tuple(_lignes_destinations(pl)),
-            article=pl.get("article"), page_pdf=pl.get("page_pdf"), citation=pl.get("citation"),
+            article=pl.get("article"), page_pdf=pl.get("page_pdf"),
+            # ETUDE-REPRISE-4 — `citation_suite` lue aussi pour un barème « par logement » (même règle que
+            # par_typologie : ligne du MÊME tableau citée mot pour mot pour une destination ajoutée).
+            citation=(pl.get("citation") + "\n" + pl["citation_suite"]
+                      if pl.get("citation") and pl.get("citation_suite") else pl.get("citation")),
             visiteurs=_parse_visiteurs(pl), visiteurs_social=_parse_visiteurs(pl, 'visiteurs_social'),
             visiteur_lotissement=(float(pl['visiteur_lotissement']) if isinstance(pl.get('visiteur_lotissement'),(int,float)) else None),
             velo=(pl.get('velo') if isinstance(pl.get('velo'),dict) else None),
@@ -834,7 +868,11 @@ def _bareme(stat: dict) -> BaremeStationnement:
             return BaremeStationnement(
                 validee=True, mode="par_typologie", base=pt.get("base") or "pieces",
                 arrondi=_norm_arrondi(pt.get("arrondi")), flat_places=None, lignes=tuple(lignes),
-                article=pt.get("article"), page_pdf=pt.get("page_pdf"), citation=pt.get("citation"),
+                article=pt.get("article"), page_pdf=pt.get("page_pdf"),
+                # ETUDE-REPRISE-1 — `citation_suite` (complément lu par l'Étude seule) : ligne du MÊME tableau
+                # citée mot pour mot pour une destination ajoutée (ex. foyers, résidences sociales).
+                citation=(pt.get("citation") + "\n" + pt["citation_suite"]
+                          if pt.get("citation") and pt.get("citation_suite") else pt.get("citation")),
                 retenue=(pt.get("retenue") or "max"),
                 visiteurs=_parse_visiteurs(pt), visiteurs_social=_parse_visiteurs(pt, 'visiteurs_social'),
             visiteur_lotissement=(float(pt['visiteur_lotissement']) if isinstance(pt.get('visiteur_lotissement'),(int,float)) else None),
@@ -896,10 +934,57 @@ def _detect_prospect(reg: dict) -> Optional[Regle]:
     return None
 
 
+def _cite(leaf: dict) -> bool:
+    return (leaf.get("statut") == "valide" and str(leaf.get("citation") or "").strip() != ""
+            and bool(leaf.get("article")) and isinstance(leaf.get("page_pdf"), int))
+
+
+def _implantation_limite(retraits: dict) -> Optional[dict]:
+    """ETUDE-REPRISE-1 (étape 2) — feuille `retraits.implantation_limite_etude` (lecture Étude) : servie
+    seulement si citée (article + page + texte) ET si toutes ses conditions sont MODÉLISÉES (nombre de
+    limites, côtés, longueur, hauteur en limite) — sinon None : on ne construit jamais en limite par défaut."""
+    leaf = (retraits or {}).get("implantation_limite_etude")
+    if not isinstance(leaf, dict) or not _cite(leaf):
+        return None
+    n = leaf.get("limites_max")
+    if n not in (1, 2) or leaf.get("cotes") not in ("laterales", "toutes"):
+        return None
+    if leaf.get("conditions_non_modelisees"):
+        return None
+    f = lambda k: float(leaf[k]) if isinstance(leaf.get(k), (int, float)) else None  # noqa: E731
+    return {"limites_max": int(n), "cotes": leaf["cotes"], "longueur_max_m": f("longueur_max_m"),
+            "longueur_cumulee": bool(leaf.get("longueur_cumulee")),
+            # ETUDE-REPRISE-3 (étape 6) — limite éligible seulement si une construction voisine y est contiguë.
+            "riveraine_contigue": bool(leaf.get("riveraine_contigue")),
+            "hauteur_max_m": f("hauteur_max_m"), "a_confirmer": list(leaf.get("a_confirmer") or []),
+            "article": leaf["article"], "page_pdf": leaf["page_pdf"], "citation": leaf["citation"]}
+
+
+def _prospect_chiffre(reg: dict) -> Optional[dict]:
+    """ETUDE-REPRISE-1 (étape 2) — feuille `prospect_etude` : {voie: {ligne_m}, separatives: {fraction,
+    min_m}} chacune citée (article + page + texte). Une partie non citée est ignorée."""
+    pe = reg.get("prospect_etude")
+    if not isinstance(pe, dict):
+        return None
+    out: dict = {"a_confirmer": list(pe.get("a_confirmer") or [])}
+    v = pe.get("voie")
+    if isinstance(v, dict) and _cite(v) and isinstance(v.get("ligne_m"), (int, float)):
+        out["voie"] = {**v, "ligne_m": float(v["ligne_m"])}
+    s = pe.get("separatives")
+    if (isinstance(s, dict) and _cite(s) and isinstance(s.get("fraction"), (int, float))
+            and isinstance(s.get("min_m"), (int, float))):
+        out["separatives"] = {**s, "fraction": float(s["fraction"]), "min_m": float(s["min_m"])}
+    return out if ("voie" in out or "separatives" in out) else None
+
+
 def charger(insee: str, zone: str) -> ReglesZone:
     from labuse.plu.destinations import regles_zone
 
-    reg = regles_zone(insee, zone) or {}
+    # ETUDE-REPRISE-1 — l'Étude suit les renvois de règlement (« se reporter à la zone U3 de même indice »).
+    try:
+        reg = regles_zone(insee, zone, completer_renvoi=True, complements_etude=True) or {}
+    except TypeError:      # lecteur remplacé par un double de test à deux arguments
+        reg = regles_zone(insee, zone) or {}
     hauteur = reg.get("hauteur") or {}
     emprise = reg.get("emprise_sol") or {}
     retraits = reg.get("retraits") or {}
@@ -961,6 +1046,9 @@ def charger(insee: str, zone: str) -> ReglesZone:
         stationnement=_bareme(reg.get("stationnement") or {}),
         distance_constructions=_distance_constructions(retraits),
         prospect=_detect_prospect(reg),
+        implantation_limite=_implantation_limite(retraits),
+        prospect_chiffre=_prospect_chiffre(reg),
+        recul_voie_par_largeur=_par_largeur(retraits.get("voie")),
         espaces_verts=espaces_verts,
         marge_plantee=marge_plantee,
     )

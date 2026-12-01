@@ -19,7 +19,10 @@ from . import controles as ctrl_mod
 from . import regles as regles_mod
 from . import terrain as terrain_mod
 from .conventions import Conventions, charger as charger_conventions
-from .geometrie import (_entrelacer_counts, Frame, Scene, poser_barre, poser_espaces_libres,
+from .geometrie import (etendue_libre, poser_aile, poser_dans_morceau,  # ETUDE-REPRISE-2 (étape 4)
+                        poser_combles, reserver_rdc,                       # ETUDE-REPRISE-3 (étape 7) · 4 (étape 10)
+                        _meilleure_bande,                                  # ETUDE-REPRISE-3 (étape 5)
+                        _entrelacer_counts, Frame, Scene, poser_barre, poser_espaces_libres,
                         poser_sous_sol, poser_stationnement, raccorder_acces_voie, scene_depuis)
 
 IDUS_ETANG_SALE = ["97404000AW0099", "97404000AW0451", "97404000AW0624", "97404000AW0625"]
@@ -37,6 +40,15 @@ _FRACTIONS_GROSSIERES = [round(1.0 - 0.10 * k, 2) for k in range(0, 8)]   # 1.00
 _SEUIL_GRANDE_M2 = 5000.0
 _IMPLANTATIONS = (("barre", 0), ("barre", 90), ("barre", 180), ("barre", 270), ("deux_barres", 0),
                   ("barres_paralleles", 0), ("barres_paralleles", 180))
+# ETUDE-REPRISE-2 (étape 4) — COMPOSITIONS : formes à plusieurs ailes ou bâtiments (L, U, plots autour d'un
+# cœur d'îlot, trois barres ou plus), examinées dans un 2ᵉ passage À BUDGET PROPRE (nombre de candidats fixe,
+# déterministe) après la grille d'origine : la grille d'origine et ses chiffres restent identiques, les
+# compositions ne peuvent qu'AJOUTER des implantations faisables.
+_COMPOSITIONS = (("en_L", 0), ("en_L", 180), ("en_U", 0), ("en_U", 180), ("plots", 0), ("barres_multiples", 0))
+_FRACTIONS_COMPOSITIONS = (1.0, 0.8)
+_BUDGET_COMPOSITIONS = 48
+# Nombre de meilleurs candidats d'origine rejoués AVEC les autres morceaux constructibles du terrain.
+_REJEU_MORCEAUX = 6
 
 
 @dataclass
@@ -75,11 +87,153 @@ class Scenario:
 
 
 def _construire(forme: str, scene: Scene, conv: Conventions, *, niveaux: int, fraction: float,
-                repartition: Optional[list[str]] = None, distance_min_m: float = 0.0) -> int:
+                repartition: Optional[list[str]] = None, distance_min_m: float = 0.0,
+                morceaux: bool = False) -> int:
+    """Pose la forme dans la zone (plus grand morceau). ETUDE-REPRISE-2 (étape 4) — `morceaux` : pose AUSSI une
+    barre dans chaque autre morceau constructible, à la distance entre bâtiments du règlement (ou de convention)."""
+    n = _construire_forme(forme, scene, conv, niveaux=niveaux, fraction=fraction, repartition=repartition,
+                          distance_min_m=distance_min_m)
+    if n > 0 and morceaux and scene.morceaux_local:
+        n += _construire_morceaux(scene, conv, niveaux=niveaux, repartition=repartition or conv.repartition_equilibre,
+                                  ecart_m=max(conv.retrait_inter_barre_m, distance_min_m))
+    return n
+
+
+def _construire_morceaux(scene: Scene, conv: Conventions, *, niveaux: int, repartition: list[str],
+                         ecart_m: float) -> int:
+    from shapely.ops import unary_union as _uu
+    total = 0
+    for i, part in enumerate(sorted(scene.morceaux_local, key=lambda g: g.area, reverse=True)):
+        bati = _uu([o.geom_local for o in scene.of("batiment_emprise")])
+        libre = part.difference(bati.buffer(ecart_m)) if not bati.is_empty else part
+        if libre.is_empty:
+            continue
+        libre = max(getattr(libre, "geoms", [libre]), key=lambda g: g.area)
+        if libre.area < 60.0:
+            continue
+        total += poser_dans_morceau(scene, conv, libre, repartition=repartition, niveaux=niveaux, ref=f"M{i + 1}")
+    return total
+
+
+def _aile_vers_cour(scene: Scene, conv: Conventions, emprise, *, cote: str, fraction: float,
+                    repartition: list[str], niveaux: int, ref: str) -> int:
+    """Aile perpendiculaire accrochée à l'extrémité `cote` (« debut »/« fin » de x) de la barre `emprise`,
+    dirigée vers l'intérieur de la zone (côté opposé à celui où la barre est plaquée)."""
+    D = conv.profondeur_m
+    bx0, by0, bx1, by1 = emprise.bounds
+    zy0, zy1 = scene.zone_local.bounds[1], scene.zone_local.bounds[3]
+    vers_bas = (by0 + by1) / 2.0 > (zy0 + zy1) / 2.0
+    xa, xb = (bx1 - D, bx1) if cote == "fin" else (bx0, bx0 + D)
+    y_dep = by0 if vers_bas else by1
+    Lmax = etendue_libre(scene.zone_local, xa, xb, y_dep, -1 if vers_bas else 1)
+    Lw = Lmax * fraction
+    if Lw < 8.0:
+        return 0
+    r = (xa, y_dep - Lw, xb, y_dep) if vers_bas else (xa, y_dep, xb, y_dep + Lw)
+    # coursive côté cour (intérieur du L/U) ; pavage accroché à la barre
+    return poser_aile(scene, conv, rect_xy=r, axe="y", coursive_min=(cote == "fin"), repartition=repartition,
+                      niveaux=niveaux, ref=ref, ancre_fin=vers_bas)
+
+
+def _construire_forme(forme: str, scene: Scene, conv: Conventions, *, niveaux: int, fraction: float,
+                      repartition: Optional[list[str]] = None, distance_min_m: float = 0.0) -> int:
     zx0, _zy0, zx1, _zy1 = scene.zone_local.bounds
     L = zx1 - zx0
     x_end = zx0 + fraction * L
     rep = repartition or conv.repartition_equilibre
+    ecart = max(conv.retrait_inter_barre_m, distance_min_m)
+    if forme in ("en_L", "en_U"):
+        # ETUDE-REPRISE-2 (étape 4) — barre plaquée (comme « barre ») + aile(s) perpendiculaire(s) contiguë(s) vers
+        # la cour : UN bâtiment (même `ref`). En U, les deux ailes se font face : la cour garde au moins la
+        # distance entre bâtiments du règlement (ou de convention).
+        n0 = poser_barre(scene, conv, x_start=zx0, x_end=zx1, repartition=rep, niveaux=niveaux, ref="B")
+        if not n0:
+            return 0
+        emp = scene.of("batiment_emprise")[-1].geom_local
+        if forme == "en_U":
+            bx0, _by0, bx1, _by1 = emp.bounds
+            if (bx1 - bx0) - 2 * conv.profondeur_m < ecart - 1e-9:
+                return 0
+        cotes = ("fin",) if forme == "en_L" else ("debut", "fin")
+        ailes = [_aile_vers_cour(scene, conv, emp, cote=c, fraction=fraction, repartition=rep,
+                                 niveaux=niveaux, ref="B") for c in cotes]
+        return n0 + sum(ailes) if all(ailes) else 0
+    if forme == "traversante":
+        # ETUDE-REPRISE-3 (étape 5) — barre D'UNE LIMITE MITOYENNE À L'AUTRE : la bande occupe TOUTE la longueur
+        # de la zone (les deux bouts touchent les limites posées en mitoyenneté) ; le reliquat du pavage des
+        # logements devient de la circulation (palier, local), jamais du logement.
+        _, bas, _, haut = scene.zone_local.bounds
+        plaquer_bas = not scene.voie_bas
+        b = _meilleure_bande(scene.zone_local, bas, haut, conv.profondeur_m, zx0, zx1, plaquer_bas=plaquer_bas)
+        if b is None:
+            return 0
+        x0, x1, yb0, yb1 = b
+        # ETUDE-REPRISE-4 (étape 11) — « d'une limite à l'autre » = les deux bouts TOUCHENT les deux limites posées
+        # en mitoyenneté (≤ 0,6 m), pas les bords de la boîte englobante de la zone : sur une zone non
+        # rectangulaire (coin d'accès, côté découpé entre plusieurs voisins — DH 232), la barre était toujours
+        # refusée. Sans limites connues (scène de test), on garde l'ancienne condition.
+        _t = scene.__dict__.get("terrain_etude")
+        _mit = tuple(getattr(_t, "mitoyennes", ()) or ()) if _t is not None else ()
+        if len(_mit) >= 2:
+            from shapely.geometry import box as _box
+            _r = _box(x0, yb0, x1, yb1)
+            _lims = [scene.frame.to_local(_t.autres_edges[i]) for i in _mit[:2]]
+            if not all(_r.distance(g) <= 0.6 + conv.inset_zone_m for g in _lims):
+                return 0
+        elif (x1 - x0) < (zx1 - zx0) - 0.6:
+            return 0
+        return poser_aile(scene, conv, rect_xy=(x0, yb0, x1, yb1), axe="x", coursive_min=scene.voie_bas,
+                          repartition=rep, niveaux=niveaux, ref="B", remplir=True)
+    if forme == "deux_barres_limites":
+        # ETUDE-REPRISE-3 (étape 6) — DEUX barres, chacune COLLÉE à l'une des deux limites mitoyennes face à
+        # face (parallèles à x dans ce repère), autour d'une COUR qui garde au moins la distance entre
+        # bâtiments du règlement (ou de convention). Coursives côté cour.
+        _, bas, _, haut = scene.zone_local.bounds
+        D = conv.profondeur_m
+        if (haut - bas) - 2 * D < ecart - 1e-9:
+            return 0
+        poses = []
+        for ref, (y0, y1), cours_bas in (("B1", (bas, bas + D), False), ("B2", (haut - D, haut), True)):
+            b = _meilleure_bande(scene.zone_local, y0, y1, D, zx0, x_end, plaquer_bas=True)
+            if b is None:
+                return 0
+            xa, xb, yb0, yb1 = b
+            poses.append(poser_aile(scene, conv, rect_xy=(xa, yb0, xb, yb1), axe="x", coursive_min=cours_bas,
+                                    repartition=rep, niveaux=niveaux, ref=ref))
+        return sum(poses) if all(poses) else 0
+    if forme == "plots":
+        # ETUDE-REPRISE-2 (étape 4) — PLOTS autour d'un cœur d'îlot : courts bâtiments (un noyau + 4 logements
+        # de la répartition) sur une ou deux rangées, espacés de la distance entre bâtiments.
+        _, bas, _, haut = scene.zone_local.bounds
+        D = conv.profondeur_m
+        P = conv.largeur_noyau_m() + sum(conv.largeur_module(t) for t in (rep * 4)[:4])
+        rangs = ([(bas, haut)] if (haut - bas) < 2 * D + ecart
+                 else [(bas, (bas + haut) / 2 - ecart / 2), ((bas + haut) / 2 + ecart / 2, haut)])
+        total, k = 0, 0
+        for lo, hi in rangs:
+            x = zx0
+            while x + 8.0 <= x_end:
+                m = poser_barre(scene, conv, x_start=x, x_end=min(x + P, x_end), repartition=rep,
+                                niveaux=niveaux, ref=f"P{k + 1}", intervalle_y=(lo, hi))
+                if m:
+                    total += m
+                    k += 1
+                    x = scene.of("batiment_emprise")[-1].geom_local.bounds[2] + ecart
+                else:
+                    x += 2.0
+        return total if k >= 3 else 0
+    if forme == "barres_multiples":
+        # ETUDE-REPRISE-2 (étape 4) — TROIS barres parallèles ou plus, espacées de la distance entre bâtiments.
+        _, bas, _, haut = scene.zone_local.bounds
+        D = conv.profondeur_m
+        nb = int(((haut - bas) + ecart) // (D + ecart))
+        if nb < 3:
+            return 0
+        h = ((haut - bas) - (nb - 1) * ecart) / nb
+        poses = [poser_barre(scene, conv, x_start=zx0, x_end=x_end, repartition=rep, niveaux=niveaux,
+                             ref=f"B{k + 1}", intervalle_y=(bas + k * (h + ecart), bas + k * (h + ecart) + h))
+                 for k in range(nb)]
+        return sum(poses) if sum(1 for p in poses if p) >= 3 else 0
     if forme == "barre":
         return poser_barre(scene, conv, x_start=zx0, x_end=x_end, repartition=rep, niveaux=niveaux, ref="B")
     if forme == "deux_barres":
@@ -101,8 +255,52 @@ def _construire(forme: str, scene: Scene, conv: Conventions, *, niveaux: int, fr
     return 0
 
 
+def retirer_pour_stationnement(scene, conv, regles, type_projet: str, places_dessinees: int,
+                               repartition: Optional[list] = None) -> int:
+    """ETUDE-REPRISE-4 (étape 9) — retire des modules du niveau le plus haut (combles d'abord), un à un, tant que
+    les places imposées dépassent les places DESSINÉES (> 0). Le module retiré est du type le plus EN SURPLUS par
+    rapport à la répartition demandée (la composition du programme est préservée), puis le plus au bout de la
+    barre. Jamais au rez-de-chaussée (il pave le plan de sol) : s'il ne reste que lui, le plan échoue comme avant.
+    Renvoie le nombre de logements retirés."""
+    from collections import Counter
+    if places_dessinees <= 0:
+        return 0
+    cible = Counter(repartition or [])
+    tot_c = sum(cible.values())
+    n0 = len(scene.of("module"))
+    while True:
+        imp, _det, _e = cap_mod._places_imposees(scene, conv, regles, type_projet)
+        mods = scene.of("module")
+        # jamais au rez-de-chaussée : il pave le plan de sol sous l'emprise dessinée (un trou y serait faux)
+        etages = [o for o in mods if getattr(o, "comble", False) or (o.niveau or 0) >= 1]
+        if imp is None or imp <= places_dessinees or not etages:
+            break
+        haut = max((bool(getattr(o, "comble", False)), o.niveau or 0) for o in etages)
+        cand = [o for o in etages if (bool(getattr(o, "comble", False)), o.niveau or 0) == haut]
+        # ETUDE-REPRISE-6 — d'abord le type qui LIBÈRE LE PLUS DE PLACES (moins de logements perdus pour servir le
+        # stationnement), puis le plus en surplus de composition. Mesuré sur AW 8 : un surplus au millième faisait
+        # retirer un T2 (1 place) avant un T3 (1,5) → 17 au lieu de 18.
+        _unite = {t: float(u) for t, (_n, u) in (_det or {}).items() if u is not None}
+        cpt = Counter(o.type_logement for o in mods)
+        n = len(mods)
+        surplus = ({t: cpt[t] / n - cible.get(t, 0) / tot_c for t in cpt} if tot_c else {})
+        t_max = max((o.type_logement for o in cand),
+                    key=lambda t: (_unite.get(t, 0.0), surplus.get(t, 0.0), t))
+        cand = [o for o in cand if o.type_logement == t_max]
+        dernier = max(cand, key=lambda o: (o.geom_local.bounds[0], o.geom_local.bounds[1]))
+        scene.objets.remove(dernier)
+    # circulations d'un niveau devenu vide (même bâtiment) : retirées aussi
+    occupes = {(o.ref, o.niveau, bool(getattr(o, "comble", False))) for o in scene.objets
+               if o.kind in ("module", "rdc_activite")}
+    for o in [o for o in scene.objets if o.kind in ("noyau", "coursive")]:
+        if (o.ref, o.niveau, bool(getattr(o, "comble", False))) not in occupes:
+            scene.objets.remove(o)
+    return n0 - len(scene.of("module"))
+
+
 def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition=None,
-             stationnement_mode="aerien", niveaux_sous_sol=1, type_projet="collectif", maximum=None):
+             stationnement_mode="aerien", niveaux_sous_sol=1, type_projet="collectif", maximum=None,
+             morceaux=False, combles=False):
     # hauteur : nb de niveaux borné par la hauteur réglementaire. FAISA-REGLES-1 (E-059) — on compare la
     # hauteur RÉELLE du projet (rez + étages, toiture comptée si la règle se mesure au faîtage), pas le seul
     # niveaux × étage.
@@ -111,81 +309,275 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         _h_proj, _b, _e = ctrl_mod.hauteur_projet_m(conv, regles, niveaux)
         if _h_proj > r.valeur + 1e-9:
             return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, "dépasse la hauteur")
+    # ETUDE-REPRISE-1 (étape 2) — zone d'implantation SELON LA HAUTEUR (prospect chiffré) et la variante de
+    # mitoyenneté : recalculée par la même chaîne que le terrain, mise en cache par (niveaux, limites).
+    if getattr(regles, "prospect_chiffre", None) or getattr(terrain, "mitoyennes", ()):
+        _H = ctrl_mod.sommet_m(conv, niveaux)
+        _cache = terrain.__dict__.setdefault("_zones_hauteur", {})
+        _cle = (niveaux, tuple(getattr(terrain, "mitoyennes", ()) or ()))
+        if _cle not in _cache:
+            _rv, _ra = reculs_pour_hauteur(terrain, regles, _H)
+            _cache[_cle] = (terrain_mod.zone_pour(terrain, recul_voie_m=_rv, reculs_autres=_ra),
+                            terrain_mod.morceaux_pour(terrain, recul_voie_m=_rv, reculs_autres=_ra))
+        _z, _morx = _cache[_cle]
+        if _z is None or _z.is_empty or _z.area < 60:
+            return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
+                                  "zone trop étroite à cette hauteur (prospect)")
+        terrain = replace(terrain, zone_implantation=_z, aire_zone_m2=float(_z.area), zone_morceaux=_morx)
     scene = scene_depuis(terrain, frame)
+    scene.__dict__["terrain_etude"] = terrain
+    _mit = tuple(getattr(terrain, "mitoyennes", ()) or ())
+    if _mit and forme not in ("traversante", "deux_barres_limites"):   # étapes 5-6 : position propre
+        # variante EN LIMITE : la barre est plaquée contre la limite mitoyenne (et non à l'opposé de la voie).
+        _ey = frame.to_local(terrain.autres_edges[_mit[0]]).centroid.y
+        _zy0, _zy1 = scene.zone_local.bounds[1], scene.zone_local.bounds[3]
+        scene.plaquer_bas_force = _ey < (_zy0 + _zy1) / 2.0
     distance_min_m = 0.0
     dc = regles.distance_constructions
-    if forme != "barre" and dc.est_chiffrable:
+    # ETUDE-REPRISE-2 (étape 4) — une barre + bâtiments dans les autres morceaux = plusieurs bâtiments.
+    if (forme != "barre" or morceaux) and dc.est_chiffrable:
         distance_min_m = ctrl_mod.distance_requise(dc, niveaux, conv)[0]
     n_mod = _construire(forme, scene, conv, niveaux=niveaux, fraction=fraction,
-                        repartition=repartition, distance_min_m=distance_min_m)
+                        repartition=repartition, distance_min_m=distance_min_m, morceaux=morceaux)
     if n_mod <= 0:
         motif = "configuration sans bâtiment complet" if forme != "barre" else "aucun module implantable"
         return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, motif)
+    def _finir(scene):
+        # ETUDE-REPRISE-4 (étape 10) — commerce / local commun en rez-de-chaussée, sur choix du client.
+        if getattr(conv, "rdc_activite", None):
+            reserver_rdc(scene, conv)
+        # ETUDE-REPRISE-3 (étape 7) — combles habitables sous le faîtage permis (règle citée, ratio mesuré).
+        if combles:
+            _r, _hc = ctrl_mod.ratio_combles(conv, regles, niveaux)
+            if _r <= 0 or not poser_combles(scene, conv, niveau=niveaux, ratio=_r):
+                return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
+                                      "combles non habitables sous ce faîtage")
+        # ETUDE-REPRISE-3 (étape 7) — relief sous le bâti, pour le parking semi-enterré (rampe raccourcie).
+        # L'accès « depuis l'aval » n'est vrai que si la VOIE est du côté aval : ce n'est appliqué que si la
+        # donnée le dit (`voie_en_aval`) — le profil LiDAR actuel ne donne que des amplitudes → non appliqué.
+        _pente = getattr(terrain, "pente", None)
+        if isinstance(_pente, dict) and _pente.get("disponible") and _pente.get("voie_en_aval") is True:
+            from shapely.ops import unary_union as _uu
+            _b = [o.geom_local for o in scene.of("batiment_emprise")]
+            if _b:
+                _x0, _y0, _x1, _y1 = _uu(_b).bounds
+                scene.relief_sous_bati_m = round(min(float(_pente.get("denivele_m") or 0.0),
+                                                     float(_pente.get("pente_moyenne_pct") or 0.0) / 100.0
+                                                     * max(_x1 - _x0, _y1 - _y0)), 1)
+        objets_batiment = list(scene.objets)
+        cap0 = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
+        cible = cap0.places_imposees or 0
+        # ETUDE-V6-2 (Lot 3) — sous-sol : places au niveau −1 (le sol reste libre → plus de logements) ;
+        # aérien par défaut (places + allée + accès au sol).
+        if stationnement_mode == "sous_sol":
+            poser_sous_sol(scene, conv, cible=cible, niveaux=niveaux_sous_sol)
+        else:
+            poser_stationnement(scene, conv, cible=cible)
+            # ETUDE-STATIONNEMENT-FIX-6 (point 1) — APRÈS le pavage, AVANT le contrôle : on prolonge la bouche de
+            # chaque accès jusqu'à la limite sur voie (le dernier demi-mètre, marge interne du couloir) → le plan
+            # DESSINÉ touche réellement la voie. La recherche et l'ordre des candidats sont inchangés ; le contrôle
+            # de passage reste STRICT (contact réel ≥ passage). Un accès arrêté trop loin n'est pas prolongé → refusé.
+            raccorder_acces_voie(scene, conv)
+        # ETUDE-REPRISE-4 (étape 9) — le stationnement DESSINÉ plafonne : au lieu de jeter le plan, on retire des
+        # logements au dernier niveau (combles d'abord, depuis le bout de la barre) jusqu'à ce que les places
+        # dessinées les servent. Le nombre retiré est dit (réserve). Mesuré sur L'Étang-Salé : la barre R+3 passait
+        # de 32 à 36 logements par palier de 4 et 36 demandait 40 places pour 39 → plan jeté, retombée à 32.
+        _places_ok = (scene.sous_sol or {}).get("places") if stationnement_mode == "sous_sol" else len(scene.of("place"))
+        scene.logements_retires_stationnement = retirer_pour_stationnement(scene, conv, regles, type_projet,
+                                                                          _places_ok or 0, repartition)
+        poser_espaces_libres(scene)
+        scene.finaliser_monde()
+        if getattr(terrain, "mitoyennes", ()) and not batiment_en_limite(
+                [o.geom_world for o in scene.of("batiment_emprise") if o.geom_world is not None], terrain):
+            return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
+                                  "variante en limite sans bâtiment posé sur la limite")
+        cap = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
+        checks = ctrl_mod.verifier_geometrie(scene, terrain, conv, cap, regles)
+        controles = ctrl_mod.controles_reglementaires(scene, terrain, conv, cap, regles)
+        geo_ok = ctrl_mod.geometrie_valide(checks)
+        # ETUDE-STATIONNEMENT-FIX-3 (reliquat) — l'ÉCHEC de HAIE paysagère (aire de stationnement trop proche du
+        # bâti) est un défaut d'AMÉNAGEMENT du pourtour, pas une impossibilité d'implantation : on le MONTRE en
+        # échec mesuré (rouge) sur le scénario dessiné, sans annuler la capacité (comme le contrôle de comptage du
+        # stationnement). Le verdict global le répercute (jamais « Exploitable » avec une haie en échec).
+        _HAIE_NOM = "Stationnement — haie paysagère"
+        # FIX-4 (LOT 1) — la LARGEUR DE DESSERTE (accès dessiné trop étroit) est, comme la haie, un défaut
+        # d'aménagement montré en rouge sans annuler la capacité (le scénario reste dessiné, verdict « À compléter »).
+        _ECHEC_HORS_FAIS = {_HAIE_NOM, "Largeur de desserte"}
+        sans_echec = not any(c.resultat == ctrl_mod.ECHOUE and c.nom not in _ECHEC_HORS_FAIS for c in controles)
+        faisable = geo_ok and sans_echec
+        if maximum:
+            faisable = faisable and not any(c.resultat == ctrl_mod.ECHOUE for c in controles)
+            faisable = faisable and (cap.places_imposees is None or cap.places >= cap.places_imposees)
+        # Mesurer séparément le même bâtiment sans parking. Une allée défectueuse ou
+        # de la pleine terre consommée par les places ne décrit pas cette seconde scène.
+        faisable_sans_stat = faisable
+        if not faisable:
+            bati = replace(scene, objets=objets_batiment, stationnement_note=None,
+                           sous_sol=None, acces_ppr_rouge_m2=0.0)
+            poser_espaces_libres(bati)
+            bati.finaliser_monde()
+            cap_bati = cap_mod.calculer(bati, conv, regles, terrain, type_projet)
+            geo_bati = ctrl_mod.verifier_geometrie(bati, terrain, conv, cap_bati, regles)
+            reg_bati = ctrl_mod.controles_reglementaires(bati, terrain, conv, cap_bati, regles)
+            faisable_sans_stat = (ctrl_mod.geometrie_valide(geo_bati)
+                                  and not any(c.resultat == ctrl_mod.ECHOUE and c.nom != "Stationnement"
+                                              for c in reg_bati))
+        statut = (ctrl_mod.statut_etude(controles, geo_ok, scene=scene, terrain=terrain, regles=regles)
+                  if geo_ok else "simulation impossible")
+        motif = "" if faisable else "; ".join(
+            [c.nom for c in checks if not c.ok] + [c.nom for c in controles if c.resultat == ctrl_mod.ECHOUE])
+        candidat = Candidat(forme, niveaux, fraction, faisable, statut, cap.logements, cap.shab_estimee_m2,
+                            cap.places, cap.places_imposees, motif, faisable_sans_stationnement=faisable_sans_stat)
+        paquet = (scene, cap, controles, checks, geo_ok, statut) if faisable else None
+        return paquet, candidat
+
     if maximum:
         if maximum.fixes:
             total = sum(o.kind == "module" for o in scene.objets)
             scene = scene_depuis(terrain, frame)
             n_mod = _construire(forme, scene, conv, niveaux=niveaux, fraction=fraction,
                                 repartition=_entrelacer_counts(maximum.cible(total)),
-                                distance_min_m=distance_min_m)
+                                distance_min_m=distance_min_m, morceaux=morceaux)
+        if not n_mod:
+            return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
+                                  "composition demandée non implantée")
+        # ETUDE-REPRISE-1 — RÉPARTITION SOUPLE : on garde d'abord la composition DESSINÉE (proportions = guide
+        # du pavage) dès que les quantités imposées sont tenues — plus jamais 22 logements quand 30 tiennent
+        # parce que le type le plus rare bride une proportion exacte. Si ce plan complet échoue (ex. trop de
+        # places à loger), on retombe sur l'ajustement EXACT historique (modules retirés aux étages).
+        par_type = {}
+        for o in scene.objets:
+            if o.kind == "module":
+                par_type[o.type_logement] = par_type.get(o.type_logement, 0) + 1
+        if maximum.couvre_fixes(par_type):
+            souple = _finir(scene)
+            if souple[0] is not None:
+                return souple
+        scene = scene_depuis(terrain, frame)
+        n_mod = _construire(forme, scene, conv, niveaux=niveaux, fraction=fraction,
+                            repartition=(_entrelacer_counts(maximum.cible(total)) if maximum.fixes else repartition),
+                            distance_min_m=distance_min_m, morceaux=morceaux)
         if not n_mod or not maximum.ajuster(scene):
             return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
                                   "composition demandée non implantée")
-    objets_batiment = list(scene.objets)
-    cap0 = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
-    cible = cap0.places_imposees or 0
-    # ETUDE-V6-2 (Lot 3) — sous-sol : places au niveau −1 (le sol reste libre → plus de logements) ;
-    # aérien par défaut (places + allée + accès au sol).
-    if stationnement_mode == "sous_sol":
-        poser_sous_sol(scene, conv, cible=cible, niveaux=niveaux_sous_sol)
-    else:
-        poser_stationnement(scene, conv, cible=cible)
-        # ETUDE-STATIONNEMENT-FIX-6 (point 1) — APRÈS le pavage, AVANT le contrôle : on prolonge la bouche de
-        # chaque accès jusqu'à la limite sur voie (le dernier demi-mètre, marge interne du couloir) → le plan
-        # DESSINÉ touche réellement la voie. La recherche et l'ordre des candidats sont inchangés ; le contrôle
-        # de passage reste STRICT (contact réel ≥ passage). Un accès arrêté trop loin n'est pas prolongé → refusé.
-        raccorder_acces_voie(scene, conv)
-    poser_espaces_libres(scene)
-    scene.finaliser_monde()
-    cap = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
-    checks = ctrl_mod.verifier_geometrie(scene, terrain, conv, cap, regles)
-    controles = ctrl_mod.controles_reglementaires(scene, terrain, conv, cap, regles)
-    geo_ok = ctrl_mod.geometrie_valide(checks)
-    # ETUDE-STATIONNEMENT-FIX-3 (reliquat) — l'ÉCHEC de HAIE paysagère (aire de stationnement trop proche du
-    # bâti) est un défaut d'AMÉNAGEMENT du pourtour, pas une impossibilité d'implantation : on le MONTRE en
-    # échec mesuré (rouge) sur le scénario dessiné, sans annuler la capacité (comme le contrôle de comptage du
-    # stationnement). Le verdict global le répercute (jamais « Exploitable » avec une haie en échec).
-    _HAIE_NOM = "Stationnement — haie paysagère"
-    # FIX-4 (LOT 1) — la LARGEUR DE DESSERTE (accès dessiné trop étroit) est, comme la haie, un défaut
-    # d'aménagement montré en rouge sans annuler la capacité (le scénario reste dessiné, verdict « À compléter »).
-    _ECHEC_HORS_FAIS = {_HAIE_NOM, "Largeur de desserte"}
-    sans_echec = not any(c.resultat == ctrl_mod.ECHOUE and c.nom not in _ECHEC_HORS_FAIS for c in controles)
-    faisable = geo_ok and sans_echec
-    if maximum:
-        faisable = faisable and not any(c.resultat == ctrl_mod.ECHOUE for c in controles)
-        faisable = faisable and (cap.places_imposees is None or cap.places >= cap.places_imposees)
-    # Mesurer séparément le même bâtiment sans parking. Une allée défectueuse ou
-    # de la pleine terre consommée par les places ne décrit pas cette seconde scène.
-    faisable_sans_stat = faisable
-    if not faisable:
-        bati = replace(scene, objets=objets_batiment, stationnement_note=None,
-                       sous_sol=None, acces_ppr_rouge_m2=0.0)
-        poser_espaces_libres(bati)
-        bati.finaliser_monde()
-        cap_bati = cap_mod.calculer(bati, conv, regles, terrain, type_projet)
-        geo_bati = ctrl_mod.verifier_geometrie(bati, terrain, conv, cap_bati, regles)
-        reg_bati = ctrl_mod.controles_reglementaires(bati, terrain, conv, cap_bati, regles)
-        faisable_sans_stat = (ctrl_mod.geometrie_valide(geo_bati)
-                              and not any(c.resultat == ctrl_mod.ECHOUE and c.nom != "Stationnement"
-                                          for c in reg_bati))
-    statut = (ctrl_mod.statut_etude(controles, geo_ok, scene=scene, terrain=terrain, regles=regles)
-              if geo_ok else "simulation impossible")
-    motif = "" if faisable else "; ".join(
-        [c.nom for c in checks if not c.ok] + [c.nom for c in controles if c.resultat == ctrl_mod.ECHOUE])
-    candidat = Candidat(forme, niveaux, fraction, faisable, statut, cap.logements, cap.shab_estimee_m2,
-                        cap.places, cap.places_imposees, motif, faisable_sans_stationnement=faisable_sans_stat)
-    paquet = (scene, cap, controles, checks, geo_ok, statut) if faisable else None
-    return paquet, candidat
+    return _finir(scene)
+
+
+def _regle_connue(r) -> bool:
+    """Une règle est CONNUE si elle est validée (valeur citée) OU si son silence est PROUVÉ (« sans objet » cité)."""
+    return bool(r is not None and (getattr(r, "validee", False) or getattr(r, "absent", False)))
+
+
+def reculs_pour_hauteur(terrain, regles, hauteur_m: float) -> tuple[float, list]:
+    """ETUDE-REPRISE-1 (étape 2) — reculs effectifs pour une hauteur donnée : recul de la règle, porté par le
+    prospect chiffré (voie : H − ligne ; séparatives : max(min, fraction × H)), 0 sur une limite MITOYENNE."""
+    rv = float(getattr(regles.recul_voie, "valeur", None) or 0.0)
+    rs = float(getattr(regles.recul_separatives, "valeur", None) or 0.0)
+    pc = getattr(regles, "prospect_chiffre", None) or {}
+    if pc.get("voie"):
+        rv = max(rv, hauteur_m - float(pc["voie"]["ligne_m"]))
+    if pc.get("separatives"):
+        rs = max(rs, float(pc["separatives"]["min_m"]), float(pc["separatives"]["fraction"]) * hauteur_m)
+    mit = set(getattr(terrain, "mitoyennes", ()) or ())
+    ra = [0.0 if i in mit else round(rs, 3) for i in range(len(terrain.autres_edges))]
+    # Décision du 30/11/2026 — recul PAR limite sur voie (largeur mesurée) : chaque limite garde le plus grand de
+    # son recul et du prospect.
+    par_arete = tuple(getattr(terrain, "recul_voie_aretes", ()) or ())
+    if par_arete and len(par_arete) == len(getattr(terrain, "voie_edges", []) or []):
+        h_pros = (hauteur_m - float(pc["voie"]["ligne_m"])) if pc.get("voie") else 0.0
+        return [round(max(r, h_pros), 3) for r in par_arete], ra
+    return round(rv, 3), ra
+
+
+def variantes_mitoyennes(terrain, il: Optional[dict]) -> list[tuple]:
+    """ETUDE-REPRISE-1 (étape 2) — limites posées en mitoyenneté à essayer : côtés CADASTRAUX admis par la
+    règle (latéraux seuls, ou tous les côtés séparatifs), les plus longs d'abord ; au plus 2 variantes à une
+    limite et 1 à deux limites (si la règle en admet deux) — budget de calcul borné."""
+    if not il or not getattr(terrain, "voie_edges", None) or getattr(terrain, "voie_hypothese", False):
+        return []
+    types = list(getattr(terrain, "autres_types", []) or [])
+    cad = list(getattr(terrain, "autres_cadastrales", []) or [])
+    ok = ("side",) if il.get("cotes") == "laterales" else ("side", "rear")
+    elig = [i for i, g in enumerate(terrain.autres_edges)
+            if i < len(types) and types[i] in ok and (cad[i] if i < len(cad) else True) and g.length >= 3.0]
+    # ETUDE-REPRISE-3 (étape 6) — « le choix de la limite séparative portera sur celle qui accueille déjà une
+    # construction riveraine contiguë » (ex. Saint-Paul U1 7.2) : seules les limites où un bâtiment voisin est
+    # posé (≤ 0,5 m, couche bâti) sont éligibles. Inconnu (non mesuré) → aucune.
+    if il.get("riveraine_contigue"):
+        riv = tuple(getattr(terrain, "limites_riveraines", ()) or ())
+        elig = [i for i in elig if i < len(riv) and riv[i]]
+    elig.sort(key=lambda i: terrain.autres_edges[i].length, reverse=True)
+    top = elig[:2]
+    out = [(i,) for i in top]
+    if il.get("limites_max", 1) >= 2 and len(top) == 2:
+        out.append(tuple(top))
+    # ETUDE-REPRISE-3 (étape 5) — deux limites FACE À FACE (sensiblement parallèles, assez écartées pour un
+    # bâtiment) : la variante qui permet un bâtiment D'UNE LIMITE À L'AUTRE, ou deux bâtiments chacun sur sa
+    # limite autour d'une cour. Avant, seules les deux plus longues limites étaient essayées (souvent un côté
+    # et le fond, jamais deux côtés opposés).
+    if il.get("limites_max", 1) >= 2:
+        paire = paire_face_a_face(terrain, elig)
+        if paire and paire not in out and tuple(reversed(paire)) not in out:
+            out.append(paire)
+        # ETUDE-REPRISE-4 (étape 11) — aussi la paire face à face la PLUS ÉCARTÉE dont chaque limite peut recevoir
+        # le bout d'un bâtiment (longueur ≥ profondeur) : c'est elle qui porte la barre la plus longue d'une limite
+        # à l'autre. Mesuré sur DH 232 (architecte : barre posée sur les limites ouest et est, ≈ 55 m) : seule la
+        # paire nord-sud était essayée.
+        _prof = float(getattr(getattr(terrain, "conv_etude", None), "profondeur_m", 0.0) or 13.0)
+        loin = paire_face_a_face(terrain, [i for i in elig if terrain.autres_edges[i].length >= _prof],
+                                 critere="ecart")
+        if loin and loin not in out and tuple(reversed(loin)) not in out:
+            out.append(loin)
+    return out
+
+
+def paire_face_a_face(terrain, elig: list, angle_max_deg: float = 25.0, ecart_min_m: float = 8.0,
+                      critere: str = "longueur"):
+    """Les deux limites éligibles les plus longues qui se font face : directions à moins de `angle_max_deg`,
+    écart (distance entre elles) d'au moins `ecart_min_m`. None s'il n'y en a pas. `critere="ecart"`
+    (ETUDE-REPRISE-4) : la paire la plus écartée (barre d'une limite à l'autre la plus longue)."""
+    import math
+    def _dir(g):
+        (x0, y0), (x1, y1) = g.coords[0], g.coords[-1]
+        return math.degrees(math.atan2(y1 - y0, x1 - x0)) % 180.0
+    meilleur = None
+    for a in range(len(elig)):
+        for b in range(a + 1, len(elig)):
+            ga, gb = terrain.autres_edges[elig[a]], terrain.autres_edges[elig[b]]
+            d = abs(_dir(ga) - _dir(gb))
+            d = min(d, 180.0 - d)
+            if d > angle_max_deg or ga.distance(gb) < ecart_min_m:
+                continue
+            cle = ga.distance(gb) if critere == "ecart" else min(ga.length, gb.length)
+            if meilleur is None or cle > meilleur[0]:
+                meilleur = (cle, (elig[a], elig[b]))
+    return meilleur[1] if meilleur else None
+
+
+def batiment_en_limite(batiments, terrain) -> bool:
+    """ETUDE-REPRISE-1 (étape 2) — un bâtiment est-il réellement POSÉ sur une limite mitoyenne (contact d'au
+    moins 1 m le long de la limite) ? Une variante « en limite » qui n'y pose rien n'est pas retenue."""
+    for i in getattr(terrain, "mitoyennes", ()) or ():
+        e = terrain.autres_edges[i]
+        for b in batiments:
+            if b.distance(e) <= 0.2 and max(0.0, e.intersection(b.buffer(0.25)).length - 0.5) >= 1.0:
+                return True
+    return False
+
+
+def regles_manquantes_pour_chiffrer(regles) -> list[str]:
+    """ETUDE-REPRISE-1 — règles SANS LESQUELLES aucune capacité n'est chiffrée : la hauteur maximale (égout ou
+    faîtage validé) et les deux reculs (voie, limites séparatives ; validés ou silence prouvé). Sans elles le
+    moteur dessinerait jusqu'au R+5 de sa grille : un chiffre inventé. Renvoie les libellés manquants (ordre fixe)."""
+    manque = []
+    _pcv = (getattr(regles, "prospect_chiffre", None) or {}).get("voie")
+    if not getattr(regles.hauteur_plafond, "validee", False) and not _pcv:
+        manque.append("hauteur maximale")
+    if not _regle_connue(regles.recul_voie):
+        manque.append("recul sur voie")
+    if not _regle_connue(regles.recul_separatives):
+        manque.append("recul sur limites séparatives")
+    return manque
 
 
 class EtudeHorsPerimetre(ValueError):
@@ -239,7 +631,7 @@ def _resoudre_zone(session, idus: list[str]) -> str:
 
 def _simplicite_forme(forme: str) -> int:
     """Projet « plus simple » : une barre > un L > deux barres (moins d'ouvrages, plus lisible)."""
-    return {"barre": 2, "L": 1, "deux_barres": 0}.get(forme, 0)
+    return {"barre": 2, "L": 1, "en_L": 1, "deux_barres": 0}.get(forme, 0)
 
 
 def _clef(objectif: str, statut: str, cap: cap_mod.Capacite, niveaux: int, forme: str,
@@ -289,6 +681,7 @@ def _charger(session, idus, zone, conv, avec_pente):
         terrain = terrain_mod.charger(
             session, idus,
             recul_voie_m=regles.recul_voie.valeur or 0.0,
+            recul_voie_par_largeur=getattr(regles, "recul_voie_par_largeur", None),
             recul_separative_m=regles.recul_separatives.valeur or 0.0,
             inset_m=conv.inset_zone_m, avec_pente=avec_pente,
             # assemblage : l'implantation se trace sur la part de la zone RETENUE (habitat admis), pas sur
@@ -341,6 +734,14 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
             except Exception:  # noqa: BLE001 — la simplification ne doit jamais casser l'étude
                 pass
     frame = Frame.depuis(terrain.zone_implantation)
+    # ETUDE-REPRISE-1 (étape 2) — variante EN LIMITE : le repère suit la limite mitoyenne (grand axe parallèle
+    # à elle) ; les rotations de la grille (0/90/180/270°) posent alors la barre contre elle, ou en bout.
+    _mit = tuple(getattr(terrain, "mitoyennes", ()) or ())
+    if _mit:
+        import math as _m
+        _xy = list(terrain.autres_edges[_mit[0]].coords)
+        _ang = _m.degrees(_m.atan2(_xy[-1][1] - _xy[0][1], _xy[-1][0] - _xy[0][0]))
+        frame = replace(frame, angle_deg=_ang)
     # ETUDE-FIABLE-1 (LOT A) — le RÉSULTAT est décidé par un NOMBRE de candidats (constante de config),
     # pas par le temps : même machine lente ou rapide, on examine les MÊMES N premiers candidats de la
     # grille ordonnée → même meilleur candidat → même chiffre. Le TEMPS (`garde_fou_s`) n'est qu'un FILET :
@@ -403,8 +804,62 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
         if (time.monotonic() - t0) > garde_fou_s:
             garde_fou = True
             break
+    # ETUDE-REPRISE-2 (étape 4) — 2ᵉ passage à BUDGET PROPRE (déterministe) : (1) les meilleurs candidats
+    # d'origine rejoués avec les AUTRES morceaux constructibles ; (2) les COMPOSITIONS (L, U, plots, trois barres
+    # ou plus) aux hauteurs des meilleurs candidats. La grille d'origine est intacte : on ne fait qu'ajouter.
+    n_origine = len(candidats)
+    if ordre == "objectif" and not garde_fou:
+        a_morceaux = bool(getattr(terrain, "zone_morceaux", ()))
+        tete = sorted(faisables, key=lambda it: it[0], reverse=True)
+        essais2 = []
+        if a_morceaux:
+            essais2 += [(it[2], it[1][0].frame, it[3], it[4], True) for it in tete[:_REJEU_MORCEAUX]]
+        nivs = []
+        for it in tete:
+            if it[3] not in nivs:
+                nivs.append(it[3])
+            if len(nivs) >= 2:
+                break
+        nivs = nivs or etages[:2]
+        # ETUDE-REPRISE-3 (étape 5) — deux limites mitoyennes : barre traversante (perpendiculaire à la première
+        # limite, d'un bout à l'autre), à TOUTES les hauteurs possibles (c'est elle qui porte la capacité).
+        if len(tuple(getattr(terrain, "mitoyennes", ()) or ())) >= 2:
+            for n in etages:
+                for angle in (90, 270):
+                    essais2.append(("traversante", replace(frame, angle_deg=frame.angle_deg + angle), n, 1.0, False))
+                # ETUDE-REPRISE-3 (étape 6) — deux barres, une sur chaque limite face à face (repère de la limite).
+                for f in _FRACTIONS_COMPOSITIONS:
+                    essais2.append(("deux_barres_limites", frame, n, f, False))
+        for n in nivs:
+            for f in _FRACTIONS_COMPOSITIONS:
+                for forme, angle in _COMPOSITIONS:
+                    essais2.append((forme, replace(frame, angle_deg=frame.angle_deg + angle), n, f, a_morceaux))
+        # ETUDE-REPRISE-3 (étape 7) — les meilleurs candidats d'origine rejoués AVEC combles habitables, quand le
+        # faîtage permis le permet (ratio > 0).
+        _comb = []
+        for it in tete[:_REJEU_MORCEAUX]:
+            if ctrl_mod.ratio_combles(conv, regles, it[3])[0] > 0:
+                _comb.append((it[2], it[1][0].frame, it[3], it[4], a_morceaux, True))
+        # budget PROPRE des combles (≤ _REJEU_MORCEAUX), AJOUTÉ après les compositions : il ne leur prend rien.
+        essais2 = [(*e, False) for e in essais2][:_BUDGET_COMPOSITIONS] + _comb
+        for forme, repere, niveaux, fraction, avec_m, avec_c in essais2:
+            forme = forme.replace("_et_morceaux", "")
+            paquet, cand = _evaluer(terrain, repere, conv, regles, forme, niveaux, fraction,
+                                    repartition=repartition, stationnement_mode=stationnement_mode,
+                                    niveaux_sous_sol=niveaux_sous_sol, type_projet=type_projet,
+                                    maximum=maximum, morceaux=avec_m, combles=avec_c)
+            candidats.append(cand)
+            if paquet is not None:
+                _scene, cap, _ctrl, _chk, _geo, statut = paquet
+                # forme AFFICHÉE : « … et morceaux » quand les autres morceaux du terrain sont bâtis
+                forme_aff = forme + ("_et_morceaux" if avec_m else "") + ("_et_combles" if avec_c else "")
+                faisables.append((_clef(objectif, statut, cap, niveaux, forme_aff, fraction), paquet, forme_aff,
+                                  niveaux, fraction))
+            if (time.monotonic() - t0) > garde_fou_s:
+                garde_fou = True
+                break
     # état de recherche : complète = on a examiné tous les candidats PRÉVUS sans que le filet temps coupe.
-    examines = len(candidats)
+    examines = n_origine
     terrain.grille_candidats_examines = examines
     if garde_fou:
         terrain.grille_garde_fou_temps = True          # filet déclenché → recherche partielle (non reproductible)
@@ -479,6 +934,9 @@ def _scenario_vide(terrain, conv, regles, objectif, candidats) -> Scenario:
 def _paquet_en_scenario(terrain, conv, regles, objectif, candidats, item) -> Scenario:
     _clef_, paquet, forme, niveaux, _frac = item
     scene, cap, controles, checks, _geo, statut = paquet
+    # ETUDE-REPRISE-1 (étape 2) — le scénario porte le terrain DE SON candidat (zone selon la hauteur,
+    # limites posées en mitoyenneté) : plan, contrôles et légende décrivent la même implantation.
+    terrain = getattr(scene, "__dict__", {}).get("terrain_etude") or terrain
     # CAPACITE-1 (D1) — AFFICHAGE : la faisabilité/le statut ci-dessus sont DÉJÀ décidés (verdict
     # géométrique du moteur) ; on n'ajuste QUE la ligne affichée du contrôle de stationnement (barème
     # par logement → « À confirmer », jamais « Réussi » avec une règle qui ne s'applique pas).
@@ -516,6 +974,14 @@ def etudier_multi(session=None, *, idus: Optional[list[str]] = None, zone: Optio
     conv = conv or charger_conventions(conv_path)
     terrain, regles, _zone = _charger(session, idus, zone, conv, avec_pente)
     # zone d'implantation vide ou minuscule (après reculs/PPR) : rien à chercher, pas de crash.
+    # ETUDE-REPRISE-1 — jamais de capacité sans règle validée : hauteur ou recul non validés → refus motivé.
+    _manque = regles_manquantes_pour_chiffrer(regles)
+    if _manque:
+        raise EtudeHorsPerimetre(
+            "regles_non_validees",
+            f"Capacité non chiffrée : {', '.join(_manque)} non validé(e)s dans LABUSE pour la zone {regles.zone} "
+            f"(règlement non encore lu article par article). LABUSE ne dessine pas de programme sans ces règles.",
+            zone_dominante=regles.zone)
     zi = terrain.zone_implantation
     if zi is None or zi.is_empty or terrain.aire_zone_m2 < 60:
         return [], _message_impossible(terrain, regles, [], conv), terrain, regles, conv
@@ -600,7 +1066,11 @@ def _roles(base: list, programme: Optional[dict[str, int]]) -> list[tuple[str, o
 
     # Optimisation : la MEILLEURE occupation, distincte et STRICTEMENT meilleure que « votre programme »
     # (ni doublon, ni dominée par lui) — sinon il n'y a rien à optimiser, et on le dit.
-    optim = next((it for it in by_max if _sig_it(it) not in seen
+    # ETUDE-REPRISE-1 — une « Optimisation » a STRICTEMENT plus de logements que « Votre programme » (la
+    # demande quand elle tient, sinon le plan retenu) : jamais un plan plus petit sous ce nom.
+    seuil = (sum(n for n in programme.values() if n > 0)
+             if (programme and _contient(votre[1][1], programme)) else _logts_it(votre))
+    optim = next((it for it in by_max if _sig_it(it) not in seen and _logts_it(it) > seuil
                   and _metrique_it(it) != m_votre and not _domine(m_votre, _metrique_it(it))), None)
     if optim is not None:
         out.append(("optimisation", optim, None)); seen.add(_sig_it(optim))
@@ -644,6 +1114,19 @@ def _tcsp_dist_m(session, idus) -> Optional[int]:
             {"i": list(idus)}).scalar()
     except Exception:  # noqa: BLE001
         return None
+
+
+def attacher_plafond_national(session, idus, type_projet, regles):
+    """ETUDE-REPRISE-5 — barème APPLIQUÉ par le calcul : le plafond national (L151-35) est attaché au barème local
+    validé quand il s'applique d'office (univ/âgées 0,5, aidé 1). Fonction UNIQUE, appelée par le calcul
+    (`etudier_complet`) ET par la jauge rapide (`service.jauge_payload`)."""
+    if not (type_projet and regles.stationnement.validee):
+        return regles
+    r = _plafond_l151(session, idus, type_projet, regles.stationnement)
+    if r is None or r[0] is None:
+        return regles
+    plaf = {"ratio": r[0], "article": r[1], "citation": r[2]}
+    return replace(regles, stationnement=replace(regles.stationnement, plafond_national=plaf))
 
 
 def _plafond_l151(session, idus, type_projet, bareme):
@@ -736,11 +1219,20 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
             page_pdf=None, citation=_cite151 or f"plafond {stationnement_ratio:g} place / logement sous condition d'éligibilité"))
     elif _plaf is not None and regles.stationnement.validee:
         # barème local validé : on l'ATTACHE comme borne (ne relève jamais, s'applique à la ligne dédiée).
-        regles = replace(regles, stationnement=replace(regles.stationnement, plafond_national=_plaf))
+        # ETUDE-REPRISE-5 — par la fonction unique partagée avec la jauge.
+        regles = attacher_plafond_national(session, idus, type_projet, regles)
     # ETUDE-STATIONNEMENT-FIX-3 (LOT 3) — barème local ABSENT : le plafond national NE DEVIENT JAMAIS un
     # minimum « validé ». C'est un MAXIMUM : sans minimum local, le stationnement reste « non vérifié » et le
     # plafond n'est affiché que comme borne « à confirmer » (par `_stationnement_regimes.plafond_national`).
     # (Avant, on fabriquait un barème validee=True au ratio du plafond → le plafond servait de minimum, faux.)
+    # ETUDE-REPRISE-1 — jamais de capacité sans règle validée : hauteur ou recul non validés → refus motivé.
+    _manque = regles_manquantes_pour_chiffrer(regles)
+    if _manque:
+        raise EtudeHorsPerimetre(
+            "regles_non_validees",
+            f"Capacité non chiffrée : {', '.join(_manque)} non validé(e)s dans LABUSE pour la zone {regles.zone} "
+            f"(règlement non encore lu article par article). LABUSE ne dessine pas de programme sans ces règles.",
+            zone_dominante=regles.zone)
     zi = terrain.zone_implantation
     if zi is None or zi.is_empty or terrain.aire_zone_m2 < 60:
         return ([], [], None,
@@ -750,6 +1242,19 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
                                                   stationnement_mode=stationnement_mode,
                                                   niveaux_sous_sol=niveaux_sous_sol,
                                                   type_projet=(type_projet or "collectif"), maximum=maximum)
+    # ETUDE-REPRISE-1 (étape 2) — IMPLANTATION EN LIMITE SÉPARATIVE quand l'article (cité, conditions
+    # modélisées) l'autorise : la même recherche est rejouée sur chaque variante de limites mitoyennes, et les
+    # candidats faisables sont réunis (le meilleur l'emporte selon l'objectif, comme d'habitude).
+    from dataclasses import replace as _rp
+    for _var in variantes_mitoyennes(terrain, getattr(regles, "implantation_limite", None)):
+        _tv = _rp(terrain, mitoyennes=_var)
+        _tv.__dict__.pop("_zones_hauteur", None)
+        _f2, _c2 = _rechercher_avec_repli(_tv, regles, conv, objectif, repartition=repartition,
+                                          stationnement_mode=stationnement_mode, niveaux_sous_sol=niveaux_sous_sol,
+                                          type_projet=(type_projet or "collectif"), maximum=maximum)
+        faisables = faisables + _f2
+        candidats = candidats + _c2
+    faisables.sort(key=lambda it: it[0], reverse=True)
     if not faisables:
         return ([], [], None,
                 _message_impossible(terrain, regles, candidats, conv, stationnement_mode),
@@ -762,6 +1267,20 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
     couvrants = faisables
     if programme:
         couvrants = [it for it in faisables if _contient(it[1][1], programme)]
+    if programme and not couvrants:
+        # ETUDE-REPRISE-1 — la saisie ne dit jamais « ne tient pas » pour un programme qu'une implantation
+        # AJUSTÉE à la demande exacte peut tenir (moins de modules → moins de places → plan faisable). 2ᵉ
+        # recherche avec la demande en quantités imposées ; on ne la lance que si la 1ʳᵉ n'a rien couvert.
+        from .programme_maximum import ProgrammeMaximum
+        _exact = ProgrammeMaximum(fixes={t: n for t, n in programme.items() if n > 0}, parts={})
+        faisables2, candidats2 = _rechercher_avec_repli(
+            terrain, regles, conv, objectif, repartition=repartition, stationnement_mode=stationnement_mode,
+            niveaux_sous_sol=niveaux_sous_sol, type_projet=(type_projet or "collectif"), maximum=_exact)
+        couvrants2 = [it for it in faisables2 if _contient(it[1][1], programme)]
+        if couvrants2:
+            couvrants = couvrants2
+            faisables = faisables + faisables2
+            candidats = candidats + candidats2
 
     if programme and not couvrants:
         message = _message_ne_tient_pas(faisables, programme, regles, conv)
@@ -1032,9 +1551,19 @@ def _message_ne_tient_pas(faisables, programme, regles, conv) -> str:
             max_par_type[t] = max(max_par_type.get(t, 0), n)
     manquants = [f"{t} : {programme[t]} demandés, {max_par_type.get(t, 0)} au mieux dessinés"
                  for t in programme if programme[t] > max_par_type.get(t, 0)]
+    if not manquants:
+        # ETUDE-REPRISE-1 — chaque type tient SÉPARÉMENT, mais aucune implantation ne les réunit : on le dit
+        # (plus de « ne tient pas : . »), avec le meilleur total dessiné.
+        dem = sum(n for n in programme.values() if n > 0)
+        meilleur = max((it[1][1].logements for it in faisables), default=0)
+        manquants = [f"{dem} logements demandés ; chaque type tient séparément mais aucune implantation ne les "
+                     f"réunit tous (au mieux {meilleur} logements sur un même plan)"]
     r = regles.hauteur_plafond
+    # ETUDE-REPRISE-2 (étape 3) — même mesure que le moteur (hauteur projet selon la règle et la toiture).
     plafond_h = (r.validee and r.valeur is not None
-                 and (max_niveaux + 1) * conv.hauteur_etage_m > r.valeur + 1e-9)
+                 and (ctrl_mod.hauteur_projet_m(conv, regles, max_niveaux + 1)[0]
+                      if hasattr(conv, "hauteur_egout_m") else (max_niveaux + 1) * conv.hauteur_etage_m)
+                 > r.valeur + 1e-9)
     cause = (f"la hauteur réglementaire ({r.valeur:.0f} m, soit R+{max_niveaux - 1} atteint)"
              if plafond_h else "la largeur de la zone d'implantation après reculs")
     return ("ne tient pas : " + " ; ".join(manquants)

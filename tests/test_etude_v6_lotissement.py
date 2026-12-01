@@ -61,7 +61,9 @@ def test_pas_de_superficie_minimale_de_lot_au_plu(session_reelle):
     # AC261 porte un PPR rouge que l'architecte n'a pas figuré : il est retiré de l'assiette constructible.
     assert r["ppr_rouge_m2"] > 0
     # EBC absent des données LABUSE → « non vérifié », jamais « absent ».
-    assert "non trouvé" in r["ebc"]["statut"] or r["ebc"]["m2"] > 0
+    # ETUDE-REPRISE-1 — prescriptions du PLU lues en base ; commune sans prescriptions chargées : on le DIT.
+    assert ("non chargées" in r["ebc"]["statut"] or "aucun" in r["ebc"]["statut"]
+            or r["ebc"]["m2"] > 0)
 
 
 _ETANG = ["97404000AW0099", "97404000AW0451", "97404000AW0624", "97404000AW0625"]

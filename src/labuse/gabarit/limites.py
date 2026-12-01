@@ -481,12 +481,18 @@ def summarize_edges(edges: list[Edge]) -> LimitesResult:
 def classify_parcel_limits(session, parcel_id: int, *, emprises_publiques: bool = False,
                            voies_privees: bool = False,
                            sub_geom_wkt: Optional[str] = None,
-                           extra_neighbors_wkt: Optional[list[str]] = None) -> Optional[LimitesResult]:
+                           cadastre_wkt: Optional[str] = None,
+                           extra_neighbors_wkt: Optional[list[str]] = None,
+                           bati_contact_tolere: bool = False) -> Optional[LimitesResult]:
     """Requêtes PostGIS (2975) puis cœur pur. Renvoie None si parcelle introuvable.
 
     `sub_geom_wkt` : classe cette géométrie (morceau constructible d'une parcelle à cheval) au lieu de
     la parcelle entière. `extra_neighbors_wkt` : voisins additionnels non-voirie (ex. la partie A/N
-    complémentaire) → la coupure interne entre zones devient une séparative, pas une arête non classée."""
+    complémentaire) → la coupure interne entre zones devient une séparative, pas une arête non classée.
+
+    `bati_contact_tolere` (ETUDE-REPRISE-4, étape 11 ; défaut False = comportement inchangé) : une parcelle de
+    voirie n'est plus disqualifiée par un bâtiment qui la TOUCHE seulement (recouvrement ≤ 1 m², décalage de
+    numérisation entre bâti et cadastre) ; seul un bâtiment DANS la parcelle (> 1 m²) la disqualifie."""
     from shapely import wkt as shp_wkt
     from sqlalchemy import text
 
@@ -503,6 +509,8 @@ def classify_parcel_limits(session, parcel_id: int, *, emprises_publiques: bool 
         geom_expr = "(SELECT geom_2975 FROM parcels WHERE id=:pid)"
         geom_param = {}
 
+    # ETUDE-REPRISE-4 (étape 11) — bâti « dans » la parcelle = recouvrement > 1 m² (option ; défaut : intersection).
+    _BATI_DANS = (" AND ST_Area(ST_Intersection(b.geom_2975, o.geom_2975)) > 1.0" if bati_contact_tolere else "")
     # voisins cadastrés à ≤ 0,5 m, avec drapeau « parcelle de voirie » (axe voirie + aucun bâti).
     nb_rows = session.execute(text(
         f"""
@@ -511,7 +519,7 @@ def classify_parcel_limits(session, parcel_id: int, *, emprises_publiques: bool 
                         AND v.subtype NOT IN ('Sentier','Escalier')
                         AND ST_Intersects(v.geom_2975, o.geom_2975))
                AND NOT EXISTS(SELECT 1 FROM spatial_layers b WHERE b.kind='batiment'
-                        AND ST_Intersects(b.geom_2975, o.geom_2975)) AS is_road_parcel
+                        AND ST_Intersects(b.geom_2975, o.geom_2975){_BATI_DANS}) AS is_road_parcel
         FROM parcels o
         WHERE o.id <> :pid AND ST_DWithin(o.geom_2975, {geom_expr}, 0.5)
         """
@@ -529,7 +537,7 @@ def classify_parcel_limits(session, parcel_id: int, *, emprises_publiques: bool 
                ST_Perimeter(ST_OrientedEnvelope(o.geom_2975)) AS obb_perim,
                ST_Area(ST_OrientedEnvelope(o.geom_2975)) AS obb_area,
                EXISTS(SELECT 1 FROM spatial_layers b WHERE b.kind='batiment'
-                        AND ST_Intersects(b.geom_2975, o.geom_2975)) AS has_bati,
+                        AND ST_Intersects(b.geom_2975, o.geom_2975){_BATI_DANS}) AS has_bati,
                EXISTS(SELECT 1 FROM spatial_layers v WHERE v.kind='voirie'
                         AND v.subtype NOT IN ('Sentier','Escalier')
                         AND ST_DWithin(v.geom_2975, o.geom_2975, :touch)) AS touches_road,
@@ -567,7 +575,12 @@ def classify_parcel_limits(session, parcel_id: int, *, emprises_publiques: bool 
     # contour sont marqués cadastrale=False) ; dans tous les cas, les polylignes séparatives sont
     # découpées en côtés aux angles francs (le budget se compte par côté).
     cadastre_boundary = None
-    if sub_geom_wkt is not None:
+    # ETUDE-REPRISE-3 (étape 5) — `cadastre_wkt` : contour cadastral de RÉFÉRENCE explicite (assiette de
+    # plusieurs parcelles : leur UNION). Sans lui, la référence était la seule première parcelle, et les côtés
+    # des autres parcelles passaient pour des coupes internes (jamais posables en limite). Défaut inchangé.
+    if cadastre_wkt is not None:
+        cadastre_boundary = shp_wkt.loads(cadastre_wkt).boundary
+    elif sub_geom_wkt is not None:
         brow = session.execute(text(
             "SELECT ST_AsText(ST_Boundary(geom_2975)) FROM parcels WHERE id = :pid"),
             {"pid": parcel_id}).first()

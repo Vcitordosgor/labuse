@@ -22,6 +22,7 @@ from shapely.geometry import mapping
 from labuse.geo import to_4326
 
 from . import contexte as contexte_mod
+from . import controles as ctrl_mod
 from . import moteur as moteur_mod
 from . import planche as planche_mod
 from . import rendu as rendu_mod
@@ -99,7 +100,8 @@ def _geojson_scenario(scenario) -> dict:
         if p.geom_2975 is not None:
             feats.append(_feature(p.geom_2975, {"kind": "parcelle", "ref": p.numero}))
     feats.append(_feature(t.assiette, {"kind": "assiette"}))
-    feats.append(_feature(t.zone_implantation, {"kind": "zone"}))
+    # ETUDE-REPRISE-2 (étape 4) — la zone dessinée comprend les AUTRES morceaux constructibles bâtis.
+    feats.append(_feature(ctrl_mod.zone_totale(t), {"kind": "zone"}))
     if getattr(t, "ppr_rouge", None) is not None:
         feats.append(_feature(t.ppr_rouge, {"kind": "ppr_rouge"}))
     if getattr(t, "ppr_bleue", None) is not None:
@@ -210,6 +212,14 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
             "ratio_shab_sdp": cap.ratio_shab_sdp,
             "mixite_applicable": cap.mixite_applicable,
             "logements_aides_imposes": cap.logements_aides_imposes,
+            # ETUDE-REPRISE-4 (étape 10) — programme réel : logements aidés SAISIS (lignes « social ») et
+            # rez-de-chaussée réservé (commerce / local commun).
+            "logements_sociaux_saisis": getattr(cap, "logements_sociaux", 0),
+            # ETUDE-REPRISE-4 (étape 9) — logements retirés au dernier niveau pour que le stationnement dessiné
+            # les serve (le plan n'est plus jeté).
+            "logements_retires_stationnement": getattr(cap, "logements_retires_stationnement", 0),
+            "rdc_activite": ({"usage": cap.rdc_usage, "surface_m2": cap.rdc_activite_m2}
+                             if getattr(cap, "rdc_activite_m2", 0) else None),
             "sdp_aidee_imposee_m2": cap.sdp_aidee_imposee_m2,
             "surface_tenue_m2": surface_tenue,
         },
@@ -279,9 +289,10 @@ def _grandeurs(terrain, regles, conv, scenario) -> dict:
                                       "detail": f"CES {ces.valeur:.0f} % = {emprise_max:.0f} m² max − {emprise:.0f} m² dessinés"}
         h = regles.hauteur_plafond
         if h.validee and h.valeur is not None and conv.hauteur_etage_m > 0:
-            niv_max = max(1, int(h.valeur // conv.hauteur_etage_m))
+            # ETUDE-REPRISE-2 (étape 3) — niveaux sous le plafond selon les hypothèses (toiture comprise).
+            niv_max = max(1, ctrl_mod.niveaux_sous_plafond(conv, regles) or 0)
             out["sdp_autorisee"] = {"valeur_m2": round(emprise_max * niv_max, 1), "statut": "dérivé",
-                                    "detail": f"{emprise_max:.0f} m² × R+{niv_max - 1} (plafond {h.valeur:.0f} m)"}
+                                    "detail": f"{emprise_max:.0f} m² × R+{niv_max - 1} (plafond {ctrl_mod._fr(h.valeur)} m)"}
         else:
             out["sdp_autorisee"] = {"valeur_m2": None, "statut": "non vérifié", "detail": "hauteur non chiffrée"}
     else:
@@ -383,10 +394,12 @@ def _appliquer_programme_au_scenario(scenario, demande: dict, conv, regles) -> b
     else:
         # on REDESSINE proprement le stationnement aérien à la cible (allée coupée au droit des places,
         # aucun tronçon mort — garanti par poser_stationnement) plutôt que de retirer des places une à une.
-        from .geometrie import poser_stationnement
+        from .geometrie import poser_stationnement, raccorder_acces_voie
         for k in ("place", "allee", "acces"):
             scene.objets = [o for o in scene.objets if o.kind != k]
         poser_stationnement(scene, conv, cible=places_cible)
+        # ETUDE-REPRISE-4 — même chaîne que le moteur (`_finir`) : bouche d'accès prolongée jusqu'à la voie.
+        raccorder_acces_voie(scene, conv)
     # 3) espaces libres RECALCULÉS sur le plan rogné (le sol libéré par les objets retirés redevient libre),
     #    puis RECALCUL de tout depuis la MÊME géométrie.
     from .geometrie import poser_espaces_libres
@@ -420,7 +433,7 @@ def _sol_libere_note(scenario, conv, regles) -> Optional[str]:
         return None
     niv = scenario.niveaux
     h = regles.hauteur_plafond
-    niv_max = int(h.valeur // conv.hauteur_etage_m) if (h.validee and h.valeur and conv.hauteur_etage_m) else niv
+    niv_max = (ctrl_mod.niveaux_sous_plafond(conv, regles) or 0) if (h.validee and h.valeur and conv.hauteur_etage_m) else niv
     nb_bat = len({o.ref for o in scenario.scene.of("batiment_emprise")}) or 1
     forme = str(scenario.forme).replace("_", " ")
     base = (f"Le stationnement enterré libère le sol : {cap.logements} logements bâtis "
@@ -519,15 +532,107 @@ def _decore_regles(lignes: list[dict], source_url: Optional[str], millesime: Opt
 
 
 # ------------------------------------------------------------------ programme saisi → demande/répartition
+# ETUDE-REPRISE-4 (étape 10) — types de base acceptés dans une ligne de programme. T1–T4 : types du moteur ;
+# Studio et T5 : types OPTIONNELS du catalogue (ajoutés seulement si le client les saisit).
+_BASES_PROGRAMME = {"STUDIO": "Studio", "T1": "T1", "T2": "T2", "T3": "T3", "T4": "T4", "T5": "T5"}
+_PIECES_BASE = {"Studio": 1, "T1": 1, "T2": 2, "T3": 3, "T4": 4, "T5": 5}
+
+
+def specs_programme(programme: dict | None) -> dict[str, dict]:
+    """ETUDE-REPRISE-4 (étape 10) — une ligne saisie = un TYPE DE MODULE : {clé: {base, pieces, surface_m2,
+    varangue_m2, social, duplex}}. La clé reste le type nu (« T2 ») quand le type n'a qu'une variante ordinaire ;
+    sinon elle porte ce qui la distingue (« T2 45 m² », « T2 social », « T5 duplex »). Duplex : T4 ou T5 seulement
+    (ValueError sinon). Rien n'est ajouté que le client n'ait saisi."""
+    lignes = []
+    for ligne in (programme or {}).get("lignes", []) or []:
+        base = _BASES_PROGRAMME.get(str(ligne.get("type", "")).strip().upper())
+        if base is None:
+            continue
+        duplex = bool(ligne.get("duplex"))
+        if duplex and base not in ("T4", "T5"):
+            raise ValueError(f"duplex : réservé aux T4 et T5 (ligne {base})")
+        s = ligne.get("surface_m2")
+        v = ligne.get("varangue_m2")
+        lignes.append({"base": base, "pieces": _PIECES_BASE[base],
+                       "surface_m2": quantifier_surface_m2(s) if s else None,
+                       "varangue_m2": float(v) if isinstance(v, (int, float)) else None,
+                       "social": bool(ligne.get("social")), "duplex": duplex,
+                       "nombre": int(ligne.get("nombre") or 0)})
+    # variantes distinctes par type de base
+    par_base: dict[str, list] = {}
+    for l in lignes:
+        sig = (l["surface_m2"], l["social"], l["duplex"])
+        if sig not in [(x["surface_m2"], x["social"], x["duplex"]) for x in par_base.setdefault(l["base"], [])]:
+            par_base[l["base"]].append(l)
+    out: dict[str, dict] = {}
+    for base, vs in par_base.items():
+        surfaces_distinctes = len({x["surface_m2"] for x in vs}) > 1
+        for x in vs:
+            cle = base
+            if surfaces_distinctes and x["surface_m2"] is not None:
+                cle += f" {x['surface_m2']:g} m²".replace(".", ",")
+            if x["social"]:
+                cle += " social"
+            if x["duplex"]:
+                cle += " duplex"
+            out[cle] = {k: x[k] for k in ("base", "pieces", "surface_m2", "varangue_m2", "social", "duplex")}
+    return out
+
+
+def _cle_ligne(ligne: dict, specs: dict[str, dict]) -> str | None:
+    base = _BASES_PROGRAMME.get(str(ligne.get("type", "")).strip().upper())
+    if base is None:
+        return None
+    s = ligne.get("surface_m2")
+    s = quantifier_surface_m2(s) if s else None
+    for cle, sp in specs.items():
+        if (sp["base"] == base and sp["social"] == bool(ligne.get("social")) and sp["duplex"] == bool(ligne.get("duplex"))
+                and (sp["surface_m2"] == s or sum(1 for x in specs.values() if x["base"] == base
+                                                    and x["social"] == sp["social"] and x["duplex"] == sp["duplex"]) == 1)):
+            return cle
+    return None
+
+
+def conventions_programme(conv, specs: dict[str, dict], programme: dict | None = None):
+    """ETUDE-REPRISE-4 (étape 10) — conventions augmentées des types de module saisis (variantes de taille,
+    Studio/T5 du catalogue, aidé, duplex) et du rez-de-chaussée réservé. Un programme T1–T4 ordinaire rend les
+    conventions INCHANGÉES (mêmes clés, aucun RDC)."""
+    from dataclasses import replace as _rep
+
+    from .conventions import Module
+    mods = dict(conv.modules)
+    opt = conv.modules_optionnels or {}
+    for cle, sp in specs.items():
+        base = sp["base"]
+        ref = mods.get(base) if base in mods else None
+        cat = opt.get(base) or {}
+        surf = sp["surface_m2"] or (ref.surface_m2 if ref else cat.get("surface_m2"))
+        if surf is None:
+            continue
+        var_def = ref.varangue_m2 if ref else float(cat.get("varangue_m2", 0.0))
+        var = sp["varangue_m2"] if sp["varangue_m2"] is not None else var_def
+        mods[cle] = Module(type=cle, surface_m2=float(surf), pieces=int(sp["pieces"]),
+                           varangue_m2=max(0.0, min(float(surf), float(var))), base=base,
+                           social=bool(sp["social"]), duplex=bool(sp["duplex"]))
+    rdc = (programme or {}).get("rdc") if programme else None
+    rdc_activite = None
+    if isinstance(rdc, dict) and rdc.get("usage") in ("commerce", "local_commun") and (rdc.get("surface_m2") or 0) > 0:
+        rdc_activite = {"usage": rdc["usage"], "surface_m2": float(rdc["surface_m2"])}
+    return _rep(conv, modules=mods, rdc_activite=rdc_activite)
+
+
 def _programme_vers_demande(programme: dict) -> tuple[dict[str, int], list[str], dict[str, float]]:
     """{'lignes':[{'type':'T2','nombre':12,'surface_m2':50}]} → (demande, répartition, surfaces).
     La répartition reproduit la PROPORTION demandée (réduite par le PGCD) pour que le pavage du
-    moteur suive le programme ; la demande sert à filtrer les candidats qui le CONTIENNENT."""
+    moteur suive le programme ; la demande sert à filtrer les candidats qui le CONTIENNENT.
+    ETUDE-REPRISE-4 (étape 10) — les clés sont celles de `specs_programme` (type nu pour un programme T1–T4
+    ordinaire, donc INCHANGÉ ; « T2 45 m² », « Studio », « T5 duplex »… pour un programme réel)."""
     demande: dict[str, int] = {}
     surfaces: dict[str, float] = {}
+    specs = specs_programme(programme)
     for ligne in programme.get("lignes", []):
-        t = str(ligne.get("type", "")).upper()
-        if t not in TYPES_LOGEMENT:
+        t = _cle_ligne(ligne, specs)
+        if t is None:
             continue
         n = int(ligne.get("nombre") or 0)
         if n > 0:
@@ -543,7 +648,7 @@ def _programme_vers_demande(programme: dict) -> tuple[dict[str, int], list[str],
     for n in demande.values():
         g = gcd(g, n)
     g = g or 1
-    counts = {t: demande[t] // g for t in TYPES_LOGEMENT if t in demande}
+    counts = {t: demande[t] // g for t in demande}
     # ETUDE-V6-7 (item 1) — répartition ENTRELACÉE (proportionnelle) et non par blocs : quand le pavage
     # tronque la séquence (le programme ne tient pas en entier), les types restent dans LA PROPORTION
     # demandée — jamais « tous les T1 d'abord » (ce qui mettait des T1 à la place des T4).
@@ -558,6 +663,8 @@ def _entrelacer(counts: dict[str, int]) -> list[str]:
     if total <= 0:
         return []
     ordre = {t: i for i, t in enumerate(TYPES_LOGEMENT)}
+    for t in counts:   # ETUDE-REPRISE-4 (étape 10) — types du programme réel : après T1..T4, ordre de saisie
+        ordre.setdefault(t, len(ordre))
     placed = {t: 0 for t in counts}
     seq: list[str] = []
     for k in range(total):
@@ -565,6 +672,74 @@ def _entrelacer(counts: dict[str, int]) -> list[str]:
         seq.append(best)
         placed[best] += 1
     return seq
+
+
+# ------------------------------------------------------------------ ETUDE-REPRISE-2 (étape 3) : hauteurs
+def phrase_potentiel(total_demande: int | None, total_tiennent: int | None, cap_max: int | None,
+                     par_type_max: dict | None = None) -> str | None:
+    """ETUDE-REPRISE-4 (étape 9) — LA phrase (source unique écran + PDF) qui dit au client quand le terrain porte
+    PLUS que ce qui est retenu de son programme :
+    * programme qui tient, maximum supérieur : « Votre programme tient (N). Ce terrain peut en porter davantage :
+      jusqu'à K logements … » ;
+    * programme qui ne tient pas en entier, maximum supérieur à ce qui tient : « M des N logements demandés
+      tiennent tels que demandés ; le terrain en porte jusqu'à K avec une autre répartition (…) ».
+    Rien sinon (pas de « plus » à annoncer)."""
+    if not total_demande or cap_max is None:
+        return None
+    rep = ""
+    if par_type_max:
+        rep = " · ".join(f"{t} {n}" for t, n in sorted(par_type_max.items()) if n)
+    if total_tiennent is None or total_tiennent >= total_demande:
+        if cap_max > total_demande:
+            return (f"Votre programme tient ({total_demande} logements). Ce terrain peut en porter davantage : "
+                    f"jusqu'à {cap_max} logements" + (f" ({rep})" if rep else "") + " — voir « Capacité maximale ».")
+        return None
+    if cap_max > total_tiennent:
+        return (f"{total_tiennent} des {total_demande} logements demandés tiennent tels que demandés ; le terrain en "
+                f"porte jusqu'à {cap_max} avec une autre répartition" + (f" ({rep})" if rep else "")
+                + " — voir « Capacité maximale ».")
+    return None
+
+
+def conventions_depuis_hypotheses(hyp: dict | None, insee: str | None = None):
+    """Conventions du moteur surchargées par les hypothèses saisies (profondeur, plancher→habitable, surfaces,
+    hauteur d'étage courant, type de toiture). Toiture inconnue → ValueError (→ 400)."""
+    hyp = hyp or {}
+    conv = charger_conventions(insee=insee)   # ETUDE-REPRISE-5 — coef du module lu comme le Bilan, pour la commune
+    if not hyp:
+        return conv
+    etage = hyp.get("hauteur_etage_m")
+    return avec_surcharges(
+        conv,
+        profondeur_m=hyp.get("profondeur_m"),
+        coef_plancher_habitable=hyp.get("coef_plancher_habitable"),
+        surfaces=hyp.get("surfaces"),
+        # ETUDE-REPRISE-4 (étape 9) — les varangues saisies sont enfin LUES par le moteur (avant : renvoyées
+        # seulement) : la varangue sort du plancher clos.
+        varangues=hyp.get("varangues"),
+        hauteur_etage_m=float(etage) if isinstance(etage, (int, float)) and etage > 0 else None,
+        toiture=hyp.get("toiture") or None,
+    )
+
+
+def _m(x: float) -> str:
+    return f"{x:.2f}".replace(".", ",")
+
+
+def hypotheses_hauteur_publiques(conv) -> dict:
+    """Hypothèses de hauteur servies à l'écran et au PDF (même source) : valeurs + libellés."""
+    if conv.toiture == "terrasse":
+        lib = f"toiture-terrasse — acrotère à {_m(conv.acrotere_m)} m au-dessus du dernier plafond (égout = sommet)"
+    else:
+        lib = f"en pente — faîtage à {_m(conv.toiture_pente_m)} m au-dessus du dernier plafond (égout = haut des murs)"
+    return {
+        "hauteur_etage_m": round(conv.hauteur_etage_m, 2),
+        "toiture": conv.toiture,
+        "toiture_m": round(conv.toiture_m, 2),
+        "toiture_libelle": lib,
+        "hauteur_note": ("hypothèse modifiable (Estimé, jamais une règle du PLU) : les hauteurs à l'égout, au "
+                         "faîtage et du prospect se mesurent sur niveaux × étage + toiture"),
+    }
 
 
 # ------------------------------------------------------------------ ETUDE-V6 (Lot E) : study_id + bilan
@@ -879,7 +1054,16 @@ def stationnement_payload(session, idus: list[str], type_projet: str) -> dict:
 _M2_PAR_PLACE_AERIEN = 18.0   # place + quote-part d'allée/accès (observé sur les plans aériens, Estimé)
 
 
-def jauge_payload(session, idus: list[str], type_projet: str) -> dict:
+def bande_batie_m2(l_zone: float, w_zone: float, zone_m2: float, conv) -> float:
+    """ETUDE-REPRISE-5 — surface BÂTIE de la jauge : deux barres (2 × profondeur) si la largeur porte deux barres et
+    leur écart, sinon une barre (profondeur), sinon la largeur ; l'écart entre barres (cour) n'est JAMAIS compté comme
+    bâti (avant : min(largeur, 2 × profondeur + écart), cour comprise). Jamais plus que la zone."""
+    D, g = conv.profondeur_m, conv.retrait_inter_barre_m
+    w = 2 * D if w_zone >= 2 * D + g else (D if w_zone >= D else w_zone)
+    return round(min(zone_m2, l_zone * w), 1)
+
+
+def jauge_payload(session, idus: list[str], type_projet: str, hypotheses: dict | None = None) -> dict:
     """ETUDE-V6-2 (Lot 4, étape 3) — ENVELOPPE ESTIMÉE avant le calcul, SANS lancer le moteur (rapide :
     même chargement que la règle de stationnement, sans LiDAR ni recherche). Fournit au client de quoi
     calculer en direct : enveloppe ≈ (zone d'implantation − sol du stationnement) × niveaux (hauteur PLU)
@@ -889,7 +1073,8 @@ def jauge_payload(session, idus: list[str], type_projet: str) -> dict:
         raise ValueError("au moins une parcelle est requise")
     if type_projet not in _TYPES_PROJET:
         raise ValueError(f"type de projet inconnu : {type_projet}")
-    conv = charger_conventions()
+    # ETUDE-REPRISE-2 (étape 3) — la jauge suit les hypothèses de hauteur saisies à l'étape 3.
+    conv = conventions_depuis_hypotheses(hypotheses, insee=(str(idus[0])[:5] if idus else None))
     try:
         terrain, regles, _zone = moteur_mod._charger(session, idus, None, conv, avec_pente=False)
     except ValueError:
@@ -914,29 +1099,54 @@ def jauge_payload(session, idus: list[str], type_projet: str) -> dict:
         xs, ys = mrr.exterior.coords.xy
         cotes = sorted({round(((xs[i + 1] - xs[i]) ** 2 + (ys[i + 1] - ys[i]) ** 2) ** 0.5, 2) for i in range(4)})
         w_zone, l_zone = (cotes[0], cotes[-1]) if len(cotes) >= 2 else (zone_m2 ** 0.5, zone_m2 ** 0.5)
-        bande_prof = 2 * conv.profondeur_m + conv.retrait_inter_barre_m   # deux rangées + retrait entre barres
-        bande_m2 = round(min(zone_m2, l_zone * min(w_zone, bande_prof)), 1)
+        bande_m2 = bande_batie_m2(l_zone, w_zone, zone_m2, conv)
         frame = Frame.depuis(terrain.zone_implantation)
         scene = scene_depuis(terrain, frame)
+        # ETUDE-REPRISE-5 — la VRAIE bande posable dans la zone (même fonction que le moteur, `_meilleure_bande`),
+        # pas le rectangle englobant ; deux barres seulement si la largeur porte deux barres et leur écart ; la
+        # coursive (non habitable) est déduite : la jauge compte l'emprise des LOGEMENTS.
+        from .geometrie import _meilleure_bande
+        _zl = scene.zone_local
+        _x0, _y0, _x1, _y1 = _zl.bounds
+        _D, _g = conv.profondeur_m, conv.retrait_inter_barre_m
+        _b1 = _meilleure_bande(_zl, _y0, _y1, _D, _x0, _x1, plaquer_bas=True)
+        if _b1 is not None:
+            _bati = (_b1[1] - _b1[0]) * _D
+            if (_y1 - _b1[3]) >= _g + _D:
+                _b2 = _meilleure_bande(_zl, _b1[3] + _g, _y1, _D, _x0, _x1, plaquer_bas=True)
+                if _b2 is not None:
+                    _bati += (_b2[1] - _b2[0]) * _D
+            bande_m2 = round(min(bande_m2, _bati) * (_D - conv.largeur_coursive_m) / _D, 1)
         per_niveau_ss = _capacite_niveau(_footprint_sous_sol(scene), conv) or per_niveau_ss
     except Exception:  # noqa: BLE001 — la jauge reste robuste (repli sur la zone entière)
         logging.getLogger("labuse").exception("étude v6 : bande/sous-sol de la jauge indisponibles")
     he = regles.hauteur_plafond
-    niveaux = int(he.valeur // conv.hauteur_etage_m) if (he.validee and he.valeur) else 0
+    niveaux = (ctrl_mod.niveaux_sous_plafond(conv, regles) or 0) if (he.validee and he.valeur) else 0
     if niveaux < 1:
         manquant.append("hauteur réglementaire")
     # places imposées par type (barème de la zone) — pour estimer le sol du stationnement aérien
-    b = regles.stationnement
+    # ETUDE-REPRISE-5 (décision du 01/12) — places par logement par la MÊME chaîne que le calcul : barème + plafond
+    # national (`moteur.attacher_plafond_national`), puis `exiger` avec la destination du projet (visiteurs et
+    # arrondis compris), sur 100 logements du type (ratio moyen).
+    from types import SimpleNamespace as _NS
+
+    from .regles import DESTINATION_PAR_PROJET
+    regles_s = moteur_mod.attacher_plafond_national(session, idus, type_projet, regles)
+    b = regles_s.stationnement
+    _dest = DESTINATION_PAR_PROJET.get(type_projet, "collectif")
     places_par_type = {}
     for t, m in conv.modules.items():
-        u = b.places_pour(pieces=m.pieces, sdp_m2=m.surface_m2, destination="collectif") if b.validee else None
-        places_par_type[t] = float(u) if u is not None else 1.0
+        ex = b.exiger([_NS(pieces=m.pieces, surface_m2=m.surface_m2)] * 100, destination=_dest) if b.validee else None
+        places_par_type[t] = (float(ex.places) / 100.0) if (ex is not None and ex.couvert) else 1.0
     return {
         "estimable": bool(zone_m2 >= 1.0 and niveaux >= 1),
         "commune": terrain.commune, "zone": regles.zone,
         "zone_implantation_m2": zone_m2,
         "niveaux": niveaux, "niveaux_label": f"R+{max(0, niveaux - 1)}",
         "coef_plancher": conv.coef_plancher_habitable,
+        # ETUDE-REPRISE-4 (étape 9) — varangues par type : la varangue (ouverte) n'est pas divisée par le coef ;
+        # emprise d'un logement = (surface − varangue) ÷ coef + varangue, MÊME règle que le moteur.
+        "varangues": {t: m.varangue_m2 for t, m in conv.modules.items()},
         "m2_par_place_aerien": _M2_PAR_PLACE_AERIEN,
         # ETUDE-V6-7 (item 6) — bande de bâtiment (vraie forme) + capacité des places au −1 (borne sous-sol).
         "bande_batiment_m2": bande_m2,
@@ -1135,6 +1345,10 @@ def _payload_hors_perimetre(session, idus: list[str], entree: dict, exc) -> dict
     zone_dom = getattr(exc, "zone_dominante", None)
     verdict = "Étude hors périmètre"
     statut = "hors périmètre"
+    if getattr(exc, "code", None) == "regles_non_validees":
+        # ETUDE-REPRISE-1 — la zone a un règlement, mais ses règles d'enveloppe ne sont pas validées dans LABUSE.
+        verdict = "Capacité non chiffrée — règles à valider"
+        statut = "règles à valider"
     return {
         "moteur": {"livrable": "IMPLANTATION-2", "crs_dessin": "EPSG:2975", "crs_carte": "EPSG:4326"},
         "entrees": {"idus": idus, "commune": commune, "insee": insee, "zone": zone_dom,
@@ -1229,6 +1443,8 @@ def valider_entree_etude(entree: dict) -> None:
     if type_projet not in _TYPES_PROJET:
         raise ValueError(f"type de projet inconnu : {type_projet}")
     programme = entree.get("programme") or {}
+    if programme.get("mode") == "saisi":
+        specs_programme(programme)   # ETUDE-REPRISE-4 (étape 10) — duplex hors T4/T5 → 400 immédiat
     if programme.get("mode") == "maximum":
         if type_projet == "lotissement":
             raise ValueError("Le maximum de logements concerne les projets de logements collectifs.")
@@ -1269,14 +1485,7 @@ def etudier_payload(session, entree: dict) -> dict:
 
     # hypothèses modifiables → conventions surchargées
     hyp = entree.get("hypotheses") or {}
-    conv = charger_conventions()
-    if hyp:
-        conv = avec_surcharges(
-            conv,
-            profondeur_m=hyp.get("profondeur_m"),
-            coef_plancher_habitable=hyp.get("coef_plancher_habitable"),
-            surfaces=hyp.get("surfaces"),
-        )
+    conv = conventions_depuis_hypotheses(hyp, insee=(idus[0][:5] if idus else None))
 
     # programme : LABUSE propose (None) ou saisi
     programme = entree.get("programme")
@@ -1290,10 +1499,15 @@ def etudier_payload(session, entree: dict) -> dict:
         _, _, surfaces = _programme_vers_demande(programme)
         if surfaces:
             conv = avec_surcharges(conv, surfaces=surfaces)
+        # ETUDE-REPRISE-4 (étape 10) — rez-de-chaussée réservé (commerce / local commun) si le client l'a saisi.
+        conv = conventions_programme(conv, {}, programme)
     if isinstance(programme, dict) and programme.get("mode") == "saisi":
         demande, repartition, surfaces = _programme_vers_demande(programme)
         if surfaces:                      # les surfaces saisies surchargent aussi les modules
             conv = avec_surcharges(conv, surfaces=surfaces)
+        # ETUDE-REPRISE-4 (étape 10) — programme réel : chaque ligne saisie est un type de module (tailles,
+        # Studio/T5, aidé, duplex) ; RDC réservé. Programme T1–T4 ordinaire : conventions inchangées.
+        conv = conventions_programme(conv, specs_programme(programme), programme)
         if not demande:
             raise ValueError("programme saisi vide : indiquez au moins un type et un nombre")
 
@@ -1624,9 +1838,13 @@ def etudier_payload(session, entree: dict) -> dict:
             "pct_constructible": sd0["terrain"]["pct_constructible"],
             "note_constructibilite": sd0["terrain"]["note_constructibilite"],
             "has_voie": t.has_voie, "voie_hypothese": t.voie_hypothese, "note_limites": t.note_limites,
+            # ETUDE-REPRISE-4 (étape 11) — aucune voie classée : ce que cela ferme, dit au client (écran + PDF).
+            "voie_non_classee": (ctrl_mod.ce_que_ferme_sans_voie(regles) if t.voie_hypothese else None),
             "contraintes": sd0["terrain"]["contraintes"],
             "ppr_rouge_m2": sd0["terrain"]["ppr_rouge_m2"],
             "ppr_bleue_m2": sd0["terrain"]["ppr_bleue_m2"],
+            "prescriptions_retirees_m2": sd0["terrain"].get("prescriptions_retirees_m2", 0.0),
+            "prescriptions_libelles": sd0["terrain"].get("prescriptions_libelles", []),
             "pente_lidar": sd0["terrain"]["pente_lidar"],
             # DOCS-COHERENCE-1 (A4) — pente de la FICHE (RGE ALTI, parcel_terrain.pente_moy_deg) : la
             # SEULE pente affichée dans les documents (format « 9,7° (17 %) »). La pente LiDAR du profil
@@ -1638,12 +1856,17 @@ def etudier_payload(session, entree: dict) -> dict:
         "hypotheses": {
             "profondeur_m": conv.profondeur_m,
             "coef_plancher_habitable": conv.coef_plancher_habitable,
+            # ETUDE-REPRISE-7 — valeurs AFFICHÉES servies par le payload (écran = PDF) : coefficient arrondi au
+            # centième et sa source, le coefficient du Bilan (plancher ≈ habitable × 1,15).
+            "coef_plancher_habitable_arrondi": round(conv.coef_plancher_habitable, 2),
+            "coef_plancher_bilan": round(1.0 / conv.coef_plancher_habitable, 2),
             "surfaces": {k: m.surface_m2 for k, m in conv.modules.items()},
-            # ETUDE-V6-2 (Lot 1) — on RENVOIE les varangues saisies (le moteur ne les utilise pas, mais le
-            # résultat « Votre demande » les lit du payload — source unique de ce qui a été analysé).
-            "varangues": (hyp.get("varangues") or {}),
+            # ETUDE-V6-2 (Lot 1) / ETUDE-REPRISE-4 — varangues ANALYSÉES (défauts + saisies), lues par le moteur :
+            # source unique de ce qui a été analysé (« Votre demande », PDF).
+            "varangues": {k: m.varangue_m2 for k, m in conv.modules.items()},
             "largeur_coursive_m": conv.largeur_coursive_m,
-            "hauteur_etage_m": conv.hauteur_etage_m,
+            # ETUDE-REPRISE-2 (étape 3) — hauteur d'étage et toiture : hypothèses AFFICHÉES et modifiables.
+            **hypotheses_hauteur_publiques(conv),
             "place_m": [conv.place_largeur_m, conv.place_longueur_m],
             "allee_largeur_m": conv.allee_largeur_m,
             "etiquette": conv.etiquette,
@@ -1682,6 +1905,12 @@ def etudier_payload(session, entree: dict) -> dict:
             _facteur_limitant_phrase(facteurs_limitants, next((v for v in variantes_pub if not v.get("absente")), None)),
             next((v for v in variantes_pub if not v.get("absente")), None)),
         "confrontation": confrontation,
+        # ETUDE-REPRISE-4 (étape 9) — « on peut faire plus » dit en clair (source unique écran + PDF).
+        "potentiel": (phrase_potentiel(
+            confrontation["demande_logements"],
+            (depassement or {}).get("total_tiennent") if depassement else confrontation["demande_logements"],
+            (capacite_maximale or {}).get("logements"), (capacite_maximale or {}).get("par_type"))
+            if confrontation and capacite_maximale else None),
         "stationnement_regimes": stationnement_regimes,
         "capacite_reduite": capacite_reduite,
         # ETUDE-V6-2 (Lot 3) — règles d'aménagement NON calibrées pour cette zone (là où elles le sont,

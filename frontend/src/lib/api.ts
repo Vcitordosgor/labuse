@@ -2721,6 +2721,10 @@ export interface EtudeScenario {
     surface_tenue_m2?: number | null
     // ETUDE-AUDIT-FIX-1 (relecture pt5) — true en logement social : mixité satisfaite par nature (100 % aidé).
     mixite_satisfaite_social?: boolean | null
+    // ETUDE-REPRISE-4 — étape 9 : logements retirés faute de places dessinées ; étape 10 : aidés saisis, RDC réservé.
+    logements_retires_stationnement?: number
+    logements_sociaux_saisis?: number
+    rdc_activite?: { usage: string; surface_m2: number } | null
   }
   distribution_niveaux: Array<{ niveau: number; par_type: Record<string, number>; sdp_m2: number }>
   stationnement: {
@@ -2766,6 +2770,8 @@ export interface EtudePayload {
   terrain: {
     contenance_totale_m2: number; aire_dessin_m2: number; zone_implantation_m2: number
     has_voie: boolean; note_limites: string | null; contraintes: Record<string, number>
+    // ETUDE-REPRISE-4 (étape 11) — aucune limite classée « voie » : ce que cela ferme (phrase serveur).
+    voie_hypothese?: boolean; voie_non_classee?: string | null
     ppr_rouge_m2: number; ppr_bleue_m2: number; pente_lidar: Record<string, any> | null
     parcelles: Array<{ idu: string; numero: string; contenance_m2: number; aire_dessin_m2: number }>
   }
@@ -2773,6 +2779,7 @@ export interface EtudePayload {
     profondeur_m: number; coef_plancher_habitable: number; surfaces: Record<string, number>
     varangues?: Record<string, number>
     largeur_coursive_m: number; hauteur_etage_m: number; place_m: [number, number]
+    toiture?: 'pente' | 'terrasse'; toiture_m?: number; toiture_libelle?: string; hauteur_note?: string
     allee_largeur_m: number; etiquette: string
   }
   programme_saisi: { demande: Record<string, number> } | null
@@ -2814,6 +2821,8 @@ export interface EtudePayload {
     demande_logements: number; capacite_maximale_logements: number
     tient: boolean; reserve_logements: number
   } | null
+  // ETUDE-REPRISE-4 (étape 9) — phrase serveur : le terrain porte plus que ce qui est retenu du programme.
+  potentiel?: string | null
   // ETUDE-V6-2 (Lot 3, correction §4) — règles d'aménagement non modélisées par le PLU calibré (ex. UA
   // espaces verts 20 %, marge plantée) : signalées « non vérifiées », jamais appliquées en douce.
   regles_non_verifiees?: Array<{ nom: string; exemple: string; statut: string; note: string }>
@@ -2900,15 +2909,16 @@ export interface EtudeJaugeOut {
   estimable: boolean; commune?: string; zone?: string
   zone_implantation_m2?: number; niveaux?: number; niveaux_label?: string
   coef_plancher?: number; m2_par_place_aerien?: number; places_par_type?: Record<string, number>
+  varangues?: Record<string, number>   // ETUDE-REPRISE-4 : emprise = (surface − varangue) ÷ coef + varangue
   hauteur_egout_m?: number | null; ces_pct?: number | null
   // ETUDE-V6-7 (item 6) — bande de bâtiment (vraie forme) + capacité des places au −1 + disponibilité sous-sol.
   bande_batiment_m2?: number; sous_sol_places_par_niveau?: number
   sous_sol_dispo?: { disponible: boolean; raison: string }
   manquant: string[]; etiquette: string; note?: string
 }
-export const postEtudeJauge = (idus: string[], type_projet: string) =>
+export const postEtudeJauge = (idus: string[], type_projet: string, hypotheses?: EtudeIn['hypotheses']) =>
   j<EtudeJaugeOut>('/modules/etude/jauge', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idus, type_projet }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idus, type_projet, hypotheses: hypotheses ?? null }),
   })
 export interface EtudeGrandeur { valeur_m2: number | null; statut: string; detail: string }
 // Variante PRÉSENTE = tous les champs d'un scénario + rôle/verdict/grandeurs/écart. Une variante
@@ -2946,8 +2956,14 @@ export interface EtudeIn {
   idus: string[]; type_projet?: string; objectif?: string; stationnement?: string; terrain?: string
   // ETUDE-V6-5 — nombre de niveaux de sous-sol (1 par défaut, 2 au choix) ; sans objet en aérien.
   niveaux_sous_sol?: number
-  programme?: { mode: 'propose' | 'saisi' | 'maximum'; parts?: Record<string, number>; fixes?: Record<string, number>; lignes?: Array<{ type: string; nombre: number; surface_m2?: number }> } | null
-  hypotheses?: { profondeur_m?: number; coef_plancher_habitable?: number; surfaces?: Record<string, number>; varangues?: Record<string, number>; lot_cible_m2?: number; voirie_largeur_m?: number } | null
+  programme?: { mode: 'propose' | 'saisi' | 'maximum'; parts?: Record<string, number>; fixes?: Record<string, number>;
+    // ETUDE-REPRISE-4 (étape 10) — programme réel : Studio/T5, deux tailles d'un type, ligne aidée, duplex ;
+    // rez-de-chaussée réservé (commerce / local commun). Rien n'est ajouté sans saisie du client.
+    lignes?: Array<{ type: string; nombre: number; surface_m2?: number; social?: boolean; duplex?: boolean }>
+    rdc?: { usage: 'commerce' | 'local_commun'; surface_m2: number } } | null
+  hypotheses?: { profondeur_m?: number; coef_plancher_habitable?: number; surfaces?: Record<string, number>; varangues?: Record<string, number>; lot_cible_m2?: number; voirie_largeur_m?: number
+    // ETUDE-REPRISE-2 (étape 3) — hypothèses de hauteur.
+    hauteur_etage_m?: number; toiture?: 'pente' | 'terrasse' } | null
 }
 // ETUDE-V6-2 (Lot 3) — l'étude est bornée côté serveur ; le fetch front abandonne au-delà (aligné sur
 // Caddy), simple garde-fou réseau : en pratique le serveur répond AVANT (résultat ou message « Étude

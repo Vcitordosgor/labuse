@@ -12,6 +12,21 @@ meta:
   structure: silence lu dans la structure de chaque zone et cité (voir notes des zones).
 zones:
   UA:
+    complements_etude:
+      retraits:
+        implantation_limite_etude:
+          statut: valide
+          article: UA 2.2
+          page_pdf: 17
+          citation: 'Les constructions peuvent joindre une ou deux limites séparatives à condition que les profondeurs,
+            éventuellement cumulées s''il y a plusieurs bâtiments, le long de chaque limite n''excèdent pas : - 15,00m
+            pour les habitations'
+          limites_max: 2
+          cotes: toutes
+          longueur_max_m: 15
+          longueur_cumulee: true
+          a_confirmer:
+          - 'UA 2.2 : distance minimale de 3 m entre deux corps de bâtiments implantés en limite'
     regles:
       desserte:
         largeur_min_m: 5.0

@@ -230,7 +230,8 @@ def _g_zone_limites(terrain, vue) -> str:
     """Zone d'implantation (vert pointillé) + limites des parcelles étudiées (rouge pointillé) +
     limites INTERNES entre parcelles de l'assiette + numéro de chaque parcelle."""
     b = ['<g id="g-zone" clip-path="url(#plan)">']
-    b.append(_poly(terrain.zone_implantation, vue, fill="none", stroke="#15803D",
+    from .controles import zone_totale as _zt   # ETUDE-REPRISE-2 (étape 4) — morceaux compris
+    b.append(_poly(_zt(terrain), vue, fill="none", stroke="#15803D",
                    stroke_width="1", stroke_dasharray="5 4"))
     b.append("</g>")
     b.append('<g id="g-limites" clip-path="url(#plan)">')
@@ -367,8 +368,11 @@ def _tableau(terrain, cap) -> str:
     emp = cap.emprise_sol_m2
     pct = f" · {round(100 * emp / cont)} %" if cont else ""
     pt = cap.pleine_terre_m2
+    # ETUDE-REPRISE-1 (parcours 6) — si une part du terrain est en zone non constructible (A/N), le chiffre est
+    # la PART CONSTRUCTIBLE de la contenance : on le dit (plus « contenance 1 260 m² » pour 1 824 au cadastre).
+    _hz = float(getattr(terrain, "aire_hors_zone_m2", 0.0) or 0.0)
     lignes = [
-        ("Terrain (contenance)", m2_fr(cont)),
+        (("Terrain constructible (U/AU)" if _hz > 0.5 else "Terrain (contenance)"), m2_fr(cont)),
         ("Emprise bâtie", f"{m2_fr(emp)}{pct}"),
         (f"SDP du scénario (R+{max(0, getattr(cap, 'niveaux', 1) - 1)})", m2_fr(cap.sdp_m2)),
         ("Stationnement + allée", m2_fr(cap.surface_stationnement_m2)),
@@ -486,7 +490,9 @@ def coupe_svg(scenario, contexte: Contexte, *, ref: str, genere_le: str, numero:
     scene = scenario.scene
     niveaux = max(1, int(scenario.niveaux or 1))
     h_et = float(getattr(conv, "hauteur_etage_m", 3.0) or 3.0)
-    H_bat = niveaux * h_et
+    # ETUDE-REPRISE-2 (étape 3) — façade dessinée jusqu'à l'égout de l'hypothèse (acrotère compris en terrasse).
+    from .controles import egout_m as _egout_m
+    H_bat = _egout_m(conv, niveaux) if conv is not None else niveaux * h_et
     h_eg = regles.hauteur_egout.valeur if regles.hauteur_egout.validee else None
     h_ft = regles.hauteur_faitage.valeur if regles.hauteur_faitage.validee else None
     recul = float(regles.recul_voie.valeur or 0.0)

@@ -67,7 +67,8 @@ def rendre_plan_png(scenario: Scenario, path: str | Path, *, dpi: int = 150) -> 
         if p.geom_2975 is not None:
             _fill(ax, p.geom_2975, *_COUL["parcelle"], lw=0.6, z=1)
     _fill(ax, t.assiette, None, _COUL["assiette"][1], lw=1.8, ls=(0, (6, 3)), z=3)
-    _fill(ax, t.zone_implantation, _COUL["zone"][0], _COUL["zone"][1], lw=1.0, alpha=0.12, ls=(0, (4, 3)), z=2)
+    from .controles import zone_totale as _zt   # ETUDE-REPRISE-2 (étape 4) — morceaux compris
+    _fill(ax, _zt(t), _COUL["zone"][0], _COUL["zone"][1], lw=1.0, alpha=0.12, ls=(0, (4, 3)), z=2)
     # PPR
     if t.ppr_rouge is not None:
         _fill(ax, t.ppr_rouge, _COUL["ppr_rouge"][0], _COUL["ppr_rouge"][1], lw=0.8, alpha=0.18, z=1.5, hatch="xx")
@@ -226,6 +227,8 @@ def scenario_dict(scenario: Scenario, *, genere_le: str | None = None) -> dict[s
             "note_constructibilite": t.note_constructibilite,
             "has_voie": t.has_voie, "voie_hypothese": t.voie_hypothese, "note_limites": t.note_limites,
             "contraintes": t.contraintes, "ppr_rouge_m2": t.ppr_rouge_m2, "ppr_bleue_m2": t.ppr_bleue_m2,
+            "prescriptions_retirees_m2": getattr(t, "prescriptions_retirees_m2", 0.0),
+            "prescriptions_libelles": list(getattr(t, "prescriptions_libelles", []) or []),
             "pente_lidar": t.pente,
             "parcelles": [{"idu": p.idu, "numero": p.numero, "contenance_m2": p.contenance_m2,
                            "aire_dessin_m2": round(p.aire_dessin_m2, 1)} for p in t.parcelles],

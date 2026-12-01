@@ -49,6 +49,191 @@ def _fr(x: float) -> str:
     return (f"{x:.1f}".rstrip("0").rstrip(".")).replace(".", ",")
 
 
+def egout_m(conv, niveaux: int) -> float:
+    """ETUDE-REPRISE-2 (étape 3) — hauteur à l'ÉGOUT (haut de façade) selon les hypothèses de hauteur : en
+    pente, niveaux × étage ; en terrasse, + acrotère. Repli `niveaux × étage` pour une convention minimale."""
+    f = getattr(conv, "hauteur_egout_m", None)
+    return round(f(niveaux) if callable(f) else niveaux * conv.hauteur_etage_m, 1)
+
+
+def libelle_relief_egout(conv, niveaux: int, relief_m: float, plafond_m: float) -> tuple[str, int]:
+    """Relecture du 30/11/2026 — un volume droit sur un terrain en pente dépasse le plafond à l'égout côté aval
+    de (égout + relief − plafond). Un GRADIN est un décrochement d'un étage : on n'en propose que si le relief
+    atteint une hauteur d'étage ; sinon le dépassement se dit tel quel. Renvoie (phrase, nombre de gradins)."""
+    import math
+    exces = round(egout_m(conv, niveaux) + relief_m - plafond_m, 1)
+    if relief_m < conv.hauteur_etage_m:
+        return (f"un volume droit dépasserait de {_fr(exces)} m le plafond de {_fr(plafond_m)} m à l'égout côté "
+                f"aval ; le relief ({_fr(relief_m)} m) est inférieur à une hauteur d'étage : pas de gradin, le "
+                f"dépassement se règle au calage du rez-de-chaussée ou par une hauteur d'étage réduite — à "
+                f"confirmer.", 0)
+    n = max(2, math.ceil(relief_m / conv.hauteur_etage_m) + 1)
+    return (f"un volume droit dépasserait de {_fr(exces)} m à l'égout aval → il faudrait un bâtiment en {n} gradins "
+            f"(un décrochement d'étage chacun) pour tenir {_fr(plafond_m)} m partout.", n)
+
+
+PLANCHER_COMBLES_M = 0.30      # épaisseur du plancher des combles (Estimé)
+HAUTEUR_HABITABLE_M = 1.80     # hauteur sous toiture à partir de laquelle la surface compte habitable
+
+
+def ratio_combles(conv, regles, niveaux: int) -> tuple[float, float]:
+    """ETUDE-REPRISE-3 (étape 7) — (part habitable de la profondeur, hauteur de toiture disponible) pour des
+    combles sous le FAÎTAGE PERMIS. Conditions : toiture en pente, hauteurs à l'égout ET au faîtage validées
+    (citées) ; pas de prospect chiffré (il se mesure au sommet). Toit à deux pentes sans jambette : la bande
+    où la hauteur atteint 1,80 m = 1 − 1,80 / (H toiture − plancher). (0, 0) si les conditions manquent."""
+    he, hf = regles.hauteur_egout, regles.hauteur_faitage
+    if (getattr(conv, "toiture", "pente") != "pente" or not (he.validee and hf.validee)
+            or he.valeur is None or hf.valeur is None or getattr(regles, "prospect_chiffre", None)):
+        return 0.0, 0.0
+    hc = float(hf.valeur) - egout_m(conv, niveaux)
+    utile = hc - PLANCHER_COMBLES_M
+    if utile <= HAUTEUR_HABITABLE_M:
+        return 0.0, round(hc, 2)
+    return round(1.0 - HAUTEUR_HABITABLE_M / utile, 3), round(hc, 2)
+
+
+def controle_combles(scene, conv, regles, niveaux: int):
+    """Contrôle CITÉ des combles habitables (s'il y en a au plan)."""
+    n = len([o for o in scene.of("module") if getattr(o, "comble", False)])
+    if not n:
+        return None
+    r, hc = ratio_combles(conv, regles, niveaux)
+    he, hf = regles.hauteur_egout, regles.hauteur_faitage
+    cit = " ; ".join(c for c in (he.citation_complete, hf.citation_complete) if c)
+    return ControleReg(
+        "Combles habitables", f"sous le faîtage de {_fr(hf.valeur)} m (égout {_fr(he.valeur)} m)",
+        f"{n} logement(s) en combles · toiture de {_fr(hc)} m · bande ≥ {_fr(HAUTEUR_HABITABLE_M)} m sur "
+        f"{round(r * 100)} % de la profondeur", REUSSI, cit,
+        detail=(f"hypothèses (Estimé) : toit à deux pentes jusqu'au faîtage permis, plancher {_fr(PLANCHER_COMBLES_M)} m, "
+                f"surface habitable là où la hauteur atteint {_fr(HAUTEUR_HABITABLE_M)} m ; chaque logement de combles "
+                f"garde la surface du programme"))
+
+
+def sommet_m(conv, niveaux: int) -> float:
+    """ETUDE-REPRISE-1 (étape 2) — hauteur au SOMMET (murs + toiture, convention « Estimé ») : base prudente
+    des prospects, mesurés « jusqu'au sommet de la construction » (ex. Saint-Denis, Dispositions générales XV).
+    ETUDE-REPRISE-2 (étape 3) — la toiture suit l'hypothèse (pente : faîtage ; terrasse : acrotère)."""
+    f = getattr(conv, "hauteur_sommet_m", None)
+    return round(f(niveaux) if callable(f) else niveaux * conv.hauteur_etage_m + getattr(conv, "toiture_m", 0.0), 1)
+
+
+def niveaux_sous_plafond(conv, regles, plafond_m: float | None = None, n_max: int = 30) -> int | None:
+    """ETUDE-REPRISE-2 (étape 3) — nombre de niveaux dont la hauteur PROJET (mesurée selon la règle : égout, ou
+    faîtage toiture comprise) tient sous le plafond. Remplace `plafond // hauteur d'étage`, qui ignorait la
+    toiture. None si aucune hauteur n'est validée (et pas de plafond explicite)."""
+    if plafond_m is None:
+        r = regles.hauteur_plafond
+        if not (r.validee and r.valeur is not None):
+            return None
+        plafond_m = float(r.valeur)
+    n = 0
+    while n < n_max and hauteur_projet_m(conv, regles, n + 1)[0] <= plafond_m + 1e-9:
+        n += 1
+    return n
+
+
+def _cit_leaf(leaf: dict) -> str:
+    return (f"PLU art. {leaf.get('article')} · p. {leaf.get('page_pdf')} — « {leaf.get('citation')} »"
+            if leaf else None)
+
+
+def controle_implantation_limite(batiments, terrain, il: dict, *, hauteur_m: float, recul_m: float) -> "ControleReg":
+    """ETUDE-REPRISE-1 (étape 2) — sur chaque limite posée en mitoyenneté : le bâtiment la TOUCHE (contact
+    mesuré le long de la limite, ≤ longueur max, hauteur ≤ hauteur max en limite) OU respecte le retrait ;
+    jamais « entre deux » (ni en limite ni en retrait). Pure (géométries 2975)."""
+    from shapely.ops import unary_union as _uu
+    regle = [f"en limite : {il['limites_max']} limite(s) au plus"
+             + (" latérale(s)" if il.get("cotes") == "laterales" else "")]
+    if il.get("longueur_max_m"):
+        regle.append(f"longueur ≤ {_fr(il['longueur_max_m'])} m par limite")
+    if il.get("hauteur_max_m"):
+        regle.append(f"hauteur ≤ {_fr(il['hauteur_max_m'])} m en limite")
+    regle_txt = " ; ".join(regle)
+    cit = _cit_leaf(il)
+    mesures, echecs, touche = [], [], False
+    for i in getattr(terrain, "mitoyennes", ()):
+        e = terrain.autres_edges[i]
+        contacts = []
+        for b in batiments:
+            d = b.distance(e)
+            _c = max(0.0, e.intersection(b.buffer(0.25)).length - 0.5) if d <= 0.2 else 0.0
+            if _c >= 1.0:            # posé SUR la limite (contact d'au moins 1 m le long de la limite)
+                contacts.append(_c)
+            elif d < recul_m - 0.05:  # ni en limite, ni au retrait (dont le contact par un coin)
+                echecs.append(f"bâtiment à {_fr(round(d, 1))} m de la limite : ni en limite, ni au retrait de "
+                              f"{_fr(round(recul_m, 1))} m")
+        if not contacts:
+            continue
+        touche = True
+        lg = sum(contacts) if il.get("longueur_cumulee") else max(contacts)
+        mesures.append(f"contact {_fr(round(lg))} m sur une limite "
+                       + ("latérale" if (terrain.autres_types[i:i + 1] or [""])[0] == "side" else "séparative"))
+        if il.get("longueur_max_m") and lg > il["longueur_max_m"] + 0.05:
+            echecs.append(f"contact {_fr(round(lg))} m > {_fr(il['longueur_max_m'])} m")
+        if il.get("hauteur_max_m") and hauteur_m > il["hauteur_max_m"] + 1e-6:
+            echecs.append(f"hauteur {_fr(hauteur_m)} m > {_fr(il['hauteur_max_m'])} m en limite")
+    if echecs:
+        return ControleReg("Implantation en limite séparative", regle_txt, " ; ".join(echecs), ECHOUE, cit,
+                           detail="le plan ne respecte pas la règle d'implantation en limite")
+    if not touche:
+        return ControleReg("Implantation en limite séparative", regle_txt, "aucun bâtiment en limite",
+                           NON_APPLICABLE, cit)
+    if il.get("a_confirmer"):
+        return ControleReg("Implantation en limite séparative", regle_txt, " ; ".join(mesures), A_CONFIRMER, cit,
+                           detail="mesuré au plan ; à confirmer : " + " ; ".join(il["a_confirmer"]))
+    return ControleReg("Implantation en limite séparative", regle_txt, " ; ".join(mesures), REUSSI, cit,
+                       detail="mesuré au plan (bâtiment posé sur la limite, règle de l'article respectée)")
+
+
+def controle_prospect(batiments, terrain, pc: dict, *, hauteur_m: float) -> "ControleReg":
+    """ETUDE-REPRISE-1 (étape 2) — prospect CHIFFRÉ, mesuré au plan, prudemment :
+    · voie : H ≤ distance (façade → alignement de la parcelle) + `ligne_m` (la ligne à 10 m vaut quand la voie
+      fait moins de 10 m ou n'est pas matérialisable ; une voie plus large n'autoriserait que DAVANTAGE) ;
+    · séparatives : distance ≥ max(min_m, fraction × H) hors limite où le bâtiment est posé (h = H : terrain
+      supposé plat ; la différence d'altitude réelle se confirme au projet)."""
+    from shapely.ops import unary_union as _uu
+    if not batiments:
+        return ControleReg("Prospect (hauteur relative)", "prospect chiffré", "aucun bâtiment", NON_APPLICABLE)
+    bat = _uu(batiments)
+    regle, mesures, echecs, cits = [], [], [], []
+    v = pc.get("voie")
+    if v:
+        regle.append(f"voie : H ≤ L + {_fr(v['ligne_m'])} m")
+        cits.append(_cit_leaf(v))
+        if getattr(terrain, "voie_hypothese", False) or not terrain.voie_edges:
+            echecs.append(None)  # alignement non établi → à confirmer
+            mesures.append("alignement non établi (voie supposée)")
+        else:
+            d = min(bat.distance(e) for e in terrain.voie_edges)
+            mesures.append(f"H {_fr(hauteur_m)} m pour L {_fr(round(d, 1))} m sur voie")
+            if hauteur_m > d + v["ligne_m"] + 1e-6:
+                echecs.append(f"H {_fr(hauteur_m)} m > {_fr(round(d, 1))} + {_fr(v['ligne_m'])} m")
+    s = pc.get("separatives")
+    if s:
+        req = max(s["min_m"], s["fraction"] * hauteur_m)
+        regle.append(f"séparatives : L ≥ max({_fr(s['min_m'])} m ; {_fr(s['fraction'])} × H) = {_fr(round(req, 1))} m")
+        cits.append(_cit_leaf(s))
+        mit = set(getattr(terrain, "mitoyennes", ()) or ())
+        ds = [bat.distance(e) for i, e in enumerate(terrain.autres_edges)
+              if not (i in mit and bat.distance(e) <= 0.2)]
+        if ds:
+            dmin = min(ds)
+            mesures.append(f"L {_fr(round(dmin, 1))} m aux limites séparatives")
+            if dmin < req - 0.05:
+                echecs.append(f"L {_fr(round(dmin, 1))} m < {_fr(round(req, 1))} m")
+    cit = " ; ".join(c for c in cits if c) or None
+    vrais = [e for e in echecs if e]
+    if vrais:
+        return ControleReg("Prospect (hauteur relative)", " ; ".join(regle), " ; ".join(vrais), ECHOUE, cit)
+    a_conf = list(pc.get("a_confirmer") or []) + (["alignement de la voie non établi"] if None in echecs else [])
+    if a_conf:
+        return ControleReg("Prospect (hauteur relative)", " ; ".join(regle), " ; ".join(mesures), A_CONFIRMER, cit,
+                           detail="mesuré au plan (terrain supposé plat) ; à confirmer : " + " ; ".join(a_conf))
+    return ControleReg("Prospect (hauteur relative)", " ; ".join(regle), " ; ".join(mesures), REUSSI, cit,
+                       detail="mesuré au plan (terrain supposé plat : sur un terrain en pente, la différence "
+                              "d'altitude se confirme au projet)")
+
+
 def hauteur_projet_m(conv: Conventions, regles: ReglesZone, niveaux: int) -> tuple[float, str, bool]:
     """FAISA-REGLES-1 (E-059) — hauteur du PROJET mesurée SELON LA RÈGLE DU PLU (R.111-26), depuis le
     terrain naturel. Les murs = rez-de-chaussée + étages = `niveaux × hauteur d'étage` (le rez EST un
@@ -58,10 +243,12 @@ def hauteur_projet_m(conv: Conventions, regles: ReglesZone, niveaux: int) -> tup
     non comptée). Renvoie (hauteur_m, base, estimee) : base ∈ {« égout », « faîtage » } ; `estimee`=True
     quand la toiture a été ajoutée (marge prudente à DIRE sur le chiffre). Jamais une règle inventée :
     la hauteur d'étage et la toiture sont des conventions « Estimé »."""
-    h_murs = niveaux * conv.hauteur_etage_m
+    # ETUDE-REPRISE-2 (étape 3) — hauteurs selon les HYPOTHÈSES (étage courant, type de toiture) : à l'égout =
+    # haut de façade (acrotère compris en terrasse) ; au faîtage = sommet (toiture en pente ou acrotère).
     if regles.hauteur_egout.validee:
-        return round(h_murs, 1), "égout", False
-    return round(h_murs + conv.toiture_m, 1), "faîtage", True
+        h = egout_m(conv, niveaux)
+        return h, "égout", h > round(niveaux * conv.hauteur_etage_m, 1)
+    return sommet_m(conv, niveaux), "faîtage", True
 
 
 @dataclass
@@ -228,7 +415,7 @@ def _cote_exterieur_mesure(assiette, ax, ay, bx, by, nx, ny, t: float = 0.5):
     concave : un creux local ne renverse pas le bilan). FIX-18 : si les DEUX lanières sont quasi vides (R au ras
     d'un SOMMET convexe du terrain tourné), on tranche par l'aire EXTÉRIEURE des deux extrusions profondes."""
     import math as _m
-    from shapely.geometry import Polygon as _P
+    from shapely.geometry import LineString, Polygon as _P
     from shapely.geometry import LineString as _LS
 
     dl = _m.hypot(bx - ax, by - ay)
@@ -536,7 +723,9 @@ def _ground_tiles(scene: Scene):
         # au même titre que l'accès aérien (sinon la somme des surfaces ne boucle pas).
         if o.kind in ("place", "allee", "acces", "rampe", "espace_libre"):
             out.append(o)
-        elif o.kind in ("module", "noyau", "coursive") and o.niveau == 0:
+        elif o.kind in ("module", "noyau", "coursive", "rdc_activite") and o.niveau == 0:
+            # ETUDE-REPRISE-4 (étape 10) — le commerce / local commun du rez-de-chaussée remplace des modules du
+            # plan de sol : il le pave à leur place.
             out.append(o)
     return out
 
@@ -544,7 +733,7 @@ def _ground_tiles(scene: Scene):
 def verifier_geometrie(scene: Scene, terrain, conv: Conventions, cap: Capacite,
                        regles: ReglesZone) -> list[CheckGeo]:
     checks: list[CheckGeo] = []
-    zone = terrain.zone_implantation
+    zone = zone_totale(terrain)
     assiette = terrain.assiette
     batis = [o.geom_world for o in scene.of("batiment_emprise")]
     places = [o.geom_world for o in scene.of("place")]
@@ -636,23 +825,23 @@ def verifier_geometrie(scene: Scene, terrain, conv: Conventions, cap: Capacite,
     checks.append(CheckGeo(f"dégagement d'allée ≥ {conv.allee_largeur_m} m au droit des places (mesuré localement)",
                            larg_ok, "" if larg_ok else f"{pince:.1f} m² de dégagement sous la largeur requise"))
 
-    dim_ok = True
-    for o in modules:
-        mnx, mny, mxx, mxy = o.geom_local.bounds
-        if (mxx - mnx) < conv.largeur_module(o.type_logement) - 0.05 or \
-           (mxy - mny) < conv.profondeur_logement_m() - 0.05:
-            dim_ok = False
+    dim_ok = all(module_aux_dimensions(o.geom_local, conv.largeur_module(o.type_logement),
+                                       conv.profondeur_logement_m()) for o in modules)
     checks.append(CheckGeo("dimensions modules ≥ convention", dim_ok))
 
     # ETUDE-V6-2 (Lot 3) — en sous-sol, les places sont au niveau −1 (aucun objet « place » au sol) :
     # on confronte alors le nombre annoncé au nombre logé au sous-sol, pas aux places dessinées.
     places_dessinees = (getattr(cap, "places_sous_sol", 0)
                         if getattr(cap, "stationnement_mode", "aerien") == "sous_sol" else len(places))
-    nb_ok = (cap.logements == len(modules)) and (cap.places == places_dessinees)
+    # ETUDE-REPRISE-4 (étape 10) — un demi-module de duplex compte pour ½ logement (deux superposés = un duplex).
+    from .capacite import _logements_par_type
+    nb_ok = (cap.logements == sum(_logements_par_type(modules, conv).values())) and (cap.places == places_dessinees)
     checks.append(CheckGeo("nb annoncé = nb dessiné (logements, places)", nb_ok))
 
     # SDP mesurée = modules + noyaux (coursive ouverte HORS SDP, art. R111-22 c. urb. — LOT D)
-    sdp_mes = round(sum(o.geom_local.area for o in scene.objets
+    # ETUDE-REPRISE-4 (étape 9) — même règle que le tableau : la varangue d'un module (ouverte) hors SDP.
+    from .capacite import _sdp_objet
+    sdp_mes = round(sum(_sdp_objet(o, conv) for o in scene.objets
                         if o.kind in ("module", "noyau")), 1)
     emp_mes = round(unary_union([o.geom_local for o in scene.of("batiment_emprise")]).area, 1) if batis else 0.0
     surf_ok = abs(sdp_mes - cap.sdp_m2) < 0.2 and abs(emp_mes - cap.emprise_sol_m2) < 0.2
@@ -665,6 +854,22 @@ def verifier_geometrie(scene: Scene, terrain, conv: Conventions, cap: Capacite,
         checks.append(CheckGeo(f"hauteur projet ({base}) ≤ hauteur réglementaire",
                                h <= r.valeur + 1e-9, f"{_fr(h)} m ≤ {_fr(r.valeur)} m"))
     return checks
+
+
+def ce_que_ferme_sans_voie(regles) -> str:
+    """ETUDE-REPRISE-4 (étape 11) — LA phrase (écran + PDF) qui dit au client ce que ferme l'absence de limite
+    classée « voie », selon les règles réellement servies pour la zone."""
+    ferme = []
+    if getattr(regles, "implantation_limite", None):
+        ferme.append("les implantations sur limite séparative ne sont pas essayées (les latérales se repèrent "
+                     "depuis la voie)")
+    if getattr(regles, "recul_voie_par_largeur", None):
+        ferme.append("la largeur de la voie n'est pas mesurée : recul sur voie pris par défaut")
+    if (getattr(regles, "prospect_chiffre", None) or {}).get("voie"):
+        ferme.append("le prospect sur voie n'est pas vérifiable")
+    ferme.append("l'accès véhicule et la rampe sont dessinés sur le côté supposé")
+    ferme.append("le verdict reste au mieux « à compléter » tant que l'accès n'est pas confirmé")
+    return "Ce que cela ferme : " + " ; ".join(ferme) + "."
 
 
 def geometrie_valide(checks: list[CheckGeo]) -> bool:
@@ -683,25 +888,55 @@ class ControleReg:
     detail: Optional[str] = None
 
 
-def _n_batiments(scene: Scene) -> int:
-    return len(scene.of("batiment_emprise"))
+def _batiments(scene: Scene) -> list:
+    """ETUDE-REPRISE-2 (étape 4) — un BÂTIMENT = l'union de ses emprises de même `ref` (les ailes contiguës d'un
+    L ou d'un U forment un seul bâtiment) ; une emprise sans `ref` est un bâtiment à elle seule."""
+    par_ref: dict = {}
+    seuls = []
+    for o in scene.of("batiment_emprise"):
+        g = o.geom_world if o.geom_world is not None else o.geom_local
+        if o.ref:
+            par_ref.setdefault(o.ref, []).append(g)
+        else:
+            seuls.append(g)
+    return [unary_union(v) for v in par_ref.values()] + seuls
 
+
+def _n_batiments(scene: Scene) -> int:
+    return len(_batiments(scene))
 
 
 def _distance_min_batiments(scene: Scene) -> Optional[float]:
-    """Plus petite distance MESURÉE (bord à bord) entre deux emprises bâties, en m. None si < 2."""
-    batis = [o.geom_world for o in scene.of("batiment_emprise")]
+    """Plus petite distance MESURÉE (bord à bord) entre deux bâtiments, en m. None si < 2."""
+    batis = _batiments(scene)
     if len(batis) < 2:
         return None
     return min(batis[i].distance(batis[j]) for i in range(len(batis)) for j in range(i + 1, len(batis)))
+
+
+def module_aux_dimensions(geom, largeur_m: float, profondeur_m: float, tol: float = 0.05) -> bool:
+    """Un module respecte ses dimensions de convention, quelle que soit son orientation (ETUDE-REPRISE-2,
+    étape 4 : une aile en y porte des modules dont la largeur est en y et la profondeur en x)."""
+    mnx, mny, mxx, mxy = geom.bounds
+    w, h = mxx - mnx, mxy - mny
+    return ((w >= largeur_m - tol and h >= profondeur_m - tol)
+            or (h >= largeur_m - tol and w >= profondeur_m - tol))
+
+
+def zone_totale(terrain):
+    """ETUDE-REPRISE-2 (étape 4) — zone d'implantation COMPLÈTE : le plus grand morceau et les autres morceaux
+    constructibles gardés (`zone_morceaux`)."""
+    m = [g for g in (getattr(terrain, "zone_morceaux", ()) or ()) if g is not None and not g.is_empty]
+    return unary_union([terrain.zone_implantation, *m]) if m else terrain.zone_implantation
 
 
 def distance_requise(dc, niveaux: int, conv: Conventions, max_logts_bati: int = 0) -> tuple[float, str, str]:
     """(distance requise en m, libellé de règle, mention) pour une règle de distance CHIFFRABLE.
     La hauteur retenue est celle du bâtiment proposé (niveaux × hauteur d'étage) ; `cumulee` = H+h
     (deux volumes identiques dans le modèle → 2×h), `plus_haut` = H du plus haut (= h).
-    `max_logts_bati` = nombre de logements du bâtiment le plus peuplé (seuil « grand bâtiment »)."""
-    h = niveaux * conv.hauteur_etage_m
+    `max_logts_bati` = nombre de logements du bâtiment le plus peuplé (seuil « grand bâtiment »).
+    ETUDE-REPRISE-2 (étape 3) — hauteur de FAÇADE (égout ; « à l'exclusion des toitures ») selon l'hypothèse."""
+    h = egout_m(conv, niveaux)
     if dc.forme == "fixe":
         # ETUDE-STATIONNEMENT-FIX-6 (point 3) — seuil PAR BÂTIMENT : le minimum passe à `min_m_grand_batiment`
         # dès qu'un bâtiment dépasse `seuil_logements_grand_batiment` logements (Le Tampon Ua8.2 : 3 m, porté
@@ -711,12 +946,12 @@ def distance_requise(dc, niveaux: int, conv: Conventions, max_logts_bati: int = 
             return (float(dc.min_m_grand_batiment),
                     f"≥ {dc.min_m_grand_batiment:.1f} m (bâtiment de {max_logts_bati} logements > "
                     f"{dc.seuil_logements_grand_batiment})",
-                    f"seuil relevé à {dc.min_m_grand_batiment:.0f} m : un bâtiment compte {max_logts_bati} "
+                    f"seuil relevé à {_fr(dc.min_m_grand_batiment)} m : un bâtiment compte {max_logts_bati} "
                     f"logements (> {dc.seuil_logements_grand_batiment})")
         if dc.min_m_grand_batiment is not None and dc.seuil_logements_grand_batiment is not None:
             return (float(dc.min_m or 0.0),
                     f"≥ {dc.min_m:.1f} m (aucun bâtiment > {dc.seuil_logements_grand_batiment} logements)",
-                    f"seuil de base {dc.min_m:.0f} m : le plus grand bâtiment compte {max_logts_bati} "
+                    f"seuil de base {_fr(dc.min_m)} m : le plus grand bâtiment compte {max_logts_bati} "
                     f"logements (≤ {dc.seuil_logements_grand_batiment})")
         return float(dc.min_m or 0.0), f"≥ {dc.min_m:.1f} m (distance fixe)", ""
     if dc.forme == "relative":
@@ -725,7 +960,7 @@ def distance_requise(dc, niveaux: int, conv: Conventions, max_logts_bati: int = 
         plancher = float(dc.min_m or 0.0)
         req_final = max(req, plancher)
         quoi = "H+h" if dc.base_hauteur == "cumulee" else "H"
-        lib = f"≥ {dc.fraction_hauteur:g}×{quoi} = {req:.1f} m" + (f", min {plancher:.0f} m" if plancher else "")
+        lib = f"≥ {dc.fraction_hauteur:g}×{quoi} = {req:.1f} m" + (f", min {_fr(plancher)} m" if plancher else "")
         mention = f"hauteur retenue {h:.1f} m (R+{niveaux - 1})"
         return req_final, lib, mention
     if dc.forme == "conditionnelle":
@@ -825,32 +1060,34 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
         else:
             L_bati = math.sqrt(max(0.0, cap.emprise_sol_m2))
         relief_bati = round(min(denivele_parcelle, pm * L_bati), 1)
-        etage = conv.hauteur_etage_m
-        egout_plat = round(cap.niveaux * etage + relief_bati, 1)   # façade aval d'un volume à toiture plate
+        egout_plat = round(egout_m(conv, cap.niveaux) + relief_bati, 1)   # façade aval d'un volume droit
         src = pente.get("source") or "LiDAR"
         if relief_bati < 0.5:
             out.append(ControleReg("Hauteur sur terrain en pente", "terrain quasi plat",
                                    f"relief sous bâti {relief_bati:.1f} m ({src})", REUSSI, he.citation))
         elif egout_plat <= he.valeur + 1e-9:
             out.append(ControleReg(
-                "Hauteur sur terrain en pente", f"≤ {he.valeur:.0f} m à l'égout (toiture plate tenable)",
+                "Hauteur sur terrain en pente", f"≤ {_fr(he.valeur)} m à l'égout (toiture plate tenable)",
                 f"R+{cap.niveaux - 1}, relief sous bâti {relief_bati:.1f} m, {src} → {egout_plat:.1f} m aval",
                 REUSSI, he.citation))
         else:
-            # ETUDE-FIABLE-1 (LOT C4) — un volume DROIT à toiture plate dépasserait le plafond à l'égout côté
-            # AVAL ; LABUSE SUPPOSE des gradins (R+N conservé) mais c'est une HYPOTHÈSE d'architecte, pas un
-            # fait vérifié : le statut n'est donc plus « Réussi » mais « Implantation étagée à vérifier »
-            # (À confirmer). Le prospect, lui, reste « À confirmer » (ci-dessous).
-            n_gradins = max(2, math.ceil(relief_bati / etage) + 1)
-            out.append(ControleReg(
-                "Implantation étagée à vérifier", f"≤ {he.valeur:.0f} m à l'égout — supposerait un bâtiment EN GRADINS",
-                f"R+{cap.niveaux - 1} en {n_gradins} gradins — relief {relief_bati:.1f} m mesuré, {src}",
-                A_CONFIRMER, he.citation,
-                detail=(f"relief sous le bâti {relief_bati:.1f} m (pente moy. {pente.get('pente_moyenne_pct')} %) : "
-                        f"un volume droit à toiture plate dépasserait de {egout_plat - he.valeur:.1f} m à l'égout aval → "
-                        f"il faudrait un bâtiment en {n_gradins} gradins (un décrochement d'étage chacun) pour tenir "
-                        f"{he.valeur:.0f} m partout. LABUSE le suppose (R+{cap.niveaux - 1} conservé) ; à CONFIRMER par "
-                        f"l'architecte (partie aval possiblement R+{max(0, cap.niveaux - 2)}).")))
+            # ETUDE-FIABLE-1 (LOT C4) — un volume DROIT dépasserait le plafond à l'égout côté AVAL. Relecture du
+            # 30/11/2026 — un GRADIN est un décrochement d'UN ÉTAGE : sous une hauteur d'étage de relief, pas de
+            # gradin ; le dépassement (quelques décimètres) est dit tel quel (calage du rez-de-chaussée).
+            _msg, n_gradins = libelle_relief_egout(conv, cap.niveaux, relief_bati, he.valeur)
+            if n_gradins:
+                out.append(ControleReg(
+                    "Implantation étagée à vérifier", f"≤ {_fr(he.valeur)} m à l'égout — supposerait un bâtiment EN GRADINS",
+                    f"R+{cap.niveaux - 1} en {n_gradins} gradins — relief {relief_bati:.1f} m mesuré, {src}",
+                    A_CONFIRMER, he.citation,
+                    detail=(f"relief sous le bâti {relief_bati:.1f} m (pente moy. {pente.get('pente_moyenne_pct')} %) : "
+                            + _msg + f" LABUSE le suppose (R+{cap.niveaux - 1} conservé) ; à CONFIRMER par "
+                            f"l'architecte (partie aval possiblement R+{max(0, cap.niveaux - 2)}).")))
+            else:
+                out.append(ControleReg(
+                    "Hauteur sur terrain en pente", f"≤ {_fr(he.valeur)} m à l'égout",
+                    f"R+{cap.niveaux - 1}, relief sous bâti {relief_bati:.1f} m ({src})", A_CONFIRMER, he.citation,
+                    detail=_msg))
 
     # ETUDE-STATIONNEMENT-FIX-1 — hauteur PRÈS DES LIMITES (ex. Ua10.3, bande de 3,60 m) : la règle EXISTE
     # mais le moteur ne sait pas la chiffrer → « Non vérifié », jamais traitée comme absente.
@@ -864,8 +1101,20 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
                                detail="une hauteur réduite s'applique dans une bande le long des limites "
                                       "séparatives (règle de gabarit) — non modélisée ici, à vérifier au projet"))
 
-    # Prospect / hauteur relative (ex. L ≥ h/2) : non chiffrable par le moteur -> Non effectué
-    if regles.prospect is not None:
+    # ETUDE-REPRISE-1 (étape 2) — prospect CHIFFRÉ (transcrit et cité) : mesuré au plan ; implantation en
+    # limite séparative : contact, longueur, hauteur et « ni en limite ni en retrait » mesurés au plan.
+    _H = sommet_m(conv, getattr(cap, "niveaux", None) or 1)
+    _bats = [o.geom_world for o in scene.of("batiment_emprise") if getattr(o, "geom_world", None) is not None]
+    _pc = getattr(regles, "prospect_chiffre", None)
+    _il = getattr(regles, "implantation_limite", None)
+    if _il and getattr(terrain, "mitoyennes", ()):
+        _rs = (regles.recul_separatives.valeur or 0.0) if regles.recul_separatives.validee else 0.0
+        if _pc and _pc.get("separatives"):
+            _rs = max(_rs, _pc["separatives"]["min_m"], _pc["separatives"]["fraction"] * _H)
+        out.append(controle_implantation_limite(_bats, terrain, _il, hauteur_m=_H, recul_m=_rs))
+    if _pc:
+        out.append(controle_prospect(_bats, terrain, _pc, hauteur_m=_H))
+    elif regles.prospect is not None:
         # ETUDE-STATIONNEMENT-FIX-4 (LOT 3) — chaque « non vérifié » CITE sa règle exacte : le prospect porte
         # désormais son article et sa page (HT0538 : Ud3.5 p. 85–86), plus en « détail » seul.
         _pr = regles.prospect
@@ -881,7 +1130,7 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
 
     rv, rs = regles.recul_voie, regles.recul_separatives
     batis = [o.geom_world for o in scene.of("batiment_emprise")]
-    dans_zone = all(terrain.zone_implantation.buffer(_TOL_CONTENU).contains(b) for b in batis)
+    dans_zone = all(zone_totale(terrain).buffer(_TOL_CONTENU).contains(b) for b in batis)
     if rv.validee and rs.validee:
         cit = " ; ".join(c for c in (rv.citation_complete, rs.citation_complete) if c)
         # ETUDE-STATIONNEMENT-FIX-3 (reliquat) — « premier rideau » (implantation à l'alignement, ou sur les
@@ -890,24 +1139,61 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
         # rideau → « Non vérifié » avec la règle citée, jamais « Reculs — Réussi ».
         _rideau = "premier rideau" in cit.lower() or "limites séparatives et au maximum" in cit.lower()
         if _rideau:
-            out.append(ControleReg("Reculs", f"voie {rv.valeur:.0f} m · séparatives {rs.valeur:.0f} m",
+            out.append(ControleReg("Reculs", f"voie {_fr(rv.valeur)} m · séparatives {_fr(rs.valeur)} m",
                                    "règle de « premier rideau » (alignement / sur limites) non modélisée",
                                    A_CONFIRMER if dans_zone else ECHOUE, cit,
                                    detail="implantation en premier rideau (à l'alignement ou sur limites "
                                           "séparatives) à vérifier au projet — non modélisée par ce moteur"))
         else:
-            out.append(ControleReg("Reculs", f"voie {rv.valeur:.0f} m · séparatives {rs.valeur:.0f} m",
+            # ETUDE-REPRISE-1 (étape 2) — la zone du plan est celle de SA hauteur (prospect chiffré) et de ses
+            # limites mitoyennes : le libellé dit les reculs EFFECTIVEMENT appliqués.
+            _lib_r = f"voie {_fr(rv.valeur)} m · séparatives {_fr(rs.valeur)} m"
+            # Décision du 30/11/2026 — recul PAR voie selon sa largeur mesurée : on le dit, voie par voie.
+            _par = tuple(getattr(terrain, "recul_voie_aretes", ()) or ())
+            _lg = tuple(getattr(terrain, "largeurs_voie", ()) or ())
+            if _par and any(t for _l, t in _lg):
+                _lib_r = (f"voie {' / '.join(_fr(r) for r in _par)} m ({' ; '.join(t for _l, t in _lg if t)})"
+                          f" · séparatives {_fr(rs.valeur)} m")
+            _mit = tuple(getattr(terrain, "mitoyennes", ()) or ())
+            if getattr(regles, "prospect_chiffre", None) or _mit:
+                from .moteur import reculs_pour_hauteur
+                _rv2, _ra2 = reculs_pour_hauteur(terrain, regles, sommet_m(conv, getattr(cap, "niveaux", None) or 1))
+                _hors = [r for i, r in enumerate(_ra2) if i not in _mit]
+                _rv2t = " / ".join(_fr(round(r, 1)) for r in _rv2) if isinstance(_rv2, list) else _fr(round(_rv2, 1))
+                _lib_r = (f"voie {_rv2t} m · séparatives {_fr(round(max(_hors), 1)) if _hors else '—'} m"
+                          + (f" · {len(_mit)} limite(s) mitoyenne(s) à 0 m" if _mit else "")
+                          + (" (prospect selon la hauteur)" if getattr(regles, "prospect_chiffre", None) else ""))
+            out.append(ControleReg("Reculs", _lib_r,
                                    "bâti dans la zone d'implantation", REUSSI if dans_zone else ECHOUE, cit))
     else:
         out.append(ControleReg("Reculs", "règle non validée", "bâti dans la zone", NON_EFFECTUE))
+
+    # ETUDE-REPRISE-3 (étape 7) — combles habitables, cités (égout + faîtage).
+    _cc = controle_combles(scene, conv, regles, getattr(cap, "niveaux", 0) or 0)
+    if _cc is not None:
+        out.append(_cc)
+
+    # ETUDE-REPRISE-4 (étape 10) — rez-de-chaussée réservé (commerce / local commun) : surface tenue au plan ;
+    # son stationnement, ses accès et ses règles propres ne sont PAS chiffrés → à confirmer.
+    _rdc_m2 = getattr(cap, "rdc_activite_m2", 0) or 0
+    if _rdc_m2 > 0:
+        _u = "local commun" if getattr(cap, "rdc_usage", None) == "local_commun" else "commerce"
+        out.append(ControleReg(f"Rez-de-chaussée ({_u})", f"{_u} demandé au rez-de-chaussée",
+                               f"{_fr(round(_rdc_m2))} m² réservés au plan (logements du rez-de-chaussée retirés)",
+                               A_CONFIRMER,
+                               detail=f"places de stationnement, accès et règles propres au {_u} non chiffrés — "
+                                      "à vérifier au règlement"))
 
     # RECETTE-4 — contrôle ACCÈS, AJOUTÉ SEULEMENT quand aucune voie n'est classée : l'étude continue sous
     # l'hypothèse d'un accès (arête la plus longue), signalée « À confirmer » (réhibitoire pour un verdict
     # « Exploitable » — cf. _A_CONFIRMER_BLOQUANTS). Voie classée = rien à signaler (comportement d'origine).
     if getattr(terrain, "voie_hypothese", False):
+        _n = getattr(terrain, "note_limites", "") or ""
+        _ou = _n.split("accès supposé sur ", 1)[1].split(" — ", 1)[0] if "accès supposé sur " in _n else "un côté"
         out.append(ControleReg("Accès (voie)", "aucune limite classée « voie »",
-                               "accès supposé sur l'arête la plus longue", A_CONFIRMER,
-                               detail="classement de la limite « voie » non établi — accès à confirmer"))
+                               f"accès supposé sur {_ou}", A_CONFIRMER,
+                               detail="classement de la limite « voie » non établi — accès à confirmer. "
+                                      + ce_que_ferme_sans_voie(regles)))
 
     # ETUDE-AUDIT-FIX-1 LOT 4 (défaut 4) — obligation de sol À DEUX VOLETS (ex. Saint-André UC 13.1 :
     # 40 % d'ESPACES LIBRES DONT au moins la moitié PERMÉABLE). Quand elle est servie, on émet DEUX
@@ -1022,7 +1308,7 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
         ok = recul_min >= mp.largeur_m - 1e-6
         lin = f" sur {mp.pct_lineaire:.0f} % du linéaire" if mp.pct_lineaire is not None else ""
         out.append(ControleReg("Marge plantée", f"bande {mp.largeur_m:.1f} m{lin}{hm}",
-                               f"reculs ≥ {recul_min:.0f} m" if ok else f"recul {recul_min:.0f} m < {mp.largeur_m:.1f} m",
+                               f"reculs ≥ {_fr(recul_min)} m" if ok else f"recul {_fr(recul_min)} m < {mp.largeur_m:.1f} m",
                                REUSSI if ok else A_CONFIRMER, mp.citation_complete,
                                detail=("la bande plantée s'inscrit dans les reculs (périphérie végétalisée)"
                                        if ok else "recul insuffisant pour loger la bande plantée — à confirmer")))
@@ -1129,11 +1415,37 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
                 f"{_fr(round(larg, 1))} m (goulet du chemin desservant les places)", REUSSI if ok else ECHOUE, _dcit,
                 detail="largeur du goulet du chemin qui dessert les places comptées (même passage roulant que le comptage)"))
         else:
-            out.append(ControleReg(
-                "Largeur de desserte", f"≥ {_fr(req)} m (opération ≥ {int(_dess['seuil_logements'])} logements)",
-                "aucun accès dessiné", A_CONFIRMER,
-                (f"PLU art. {_dess.get('article')}" if _dess.get("article") else None),
-                detail="desserte à vérifier — aucun accès n'a pu être dessiné"))
+            # ETUDE-REPRISE-1 (parcours 5) — en SOUS-SOL l'accès dessiné est la RAMPE : on la mesure et on la
+            # nomme (plus jamais « aucun accès n'a pu être dessiné » sur un plan qui en porte une).
+            _rmp = [o.geom_local for o in scene.of("rampe") if getattr(o, "geom_local", None) is not None]
+            if _rmp:
+                # largeur d'un rectangle par aire et périmètre (w = (P − √(P² − 16A)) / 4), sans enveloppe orientée.
+                _ru = unary_union(_rmp)
+                _P, _A = float(_ru.length), float(_ru.area)
+                _lr = round(max(0.0, (_P - max(0.0, _P * _P - 16.0 * _A) ** 0.5) / 4.0), 1) if _P > 0 else 0.0
+                out.append(ControleReg(
+                    "Largeur de desserte", f"≥ {_fr(req)} m (opération ≥ {int(_dess['seuil_logements'])} logements)",
+                    f"rampe d'accès au sous-sol de {_fr(_lr)} m (plan de principe)",
+                    REUSSI if _lr >= req - 0.05 else A_CONFIRMER,
+                    (f"PLU art. {_dess.get('article')}" if _dess.get("article") else None),
+                    detail=("la rampe de principe dessinée est plus étroite que la desserte exigée : à élargir ou à "
+                            "confirmer au projet (largeur de l'accès sur voie)") if _lr < req - 0.05 else
+                           "rampe d'accès au sous-sol mesurée au plan"))
+            elif sous_sol and float((scene.sous_sol or {}).get("rampe_longueur_m") or 0.0) <= 0.0:
+                # ETUDE-REPRISE-3 (étape 7) — parking SEMI-ENTERRÉ de plain-pied côté aval (relief ≥ hauteur du
+                # niveau) : pas de rampe ; l'accès se fait sur la façade aval, à vérifier au projet.
+                out.append(ControleReg(
+                    "Largeur de desserte", f"≥ {_fr(req)} m (opération ≥ {int(_dess['seuil_logements'])} logements)",
+                    f"parking semi-enterré de plain-pied côté aval (relief {_fr((scene.sous_sol or {}).get('relief_aval_m') or 0)} m)",
+                    A_CONFIRMER, (f"PLU art. {_dess.get('article')}" if _dess.get("article") else None),
+                    detail="accès au parking par la façade aval, sans rampe : largeur et raccordement à la voie à "
+                           "vérifier au projet"))
+            else:
+                out.append(ControleReg(
+                    "Largeur de desserte", f"≥ {_fr(req)} m (opération ≥ {int(_dess['seuil_logements'])} logements)",
+                    "aucun accès dessiné", A_CONFIRMER,
+                    (f"PLU art. {_dess.get('article')}" if _dess.get("article") else None),
+                    detail="desserte à vérifier — aucun accès n'a pu être dessiné"))
 
     # ETUDE-V6-2 (Lot 3) — en SOUS-SOL, l'emprise du parking enterré doit tenir sous l'EMPRISE
     # RÉGLEMENTAIRE (CES × contenance) ; c'est ce contrôle (pas le comptage) qui plafonne la capacité.
@@ -1174,11 +1486,11 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
                                detail="un seul bâtiment : aucune construction en vis-à-vis à mesurer"))
     elif dc.est_silence:
         cmin = conv.retrait_inter_barre_m
-        mes = f"{dmes:.1f} m mesurés · convention {cmin:.0f} m (Estimé)"
+        mes = f"{dmes:.1f} m mesurés · convention {_fr(cmin)} m (Estimé)"
         out.append(ControleReg("Distance entre constructions", "non réglementé (silence prouvé)", mes,
                                NON_APPLICABLE, dc.citation_complete,
                                detail=(f"le règlement ne fixe pas de distance entre constructions ; "
-                                       f"distance de convention {cmin:.0f} m appliquée au tracé (Estimé)")))
+                                       f"distance de convention {_fr(cmin)} m appliquée au tracé (Estimé)")))
     elif dc.est_chiffrable:
         # ETUDE-STATIONNEMENT-FIX-6 (point 3) — nombre de logements du bâtiment le plus peuplé (modules groupés
         # par `ref`) : porte le seuil « grand bâtiment » (Le Tampon Ua8.2, 3 m → 6 m si > 5 logements).
@@ -1240,9 +1552,23 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
 
     # ER / EBC / SUP
     autres = [k for k in ("emplacement_reserve", "ebc", "sup", "servitude") if terrain.contraintes.get(k)]
+    _retire = float(getattr(terrain, "prescriptions_retirees_m2", 0.0) or 0.0)
+    _libs = list(getattr(terrain, "prescriptions_libelles", []) or [])
     if autres:
+        _det = "servitude(s) présente(s) non interprétée(s) par ce moteur — à confirmer"
+        if _retire > 0:
+            # ETUDE-REPRISE-1 — ER / EBC du PLU lus en base : retirés de l'implantation, et nommés.
+            _det = (f"retiré(s) de la zone d'implantation ({_retire:.0f} m²) : " + " ; ".join(_libs)
+                    + (" — autres servitudes non interprétées, à confirmer"
+                       if any(k in autres for k in ("sup", "servitude")) else " — à confirmer au règlement"))
         out.append(ControleReg("ER / EBC / SUP / servitudes", "présente(s)", ", ".join(autres),
-                               A_CONFIRMER, detail="servitude(s) présente(s) non interprétée(s) par ce moteur — à confirmer"))
+                               A_CONFIRMER, detail=_det))
+    elif terrain.contraintes.get("prescriptions_non_chargees"):
+        out.append(ControleReg("ER / EBC / SUP / servitudes", "prescriptions du PLU non chargées",
+                               "non vérifié pour cette commune", A_CONFIRMER,
+                               detail="les prescriptions du PLU (emplacements réservés, espaces boisés classés) ne "
+                                      "sont pas chargées dans LABUSE pour cette commune : leur absence n'est pas "
+                                      "établie — à vérifier sur le plan de zonage"))
     else:
         out.append(ControleReg("ER / EBC / SUP / servitudes", "absentes du terrain", "—", NON_APPLICABLE))
 
@@ -1279,6 +1605,13 @@ def statut_etude(controles: list[ControleReg], geo_ok: bool, *, scene: Scene, te
         return "simulation impossible"
     if any(c.resultat == ECHOUE for c in controles):
         return "à compléter"
+    # ETUDE-REPRISE-1 — jamais « exploitable » si une règle d'enveloppe (hauteur, reculs, emprise, pleine terre)
+    # n'est pas validée : un silence PROUVÉ (« sans objet » cité) n'est pas une règle manquante.
+    for _r in (getattr(regles, "hauteur_plafond", None), getattr(regles, "recul_voie", None),
+               getattr(regles, "recul_separatives", None), getattr(regles, "emprise_ces", None),
+               getattr(regles, "pleine_terre", None)):
+        if _r is not None and not (getattr(_r, "validee", False) or getattr(_r, "absent", False)):
+            return "à compléter"
     # une règle de HAUTEUR non chiffrable (prospect L>H) ne laisse jamais l'étude exploitable
     if regles.hauteur_non_chiffrable:
         return "à compléter"
@@ -1313,6 +1646,7 @@ _A_CONFIRMER_BLOQUANTS = frozenset({
     "Accès en zone rouge (PPR)",  # FIX-6 — voie d'accès traversant la zone rouge : admission à confirmer au PPR
     "Hauteur près des limites",
     "Prospect (hauteur relative)", "ER / EBC / SUP / servitudes",
+    "Implantation en limite séparative",   # ETUDE-REPRISE-1 (étape 2) — condition « à confirmer » (ex. Ud.7)
     "Accès (voie)",   # RECETTE-4 — accès hypothétique (aucune voie classée) → verdict non « Exploitable »
 })
 
@@ -1347,7 +1681,8 @@ def afficher_stationnement_a_confirmer(controles, regles) -> None:
     if b is None or not getattr(b, "validee", False) or getattr(b, "mode", None) != "par_logement":
         return
     for c in (controles or []):
-        if c.nom == "Stationnement" and c.resultat in (REUSSI, ECHOUE):
+        # ETUDE-REPRISE-1 — un DÉFICIT de places reste « Échoué » : la réserve ne porte que sur un succès.
+        if c.nom == "Stationnement" and c.resultat == REUSSI:
             c.resultat = A_CONFIRMER
             c.regle = "barème « par logement » — règle collective non vérifiée"
             c.detail = ("barème exprimé par logement, sans distinguer la destination ; la règle de "

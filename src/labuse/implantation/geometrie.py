@@ -16,6 +16,8 @@ from typing import Optional
 
 import numpy as np
 from shapely import box, covers, linestrings, minimum_rotated_rectangle
+from shapely import clip_by_rect as _decouper_rect
+from shapely import prepare as _preparer
 from shapely.affinity import rotate, translate
 from shapely.geometry import LineString, MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
@@ -33,6 +35,9 @@ class Objet:
     type_logement: Optional[str] = None
     ref: Optional[str] = None
     geom_world: Optional[Polygon] = None
+    # ETUDE-REPRISE-3 (étape 7) — logement / circulation situés dans les COMBLES (au-dessus de l'égout) : ils
+    # ne comptent pas comme un niveau droit (hauteur à l'égout inchangée).
+    comble: bool = False
 
 
 # ---------------------------------------------------------------- repère local
@@ -102,6 +107,14 @@ class Scene:
     sous_sol: Optional[dict] = None   # ETUDE-V6-2 (Lot 3) — parking enterré : {places, emprise_m2, rampe_m2}
     acces_ppr_rouge_m2: float = 0.0   # FIX-6 — aire de VOIE D'ACCÈS traversant la PPR rouge (bâti/places hors
     #                                   zone ; l'accès peut y passer selon le règlement PPR → contrôle « à confirmer »)
+    # ETUDE-REPRISE-3 (étape 7) — relief du terrain sous le bâti (m, LiDAR), lu pour le parking semi-enterré.
+    relief_sous_bati_m: float = 0.0
+    # ETUDE-REPRISE-1 (étape 2) — variante EN LIMITE : côté (bas/haut) contre lequel la barre est plaquée (la
+    # limite mitoyenne), au lieu du côté opposé à la voie ; la coursive passe alors du côté opposé à la limite.
+    # None = comportement d'origine (plaquée à l'opposé de la voie). N'affecte pas la rampe (toujours côté voie).
+    plaquer_bas_force: Optional[bool] = None
+    # ETUDE-REPRISE-2 (étape 4) — AUTRES morceaux constructibles (local), hors `zone_local` (le plus grand).
+    morceaux_local: list = field(default_factory=list)
 
     def ajouter(self, o: Objet) -> None:
         self.objets.append(o)
@@ -131,8 +144,10 @@ def scene_depuis(terrain, frame: Frame) -> Scene:
     rouge_l = None
     if getattr(terrain, "ppr_rouge", None) is not None and not terrain.ppr_rouge.is_empty:
         rouge_l = frame.to_local(terrain.ppr_rouge)
+    morceaux_l = [_plus_grand(frame.to_local(g)) for g in (getattr(terrain, "zone_morceaux", ()) or ())
+                  if g is not None and not g.is_empty]
     return Scene(frame=frame, assiette_local=assiette_l, zone_local=zone_l,
-                 voie_bas=voie_bas, voie_local=voie_l, ppr_rouge_local=rouge_l)
+                 voie_bas=voie_bas, voie_local=voie_l, ppr_rouge_local=rouge_l, morceaux_local=morceaux_l)
 
 
 # ---------------------------------------------------------------- bâtiment : barre
@@ -149,6 +164,7 @@ def _bande_x(zone: Polygon, y0: float, y1: float, x0: float, x1: float,
     segments = np.empty((n + 1, 2, 2))
     segments[:, :, 0] = xs[:, None]
     segments[:, :, 1] = (y0, y1)
+    _preparer(zone)   # ETUDE-REPRISE-4 (temps) — prédicats préparés : même réponse, beaucoup plus vite
     dedans = covers(zone, linestrings(segments))
     best = (0.0, None)
     i = 0
@@ -171,12 +187,15 @@ def _bande_x(zone: Polygon, y0: float, y1: float, x0: float, x1: float,
 # Le nombre d'étages et le programme ne changent pas la bande géométrique.
 @lru_cache(maxsize=256)
 def _meilleure_bande(zone: Polygon, y_lo: float, y_haut: float, D: float, x0: float, x1: float,
-                     plaquer_bas: bool) -> Optional[tuple[float, float, float, float]]:
+                     plaquer_bas: bool, coller: bool = False) -> Optional[tuple[float, float, float, float]]:
     """Fait glisser une bande de profondeur D entre y_lo et y_haut et garde la position donnant la
     plus longue emprise. `plaquer_bas` privilégie, à longueur égale, la bande la plus proche de y_lo.
-    Renvoie (x_a, x_b, yb0, yb1) ou None."""
+    ETUDE-REPRISE-1 (étape 2) — `coller` : la bande est COLLÉE au bord choisi (implantation en limite), seule
+    position essayée. Renvoie (x_a, x_b, yb0, yb1) ou None."""
     marge = max(0.0, (y_haut - y_lo) - D)
     offsets = [round(k * 0.25, 2) for k in range(int(marge / 0.25) + 1)]
+    if coller:
+        offsets = [0.05] if plaquer_bas else [round(max(0.0, marge - 0.05), 3)]   # 5 cm : bord inclus
     best = None
     for off in offsets:
         yb0 = y_lo + off
@@ -299,12 +318,15 @@ def poser_barre(scene: Scene, conv: Conventions, *, x_start: float, x_end: float
     D = conv.profondeur_m
     # barre plaquée sur la grande limite OPPOSÉE à la voie ; coursive côté voie
     plaquer_bas = not scene.voie_bas       # voie en haut -> barre en bas (plaquer_bas=True)
+    if scene.plaquer_bas_force is not None:
+        plaquer_bas = scene.plaquer_bas_force
     bande = _meilleure_bande(scene.zone_local, zy0, zy1, D, max(x_start, zx0), min(x_end, zx1),
-                             plaquer_bas=plaquer_bas)
+                             plaquer_bas=plaquer_bas, coller=scene.plaquer_bas_force is not None)
     if bande is None:
         return 0
     x0, x1, yb0, yb1 = bande
-    if scene.voie_bas:                     # voie côté y faible -> coursive en bas de la barre
+    coursive_bas = scene.voie_bas if scene.plaquer_bas_force is None else (not plaquer_bas)
+    if coursive_bas:                       # voie côté y faible -> coursive en bas de la barre
         y_coursive = (yb0, yb0 + conv.largeur_coursive_m)
         y_band = (yb0 + conv.largeur_coursive_m, yb1)
     else:                                  # voie côté y fort -> coursive en haut de la barre
@@ -327,6 +349,145 @@ def poser_barre(scene: Scene, conv: Conventions, *, x_start: float, x_end: float
     return len(modules)
 
 
+def poser_aile(scene: Scene, conv: Conventions, *, rect_xy: tuple, axe: str, coursive_min: bool,
+               repartition: list[str], niveaux: int, ref: str, ancre_fin: bool = False,
+               remplir: bool = False) -> int:
+    """ETUDE-REPRISE-2 (étape 4) — pose une AILE de bâtiment (même composition qu'une barre : modules
+    traversants, noyaux, coursive) dans le rectangle local `rect_xy` = (x0, y0, x1, y1), supposé dans la zone.
+    `axe` = « x » (modules le long de x, profondeur en y) ou « y » ; `coursive_min` : coursive côté y0 (axe x)
+    ou x0 (axe y) ; `ancre_fin` : le pavage part de la FIN de l'axe (aile accrochée à un bâtiment situé de ce
+    côté). Renvoie le nombre de modules par niveau (0 si rien ne tient)."""
+    x0, y0, x1, y1 = rect_xy
+    a0, a1, d0, d1 = (x0, x1, y0, y1) if axe == "x" else (y0, y1, x0, x1)
+    if d1 - d0 < conv.profondeur_m - 1e-6 or a1 - a0 < 1.0:
+        return 0
+    d1 = d0 + conv.profondeur_m if coursive_min else d1
+    d0 = d1 - conv.profondeur_m
+    modules, noyaux = _tiler_modules(conv, 0.0, a1 - a0, repartition)
+    if not modules:
+        return 0
+    used = max([m[1] for m in modules] + [n[1] for n in noyaux])
+    # ETUDE-REPRISE-3 (étape 5) — `remplir` : l'aile occupe toute la longueur (d'une limite à l'autre) ; le
+    # reliquat du pavage est de la CIRCULATION (palier, local), jamais du logement.
+    reliquat = (used, a1 - a0) if (remplir and (a1 - a0) - used > 0.05) else None
+    if reliquat:
+        used = a1 - a0
+
+    def _a(u: float) -> float:
+        return (a1 - u) if ancre_fin else (a0 + u)
+
+    def _seg(u: float, v: float) -> tuple[float, float]:
+        p, q = _a(u), _a(v)
+        return (min(p, q), max(p, q))
+
+    def R(seg: tuple, dd: tuple) -> Polygon:
+        return rect(seg[0], dd[0], seg[1], dd[1]) if axe == "x" else rect(dd[0], seg[0], dd[1], seg[1])
+
+    c = conv.largeur_coursive_m
+    cour, band = ((d0, d0 + c), (d0 + c, d1)) if coursive_min else ((d1 - c, d1), (d0, d1 - c))
+    tout = _seg(0.0, used)
+    scene.ajouter(Objet("batiment_emprise", R(tout, (d0, d1)), ref=ref))
+    for n in range(niveaux):
+        scene.ajouter(Objet("coursive", R(tout, cour), niveau=n, ref=ref))
+        for (na, nb) in noyaux + ([reliquat] if reliquat else []):
+            scene.ajouter(Objet("noyau", R(_seg(na, nb), band), niveau=n, ref=ref))
+        for (xa, xb, t) in modules:
+            scene.ajouter(Objet("module", R(_seg(xa, xb), band), niveau=n, type_logement=t, ref=ref))
+    return len(modules)
+
+
+def poser_combles(scene: Scene, conv: Conventions, *, niveau: int, ratio: float) -> int:
+    """ETUDE-REPRISE-3 (étape 7) — combles HABITABLES : pour chaque bâtiment, k = ⌊n × ratio⌋ logements au niveau
+    des combles (n = logements d'un niveau courant, ratio = part de la profondeur où la hauteur sous toiture
+    atteint 1,80 m). Chaque logement de combles garde la surface d'un module (même typologie) : la surface des
+    combles occupée reste ≤ la bande habitable. Les noyaux montent aux combles. Renvoie le nombre ajouté."""
+    total = 0
+    refs: dict = {}
+    for o in scene.of("module"):
+        if o.niveau == 0 and not o.comble:
+            refs.setdefault(o.ref, []).append(o)
+    for ref, mods in refs.items():
+        k = int(len(mods) * ratio + 1e-9)
+        if k < 1:
+            continue
+        mods.sort(key=lambda o: (o.geom_local.bounds[0], o.geom_local.bounds[1]))
+        for o in mods[:k]:
+            scene.ajouter(Objet("module", o.geom_local, niveau=niveau, type_logement=o.type_logement, ref=ref,
+                                comble=True))
+        for nz in [o for o in scene.of("noyau") if o.niveau == 0 and o.ref == ref and not o.comble]:
+            scene.ajouter(Objet("noyau", nz.geom_local, niveau=niveau, ref=ref, comble=True))
+        total += k
+    return total
+
+
+def reserver_rdc(scene: Scene, conv: Conventions) -> float:
+    """ETUDE-REPRISE-4 (étape 10) — commerce ou local commun en REZ-DE-CHAUSSÉE, sur choix du client
+    (`conv.rdc_activite` = {usage, surface_m2}) : les modules du rez-de-chaussée du bâtiment le plus long sont
+    convertis, depuis une extrémité, jusqu'à couvrir la surface demandée. Ces logements disparaissent (ils ne sont
+    pas déplacés ailleurs). Renvoie la surface réservée (0 si rien n'est demandé)."""
+    req = getattr(conv, "rdc_activite", None)
+    if not req:
+        return 0.0
+    besoin = float(req.get("surface_m2") or 0.0)
+    rdc: dict = {}
+    for o in scene.of("module"):
+        if o.niveau == 0 and not o.comble:
+            rdc.setdefault(o.ref, []).append(o)
+    if besoin <= 0 or not rdc:
+        return 0.0
+    ref, mods = max(rdc.items(), key=lambda kv: (len(kv[1]), str(kv[0])))
+    mods.sort(key=lambda o: (o.geom_local.bounds[0], o.geom_local.bounds[1]))
+    fait = 0.0
+    for o in mods:
+        if fait >= besoin - 1e-6:
+            break
+        scene.objets.remove(o)
+        scene.ajouter(Objet("rdc_activite", o.geom_local, niveau=0, ref=ref))
+        fait += o.geom_local.area
+    return round(fait, 1)
+
+
+def etendue_libre(zone: BaseGeometry, x0: float, x1: float, y_depart: float, sens: int,
+                  pas: float = 0.25, max_len: float = 200.0) -> float:
+    """ETUDE-REPRISE-2 (étape 4) — plus grande longueur L telle que le rectangle [x0, x1] × [y_depart,
+    y_depart + sens·L] soit dans la zone (balayage de segments horizontaux, pas de 0,25 m)."""
+    n = int(max_len / pas)
+    ys = y_depart + sens * np.arange(1, n + 1) * pas
+    segments = np.empty((n, 2, 2))
+    segments[:, 0, 0], segments[:, 1, 0] = x0, x1
+    segments[:, :, 1] = ys[:, None]
+    _preparer(zone)   # ETUDE-REPRISE-4 (temps) — prédicats préparés : même réponse
+    dedans = covers(zone, linestrings(segments))
+    k = 0
+    while k < n and dedans[k]:
+        k += 1
+    return k * pas
+
+
+def poser_dans_morceau(scene: Scene, conv: Conventions, morceau: Polygon, *, repartition: list[str],
+                       niveaux: int, ref: str) -> int:
+    """ETUDE-REPRISE-2 (étape 4) — une barre dans un AUTRE morceau constructible, dans le sens (x ou y) qui
+    donne la plus longue barre. Renvoie les modules par niveau posés (0 si rien ne tient)."""
+    from shapely.affinity import rotate as _rot
+    D = conv.profondeur_m
+    meilleur = None
+    for axe in ("x", "y"):
+        poly = morceau if axe == "x" else _rot(morceau, -90, origin=(0, 0))
+        bx0, by0, bx1, by1 = poly.bounds
+        b = _meilleure_bande(poly, by0, by1, D, bx0, bx1, plaquer_bas=True)
+        if b is None:
+            continue
+        xa, xb, yb0, yb1 = b
+        r = (xa, yb0, xb, yb1) if axe == "x" else (-yb1, xa, -yb0, xb)   # rotation inverse (+90°)
+        if meilleur is None or (xb - xa) > meilleur[0]:
+            meilleur = (xb - xa, axe, r)
+    if meilleur is None:
+        return 0
+    _, axe, r = meilleur
+    return poser_aile(scene, conv, rect_xy=r, axe=axe, coursive_min=True, repartition=repartition,
+                      niveaux=niveaux, ref=ref)
+
+
 # ---------------------------------------------------------------- stationnement aérien
 _MAX_BANDES_PARKING = 8   # garde-fou : au plus 8 bandes d'allée (une grande assiette en porte quelques-unes)
 _OUVERTURE_BANDE_M = 1.2  # ouverture de la bande d'allée : retire les étranglements plus fins que ~2,4 m
@@ -342,9 +503,12 @@ def _bandes_stationnement(free, bounds, pl, pw, aw):
     colonnes = np.arange(int((ax1 - ax0 + 1e-9) / pw)) * pw + ax0
 
     bandes = []
+    _preparer(free)   # ETUDE-REPRISE-4 (temps) — `covers(free, …)` en prédicat préparé : même réponse
     yc = ay0 + aw / 2.0
     while yc + aw / 2.0 <= ay1 + 1e-9:
-        allee_g = free.intersection(rect(ax0, yc - aw / 2.0, ax1, yc + aw / 2.0))
+        # ETUDE-REPRISE-4 (temps) — découpe RECTANGULAIRE de GEOS (même géométrie, bien plus rapide qu'une
+        # intersection générale) ; l'ouverture qui suit nettoie la bande comme avant.
+        allee_g = _decouper_rect(free, ax0, yc - aw / 2.0, ax1, yc + aw / 2.0)
         allee_g = _plus_grand(allee_g) if not allee_g.is_empty else allee_g
         yc += 0.5
         if allee_g.is_empty or not isinstance(allee_g, Polygon):
@@ -667,7 +831,12 @@ def poser_sous_sol(scene: Scene, conv: Conventions, *, cible: int, niveaux: int 
         return 0
     # rampe au sol RÉALISTE — profondeur du sous-sol / pente max = longueur ; × largeur = surface.
     w = conv.rampe_largeur_m
-    longueur = conv.hauteur_sous_sol_m / (conv.rampe_pente_max_pct / 100.0)
+    # ETUDE-REPRISE-3 (étape 7) — SEMI-ENTERRÉ : sur un terrain en pente, le niveau de parking est accessible
+    # depuis l'AVAL ; la rampe ne descend que de (hauteur du niveau − relief sous le bâtiment), et disparaît
+    # (accès de plain-pied) si le relief l'égale. La façade aval (relief + niveaux) est contrôlée à part.
+    _relief = float(getattr(scene, "relief_sous_bati_m", 0.0) or 0.0)
+    _prof = max(0.0, conv.hauteur_sous_sol_m - _relief)
+    longueur = _prof / (conv.rampe_pente_max_pct / 100.0)
     rampe_m2 = round(w * longueur, 1)
     batis = [o.geom_local for o in scene.of("batiment_emprise")]
     bati = unary_union(batis) if batis else None
@@ -701,7 +870,7 @@ def poser_sous_sol(scene: Scene, conv: Conventions, *, cible: int, niveaux: int 
     emprise = dessinee if dessinee > 0 else round(places * conv.m2_par_place_sous_sol, 1)
     scene.sous_sol = {"places": places, "emprise_m2": emprise, "rampe_m2": rampe_m2,
                       "m2_par_place": conv.m2_par_place_sous_sol,
-                      "rampe_profondeur_m": conv.hauteur_sous_sol_m, "rampe_pente_pct": conv.rampe_pente_max_pct,
+                      "rampe_profondeur_m": round(_prof, 2), "relief_aval_m": round(_relief, 1), "rampe_pente_pct": conv.rampe_pente_max_pct,
                       "rampe_longueur_m": round(longueur, 1), "rampe_largeur_m": w,
                       # niveaux CHOISI (jamais dérivé), capacité d'un niveau, répartition dessinée.
                       "niveaux_sous_sol": niveaux, "places_par_niveau": per_niveau,

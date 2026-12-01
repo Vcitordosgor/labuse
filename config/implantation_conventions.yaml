@@ -20,12 +20,20 @@ batiment:
                                 # profondeur habitable), de sorte que la SURFACE reste usuelle.
   max_logements_par_noyau: 6    # un noyau dessert au plus N logements par niveau (sinon on en ajoute un)
   longueur_max_coursive_par_noyau_m: 30.0  # longueur max de coursive desservie par un noyau (distance d'évacuation)
-  hauteur_etage_m: 3.0          # hauteur d'un niveau courant (du plancher au plancher)
-  toiture_m: 2.5                # FAISA-REGLES-1 (E-059) — hauteur de toiture/acrotère (Estimé), AJOUTÉE
-                                # aux murs (niveaux × étage) SEULEMENT quand la règle se mesure au FAÎTAGE
-                                # (faîtage = égout + toiture). Marge prudente, DITE sur le chiffre servi.
-                                # Jamais une règle PLU.
-  coef_plancher_habitable: 0.80 # plancher -> habitable (murs, gaines, cloisons)
+  # ETUDE-REPRISE-2 (étape 3) — HYPOTHÈSES de hauteur affichées et modifiables (Estimé, jamais une règle PLU),
+  # au lieu de 3,0 m + 2,5 m figés. Défauts relevés sur les coupes du banc d'architectes (ETUDE-REPRISE-2,
+  # étape 2 bis ; chiffres hors dépôt) : étage courant 2,77 à 2,84 m (REPRISE-1 : 2,75 à 2,88 m) → 2,80 m ;
+  # toiture en pente majoritaire au banc → défaut « pente », faîtage relevé à +1,80 m au-dessus de
+  # niveaux × 2,80 m (= une pente de 30 % sur une demi-épaisseur de 6 m) ; toiture-terrasse relevée à +0,45 m
+  # (dalle + acrotère) → 0,50 m.
+  hauteur_etage_m: 2.80         # hauteur d'un niveau courant (du plancher au plancher)
+  toiture: pente                # « pente » (faîtage = égout + toiture_pente_m) ou « terrasse » (égout = sommet)
+  toiture_pente_m: 1.80         # en pente : du dernier plafond au faîtage
+  acrotere_m: 0.50              # en terrasse : dalle de toiture + acrotère, au-dessus du dernier plafond
+  coef_plancher_habitable: bilan # plancher CLOS -> habitable intérieur du MODULE de logement. ETUDE-REPRISE-5 (décision
+                                # du 01/12) : AUCUN chiffre ici — lu au MÊME endroit que le Bilan
+                                # (faisabilite.engine.Hypotheses.charger(commune).coef_plancher_habitable, plancher ≈
+                                # habitable × 1,15) : coef du module = 1 / cette valeur. Un fait, une valeur, écrite une fois.
   retrait_inter_barre_m: 6.0    # jeu entre deux volumes bâtis (formes deux_barres / L). PLU-CALIBRAGE-10 :
                                 # c'est AUSSI la distance inter-bâtiments de CONVENTION (Estimé) appliquée
                                 # quand le règlement ne réglemente pas la distance (silence prouvé) ; le
@@ -33,15 +41,24 @@ batiment:
   inset_zone_m: 0.1             # marge pour garantir bâtiment STRICTEMENT dans la zone d'implantation
 
 # Surface moyenne de plancher par logement (m²). La largeur d'un module se déduit de la géométrie :
-#   largeur = surface_m2 / (profondeur_m - largeur_coursive_m).
-# SHAB estimée = surface du module dessiné × coef_plancher_habitable.
+#   largeur = ((surface_m2 - varangue_m2) / coef_plancher_habitable + varangue_m2) / (profondeur_m - largeur_coursive_m).
+# SHAB estimée = (surface du module dessiné - varangue) × coef_plancher_habitable + varangue = surface saisie.
 modules:
   # DOCS-COHERENCE-1 (F4, décision Vic) — surfaces habitables par type, VARANGUE COMPRISE (Estimé) ;
   # la surface saisie au programme surcharge. 30 / 56 / 70 / 80 m².
-  T1: {surface_m2: 30.0, pieces: 1}
-  T2: {surface_m2: 56.0, pieces: 2}
-  T3: {surface_m2: 70.0, pieces: 3}
-  T4: {surface_m2: 80.0, pieces: 4}
+  # ETUDE-REPRISE-4 (étape 9) — `varangue_m2` : part de varangue COMPRISE dans la surface (mêmes valeurs que
+  # l'écran, EtudeV6.tsx « dont N m² de varangue ») ; ouverte, elle n'entre ni au plancher clos ni dans la SDP.
+  T1: {surface_m2: 30.0, pieces: 1, varangue_m2: 6.0}
+  T2: {surface_m2: 56.0, pieces: 2, varangue_m2: 9.0}
+  T3: {surface_m2: 70.0, pieces: 3, varangue_m2: 12.0}
+  T4: {surface_m2: 80.0, pieces: 4, varangue_m2: 14.0}
+
+# ETUDE-REPRISE-4 (étape 10) — types OPTIONNELS : jamais proposés d'office, ajoutés au programme SEULEMENT si le
+# client saisit une ligne de ce type (surface modifiable). Défauts relevés au banc d'architectes (hors dépôt) :
+# studio 20,44 m² + 3 m² de balcon (BV 220) ; T5 95,00 m² varangue comprise, varangue ≈ 10,6 m² (HB 208).
+modules_optionnels:
+  Studio: {surface_m2: 20.0, pieces: 1, varangue_m2: 3.0}
+  T5: {surface_m2: 95.0, pieces: 5, varangue_m2: 11.0}
 
 # Motif cyclique de typologies pour l'objectif « équilibre ». Proposé par le moteur, étiqueté
 # « Estimé », modifiable. Sur 6 : T2×3, T3×2, T4×1 (≈ 50 % / 33 % / 17 %).

@@ -31,9 +31,13 @@ def _dc(yaml_text: str):
 
 def _regles(dc):
     non = Regle(nom="x", valeur=None, unite="", validee=False)
+    # ETUDE-REPRISE-1 — le statut « exploitable » exige désormais hauteur, reculs, emprise et pleine terre
+    # validés : le témoin de DISTANCE les valide (seule la distance entre bâtiments est éprouvée ici).
+    def oui(v):
+        return Regle(nom="x", valeur=v, unite="", validee=True)
     return ReglesZone(
-        insee="97400", zone="UT", hauteur_egout=non, hauteur_faitage=non, emprise_ces=non,
-        recul_voie=non, recul_separatives=non, pleine_terre=non,
+        insee="97400", zone="UT", hauteur_egout=oui(60.0), hauteur_faitage=oui(60.0), emprise_ces=oui(100.0),
+        recul_voie=oui(0.0), recul_separatives=oui(0.0), pleine_terre=oui(0.0),
         mixite=Mixite(False, None, None, None, None, None, None),
         stationnement=BaremeStationnement(False, "absent", None, "superieur", None, (), None, None, None),
         distance_constructions=dc, prospect=None)
@@ -110,12 +114,13 @@ def test_fixe_echoue():
 
 # --------------------------------------------------------------------- RELATIVE
 def test_relative_cumulee_echoue():
-    # 0.5 × (H+h) = 0.5 × 18 = 9 m, min 4 → requis 9 ; mesuré 7 → Échoué
+    # 0.5 × (H+h) = 0.5 × 16,8 = 8,4 m, min 4 → requis 8,4 ; mesuré 7 → Échoué
+    # (ETUDE-REPRISE-2 étape 3 : façade = 3 niveaux × 2,80 m, hypothèse d'étage par défaut ; avant 3 × 3,0 m.)
     dc = _dc("{forme: relative, base_hauteur: cumulee, fraction_hauteur: 0.5, min_m: 4, "
              "statut: valide, citation: '(H+h)/2 min 4', article: 'Ui.8', page_pdf: 55}")
     c, *_ = _ctrl_distance(dc, gap_m=7.0, niveaux=3)
     assert c.resultat == ECHOUE
-    assert "9.0 m" in c.regle
+    assert "8.4 m" in c.regle
 
 
 def test_relative_plus_haut_reussi():

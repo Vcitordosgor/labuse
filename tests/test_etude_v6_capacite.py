@@ -220,8 +220,9 @@ def test_jauge_enveloppe_estimee(session_reelle):
     assert 0.5 <= j["coef_plancher"] <= 1.0
     assert j["etiquette"] == "estimé"
     assert j["manquant"] == []
-    # barème UA : T2 = 1 place, T3 = 1,5
-    assert j["places_par_type"]["T2"] == 1.0 and j["places_par_type"]["T3"] == 1.5
+    # barème UA : T2 = 1 place, T3 = 1,5 — ETUDE-REPRISE-5 : la jauge applique la MÊME règle que le calcul ; en
+    # projet SOCIAL, le plafond L151-35 (1 place par logement aidé) borne le T3 à 1.
+    assert j["places_par_type"]["T2"] == 1.0 and j["places_par_type"]["T3"] == 1.0
 
 
 @pytest.mark.reel
@@ -493,7 +494,9 @@ def _jauge_logements(jd, dem, surf, mode):
     tot = sum(dem.values());
     if tot == 0:
         return 0
-    surf_moy = sum(dem[t] * surf[t] for t in dem) / tot
+    # ETUDE-REPRISE-4 (étape 9) — même règle que le moteur : la varangue n'est pas divisée par le coef.
+    _v = jd.get("varangues") or {}
+    surf_moy = sum(dem[t] * (surf[t] - _v.get(t, 0.0) * (1 - jd["coef_plancher"])) for t in dem) / tot
     # plafond L151-35 = 1 place / logement (zone UA L'Étang-Salé) — min avec le barème PLU (T3/T4=1,5)
     places_moy = sum(dem[t] * min(jd["places_par_type"].get(t, 1), 1.0) for t in dem) / tot
     niv, coef = jd["niveaux"], jd["coef_plancher"]

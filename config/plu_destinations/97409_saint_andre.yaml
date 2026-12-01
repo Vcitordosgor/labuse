@@ -13,6 +13,14 @@ meta:
   structure: 'Ancien format : zones U avec clause « sont admises toutes les occupations non citées à l''article 1.2 » (silence = autorisé) sauf UT fermée ; AU indicée = renvoi ÉCRIT vers la zone U d''indice (p. 90), 1AUcr chapitre propre ; A/N fermées (silence = interdit). Couverture : zones/secteurs énumérés PAR LE RÈGLEMENT (la liste des codes du zonage servi n''était pas consultable — DB indisponible) ; rapprochement au zonage à faire.'
 zones:
   UA:
+    complements_etude:
+      emprise_sol:
+        ces:
+          statut: valide
+          absent: true
+          article: 'ARTICLE UA 9'
+          page_pdf: 16
+          citation: 'Sans objet.'
     regles:
       hauteur:
         egout:
@@ -167,6 +175,14 @@ zones:
     notes:
     - Le secteur UA1 ne diffère de UA qu'aux articles UA 7.3 (implantation en fond de terrain, p.16), UA 10.2 (hauteurs 11/14 m, p.17) et UA 11.2 (toitures-terrasses ≤ 40 %, p.18) — aucune règle de destination propre.
   UB:
+    complements_etude:
+      emprise_sol:
+        ces:
+          statut: valide
+          absent: true
+          article: 'ARTICLE UB 9'
+          page_pdf: 28
+          citation: 'Sans objet.'
     regles:
       hauteur:
         egout:
@@ -288,6 +304,22 @@ zones:
     - 'Art. UB 2.2 al.1 (p.24) : « constructions à destination d''activités » admises sous condition de non-nuisance — terme générique, non mappable → non écrit par sous-destination.'
     - 'Art. UB 2.1 al.3 (p.24) : bande de constructibilité interdite de 35 m de part et d''autre de la RN2 repérée aux documents graphiques (L.111-6 à L.111-8) — règle localisée, pas une règle de destination de zone.'
   UC:
+    complements_etude:
+      retraits:
+        implantation_limite_etude:
+          statut: valide
+          article: UC 7.2
+          page_pdf: 39
+          citation: Les constructions peuvent être implantées en retrait ou sur une seule limite séparative latérale.
+          limites_max: 1
+          cotes: laterales
+      emprise_sol:
+        ces:
+          statut: valide
+          absent: true
+          article: 'ARTICLE UC 9'
+          page_pdf: 40
+          citation: 'Sans objet.'
     regles:
       hauteur:
         egout:
@@ -442,6 +474,14 @@ zones:
     - 'Art. UC 2.2 al.1 (p.35) : dans les cinquante pas géométriques délimités au document graphique, « seules sont autorisées » certaines occupations (services publics, équipements collectifs, logement social, commerces, structures artisanales, équipements touristiques et hôteliers, activités liées à la mer…) — règle localisée, non mappée par zone.'
     - 'Art. UC 2.2 al.4 (p.35) : « constructions à destination d''activités » sous condition de non-nuisance — terme générique, non mappable.'
   UD:
+    complements_etude:
+      emprise_sol:
+        ces:
+          statut: valide
+          absent: true
+          article: 'ARTICLE UD 9'
+          page_pdf: 51
+          citation: 'Sans objet.'
     regles:
       hauteur:
         egout:
@@ -570,6 +610,14 @@ zones:
     - 'Art. UD 2.2 al.1 (p.46) : cinquante pas géométriques — « seules sont autorisées » certaines occupations ; règle localisée.'
     - 'Art. UD 2.2 al.4 (p.46, première série) : « constructions à destination d''activités » sous condition de non-nuisance — terme générique, non mappable.'
   UE:
+    complements_etude:
+      emprise_sol:
+        ces:
+          statut: valide
+          absent: true
+          article: 'ARTICLE UE 9'
+          page_pdf: 62
+          citation: 'Sans objet.'
     regles:
       hauteur:
         faitage:
@@ -720,6 +768,14 @@ zones:
     - 'Art. UE 2.2 al.5 (p.58) : « Les travaux d''extension limitée des constructions existantes, même si elles ne sont pas autorisées dans la zone » sont admis.'
     - 'Art. UE 1.2 al.5-6 (p.57) et UE 2.2 al.1-2 (p.58) : secteurs d''aléa fort recul du trait de côte / submersion marine — règles localisées aux documents graphiques.'
   US:
+    complements_etude:
+      emprise_sol:
+        ces:
+          statut: valide
+          absent: true
+          article: 'ARTICLE US 9'
+          page_pdf: 73
+          citation: 'Sans objet.'
     regles:
       hauteur:
         faitage:
@@ -813,6 +869,14 @@ zones:
     - 'Art. US 2.2 al.3 (p.69) : « Les travaux d''extension limitée des constructions existantes, même si elles ne sont pas autorisées dans la zone » sont admis.'
     - « À usage d'habitation » mappé au seul logement ; « hébergement » (foyers, résidences) non nommé — douteux → non écrit.
   UT:
+    complements_etude:
+      emprise_sol:
+        ces:
+          statut: valide
+          absent: true
+          article: 'ARTICLE UT 9'
+          page_pdf: 83
+          citation: 'Sans objet.'
     regles:
       hauteur:
         egout:
@@ -1052,6 +1116,14 @@ zones:
     renvoi_src: 'p. 89 + art. AUindicée 1.2, p. 90 : « Se reporter au règlement de la zone U indiquée en indice » (indice e → zone UE — cible résolue par la règle écrite de renvoi)'
     note: 'Caractère (p. 89) : « la zone 2AUe qui est située, comme le prévoit le SAR/SMVM, en continuité d''un Territoire Rural Habité et hors des zones préférentielles d''urbanisation ». Double condition d''ouverture : « une fois l''aménagement de l''ensemble des zones 1AUe entrepris » (2.2 (3), p. 90) ET « une fois les travaux de réduction des risques d''inondation réalisés et le Plan de Prévention des Risques modifié ou révisé » (art. AUindicée 2.2 (6), p. 90).'
   1AUcr:
+    complements_etude:
+      emprise_sol:
+        ces:
+          statut: valide
+          absent: true
+          article: 'ARTICLE 1AUCR 9'
+          page_pdf: 98
+          citation: 'Sans objet.'
     regles:
       retraits:
         limites_separatives:

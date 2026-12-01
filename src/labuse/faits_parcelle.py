@@ -249,3 +249,33 @@ def citer_annexes(texte: str) -> str:
         texte = _re.sub(rf"{_re.escape(art)}(?:\s*\(renvoi annexe\))?\s*·\s*p\.\s?{p_ann}\b",
                         f"{art} (p. {p_art}), {lib} p. {p_ann}", texte)
     return texte
+
+
+def texte_ligne_cascade(ligne: dict[str, Any], fiche: dict[str, Any] | None) -> str:
+    """EXPORTS-FIX-5 LOT 3 — UNE pente par parcelle dans tous les documents.
+
+    La ligne de cascade `pente` imprime le MAXIMUM des mailles de pente qui touchent la parcelle
+    (« Pente très forte (~92% > seuil 30%) », `cascade/layers/phase1.py`), sans le dire — alors que le
+    Dossier, l'Étude et le Gabarit impriment la pente MOYENNE RGE ALTI de `parcel_terrain` (« 14,8°
+    (26 %) »). Au rendu (la cascade et le classement ne bougent pas), la ligne `pente` est réécrite sur
+    la mesure de la fiche : moyenne au format unique `pente_courte`, maximum NOMMÉ « au maximum ».
+    Autres lignes : texte inchangé (`detail`, sinon `libelle`)."""
+    texte = str(ligne.get("detail") or ligne.get("libelle") or "")
+    # La ligne de DÉCLASSEMENT du scoring porte elle aussi le maximum des mailles (« pente 67 % —
+    # aménagement difficile », `scoring/declassement.py`) : même réécriture, même texte que la ligne
+    # pente (le dédoublonnage du Comparatif n'en garde alors qu'une).
+    est_pente = ligne.get("layer") == "pente" or (
+        ligne.get("layer") == "declassement" and texte.lower().startswith("pente "))
+    if not est_pente:
+        return texte
+    t = (fiche or {}).get("terrain") or {}
+    moy, mx = t.get("pente_moy_deg"), t.get("pente_max_deg")
+    if moy is None:
+        return texte
+    from .pente_fmt import pente_courte
+    base = f"Pente {pente_courte(float(moy))} en moyenne"
+    if mx is not None and float(mx) > float(moy):
+        base += f", {str(round(float(mx), 1)).replace('.', ',')}° au maximum"
+    if ligne.get("result") in ("SOFT_FLAG", "HARD_EXCLUDE") or ligne.get("layer") == "declassement":
+        return base + " — forte pente par endroits : terrassement et accès renchéris (majoration VRD du bilan), pas une exclusion."
+    return base + " — calculée, non éliminatoire."

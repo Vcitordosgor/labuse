@@ -13,6 +13,14 @@ meta:
   structure: 'Règlement par chapitres de zone (Uavap, Up, Ud, Uu, Ui, Uj, Um, Uh, Ua, Uv, Uma, AUj, AUm, AUh, AUa, AUx, A, N) ; dans chaque chapitre, article 1 = occupations et utilisations du sol interdites, article 2 = soumises à des conditions particulières. Zones U/AU : article 1 en liste fermée (silence = autorisé). Zones A et N : « constructions de toute nature sauf celles prévues à l''article 2 » (silence = interdit). Prescriptions annexées (captages/forages n°5, carrières n°4, PPRNP) prévalent sur le règlement (Dispositions générales IV-V, p. 10-12).'
 zones:
   Uavap:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       retraits:
         limites_separatives:
@@ -110,6 +118,14 @@ zones:
         page_pdf: 27
         citation: « les opérations nouvelles d'habitat collectif de 30 logements et plus sous réserve qu’elles comportent un minimum de 15% de logements sociaux et/ou intermédiaires dans le respect de la mixité sociale »
   Up:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       hauteur:
         faitage:
@@ -341,6 +357,50 @@ zones:
     renvoi: Up
     renvoi_src: « La zone comprend un secteur Upi et un secteur Upr. » (caractère de la zone Up, p. 30). Les articles Up.1 et Up.2 (p. 30-31) ne prévoient aucune règle de destination propre au secteur Upr (les seules règles propres à Upr portent sur l'implantation, l'emprise au sol et la hauteur, Up.7/Up.9/Up.10, p. 33-34).
   Ud:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
+      retraits:
+        implantation_limite_etude:
+          statut: valide
+          article: Article Ud.7
+          page_pdf: 42
+          citation: Chaque construction pourra s'implanter sur 1 ou 2 limites séparatives sur une hauteur maximale de
+            18 m par limite. Au-delà de cette hauteur, les constructions seront implantées en tout point à 4 mètres minimum
+            de la limite séparative.
+          limites_max: 2
+          cotes: toutes
+          hauteur_max_m: 18
+          a_confirmer:
+          - 'Ud.7 : en bordure de voie, sur 12 m depuis l''alignement, construction d''une limite latérale à l''autre
+            (sauf front sur voie d''au moins 20 m : une seule limite) — obligation non dessinée par le moteur'
+      prospect_etude:
+        voie:
+          statut: valide
+          article: Article Ud.10
+          page_pdf: 44
+          ligne_m: 10
+          citation: Les constructions devront respecter un prospect L ≥ H, pris par rapport à l'alignement opposé ou,
+            si l'emprise de la voie est inférieure à 10m, ou ne peut être matérialisée, par rapport à une ligne située
+            à 10m de l'alignement de la parcelle concernée.
+        separatives:
+          statut: valide
+          article: Article Ud.7
+          page_pdf: 42
+          fraction: 0.5
+          min_m: 4
+          citation: 'Les constructions ou parties de constructions ne jouxtant pas la ou les limites séparatives devront
+            s''implanter à une distance L (comptée horizontalement de tout point d''une construction au point le plus
+            proche de la limite) supérieure ou égale à la moitié de la différence d''altitude h entre ces deux points,
+            avec un minimum de 4m : 4m ≤ L ≥ h/2.'
+        a_confirmer:
+        - 'Dispositions générales XV (p. 16) : la hauteur peut être limitée par une cote NGR (plan 3, non chargé dans
+          LABUSE)'
     regles:
       pleine_terre:
         # [PLU-MAJ-2] seule règle de pleine terre réelle de la zone Ud (art. Ud.13, p46).
@@ -390,10 +450,10 @@ zones:
           statut: valide
         voie:
           formule: 'Voies et emprises publiques de 12 m ou plus : les constructions seront implantées soit à l’alignement, soit à 4 m de l''alignement. Voies et emprises publiques de moins de 12 m : les constructions seront implantées à 4 m minimum de l''alignement. Voies et emprises publiques de moins de 3,50 m : les constructions seront implantées à 3 m minimum de l''alignement.'
-          min_m: 3
+          min_m: 4
           article: Article Ud.6
           page_pdf: 40
-          citation: 'Voies et emprises publiques de moins de 3,50 m : les constructions seront implantées à 3 m minimum de l''alignement.'
+          citation: 'Voies et emprises publiques de moins de 12 m : les constructions seront implantées à 4 m minimum de l''alignement.'
           statut: valide
           exceptions:
           - texte: 'Voies et emprises publiques de moins de 12 m : les constructions seront implantées à 4 m minimum de l''alignement. Voies et emprises publiques de moins de 3,50 m : les constructions seront implantées à 3 m minimum de l''alignement.'
@@ -401,6 +461,19 @@ zones:
             page_pdf: 40
             porte: autre
             modifie_calcul: true
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: Article Ud.6
+            page_pdf: 40
+            citation: 'Voies et emprises publiques de 12 m ou plus : les constructions seront implantées soit à l’alignement, soit à 4 m de l''alignement. Voies et emprises publiques de moins de 12 m : les constructions seront implantées à 4 m minimum de l''alignement. Voies et emprises publiques de moins de 3,50 m : les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {moins_de_m: 12, recul_m: 4}
+            - {recul_m: 4, alignement_permis: true}   # « soit à l'alignement, soit à 4 m » : l'alignement n'est pas dessiné
         limites_separatives:
           h_reference: altitude_point_a_point
           implantation_fond:
@@ -566,6 +639,18 @@ zones:
           page_pdf: 41
           citation: 'En secteur Udop : … Pour toutes les voies et emprise publique de 12 m ou plus, les constructions seront implantées à 6 m de l''alignement. Voies et emprises publiques de moins de 12 m : Les constructions seront implantées à 4 m minimum de l''alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: Ud.6
+            page_pdf: 41
+            citation: 'Pour toutes les voies et emprise publique de 12 m ou plus, les constructions seront implantées à 6 m de l''alignement. Voies et emprises publiques de moins de 12 m : Les constructions seront implantées à 4 m minimum de l''alignement'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 12, recul_m: 4}
+            - {recul_m: 6}
         limites_separatives:
           formule: 'H/2, minimum 4 m'
           note_fix4: 'MOTEUR-VERITE-FIX-4 LOT 3 : citation à retrait relatif SANS formule résolue (le moteur gardait le minimum) — formule injectée, exécutée à l''égout prouvé ou en référence prudente faîtage.'
@@ -656,6 +741,20 @@ zones:
           page_pdf: 42
           citation: 'En secteur Udp : … Pour toutes les autres voies et emprise publique de 12 m ou plus, les constructions seront implantées à 6 m de l''alignement, sauf la rue Saint Jacques, 4m. Voies et emprises publiques de moins de 12 m : Les constructions seront implantées à 4 m minimum de l''alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: Ud.6
+            page_pdf: 42
+            citation: 'Pour toutes les autres voies et emprise publique de 12 m ou plus, les constructions seront implantées à 6 m de l''alignement. Voies et emprises publiques de moins de 12 m : Les constructions seront implantées à 4 m minimum de l''alignement'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 12, recul_m: 4}
+            - {recul_m: 6}
+            a_confirmer:
+            - 'rues nommées non distinguées : alignement rue Maréchal Leclerc et av. Jean Jaurès, Bd Lancastel 6–10 m, rue Saint Jacques 4 m'
         limites_separatives:
           formule: 'H/2, minimum 4 m'
           note_fix4: 'MOTEUR-VERITE-FIX-4 LOT 3 : citation à retrait relatif SANS formule résolue (le moteur gardait le minimum) — formule injectée, exécutée à l''égout prouvé ou en référence prudente faîtage.'
@@ -718,6 +817,14 @@ zones:
         page_pdf: 38
         citation: '« La construction de nouveaux logements interdits en premier front des axes Blvd Lancastel, Rue L. Rambaud et Blvd Jean Jaurès, ils devront être obligatoirement être en second front » ; « la transformation de locaux commerciaux en logements dans les espaces aux nuisances importantes : Blvd Lancastel, rue Léopold Rambaud, Blvd Sud J. Jaurès »'
   Uu:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       hauteur:
         faitage:
@@ -833,6 +940,43 @@ zones:
         page_pdf: 47
         citation: « Les entrepôts » (interdiction sans renvoi à l'article 2)
   Ui:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
+      retraits:
+        implantation_limite_etude:
+          statut: valide
+          article: Article Ui.7
+          page_pdf: 55
+          citation: 'En secteur Ui : Chaque construction pourra s''implanter sur 1 ou 2 limites séparatives sur une longueur
+            maximale de 18 mètres par limite.'
+          limites_max: 2
+          cotes: toutes
+          longueur_max_m: 18
+      prospect_etude:
+        voie:
+          statut: valide
+          article: Article Ui.6
+          page_pdf: 53
+          ligne_m: 10
+          citation: Les constructions devront respecter un prospect L ≥ H, pris par rapport à l'alignement opposé ou,
+            si l'emprise de la voie est inférieure à 10m, ou ne peut être matérialisée, par rapport à une ligne située
+            à 10m de l'alignement de la parcelle concernée
+        separatives:
+          statut: valide
+          article: Article Ui.7
+          page_pdf: 55
+          fraction: 0.5
+          min_m: 4
+          citation: 'Les constructions ou parties de constructions ne jouxtant pas la ou les limites séparatives devront
+            s''implanter à une distance L (comptée horizontalement de tout point d''une construction au point le plus
+            proche de la limite) supérieure ou égale à la moitié de la différence d''altitude h entre ces deux points,
+            avec un minimum de 4m : 4m ≤ L ≥ h/2.'
     regles:
       pleine_terre:
         # [PLU-MAJ-2] seule règle de pleine terre réelle de la zone Ui (art. Ui.13, p58).
@@ -889,6 +1033,19 @@ zones:
             page_pdf: 54
             porte: autre
             modifie_calcul: true
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: Article Ui.6
+            page_pdf: 54
+            citation: 'Voies d’une emprise de 12 m ou plus : les constructions seront implantées soit à l’alignement, soit à 4 m minimum de l''alignement. Voies d’une emprise de moins de 12 m : les constructions seront implantées à 4 m minimum de l''alignement. Voies d’une emprise de moins de 3,50 m : les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {moins_de_m: 12, recul_m: 4}
+            - {recul_m: 4, alignement_permis: true}   # « soit à l'alignement, soit à 4 m » : l'alignement n'est pas dessiné
         limites_separatives:
           h_reference: altitude_point_a_point
           implantation_fond:
@@ -1077,6 +1234,14 @@ zones:
         page_pdf: 52
         citation: '« La construction de nouveaux logements interdits en premier front des axes Blvd Lancastel, Rue L. Rambaud et Blvd Jean Jaurès, ils devront être obligatoirement être en second front » ; « la transformation de locaux commerciaux en logements dans les espaces aux nuisances importantes : Blvd Lancastel, rue Léopold Rambaud, Blvd Sud J. Jaurès »'
   Uj:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       hauteur:
         faitage:
@@ -1110,11 +1275,23 @@ zones:
           statut: valide
         voie:
           formule: Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l'alignement.
-          min_m: 3
+          min_m: 4
           article: Article Uj.6
           page_pdf: 61
-          citation: En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l'alignement.
+          citation: 'Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: Article Uj.6
+            page_pdf: 61
+            citation: 'Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {recul_m: 4}
         limites_separatives:
           h_reference: altitude_point_a_point
           implantation_fond:
@@ -1212,6 +1389,14 @@ zones:
         page_pdf: 60
         citation: « les opérations nouvelles d'habitat collectif de 30 logements et plus sous réserve qu'elles comportent un minimum de 15% de logements sociaux et/ou intermédiaires dans le respect de la mixité sociale »
   Um:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       hauteur:
         faitage:
@@ -1245,11 +1430,23 @@ zones:
           statut: valide
         voie:
           formule: Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l'alignement.
-          min_m: 3
+          min_m: 4
           article: Article Um.6
           page_pdf: 67
-          citation: En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l'alignement.
+          citation: 'Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: Article Um.6
+            page_pdf: 67
+            citation: 'Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {recul_m: 4}
         limites_separatives:
           h_reference: altitude_point_a_point
           implantation_fond:
@@ -1380,6 +1577,14 @@ zones:
         page_pdf: 66
         citation: « les opérations nouvelles d'habitat collectif de 30 logements et plus sous réserve qu'elles comportent un minimum de 15% de logements sociaux et/ou intermédiaires dans le respect de la mixité sociale »
   Uh:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       hauteur:
         faitage:
@@ -1413,11 +1618,23 @@ zones:
           statut: valide
         voie:
           formule: Les constructions seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l'alignement.
-          min_m: 3
+          min_m: 4
           article: Article Uh.6
           page_pdf: 72
-          citation: En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l'alignement.
+          citation: 'Les constructions seront implantées avec un recul de 4 m minimum par rapport à l’alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: Article Uh.6
+            page_pdf: 72
+            citation: 'Les constructions seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {recul_m: 4}
         limites_separatives:
           h_reference: altitude_point_a_point
           implantation_fond:
@@ -1541,6 +1758,14 @@ zones:
         page_pdf: 71
         citation: « les opérations nouvelles d'habitat collectif de 30 logements et plus sous réserve qu'elles comportent un minimum de 15% de logements sociaux et/ou intermédiaires dans le respect de la mixité sociale »
   Ua:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       hauteur:
         faitage:
@@ -1643,6 +1868,14 @@ zones:
     renvoi: Ua
     renvoi_src: 'Caractère de la zone, p. 76 : « Le secteur Uat recouvrant la ZAC Triangle » ; les articles Ua.1 et Ua.2 (p. 76) ne distinguent aucun secteur.'
   Uv:
+    complements_etude:
+      stationnement:
+        par_typologie:
+          senior:
+            places: 0.33333334
+            tranche: 'Foyers, résidences sociales : 1 place de stationnement pour 3 logements (Dispositions générales
+              XVII, normes de stationnement, p. 19 ; arrondi à l''entier inférieur)'
+          citation_suite: Foyers, résidences sociales 1 place de stationnement pour 3 logements
     regles:
       emprise_sol:
         ces:
@@ -2054,6 +2287,18 @@ zones:
           citation: Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement.
           note: 'Règle générale ; exceptions (non modélisées) : prospect L ≥ H à l''axe, 3 m en voies étroites, annexes à l''alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: AUj.6
+            page_pdf: 92
+            citation: 'Les constructions principales seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {recul_m: 4}
         limites_separatives:
           formule: 'H/2, minimum 4 m'
           note_fix4: 'MOTEUR-VERITE-FIX-4 LOT 3 : citation à retrait relatif SANS formule résolue (le moteur gardait le minimum) — formule injectée, exécutée à l''égout prouvé ou en référence prudente faîtage.'
@@ -2152,6 +2397,18 @@ zones:
           citation: Les constructions seront implantées avec un recul de 4 m minimum par rapport à l’alignement.
           note: 'Exceptions (non modélisées) : 3 m mini en bordure de voies d''emprise < 3,50 m ; annexes de stationnement à l''alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: AUm.6
+            page_pdf: 97
+            citation: 'Les constructions seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {recul_m: 4}
         limites_separatives:
           formule: 'H/2, minimum 4 m'
           note_fix4: 'MOTEUR-VERITE-FIX-4 LOT 3 : citation à retrait relatif SANS formule résolue (le moteur gardait le minimum) — formule injectée, exécutée à l''égout prouvé ou en référence prudente faîtage.'
@@ -2273,6 +2530,18 @@ zones:
           citation: Les constructions seront implantées avec un recul de 4 m minimum par rapport à l’alignement.
           note: 'Exceptions (non modélisées) : 3 m mini en voies étroites ; annexes de stationnement à l''alignement.'
           statut: valide
+          # ETUDE-REPRISE-2 (décision du 30/11/2026) — recul selon la largeur RÉELLE de la voie, mesurée au droit
+          # de chaque limite sur voie (emprise non cadastrée entre la limite et les parcelles d'en face) ;
+          # largeur inconnue → `inconnue_m` (= min_m, valeur servie aux lecteurs qui ne connaissent pas la voie).
+          par_largeur:
+            statut: valide
+            article: AUh.6
+            page_pdf: 102
+            citation: 'Les constructions seront implantées avec un recul de 4 m minimum par rapport à l’alignement. En bordure des voies d’une emprise inférieure à 3,50 m, les constructions seront implantées à 3 m minimum de l''alignement.'
+            inconnue_m: 4
+            tranches:
+            - {moins_de_m: 3.5, recul_m: 3}
+            - {recul_m: 4}
         limites_separatives:
           formule: 'H/2, minimum 4 m'
           note_fix4: 'MOTEUR-VERITE-FIX-4 LOT 3 : citation à retrait relatif SANS formule résolue (le moteur gardait le minimum) — formule injectée, exécutée à l''égout prouvé ou en référence prudente faîtage.'

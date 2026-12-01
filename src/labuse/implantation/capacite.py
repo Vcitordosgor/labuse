@@ -72,11 +72,35 @@ class Capacite:
     stationnement_couvert: bool = True
     type_projet: str = "collectif"
     places_publiques_imposees: int = 0   # places PUBLIQUES exigées (hors parcelle, non dessinées)
+    # ETUDE-REPRISE-4 (étape 10) — programme réel : logements aidés saisis, surface réservée en RDC.
+    logements_sociaux: int = 0
+    logements_retires_stationnement: int = 0   # étape 9 : retirés au dernier niveau, faute de places dessinées
+    rdc_activite_m2: float = 0.0
+    rdc_usage: Optional[str] = None
 
 
 def _sdp_logement(conv: Conventions, type_logement: str) -> float:
     m = conv.modules.get(type_logement)
     return m.surface_m2 if m else 0.0
+
+
+def _sdp_objet(o, conv: Conventions) -> float:
+    """Surface de plancher d'un objet dessiné : un module compte SANS sa varangue (ouverte, comme la coursive,
+    R111-22) ; un noyau compte entier. ETUDE-REPRISE-4 (étape 9)."""
+    a = o.geom_local.area
+    if o.kind == "module":
+        return max(0.0, a - conv.varangue_module_m2(o.type_logement))
+    return a
+
+
+def _logements_par_type(modules, conv: Conventions) -> dict[str, int]:
+    """ETUDE-REPRISE-4 (étape 10) — logements par type : un module = un logement, un DEMI-module de duplex = ½
+    (deux demi-modules superposés font un duplex ; un demi-module orphelin ne compte pas)."""
+    parts: dict[str, float] = {}
+    for o in modules:
+        m = conv.modules.get(o.type_logement)
+        parts[o.type_logement] = parts.get(o.type_logement, 0.0) + (m.part if m else 1.0)
+    return {t: int(p + 1e-9) for t, p in parts.items()}
 
 
 def _places_imposees(scene: Scene, conv: Conventions, regles: ReglesZone,
@@ -92,43 +116,68 @@ def _places_imposees(scene: Scene, conv: Conventions, regles: ReglesZone,
     if not bareme.validee:
         return None, {}, None
     destination = DESTINATION_PAR_PROJET.get(type_projet, "collectif")
-    mods = []
+    # ETUDE-REPRISE-4 (étape 10) — libres et aidés dans la même étude : chaque logement relève de SA destination
+    # (ligne « social » → règle du logement aidé). Un duplex compte pour UN logement.
+    n_par_type = _logements_par_type(scene.of("module"), conv)
+    groupes: dict[str, list] = {}
     detail: dict[str, tuple[int, Optional[float]]] = {}
     for t, m in conv.modules.items():
-        n = len([o for o in scene.of("module") if o.type_logement == t])
+        n = n_par_type.get(t, 0)
         if n == 0:
             continue
-        unit = bareme.places_pour(pieces=m.pieces, sdp_m2=m.surface_m2, destination=destination)
+        dest = "social" if getattr(m, "social", False) else destination
+        unit = bareme.places_pour(pieces=m.pieces, sdp_m2=m.surface_m2, destination=dest)
         detail[t] = (n, unit)
-        mods.extend(SimpleNamespace(pieces=m.pieces, surface_m2=m.surface_m2) for _ in range(n))
-    if not mods:
+        groupes.setdefault(dest, []).extend(SimpleNamespace(pieces=m.pieces, surface_m2=m.surface_m2)
+                                            for _ in range(n))
+    if not groupes:
         return 0, {}, None
     # Surface de plancher RÉELLE (modules + noyaux, parties closes et couvertes) pour les formules
     # « par tranche de m² de surface de plancher » — pas la seule somme nominale des logements.
-    sdp_total = sum(o.geom_local.area for o in scene.objets if o.kind in ("module", "noyau"))
-    ex = bareme.exiger(mods, destination=destination, sdp_total=sdp_total)
-    if ex is None or not ex.couvert:
-        # règle validée mais ne couvrant pas le programme dessiné → on ne force pas « Réussi ».
-        return None, detail, ex
-    return ex.places, detail, ex
+    sdp_total = sum(_sdp_objet(o, conv) for o in scene.objets if o.kind in ("module", "noyau"))
+    if len(groupes) == 1:
+        (dest, mods), = groupes.items()
+        ex = bareme.exiger(mods, destination=dest, sdp_total=sdp_total)
+        if ex is None or not ex.couvert:
+            # règle validée mais ne couvrant pas le programme dessiné → on ne force pas « Réussi ».
+            return None, detail, ex
+        return ex.places, detail, ex
+    # plusieurs destinations : somme des exigences (SDP répartie au prorata des logements) — lecture prudente
+    # (chaque part garde ses visiteurs et son arrondi).
+    from dataclasses import replace as _rep
+    n_tot = sum(len(v) for v in groupes.values())
+    exs = []
+    for dest, mods in groupes.items():
+        ex = bareme.exiger(mods, destination=dest, sdp_total=sdp_total * len(mods) / n_tot)
+        if ex is None or not ex.couvert:
+            return None, detail, ex
+        exs.append((dest, ex))
+    base = exs[0][1]
+    tot = _rep(base, places=sum(e.places for _d, e in exs),
+               places_residents=sum(e.places_residents for _d, e in exs),
+               places_visiteurs=sum(e.places_visiteurs for _d, e in exs),
+               formule=" + ".join(f"{e.formule}" for _d, e in exs),
+               places_publiques=sum(getattr(e, "places_publiques", 0) or 0 for _d, e in exs))
+    return tot.places, detail, tot
 
 
 def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
              type_projet: str = "collectif") -> Capacite:
     modules = scene.of("module")
-    niveaux = (max((o.niveau for o in modules), default=-1) + 1)
-    par_type: dict[str, int] = {}
+    # ETUDE-REPRISE-3 (étape 7) — les combles ne sont pas un niveau droit (hauteur à l'égout).
+    niveaux = (max((o.niveau for o in modules if not getattr(o, "comble", False)), default=-1) + 1)
+    par_type: dict[str, int] = _logements_par_type(modules, conv)   # étape 10 : duplex = ½ par demi-module
     shab_par_type: dict[str, float] = {}
     for o in modules:
-        par_type[o.type_logement] = par_type.get(o.type_logement, 0) + 1
         shab_par_type[o.type_logement] = shab_par_type.get(o.type_logement, 0.0) + \
-            o.geom_local.area * conv.coef_plancher_habitable
+            conv.shab_module_m2(o.type_logement, o.geom_local.area)
 
     # PLU-CALIBRAGE-10 LOT D : SDP = modules + noyaux (parties closes et couvertes). La coursive
     # extérieure OUVERTE n'entre PAS dans la surface de plancher (art. R111-22 c. urb.).
-    sdp = sum(o.geom_local.area for o in scene.objets if o.kind in ("module", "noyau"))
+    # ETUDE-REPRISE-4 (étape 9) — la varangue d'un module, ouverte, n'est pas du plancher (même règle).
+    sdp = sum(_sdp_objet(o, conv) for o in scene.objets if o.kind in ("module", "noyau"))
     coursive = sum(o.geom_local.area for o in scene.of("coursive"))
-    shab = sum(o.geom_local.area for o in modules) * conv.coef_plancher_habitable
+    shab = sum(conv.shab_module_m2(o.type_logement, o.geom_local.area) for o in modules)
 
     def aire(kind):
         gs = [o.geom_local for o in scene.of(kind)]
@@ -165,8 +214,8 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
     ratio_bat = {}
     noyaux_bat: dict[str, dict] = {}
     for ref in refs:
-        shab_ref = sum(o.geom_local.area for o in modules if o.ref == ref) * conv.coef_plancher_habitable
-        sdp_ref = sum(o.geom_local.area for o in scene.objets
+        shab_ref = sum(conv.shab_module_m2(o.type_logement, o.geom_local.area) for o in modules if o.ref == ref)
+        sdp_ref = sum(_sdp_objet(o, conv) for o in scene.objets
                       if o.kind in ("module", "noyau") and o.ref == ref)
         if sdp_ref > 0:
             ratio_bat[ref] = round(shab_ref / sdp_ref, 3)
@@ -179,17 +228,21 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
     ratio_global = round(shab / sdp, 3) if sdp > 0 else None
 
     distribution = []
-    for n in range(niveaux):
+    # ETUDE-REPRISE-3 (étape 7) — les COMBLES forment une ligne de la répartition (« combles »), sans compter
+    # comme un niveau droit : la somme imprimée des logements reste égale au total.
+    _niv_comble = sorted({o.niveau for o in modules if getattr(o, "comble", False)})
+    for n in list(range(niveaux)) + [c for c in _niv_comble if c >= niveaux]:
         mods_n = [o for o in modules if o.niveau == n]
         pt = {}
         for o in mods_n:
             pt[o.type_logement] = pt.get(o.type_logement, 0) + 1
-        sdp_n = sum(o.geom_local.area for o in scene.objets
+        sdp_n = sum(_sdp_objet(o, conv) for o in scene.objets
                     if o.kind in ("module", "noyau") and o.niveau == n)
         noyau_n = sum(o.geom_local.area for o in scene.of("noyau") if o.niveau == n)
         coursive_n = sum(o.geom_local.area for o in scene.of("coursive") if o.niveau == n)
         distribution.append({"niveau": n, "par_type": pt, "sdp_m2": round(sdp_n, 1),
-                             "noyau_m2": round(noyau_n, 1), "coursive_m2": round(coursive_n, 1)})
+                             "noyau_m2": round(noyau_n, 1), "coursive_m2": round(coursive_n, 1),
+                             **({"combles": True} if n >= niveaux else {})})
 
     # mixité : applicable si seuil en SDP franchi, OU seuil en nombre de logements franchi, OU
     # quota validé sans seuil (s'applique à tout). Quota appliqué à la SDP d'habitation.
@@ -199,17 +252,18 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
         if mix.seuil_m2 is not None:
             mix_app = sdp > mix.seuil_m2
         elif mix.seuil_logements is not None:
-            mix_app = len(modules) >= mix.seuil_logements
+            mix_app = sum(par_type.values()) >= mix.seuil_logements
         else:
             mix_app = True
         if mix_app:
             sdp_aidee = sdp * mix.quota_pct / 100.0
-            aides = math.ceil(len(modules) * mix.quota_pct / 100.0)
+            aides = math.ceil(sum(par_type.values()) * mix.quota_pct / 100.0)
         else:
             sdp_aidee, aides = 0.0, 0
 
+    _rdc = scene.of("rdc_activite")
     return Capacite(
-        logements=len(modules), par_type=par_type, niveaux=niveaux,
+        logements=sum(par_type.values()), par_type=par_type, niveaux=niveaux,
         sdp_m2=round(sdp, 1), shab_estimee_m2=round(shab, 1),
         shab_par_type_m2={k: round(v, 1) for k, v in shab_par_type.items()},
         bati_m2=round(bati, 1), places_m2=round(places_m2, 1), allees_m2=round(allees_m2, 1),
@@ -242,4 +296,8 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
         stationnement_couvert=(exig.couvert if exig is not None else True),
         type_projet=type_projet,
         places_publiques_imposees=(exig.places_publiques if exig is not None else 0),
+        logements_retires_stationnement=int(getattr(scene, "logements_retires_stationnement", 0) or 0),
+        logements_sociaux=sum(n for t, n in par_type.items() if getattr(conv.modules.get(t), "social", False)),
+        rdc_activite_m2=round(sum(o.geom_local.area for o in _rdc), 1),
+        rdc_usage=((conv.rdc_activite or {}).get("usage") if _rdc else None),
     )
