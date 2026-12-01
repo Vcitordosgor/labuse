@@ -1856,6 +1856,10 @@ def etudier_payload(session, entree: dict) -> dict:
         "hypotheses": {
             "profondeur_m": conv.profondeur_m,
             "coef_plancher_habitable": conv.coef_plancher_habitable,
+            # ETUDE-REPRISE-7 — valeurs AFFICHÉES servies par le payload (écran = PDF) : coefficient arrondi au
+            # centième et sa source, le coefficient du Bilan (plancher ≈ habitable × 1,15).
+            "coef_plancher_habitable_arrondi": round(conv.coef_plancher_habitable, 2),
+            "coef_plancher_bilan": round(1.0 / conv.coef_plancher_habitable, 2),
             "surfaces": {k: m.surface_m2 for k, m in conv.modules.items()},
             # ETUDE-V6-2 (Lot 1) / ETUDE-REPRISE-4 — varangues ANALYSÉES (défauts + saisies), lues par le moteur :
             # source unique de ce qui a été analysé (« Votre demande », PDF).

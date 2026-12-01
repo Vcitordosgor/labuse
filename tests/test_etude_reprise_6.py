@@ -777,7 +777,8 @@ def test_coefficient_imprime_sans_arrondi_trompeur():
     vient (1 / 1,15, coefficient du Bilan)."""
     import html as _h
     from labuse.exports.etude_faisabilite import _p8_hypotheses
-    payload = {"hypotheses": {"surfaces": {}, "place_m": [], "hauteur_etage_m": 2.8, "coef_plancher_habitable": 1 / 1.15},
+    payload = {"hypotheses": {"surfaces": {}, "place_m": [], "hauteur_etage_m": 2.8, "coef_plancher_habitable": 1 / 1.15,
+                              "coef_plancher_habitable_arrondi": 0.87, "coef_plancher_bilan": 1.15},
                "entrees": {"stationnement": "aerien"}, "moteur": {"etiquette": "Estimé"}, "regles": {"zone": "UA"}}
     html = _h.unescape(_p8_hypotheses(payload, {"stationnement": {"mode": "aerien"}}, "EF-1"))
     assert "0,87" in html and "1 / 1,15" in html and "habitable (module de logement)</td><td>0,9<" not in html

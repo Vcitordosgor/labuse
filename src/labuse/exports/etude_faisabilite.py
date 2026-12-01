@@ -1203,10 +1203,11 @@ def _p8_hypotheses(payload: dict, retenu: dict, numero: str) -> str:
         # plancher (coursives, noyaux et escaliers compris au plancher) est dit à côté, avec ses deux surfaces.
         # ETUDE-REPRISE-7 — deux décimales et l'origine : 1 / 1,15 lu au Bilan (« 0,9 » arrondissait 0,8696).
         ("Plancher → habitable (module de logement)",
-         (f"{float(h['coef_plancher_habitable']):.2f}".replace(".", ",")
-          + (f" (= 1 / {1 / float(h['coef_plancher_habitable']):.2f}, coefficient du Bilan)".replace(".", ",")
-             if h.get("coef_plancher_habitable") else ""))
-         if isinstance(h.get("coef_plancher_habitable"), (int, float)) else "—",
+         (str(h["coef_plancher_habitable_arrondi"]).replace(".", ",")
+          + (f" (= 1 / {h['coef_plancher_bilan']}, coefficient du Bilan)".replace(".", ",")
+             if h.get("coef_plancher_bilan") else ""))
+         if isinstance(h.get("coef_plancher_habitable_arrondi"), (int, float))
+         else _dec(h.get("coef_plancher_habitable")),
          "murs, gaines et cloisons du logement hors habitable"),
         *([("Habitable / plancher mesuré",
             str(_rat).replace(".", ",") + f" ({_grp(_shab)} m² habitables / {_grp(_sdp)} m² de plancher)",
