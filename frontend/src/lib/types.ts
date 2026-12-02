@@ -565,6 +565,7 @@ export interface Fiche {
   // null → aucune couche ingérée (le front omet le bloc). Chaque absence est TYPÉE (jamais un zéro).
   // SOURCES-1 lot 5 — fibre Arcep (immeuble le plus proche, distance dite)
   fibre?: {
+    phrase?: { courte: string; longue: string }   // FICHE-20-FIX-1 B9 — même phrase que le Dossier
     etat: 'servi' | 'aucun_immeuble'
     ftth?: boolean
     operateurs?: string[]

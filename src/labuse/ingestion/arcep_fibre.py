@@ -197,7 +197,24 @@ def fibre_parcelle(session: Session, idu: str, rayon_m: float = 100.0) -> dict |
         return {"etat": "aucun_immeuble",
                 "detail": f"aucun immeuble Arcep à moins de {rayon_m:.0f} m",
                 "millesime": MILLESIME}
-    return {"etat": "servi", "ftth": bool(row["ftth"]),
-            "operateurs": list(row["operateurs_ftth"] or []),
-            "distance_m": round(float(row["dist"])),
-            "adresse": row["adresse"], "millesime": row["millesime"]}
+    out = {"etat": "servi", "ftth": bool(row["ftth"]),
+           "operateurs": list(row["operateurs_ftth"] or []),
+           "distance_m": round(float(row["dist"])),
+           "adresse": row["adresse"], "millesime": row["millesime"]}
+    out["phrase"] = fibre_phrase(out)
+    return out
+
+
+def fibre_phrase(v: dict) -> dict:
+    """FICHE-20-FIX-1 B9 — LA phrase fibre, la même à l'écran (`courte`) et au Dossier (`longue`) : FttH ou
+    non, OÙ est l'immeuble Arcep (sur la parcelle si à 0 m, sinon sa distance), nombre d'opérateurs —
+    et la nuance (éligibilité d'un immeuble, pas un raccordement établi)."""
+    ftth = "FttH" if v.get("ftth") else "non FttH"
+    d = v.get("distance_m")
+    ou = "sur la parcelle" if d == 0 else (f"à {d} m" if d is not None else "à proximité")
+    n = len(v.get("operateurs") or [])
+    ops = f" · {n} opérateur{'s' if n > 1 else ''}" if v.get("ftth") and n else ""
+    adr = f" ({v['adresse']})" if v.get("adresse") else ""
+    return {"courte": f"{ftth} · immeuble {ou}{ops}",
+            "longue": (f"{ftth} — immeuble {'raccordable' if v.get('ftth') else 'non raccordable'} {ou}{adr}{ops} "
+                       "— éligibilité Arcep de l'immeuble, pas un raccordement établi de la parcelle")}

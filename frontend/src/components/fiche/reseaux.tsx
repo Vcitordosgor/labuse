@@ -97,7 +97,7 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
             <Ligne ton={f.fibre.etat === 'servi' ? (f.fibre.ftth ? undefined : 'gris') : 'gris'}
               label={<>Fibre (Arcep)<InfoI aria="Sur la fibre" tip={`${f.fibre.etat === 'servi' ? `Immeuble Arcep le plus proche à ~${f.fibre.distance_m} m.${f.fibre.operateurs?.length ? ` Opérateurs : ${f.fibre.operateurs.join(', ')}.` : ''}` : (f.fibre.detail ?? '')} Arcep, Ma connexion internet (${f.fibre.millesime}).`} /></>}
               valeur={f.fibre.etat === 'servi'
-                ? <>{f.fibre.ftth ? 'FttH' : 'non FttH'}{f.fibre.distance_m != null ? <small> · {f.fibre.distance_m === 0 ? 'sur place' : `${f.fibre.distance_m} m`}</small> : null}{f.fibre.ftth && f.fibre.operateurs?.length ? <small> · {f.fibre.operateurs.length} opérateur{f.fibre.operateurs.length > 1 ? 's' : ''}</small> : null}</>
+                ? f.fibre.phrase ? <>{f.fibre.phrase.courte}</> : <>{f.fibre.ftth ? 'FttH' : 'non FttH'}{f.fibre.distance_m != null ? <small> · {f.fibre.distance_m === 0 ? 'sur la parcelle' : `${f.fibre.distance_m} m`}</small> : null}{f.fibre.ftth && f.fibre.operateurs?.length ? <small> · {f.fibre.operateurs.length} opérateur{f.fibre.operateurs.length > 1 ? 's' : ''}</small> : null}</>
                 : 'non renseignée'} />
           )}
           {trans?.arret && <Ligne label="Arrêt de bus" title={trans.arret.nom} valeur={<>{trans.arret.nom}<small> · {fmtDistanceM(trans.arret.distance_m)}</small></>} />}

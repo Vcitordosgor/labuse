@@ -249,8 +249,18 @@ def couverture_familles(db: Session, commune: str | None) -> set[str]:
     except SQLAlchemyError:
         log.warning("Couverture des sources indisponible pour %s", commune, exc_info=True)
         return set()
-    return {_CONTROLES[key] for kind, subtype in rows
-            if (key := _controle(kind, subtype)) in _CONTROLES}
+    out = {_CONTROLES[key] for kind, subtype in rows
+           if (key := _controle(kind, subtype)) in _CONTROLES}
+    # FICHE-20-FIX-1 B9 — PEB : les DEUX aérodromes de l'île (Roland-Garros, Pierrefonds) sont servis ;
+    # hors de leurs zones, « hors zone » est un FAIT (même règle que _dispositifs_block, tiroir
+    # Urbanisme) — plus « couverture inconnue » d'un côté et « hors zone » de l'autre.
+    try:
+        with db.begin_nested():
+            if db.execute(text("SELECT 1 FROM spatial_layers WHERE kind = 'peb' LIMIT 1")).first():
+                out.add(_CONTROLES["peb"])
+    except SQLAlchemyError:
+        log.warning("PEB : présence de la couche non lue", exc_info=True)
+    return out
 
 
 def familles_verifiees(items: list[dict], couvertes: set[str] | None = None) -> list[str]:

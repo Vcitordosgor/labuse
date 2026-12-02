@@ -46,13 +46,12 @@ def test_couverture_ile_vaut_pour_toutes_les_communes(db, commune):
     assert ILE <= sv.couverture_familles(db, commune)
 
 
-def test_vrais_inconnus_inchanges(db):
-    """Bruit aéroportuaire (PEB) : seules ses lignes rattachées comptent — Saint-Paul n'a pas de PEB en
-    base, la famille reste « Couverture inconnue » (le PEB de Roland Garros sans commune n'est PAS une
-    couche île)."""
+def test_peb_couvert_partout_quand_les_deux_aerodromes_sont_servis(db):
+    """FICHE-20-FIX-1 B9 (décision 02/12) — les DEUX PEB de l'île (Roland-Garros, Pierrefonds) sont servis :
+    hors de leurs zones, « hors zone » est un fait. Le tiroir Risques dit donc « aucune intersection »
+    comme le tiroir Urbanisme (« hors zone »), plus « couverture inconnue » d'un côté et « hors zone » de l'autre."""
     from labuse.api import servitudes as sv
-    couv = sv.couverture_familles(db, "Saint-Paul")
-    assert "Bruit aéroportuaire" not in couv
+    assert "Bruit aéroportuaire" in sv.couverture_familles(db, "Saint-Paul")
     assert "Bruit aéroportuaire" in sv.couverture_familles(db, "Saint-Pierre")
 
 

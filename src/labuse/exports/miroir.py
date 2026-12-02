@@ -689,6 +689,11 @@ def _r_fibre(v):
     # DOC-DOSSIER-063 — plus d'enum technique brut (« aucun_immeuble ») servi au client : on sert le
     # libellé, sinon le `detail` lisible (« aucun immeuble Arcep à moins de 100 m »), jamais `str(etat)`.
     e = v.get("etat")
+    # FICHE-20-FIX-1 B9 — la phrase est celle de l'écran (arcep_fibre.fibre_phrase) : même lieu (sur la
+    # parcelle / à N m), même nombre d'opérateurs, avec la nuance « pas un raccordement établi ».
+    if e == "servi":
+        from ..ingestion.arcep_fibre import fibre_phrase
+        return esc((v.get("phrase") or fibre_phrase(v))["longue"])
     # EXPORTS-FIX-3 LOT 3 (#7) — l'éligibilité Arcep est relevée sur un IMMEUBLE À PROXIMITÉ (≤ 100 m),
     # pas sur la parcelle elle-même : on ne l'attribue donc pas à la parcelle (« à proximité »).
     return esc({"servi": "Immeuble raccordable à la fibre à proximité (Arcep — immeuble à ≤ 100 m, "

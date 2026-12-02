@@ -66,11 +66,18 @@ BANDE_DA: dict[str, dict[str, str]] = {
     # EST raccordée », alors que le score est INFÉRÉ du voisinage (permis achevés < 100 m, façade sur
     # voie, FTTH), pas du branchement réel. « confirmée au voisinage » = honnête au repli ; le déplié
     # garde « confirmée par les faits » (BANDES) + le détail des contributions.
-    "confirmee":  {"mot": "confirmée au voisinage", "ton": "vert"},
+    # FICHE-20-FIX-1 B9 — UNE valeur partout : le libellé servi est « Viabilisation » + ce mot (en-tête =
+    # détail = Dossier). Jamais « confirmée » (décision DOCS-1 : faisceau d'indices, pas une certitude).
+    "confirmee":  {"mot": "probable (indices forts au voisinage)", "ton": "vert"},
     "probable":   {"mot": "probable",    "ton": "ambre"},
     "incertaine": {"mot": "à confirmer", "ton": "neutre"},
-    "lourde":     {"mot": "à confirmer", "ton": "ambre"},
+    "lourde":     {"mot": "à confirmer (raccordement lourd probable)", "ton": "ambre"},
 }
+
+
+def libelle_bande(code: str) -> str:
+    """FICHE-20-FIX-1 B9 — le libellé servi, dérivé du mot de la bande (une seule valeur)."""
+    return f"Viabilisation {BANDE_DA.get(code, BANDE_DA['incertaine'])['mot']}"
 
 DISCLAIMER = (
     "Indicateur de PROBABILITÉ de viabilisation (faisceau de preuves), pas une "
@@ -233,7 +240,7 @@ def build_indicateur(sig: dict[str, Any], elec_pv: dict[str, Any] | None = None,
     # Flash, Estimer) : la viabilisation est un FAISCEAU d'indices, jamais une certitude. Le libellé
     # SERVI dit « probable », jamais « confirmée par les faits » (langage interne). band() (code et
     # seuils) reste intact — on ne touche QUE le texte affiché au client, à sa source unique.
-    libelle = libelle.replace(" confirmée par les faits", " probable")
+    libelle = libelle_bande(code)   # FICHE-20-FIX-1 B9 — même valeur que le mot de l'en-tête
     contribs = contributions(sig)
     _da = BANDE_DA.get(code, BANDE_DA["incertaine"])
     out: dict[str, Any] = {

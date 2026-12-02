@@ -210,3 +210,33 @@ def test_b8_c12_copilote_meme_compteur_et_contenance():
         r = fiche_parcelle(db, idu="97415000AV0342")
     assert r.data["surface_m2"] == 653
     assert r.data["pieges_et_risques"]["n"] == _pr("97415000AV0342")["n"]
+
+
+# B9 — Fibre : UNE phrase (arcep_fibre.fibre_phrase) pour l'écran et le Dossier.
+def test_b9_fibre_meme_phrase():
+    from labuse.ingestion.arcep_fibre import fibre_phrase
+    v = {"etat": "servi", "ftth": True, "operateurs": ["MILK", "SRR"], "distance_m": 0, "adresse": "16 CHEMIN TANG KWOR"}
+    p = fibre_phrase(v)
+    assert p["courte"] == "FttH · immeuble sur la parcelle · 2 opérateurs"
+    assert "16 CHEMIN TANG KWOR" in p["longue"] and "pas un raccordement établi" in p["longue"]
+    import html
+    assert html.unescape(miroir._r_fibre({**v, **{"phrase": p}})) == p["longue"]
+    v9 = {**v, "distance_m": 9, "operateurs": ["A", "B", "C", "D", "E"]}
+    assert fibre_phrase(v9)["courte"] == "FttH · immeuble à 9 m · 5 opérateurs"
+
+
+# B9 — PEB : « hors zone » d'un côté = « aucune intersection » de l'autre (les deux PEB de l'île servis).
+def test_b9_peb_couvert_partout_si_couche_presente():
+    from labuse.api.servitudes import couverture_familles
+    with _db() as db:
+        assert "Bruit aéroportuaire" in couverture_familles(db, "Saint-Paul")
+
+
+# B9 — Viabilisation : en-tête (mot) = détail et Dossier (libelle), une seule valeur.
+def test_b9_viabilisation_meme_valeur():
+    from labuse.faisabilite.viabilisation import BANDE_DA, BANDES
+    import labuse.faisabilite.viabilisation as V
+    for _seuil, code, _lib in BANDES:
+        mot = BANDE_DA[code]["mot"]
+        assert "confirmée" not in mot
+        assert V.libelle_bande(code) == f"Viabilisation {mot}"
