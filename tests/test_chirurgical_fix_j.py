@@ -236,11 +236,12 @@ def test_pt3f_ppr_couvre_vs_commune():
 def test_pt3g_plu_une_seule_version_servie():
     from labuse.exports.miroir import _r_statut_plu
     html = _r_statut_plu({"approbation_sudocuh": "2023-08-11", "horizon": "2024-01-01"})
-    assert "Version du PLU servie, approuvée le 11/08/2023" in html
-    assert "version servie par LABUSE, dernière approbation" not in html
-    # la 2e date est un REPÈRE, pas une seconde « version servie »
+    # EXPORTS-FIX-4 (A5/§4) — plus de « version servie » : « PLU approuvé le … », une seule fois.
+    assert "PLU approuvé le 11/08/2023" in html
+    assert "version servie" not in html.lower()
+    # la 2e date est un REPÈRE, pas une seconde approbation du PLU
     assert "approbation enregistrée au GPU le 01/01/2024" in html
-    assert html.count("ersion du PLU servie") == 1
+    assert html.count("PLU approuvé le") == 1
 
 
 # ── pt4 — le numéro porte TOUT le contenu rendu : contenu affiché différent ⇒ numéro différent ──
