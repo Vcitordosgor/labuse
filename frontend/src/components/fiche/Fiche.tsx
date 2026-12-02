@@ -1,3 +1,4 @@
+import { motifTuileSdp } from '../../lib/tuileSdp'
 import { useContraintesParcelle } from '../../lib/contraintesParcelle'
 import { estLigneErCascade, frrClasse, frrVerdict, libellePlusGrave } from '../../lib/dispositifs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -780,7 +781,9 @@ export function Fiche({ idu }: { idu: string }) {
   // nom « Plancher possible » — jamais un second chiffre « bâti conservé » sur une parcelle sans bâti.
   const plancherNu = f?.potentiel_a_batir?.plancher_a_retenir ?? null
   const libTuileSdp = plancherNu ? 'Plancher possible' : 'SDP restante'
-  const tuileSdp = plancherNu ? {
+  const causeAu = motifTuileSdp(f?.potentiel_a_batir)   // FICHE-20-FIX-2 (3) — même cause que le Dossier
+  const tuileSdp = causeAu ? { v: causeAu.v, s: causeAu.s, vide: true,
+    i: f?.potentiel_a_batir?.motif ?? 'Zone à urbaniser fermée : capacité non calculée.' } : plancherNu ? {
     v: `${fmtInt(plancherNu.valeur_m2)} m²`,
     s: plancherNu.source === "esquisse d'implantation" ? 'esquisse · terrain nu' : 'estimation rapide · terrain nu',
     vide: false,

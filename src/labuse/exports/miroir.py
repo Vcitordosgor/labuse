@@ -1686,7 +1686,13 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
         # EXPORTS-FIX-1 C7 — SDP en zone A/N : « 0 m² — zone A » (arbitrage Q6), jamais « — ».
         # CHIRURGICAL-FIX-1 (LOT K 3f) — un « 0 m² » de SDP s'accompagne de SON MOTIF (AM0838 :
         # « habitat interdit en zone UE ») quand la parcelle est exclue — que la valeur soit None OU 0.
-        if cid == "sdp_residuelle_m2" and (aff is None or (v is not None and v.valeur in (0, 0.0))):
+        # FICHE-20-FIX-2 (3) — zone à urbaniser fermée : la VRAIE cause, la même qu'à l'écran (lecture
+        # unique potentiel_a_batir), avant tout « bâti existant saturé » (BM0010, 1AUmut).
+        from ..faits_parcelle import motif_tuile_sdp as _motif_sdp
+        _cause_au = _motif_sdp(fiche) if cid == "sdp_residuelle_m2" else None
+        if _cause_au:
+            aff = esc(_cause_au)
+        elif cid == "sdp_residuelle_m2" and (aff is None or (v is not None and v.valeur in (0, 0.0))):
             if _zone_v in ("A", "N"):
                 aff = f'0 m² — zone {esc(_zone_v)}'
             else:

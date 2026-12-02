@@ -317,3 +317,14 @@ def texte_surface(fiche: dict[str, Any] | None) -> str | None:
         bouts.append(("surface mesurée sur plan " if bouts else "Surface mesurée sur plan ")
                      + fmt_m2(round(float(plan))))
     return (" · ".join(bouts) + ".") if bouts else None
+
+
+
+def motif_tuile_sdp(fiche: dict[str, Any] | None) -> str | None:
+    """FICHE-20-FIX-2 (3) — la CAUSE de la tuile SDP quand la capacité n'est pas calculée, lue sur la
+    lecture unique `potentiel_a_batir` (la même que l'écran) : zone à urbaniser fermée. None sinon."""
+    pab = (fiche or {}).get("potentiel_a_batir") or {}
+    if pab.get("fermeture_au"):
+        z = pab.get("zone_lib")
+        return "non calculé — zone à urbaniser fermée" + (f" ({z})" if z else "")
+    return None
