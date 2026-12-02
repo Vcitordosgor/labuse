@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>LABUSE — maquette fiche parcelle v8 (toutes sections ouvertes)</title>
+</head>
+<body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#E8ECEA}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:'JetBrains Mono',monospace}
+.sec{background:#131816;border:1px solid #222A26;border-radius:10px}
+.hd{width:100%;min-height:60px;display:flex;align-items:center;gap:12px;padding:10px 14px;background:none;border:0;text-align:left}
+.ic{width:36px;height:36px;flex:none;border-radius:8px;background:#1B211E;display:grid;place-items:center;color:#9BA7A1}
+.nm{display:block;font-size:16px;font-weight:500}.ky{display:block;font-size:13px;color:#9BA7A1;margin-top:2px}
+.chev{width:26px;height:26px;flex:none;border:1px solid #2C3531;border-radius:6px;display:grid;place-items:center;color:#9BA7A1}
+.chev.on{background:#4ADE80;border-color:#4ADE80;color:#0B0F0D}.chev.on svg{transform:rotate(90deg)}
+.bd{padding:2px 12px 14px;display:flex;flex-direction:column;gap:10px}
+.vb{margin:0;padding:10px 12px;border-radius:8px;background:#0F2318;border:1px solid #1F4A31;font-size:14px;line-height:1.45;font-weight:500}
+.vb.a{background:#261D0C;border-color:#5A4417}
+.cs{background:#0D1210;border:1px solid #1F2623;border-radius:8px;padding:10px 12px}
+.cs.h{background:repeating-linear-gradient(135deg,#0D1210 0 8px,#14180F 8px 16px);border-color:#3B321A}
+.ct{margin:0 0 4px;font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#9BA7A1}
+.r{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:1px solid #1B211E;font-size:14px;line-height:1.4}
+.ct+.r{border-top:0}
+.l{color:#9BA7A1}.v{text-align:right;font-variant-numeric:tabular-nums;max-width:62%}
+.s{display:block;font-size:12px;color:#9BA7A1;line-height:1.35}
+.p{margin:0;font-size:13px;line-height:1.45;color:#C3CBC7}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tl{background:#0D1210;border:1px solid #1F2623;border-radius:8px;padding:10px}
+.tv{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.am{color:#E5B567}.gr{color:#4ADE80}
+.tg{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid #2F6B47;color:#4ADE80;margin-left:6px}.tg.a{border-color:#6B5320;color:#E5B567}
+.pill{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid #2C3531;color:#9BA7A1}.pill.on{background:#4ADE80;border-color:#4ADE80;color:#0B0F0D;font-weight:600}
+.ga{display:inline-flex;gap:3px;margin-right:8px;vertical-align:middle}.ga i{width:14px;height:5px;border-radius:999px;background:#2C3531}.ga i.f{background:#E5B567}
+.tools{border:1px solid #1F4A31;border-radius:8px;background:#0C1A13;overflow:hidden}
+.tools .ct{padding:9px 12px 3px;margin:0;color:#6FCF97}
+.tool{width:100%;display:flex;align-items:center;gap:10px;padding:9px 12px;background:none;border:0;border-top:1px solid #173224;text-align:left}
+.tool:hover{background:#4ADE80;color:#0B0F0D}.tool:hover .s,.tool:hover .ar{color:#0B0F0D}
+.tn{flex:1;font-size:14px;font-weight:500}.ar{color:#4ADE80;font-size:16px}
+.fd{width:100%;display:flex;justify-content:space-between;padding:9px 12px;border:1px dashed #2C3531;border-radius:8px;background:none;font-size:13px;color:#C3CBC7;text-align:left}
+.src{margin:0;font-size:12px;color:#9BA7A1;line-height:1.4}
+.ht{background:#131816;border:1px solid #222A26;border-radius:10px;padding:14px}
+.hl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9BA7A1;margin-top:4px}
+.ib{width:40px;height:40px;border-radius:8px;border:1px solid #2C3531;background:#151B18;display:grid;place-items:center;font-size:11px;color:#C3CBC7}
+.dt{height:64px;border:1px solid #222A26;border-radius:8px;background:#131816;font-size:13px;font-weight:600}
+</style>
+<div style="width: 420px; box-sizing: border-box; padding: 12px; background: #0B0F0D; display: flex; flex-direction: column; gap: 8px">
+
+<div class="ht" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between">
+<div style="display: flex; gap: 6px"><span class="ib">Cad.</span><span class="ib">PJ</span><span class="ib">Maps</span><span class="ib">Risq.</span><span class="ib">Earth</span></div>
+<div style="display: flex; gap: 6px"><span class="ib">Suivi</span><span class="ib">Zoom</span><span class="ib">✕</span></div>
+</div>
+<div class="mono" style="font-size: 24px; letter-spacing: .02em">97415000AV0342</div>
+<div style="font-size: 15px; color: #9BA7A1">33 Rue Guy Saint Lambert, 97411 Saint-Paul</div>
+<div style="font-size: 14px; color: #9BA7A1">Secteur : <span style="color: #E8ECEA">Bois de Nèfles</span></div>
+</div>
+<div class="g3">
+<div class="ht"><div class="mono" style="font-size: 20px">653 m²</div><div class="hl">Surface</div><div class="s">Cadastre</div></div>
+<div class="ht"><div class="mono" style="font-size: 20px">U4c</div><div class="hl">Zone</div><div class="s">PLU · constructible</div></div>
+<div class="ht"><div class="mono" style="font-size: 20px">12,1°</div><div class="hl">Pente</div><div class="s">RGE ALTI · 21 %</div></div>
+<div class="ht"><div class="mono" style="font-size: 20px">Nord</div><div class="hl">Exposition</div><div class="s">versant (RGE ALTI)</div></div>
+<div class="ht"><div class="mono" style="font-size: 20px">3</div><div class="hl">Pièges et risques</div><div class="s">contraintes relevées</div></div>
+<div class="ht"><div class="mono" style="font-size: 20px">0 m²</div><div class="hl">SDP restante</div><div class="s">pas de potentiel résiduel</div></div>
+</div>
+<div class="g2">
+<button style="height: 46px; border: 0; border-radius: 8px; background: #6FDD8B; color: #0B0F0D; font-size: 16px; font-weight: 500">Analyse LABUSE</button>
+<button style="height: 46px; border: 1px solid #B79CF2; border-radius: 8px; background: none; color: #B79CF2; font-size: 16px; font-weight: 500">Copilote</button>
+</div>
+
+<div class="sec">
+<button class="hd"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="5" r="3"/><path d="M2 14c1-3 3-4 6-4s5 1 6 4"/></svg></span><span style="flex: 1"><span class="nm">Identité</span><span class="ky">Propriétaire non identifié</span></span><span class="chev on"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></span></button>
+<div class="bd">
+<p class="vb">Propriétaire non identifié : un particulier, ou une structure absente du fichier des sociétés.</p>
+<div class="cs"><p class="ct">Pourquoi</p><p class="p">Le nom d'un particulier n'est pas une donnée publique. Le service de publicité foncière (SPF) le communique sur demande écrite.</p></div>
+<div class="tools"><p class="ct">Aller plus loin</p>
+<button class="tool"><span class="tn">Courrier au SPF<span class="s">Demander le nom du propriétaire</span></span><span class="ar">→</span></button></div>
+<button class="fd"><span>3 vérifications sans objet</span><span>Déplier</span></button>
+</div>
+</div>
+
+<div class="sec">
+<button class="hd"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2v12M3 5h10M3 5l-2 4h4zM13 5l-2 4h4z"/></svg></span><span style="flex: 1"><span class="nm">Urbanisme</span><span class="ky">U4c · 9 m max, égout 6 m</span></span><span class="chev on"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></span></button>
+<div class="bd">
+<p class="vb">Zone U4c, constructible. 2 destinations interdites, 1 sous condition.</p>
+<p class="vb a">PLU en révision générale, prescrite le 16/12/2021. Débat sur le projet (PADD) non trouvé au 25/11/2026 : pas de sursis à statuer connu.</p>
+<div class="cs"><p class="ct">Le document</p>
+<div class="r"><span class="l">Zone</span><span class="v">U4c · constructible</span></div>
+<div class="r"><span class="l">PLU approuvé le</span><span class="v">27/09/2012<span class="tg">document</span></span></div>
+<div class="r"><span class="l">SDP consommée</span><span class="v am">115 %</span></div>
+<div class="r"><span class="l">SCoT</span><span class="v">TCO, approuvé le 21/12/2016</span></div>
+</div>
+<div><p class="ct" style="display: flex; justify-content: space-between"><span>Règlement, zone U4c</span><span class="gr" style="text-transform: none; letter-spacing: 0">Voir l'article ↗</span></p>
+<div class="g3">
+<div class="tl"><div class="tv">9 m</div><div class="s">Hauteur<br>Art. 10.2 · p. 176</div></div>
+<div class="tl"><div class="tv" style="font-size: 14px; line-height: 1.6">Non réglementée</div><div class="s">Emprise</div></div>
+<div class="tl"><div class="tv">4 m</div><div class="s">Recul voie<br>Art. 6 · p. 172</div></div>
+<div class="tl"><div class="tv">3 m</div><div class="s">Recul limites<br>Art. 7.2 · p. 173</div></div>
+<div class="tl"><div class="tv">40 %</div><div class="s">Perméable min.<br>Art. 13.1 · p. 186</div></div>
+<div class="tl"><div class="tv">2 / logt</div><div class="s">Stationnement<br>Art. 12.2 · p. 182</div></div>
+</div></div>
+<button class="fd"><span>Destinations · 20 autorisées</span><span>Déplier</span></button>
+<div class="cs"><p class="ct">Situation de la parcelle</p>
+<div class="r"><span class="l">Surface utile</span><span class="v">626 m²</span></div>
+<div class="r"><span class="l am">Occupation à vérifier</span><span class="v">27 % du terrain bâti<span class="s">impact fort · IGN</span></span></div>
+</div>
+<div class="cs"><p class="ct">Servitudes et obligations</p>
+<div class="r"><span class="l">Préemption (DPU)</span><span class="v">DPU simple</span></div>
+<div class="r"><span class="l">Servitude (SUP)</span><span class="v">Plan de prévention des risques<span class="s">PM1</span></span></div>
+<div class="r"><span class="l">Bruit aérien (PEB)</span><span class="v">hors zone</span></div>
+<div class="r"><span class="l">RTAA DOM</span><span class="v gr">10 exigences →</span></div>
+</div>
+<div class="cs"><p class="ct">Mixité sociale<span class="tg">Sourcé</span></p>
+<div class="r"><span class="l">Quota de logements sociaux</span><span class="v">30 %</span></div>
+<div class="r"><span class="l">À partir de</span><span class="v">1 800 m² de plancher</span></div>
+<div class="r"><span class="l">Produits visés</span><span class="v">LLTS, LLS, PLS</span></div>
+<p class="src" style="padding-top: 6px">Zones U4a-U4b-U4c, Art. 2.2 (p. 168)</p>
+</div>
+<div class="tools"><p class="ct">Aller plus loin</p>
+<button class="tool"><span class="tn">Annuaire PLU<span class="s">Le règlement complet de la commune</span></span><span class="ar">→</span></button>
+<button class="tool"><span class="tn">Vérifier la procédure<span class="s">Où en est la révision</span></span><span class="ar">→</span></button></div>
+<button class="fd"><span>14 vérifications sans objet</span><span>Déplier</span></button>
+<p class="src">Le règlement du PLU fait foi. Ces valeurs ne remplacent pas un certificat d'urbanisme.</p>
+</div>
+</div>
+
+<div class="sec">
+<button class="hd"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2l2 4 4 .5-3 3 .8 4.5L8 12l-3.8 2 .8-4.5-3-3L6 6z"/></svg></span><span style="flex: 1"><span class="nm">Potentiel</span><span class="ky">Pas de surface restante · R+1</span></span><span class="chev on"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></span></button>
+<div class="bd">
+<p class="vb a">Pas de surface de plancher restante sur cette parcelle. Capacité : R+1.</p>
+<div class="g2">
+<div class="tl"><div class="tv">0 m²</div><div class="s">SDP restante</div></div>
+<div class="tl"><div class="tv">4 730 €/m²</div><div class="s">Prix de sortie neuf<span class="tg a">Estimé</span></div></div>
+</div>
+<div class="cs"><p class="ct">Prix de sortie retenu</p>
+<p class="p">Médiane locale du neuf, 56 ventes. C'est la base du bilan. Ne pas confondre avec le prix de l'ancien, dans la section Marché.</p></div>
+<button class="fd"><span>Étudier quand même · terrain libéré, hypothèses, gabarit</span><span>Déplier</span></button>
+<div class="tools"><p class="ct">Aller plus loin</p>
+<button class="tool"><span class="tn">Étude de faisabilité<span class="s">Plan masse et nombre de logements</span></span><span class="ar">→</span></button>
+<button class="tool"><span class="tn">Densifier l'existant<span class="s">Surélever ou étendre le bâti</span></span><span class="ar">→</span></button>
+<button class="tool"><span class="tn">Calculette foncière<span class="s">Prix d'achat maximum du terrain</span></span><span class="ar">→</span></button>
+<button class="tool"><span class="tn">Assemblage<span class="s">Regrouper avec les parcelles voisines</span></span><span class="ar">→</span></button></div>
+</div>
+</div>
+
+<div class="sec">
+<button class="hd"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 1.5l5.5 2v4c0 3.5-2.5 6-5.5 7-3-1-5.5-3.5-5.5-7v-4z"/></svg></span><span style="flex: 1"><span class="nm">Risques et environnement</span><span class="ky am">3 contraintes relevées</span></span><span class="chev on"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></span></button>
+<div class="bd">
+<p class="vb a">3 contraintes : droit de préemption, prescription du PLU, risque naturel (PPR et aléa).</p>
+<div class="cs"><p class="ct">Risques naturels</p>
+<div class="r"><span class="l">PPR inondation et mouvement de terrain</span><span class="v am">zone bleue · 26 %<span class="s">constructible sous prescriptions</span></span></div>
+<div class="r"><span class="l">Aléa mouvement de terrain, moyen</span><span class="v"><span class="ga"><i class="f"></i><i class="f"></i><i></i></span>26 %</span></div>
+<div class="r"><span class="l">Aléa mouvement de terrain, faible</span><span class="v"><span class="ga"><i class="f"></i><i></i><i></i></span>74 %</span></div>
+<div class="r"><span class="l">Bassin versant</span><span class="v">100 % de la parcelle<span class="s">ruissellement à étudier avec les aléas</span></span></div>
+<p class="src" style="padding-top: 6px">PPR approuvé le 26/10/2016 · DEAL Réunion, état au 26/11/2026. À confirmer au règlement du PPR.</p>
+</div>
+<div class="cs"><p class="ct">Environnement</p>
+<div class="r"><span class="l">Friche recensée</span><span class="v">non<span class="s">Cerema, mise à jour trimestrielle</span></span></div>
+<div class="r"><span class="l">Énergies renouvelables au sol</span><span class="v">hors zone d'exclusion</span></div>
+<div class="r"><span class="l">Mesure compensatoire</span><span class="v">aucune sur la parcelle</span></div>
+<div class="r"><span class="l">Servitude d'utilité publique</span><span class="v gr">détail dans Urbanisme</span></div>
+</div>
+<button class="fd"><span>24 arrêtés de catastrophe naturelle (commune) · dernier 19/01/2024</span><span>Déplier</span></button>
+<div class="cs h"><p class="ct am">Non vérifié pour cette parcelle</p>
+<p class="p">50 pas géométriques · ZNIEFF · ravines et reculs · zone humide · bruit aéroportuaire · mesure compensatoire biodiversité.</p>
+<p class="p" style="margin-top: 6px">Non couvert : canalisations de gaz et d'hydrocarbures ; servitudes non publiées au Géoportail de l'urbanisme (417 servitudes connues). Certificat d'urbanisme indispensable.</p></div>
+<button class="fd"><span>17 vérifications sans objet</span><span>Déplier</span></button>
+</div>
+</div>
+
+<div class="sec">
+<button class="hd"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 13l4-7 3 4 2-3 5 6z"/></svg></span><span style="flex: 1"><span class="nm">Terrain</span><span class="ky">Pente modérée 12,1° · Nord</span></span><span class="chev on"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></span></button>
+<div class="bd">
+<p class="vb">Versant nord, pente modérée de 12,1° (21 %). 481 m² de sol libre.</p>
+<div class="g2">
+<div class="tl"><div class="tv">12,1°</div><div class="s">Pente · modérée</div></div>
+<div class="tl"><div class="tv">Nord</div><div class="s">Exposition · azimut 341,3°</div></div>
+<div class="tl"><div class="tv">481 m²</div><div class="s">Surface au sol libre</div></div>
+<div class="tl"><div class="tv">100 %</div><div class="s">Îlot artificialisé (OCS GE 2022)</div></div>
+</div>
+<div class="cs"><p class="ct">Couverture du sol de la parcelle</p>
+<div style="display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: #2C3531; margin: 6px 0"><div style="width: 63.1%; background: #7B8590"></div><div style="width: 32.8%; background: #4ADE80"></div></div>
+<p class="src">Imperméabilisé 63,1 % · végétalisé 32,8 % · sol nu 0 % (CoSIA, mesure à 20 cm)</p></div>
+<div class="cs"><p class="ct">Profil altimétrique</p>
+<svg viewBox="0 0 370 70" role="img" aria-label="Profil du terrain, de 345 à 341 mètres sur 36 mètres" style="width: 100%; display: block; margin: 4px 0"><path d="M0 8 L53 14 L106 34 L158 39 L211 60 L264 55 L317 61 L370 66 L370 70 L0 70Z" fill="#17321F"/><path d="M0 8 L53 14 L106 34 L158 39 L211 60 L264 55 L317 61 L370 66" fill="none" stroke="#4ADE80" stroke-width="2"/></svg>
+<div class="g3" style="gap: 4px">
+<div><div class="s">Distance</div><div style="font-size: 14px">36 m</div></div>
+<div><div class="s">Dénivelé +</div><div class="gr" style="font-size: 14px">+0,3 m</div></div>
+<div><div class="s">Dénivelé −</div><div class="am" style="font-size: 14px">−4,1 m</div></div>
+<div><div class="s">Pente moyenne</div><div style="font-size: 14px">12,1 %</div></div>
+<div><div class="s">Plus forte pente</div><div style="font-size: 14px">22,4 %</div></div>
+<div><div class="s">Altitude</div><div style="font-size: 14px">341–345 m</div></div>
+</div>
+<p class="src" style="padding-top: 8px">Tracé le long du plus grand axe. La pente du haut de fiche est calculée sur toute la parcelle.</p></div>
+<p class="src">IGN : RGE ALTI 5 m, OCS GE, CoSIA</p>
+</div>
+</div>
+
+<div class="sec">
+<button class="hd"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 14V7l6-5 6 5v7zM6 14v-4h4v4"/></svg></span><span style="flex: 1"><span class="nm">Bâti</span><span class="ky">2 bâtiments · 172 m² au sol</span></span><span class="chev on"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></span></button>
+<div class="bd">
+<p class="vb">172 m² bâtis au sol. Faîtage à 7,3 m, égout à 4,7 m.</p>
+<p class="vb a">Sources en désaccord : 2 bâtiments selon l'IGN, 1 selon le référentiel national (RNB).</p>
+<div class="g3">
+<div class="tl"><div class="tv">172 m²</div><div class="s">Emprise au sol<br>BD TOPO IGN</div></div>
+<div class="tl"><div class="tv">7,3 m</div><div class="s">Faîtage<br>LiDAR, août 2023</div></div>
+<div class="tl"><div class="tv">4,7 m</div><div class="s">Égout<br>bord de toit</div></div>
+</div>
+<div class="cs"><p class="ct">Bâtiments recensés</p>
+<div class="r"><span class="l">IGN (BD TOPO)</span><span class="v">2</span></div>
+<div class="r"><span class="l">Référentiel national (RNB)</span><span class="v">1</span></div>
+<div class="r"><span class="l">Adresses (BAN)</span><span class="v">1</span></div>
+</div>
+<button class="fd"><span>Détail du bâti</span><span>Déplier</span></button>
+<div class="cs"><p class="ct">Établissement sur la parcelle · 1</p>
+<div class="r"><span class="l">MS IMPULSION</span><span class="v">Conseil pour les affaires et autres conseils de gestion</span></div>
+<p class="src" style="padding-top: 6px">Rattaché par l'adresse exacte. Nom masqué si l'entreprise n'est pas diffusible.</p></div>
+<p class="src">IGN BD TOPO V3 · CoSIA 2025 · LiDAR HD</p>
+</div>
+</div>
+
+<div class="sec">
+<button class="hd"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 1v4M10 1v4M4 5h8v3a4 4 0 01-8 0zM8 12v3"/></svg></span><span style="flex: 1"><span class="nm">Réseaux et desserte</span><span class="ky">Viabilisation probable · assainissement collectif</span></span><span class="chev on"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></span></button>
+<div class="bd">
+<p class="vb a">Eau et électricité : raccordement probable au coût standard. Secteur partiellement desservi, à confirmer (longueur de branchement, capacité).</p>
+<div class="g2">
+<div class="tl"><div class="tv am" style="font-size: 15px">Probable</div><div class="s">Eau et électricité</div></div>
+<div class="tl"><div class="tv gr" style="font-size: 15px">Collectif</div><div class="s">Assainissement</div></div>
+<div class="tl"><div class="tv gr" style="font-size: 15px">FttH sur place</div><div class="s">Fibre · 2 opérateurs</div></div>
+<div class="tl"><div class="tv gr" style="font-size: 15px">Moins de 10 m</div><div class="s">Voie publique</div></div>
+</div>
+<div class="cs"><p class="ct">Transports</p>
+<div class="r"><span class="l">Arrêt de bus</span><span class="v">Boutique Law Loc · 202 m</span></div>
+<div class="r"><span class="l">Ligne de transport</span><span class="v">Kar'Ouest · 139 m</span></div>
+<div class="r"><span class="l">Pôle d'échange</span><span class="v">2,93 km<span class="s">4X4 pour aller au départ rando Mafate</span></span></div>
+</div>
+<div class="cs"><p class="ct">Qui contacter pour le raccordement</p>
+<div class="r"><span class="l">Compétence</span><span class="v">TCO · tco.re</span></div>
+<div class="r"><span class="l">Eau potable</span><span class="v">Régie La Créole<span class="tg">confirmé</span></span></div>
+<div class="r"><span class="l">Assainissement</span><span class="v">Régie La Créole<span class="tg">confirmé</span></span></div>
+<div class="r"><span class="l">Non collectif (SPANC)</span><span class="v">La Créole</span></div>
+<div class="r"><span class="l">Électricité</span><span class="v">EDF SEI Réunion<span class="s">raccordement.reunion@edf.fr</span></span></div>
+<p class="src" style="padding-top: 6px">Ex-régie communale transférée au TCO le 01/01/2020. Contacts à jour en 07/2026. À confirmer par une demande DT-DICT.</p>
+</div>
+<div class="cs"><p class="ct">Solaire<span class="tg a">Estimé</span></p>
+<p class="p">Ensoleillement favorable : environ 1 380 kWh/kWc/an (modèle SARAH3).</p></div>
+<button class="fd"><span>4 indices de viabilisation</span><span>Déplier</span></button>
+</div>
+</div>
+
+<div class="sec">
+<button class="hd"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 12l4-4 3 2 6-6M10 4h4v4"/></svg></span><span style="flex: 1"><span class="nm">Marché</span><span class="ky">Terrain nu 263 €/m² · 12 ventes</span></span><span class="chev on"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></span></button>
+<div class="bd">
+<p class="vb">Secteur 29 % moins cher que la commune, tendance à la hausse.</p>
+<div class="g3">
+<div class="tl"><div class="tv">263 €</div><div class="s">Terrain nu / m²<br>12 ventes, section</div></div>
+<div class="tl"><div class="tv">3 512 €</div><div class="s">Maison / m²<br>37 ventes, 500 m</div></div>
+<div class="tl"><div class="tv">3 358 €</div><div class="s">Appart. / m²<br>16 ventes, 500 m</div></div>
+</div>
+<div class="cs"><p class="ct">Ce terrain</p>
+<div class="r"><span class="l">Valeur au prix du secteur</span><span class="v">120 000 à 230 000 €</span></div>
+<div class="r"><span class="l">Ventes à moins de 100 m</span><span class="v">3 en 36 mois<span class="s">prix médian 630 000 €</span></span></div>
+<div class="r"><span class="l">Acheteur voisin (société)</span><span class="v">SCI Steloment<span class="s">SIREN 803806256 · 15/12/2025 · 3 au total</span></span></div>
+</div>
+<div class="cs"><p class="ct">La commune</p>
+<div class="r"><span class="l">Logement neuf (VEFA)</span><span class="v">4 500 à 5 000 €/m²<span class="s">médiane 4 745 € · 326 ventes en 36 mois</span></span></div>
+<div class="r"><span class="l">Loyers</span><span class="v">11,5 €/m²/mois<span class="s">zone 3</span></span></div>
+</div>
+<div class="cs"><p class="ct am">Signal de marché : prudence</p>
+<div class="r"><span class="l">Ventes au dernier trimestre</span><span class="v">77<span class="s">−43 % en un an</span></span></div>
+<div class="r"><span class="l">Logements autorisés en 12 mois</span><span class="v">500</span></div>
+</div>
+<div class="cs"><p class="ct">Zonages économiques</p>
+<div class="r"><span class="l">Potentiel foncier de la Région</span><span class="v">hors îlot</span></div>
+<div class="r"><span class="l">Zone d'activité</span><span class="v">hors zone</span></div>
+</div>
+<div class="tools"><p class="ct">Aller plus loin</p>
+<button class="tool"><span class="tn">Marché de Saint-Paul<span class="s">Prix, ventes et permis de la commune</span></span><span class="ar">→</span></button></div>
+<p class="src">Ventes notariées (DVF) du 01/01/2021 au 30/06/2026 · permis (Sitadel) · observatoire des loyers</p>
+</div>
+</div>
+
+<div class="sec">
+<button class="hd"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M10.5 5.5a3 3 0 100 5M4.5 7h4M4.5 9h4"/></svg></span><span style="flex: 1"><span class="nm">Fiscalité et dispositifs</span><span class="ky">Zone A · TVA 8,5 % · 3 dispositifs</span></span><span class="chev on"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></span></button>
+<div class="bd">
+<p class="vb">Zone franche (ZFANG), France Ruralités (FRR) et ORT signée. Zone A pour le PTZ et les loyers.</p>
+<div class="cs"><p class="ct">Dispositifs de la commune</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px"><span class="pill on">ZFANG</span><span class="pill on">FRR</span><span class="pill on">ORT · 25/04/2022</span><span class="pill">PVD</span><span class="pill">Cœur de ville</span></div></div>
+<div class="g2">
+<div class="tl"><div class="tv">A</div><div class="s">Zonage A/B/C · PTZ, loyers</div></div>
+<div class="tl"><div class="tv">8,5 %</div><div class="s">TVA · 2,1 % en logement social</div></div>
+</div>
+<div class="cs"><p class="ct">Taxes locales</p>
+<div class="r"><span class="l">Taxe d'aménagement</span><span class="v">5 % + 2,5 %<span class="s">commune + département</span></span></div>
+<div class="r"><span class="l">Taxe foncière, bâti</span><span class="v">41,77 %<span class="s">part communale</span></span></div>
+<div class="r"><span class="l">Ordures ménagères (TEOM)</span><span class="v">16,00 %</span></div>
+<div class="r"><span class="l">Taxe foncière, non bâti</span><span class="v">30,91 %<span class="s">part communale</span></span></div>
+<p class="src" style="padding-top: 6px">Hors part départementale et taxes spéciales.</p></div>
+<button class="fd"><span>Détail des dispositifs</span><span>Déplier</span></button>
+<div class="tools"><p class="ct">Aller plus loin</p>
+<button class="tool"><span class="tn">Taxe d'aménagement<span class="s">Calculer le montant pour un projet</span></span><span class="ar">→</span></button></div>
+<p class="src">Taux légaux, sourcés et datés. L'éligibilité se vérifie avec votre expert-comptable.</p>
+</div>
+</div>
+
+<div class="sec">
+<button class="hd"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 15s5-4.5 5-8.5a5 5 0 00-10 0C3 10.5 8 15 8 15z"/><circle cx="8" cy="6.5" r="1.8"/></svg></span><span style="flex: 1"><span class="nm">Quartier</span><span class="ky">Bois de Nèfles · commerces à 202 m</span></span><span class="chev on"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></span></button>
+<div class="bd">
+<p class="vb">École, commerces et santé à moins de 300 m. Niveau de vie de 28 087 €, 13 % sous le seuil de pauvreté.</p>
+<div><p class="ct">À vol d'oiseau</p>
+<div class="g3">
+<div class="tl"><div class="tv">294 m</div><div class="s">École (1er degré)</div></div>
+<div class="tl"><div class="tv">202 m</div><div class="s">Commerce alimentaire</div></div>
+<div class="tl"><div class="tv">257 m</div><div class="s">Santé</div></div>
+</div></div>
+<div class="cs"><p class="ct">Revenus, à 200 m autour<span class="tg">Sourcé</span></p>
+<div class="r"><span class="l">Niveau de vie moyen</span><span class="v">28 087 €</span></div>
+<div class="r"><span class="l">Propriétaires</span><span class="v">84 %</span></div>
+<div class="r"><span class="l">Pauvreté</span><span class="v">13 %</span></div>
+<div class="r"><span class="l">Parc social (commune entière)</span><span class="v">7 265 logements</span></div>
+</div>
+<div class="cs"><p class="ct">Qui vit autour</p>
+<div style="display: flex; gap: 6px; padding: 4px 0 6px"><span class="pill">0,5 km</span><span class="pill on">1 km</span><span class="pill">2 km</span><span class="pill">5 km</span></div>
+<div class="r"><span class="l">Habitants</span><span class="v">6 286</span></div>
+<div class="r"><span class="l">Ménages</span><span class="v">2 262</span></div>
+<div class="r"><span class="l">Niveau de vie moyen</span><span class="v">24 421 € / an<span class="tg">Sourcé</span></span></div>
+<div class="r"><span class="l">Moins de 25 ans</span><span class="v">34 %</span></div>
+</div>
+<div class="cs"><p class="ct">Équipements et commerces, à 1 km</p>
+<div class="r"><span class="l">Enseignement</span><span class="v">École Louis Henri Hubert Delisle</span></div>
+<div class="r"><span class="l">Commerces</span><span class="v">Ti Boutik de Lolita</span></div>
+<div class="r"><span class="l">Santé, action sociale</span><span class="v">Protection maternelle et infantile</span></div>
+<div class="r"><span class="l">Services</span><span class="v">EVCP</span></div>
+<div class="r"><span class="l">Sports, loisirs</span><span class="v">Plateau noir polyvalent</span></div>
+</div>
+<div class="cs"><p class="ct">Permis de construire · 0 sur la parcelle, 19 à moins de 200 m</p>
+<div class="r"><span class="l">09/06/2026 · 3 logements</span><span class="v">105 m</span></div>
+<div class="r"><span class="l">05/06/2024 · 1 logement</span><span class="v">128 m</span></div>
+<div class="r"><span class="l">10/02/2021 · 1 logement</span><span class="v">133 m</span></div>
+<div class="r"><span class="l">05/07/2017 · 2 logements</span><span class="v">147 m</span></div>
+<div class="r"><span class="l">10/07/2019 · 1 logement</span><span class="v">149 m</span></div>
+<div class="r"><span class="l gr">Voir les 14 autres</span><span class="v"></span></div>
+</div>
+<div class="tools"><p class="ct">Aller plus loin</p>
+<button class="tool"><span class="tn">Étude de zone<span class="s">Population et commerces sur un rayon choisi</span></span><span class="ar">→</span></button>
+<button class="tool"><span class="tn">Permis de la commune<span class="s">Tous les permis de Saint-Paul</span></span><span class="ar">→</span></button>
+<button class="tool"><span class="tn">Fiche commune<span class="s">Saint-Paul en chiffres</span></span><span class="ar">→</span></button></div>
+<p class="src">INSEE (Filosofi, recensement, équipements) · Sitadel</p>
+</div>
+</div>
+
+<div class="g2" style="margin-top: 14px">
+<button style="height: 48px; border: 1px solid #4ADE80; border-radius: 8px; background: none; color: #4ADE80; font-size: 15px; font-weight: 500">+ CRM</button>
+<button style="height: 48px; border: 1px solid #4ADE80; border-radius: 8px; background: none; color: #4ADE80; font-size: 15px; font-weight: 500">+ Projet</button>
+</div>
+<div class="g3" style="margin-top: 14px">
+<button class="dt">Dossier</button><button class="dt">Étude de zone</button><button class="dt">Gabarit</button>
+<button class="dt">Estimer</button><button class="dt">Remonter le temps</button><button class="dt">Courrier</button>
+</div>
+</div>
+</body>
+</html>

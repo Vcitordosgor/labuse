@@ -123,20 +123,25 @@ function RefDrawer({ id, name, context, value, valueColor, accent, icon, micro, 
       <button className={`tiroir${open ? ' is-open' : ''}${id && children ? ' is-lien' : ''}`} onClick={() => id && children && acc.toggle(id)} aria-expanded={open}
         style={children ? undefined : { cursor: 'default' }}>
         <div className="t-ico">{icon}</div>
+        {/* FICHE-V8 point 1 — TITRE sur une ligne ENTIÈRE (plus de troncature « … »), RÉSUMÉ sur la
+            ligne du dessous (contexte + valeur fondus), CHEVRON SEUL à droite. La valeur (« 9 m max »,
+            pastille « 3 contraintes relevées »…) descend dans le résumé : rien n'est retiré, le titre
+            n'est plus rogné par une colonne de valeur qui lui disputait la largeur. */}
         <div className="t-body">
           <div className="t-title" style={accent ? { color: 'var(--iris-2)' } : undefined}>{name}</div>
-          {context != null && <div className="t-sub">{context}</div>}
+          {(context != null || (value != null && !absent)) && (
+            <div className="t-sub">
+              {context}
+              {context != null && value != null && !absent && <span className="t-val-sep"> · </span>}
+              {value != null && !absent && (isValidElement(value)
+                ? value
+                : <span className="t-val" style={valueColor ? { color: valueColor } : undefined}>{value}</span>)}
+            </div>
+          )}
         </div>
         <div className="t-right">
-          {/* jamais une colonne droite VIDE : valeur, pastille, ou « — » (--txt-faint). */}
-          {value != null
-            ? (isValidElement(value)
-              ? value
-              : <span className={`t-val${absent ? ' absent' : ''}`} style={!absent && valueColor ? { color: valueColor } : undefined}>{value}</span>)
-            : <span className="t-val absent">—</span>}
-          {/* RECETTE-2 (T8) — chevron UNIQUE partagé (fermé = ◀, ouvert = ▼ vert), comme la fiche commune
-              (remplace le glyphe texte ⌄/›). RETOURS-17 — classe `t-chev` : au survol de la carte, le
-              chevron passe en NOIR (--ink), plus en gris (règle index.css). */}
+          {/* RECETTE-2 (T8) — chevron UNIQUE partagé (fermé = ◀, ouvert = ▼ vert), comme la fiche commune.
+              FICHE-V8 point 1 : plus que le chevron ici — la valeur a rejoint le résumé. */}
           {children && <Chevron open={open} className="t-chev" />}
         </div>
       </button>

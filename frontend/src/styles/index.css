@@ -691,12 +691,15 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 /* RETOURS-19 (pt 11) — le TITRE de section tient sur UNE SEULE LIGNE (« Réseaux et desserte »,
    « Risques et environnement »… ne se coupent plus en deux) ; le corps flex:1 min-width:0 l'ellipse
    au besoin plutôt que de l'enrouler. */
-.fiche-v6 .t-title { font-size:14px; color:var(--txt-hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-/* RECETTE-2 (T4) — plus de troncature « … » : sous-titre et valeur des tuiles passent sur 2+ lignes. */
-.fiche-v6 .t-sub { font-size:11px; color:var(--txt-mut); margin-top:2px; white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
-.fiche-v6 .t-right { display:flex; align-items:center; gap:9px; flex-shrink:0; min-width:0; }
-.fiche-v6 .t-val { font-size:12.5px; color:var(--txt); white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:break-word; max-width:150px; text-align:right; }
-.fiche-v6 .t-val.absent { color:var(--txt-faint); }
+/* FICHE-V8 point 1 — le TITRE de section tient sur une ligne ENTIÈRE et s'enroule au besoin (plus
+   d'ellipse « … » : « Risques et environnement », « Fiscalité et dispositifs » ne sont plus coupés).
+   Il ne partage plus sa largeur avec une colonne de valeur : seul le chevron reste à droite. */
+.fiche-v6 .t-title { font-size:14px; color:var(--txt-hi); white-space:normal; overflow-wrap:anywhere; line-height:1.3; }
+/* RÉSUMÉ (point 1) sur la ligne du dessous : contexte gris + valeur fondue (brève, « 9 m max », pastille…). */
+.fiche-v6 .t-sub { font-size:11px; color:var(--txt-mut); margin-top:2px; white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.35; }
+.fiche-v6 .t-right { display:flex; align-items:center; gap:9px; flex-shrink:0; }
+.fiche-v6 .t-sub .t-val { color:var(--txt); }
+.fiche-v6 .t-sub .t-val-sep { color:var(--txt-faint); }
 
 /* ════════ RETOURS-20 Z1 — grammaire partagée des accordéons (maquette-fiche-parcelle-accordeons.html).
    Structure/espacements de la maquette ; couleurs & police = tokens de l'app (aucun hex recopié). ════════ */
