@@ -40,5 +40,11 @@ def test_banc_exports4_detecte_les_ecarts():
         "13-etude-faisabilite": "Reculs     voie 4 m · séparatives 4 m      bâti dans la zone\n",
     }
     r = b.controler("B", "97406000AM0978", "97406000AM0977", t, True)
+    # EXPORTS-FIX-4 (8dff1b262) — les reculs de l'Étude de faisabilité sont HORS PÉRIMÈTRE du banc
+    # (moteur de l'Étude traité par une autre session) : l'écart Dossier/Étude est un avertissement.
+    assert any(e["fait"] == "recul séparatif" for e in r["hors_perimetre"])
+    # Deux documents DANS le périmètre qui divergent restent un écart qui fait échouer le banc.
+    t["02-gabarit"] = "Recul limites séparatives      4 m\n"
+    r = b.controler("B", "97406000AM0978", "97406000AM0977", t, True)
     assert any(e["fait"] == "recul séparatif" for e in r["ecarts"])
     assert any(m["motif"].startswith("« catégorie N »") for m in r["mots"])
