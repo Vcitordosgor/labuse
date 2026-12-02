@@ -110,11 +110,13 @@ def _kv(pairs: list[tuple[str, str | None]], *, titre: str | None = None) -> str
 def entete(titre_html: str, sous_html: str, ref_droite: str, *, sous_bar: str | None = None) -> str:
     """Bandeau haut (LABUSE · Analyse d'annonce … n° · date) + titre + sous-titre, façon maquette."""
     # RECETTE-4 — bandeau PDF renommé « Estimer un bien ».
-    barre = (f'<div class="abar"><span class="abrand">LABUSE</span>'
-             f'<span class="akind">Estimer un bien{(" · " + esc(sous_bar)) if sous_bar else ""}</span>'
-             f'<span class="aref">{esc(ref_droite)}</span></div>')
-    return (barre + f'<h1 class="atitre">{esc_noms(titre_html)}</h1>'
-            + (f'<p class="asub">{sous_html}</p>' if sous_html else ""))
+    # EXPORTS-DA-FIX-1 (décision 3) — l'en-tête COMMUN du gabarit (plus la barre « abar » propre) ;
+    # la référence du document passe sur la ligne d'identité, sous le titre.
+    from ..rendu import entete_marque
+    return (entete_marque("Estimer un bien" + ((" · " + sous_bar) if sous_bar else ""))
+            + f'<h1 class="atitre">{esc_noms(titre_html)}</h1>'
+            + (f'<p class="asub">{sous_html}</p>' if sous_html else "")
+            + f'<p class="idu">{esc(ref_droite)}</p>')
 
 
 # ═══════════════════════════════════════ VARIANTE PARCELLE ═══════════════════════════════════════

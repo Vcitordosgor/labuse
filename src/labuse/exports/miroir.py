@@ -282,7 +282,7 @@ def _absence_clair(quoi: str, phrase: str) -> str:
     return _ABSENCE_CLAIR.get(quoi, phrase)
 
 
-#: EXPORTS-FIX-1 B2 — une piscine détectée (FLAIR ∪ CoSIA) n'est ni un dispositif fiscal ni un
+#: EXPORTS-FIX-1 B2 — une piscine détectée (FLAIR + CoSIA) n'est ni un dispositif fiscal ni un
 #: périmètre : elle est un élément du terrain (§2), jamais compté au §7. On la repère et la retire.
 def _is_piscine(per: dict) -> bool:
     return isinstance(per, dict) and "piscine" in (per.get("libelle") or "").lower()
@@ -488,6 +488,13 @@ def _r_dpu(v):
                    "publié au Géoportail de l'urbanisme).")
     # EXPORTS-FIX-1 A6 — la valeur dit le FAIT, jamais le sigle nu (« DPU : DPU »).
     base = v.get("base") if isinstance(v, dict) else None     # COUVERTURE-24 — périmètre d'après un texte
+    if isinstance(v, dict) and v.get("statut") == "renforce":
+        # 02/12 — seul le périmètre RENFORCÉ couvre la parcelle (Le Port AH1072) : le dire, comme la fiche,
+        # plutôt qu'une phrase qui se lit comme un DPU simple à côté de l'alerte « DPU renforcé ».
+        return esc("Parcelle dans le périmètre du droit de préemption urbain renforcé : la commune peut "
+                   "préempter à la vente, y compris les biens que le DPU simple exclut (lots de "
+                   "copropriété, immeubles achevés depuis moins de 10 ans — art. L211-4 du code de "
+                   "l'urbanisme)" + (f" — {base}" if base else ""))
     return esc("Parcelle dans le périmètre du droit de préemption urbain (DPU) : "
                "la commune peut préempter à la vente" + (f" — {base}" if base else ""))
 
@@ -1180,6 +1187,10 @@ def _r_comparables(v, val=None):
 
 def _r_gabarit_plan_3d(brute, val=None):
     """La vue 3D du gabarit — à côté du schéma 2D (§Potentiel). `brute` = SVG déjà sûr (serveur)."""
+    if isinstance(brute, dict) and brute.get("raison"):
+        # EXPORTS-DA-FIX-1 (décision 7) — la vue manque : on dit pourquoi, à sa place.
+        return (f'<p class="note" data-quoi="gabarit_plan_3d">Vue 3D du gabarit : non dessinée — '
+                f'{esc(brute["raison"])}.</p>')
     svg = brute if isinstance(brute, str) else ""
     return (f'<div class="gabarit-plan" data-quoi="gabarit_plan_3d" '
             f'style="margin:6px 0;text-align:center">{svg}</div>')
@@ -1630,8 +1641,8 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
                   modele: str, *, plan_html: str = "", donnees_au: str = "") -> str:
     """La page de garde du Dossier (DOCS-DA-1, maquette validée par Vic) : bandeau noir LABUSE + nom du
     document, référence en mono, adresse en 34 px, sous-titre (type de bien, zone), plan de situation,
-    six tuiles-chiffres, sommaire paginé, puis le cartouche du bas (n° de rapport · généré le · données
-    à jour au = date du run servi) et un disclaimer sur une ligne SANS date. Pas de légende des badges.
+    six tuiles-chiffres, sommaire paginé, puis le cartouche du bas (n° de rapport · généré le
+    sans date de mise à jour des données) et un disclaimer sur une ligne SANS date. Pas de légende des badges.
     Chaque tuile porte data-quoi (verrou V5d) ; une valeur absente est OMISE (jamais un zéro inventé)."""
     adresse = fiche.get("adresse") or ""
     commune = fiche.get("commune") or ""
@@ -1715,7 +1726,6 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
     toc.append(f'<li>{n + 1}. Limites et sources</li>')
     sous_titre = _sous_titre_cover(fiche, valeurs)
     _risque_pr = _risque_principal_cover(fiche, valeurs)
-    au = donnees_au or f"{jour:%d/%m/%Y}"
     return (
         '<div class="cover">'
         # Le bandeau noir — le SEUL aplat sombre : marque LABUSE + nom du document à gauche, devise à droite.
@@ -1737,11 +1747,10 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
            f'Risque principal : {esc(_risque_pr)}</p>' if _risque_pr else "")
         # Le sommaire paginé.
         + f'<ul class="toc">{"".join(toc)}</ul>'
-        # Le cartouche du bas : n° de rapport · généré le · données à jour au (date du run servi).
+        # Le cartouche du bas : n° de rapport · généré le (aucune date de mise à jour des données, 02/12).
         '<div class="cover-cartouche">'
         f'<div class="mono"><b>{esc(numero)}</b>n° de rapport</div>'
         f'<div><b>{jour:%d/%m/%Y}</b>généré le</div>'
-        f'<div><b>{esc(au)}</b>données à jour au</div>'
         '</div>'
         # Le disclaimer — une ligne, SANS date (la date de donnée vit dans le cartouche ci-dessus).
         '<p class="notice">Document d\'information sur données publiques — ne remplace ni un certificat '
@@ -1788,7 +1797,7 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
         absents: list[tuple[str, str]] = []          # (quoi, phrase d'absence déclarée)
         vals_lus: list[Valeur] = []
         from .robinet_fiche import EXTRACTEURS
-        # EXPORTS-FIX-1 B2 — la piscine détectée (FLAIR ∪ CoSIA, confirmée sur l'orthophoto) est
+        # EXPORTS-FIX-1 B2 — la piscine détectée (FLAIR + CoSIA, confirmée sur l'orthophoto) est
         # servie côté fiche dans les périmètres ; au Dossier elle est UN ÉLÉMENT DU TERRAIN (§2),
         # jamais un dispositif fiscal. On la présente ici quand la mesure BD ORTHO (piscine_m2) manque.
         _pdl = valeurs.get("perimetres_dispositifs_liste")
@@ -1841,7 +1850,7 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
                     # la valeur ne répète pas le libellé « Piscine détectée » de la ligne (cf. A6).
                     _pv = _re.sub(r"^\s*Piscine détectée\s*[—-]\s*", "",
                                   _pisc.get("libelle") or "1 bassin")
-                    val_txt = (esc(_pv) + " — détection FLAIR ∪ CoSIA (orthophoto 20 cm), "
+                    val_txt = (esc(_pv) + " — détection FLAIR + CoSIA (orthophoto 20 cm), "
                                "à confirmer sur place")
                     groupes.setdefault("", []).append(
                         _ligne_tr("piscine_m2", "Piscine détectée", val_txt, chip(_pdl, derive=True)))

@@ -373,7 +373,7 @@ def potentiel_batir_batch(db: Session, idus: list[str]) -> dict[str, dict]:
     # zone rouge du PPR. En base, ~219 des 448 parcelles 'redhibitoire' n'intersectent AUCUN PPR rouge
     # (ex. DH0119, en PPR BLEU B2) — le motif « Zone rouge du PPR » y était FAUX (audit bloquant 5). On
     # ne garde ce motif que si la parcelle intersecte RÉELLEMENT un PPR rouge (labuse_ppr_couleur) ;
-    # sinon on dit la vérité : contrainte rédhibitoire du run de capacité, hors zone rouge, à vérifier.
+    # sinon on dit la vérité : contrainte non nommée en base, à vérifier.
     for idu, row in rows.items():
         res = out[idu]
         if not str(res.get("motif") or "").startswith("Zone rouge du PPR"):
@@ -384,8 +384,8 @@ def potentiel_batir_batch(db: Session, idus: list[str]) -> dict[str, dict]:
         except Exception:  # noqa: BLE001 — géométrie pathologique : on ne corrige pas, jamais une 500
             rouge_m2 = None
         if rouge_m2 is not None and float(rouge_m2 or 0.0) <= 0.0:
-            m = ("Parcelle inconstructible selon le run de capacité (contrainte rédhibitoire hors zone "
-                 "rouge du PPR — à vérifier)")
+            # 02/12 — la base ne nomme pas la contrainte (cause générique) : on le dit, sans mot interne.
+            m = "contrainte à vérifier"
             res["motif"] = m
             res["libelle"] = f"Rien à bâtir — {m}"
     # OUTIL-ASSEMBLAGE-FIX-9 (LOT 3) — ZONE À URBANISER FERMÉE : le run servi (parcel_residuel, figé) a pu

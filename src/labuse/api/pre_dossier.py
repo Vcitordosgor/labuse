@@ -257,15 +257,26 @@ th {{ color: #5F6C65; text-transform: uppercase; font-size: 10.5px;
 """
 
 
+#: tableaux des pièces WeasyPrint dans la feuille commune (tailles de l'échelle : 11 px / 12,5 px).
+_PIECE_CSS = ("table { width: 100%; border-collapse: collapse; } tr { page-break-inside: avoid; } "
+              "td, th { border-bottom: 1px solid var(--line); padding: 4pt 6pt 4pt 0; text-align: left; "
+              "font-size: var(--fs-sm); vertical-align: top; } "
+              "th { color: var(--muted); text-transform: uppercase; font-size: var(--fs-xs); "
+              "border-bottom: 1.5px solid var(--ink); } "
+              "h1, h2 { page-break-after: avoid; }")
+
+
 def _html_pdf(html_body: str, titre: str) -> bytes:
     from weasyprint import HTML
     from ..faits_parcelle import citer_annexes
     html_body = citer_annexes(html_body)   # EXPORTS-FIX-4 (E14) — article qui renvoie à une annexe
-    css = _PAGE_CSS.format(libelle=LIBELLE.replace('"', ''))
-    doc = (f"<!DOCTYPE html><html lang='fr'><head><meta charset='utf-8'>"
-           f"<style>{css}</style></head><body>"
-           f"<div class='bandeau'>{LIBELLE}</div><h1>{titre}</h1>{html_body}</body></html>")
-    return HTML(string=doc).write_pdf()
+    # EXPORTS-DA-FIX-1 (décisions 3, 4, 6) — la feuille COMMUNE du gabarit (theme.css : Inter embarquée,
+    # échelle unique, pied d'une ligne) et l'en-tête commun ; le libellé préparatoire reste, en note.
+    from ..exports.rendu import FOOT_LIGNE, Cartouche, entete_marque, page_html, render_pdf
+    corps = (entete_marque("Pré-dossier de permis") + f"<h1>{titre}</h1>"
+             + f"<p class='note'>{LIBELLE}</p>" + html_body)
+    css = _PIECE_CSS
+    return render_pdf(page_html(titre, Cartouche(titre, "", FOOT_LIGNE), corps, page_extra_css=css))
 
 
 def _regles_et_pieces(db: Session, idu: str, scen: dict | None = None) -> bytes:
@@ -295,8 +306,8 @@ def _regles_et_pieces(db: Session, idu: str, scen: dict | None = None) -> bytes:
         # Aide à la lecture : n'entre dans aucun calcul (Lot C).
         import html as _html
         for e in (r.get("exceptions") or []):
-            _ref = " · ".join(x for x in [e.get("article"),
-                                          (f"p. {e['page_pdf']}" if e.get("page_pdf") else None)] if x)
+            from ..exports.rendu import ref_article   # EXPORTS-DA-FIX-1 (décision 5) — format unique
+            _ref = ref_article(e.get("article"), e.get("page_pdf")) if e.get("article") else ""
             regles += (f"<tr><td>Exception au règlement</td><td><em>« "
                        f"{_html.escape(e.get('texte') or '')} »</em>"
                        + (f"<br><small>{_html.escape(_ref)}</small>" if _ref else "") + "</td></tr>")
@@ -570,16 +581,40 @@ def _pdf_a4():
     from fpdf import FPDF
 
     class _Doc(FPDF):
+        def header(self):
+            # EXPORTS-DA-FIX-1 (décision 3) — l'en-tête commun du gabarit : « LABUSE » + nom du document à
+            # l'encre, filet vert LABUSE dessous (mêmes couleurs que theme.css .brand).
+            self.set_xy(self.l_margin, 8)
+            self.set_text_color(28, 35, 32)
+            self.set_font("display", size=10.125)
+            self.cell(self.get_string_width("LABUSE") + 3.5, 4.5, "LABUSE")
+            self.set_font("inter", size=8.25)
+            self.cell(90, 4.5, "PRÉ-DOSSIER DE PERMIS")
+            self.set_draw_color(74, 222, 128)
+            self.set_line_width(0.7)
+            self.line(self.l_margin, 14, self.w - self.r_margin, 14)
+            # le libellé préparatoire (autrefois sur la bande jaune du pied), sous l'en-tête, texte inchangé
+            self.set_xy(self.l_margin, 15.5)
+            self.set_font("inter", size=7.875)
+            self.set_text_color(107, 116, 110)
+            self.multi_cell(self.w - self.l_margin - self.r_margin, 3.4, LIBELLE)
+            self.set_y(self.get_y() + 2)
+
         def footer(self):
+            # EXPORTS-DA-FIX-1 (décision 4) — le pied UNIQUE du gabarit : la mention d'une ligne à gauche,
+            # la pagination à droite, 10,5 px gris (plus de bande jaune) ; le libellé préparatoire est
+            # imprimé sous le titre de chaque pièce.
+            from ..exports.rendu import FOOT_LIGNE
             self.set_y(-12)
-            self.set_fill_color(255, 244, 214)
-            self.rect(6, self.h - 12, self.w - 12, 8, style="F")
-            self.set_font("inter", size=6.6)
-            self.set_text_color(120, 90, 20)
-            self.set_xy(8, self.h - 11)
-            self.multi_cell(self.w - 16, 2.6, LIBELLE, align="C")
+            self.set_font("inter", size=7.875)
+            self.set_text_color(107, 116, 110)
+            self.set_x(self.l_margin)
+            self.cell(self.w - self.l_margin - self.r_margin - 14, 4, FOOT_LIGNE)
+            self.cell(14, 4, f"{self.page_no()} / {{nb}}", align="R")
 
     pdf = _Doc(format="A4")
+    pdf.alias_nb_pages()
+    pdf.set_margins(16, 10, 16)   # EXPORTS-DA-FIX-1 — marges du gabarit (45 pt)
     pdf.set_auto_page_break(auto=True, margin=16)
     pdf.add_font("inter", fname=str(_FONTS / "Inter-Regular.ttf"))
     pdf.add_font("mono", fname=str(_FONTS / "JetBrainsMono-Regular.ttf"))
@@ -588,7 +623,7 @@ def _pdf_a4():
     return pdf
 
 
-def _nord_echelle(pdf, y0: float, disp_w: float, disp_h: float, plan: dict, x_img: float = 14) -> None:
+def _nord_echelle(pdf, y0: float, disp_w: float, disp_h: float, plan: dict, x_img: float = 16) -> None:
     """Barre d'échelle (bas-gauche, valeur ronde) + flèche Nord (haut-droite) — repris de premium.
     `x_img` : bord gauche de l'image (l'image peut être recentrée si recadrée « portrait »)."""
     mm_par_srcpx = disp_w / plan["width"]
@@ -607,7 +642,7 @@ def _nord_echelle(pdf, y0: float, disp_w: float, disp_h: float, plan: dict, x_im
         pdf.line(bx, by, bx + bar_mm, by)
         pdf.line(bx, by - 1.2, bx, by + 1.2)
         pdf.line(bx + bar_mm, by - 1.2, bx + bar_mm, by + 1.2)
-        pdf.set_font("mono", size=6)
+        pdf.set_font("mono", size=7.875)
         pdf.set_text_color(*_ENCRE)
         pdf.set_xy(bx, by - 3.4)
         pdf.cell(bar_mm, 2.2, f"{round(nice)} m", align="C")
@@ -615,7 +650,7 @@ def _nord_echelle(pdf, y0: float, disp_w: float, disp_h: float, plan: dict, x_im
     nx = x_img + disp_w - 8
     pdf.set_fill_color(255, 255, 255)
     pdf.rect(nx, y0 + 2, 6, 8, style="F")
-    pdf.set_font("mono", size=7)
+    pdf.set_font("mono", size=7.875)
     pdf.set_text_color(*_ENCRE)
     pdf.set_xy(nx, y0 + 2.2)
     pdf.cell(6, 3.4, "N", align="C", new_x="LMARGIN", new_y="NEXT")
@@ -635,12 +670,12 @@ def _nord_echelle_mm(pdf, ox: float, oy: float, draw_w: float, draw_h: float, mm
     pdf.line(bx, by, bx + bar_mm, by)
     pdf.line(bx, by - 1.2, bx, by + 1.2)
     pdf.line(bx + bar_mm, by - 1.2, bx + bar_mm, by + 1.2)
-    pdf.set_font("mono", size=6.5)
+    pdf.set_font("mono", size=7.875)
     pdf.set_text_color(*_ENCRE)
     pdf.set_xy(bx, by - 3.6)
     pdf.cell(bar_mm, 2.4, f"{round(nice)} m", align="C")
     pdf.set_line_width(0.2)
-    pdf.set_font("mono", size=8)
+    pdf.set_font("mono", size=8.25)
     pdf.set_xy(ox + draw_w - 4, oy - 1)
     pdf.cell(6, 3.4, "N", align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.set_xy(ox + draw_w - 4, oy + 2.2)
@@ -652,20 +687,20 @@ def _carte_page(pdf, titre: str, sous_titre: str, plan: dict, note: str,
     """Une page : titre + sous-titre + carte (ortho + contour) + Nord + échelle + note de source.
     `cotes(pdf, x0, y0, scale)` : rappel optionnel pour tracer des cotes sur la carte (PCMI2)."""
     pdf.add_page()
-    pdf.set_font("display", size=13)
+    pdf.set_font("display", size=15)
     pdf.set_text_color(17, 24, 20)
-    pdf.set_x(14)
+    pdf.set_x(16)
     pdf.cell(0, 7, titre, new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("inter", size=9)
+    pdf.set_font("inter", size=9.375)
     pdf.set_text_color(95, 108, 101)
-    pdf.set_x(14)
-    pdf.multi_cell(pdf.w - 28, 4, sous_titre, new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(16)
+    pdf.multi_cell(pdf.w - 32, 4, sous_titre, new_x="LMARGIN", new_y="NEXT")
     pdf.ln(1)
-    disp_w = pdf.w - 28
+    disp_w = pdf.w - 32
     if plan.get("ok"):
         y0 = pdf.get_y()
         disp_h = disp_w * (plan["height"] / plan["width"])
-        x_img = 14
+        x_img = 16
         # M129-3 : borner par la HAUTEUR dispo (image recadrée parfois « portrait ») pour que Nord,
         # échelle et note restent sur LA MÊME page — jamais de pages vides poussées par un débordement.
         avail_h = pdf.h - y0 - 40
@@ -678,17 +713,17 @@ def _carte_page(pdf, titre: str, sous_titre: str, plan: dict, note: str,
             cotes(pdf, x_img, y0, disp_w / plan["width"])
         _nord_echelle(pdf, y0, disp_w, disp_h, plan, x_img=x_img)
         pdf.set_y(y0 + disp_h + 1.5)
-        pdf.set_font("inter", size=7)
+        pdf.set_font("inter", size=7.875)
         pdf.set_text_color(120, 130, 124)
-        pdf.set_x(14)
-        pdf.multi_cell(pdf.w - 28, 3.2,
+        pdf.set_x(16)
+        pdf.multi_cell(pdf.w - 32, 3.2,
                        f"Fond : {plan.get('attribution') or 'IGN — BD ORTHO'}. {note}",
                        new_x="LMARGIN", new_y="NEXT")
     else:
-        pdf.set_font("inter", size=8)
+        pdf.set_font("inter", size=8.25)
         pdf.set_text_color(150, 90, 40)
-        pdf.set_x(14)
-        pdf.multi_cell(pdf.w - 28, 4,
+        pdf.set_x(16)
+        pdf.multi_cell(pdf.w - 32, 4,
                        f"Carte indisponible — {plan.get('echec', 'raison inconnue')}. "
                        "Le pétitionnaire fournira cette vue.", new_x="LMARGIN", new_y="NEXT")
 
@@ -792,14 +827,14 @@ def _pcmi2(db: Session, parcelle: dict, fiche: dict | None = None) -> bytes:
     br = _rings_2975(bgj)
     pdf = _pdf_a4()
     pdf.add_page()
-    pdf.set_font("display", size=13)
+    pdf.set_font("display", size=15)
     pdf.set_text_color(17, 24, 20)
-    pdf.set_x(14)
+    pdf.set_x(16)
     pdf.cell(0, 7, "PCMI2 — Plan de masse (état existant, indicatif)", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("inter", size=9)
+    pdf.set_font("inter", size=9.375)
     pdf.set_text_color(95, 108, 101)
-    pdf.set_x(14)
-    pdf.multi_cell(pdf.w - 28, 4, f"État EXISTANT : contour cadastral + bâti existant (BD TOPO). "
+    pdf.set_x(16)
+    pdf.multi_cell(pdf.w - 32, 4, f"État EXISTANT : contour cadastral + bâti existant (BD TOPO). "
                    f"Commune {_commune_de(parcelle['commune'])} · section {parcelle['section']} "
                    f"n° {parcelle['numero']}.", new_x="LMARGIN", new_y="NEXT")
     if pr:
@@ -826,7 +861,7 @@ def _pcmi2(db: Session, parcelle: dict, fiche: dict | None = None) -> bytes:
         for r in br:
             pdf.polygon([_P(x, y) for x, y in r], style="DF")
         # contour parcellaire (mint épais)
-        pdf.set_draw_color(30, 158, 88)
+        pdf.set_draw_color(74, 222, 128)
         pdf.set_line_width(0.8)
         for r in pr:
             pts_mm = [_P(x, y) for x, y in r]
@@ -838,7 +873,7 @@ def _pcmi2(db: Session, parcelle: dict, fiche: dict | None = None) -> bytes:
         yb = oy + draw_h
         pdf.line(x1, yb + 3, x2, yb + 3)
         pdf.line(x1 - 3, oy, x1 - 3, yb)
-        pdf.set_font("mono", size=7)
+        pdf.set_font("mono", size=7.875)
         pdf.set_text_color(*_ENCRE)
         pdf.set_xy(x1, yb + 3.4)
         pdf.cell(draw_w, 3, f"{int(round(w_m))} m", align="C")             # cote largeur (horizontale)
@@ -848,23 +883,23 @@ def _pcmi2(db: Session, parcelle: dict, fiche: dict | None = None) -> bytes:
         # barre d'échelle + Nord + mention d'échelle (sous la barre, sans chevauchement)
         _nord_echelle_mm(pdf, ox, oy, draw_w, draw_h, mm_par_m)
         pdf.set_xy(20, oy + draw_h + 16)
-        pdf.set_font("inter", size=7.5)
+        pdf.set_font("inter", size=7.875)
         pdf.set_text_color(95, 108, 101)
         pdf.cell(0, 4, f"Échelle ~1/{denom} — contour cadastral (IGN), bâti existant en gris (BD TOPO). "
                  f"Emprise du terrain {int(round(w_m))} × {int(round(h_m))} m.",
                  new_x="LMARGIN", new_y="NEXT")
         pdf.set_y(oy + draw_h + 22)
     else:
-        pdf.set_font("inter", size=8)
+        pdf.set_font("inter", size=8.25)
         pdf.set_text_color(150, 90, 40)
-        pdf.set_x(14)
-        pdf.multi_cell(pdf.w - 28, 4, "Contour cadastral indisponible — plan de masse non traçable.",
+        pdf.set_x(16)
+        pdf.multi_cell(pdf.w - 32, 4, "Contour cadastral indisponible — plan de masse non traçable.",
                        new_x="LMARGIN", new_y="NEXT")
     # ce que la pièce EST / n'est PAS
     pdf.ln(2)
-    pdf.set_font("inter", size=8.5)
+    pdf.set_font("inter", size=8.25)
     pdf.set_text_color(40, 50, 45)
-    pdf.set_x(14)
+    pdf.set_x(16)
     d = dims
     # M129-2 F : la bbox est une ENVELOPPE rectangulaire — dite comme telle, avec la surface RÉELLE
     # du terrain (non rectangulaire). M129-2 E : emprise bâtie CLIPPÉE à la parcelle.
@@ -874,7 +909,7 @@ def _pcmi2(db: Session, parcelle: dict, fiche: dict | None = None) -> bytes:
              if d.get("largeur_m") and d.get("profondeur_m") else "")
     emp = (f"Emprise bâtie existante DANS la parcelle : ~{int(d['emprise_batie_m2'])} m² (BD TOPO). "
            if d.get("emprise_batie_m2") else "")
-    pdf.multi_cell(pdf.w - 28, 4.2,
+    pdf.multi_cell(pdf.w - 32, 4.2,
                    f"{faits}{emp}\n\nCE QUE CETTE PIÈCE EST : l'état EXISTANT du terrain (contour "
                    "cadastral et bâti relevé). CE QU'ELLE N'EST PAS : le plan de masse du PROJET "
                    "(implantation, cotes de la construction projetée, reculs, réseaux raccordés) — "
@@ -1060,7 +1095,7 @@ def _pcmi4(db: Session, idu: str, parcelle: dict, adr: dict | None = None,
                      for t in ("Présentation du projet", "Matériaux et couleurs des façades",
                                "Traitement des toitures", "Clôtures et abords",
                                "Insertion paysagère", "Stationnement"))
-    css_add = " .src{color:#8A9691;font-size:7pt;margin-top:1mm} .vide{color:#9AA89E;font-style:italic}"
+    css_add = " .src{color:#8A9691;font-size:var(--fs-xs);margin-top:1mm} .vide{color:#9AA89E;font-style:italic}"
     body = (f"<style>{css_add}</style>"
             f"<h2>1 — Le terrain (pré-rédigé à partir de données publiques)</h2>"
             f"<table>{rows}</table>"
@@ -1155,7 +1190,7 @@ def _draw_pdv(pdf, x0, y0, scale, plan) -> None:
     ys = [py for r in rings for _, py in r]
     cx, cy = (min(xs) + max(xs)) / 2 * scale + x0, (min(ys) + max(ys)) / 2 * scale + y0
     if not fpx:                                              # §1.5 : aucun point → le dire, ne rien tracer
-        pdf.set_font("inter", size=8)
+        pdf.set_font("inter", size=8.25)
         pdf.set_text_color(150, 90, 40)
         pdf.set_xy(x0 + 4, y0 + 4)
         pdf.multi_cell(90, 4, "Aucune position exploitable identifiée.")
@@ -1167,7 +1202,7 @@ def _draw_pdv(pdf, x0, y0, scale, plan) -> None:
         pdf.line(px, py, cx, cy)                             # visée vers la parcelle
         pdf.set_fill_color(74, 222, 128)
         pdf.ellipse(px - 3.4, py - 3.4, 6.8, 6.8, style="DF")
-        pdf.set_font("display", size=8)
+        pdf.set_font("display", size=8.25)
         pdf.set_text_color(17, 24, 20)
         pdf.set_xy(px - 3.4, py - 2.4)
         pdf.cell(6.8, 4, str(i), align="C")                 # §1.1 numéro lisible dans la pastille
@@ -1180,7 +1215,7 @@ def _draw_pdv(pdf, x0, y0, scale, plan) -> None:
     for (ax, ay, bx, by) in ((0, -r, r, 0), (r, 0, 0, r), (0, r, -r, 0), (-r, 0, 0, -r)):
         pdf.line(cx + ax, cy + ay, cx + bx, cy + by)
     pdf.set_line_width(0.2)
-    pdf.set_font("display", size=7)
+    pdf.set_font("display", size=7.875)
     pdf.set_text_color(220, 38, 38)
     pdf.set_xy(cx - 12, cy + r + 0.4)
     pdf.cell(24, 3, "Terrain", align="C")

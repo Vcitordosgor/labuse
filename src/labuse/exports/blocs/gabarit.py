@@ -133,7 +133,7 @@ def _regles(rules, *, appliquees: bool) -> str:
     return f'<div class="{cls}">{"".join(out)}</div>' if out else ""
 
 
-def _bloc_coupes_pilote(scene: dict) -> str:
+def _bloc_coupes_pilote(scene: dict, largeur_pt: float = 510.0) -> str:
     """GABARIT-3D-1 (pilote) — plan-clé + deux coupes du terrain réel depuis la scène (SVG serveur)."""
     try:
         from ...gabarit.coupe_svg import coupe_svg, plan_cle_svg
@@ -143,10 +143,12 @@ def _bloc_coupes_pilote(scene: dict) -> str:
         return ""
     # PDF = thème CLAIR ; barre graphique SEULE (pas de ratio chiffré — A2).
     sid = scene.get("scene_id"); adr = scene.get("adresse"); idu = scene.get("idu")
-    plan = plan_cle_svg(scene, theme="clair") or ""
+    from ..rendu import svg_lisible   # EXPORTS-DA-FIX-1 (décision 6) — aucun texte de figure sous 7,875 pt
+    plan = svg_lisible(plan_cle_svg(scene, theme="clair") or "", largeur_pt=110)   # plan-clé : 40 mm
     # COUPE DÉTAILLÉE explicite (detail=True) : l'aperçu est devenu le rendu par défaut (A4) ;
     # le PDF porte toutes les cotes/annotations des deux coupes, en parité avec « Agrandir » à l'écran.
-    figures = [coupe_svg(c, theme="clair", adresse=adr, idu=idu, detail=True) for c in scene["coupes"]]
+    figures = [svg_lisible(coupe_svg(c, theme="clair", adresse=adr, idu=idu, detail=True), largeur_pt=largeur_pt)
+               for c in scene["coupes"]]
     figures = [f for f in figures if f]
     if not figures:
         return ""
@@ -249,7 +251,7 @@ def rendu(valeurs, ctx=None) -> str:
         scene = ctx["terrain_pdf"]
         figure = vue_relief_pdf(scene, gr, ctx.get("sommets"))
         if figure:
-            corps += ('<div class="vue3d" style="break-before:page"><h2>Vue 3D du gabarit</h2>'
+            corps += ('<div class="vue3d" style="break-inside:avoid"><h2>Vue 3D du gabarit</h2>'
                       f'<div class="plan3d">{figure}</div>')
             cotes = ctx.get("cotes_pdf")
             if cotes:
@@ -263,6 +265,8 @@ def rendu(valeurs, ctx=None) -> str:
                 profil = coupe_svg(coupe, theme="clair", width=460, h_max=265, header=False)
                 repere = {**scene, "axes_plan": {"A": scene["axes_plan"]["A"]}, "coupes": [coupe]}
                 cle = plan_cle_svg(repere, theme="clair", width=160, height=150)
+                from ..rendu import svg_lisible   # EXPORTS-DA-FIX-1 (décision 6) — 73 % / 27 % de 515 pt
+                profil, cle = svg_lisible(profil, largeur_pt=370), svg_lisible(cle, largeur_pt=135)
                 if profil and cle:
                     corps += ('<h3>Coupe A–A′ · pente dominante</h3><div style="display:flex;align-items:center">'
                               f'<div style="width:73%" class="plan2d">{profil}</div>'

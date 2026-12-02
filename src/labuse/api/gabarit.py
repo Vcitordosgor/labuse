@@ -263,14 +263,17 @@ def gabarit_coupes_pdf(idu: str, sid: str, request: Request, db: Session = Depen
     porte_export(request, db)
     scene = build_scene(db, idu)
     _verif_sid(scene, sid)
-    corps = _bloc_coupes_pilote(scene.to_dict())
+    corps = _bloc_coupes_pilote(scene.to_dict(), largeur_pt=745)   # page paysage (EXPORTS-DA-FIX-1, déc. 6)
     if not corps:
         raise HTTPException(404, "Aucune coupe de terrain disponible pour cette parcelle.")
     titre = "Gabarit — coupes du terrain"
-    cartouche = Cartouche(titre, scene.idu, "LABUSE · Gabarit")   # EXPORTS-FIX-4 (§4)
+    from ..exports.rendu import entete_marque   # EXPORTS-DA-FIX-1 (décision 3) — en-tête commun
+    corps = entete_marque("Gabarit — coupes") + corps
+    from ..exports.rendu import FOOT_LIGNE   # EXPORTS-DA-FIX-1 (décision 4) — pied unique
+    cartouche = Cartouche(titre, scene.idu, FOOT_LIGNE)
     html = page_html(titre, cartouche, corps, paysage=True, page_extra_css=
                      ".plan-coupes svg {display:block;width:100%;height:auto} "
-                     ".coupes3d:first-child {break-before:auto !important}")
+                     ".coupes3d:first-of-type {break-before:auto !important}")
     return Response(render_pdf(html), media_type="application/pdf", headers={
         "Content-Disposition": f'attachment; filename="Gabarit-coupes-{scene.scene_id}.pdf"',
         "Cache-Control": "private, no-store",

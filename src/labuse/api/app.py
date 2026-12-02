@@ -7517,15 +7517,17 @@ def _au_ouverture_block(db: Session, idu: str) -> dict | None:
     from ..faisabilite.au_ouverture import OUVERTURE_FERMEE, zone_regime
     from ..faisabilite.constructibilite import DECLASSE_AU_FERMEE
     regime = zone_regime(idu[:5], r["zone_lib"]) or {}
-    classe, motif = r["classe"], r["motif"]
+    classe, motif, statut = r["classe"], r["motif"], None
     if regime.get("ouverture") == OUVERTURE_FERMEE and regime.get("motif"):
         # La table matérialisée peut encore porter la calibration précédente.
-        classe, motif = DECLASSE_AU_FERMEE, regime["motif"]
+        classe, motif, statut = DECLASSE_AU_FERMEE, regime["motif"], regime.get("statut")
     return {
         "classe": classe,
-        "statut": _AU_STATUT_LIBELLE.get(classe, "statut d'ouverture à confirmer"),
+        "statut": statut or _AU_STATUT_LIBELLE.get(classe, "statut d'ouverture à confirmer"),
         "zone_lib": r["zone_lib"],
         "motif": motif,   # citation du règlement (au_ouverture.py), servie telle quelle
+        # 02/12 — condition EXACTE d'une zone ouverte sous condition (calibrage), None si non calibrée
+        "condition": regime.get("condition") if classe not in _AU_CLASSES_BLOQUANTES else None,
         "bloquant": classe in _AU_CLASSES_BLOQUANTES,
         "source": "LABUSE — moteur d'ouverture AU (règlement PLU calibré)",
     }

@@ -65,6 +65,10 @@ def _nz(v):
 
 # ══ Identité ═══════════════════════════════════════════════════════════════════════════════
 
+#: cadre du schéma 2D / de la vue 3D au §Potentiel du Dossier (theme.css .gabarit-plan), en points.
+_CADRE_GABARIT_PT = (252.0, 130.4)
+
+
 @extracteur("surface_parcelle_m2")
 def _c_surface(db, idu, f):
     # CONTENANCE-1 (Lot B) : surface de TERRAIN (contenance si présente, sinon dessin). Repli sur
@@ -728,7 +732,14 @@ def _c_sis(db, idu, f):
 @extracteur("casias_statut")
 def _c_casias(db, idu, f):
     v = (f.get("sols") or {}).get("casias_statut")
-    return v if v and v != "hors" else None
+    if not v or v == "hors":
+        return None
+    # EXPORTS-DA-FIX-1 (décision 9) — le code interne (« sur_place ») n'est jamais imprimé : son libellé client.
+    return _LIBELLE_CASIAS.get(v, v.replace("_", " "))
+
+
+_LIBELLE_CASIAS = {"sur_place": "site recensé sur la parcelle",
+                   "proche_100m": "site recensé à moins de 100 m"}
 
 
 @extracteur("endiguement_zone_protegee")
@@ -984,6 +995,7 @@ def _gabarit(db, idu: str) -> dict:
         from ..gabarit.builder import build_gabarit_input
         from ..gabarit.engine import compute_gabarit
         from ..gabarit.plan_svg import gabarit_svg, gabarit_svg_3d
+        from .rendu import svg_lisible
         build = build_gabarit_input(db, idu)
         if build is None:
             per[idu] = out
@@ -1068,8 +1080,10 @@ def _gabarit(db, idu: str) -> dict:
                    zone_libere_m2=((res.zoneImplantationM2 or 0) + (res.batiDeduitM2 or 0)),
                    plafond=("Non réglementé" if res.plafondEmpriseStatus == "absent" else res.plafondEmpriseM2),
                    hauteur=hauteur,
-                   svg=gabarit_svg(res),
-                   svg3d=gabarit_svg_3d(res))   # DOCS-DA-1 — vue 3D à côté du schéma 2D (§Potentiel)
+                   # EXPORTS-DA-FIX-1 (décision 6) — textes du schéma ≥ 7,875 pt dans le cadre du §Potentiel
+                   # (49 % de la largeur × 46 mm : theme.css .gabarit-plan).
+                   svg=svg_lisible(gabarit_svg(res), boite_pt=_CADRE_GABARIT_PT),
+                   svg3d=svg_lisible(gabarit_svg_3d(res), boite_pt=_CADRE_GABARIT_PT))   # DOCS-DA-1 — vue 3D à côté du schéma 2D (§Potentiel)
     except Exception:  # noqa: BLE001 — jamais un 500 sur un document ; la donnée est simplement omise
         pass
     per[idu] = out
@@ -1268,8 +1282,16 @@ def _c_catnat(db, idu, f):
 
 @extracteur("gabarit_plan_3d")
 def _c_gab_plan_3d(db, idu, f):
+    """La vue 3D (SVG) ; à défaut, EXPORTS-DA-FIX-1 (décision 7) — {"raison": …} : la phrase qui dit
+    pourquoi elle n'est pas dessinée, à la place du vide (aucun calcul : les motifs déjà servis)."""
     g = _gabarit(db, idu)
-    return _nz(g.get("svg3d")) if g.get("served") else None
+    if g.get("served") and _nz(g.get("svg3d")):
+        return g["svg3d"]
+    if g.get("served"):
+        return {"raison": "le règlement ne fixe pas ici de hauteur chiffrée (hauteur limitée par le "
+                          "prospect) : il n'y a pas de volume à élever"}
+    motif = g.get("motif") or ((f or {}).get("potentiel_a_batir") or {}).get("motif")
+    return {"raison": "gabarit non calculable sur cette parcelle" + (f" — {motif}" if motif else "")}
 
 
 # ══ Sources (section de clôture, hors miroir) ═════════════════════════════════════════════

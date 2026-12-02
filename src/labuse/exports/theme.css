@@ -1,6 +1,6 @@
 /* LABUSE — exports — feuille commune (WeasyPrint 70)
    DOCS-DA-1 (gabarit-documents-A, maquette validée par Vic) : UN seul gabarit pour les 11 documents.
-   — Papier BLANC partout ; le seul noir est le bandeau de couverture.
+   — Papier BLANC partout, aucun aplat sombre (EXPORTS-DA-FIX-1 : bandeau noir retiré).
    — Deux familles de caractères : Inter (400/500/600/700) pour le texte, JetBrains Mono (« IBM Plex
      Mono » du gabarit) pour les références cadastrales. Polices embarquées (rendu.py, @font-face).
    — UNE échelle, six tailles, rien en dessous de 10,5 px :
@@ -17,7 +17,6 @@
   --muted: #6B746E;
   --line: #D8DED9;
   --paper: #FFFFFF;
-  --banner: #0A0F0C;        /* le seul aplat sombre — bandeau de couverture / en-tête de lettre */
   --mint: #4ADE80;
   --mint-ink: #146B47;
   --mint-bg: #EDFAF2;
@@ -71,28 +70,31 @@ body {
 .doc-foot  { string-set: doc-foot content(); }
 strong, b { font-weight: 600; }
 
-/* ── bandeau de couverture — le SEUL aplat sombre, strip en pleine largeur (bleed) ───────────── */
+/* ── en-tête de marque (EXPORTS-DA-FIX-1, décision 1) — PLUS DE BANDEAU NOIR : papier blanc, logo et
+   nom du document en noir, un filet vert LABUSE dessous. Le même en-tête pour la couverture du Dossier
+   (.cover-banner) et pour tous les autres documents (.brand). Aucun aplat sombre nulle part. ───────── */
 .cover { page-break-after: always; }
 .cover-banner {
-  background: var(--banner);
-  color: #FFFFFF;
-  margin: -17mm -16mm 22pt -16mm;      /* bleed jusqu'aux bords de la page (marges @page) */
-  padding: 13pt 16mm;
+  background: var(--paper);
+  color: var(--ink);
+  margin: -8mm 0 12pt 0;               /* remonte dans la marge haute : la couverture garde sa page */
+  padding: 0 0 7pt 0;
+  border-bottom: 2px solid var(--mint);
   display: flex;
   align-items: baseline;
   justify-content: space-between;
 }
-.cover-banner .wordmark { font-weight: 700; letter-spacing: .01em; font-size: var(--fs-lg); color: #FFFFFF; }
-.cover-banner .wordmark em { font-style: normal; color: var(--mint); }
-.cover-banner .kind { color: #B9C2BC; font-size: var(--fs-sm); letter-spacing: .14em; text-transform: uppercase; margin-left: 10pt; }
-.cover-banner .tag { color: #8D968F; font-size: var(--fs-xs); }
+.cover-banner .wordmark { font-weight: 700; letter-spacing: .01em; font-size: var(--fs-lg); color: var(--ink); }
+.cover-banner .wordmark em { font-style: normal; color: var(--ink); }
+.cover-banner .kind { color: var(--ink); font-size: var(--fs-sm); letter-spacing: .14em; text-transform: uppercase; margin-left: 10pt; }
+.cover-banner .tag { color: var(--muted); font-size: var(--fs-xs); }
 
-/* En-tête des AUTRES documents (Gabarit, Comparatif, Étude de zone, Estimer, Apporteur) — le MÊME
-   bandeau noir que la couverture du Dossier : un seul gabarit. */
-.brand { background: var(--banner); color: #FFFFFF; margin: -17mm -16mm 18pt -16mm; padding: 12pt 16mm;
-         display: flex; align-items: baseline; gap: 10pt; }
-.brand .wordmark { font-weight: 700; letter-spacing: .01em; font-size: var(--fs-lg); color: #FFFFFF; }
-.brand .kind { color: #B9C2BC; font-size: var(--fs-sm); letter-spacing: .14em; text-transform: uppercase; }
+/* En-tête des AUTRES documents — le MÊME en-tête blanc à filet vert que la couverture du Dossier. */
+.brand { background: var(--paper); color: var(--ink); margin: -8mm 0 9pt 0; padding: 0 0 6pt 0;
+         border-bottom: 2px solid var(--mint); display: flex; align-items: baseline; gap: 10pt; }
+.brand .wordmark { font-weight: 700; letter-spacing: .01em; font-size: var(--fs-lg); color: var(--ink); }
+.brand .kind { color: var(--ink); font-size: var(--fs-sm); letter-spacing: .14em; text-transform: uppercase; }
+.brand .tag { margin-left: auto; color: var(--muted); font-size: var(--fs-xs); }
 
 /* ── page de garde — référence mono · adresse 34 · sous-titre · tuiles · sommaire · cartouche ── */
 .kicker { font-size: var(--fs-sm); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 4pt; }
@@ -122,7 +124,7 @@ h1.idu-code { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font
 .toc li { padding: 3pt 0; border-bottom: 1px dotted var(--line); break-inside: avoid; display: flex; justify-content: space-between; }
 .toc li span { color: var(--muted); }
 
-/* le cartouche du bas de garde : n° de rapport · généré le · données à jour au */
+/* le cartouche du bas de garde : n° de rapport · généré le */
 .cover-cartouche { display: flex; flex-wrap: wrap; gap: 26pt; margin: 16pt 0 6pt; font-size: var(--fs-xs); color: var(--muted); }
 .cover-cartouche > div b { color: var(--ink); display: block; font-size: var(--fs-md); font-weight: 600; letter-spacing: 0; }
 .cover-cartouche .mono b { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; }
@@ -222,8 +224,8 @@ table.kv td.num { text-align: right; }
 
 /* Note apporteur — date d'émission, plan, questionnaire */
 .emis { font-size: var(--fs-xs); color: var(--muted); margin: -10pt 0 14pt; }
-.plan { margin: 10pt 0 4pt; border: 1px solid var(--line); border-radius: 3pt; overflow: hidden; page-break-inside: avoid; }
-.plan img { display: block; width: 100%; height: auto; max-height: 58mm; object-fit: cover; }
+.plan { margin: 6pt 0 2pt; border: 1px solid var(--line); border-radius: 3pt; overflow: hidden; page-break-inside: avoid; }
+.plan img { display: block; width: 100%; height: auto; max-height: 50mm; object-fit: cover; }
 .plan .ph { height: 56mm; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--muted); font-size: var(--fs-xs); background: repeating-linear-gradient(45deg,#fafbfa,#fafbfa 9px,#f2f5f2 9px,#f2f5f2 18px); }
 .plan .cap { font-size: var(--fs-xs); color: var(--muted); padding: 4pt 9pt; border-top: 1px solid var(--line); }
 .cle { display: inline-block; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .04em; color: var(--mint-ink); border: 1px solid var(--mint-ink); border-radius: 2pt; padding: 0 4pt; margin-right: 5pt; vertical-align: 1pt; }
@@ -232,7 +234,7 @@ table.kv td.num { text-align: right; }
 .duo > * { flex: 1; }
 
 /* formulaire (Apporteur) */
-.q { page-break-inside: avoid; margin: 0 0 9pt; }
+.q { page-break-inside: avoid; margin: 0 0 7pt; }
 .q .l { font-size: var(--fs-md); margin-bottom: 3pt; }
 .q .l small { color: var(--muted); }
 .line { border-bottom: 1px solid var(--ink); height: 13pt; margin: 3pt 0; }
