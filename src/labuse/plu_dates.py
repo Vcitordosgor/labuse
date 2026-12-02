@@ -25,8 +25,8 @@ def _ligne(db, insee: str) -> tuple[dt.date | None, dt.date | None]:
                               "WHERE insee = :i LIMIT 1"), {"i": insee}).mappings().first()
         if row:
             appro, exe = row["approbation_opp"], row["executoire_du_vigueur"]
-    except Exception:  # noqa: BLE001 — table absente / base de test : pas de date, jamais un 500
-        db.rollback()
+    except Exception:  # noqa: BLE001 — table absente / base ou session de test : pas de date, jamais un 500
+        getattr(db, "rollback", lambda: None)()
         return (None, None)
     _CACHE[insee] = (appro, exe)
     return _CACHE[insee]
