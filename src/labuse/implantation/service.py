@@ -1514,6 +1514,13 @@ MESSAGE_TERRAIN_TROP_GRAND = ("Terrain trop grand pour l'étude automatique : {s
                               "10 000 m² ; une étude d'architecte est nécessaire.")
 
 
+def _surface_assiette_m2(session, idus: list[str]) -> float:
+    """Somme des contenances cadastrales de l'assiette (lecture seule)."""
+    from sqlalchemy import text
+    return float(session.execute(text("SELECT COALESCE(SUM(surface_m2), 0) FROM parcels WHERE idu = ANY(:i)"),
+                                 {"i": list(idus)}).scalar() or 0.0)
+
+
 def terrain_trop_grand(surface_m2: float) -> bool:
     return float(surface_m2 or 0.0) > SURFACE_MAX_ETUDE_AUTO_M2
 
@@ -1548,9 +1555,7 @@ def etudier_payload(session, entree: dict) -> dict:
                                        moteur_mod.EtudeHorsPerimetre("non_constructible", _ferme[1],
                                                                      zone_dominante=_ferme[0]))
 
-    from sqlalchemy import text as _t
-    _surf = float(session.execute(_t("SELECT COALESCE(SUM(surface_m2), 0) FROM parcels WHERE idu = ANY(:i)"),
-                                  {"i": idus}).scalar() or 0.0)
+    _surf = _surface_assiette_m2(session, idus)
     if terrain_trop_grand(_surf):
         return _payload_hors_perimetre(session, idus, entree, moteur_mod.EtudeHorsPerimetre(
             "terrain_trop_grand", MESSAGE_TERRAIN_TROP_GRAND.format(s=f"{round(_surf):,}".replace(",", " "))))
