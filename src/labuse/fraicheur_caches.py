@@ -279,6 +279,36 @@ def _etat_manifeste(db) -> dict:
                       "puis committer le fichier"}
 
 
+def _etat_tuyau_subdivise(db) -> dict:
+    """COUVERTURE-24 — `tuyau_subdivise` (méga-polygones découpés) est lu par la FICHE (aléas, PPR :
+    servitudes.aleas_parcelle) et la carte. Il n'était suivi par aucun contrôle : après le chargement de
+    l'aléa mouvement de terrain de Saint-Denis (01/12/2026), la fiche ne voyait pas les 17 zones (faux
+    silence) tant que la table n'avait pas été reconstruite à la main. Clé = empreinte de spatial_layers
+    enregistrée au build (`tuyau_subdivise_meta`)."""
+    from .api.couches_tuyau import cle_spatial_layers
+    perime, detail, reelle, attendue = False, "à jour", "", ""
+    try:
+        if not db.execute(text("SELECT to_regclass('tuyau_subdivise')")).scalar():
+            perime, detail = True, "absent"
+        else:
+            attendue = cle_spatial_layers(db)
+            reelle = (db.execute(text("SELECT cle FROM tuyau_subdivise_meta LIMIT 1")).scalar()
+                      if db.execute(text("SELECT to_regclass('tuyau_subdivise_meta')")).scalar() else None) or ""
+            if reelle != attendue:
+                perime = True
+                detail = ("clé de construction inconnue (build antérieur au contrôle)" if not reelle
+                          else "spatial_layers a bougé depuis la construction")
+    except Exception as e:  # noqa: BLE001
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+        perime, detail = True, str(e)[:120]
+    return {"cache": "tuyau_subdivise (aléas de la fiche, couches de la carte)",
+            "cle_attendue": attendue, "cle_reelle": reelle, "perime": perime, "detail": detail,
+            "remede": "labuse rebuild (build_tuyau_subdivise + réchauffe des tuiles d'overlay)"}
+
+
 def _etat_intersections(db) -> dict:
     """PRE-DEPLOY-1 (lot D) — `parcel_couche_intersection` (servitudes matérialisées, VITESSE-FIX-1) :
     complète / partielle / vide / absente + nombre de lignes, couches, parcelles, date de build.
@@ -431,7 +461,8 @@ def etat(db) -> dict:
     `/sante/fraicheur`, affiché page Données, joué par `labuse rebuild --dry-run` (fumée)."""
     attendue = empreinte_attendue(db)
     caches = [_etat_manifeste(db), _etat_commune_cache(db, attendue), _etat_tuiles(db),
-              _etat_tile_cache(db), _etat_spatial_sub(db), _etat_ia_cache(db, empreinte_courte(db)),
+              _etat_tile_cache(db), _etat_spatial_sub(db), _etat_tuyau_subdivise(db),
+              _etat_ia_cache(db, empreinte_courte(db)),
               _etat_intersections(db), _etat_defisc_bareme(), _etat_derives_regle(db),
               _etat_marche_medianes(db)]
     return {"empreinte_attendue": attendue,
@@ -491,6 +522,26 @@ def rebuild_tout(engine, log=lambda *_: None, force: bool = False) -> dict:
     else:
         fait["mvt"] = "à jour"
         log("· mvt_parcels/tuiles : à jour (rien à reconstruire).")
+
+    # 2bis) COUVERTURE-24 — tuyau_subdivise (lu par les aléas de la fiche et la carte) : reconstruit si
+    # spatial_layers a bougé depuis sa construction, puis réchauffe les tuiles d'overlay (procédure G2).
+    db = session_factory()()
+    try:
+        if force or _etat_tuyau_subdivise(db).get("perime"):
+            from .api.couches_tuyau import build_tuyau_subdivise, warm_overlay_tiles
+            db.execute(_text("SET statement_timeout = 0"))
+            fait["tuyau_subdivise"] = build_tuyau_subdivise(db)
+            log(f"✓ tuyau_subdivise : {fait['tuyau_subdivise']} morceaux (couches rechargées).")
+            try:
+                warm_overlay_tiles(db, log=log)
+            except Exception as e:  # noqa: BLE001
+                db.rollback()
+                log(f"⚠ tuiles d'overlay : {e}")
+        else:
+            fait["tuyau_subdivise"] = "à jour"
+            log("· tuyau_subdivise : à jour.")
+    finally:
+        db.close()
 
     # 3) fiche commune : chaque commune dont la clé ne colle plus (ou toutes si force)
     db = session_factory()()

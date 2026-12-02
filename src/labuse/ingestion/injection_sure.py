@@ -95,6 +95,18 @@ def mesurer_staging(conn, table: str, staging: str, *, a_geometrie: bool,
     m: dict = {"a_geometrie": a_geometrie}
     m["comptes_apres"] = _scalar(f'SELECT count(*) FROM "{staging}"')
     m["comptes_avant"] = _scalar(f'SELECT count(*) FROM "{table}"')
+    # COUVERTURE-24 lot 2 — communes couvertes AVANT (table servie) et APRÈS (staging) : une livraison
+    # qui perd une commune est refusée (`autonomie.controler_injection`, contrôle communes-non-perdues).
+    col = conn.execute(text(
+        "SELECT column_name FROM information_schema.columns WHERE table_name = :t "
+        "AND column_name IN ('commune', 'insee', 'code_insee', 'code_commune') "
+        "ORDER BY array_position(ARRAY['insee', 'code_insee', 'code_commune', 'commune'], column_name::text) "
+        "LIMIT 1"), {"t": staging}).scalar()
+    if col:
+        av = {r for (r,) in conn.execute(text(f'SELECT DISTINCT "{col}" FROM "{table}" WHERE "{col}" IS NOT NULL'))}
+        ap = {r for (r,) in conn.execute(text(f'SELECT DISTINCT "{col}" FROM "{staging}" WHERE "{col}" IS NOT NULL'))}
+        m["communes_avant"], m["communes_apres"] = len(av), len(ap)
+        m["communes_perdues"] = sorted(str(x) for x in av - ap)
     if a_geometrie:
         m["geometries_invalides"] = _scalar(
             f'SELECT count(*) FROM "{staging}" WHERE "{geom_col}" IS NOT NULL '

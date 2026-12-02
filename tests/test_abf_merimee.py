@@ -22,6 +22,18 @@ def test_coords():
     assert MerimeeConnector.coords(REC) == (55.4571, -20.8829)         # (lon, lat)
     assert MerimeeConnector.coords({"coordonnees_au_format_wgs84": {"lat": 48.85, "lon": 2.35}}) is None  # métropole
     assert MerimeeConnector.coords({}) is None
+    # COUVERTURE-24 — export POP (data.gouv, API tabulaire) : coordonnées en texte « lat,lon »
+    assert MerimeeConnector.coords({"coordonnees_au_format_wgs84": "-20.8843993905612,55.450899099437"}) == (
+        55.450899099437, -20.8843993905612)
+
+
+def test_point_acces_vivant_declare():
+    """COUVERTURE-24 — l'ancien point d'accès ODS (data.culture.gouv.fr, mort : 301) n'est plus lu ; le
+    connecteur lit l'API tabulaire data.gouv et rend les clés historiques du chargeur."""
+    from labuse.connectors import merimee as M
+    assert "data.culture.gouv.fr" not in M.BASE and M.BASE.startswith("https://tabular-api.data.gouv.fr/")
+    assert M.COLONNES["coordonnees_au_format_WGS84"] == "coordonnees_au_format_wgs84"
+    assert M.COLONNES["Denomination_de_l_edifice"] == "denomination_de_l_edifice"
 
 
 # ───────────────────────── DB : abords + intersection ─────────────────────────

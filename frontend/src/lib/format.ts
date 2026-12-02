@@ -50,6 +50,15 @@ export const fmtEurCompact = (n: number | null | undefined): string => {
   return fmtEur(n)
 }
 
+/** COUVERTURE-24 — part de parcelle : UNE décimale au plus, virgule (17,8 · 100 · 0,4). Jamais un flottant
+ *  brut (« 17.7907176966909 »). Rend la PARTIE NOMBRE (l'appelant pose « % »). */
+export const fmtPart = (n: number | null | undefined): string => {
+  if (n == null) return '—'
+  if (n > 0 && n < 0.05) return 'moins de 0,1'
+  if (n >= 99.95 && n < 100) return 'plus de 99,9'
+  return n.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 1 })
+}
+
 /** pourcentage entier : 74 % */
 export const fmtPct = (n: number | null | undefined, _chiffreId?: string): string =>
   n == null ? '—' : `${Math.round(n)} %`

@@ -86,6 +86,76 @@ def fraiche_zone(db: Session) -> bool:
     return bool(stored) and stored == zone_version(db)
 
 
+
+def filtre_kinds(with_zone: bool = False) -> str:
+    """Prédicat SQL (alias `sl`) des couches matérialisées : servitudes (+ zone PLU si demandé)."""
+    return f"({_FILTER_SERV} OR {_FILTER_ZONE})" if with_zone else _FILTER_SERV
+
+
+def groupes_geometrie(db: Session, kind_filter: str) -> tuple[list[int], list[int]]:
+    """COUVERTURE-24 — couches à GÉOMÉTRIE IDENTIQUE (octet pour octet, EWKB) regroupées : 417 SUP pour
+    123 géométries (un même périmètre PPR porté par plusieurs servitudes). L'intersection est calculée
+    UNE fois par représentant (plus petit id) puis recopiée à chaque couche du groupe : même fonction,
+    mêmes octets en entrée → mêmes octets en sortie. La zone PLU (ordre d'arguments inverse, cf.
+    `tranche_sql`) n'est jamais regroupée avec une servitude. Renvoie (layer_ids, rep_ids) alignés."""
+    rows = db.execute(text(f"""
+        SELECT array_agg(sl.id ORDER BY sl.id) AS ids
+        FROM spatial_layers sl
+        WHERE {kind_filter}
+        GROUP BY (sl.kind = 'plu_gpu_zone'), ST_AsEWKB(sl.geom_2975)
+    """)).all()
+    lids: list[int] = []
+    reps: list[int] = []
+    for (ids,) in rows:
+        lids.extend(ids)
+        reps.extend([ids[0]] * len(ids))
+    return lids, reps
+
+
+def tranche_sql(kind_filter: str, cible: str = _STAGING) -> str:
+    """Requête d'UNE tranche de parcelles [:a, :b). Paramètres :a, :b, :lids, :reps (`groupes_geometrie`).
+
+    ORDRE DES ARGUMENTS de ST_Intersection = celui du LECTEUR de chaque kind (les kinds sont disjoints
+    entre lecteurs) : la fiche fait ST_Intersection(parcelle, couche) (ne lit que l'aire), le Gabarit
+    fait ST_Intersection(zone, parcelle) (lit la GÉOMÉTRIE). L'ordre change l'ordre des sommets → la
+    chaîne WKT/GeoJSON ET l'aire au 1e-13 près. On range donc chaque ligne dans l'ordre EXACT de son
+    lecteur → sortie bit-à-bit identique de part ET d'autre.
+
+    COUVERTURE-24 (vitesse, résultat identique) : (1) CTE MATERIALIZED → `ST_Intersection` évalué UNE
+    fois par paire (l'ancien LATERAL était aplati : calcul doublé pour `ST_Area` et la géométrie) ;
+    (2) seuls les REPRÉSENTANTS de géométrie sont intersectés, puis recopiés à chaque couche du groupe."""
+    return f"""
+        WITH grp AS (
+            SELECT g.layer_id, g.rep_id
+            FROM unnest(CAST(:lids AS integer[]), CAST(:reps AS integer[])) AS g(layer_id, rep_id)
+        ), inter AS MATERIALIZED (
+            SELECT p.id AS parcel_id, sl.id AS rep_id,
+                   CASE
+                     WHEN sl.kind = 'plu_gpu_zone'
+                       THEN ST_Intersection(sl.geom_2975, p.geom_2975)   -- ordre Gabarit (zone, parcelle)
+                       ELSE ST_Intersection(p.geom_2975, sl.geom_2975)   -- ordre fiche (parcelle, couche)
+                   END AS g
+            FROM parcels p
+            JOIN spatial_layers sl
+              ON ST_Intersects(p.geom_2975, sl.geom_2975) AND {kind_filter}
+             AND sl.id IN (SELECT rep_id FROM grp WHERE layer_id = rep_id)
+            WHERE p.id >= :a AND p.id < :b
+        )
+        INSERT INTO {cible} (parcel_id, layer_id, kind, subtype, area_m2, geom_2975)
+        SELECT inter.parcel_id, sl.id, sl.kind, sl.subtype, ST_Area(inter.g) AS area_m2, inter.g AS geom_2975
+        FROM inter
+        JOIN grp ON grp.rep_id = inter.rep_id
+        JOIN spatial_layers sl ON sl.id = grp.layer_id
+    """
+
+
+def inserer_tranche(db: Session, a: int, b: int, kind_filter: str,
+                    groupes: tuple[list[int], list[int]], cible: str = _STAGING) -> int:
+    """Insère les intersections des parcelles d'id [a, b) dans `cible`. Renvoie le nombre de lignes."""
+    return db.execute(text(tranche_sql(kind_filter, cible)),
+                      {"a": a, "b": b, "lids": groupes[0], "reps": groupes[1]}).rowcount or 0
+
+
 def build(db: Session, log: Callable[..., None] = lambda *_: None, chunk: int = 4000,
           with_zone: bool = False) -> int:
     """(Re)construit `parcel_couche_intersection` PAR TRANCHES de parcelles, dans une table de
@@ -97,7 +167,7 @@ def build(db: Session, log: Callable[..., None] = lambda *_: None, chunk: int = 
 
     `lock_timeout` court : si le cadastre/les couches sont verrouillés par un autre run, la tranche
     échoue vite et le batch est relançable — plutôt que de faire la file d'attente."""
-    _kind_filter = f"({_FILTER_SERV} OR {_FILTER_ZONE})" if with_zone else _FILTER_SERV
+    _kind_filter = filtre_kinds(with_zone)
     v_serv = serv_version(db)
     v_zone = zone_version(db) if with_zone else None
     db.execute(text("SET lock_timeout = '5s'"))
@@ -117,30 +187,14 @@ def build(db: Session, log: Callable[..., None] = lambda *_: None, chunk: int = 
 
     # bornes de tranches sur parcels.id
     lo, hi = db.execute(text("SELECT coalesce(min(id),0), coalesce(max(id),0) FROM parcels")).first()
+    groupes = groupes_geometrie(db, _kind_filter)
+    log(f"  {TABLE}: {len(groupes[0])} couches, {len(set(groupes[1]))} géométries distinctes")
     total = 0
     start = lo
     while start <= hi:
         end = start + chunk
         db.execute(text("SET lock_timeout = '5s'"))
-        # ORDRE DES ARGUMENTS de ST_Intersection = celui du LECTEUR de chaque kind (les kinds sont
-        # disjoints entre lecteurs) : la fiche fait ST_Intersection(parcelle, couche) (ne lit que l'aire),
-        # le Gabarit fait ST_Intersection(zone, parcelle) (lit la GÉOMÉTRIE). L'ordre change l'ordre des
-        # sommets → la chaîne WKT/GeoJSON ET l'aire au 1e-13 près. On range donc chaque ligne dans
-        # l'ordre EXACT de son lecteur → sortie bit-à-bit identique de part ET d'autre.
-        n = db.execute(text(f"""
-            INSERT INTO {_STAGING} (parcel_id, layer_id, kind, subtype, area_m2, geom_2975)
-            SELECT p.id, sl.id, sl.kind, sl.subtype,
-                   ST_Area(inter.g) AS area_m2, inter.g AS geom_2975
-            FROM parcels p
-            JOIN spatial_layers sl
-              ON ST_Intersects(p.geom_2975, sl.geom_2975) AND {_kind_filter}
-            CROSS JOIN LATERAL (SELECT CASE
-                     WHEN sl.kind = 'plu_gpu_zone'
-                       THEN ST_Intersection(sl.geom_2975, p.geom_2975)   -- ordre Gabarit (zone, parcelle)
-                       ELSE ST_Intersection(p.geom_2975, sl.geom_2975)   -- ordre fiche (parcelle, couche)
-                     END AS g) inter
-            WHERE p.id >= :a AND p.id < :b
-        """), {"a": start, "b": end}).rowcount
+        n = inserer_tranche(db, start, end, _kind_filter, groupes)
         db.commit()
         total += n or 0
         if start // chunk % 25 == 0:

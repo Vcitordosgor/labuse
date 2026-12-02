@@ -81,7 +81,8 @@ export function SourcesPage() {
   // avertissement de recalibration) est RETIRÉ de la page cliente ; l'appel /v2/modele l'est aussi.
 
   // Les sources servies (hors doublons). L'API ne sert déjà que connecte-hors-masquées ; filtre défensif.
-  const comptees = useMemo(() => (data ?? []).filter((s) => !s.doublon), [data])
+  // COUVERTURE-24 — le compte suit la règle SERVEUR unique (`comptee`) : jamais un compte propre au front.
+  const comptees = useMemo(() => (data ?? []).filter((s) => !s.doublon && s.comptee !== false), [data])
   const nTotal = comptees.length
   // RETOURS-9 (Q11.1) — les THÈMES existants (catégorie du catalogue), pour l'accordéon « Filtrer par thème ».
   const themes = useMemo(() => {

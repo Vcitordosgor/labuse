@@ -194,23 +194,12 @@ def verrou_reservoirs_sans_lecteur(db=None) -> ResultatVerrou:
     """V1d — chaque réservoir de la vitrine est lu par au moins une donnée du registre ; un
     réservoir sans lecteur pose la question « source à retirer, ou lecteur manquant ? »."""
     from .registre import tables as T
-    from .registre.donnees import DONNEES
+    from .sources_catalog import reservoirs_lus
 
     # un réservoir est LU si une donnée le nomme (reservoirs=), si elle déclare une de ses
-    # tables (table=), ou si elle déclare une de ses couches (kind=… dans spatial_layers).
-    couche_vers_slugs: dict[str, set[str]] = {}
-    for slug, rt in T.RESERVOIR_TABLES.items():
-        for k in rt.couches:
-            couche_vers_slugs.setdefault(k, set()).add(slug)
-    lus = {res for d in DONNEES.values() for res in d.reservoirs}
-    for d in DONNEES.values():
-        if not d.table:
-            continue
-        t = table_declaree(d.table)
-        if t:
-            lus.update(T.reservoirs_de(t))
-        for k in re.findall(r"kind=([a-zA-Z_0-9]+)", d.table):
-            lus.update(couche_vers_slugs.get(k, ()))
+    # tables (table=), ou si elle déclare une de ses couches (kind=… dans spatial_layers) —
+    # définition UNIQUE partagée avec le compte des sources (sources_catalog.reservoirs_lus).
+    lus = reservoirs_lus()
     sans_lecteur = sorted(
         slug for slug, rt in T.RESERVOIR_TABLES.items()
         if rt.tables and rt.note is None and slug not in lus)

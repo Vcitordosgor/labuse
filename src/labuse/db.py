@@ -130,11 +130,16 @@ def make_engine(url: str | None = None, echo: bool = False) -> Engine:
     _rseq = os.environ.get("LABUSE_RESIDUEL_RUN_SEQ")
     if _rseq:
         opts += f" -c labuse.residuel_run_seq={int(_rseq)}"
-    return create_engine(url or settings.database_url, echo=echo, future=True,
-                         pool_size=settings.db_pool_size, max_overflow=settings.db_max_overflow,
-                         pool_pre_ping=settings.db_pool_pre_ping, pool_recycle=settings.db_pool_recycle_s,
-                         pool_timeout=settings.db_pool_timeout_s, pool_use_lifo=True,
-                         connect_args={"options": opts})
+    eng = create_engine(url or settings.database_url, echo=echo, future=True,
+                        pool_size=settings.db_pool_size, max_overflow=settings.db_max_overflow,
+                        pool_pre_ping=settings.db_pool_pre_ping, pool_recycle=settings.db_pool_recycle_s,
+                        pool_timeout=settings.db_pool_timeout_s, pool_use_lifo=True,
+                        connect_args={"options": opts})
+    # COUVERTURE-24 lot 2 — tout chargeur de `spatial_layers` (purge + recharge d'une couche) est gardé :
+    # un commit qui ferait couvrir MOINS de communes à une couche est refusé (rien n'est publié).
+    from .couverture import installer_garde_spatial
+    installer_garde_spatial(eng)
+    return eng
 
 
 _engine: Engine | None = None

@@ -54,6 +54,9 @@ FICHE_PARCELLE_CLES: dict[str, tuple[str, ...] | tuple[str, str]] = {
     "icd": ("verdict_icd",),
     "completeness_score": ("verdict_icd",),
     "lines": ("n_vigilances",),
+    # COUVERTURE-24 lot 1 — état de couverture de la commune (registre labuse.couverture, calculé
+    # depuis la base) : méta de vérifiabilité, pas une donnée affichée telle quelle.
+    "couverture": ("interne", "état de couverture des sources sur la commune (registre labuse.couverture)"),
     "flags": ("interne", "drapeaux d'affichage dérivés du run (build-mvt), servis par tier_opportunite"),
     "etage0": ("interne", "drapeau interne du scoring (étage 0), jamais affiché tel quel"),
     "mode_b": ("interne", "lecture dérivée (réhabilitation) — rien de persisté, toujours Estimé"),

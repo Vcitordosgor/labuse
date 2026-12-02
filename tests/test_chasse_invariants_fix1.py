@@ -121,21 +121,51 @@ def test_lot2_union_coverage_somme_les_polygones_rouges():
 
 @pytest.mark.reel
 def test_lot2_cascade_exclut_le_rouge_majoritaire_en_union():
-    """E-03/E-11 — la cascade écarte (HARD_EXCLUDE) les témoins ≥ 50 % rouge EN UNION, et NE touche
-    pas une parcelle voisine sans rouge majoritaire (pas de faux positif)."""
+    """E-03/E-11 (15/10), RÉALIGNÉ le 01/12/2026 (COUVERTURE-24) sur la règle du 15/11.
+
+    Règle du PPR rouge partiel (MOTEUR-VERITE-FIX-3 LOT 3 / FIX-4 LOT 4, 15/11/2026,
+    `cascade/layers/phase1.py`, couche « risques ») : une parcelle à ≥ 50 % de rouge EN UNION
+    n'est PAS exclue pour le PPR si, à la fois,
+      (a) le PLU admet la construction sur la partie hors rouge (zone U/AU, ou portion U/AU réelle
+          d'une parcelle mixte — `_uau_reelle` / `_uau_portion_reelle`) ;
+      (b) le plus grand tenant hors rouge fait ≥ 200 m² d'un seul tenant ET touche une voie
+          (`_hors_rouge_fragment_servable`, le même test que le moteur de faisabilité).
+    Elle reçoit alors un avertissement FORT « capacité RÉDUITE à cette partie ». Sinon : exclusion.
+
+    - AK0138 (Les Avirons, 65 % rouge en union) : 18 392 m² d'AUec hors rouge, desservis → plus
+      exclue pour PPR (avertissement fort), mais RESTE exclue pour le domaine public fluvial ;
+    - AM1179 (92 % rouge, zone N) : le PLU n'admet rien → RESTE exclue pour PPR ;
+    - AI1157 (voisine sans rouge majoritaire) : jamais touchée (pas de faux positif).
+    Le test du 15/10 attendait l'exclusion PPR d'AK0138 : il précédait la règle du 15/11.
+    """
     from labuse.cascade.pipeline import evaluate_parcels
-    exclure = ["97401000AK0138", "97401000AM1179"]       # 65 %, 92 %
-    garder = "97401000AI1157"
+    from labuse.enums import CascadeVerdict, Severity
+    partiel, exclue, garder = "97401000AK0138", "97401000AM1179", "97401000AI1157"
     with app_session() as s:
-        ids = _ids_for(s, [*exclure, garder])
+        ids = _ids_for(s, [partiel, exclue, garder])
         if len(ids) < 3:
             pytest.skip("témoins PPR rouge absents de la base")
         outcomes = {o.parcel_id: o for o in evaluate_parcels(list(ids.values()), s, persist=False)}
-        for idu in exclure:
-            o = outcomes[ids[idu]]
-            he = [v for v in o.verdicts if v.layer_name == "risques" and v.is_hard_exclude()]
-            assert he, f"{idu} devrait être écartée (PPR rouge ≥ 50 % en union)"
-            assert "PPR zone rouge" in he[0].detail and "%" in he[0].detail
+
+        # AK0138 — rouge majoritaire, mais partie hors rouge constructible et desservie
+        v_ak = outcomes[ids[partiel]].verdicts
+        assert not any(v.layer_name == "risques" and v.is_hard_exclude() for v in v_ak), \
+            "AK0138 ne doit plus être exclue pour PPR (règle du PPR partiel, 15/11)"
+        rouge = [v for v in v_ak if v.layer_name == "risques" and "PPR zone rouge" in v.detail]
+        assert len(rouge) == 1
+        assert rouge[0].result == CascadeVerdict.SOFT_FLAG and rouge[0].severity == Severity.FORT
+        assert "65 %" in rouge[0].detail and "capacité RÉDUITE" in rouge[0].detail
+        assert "≥ 200 m² d'un seul tenant, accès voie" in rouge[0].detail
+        dpf = [v for v in v_ak if v.layer_name == "dpf" and v.is_hard_exclude()]
+        assert dpf, "AK0138 reste exclue pour le domaine public fluvial"
+        assert "Domaine public fluvial" in dpf[0].detail
+
+        # AM1179 — 92 % rouge, zone N : exclusion PPR maintenue
+        he = [v for v in outcomes[ids[exclue]].verdicts
+              if v.layer_name == "risques" and v.is_hard_exclude()]
+        assert he, "AM1179 devrait être écartée (PPR rouge ≥ 50 % en union, le PLU n'admet rien)"
+        assert "PPR zone rouge" in he[0].detail and "92 %" in he[0].detail
+
         o_g = outcomes[ids[garder]]
         assert not any(v.layer_name == "risques" and v.is_hard_exclude() for v in o_g.verdicts)
 

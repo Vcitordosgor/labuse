@@ -1922,6 +1922,39 @@ def fraicheur_nuit(ctx: JobContext) -> None:
                noms_en_retard=sorted(noms_retard))
 
 
+def couverture_nuit(ctx: JobContext) -> None:
+    """COUVERTURE-24 lot 2 — LE CONTRÔLE DE COUVERTURE. Chaque nuit, la grille du registre de couverture
+    est recalculée. Toute famille attendue sur toute l'île avec une commune vide ou anormalement faible
+    ouvre l'incident ``couverture:<famille>`` (porte d'alerte unique ops_alertes → admin, lien page
+    Données) ; une famille revenue complète le résout. Le job ÉCHOUE (rouge) tant qu'un échec subsiste."""
+    from sqlalchemy import text
+
+    from . import couverture, ops_alertes
+
+    couverture.vider_cache()
+    r = couverture.controler(ctx.db)
+    noms = set()
+    for l in r["echecs"]:
+        noms.add(l["famille"])
+        manq = ", ".join(l["vides"] + l["faibles"])
+        ops_alertes.signaler(
+            ctx.db, f"couverture:{l['famille']}",
+            f"Couverture incomplète : {l['libelle']}",
+            f"Source attendue sur toute l'île, vide ou anormalement faible sur : {manq}. Le client y lit "
+            f"« non vérifié pour cette commune ». À recharger ou à justifier.", lien="/admin?s=donnees")
+    ouverts = ctx.db.execute(text(
+        "SELECT cle FROM ops_incidents WHERE cle LIKE 'couverture:%' AND resolu_at IS NULL")).scalars().all()
+    resolus = 0
+    for cle in ouverts:
+        if cle.split(":", 1)[1] not in noms:
+            ops_alertes.resoudre(ctx.db, cle)
+            resolus += 1
+    ctx.compte(familles=len(r["grille"]), echecs=len(r["echecs"]), lacunes_amont=len(r["lacunes_amont"]),
+               incidents_resolus=resolus, familles_en_echec=sorted(noms))
+    if r["echecs"]:
+        raise RuntimeError(f"couverture incomplète : {', '.join(sorted(noms))}")
+
+
 def plu_veille_nuit(ctx: JobContext) -> None:
     """PLU-VEILLE-FIX-1 — LA VEILLE PLU/GPU. Chaque nuit, pour les 24 communes, on compare
     l'IDENTIFIANT du document d'urbanisme servi par le Géoportail à celui RÉELLEMENT ingéré, couche

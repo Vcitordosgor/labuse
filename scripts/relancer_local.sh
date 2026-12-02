@@ -290,4 +290,18 @@ printf '%s\n' "$DERIV_COUNTS" | awk '$1!="pc_caducs"{print}' | while read -r t n
   fi
 done
 
+# ── 6. COUVERTURE-24 lot 2 — contrôle de couverture des sources (lecture seule) ─────────────────────
+# `labuse couverture` recalcule la grille source × commune et échoue si une source attendue sur toute
+# l'île a une commune vide ou anormalement faible. Rouge et listé ici ; BLOQUANT si
+# LABUSE_COUVERTURE_BLOQUANT=1 (non bloquant par défaut : un trou de donnée n'empêche pas de servir —
+# le client lit « non vérifié pour cette commune » — mais il ne passe plus inaperçu).
+info "contrôle de couverture des sources (labuse couverture)…"
+if ( cd "$REPO" && PYTHONPATH=src "$VENV_BIN/labuse" couverture --json "$LOG_DIR/labuse-couverture.json" \
+       >"$LOG_DIR/labuse-couverture.log" 2>&1 ); then
+  vert "couverture : aucune source attendue partout n'a de commune vide ($(tail -1 "$LOG_DIR/labuse-couverture.log"))"
+else
+  grep -E '^ÉCHEC' "$LOG_DIR/labuse-couverture.log" | while read -r l; do rouge "couverture : $l"; done
+  rouge "couverture incomplète — détail : $LOG_DIR/labuse-couverture.log (grille : $LOG_DIR/labuse-couverture.json)"
+  [ "${LABUSE_COUVERTURE_BLOQUANT:-0}" = "1" ] && mourir "couverture incomplète (LABUSE_COUVERTURE_BLOQUANT=1)"
+fi
 vert "RELANCE OK — API saine, code de ${HEAD:0:12} servi, caches de réponses purgés, dérivées non vides (pc_caducs == route)."

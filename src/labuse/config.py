@@ -342,7 +342,8 @@ class Settings(BaseSettings):
     # avec contrôles (comptes, géométries valides, couverture 974) et RETOUR ARRIÈRE si un contrôle
     # échoue. L'écart de comptes avec la version précédente ne doit pas dépasser ce pourcentage.
     injection_nuit_delta_max_pct: float = 15.0         # LABUSE_INJECTION_NUIT_DELTA_MAX_PCT
-    injection_nuit_couverture_974_min: int = 20        # communes 974 minimales couvertes (sur 24)
+    # COUVERTURE-24 lot 2 — `injection_nuit_couverture_974_min` (20 communes) SUPPRIMÉ : jamais lu. La règle
+    # qui le remplace est « jamais moins de communes qu'avant » (autonomie.controler_injection).
     # AUTONOMIE-1 — incidents vivants : tout incident ouvert depuis plus de ce nombre de jours remonte
     # (escalade `escalade:ancien:*`) dans le mail quotidien tant qu'il demande une décision humaine.
     incident_ancien_seuil_j: int = 3                   # LABUSE_INCIDENT_ANCIEN_SEUIL_J

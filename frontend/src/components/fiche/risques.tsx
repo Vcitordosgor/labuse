@@ -6,7 +6,7 @@ import { Badge } from '../ui/Badge'
 // KELFONCIER-FIX-2 (Lot H) — maquette v3 : Verdict en tête + aléas en Jauge3 (3 crans + % servi).
 // FICHE-FIX-4 (Lot G) — CASIAS/EnR/mesures en Ligne de vigilance, CatNat en Repli, Pièges en bouton.
 import { Verdict, Jauge3, Lignes, Ligne, Repli, InfoI } from './formes'
-import { fmtDateNum, fmtAlea, fmtIntensite, fmtDec } from '../../lib/format'
+import { fmtDateNum, fmtAlea, fmtIntensite, fmtDec, fmtPart } from '../../lib/format'
 
 // niveau d'aléa (catégoriel servi) → cran 0..3 de la Jauge3 (présentation, aucun seuil inventé).
 const ALEA_CRAN: Record<string, 1 | 2 | 3> = { faible: 1, modéré: 2, modere: 2, moyen: 2, fort: 3, élevé: 3, eleve: 3 }
@@ -53,7 +53,7 @@ export function RisquesSection({ f, contraintes, etat }: {
           const cs = sols?.casias
           const ctx = [
             f.aleas?.synthese === 'redhibitoire' ? 'Aléa rédhibitoire' : f.aleas?.synthese === 'fort' ? 'Aléa fort' : null,
-            dom ? `${fmtAlea(dom.nature)}${dom.niveau ? ' ' + fmtIntensite(dom.niveau) : ''}${dom.part_pct != null ? ' sur ' + dom.part_pct + ' %' : ''}` : null,
+            dom ? `${fmtAlea(dom.nature)}${dom.niveau ? ' ' + fmtIntensite(dom.niveau) : ''}${dom.part_pct != null ? ' sur ' + fmtPart(dom.part_pct) + ' %' : ''}` : null,
             cs ? `ancien site industriel ${cs.sur_place ? 'sur la parcelle' : `à ${cs.distance_m} m`}` : null,
             nHazards != null && nHazards > 1 ? `${nHazards} aléas au total` : null,
           ].filter(Boolean).join(' · ') || undefined
@@ -64,6 +64,11 @@ export function RisquesSection({ f, contraintes, etat }: {
         {!!contraintes?.lecture_indisponible?.length && <FactNote>Lecture indisponible · {contraintes.lecture_indisponible.join(', ')}</FactNote>}
         {!!contraintes?.couverture_inconnue?.length && <FactNote>Couverture inconnue · {contraintes.couverture_inconnue.join(', ')}</FactNote>}
         {!!contraintes?.non_couvert?.length && <FactNote>Non couvert · {contraintes.non_couvert.join(', ')}</FactNote>}
+        {/* COUVERTURE-24 lot 1 — aléas dont la carte n'est pas en base pour cette commune : dits, jamais tus */}
+        {!!f.aleas?.non_verifie?.length && (
+          <FactNote>{f.aleas.non_verifie.map((n) => n === 'mouvement_terrain' ? 'Aléa mouvement de terrain'
+            : n === 'inondation' ? 'Aléa inondation' : 'Zonage du PPR').join(', ')} : {f.aleas.non_verifie_phrase}</FactNote>
+        )}
         {/* FICHE-1 lot 3 — ALÉAS : nature · niveau (Jauge3, 3 crans) · part de la parcelle · réf PPR.
             Les aléas sans niveau (PPR — zone bleue) portent une pastille au lieu des crans. Références
             PPR + sources consolidées en note (aucune donnée perdue). */}
@@ -73,7 +78,7 @@ export function RisquesSection({ f, contraintes, etat }: {
             {aleas.map((a, i) => a.niveau != null || a.redhibitoire ? (
               <Jauge3 key={i} niveau={aleaCran(a.niveau, a.redhibitoire)}
                 label={<>{fmtAlea(a.nature)}{a.niveau ? <small className="ml-1 text-txt-mut"> niveau {fmtIntensite(a.niveau)}</small> : null}{a.redhibitoire && <Badge ton="ambre" className="ml-1.5">rédhibitoire</Badge>}</>}
-                pct={a.part_pct != null ? `${a.part_pct} %` : undefined} />
+                pct={a.part_pct != null ? `${fmtPart(a.part_pct)} %` : undefined} />
             ) : (
               /* FICHE-ORFEVRERIE-1 (Lot A, pts 8 & 9) — plus de « PPR — zone bleue » nu : on sert la
                  ligne COMPLÈTE (aléa + zone + prescription), c.-à-d. le libellé servi, et la part « % »
@@ -83,7 +88,7 @@ export function RisquesSection({ f, contraintes, etat }: {
                   <span className="min-w-0 flex-1">{a.libelle || fmtAlea(a.nature)}</span>
                   <span className="flex flex-none items-center gap-2">
                     <Badge ton="ambre">zone bleue</Badge>
-                    {a.part_pct != null && <span className="font-mono text-[11px] text-txt-dim" title="Part de la parcelle mesurée (intersection géométrique parcelle × zonage PPR)">{a.part_pct} %</span>}
+                    {a.part_pct != null && <span className="font-mono text-[11px] text-txt-dim" title="Part de la parcelle mesurée (intersection géométrique parcelle × zonage PPR)">{fmtPart(a.part_pct)} %</span>}
                   </span>
                 </div>
               </div>
@@ -104,7 +109,7 @@ export function RisquesSection({ f, contraintes, etat }: {
               {sols.sis && (
                 <Ligne ton="ambre"
                   label={<>Secteur d’information sur les sols (SIS)<InfoI aria="Sur le SIS" tip="Étude de sols obligatoire au changement d’usage (L556-2) · information écrite de l’acheteur/locataire obligatoire à la vente ou location (L125-7)." /></>}
-                  valeur={<>{sols.sis.nom ? `${sols.sis.nom} · ` : ''}{sols.sis.part_pct} <small>% de la parcelle</small></>} />
+                  valeur={<>{sols.sis.nom ? `${sols.sis.nom} · ` : ''}{fmtPart(sols.sis.part_pct)} <small>% de la parcelle</small></>} />
               )}
               {sols.casias && (
                 <Ligne ton="gris"
