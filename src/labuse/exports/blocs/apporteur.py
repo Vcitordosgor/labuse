@@ -285,6 +285,9 @@ def _coup_d_oeil(valeurs, ctx) -> str:
         montant = pa["valeur"] if isinstance(pa, dict) else pa
         mois = _mois_an(pa.get("date_mutation")) if isinstance(pa, dict) else ""
         valeur_html = (f"{esc(mois)} — {fmt_eur(montant)}" if mois else fmt_eur(montant))
+        from ...faits_parcelle import phrase_vente_groupee   # FICHE-20-FIX-1 B10 — comme l'écran
+        if isinstance(pa, dict) and (g := phrase_vente_groupee(pa)):
+            valeur_html = esc(g)
         lignes.append(ligne_kv("Dernière vente", valeur_html, ""))
     if a(valeurs, "type_proprietaire"):
         lignes.append(ligne_kv("Propriétaire", esc(str(val(valeurs, "type_proprietaire")).split(" (SIREN")[0]), ""))

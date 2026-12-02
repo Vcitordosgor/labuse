@@ -16,6 +16,9 @@ def _pente(v):
 
 def _achat(v):
     # D-a : dict {valeur, date, …} — dernière mutation DVF sur la parcelle
+    from ...faits_parcelle import phrase_vente_groupee   # FICHE-20-FIX-1 B10 — comme l'écran
+    if (g := phrase_vente_groupee(v)):
+        return g
     d = v.get("date") or v.get("date_mutation")
     return fmt_eur(v["valeur"]) + (f" — mutation du {d}" if d else "")
 

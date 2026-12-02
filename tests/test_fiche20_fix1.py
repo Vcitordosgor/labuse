@@ -240,3 +240,14 @@ def test_b9_viabilisation_meme_valeur():
         mot = BANDE_DA[code]["mot"]
         assert "confirmée" not in mot
         assert V.libelle_bande(code) == f"Viabilisation {mot}"
+
+
+# B10 — Dernière vente : le Dossier précise, comme l'écran, quand le prix couvre plusieurs parcelles.
+def test_b10_vente_groupee_au_dossier():
+    import html
+
+    from labuse.exports.blocs import identite
+    m = {"valeur": 400000, "date_mutation": "2020-09-22", "nature": "Vente", "multi_parcelles": True, "n_parcelles": 4}
+    for txt in (miroir._r_prix_achat(m), identite._achat(m)):
+        t = html.unescape(txt)
+        assert "Vente groupée" in t and "4 parcelles" in t and "n'est pas attribuable à cette seule parcelle" in t

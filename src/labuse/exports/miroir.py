@@ -358,6 +358,9 @@ def _fmt_scalaire(fmt: str | None, v: Any) -> str:
 # ── rendeurs par id (valeurs structurées) — la phrase de l'écran, jamais un dump ─────────────
 
 def _r_prix_achat(v):
+    from ..faits_parcelle import phrase_vente_groupee   # FICHE-20-FIX-1 B10 — comme l'écran
+    if (g := phrase_vente_groupee(v)):
+        return esc(g)
     d = f"{fmt_eur(v['valeur'])}" if v.get("valeur") else ""
     quand = (v.get("date_mutation") or "")[:4]
     nat = v.get("nature") or ""

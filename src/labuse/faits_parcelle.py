@@ -280,3 +280,19 @@ def texte_ligne_cascade(ligne: dict[str, Any], fiche: dict[str, Any] | None) -> 
     if ligne.get("result") in ("SOFT_FLAG", "HARD_EXCLUDE") or ligne.get("layer") == "declassement":
         return base + " — forte pente par endroits : terrassement et accès renchéris (majoration VRD du bilan), pas une exclusion."
     return base + " — calculée, non éliminatoire."
+
+
+
+def phrase_vente_groupee(m: dict) -> str | None:
+    """FICHE-20-FIX-1 B10 — la mention « vente groupée » de l'écran (marche.tsx), la même au Dossier, à
+    l'Identité et à l'Apporteur : le prix d'une mutation multi-parcelles n'est pas celui de CETTE parcelle.
+    None si la vente porte sur la seule parcelle."""
+    if not (isinstance(m, dict) and m.get("multi_parcelles")):
+        return None
+    n = m.get("n_parcelles")
+    combien = f"{n} parcelles" if n else "plusieurs parcelles"
+    from .exports.registre_fmt import fmt_eur
+    prix = f" ({fmt_eur(m['valeur'])})" if m.get("valeur") else ""
+    an = str(m.get("date_mutation") or m.get("date") or "")[:4]
+    return (f"Vente groupée ({combien}{', ' + an if an else ''}) — le prix global de la mutation{prix} "
+            "n'est pas attribuable à cette seule parcelle")
