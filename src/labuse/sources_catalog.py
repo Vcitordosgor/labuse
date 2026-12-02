@@ -62,6 +62,86 @@ def compter_vitrine(conn) -> int:
                             {"masquees": masquees_param()}).scalar() or 0)
 
 
+#: statuts candidats au COMPTE client : la vitrine + `interne` (une source interne peut servir un écran :
+#: cadastre d'époque → « Remonter le temps »). Le compte ne dépend PAS du statut seul (règle ci-dessous).
+STATUTS_CANDIDATS: frozenset[str] = STATUTS_AFFICHES | {"interne"}
+#: natures de réservoir qui portent une donnée PROPRE (registre/tables.py, champ `nature`)
+NATURES_PROPRES: frozenset[str] = frozenset({"propre", "flux", "code"})
+_MOTIFS = {"logique": "sous-ensemble des lignes d'une autre source (comptée chez elle)",
+           "hub": "catalogue parent sans donnée propre", "sans_donnee": "aucune donnée stockée ni flux"}
+
+
+def reservoirs_lus() -> set[str]:
+    """Les réservoirs LUS par au moins une donnée servie du registre (fiche, Dossier, Copilote, outils) :
+    nommés (`reservoirs=`), par leur table (`table=`), ou par leurs couches (`kind=…`), plus ceux qui
+    déclarent un lecteur client direct (fond de carte, couche raster : `ReservoirTables.lecteur`).
+    UNE définition, partagée par le verrou V1d et le compte des sources."""
+    import re
+
+    from .circuit_verrous import table_declaree
+    from .registre import tables as T
+    from .registre.donnees import DONNEES
+
+    couche_vers_slugs: dict[str, set[str]] = {}
+    for slug, rt in T.RESERVOIR_TABLES.items():
+        for k in rt.couches:
+            couche_vers_slugs.setdefault(k, set()).add(slug)
+    lus = {res for d in DONNEES.values() for res in d.reservoirs}
+    for d in DONNEES.values():
+        if not d.table:
+            continue
+        t = table_declaree(d.table)
+        if t:
+            lus.update(T.reservoirs_de(t))
+        for k in re.findall(r"kind=([a-zA-Z_0-9]+)", d.table):
+            lus.update(couche_vers_slugs.get(k, ()))
+    lus.update(slug for slug, rt in T.RESERVOIR_TABLES.items() if rt.lecteur)
+    return lus
+
+
+def sources_comptees(conn) -> list[dict]:
+    """COUVERTURE-24 — LA règle du nombre de sources (décision Vic, 01/12/2026) : une source COMPTE si
+    elle a ses PROPRES données (tables/couches en base) ou un flux réellement affiché (raster, API, règle
+    portée par le code), ET si au moins un écran, un export ou le Copilote la lit. Ne comptent pas : les
+    alias/doublons/retirées/dormantes/désactivées, les réservoirs logiques (sous-ensemble d'une autre
+    source), les hubs, ce qui n'a ni donnée ni lecteur. Rend chaque candidate avec `comptee` + `motif`."""
+    from sqlalchemy import text as _t
+
+    from .circuit_etats import slug_reservoir
+    from .registre import tables as T
+
+    lus = reservoirs_lus()
+    rows = conn.execute(_t(
+        "SELECT id, name, status, alias_de, technical_notes, affichage_desactive FROM data_sources "
+        "ORDER BY id")).mappings().all()
+    out = []
+    for r in rows:
+        tn = r["technical_notes"] or ""
+        if ((r["status"] or "").lower() not in STATUTS_CANDIDATS or r["alias_de"] or r["affichage_desactive"]
+                or tn.startswith(("DOUBLON", "RETIRÉ", "DORMANT")) or r["name"] in SOURCES_MASQUEES):
+            continue
+        slug = slug_reservoir(r["name"])
+        rt = T.RESERVOIR_TABLES.get(slug or "")
+        if rt is None:
+            motif = "absente du registre des tables"
+        elif rt.nature not in NATURES_PROPRES:
+            motif = _MOTIFS.get(rt.nature, rt.nature)
+        elif rt.nature == "propre" and not (rt.tables or rt.couches):
+            motif = "aucune table ni couche en base"
+        elif slug not in lus:
+            motif = "lue par aucun écran, export ni Copilote"
+        else:
+            motif = None
+        out.append({"id": r["id"], "name": r["name"], "slug": slug, "comptee": motif is None, "motif": motif})
+    return out
+
+
+def compter_sources(conn) -> int:
+    """LE nombre de sources servi au client, PARTOUT (accueil public, panneau gauche, page Sources,
+    chargement de l'analyse, badge admin). Jamais écrit en dur : calculé par `sources_comptees`."""
+    return sum(1 for s in sources_comptees(conn) if s["comptee"])
+
+
 def est_affichee(name: str, technical_notes: str | None, status: str | None,
                  affichage_desactive: bool | None = False) -> bool:
     """Une source data_sources est-elle AFFICHÉE ? Prédicat CANONIQUE (même règle que WHERE_AFFICHEES,

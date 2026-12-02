@@ -862,7 +862,8 @@ def statut_ppr(db: Session, *, idu: str) -> ToolResult:
         if a.get("niveau"):
             bout += f" — {a['niveau']}"
         if a.get("part_pct") is not None:
-            bout += f" — {round(float(a['part_pct']))} %"
+            from ..api.servitudes import part_fr
+            bout += f" — {part_fr(a['part_pct'])} %"      # COUVERTURE-24 : une décimale, comme l'écran
         return bout
 
     if rouge:

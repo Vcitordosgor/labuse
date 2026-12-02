@@ -1,7 +1,7 @@
 // FICHE-FIX-4 (Lot B) — le format partagé des 11 sections de la fiche : décimales à la virgule,
 // dates JJ/MM/AAAA, année SIRENE 1900 = « n.c. ». Verrou.
 import { describe, expect, it } from 'vitest'
-import { fmtDec, fmtInt, fmtDateNum, fmtDateSirene, anneeSirene, aCommune, adresseInsecable } from './format'
+import { fmtDec, fmtPart, fmtInt, fmtDateNum, fmtDateSirene, anneeSirene, aCommune, adresseInsecable } from './format'
 
 describe('OUTILS-P0-2 L2 — trait d’union insécable sur le nom de commune', () => {
   it('« Saint-Denis » après le code postal passe en U+2011, la rue reste intacte', () => {
@@ -64,4 +64,14 @@ describe('format partagé de la fiche', () => {
     expect(anneeSirene('1900')).toBe('n.c.')
     expect(anneeSirene(null)).toBe('n.c.')
   })
+})
+
+// COUVERTURE-24 — part de parcelle : une décimale au plus, virgule ; jamais un flottant brut
+it('fmtPart', () => {
+  expect(fmtPart(17.7907176966909)).toBe('17,8')
+  expect(fmtPart(100)).toBe('100')
+  expect(fmtPart(0.4)).toBe('0,4')
+  expect(fmtPart(0.03)).toBe('moins de 0,1')
+  expect(fmtPart(99.97)).toBe('plus de 99,9')
+  expect(fmtPart(null)).toBe('—')
 })

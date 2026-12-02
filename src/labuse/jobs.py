@@ -58,7 +58,7 @@ class Job:
     heure_reunion: str              # affichage humain (heure Réunion = UTC+4)
     fn: Callable[[JobContext], None]
     # CRON-1 lot 1 — un job sans RAISON n'existe pas. Chaque job porte : pourquoi il existe (raison, en
-    # français), ce qu'il touche (`eau` = surveille/ingère/contrôle la donnée des 94 ; `exploitation` =
+    # français), ce qu'il touche (`eau` = surveille/ingère/contrôle la donnée des sources ; `exploitation` =
     # fait tourner le serveur), et le node-id du TEST qui le couvre (vérifié par le méta-test du registre).
     raison: str = ""
     touche: str = "exploitation"    # 'eau' | 'exploitation'
@@ -501,7 +501,7 @@ JOBS: dict[str, Job] = {j.nom: j for j in [
     # ══════════════════ L'EAU — surveillance & ingestion des sources vitrine ══════════════════
     _j("sonde-sources", "Sonde des sources amont — détecte une nouvelle version, n'ingère pas",
        "quotidien", "0 3 * * *", "07:00", touche="eau", timeout_s=1800,
-       raison="L'œil sur les 94 : chaque nuit, une requête HTTP sur toute source à amont interrogeable "
+       raison="L'œil sur les sources : chaque nuit, une requête HTTP sur toute source à amont interrogeable "
               "(millésime API/page, GetCapabilities daté, en-tête de fichier). Une version amont plus "
               "récente ⇒ cloche admin. N'ingère rien : la sentinelle prévient, Vic décide.",
        test="tests/test_cron1_registre.py::test_sonde_sources_couvre_le_max"),
@@ -513,6 +513,14 @@ JOBS: dict[str, Job] = {j.nom: j for j in [
               "(cloche + mail, lien /sources) et à la page Données (instantané), avec le nom de la source "
               "et le millésime attendu ; une source rentrée dans l'ordre résout son incident. N'ingère rien.",
        test="tests/test_fraicheur_fix1_nuit.py::test_fraicheur_nuit_signale_les_retards"),
+    _j("couverture-nuit", "Contrôle de couverture — chaque source sur les 24 communes, faux silences évités",
+       "quotidien", "0 4 * * *", "08:00", touche="eau", timeout_s=1800,
+       raison="COUVERTURE-24 lot 2 — chaque nuit, la grille de couverture (registre labuse.couverture, "
+              "calculé depuis la base) est recalculée : une source attendue sur toute l'île dont une "
+              "commune est vide ou anormalement faible ouvre un incident (admin + page Données) ; le job "
+              "est rouge tant qu'elle l'est. Les lacunes amont (communes qui n'ont pas publié) sont "
+              "comptées sans alerte. N'ingère rien.",
+       test="tests/test_couverture24_lot2.py::test_couverture_nuit_signale_les_echecs"),
     _j("plu-veille-nuit", "Veille PLU/GPU — un document remplacé est vu, appliqué en entier, le client prévenu",
        "quotidien", "10 4 * * *", "08:10", touche="eau", timeout_s=1800,
        raison="PLU-VEILLE-FIX-1 — chaque nuit, APRÈS la sonde, on compare pour les 24 communes "
@@ -903,6 +911,8 @@ _FAMILLE_LIBELLE_ROLE: dict[str, tuple[int, str, str, bool]] = {
                       "Regarde chaque nuit si les producteurs ont publié une nouvelle version. Gratuit.", True),
     "agents-sources": (1, "Les enquêteurs IA",
                        "Pour les sources que le veilleur ne sait pas lire : un agent lit la page amont. Coûte quelques centimes le passage.", False),
+    "couverture-nuit": (1, "Le contrôle de couverture",
+                        "Vérifie que chaque source attendue partout couvre bien les 24 communes.", True),
     "fraicheur-nuit": (1, "Le contrôle de fraîcheur",
                        "Rejoue chaque nuit le tableau des sources : compare le millésime servi au dernier "
                        "publié et remonte tout retard (John, cloche, page Données). Gratuit.", True),

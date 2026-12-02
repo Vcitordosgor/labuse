@@ -2763,6 +2763,11 @@ def admin_circuit(request: Request) -> dict:
         # confond plus « vitrine » (99) avec « réservoirs admin » (100).
         from .. import sources_catalog as _srccat
         _vitrine_n = _srccat.compter_vitrine(c)
+        # COUVERTURE-24 — le nombre CLIENT (règle unique `compter_sources`) servi à côté de la vitrine admin.
+        try:
+            _comptees_n = _srccat.compter_sources(c)
+        except Exception:  # noqa: BLE001
+            _comptees_n = None
         # ── CIRCUIT-P4 (lot 3) — le segment « Hors vitrine » de l'onglet Sources (raison en clair) ──
         try:
             hors_vitrine = _sources_hors_vitrine(c)
@@ -2935,6 +2940,7 @@ def admin_circuit(request: Request) -> dict:
     # pas comme une source vitrine. `vitrine` (= compter_vitrine, cross-check) reste servi explicitement.
     _etats_compte = _etats.compter_etats([r for r in reservoirs if not r.get("interne")])
     _etats_compte["vitrine"] = _vitrine_n
+    _etats_compte["comptees"] = _comptees_n
     _passages = [r["veille"]["passage"] for r in reservoirs
                  if r.get("veille") and r["veille"].get("passage")]
     _derniere_sonde = max(_passages) if _passages else None
@@ -2993,7 +2999,7 @@ def admin_circuit(request: Request) -> dict:
     except Exception:  # noqa: BLE001 — page jamais bloquée par les garanties
         _garanties, _catalogue, _doublons = None, None, None
     # ── DASHBOARD-4 (D1) — les compteurs de la page = ceux des verrous, chacun LU de SA fonction
-    #    (jamais un compte propre au front) : 91 sources vitrine (V2a lit catalogue.vitrine), 55 couches
+    #    (jamais un compte propre au front) : N sources vitrine (V2a lit catalogue.vitrine), 55 couches
     #    (V7a lit couches_tuyau.registre), 266 données (registre.donnees), 22 verrous, 8 garanties. ──
     try:
         from ..api import couches_tuyau as _tuyau
@@ -3061,9 +3067,21 @@ def admin_circuit(request: Request) -> dict:
     #    robinets sont à jour (bandeau du Circuit au clic/à la recherche). Règle unique, côté serveur. ──
     _eau_set = set(_eau_rob)
     _tuiles_perime = bool((_tuiles_af or {}).get("perime"))
+    # COUVERTURE-24 lot 2 — couverture réelle par commune (registre labuse.couverture), à côté de la
+    # fraîcheur. Calculée en arrière-plan au premier affichage (≈ 30 s à froid) puis mémorisée : la page
+    # ne bloque jamais (None = « calcul… »).
+    try:
+        from .. import couverture as _couv
+        _cov_src = _couv.resume_par_source_si_pret()
+    except Exception:  # noqa: BLE001 — la page admin ne casse jamais sur le registre
+        _cov_src = {}
     for _r in reservoirs:
         _r["propagation"] = _cockpit.propagation_reservoir(
             _r, eau_rob=_eau_set, tuiles_perime=_tuiles_perime, chiffres=chiffres)
+        if _cov_src is None:
+            _r["couverture"] = None                  # calcul en cours → « calcul… »
+        elif _r["id"] in _cov_src:
+            _r["couverture"] = _cov_src[_r["id"]]    # source sans famille au registre → clé absente « — »
     # ── COCKPIT-1b (point 4) — chaque cache PÉRIMÉ (/sante/fraicheur) devient une carte « Reconstruire »
     #    du Tableau de bord (le bloc « Fraîcheur des caches » quitte Sources). Jamais bloquant. ──
     try:

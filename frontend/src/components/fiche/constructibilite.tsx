@@ -8,7 +8,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { getCalculetteDefaults, getFaisabilite, getModeB, getPipelineForParcel, patchPipeline, postChargeFonciere, postFaisabiliteScenario, type CalculetteDefaults } from '../../lib/api'
-import { fmtEurCompact, fmtInt, fmtDec, fmtM2, fmtPctConsomme, fmtSup } from '../../lib/format'
+import { fmtEurCompact, fmtInt, fmtDec, fmtM2, fmtPart, fmtPctConsomme, fmtSup } from '../../lib/format'
 import { FOURCHETTE_DEMI_LARGEUR_PCT } from '../../lib/fourchette'   // FIX-NU3-2 (M-T20) — constante unique
 import { Chevron } from '../ui/Chevron'
 import { PERIM_POTENTIEL_COURT } from '../../lib/perimetres'
@@ -1090,7 +1090,7 @@ const PEB_PHRASES: Record<string, string> = {
 
 // FICHE-RANGEMENT-2 Lot 1 — nombre de périmètres du droit des sols (pour le résumé de §4/tiroir).
 export function dispositifsCount(d: NonNullable<Fiche['dispositifs']>): number {
-  return (d.er?.length ?? 0) + (d.ebc?.length ?? 0) + (d.sup?.length ?? 0)
+  return (d.er?.length ?? 0) + (d.ebc?.length ?? 0) + (d.sup?.length ?? 0) + (d.preemption_autres?.length ?? 0)
     + (d.dpu.etat === 'servi' ? 1 : 0) + (['A', 'B', 'C', 'D'].includes(d.peb.zone) ? 1 : 0)
 }
 
@@ -1104,22 +1104,39 @@ export function DispositifsBody({ d }: { d: NonNullable<Fiche['dispositifs']> })
           {(d.er ?? []).map((e, i) => (
             <Ligne key={`er${i}`} ton={e.part_pct >= 50 ? 'ambre' : undefined}
               label={<>Emplacement réservé<InfoI aria="Sur l'emplacement réservé" tip={`${e.libelle ? `${e.libelle}. ` : ''}Surface réservée déduite de l'emprise constructible (pré-faisabilité). Source : prescriptions PLU (GPU).`} /></>}
-              valeur={<>{e.part_pct} <small>% de la parcelle</small></>} />
+              valeur={<>{fmtPart(e.part_pct)} <small>% de la parcelle</small></>} />
           ))}
           {(d.ebc ?? []).map((e, i) => (
             <Ligne key={`ebc${i}`}
               label={<>Espace boisé classé<InfoI aria="Sur l'EBC" tip={`${e.libelle ? `${e.libelle}. ` : ''}Construction interdite sur l'emprise boisée classée (art. L113-1 et L113-2 CU) — part soustraite de l'assiette. Source : GPU.`} /></>}
-              valeur={<>{e.part_pct} <small>%</small></>} />
+              valeur={<>{fmtPart(e.part_pct)} <small>%</small></>} />
           ))}
+          {/* COUVERTURE-24 lot 1 — commune sans prescriptions publiées : l'absence d'ER/EBC n'est PAS un
+              « rien » ; commune au RNU : rien sur l'ER/l'EBC (pas de PLU). */}
+          {d.prescriptions?.etat === 'non_verifie' && (
+            <Ligne data-dispositifs-prescriptions ton="gris"
+              label={<>Emplacements réservés, EBC<InfoI aria="Sur les prescriptions" tip={d.prescriptions.detail ?? ''} /></>}
+              valeur="non vérifié" />
+          )}
           {d.plu_procedure && (
             <Ligne label={<>Document d'urbanisme<InfoI aria="Sur la procédure PLU" tip={d.plu_procedure.detail} /></>}
               valeur={<a href={d.plu_procedure.lien} target="_blank" rel="noreferrer" className="text-mint hover:underline">enquête publique ↗</a>} />
           )}
           <Ligne data-dispositifs-dpu ton={d.dpu.etat === 'servi' ? undefined : 'gris'}
             label={<>Préemption (DPU)<InfoI aria="Sur la préemption" tip={d.dpu.etat === 'servi'
-              ? `${d.dpu.statut === 'renforce' ? 'DPU renforcé' : 'DPU simple'} — la commune peut préempter à la vente (DIA, ~2 mois).`
+              ? `${d.dpu.statut === 'renforce' ? 'DPU renforcé' : 'DPU simple'} — la commune peut préempter à la vente (DIA, ~2 mois).${d.dpu.base ? ` Périmètre ${d.dpu.base}.` : ''}`
               : d.dpu.etat === 'hors' ? 'Hors périmètre de préemption publié.' : `Non déterminée — ${d.dpu.detail}.`} /></>}
             valeur={d.dpu.etat === 'servi' ? (d.dpu.statut === 'renforce' ? 'DPU renforcé' : 'DPU simple') : d.dpu.etat === 'hors' ? 'hors périmètre' : 'non déterminée'} />
+          {(d.preemption_autres ?? []).map((x, i) => x.etat === 'non_verifie' ? (
+            <Ligne key={`pre${i}`} data-dispositifs-preemption={x.type} data-non-verifie ton="gris"
+              label={<>{x.libelle}<InfoI aria={`Sur ${x.libelle}`} tip={x.detail ?? ''} /></>}
+              valeur="non vérifié" />
+          ) : (
+            <Ligne key={`pre${i}`} data-dispositifs-preemption={x.type} ton="ambre"
+              label={<>{x.libelle}<InfoI aria={`Sur ${x.libelle}`} tip={`${x.nom && x.nom !== x.libelle ? `${x.nom}. ` : ''}${x.detail ?? ''}${x.reserve ? ` — ${x.reserve}.` : ''}`} />
+                {x.reserve && <small data-preemption-reserve className="block text-[11px] text-txt-mut">{x.reserve}</small>}</>}
+              valeur={<>{fmtPart(x.part_pct)} <small>% de la parcelle</small></>} />
+          ))}
           <Ligne data-dispositifs-peb ton={['A', 'B'].includes(d.peb.zone) ? 'ambre' : (['C', 'D'].includes(d.peb.zone) ? undefined : 'gris')}
             label={<>Bruit aérien (PEB)<InfoI aria="Sur le PEB" tip={['A', 'B', 'C', 'D'].includes(d.peb.zone)
               ? `${d.peb.libelle ? `${d.peb.libelle}. ` : ''}${PEB_PHRASES[d.peb.zone]}`
@@ -1157,7 +1174,9 @@ function DispositifsDrawer({ d }: { d: NonNullable<Fiche['dispositifs']> }) {
       context="ER · EBC · DPU · PEB · SUP"
       value={nEls > 0
         ? <Badge ton="ambre">{nEls} périmètre{nEls > 1 ? 's' : ''}</Badge>
-        : <Badge ton="vert">rien à signaler</Badge>}>
+        : (d.prescriptions?.etat === 'non_verifie' || d.dpu.etat === 'non_determinee')
+          ? <Badge ton="neutre">non vérifié</Badge>
+          : <Badge ton="vert">rien à signaler</Badge>}>
       <DispositifsBody d={d} />
     </RefDrawer>
   )

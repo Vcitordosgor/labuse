@@ -101,3 +101,17 @@ def test_etat_parcelle_forme():
     from labuse.parcelle_existe import forme_valide
     assert forme_valide("97411000ZZ9999") and forme_valide("97413000de2314")
     assert not forme_valide("9741100") and not forme_valide("") and not forme_valide(None)
+
+
+# ───────────── Courrier : refus anonyme distinct du chemin client ─────────────
+# COUVERTURE-24 (01/12/2026) — `test_07` recevait 422 sur `courrier/pdf` : le banc appelait SANS compte, et
+# le Courrier refuse à juste titre de signer « au nom de rien » (EXPORTS-FIX-4 E13, 30/11). En production
+# l'authentification est obligatoire (fail-closed) : toute requête porte un compte, et tous les comptes ont
+# un nom. Le banc mesure donc le chemin CLIENT (compte nommé) ; le refus anonyme est mesuré À PART.
+@pytest.mark.db
+@pytest.mark.reel
+def test_07b_courrier_anonyme_refuse_avec_message_clair(temoins):
+    from labuse.courrier_compose import MSG_SANS_NOM
+    r = temoins["courrier/pdf_anonyme"]
+    assert (r["status"], r.get("message")) == (422, MSG_SANS_NOM), r
+    assert r["type"] != "application/pdf"

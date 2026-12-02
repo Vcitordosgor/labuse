@@ -35,7 +35,7 @@ export function AFaire({ data, onGeste, onOuvrirSources }: {
       {n === 0 ? (
         <div className="af-calm">
           Tout coule. <b>{c.nouvelles}</b> nouvelle version chez les producteurs,{' '}
-          <b>{c.pannes}</b> sonde en panne, <b>{c.vitrine}</b> sources en vitrine.
+          <b>{c.pannes}</b> sonde en panne, <b>{c.vitrine}</b> sources en vitrine{c.comptees != null && <> dont <b>{c.comptees}</b> comptées pour le client</>}.
         </div>
       ) : (
         <>
@@ -65,7 +65,7 @@ export function AFaire({ data, onGeste, onOuvrirSources }: {
             {c.jamais ? <><b>{c.jamais}</b> source{c.jamais > 1 ? 's' : ''} jamais vérifiée{c.jamais > 1 ? 's' : ''} attend{c.jamais > 1 ? 'ent' : ''} les agents — ou tu {onOuvrirSources
               ? <button className="lienc" onClick={onOuvrirSources}>les envoies depuis Sources</button>
               : 'les envoies depuis Sources'}. </> : null}
-            <b>{c.vitrine}</b> sources en vitrine, <b>{c.pannes}</b> sonde en panne
+            <b>{c.vitrine}</b> sources en vitrine{c.comptees != null && <> (<b>{c.comptees}</b> comptées pour le client)</>}, <b>{c.pannes}</b> sonde en panne
             {c.derniere_bascule ? <>, dernière bascule le {c.derniere_bascule}</> : null}.
           </div>
         </>

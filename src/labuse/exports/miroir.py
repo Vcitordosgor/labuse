@@ -63,16 +63,23 @@ _OCS_GE_US = {
     "US4.1.1": "Réseau routier",
     "US4.1.2": "Réseau ferré",
     "US4.1.3": "Transport aérien",
-    "US4.2": "Réseaux d'utilité publique (eau, énergie, télécom)",
-    "US4.3": "Logistique et stockage",
+    # COUVERTURE-24 (01/12/2026) — Dossier rejoué à l'écran : « US6.3 » servi en code brut (59 028 parcelles).
+    # Libellés du descriptif de contenu OCS GE de l'IGN (DC_OCS_GE_1-1, data.geopf.fr) ; US4.2 et US4.3 étaient
+    # INVERSÉS ici (4.2 = logistique et stockage, 4.3 = réseaux d'utilité publique).
+    "US4.1.4": "Réseaux de transport fluvial et maritime",
+    "US4.2": "Services de logistique et de stockage",
+    "US4.3": "Réseaux d'utilité publique",
     "US5": "Usage résidentiel",
     "US6.1": "Zones en transition",
     "US6.2": "Zones abandonnées",
+    "US6.3": "Sans usage",
 }
 
 
 def _ocs_ge_libelle(code: str) -> str:
-    return _OCS_GE_US.get(str(code).strip(), str(code))
+    c = str(code).strip()
+    # jamais un code brut seul au client : un code hors catalogue est dit comme tel
+    return _OCS_GE_US.get(c) or f"usage non libellé dans la nomenclature OCS GE (code {c})"
 
 
 #: EXPORTS-FIX-1 A5 — libellés des catégories de servitudes d'utilité publique (code CNIG → clair).
@@ -475,11 +482,14 @@ def _r_dpu(v):
     # EXPORTS-FIX-3 LOT 3 (#1) — commune sans périmètre DPU ingéré : le fait est « non vérifié »,
     # jamais « hors périmètre / rien à signaler » (qui affirmerait un contrôle qui n'a pas eu lieu).
     if isinstance(v, dict) and v.get("etat") == "non_ingere":
-        return esc("Périmètre de préemption urbaine (DPU) non publié par cette commune au Géoportail "
-                   "de l'urbanisme — droit de préemption non vérifié (à confirmer en mairie).")
+        # COUVERTURE-24 lot 1 — la phrase standard du registre de couverture.
+        from .. import couverture as _cv
+        return esc(f"Droit de préemption urbain : {_cv.PHRASE_NON_VERIFIE} (périmètre du DPU simple non "
+                   "publié au Géoportail de l'urbanisme).")
     # EXPORTS-FIX-1 A6 — la valeur dit le FAIT, jamais le sigle nu (« DPU : DPU »).
+    base = v.get("base") if isinstance(v, dict) else None     # COUVERTURE-24 — périmètre d'après un texte
     return esc("Parcelle dans le périmètre du droit de préemption urbain (DPU) : "
-               "la commune peut préempter à la vente")
+               "la commune peut préempter à la vente" + (f" — {base}" if base else ""))
 
 
 def _r_peb(v):
@@ -599,7 +609,7 @@ def _r_aleas(v, val: Valeur):
             if _autres:
                 lib += esc(" · Autres plans dans la commune (ne couvrent pas la parcelle) : "
                            + " · ".join(dict.fromkeys(_autres)) + ".")
-        elif mill and not _est_edition_deal:
+        elif mill and not _est_edition_deal and _mill_client(mill) not in lib:
             # la date d'ÉDITION de la couche DEAL (île entière) n'est JAMAIS « la date du PPR » → omise ;
             # les autres millésimes de source restent (jj/mm/aaaa, jamais « ingéré le »).
             lib += esc(f" · {_mill_client(mill)}")
@@ -1987,7 +1997,26 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
             _ppr_partiel = bool((fiche.get("potentiel_transformation") or {}).get("ppr_partiel"))
             verifie: list[str] = []
             nondispo: list[str] = []
+            nonverif: list[str] = []
+            _nv_vus: set[str] = set()
+            # COUVERTURE-24 lot 1 — une absence n'est « vérifiée » que si la source couvre la commune
+            # (registre de couverture, état porté par la fiche) ; sinon elle passe dans l'encadré
+            # « Non vérifié pour cette commune ». Commune au RNU : aucune phrase sur l'ER / l'EBC.
+            from .. import couverture as _cv
+            _rnu = bool((fiche.get("couverture") or {}).get("rnu"))
             for q, ph in absents:
+                _fam = _cv.DONNEE_FAMILLE.get(q) or _cv.LIGNE_FAMILLE.get(q)
+                if _rnu and q in ("er_emplacement_reserve", "ebc_classe"):
+                    continue
+                if _fam:
+                    _nc = _cv.non_couvertes_fiche(fiche, _fam)
+                    if _nc:
+                        for _k in _nc:
+                            if _k in _nv_vus:          # ER et EBC partagent la même famille : une ligne
+                                continue
+                            _nv_vus.add(_k)
+                            nonverif.append(f'<li data-quoi="{esc(q)}">{esc(_cv.phrase(_k))}</li>')
+                        continue
                 if _has_sdp and q == "surface_plancher_m2":
                     continue
                 if _ppr_partiel and q in ("surface_plancher_m2", "surface_vendable_m2"):
@@ -2029,6 +2058,9 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
             if nondispo:
                 frags.append('<div class="sansobjet"><div class="t">Non disponible ici</div>'
                              f'<ul>{"".join(nondispo)}</ul></div>')
+            if nonverif:
+                frags.append('<div class="sansobjet"><div class="t">Non vérifié pour cette commune — '
+                             f'à confirmer en mairie</div><ul>{"".join(nonverif)}</ul></div>')
         # DOCS-DA-1 (arbitrage Vic) — les sources ne figurent plus SOUS chaque section : elles sont
         # rassemblées au §11 « Limites et sources » (bloc_sources), une seule fois. On NE rend plus le
         # pied de noms par section (vals_lus reste collecté pour le verrou de provenance, non imprimé).

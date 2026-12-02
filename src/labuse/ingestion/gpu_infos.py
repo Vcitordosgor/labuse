@@ -42,15 +42,32 @@ SOURCE_DPU = "GPU — droit de préemption urbain (info-surf)"
 SOURCE_PEB = "PEB — plans d'exposition au bruit (DGAC via annexes GPU)"
 TYPEINF_DPU = "04"
 TYPEINF_PEB = "27"
+#: COUVERTURE-24 lot 3 — informations CNIG reçues par le MÊME appel info-surf et jusqu'ici JETÉES :
+#: 03 « zone de préemption dans un espace naturel et sensible » (Département) → kind `ens_preemption` ;
+#: 05 « zone d'aménagement différé » (ZAD, R151-52 7°) → kind `zad`. Gardées par partition de commune
+#: comme le DPU, jamais interprétées en DPU.
+TYPEINF_ENS = "03"
+#: COUVERTURE-24 lot 3 — les périmètres DPU établis D'APRÈS UNE DÉLIBÉRATION (zones du PLU, texte cité ;
+#: attrs.origine = 'deliberation') ne viennent pas du GPU : ce chargeur ne les purge jamais.
+_PAS_DELIBERATION = "COALESCE(attrs->>'origine', '') <> 'deliberation'"
+TYPEINF_ZAD = "05"
 CAP_API = 1000
 
 _NOM_PAR_INSEE = dict(REUNION_COMMUNES)
 
 
 def _bbox_geom(session: Session, commune: str) -> dict | None:
-    row = session.execute(text(
-        "SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e) FROM "
-        "(SELECT ST_Extent(geom) AS e FROM parcels WHERE commune = :c) x"), {"c": commune}).first()
+    # COUVERTURE-24 lot 3 — l'emprise vient d'abord du CONTOUR communal (mvt_communes) : l'emprise des
+    # parcelles chargées est partielle sur une base réduite (et n'est pas la commune). Repli : parcelles.
+    row = None
+    if session.execute(text("SELECT to_regclass('mvt_communes') IS NOT NULL")).scalar():
+        row = session.execute(text(
+            "SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e) FROM (SELECT ST_Extent("
+            "ST_Transform(geom_3857, 4326)) AS e FROM mvt_communes WHERE commune = :c) x"), {"c": commune}).first()
+    if not row or row[0] is None:
+        row = session.execute(text(
+            "SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e) FROM "
+            "(SELECT ST_Extent(geom) AS e FROM parcels WHERE commune = :c) x"), {"c": commune}).first()
     if not row or row[0] is None:
         return None
     x1, y1, x2, y2 = row
@@ -79,16 +96,23 @@ def ingest_gpu_infos(session: Session, run_id: int | None = None,
                        if only_insee else list(REUNION_COMMUNES))
     if only_insee:
         nom_cible = communes_cibles[0][1] if communes_cibles else None
-        session.execute(text("DELETE FROM spatial_layers WHERE kind = 'dpu' AND commune = :c"),
-                        {"c": nom_cible})
+        session.execute(text("DELETE FROM spatial_layers WHERE kind IN ('dpu', 'zad', 'ens_preemption') "
+                             "AND commune = :c AND " + _PAS_DELIBERATION), {"c": nom_cible})
     else:
-        session.execute(text("DELETE FROM spatial_layers WHERE kind IN ('dpu', 'peb')"))
+        # COUVERTURE-24 lot 3 — on ne purge QUE le PEB venu du GPU : celui de Pierrefonds (FMEP) a son
+        # propre chargeur (ingest_peb_pierrefonds) — l'effacer ici faisait perdre Saint-Pierre.
+        session.execute(text("DELETE FROM spatial_layers WHERE kind IN ('dpu', 'zad', 'ens_preemption') AND "
+                             + _PAS_DELIBERATION))
+        session.execute(text("DELETE FROM spatial_layers WHERE kind = 'peb' "
+                             "AND COALESCE(attrs->>'aerodrome', '') <> 'FMEP'"))
     n_dpu = 0
     dpu_communes: set[str] = set()
     peb_vus: set[str] = set()
     peb_zones: dict[str, int] = {}
     n_peb = 0
     peb_illisibles = 0
+    infos_autres: dict[str, int] = {}
+    typeinf_vus: dict[str, int] = {}
     own = client is None
     c = client or httpx.Client(timeout=max(get_settings().http_timeout_s, 90.0),
                                headers={"User-Agent": constants.USER_AGENT},
@@ -113,6 +137,7 @@ def ingest_gpu_infos(session: Session, run_id: int | None = None,
                     continue
                 ti = (p.get("typeinf") or "").strip()
                 lib = (p.get("libelle") or "").strip()
+                typeinf_vus[ti] = typeinf_vus.get(ti, 0) + 1
                 if ti == TYPEINF_DPU:
                     # attribution stricte par partition : le DPU d'une commune vient de SON PLU
                     if (p.get("partition") or "") != f"DU_{insee}":
@@ -126,7 +151,24 @@ def ingest_gpu_infos(session: Session, run_id: int | None = None,
                                          "typeinf": ti})
                     n_dpu += 1
                     dpu_communes.add(nom)
+                elif ti in (TYPEINF_ENS, TYPEINF_ZAD):
+                    if (p.get("partition") or "") != f"DU_{insee}":
+                        continue
+                    kind_i = "ens_preemption" if ti == TYPEINF_ENS else "zad"
+                    _insert_layer(session, kind_i, kind_i,
+                                  lib or ("Zone de préemption ENS" if ti == TYPEINF_ENS
+                                          else "Zone d'aménagement différé"),
+                                  g, source_id_dpu, nom, run_id,
+                                  attrs={"libelle": lib, "txt": p.get("txt"), "idurba": p.get("idurba"),
+                                         "partition": p.get("partition"), "typeinf": ti,
+                                         "datvalid": p.get("datvalid"), "urlfic": p.get("urlfic"),
+                                         "nomfic": p.get("nomfic")})
+                    infos_autres[kind_i] = infos_autres.get(kind_i, 0) + 1
                 elif ti == TYPEINF_PEB:
+                    if only_insee:
+                        # COUVERTURE-24 lot 3 — passage d'UNE commune : le PEB (emprise île) n'a pas été
+                        # purgé, on ne le réinsère donc pas (cause du doublon Roland-Garros du 11/11/2026).
+                        continue
                     zone = _peb_zone(p.get("txt"), lib)
                     if zone is None:
                         peb_illisibles += 1
@@ -154,7 +196,7 @@ def ingest_gpu_infos(session: Session, run_id: int | None = None,
     non_publie = sorted(set(_NOM_PAR_INSEE.values()) - dpu_communes)
     return {"dpu": n_dpu, "peb": n_peb, "dpu_communes": sorted(dpu_communes),
             "dpu_non_publie": non_publie, "peb_zones": peb_zones,
-            "peb_illisibles": peb_illisibles}
+            "peb_illisibles": peb_illisibles, "zad_ens": infos_autres, "typeinf_vus": typeinf_vus}
 
 
 # ───────────── SOURCES-2 lot 2 — PEB de Pierrefonds (DGAC/STAC, Géoplateforme) ─────────────

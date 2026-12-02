@@ -245,15 +245,11 @@ def _c_dpu(db, idu, f):
     # DPU a été contrôlé et que la parcelle est dehors. C'est FAUX quand la commune n'a AUCUN périmètre
     # DPU ingéré : on sert alors un fait « non vérifié » (jamais « rien à signaler »). Présence testée
     # PAR COMMUNE (spatial_layers.commune = nom de commune), comme la garde cascade `kind_present_commune`.
-    try:
-        from sqlalchemy import text as _text
-        commune = f.get("commune")
-        if commune and not db.execute(_text(
-                "SELECT EXISTS(SELECT 1 FROM spatial_layers WHERE kind='dpu' AND commune=:c)"),
-                {"c": commune}).scalar():
-            return {"etat": "non_ingere", "commune": commune}
-    except Exception:  # noqa: BLE001 — jamais une 500 sur la fiche ; repli sur l'absence standard
-        pass
+    # COUVERTURE-24 lot 1 — la couverture est lue au REGISTRE (porté par la fiche) : un périmètre
+    # RENFORCÉ seul ne prouve pas le périmètre simple (Le Tampon, Sainte-Marie).
+    from .. import couverture as _cv
+    if _cv.non_couvertes_fiche(f, "dpu") and not (f.get("couverture") or {}).get("rnu"):
+        return {"etat": "non_ingere", "commune": f.get("commune")}
     return None
 
 

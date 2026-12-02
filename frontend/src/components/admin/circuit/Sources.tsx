@@ -230,7 +230,7 @@ export function Sources({ data, onOpen, tacheSonde, tacheAgents, onSonder, onAge
           )}
           <div className="svt">
             <div className="svt-h">
-              <div>Source</div><div>Servi</div><div>Chez le producteur</div>
+              <div>Source</div><div>Servi</div><div>Couverture</div><div>Chez le producteur</div>
               <div>Dernier contrôle</div><div>Effet</div><div>État</div><div />
             </div>
             {vitrine.map((r) => {
@@ -248,6 +248,16 @@ export function Sources({ data, onOpen, tacheSonde, tacheAgents, onSonder, onAge
                   </div>
                   <div className="cel">{r.millesime || '—'}
                     <small>{r.ingere_le ? `injecté le ${jour(r.ingere_le)}` : '—'}</small></div>
+                  {/* COUVERTURE-24 lot 2 — communes réellement couvertes (registre), à côté de la fraîcheur */}
+                  <div className={`cel ${r.couverture ? '' : 'vide'}`} data-couverture={r.couverture?.etat ?? ''}
+                    title={r.couverture?.manquantes?.length ? `Sans donnée : ${r.couverture.manquantes.join(', ')}` : undefined}>
+                    {r.couverture == null ? (r.couverture === null ? 'calcul…' : '—')
+                      : r.couverture.attendues ? `${r.couverture.presentes}/${r.couverture.attendues} communes`
+                      : `${r.couverture.presentes} communes`}
+                    <small>{r.couverture?.etat === 'echec' ? 'ÉCHEC : commune vide'
+                      : r.couverture?.etat === 'lacune_amont' ? 'non publié ailleurs'
+                      : r.couverture?.etat === 'selon_objet' ? 'là où l’objet existe'
+                      : r.couverture?.etat === 'complete' ? 'complète' : ''}</small></div>
                   <div className={`cel ${v?.vu ? '' : 'vide'}`}>{v?.vu || '—'}
                     <small>{v?.passage ? `vu le ${jour(v.passage)}` : (r.sans_millesime ? 'sans millésime' : '—')}</small></div>
                   <div className={`cel ${r.dernier_controle ? '' : 'vide'}`}>{r.dernier_controle ? jour(r.dernier_controle) : 'jamais'}

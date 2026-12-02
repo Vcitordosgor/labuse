@@ -82,7 +82,7 @@ donnees:
   # ── AFFICHÉ : le neuf déclaré à l'acte (VEFA) — un prix déclaré, pas une vente d'ancien ──
   - quoi:  prix_neuf_vefa_acte_eur_m2
     ou:    { rang: 60, etat: en_tete, section: "Affiché — neuf déclaré (VEFA)" }
-    comment: { libelle: "Neuf — prix de sortie", unite: "€/m²", format: euro_m2, i: "Prix médian du neuf (DVF) retenu comme prix de sortie par les bilans du Comparatif et de l'Assemblage — une seule valeur du neuf dans tous les documents (EXPORTS-FIX-4 F8). Porté avec n ventes." }
+    comment: { libelle: "Neuf — prix de sortie", unite: "€/m²", format: euro_m2, i: "Prix médian du neuf (DVF) retenu comme prix de sortie par les bilans du Comparatif et de l'Assemblage — une seule valeur du neuf dans tous les documents. Porté avec n ventes." }
     absence: "Neuf — prix de sortie : non calculable sur cette commune."
     absence_type: absente_ici
     pourquoi: "Le neuf est un prix affiché, séparé du constaté ; en tête de son propre bloc."

@@ -8,7 +8,7 @@ import { CIRCUIT_CSS } from './components/admin/circuit/style'
 import { TableauDeBord } from './components/admin/circuit/TableauDeBord'
 
 const tuiles = [
-  { id: 'veille', titre: 'Veille des sources', pastille: 'vert', ligne: 'Le veilleur est passé à 07:00 · 99 sources suivies' },
+  { id: 'veille', titre: 'Veille des sources', pastille: 'vert', ligne: 'Le veilleur est passé à 07:00 · sources suivies' },
   { id: 'livraisons', titre: 'Livraisons du jour', pastille: 'vert', ligne: 'DVF, BODACC, DPE' },
   { id: 'controle', titre: 'Contrôle de nuit', pastille: 'vert', ligne: '0 chiffre faux chez le client' },
   { id: 'courrier', titre: 'Courrier aux clients', pastille: 'vert', ligne: 'part régulièrement' },

@@ -18,8 +18,13 @@ import pytest
 
 pytestmark = [pytest.mark.db, pytest.mark.reel]
 
+# COUVERTURE-24 lot 1 — la liste « île entière » écrite à la main est remplacée par le REGISTRE de
+# couverture (labuse.couverture). Deux attendus changent, par décision : la ZONE HUMIDE sort de la liste
+# (inventaires DEAL par secteurs : jamais « aucune intersection » par absence) ; le PEB est un zonage
+# publié pour toute l'île (Roland-Garros + Pierrefonds, tous deux en base) : « aucune intersection » à
+# Saint-Paul est un fait, plus une « couverture inconnue ».
 ILE = {"50 pas géométriques (bande littorale)", "ZNIEFF — zone naturelle d'intérêt écologique",
-       "Ravines et reculs (domaine public fluvial)", "Zone humide", "Mesure compensatoire biodiversité (ERC)"}
+       "Ravines et reculs (domaine public fluvial)", "Mesure compensatoire biodiversité (ERC)"}
 
 
 @pytest.fixture()
@@ -46,19 +51,25 @@ def test_couverture_ile_vaut_pour_toutes_les_communes(db, commune):
     assert ILE <= sv.couverture_familles(db, commune)
 
 
-def test_vrais_inconnus_inchanges(db):
-    """Bruit aéroportuaire (PEB) : seules ses lignes rattachées comptent — Saint-Paul n'a pas de PEB en
-    base, la famille reste « Couverture inconnue » (le PEB de Roland Garros sans commune n'est PAS une
-    couche île)."""
+def test_zone_humide_et_peb(db):
+    """COUVERTURE-24 — zone humide jamais « vérifiée » par absence ; PEB couvert partout (les deux PEB
+    de l'île sont en base)."""
     from labuse.api import servitudes as sv
     couv = sv.couverture_familles(db, "Saint-Paul")
-    assert "Bruit aéroportuaire" not in couv
+    assert "Zone humide" not in couv
+    assert "Bruit aéroportuaire" in couv
     assert "Bruit aéroportuaire" in sv.couverture_familles(db, "Saint-Pierre")
 
 
 def test_couche_ile_absente_reste_inconnue(db, monkeypatch):
-    """Une couche île déclarée mais ABSENTE de la base ne prouve rien : elle reste inconnue."""
+    """Une famille île déclarée mais ABSENTE de la base ne prouve rien : elle reste inconnue."""
+    from labuse import couverture as cv
     from labuse.api import servitudes as sv
-    monkeypatch.setattr(sv, "COUCHES_ILE_ENTIERE", frozenset({"kind_jamais_charge"}))
-    couv = sv.couverture_familles(db, "Saint-Paul")
-    assert not (ILE & couv)
+    cv.vider_cache()
+    fam = cv.FAMILLES["znieff"]
+    monkeypatch.setitem(cv.FAMILLES, "znieff", cv.Famille(**{**fam.__dict__, "sql": "s.kind = 'kind_jamais_charge'"}))
+    try:
+        couv = sv.couverture_familles(db, "Saint-Paul")
+        assert "ZNIEFF — zone naturelle d'intérêt écologique" not in couv
+    finally:
+        cv.vider_cache()

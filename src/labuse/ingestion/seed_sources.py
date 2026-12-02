@@ -536,15 +536,17 @@ SOURCES: list[dict] = [
     # ── Spécifiques / accès restreint ──
     dict(name="ABF / Monuments historiques", category="patrimoine", provider="Base Mérimée (Ministère Culture)",
          access_type="REST/GeoJSON", status=S.CONNECTE, reliability_level=R.VERIFIE,
-         documentation_url="https://data.culture.gouv.fr/explore/dataset/liste-des-immeubles-proteges-au-titre-des-monuments-historiques/",
-         endpoint_url="https://data.culture.gouv.fr/api/explore/v2.1/catalog/datasets/liste-des-immeubles-proteges-au-titre-des-monuments-historiques/records",
+         documentation_url="https://www.data.gouv.fr/fr/datasets/5af120e5b595087cfabcde81/",
+         endpoint_url="https://tabular-api.data.gouv.fr/api/resources/3a52af4a-f9da-4dcc-8110-b07774dfb3bc/data/",
          legal_notes="Licence Ouverte (POP open data) — attribution : « Source : Ministère de la Culture, base Mérimée ».",
          technical_notes="MESURÉ MAXIMUM (M74 C) sur les MONUMENTS : 200 tampons en base ≈ 200 immeubles MH 974 "
                          "(amont data.gouv, dataset national). ⚠ la couche 'abf' compte des TAMPONS ~500 m autour des "
                          "MH, PAS les périmètres ABF/SPR réglementaires (PDA + covisibilité) qui sont un objet distinct "
-                         "non mesuré. ⚠ ENDPOINT MORT : data.culture.gouv.fr (ODS) décommissionné (301→SPA, plus d'API) "
-                         "— re-ingestion à re-sourcer via le dump data.gouv ; les 200 en base datent du dernier run "
-                         "OK (05/07/2026). FLAG QUALITÉ étage 1, PAS exclusion étage 0 ; « covisibilité à instruire »."),
+                         "non mesuré. COUVERTURE-24 (01/12/2026) : l'ancien point d'accès data.culture.gouv.fr (ODS) est mort "
+                         "(301→SPA) ; connecteur REBRANCHÉ sur le jeu officiel du ministère de la Culture sur data.gouv "
+                         "(export POP merimee.csv, API tabulaire, filtre Region = La Réunion : 206 notices dont 202 "
+                         "géolocalisées au 01/12/2026). Les 200 en base datent du run du 05/07/2026 (rechargement à "
+                         "autoriser). FLAG QUALITÉ étage 1, PAS exclusion étage 0 ; « covisibilité à instruire »."),
     dict(name="INPN / patrinat — espaces protégés", category="environnement", provider="INPN/MNHN (espaces protégés) · ENS dép. non public",
          source_millesime="INPN/patrinat espaces protégés — passe 05/07/2026",   # M125-1bis : note seed (proxy)
          access_type="WFS", status=S.CONNECTE, reliability_level=R.A_CONFIRMER,

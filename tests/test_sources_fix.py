@@ -52,7 +52,12 @@ def test_endpoint_sources_egale_compteur_accueil(db_session):
     accueil._cache["data"] = None                       # neutralise le cache module-level
     servies = list_sources(db=db_session)
     n_accueil = accueil.accueil_chiffres(db=db_session)["sources"]
-    assert len(servies) == n_accueil and n_accueil > 0
+    # COUVERTURE-24 — la page compte les lignes `comptee` (règle unique compter_sources) : le nombre
+    # rendu par la page == le nombre annoncé, par construction ; les lignes non comptées (sous-ensemble
+    # d'une autre source, hub…) restent listées pour la traçabilité, avec leur motif.
+    comptees = [s for s in servies if s.get("comptee") and not s.get("doublon")]
+    assert len(comptees) == n_accueil and n_accueil > 0
+    assert all(s.get("comptee_motif") for s in servies if not s.get("comptee"))
 
 
 def test_boot_normalise_un_statut_mal_case(db_session):

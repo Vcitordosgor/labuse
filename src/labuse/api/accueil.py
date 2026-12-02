@@ -85,9 +85,10 @@ def accueil_chiffres(db: Session = Depends(get_db)) -> dict:
         # (~2 s mesuré sur la base réelle). Repli sur le count vif si le registre ne connaît pas le run.
         "parcelles": compte_parcelles_ile(db, runs.current()),
         "communes": one("SELECT count(DISTINCT commune) FROM parcels"),
-        # COCKPIT-1b (point 6) — UN SEUL compteur partout : `sources_catalog.compter_vitrine` (99).
-        # accueil (site public), /sources (app) et le badge du dashboard admin branchent dessus.
-        "sources": _srccat.compter_vitrine(db),
+        # COUVERTURE-24 (décision Vic 01/12/2026) — UN SEUL nombre partout : `sources_catalog.compter_sources`
+        # (sources qui servent réellement le client : données propres ou flux affiché, ET lues par un écran,
+        # un export ou le Copilote). Jamais écrit en dur.
+        "sources": _srccat.compter_sources(db),
         # ── bloc 2 · « Je ne devine pas » ──
         "ventes_train": one(
             "SELECT count(*) FROM p_model_ext_dataset WHERE label_l2 = 1 AND annee BETWEEN :a AND :b",
@@ -194,9 +195,7 @@ def accueil_fraicheur(db: Session = Depends(get_db)) -> dict:
     n_parcelles = 0
     pas_a_jour = 0
     try:
-        n_sources = int(db.execute(text(
-            f"SELECT count(*) FROM data_sources WHERE {_srccat.WHERE_AFFICHEES}"),
-            {"masquees": _srccat.masquees_param()}).scalar() or 0)
+        n_sources = _srccat.compter_sources(db)   # COUVERTURE-24 — le nombre unique
     except Exception:  # noqa: BLE001 — la ligne d'accueil ne casse jamais la page
         pass
     try:
