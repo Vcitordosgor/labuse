@@ -17,10 +17,10 @@ import type { Fiche } from '../../lib/types'
 import { BlocIndisponible } from './BlocIndisponible'
 import { ViabilisationBlock, assainissementResume } from './ViabilisationBlock'
 import { GestionnairesBlock } from './GestionnairesBlock'
-import { IC, RefDrawer, GroupLabel } from './primitives'
+import { IC, RefDrawer } from './primitives'
 // KELFONCIER-FIX-2 (Lot H) — maquette v3 : Verdict + CasesEtat (glance eau·élec / fibre / bus /
 // assainissement), le détail (accès, gestionnaires, viabilisation…) reste rendu en dessous.
-import { Verdict, CasesEtat, type CaseEtat, Lignes, Ligne, InfoI } from './formes'
+import { Verdict, CasesEtat, type CaseEtat, Lignes, Ligne, InfoI, Case } from './formes'
 
 // RETOURS-23 — les caractéristiques du terrain (piscine / pente) vivent SOUS un kicker « Terrain »
 // comme les autres faits : valeur chiffrée à droite en mono, source sous la ligne (pente en ambre
@@ -31,13 +31,12 @@ export function EquipementsBadges({ idu }: { idu: string }) {
   // FICHE-FIX-5 (Lot D) — sous-bloc « Détections » : la piscine en une Ligne « Piscine ~N m² ·
   // confiance X », la méthode (BD ORTHO) derrière le « i ». La pente vit dans la tuile d'en-tête.
   return (
-    <div data-terrain>
-      <GroupLabel>Détections</GroupLabel>
+    <div data-terrain><Case titre="Détections">
       <Lignes>
         <Ligne label={<>Piscine<InfoI aria="Sur la détection piscine" tip={`Détection par imagerie ortho (BD ORTHO IGN)${e['source'] ? ` · ${String(e['source'])}` : ''}.`} /></>}
           valeur={<>~{e['piscine_m2']} <small>m² · confiance {String(e['piscine_confiance']).replace('.', ',')}</small></>} />
       </Lignes>
-    </div>
+    </Case></div>
   )
 }
 
@@ -92,7 +91,7 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
         {/* FICHE-FIX-4 (Lot H) — toute la desserte en Lignes : fibre, arrêt/ligne/pôle, TCSP, trafic.
             Les paragraphes (détail Arcep, discordance de pôle, plafond L151-36, sources) passent
             derrière le « i ». Aucune donnée retirée. */}
-        <Lignes>
+        <Case titre="Transports et desserte"><Lignes>
           {f.fibre && (
             <Ligne ton={f.fibre.etat === 'servi' ? (f.fibre.ftth ? undefined : 'gris') : 'gris'}
               label={<>Fibre (Arcep)<InfoI aria="Sur la fibre" tip={`${f.fibre.etat === 'servi' ? `Immeuble Arcep le plus proche à ~${f.fibre.distance_m} m.${f.fibre.operateurs?.length ? ` Opérateurs : ${f.fibre.operateurs.join(', ')}.` : ''}` : (f.fibre.detail ?? '')} Arcep, Ma connexion internet.`} /></>}
@@ -117,13 +116,12 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
             <Ligne label={<>Trafic {f.trafic_rn.route}<InfoI aria="Sur le trafic" tip={f.trafic_rn.source} /></>}
               valeur={<>{f.trafic_rn.tmja?.toLocaleString('fr-FR')} <small>véh./j{f.trafic_rn.poids_lourds != null ? ` · ${f.trafic_rn.poids_lourds.toLocaleString('fr-FR')} PL` : ''}</small></>} />
           )}
-        </Lignes>
+        </Lignes></Case>
 
         {/* FICHE-FIX-5 (Lot G) — ACCÈS (moteur `acces`) en Lignes : libellé avant « — », détail après,
             source derrière le « i ». */}
         {(accesLignes.length > 0 || trans?.indisponible) && (
-          <div data-bloc-acces>
-            <GroupLabel>Accès</GroupLabel>
+          <div data-bloc-acces><Case titre="Accès">
             {accesLignes.length > 0 && (
               <Lignes>
                 {accesLignes.map((l, i) => {
@@ -140,7 +138,7 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
               </Lignes>
             )}
             {trans?.indisponible && <div className="mt-1"><BlocIndisponible titre="Proximités (transport)" /></div>}
-          </div>
+          </Case></div>
         )}
 
         {/* ② RÉSEAUX — gestionnaires eau · assainissement · élec (contact admin, DT-DICT). */}
@@ -151,7 +149,7 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
 
         {/* FICHE-FIX-4 (Lot H) — axe structurant + raccordement électrique en Lignes (source en « i »). */}
         {(f.proximites?.axe || f.proximites?.poste_transformation) && (
-          <Lignes>
+          <Case titre="Électricité et axes"><Lignes>
             {f.proximites?.axe && (
               <Ligne title={f.proximites.axe.libelle}
                 label={<>Axe structurant<InfoI aria="Sur l'axe" tip={f.proximites.axe.source} /></>}
@@ -162,7 +160,7 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
                 label={<>Raccordement élec.<InfoI aria="Sur le raccordement" tip={f.proximites.poste_transformation.source} /></>}
                 valeur={f.proximites.poste_transformation.libelle} />
             )}
-          </Lignes>
+          </Lignes></Case>
         )}
       </div>
     </RefDrawer>
