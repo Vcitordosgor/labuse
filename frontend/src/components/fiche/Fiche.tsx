@@ -1,5 +1,5 @@
 import { useContraintesParcelle } from '../../lib/contraintesParcelle'
-import { estLigneErCascade, frrClasse, frrVerdict } from '../../lib/dispositifs'
+import { estLigneErCascade, frrClasse, frrVerdict, libellePlusGrave } from '../../lib/dispositifs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Tip } from '../Tip'
 import { Bouton } from '../ui/Bouton'
@@ -526,7 +526,10 @@ export function Fiche({ idu }: { idu: string }) {
   useEffect(() => { setIaOuvert('aucun') }, [idu])  // eslint-disable-line react-hooks/exhaustive-deps
   const { data: f, isLoading, isError, error, refetch } = useQuery({ queryKey: ['fiche', idu], queryFn: () => getFiche(idu) })
   const contraintes = useContraintesParcelle(idu)
-  const nbContraintes = contraintes.data?.groupes.length
+  // FICHE-20-FIX-1 B8 — tuile = compteur UNIQUE servi (risques naturels, installations classées,
+  // servitudes qui limitent la construction ; ni DPU ni clause sociale) + le risque le plus grave.
+  const pieges = contraintes.data?.pieges_risques
+  const nbContraintes = pieges?.n
   const etatContraintes = contraintes.isLoading ? 'Chargement…' : 'Indisponible'
   // RECETTE-8 W22 — l'exposition (orientation + pente) remplace la vue mer dans la tête de fiche.
   // Calcul lazy (MNT RGE ALTI + gdaldem ~0,5 s) : la tuile affiche « … » puis la valeur.
@@ -1099,8 +1102,8 @@ export function Fiche({ idu }: { idu: string }) {
                 i: 'Orientation du versant de la parcelle (Nord, Sud-Est…), calculée sur le modèle d’altitude RGE ALTI (IGN) dans une fenêtre autour du centroïde. La PENTE affichée est celle de l’emprise (tuile « Pente ») — l’exposition n’en montre pas une seconde. Remplace la « vue mer » (abandonnée). « — » : relief non disponible sur la parcelle.' } as Tuile
             })(),
             { l: 'Pièges et risques', v: nbContraintes == null ? '—' : nf(nbContraintes),
-              s: nbContraintes == null ? etatContraintes : nbContraintes > 1 ? 'contraintes relevées' : 'contrainte relevée',
-              vide: nbContraintes == null, i: 'Chaque catégorie de contrainte relevée sur la parcelle est comptée une fois, comme dans l’outil Pièges et risques.' },
+              s: nbContraintes == null ? etatContraintes : libellePlusGrave(pieges?.plus_grave),
+              vide: nbContraintes == null, i: 'Risques naturels, installations classées et servitudes qui limitent la construction relevés sur la parcelle (ni le droit de préemption ni la clause de logements sociaux). Sous le nombre : le plus grave. Même compte que le Dossier.' },
             { l: libTuileSdp, ...tuileSdp },
           ]
           return (

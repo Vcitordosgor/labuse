@@ -19,3 +19,12 @@ export function frrVerdict(frr: FrrPayload | null | undefined): string | null {
 export function estLigneErCascade(l: { layer?: string | null; detail?: string | null }): boolean {
   return l.layer === 'prescription_plu' && /^Emplacement réservé[ :—-]/.test(l.detail ?? '')
 }
+
+// FICHE-20-FIX-1 B8 — sous-titre de la tuile « Pièges et risques » : le risque LE PLUS GRAVE, en clair.
+export function libellePlusGrave(pg: { libelle: string; gravite: number } | null | undefined): string {
+  if (!pg) return 'aucun relevé'
+  const court = pg.libelle.split(' — ')[0].split(' (')[0]
+  const zone = /zone rouge/i.test(pg.libelle) ? ' · zone rouge' : /zone bleue/i.test(pg.libelle) ? ' · zone bleue' : ''
+  const niv = pg.libelle.match(/niveau (fort|moyen|faible)/i)?.[1]
+  return `le plus grave : ${court}${zone}${niv ? ` · ${niv}` : ''}`
+}

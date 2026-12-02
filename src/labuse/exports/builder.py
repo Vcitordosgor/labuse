@@ -481,6 +481,12 @@ def construire(db, idu: str, document: str = "dossier", *, fiche: dict | None = 
         except Exception:  # noqa: BLE001 — complément, jamais bloquant
             getattr(db, "rollback", lambda: None)()
             f["_voisines_pm"] = None
+        try:   # FICHE-20-FIX-1 B8 — LE compteur des pièges et risques (même fonction que la fiche)
+            from ..api.servitudes import pieges_risques
+            f["_pieges_risques"] = pieges_risques(db, idu)
+        except Exception:  # noqa: BLE001 — jamais bloquant pour le Dossier
+            getattr(db, "rollback", lambda: None)()
+            f["_pieges_risques"] = None
         try:
             from ..api.servitudes import alertes_fiche
             f["_alertes_dormantes"] = alertes_fiche(db, idu)

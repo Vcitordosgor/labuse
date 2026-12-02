@@ -149,8 +149,9 @@ def n_categories_contraintes(db, idu: str) -> int | None:
     (`servitudes.contraintes_parcelle`, chaque catégorie comptée une fois) — le compte de la pastille de
     la fiche. None si la lecture échoue."""
     try:
-        from .api.servitudes import contraintes_parcelle
-        return len({c.get("categorie") for c in contraintes_parcelle(db, idu) if c.get("categorie")})
+        # FICHE-20-FIX-1 B8 — le compteur UNIQUE des pièges et risques (fiche = Dossier = Comparatif).
+        from .api.servitudes import pieges_risques
+        return pieges_risques(db, idu)["n"]
     except Exception:  # noqa: BLE001 — lecture annexe, jamais bloquante
         getattr(db, "rollback", lambda: None)()
         return None

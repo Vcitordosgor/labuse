@@ -161,3 +161,52 @@ def test_a7_emprise_batie_mesuree():
         pid = db.execute(text("SELECT id FROM parcels WHERE idu='97415000AV0342'")).scalar()
         r = compute_residuel(db, pid)
     assert r["emprise_batie_m2"] == 172
+
+
+# B8 — Compteur « Pièges et risques » : UNE fonction (servitudes.pieges_risques) pour la fiche et le
+# Dossier ; compte risques naturels, installations classées (et sols pollués), servitudes qui limitent
+# la construction ; jamais le DPU ni la clause de logements sociaux ; donne le risque le plus grave.
+def _pr(idu):
+    from labuse.api.servitudes import pieges_risques
+    with _db() as db:
+        return pieges_risques(db, idu)
+
+
+def test_b8_av0342_sans_dpu_ni_mixite():
+    r = _pr("97415000AV0342")
+    libs = " ".join(e["libelle"] for e in r["elements"]).lower()
+    assert "préemption" not in libs and "logements aidés" not in libs
+    assert r["n"] == len(r["elements"]) >= 1
+    assert r["plus_grave"]["famille"] == "Risque naturel"
+
+
+def test_b8_bm0010_compte_l_installation_classee():
+    r = _pr("97407000BM0010")
+    assert any(e["famille"] == "Installation classée ou sol pollué" and "DISTRI MASCAREIGNES" in e["libelle"]
+               for e in r["elements"])
+    assert not any("préemption" in e["libelle"].lower() for e in r["elements"])
+
+
+def test_b8_bh0102_plus_grave_zone_rouge():
+    r = _pr("97417000BH0102")
+    assert r["plus_grave"]["gravite"] == 5 and "rouge" in r["plus_grave"]["libelle"].lower()
+
+
+def test_b8_meme_compte_au_dossier():
+    from labuse.faits_parcelle import n_categories_contraintes
+    with _db() as db:
+        assert n_categories_contraintes(db, "97407000BM0010") == _pr("97407000BM0010")["n"]
+
+
+def test_b8_tuile_dossier():
+    t = miroir._tuile_pieges({"n": 3, "plus_grave": {"libelle": "PPR inondation — zone rouge sur plus de 99 % de la parcelle", "gravite": 5}})
+    assert t == "3 · le plus grave : PPR inondation · zone rouge"
+    assert miroir._tuile_pieges({"n": 0, "plus_grave": None}) == "aucun relevé"
+
+
+def test_b8_c12_copilote_meme_compteur_et_contenance():
+    from labuse.copilote_v2.outils import fiche_parcelle
+    with _db() as db:
+        r = fiche_parcelle(db, idu="97415000AV0342")
+    assert r.data["surface_m2"] == 653
+    assert r.data["pieges_et_risques"]["n"] == _pr("97415000AV0342")["n"]

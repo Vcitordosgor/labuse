@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estLigneErCascade, frrClasse, frrVerdict } from './dispositifs'
+import { estLigneErCascade, frrClasse, frrVerdict, libellePlusGrave } from './dispositifs'
 
 // FICHE-20-FIX-1 A1 — France Ruralités n'est affiché que si la commune y est classée.
 describe('frrClasse', () => {
@@ -24,4 +24,16 @@ describe('estLigneErCascade', () => {
   it('garde les autres prescriptions', () => {
     expect(estLigneErCascade({ layer: 'prescription_plu', detail: 'Prescription PLU : Périmètre transport en commun' })).toBe(false)
   })
+})
+
+describe('libellePlusGrave', () => {
+  it('zone rouge', () => {
+    expect(libellePlusGrave({ libelle: 'PPR inondation — zone rouge sur plus de 99 % de la parcelle', gravite: 5 }))
+      .toBe('le plus grave : PPR inondation · zone rouge')
+  })
+  it('aléa moyen', () => {
+    expect(libellePlusGrave({ libelle: 'Aléa mouvement de terrain — niveau moyen sur 26 % de la parcelle', gravite: 3 }))
+      .toBe('le plus grave : Aléa mouvement de terrain · moyen')
+  })
+  it('rien', () => { expect(libellePlusGrave(null)).toBe('aucun relevé') })
 })

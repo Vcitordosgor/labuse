@@ -1548,6 +1548,19 @@ def _bloc_reglement(valeurs: dict[str, Valeur], fiche: dict | None = None) -> st
     return corps
 
 
+def _tuile_pieges(v: dict) -> str:
+    """FICHE-20-FIX-1 B8 — « 3 · le plus grave : PPR inondation, zone rouge » (même règle que l'écran)."""
+    n = int(v.get("n") or 0)
+    pg = v.get("plus_grave")
+    if not n or not pg:
+        return "aucun relevé"
+    lib = str(pg.get("libelle") or "").split(" — ")[0].split(" (")[0]
+    zone = " · zone rouge" if "zone rouge" in str(pg.get("libelle")) else (
+        " · zone bleue" if "zone bleue" in str(pg.get("libelle")) else "")
+    m = _re.search(r"niveau (fort|moyen|faible)", str(pg.get("libelle") or ""), _re.I)
+    return f"{n} · le plus grave : {lib}{zone}{' · ' + m.group(1) if m else ''}"
+
+
 #: EXPORTS-REBRANCHEMENT-2 lot 1 — les SIX chiffres du bandeau de garde (maquette v4), dans
 #: l'ordre : Surface · Zone · Pente · Exposition · Risques · SDP restante. Le SCORE n'y est pas.
 _COVER_TUILES = [
@@ -1561,7 +1574,9 @@ _COVER_TUILES = [
     # à l'Estimer sur la même parcelle. Les « vigilances » (notion plus large : servitudes, sols, SUP…)
     # gardent leur propre libellé en §5 (ligne « Vigilances », n_vigilances) et ne s'affichent jamais
     # sous « Risques ». Rendu spécialement dans la boucle (valeur lue sur la fiche, pas via `valeurs`).
-    ("n_hazards", "Aléas naturels", lambda v: esc("aucun aléa" if not v else f"{int(v)} aléa{'s' if v > 1 else ''}")),
+    # FICHE-20-FIX-1 B8 — la tuile « Pièges et risques » lit LE compteur unique (servitudes.pieges_risques,
+    # attaché par le builder sous `_pieges_risques`) : même nombre et même « plus grave » que la fiche.
+    ("pieges_risques", "Pièges et risques", lambda v: esc(_tuile_pieges(v))),
     ("sdp_residuelle_m2", "SDP restante (bâti conservé)", lambda v: fmt_m2(v)),
 ]
 
@@ -1637,9 +1652,9 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
         # FIX-P-1 (P-02) — la tuile « Risques » lit les aléas DISTINCTS directement sur la fiche
         # (`aleas.n_hazards`), pas via `valeurs` : même compteur `distinct_hazards` que l'écran/Estimer.
         # None (aucun bloc aléas servi) → tuile omise ; 0 → « aucun aléa » (valeur honnête, jamais « — »).
-        if cid == "n_hazards":
-            nh = (fiche.get("aleas") or {}).get("n_hazards")
-            aff = fmt(nh) if nh is not None else None
+        if cid == "pieges_risques":
+            nh = fiche.get("_pieges_risques")
+            aff = fmt(nh) if isinstance(nh, dict) else None
             if aff is None:
                 continue
             tuiles_html.append(f'<div class="tile" data-quoi="{esc(cid)}"><div class="v">{aff}</div>'
