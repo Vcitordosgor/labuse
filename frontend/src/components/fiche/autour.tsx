@@ -80,7 +80,7 @@ export function AutourSection({ f, idu }: { f: Fiche; idu: string }) {
   const filo = f.marche_secteur?.filosofi_200m
   const iris = f.iris_quartier
   const verdictCtx = [
-    filo?.nivvie_moyen_eur != null ? `niveau de vie ${fmtInt(filo.nivvie_moyen_eur)} €` : null,
+    filo?.nivvie_moyen_eur != null ? `niveau de vie moyen ${fmtInt(filo.nivvie_moyen_eur)} € (carreau 200 m)` : null,   // FICHE-20-FIX-1 B11
     filo?.taux_pauvrete_pct != null ? `${filo.taux_pauvrete_pct} % sous le seuil de pauvreté` : null,
     commerce ? `commerces à ${fmtDist(commerce.distance_m)}` : null,
   ].filter(Boolean).join(', ') || undefined

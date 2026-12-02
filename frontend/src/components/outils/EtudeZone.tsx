@@ -286,7 +286,7 @@ export function EtudeZone() {
                 {/* CHASSE-DONNEES-FIX-1 (Lot 7, E-71) — sum(ind_snv)/sum(ind) = niveau de vie MOYEN par
                     individu, ni un revenu ni une médiane (l'alias SQL revenu_median_eur est trompeur). */}
                 <Stat v={res.population?.revenu_median_eur != null ? `${nb(res.population.revenu_median_eur)} €` : '—'}
-                  k="niveau de vie moyen / an"
+                  k={`niveau de vie moyen / an${res.rayon_km ? ` · rayon ${String(res.rayon_km).replace('.', ',')} km` : ''}`}
                   sous={res.population?.revenu_majorite_imputee
                     ? `${nb(res.population.revenu_impute_n)}/${nb(res.population.revenu_carreaux_n)} carreaux`
                     : 'Filosofi (INSEE)'}

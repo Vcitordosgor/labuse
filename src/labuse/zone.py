@@ -219,6 +219,8 @@ def population_zone(session: Session, geom_geojson: dict) -> dict:
         "habitants": int(r["habitants"]),
         "menages": int(r["menages"]),
         "revenu_median_eur": int(r["revenu_median_eur"]) if r["revenu_median_eur"] is not None else None,
+        # FICHE-20-FIX-1 B11 — le NOM juste (moyenne par individu) ; l'ancienne clé reste pour les lecteurs.
+        "niveau_vie_moyen_eur": int(r["revenu_median_eur"]) if r["revenu_median_eur"] is not None else None,
         "revenu_estime": True,   # Filosofi winsorisé → toujours ESTIMÉ (jamais présenté comme mesuré)
         "revenu_impute_n": n_imp,             # carreaux (à revenu) imputés · None si non mesurable
         "revenu_carreaux_n": n_car_rev,       # carreaux (à revenu) total

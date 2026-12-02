@@ -251,3 +251,22 @@ def test_b10_vente_groupee_au_dossier():
     for txt in (miroir._r_prix_achat(m), identite._achat(m)):
         t = html.unescape(txt)
         assert "Vente groupée" in t and "4 parcelles" in t and "n'est pas attribuable à cette seule parcelle" in t
+
+
+# B11 — Niveau de vie : une moyenne s'appelle moyenne, le périmètre est dit.
+def test_b11_dossier_niveau_de_vie_moyen_carreau():
+    t = miroir._r_filosofi({"nivvie_moyen_eur": 28087, "taux_pauvrete_pct": 13})
+    assert "Niveau de vie moyen 28" in t and "carreau 200 m" in t
+
+
+def test_b11_flash_plus_de_revenu_median():
+    from pathlib import Path
+    tpl = Path("src/labuse/flash/templates/rapport.html.j2").read_text(encoding="utf-8")
+    assert "Revenu médian / an" not in tpl and "Niveau de vie moyen / an" in tpl
+
+
+def test_b11_etude_zone_dit_le_rayon():
+    from labuse.exports.blocs import etude_zone
+    assert etude_zone.libelle_niveau_vie(1.0) == "Niveau de vie moyen / an · rayon 1 km"
+    assert etude_zone.libelle_niveau_vie(0.5) == "Niveau de vie moyen / an · rayon 0,5 km"
+

@@ -1090,7 +1090,7 @@ def _r_filosofi(v):
         niv = groupe(int(str(v.get("nivvie_moyen_eur")).replace(" ", "")))
     except Exception:  # noqa: BLE001
         niv = esc(v.get("nivvie_moyen_eur"))
-    bits = [f"Niveau de vie {niv} €"]
+    bits = [f"Niveau de vie moyen {niv} €"]   # FICHE-20-FIX-1 B11 — moyenne dite
     if v.get("taux_pauvrete_pct") is not None:
         bits.append(f"{int(v['taux_pauvrete_pct'])} % sous le seuil de pauvreté")
     if v.get("part_proprietaires_pct") is not None:
