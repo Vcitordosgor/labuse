@@ -47,3 +47,24 @@ def test_3_cause_sdp_zone_au():
          "le_bien": {"emprise_batie_m2": 11525}}
     assert motif_tuile_sdp(f) == "non calculé — zone à urbaniser fermée (1AUmut)"
     assert motif_tuile_sdp({"potentiel_a_batir": {"fermeture_au": False}}) is None
+
+
+# 4 — Dirigeant : nom et fonction, âge MASQUÉ (donnée personnelle, avis juridique en attente) — même
+# règle partout (la charge utile ne porte plus l'âge : fiche, Dossier et Copilote lisent la même).
+def test_4_dirigeant_nom_et_fonction_sans_age():
+    import os
+
+    from labuse.api.app import _pm_dirigeant
+    from labuse.db import make_engine
+    from sqlalchemy.orm import Session
+    with Session(make_engine("postgresql+psycopg://openclaw@localhost:5432/labuse")) as db:
+        d = _pm_dirigeant(db, "310836309")
+    assert d and d["nom"] and "age" not in d
+    assert d["fonction"] == "Directeur général"   # code RNE 53, libellé de la source
+
+
+def test_4_libelles_roles_rne():
+    from labuse.roles_rne import fonction_rne
+    assert fonction_rne("30") == "Gérant"
+    assert fonction_rne("65") == "Administrateur"
+    assert fonction_rne("29") == "fonction non précisée au RNE"

@@ -7123,8 +7123,8 @@ def _pm_dirigeant(db: Session, siren: str | None) -> dict | None:
             # FICHE-20-FIX-1 A4 — `date_naissance` est servie par la sous-requête : l'ORDER BY extérieur
             # la référençait sans qu'elle y soit (UndefinedColumn à chaque fiche → ligne jamais affichée).
             r = db.execute(text(
-                "SELECT nom, prenoms, age FROM ("
-                "  SELECT nom, prenoms, date_naissance, "
+                "SELECT nom, prenoms, age, role_entreprise FROM ("
+                "  SELECT nom, prenoms, date_naissance, role_entreprise, "
                 "         date_part('year', age(to_date(date_naissance, 'YYYY-MM')))::int AS age "
                 "  FROM pm_dirigeants "
                 "  WHERE siren = :s AND type_personne = 'INDIVIDU' AND date_naissance IS NOT NULL) d "
@@ -7138,9 +7138,10 @@ def _pm_dirigeant(db: Session, siren: str | None) -> dict | None:
     nom = " ".join(x for x in [(r["prenoms"] or "").strip(), (r["nom"] or "").strip()] if x).strip()
     if not nom:
         return None
-    age = r["age"]
-    age = int(age) if age is not None and 18 <= age <= 110 else None   # hors bornes → « âge inconnu »
-    return {"nom": nom, "age": age}
+    # FICHE-20-FIX-2 (4) — l'ÂGE N'EST PLUS SERVI (donnée personnelle, avis juridique en attente) : il sert
+    # seulement à choisir le dirigeant aîné (tri SQL). On sert le nom et la FONCTION (rôle RNE libellé).
+    from ..roles_rne import fonction_rne
+    return {"nom": nom, "fonction": fonction_rne(r["role_entreprise"])}
 
 
 def _pm_etat_societe(db: Session, siren: str | None) -> dict | None:

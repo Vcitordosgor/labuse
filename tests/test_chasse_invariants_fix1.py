@@ -306,7 +306,9 @@ def test_lot6_pm_dirigeant_borne_age():
             d = _pm_dirigeant(s, siren)
             if d is None:
                 continue
-            assert d["age"] is None or 18 <= d["age"] <= 110   # jamais un âge impossible servi
+            # FICHE-20-FIX-2 (4, décision 02/12) — l'âge n'est PLUS JAMAIS servi (donnée personnelle, avis
+            # juridique en attente) : a fortiori jamais un âge impossible.
+            assert "age" not in d
 
 
 @pytest.mark.reel
