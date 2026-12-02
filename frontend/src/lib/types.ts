@@ -691,7 +691,7 @@ export interface LeBien {
     millesime: string | null; source: string } | null
   // DONNEES-2 — couverture du sol CoSIA (20 cm), 3 parts, en complément d'OCS GE. null = hors couverture.
   cosia_couverture?: { part_impermeabilisee_pct: number | null; part_vegetalisee_boisee_pct: number | null
-    part_sol_nu_pct: number | null; source: string } | null
+    part_sol_nu_pct: number | null; source: string; maille?: string; millesime?: string } | null
 }
 
 // M125-2 — copropriété immatriculée (RNIC) rattachée à la parcelle. Information, jamais un verdict.

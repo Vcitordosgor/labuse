@@ -272,7 +272,12 @@ def _cosia_couverture(session: Session, idu: str, surface: float | None) -> dict
         "part_sol_nu_pct": round(100.0 * nu / denom, 1),
         "mesure_saturee": saturee,
         "source": src,
+        "maille": "parcelle", "millesime": COSIA_MILLESIME,   # FICHE-20-FIX-1 C13
     }
+
+
+#: FICHE-20-FIX-1 C13 — millésime CoSIA servi avec la mesure (même source que l'ingestion).
+COSIA_MILLESIME = "2025"
 
 
 def le_bien_block(session: Session, idu: str) -> dict | None:
@@ -406,7 +411,7 @@ def le_bien_block(session: Session, idu: str) -> dict | None:
                 ocsge = {"part_artif_pct": (round(float(row["part_artif_pct"]), 1)
                                             if row["part_artif_pct"] is not None else None),
                          "cs_dominant": row["cs_dominant"], "us_dominant": row["us_dominant"],
-                         "millesime": row["millesime"],
+                         "millesime": row["millesime"], "maille": "îlot",   # FICHE-20-FIX-1 C13
                          "source": "OCS GE (IGN) — donnée d'îlot, matrice du décret 2023-1096"}
     except Exception:  # noqa: BLE001
         session.rollback()

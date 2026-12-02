@@ -1026,7 +1026,15 @@ def _r_filiation(v):
 def _r_artif_ocsge(v):
     # DOCS-COHERENCE-1 (B2) — « artificialisé » au sens OCS GE = bâti, cours ET jardins (donnée
     # d'îlot) : on le DIT avec la valeur pour qu'un « 100 % » ne se lise pas « 100 % bâti/scellé ».
-    return esc(f"{fmt_pct(v)} — au sens OCS GE (bâti, cours et jardins), donnée d'îlot")
+    # FICHE-20-FIX-1 C13 — la maille ET le millésime : « îlot, 2022 » (à côté de « parcelle, 2025 »).
+    pct, mill = (v.get("pct"), v.get("millesime")) if isinstance(v, dict) else (v, None)
+    return esc(f"{fmt_pct(pct)} — OCS GE, îlot{', ' + str(mill) if mill else ''} (bâti, cours et jardins compris)")
+
+
+def _r_cosia_pct(v):
+    """FICHE-20-FIX-1 C13 — part imperméabilisée CoSIA : « parcelle, 2025 » (mesure à 20 cm)."""
+    pct, mill = (v.get("pct"), v.get("millesime")) if isinstance(v, dict) else (v, None)
+    return esc(f"{fmt_pct(pct)} — CoSIA, parcelle{', ' + str(mill) if mill else ''} (mesure à 20 cm)")
 
 
 #: id → rendeur. `bloc` = fragment pleine largeur (tableau propre) ; sinon cellule valeur.
@@ -1184,7 +1192,7 @@ def _r_gabarit_plan_3d(brute, val=None):
 
 
 _RENDEURS: dict[str, Any] = {
-    "part_artificialisee_pct": _r_artif_ocsge,
+    "part_artificialisee_pct": _r_artif_ocsge, "part_impermeabilisee_cosia_pct": _r_cosia_pct,
     # DOCS-DA-1 — les faits de l'inventaire
     "acquereurs_pro_voisins": _r_acquereurs_pro, "permis_section_36m": _r_permis_section,
     "dvf_fourchette": _r_dvf_fourchette, "dvf_tendance": _r_dvf_tendance,

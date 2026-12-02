@@ -433,7 +433,9 @@ def _c_artif(db, idu, f):
     # `artif_pct`, qui renvoyait toujours None → la ligne OCS GE tombait « hors couverture » au
     # Dossier alors que la fiche React, elle, lit la bonne clé et l'affiche).
     o = (f.get("le_bien") or {}).get("ocsge") or {}
-    return _nz(o.get("part_artif_pct") if isinstance(o, dict) else None)
+    if not (isinstance(o, dict) and o.get("part_artif_pct") is not None):
+        return None
+    return {"pct": o["part_artif_pct"], "millesime": o.get("millesime")}   # FICHE-20-FIX-1 C13
 
 
 @extracteur("usage_sol_dominant")
@@ -452,7 +454,10 @@ def _cosia_cov(f):
 
 @extracteur("part_impermeabilisee_cosia_pct")
 def _c_cosia_imper(db, idu, f):
-    return _nz(_cosia_cov(f).get("part_impermeabilisee_pct"))
+    c = _cosia_cov(f)
+    if c.get("part_impermeabilisee_pct") is None:
+        return None
+    return {"pct": c["part_impermeabilisee_pct"], "millesime": c.get("millesime")}   # FICHE-20-FIX-1 C13
 
 
 @extracteur("part_vegetalisee_cosia_pct")
