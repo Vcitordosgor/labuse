@@ -111,3 +111,24 @@ def test_a3_er_prescriptions_non_verifiables():
     f = {"dispositifs": {"er": None}, "plu_fraicheur": {"statut": "a_jour"}, "prescriptions_verifiables": False}
     v = _c_er(None, "97405000AE0248", f)
     assert v and "non vérifiable" in str(v).lower()
+
+
+# A4 — Dirigeant : la requête ne plante plus (ORDER BY sur une colonne absente de la sous-requête) et
+# une erreur n'est plus avalée en silence.
+def test_a4_dirigeant_servi():
+    from labuse.api.app import _pm_dirigeant
+    with _db() as db:
+        d = _pm_dirigeant(db, "310836309")   # société avec un dirigeant personne physique daté
+    assert d and d["nom"] and (d["age"] is None or 18 <= d["age"] <= 110)
+
+
+def test_a4_erreur_dirigeant_journalisee(caplog):
+    from labuse.api.app import _pm_dirigeant
+
+    class Casse:
+        def begin_nested(self):
+            raise RuntimeError("panne")
+
+    with caplog.at_level("WARNING"):
+        assert _pm_dirigeant(Casse(), "444764096") is None
+    assert any("dirigeant" in r.getMessage().lower() for r in caplog.records)

@@ -7092,15 +7092,18 @@ def _pm_dirigeant(db: Session, siren: str | None) -> dict | None:
             # 13/114/117 servis bruts. On préfère l'aîné PLAUSIBLE (18-110) ; à défaut, on garde le
             # nom mais l'âge devient inconnu (NULL → « âge inconnu » à l'affichage, jamais un chiffre
             # impossible). ORDER BY « âge plausible d'abord, puis le plus âgé ».
+            # FICHE-20-FIX-1 A4 — `date_naissance` est servie par la sous-requête : l'ORDER BY extérieur
+            # la référençait sans qu'elle y soit (UndefinedColumn à chaque fiche → ligne jamais affichée).
             r = db.execute(text(
                 "SELECT nom, prenoms, age FROM ("
-                "  SELECT nom, prenoms, "
+                "  SELECT nom, prenoms, date_naissance, "
                 "         date_part('year', age(to_date(date_naissance, 'YYYY-MM')))::int AS age "
                 "  FROM pm_dirigeants "
                 "  WHERE siren = :s AND type_personne = 'INDIVIDU' AND date_naissance IS NOT NULL) d "
                 "ORDER BY (age BETWEEN 18 AND 110) DESC, date_naissance ASC LIMIT 1"),
                 {"s": siren}).mappings().first()
-    except Exception:  # noqa: BLE001 — table absente / base de test : pas de dirigeant, jamais un 500
+    except Exception:  # noqa: BLE001 — jamais un 500, mais l'échec est VU (plus avalé en silence)
+        logging.getLogger("labuse.fiche").warning("fiche · dirigeant indisponible pour le SIREN %s", siren, exc_info=True)
         return None
     if not r:
         return None
