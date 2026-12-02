@@ -270,3 +270,59 @@ def test_b11_etude_zone_dit_le_rayon():
     assert etude_zone.libelle_niveau_vie(1.0) == "Niveau de vie moyen / an · rayon 1 km"
     assert etude_zone.libelle_niveau_vie(0.5) == "Niveau de vie moyen / an · rayon 0,5 km"
 
+
+
+# E16 — l'ouverture d'une fiche ne lance aucun CREATE TABLE ni ALTER TABLE.
+class _Enregistreur:
+    def __init__(self, existe=True):
+        self.sql, self.existe = [], existe
+
+    def execute(self, stmt, *a, **k):
+        q = str(stmt)
+        self.sql.append(q)
+        existe = self.existe
+
+        class R:
+            def scalar(self):
+                return "plu_veille_etat" if existe else None
+
+            def mappings(self):
+                return self
+
+            def first(self):
+                return None
+
+        return R()
+
+    def begin_nested(self):
+        import contextlib
+        return contextlib.nullcontext()
+
+    def rollback(self):
+        pass
+
+    def commit(self):
+        pass
+
+    def close(self):
+        pass
+
+
+def _ddl(sql):
+    return [q for q in sql if q.lstrip().upper().startswith(("CREATE ", "ALTER ", "DROP "))]
+
+
+def test_e16_lire_etat_sans_ddl():
+    from labuse import controle_plu
+    db = _Enregistreur()
+    controle_plu.lire_etat(db, "97415")
+    assert _ddl(db.sql) == []
+
+
+def test_e16_cache_fiche_sans_ddl(monkeypatch):
+    from labuse import db as dbmod
+    from labuse.api import app as A
+    rec = _Enregistreur()
+    monkeypatch.setattr(dbmod, "session_factory", lambda: (lambda: rec))
+    A._fiche_cache_db_put("97415000AV0342", "k", {"x": 1})
+    assert _ddl(rec.sql) == []

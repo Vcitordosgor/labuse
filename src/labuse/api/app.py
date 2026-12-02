@@ -414,6 +414,9 @@ def _executer_heal_schema(log, pose_fk: bool = False) -> dict:
             ("zone", lambda: _zone_ens()),
             ("recherche", lambda: _recherche_ens(_heal_eng)),
             ("fiche_perf_index", lambda: _remplissage_perf_ens(_heal_eng)),
+            # FICHE-20-FIX-1 E16 — tables lues par la fiche, créées ICI (au démarrage), plus à chaque fiche.
+            ("fiche_cache", lambda: _heal_ddl(_heal_eng, _FICHE_CACHE_DB_DDL)),
+            ("plu_veille_etat", lambda: _heal_plu_veille(_heal_eng)),
         )
         if pose_fk:   # fix V4a — pré-service uniquement (jamais au boot worker/test, cf. docstring)
             _heal_steps += (("referentiel_communes_fk", _referentiel_fk),)
@@ -8084,6 +8087,21 @@ def _fiche_db_cle(db: Session, version: str, jeton_parcelle) -> str:
     return hashlib.md5(base.encode(), usedforsecurity=False).hexdigest()
 
 
+def _heal_ddl(eng, ddl: str) -> None:
+    """FICHE-20-FIX-1 E16 — exécute un DDL idempotent au DÉMARRAGE (heal schéma), jamais sur une fiche."""
+    with eng.begin() as c:
+        c.execute(text(ddl))
+
+
+def _heal_plu_veille(eng) -> None:
+    """FICHE-20-FIX-1 E16 — la table d'état de la veille PLU, créée au démarrage (plus à chaque fiche)."""
+    from sqlalchemy.orm import Session as _S
+    from .. import controle_plu
+    with _S(eng) as s:
+        controle_plu.ensure_table(s)
+        s.commit()
+
+
 def _fiche_cache_db_get(db: Session, idu: str, dbcle: str) -> dict | None:
     """Lit la fiche partagée SI sa clé de fraîcheur colle. Garde par `to_regclass` (jamais de rollback
     de la session de l'appelant si la table manque). Retourne le dict jsonb ou None."""
@@ -8103,7 +8121,10 @@ def _fiche_cache_db_put(idu: str, dbcle: str, payload: dict) -> None:
     from ..db import session_factory
     s = session_factory()()
     try:
-        s.execute(text(_FICHE_CACHE_DB_DDL))
+        # FICHE-20-FIX-1 E16 — plus de CREATE TABLE à l'écriture du cache (donc à l'ouverture d'une fiche) :
+        # la table est créée au démarrage (heal schéma « fiche_cache ») ; absente → pas de cache, c'est tout.
+        if not s.execute(text("SELECT to_regclass('fiche_cache')")).scalar():
+            return
         s.execute(text(
             "INSERT INTO fiche_cache (idu, cle_fraicheur, payload, computed_at) "
             "VALUES (:i, :k, CAST(:p AS jsonb), now()) "
