@@ -208,7 +208,7 @@ export function TerrainDuBienBlock({ f }: { f: Fiche }) {
   if (!b || !b.disponible) return null
   return (
     <div data-le-bien-terrain>
-      <FactRow label="Surface au sol libre"
+      <FactRow label="Sol libre"
         value={b.surface_libre_m2 != null ? <>{fmtInt(b.surface_libre_m2)} <small>m²</small></> : 'non déterminée'}
         tone={b.surface_libre_m2 != null ? undefined : 'mute'} />
       {/* REPARATIONS-1 lot 5 — artificialisation OFFICIELLE (OCS GE, donnée d'îlot), aucun effet score. */}

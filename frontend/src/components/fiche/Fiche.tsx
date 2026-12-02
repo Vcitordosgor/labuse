@@ -1077,7 +1077,7 @@ export function Fiche({ idu }: { idu: string }) {
               const cadastre = surfaceSource(f) === 'cadastre'
               // ECRANS-NOV-1 §1 — la 3e ligne de la tuile = la SOURCE (style fiche commune), plus le
               // détail « Dessin du plan » (qui reste dans l'infobulle « i » et dans la section Terrain).
-              const sous = cadastre ? 'Cadastre' : 'Plan cadastral'
+              const sous = cadastre ? 'contenance cadastrale' : 'mesurée sur plan'   // FICHE-20-FIX-1 C12
               const info = cadastre
                 ? 'Contenance inscrite au cadastre (DGFiP).'
                 : 'Contenance cadastrale indisponible : surface mesurée sur le contour du plan cadastral (géométrie).'
@@ -1725,14 +1725,14 @@ export function Fiche({ idu }: { idu: string }) {
                     : (penteSous ? `Terrain ${penteSous}` : 'Terrain')
                   const vCtx = [
                     penteDeg != null ? `${nf(penteDeg)}° (≈ ${pentePct} %)` : null,
-                    lb?.surface_libre_m2 != null ? `${fmtInt(lb.surface_libre_m2)} m² au sol libre` : null,
+                    lb?.surface_libre_m2 != null ? `sol libre ${fmtInt(lb.surface_libre_m2)} m²` : null,
                     artif != null ? `${artif.toLocaleString('fr-FR')} % artificialisé (OCS GE)` : null,
                   ].filter(Boolean).join(' · ')
                   const tuiles: Tuile[] = [
                     { label: 'Pente', valeur: <>{tuilePente.v}{tuilePente.s ? <small> {tuilePente.s}</small> : null}</>, ton: tuilePente.vide ? 'gris' : undefined },
                     { label: 'Exposition', valeur: tuileExpo.v, sous: tuileExpo.s, ton: tuileExpo.vide ? 'gris' : undefined },
                   ]
-                  if (lb?.surface_libre_m2 != null) tuiles.push({ label: 'Surface au sol libre', valeur: <>{fmtInt(lb.surface_libre_m2)} <small>m²</small></> })
+                  if (lb?.surface_libre_m2 != null) tuiles.push({ label: 'Sol libre', valeur: <>{fmtInt(lb.surface_libre_m2)} <small>m²</small></> })
                   if (artif != null) tuiles.push({ label: 'Sol artificialisé', valeur: <>{artif.toLocaleString('fr-FR')} <small>%</small></>, sous: `OCS GE ${lb!.ocsge!.millesime}` })
                   const parts = ([
                     cos?.part_impermeabilisee_pct != null ? { pct: cos.part_impermeabilisee_pct, color: '#6b7280', label: `Imperméabilisé ${cos.part_impermeabilisee_pct.toLocaleString('fr-FR')} %` } : null,

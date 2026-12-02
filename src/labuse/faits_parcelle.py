@@ -262,6 +262,10 @@ def texte_ligne_cascade(ligne: dict[str, Any], fiche: dict[str, Any] | None) -> 
     la mesure de la fiche : moyenne au format unique `pente_courte`, maximum NOMMÉ « au maximum ».
     Autres lignes : texte inchangé (`detail`, sinon `libelle`)."""
     texte = str(ligne.get("detail") or ligne.get("libelle") or "")
+    # FICHE-20-FIX-1 C12 — la ligne `surface` disait « Surface utile 626 m² » (aire du PLAN, mot faux) :
+    # réécrite au rendu (cascade et classement inchangés) avec les DEUX mesures nommées.
+    if ligne.get("layer") == "surface":
+        return texte_surface(fiche) or texte
     # La ligne de DÉCLASSEMENT du scoring porte elle aussi le maximum des mailles (« pente 67 % —
     # aménagement difficile », `scoring/declassement.py`) : même réécriture, même texte que la ligne
     # pente (le dédoublonnage du Comparatif n'en garde alors qu'une).
@@ -296,3 +300,20 @@ def phrase_vente_groupee(m: dict) -> str | None:
     an = str(m.get("date_mutation") or m.get("date") or "")[:4]
     return (f"Vente groupée ({combien}{', ' + an if an else ''}) — le prix global de la mutation{prix} "
             "n'est pas attribuable à cette seule parcelle")
+
+
+
+def texte_surface(fiche: dict[str, Any] | None) -> str | None:
+    """FICHE-20-FIX-1 C12 — « Contenance cadastrale 653 m² · surface mesurée sur plan 626 m². » : la
+    contenance (acte, tuile de la fiche) et l'aire du contour du plan, NOMMÉES. Plus de « surface utile »."""
+    f = fiche or {}
+    cont = f.get("contenance_m2")
+    plan = f.get("surface_m2")
+    from .exports.registre_fmt import fmt_m2
+    bouts = []
+    if cont:
+        bouts.append(f"Contenance cadastrale {fmt_m2(round(float(cont)))}")
+    if plan:
+        bouts.append(("surface mesurée sur plan " if bouts else "Surface mesurée sur plan ")
+                     + fmt_m2(round(float(plan))))
+    return (" · ".join(bouts) + ".") if bouts else None

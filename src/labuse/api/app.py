@@ -5466,6 +5466,8 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
     _garde = _gardes_lot5(db, idu, [{**l, "layer_name": l.get("layer_name") or l.get("layer")}
                                     for l in lines])
     lines = [{k: v for k, v in l.items() if k != "layer_name"} for l in _garde]
+    lines = _reformuler_lignes_surface(lines, {"contenance_m2": head.get("contenance_m2"),
+                                               "surface_m2": head.get("surface_m2")})
     flags = [l for l in lines
              if l["weight"] in (None, 0) and l["result"] in ("SOFT_FLAG", "HARD_EXCLUDE", "UNKNOWN")]
 
@@ -5998,6 +6000,16 @@ JOIN spatial_layers sl ON sl.id = pci.layer_id
 LEFT JOIN data_sources ds ON ds.id = sl.data_source_id
 WHERE p.idu = :idu
 """)
+
+
+def _reformuler_lignes_surface(lines: list[dict], mesures: dict) -> list[dict]:
+    """FICHE-20-FIX-1 C12 — la ligne de cascade `surface` (« Surface utile 626 m² », aire du plan) est
+    servie avec les deux mesures nommées (faits_parcelle.texte_surface) ; les autres lignes : inchangées."""
+    from ..faits_parcelle import texte_surface
+    t = texte_surface(mesures)
+    if not t:
+        return lines
+    return [({**l, "detail": t} if l.get("layer") == "surface" else l) for l in lines]
 
 
 def _dispositifs_block(db: Session, idu: str) -> dict | None:
