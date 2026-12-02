@@ -25,10 +25,15 @@ def _attendu(fiche: dict):
 def test_passe_plat_dvf_de_la_parcelle():
     mut = {"valeur": 342000, "date": "2019-06-14"}
     fiche = {"dvf_parcelle": {"derniere_mutation": mut, "secteur": {"mediane_prix_m2": 2265}}}
+    avant = dict(mut)
     out = _c_prix_achat(None, "974110000A1234", fiche)
-    # servi TEL QUEL : l'objet mutation lui-même, montant et date jamais recalculés ni le secteur
-    assert out is mut
+    # servi TEL QUEL : montant et date de la mutation, jamais recalculés ni remplacés par le secteur.
+    # EXPORTS-FIX-4 (Lot 4, e23ea26db) — le robinet sert une COPIE (dict(m)) qu'il peut enrichir du
+    # €/m² parcelle/secteur : on compare les VALEURS (plus « même objet »).
+    assert out == mut
     assert out == {"valeur": 342000, "date": "2019-06-14"}
+    # l'objet d'origine (la mutation de la fiche) n'est pas modifié
+    assert mut == avant
     assert out == _attendu(fiche)
 
 
