@@ -194,7 +194,7 @@ def _gabarit_refus_pdf(db: Session, idu: str, manques: list) -> Response:
     Le motif est la VRAIE raison (« Zone non constructible (N) », « Zone rouge du PPR »…) lue au
     producteur commun (`potentiel_batir`), jamais un « donnée manquante » générique quand la cause
     réelle est connue."""
-    from ..exports.rendu import Cartouche, esc, page_html, render_pdf
+    from ..exports.rendu import FOOT_LIGNE, Cartouche, esc, page_html, render_pdf
     motif = (manques[0].get("libelle") if manques else None)
     # CHIRURGICAL-FIX-1 (E107) — deux cas BIEN DISTINCTS : (1) la parcelle est VRAIMENT non
     # constructible (verdict potentiel_batir : zone N/A, habitat interdit, zone rouge) → on le dit ;
@@ -214,7 +214,7 @@ def _gabarit_refus_pdf(db: Session, idu: str, manques: list) -> Response:
     cart = Cartouche(
         doc_title=f"LABUSE — Gabarit · {idu}",
         doc_ref=idu,
-        doc_foot="Gabarit · enveloppe réglementaire · pré-analyse, non contractuel.")
+        doc_foot=FOOT_LIGNE)   # EXPORTS-DA-FIX-1 (décision 4) — pied unique
     if verdict_inconstructible:
         corps = (
             '<section><h2>Enveloppe constructible</h2>'
@@ -234,6 +234,9 @@ def _gabarit_refus_pdf(db: Session, idu: str, manques: list) -> Response:
             'posé). <b>Cela ne préjuge pas de la constructibilité</b> : la capacité estimée de la '
             'parcelle reste indiquée dans sa fiche (Dossier). Le calcul reprendra dès que la limite '
             'sera renseignée.</p></section>')
+    # EXPORTS-DA-FIX-1 (décision 3) — l'en-tête commun + titre + ligne d'identité, comme le Gabarit calculé.
+    from ..exports.rendu import entete_marque
+    corps = entete_marque("Gabarit") + '<h1>Gabarit</h1>' + f'<p class="idu">{esc(idu)}</p>' + corps
     pdf = render_pdf(page_html("Gabarit", cart, corps))
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="gabarit-{idu}.pdf"',

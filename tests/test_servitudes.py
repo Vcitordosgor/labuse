@@ -396,8 +396,8 @@ def test_ppr_non_classe_flux(db_session):
 
 @pytest.mark.db
 @pytest.mark.parametrize(("largeur", "statut", "libelle"), [
-    (0, None, None), (0.4, "rouge_partiel", "moins de 1 %"),
-    (99.6, "rouge_partiel", "plus de 99 %"), (100, "rouge_total", "entièrement INCONSTRUCTIBLE"),
+    (0, None, None), (0.4, "rouge_partiel", "0,4 %"), (0.03, "rouge_partiel", "moins de 0,1 %"),
+    (99.6, "rouge_partiel", "99,6 %"), (99.97, "rouge_partiel", "plus de 99,9 %"), (100, "rouge_total", "entièrement INCONSTRUCTIBLE"),
 ])
 def test_surface_ppr_et_emprise_exactes(db_session, largeur, statut, libelle):
     idu = "97499000SV0009"
@@ -428,3 +428,30 @@ def test_surface_ppr_et_emprise_exactes(db_session, largeur, statut, libelle):
     assert ppr[0]["geometries"][0]["type"] in ("Polygon", "MultiPolygon")
     assert len(ppr[0]["reglements"]) == 1
     assert ppr[0]["reglements"][0].endswith("ppr_i_mvt_la_possession_reg_appro_201807.pdf")
+
+
+@pytest.mark.db
+def test_alea_pac_nomme_et_part_a_une_decimale(db_session):
+    """COUVERTURE-24 (décision Vic 01/12/2026) — une carte d'aléa publiée en porter-à-connaissance est
+    nommée pour ce qu'elle est (« porter à connaissance du 26/11/2026 »), et la part de parcelle est servie
+    à UNE décimale (17,8), jamais en flottant brut."""
+    idu = "97499000PA0001"
+    _ins_parcelle(db_session, idu, "TestPAC")
+    db_session.execute(text("""
+        UPDATE parcels SET geom_2975=ST_Multi(ST_MakeEnvelope(300000,7600000,300100,7600100,2975)) WHERE idu=:idu
+    """), {"idu": idu})
+    db_session.execute(text("""
+        INSERT INTO spatial_layers(kind,subtype,name,attrs,geom,geom_2975)
+        SELECT 'georisque_alea','mouvement_terrain','Aléa test',
+          jsonb_build_object('niveau','fort','document','PAC','date_pac','2026-11-26'), ST_Transform(g,4326), g
+        FROM (SELECT ST_MakeEnvelope(299990,7600000,300017.7907,7600100,2975) g) t
+    """))
+    db_session.flush()
+    db_session.info.pop("_aleas_parcelle_memo", None)
+    al = [a for a in sv.aleas_parcelle(db_session, idu) if a["nature"].startswith("Aléa")]
+    assert al, al
+    a = al[0]
+    assert a["part_pct"] == 17.8, a["part_pct"]
+    assert "porter à connaissance du 26/11/2026" in a["millesime"], a["millesime"]
+    assert "porter à connaissance du 26/11/2026" in a["libelle"] and "17,8 %" in a["libelle"], a["libelle"]
+    assert "PPR" not in a["millesime"]

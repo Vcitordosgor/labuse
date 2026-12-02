@@ -226,6 +226,16 @@ def _rechauffer_worker() -> None:
         from ..db import session_scope
         t0 = time.monotonic()
         with session_scope() as db:
+            # COUVERTURE-24 — le registre de couverture d'abord : la fiche le lit (phrases d'absence) ; à froid
+            # il coûte jusqu'à ~1 min sous charge (01/12/2026). Ensuite il se rafraîchit en arrière-plan.
+            try:
+                from .. import couverture as _cv_warm
+                t_cv = time.monotonic()
+                n_cv = _cv_warm.rafraichir(db)
+                log.info("réchauffage : registre de couverture (%s familles) en %.1fs", n_cv, time.monotonic() - t_cv)
+            except Exception as e:  # noqa: BLE001 — jamais bloquant
+                db.rollback()
+                log.warning("réchauffage couverture impossible : %s", e)
             try:
                 from .comparateur import raw_rows
                 n = len(raw_rows(db))   # L1 depuis le cache partagé DB (ou calcule+persiste si vide)
@@ -1528,11 +1538,16 @@ def list_sources(db: Session = Depends(get_db)) -> list[dict]:
     # (accueil.py) : le nombre rendu == le nombre annoncé, par construction. Fini le `status=='connecte'`
     # STRICT qui comptait 58 mais n'en montrait que 56 (les `manuel` Fichiers fonciers / VRD manquaient).
     from .. import sources_catalog as _srccat
+    # COUVERTURE-24 — chaque ligne dit si elle COMPTE (règle unique `sources_comptees`) ; une source
+    # comptée hors vitrine (statut interne lu par un écran : cadastre d'époque) est listée aussi, pour
+    # que le nombre rendu par la page == `compter_sources` partout.
+    _comptage = {c["id"]: c for c in _srccat.sources_comptees(db)}
+    _ids_comptes = [i for i, c in _comptage.items() if c["comptee"]]
     rows = db.execute(
         select(models.DataSource)
-        .where(text(_srccat.WHERE_AFFICHEES))
+        .where(text(f"(({_srccat.WHERE_AFFICHEES}) OR id = ANY(:ids_comptes))"))
         .order_by(models.DataSource.category, models.DataSource.name),
-        {"masquees": _srccat.masquees_param()},
+        {"masquees": _srccat.masquees_param(), "ids_comptes": _ids_comptes},
     ).scalars().all()
     # UX V1 ajout A (page « Sources & fraîcheur ») : la date affichée est LUE dans
     # ingestion_runs (jamais codée en dur) — max(finished_at|started_at) des runs ok par source.
@@ -1600,7 +1615,7 @@ def list_sources(db: Session = Depends(get_db)) -> list[dict]:
                 "FROM data_sources WHERE fraicheur_erreur_at IS NOT NULL")).mappings().all()}
     # M74 C bis / M87 P0 / FIX-SOURCES S1 — la sélection SQL ci-dessus a déjà appliqué la définition
     # canonique ; ce filtre Python (même règle, statut compris) reste en CEINTURE — rows == served.
-    served = [s for s in rows if _srccat.est_affichee(
+    served = [s for s in rows if s.id in _ids_comptes or _srccat.est_affichee(
         s.name, s.technical_notes, s.status.value if s.status else None, s.affichage_desactive)]
     # RETOURS-8 (R2) — l'état CLIENT (deux états seulement) vient du MÊME arbitre unique que le
     # dashboard (etats_sources) : « à jour » sauf nouvelle version détectée par l'agent → « pas à jour »
@@ -1611,6 +1626,8 @@ def list_sources(db: Session = Depends(get_db)) -> list[dict]:
     return [
         {
             "id": s.id, "name": s.name, "display_name": _nom_source_affiche(s),
+            "comptee": bool((_comptage.get(s.id) or {}).get("comptee")),
+            "comptee_motif": (_comptage.get(s.id) or {}).get("motif"),
             "category": s.category, "provider": s.provider,
             # RETOUCHES-1 lot D.16 — statut exposé : `live` = servie en direct d'un producteur externe
             # SANS réservoir (overlay WMTS relayé) → le front affiche « En direct », jamais « à jour »/vide.
@@ -2098,6 +2115,19 @@ def _q_v2_where(run_label: str,
         conds.append("NOT EXISTS (SELECT 1 FROM parcel_flags c2 WHERE c2.parcel_id = p.id"
                      " AND c2.run_label = :runf AND c2.layer_name = ANY(:f_flags_x))")
         params["f_flags_x"] = flx
+        # COUVERTURE-24 lot 1 — « sans X » n'est affirmable que là où la source de X couvre la commune
+        # (registre de couverture) : les communes non couvertes sont ÉCARTÉES du résultat, au lieu d'y
+        # présenter des parcelles comme « sans X » (ex. « sans risque » à Saint-Denis, carte d'aléa
+        # mouvement de terrain absente ; « sans prescription » à Saint-André).
+        from .. import couverture
+        try:
+            with session_scope() as _s_cv:      # registre mémorisé (TTL) : une lecture courte, au 1er appel
+                _nc_flags = couverture.communes_non_couvertes_pour_flags(_s_cv, flx)
+        except Exception:  # noqa: BLE001 — registre illisible : on n'affirme rien, on n'exclut rien de plus
+            _nc_flags = []
+        if _nc_flags:
+            conds.append("p.commune <> ALL(:f_nc_flags)")
+            params["f_nc_flags"] = _nc_flags
     # M45 (P1) : blocs `v_signal` (Score V) et `brulantes` (alias) RETIRÉS — cf. docstring.
     # M30 avait déjà supprimé `v_bands` (Score V, RR 0,51) ; M45 achève le retrait du dernier
     # vestige Score V côté filtre. Pour une brûlante : `tiers=brulante`.
@@ -5469,6 +5499,12 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
     _garde = _gardes_lot5(db, idu, [{**l, "layer_name": l.get("layer_name") or l.get("layer")}
                                     for l in lines])
     lines = [{k: v for k, v in l.items() if k != "layer_name"} for l in _garde]
+    # COUVERTURE-24 lot 1 — le REGISTRE de couverture (calculé depuis la base) s'applique aux lignes
+    # servies (issues du run figé) : une absence (« hors… », « aucun… ») n'est servie que si la source
+    # couvre RÉELLEMENT la commune ; sinon « … non vérifié pour cette commune — à confirmer en mairie ».
+    # Occupation du sol = l'OCS GE à la parcelle ; ravines = le domaine public fluvial de la DEAL.
+    from .. import couverture
+    lines = couverture.filtrer_lignes(db, lines, head["commune"], idu)
     lines = _reformuler_lignes_surface(lines, {"contenance_m2": head.get("contenance_m2"),
                                                "surface_m2": head.get("surface_m2")})
     flags = [l for l in lines
@@ -5686,8 +5722,11 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
         _market_signal = None
     # EXPORTS-1 (6.5, Q12) : drapeau « prescriptions non vérifiables » — point de vérité unique
     # (zone_servie), lu par l'écran et tous les documents.
-    from ..faisabilite.zone_servie import prescriptions_verifiables as _presc_verif
-    _presc_ok, _presc_motif = _presc_verif(head["commune"])
+    # COUVERTURE-24 lot 1 — le drapeau est CALCULÉ par le registre de couverture (plus une liste écrite
+    # à la main) : « vérifiable » = la commune a des prescriptions publiées ; commune au RNU à part.
+    _presc_etat = couverture.etat_prescriptions(db, head["commune"])
+    _presc_ok = _presc_etat["etat"] != "non_verifie"
+    _presc_motif = _presc_etat["detail"] if _presc_etat["etat"] == "non_verifie" else None
     from . import fiche_commune as _fiche_commune   # RECETTE-5 (V4) — TFPB part communale sur l'en-tête
     from . import fiche_blocs3 as _blocs3           # RETOUCHES-1 lot C (FICHE-3) — 6 blocs sourcés
     return {
@@ -5695,6 +5734,8 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
         "prix_ancien": _prix_ancien, "marche_synthese": _marche_synthese,
         "market_signal": _market_signal,   # FP-B-039 — signal marché DVF (actes) + Sitadel (autorisations)
         "prescriptions_verifiables": _presc_ok,
+        # COUVERTURE-24 — état de couverture de la commune (registre), lu par le Dossier et le Copilote.
+        "couverture": couverture.etat_fiche(db, head["commune"]),
         "prescriptions_non_verifiables_motif": _presc_motif,
         # M6 2a (§1.8) : la meilleure adresse BAN rattachée — None si aucune (le front
         # affiche « Adresse non disponible », jamais un champ vide)
@@ -5941,17 +5982,19 @@ _DPU_HORS_GPU: dict[str, str] = {
     "Saint-Pierre": ("DPU institué, périmètre non publié au GPU — délégataire EPF Réunion "
                      "(convention n°16 24 01, délib. 35/1689-1690 du CM du 21/10/2024, simple + "
                      "renforcé) ; périmètre consultable en mairie (saintpierre.re)"),
-    "Saint-Benoît": ("DPU institué, périmètre non publié au GPU — portage EPF Réunion "
-                     "(périmètre ajusté au PLU du 06/02/2020, délib. DEL 079 09 2022) ; "
-                     "périmètre consultable en mairie (saint-benoit.re)"),
+    # Saint-Benoît RETIRÉ (COUVERTURE-24, décision Vic 01/12/2026) : la « délib. DEL 079 09 2022 » citée
+    # ici n'a pas été retrouvée avec son URL (dossier public « SUITE DEL/30 sept 22 » de saint-benoit.re :
+    # DEL 075 en ligne, DEL 079 → 404 ; GPU : seule la délib. 078-10-2015 visant le PLU de 2006). Sans
+    # texte, la commune reçoit la phrase du registre (« non vérifié pour cette commune — à confirmer en
+    # mairie »), comme toute commune sans périmètre publié.
     "Saint-Philippe": ("commune au RNU (aucun document d'urbanisme au GPU, zonage quasi absent "
                        "— le drapeau GPU is_rnu=False n'est corroboré par aucun document) : "
                        "pas de DPU possible sans PLU/POS/carte communale"),
 }
-_DPU_NON_PUBLIE_DEFAUT = (
-    "un DPU s'applique très probablement en zones U/AU (l'EPF Réunion est délégataire du droit "
-    "de préemption pour plus de 80 % des communes — Cour des comptes) mais son périmètre n'est "
-    "pas publié au GPU — vérifier en mairie ou auprès de l'EPF Réunion")
+#: COUVERTURE-24 (décision Vic 01/12/2026) — plus de « un DPU s'applique très probablement en zones U/AU
+#: (… plus de 80 % des communes) » : une probabilité n'est pas un texte. Sans périmètre publié ni texte
+#: par zones : la phrase du registre de couverture, rien de plus.
+_DPU_NON_PUBLIE_DEFAUT = "périmètre du DPU non publié au Géoportail de l'urbanisme"
 
 #: SOURCES-2 lot 2 — procédures d'évolution des PLU EN COURS, servies sur TOUTES les parcelles
 #: de la commune. Saint-Leu : révision générale, enquête publique du 1er septembre au
@@ -5973,6 +6016,7 @@ _PLU_PROCEDURES: dict[str, dict] = {
 _DISPOSITIFS_SQL = text("""
 SELECT sl.kind, sl.subtype, coalesce(sl.attrs->>'libelle', sl.name) AS libelle,
        sl.attrs->>'nomsuplitt' AS nomsuplitt, sl.attrs->>'zone' AS peb_zone,
+       sl.attrs->>'etiquette' AS etiquette,
        ds.source_millesime, ds.source_horizon_at,
        COALESCE(ds.last_sync_at, ds.updated_at)::date AS ingere_le,
        ST_Area(ST_Intersection(p.geom_2975, sl.geom_2975))
@@ -5991,6 +6035,7 @@ WHERE p.idu = :idu
 _DISPOSITIFS_SQL_MAT = text("""
 SELECT sl.kind, sl.subtype, coalesce(sl.attrs->>'libelle', sl.name) AS libelle,
        sl.attrs->>'nomsuplitt' AS nomsuplitt, sl.attrs->>'zone' AS peb_zone,
+       sl.attrs->>'etiquette' AS etiquette,
        ds.source_millesime, ds.source_horizon_at,
        COALESCE(ds.last_sync_at, ds.updated_at)::date AS ingere_le,
        pci.area_m2 / NULLIF(ST_Area(p.geom_2975), 0) AS part
@@ -6053,7 +6098,10 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
         elif r["kind"] == "dpu":
             renforce = (r["subtype"] == "dpu_renforce")
             if dpu is None or renforce:
-                dpu = {"statut": "renforce" if renforce else "simple", "libelle": r["libelle"]}
+                dpu = {"statut": "renforce" if renforce else "simple", "libelle": r["libelle"],
+                       # COUVERTURE-24 — périmètre établi d'après un TEXTE (annexes du PLU / délibération) :
+                       # sa base est dite (« d'après les annexes du PLU approuvé le 02/10/2018 »).
+                       "base": r.get("etiquette")}
         elif r["kind"] == "peb":
             z = (r["peb_zone"] or (r["subtype"] or "").upper())
             # zone la plus contraignante si multi-zones (A < B < C < D)
@@ -6076,12 +6124,27 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
     if dpu is not None:
         dpu_etat = {"etat": "servi", **dpu}
     else:
-        commune_a_publie = bool(db.execute(text(
-            "SELECT 1 FROM spatial_layers WHERE kind = 'dpu' AND commune = :c LIMIT 1"),
-            {"c": commune}).first())
-        dpu_etat = ({"etat": "hors"} if commune_a_publie else
-                    {"etat": "non_determinee",
-                     "detail": _DPU_HORS_GPU.get(commune or "", _DPU_NON_PUBLIE_DEFAUT)})
+        # COUVERTURE-24 lot 1 — « hors périmètre » seulement si le registre prouve que le périmètre
+        # du DPU SIMPLE est connu sur la commune (un périmètre RENFORCÉ seul ne le prouve pas : Le
+        # Tampon, Sainte-Marie). Sinon : non vérifié pour cette commune — à confirmer en mairie.
+        from .. import couverture
+        _cv = couverture
+        if couverture.couvre(db, "dpu", commune):
+            dpu_etat = {"etat": "hors"}
+        elif commune in _cv.communes_rnu():
+            dpu_etat = {"etat": "non_determinee",
+                        "detail": _DPU_HORS_GPU.get(commune or "", _cv.PHRASE_NON_VERIFIE)}
+        elif bool(db.execute(text(
+                "SELECT 1 FROM spatial_layers WHERE kind = 'dpu' AND subtype = 'dpu_renforce' "
+                "AND commune = :c LIMIT 1"), {"c": commune}).first()):
+            dpu_etat = {"etat": "non_determinee",
+                        "detail": ("DPU renforcé publié sur une partie de la commune ; périmètre du DPU "
+                                   f"simple non publié — {_cv.PHRASE_NON_VERIFIE}")}
+        else:
+            dpu_etat = {"etat": "non_determinee",
+                        "detail": (f"{_cv.PHRASE_NON_VERIFIE} ("
+                                   + _DPU_HORS_GPU.get(commune or "", _DPU_NON_PUBLIE_DEFAUT) + ")")}
+            # (Le Port n'arrive jamais ici : son périmètre est servi d'après les annexes du PLU.)
     er.sort(key=lambda x: -x["part_pct"])
     ebc.sort(key=lambda x: -x["part_pct"])
     sup.sort(key=lambda x: (x["categorie"], -x["part_pct"]))
@@ -6096,9 +6159,63 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
         "hors" if db.execute(text(
             "SELECT 1 FROM spatial_layers WHERE kind = 'sup' AND commune = :c LIMIT 1"),
             {"c": commune}).first() else "non_couvert")
+    from .. import couverture as _cv2
+    from .. import preemption_safer as _safer
+    # COUVERTURE-24 lot 3 — les AUTRES droits de préemption (ZAD, ENS du Département, Conservatoire du
+    # littoral, SAFER) : intersections live ; chaque ligne porte sa base (texte, date). Rien n'est dit
+    # quand la couche est absente (pas d'absence affirmée).
+    _pre_lib = {"zad": "Zone d'aménagement différé (ZAD)",
+                "ens_preemption": "Zone de préemption ENS (Département)",
+                "cdl_intervention": "Périmètre d'intervention du Conservatoire du littoral",
+                "safer_preemption": _safer.LIBELLE}
+    preemption_autres = []
+    try:
+        with db.begin_nested():
+            for _r in db.execute(text(
+                    "SELECT s.kind, s.name, s.attrs, round((ST_Area(ST_Intersection(s.geom_2975, p.geom_2975)) "
+                    "/ NULLIF(ST_Area(p.geom_2975), 0))::numeric * 100, 1) AS part "
+                    "FROM parcels p JOIN spatial_layers s ON s.kind IN ('zad', 'ens_preemption', "
+                    "'cdl_intervention', 'safer_preemption') AND ST_Intersects(s.geom_2975, p.geom_2975) "
+                    "WHERE p.idu = :idu"), {"idu": idu}).mappings():
+                _a = _r["attrs"] or {}
+                if float(_r["part"] or 0) < 0.1:
+                    continue
+                preemption_autres.append({
+                    "type": _r["kind"], "libelle": _pre_lib[_r["kind"]], "nom": _r["name"],
+                    "part_pct": float(_r["part"] or 0),
+                    "detail": _a.get("base_legale") or _a.get("citation") or _a.get("source"),
+                    "reserve": _safer.RESERVE if _r["kind"] == "safer_preemption" else None,
+                    "etat": "servi",
+                    "date": _a.get("datvalid") or _a.get("deliberation_date")})
+    except Exception:  # noqa: BLE001 — jamais une 500 sur la fiche
+        preemption_autres = []
+    # une ligne par (type, nom) ; les zones de même libellé sont DISJOINTES (zones A et N du PLU pour la
+    # SAFER, constaté à l'écran sur AT2092 : A 79 % + N 21 % affichait 79,3 %) → parts ADDITIONNÉES.
+    _par_cle: dict = {}
+    for x in preemption_autres:
+        k = (x["type"], x["nom"])
+        if k in _par_cle:
+            _par_cle[k]["part_pct"] = min(100.0, round(_par_cle[k]["part_pct"] + x["part_pct"], 1))
+        else:
+            _par_cle[k] = dict(x)
+    preemption_autres = sorted(_par_cle.values(), key=lambda x: -x["part_pct"])
+    # SAFER : la règle lit le zonage A/N du PLU — commune où elle n'est pas couverte (RNU : Saint-Philippe,
+    # ou couche non chargée) ⇒ « non vérifié », jamais un silence qui vaudrait « pas de préemption ».
+    try:
+        if not _cv2.couvre(db, "safer_preemption", commune):
+            preemption_autres.append({
+                "type": "safer_preemption", "libelle": _safer.LIBELLE_COURT, "nom": None, "part_pct": None,
+                "detail": _cv2.phrase("safer_preemption"), "reserve": None, "etat": "non_verifie",
+                "date": None})
+    except Exception:  # noqa: BLE001
+        pass
     return {
+        "preemption_autres": preemption_autres or None,
         "er": er or None,
         "ebc": ebc or None,
+        # COUVERTURE-24 lot 1 — l'ABSENCE d'ER/EBC ne vaut que si la commune a publié ses prescriptions
+        # (registre) ; commune au RNU : sans objet (pas de PLU).
+        "prescriptions": _cv2.etat_prescriptions(db, commune),
         "dpu": dpu_etat,
         "sup_etat": sup_etat,
         "sup_note": ("SUP : non couvert par la source sur cette commune (assiettes GPU)."
@@ -6275,9 +6392,14 @@ def _aleas_block(db: Session, idu: str, lines: list[dict] | None = None) -> dict
     reste dans la signature pour ne pas toucher l'appelant. Le « risque » chiffré éventuel de la cascade
     reste du scoring, hors de cette liste."""
     from .servitudes import aleas_parcelle
+    from .. import couverture as _cv
     al = aleas_parcelle(db, idu)
+    _commune_al = db.execute(text("SELECT commune FROM parcels WHERE idu = :i"), {"i": idu}).scalar()
+    # COUVERTURE-24 lot 1 — familles d'aléas NON couvertes sur la commune : dites, jamais tues.
+    _non_verif = [_cv.NOM_ALEA[k] for k in _cv.non_couvertes(db, _cv.LIGNE_FAMILLE["risques"], _commune_al)]
     if not al:
-        return None
+        return ({"n": 0, "n_hazards": 0, "liste": [], "non_verifie": _non_verif,
+                 "non_verifie_phrase": _cv.PHRASE_NON_VERIFIE} if _non_verif else None)
     ppr_ref = _ppr_reference_commune(db, idu[:5])
     # CHIRURGICAL-FIX-1 (LOT J pt3f) — on distingue le plan qui COUVRE la parcelle (son zonage l'intersecte)
     # de celui qui EXISTE seulement dans la commune. On N'adosse à l'aléa PPR que le(s) document(s) couvrant(s)
@@ -6320,7 +6442,9 @@ def _aleas_block(db: Session, idu: str, lines: list[dict] | None = None) -> dict
     return {"n": len(items), "n_hazards": len(_distinct_hazards(items)),
             "liste": items, "synthese": synthese,
             # LOT J pt3f — plans de prévention présents dans la commune mais qui NE COUVRENT PAS la parcelle.
-            "ppr_commune_autres": ppr_commune_autres}
+            "ppr_commune_autres": ppr_commune_autres,
+            # COUVERTURE-24 lot 1 — familles d'aléas non couvertes sur la commune (registre).
+            "non_verifie": _non_verif, "non_verifie_phrase": _cv.PHRASE_NON_VERIFIE}
 
 
 def _dpe_connu_block(db: Session, idu: str) -> dict | None:
@@ -7432,15 +7556,17 @@ def _au_ouverture_block(db: Session, idu: str) -> dict | None:
     from ..faisabilite.au_ouverture import OUVERTURE_FERMEE, zone_regime
     from ..faisabilite.constructibilite import DECLASSE_AU_FERMEE
     regime = zone_regime(idu[:5], r["zone_lib"]) or {}
-    classe, motif = r["classe"], r["motif"]
+    classe, motif, statut = r["classe"], r["motif"], None
     if regime.get("ouverture") == OUVERTURE_FERMEE and regime.get("motif"):
         # La table matérialisée peut encore porter la calibration précédente.
-        classe, motif = DECLASSE_AU_FERMEE, regime["motif"]
+        classe, motif, statut = DECLASSE_AU_FERMEE, regime["motif"], regime.get("statut")
     return {
         "classe": classe,
-        "statut": _AU_STATUT_LIBELLE.get(classe, "statut d'ouverture à confirmer"),
+        "statut": statut or _AU_STATUT_LIBELLE.get(classe, "statut d'ouverture à confirmer"),
         "zone_lib": r["zone_lib"],
         "motif": motif,   # citation du règlement (au_ouverture.py), servie telle quelle
+        # 02/12 — condition EXACTE d'une zone ouverte sous condition (calibrage), None si non calibrée
+        "condition": regime.get("condition") if classe not in _AU_CLASSES_BLOQUANTES else None,
         "bloquant": classe in _AU_CLASSES_BLOQUANTES,
         "source": "LABUSE — moteur d'ouverture AU (règlement PLU calibré)",
     }

@@ -17,7 +17,7 @@ from __future__ import annotations
 from datetime import date
 
 from ..exports import numeros
-from ..exports.rendu import FOOT_LIGNE, Cartouche, esc, page_html, render_pdf
+from ..exports.rendu import FOOT_LIGNE, Cartouche, entete_marque, esc, page_html, render_pdf
 from ..tz import today_reunion   # FIX-ORFEVRE-1 pt 3 (ORF-17/D-13) — jour Réunion, pas process
 from .catalogue import Catalogue, assiette_unite, charger_catalogue
 from .moteur import ResultatBilan
@@ -36,7 +36,7 @@ _ETAT_LABEL = {
 _NUM_BLOC = {"T": 1, "C": 2, "G": 3, "V": 4}
 
 _CSS = """
-.bilan h2{font-size:13px;margin:16px 0 6px;color:#2F4F3E}
+.bilan h2{font-size:13.5px;margin:16px 0 6px;color:#2F4F3E}
 .bilan table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
 .bilan th{text-align:left;color:#6b7a72;border-bottom:1px solid #cdd6d0;padding:4px 6px}
 .bilan td{padding:4px 6px;border-bottom:1px solid #e6ece8;vertical-align:top;overflow-wrap:anywhere}
@@ -250,8 +250,7 @@ def construire_html(
     _resume = (f'<p class="tete-doc">CA TTC : {_ca_txt} · '
                f'Résultat net : {_res_txt}</p>')
     tete = (
-        f'<div class="brand"><span class="wordmark">LABUSE</span>'
-        f'<span class="kind">Bilan</span></div>'
+        entete_marque("Bilan") +
         f'<h1>Bilan</h1>'
         f'<p class="idu">{esc(idu)}'
         + (f" · {esc(adresse)}" if adresse else "")

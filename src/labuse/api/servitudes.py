@@ -57,7 +57,15 @@ _KINDS = {
     "peb": "Plan d'exposition au bruit (PEB, aérodrome)",
     # GEOPF-3 — mesures compensatoires ERC (GéoMCE) : obligation écologique dormante sur la parcelle.
     "mesures_compensatoires": "Mesure compensatoire biodiversité (ERC)",
+    # COUVERTURE-24 — les AUTRES droits de préemption (chargés le 01/12/2026). Listés quand ils touchent la
+    # parcelle ; JAMAIS d'absence affirmée (retirés des contrôles ci-dessous : leur publication est partielle).
+    "zad": "Zone d'aménagement différé (ZAD)",
+    "ens_preemption": "Zone de préemption ENS (Département)",
+    "cdl_intervention": "Périmètre d'intervention du Conservatoire du littoral",
+    "safer_preemption": "Préemption SAFER",
 }
+#: COUVERTURE-24 — familles listées SANS contrôle d'absence (aucune « aucune intersection détectée »)
+_SANS_CONTROLE_ABSENCE = ("zad", "ens_preemption", "cdl_intervention", "safer_preemption")
 
 # typepsc CNIG surfacés = ceux qui GRÈVENT LA CONSTRUCTIBILITÉ. PIEGES-RISQUES-2 (Lot B, É3) élargit
 # {01 EBC, 05 ER} — chaque ajout justifié en une ligne dans `_PRESCRIPTION_LABEL` ci-dessous.
@@ -189,6 +197,8 @@ _CONTROLES = {
     "sol_pollue:instruction": "Sites pollués en instruction",
 }
 _CONTROLES.pop("sol_pollue")
+for _k in _SANS_CONTROLE_ABSENCE:
+    _CONTROLES.pop(_k, None)
 
 
 def _controle(kind: str, subtype: str | None) -> str:
@@ -219,48 +229,26 @@ def etats_familles(items: list[dict], couvertes: set[str] | None = None,
     return out
 
 
-#: RETOUCHES-1129 (C, n° 48) — couches chargées d'un SEUL TENANT pour TOUTE L'ÎLE (commune=NULL par
-#: construction : chaque module d'ingestion purge le kind entier puis recharge la couche île) :
-#:   cinquante_pas (ingestion/cinquante_pas.py, couche LIMITE_HA entière) · znieff (ingestion/znieff.py,
-#:   bbox île) · dpf + zone_humide (ingestion/deal_carmen.py, couches WFS entières) ·
-#:   mesures_compensatoires (ingestion/mesures_compensatoires.py, bbox île).
-#: Leur couverture vaut pour les 24 communes dès qu'elles sont présentes en base. Sans cette liste, elles
-#: n'étaient jamais « démontrées » couvrir une commune et tombaient en « Couverture inconnue » partout.
-#: Liste NOMMÉE, pas une règle « commune NULL = île » : le PEB de Roland Garros est stocké sans commune
-#: alors qu'il vient du seul PLU de Sainte-Marie (ce n'est pas une couche île).
-COUCHES_ILE_ENTIERE = frozenset({"cinquante_pas", "znieff", "dpf", "zone_humide", "mesures_compensatoires"})
+#: COUVERTURE-24 lot 1 — la couverture d'une famille sur la commune est lue au REGISTRE de couverture
+#: (`labuse.couverture`, calculé depuis la base : objets présents sur le territoire de la commune, ou
+#: inventaire publié d'un seul tenant pour l'île). Fin de la liste « île entière » écrite à la main
+#: (RETOUCHES-1129) : elle déclarait les ZONES HUMIDES couvertes partout alors que les inventaires DEAL
+#: sont faits PAR SECTEURS (l'île n'est pas entièrement inventoriée) — une parcelle hors inventaire
+#: recevait « aucune intersection détectée ». Elle est désormais « couverture inconnue ».
 
 
 def couverture_familles(db: Session, commune: str | None) -> set[str]:
-    """Couches inventoriées pour la commune, indépendamment de leurs voisines, plus les couches île
-    entière (`COUCHES_ILE_ENTIERE`) présentes en base."""
+    """Familles de l'outil dont la source couvre DÉMONTRÉMENT la commune (registre de couverture)."""
+    from .. import couverture
     if not commune:
         return set()
     try:
         with db.begin_nested():
-            rows = db.execute(text("""
-                SELECT DISTINCT kind, CASE WHEN kind = 'sol_pollue' THEN subtype END AS subtype
-                FROM spatial_layers
-                WHERE kind = ANY(:kinds)
-                  AND (lower(commune) = lower(:commune)
-                       OR (commune IS NULL AND kind = ANY(:ile)))
-            """), {"commune": commune, "kinds": [*_KINDS, "ppr", "georisque_alea"],
-                   "ile": sorted(COUCHES_ILE_ENTIERE)}).all()
+            return {fam for fam in set(_CONTROLES.values())
+                    if (cle := couverture.CONTROLE_FAMILLE.get(fam)) and couverture.couvre(db, cle, commune)}
     except SQLAlchemyError:
         log.warning("Couverture des sources indisponible pour %s", commune, exc_info=True)
         return set()
-    out = {_CONTROLES[key] for kind, subtype in rows
-           if (key := _controle(kind, subtype)) in _CONTROLES}
-    # FICHE-20-FIX-1 B9 — PEB : les DEUX aérodromes de l'île (Roland-Garros, Pierrefonds) sont servis ;
-    # hors de leurs zones, « hors zone » est un FAIT (même règle que _dispositifs_block, tiroir
-    # Urbanisme) — plus « couverture inconnue » d'un côté et « hors zone » de l'autre.
-    try:
-        with db.begin_nested():
-            if db.execute(text("SELECT 1 FROM spatial_layers WHERE kind = 'peb' LIMIT 1")).first():
-                out.add(_CONTROLES["peb"])
-    except SQLAlchemyError:
-        log.warning("PEB : présence de la couche non lue", exc_info=True)
-    return out
 
 
 def familles_verifiees(items: list[dict], couvertes: set[str] | None = None) -> list[str]:
@@ -294,6 +282,19 @@ def _detail(kind: str, subtype: str | None, name: str | None, attrs: dict | None
         t = subtype or "ZNIEFF"
         return (f"{t} — {name} : contrainte environnementale (études d'impact renforcées, risque de "
                 f"recours) ; n'interdit pas de construire" if name else t)
+    # COUVERTURE-24 — autres droits de préemption (libellés SAFER : décision Vic 01/12/2026, module unique).
+    if kind == "safer_preemption":
+        from .. import preemption_safer as _S
+        return f"{_S.LIBELLE} — {_S.RESERVE} ({_S.BASE_LEGALE})"
+    if kind == "zad":
+        return ("Zone d'aménagement différé" + (f" — {name}" if name and "ZAD" not in name.upper() else "")
+                + " : le titulaire peut préempter à la vente (DIA)")
+    if kind == "ens_preemption":
+        return ("Zone de préemption des espaces naturels sensibles (Département) : préemption possible à la "
+                "vente" + (f" — {name}" if name else ""))
+    if kind == "cdl_intervention":
+        return ("Périmètre d'intervention du Conservatoire du littoral" + (f" — {name}" if name else "")
+                + " : le Conservatoire peut y acquérir des terrains (amiable, préemption déléguée ou expropriation)")
     # RECETTE-3 (T5) — les six couches rajoutées.
     if kind == "dpu":
         renforce = "renforcé" in st or st == "dpu_renforce"
@@ -386,11 +387,23 @@ def _clean_risque(detail: str) -> str:
 
 
 def _part_affichee(pct: float) -> str:
-    if 0 < pct < 1:
-        return "moins de 1"
-    if 99 < pct < 100:
-        return "plus de 99"
-    return str(round(pct))
+    """Part de parcelle affichée : UNE décimale au plus, virgule (décision Vic 01/12/2026 : « 17,8 % », plus
+    jamais « 17.7907176966909 % » ni un entier qui cache 0,4 %). Bords : jamais « 0 » pour une présence,
+    jamais « 100 » pour une parcelle qui n'est pas entièrement couverte."""
+    pct = float(pct or 0)
+    if 0 < pct < 0.05:
+        return "moins de 0,1"
+    if 99.95 <= pct < 100:
+        return "plus de 99,9"
+    return part_fr(pct)
+
+
+def part_fr(pct: float | None) -> str:
+    """17.79 → « 17,8 » ; 100.0 → « 100 » (une décimale au plus, virgule française)."""
+    if pct is None:
+        return "—"
+    s = f"{round(float(pct), 1):.1f}".replace(".", ",")
+    return s[:-2] if s.endswith(",0") else s
 
 
 def _ppr_ligne(couleur: str, risques: str, pct: float, *, entiere: bool | None = None) -> dict:
@@ -514,7 +527,7 @@ def aleas_parcelle(db: Session, idu: str, *, carte: bool = False) -> list[dict]:
             catalogue = load_yaml_config("reglements_ppr")
             urls = [*(r["urls"] or []), *(catalogue.get(plan) for plan in r["plans"] or [])]
             actions = {"geometry": r["geometry"], "urls": _documents(urls)}
-        out.append({"nature": lig["nature"], "niveau": lig["niveau"], "part_pct": pct,
+        out.append({"nature": lig["nature"], "niveau": lig["niveau"], "part_pct": round(float(pct), 1),
                     "statut": lig["statut"],
                     **actions,
                     "libelle": _clean_risque(lig["libelle"]), "redhibitoire": lig["redhibitoire"],
@@ -567,12 +580,17 @@ def aleas_parcelle(db: Session, idu: str, *, carte: bool = False) -> list[dict]:
             # exposition cumulée du type notée sur la ligne du niveau le plus fort (≥ 2 niveaux).
             cumul = f" — exposition totale au risque {typ} : {_part_affichee(min(total, 100))} % de la parcelle" \
                 if (a is niveaux[0] and len(niveaux) > 1 and total > 0) else ""
-            documents = " / ".join(sorted(a.get("documents") or []))
-            dates = ", ".join(sorted(a.get("dates_pac") or []))
+            documents = " / ".join(sorted(d for d in (a.get("documents") or []) if d != "PAC"))
+            # COUVERTURE-24 — la carte d'aléa est nommée POUR CE QU'ELLE EST : un porter-à-connaissance daté
+            # (Saint-Denis : PAC DEAL du 26/11/2026), pas « PPR approuvés » (millésime de la source entière).
+            dates = ", ".join(f"{d[8:10]}/{d[5:7]}/{d[0:4]}" if len(d) >= 10 and d[4] == "-" else d
+                              for d in sorted(a.get("dates_pac") or []))
             provenance = "Carte d’aléa" + (f" (document {documents})" if documents else "")
             if dates:
                 provenance += f" · porter à connaissance du {dates}"
-            out.append({"nature": f"Aléa {typ}", "provenance_alea": provenance, "niveau": niveau, "part_pct": pct,
+                mill = f"porter à connaissance du {dates} (DEAL Réunion)"
+            out.append({"nature": f"Aléa {typ}", "provenance_alea": provenance, "niveau": niveau,
+                        "part_pct": round(float(pct), 1),
                         # CAPACITE-1 (E3) — recouvrement MESURÉ de ce niveau avec la zone rouge/bleue du PPR.
                         **({"geometry": a["geometry"], "urls": a["urls"]} if carte else {}),
                         "part_rouge_pct": a.get("pct_rouge"), "part_bleue_pct": a.get("pct_bleue"),

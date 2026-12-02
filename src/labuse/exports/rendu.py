@@ -9,6 +9,7 @@ Aucun calcul, aucune requête ici : de la mise en forme.
 from __future__ import annotations
 
 import html as _html
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,6 +33,99 @@ _FONT_FACE = f"""
 #: documents : une seule ligne à gauche (la pagination est à droite). Sans date, sans « Généré via LABUSE ».
 FOOT_LIGNE = ("Document d'information · ne remplace ni un certificat d'urbanisme, ni une étude "
               "réglementaire, ni un conseil juridique")
+
+
+def entete_marque(nom_document: str) -> str:
+    """EXPORTS-DA-FIX-1 (décision 3) — L'EN-TÊTE COMMUN du gabarit, une seule source pour tous les
+    documents (hors Courrier) : « LABUSE » + nom du document, à l'encre, filet vert dessous (.brand de
+    theme.css). Aucune date de mise à jour des données (décision du 02/12)."""
+    return (f'<div class="brand"><span class="wordmark">LABUSE</span>'
+            f'<span class="kind">{esc(nom_document)}</span></div>')
+
+
+_D = r"\d{1,2}/\d{1,2}/\d{4}"
+#: EXPORTS-DA-FIX-1 (décision du 02/12) — le client ne voit AUCUNE date de mise à jour des données.
+#: Chaque motif retire une mention d'édition / de mise à jour ; les dates qui sont le fait lui-même
+#: (approbation d'un PLU ou d'un PPR, vente, permis, survol LiDAR, arrêté, décret) ne sont pas visées.
+_SANS_DATE_MAJ = [
+    (re.compile(r'<span class="tag">données à jour au [^<]*</span>'), ""),
+    (re.compile(r"\s*\((?:situation|géographie) au [^)]*\)"), ""),
+    (re.compile(r"\s*\(géographie " + _D + r"\)"), ""),
+    (re.compile(r",\s*(?:parution|géographie|publiée? le)\s+" + _D), ""),
+    (re.compile(r"\s*—\s*parution\s+" + _D), ""),
+    (re.compile(r"\bmillésime en vigueur\b"), "en vigueur"),
+    (re.compile(r"\s*·\s*millésime\s+" + _D), ""),
+    (re.compile(r"millésime\s+[\w./-]+(?:\s*\+\s*)?"), ""),
+    (re.compile(r"\s*—\s*état au\s+" + _D), ""),
+    (re.compile(r",\s*mise à jour\s+" + _D), ""),
+    (re.compile(r",\s*màj\s+" + _D + r"(?:\s*→\s*" + _D + r")?"), ""),
+    (re.compile(r"\bsituation (?:au )?" + _D + r"\s*—\s*"), ""),
+    (re.compile(r"(\bSIG \d+/\d+) au " + _D), r"\1"),
+    (re.compile(r"—\s*génération \d{4}"), ""),
+    (re.compile(r"(?:,|\s*—)\s*édition courante"), ""),
+    (re.compile(r"\s*\(relevé au run[^)]*\)"), ""),
+    (re.compile(r"\s*—\s*\d{4}(?:-\d{2})?(?=\s*<)"), ""),
+    (re.compile(r"\b\d{4}_T\d\s*—\s*"), ""),
+    (re.compile(r"\s*;\s*diff artif\s+" + _D), ""),
+    (re.compile(r"(par commune)\s*\(" + _D + r"\)"), r"\1"),
+    # nettoyage des séparateurs laissés orphelins
+    (re.compile(r"—\s*;\s*"), "— "),
+    (re.compile(r"\s*—\s*(?=<|$)"), ""),
+]
+
+
+def sans_date_maj(texte: str) -> str:
+    """Retire de `texte` (HTML ou texte) toute mention de date de mise à jour des données."""
+    for rx, rep in _SANS_DATE_MAJ:
+        texte = rx.sub(rep, texte)
+    return texte
+
+
+def ref_article(article, page=None) -> str:
+    """EXPORTS-DA-FIX-1 (décision 5) — LE format unique d'une référence d'article dans les documents :
+    « Art. Ud.10, p. 44 » (sans page : « Art. Ud.10 »). Accepte « Ud.10 », « Article Ud.2 », « art. UA 2.1 »."""
+    import re as _r
+    a = _r.sub(r"^\s*(?:article|art\.?)\s*", "", str(article or ""), flags=_r.I).strip()
+    p = _r.sub(r"^\s*p\.\s*", "", str(page)).strip() if page not in (None, "") else ""
+    return f"Art. {a}" + (f", p. {p}" if p else "")
+
+
+def normaliser_refs(texte: str) -> str:
+    """Réécrit au format unique (ref_article) les variantes servies par le moteur : « Art. X · p.N »,
+    « Article X · p. N », « art. X · p. N », « (Art. X, p. N) ». La prose (« l'article X (p. N) ») reste."""
+    import re as _r
+    rx = _r.compile(r"\b(?:Article|ARTICLE|Art\.|art\.)\s?([A-Za-z0-9][\w.]*(?:\s\d+(?:\.\d+)*)?)"
+                    r"\s?[·,]\s?p\.\s?(\d+(?:\s?[-–]\s?\d+)?)")
+    return rx.sub(lambda m: ref_article(m.group(1), m.group(2)), texte or "")
+
+
+#: EXPORTS-DA-FIX-1 (décision 6) — plancher de lisibilité des textes de figure, en points imprimés
+#: (10,5 px = 7,875 pt, la plus petite taille de l'échelle).
+PLANCHER_PT = 7.875
+
+
+def svg_lisible(svg: str, *, largeur_pt: float | None = None, boite_pt: tuple | None = None,
+                plancher_pt: float = PLANCHER_PT) -> str:
+    """Relève les tailles de police d'un SVG pour qu'AUCUN texte ne s'imprime sous `plancher_pt`, connaissant
+    la place qu'il occupe dans la page : `largeur_pt` (figure en largeur) ou `boite_pt` = (l, h) (figure
+    inscrite dans un cadre). Seules les tailles trop petites changent ; le dessin n'est pas touché."""
+    import re as _r
+    if not svg or not (largeur_pt or boite_pt):
+        return svg or ""
+    vb = _r.search(r'viewBox="\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)', svg)
+    if not vb:
+        return svg
+    w, h = float(vb.group(1)), float(vb.group(2))
+    if w <= 0 or h <= 0:
+        return svg
+    echelle = (largeur_pt / w) if largeur_pt else min(boite_pt[0] / w, boite_pt[1] / h)
+    mini = plancher_pt / echelle
+
+    def _haut(m):
+        v = float(m.group(2))
+        return f'{m.group(1)}{max(v, mini):.2f}{m.group(3) or ""}' if v < mini else m.group(0)
+    svg = _r.sub(r'(font-size=")([\d.]+)(")', _haut, svg)
+    return _r.sub(r'(font-size:\s*)([\d.]+)(px)?', _haut, svg)
 
 
 def esc(s) -> str:
@@ -123,6 +217,8 @@ def page_html(titre_html: str, cartouche: Cartouche, corps_html: str, *, lang: s
     DOCS-1 (Lot C) — `paysage=True` enveloppe le corps dans `.paysage` (page A4 paysage, @page
     paysage de theme.css) : le Comparatif met ses parcelles en colonnes. Rien d'autre ne change —
     même couverture/en-tête/pied/tableaux/badges."""
+    # EXPORTS-DA-FIX-1 (décision 5) — une seule forme de référence d'article dans tous les documents.
+    corps_html = sans_date_maj(normaliser_refs(corps_html))
     corps = f'<div class="paysage">{corps_html}</div>' if paysage else corps_html
     # CHASSE-DONNEES-FIX-1 (suite 2c, C-28) — le pied @bottom-left utilisait `content: string(doc-foot)`
     # que CE WeasyPrint NE REND PAS (0 « Données LABUSE au » dans les PDF testés). On INJECTE le pied en

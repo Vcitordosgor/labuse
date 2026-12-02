@@ -507,7 +507,12 @@ def ingest_georisque_alea(session, bbox, commune, run_id, sids, insee) -> int:
                           {"niveau": niveau, "classe": _classe_alea(degre),   # R6 — classe d'affichage
                            "degre": degre, "code_degre": _prop(p, "code_degre"),
                            "residuel": residuel, "risque": _prop(p, "risque") or _prop(p, "theme"),
-                           "code_insee": _prop(p, "code_insee"), "source": "DEAL Réunion — Lizmap"})
+                           "code_insee": _prop(p, "code_insee"), "source": "DEAL Réunion — Lizmap",
+                           # COUVERTURE-24 — la NATURE du document (PAC / PPR) et ses dates, telles que
+                           # publiées : la fiche dit « porter à connaissance du 26/11/2026 », pas « PPR ».
+                           "document": _prop(p, "document"), "date_pac": _prop(p, "date_pac"),
+                           "date_appro": _prop(p, "date_appro"), "date_reali": _prop(p, "date_reali"),
+                           "auteur": _prop(p, "auteur")})
             n += 1
     return n
 
@@ -738,13 +743,24 @@ def ingest_bdtopo(session, bbox, commune, run_id, sids, kind: str, typename: str
     return n
 
 
-def ingest_ravines(session, bbox, commune, run_id, sids, page_size: int = 1000) -> int:
+#: COUVERTURE-24 lot 4 — natures BD TOPO lues comme ravines, par commune. À Saint-Philippe la BD TOPO
+#: classe ses ravines en « Écoulement naturel » (717 tronçons sur 755 dans son emprise, 36 « Ravine » sur
+#: la limite) : le filtre « Ravine » seul laissait la commune sans ravine (faux silence). Décision Vic
+#: 01/12/2026 : charger les « Écoulement naturel » de Saint-Philippe ; ailleurs, inchangé.
+#: (la BD TOPO l'écrit SANS accent — « Ecoulement naturel » — constaté au WFS le 01/12/2026 ; les deux graphies)
+NATURES_RAVINE_PAR_COMMUNE: dict[str, tuple[str, ...]] = {
+    "Saint-Philippe": ("Ravine", "Ecoulement naturel", "Écoulement naturel")}
+
+
+def ingest_ravines(session, bbox, commune, run_id, sids, page_size: int = 1000,
+                   natures: tuple[str, ...] | None = None) -> int:
     """Ravines (BD TOPO `troncon_hydrographique`, `nature='Ravine'`) — Lot C1.
 
     Disponibilité vérifiée (rapport C1) : 98 tronçons « Ravine » sur Saint-Paul, géométries
     LineString. À La Réunion, les ravines sont des thalwegs (souvent à sec) au régime de crue
     brutal : la PROXIMITÉ est une contrainte de constructibilité (recul, risque). On stocke la
     ligne ; la cascade calcule la distance (buffer paramétrable, jamais figé à l'ingestion)."""
+    natures = natures or NATURES_RAVINE_PAR_COMMUNE.get(commune, ("Ravine",))
     wfs = WfsConnector("geoplateforme_wfs")
     n, start = 0, 0
     while True:
@@ -753,12 +769,14 @@ def ingest_ravines(session, bbox, commune, run_id, sids, page_size: int = 1000) 
         feats = fc.get("features", []) or []
         for f in feats:
             p = f.get("properties") or {}
-            if not f.get("geometry") or (p.get("nature") or "") != "Ravine":
+            nature = p.get("nature") or ""
+            if not f.get("geometry") or nature not in natures:
                 continue
             topo = p.get("cpx_toponyme_de_cours_d_eau") or p.get("cpx_toponyme_d_entite_de_transition")
-            _insert_layer(session, "ravine", "ravine", topo or "Ravine (BD TOPO)",
+            _insert_layer(session, "ravine", "ravine",
+                          topo or ("Ravine (BD TOPO)" if nature == "Ravine" else f"Ravine — {nature.lower()} (BD TOPO)"),
                           f["geometry"], sids.get(KIND_SOURCE["ravine"]), commune, run_id,
-                          {"nature": "Ravine", "toponyme": topo,
+                          {"nature": nature, "toponyme": topo,
                            "code_hydro": p.get("code_hydrographique"),
                            "source": "BD TOPO IGN (Géoplateforme WFS) — troncon_hydrographique"})
             n += 1

@@ -18,7 +18,7 @@ import hashlib
 import re
 from typing import Any, Optional
 
-from .rendu import FOOT_LIGNE, Cartouche, esc, page_html
+from .rendu import FOOT_LIGNE, Cartouche, entete_marque, esc, page_html, svg_lisible
 
 
 def _jargon_client(html: str) -> str:
@@ -79,15 +79,17 @@ def _donnees_labuse_au_etude(genere_le: str) -> str:
 _COUL = {
     "parcelle": ("#FBFCFB", "#9AA0A6"),
     "assiette": (None, "#DC2626"),
-    "zone": ("#4ADE80", "#15803D"),
-    "espace_libre": ("#BBF7D0", "#86EFAC"),
+    "zone": ("#4ADE80", "#146B47"),
+    "espace_libre": ("#EDFAF2", "#4ADE80"),
     "allee": ("#D1D5DB", "#9CA3AF"),
     "place": ("#FFFFFF", "#6B7280"),
     "acces": ("#B45309", "#B45309"),
-    "batiment_emprise": ("#1F2A24", "#1F2A24"),
+    # EXPORTS-DA-FIX-1 (décision 1) — plus d'aplat sombre : le bâtiment prend le saumon de la planche
+    # (« Bâtiment proposé », implantation/planche.py), contour sombre conservé.
+    "batiment_emprise": ("#F5C6B8", "#1F2A24"),
     "noyau": ("#9CA3AF", "#4B5563"),
     "coursive": ("#E5E7EB", "#9CA3AF"),
-    "module": ("#ECFDF3", "#15803D"),
+    "module": ("#ECFDF3", "#146B47"),
     "voie": (None, "#B45309"),
     "ppr_rouge": ("#DC2626", "#991B1B"),
     "ppr_bleue": ("#3B82F6", "#1D4ED8"),
@@ -106,35 +108,36 @@ _Z = ["parcelle", "assiette", "ppr_rouge", "ppr_bleue", "zone", "espace_libre",
 # N'invente aucun nouveau jeton couleur : réutilise les variables de theme.css. Ne porte QUE les
 # formes propres à l'Étude (deux statuts, pastilles de contrôle 4 états, citation, grille de synthèse).
 _STYLE = """
+.cover { page-break-after: auto; }   /* EXPORTS-DA-FIX-1 (décision 8) — la suite remonte sous l'avertissement */
 .ef-synth { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8pt; margin: 10pt 0 8pt; }
 .ef-synth .tile { border: 1px solid var(--line); border-radius: 3pt; padding: 8pt 10pt; }
-.ef-synth .tile .v { font-size: 15pt; font-weight: 700; line-height: 1.1; }
-.ef-synth .tile .l { font-size: 8pt; color: var(--muted); margin-top: 2pt; }
+.ef-synth .tile .v { font-size: var(--fs-xl); font-weight: 700; line-height: 1.1; }
+.ef-synth .tile .l { font-size: var(--fs-xs); color: var(--muted); margin-top: 2pt; }
 .ef-status { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; margin: 8pt 0; }
-.ef-status > div { border: 1px solid var(--line); border-radius: 3pt; padding: 7pt 10pt; font-size: 9.5pt; }
-.ef-status b { display: block; font-size: 8pt; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 2pt; }
-table.ef-scn { width: 100%; border-collapse: collapse; font-size: 9pt; margin: 6pt 0 4pt; }
+.ef-status > div { border: 1px solid var(--line); border-radius: 3pt; padding: 7pt 10pt; font-size: var(--fs-md); }
+.ef-status b { display: block; font-size: var(--fs-xs); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 2pt; }
+table.ef-scn { width: 100%; border-collapse: collapse; font-size: var(--fs-md); margin: 6pt 0 4pt; }
 table.ef-scn th, table.ef-scn td { padding: 4.5pt 6pt; border-bottom: 1px solid var(--line); text-align: left; }
-table.ef-scn th { font-weight: 600; font-size: 8pt; color: var(--muted); border-bottom: 1.5px solid var(--ink); }
+table.ef-scn th { font-weight: 600; font-size: var(--fs-xs); color: var(--muted); border-bottom: 1.5px solid var(--ink); }
 table.ef-scn td.num, table.ef-scn th.num { text-align: right; }
 table.ef-scn tr.retenu { background: var(--mint-bg); }
 .cite { display: block; font-size: var(--fs-xs); color: var(--muted); margin-top: 1pt; }
 .art { border-left: 2pt solid var(--mint); padding: 2pt 0 2pt 7pt; margin: 5pt 0; }
-.art-ref { font-size: 8pt; font-weight: 600; color: var(--mint-ink); }
-.art-cit { font-size: 8.5pt; font-style: italic; color: var(--ink); margin-top: 1pt; }
+.art-ref { font-size: var(--fs-xs); font-weight: 600; color: var(--mint-ink); }
+.art-cit { font-size: var(--fs-sm); font-style: italic; color: var(--ink); margin-top: 1pt; }
 .url { font-family: "JetBrains Mono", monospace; font-size: var(--fs-xs); word-break: break-all; color: var(--muted); }
 .st { display: inline-block; font-size: var(--fs-xs); padding: 2pt 5pt; border-radius: 2pt; white-space: nowrap; }
 .st.ok { color: var(--mint-ink); background: var(--mint-bg); border: 1px solid var(--mint); }
 .st.cp { color: var(--amber); background: var(--amber-bg); border: 1px solid var(--amber); }
 .st.no { color: var(--rose); background: var(--rose-bg); border: 1px solid #f0b3ac; }
-.res { font-weight: 600; font-size: 8.5pt; }
+.res { font-weight: 600; font-size: var(--fs-sm); }
 .res.ok { color: var(--mint-ink); } .res.ko { color: var(--rose); } .res.ne { color: var(--muted); }
 .ef-fig { border: 1px solid var(--line); border-radius: 3pt; padding: 6pt; margin: 6pt 0; background: #FBFCFB; page-break-inside: avoid; }
 .ef-fig svg { width: 100%; height: auto; display: block; }
 .ef-leg { font-size: var(--fs-xs); color: var(--muted); margin-top: 3pt; display: flex; flex-wrap: wrap; gap: 10pt; }
 .ef-leg i { display: inline-block; width: 9pt; height: 9pt; border-radius: 1.5pt; vertical-align: -1pt; margin-right: 3pt; }
 /* IMPLANTATION-4 — la PLANCHE plan masse (le MÊME SVG qu'à l'écran) sur une page PAYSAGE pleine. */
-@page planche-land { size: A4 landscape; margin: 9mm; }
+@page planche-land { size: A4 landscape; margin: 9mm; }   /* planche pleine page : marges propres (cartouche d'architecte) */
 .ef-planche-page { page: planche-land; }
 /* le SVG porte width="100%" + viewBox : WeasyPrint le dimensionne seul. Ne PAS forcer height:auto ici
    (sous page paysage nommée, WeasyPrint calcule alors une hauteur nulle → planche blanche). */
@@ -726,8 +729,8 @@ def _p1_synthese(payload: dict, retenu: dict, numero: str, genere_le: str) -> st
         '<div class="cover">'
         # ETUDE-V6-8 (item 2) — le n° reste en casse d'origine (`.kicker` met en majuscules : on le neutralise
         # sur le numéro) pour qu'il n'existe qu'UN SEUL motif « EF-… » dans tout le PDF, égal à celui de l'écran.
-        f'<div class="kicker">LABUSE · Document n° '
-        f'<span style="text-transform:none">{esc(numero)}</span></div>'
+        + entete_marque("Étude de faisabilité")
+        + f'<p class="idu">Document n° {esc(numero)}</p>'
         f'<h1>Étude de faisabilité — {esc(t.get("commune") or e.get("commune") or "")} · '
         f'parcelles {esc(_refs_parcelles(payload))}</h1>'
         f'<p class="idu">{_m2(t.get("contenance_totale_m2"))} · zone {esc(e.get("zone") or "")} · '
@@ -1073,7 +1076,11 @@ def _sous_sol_plan(sc: dict) -> str:
 def _p_planche(payload: dict, retenu: dict) -> str:
     """La PLANCHE plan masse « façon archi » — le MÊME SVG que l'écran (servi dans le payload par
     `service.etudier_payload`), sur une page paysage pleine. Rien n'est redessiné ici."""
+    # EXPORTS-DA-FIX-1 (décision 6) — vert de la palette du gabarit sur la planche.
+    # PAS de svg_lisible : cartouche, légende et tableau de surfaces ont des largeurs fixes, agrandir leurs
+    # textes les fait se chevaucher (mesuré). Textes sous 7 pt : écart résiduel, planche à redessiner.
     svg = retenu.get("planche_svg") or ""
+    svg = svg.replace("#15803D", "#146B47").replace("#15803d", "#146B47")   # vert de la palette du gabarit
     if not svg:
         return ""
     # pas de <h2> ici : la planche porte SON cartouche (titre) ; un en-tête en plus débordait la page
@@ -1104,6 +1111,8 @@ def _p6_distribution(payload: dict, retenu: dict) -> str:
     # COUPE DE PRINCIPE — le MÊME SVG que l'écran (servi dans le payload par service.etudier_payload),
     # dessiné depuis la géométrie (TN LiDAR, limites, bâtiment en coupe + niveaux, hauteurs). Repli : une
     # note seule si le dessin a échoué (jamais l'ancien schéma en dur, qui n'était pas tiré de la donnée).
+    # EXPORTS-DA-FIX-1 — PAS de svg_lisible ici : le cartouche et la légende de la coupe ont une largeur fixe,
+    # agrandir leurs textes les tronque (mesuré). Textes sous 7 pt : écart résiduel, la figure est à redessiner.
     coupe_svg = retenu.get("coupe_svg") or ""
     # ETUDE-V6-7 (item 5) — la note dit le MODE RÉEL (jamais « aérien » en sous-sol).
     _mode_ss = (retenu.get("stationnement", {}).get("mode") == "sous_sol")
@@ -1342,8 +1351,8 @@ def _p1_aucune(payload: dict, numero: str) -> str:
         _dem_line = f'<p class="note">{esc(e["programme_maximum"])}</p>'
     return (
         '<div class="cover">'
-        f'<div class="kicker">LABUSE · Document n° '
-        f'<span style="text-transform:none">{esc(numero)}</span></div>'
+        + entete_marque("Étude de faisabilité")
+        + f'<p class="idu">Document n° {esc(numero)}</p>'
         f'<h1>Étude de faisabilité — {esc(t.get("commune") or e.get("commune") or "")} · '
         f'parcelles {esc(_refs_parcelles(payload))}</h1>'
         f'<p class="idu">{_m2(t.get("contenance_totale_m2"))} · zone {esc(e.get("zone") or "")} · '

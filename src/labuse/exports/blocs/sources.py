@@ -17,6 +17,8 @@ IDS = ("run_label_servi", "potentiel_verdict")
 _SOURCE_ALIAS = {
     "Potentiel foncier Région (Région ODS)": "Potentiel foncier — Région Réunion (Opendatasoft)",
     "data.regionreunion.com — Potentiel foncier": "Potentiel foncier — Région Réunion (Opendatasoft)",
+    # EXPORTS-DA-FIX-1 (décision 9) — un identifiant de réservoir n'est jamais imprimé : son nom de source.
+    "cadastre_epoque": "Cadastre d'époque (Etalab / PCI vecteur DGFiP)",
 }
 
 _LIMITES = [

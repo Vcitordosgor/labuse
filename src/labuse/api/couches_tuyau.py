@@ -323,6 +323,14 @@ def _version(db: Session) -> str:
     return _VER["v"]
 
 
+def cle_spatial_layers(db: Session) -> str:
+    """Empreinte de spatial_layers (effectif, plus grand id, somme des id hachés) : un rechargement de
+    couche (DELETE + INSERT) la change toujours ; la table subdivisée qui porte une autre clé est périmée."""
+    n, mx, h = db.execute(text(
+        "SELECT count(*), coalesce(max(id), 0), coalesce(sum(hashtext(id::text)), 0) FROM spatial_layers")).one()
+    return f"n={int(n)}|max={int(mx)}|h={int(h)}"
+
+
 def build_tuyau_subdivise(db: Session) -> int:
     """retour §2 — le DÉFAUT de prod : servir un méga-polygone (millions de sommets) en vue île lance
     un `ST_AsMVTGeom` NON INTERRUPTIBLE (17 s pour SUP). Correctif : table dérivée où CHAQUE géométrie
@@ -358,6 +366,11 @@ def build_tuyau_subdivise(db: Session) -> int:
     db.execute(text("CREATE INDEX tuyau_subdivise_kind ON tuyau_subdivise (kind, subtype)"))
     db.execute(text("ANALYZE tuyau_subdivise"))
     n = db.execute(text("SELECT count(*) FROM tuyau_subdivise")).scalar() or 0
+    # COUVERTURE-24 — clé de fraîcheur : l'état de spatial_layers d'où la table est tirée (lue par
+    # `fraicheur_caches._etat_tuyau_subdivise` → `labuse rebuild` la reconstruit quand une couche bouge).
+    db.execute(text("CREATE TABLE IF NOT EXISTS tuyau_subdivise_meta (cle text, construit_le timestamptz)"))
+    db.execute(text("DELETE FROM tuyau_subdivise_meta"))
+    db.execute(text("INSERT INTO tuyau_subdivise_meta VALUES (:c, now())"), {"c": cle_spatial_layers(db)})
     db.commit()
     _CACHE.clear()
     _invalider_cache_persistant_overlays(db)   # VITESSE-CARTE-FIX-1 (G2) : purge du cache persistant

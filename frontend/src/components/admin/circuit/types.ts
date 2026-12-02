@@ -16,6 +16,10 @@ export type Reservoir = {
   // VERIF-FIX-1 (Q2) — échéance de revue de la donnée (couches carte) + son dépassement.
   echeance?: string | null; echeance_depassee?: boolean
   dernier_controle: string | null; etat: Etat; ko: boolean; taps: string[]; chiffres_ids: string[]
+  // COUVERTURE-24 lot 2 — couverture réelle par commune (registre labuse.couverture), à côté de la fraîcheur.
+  // null = calcul en cours (premier affichage) ; absent = source sans famille au registre.
+  couverture?: { presentes: number; attendues: number | null; manquantes: string[]
+                 etat: 'complete' | 'lacune_amont' | 'echec' | 'selon_objet'; familles: string[] } | null
   interne?: boolean   // COCKPIT-1b (point 6) — référentiel interne (lu par la pompe), hors vitrine
   vanne: { type: string; label?: string; motif?: string }
   veille: any | null; filtre: any
@@ -49,7 +53,7 @@ export type AFaire = {
   total: number; lignes: AFaireLigne[]; contexte: string | null
   // CIRCUIT-P7 (lot 4) — trois dates sous le titre (sonde · contrôle du circuit · agents).
   dates?: { sonde: string | null; controle: string | null; agents: string | null }
-  calme: { nouvelles: number; pannes: number; jamais?: number; vitrine: number; derniere_bascule: string | null }
+  calme: { nouvelles: number; pannes: number; jamais?: number; vitrine: number; comptees?: number | null; derniere_bascule: string | null }
 }
 // CIRCUIT-P4 (lot 1) — le compte par état (pastilles de l'onglet Sources).
 export type EtatsSources = {

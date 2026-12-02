@@ -52,7 +52,8 @@ def _ref_courte(ref: str | None) -> str:
         return ""
     # EXPORTS-FIX-4 (E14) — on coupe la note « (PLU, calibrage validé) », pas « (p. 33) » d'un renvoi d'annexe.
     r = _re_note.split(str(ref).split(" : ")[0])[0].strip()
-    return r.replace(" · p.", ", p. ")
+    from .exports.rendu import normaliser_refs   # EXPORTS-DA-FIX-1 (décision 5) — format unique
+    return normaliser_refs(r.replace(" · p.", ", p. "))
 
 
 def texte_regle(r: dict | None) -> str | None:

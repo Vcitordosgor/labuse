@@ -321,6 +321,15 @@ def controler_injection(mesures: dict, *, delta_max_pct: float, couverture_974_m
         _exige(com is not None and com >= couverture_974_min, "couverture-974",
                f"couverture 974 insuffisante ({com} communes < {couverture_974_min})")
 
+    # COUVERTURE-24 lot 2 — une livraison ne publie JAMAIS un résultat qui couvre MOINS de communes que
+    # la version servie (une commune perdue = un faux « rien » chez le client). Mesuré par
+    # `injection_sure.mesurer_staging` (colonne commune / insee / code_insee / code_commune).
+    c_av, c_ap = mesures.get("communes_avant"), mesures.get("communes_apres")
+    if c_av is not None and c_ap is not None:
+        _exige(c_ap >= c_av, "communes-non-perdues",
+               f"la livraison couvre {c_ap} commune(s) contre {c_av} avant — communes perdues : "
+               f"{', '.join(mesures.get('communes_perdues') or []) or '?'}")
+
     if avant > 0 and apres is not None:
         delta = round(100.0 * abs(apres - avant) / avant, 2)
         v.details["delta_pct"] = delta

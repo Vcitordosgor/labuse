@@ -31,5 +31,7 @@ def test_ocsge_jamais_inverse():
 
 
 def test_ocsge_code_inconnu_rendu_tel_quel():
-    # un code hors catalogue est rendu tel quel, jamais inventé.
-    assert _ocs_ge_libelle("US9.9") == "US9.9"
+    # un code hors catalogue n'est jamais inventé : il est cité, mais jamais servi SEUL (COUVERTURE-24 :
+    # « US6.3 » brut au Dossier) — il est dit hors nomenclature.
+    lib = _ocs_ge_libelle("US9.9")
+    assert "US9.9" in lib and lib != "US9.9" and "non libellé" in lib

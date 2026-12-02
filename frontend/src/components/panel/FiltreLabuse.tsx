@@ -790,6 +790,9 @@ export function FiltreLabuse({ onRetract, enVeille }: { onRetract?: () => void; 
   // encore répondu, et disparaît (0) si l'endpoint échoue — jamais un chiffre inventé.
   const totalIleQ = useQuery({ queryKey: ['accueil-chiffres'], queryFn: getAccueilChiffres, staleTime: 60 * 60 * 1000 })
   const totalIle = totalIleQ.data?.parcelles ?? null
+  // COUVERTURE-24 — le nombre de sources du texte de chargement : servi par le serveur
+  // (sources_catalog.compter_sources), jamais écrit en dur ; absent → phrase sans nombre.
+  const nSourcesServeur = totalIleQ.data?.sources ?? null
   // RETOURS-21 (pt 8) — compteur « N parcelles correspondent » sous 300 ms :
   //   · debounce ramené 400 → 120 ms (la frappe ne déclenche plus une rafale, mais l'actualisation
   //     démarre bien plus tôt) ;
@@ -1044,9 +1047,10 @@ export function FiltreLabuse({ onRetract, enVeille }: { onRetract?: () => void; 
               {!reduced && live != null && countVal >= live && <span aria-hidden> ✓</span>}
             </p>
             <p className="mt-1 text-[11px] leading-snug text-txt-dim">
-              {/* RETOURS-20 (pt 4) — « LABUSE croise ses 99 sources (…) pour classer les N parcelles
-                  de [commune]… », avec le N et la commune réels (périmètre du run). */}
-              {CLIENT.revelation.decompteCroise(live ?? totalIle ?? 0, perimetre)}…
+              {/* RETOURS-20 (pt 4) — « LABUSE croise ses N sources (…) pour classer les N parcelles
+                  de [commune]… », avec le N et la commune réels (périmètre du run) ; COUVERTURE-24 :
+                  le nombre de sources vient du serveur (compter_sources), jamais écrit en dur. */}
+              {CLIENT.revelation.decompteCroise(live ?? totalIle ?? 0, perimetre, nSourcesServeur)}…
             </p>
           </div>
         ) : phase === 'error' ? (

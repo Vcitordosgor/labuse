@@ -23,6 +23,29 @@ from . import archive, numeros
 log = logging.getLogger("labuse.exports.builder")
 
 
+def donnees_a_jour_au(db=None) -> str | None:
+    """EXPORTS-DA-FIX-1 — LA date « données à jour au » (source unique : couverture du Dossier ET en-tête
+    commun de tous les documents) : la plus récente entre la bascule du run servi (manifeste) et la
+    dernière synchronisation d'une source (Sitadel, DVF…). Lecture seule ; None si rien n'est lisible."""
+    au = _donnees_labuse_au()
+    try:
+        from sqlalchemy import text as _t
+        if db is None:
+            from ..db import session_scope
+            with session_scope() as _db:
+                _sync = _db.execute(_t("SELECT max(last_sync_at)::date FROM data_sources")).scalar()
+        else:
+            _sync = db.execute(_t("SELECT max(last_sync_at)::date FROM data_sources")).scalar()
+        if _sync:
+            _au_d = datetime.strptime(au, "%d/%m/%Y").date() if au and len(au) == 10 else None
+            if _au_d is None or _sync > _au_d:
+                au = f"{_sync:%d/%m/%Y}"
+    except Exception:  # noqa: BLE001 — date best-effort, jamais un bloqueur
+        if db is not None:
+            getattr(db, "rollback", lambda: None)()
+    return au
+
+
 def _donnees_labuse_au() -> str | None:
     """CHASSE-DONNEES-FIX-1 (suite 2c, C-36) — « Données LABUSE au » = date de la DONNÉE servie (la
     dernière bascule du run servi, config/served_manifest.json `promoted_at`), PAS la date de
@@ -96,6 +119,7 @@ def titre_document(document: str) -> str:
 # vit qu'en COUVERTURE, « Données à jour au »), SANS « Généré via LABUSE ». Les mentions propres à un
 # document (confidentialité de l'Apporteur, attribution de l'Estimer) vivent dans le CORPS, pas au pied.
 from .rendu import FOOT_LIGNE as _FOOT_LIGNE
+from .rendu import entete_marque
 _CLAUSE_JURIDIQUE = _FOOT_LIGNE   # alias conservé (lecteurs éventuels)
 _FOOT = {d: _FOOT_LIGNE for d in
          ("dossier", "flash", "apporteur", "gabarit", "comparatif", "etude-zone", "analyse-annonce", "assemblage")}
@@ -155,8 +179,7 @@ def _entete_compacte(document: str, idu: str, fiche: dict, numero: str, jour: da
     # « 97417 Saint-Denis » ne se scinde plus (E7 gardant déjà « Saint-Denis » insécable).
     import re as _re
     adr = _re.sub(r"(\b\d{5})\s+", lambda m: m.group(1) + " ", esc_noms(adresse or label))
-    return (f'<div class="brand"><span class="wordmark">LABUSE</span>'
-            f'<span class="kind">{esc(label)}</span></div>'
+    return (entete_marque(label) +
             f'<h1 class="addr-compacte">{adr}</h1>'
             f'<p class="idu">{" · ".join(bits)}</p>')
 
@@ -180,9 +203,8 @@ def _cover(document: str, idu: str, fiche: dict, numero: str, jour: date,
                        '<br><span class="none" style="font-size:8pt">le plan et le cadastre ne '
                        'concordent pas — chiffre à confirmer</span>')
     return (
-        '<div class="cover">'
-        f'<div class="brand"><span class="wordmark">LABUSE</span>'
-        f'<span class="kind">{esc(label)}</span></div>'
+        '<div class="cover">' +
+        entete_marque(label) +
         f'<h1>{esc(label)}</h1>'
         + (f'<p class="subtitle">{esc(subtitle)}</p>' if subtitle else "")
         + (f'<p class="address">{esc_noms(adresse)}</p>' if adresse else "")   # E7 (Saint-Denis)
@@ -446,17 +468,12 @@ def construire(db, idu: str, document: str = "dossier", *, fiche: dict | None = 
         valeurs = collecte(db, idu, ids, fiche=f)
         label, _st = _LABEL["dossier"]
         adresse = f.get("adresse") or ""
-        au = f.get("donnees_labuse_au") or _donnees_labuse_au() or f"{j:%d/%m/%Y}"
+        au = f.get("donnees_labuse_au") or donnees_a_jour_au(db) or f"{j:%d/%m/%Y}"
         # EXPORTS-FIX-4 (E11) — « données à jour au » = la date RÉELLE de la donnée la plus récente
-        # chargée (dernière synchronisation d'une source : Sitadel, DVF…), plus seulement la bascule du
-        # classement ; et la fenêtre DVF réelle (bornes des ventes chargées), plus « 2014-2025 » figé.
+        # (donnees_a_jour_au : source UNIQUE, la même que l'en-tête commun des autres documents) ;
+        # et la fenêtre DVF réelle (bornes des ventes chargées), plus « 2014-2025 » figé.
         try:
             from sqlalchemy import text as _t
-            _sync = db.execute(_t("SELECT max(last_sync_at)::date FROM data_sources")).scalar()
-            if _sync:
-                _au_d = datetime.strptime(au, "%d/%m/%Y").date() if len(au) == 10 else None
-                if _au_d is None or _sync > _au_d:
-                    au = f"{_sync:%d/%m/%Y}"
             _b = db.execute(_t("SELECT min(date_mutation), max(date_mutation) FROM dvf_mutations_parcelle")).first()
             if _b and _b[0] and _b[1]:
                 _mois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
@@ -545,8 +562,7 @@ def _entete_doc(document: str, ref_ligne: str, numero: str, jour: date) -> str:
     """En-tête compact commun aux 3 nouveaux documents (même marque/typo que l'en-tête Financier) :
     marque + titre + sous-titre + ligne d'identité (référence · n° de rapport · date)."""
     label, sous = _LABEL.get(document, (document, ""))
-    return (f'<div class="brand"><span class="wordmark">LABUSE</span>'
-            f'<span class="kind">{esc(label)}</span></div>'
+    return (entete_marque(label) +
             f'<h1>{esc(label)}</h1>'
             + (f'<p class="subtitle">{esc(sous)}</p>' if sous else "")
             + f'<p class="idu">{esc(ref_ligne)} · {esc(numero)} · {jour:%d/%m/%Y}</p>')
@@ -939,61 +955,62 @@ _ANNONCE_PAGE_CSS = """
 @page { @bottom-right { white-space: nowrap; } }
 .abar { display:flex; align-items:baseline; gap:8pt; border-bottom:1.5px solid var(--ink);
   padding-bottom:5pt; margin-bottom:9pt; }
-.abar .abrand { font-weight:700; color:var(--mint-ink); font-size:12pt; letter-spacing:.02em; }
-.abar .akind { color:var(--muted); font-size:9pt; }
-.abar .aref { margin-left:auto; color:var(--muted); font-size:8.5pt;
+.abar .abrand { font-weight:700; color:var(--mint-ink); font-size:var(--fs-xl); letter-spacing:.02em; }
+.abar .akind { color:var(--muted); font-size:var(--fs-md); }
+.abar .aref { margin-left:auto; color:var(--muted); font-size:var(--fs-sm);
   font-family:"JetBrains Mono","DejaVu Sans Mono",monospace; }
-.atitre { font-size:19pt; font-weight:700; margin:0 0 2pt; letter-spacing:-.01em; line-height:1.12; }
-.asub { font-size:10pt; color:var(--muted); margin:0 0 8pt; }
-.amaps { display:grid; grid-template-columns:1fr 1fr; gap:7pt; margin:2pt 0 5pt; }
+.atitre { font-size:var(--fs-xl); font-weight:700; margin:0 0 2pt; letter-spacing:-.01em; line-height:1.12; }
+.asub { font-size:var(--fs-lg); color:var(--muted); margin:0 0 8pt; }
+.amaps { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:7pt; margin:2pt 0 5pt; }
 .mapcell { position:relative; border:1px solid var(--line); border-radius:3pt; overflow:hidden; }
 .mapcell img { display:block; width:100%; height:37mm; object-fit:cover; }
 .mcap { font-size:var(--fs-xs); color:var(--muted); padding:2pt 6pt; background:#fff; border-top:1px solid var(--line); }
 .zlabel { position:absolute; left:5pt; top:5pt; background:rgba(255,255,255,.9);
-  border:1px solid var(--line); border-radius:2pt; padding:1pt 5pt; font-size:8.5pt; font-weight:700; color:var(--ink); }
+  border:1px solid var(--line); border-radius:2pt; padding:1pt 5pt; font-size:var(--fs-sm); font-weight:700; color:var(--ink); }
 .zalea { position:absolute; left:5pt; bottom:15pt; background:rgba(255,255,255,.86);
   border-radius:2pt; padding:1pt 5pt; font-size:var(--fs-xs); color:var(--amber); }
 .atiles { display:grid; grid-template-columns:repeat(6,1fr); gap:5pt; margin:5pt 0; }
 .atiles .tile { border:1px solid var(--line); border-radius:3pt; padding:4pt 6pt; }
-.atiles .tile .v { font-size:11pt; font-weight:700; line-height:1.05; }
+.atiles .tile .v { font-size:var(--fs-lg); font-weight:700; line-height:1.05; }
 .atiles .tile .l { font-size:var(--fs-xs); color:var(--muted); margin-top:1pt; text-transform:uppercase; letter-spacing:.03em; }
-h2 { font-size:12pt; margin:8pt 0 4pt; }
+h2 { font-size:var(--fs-xl); margin:8pt 0 4pt; }
 .anote { font-size:var(--fs-xs); color:var(--muted); margin:3pt 0 2pt; line-height:1.3; }
 .muted { color:var(--muted); }
 .kicker { font-size:var(--fs-xs); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:600; margin-bottom:3pt; }
-.estgrid { display:grid; grid-template-columns:1.1fr 1fr; gap:9pt; align-items:start; page-break-inside:avoid; }
+.estgrid { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:9pt; align-items:start; page-break-inside:avoid; }
 .estleft { background:var(--mint-bg); border-radius:4pt; padding:8pt 11pt; }
-.estkicker { font-size:8pt; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:2pt; }
-.estbig { font-size:20pt; font-weight:700; color:var(--mint-ink); line-height:1; }
-.estbig .estrange { font-size:9pt; font-weight:400; color:var(--muted); margin-left:5pt; }
-.estmeta { margin:5pt 0 3pt; font-size:8.3pt; }
+.estkicker { font-size:var(--fs-xs); font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:2pt; }
+.estbig { font-size:var(--fs-xl); font-weight:700; color:var(--mint-ink); line-height:1; }
+.estbig .estrange { font-size:var(--fs-md); font-weight:400; color:var(--muted); margin-left:5pt; }
+.estmeta { margin:5pt 0 3pt; font-size:var(--fs-sm); }
 .estmeta .chip { margin-right:5pt; }
 .estright { display:flex; flex-direction:column; gap:6pt; }
 .estright .lcard { padding:7pt 10pt; }
-.estright .lcard .estbig { font-size:15pt; }
+.estright .lcard .estbig { font-size:var(--fs-xl); }
 .estright .lcard .lcsub { margin-top:2pt; }
 .estright .anote { margin:3pt 0 0; }
 .vibox { border:1px solid var(--line); border-radius:4pt; padding:7pt 10pt; }
-.akv { width:100%; border-collapse:collapse; font-size:9pt; }
+.akv { width:100%; border-collapse:collapse; font-size:var(--fs-md); }
 .akv td { padding:3pt 0; border-bottom:1px solid var(--line); vertical-align:top; }
 .akv td.k { color:var(--muted); padding-right:8pt; }
 .akv td.v { text-align:right; font-weight:600; white-space:nowrap; }
 .akv tr:last-child td { border-bottom:none; }
 .vikv td.k { font-weight:400; color:var(--ink); }
-.acomp { width:100%; border-collapse:collapse; font-size:9pt; margin:1pt 0; }
+.acomp { width:100%; border-collapse:collapse; font-size:var(--fs-md); margin:1pt 0; }
 .acomp th { text-align:left; font-size:var(--fs-xs); text-transform:uppercase; letter-spacing:.04em;
   color:var(--muted); border-bottom:1.5px solid var(--ink); padding:4pt 8pt 4pt 0; }
 .acomp td { padding:2.7pt 8pt 2.7pt 0; border-bottom:1px solid var(--line); }
 .acomp th.r, .acomp td.r { text-align:right; padding-right:0; }
 .acomp tr { page-break-inside:avoid; }
-.apage2 { page-break-before:always; }
-.fongrid { display:grid; grid-template-columns:1fr 1fr; gap:18pt; page-break-inside:avoid; }
-.arisq { width:100%; border-collapse:collapse; font-size:9pt; }
+.apage2 { page-break-before:auto; }   /* EXPORTS-DA-FIX-1 (décision 8) — plus de page presque vide */
+.fongrid .akv td.v { white-space:normal; }
+.fongrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18pt; page-break-inside:avoid; }
+.arisq { width:100%; border-collapse:collapse; font-size:var(--fs-md); }
 .arisq th { text-align:left; font-size:var(--fs-xs); text-transform:uppercase; letter-spacing:.04em;
   color:var(--muted); border-bottom:1.5px solid var(--ink); padding:4pt 8pt 4pt 0; }
 .arisq td { padding:4pt 8pt 4pt 0; border-bottom:1px solid var(--line); vertical-align:top; }
 .arisq th:last-child, .arisq td:last-child { width:45%; padding-right:0; }
-.mkgrid { display:grid; grid-template-columns:1fr 1fr; gap:18pt; align-items:start; page-break-inside:avoid; }
+.mkgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18pt; align-items:start; page-break-inside:avoid; }
 .chart { border:1px solid var(--line); border-radius:4pt; padding:8pt 11pt; }
 .barchart { width:100%; border-collapse:collapse; margin-top:7pt; table-layout:fixed; }
 .barchart td { text-align:center; padding:0; }
@@ -1002,25 +1019,25 @@ h2 { font-size:12pt; margin:8pt 0 4pt; }
 .barchart .bb { width:62%; margin:0 auto; background:#CFE8D8; border-radius:2pt 2pt 0 0; }
 .barchart .bb.last { background:var(--mint-ink); }
 .barchart .bl { font-size:var(--fs-xs); color:var(--muted); padding-top:3pt; }
-.averif { margin:3pt 0; padding-left:15pt; font-size:9.5pt; }
+.averif { margin:3pt 0; padding-left:15pt; font-size:var(--fs-md); }
 .averif li { margin:2.5pt 0; }
-.liengrid { display:grid; grid-template-columns:1fr 1fr; gap:10pt; align-items:start; margin-bottom:4pt; }
+.liengrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10pt; align-items:start; margin-bottom:4pt; }
 .lienmap { position:relative; border:1px solid var(--line); border-radius:3pt; height:52mm;
   background:var(--mint-bg); overflow:hidden; }
 .lienmap .mcap { position:absolute; left:0; right:0; bottom:0; }
 .lienmap .zlabel { }
-.lienextr { font-size:8pt; color:var(--ink); font-style:italic; margin:6pt 0 0;
+.lienextr { font-size:var(--fs-xs); color:var(--ink); font-style:italic; margin:6pt 0 0;
   border-left:2px solid var(--line); padding-left:8pt; line-height:1.4; }
-.lgrid { display:grid; grid-template-columns:1fr 1fr; gap:10pt; page-break-inside:avoid; }
+.lgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10pt; page-break-inside:avoid; }
 .lcard { border:1px solid var(--line); border-radius:4pt; padding:9pt 12pt; }
 .lcard .estbig { color:var(--ink); }
 .lcard .estbig.pos { color:var(--mint-ink); }
-.lcsub { font-size:8.5pt; color:var(--muted); margin-top:4pt; line-height:1.35; }
+.lcsub { font-size:var(--fs-sm); color:var(--muted); margin-top:4pt; line-height:1.35; }
 .encart { display:flex; gap:12pt; align-items:center; border:1px solid var(--mint);
   background:var(--mint-bg); border-radius:4pt; padding:10pt 13pt; margin-top:12pt; page-break-inside:avoid; }
-.enct { font-weight:700; font-size:10pt; color:var(--ink); }
-.encd { font-size:8.5pt; color:var(--muted); margin-top:2pt; line-height:1.35; }
-.encr { margin-left:auto; font-size:9pt; color:var(--mint-ink); font-weight:600; white-space:nowrap; }
+.enct { font-weight:700; font-size:var(--fs-lg); color:var(--ink); }
+.encd { font-size:var(--fs-sm); color:var(--muted); margin-top:2pt; line-height:1.35; }
+.encr { margin-left:auto; font-size:var(--fs-md); color:var(--mint-ink); font-weight:600; white-space:nowrap; }
 .chip.p { border-color:var(--amber); color:var(--amber); background:var(--amber-bg); }
 """
 

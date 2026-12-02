@@ -63,16 +63,23 @@ _OCS_GE_US = {
     "US4.1.1": "Réseau routier",
     "US4.1.2": "Réseau ferré",
     "US4.1.3": "Transport aérien",
-    "US4.2": "Réseaux d'utilité publique (eau, énergie, télécom)",
-    "US4.3": "Logistique et stockage",
+    # COUVERTURE-24 (01/12/2026) — Dossier rejoué à l'écran : « US6.3 » servi en code brut (59 028 parcelles).
+    # Libellés du descriptif de contenu OCS GE de l'IGN (DC_OCS_GE_1-1, data.geopf.fr) ; US4.2 et US4.3 étaient
+    # INVERSÉS ici (4.2 = logistique et stockage, 4.3 = réseaux d'utilité publique).
+    "US4.1.4": "Réseaux de transport fluvial et maritime",
+    "US4.2": "Services de logistique et de stockage",
+    "US4.3": "Réseaux d'utilité publique",
     "US5": "Usage résidentiel",
     "US6.1": "Zones en transition",
     "US6.2": "Zones abandonnées",
+    "US6.3": "Sans usage",
 }
 
 
 def _ocs_ge_libelle(code: str) -> str:
-    return _OCS_GE_US.get(str(code).strip(), str(code))
+    c = str(code).strip()
+    # jamais un code brut seul au client : un code hors catalogue est dit comme tel
+    return _OCS_GE_US.get(c) or f"usage non libellé dans la nomenclature OCS GE (code {c})"
 
 
 #: EXPORTS-FIX-1 A5 — libellés des catégories de servitudes d'utilité publique (code CNIG → clair).
@@ -275,7 +282,7 @@ def _absence_clair(quoi: str, phrase: str) -> str:
     return _ABSENCE_CLAIR.get(quoi, phrase)
 
 
-#: EXPORTS-FIX-1 B2 — une piscine détectée (FLAIR ∪ CoSIA) n'est ni un dispositif fiscal ni un
+#: EXPORTS-FIX-1 B2 — une piscine détectée (FLAIR + CoSIA) n'est ni un dispositif fiscal ni un
 #: périmètre : elle est un élément du terrain (§2), jamais compté au §7. On la repère et la retire.
 def _is_piscine(per: dict) -> bool:
     return isinstance(per, dict) and "piscine" in (per.get("libelle") or "").lower()
@@ -478,11 +485,21 @@ def _r_dpu(v):
     # EXPORTS-FIX-3 LOT 3 (#1) — commune sans périmètre DPU ingéré : le fait est « non vérifié »,
     # jamais « hors périmètre / rien à signaler » (qui affirmerait un contrôle qui n'a pas eu lieu).
     if isinstance(v, dict) and v.get("etat") == "non_ingere":
-        return esc("Périmètre de préemption urbaine (DPU) non publié par cette commune au Géoportail "
-                   "de l'urbanisme — droit de préemption non vérifié (à confirmer en mairie).")
+        # COUVERTURE-24 lot 1 — la phrase standard du registre de couverture.
+        from .. import couverture as _cv
+        return esc(f"Droit de préemption urbain : {_cv.PHRASE_NON_VERIFIE} (périmètre du DPU simple non "
+                   "publié au Géoportail de l'urbanisme).")
     # EXPORTS-FIX-1 A6 — la valeur dit le FAIT, jamais le sigle nu (« DPU : DPU »).
+    base = v.get("base") if isinstance(v, dict) else None     # COUVERTURE-24 — périmètre d'après un texte
+    if isinstance(v, dict) and v.get("statut") == "renforce":
+        # 02/12 — seul le périmètre RENFORCÉ couvre la parcelle (Le Port AH1072) : le dire, comme la fiche,
+        # plutôt qu'une phrase qui se lit comme un DPU simple à côté de l'alerte « DPU renforcé ».
+        return esc("Parcelle dans le périmètre du droit de préemption urbain renforcé : la commune peut "
+                   "préempter à la vente, y compris les biens que le DPU simple exclut (lots de "
+                   "copropriété, immeubles achevés depuis moins de 10 ans — art. L211-4 du code de "
+                   "l'urbanisme)" + (f" — {base}" if base else ""))
     return esc("Parcelle dans le périmètre du droit de préemption urbain (DPU) : "
-               "la commune peut préempter à la vente")
+               "la commune peut préempter à la vente" + (f" — {base}" if base else ""))
 
 
 def _r_peb(v):
@@ -602,7 +619,7 @@ def _r_aleas(v, val: Valeur):
             if _autres:
                 lib += esc(" · Autres plans dans la commune (ne couvrent pas la parcelle) : "
                            + " · ".join(dict.fromkeys(_autres)) + ".")
-        elif mill and not _est_edition_deal:
+        elif mill and not _est_edition_deal and _mill_client(mill) not in lib:
             # la date d'ÉDITION de la couche DEAL (île entière) n'est JAMAIS « la date du PPR » → omise ;
             # les autres millésimes de source restent (jj/mm/aaaa, jamais « ingéré le »).
             lib += esc(f" · {_mill_client(mill)}")
@@ -1186,6 +1203,10 @@ def _r_comparables(v, val=None):
 
 def _r_gabarit_plan_3d(brute, val=None):
     """La vue 3D du gabarit — à côté du schéma 2D (§Potentiel). `brute` = SVG déjà sûr (serveur)."""
+    if isinstance(brute, dict) and brute.get("raison"):
+        # EXPORTS-DA-FIX-1 (décision 7) — la vue manque : on dit pourquoi, à sa place.
+        return (f'<p class="note" data-quoi="gabarit_plan_3d">Vue 3D du gabarit : non dessinée — '
+                f'{esc(brute["raison"])}.</p>')
     svg = brute if isinstance(brute, str) else ""
     return (f'<div class="gabarit-plan" data-quoi="gabarit_plan_3d" '
             f'style="margin:6px 0;text-align:center">{svg}</div>')
@@ -1653,8 +1674,8 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
                   modele: str, *, plan_html: str = "", donnees_au: str = "") -> str:
     """La page de garde du Dossier (DOCS-DA-1, maquette validée par Vic) : bandeau noir LABUSE + nom du
     document, référence en mono, adresse en 34 px, sous-titre (type de bien, zone), plan de situation,
-    six tuiles-chiffres, sommaire paginé, puis le cartouche du bas (n° de rapport · généré le · données
-    à jour au = date du run servi) et un disclaimer sur une ligne SANS date. Pas de légende des badges.
+    six tuiles-chiffres, sommaire paginé, puis le cartouche du bas (n° de rapport · généré le
+    sans date de mise à jour des données) et un disclaimer sur une ligne SANS date. Pas de légende des badges.
     Chaque tuile porte data-quoi (verrou V5d) ; une valeur absente est OMISE (jamais un zéro inventé)."""
     adresse = fiche.get("adresse") or ""
     commune = fiche.get("commune") or ""
@@ -1744,7 +1765,6 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
     toc.append(f'<li>{n + 1}. Limites et sources</li>')
     sous_titre = _sous_titre_cover(fiche, valeurs)
     _risque_pr = _risque_principal_cover(fiche, valeurs)
-    au = donnees_au or f"{jour:%d/%m/%Y}"
     return (
         '<div class="cover">'
         # Le bandeau noir — le SEUL aplat sombre : marque LABUSE + nom du document à gauche, devise à droite.
@@ -1766,11 +1786,10 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
            f'Risque principal : {esc(_risque_pr)}</p>' if _risque_pr else "")
         # Le sommaire paginé.
         + f'<ul class="toc">{"".join(toc)}</ul>'
-        # Le cartouche du bas : n° de rapport · généré le · données à jour au (date du run servi).
+        # Le cartouche du bas : n° de rapport · généré le (aucune date de mise à jour des données, 02/12).
         '<div class="cover-cartouche">'
         f'<div class="mono"><b>{esc(numero)}</b>n° de rapport</div>'
         f'<div><b>{jour:%d/%m/%Y}</b>généré le</div>'
-        f'<div><b>{esc(au)}</b>données à jour au</div>'
         '</div>'
         # Le disclaimer — une ligne, SANS date (la date de donnée vit dans le cartouche ci-dessus).
         '<p class="notice">Document d\'information sur données publiques — ne remplace ni un certificat '
@@ -1817,7 +1836,7 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
         absents: list[tuple[str, str]] = []          # (quoi, phrase d'absence déclarée)
         vals_lus: list[Valeur] = []
         from .robinet_fiche import EXTRACTEURS
-        # EXPORTS-FIX-1 B2 — la piscine détectée (FLAIR ∪ CoSIA, confirmée sur l'orthophoto) est
+        # EXPORTS-FIX-1 B2 — la piscine détectée (FLAIR + CoSIA, confirmée sur l'orthophoto) est
         # servie côté fiche dans les périmètres ; au Dossier elle est UN ÉLÉMENT DU TERRAIN (§2),
         # jamais un dispositif fiscal. On la présente ici quand la mesure BD ORTHO (piscine_m2) manque.
         _pdl = valeurs.get("perimetres_dispositifs_liste")
@@ -1870,7 +1889,7 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
                     # la valeur ne répète pas le libellé « Piscine détectée » de la ligne (cf. A6).
                     _pv = _re.sub(r"^\s*Piscine détectée\s*[—-]\s*", "",
                                   _pisc.get("libelle") or "1 bassin")
-                    val_txt = (esc(_pv) + " — détection FLAIR ∪ CoSIA (orthophoto 20 cm), "
+                    val_txt = (esc(_pv) + " — détection FLAIR + CoSIA (orthophoto 20 cm), "
                                "à confirmer sur place")
                     groupes.setdefault("", []).append(
                         _ligne_tr("piscine_m2", "Piscine détectée", val_txt, chip(_pdl, derive=True)))
@@ -2024,7 +2043,26 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
             _ppr_partiel = bool((fiche.get("potentiel_transformation") or {}).get("ppr_partiel"))
             verifie: list[str] = []
             nondispo: list[str] = []
+            nonverif: list[str] = []
+            _nv_vus: set[str] = set()
+            # COUVERTURE-24 lot 1 — une absence n'est « vérifiée » que si la source couvre la commune
+            # (registre de couverture, état porté par la fiche) ; sinon elle passe dans l'encadré
+            # « Non vérifié pour cette commune ». Commune au RNU : aucune phrase sur l'ER / l'EBC.
+            from .. import couverture as _cv
+            _rnu = bool((fiche.get("couverture") or {}).get("rnu"))
             for q, ph in absents:
+                _fam = _cv.DONNEE_FAMILLE.get(q) or _cv.LIGNE_FAMILLE.get(q)
+                if _rnu and q in ("er_emplacement_reserve", "ebc_classe"):
+                    continue
+                if _fam:
+                    _nc = _cv.non_couvertes_fiche(fiche, _fam)
+                    if _nc:
+                        for _k in _nc:
+                            if _k in _nv_vus:          # ER et EBC partagent la même famille : une ligne
+                                continue
+                            _nv_vus.add(_k)
+                            nonverif.append(f'<li data-quoi="{esc(q)}">{esc(_cv.phrase(_k))}</li>')
+                        continue
                 if _has_sdp and q == "surface_plancher_m2":
                     continue
                 if _ppr_partiel and q in ("surface_plancher_m2", "surface_vendable_m2"):
@@ -2066,6 +2104,9 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
             if nondispo:
                 frags.append('<div class="sansobjet"><div class="t">Non disponible ici</div>'
                              f'<ul>{"".join(nondispo)}</ul></div>')
+            if nonverif:
+                frags.append('<div class="sansobjet"><div class="t">Non vérifié pour cette commune — '
+                             f'à confirmer en mairie</div><ul>{"".join(nonverif)}</ul></div>')
         # DOCS-DA-1 (arbitrage Vic) — les sources ne figurent plus SOUS chaque section : elles sont
         # rassemblées au §11 « Limites et sources » (bloc_sources), une seule fois. On NE rend plus le
         # pied de noms par section (vals_lus reste collecté pour le verrou de provenance, non imprimé).
