@@ -1487,6 +1487,21 @@ def valider_entree_etude(entree: dict) -> None:
 
 
 # ------------------------------------------------------------------ point d'entrée
+# ETUDE-FORMES-4 (point 1) — au-delà de cette SURFACE d'assiette (somme des contenances cadastrales), l'étude
+# automatique est refusée AVANT tout calcul. Mesuré le 02/12/2026 (machine au repos) : 0,8 ha 45 s, 1,2 ha 68 s,
+# 1,5 ha 51 s, 1,9 ha 111 s, 19 ha 259 s, 38 ha 403 s, 32 et 35 ha erreur brute après 621 et 883 s. Critère connu
+# avant calcul → même réponse à chaque lancement (le temps ne décide toujours de rien). 10 000 m² et non 15 000 :
+# la production est ~1,7× plus lente (ETUDE-PLAFOND-1), 68 s ici à 1,2 ha y dépasseraient 100 s. Le plus grand
+# collectif du banc fait 5 122 m² ; le lotissement (autre chemin) n'est pas concerné.
+SURFACE_MAX_ETUDE_AUTO_M2 = 10000.0
+MESSAGE_TERRAIN_TROP_GRAND = ("Terrain trop grand pour l'étude automatique : {s} m² au-delà de la limite de "
+                              "10 000 m² ; une étude d'architecte est nécessaire.")
+
+
+def terrain_trop_grand(surface_m2: float) -> bool:
+    return float(surface_m2 or 0.0) > SURFACE_MAX_ETUDE_AUTO_M2
+
+
 def etudier_payload(session, entree: dict) -> dict:
     """Payload d'étude servi par l'API. `entree` = {idus, type_projet, objectif, programme,
     stationnement, terrain, hypotheses}. Lève ValueError sur entrée invalide (→ 400 côté route)."""
@@ -1516,6 +1531,13 @@ def etudier_payload(session, entree: dict) -> dict:
         return _payload_hors_perimetre(session, idus, entree,
                                        moteur_mod.EtudeHorsPerimetre("non_constructible", _ferme[1],
                                                                      zone_dominante=_ferme[0]))
+
+    from sqlalchemy import text as _t
+    _surf = float(session.execute(_t("SELECT COALESCE(SUM(surface_m2), 0) FROM parcels WHERE idu = ANY(:i)"),
+                                  {"i": idus}).scalar() or 0.0)
+    if terrain_trop_grand(_surf):
+        return _payload_hors_perimetre(session, idus, entree, moteur_mod.EtudeHorsPerimetre(
+            "terrain_trop_grand", MESSAGE_TERRAIN_TROP_GRAND.format(s=f"{round(_surf):,}".replace(",", " "))))
 
     # hypothèses modifiables → conventions surchargées
     hyp = entree.get("hypotheses") or {}
