@@ -38,6 +38,9 @@ def _stub(monkeypatch):
 def _ratio(monkeypatch, ratio):
     monkeypatch.setattr("labuse.bati.stats_batch",
                         lambda s, ids: {ids[0]: {"bati_ratio": ratio, "bati_count": 1, "bati_max_m2": 100.0}})
+    # FICHE-20-FIX-1 A7 — le résiduel lit l'emprise MESURÉE (m²) ; doublure cohérente avec le ratio sur
+    # une parcelle dont l'aire du plan = la contenance (1 000 m², cf. _faisa).
+    monkeypatch.setattr("labuse.bati.emprise_bati_bdtopo_m2", lambda s, pid: ratio * 1000.0)
 
 
 def test_terrain_nu_residuel_quasi_integral(monkeypatch):

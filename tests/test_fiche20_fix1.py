@@ -148,3 +148,16 @@ def test_a6_vrai_pole_garde():
     with _db() as db:
         p = _proximites_block(db, "97411000BD0821") or {}
     assert "Chaudron" in ((p.get("pole") or {}).get("nom") or "")
+
+
+# A7 — SDP consommée : l'emprise bâtie retranchée est l'empreinte BD TOPO MESURÉE (AV0342 : 172 m²,
+# comme le bloc Bâti), plus le ratio sur l'aire du plan × la contenance (179 m²). Niveaux : égout
+# 4,7 m → 2 niveaux, cohérent avec BD TOPO (2 étages) — non modifié.
+def test_a7_emprise_batie_mesuree():
+    from sqlalchemy import text
+
+    from labuse.faisabilite.residuel import compute_residuel
+    with _db() as db:
+        pid = db.execute(text("SELECT id FROM parcels WHERE idu='97415000AV0342'")).scalar()
+        r = compute_residuel(db, pid)
+    assert r["emprise_batie_m2"] == 172
