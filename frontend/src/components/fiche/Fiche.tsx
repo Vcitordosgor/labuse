@@ -2029,7 +2029,7 @@ export function Fiche({ idu }: { idu: string }) {
                               (Saint-Denis) : on rend celui qui est posé, jamais « — » muet quand l'autre existe. */}
                           <FactRow label="Seuil de déclenchement"
                             value={mx!.seuil_m2 != null
-                              ? <>{mx!.seuil_m2} <small>m² de surface de plancher</small></>
+                              ? <>{fmtInt(mx!.seuil_m2)} <small>m² de surface de plancher</small></>
                               : (mx!.seuil_logements != null ? <>{mx!.seuil_logements} <small>logements</small></> : '—')} />
                           {mx!.produits && mx!.produits.length > 0 && (
                             <FactRow label="Produits visés" value={mx!.produits.join(', ')} />

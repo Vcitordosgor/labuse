@@ -50,6 +50,15 @@ export const fmtEurCompact = (n: number | null | undefined): string => {
   return fmtEur(n)
 }
 
+/** FICHE-20-FIX-1 C14 — PART en % (de parcelle, de surface…) : une décimale au plus, virgule, bornée à
+ *  [0 ; 100] (une intersection géométrique arrondie peut servir 100,00000000004). Partie NOMBRE seule
+ *  (l'appelant pose « % »). « — » si absent. */
+export const fmtPart = (n: number | null | undefined): string => {
+  if (n == null || !Number.isFinite(n)) return '—'
+  const v = Math.min(100, Math.max(0, n))
+  return v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
+}
+
 /** pourcentage entier : 74 % */
 export const fmtPct = (n: number | null | undefined, _chiffreId?: string): string =>
   n == null ? '—' : `${Math.round(n)} %`

@@ -8,7 +8,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { getCalculetteDefaults, getFaisabilite, getModeB, getPipelineForParcel, patchPipeline, postChargeFonciere, postFaisabiliteScenario, type CalculetteDefaults } from '../../lib/api'
-import { fmtEurCompact, fmtInt, fmtDec, fmtM2, fmtPctConsomme, fmtSup } from '../../lib/format'
+import { fmtEurCompact, fmtInt, fmtDec, fmtM2, fmtPctConsomme, fmtPart, fmtSup } from '../../lib/format'
 import { FOURCHETTE_DEMI_LARGEUR_PCT } from '../../lib/fourchette'   // FIX-NU3-2 (M-T20) — constante unique
 import { Chevron } from '../ui/Chevron'
 import { PERIM_POTENTIEL_COURT } from '../../lib/perimetres'
@@ -1104,12 +1104,12 @@ export function DispositifsBody({ d }: { d: NonNullable<Fiche['dispositifs']> })
           {(d.er ?? []).map((e, i) => (
             <Ligne key={`er${i}`} ton={e.part_pct >= 50 ? 'ambre' : undefined}
               label={<>Emplacement réservé<InfoI aria="Sur l'emplacement réservé" tip={`${e.libelle ? `${e.libelle}. ` : ''}Surface réservée déduite de l'emprise constructible (pré-faisabilité). Source : prescriptions PLU (GPU).`} /></>}
-              valeur={<>{e.part_pct} <small>% de la parcelle</small></>} />
+              valeur={<>{fmtPart(e.part_pct)} <small>% de la parcelle</small></>} />
           ))}
           {(d.ebc ?? []).map((e, i) => (
             <Ligne key={`ebc${i}`}
               label={<>Espace boisé classé<InfoI aria="Sur l'EBC" tip={`${e.libelle ? `${e.libelle}. ` : ''}Construction interdite sur l'emprise boisée classée (art. L113-1 et L113-2 CU) — part soustraite de l'assiette. Source : GPU.`} /></>}
-              valeur={<>{e.part_pct} <small>%</small></>} />
+              valeur={<>{fmtPart(e.part_pct)} <small>%</small></>} />
           ))}
           {d.plu_procedure && (
             <Ligne label={<>Document d'urbanisme<InfoI aria="Sur la procédure PLU" tip={d.plu_procedure.detail} /></>}
