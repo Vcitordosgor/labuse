@@ -683,6 +683,11 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 .fiche-v6 .fd { width:100%; display:flex; justify-content:space-between; gap:10px; align-items:baseline; padding:9px 12px; border:1px dashed var(--line-2); border-radius:8px; background:none; font-size:12.5px; line-height:1.4; color:var(--txt); text-align:left; cursor:pointer; }
 .fiche-v6 .fd:hover { border-color:var(--txt-dim); }
 .fiche-v6 .fd > .fd-act { flex:none; color:var(--mint); }
+/* FICHE-V8 point 6 — les REPLIS <details> (« N couches sans objet — déplier ») aussi en bord pointillé. */
+.fiche-v6 .t-open details > summary { list-style:none; cursor:pointer; display:block; padding:9px 12px; border:1px dashed var(--line-2); border-radius:8px; font-size:12.5px; line-height:1.4; color:var(--txt); }
+.fiche-v6 .t-open details > summary::-webkit-details-marker { display:none; }
+.fiche-v6 .t-open details > summary:hover { border-color:var(--txt-dim); }
+.fiche-v6 .t-open details[open] > summary { margin-bottom:8px; }
 
 /* FICHE-V8 point 7 — UNE SEULE POLICE dans les sections : les valeurs ne sont plus à chasse fixe
    (« U4c constructible », « > 100 % », « hors zone », « DPU simple »…). On neutralise la police mono

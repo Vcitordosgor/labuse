@@ -1,13 +1,13 @@
 /** Risques réglementaires du diagnostic, puis détail des couches environnementales de la fiche. */
 import type { Alerte, ContraintesParcelle } from '../../lib/contraintesParcelle'
 import type { Fiche } from '../../lib/types'
-import { IC, RefDrawer, Line, GroupLabel, FactNote } from './primitives'
+import { IC, RefDrawer, Line, FactNote } from './primitives'
 import { Badge } from '../ui/Badge'
 // KELFONCIER-FIX-2 (Lot H) — maquette v3 : Verdict en tête + aléas en Jauge3 (3 crans + % servi).
 // FICHE-FIX-4 (Lot G) — CASIAS/EnR/mesures en Ligne de vigilance, CatNat en Repli, Pièges en bouton.
 // FICHE-V8 (décision A) — « Pièges et risques (n) » = servitudes.pieges_risques ; « À savoir aussi »
 // = le reste (préemption, mixité, OAP…), listé sans être compté. CaseHachuree = non vérifié/non couvert.
-import { Verdict, Jauge3, Lignes, Ligne, Repli, InfoI, CaseHachuree } from './formes'
+import { Verdict, Jauge3, Lignes, Ligne, Repli, InfoI, Case, CaseHachuree } from './formes'
 import { fmtDateNum, fmtAlea, fmtIntensite, fmtDec, fmtPart } from '../../lib/format'
 
 // niveau d'aléa (catégoriel servi) → cran 0..3 de la Jauge3 (présentation, aucun seuil inventé).
@@ -79,8 +79,7 @@ export function RisquesSection({ f, contraintes, etat }: {
             Les aléas sans niveau (PPR — zone bleue) portent une pastille au lieu des crans. Références
             PPR + sources consolidées en note (aucune donnée perdue). */}
         {aleas.length > 0 && (
-          <div data-aleas-detail>
-            <GroupLabel>Aléas naturels{nHazards != null ? ` (${nHazards})` : ''}</GroupLabel>
+          <div data-aleas-detail><Case titre={`Aléas naturels${nHazards != null ? ` (${nHazards})` : ''}`}>
             {aleas.map((a, i) => a.niveau != null || a.redhibitoire ? (
               <Jauge3 key={i} niveau={aleaCran(a.niveau, a.redhibitoire)}
                 label={<>{fmtAlea(a.nature)}{a.niveau ? <small className="ml-1 text-txt-mut"> niveau {fmtIntensite(a.niveau)}</small> : null}{a.redhibitoire && <Badge ton="ambre" className="ml-1.5">rédhibitoire</Badge>}</>}
@@ -105,13 +104,12 @@ export function RisquesSection({ f, contraintes, etat }: {
               {/* FICHE-V8 point C — millésime de source retiré ; l'approbation du PPR (date de document) reste. */}
               {[...new Set(aleas.map((a) => a.source))].join(' · ')}
             </FactNote>
-          </div>
+          </Case></div>
         )}
         {/* SOURCES-1 lot 3 — SOLS (SIS / CASIAS) : live, mêmes règles que la cascade sol_pollue.
             SIS = obligations DITES (L556-2, L125-7). CASIAS = inventaire, pas une pollution avérée. */}
         {sols && (sols.sis || sols.casias) && (
-          <div data-sols>
-            <GroupLabel>Sols (SIS / CASIAS)</GroupLabel>
+          <div data-sols><Case titre="Sols (SIS / CASIAS)">
             <Lignes>
               {sols.sis && (
                 <Ligne ton="ambre"
@@ -124,12 +122,11 @@ export function RisquesSection({ f, contraintes, etat }: {
                   valeur={<>{sols.casias.nom ? `${sols.casias.nom} · ` : ''}{sols.casias.sur_place ? 'sur la parcelle' : `à ${sols.casias.distance_m} m`}</>} />
               )}
             </Lignes>
-          </div>
+          </Case></div>
         )}
         {/* RETOUCHES-1 lot C.9 — CARTOFRICHES : la parcelle recoupe-t-elle une friche recensée ? */}
         {f.cartofriches && (
-          <div data-cartofriches>
-            <GroupLabel>Friche recensée (Cartofriches)</GroupLabel>
+          <div data-cartofriches><Case titre="Friche recensée (Cartofriches)">
             {f.cartofriches.disponible ? (
               <div className="flex flex-col gap-1 text-[12.5px]">
                 {f.cartofriches.friches.map((fr, i) => (
@@ -148,9 +145,11 @@ export function RisquesSection({ f, contraintes, etat }: {
             ) : (
               <div className="text-[12px] text-txt-dim"><span className="text-mint">✓</span> Sans objet — parcelle non recensée comme friche.</div>
             )}
-          </div>
+          </Case></div>
         )}
-        {/* SOURCES-FIX-1 A1 — EnR au sol exclues (loi APER, sauf toiture). FICHE-FIX-4 (Lot G) : en Ligne. */}
+        {/* FICHE-V8 point 3 — EnR au sol + mesures compensatoires regroupées dans une case « Environnement ». */}
+        {(f.enr_exclue_toiture || f.mesures_compensatoires) && (
+        <Case titre="Environnement">
         {f.enr_exclue_toiture && (
           <div data-enr-exclue><Lignes>
             {f.enr_exclue_toiture.disponible
@@ -177,6 +176,8 @@ export function RisquesSection({ f, contraintes, etat }: {
                   label={<>Mesure compensatoire (GéoMCE)<InfoI aria="Sur la mesure compensatoire" tip="Base GéoMCE." /></>}
                   valeur="aucune sur la parcelle" />}
           </Lignes></div>
+        )}
+        </Case>
         )}
         {/* RETOUCHES-1 lot C.12 — CatNat. FICHE-FIX-4 (Lot G) : replié « N arrêtés · dernier JJ/MM/AAAA ». */}
         {f.catnat?.disponible && f.catnat.arretes.length > 0 ? (
@@ -206,8 +207,7 @@ export function RisquesSection({ f, contraintes, etat }: {
             avant « — », le détail après, la source derrière le « i ». Les lignes HT/HTA (ex-Rappel
             encadré) rejoignent la même liste. Aucune donnée retirée. */}
         {(autresVig.length > 0 || f.proximites?.ligne_ht || f.proximites?.ligne_mt || aUneSup) && (
-          <div>
-            <GroupLabel>Vigilances</GroupLabel>
+          <div><Case titre="Vigilances">
             <Lignes>
               {/* RECETTE-2 (A6, affichage sans run) — la vigilance PENTE est servie par le run épinglé avec
                   un « ~56 % tres_fort » (max des cellules de la grille) qui CONTREDIT la pente unique de la
@@ -251,7 +251,7 @@ export function RisquesSection({ f, contraintes, etat }: {
                   valeur={<small className="text-txt-dim">détail en « Urbanisme »</small>} />
               )}
             </Lignes>
-          </div>
+          </Case></div>
         )}
         {/* FICHE-ORFEVRERIE-1 (Lot D, pt 29 · Lot C, pt 20/21) — BASSIN VERSANT : ligne d'INFORMATION
             (contexte hydrographique), hors vigilances. Le « code hydro » brut est retiré de l'affichage
@@ -260,12 +260,11 @@ export function RisquesSection({ f, contraintes, etat }: {
           const det = (bassinVersant.detail || '') as string
           const propre = det.replace(/\s*\(code hydro[^)]*\)/i, '')
           return (
-            <div data-bassin-versant-info>
-              <GroupLabel>Information</GroupLabel>
+            <div data-bassin-versant-info><Case titre="Information">
               <p className="text-[11.5px] leading-snug text-txt-mut" title={det}>
                 {propre}{bassinVersant.source ? <InfoI aria="Source du bassin versant" tip={String(bassinVersant.source)} /> : null}
               </p>
-            </div>
+            </Case></div>
           )
         })()}
         {/* FICHE-V8 (décision A) — « À SAVOIR AUSSI » : droit de préemption, clause de logements
@@ -273,8 +272,7 @@ export function RisquesSection({ f, contraintes, etat }: {
             servitudes.pieges_risques NE compte PAS. Rien ne disparaît, on range : listé ici,
             hors du compteur de pièges et risques. */}
         {aSavoir.length > 0 && (
-          <div data-a-savoir-aussi>
-            <GroupLabel>À savoir aussi</GroupLabel>
+          <div data-a-savoir-aussi><Case titre="À savoir aussi">
             <Lignes>
               {aSavoir.map((g) => {
                 const s = g[0]
@@ -283,7 +281,7 @@ export function RisquesSection({ f, contraintes, etat }: {
               })}
             </Lignes>
             <FactNote>Règles de programme ou d'usage — elles encadrent le projet, elles ne sont pas des pièges ni des risques.</FactNote>
-          </div>
+          </Case></div>
         )}
         {/* FICHE-V8 point 4 — CASE HACHURÉE « non vérifié / non couvert ». COUVERTURE-24 : aléas dont
             la carte n'est pas en base pour cette commune, familles à couverture inconnue, et familles
