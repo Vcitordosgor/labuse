@@ -16,7 +16,8 @@ import { useQuery } from '@tanstack/react-query'
 import { etudeZone } from '../../lib/api'
 import type { EtudeZoneResult } from '../../lib/types'
 import { useApp } from '../../store/useApp'
-import { GroupLabel, FactRow, FactNote, StepProv } from './primitives'
+import { FactRow, FactNote, StepProv } from './primitives'
+import { Case } from './formes'
 
 // RETOURS-15 B9 — l'ampleur de l'outil : rayon en km. Même tableau, mêmes libellés que EtudeZone.
 const RAYONS = [0.5, 1, 2, 5]
@@ -76,8 +77,7 @@ export function AutourZoneBlock({ idu }: { idu: string }) {
       {data?.zone_disponible && (
         <>
           {/* QUI VIT DANS LA ZONE — mêmes chiffres, même source (Filosofi) que l'outil. */}
-          <div>
-            <GroupLabel>Qui vit dans la zone</GroupLabel>
+          <Case titre="Qui vit dans la zone">
             {data.population?.inhabitee ? (
               <p className="text-[11px] text-txt-mut">Zone peu ou pas habitée — aucun carreau INSEE peuplé ici.</p>
             ) : (
@@ -95,12 +95,11 @@ export function AutourZoneBlock({ idu }: { idu: string }) {
                 <FactRow label="moins de 25 ans" value={data.population?.pct_moins_25 != null ? <>{data.population.pct_moins_25} <small>%</small></> : '—'} />
               </div>
             )}
-          </div>
+          </Case>
 
           {/* ÉQUIPEMENTS & COMMERCES dans le rayon (plus de temps à pied/voiture). */}
           {data.equipements && data.equipements.length > 0 && (
-            <div>
-              <GroupLabel>Équipements &amp; commerces</GroupLabel>
+            <Case titre="Équipements et commerces">
               <div className="mt-1 flex flex-col gap-1">
                 {data.equipements.map((e, i) => (
                   <div key={i} className="flex items-center justify-between gap-2 text-[11.5px]">
@@ -111,7 +110,7 @@ export function AutourZoneBlock({ idu }: { idu: string }) {
                   </div>
                 ))}
               </div>
-            </div>
+            </Case>
           )}
 
           <FactNote>Zone atteignable dans un rayon de {kmLabel(rayonKm)} — même lecture que l'outil Étude de zone (Filosofi · BPE · isochrones IGN).</FactNote>

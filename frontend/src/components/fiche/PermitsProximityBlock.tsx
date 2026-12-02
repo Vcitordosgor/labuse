@@ -12,7 +12,8 @@ import { modParcellePermis } from '../../lib/api'
 import type { ReferencePermis } from '../../lib/types'
 import { VIOLET } from '../outils/registry'
 import { PermitDrawer } from '../outils/ModulePanel'
-import { GroupLabel, FactNote } from './primitives'
+import { FactNote } from './primitives'
+import { Case } from './formes'
 import { fmtDateNum } from '../../lib/format'
 
 export function PermitsProximityBlock({ idu }: { idu: string }) {
@@ -29,11 +30,11 @@ export function PermitsProximityBlock({ idu }: { idu: string }) {
       {/* Z1·02 / Z3 — le titre encadré (card-elev) devient un KICKER avec le compte à droite ;
           plus de boîte dans la boîte. Le tableau des permis reste (mono, distances < 100 m en vert),
           la note de méthode passe en FactNote. Données identiques. */}
-      <GroupLabel right={
+      <Case titre="Permis sur la parcelle et à proximité" right={
         <span className="text-[11px] text-txt-dim">
           <b style={{ color: VIOLET }}>{directs.length}</b> sur la parcelle · {voisins.length} dans le voisinage
         </span>
-      }>Permis sur la parcelle et à proximité</GroupLabel>
+      }>
       <FactNote>Références cadastrales Sitadel, puis autres actes géolocalisés à 200 m ou moins.</FactNote>
       <div className="mt-2 flex flex-col gap-1">
         {visibles.map((i) => (
@@ -54,6 +55,7 @@ export function PermitsProximityBlock({ idu }: { idu: string }) {
           </button>
         )}
       </div>
+      </Case>
       {open && <PermitDrawer permitId={open.id} nature={open.nature} onClose={() => setOpen(null)} />}
     </div>
   )
