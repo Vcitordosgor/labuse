@@ -11,12 +11,15 @@ def rectangle(x, y, xmax, ymax):
     return mapping(to_wgs(box(336000 + x, 7689000 + y, 336000 + xmax, 7689000 + ymax)))
 
 
-@pytest.mark.parametrize(("batiment", "reste"), [
-    ((-1, -1, 11, 11), 0),
-    ((12, 0, 18, 10), 80),
-    ((-1, -1, 5, 11), 40),
+# FICHE-20-FIX-2 (2), 979cf314f — la zone restante garde l'échelle de la contenance (80 m² pour une
+# géométrie de 100 m²), mais le bâti déduit est MESURÉ : la part du bâti DANS la zone (m² réels),
+# plus « avant − restant » mis à l'échelle.
+@pytest.mark.parametrize(("batiment", "reste", "deduit_mesure"), [
+    ((-1, -1, 11, 11), 0, 100.0),    # le bâti couvre toute la zone de 10 × 10 m
+    ((12, 0, 18, 10), 80, 0.0),      # bâti hors zone
+    ((-1, -1, 5, 11), 40, 50.0),     # le bâti couvre 5 × 10 m de la zone
 ])
-def test_surface_disponible_a_echelle_constante(batiment, reste):
+def test_surface_disponible_a_echelle_constante(batiment, reste, deduit_mesure):
     resultat = GabaritResult(
         status="ok", zoneImplantationM2=80, zoneImplantationGeoJSON=rectangle(0, 0, 10, 10),
         contourGeoJSON=rectangle(-2, -2, 20, 20), hauteurReglementaireM=7, plafondEmpriseM2=50,
@@ -26,7 +29,7 @@ def test_surface_disponible_a_echelle_constante(batiment, reste):
     )
     deduire_bati_de_zone(resultat)
     assert resultat.zoneImplantationM2 == reste
-    assert resultat.batiDeduitM2 == 80 - reste
+    assert resultat.batiDeduitM2 == pytest.approx(deduit_mesure, abs=0.2)
     assert bool(resultat.zoneImplantationGeoJSON) == bool(reste)
     if not reste:
         assert resultat.hauteurReglementaireM is None
