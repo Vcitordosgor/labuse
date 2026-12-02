@@ -9,6 +9,27 @@ LIGNE_SECOURS = ("À vérifier : accès aux escaliers à moins de 50 m d'une voi
                  "(arrêté du 31/01/1986, art. 3)")
 
 
+def test_ligne_secours_en_3e_famille_seulement():
+    from types import SimpleNamespace
+    from labuse.implantation.service import a_verifier_secours
+
+    def sc(niveaux, combles=False):
+        dist = [{"niveau": 0, "par_type": {"T2": 4}}] + ([{"niveau": niveaux, "par_type": {"T1": 2}, "combles": True}]
+                                                       if combles else [])
+        return SimpleNamespace(niveaux=niveaux, capacite=SimpleNamespace(distribution_niveaux=dist))
+    assert a_verifier_secours(sc(4)) is None                 # R+3 : 2e famille
+    assert a_verifier_secours(sc(5)) == LIGNE_SECOURS        # R+4 : 3e famille
+    assert a_verifier_secours(sc(4, combles=True)) == LIGNE_SECOURS
+
+
+def test_pdf_porte_la_ligne_secours():
+    from labuse.exports import etude_faisabilite as ef
+    import html
+    assert html.unescape(ef._secours_ligne({"a_verifier_secours": LIGNE_SECOURS})).count(LIGNE_SECOURS) == 1
+    assert LIGNE_SECOURS.split(" d'")[0] in ef._secours_ligne({"a_verifier_secours": LIGNE_SECOURS})
+    assert ef._secours_ligne({}) == ""
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Point 1 — grand terrain. Mesuré : 97415000AB0899 (38 ha) 403 s ; DK1169 (35 ha) erreur brute après 621 s ;
 # BA0385 (32 ha) erreur brute après 883 s. Le refus est décidé par la SURFACE de l'assiette (connue avant tout calcul,

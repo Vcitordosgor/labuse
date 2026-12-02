@@ -447,6 +447,7 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
                 <div className="rounded-lg border border-line-2 bg-surface-2 p-3">
                   <p className="mb-2 text-[11px] font-semibold text-txt">Plan masse — {String(active.forme ?? '').replace(/_/g, ' ')} · {active.niveaux_label}</p>
                   {active.combles?.texte && <p data-combles className="mb-2 text-[10.5px] text-txt">{active.combles.texte}</p>}
+                  {active.a_verifier_secours && <p data-secours className="mb-2 text-[10.5px] text-amber">{active.a_verifier_secours}</p>}
                   <PlanMasseSvg fc={active.geojson} svg={active.planche_svg} groupesCaches={[]} />
                 </div>
               )}

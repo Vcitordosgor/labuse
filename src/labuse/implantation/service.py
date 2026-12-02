@@ -204,6 +204,21 @@ def combles_affiches(scenario) -> Optional[dict]:
     return {"logements": n, "citation": cit, "phrase": COMBLES_PHRASE, "texte": texte}
 
 
+LIGNE_SECOURS = ("À vérifier : accès aux escaliers à moins de 50 m d'une voie praticable par les secours "
+                 "(arrêté du 31/01/1986, art. 3)")
+
+
+def a_verifier_secours(scenario) -> Optional[str]:
+    """ETUDE-FORMES-4 (point 2) — texte seul, aucun calcul. Bâtiment de 3e famille (au-delà de R+3, combles comptés,
+    `incendie.famille`) : la 3e famille A exige notamment des escaliers atteints par la voie échelles, que LABUSE ne
+    vérifie pas ; la B ne peut donc pas être écartée et l'art. 3 lui impose des accès aux escaliers à moins de 50 m
+    d'une voie engins. On le signale à vérifier. Rien en 2e famille."""
+    from .incendie import famille
+    dist = getattr(getattr(scenario, "capacite", None), "distribution_niveaux", None) or []
+    combles = any(d.get("combles") for d in dist)
+    return LIGNE_SECOURS if famille(int(scenario.niveaux) + (1 if combles else 0)) >= 3 else None
+
+
 def _scenario_public(scenario, ref: str, conv=None) -> dict:
     """Vue servie d'un scénario : résumé (3 chiffres clés), sections repliables, contrôles, GeoJSON."""
     conv = getattr(scenario, "conventions", None) or conv   # ETUDE-FORMES-2 — profondeur DE CE scénario
@@ -250,6 +265,7 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
         },
         "distribution_niveaux": cap.distribution_niveaux,
         "combles": combles_affiches(scenario),             # ETUDE-FORMES-3 (point 2) — dits à part
+        "a_verifier_secours": a_verifier_secours(scenario),   # ETUDE-FORMES-4 (point 2)
         "stationnement": {
             "places": cap.places,
             "places_imposees": cap.places_imposees,

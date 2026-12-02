@@ -1018,6 +1018,7 @@ def _p5_plan_masse(payload: dict, retenu: dict, *, titre: str = None) -> str:
         f'<div class="verdict">{esc(forme).capitalize()} en {esc(sc.get("niveaux_label", ""))} : '
         f'{sc["resume"]["logements"]} logements, {st.get("places")} places {lieu_places}.</div>'
         + _combles_ligne(sc)
+        + _secours_ligne(sc)
         + fig + _legende(["batiment_emprise", "place", "allee", "espace_libre", "acces", "zone"])
         # ETUDE-REPRISE-1 (parcours 11) — le tableau et sa note restent ensemble (plus de page portant une
         # seule ligne orpheline).
@@ -1121,6 +1122,12 @@ def _p6_distribution(payload: dict, retenu: dict) -> str:
         + _combles_ligne(sc)
         + f'<table class="kv"><tr><th>Niveau</th>{thead}<th class="num">SDP du scénario</th></tr>'
         + "".join(rows) + "</table>" + coupe + "</section>")
+
+
+def _secours_ligne(sc: dict) -> str:
+    """ETUDE-FORMES-4 (point 2) — 3e famille : accès des secours à vérifier (même texte que l'écran)."""
+    t = (sc or {}).get("a_verifier_secours")
+    return f'<p class="note">{esc(t)}</p>' if t else ""
 
 
 def _combles_ligne(sc: dict) -> str:

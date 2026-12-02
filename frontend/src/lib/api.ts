@@ -2729,6 +2729,7 @@ export interface EtudeScenario {
   distribution_niveaux: Array<{ niveau: number; par_type: Record<string, number>; sdp_m2: number }>
   // ETUDE-FORMES-3 (point 2) — logements en combles dits à part (même texte que le PDF)
   combles?: { logements: number; citation: string | null; phrase: string; texte: string } | null
+  a_verifier_secours?: string | null   // ETUDE-FORMES-4 — 3e famille : accès des secours à vérifier
   stationnement: {
     places: number; places_imposees: number | null; details_places: Record<string, { nb: number; places_unitaires: number | null }>
     m2_par_place: number | null; surface_stationnement_m2: number
