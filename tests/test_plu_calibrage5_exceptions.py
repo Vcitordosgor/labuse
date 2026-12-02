@@ -110,6 +110,10 @@ def _stub(monkeypatch):
     monkeypatch.setattr("labuse.faisabilite.residuel._emprise_revelee", lambda s, pid: None)
     monkeypatch.setattr("labuse.bati.stats_batch",
                         lambda s, ids: {ids[0]: {"bati_ratio": 0.2, "bati_count": 1, "bati_max_m2": 100.0}})
+    # FICHE-20-FIX-1 A7 — le résiduel lit l'emprise MESURÉE en base (bati.emprise_bati_bdtopo_m2) ; on
+    # fournit cette lecture comme les autres tests de résiduel (test_residuel._ratio) : ratio 0,2 ×
+    # contenance 1 000 m² = 200 m².
+    monkeypatch.setattr("labuse.bati.emprise_bati_bdtopo_m2", lambda s, pid: 0.2 * 1000.0)
 
 
 def test_capacite_estimee_quand_exception_non_modelisee():
