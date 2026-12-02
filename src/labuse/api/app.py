@@ -424,6 +424,9 @@ def _executer_heal_schema(log, pose_fk: bool = False) -> dict:
             ("zone", lambda: _zone_ens()),
             ("recherche", lambda: _recherche_ens(_heal_eng)),
             ("fiche_perf_index", lambda: _remplissage_perf_ens(_heal_eng)),
+            # FICHE-20-FIX-1 E16 — tables lues par la fiche, créées ICI (au démarrage), plus à chaque fiche.
+            ("fiche_cache", lambda: _heal_ddl(_heal_eng, _FICHE_CACHE_DB_DDL)),
+            ("plu_veille_etat", lambda: _heal_plu_veille(_heal_eng)),
         )
         if pose_fk:   # fix V4a — pré-service uniquement (jamais au boot worker/test, cf. docstring)
             _heal_steps += (("referentiel_communes_fk", _referentiel_fk),)
@@ -5502,6 +5505,8 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
     # Occupation du sol = l'OCS GE à la parcelle ; ravines = le domaine public fluvial de la DEAL.
     from .. import couverture
     lines = couverture.filtrer_lignes(db, lines, head["commune"], idu)
+    lines = _reformuler_lignes_surface(lines, {"contenance_m2": head.get("contenance_m2"),
+                                               "surface_m2": head.get("surface_m2")})
     flags = [l for l in lines
              if l["weight"] in (None, 0) and l["result"] in ("SOFT_FLAG", "HARD_EXCLUDE", "UNKNOWN")]
 
@@ -5770,7 +5775,7 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
         "reglement_plu": _reglement_plu_block(db, idu, head["commune"]),
         # KELFONCIER-FIX-1 (Lot A) — statut d'ouverture de la zone AU (§4 Urbanisme + cause §10).
         "au_ouverture": _au_ouverture_block(db, idu),
-        "plu_fraicheur": _plu_fraicheur(idu),   # M32 §2 : fraîcheur GPU-vs-mairie du zonage
+        "plu_fraicheur": _plu_fraicheur(idu, db),   # M32 §2 : fraîcheur GPU-vs-mairie du zonage
         "plu_modifie": _plu_modifie(db, idu),   # PLU-VEILLE-FIX-1 : bandeau « PLU modifié — règles en cours »
         "radar_procedure": _radar_proc(idu, (score_v2 or {}).get("tier")),   # M41 — radar procédures PLU
         "historique_site": _historique_site(db, idu),      # M42 — « Sur cette parcelle » (permis + caduc)
@@ -6045,6 +6050,16 @@ WHERE p.idu = :idu
 """)
 
 
+def _reformuler_lignes_surface(lines: list[dict], mesures: dict) -> list[dict]:
+    """FICHE-20-FIX-1 C12 — la ligne de cascade `surface` (« Surface utile 626 m² », aire du plan) est
+    servie avec les deux mesures nommées (faits_parcelle.texte_surface) ; les autres lignes : inchangées."""
+    from ..faits_parcelle import texte_surface
+    t = texte_surface(mesures)
+    if not t:
+        return lines
+    return [({**l, "detail": t} if l.get("layer") == "surface" else l) for l in lines]
+
+
 def _dispositifs_block(db: Session, idu: str) -> dict | None:
     """SOURCES-1 lot 1 — « Dispositifs et périmètres » du droit des sols, à la parcelle.
 
@@ -6075,7 +6090,8 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
     for r in rows:
         part = round(float(r["part"] or 0.0) * 100, 1)
         if r["kind"] == "plu_gpu_prescription":
-            if part < 0.1:
+            from .servitudes import SEUIL_ER_PART_PCT   # FICHE-20-FIX-1 A3 — seuil unique
+            if part < SEUIL_ER_PART_PCT:
                 continue
             item = {"libelle": r["libelle"], "part_pct": part}
             (er if r["subtype"] == "05" else ebc).append(item)
@@ -6664,6 +6680,17 @@ SEUILS_PROXIMITE_M = {
 }
 
 
+#: FICHE-20-FIX-1 A6 — un « pôle d'échange » affiché est un VRAI pôle : confirmé (OSM + GTFS) ou vu au
+#: GTFS ; un point OSM seul n'est retenu que s'il a un exploitant ou un nom de pôle (gare, pôle,
+#: échangeur). Écartés : points de taxi 4x4 (« départ rando Mafate »), dépôts d'autocars, collège,
+#: impasse, stations sans nom. Affichage de la fiche seulement (la cascade n'est pas touchée).
+POLE_ECHANGE_VRAI_SQL = (
+    "(COALESCE(sl.attrs->>'concordance', '') <> 'osm_seul' "
+    " OR NULLIF(sl.attrs->>'operateur', '') IS NOT NULL "
+    " OR (COALESCE(sl.attrs->>'sans_nom', 'false') <> 'true' "
+    "     AND sl.name ~* '(gare|p[ôo]le|échangeur)' AND sl.name !~* '(4x4|taxi|dépôt)'))")
+
+
 # VITESSE-FICHE-2 — les 7 « plus proches » de kind distinct du bloc proximités étaient 7
 # allers-retours KNN (`plus_proche` une fois par kind). Chacun est un `ORDER BY geom_2975 <-> g
 # LIMIT 1` indépendant sur l'index GiST ; on les exécute EN UNE requête via `UNION ALL` de 7
@@ -6693,6 +6720,8 @@ def _plus_proche_multi(db: Session, idu: str,
     params: dict = {"idu": idu}
     for i, (_sel, kind, st) in enumerate(specs):
         st_ok = "TRUE" if st is None else f"sl.subtype = :st{i}"
+        if kind == "pole_echange":
+            st_ok += f" AND {POLE_ECHANGE_VRAI_SQL}"   # FICHE-20-FIX-1 A6 — vrais pôles seulement
         if st is not None:
             params[f"st{i}"] = st
         branches.append(
@@ -7099,7 +7128,7 @@ def _plu_modifie(db, idu: str) -> dict | None:
             "message": e.get("message") or "PLU mis à jour — intégration en cours."}
 
 
-def _plu_fraicheur(idu: str) -> dict | None:
+def _plu_fraicheur(idu: str, db: Session | None = None) -> dict | None:
     """M32 Phase B §2 — étiquette de FRAÎCHEUR du zonage PLU (spec millésime, GPU-vs-mairie).
     L'HORIZON du zonage = date d'approbation MAIRIE (point de vérité config/plu_millesimes.yaml,
     ancré par l'annuaire + la campagne de ré-extraction). Le STATUT expose l'écart GPU↔mairie :
@@ -7129,12 +7158,15 @@ def _plu_fraicheur(idu: str) -> dict | None:
     # (2) qu'il est bien celui qui FAIT FOI à ce jour, (3) ce qui est EN COURS et non servi.
     # `en_cours` dit UNIQUEMENT ce qui est pendant/non servi (jamais ne répète le document servi) ;
     # le `note` config détaillé reste servi à part (traçabilité), il ne se substitue pas aux 3 temps.
-    approbation = config.approbation_couverture_plu(insee)
+    # FICHE-20-FIX-1 A2 — la date affichée est l'APPROBATION du PLU (Sudocuh, lecture unique partagée
+    # avec le Dossier), jamais la date de couverture du règlement ni la mise en ligne au Géoportail.
+    from .. import plu_dates
+    _appro = plu_dates.approbation_plu(db, insee) if db is not None else None
     doc = "PLU"
     if c.get("idurba") and statut in ("a_jour", "annule_partiel"):
         doc = f"Dépôt GPU {c['idurba']}"
-    if approbation:
-        doc = f"Approbation en couverture · {approbation}"
+    if _appro:
+        doc = f"PLU approuvé le {plu_dates.fr(_appro)}"
     if statut == "a_jour":
         # EXPORTS-REBRANCHEMENT-1 lot 0 — « à jour du GPU » (fraîcheur de NOTRE synchronisation)
         # ne se dit plus au client (doctrine PAGE-SOURCES-1, 18/09) : on dit le FAIT juridique.
@@ -7180,6 +7212,7 @@ def _plu_fraicheur(idu: str) -> dict | None:
         pass
     libelle = (f"{document_servi} — {fait_foi}" if fait_foi else document_servi)
     return {"idurba": c.get("idurba"), "horizon": horizon, "statut": statut,
+            "approbation_sudocuh": _appro.isoformat() if _appro else None,
             "libelle": libelle, "note": note, "cadence": "révisions (périodique)",
             # M40 : exposition en 3 temps (front). fait_foi_ok = booléen honnête.
             "document_servi": document_servi, "fait_foi": fait_foi, "en_cours": en_cours,
@@ -7211,24 +7244,30 @@ def _pm_dirigeant(db: Session, siren: str | None) -> dict | None:
             # 13/114/117 servis bruts. On préfère l'aîné PLAUSIBLE (18-110) ; à défaut, on garde le
             # nom mais l'âge devient inconnu (NULL → « âge inconnu » à l'affichage, jamais un chiffre
             # impossible). ORDER BY « âge plausible d'abord, puis le plus âgé ».
+            # FICHE-20-FIX-1 A4 — `date_naissance` est servie par la sous-requête : l'ORDER BY extérieur
+            # la référençait sans qu'elle y soit (UndefinedColumn à chaque fiche → ligne jamais affichée).
             r = db.execute(text(
-                "SELECT nom, prenoms, age FROM ("
-                "  SELECT nom, prenoms, "
+                "SELECT nom, prenoms, age, role_entreprise FROM ("
+                "  SELECT nom, prenoms, date_naissance, role_entreprise, "
                 "         date_part('year', age(to_date(date_naissance, 'YYYY-MM')))::int AS age "
                 "  FROM pm_dirigeants "
                 "  WHERE siren = :s AND type_personne = 'INDIVIDU' AND date_naissance IS NOT NULL) d "
                 "ORDER BY (age BETWEEN 18 AND 110) DESC, date_naissance ASC LIMIT 1"),
                 {"s": siren}).mappings().first()
-    except Exception:  # noqa: BLE001 — table absente / base de test : pas de dirigeant, jamais un 500
+    except Exception:  # noqa: BLE001 — jamais un 500, mais l'échec est VU (plus avalé en silence)
+        logging.getLogger("labuse.fiche").warning("fiche · dirigeant indisponible pour le SIREN %s", siren, exc_info=True)
         return None
     if not r:
         return None
     nom = " ".join(x for x in [(r["prenoms"] or "").strip(), (r["nom"] or "").strip()] if x).strip()
     if not nom:
         return None
+    # Décision Vic (02/12) — l'âge reste servi et affiché (borné [18;110], sinon « âge inconnu »), avec la
+    # FONCTION lue au registre RNE (FICHE-20-FIX-2 : libellé de la source, « fonction non précisée au RNE »).
     age = r["age"]
     age = int(age) if age is not None and 18 <= age <= 110 else None   # hors bornes → « âge inconnu »
-    return {"nom": nom, "age": age}
+    from ..roles_rne import fonction_rne
+    return {"nom": nom, "age": age, "fonction": fonction_rne(r["role_entreprise"])}
 
 
 def _pm_etat_societe(db: Session, siren: str | None) -> dict | None:
@@ -8177,6 +8216,21 @@ def _fiche_db_cle(db: Session, version: str, jeton_parcelle) -> str:
     return hashlib.md5(base.encode(), usedforsecurity=False).hexdigest()
 
 
+def _heal_ddl(eng, ddl: str) -> None:
+    """FICHE-20-FIX-1 E16 — exécute un DDL idempotent au DÉMARRAGE (heal schéma), jamais sur une fiche."""
+    with eng.begin() as c:
+        c.execute(text(ddl))
+
+
+def _heal_plu_veille(eng) -> None:
+    """FICHE-20-FIX-1 E16 — la table d'état de la veille PLU, créée au démarrage (plus à chaque fiche)."""
+    from sqlalchemy.orm import Session as _S
+    from .. import controle_plu
+    with _S(eng) as s:
+        controle_plu.ensure_table(s)
+        s.commit()
+
+
 def _fiche_cache_db_get(db: Session, idu: str, dbcle: str) -> dict | None:
     """Lit la fiche partagée SI sa clé de fraîcheur colle. Garde par `to_regclass` (jamais de rollback
     de la session de l'appelant si la table manque). Retourne le dict jsonb ou None."""
@@ -8196,7 +8250,10 @@ def _fiche_cache_db_put(idu: str, dbcle: str, payload: dict) -> None:
     from ..db import session_factory
     s = session_factory()()
     try:
-        s.execute(text(_FICHE_CACHE_DB_DDL))
+        # FICHE-20-FIX-1 E16 — plus de CREATE TABLE à l'écriture du cache (donc à l'ouverture d'une fiche) :
+        # la table est créée au démarrage (heal schéma « fiche_cache ») ; absente → pas de cache, c'est tout.
+        if not s.execute(text("SELECT to_regclass('fiche_cache')")).scalar():
+            return
         s.execute(text(
             "INSERT INTO fiche_cache (idu, cle_fraicheur, payload, computed_at) "
             "VALUES (:i, :k, CAST(:p AS jsonb), now()) "
@@ -9852,7 +9909,7 @@ def _build_fiche(db: Session, idu: str, *, with_assistant: bool = True) -> dict:
         "faisabilite": faisabilite,
         # M40 — source qui fait foi (GPU-vs-mairie) : présent aussi sur le payload par défaut et les
         # exports (md/html), pas seulement la fiche premium. Jamais un zonage servi sans mention.
-        "plu_fraicheur": _plu_fraicheur(idu),
+        "plu_fraicheur": _plu_fraicheur(idu, db),
         "plu_modifie": _plu_modifie(db, idu),   # PLU-VEILLE-FIX-1 : bandeau « PLU modifié — règles en cours »
         "radar_procedure": _radar_proc(idu, verdict_block["tier"]),   # M41 — radar procédures PLU
         "historique_site": _historique_site(db, idu),      # M42 — « Sur cette parcelle » (permis + caduc)

@@ -90,8 +90,11 @@ def test_badge_replie_confirmee_dit_le_voisinage_pas_le_branchement():
     ind = V.build_indicateur(_sig(zone_fam="U", c100=8, c200=20, c100_recent=4, c100_acheve=3,
                                   voie10=True, voie75=True, bati10=True, bati30=True, bati75=True))
     assert ind["band"] == "confirmee"
-    assert ind["mot"] == "confirmée au voisinage"
-    assert ind["mot"] != "confirmée"                  # rouge avant le correctif
+    # FICHE-20-FIX-1 B9 (décision 02/12) — UNE valeur partout : en-tête (mot) = détail et Dossier
+    # (libelle), et jamais « confirmée » (DOCS-1 : faisceau d'indices, pas une certitude).
+    assert ind["mot"] == "probable (indices forts au voisinage)"
+    assert ind["libelle"] == "Viabilisation probable (indices forts au voisinage)"
+    assert "confirmée" not in ind["mot"]
     assert ind["ton"] == "vert"
     # le DÉPLIÉ garde la formule « par les faits » (BANDES) — nuance conservée.
     assert V.band(100)[1] == "Viabilisation confirmée par les faits"

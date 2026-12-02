@@ -150,8 +150,9 @@ def n_categories_contraintes(db, idu: str) -> int | None:
     (`servitudes.contraintes_parcelle`, chaque catégorie comptée une fois) — le compte de la pastille de
     la fiche. None si la lecture échoue."""
     try:
-        from .api.servitudes import contraintes_parcelle
-        return len({c.get("categorie") for c in contraintes_parcelle(db, idu) if c.get("categorie")})
+        # FICHE-20-FIX-1 B8 — le compteur UNIQUE des pièges et risques (fiche = Dossier = Comparatif).
+        from .api.servitudes import pieges_risques
+        return pieges_risques(db, idu)["n"]
     except Exception:  # noqa: BLE001 — lecture annexe, jamais bloquante
         getattr(db, "rollback", lambda: None)()
         return None
@@ -262,6 +263,10 @@ def texte_ligne_cascade(ligne: dict[str, Any], fiche: dict[str, Any] | None) -> 
     la mesure de la fiche : moyenne au format unique `pente_courte`, maximum NOMMÉ « au maximum ».
     Autres lignes : texte inchangé (`detail`, sinon `libelle`)."""
     texte = str(ligne.get("detail") or ligne.get("libelle") or "")
+    # FICHE-20-FIX-1 C12 — la ligne `surface` disait « Surface utile 626 m² » (aire du PLAN, mot faux) :
+    # réécrite au rendu (cascade et classement inchangés) avec les DEUX mesures nommées.
+    if ligne.get("layer") == "surface":
+        return texte_surface(fiche) or texte
     # La ligne de DÉCLASSEMENT du scoring porte elle aussi le maximum des mailles (« pente 67 % —
     # aménagement difficile », `scoring/declassement.py`) : même réécriture, même texte que la ligne
     # pente (le dédoublonnage du Comparatif n'en garde alors qu'une).
@@ -280,3 +285,47 @@ def texte_ligne_cascade(ligne: dict[str, Any], fiche: dict[str, Any] | None) -> 
     if ligne.get("result") in ("SOFT_FLAG", "HARD_EXCLUDE") or ligne.get("layer") == "declassement":
         return base + " — forte pente par endroits : terrassement et accès renchéris (majoration VRD du bilan), pas une exclusion."
     return base + " — calculée, non éliminatoire."
+
+
+
+def phrase_vente_groupee(m: dict) -> str | None:
+    """FICHE-20-FIX-1 B10 — la mention « vente groupée » de l'écran (marche.tsx), la même au Dossier, à
+    l'Identité et à l'Apporteur : le prix d'une mutation multi-parcelles n'est pas celui de CETTE parcelle.
+    None si la vente porte sur la seule parcelle."""
+    if not (isinstance(m, dict) and m.get("multi_parcelles")):
+        return None
+    n = m.get("n_parcelles")
+    combien = f"{n} parcelles" if n else "plusieurs parcelles"
+    from .exports.registre_fmt import fmt_eur
+    prix = f" ({fmt_eur(m['valeur'])})" if m.get("valeur") else ""
+    an = str(m.get("date_mutation") or m.get("date") or "")[:4]
+    return (f"Vente groupée ({combien}{', ' + an if an else ''}) — le prix global de la mutation{prix} "
+            "n'est pas attribuable à cette seule parcelle")
+
+
+
+def texte_surface(fiche: dict[str, Any] | None) -> str | None:
+    """FICHE-20-FIX-1 C12 — « Contenance cadastrale 653 m² · surface mesurée sur plan 626 m². » : la
+    contenance (acte, tuile de la fiche) et l'aire du contour du plan, NOMMÉES. Plus de « surface utile »."""
+    f = fiche or {}
+    cont = f.get("contenance_m2")
+    plan = f.get("surface_m2")
+    from .exports.registre_fmt import fmt_m2
+    bouts = []
+    if cont:
+        bouts.append(f"Contenance cadastrale {fmt_m2(round(float(cont)))}")
+    if plan:
+        bouts.append(("surface mesurée sur plan " if bouts else "Surface mesurée sur plan ")
+                     + fmt_m2(round(float(plan))))
+    return (" · ".join(bouts) + ".") if bouts else None
+
+
+
+def motif_tuile_sdp(fiche: dict[str, Any] | None) -> str | None:
+    """FICHE-20-FIX-2 (3) — la CAUSE de la tuile SDP quand la capacité n'est pas calculée, lue sur la
+    lecture unique `potentiel_a_batir` (la même que l'écran) : zone à urbaniser fermée. None sinon."""
+    pab = (fiche or {}).get("potentiel_a_batir") or {}
+    if pab.get("fermeture_au"):
+        z = pab.get("zone_lib")
+        return "non calculé — zone à urbaniser fermée" + (f" ({z})" if z else "")
+    return None

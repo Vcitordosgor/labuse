@@ -75,3 +75,16 @@ it('fmtPart', () => {
   expect(fmtPart(99.97)).toBe('plus de 99,9')
   expect(fmtPart(null)).toBe('—')
 })
+
+// FICHE-20-FIX-1 C14 — jamais plus de 100 % (borne), arrondi à une décimale.
+describe('fmtPart (borne)', () => {
+  it('arrondit à une décimale, virgule', () => {
+    expect(fmtPart(26.235082484827576)).toBe('26,2')
+    expect(fmtPart(73.76491751512887)).toBe('73,8')
+    expect(fmtPart(3.7)).toBe('3,7')
+  })
+  it('jamais plus de 100 %', () => {
+    expect(fmtPart(100.00000000003826)).toBe('100')
+    expect(fmtPart(99.99999999999999)).toBe('plus de 99,9')
+  })
+})

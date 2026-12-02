@@ -75,6 +75,9 @@ _SANS_CONTROLE_ABSENCE = ("zad", "ens_preemption", "cdl_intervention", "safer_pr
 #   inondation (déjà servi par la couche risques, Lot B) · 31 ZNIEFF (servi par le kind `znieff`) ·
 #   04 zone tendue (fiscal) · 37 non réglementé · 99 renvois du règlement graphique · 24 sentier ·
 #   03/45/48 régimes ponctuels (permis de démolir, ZAC, eaux pluviales).
+#: FICHE-20-FIX-1 A3 — seuil UNIQUE de retenue d'une prescription surfacique (ER/EBC), en % de la
+#: parcelle : le même que _dispositifs_block (api/app.py).
+SEUIL_ER_PART_PCT = 0.1
 _PRESCRIPTION_PIEGE = {"01", "05", "08", "15", "17", "18", "19", "22"}
 def _information_mixite(db, idu: str, name, attrs) -> dict:
     """Décision C6-D3 (30/11/2026) — la prescription 37 chiffrée (Le Port : « 100% logements libres et
@@ -626,6 +629,9 @@ def contraintes_parcelle(db: Session, idu: str, *, carte: bool = False,
     rows = db.execute(text(
         f"""WITH p AS (SELECT geom_2975 FROM parcels WHERE idu = :idu)
            SELECT sl.kind, sl.subtype, sl.name, sl.attrs, {geometrie}
+                  CASE WHEN sl.kind = 'plu_gpu_prescription' THEN
+                       ST_Area(ST_Intersection(sl.geom_2975, p.geom_2975)) / NULLIF(ST_Area(p.geom_2975), 0)
+                  END AS part_parcelle,
                   ds.name AS source, ds.source_millesime, ds.source_horizon_at,
                   COALESCE(ds.last_sync_at, ds.updated_at)::date AS date_source
            FROM spatial_layers sl LEFT JOIN data_sources ds ON ds.id = sl.data_source_id, p
@@ -692,6 +698,11 @@ def contraintes_parcelle(db: Session, idu: str, *, carte: bool = False,
                 if all(i["texte"] != info["texte"] for i in informations):
                     informations.append(info)
             continue
+        # FICHE-20-FIX-1 A3 — emplacement réservé : MÊME lecture que _dispositifs_block (fiche, Dossier) —
+        # un ER qui ne fait que toucher le bord de la parcelle (< 0,1 % de sa surface) n'est pas retenu.
+        if (r["kind"] == "plu_gpu_prescription" and (r["subtype"] or "") == "05"
+                and float(r["part_parcelle"] or 0.0) * 100 < SEUIL_ER_PART_PCT):
+            continue
         detail = _detail(r["kind"], r["subtype"], r["name"], r["attrs"])
         key = (r["kind"], detail)
         attrs = r["attrs"] or {}
@@ -710,6 +721,7 @@ def contraintes_parcelle(db: Session, idu: str, *, carte: bool = False,
         items.append({"categorie": _KINDS.get(r["kind"], r["kind"]), "effet": detail,
                       "source": r["source"] or "spatial_layers", "date": mill,
                       "controle": _controle(r["kind"], r["subtype"]),
+                      "kind": r["kind"], "code": r["subtype"],   # FICHE-20-FIX-1 B8 — tri des pièges
                       **({"geometries": [r["geometry"]], "reglements": urls} if carte else {})})
         seen[key] = items[-1]
 
@@ -860,6 +872,8 @@ def servitudes_invisibles(idu: str, db: Session = Depends(get_db)) -> dict:
     # « Procédure PLU » dans « Aucune intersection détectée » (côté front). On la retire donc toujours.
     non_couvert = [s for s in _NON_COUVERT if "Procédures PLU en cours" not in s]
     return {"idu": idu, "n": len(items), "servitudes": items,
+            # FICHE-20-FIX-1 B8 — LE compteur « Pièges et risques » (même fonction que le Dossier).
+            "pieges_risques": pieges_risques(db, idu),
             # CORRECTION-6.G (G5) — nombre de CARTES de contrainte affichées (servitudes + procédure PLU)
             "n_contraintes": len(items) + (1 if procedure_plu else 0),
             "synthese": (f"{len(items)} servitude(s)/contrainte(s) dormante(s) intersecte(nt) cette parcelle."
@@ -876,3 +890,86 @@ def servitudes_invisibles(idu: str, db: Session = Depends(get_db)) -> dict:
             "informations": informations,
             "non_couvert": non_couvert,
             "avertissement": AVERTISSEMENT}
+
+
+
+# ── FICHE-20-FIX-1 B8 — LE compteur « Pièges et risques » (fiche, Dossier, Comparatif) ─────────────────
+#: Familles de servitudes qui LIMITENT LA CONSTRUCTION (comptées). Exclues : DPU (droit de la commune à la
+#: vente, pas un risque), classement sonore (obligation d'isolation), ANC, ZNIEFF (inventaire).
+_PIEGE_SERVITUDE_KINDS = {"sup", "cinquante_pas", "trait_de_cote", "dpf", "zone_humide", "ens", "peb",
+                          "mesures_compensatoires"}
+#: Prescriptions du PLU qui limitent la construction (EBC, ER, terrain cultivé, recul, secteur protégé).
+#: Exclues : 17 clause de logements sociaux, 18 OAP (compatibilité), 22 linéaire commercial (usage).
+_PIEGE_PRESCRIPTIONS = {"01", "05", "08", "15", "19"}
+_GRAVITE_ICPE = {"seuil haut": 4, "seuil bas": 4, "autorisation": 3, "enregistrement": 2, "déclaration": 2}
+
+
+def _gravite_alea(a: dict) -> int:
+    niv = str(a.get("niveau") or "").lower()
+    if a.get("redhibitoire") or str(a.get("statut") or "").startswith("rouge") or niv == "rouge":
+        return 5
+    if niv in ("fort", "très fort", "tres_fort", "élevé", "eleve"):
+        return 4
+    if niv in ("moyen", "bleu") or a.get("statut") == "prescription":
+        return 3
+    return 2
+
+
+def pieges_risques(db: Session, idu: str) -> dict:
+    """Compte les PIÈGES ET RISQUES d'une parcelle et nomme le plus grave. Point de vérité UNIQUE de la
+    tuile de la fiche, de la tuile et du §Risques du Dossier, du Comparatif.
+
+    Comptés : risques naturels (un élément par nature d'aléa / PPR, au niveau le plus grave ; le niveau
+    « négligeable » n'est pas un risque), installations classées sur la parcelle et sols pollués,
+    servitudes qui limitent la construction. Jamais le droit de préemption ni la clause de logements
+    sociaux. Gravité : 5 zone rouge / rédhibitoire · 4 aléa fort, Seveso · 3 aléa moyen, PPR bleu,
+    ICPE à autorisation, servitude · 2 aléa faible, autre."""
+    elements: list[dict] = []
+    # 1) risques naturels — par nature, niveau le plus grave
+    par_nature: dict[str, dict] = {}
+    for a in aleas_parcelle(db, idu):
+        if a.get("niveau") == "negligeable":
+            continue
+        g = _gravite_alea(a)
+        nat = a.get("nature") or "Risque naturel"
+        if nat not in par_nature or g > par_nature[nat]["gravite"]:
+            lib = a.get("libelle") or nat
+            lib = lib.split(". ")[0].split(" — exposition totale")[0].split(" : ")[0]
+            par_nature[nat] = {"famille": "Risque naturel", "libelle": lib, "gravite": g}
+    elements += par_nature.values()
+    # 2) installations classées SUR la parcelle (points ICPE) + sols pollués (SIS / CASIAS)
+    try:
+        with db.begin_nested():
+            icpe = db.execute(text(
+                "SELECT sl.name, sl.attrs->>'regime' AS regime, sl.attrs->>'statut_seveso' AS seveso "
+                "FROM spatial_layers sl JOIN parcels p ON p.idu = :idu "
+                "WHERE sl.kind = 'icpe' AND sl.geom_2975 IS NOT NULL "
+                "AND ST_Intersects(sl.geom_2975, p.geom_2975)"), {"idu": idu}).mappings().all()
+    except Exception:  # noqa: BLE001 — couche absente : rien compté, jamais un 500
+        icpe = []
+    for r in icpe:
+        sev = str(r["seveso"] or "").lower()
+        reg = str(r["regime"] or "").lower()
+        g = 4 if "seuil" in sev else _GRAVITE_ICPE.get(reg, 2)
+        quoi = f"Seveso {sev}" if "seuil" in sev else (r["regime"] or "régime non précisé")
+        elements.append({"famille": "Installation classée ou sol pollué",
+                         "libelle": f"Installation classée {r['name'] or ''} ({quoi})".replace("  ", " "),
+                         "gravite": g})
+    # 3) servitudes et prescriptions qui limitent la construction (+ sols pollués)
+    vus: set[str] = set()
+    for c in contraintes_parcelle(db, idu):
+        k, code, eff = c.get("kind"), str(c.get("code") or ""), c.get("effet") or ""
+        if k == "sol_pollue":
+            fam, g = "Installation classée ou sol pollué", 2
+        elif k in _PIEGE_SERVITUDE_KINDS:
+            fam, g = "Servitude qui limite la construction", 3
+        elif k == "plu_gpu_prescription" and code in _PIEGE_PRESCRIPTIONS:
+            fam, g = "Servitude qui limite la construction", 3
+        else:
+            continue
+        if eff in vus:
+            continue
+        vus.add(eff)
+        elements.append({"famille": fam, "libelle": eff, "gravite": g})
+    elements.sort(key=lambda e: -e["gravite"])
+    return {"n": len(elements), "elements": elements, "plus_grave": elements[0] if elements else None}

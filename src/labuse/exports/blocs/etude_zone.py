@@ -229,6 +229,11 @@ def _rayon_km_fr(v):
     return esc(str(v).removesuffix(".0").replace(".", ","))
 
 
+def libelle_niveau_vie(rayon_km) -> str:
+    """FICHE-20-FIX-1 B11 — sum(ind_snv)/sum(ind) = niveau de vie MOYEN, au périmètre DIT (rayon)."""
+    return "Niveau de vie moyen / an" + (f" · rayon {_rayon_km_fr(rayon_km)} km" if rayon_km else "")
+
+
 def _echelle_label(z: dict, idu: str, rayon_km) -> str:
     """CHASSE-DONNEES-FIX-1 (Lot 7, E-69) — le périmètre IMPRIMÉ = celui RÉELLEMENT calculé (lu de
     `zone`), plus le rayon DEMANDÉ : un rayon hors {0,5 ; 1 ; 2 ; 5} km retombe sur l'isochrone 10
@@ -259,7 +264,7 @@ def _tuiles(z, rayon_km) -> str:
     p = z.get("population") or {}
     tile(_i(p.get("habitants")), "Habitants")
     rm = p.get("revenu_median_eur")
-    tile(f"{_i(rm)} €" if rm is not None else None, "Niveau de vie moyen / an")
+    tile(f"{_i(rm)} €" if rm is not None else None, libelle_niveau_vie(rayon_km))
     m = z.get("marche") or {}
     pa = m.get("prix_m2_median_bati")
     tile(_i(pa), "Prix médian du bâti (€/m²)")

@@ -30,6 +30,9 @@ type Servitudes = {
   // Décision C6-D3 (30/11/2026) — informations NEUTRES (mixité sociale du Port) : ni contrainte, ni compteur.
   informations?: { categorie: string; texte: string; article: string | null; page: number | null; document?: string | null }[]
   non_couvert: string[]
+  // FICHE-20-FIX-1 B8 — LE compteur (servitudes.pieges_risques, même fonction que le Dossier).
+  pieges_risques?: { n: number; plus_grave: { famille: string; libelle: string; gravite: number } | null;
+    elements: { famille: string; libelle: string; gravite: number }[] }
 }
 
 function grouperContraintes(alertes: Alerte[]) {

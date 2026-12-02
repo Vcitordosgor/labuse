@@ -171,8 +171,8 @@ def test_b2_rouvrir_par_config_sans_moteur(session_reelle, monkeypatch):
 
 
 def test_r3_garde_fou_force_recherche_partielle(session_reelle, monkeypatch):
-    """R3 — garde-fou temps forcé à 1 s : la recherche est COUPÉE avant les N candidats → état
-    « partielle », visible à l'écran (payload.recherche) ET dans le PDF (même texte)."""
+    """ETUDE-FORMES-3 (point 1) — R3 inversé : le garde-fou temps forcé à 1 s ne coupe plus rien (le temps ne
+    décide plus du résultat) ; la recherche examine les N candidats prévus et le PDF ne dit pas « partielle »."""
     os.environ["LABUSE_PDF_PROCESS_ISOLE"] = "0"
     from labuse import config
     from labuse.exports import etude_faisabilite as ef
@@ -185,13 +185,10 @@ def test_r3_garde_fou_force_recherche_partielle(session_reelle, monkeypatch):
     finally:
         config.get_settings.cache_clear()
     rech = p.get("recherche") or {}
-    assert rech.get("etat") == "partielle", f"attendu partielle, obtenu {rech.get('etat')}"
-    assert rech.get("garde_fou_temps") is True
-    assert rech.get("candidats_examines") < rech.get("candidats_prevus")
-    assert "Recherche partielle" in (rech.get("note") or "")
-    # le PDF porte le même état (mention « Recherche partielle »).
+    assert rech.get("garde_fou_temps") is False
+    assert rech.get("candidats_examines") >= rech.get("candidats_prevus")
     html = ef.rendu_etude(p, genere_le="2026-11-12")["html"]
-    assert "Recherche partielle" in html
+    assert "Recherche partielle" not in html
 
 
 def test_r4_etang_sale_compteur_coherent(session_reelle):

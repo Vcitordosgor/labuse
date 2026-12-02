@@ -448,7 +448,7 @@ export function ContextePanel() {
                   {d.population.menages != null && <RowT lbl="Résidences principales (RP)" val={fmt(d.population.menages)} />}
                   {/* #6 — le niveau de vie Filosofi vient d'une AGRÉGATION GÉOGRAPHIQUE locale (dépend du
                       rattachement des parcelles), pas de la valeur communale officielle INSEE : on le dit. */}
-                  {d.population.niveau_vie_moyen_eur != null && <RowT lbl="Niveau de vie moyen (Filosofi, agrégat local)" val={`${fmt(d.population.niveau_vie_moyen_eur)} €/an`} />}
+                  {d.population.niveau_vie_moyen_eur != null && <RowT lbl="Niveau de vie moyen (commune entière, Filosofi)" val={`${fmt(d.population.niveau_vie_moyen_eur)} €/an`} />}
                   {d.population.logements != null && <RowT lbl="Logements" val={`${fmt(d.population.logements)}${d.population.vacants != null ? ` · ${fmt(d.population.vacants)} vacants (${fmtDec(d.population.vacance_pct)} %)` : ''}`} />}
                   {/* DONNEES-1 lot 2.4 — âge du parc (RP2022) : part construit avant 1991 = stock ancien. */}
                   {d.population.parc_ancien_pct != null && <RowT lbl="Parc construit avant 1991" val={`${fmtDec(d.population.parc_ancien_pct)} %`} />}

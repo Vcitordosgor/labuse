@@ -198,8 +198,9 @@ def compute_residuel(session: Session, parcel_id: int,
     if pct_c is not None and 0 < pct_c < 100:
         emprise_batie = _emprise_batie_assiette(session, parcel_id)   # bâti sur la portion U/AU
     else:
-        st = bati_mod.stats_batch(session, [parcel_id]).get(parcel_id, {})
-        emprise_batie = float(st.get("bati_ratio", 0.0)) * surface       # emprise au sol bâtie (BD TOPO)
+        # FICHE-20-FIX-1 A7 — l'emprise bâtie est MESURÉE (empreinte BD TOPO clippée, m²), plus le ratio
+        # (mesuré sur l'aire du PLAN) multiplié par la CONTENANCE : AV0342 172 m² et non 172/626×653 = 179.
+        emprise_batie = float(bati_mod.emprise_bati_bdtopo_m2(session, parcel_id) or 0.0)
         # Bâti RÉVÉLÉ (M32) : CoSIA voit l'emprise que BD TOPO rate. On retient la mesure la plus
         # grande pour que ces parcelles cessent de s'afficher « terrain nu ». Ces parcelles sont
         # déjà déclassées (declasse_bati_revele) → le résiduel ne les fait pas entrer en tête ; ce
@@ -399,7 +400,7 @@ def compare_residuel_servi(session: Session, parcel_ids: list[int]) -> list[dict
 
 #: COHERENCE-FIX-1 (lot B) — seuil d'AFFICHAGE partagé (fiche, Comparer, Dossier, Copilote —
 #: miroir front : format.ts PCT_CONSOMME_SEUIL) : au-delà, le chiffre exact n'apporte rien.
-SEUIL_PCT_AFFICHAGE = 300
+SEUIL_PCT_AFFICHAGE = 100   # FICHE-20-FIX-1 C14 — jamais plus de 100 % affiché
 
 
 def fmt_pct_consomme(pct: float | int | None) -> str | None:
@@ -407,7 +408,7 @@ def fmt_pct_consomme(pct: float | int | None) -> str | None:
     au-delà, None si absente (l'appelant écrit l'absence — jamais un 0)."""
     if pct is None:
         return None
-    return "> 300" if float(pct) > SEUIL_PCT_AFFICHAGE else str(round(float(pct)))
+    return "> 100" if float(pct) > SEUIL_PCT_AFFICHAGE else str(round(float(pct)))
 
 
 # CHASSE-INVARIANTS-FIX-1 (Lot 1, E-01) — le TAUX D'OCCUPATION DU GABARIT (emprise bâtie ÷ emprise

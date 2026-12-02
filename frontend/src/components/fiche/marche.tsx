@@ -282,7 +282,7 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
           {/* NU-3-M-H04 — la maille OLL est la ZONE (6 zones couvrent l'île), pas la commune : on le DIT. */}
           {f.loyers_oll?.disponible ? (
             <Ligne label={<>Loyers (OLL)<InfoI aria="Sur les loyers OLL" tip={`${f.loyers_oll.par_type && (f.loyers_oll.par_type.maison != null || f.loyers_oll.par_type.appartement != null) ? `Maison ${f.loyers_oll.par_type.maison ?? '—'} · appart. ${f.loyers_oll.par_type.appartement ?? '—'} €/m². ` : ''}Médiane par ZONE OLL (6 zones couvrent l'île), pas par commune. ${f.loyers_oll.source} · ${f.loyers_oll.millesime}`} /></>}
-              valeur={<>{f.loyers_oll.loyer_median_eur_m2} <small>€/m²/mois · zone {f.loyers_oll.zone}</small></>} />
+              valeur={<>{f.loyers_oll.loyer_median_eur_m2 != null ? Number(f.loyers_oll.loyer_median_eur_m2).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '—'} <small>€/m²/mois · zone {f.loyers_oll.zone}</small></>} />
           ) : f.loyers_oll ? (
             <Ligne label="Loyers (OLL)" ton="gris" valeur="zone non couverte" />
           ) : null}

@@ -208,12 +208,12 @@ export function TerrainDuBienBlock({ f }: { f: Fiche }) {
   if (!b || !b.disponible) return null
   return (
     <div data-le-bien-terrain>
-      <FactRow label="Surface au sol libre"
+      <FactRow label="Sol libre"
         value={b.surface_libre_m2 != null ? <>{fmtInt(b.surface_libre_m2)} <small>m²</small></> : 'non déterminée'}
         tone={b.surface_libre_m2 != null ? undefined : 'mute'} />
       {/* REPARATIONS-1 lot 5 — artificialisation OFFICIELLE (OCS GE, donnée d'îlot), aucun effet score. */}
       {b.ocsge?.part_artif_pct != null && (
-        <FactRow label="Sol artificialisé" value={<>{b.ocsge.part_artif_pct.toLocaleString('fr-FR')}<small> % — d'après OCS GE {b.ocsge.millesime}</small></>}
+        <FactRow label="Sol artificialisé" value={<>{b.ocsge.part_artif_pct.toLocaleString('fr-FR')}<small> % — OCS GE, îlot, {b.ocsge.millesime}</small></>}
           src={b.ocsge.source} />
       )}
       {/* DONNEES-2 — CoSIA COMPLÈTE OCS GE : couverture du sol de la parcelle à 20 cm, 3 parts en

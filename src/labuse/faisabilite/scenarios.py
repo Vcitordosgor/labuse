@@ -131,6 +131,9 @@ def _cause_limite(f, zone: str) -> tuple[str, str, bool]:
     return (f.verdict, "Parcelle non constructible en l'état.", True)
 
 
+from .. import plu_dates as _plu_dates  # noqa: E402
+
+
 def faisabilite_scenario(session: Session, parcel_id: int, scenario: str | None = None,
                          hyp_overrides: dict | None = None, test: dict | None = None) -> dict | None:
     """UNE fonction, deux scénarios. None si la parcelle est hors PLU (zone introuvable)."""
@@ -138,7 +141,6 @@ def faisabilite_scenario(session: Session, parcel_id: int, scenario: str | None 
     from .engine import Hypotheses, appliquer_overrides_hypotheses, hypotheses_modifiables
     from .residuel import compute_residuel
     from .zonage import resolve_zone
-    from ..config import approbation_couverture_plu
 
     from sqlalchemy import text
 
@@ -204,7 +206,8 @@ def faisabilite_scenario(session: Session, parcel_id: int, scenario: str | None 
     badges = {
         "regles_sourcees": bool(f.calibree),
         "plancher_estime": True,   # occupation/rendement sont TOUJOURS des hypothèses (Estimé)
-        "plu_approuve_le": approbation_couverture_plu((ctx.idu or "")[:5]),
+        # FICHE-20-FIX-1 A2 — approbation du PLU (Sudocuh), lecture unique fiche/Dossier.
+        "plu_approuve_le": _plu_dates.fr(_plu_dates.approbation_plu(session, (ctx.idu or "")[:5])),
     }
     base = {
         "idu": ctx.idu, "zone": zone, "commune": ctx.commune,

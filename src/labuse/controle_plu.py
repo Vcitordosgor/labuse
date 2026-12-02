@@ -573,8 +573,13 @@ def lignes_controle_millesime(db) -> list[dict]:
 
 
 def lire_etat(db, insee: str) -> dict | None:
-    """L'état servi d'une commune (fiche/documents/exploitation). None si non encore sondé."""
-    ensure_table(db)
+    """L'état servi d'une commune (fiche/documents/exploitation). None si non encore sondé.
+
+    FICHE-20-FIX-1 E16 — LECTURE PURE : plus de `ensure_table` (CREATE + 7 ALTER à chaque fiche). La
+    table est créée au démarrage (heal schéma, app.py) et par le job de nuit (`rejouer_nuit`) ; absente
+    → None (non encore sondé), jamais un DDL dans une lecture."""
+    if not db.execute(text("SELECT to_regclass('plu_veille_etat')")).scalar():
+        return None
     r = db.execute(text(
         "SELECT insee, commune, etat, niveau, publie, reference, date_modif, couches_en_retard, "
         " recalibrage_pending, ancien, nouveau, gestes, detecte_le, recalibre_le, "

@@ -1,4 +1,6 @@
+import { motifTuileSdp } from '../../lib/tuileSdp'
 import { useContraintesParcelle } from '../../lib/contraintesParcelle'
+import { estLigneErCascade, frrClasse, frrVerdict, libellePlusGrave } from '../../lib/dispositifs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Tip } from '../Tip'
 import { Bouton } from '../ui/Bouton'
@@ -525,7 +527,10 @@ export function Fiche({ idu }: { idu: string }) {
   useEffect(() => { setIaOuvert('aucun') }, [idu])  // eslint-disable-line react-hooks/exhaustive-deps
   const { data: f, isLoading, isError, error, refetch } = useQuery({ queryKey: ['fiche', idu], queryFn: () => getFiche(idu) })
   const contraintes = useContraintesParcelle(idu)
-  const nbContraintes = contraintes.data?.groupes.length
+  // FICHE-20-FIX-1 B8 — tuile = compteur UNIQUE servi (risques naturels, installations classées,
+  // servitudes qui limitent la construction ; ni DPU ni clause sociale) + le risque le plus grave.
+  const pieges = contraintes.data?.pieges_risques
+  const nbContraintes = pieges?.n
   const etatContraintes = contraintes.isLoading ? 'Chargement…' : 'Indisponible'
   // RECETTE-8 W22 — l'exposition (orientation + pente) remplace la vue mer dans la tête de fiche.
   // Calcul lazy (MNT RGE ALTI + gdaldem ~0,5 s) : la tuile affiche « … » puis la valeur.
@@ -776,7 +781,9 @@ export function Fiche({ idu }: { idu: string }) {
   // nom « Plancher possible » — jamais un second chiffre « bâti conservé » sur une parcelle sans bâti.
   const plancherNu = f?.potentiel_a_batir?.plancher_a_retenir ?? null
   const libTuileSdp = plancherNu ? 'Plancher possible' : 'SDP restante'
-  const tuileSdp = plancherNu ? {
+  const causeAu = motifTuileSdp(f?.potentiel_a_batir)   // FICHE-20-FIX-2 (3) — même cause que le Dossier
+  const tuileSdp = causeAu ? { v: causeAu.v, s: causeAu.s, vide: true,
+    i: f?.potentiel_a_batir?.motif ?? 'Zone à urbaniser fermée : capacité non calculée.' } : plancherNu ? {
     v: `${fmtInt(plancherNu.valeur_m2)} m²`,
     s: plancherNu.source === "esquisse d'implantation" ? 'esquisse · terrain nu' : 'estimation rapide · terrain nu',
     vide: false,
@@ -1073,7 +1080,7 @@ export function Fiche({ idu }: { idu: string }) {
               const cadastre = surfaceSource(f) === 'cadastre'
               // ECRANS-NOV-1 §1 — la 3e ligne de la tuile = la SOURCE (style fiche commune), plus le
               // détail « Dessin du plan » (qui reste dans l'infobulle « i » et dans la section Terrain).
-              const sous = cadastre ? 'Cadastre' : 'Plan cadastral'
+              const sous = cadastre ? 'contenance cadastrale' : 'mesurée sur plan'   // FICHE-20-FIX-1 C12
               const info = cadastre
                 ? 'Contenance inscrite au cadastre (DGFiP).'
                 : 'Contenance cadastrale indisponible : surface mesurée sur le contour du plan cadastral (géométrie).'
@@ -1098,8 +1105,8 @@ export function Fiche({ idu }: { idu: string }) {
                 i: 'Orientation du versant de la parcelle (Nord, Sud-Est…), calculée sur le modèle d’altitude RGE ALTI (IGN) dans une fenêtre autour du centroïde. La PENTE affichée est celle de l’emprise (tuile « Pente ») — l’exposition n’en montre pas une seconde. Remplace la « vue mer » (abandonnée). « — » : relief non disponible sur la parcelle.' } as Tuile
             })(),
             { l: 'Pièges et risques', v: nbContraintes == null ? '—' : nf(nbContraintes),
-              s: nbContraintes == null ? etatContraintes : nbContraintes > 1 ? 'contraintes relevées' : 'contrainte relevée',
-              vide: nbContraintes == null, i: 'Chaque catégorie de contrainte relevée sur la parcelle est comptée une fois, comme dans l’outil Pièges et risques.' },
+              s: nbContraintes == null ? etatContraintes : libellePlusGrave(pieges?.plus_grave),
+              vide: nbContraintes == null, i: 'Risques naturels, installations classées et servitudes qui limitent la construction relevés sur la parcelle (ni le droit de préemption ni la clause de logements sociaux). Sous le nombre : le plus grave. Même compte que le Dossier.' },
             { l: libTuileSdp, ...tuileSdp },
           ]
           return (
@@ -1630,7 +1637,7 @@ export function Fiche({ idu }: { idu: string }) {
                           {/* Dirigeant aîné au RNE (INPI) : nom + âge exact. Servi pour TOUTE société qui en a
                               un de connu (pas seulement les cibles Successions) ; âge inconnu → rien (pas de tiret). */}
                           {/* CHASSE-INVARIANTS-FIX-1 Lot 6 (E-05) — âge hors [18;110] (date INPI aberrante) → « âge inconnu », jamais 117 ans. */}
-                          {pm.dirigeant && <Ligne label="Dirigeant" valeur={<>{pm.dirigeant.nom}<small> · {pm.dirigeant.age != null ? `${pm.dirigeant.age} ans` : 'âge inconnu'}</small></>} />}
+                          {pm.dirigeant && <Ligne label="Dirigeant" valeur={<>{pm.dirigeant.nom}<small> · {pm.dirigeant.age != null ? `${pm.dirigeant.age} ans` : 'âge inconnu'}{pm.dirigeant.fonction ? ` · ${pm.dirigeant.fonction}` : ''}</small></>} />}
                           {pm.groupe_label && <Ligne label="Groupe" valeur={pm.groupe_label} />}
                         </Lignes>
                       )}
@@ -1721,15 +1728,15 @@ export function Fiche({ idu }: { idu: string }) {
                     : (penteSous ? `Terrain ${penteSous}` : 'Terrain')
                   const vCtx = [
                     penteDeg != null ? `${nf(penteDeg)}° (≈ ${pentePct} %)` : null,
-                    lb?.surface_libre_m2 != null ? `${fmtInt(lb.surface_libre_m2)} m² au sol libre` : null,
-                    artif != null ? `${artif.toLocaleString('fr-FR')} % artificialisé (OCS GE)` : null,
+                    lb?.surface_libre_m2 != null ? `sol libre ${fmtInt(lb.surface_libre_m2)} m²` : null,
+                    artif != null ? `${artif.toLocaleString('fr-FR')} % artificialisé (OCS GE, îlot, ${lb!.ocsge!.millesime})` : null,   // FICHE-20-FIX-1 C13
                   ].filter(Boolean).join(' · ')
                   const tuiles: Tuile[] = [
                     { label: 'Pente', valeur: <>{tuilePente.v}{tuilePente.s ? <small> {tuilePente.s}</small> : null}</>, ton: tuilePente.vide ? 'gris' : undefined },
                     { label: 'Exposition', valeur: tuileExpo.v, sous: tuileExpo.s, ton: tuileExpo.vide ? 'gris' : undefined },
                   ]
-                  if (lb?.surface_libre_m2 != null) tuiles.push({ label: 'Surface au sol libre', valeur: <>{fmtInt(lb.surface_libre_m2)} <small>m²</small></> })
-                  if (artif != null) tuiles.push({ label: 'Sol artificialisé', valeur: <>{artif.toLocaleString('fr-FR')} <small>%</small></>, sous: `OCS GE ${lb!.ocsge!.millesime}` })
+                  if (lb?.surface_libre_m2 != null) tuiles.push({ label: 'Sol libre', valeur: <>{fmtInt(lb.surface_libre_m2)} <small>m²</small></> })
+                  if (artif != null) tuiles.push({ label: 'Sol artificialisé', valeur: <>{artif.toLocaleString('fr-FR')} <small>%</small></>, sous: `OCS GE · îlot, ${lb!.ocsge!.millesime}` })
                   const parts = ([
                     cos?.part_impermeabilisee_pct != null ? { pct: cos.part_impermeabilisee_pct, color: '#6b7280', label: `Imperméabilisé ${cos.part_impermeabilisee_pct.toLocaleString('fr-FR')} %` } : null,
                     cos?.part_vegetalisee_boisee_pct != null ? { pct: cos.part_vegetalisee_boisee_pct, color: 'var(--mint)', label: `Végétalisé ${cos.part_vegetalisee_boisee_pct.toLocaleString('fr-FR')} %` } : null,
@@ -1741,7 +1748,7 @@ export function Fiche({ idu }: { idu: string }) {
                       <Tuiles items={tuiles} />
                       {parts.length > 0 && (
                         <div data-le-bien-terrain>
-                          <GroupLabel>Couverture du sol · CoSIA 20 cm</GroupLabel>
+                          <GroupLabel>{`Couverture du sol · CoSIA · parcelle${cos?.millesime ? `, ${cos.millesime}` : ''}`}</GroupLabel>
                           <BarreEmpilee parts={parts} />
                         </div>
                       )}
@@ -1973,7 +1980,7 @@ export function Fiche({ idu }: { idu: string }) {
                   // (OCS GE part_artif_pct, CoSIA part_impermeabilisée). Quand une mesure fine existe, on
                   // retire la ligne grossière (elle ne sert que de repli en l'absence de donnée fine).
                   const hasFinArtif = f.le_bien?.ocsge?.part_artif_pct != null || f.le_bien?.cosia_couverture?.part_impermeabilisee_pct != null
-                  const rl = reglesLines.filter((l) => l.result !== 'PASS' && !['zonage_plu_gpu', 'bati', 'dpu', 'peb', 'residuel_socle'].includes(l.layer) && !(l.layer === 'ocs_ge' && hasFinArtif)); return rl.length > 0
+                  const rl = reglesLines.filter((l) => l.result !== 'PASS' && !['zonage_plu_gpu', 'bati', 'dpu', 'peb', 'residuel_socle'].includes(l.layer) && !(l.layer === 'ocs_ge' && hasFinArtif) && !estLigneErCascade(l)); return rl.length > 0
                   ? <div><GroupLabel>Situation</GroupLabel><div className="flex flex-col gap-1">{rl.map((l, i) => <Line key={i} line={l} hideWeight hideDate />)}</div></div> : null })()}
                 {/* FICHE-FIX-4 (Lot F) — les 2 outils PLU (Annuaire · Vérif procédure) en boutons
                     OutilsSection au lieu de grandes cartes PorteOutil. M137-P : Annuaire ouvre le hub
@@ -2025,7 +2032,7 @@ export function Fiche({ idu }: { idu: string }) {
                               (Saint-Denis) : on rend celui qui est posé, jamais « — » muet quand l'autre existe. */}
                           <FactRow label="Seuil de déclenchement"
                             value={mx!.seuil_m2 != null
-                              ? <>{mx!.seuil_m2} <small>m² de surface de plancher</small></>
+                              ? <>{fmtInt(mx!.seuil_m2)} <small>m² de surface de plancher</small></>
                               : (mx!.seuil_logements != null ? <>{mx!.seuil_logements} <small>logements</small></> : '—')} />
                           {mx!.produits && mx!.produits.length > 0 && (
                             <FactRow label="Produits visés" value={mx!.produits.join(', ')} />
@@ -2112,7 +2119,7 @@ export function Fiche({ idu }: { idu: string }) {
                   const qpvBande = (terf?.perimetres ?? []).some((p) => /bande autour d.un quartier prioritaire/i.test(p.libelle))
                   const disp: Pastille[] = [
                     { label: 'ZFANG', on: !!terf?.zfang },
-                    { label: 'FRR', on: !!terf?.frr },
+                    { label: 'FRR', on: !!frrClasse(terf?.frr) },
                     { label: 'ORT', on: has(/\bort\b|revitalisation/), date: ortDate ? fmtDateNum(ortDate) : undefined },
                     { label: 'PVD', on: has(/petites villes/) },
                     { label: 'Cœur de ville', on: has(/c[œo]eur de ville/) },
@@ -2126,9 +2133,9 @@ export function Fiche({ idu }: { idu: string }) {
                   if (tvaM) tuiles.push({ label: 'TVA', valeur: `${tvaM[1]} %`, sous: 'DOM · 2,1 % LLS' })
                   return (
                     <>
-                      {(terf?.zfang || terf?.frr || zonageVal) && (
+                      {(terf?.zfang || frrClasse(terf?.frr) || zonageVal) && (
                         <Verdict ton="vert"
-                          reponse={[terf?.zfang ? 'Zone franche (ZFANG)' : null, terf?.frr ? 'France Ruralités (FRR)' : null, disp[2].on ? 'ORT signée' : null].filter(Boolean).join(', ') || 'Dispositifs fiscaux'}
+                          reponse={[terf?.zfang ? 'Zone franche (ZFANG)' : null, frrVerdict(terf?.frr), disp[2].on ? 'ORT signée' : null].filter(Boolean).join(', ') || 'Dispositifs fiscaux'}
                           contexte={[zonageVal ? `zone ${zonageVal} (PTZ/loyers)` : null, tvaM ? `TVA ${tvaM[1]} %` : null].filter(Boolean).join(' · ') || undefined} />
                       )}
                       {tuiles.length > 0 && <Tuiles items={tuiles} />}
@@ -2168,7 +2175,7 @@ export function Fiche({ idu }: { idu: string }) {
                                 </div>
                               ))}
                               {([['ZFANG — zone franche d’activité', terf.zfang],
-                                 ['FRR — France Ruralités Revitalisation (ex-ZRR)', terf.frr]] as const)
+                                 ['FRR — France Ruralités Revitalisation (ex-ZRR)', frrClasse(terf.frr) ? terf.frr : null]] as const)
                                 .filter(([, a]) => !!a).map(([titre, a]) => (
                                 <div key={titre}>
                                   <p className="text-[12px] font-semibold text-txt-hi">{titre}</p>
@@ -2233,7 +2240,8 @@ export function Fiche({ idu }: { idu: string }) {
                   // seul « Étude de faisabilité » + « Densifier », « Calculette foncière » et « Assemblage ».
                   outils.push({ label: 'Étude de faisabilité', principal: true, data: 'etude-outil',
                     onClick: () => useApp.getState().ouvrirEtude([idu]) })
-                  if (f.commune) outils.push({ label: "Densifier l'existant", data: 'densifier-filtre',
+                  // FICHE-20-FIX-1 D15 — le bouton ouvre le filtre « Densifier l'existant » sur la COMMUNE de la fiche : le libellé le dit.
+                  if (f.commune) outils.push({ label: `Densifier l'existant — ${f.commune}`, data: 'densifier-filtre',
                     onClick: () => { const st = useApp.getState(); st.setCommunesFilter([f.commune!]); st.setFilter('renouvellement', true); st.setFilter('sdpMin', 200); st.openFiltres() } })
                   outils.push({ label: 'Calculette foncière', data: 'calculette',
                     onClick: () => { setCalcPrefill(idu); setModule('calculette-fonciere') } })

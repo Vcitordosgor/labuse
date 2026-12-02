@@ -226,14 +226,25 @@ def _c_reglement(db, idu, f):
     return z
 
 
+def _prescription_sans_lecture(f) -> str | None:
+    """FICHE-20-FIX-1 A3 — quand l'ER/EBC ne PEUT PAS être lu, on le dit, jamais « hors ER » :
+    commune sans PLU (RNU) → sans objet ; prescriptions non publiées → non vérifiable."""
+    if ((f.get("plu_fraicheur") or {}).get("statut") == "rnu"):
+        return "Sans objet — commune sans PLU (règlement national d'urbanisme)."
+    if f.get("prescriptions_verifiables") is False:
+        return ("Non vérifiable — les prescriptions du PLU ne sont pas publiées pour cette commune "
+                "(à vérifier en mairie).")
+    return None
+
+
 @extracteur("er_emplacement_reserve")
 def _c_er(db, idu, f):
-    return _nz((f.get("dispositifs") or {}).get("er"))
+    return _nz((f.get("dispositifs") or {}).get("er")) or _prescription_sans_lecture(f)
 
 
 @extracteur("ebc_classe")
 def _c_ebc(db, idu, f):
-    return _nz((f.get("dispositifs") or {}).get("ebc"))
+    return _nz((f.get("dispositifs") or {}).get("ebc")) or _prescription_sans_lecture(f)
 
 
 @extracteur("dpu_perimetre")
@@ -282,20 +293,14 @@ def _c_plu_fraicheur(db, idu, f):
     # (`prescription_proc`) : il n'y a PAS de date d'approbation d'évolution distincte → on ne sert
     # aucune « évolution » (la ligne ne s'imprimera pas). `executoire_du_vigueur` sert si un jour il
     # porte l'exécutoire d'une modification approuvée.
-    try:
-        from sqlalchemy import text as _text
-        row = db.execute(_text("SELECT approbation_opp, executoire_du_vigueur FROM sudocuh_procedures "
-                               "WHERE insee = :i LIMIT 1"), {"i": (idu or "")[:5]}).mappings().first()
-        if row:
-            _appro = row["approbation_opp"]
-            _exe = row["executoire_du_vigueur"]
-            v = {**v,
-                 "approbation_sudocuh": (_appro.isoformat() if _appro else None),
-                 # une évolution n'est servie que si son EXÉCUTOIRE (approbation) diffère de l'approbation
-                 # initiale — jamais la prescription en cours.
-                 "evolution_sudocuh": (_exe.isoformat() if (_exe and _exe != _appro) else None)}
-    except Exception:  # noqa: BLE001 — table absente / base de test : on garde le bloc tel quel
-        db.rollback()
+    # FICHE-20-FIX-1 A2 — lecture UNIQUE (labuse.plu_dates), la même que la fiche écran.
+    from .. import plu_dates
+    _appro = plu_dates.approbation_plu(db, (idu or "")[:5])
+    _exe = plu_dates.executoire_plu(db, (idu or "")[:5])
+    v = {**v,
+         "approbation_sudocuh": (_appro.isoformat() if _appro else None),
+         # une évolution n'est servie que si son EXÉCUTOIRE diffère de l'approbation initiale.
+         "evolution_sudocuh": (_exe.isoformat() if (_exe and _exe != _appro) else None)}
     return _nz(v)
 
 
@@ -428,7 +433,9 @@ def _c_artif(db, idu, f):
     # `artif_pct`, qui renvoyait toujours None → la ligne OCS GE tombait « hors couverture » au
     # Dossier alors que la fiche React, elle, lit la bonne clé et l'affiche).
     o = (f.get("le_bien") or {}).get("ocsge") or {}
-    return _nz(o.get("part_artif_pct") if isinstance(o, dict) else None)
+    if not (isinstance(o, dict) and o.get("part_artif_pct") is not None):
+        return None
+    return {"pct": o["part_artif_pct"], "millesime": o.get("millesime")}   # FICHE-20-FIX-1 C13
 
 
 @extracteur("usage_sol_dominant")
@@ -447,7 +454,10 @@ def _cosia_cov(f):
 
 @extracteur("part_impermeabilisee_cosia_pct")
 def _c_cosia_imper(db, idu, f):
-    return _nz(_cosia_cov(f).get("part_impermeabilisee_pct"))
+    c = _cosia_cov(f)
+    if c.get("part_impermeabilisee_pct") is None:
+        return None
+    return {"pct": c["part_impermeabilisee_pct"], "millesime": c.get("millesime")}   # FICHE-20-FIX-1 C13
 
 
 @extracteur("part_vegetalisee_cosia_pct")
@@ -1077,7 +1087,9 @@ def _gabarit(db, idu: str) -> dict:
         out.update(served=True, zone_m2=res.zoneImplantationM2, couverture=txt,
                    bati_deduit_m2=res.batiDeduitM2,   # S7 — emprise bâti retranchée (None si aucune)
                    # A3 — « terrain libéré » (X, avant déduction du bâti) = zone + bâti retranché.
-                   zone_libere_m2=((res.zoneImplantationM2 or 0) + (res.batiDeduitM2 or 0)),
+                   # FICHE-20-FIX-2 (2) — aire avant déduction SERVIE (le bâti déduit est désormais mesuré)
+                   zone_libere_m2=(res.zoneAvantDeductionM2 if res.zoneAvantDeductionM2 is not None
+                                   else (res.zoneImplantationM2 or 0) + (res.batiDeduitM2 or 0)),
                    plafond=("Non réglementé" if res.plafondEmpriseStatus == "absent" else res.plafondEmpriseM2),
                    hauteur=hauteur,
                    # EXPORTS-DA-FIX-1 (décision 6) — textes du schéma ≥ 7,875 pt dans le cadre du §Potentiel

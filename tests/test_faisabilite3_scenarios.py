@@ -209,6 +209,12 @@ def test_garde_occupation_defaut_pas_100pct():
     assert 0 < h.coef_rendement <= 1.0
 
 
-def test_badge_reglement_reste_au_mois_de_la_couverture():
-    panneau = scenarios.faisabilite_scenario(None, 1)
-    assert panneau["badges"]["plu_approuve_le"] == "02/2024"
+# FICHE-20-FIX-1 A2 (décision 02/12) — le badge porte l'APPROBATION du PLU (Sudocuh), plus la date de
+# couverture du règlement (Saint-Denis « 02/2024 » = modification simplifiée n°8). Sans base : rien.
+def test_badge_reglement_porte_l_approbation_du_plu(monkeypatch):
+    import datetime as dt
+
+    from labuse import plu_dates
+    assert scenarios.faisabilite_scenario(None, 1)["badges"]["plu_approuve_le"] is None
+    monkeypatch.setattr(plu_dates, "approbation_plu", lambda db, insee: dt.date(2013, 10, 26))
+    assert scenarios.faisabilite_scenario(None, 1)["badges"]["plu_approuve_le"] == "26/10/2013"

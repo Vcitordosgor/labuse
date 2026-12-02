@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { consommerPrefillParcelle } from '../../lib/prefillParcelle'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   getTaxeAmenagement, getTaxeConfig, getTaxePrefill,
@@ -71,6 +72,12 @@ export function TaxeAmenagement() {
   const focus = useApp((s) => s.focusParcelle)
   const select = useApp((s) => s.select)
   const [picked, setPicked] = useState<{ idu: string; source: SourceParcelle } | null>(null)
+  // FICHE-20-FIX-1 D15 — ouvert depuis la fiche : s'ouvre sur SA parcelle (parcelPrefill).
+  const parcelPrefill = useApp((s) => s.parcelPrefill)
+  const setParcelPrefill = useApp((s) => s.setParcelPrefill)
+  useEffect(() => {
+    consommerPrefillParcelle(parcelPrefill, (i) => focus(i, { fiche: true }), () => setParcelPrefill(null))
+  }, [parcelPrefill])   // eslint-disable-line react-hooks/exhaustive-deps
   return <div data-taxe-panel className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
     <EntreeParcelle picked={idu} source={idu && picked?.idu === idu ? picked.source : idu ? 'carte' : null}
       onChanger={() => { setPicked(null); select(null) }}

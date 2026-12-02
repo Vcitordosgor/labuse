@@ -326,7 +326,7 @@ export interface Fiche {
     } | null
     // Dirigeant aîné (personne physique) connu au RNE : nom + âge. null = inconnu → rien affiché.
     // CHASSE-INVARIANTS-FIX-1 Lot 6 (E-05) : age peut être null (date INPI aberrante) → « âge inconnu ».
-    dirigeant?: { nom: string; age: number | null } | null
+    dirigeant?: { nom: string; age: number | null; fonction?: string | null } | null
     // CORRECTION-1 — propriétaire servi par le point unique `proprietaire_servi` : `denomination`/`siren`
     // = TOUJOURS le propriétaire (famille P/X/U/N/B/V). `est_proprietaire` : true (droit connu), false
     // (le fichier ne porte qu'un titulaire NON propriétaire — servi à part), null (droit non chargé).
@@ -572,6 +572,7 @@ export interface Fiche {
   // null → aucune couche ingérée (le front omet le bloc). Chaque absence est TYPÉE (jamais un zéro).
   // SOURCES-1 lot 5 — fibre Arcep (immeuble le plus proche, distance dite)
   fibre?: {
+    phrase?: { courte: string; longue: string }   // FICHE-20-FIX-1 B9 — même phrase que le Dossier
     etat: 'servi' | 'aucun_immeuble'
     ftth?: boolean
     operateurs?: string[]
@@ -703,7 +704,7 @@ export interface LeBien {
     millesime: string | null; source: string } | null
   // DONNEES-2 — couverture du sol CoSIA (20 cm), 3 parts, en complément d'OCS GE. null = hors couverture.
   cosia_couverture?: { part_impermeabilisee_pct: number | null; part_vegetalisee_boisee_pct: number | null
-    part_sol_nu_pct: number | null; source: string } | null
+    part_sol_nu_pct: number | null; source: string; maille?: string; millesime?: string } | null
 }
 
 // M125-2 — copropriété immatriculée (RNIC) rattachée à la parcelle. Information, jamais un verdict.

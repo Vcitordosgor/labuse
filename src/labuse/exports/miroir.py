@@ -365,6 +365,9 @@ def _fmt_scalaire(fmt: str | None, v: Any) -> str:
 # ── rendeurs par id (valeurs structurées) — la phrase de l'écran, jamais un dump ─────────────
 
 def _r_prix_achat(v):
+    from ..faits_parcelle import phrase_vente_groupee   # FICHE-20-FIX-1 B10 — comme l'écran
+    if (g := phrase_vente_groupee(v)):
+        return esc(g)
     d = f"{fmt_eur(v['valeur'])}" if v.get("valeur") else ""
     quand = (v.get("date_mutation") or "")[:4]
     nat = v.get("nature") or ""
@@ -706,6 +709,11 @@ def _r_fibre(v):
     # DOC-DOSSIER-063 — plus d'enum technique brut (« aucun_immeuble ») servi au client : on sert le
     # libellé, sinon le `detail` lisible (« aucun immeuble Arcep à moins de 100 m »), jamais `str(etat)`.
     e = v.get("etat")
+    # FICHE-20-FIX-1 B9 — la phrase est celle de l'écran (arcep_fibre.fibre_phrase) : même lieu (sur la
+    # parcelle / à N m), même nombre d'opérateurs, avec la nuance « pas un raccordement établi ».
+    if e == "servi":
+        from ..ingestion.arcep_fibre import fibre_phrase
+        return esc((v.get("phrase") or fibre_phrase(v))["longue"])
     # EXPORTS-FIX-3 LOT 3 (#7) — l'éligibilité Arcep est relevée sur un IMMEUBLE À PROXIMITÉ (≤ 100 m),
     # pas sur la parcelle elle-même : on ne l'attribue donc pas à la parcelle (« à proximité »).
     return esc({"servi": "Immeuble raccordable à la fibre à proximité (Arcep — immeuble à ≤ 100 m, "
@@ -1035,7 +1043,15 @@ def _r_filiation(v):
 def _r_artif_ocsge(v):
     # DOCS-COHERENCE-1 (B2) — « artificialisé » au sens OCS GE = bâti, cours ET jardins (donnée
     # d'îlot) : on le DIT avec la valeur pour qu'un « 100 % » ne se lise pas « 100 % bâti/scellé ».
-    return esc(f"{fmt_pct(v)} — au sens OCS GE (bâti, cours et jardins), donnée d'îlot")
+    # FICHE-20-FIX-1 C13 — la maille ET le millésime : « îlot, 2022 » (à côté de « parcelle, 2025 »).
+    pct, mill = (v.get("pct"), v.get("millesime")) if isinstance(v, dict) else (v, None)
+    return esc(f"{fmt_pct(pct)} — OCS GE, îlot{', ' + str(mill) if mill else ''} (bâti, cours et jardins compris)")
+
+
+def _r_cosia_pct(v):
+    """FICHE-20-FIX-1 C13 — part imperméabilisée CoSIA : « parcelle, 2025 » (mesure à 20 cm)."""
+    pct, mill = (v.get("pct"), v.get("millesime")) if isinstance(v, dict) else (v, None)
+    return esc(f"{fmt_pct(pct)} — CoSIA, parcelle{', ' + str(mill) if mill else ''} (mesure à 20 cm)")
 
 
 #: id → rendeur. `bloc` = fragment pleine largeur (tableau propre) ; sinon cellule valeur.
@@ -1099,7 +1115,7 @@ def _r_filosofi(v):
         niv = groupe(int(str(v.get("nivvie_moyen_eur")).replace(" ", "")))
     except Exception:  # noqa: BLE001
         niv = esc(v.get("nivvie_moyen_eur"))
-    bits = [f"Niveau de vie {niv} €"]
+    bits = [f"Niveau de vie moyen {niv} €"]   # FICHE-20-FIX-1 B11 — moyenne dite
     if v.get("taux_pauvrete_pct") is not None:
         bits.append(f"{int(v['taux_pauvrete_pct'])} % sous le seuil de pauvreté")
     if v.get("part_proprietaires_pct") is not None:
@@ -1197,7 +1213,7 @@ def _r_gabarit_plan_3d(brute, val=None):
 
 
 _RENDEURS: dict[str, Any] = {
-    "part_artificialisee_pct": _r_artif_ocsge,
+    "part_artificialisee_pct": _r_artif_ocsge, "part_impermeabilisee_cosia_pct": _r_cosia_pct,
     # DOCS-DA-1 — les faits de l'inventaire
     "acquereurs_pro_voisins": _r_acquereurs_pro, "permis_section_36m": _r_permis_section,
     "dvf_fourchette": _r_dvf_fourchette, "dvf_tendance": _r_dvf_tendance,
@@ -1403,7 +1419,9 @@ def _verdict_factuel(sec_id: str, valeurs: dict[str, Valeur]) -> tuple[str, str,
             # KELFONCIER-FIX-1 (Lot F) — le résumé compte AUSSI les dispositifs de commune au-delà du
             # zonage (TVA DOM, Petites Villes de Demain/ACV/ORT), plus seulement zfang/frr/périmètres.
             # EXPORTS-FIX-1 B2 — la piscine n'est pas un dispositif : hors du compte des dispositifs.
-            n_disp = sum(1 for k in ("zfang", "frr") if (tf.get(k) or {}).get("libelle")) \
+            # FICHE-20-FIX-1 A1 — FRR compté SEULEMENT si la commune y est classée (Le Port : « hors »).
+            n_disp = sum(1 for k in ("zfang", "frr") if (tf.get(k) or {}).get("libelle")
+                         and (tf.get(k) or {}).get("classement") != "hors") \
                 + len(_perimetres_hors_piscine(tf)) + max(0, len(_doms) - 1)
             t = esc(z) if z else "Régime fiscal de droit commun"
             if n_disp:
@@ -1567,6 +1585,19 @@ def _bloc_reglement(valeurs: dict[str, Valeur], fiche: dict | None = None) -> st
     return corps
 
 
+def _tuile_pieges(v: dict) -> str:
+    """FICHE-20-FIX-1 B8 — « 3 · le plus grave : PPR inondation, zone rouge » (même règle que l'écran)."""
+    n = int(v.get("n") or 0)
+    pg = v.get("plus_grave")
+    if not n or not pg:
+        return "aucun relevé"
+    lib = str(pg.get("libelle") or "").split(" — ")[0].split(" (")[0]
+    zone = " · zone rouge" if "zone rouge" in str(pg.get("libelle")) else (
+        " · zone bleue" if "zone bleue" in str(pg.get("libelle")) else "")
+    m = _re.search(r"niveau (fort|moyen|faible)", str(pg.get("libelle") or ""), _re.I)
+    return f"{n} · le plus grave : {lib}{zone}{' · ' + m.group(1) if m else ''}"
+
+
 #: EXPORTS-REBRANCHEMENT-2 lot 1 — les SIX chiffres du bandeau de garde (maquette v4), dans
 #: l'ordre : Surface · Zone · Pente · Exposition · Risques · SDP restante. Le SCORE n'y est pas.
 _COVER_TUILES = [
@@ -1580,7 +1611,9 @@ _COVER_TUILES = [
     # à l'Estimer sur la même parcelle. Les « vigilances » (notion plus large : servitudes, sols, SUP…)
     # gardent leur propre libellé en §5 (ligne « Vigilances », n_vigilances) et ne s'affichent jamais
     # sous « Risques ». Rendu spécialement dans la boucle (valeur lue sur la fiche, pas via `valeurs`).
-    ("n_hazards", "Aléas naturels", lambda v: esc("aucun aléa" if not v else f"{int(v)} aléa{'s' if v > 1 else ''}")),
+    # FICHE-20-FIX-1 B8 — la tuile « Pièges et risques » lit LE compteur unique (servitudes.pieges_risques,
+    # attaché par le builder sous `_pieges_risques`) : même nombre et même « plus grave » que la fiche.
+    ("pieges_risques", "Pièges et risques", lambda v: esc(_tuile_pieges(v))),
     ("sdp_residuelle_m2", "SDP restante (bâti conservé)", lambda v: fmt_m2(v)),
 ]
 
@@ -1656,9 +1689,9 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
         # FIX-P-1 (P-02) — la tuile « Risques » lit les aléas DISTINCTS directement sur la fiche
         # (`aleas.n_hazards`), pas via `valeurs` : même compteur `distinct_hazards` que l'écran/Estimer.
         # None (aucun bloc aléas servi) → tuile omise ; 0 → « aucun aléa » (valeur honnête, jamais « — »).
-        if cid == "n_hazards":
-            nh = (fiche.get("aleas") or {}).get("n_hazards")
-            aff = fmt(nh) if nh is not None else None
+        if cid == "pieges_risques":
+            nh = fiche.get("_pieges_risques")
+            aff = fmt(nh) if isinstance(nh, dict) else None
             if aff is None:
                 continue
             tuiles_html.append(f'<div class="tile" data-quoi="{esc(cid)}"><div class="v">{aff}</div>'
@@ -1674,7 +1707,13 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
         # EXPORTS-FIX-1 C7 — SDP en zone A/N : « 0 m² — zone A » (arbitrage Q6), jamais « — ».
         # CHIRURGICAL-FIX-1 (LOT K 3f) — un « 0 m² » de SDP s'accompagne de SON MOTIF (AM0838 :
         # « habitat interdit en zone UE ») quand la parcelle est exclue — que la valeur soit None OU 0.
-        if cid == "sdp_residuelle_m2" and (aff is None or (v is not None and v.valeur in (0, 0.0))):
+        # FICHE-20-FIX-2 (3) — zone à urbaniser fermée : la VRAIE cause, la même qu'à l'écran (lecture
+        # unique potentiel_a_batir), avant tout « bâti existant saturé » (BM0010, 1AUmut).
+        from ..faits_parcelle import motif_tuile_sdp as _motif_sdp
+        _cause_au = _motif_sdp(fiche) if cid == "sdp_residuelle_m2" else None
+        if _cause_au:
+            aff = esc(_cause_au)
+        elif cid == "sdp_residuelle_m2" and (aff is None or (v is not None and v.valeur in (0, 0.0))):
             if _zone_v in ("A", "N"):
                 aff = f'0 m² — zone {esc(_zone_v)}'
             else:

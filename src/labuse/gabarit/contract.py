@@ -190,6 +190,9 @@ class GabaritResult(BaseModel):
     # conservé : `zoneImplantationM2` est la valeur APRÈS déduction, `batiDeduitM2` l'emprise retranchée
     # (m²). None si pas de bâti à déduire. Appliqué au service (app + PDF lisent la même géométrie).
     batiDeduitM2: Optional[float] = None
+    # FICHE-20-FIX-2 (2) — emprise bâtie TOTALE (BD TOPO découpée, mesurée) : la même que la fiche.
+    batiEmpriseM2: Optional[float] = None
+    zoneAvantDeductionM2: Optional[float] = None   # zone d'implantation AVANT déduction du bâti
     batiConserveM2: Optional[float] = None
     empriseSupplementaireM2: Optional[float] = None
     exempleEmpriseM2: Optional[float] = None

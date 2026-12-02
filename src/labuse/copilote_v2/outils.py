@@ -426,7 +426,30 @@ def fiche_parcelle(db: Session, *, idu: str) -> ToolResult:
             data["etat_societe"] = _lib
             faits.append({"cle": "etat_societe", "libelle": "état de la société", "valeur": _lib,
                           "source": "Recherche d'entreprises (INSEE)"})
-    return ToolResult("fiche_parcelle", valeur=f.get("surface_m2"), data=data, faits=faits,
+    # FICHE-20-FIX-1 C12 — la surface dite est la CONTENANCE CADASTRALE (la tuile de la fiche), plus
+    # l'aire du plan ; B8 — le compteur « Pièges et risques » est LE même que la fiche et le Dossier.
+    try:
+        from sqlalchemy import text as _t
+        _cont = db.execute(_t("SELECT contenance_m2 FROM parcels WHERE idu = :i"), {"i": idu}).scalar()
+    except Exception:  # noqa: BLE001
+        _cont = None
+    if _cont:
+        data["surface_m2"] = _cont
+        data["surface_mesuree_sur_plan_m2"] = round(f.get("surface_m2")) if f.get("surface_m2") else None
+        for x in faits:
+            if x["cle"] == "surface_m2":
+                x["libelle"], x["valeur"] = "contenance cadastrale", _cont
+    try:
+        from ..api.servitudes import pieges_risques
+        _pr = pieges_risques(db, idu)
+        _pg = _pr.get("plus_grave")
+        data["pieges_et_risques"] = {"n": _pr["n"], "plus_grave": _pg["libelle"] if _pg else None}
+        faits.append({"cle": "pieges_et_risques", "libelle": "pièges et risques (nombre · le plus grave)",
+                      "valeur": f"{_pr['n']}" + (f" · {_pg['libelle']}" if _pg else ""),
+                      "source": "LABUSE — Pièges et risques (même compte que la fiche et le Dossier)"})
+    except Exception:  # noqa: BLE001 — complément, jamais bloquant
+        getattr(db, "rollback", lambda: None)()
+    return ToolResult("fiche_parcelle", valeur=data.get("surface_m2"), data=data, faits=faits,
                       source=_SRC_CADASTRE, millesime=CADASTRE_MILLESIME)
 
 

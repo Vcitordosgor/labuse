@@ -71,16 +71,14 @@ def session_reelle():
 
 
 def test_saut_2e_passage_etat_partielle_bout_en_bout(session_reelle, monkeypatch):
-    """On FORCE le saut du 2ᵉ passage : enveloppe de calcul = 0 (plus aucun temps pour le repli) ET
-    filet temps du 1ᵉʳ passage minuscule (grille coupée d'emblée). La recherche est donc INCOMPLÈTE.
-    L'état servi au payload (écran + PDF) doit être « partielle », jamais « complete » : le filet
-    temps est signalé et moins de candidats que prévu ont été examinés."""
+    """ETUDE-FORMES-3 (point 1) — l'ancien filet TEMPS ne coupe plus la recherche : même réglé à 0,01 s et
+    enveloppe à 0, la grille examine TOUS les candidats prévus (nombre fixe) ; rien n'est « partiel » par le temps."""
     from labuse import config
     from labuse.implantation import moteur
     from labuse.implantation.service import etudier_payload
 
-    monkeypatch.setattr(moteur, "_ENVELOPPE_CALCUL_S", 0.0)          # restant < 4 → repli TOUJOURS sauté
-    monkeypatch.setenv("LABUSE_ETUDE_GRILLE_GARDE_FOU_S", "0.01")    # 1ᵉʳ passage coupé tout de suite
+    monkeypatch.setattr(moteur, "_ENVELOPPE_CALCUL_S", 0.0)
+    monkeypatch.setenv("LABUSE_ETUDE_GRILLE_GARDE_FOU_S", "0.01")
     config.get_settings.cache_clear()
     try:
         p = etudier_payload(session_reelle, _cfg_andre())
@@ -88,10 +86,5 @@ def test_saut_2e_passage_etat_partielle_bout_en_bout(session_reelle, monkeypatch
         config.get_settings.cache_clear()
 
     rech = p.get("recherche") or {}
-    assert rech.get("etat") == "partielle", f"attendu partielle, obtenu {rech.get('etat')}"
-    assert rech.get("etat") != "complete"
-    assert rech.get("garde_fou_temps") is True
-    # la recherche a bien été coupée AVANT d'examiner tous les candidats prévus (preuve du saut).
-    assert rech.get("candidats_examines") < rech.get("candidats_prevus")
-    # le libellé affiché reste honnête (« Recherche partielle », jamais « non aboutie »).
-    assert (rech.get("note") or "").startswith("Recherche partielle")
+    assert rech.get("garde_fou_temps") is False
+    assert rech.get("candidats_examines") >= rech.get("candidats_prevus")

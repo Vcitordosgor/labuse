@@ -49,6 +49,8 @@ _FRACTIONS_COMPOSITIONS = (1.0, 0.8)
 _BUDGET_COMPOSITIONS = 48
 # Nombre de meilleurs candidats d'origine rejoués AVEC les autres morceaux constructibles du terrain.
 _REJEU_MORCEAUX = 6
+# ETUDE-FORMES-2 (point 2) — meilleures implantations rejouées à chaque profondeur d'essai (en plus des compositions).
+_REJEU_PROFONDEUR = 3
 
 
 @dataclass
@@ -301,6 +303,11 @@ def retirer_pour_stationnement(scene, conv, regles, type_projet: str, places_des
 def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition=None,
              stationnement_mode="aerien", niveaux_sous_sol=1, type_projet="collectif", maximum=None,
              morceaux=False, combles=False):
+    # ETUDE-FORMES-3 (point 3) — distance porte la plus éloignée → escalier selon la FAMILLE (arrêté du 31/01/1986) :
+    # au-delà de R+3 (combles comptés), 3ᵉ famille → coursive à l'air libre de 25 m au plus par escalier (art. 30).
+    # 2ᵉ famille : rien d'établi, convention inchangée. Voir `incendie.py`.
+    from .incendie import conv_pour_famille
+    conv = conv_pour_famille(conv, niveaux + (1 if combles else 0))
     # hauteur : nb de niveaux borné par la hauteur réglementaire. FAISA-REGLES-1 (E-059) — on compare la
     # hauteur RÉELLE du projet (rez + étages, toiture comptée si la règle se mesure au faîtage), pas le seul
     # niveaux × étage.
@@ -742,20 +749,18 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
         _xy = list(terrain.autres_edges[_mit[0]].coords)
         _ang = _m.degrees(_m.atan2(_xy[-1][1] - _xy[0][1], _xy[-1][0] - _xy[0][0]))
         frame = replace(frame, angle_deg=_ang)
-    # ETUDE-FIABLE-1 (LOT A) — le RÉSULTAT est décidé par un NOMBRE de candidats (constante de config),
-    # pas par le temps : même machine lente ou rapide, on examine les MÊMES N premiers candidats de la
-    # grille ordonnée → même meilleur candidat → même chiffre. Le TEMPS (`garde_fou_s`) n'est qu'un FILET :
-    # s'il coupe AVANT d'avoir examiné les N prévus, on marque la recherche « partielle » (honnête).
+    # ETUDE-FIABLE-1 (LOT A) — le RÉSULTAT est décidé par un NOMBRE de candidats (constante de config).
+    # ETUDE-FORMES-3 (point 1) — le TEMPS ne décide plus RIEN : l'ancien garde-fou (`etude_grille_garde_fou_s`)
+    # coupait la recherche selon la charge de la machine (Saint-André 36 sous charge, 38 seul). Chaque passage est
+    # borné par des NOMBRES fixes (grille ≤ max_candidats, compositions ≤ _BUDGET_COMPOSITIONS, combles et
+    # profondeurs ≤ _REJEU_*) : mêmes saisies → mêmes essais → même chiffre, sur toute machine, chargée ou non.
     from ..config import get_settings
     _s = get_settings()
     max_candidats = int(_s.etude_grille_max_candidats)
-    # Le 2ᵉ passage « faisable-probable » (repli) garde son early-stop à 3 faisables et un garde-fou temps
-    # ADAPTÉ (budget_override) : il ne sert qu'à PROUVER qu'une implantation tient sur une assiette que le
-    # 1ᵉʳ passage n'a pas su remplir — jamais à arbitrer un chiffre servi.
+    # Le 2ᵉ passage « faisable-probable » (repli) garde son early-stop à 3 faisables ; `budget_override` est
+    # désormais un NOMBRE de candidats (plus des secondes).
     if budget_override is not None:
-        garde_fou_s = float(budget_override)
-    else:
-        garde_fou_s = float(_s.etude_grille_garde_fou_s)
+        max_candidats = int(budget_override)
     # grille PLANIFIÉE : nb de candidats que la grille complète contient, borné par la constante de config.
     # Les hauteurs impossibles sont connues avant de dessiner. Elles ne doivent
     # pas consommer le budget réservé aux implantations distinctes.
@@ -773,10 +778,9 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
     total_grille = len(orientations) * len(etages) * len(fractions)
     prevu = min(max_candidats, total_grille)
     terrain.grille_candidats_prevus = prevu
-    t0 = time.monotonic()
     candidats: list[Candidat] = []
     faisables: list = []
-    garde_fou = False
+    garde_fou = False                      # plus jamais vrai : aucun filet de temps (compat. des drapeaux)
     # D'abord toutes les hauteurs sur la grille large. Pour les longueurs
     # intermédiaires, couvrir toutes les formes au niveau préféré de l'objectif
     # avant de consacrer le budget à un autre étage de la même implantation.
@@ -798,12 +802,6 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
             # quelques faisables trouvés, on s'arrête → temps borné SOUS le timeout API.
             if ordre == "faisable_probable" and len(faisables) >= 3:
                 break
-        # GARDE-FOU TEMPS (filet, PAS le résultat) — si le temps file avant d'avoir examiné les N
-        # candidats prévus (assiette très lourde), on s'arrête SOUS la borne API et on le DIT
-        # (« recherche partielle »). Sur les témoins, N est atteint bien avant ce filet.
-        if (time.monotonic() - t0) > garde_fou_s:
-            garde_fou = True
-            break
     # ETUDE-REPRISE-2 (étape 4) — 2ᵉ passage à BUDGET PROPRE (déterministe) : (1) les meilleurs candidats
     # d'origine rejoués avec les AUTRES morceaux constructibles ; (2) les COMPOSITIONS (L, U, plots, trois barres
     # ou plus) aux hauteurs des meilleurs candidats. La grille d'origine est intacte : on ne fait qu'ajouter.
@@ -842,28 +840,65 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
                 _comb.append((it[2], it[1][0].frame, it[3], it[4], a_morceaux, True))
         # budget PROPRE des combles (≤ _REJEU_MORCEAUX), AJOUTÉ après les compositions : il ne leur prend rien.
         essais2 = [(*e, False) for e in essais2][:_BUDGET_COMPOSITIONS] + _comb
-        for forme, repere, niveaux, fraction, avec_m, avec_c in essais2:
-            forme = forme.replace("_et_morceaux", "")
-            paquet, cand = _evaluer(terrain, repere, conv, regles, forme, niveaux, fraction,
-                                    repartition=repartition, stationnement_mode=stationnement_mode,
-                                    niveaux_sous_sol=niveaux_sous_sol, type_projet=type_projet,
-                                    maximum=maximum, morceaux=avec_m, combles=avec_c)
-            candidats.append(cand)
-            if paquet is not None:
-                _scene, cap, _ctrl, _chk, _geo, statut = paquet
-                # forme AFFICHÉE : « … et morceaux » quand les autres morceaux du terrain sont bâtis
-                forme_aff = forme + ("_et_morceaux" if avec_m else "") + ("_et_combles" if avec_c else "")
-                faisables.append((_clef(objectif, statut, cap, niveaux, forme_aff, fraction), paquet, forme_aff,
-                                  niveaux, fraction))
-            if (time.monotonic() - t0) > garde_fou_s:
-                garde_fou = True
-                break
+        n_fais_avant = len(faisables)
+
+        def _jouer(essais, conv_j=conv) -> bool:
+            for forme, repere, niveaux, fraction, avec_m, avec_c in essais:
+                forme = forme.replace("_et_morceaux", "")
+                paquet, cand = _evaluer(terrain, repere, conv_j, regles, forme, niveaux, fraction,
+                                        repartition=repartition, stationnement_mode=stationnement_mode,
+                                        niveaux_sous_sol=niveaux_sous_sol, type_projet=type_projet,
+                                        maximum=maximum, morceaux=avec_m, combles=avec_c)
+                candidats.append(cand)
+                if paquet is not None:
+                    _scene, cap, _ctrl, _chk, _geo, statut = paquet
+                    if conv_j is not conv:       # ETUDE-FORMES-2 — la scène garde SA profondeur (plan = contrôles)
+                        _scene.conv_etude = conv_j
+                    # forme AFFICHÉE : « … et morceaux » quand les autres morceaux du terrain sont bâtis
+                    forme_aff = forme + ("_et_morceaux" if avec_m else "") + ("_et_combles" if avec_c else "")
+                    faisables.append((_clef(objectif, statut, cap, niveaux, forme_aff, fraction), paquet,
+                                      forme_aff, niveaux, fraction))
+            return False
+
+        garde_fou = _jouer(essais2)
+        # ETUDE-FORMES-2 (point 1) — les combles n'étaient rejoués que sur la grille d'origine (barres), jamais sur
+        # les COMPOSITIONS (L, U, plots…) : sur BV 220 (U1f), le U gagnant restait sans combles alors que la règle
+        # lue (hé + hf validées, ratio > 0) les permet. Les meilleures implantations FAISABLES du 2ᵉ passage sont
+        # rejouées avec combles, même règle, même contrôle cité, à budget PROPRE (≤ _REJEU_MORCEAUX) ajouté après
+        # tout le reste : aucune implantation existante ne disparaît, on ne fait qu'ajouter.
+        if not garde_fou:
+            _deux = sorted((it for it in faisables[n_fais_avant:] if not it[2].endswith("_et_combles")),
+                           key=lambda it: it[0], reverse=True)
+            _comb_compo = [(it[2], it[1][0].frame, it[3], it[4], "_et_morceaux" in it[2], True)
+                           for it in _deux[:_REJEU_MORCEAUX]
+                           if ctrl_mod.ratio_combles(conv, regles, it[3])[0] > 0]
+            garde_fou = _jouer(_comb_compo)
+        # ETUDE-FORMES-2 (point 2) — PROFONDEURS : les architectes du banc dessinent des corps de 9,6 à 14 m, LABUSE
+        # toujours `profondeur_m`. Les meilleures implantations faisables (toutes formes) et les compositions à la
+        # hauteur des meilleures sont rejouées à chaque profondeur d'essai (Estimé), avec TOUTES les règles et le
+        # stationnement (même `_evaluer`) ; le classement garde la meilleure. Budget PROPRE, ajouté après le reste.
+        _profs = [d for d in (getattr(conv, "profondeurs_essai", ()) or ()) if abs(d - conv.profondeur_m) > 1e-6]
+        if _profs and not garde_fou:
+            _tete2 = sorted(faisables, key=lambda it: it[0], reverse=True)
+            _base = [(it[2].replace("_et_combles", ""), it[1][0].frame, it[3], it[4], "_et_morceaux" in it[2],
+                      it[2].endswith("_et_combles")) for it in _tete2[:_REJEU_PROFONDEUR]]
+            _n_best = _tete2[0][3] if _tete2 else (etages[0] if etages else 1)
+            _base += [(f, replace(frame, angle_deg=frame.angle_deg + a), _n_best, 1.0, a_morceaux, False)
+                      for f, a in _COMPOSITIONS]
+            from dataclasses import replace as _rep_conv
+            for d in _profs:
+                conv_d = _rep_conv(conv, profondeur_m=d, profondeurs_essai=())
+                ess = [e for e in _base if not e[5] or ctrl_mod.ratio_combles(conv_d, regles, e[2])[0] > 0]
+                if _jouer(ess, conv_d):
+                    garde_fou = True
+                    break
     # état de recherche : complète = on a examiné tous les candidats PRÉVUS sans que le filet temps coupe.
     examines = n_origine
     terrain.grille_candidats_examines = examines
-    if garde_fou:
-        terrain.grille_garde_fou_temps = True          # filet déclenché → recherche partielle (non reproductible)
-        terrain.grille_budget_atteint = True           # compat repli (déclenche le 2ᵉ passage si rien trouvé)
+    # grille NON épuisée (plafond de candidats atteint avant la fin) : on ne SAIT pas que rien ne tient → c'est
+    # ce drapeau, compté et non chronométré, qui autorise le repli « faisable-probable » si rien n'est trouvé.
+    if ordre == "objectif" and prevu < total_grille:
+        terrain.grille_budget_atteint = True
     if ordre == "objectif":
         terrain.grille_complete = (examines >= prevu) and not garde_fou
     faisables.sort(key=lambda it: it[0], reverse=True)
@@ -883,14 +918,15 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
 _ENVELOPPE_CALCUL_S = 100.0
 
 
-def _budget_repli(terrain, restant: float) -> float:
+def _budget_repli(terrain, restant: float | None = None) -> int:
     """Budget du 2ᵉ passage « faisable-probable », ADAPTÉ à la taille d'assiette MAIS plafonné par le temps
     `restant` sous l'enveloppe globale. Le repli s'arrête de toute façon dès 3 faisables (early-stop) : ce
     budget ne borne QUE les assiettes vraiment non récupérables, qu'on veut faire échouer VITE et proprement
     (libellé honnête), sans empiler un 2ᵉ budget plein sur le 1er."""
-    aire = terrain.aire_zone_m2 or 0.0
-    vise = min(15.0, 9.0 + aire / 2500.0)
-    return max(4.0, min(vise, restant))
+    # ETUDE-FORMES-3 — NOMBRE de candidats (déterministe), plus des secondes : la grille entière du repli,
+    # plafonnée comme le 1ᵉʳ passage ; l'early-stop à 3 faisables l'arrête bien avant sur les assiettes qui tiennent.
+    from ..config import get_settings
+    return int(get_settings().etude_grille_max_candidats)
 
 
 def _rechercher_avec_repli(terrain, regles, conv, objectif, **kw):
@@ -902,19 +938,15 @@ def _rechercher_avec_repli(terrain, regles, conv, objectif, **kw):
     Le repli ne démarre QUE s'il reste assez de temps sous l'enveloppe globale (sinon la parcelle est trop
     lourde pour tenir dans la borne : on rend le libellé honnête « recherche non aboutie »)."""
     import os
-    import time
-    t0 = time.monotonic()
     faisables, candidats = _rechercher(terrain, regles, conv, objectif, **kw)
-    restant = _ENVELOPPE_CALCUL_S - (time.monotonic() - t0)
     repli_actif = os.environ.get("LABUSE_ETUDE_REPLI", "1") != "0"  # kill-switch (1 = actif, défaut)
     # Le repli se déclenche sur le CRITÈRE DE TEMPS (budget atteint sans faisable), pas sur la taille :
     # une assiette de 1 200 m² peut aussi être affamée par la grille fine. Seule garde : qu'il reste assez
     # de marge sous l'enveloppe globale pour tenter le 2ᵉ passage sans franchir la borne API.
-    if (repli_actif and not faisables and getattr(terrain, "grille_budget_atteint", False)
-            and restant >= 4.0):
+    if repli_actif and not faisables and getattr(terrain, "grille_budget_atteint", False):
         terrain.repli_faisable_probable = True
         f2, c2 = _rechercher(terrain, regles, conv, objectif,
-                             ordre="faisable_probable", budget_override=_budget_repli(terrain, restant), **kw)
+                             ordre="faisable_probable", budget_override=_budget_repli(terrain), **kw)
         if f2:
             faisables, candidats = f2, candidats + c2
     return faisables, candidats
@@ -934,6 +966,8 @@ def _scenario_vide(terrain, conv, regles, objectif, candidats) -> Scenario:
 def _paquet_en_scenario(terrain, conv, regles, objectif, candidats, item) -> Scenario:
     _clef_, paquet, forme, niveaux, _frac = item
     scene, cap, controles, checks, _geo, statut = paquet
+    # ETUDE-FORMES-2 (point 2) — le scénario porte la profondeur DE SA scène (essai de profondeur).
+    conv = getattr(scene, "__dict__", {}).get("conv_etude") or conv
     # ETUDE-REPRISE-1 (étape 2) — le scénario porte le terrain DE SON candidat (zone selon la hauteur,
     # limites posées en mitoyenneté) : plan, contrôles et légende décrivent la même implantation.
     terrain = getattr(scene, "__dict__", {}).get("terrain_etude") or terrain
@@ -1533,8 +1567,8 @@ def _message_impossible(terrain, regles, candidats, conv=None, stationnement_mod
     # calcul, pas une impossibilité. Si le budget n'a PAS été atteint (grille épuisée), le message générique
     # « zone trop étroite / reculs / stationnement » est, lui, HONNÊTE.
     if getattr(terrain, "grille_budget_atteint", False):
-        return ("recherche non aboutie — aucune implantation réglementaire n'a été trouvée dans le temps "
-                "imparti sur cette assiette ; une étude d'architecte est recommandée.")
+        return ("recherche non aboutie — aucune implantation réglementaire n'a été trouvée parmi les essais "
+                "prévus sur cette assiette ; une étude d'architecte est recommandée.")
     return ("simulation impossible : aucune implantation ne passe tous les contrôles durs sur cette "
             f"assiette (zone trop étroite, reculs, ou stationnement {_statio} impossible).")
 
