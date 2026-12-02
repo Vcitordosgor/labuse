@@ -103,41 +103,16 @@ export function O5Servitudes() {
               des voies » catégories 2 et 4) ne font plus DEUX cartes identiques mais UNE, qui liste ses
               effets (« catégorie 2 · catégorie 4 »). Dédoublonne aussi les effets strictement identiques. */}
           {(() => {
-            const groupes = d.groupes
-            return (<>
-              {/* OUTILS-REFONTE-1 (9a) — compteur « N contrainte(s) relevée(s) sur la parcelle ». */}
-              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 rounded-lg border border-line-2 bg-surface-2 px-3 py-2 text-[11px]">
-                {/* CORRECTION-6.G (G5) — la procédure PLU en cours est une carte : elle est comptée. */}
-                {(() => { const nc = groupes.length + (d.procedure_plu ? 1 : 0); return (<>
-                <span data-pieges-compteur className="num-key text-base text-mint">{nc}</span>
-                <span className="text-txt-mut">contrainte{nc > 1 ? 's relevées' : ' relevée'} sur la parcelle</span></>) })()}
-              </div>
-              {/* Décision C6-D3 (30/11/2026) — information NEUTRE (mixité sociale du Port, article du règlement) :
-                  carte grise, hors compteur, sans badge d'alerte. */}
-              {(d.informations ?? []).map(i => (
-                <div key={i.texte} data-o5-information className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2">
-                  <p className="text-[11px] leading-snug text-txt">{i.texte}</p>
-                  {i.article && <p className="mt-0.5 text-[9.5px] text-txt-dim">Règlement du PLU, {i.article}{i.page ? ` (p. ${i.page})` : ''}</p>}
-                </div>
-              ))}
-              {/* RETOURS-27 (pt 2) — PROCÉDURE PLU EN COURS (donnée de l'outil PLU) : carte dédiée ; ce point
-                  a quitté « Non couvert » (le back le retire quand une procédure est servie). */}
-              {d.procedure_plu && (
-                <div data-o5-procedure className="rounded-lg border border-st-creuser/40 bg-surface-3 px-3 py-2 shadow-elev-1">
-                  <div className="flex flex-wrap items-baseline gap-1.5">
-                    <b className="text-[11.5px] text-txt-hi">Procédure PLU en cours</b>
-                    <span className="rounded-full border border-st-creuser/40 bg-st-creuser/10 px-1.5 text-[8.5px] font-medium text-st-creuser">radar PLU</span>
-                  </div>
-                  <p className="mt-1 text-[11px] leading-snug text-txt">{d.procedure_plu.libelle}{d.procedure_plu.stade ? ` — ${d.procedure_plu.stade}` : ''}. Le document d'urbanisme peut évoluer — voir l'outil PLU.</p>
-                  <p className="mt-0.5 text-[9.5px] text-txt-dim">{d.procedure_plu.source ?? 'radar PLU (Sudocuh)'}{d.procedure_plu.date ? ` · ${d.procedure_plu.date}` : ''}</p>
-                  {communeZone && <button className={actionStyle} onClick={() => voirZone([communeZone.geometry])}>Voir la commune sur la carte</button>}
-                  {communes.isError && <button className={actionStyle} onClick={() => communes.refetch()}>Recharger le contour communal</button>}
-                  {documentsHttp([d.procedure_plu.source_url ?? '']).map(url => <a key={url} className={actionStyle + ' ml-3'} href={url} target="_blank" rel="noopener noreferrer">Ouvrir la source de la procédure</a>)}
-                </div>
-              )}
-              {/* OUTILS-REFONTE-1 (9a) — une carte par contrainte : titre · badge · une phrase · source.
-                  RETOURS-27 (pt 2) — liseré JAUNE FIN tout autour (plus de bord gauche épais) ; rouge si rédhibitoire. */}
-              {groupes.map(([s, ...autres]) => {
+            // TESTS-PUSH-1 (décision Vic 02/12/2026) — LE compteur est celui de la fiche et du Dossier
+            // (servitudes.pieges_risques : risques naturels, installations classées, servitudes qui limitent
+            // la construction ; ni préemption ni clause sociale). Une catégorie est « comptée » si l'un de
+            // ses effets est un élément compté ; les autres (et la procédure PLU) restent listées sous
+            // « À savoir aussi » — aucune information ne disparaît.
+            const elements = d.pieges_risques?.elements ?? []
+            const estCompte = (a: Alerte) => elements.some(e => !!e.libelle && a.effet.startsWith(e.libelle))
+            const groupes = d.groupes.filter(g => g.some(estCompte))
+            const aSavoir = d.groupes.filter(g => !g.some(estCompte))
+            const carte = ([s, ...autres]: Alerte[]) => {
                 const inconnu = s.statut === 'a_verifier'
                 const rouge = s.redhibitoire && !inconnu
                 const entier = s.statut === 'rouge_total' || (!s.statut && s.effet.includes('entièrement INCONSTRUCTIBLE'))
@@ -155,7 +130,44 @@ export function O5Servitudes() {
                     {autres.map(effet)}
                   </details>}
                 </div>
-              })}
+            }
+            return (<>
+              {/* OUTILS-REFONTE-1 (9a) — compteur « N contrainte(s) relevée(s) sur la parcelle ». */}
+              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 rounded-lg border border-line-2 bg-surface-2 px-3 py-2 text-[11px]">
+                {(() => { const nc = d.pieges_risques?.n ?? 0; return (<>
+                <span data-pieges-compteur className="num-key text-base text-mint">{nc}</span>
+                <span className="text-txt-mut">contrainte{nc > 1 ? 's relevées' : ' relevée'} sur la parcelle</span></>) })()}
+              </div>
+              {/* Décision C6-D3 (30/11/2026) — information NEUTRE (mixité sociale du Port, article du règlement) :
+                  carte grise, hors compteur, sans badge d'alerte. */}
+              {(d.informations ?? []).map(i => (
+                <div key={i.texte} data-o5-information className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2">
+                  <p className="text-[11px] leading-snug text-txt">{i.texte}</p>
+                  {i.article && <p className="mt-0.5 text-[9.5px] text-txt-dim">Règlement du PLU, {i.article}{i.page ? ` (p. ${i.page})` : ''}</p>}
+                </div>
+              ))}
+              {/* OUTILS-REFONTE-1 (9a) — une carte par contrainte : titre · badge · une phrase · source.
+                  RETOURS-27 (pt 2) — liseré JAUNE FIN tout autour (plus de bord gauche épais) ; rouge si rédhibitoire. */}
+              {groupes.map(carte)}
+              {(aSavoir.length > 0 || !!d.procedure_plu) && (
+                <p data-o5-a-savoir className="label-caps mt-1 text-[9.5px] text-txt-mut">À savoir aussi</p>
+              )}
+              {/* RETOURS-27 (pt 2) — PROCÉDURE PLU EN COURS (donnée de l'outil PLU) : carte dédiée ; ce point
+                  a quitté « Non couvert » (le back le retire quand une procédure est servie). */}
+              {d.procedure_plu && (
+                <div data-o5-procedure className="rounded-lg border border-st-creuser/40 bg-surface-3 px-3 py-2 shadow-elev-1">
+                  <div className="flex flex-wrap items-baseline gap-1.5">
+                    <b className="text-[11.5px] text-txt-hi">Procédure PLU en cours</b>
+                    <span className="rounded-full border border-st-creuser/40 bg-st-creuser/10 px-1.5 text-[8.5px] font-medium text-st-creuser">radar PLU</span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-snug text-txt">{d.procedure_plu.libelle}{d.procedure_plu.stade ? ` — ${d.procedure_plu.stade}` : ''}. Le document d'urbanisme peut évoluer — voir l'outil PLU.</p>
+                  <p className="mt-0.5 text-[9.5px] text-txt-dim">{d.procedure_plu.source ?? 'radar PLU (Sudocuh)'}{d.procedure_plu.date ? ` · ${d.procedure_plu.date}` : ''}</p>
+                  {communeZone && <button className={actionStyle} onClick={() => voirZone([communeZone.geometry])}>Voir la commune sur la carte</button>}
+                  {communes.isError && <button className={actionStyle} onClick={() => communes.refetch()}>Recharger le contour communal</button>}
+                  {documentsHttp([d.procedure_plu.source_url ?? '']).map(url => <a key={url} className={actionStyle + ' ml-3'} href={url} target="_blank" rel="noopener noreferrer">Ouvrir la source de la procédure</a>)}
+                </div>
+              )}
+              {aSavoir.map(carte)}
             </>)
           })()}
           {/* OUTILS-P0-1 (#2) — « AUCUNE INTERSECTION DÉTECTÉE » : familles interrogées DONT la source
