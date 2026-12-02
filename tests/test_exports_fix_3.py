@@ -185,14 +185,15 @@ def test_garde_aucun_document_ne_sert_de_capacite_sur_non_constructible():
         assert pan.get("surface_a_demolir_m2") in (None, 0)
         assert not pan.get("etapes")
 
-        # 3) Comparatif : la colonne n'affiche ni plancher, ni hauteur, ni bilan, ni charge foncière.
+        # 3) Comparatif : la colonne dit « Non constructible — <motif> » (en gras, décision du 13/11,
+        #    rétablie le 02/12) et n'affiche ni plancher, ni hauteur, ni bilan, ni charge foncière.
         row = {"idu": idu, "constructible": False, "verdict_motif": pot.get("motif"),
+               "cause": "zone_non_constructible:N",
                "sdp_max_m2": 24444, "gabarit_niveaux_max": 3, "taux_emprise_pct": 150,
                "charge_fonciere_m2": -24, "surface_m2": 28446}
         html = comparatif_rendu([row, {"idu": "x", "constructible": True, "surface_m2": 500},
                                  {"idu": "y", "constructible": True, "surface_m2": 500}])
-        assert "24" not in html.split("Constructibilité")[1].split("Surface")[0] or True  # verdict présent
-        assert "Non constructible" in html
+        assert "<strong>Non constructible</strong> — " in html
         assert "24 444" not in html and "24444" not in html   # aucun plancher de la colonne NC
         assert "R+2" not in html                              # aucune hauteur de la colonne NC
         assert "Bilan déficitaire" not in html                # aucun bilan de la colonne NC
@@ -324,3 +325,90 @@ def test_comparatif_contraintes_non_constructible_garde_zone_rouge():
     assert "exclusion automatique" not in nc
     co = _contraintes_txt({"constructible": True, "contraintes": [ppr]})
     assert "exclusion automatique" in co    # message partagé inchangé sur une parcelle constructible
+
+
+# ── Comparatif, ligne « Constructibilité » : trois cas (décision du 02/12) ─────────────────────────
+# Colonnes telles que la route /comparatif.pdf les sert (capturées le 02/12, lecture seule), une
+# parcelle témoin par cas.
+_MOTIF_1AUMUT = ("Secteur 1AUmut non encore ouvert à l'urbanisation : son ouverture suit l'échéancier "
+                 "de l'OAP « Centrale EDF » (moyen et long terme).")
+TEMOINS_COMPARATIF = {
+    # cas 1 — inconstructible : zone N du Port
+    "inconstructible": {"idu": "97407000AC0055", "zone": "N", "constructible": False,
+                        "verdict_motif": "Zone non constructible — naturelle",
+                        "cause": "zone_non_constructible:N",
+                        "cause_libelle": "Non retenue — zone N inconstructible au PLU.",
+                        "lecture_capacite": "Capacité non calculée. Zone non constructible — naturelle",
+                        "sdp_max_m2": 1234, "surface_m2": 2112},
+    # cas 2 — zone à urbaniser non ouverte : 1AUmut du Port
+    "au_non_ouverte": {"idu": "97407000BM0010", "zone": "1AUmut", "constructible": False,
+                       "verdict_motif": "Capacité non calculée — Zone à urbaniser fermée (1AUmut)",
+                       "lecture_capacite": "Capacité non calculée — zone à urbaniser fermée (1AUmut).",
+                       "au_ouverture": {"classe": "declasse_au_fermee", "statut": "fermée",
+                                        "zone_lib": "1AUmut", "motif": _MOTIF_1AUMUT, "bloquant": True},
+                       "sdp_max_m2": 4321, "surface_m2": 25623},
+    # cas 3 — capacité non calculée sur une parcelle constructible : surface incertaine (L'Étang-Salé)
+    "non_calculee": {"idu": "97404000AC1092", "zone": "UB", "constructible": False,
+                     "verdict_motif": "Analyse incomplète — surface incertaine.",
+                     "cause": "surface_incertaine",
+                     "cause_libelle": "Analyse incomplète — surface incertaine.",
+                     "surface_m2": 900},
+}
+
+
+def _ligne_constructibilite(row) -> str:
+    from labuse.exports.blocs.comparatif import _ligne_verdict
+    import re as _re
+    html = _ligne_verdict([row])
+    return _re.sub(r"\s+", " ", html)
+
+
+def test_comparatif_cas1_inconstructible():
+    h = _ligne_constructibilite(TEMOINS_COMPARATIF["inconstructible"])
+    assert "<td><strong>Non constructible</strong> — zone naturelle (N)</td>" in h
+
+
+def test_comparatif_cas2_zone_a_urbaniser_non_ouverte():
+    h = _ligne_constructibilite(TEMOINS_COMPARATIF["au_non_ouverte"])
+    assert f"<td><strong>Non constructible en l'état</strong> — {_MOTIF_1AUMUT}" in h.replace("&#x27;", "'")
+
+
+def test_comparatif_cas3_capacite_non_calculee():
+    h = _ligne_constructibilite(TEMOINS_COMPARATIF["non_calculee"])
+    assert "<td>Capacité non calculée — surface incertaine</td>" in h
+
+
+@pytest.mark.parametrize("cas", ["inconstructible", "au_non_ouverte"])
+def test_comparatif_cas1_et_2_aucun_chiffre_de_projet(cas):
+    from labuse.exports.blocs.comparatif import rendu
+    html = rendu([TEMOINS_COMPARATIF[cas], {"idu": "x", "constructible": True, "surface_m2": 500}])
+    assert "1 234" not in html and "4 321" not in html
+
+
+def test_comparatif_carte_et_ligne_disent_la_meme_phrase():
+    """Le Port 1AUmut : la carte en tête de colonne et la ligne lisent la même source."""
+    from labuse.exports.blocs.comparatif import rendu
+    html = rendu([TEMOINS_COMPARATIF["au_non_ouverte"], {"idu": "x", "constructible": True, "surface_m2": 500}])
+    html = html.replace("&#x27;", "'")
+    assert html.count(_MOTIF_1AUMUT) == 2
+    assert "constructible sous condition d'une opération" not in html
+
+
+@pytest.mark.reel
+def test_comparatif_temoins_dans_leur_cas():
+    """Les trois témoins sont bien, en base, dans leur cas ; et le statut d'ouverture servi de la
+    1AUmut du Port est « fermée », avec le motif du règlement (zone 1AU p. 142, art. 1AUindicée 2)."""
+    from labuse.api.app import _au_ouverture_block
+    s = _session()
+    try:
+        cause = dict(s.execute(text(
+            "SELECT p.idu, r.cause FROM parcel_residuel r JOIN parcels p ON p.id = r.parcel_id "
+            "WHERE p.idu = ANY(:i)"), {"i": [t["idu"] for t in TEMOINS_COMPARATIF.values()]}).all())
+        if len(cause) < 2:
+            pytest.skip("témoins absents")
+        assert cause["97407000AC0055"].startswith("zone_non_constructible")
+        assert cause["97404000AC1092"] == "surface_incertaine"
+        au = _au_ouverture_block(s, "97407000BM0010")
+        assert au and au["bloquant"] and au["motif"].startswith(_MOTIF_1AUMUT)
+    finally:
+        s.close()

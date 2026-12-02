@@ -87,6 +87,15 @@ communes:
       "2AUem": {ouverture: conditionnelle_etat_tiers}
       "2AUmut": {ouverture: conditionnelle_etat_tiers}
       "2AUp": {ouverture: conditionnelle_etat_tiers}
+    zones_exactes:
+      # 02/12 — 1AUmut n'est PAS une 1AU ouverte sous condition d'opération : le règlement la soumet
+      # à l'échéancier de l'OAP « Centrale EDF » (zone 1AU, caractère, p. 142) et n'y admet, dans
+      # l'attente, que l'existant et le léger démontable (art. 1AUindicée 2, p. 144-145). Même verdict
+      # que la capacité (plu_zonage.yaml, zones_au_st).
+      "1AUmut":
+        ouverture: fermee
+        statut: "fermée — ouverture prévue par l'échéancier de l'OAP « Centrale EDF »"
+        motif: "Secteur 1AUmut non encore ouvert à l'urbanisation : son ouverture suit l'échéancier de l'OAP « Centrale EDF » (moyen et long terme). Dans l'attente, seuls l'entretien et l'extension mesurée de l'existant et des constructions légères et démontables sont admis (règlement du Port, zone 1AU, p. 142 ; Art. 1AUindicée 2, p. 144-145)."
     defaut: {ouverture: conditionnelle_operation}
     note: "OAP 50 log/ha SANS min_log → pas de plancher ; annulation Uppp/Up2 hors zonage AU (VALIDE)"
 
