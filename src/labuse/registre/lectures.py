@@ -357,8 +357,8 @@ LECTURES: tuple[Lecture, ...] = (
       "compte des communes attendues (count DISTINCT commune) pour l'état de fraîcheur du cache fiche commune — contrôle interne"),
     # EXPORTS-FIX-1-BIS (déclaration manquante, posée par COHERENCE-FIX-1) — le PDF lit la date
     # d'approbation/exécutoire du DU (évolution PLU), même source Sudocuh que la fiche commune.
-    L("sudocuh_procedures", "exports/robinet_fiche.py", None, None,
-      "date d'approbation + caractère exécutoire du DU (évolution PLU du Dossier) — même source Sudocuh que la fiche commune"),
+    L("sudocuh_procedures", "plu_dates.py", None, None,
+      "_ligne : date d'approbation + caractère exécutoire du DU (Sudocuh) — point UNIQUE de la date du PLU lu par la fiche, le badge Étude et le Dossier (FICHE-20-FIX-1 A2)."),
     L("parcels", "faisabilite/au_ouverture.py", None, None,
       "surface/geom des parcelles AU voisines pour instruire l'ouverture des zones AU et les délaissés — instruction interne, chiffre AU hors candidats"),
     L("parcels", "faisabilite/au_statut.py", None, None,
