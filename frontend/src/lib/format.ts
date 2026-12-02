@@ -67,9 +67,9 @@ export const fmtPct = (n: number | null | undefined, _chiffreId?: string): strin
  *  « > 300 » au-delà (bâti très au-delà du plafond de zone — le chiffre exact n'apporte rien
  *  au client, l'« i » porte le détail), « — » si absent (jamais un 0 à la place d'une absence).
  *  Rend la PARTIE NOMBRE seule (l'appelant pose l'unité %) pour garder les <small>%</small>. */
-export const PCT_CONSOMME_SEUIL = 300
+export const PCT_CONSOMME_SEUIL = 100   // FICHE-20-FIX-1 C14 — jamais plus de 100 % affiché
 export const fmtPctConsomme = (n: number | null | undefined): string =>
-  n == null ? '—' : n > PCT_CONSOMME_SEUIL ? '> 300' : String(Math.round(n))
+  n == null ? '—' : n > PCT_CONSOMME_SEUIL ? '> 100' : String(Math.round(n))
 
 /** CHASSE-INVARIANTS-FIX-1 (Lot 1, E-01) — TAUX D'OCCUPATION DU GABARIT (emprise bâtie ÷ emprise
  *  constructible). Au-delà de 100 % on n'affiche JAMAIS le pourcentage brut (c'était le « 19 569 % »

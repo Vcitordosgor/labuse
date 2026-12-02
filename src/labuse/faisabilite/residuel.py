@@ -400,7 +400,7 @@ def compare_residuel_servi(session: Session, parcel_ids: list[int]) -> list[dict
 
 #: COHERENCE-FIX-1 (lot B) — seuil d'AFFICHAGE partagé (fiche, Comparer, Dossier, Copilote —
 #: miroir front : format.ts PCT_CONSOMME_SEUIL) : au-delà, le chiffre exact n'apporte rien.
-SEUIL_PCT_AFFICHAGE = 300
+SEUIL_PCT_AFFICHAGE = 100   # FICHE-20-FIX-1 C14 — jamais plus de 100 % affiché
 
 
 def fmt_pct_consomme(pct: float | int | None) -> str | None:
@@ -408,7 +408,7 @@ def fmt_pct_consomme(pct: float | int | None) -> str | None:
     au-delà, None si absente (l'appelant écrit l'absence — jamais un 0)."""
     if pct is None:
         return None
-    return "> 300" if float(pct) > SEUIL_PCT_AFFICHAGE else str(round(float(pct)))
+    return "> 100" if float(pct) > SEUIL_PCT_AFFICHAGE else str(round(float(pct)))
 
 
 # CHASSE-INVARIANTS-FIX-1 (Lot 1, E-01) — le TAUX D'OCCUPATION DU GABARIT (emprise bâtie ÷ emprise

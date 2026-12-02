@@ -15,14 +15,15 @@ from labuse.faisabilite.residuel import (
 def test_fmt_exact_sous_le_seuil():
     assert fmt_pct_consomme(0) == "0"
     assert fmt_pct_consomme(83) == "83"
-    assert fmt_pct_consomme(299.6) == "300"
+    # FICHE-20-FIX-1 C14 (décision 02/12) — « jamais plus de 100 % » affiché : au-delà, « > 100 ».
+    assert fmt_pct_consomme(99.6) == "100"
 
 
 def test_fmt_au_dela_du_seuil():
-    assert SEUIL_PCT_AFFICHAGE == 300
-    assert fmt_pct_consomme(301) == "> 300"
-    assert fmt_pct_consomme(999) == "> 300", "le 999 historique ne se lit plus jamais tel quel"
-    assert fmt_pct_consomme(15000) == "> 300"
+    assert SEUIL_PCT_AFFICHAGE == 100
+    assert fmt_pct_consomme(115) == "> 100"
+    assert fmt_pct_consomme(999) == "> 100", "le 999 historique ne se lit plus jamais tel quel"
+    assert fmt_pct_consomme(15000) == "> 100"
 
 
 def test_fmt_absence_est_none_jamais_zero():
