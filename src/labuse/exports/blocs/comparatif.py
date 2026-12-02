@@ -385,6 +385,11 @@ def verdict_constructibilite(r) -> tuple[str, str, str] | None:
     if r.get("constructible") is not False:
         return None
     cause = r.get("cause") or ""
+    vm = (r.get("verdict_motif") or "").strip()
+    if not cause_certaine(cause) and vm.lower().startswith("capacité non calculée"):
+        # le motif dit déjà « Capacité non calculée » : jamais « Non constructible — Capacité non calculée »
+        h = esc(vm)
+        return "non_calculee", h, h
     if cause_certaine(cause) or not cause:
         motif = _sans_prefixe(r.get("verdict_motif") or r.get("cause_libelle") or "zone non constructible",
                               "Zone non constructible —", "Non constructible —")

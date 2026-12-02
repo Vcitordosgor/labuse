@@ -279,3 +279,15 @@ def test_d8_plus_de_saut_force_qui_laisse_une_page_presque_vide():
     assert ".coupes3d:first-of-type" in (src / "api/gabarit.py").read_text()       # Coupes p. 1
 
 
+
+
+
+def test_dpu_renforce_dit_renforce_au_droit_des_sols():
+    """Le Port AH1072 (02/12) : seul le périmètre RENFORCÉ couvre la parcelle (statut servi « renforce ») ;
+    la ligne DPU du Dossier le dit, comme la fiche — plus une phrase qui se lit comme un DPU simple."""
+    from labuse.exports.miroir import _r_dpu
+    base = "d'après les annexes du PLU approuvé le 02/10/2018"
+    h = _r_dpu({"etat": "servi", "statut": "renforce", "base": base}).replace("&#x27;", "'")
+    assert "droit de préemption urbain renforcé" in h
+    h2 = _r_dpu({"etat": "servi", "statut": "simple", "base": base}).replace("&#x27;", "'")
+    assert "renforcé" not in h2 and "droit de préemption urbain (DPU)" in h2

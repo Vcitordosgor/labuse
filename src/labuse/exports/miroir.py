@@ -488,6 +488,13 @@ def _r_dpu(v):
                    "publié au Géoportail de l'urbanisme).")
     # EXPORTS-FIX-1 A6 — la valeur dit le FAIT, jamais le sigle nu (« DPU : DPU »).
     base = v.get("base") if isinstance(v, dict) else None     # COUVERTURE-24 — périmètre d'après un texte
+    if isinstance(v, dict) and v.get("statut") == "renforce":
+        # 02/12 — seul le périmètre RENFORCÉ couvre la parcelle (Le Port AH1072) : le dire, comme la fiche,
+        # plutôt qu'une phrase qui se lit comme un DPU simple à côté de l'alerte « DPU renforcé ».
+        return esc("Parcelle dans le périmètre du droit de préemption urbain renforcé : la commune peut "
+                   "préempter à la vente, y compris les biens que le DPU simple exclut (lots de "
+                   "copropriété, immeubles achevés depuis moins de 10 ans — art. L211-4 du code de "
+                   "l'urbanisme)" + (f" — {base}" if base else ""))
     return esc("Parcelle dans le périmètre du droit de préemption urbain (DPU) : "
                "la commune peut préempter à la vente" + (f" — {base}" if base else ""))
 

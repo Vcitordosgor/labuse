@@ -224,8 +224,8 @@ table.kv td.num { text-align: right; }
 
 /* Note apporteur — date d'émission, plan, questionnaire */
 .emis { font-size: var(--fs-xs); color: var(--muted); margin: -10pt 0 14pt; }
-.plan { margin: 10pt 0 4pt; border: 1px solid var(--line); border-radius: 3pt; overflow: hidden; page-break-inside: avoid; }
-.plan img { display: block; width: 100%; height: auto; max-height: 58mm; object-fit: cover; }
+.plan { margin: 6pt 0 2pt; border: 1px solid var(--line); border-radius: 3pt; overflow: hidden; page-break-inside: avoid; }
+.plan img { display: block; width: 100%; height: auto; max-height: 50mm; object-fit: cover; }
 .plan .ph { height: 56mm; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--muted); font-size: var(--fs-xs); background: repeating-linear-gradient(45deg,#fafbfa,#fafbfa 9px,#f2f5f2 9px,#f2f5f2 18px); }
 .plan .cap { font-size: var(--fs-xs); color: var(--muted); padding: 4pt 9pt; border-top: 1px solid var(--line); }
 .cle { display: inline-block; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .04em; color: var(--mint-ink); border: 1px solid var(--mint-ink); border-radius: 2pt; padding: 0 4pt; margin-right: 5pt; vertical-align: 1pt; }
@@ -234,7 +234,7 @@ table.kv td.num { text-align: right; }
 .duo > * { flex: 1; }
 
 /* formulaire (Apporteur) */
-.q { page-break-inside: avoid; margin: 0 0 9pt; }
+.q { page-break-inside: avoid; margin: 0 0 7pt; }
 .q .l { font-size: var(--fs-md); margin-bottom: 3pt; }
 .q .l small { color: var(--muted); }
 .line { border-bottom: 1px solid var(--ink); height: 13pt; margin: 3pt 0; }

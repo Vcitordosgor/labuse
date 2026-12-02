@@ -456,3 +456,12 @@ def test_comparatif_temoins_dans_leur_cas():
         assert potentiel_batir(s, "97408000BL0040")["motif"] == "contrainte à vérifier"
     finally:
         s.close()
+
+
+def test_comparatif_motif_deja_capacite_non_calculee_pas_de_double_verdict():
+    """Fusion du 02/12 : un motif qui commence par « Capacité non calculée » (sans cause) tombe dans le
+    cas « Capacité non calculée », jamais « Non constructible — Capacité non calculée »."""
+    motif = "Capacité non calculée — zone dominante Nco. La portion ouverte mesure 2 m²."
+    h = _ligne_constructibilite({"idu": "97415000ZZ0001", "constructible": False, "verdict_motif": motif})
+    assert f"<td>{motif}</td>" in h
+    assert "Non constructible" not in h
