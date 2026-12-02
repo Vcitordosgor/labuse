@@ -67,6 +67,9 @@ _KINDS = {
 #   inondation (déjà servi par la couche risques, Lot B) · 31 ZNIEFF (servi par le kind `znieff`) ·
 #   04 zone tendue (fiscal) · 37 non réglementé · 99 renvois du règlement graphique · 24 sentier ·
 #   03/45/48 régimes ponctuels (permis de démolir, ZAC, eaux pluviales).
+#: FICHE-20-FIX-1 A3 — seuil UNIQUE de retenue d'une prescription surfacique (ER/EBC), en % de la
+#: parcelle : le même que _dispositifs_block (api/app.py).
+SEUIL_ER_PART_PCT = 0.1
 _PRESCRIPTION_PIEGE = {"01", "05", "08", "15", "17", "18", "19", "22"}
 def _information_mixite(db, idu: str, name, attrs) -> dict:
     """Décision C6-D3 (30/11/2026) — la prescription 37 chiffrée (Le Port : « 100% logements libres et
@@ -598,6 +601,9 @@ def contraintes_parcelle(db: Session, idu: str, *, carte: bool = False,
     rows = db.execute(text(
         f"""WITH p AS (SELECT geom_2975 FROM parcels WHERE idu = :idu)
            SELECT sl.kind, sl.subtype, sl.name, sl.attrs, {geometrie}
+                  CASE WHEN sl.kind = 'plu_gpu_prescription' THEN
+                       ST_Area(ST_Intersection(sl.geom_2975, p.geom_2975)) / NULLIF(ST_Area(p.geom_2975), 0)
+                  END AS part_parcelle,
                   ds.name AS source, ds.source_millesime, ds.source_horizon_at,
                   COALESCE(ds.last_sync_at, ds.updated_at)::date AS date_source
            FROM spatial_layers sl LEFT JOIN data_sources ds ON ds.id = sl.data_source_id, p
@@ -663,6 +669,11 @@ def contraintes_parcelle(db: Session, idu: str, *, carte: bool = False,
                 info = _information_mixite(db, idu, r["name"], r["attrs"])
                 if all(i["texte"] != info["texte"] for i in informations):
                     informations.append(info)
+            continue
+        # FICHE-20-FIX-1 A3 — emplacement réservé : MÊME lecture que _dispositifs_block (fiche, Dossier) —
+        # un ER qui ne fait que toucher le bord de la parcelle (< 0,1 % de sa surface) n'est pas retenu.
+        if (r["kind"] == "plu_gpu_prescription" and (r["subtype"] or "") == "05"
+                and float(r["part_parcelle"] or 0.0) * 100 < SEUIL_ER_PART_PCT):
             continue
         detail = _detail(r["kind"], r["subtype"], r["name"], r["attrs"])
         key = (r["kind"], detail)

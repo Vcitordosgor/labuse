@@ -222,14 +222,25 @@ def _c_reglement(db, idu, f):
     return z
 
 
+def _prescription_sans_lecture(f) -> str | None:
+    """FICHE-20-FIX-1 A3 — quand l'ER/EBC ne PEUT PAS être lu, on le dit, jamais « hors ER » :
+    commune sans PLU (RNU) → sans objet ; prescriptions non publiées → non vérifiable."""
+    if ((f.get("plu_fraicheur") or {}).get("statut") == "rnu"):
+        return "Sans objet — commune sans PLU (règlement national d'urbanisme)."
+    if f.get("prescriptions_verifiables") is False:
+        return ("Non vérifiable — les prescriptions du PLU ne sont pas publiées pour cette commune "
+                "(à vérifier en mairie).")
+    return None
+
+
 @extracteur("er_emplacement_reserve")
 def _c_er(db, idu, f):
-    return _nz((f.get("dispositifs") or {}).get("er"))
+    return _nz((f.get("dispositifs") or {}).get("er")) or _prescription_sans_lecture(f)
 
 
 @extracteur("ebc_classe")
 def _c_ebc(db, idu, f):
-    return _nz((f.get("dispositifs") or {}).get("ebc"))
+    return _nz((f.get("dispositifs") or {}).get("ebc")) or _prescription_sans_lecture(f)
 
 
 @extracteur("dpu_perimetre")

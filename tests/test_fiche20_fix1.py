@@ -67,3 +67,47 @@ def test_a2_fiche_affiche_approbation_pas_couverture(monkeypatch):
     assert "02/2024" not in pf["document_servi"]
     assert "couverture" not in pf["document_servi"].lower()
     assert pf["approbation_sudocuh"] == "2013-10-26"
+
+
+# A3 — Emplacement réservé : une seule lecture (seuil 0,1 % de la parcelle, celle de _dispositifs_block)
+# pour la fiche, les pièges et le Dossier. BD0821 : l'ER ne fait que toucher le bord (0,0 %).
+def _db():
+    import pytest
+    from labuse.db import make_engine
+    from sqlalchemy.orm import Session
+    try:
+        s = Session(make_engine("postgresql+psycopg://openclaw@localhost:5432/labuse"))
+        s.execute(__import__("sqlalchemy").text("SELECT 1 FROM parcels LIMIT 1"))
+    except Exception:  # noqa: BLE001 — base réelle absente (CI) : test sauté
+        pytest.skip("base labuse indisponible")
+    s.execute(__import__("sqlalchemy").text("SET TRANSACTION READ ONLY"))
+    return s
+
+
+def test_a3_er_contact_de_bord_pas_dans_les_pieges():
+    from labuse.api.servitudes import contraintes_parcelle
+    with _db() as db:
+        items = contraintes_parcelle(db, "97411000BD0821")
+    assert not any("Emplacement réservé" in (i.get("effet") or "") for i in items)
+
+
+def test_a3_er_reel_reste_dans_les_pieges():
+    from labuse.api.servitudes import contraintes_parcelle
+    with _db() as db:
+        items = contraintes_parcelle(db, "97407000BM0010")
+    assert any("ER 3" in (i.get("effet") or "") or "Emplacement réservé" in (i.get("effet") or "")
+               for i in items)
+
+
+def test_a3_er_commune_sans_plu_sans_objet():
+    from labuse.exports.robinet_fiche import _c_er
+    f = {"dispositifs": {"er": None}, "plu_fraicheur": {"statut": "rnu"}}
+    v = _c_er(None, "97417000BH0102", f)
+    assert v and "sans objet" in str(v).lower()
+
+
+def test_a3_er_prescriptions_non_verifiables():
+    from labuse.exports.robinet_fiche import _c_er
+    f = {"dispositifs": {"er": None}, "plu_fraicheur": {"statut": "a_jour"}, "prescriptions_verifiables": False}
+    v = _c_er(None, "97405000AE0248", f)
+    assert v and "non vérifiable" in str(v).lower()

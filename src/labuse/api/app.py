@@ -6030,7 +6030,8 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
     for r in rows:
         part = round(float(r["part"] or 0.0) * 100, 1)
         if r["kind"] == "plu_gpu_prescription":
-            if part < 0.1:
+            from .servitudes import SEUIL_ER_PART_PCT   # FICHE-20-FIX-1 A3 — seuil unique
+            if part < SEUIL_ER_PART_PCT:
                 continue
             item = {"libelle": r["libelle"], "part_pct": part}
             (er if r["subtype"] == "05" else ebc).append(item)

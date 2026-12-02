@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { frrClasse, frrVerdict } from './dispositifs'
+import { estLigneErCascade, frrClasse, frrVerdict } from './dispositifs'
 
 // FICHE-20-FIX-1 A1 — France Ruralités n'est affiché que si la commune y est classée.
 describe('frrClasse', () => {
@@ -15,4 +15,13 @@ describe('frrClasse', () => {
     expect(frrVerdict({ classement: 'totalite', libelle: 'x' })).toBe('France Ruralités (FRR)')
   })
   it('absent', () => { expect(frrClasse(undefined)).toBeNull() })
+})
+
+describe('estLigneErCascade', () => {
+  it('retire la ligne ER figée de la cascade', () => {
+    expect(estLigneErCascade({ layer: 'prescription_plu', detail: "Emplacement réservé : ER - Mise à l'alignement" })).toBe(true)
+  })
+  it('garde les autres prescriptions', () => {
+    expect(estLigneErCascade({ layer: 'prescription_plu', detail: 'Prescription PLU : Périmètre transport en commun' })).toBe(false)
+  })
 })
