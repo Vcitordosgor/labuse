@@ -843,7 +843,7 @@ export function BilanTab({ idu }: { idu: string }) {
         <div>
           <GroupLabel>Prix de sortie retenu (bilan)</GroupLabel>
           <FactRow label="Prix de sortie neuf" value={<>{fmtInt(Number(b.prix_sortie.prix))} <small>€/m²</small></>} />
-          <FactNote>Prix du NEUF servi{b.prix_sortie.label ? ` — ${b.prix_sortie.label}` : ' (médiane du neuf de marché, DVF)'}. C'est la base de la charge foncière ci-dessous. À distinguer du « Prix de l'ancien (secteur) » de l'onglet Marché (référence de revente du bâti existant) — ce n'est pas le prix de sortie d'un programme neuf.</FactNote>
+          <FactNote>Prix du neuf retenu{b.prix_sortie.label ? ` — ${b.prix_sortie.label}` : ' (médiane du neuf de marché, DVF)'}. C'est la base de la charge foncière ci-dessous. À distinguer du « Prix de l'ancien (secteur) » de l'onglet Marché (référence de revente du bâti existant) — ce n'est pas le prix de sortie d'un programme neuf.</FactNote>
         </div>
       )}
       {/* FICHE-RANGEMENT-3 Lot 1 — « Fiscal & leviers » (QPV/TVA/taxe) et « RTAA DOM » RETIRÉS de la
