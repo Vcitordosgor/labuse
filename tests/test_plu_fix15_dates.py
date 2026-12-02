@@ -27,11 +27,18 @@ def test_dates_couverture_et_depot(annuaire, code, approbation, modification, lo
     assert c["millesime_lot"] == lot
 
 
-@pytest.mark.parametrize("code,libelle", [
-    ("97416", "Approbation en couverture · 06/2024"),
-    ("97407", "Approbation en couverture · 02/10/2018"),
-    ("97410", "Dépôt GPU 97410_PLU_20200206"),
+# FICHE-20-FIX-1 A2 (décision 02/12) — la fiche affiche l'APPROBATION du PLU (Sudocuh, lecture unique
+# partagée avec le Dossier), plus la date de couverture du règlement (« Approbation en couverture »).
+@pytest.mark.parametrize("code,sudocuh,libelle", [
+    ("97416", "2016-06-27", "PLU approuvé le 27/06/2016"),
+    ("97407", "2018-10-02", "PLU approuvé le 02/10/2018"),
+    ("97410", None, "Dépôt GPU 97410_PLU_20200206"),
 ])
-def test_date_du_document_sur_la_fiche(code, libelle):
+def test_date_du_document_sur_la_fiche(monkeypatch, code, sudocuh, libelle):
+    import datetime as dt
+
+    from labuse import plu_dates
     from labuse.api.app import _plu_fraicheur
-    assert _plu_fraicheur(code + "000AA0001")["document_servi"] == libelle
+    monkeypatch.setattr(plu_dates, "approbation_plu",
+                        lambda db, insee: dt.date.fromisoformat(sudocuh) if sudocuh else None)
+    assert _plu_fraicheur(code + "000AA0001", db=object())["document_servi"] == libelle

@@ -282,20 +282,14 @@ def _c_plu_fraicheur(db, idu, f):
     # (`prescription_proc`) : il n'y a PAS de date d'approbation d'évolution distincte → on ne sert
     # aucune « évolution » (la ligne ne s'imprimera pas). `executoire_du_vigueur` sert si un jour il
     # porte l'exécutoire d'une modification approuvée.
-    try:
-        from sqlalchemy import text as _text
-        row = db.execute(_text("SELECT approbation_opp, executoire_du_vigueur FROM sudocuh_procedures "
-                               "WHERE insee = :i LIMIT 1"), {"i": (idu or "")[:5]}).mappings().first()
-        if row:
-            _appro = row["approbation_opp"]
-            _exe = row["executoire_du_vigueur"]
-            v = {**v,
-                 "approbation_sudocuh": (_appro.isoformat() if _appro else None),
-                 # une évolution n'est servie que si son EXÉCUTOIRE (approbation) diffère de l'approbation
-                 # initiale — jamais la prescription en cours.
-                 "evolution_sudocuh": (_exe.isoformat() if (_exe and _exe != _appro) else None)}
-    except Exception:  # noqa: BLE001 — table absente / base de test : on garde le bloc tel quel
-        db.rollback()
+    # FICHE-20-FIX-1 A2 — lecture UNIQUE (labuse.plu_dates), la même que la fiche écran.
+    from .. import plu_dates
+    _appro = plu_dates.approbation_plu(db, (idu or "")[:5])
+    _exe = plu_dates.executoire_plu(db, (idu or "")[:5])
+    v = {**v,
+         "approbation_sudocuh": (_appro.isoformat() if _appro else None),
+         # une évolution n'est servie que si son EXÉCUTOIRE diffère de l'approbation initiale.
+         "evolution_sudocuh": (_exe.isoformat() if (_exe and _exe != _appro) else None)}
     return _nz(v)
 
 

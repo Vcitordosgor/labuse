@@ -700,7 +700,7 @@ export function FaisabiliteTab({ idu }: { idu: string; embedded?: boolean }) {
             Surfaces : {pan.capacite_mention ?? CAPACITE_MAX_MENTION_COURTE}.
           </p>
         )}
-        {badges.plu_approuve_le && <p className="mt-2 text-[10.5px] text-txt-dim">Approbation en couverture · {String(badges.plu_approuve_le)}</p>}
+        {badges.plu_approuve_le && <p className="mt-2 text-[10.5px] text-txt-dim">PLU approuvé le {String(badges.plu_approuve_le)}</p>}
       </div>
 
       {/* 3 · TESTER UN PROJET — deux champs EMPILÉS pleine largeur, unité dans le champ, libellé dessus */}
@@ -732,7 +732,7 @@ export function FaisabiliteTab({ idu }: { idu: string; embedded?: boolean }) {
           même DA Repli que les autres blocs du panneau). */}
       {rv.length > 0 && (
         <Repli defaultOpen compteur={rv.length} label={<>Règles du PLU · zone {pan.zone}{pluDoc ? (
-          <Tip garder tip={<>Règlement : {pluDoc}{badges.plu_approuve_le ? ` · approbation en couverture · ${String(badges.plu_approuve_le)}` : ''}</>}>
+          <Tip garder tip={<>Règlement : {pluDoc}{badges.plu_approuve_le ? ` · PLU approuvé le ${String(badges.plu_approuve_le)}` : ''}</>}>
             <span data-faisa-plu-info tabIndex={0} className="ml-1 inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-line-2 text-[9px] text-txt-dim">i</span>
           </Tip>) : null}</>}>
         <div data-faisa-plu>

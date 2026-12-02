@@ -5729,7 +5729,7 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
         "reglement_plu": _reglement_plu_block(db, idu, head["commune"]),
         # KELFONCIER-FIX-1 (Lot A) — statut d'ouverture de la zone AU (§4 Urbanisme + cause §10).
         "au_ouverture": _au_ouverture_block(db, idu),
-        "plu_fraicheur": _plu_fraicheur(idu),   # M32 §2 : fraîcheur GPU-vs-mairie du zonage
+        "plu_fraicheur": _plu_fraicheur(idu, db),   # M32 §2 : fraîcheur GPU-vs-mairie du zonage
         "plu_modifie": _plu_modifie(db, idu),   # PLU-VEILLE-FIX-1 : bandeau « PLU modifié — règles en cours »
         "radar_procedure": _radar_proc(idu, (score_v2 or {}).get("tier")),   # M41 — radar procédures PLU
         "historique_site": _historique_site(db, idu),      # M42 — « Sur cette parcelle » (permis + caduc)
@@ -6975,7 +6975,7 @@ def _plu_modifie(db, idu: str) -> dict | None:
             "message": e.get("message") or "PLU mis à jour — intégration en cours."}
 
 
-def _plu_fraicheur(idu: str) -> dict | None:
+def _plu_fraicheur(idu: str, db: Session | None = None) -> dict | None:
     """M32 Phase B §2 — étiquette de FRAÎCHEUR du zonage PLU (spec millésime, GPU-vs-mairie).
     L'HORIZON du zonage = date d'approbation MAIRIE (point de vérité config/plu_millesimes.yaml,
     ancré par l'annuaire + la campagne de ré-extraction). Le STATUT expose l'écart GPU↔mairie :
@@ -7005,12 +7005,15 @@ def _plu_fraicheur(idu: str) -> dict | None:
     # (2) qu'il est bien celui qui FAIT FOI à ce jour, (3) ce qui est EN COURS et non servi.
     # `en_cours` dit UNIQUEMENT ce qui est pendant/non servi (jamais ne répète le document servi) ;
     # le `note` config détaillé reste servi à part (traçabilité), il ne se substitue pas aux 3 temps.
-    approbation = config.approbation_couverture_plu(insee)
+    # FICHE-20-FIX-1 A2 — la date affichée est l'APPROBATION du PLU (Sudocuh, lecture unique partagée
+    # avec le Dossier), jamais la date de couverture du règlement ni la mise en ligne au Géoportail.
+    from .. import plu_dates
+    _appro = plu_dates.approbation_plu(db, insee) if db is not None else None
     doc = "PLU"
     if c.get("idurba") and statut in ("a_jour", "annule_partiel"):
         doc = f"Dépôt GPU {c['idurba']}"
-    if approbation:
-        doc = f"Approbation en couverture · {approbation}"
+    if _appro:
+        doc = f"PLU approuvé le {plu_dates.fr(_appro)}"
     if statut == "a_jour":
         # EXPORTS-REBRANCHEMENT-1 lot 0 — « à jour du GPU » (fraîcheur de NOTRE synchronisation)
         # ne se dit plus au client (doctrine PAGE-SOURCES-1, 18/09) : on dit le FAIT juridique.
@@ -7056,6 +7059,7 @@ def _plu_fraicheur(idu: str) -> dict | None:
         pass
     libelle = (f"{document_servi} — {fait_foi}" if fait_foi else document_servi)
     return {"idurba": c.get("idurba"), "horizon": horizon, "statut": statut,
+            "approbation_sudocuh": _appro.isoformat() if _appro else None,
             "libelle": libelle, "note": note, "cadence": "révisions (périodique)",
             # M40 : exposition en 3 temps (front). fait_foi_ok = booléen honnête.
             "document_servi": document_servi, "fait_foi": fait_foi, "en_cours": en_cours,
@@ -9726,7 +9730,7 @@ def _build_fiche(db: Session, idu: str, *, with_assistant: bool = True) -> dict:
         "faisabilite": faisabilite,
         # M40 — source qui fait foi (GPU-vs-mairie) : présent aussi sur le payload par défaut et les
         # exports (md/html), pas seulement la fiche premium. Jamais un zonage servi sans mention.
-        "plu_fraicheur": _plu_fraicheur(idu),
+        "plu_fraicheur": _plu_fraicheur(idu, db),
         "plu_modifie": _plu_modifie(db, idu),   # PLU-VEILLE-FIX-1 : bandeau « PLU modifié — règles en cours »
         "radar_procedure": _radar_proc(idu, verdict_block["tier"]),   # M41 — radar procédures PLU
         "historique_site": _historique_site(db, idu),      # M42 — « Sur cette parcelle » (permis + caduc)
