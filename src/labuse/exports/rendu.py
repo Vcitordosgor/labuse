@@ -9,6 +9,7 @@ Aucun calcul, aucune requête ici : de la mise en forme.
 from __future__ import annotations
 
 import html as _html
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -37,16 +38,47 @@ FOOT_LIGNE = ("Document d'information · ne remplace ni un certificat d'urbanism
 def entete_marque(nom_document: str) -> str:
     """EXPORTS-DA-FIX-1 (décision 3) — L'EN-TÊTE COMMUN du gabarit, une seule source pour tous les
     documents (hors Courrier) : « LABUSE » + nom du document, à l'encre, filet vert dessous (.brand de
-    theme.css). Le titre et la ligne d'identité suivent, propres à chaque document."""
-    au = None
-    try:   # la date de la DONNÉE servie (manifeste du run servi), jamais la date de génération
-        from .builder import donnees_a_jour_au
-        au = donnees_a_jour_au()
-    except Exception:  # noqa: BLE001
-        pass
+    theme.css). Aucune date de mise à jour des données (décision du 02/12)."""
     return (f'<div class="brand"><span class="wordmark">LABUSE</span>'
-            f'<span class="kind">{esc(nom_document)}</span>'
-            + (f'<span class="tag">données à jour au {esc(au)}</span>' if au else '') + '</div>')
+            f'<span class="kind">{esc(nom_document)}</span></div>')
+
+
+_D = r"\d{1,2}/\d{1,2}/\d{4}"
+#: EXPORTS-DA-FIX-1 (décision du 02/12) — le client ne voit AUCUNE date de mise à jour des données.
+#: Chaque motif retire une mention d'édition / de mise à jour ; les dates qui sont le fait lui-même
+#: (approbation d'un PLU ou d'un PPR, vente, permis, survol LiDAR, arrêté, décret) ne sont pas visées.
+_SANS_DATE_MAJ = [
+    (re.compile(r'<span class="tag">données à jour au [^<]*</span>'), ""),
+    (re.compile(r"\s*\((?:situation|géographie) au [^)]*\)"), ""),
+    (re.compile(r"\s*\(géographie " + _D + r"\)"), ""),
+    (re.compile(r",\s*(?:parution|géographie|publiée? le)\s+" + _D), ""),
+    (re.compile(r"\s*—\s*parution\s+" + _D), ""),
+    (re.compile(r"\bmillésime en vigueur\b"), "en vigueur"),
+    (re.compile(r"\s*·\s*millésime\s+" + _D), ""),
+    (re.compile(r"millésime\s+[\w./-]+(?:\s*\+\s*)?"), ""),
+    (re.compile(r"\s*—\s*état au\s+" + _D), ""),
+    (re.compile(r",\s*mise à jour\s+" + _D), ""),
+    (re.compile(r",\s*màj\s+" + _D + r"(?:\s*→\s*" + _D + r")?"), ""),
+    (re.compile(r"\bsituation (?:au )?" + _D + r"\s*—\s*"), ""),
+    (re.compile(r"(\bSIG \d+/\d+) au " + _D), r"\1"),
+    (re.compile(r"—\s*génération \d{4}"), ""),
+    (re.compile(r"(?:,|\s*—)\s*édition courante"), ""),
+    (re.compile(r"\s*\(relevé au run[^)]*\)"), ""),
+    (re.compile(r"\s*—\s*\d{4}(?:-\d{2})?(?=\s*<)"), ""),
+    (re.compile(r"\b\d{4}_T\d\s*—\s*"), ""),
+    (re.compile(r"\s*;\s*diff artif\s+" + _D), ""),
+    (re.compile(r"(par commune)\s*\(" + _D + r"\)"), r"\1"),
+    # nettoyage des séparateurs laissés orphelins
+    (re.compile(r"—\s*;\s*"), "— "),
+    (re.compile(r"\s*—\s*(?=<|$)"), ""),
+]
+
+
+def sans_date_maj(texte: str) -> str:
+    """Retire de `texte` (HTML ou texte) toute mention de date de mise à jour des données."""
+    for rx, rep in _SANS_DATE_MAJ:
+        texte = rx.sub(rep, texte)
+    return texte
 
 
 def ref_article(article, page=None) -> str:
@@ -186,7 +218,7 @@ def page_html(titre_html: str, cartouche: Cartouche, corps_html: str, *, lang: s
     paysage de theme.css) : le Comparatif met ses parcelles en colonnes. Rien d'autre ne change —
     même couverture/en-tête/pied/tableaux/badges."""
     # EXPORTS-DA-FIX-1 (décision 5) — une seule forme de référence d'article dans tous les documents.
-    corps_html = normaliser_refs(corps_html)
+    corps_html = sans_date_maj(normaliser_refs(corps_html))
     corps = f'<div class="paysage">{corps_html}</div>' if paysage else corps_html
     # CHASSE-DONNEES-FIX-1 (suite 2c, C-28) — le pied @bottom-left utilisait `content: string(doc-foot)`
     # que CE WeasyPrint NE REND PAS (0 « Données LABUSE au » dans les PDF testés). On INJECTE le pied en

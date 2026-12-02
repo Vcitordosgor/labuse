@@ -1624,8 +1624,8 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
                   modele: str, *, plan_html: str = "", donnees_au: str = "") -> str:
     """La page de garde du Dossier (DOCS-DA-1, maquette validée par Vic) : bandeau noir LABUSE + nom du
     document, référence en mono, adresse en 34 px, sous-titre (type de bien, zone), plan de situation,
-    six tuiles-chiffres, sommaire paginé, puis le cartouche du bas (n° de rapport · généré le · données
-    à jour au = date du run servi) et un disclaimer sur une ligne SANS date. Pas de légende des badges.
+    six tuiles-chiffres, sommaire paginé, puis le cartouche du bas (n° de rapport · généré le
+    sans date de mise à jour des données) et un disclaimer sur une ligne SANS date. Pas de légende des badges.
     Chaque tuile porte data-quoi (verrou V5d) ; une valeur absente est OMISE (jamais un zéro inventé)."""
     adresse = fiche.get("adresse") or ""
     commune = fiche.get("commune") or ""
@@ -1709,7 +1709,6 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
     toc.append(f'<li>{n + 1}. Limites et sources</li>')
     sous_titre = _sous_titre_cover(fiche, valeurs)
     _risque_pr = _risque_principal_cover(fiche, valeurs)
-    au = donnees_au or f"{jour:%d/%m/%Y}"
     return (
         '<div class="cover">'
         # Le bandeau noir — le SEUL aplat sombre : marque LABUSE + nom du document à gauche, devise à droite.
@@ -1731,11 +1730,10 @@ def cover_dossier(idu: str, fiche: dict, numero: str, jour, valeurs: dict[str, V
            f'Risque principal : {esc(_risque_pr)}</p>' if _risque_pr else "")
         # Le sommaire paginé.
         + f'<ul class="toc">{"".join(toc)}</ul>'
-        # Le cartouche du bas : n° de rapport · généré le · données à jour au (date du run servi).
+        # Le cartouche du bas : n° de rapport · généré le (aucune date de mise à jour des données, 02/12).
         '<div class="cover-cartouche">'
         f'<div class="mono"><b>{esc(numero)}</b>n° de rapport</div>'
         f'<div><b>{jour:%d/%m/%Y}</b>généré le</div>'
-        f'<div><b>{esc(au)}</b>données à jour au</div>'
         '</div>'
         # Le disclaimer — une ligne, SANS date (la date de donnée vit dans le cartouche ci-dessus).
         '<p class="notice">Document d\'information sur données publiques — ne remplace ni un certificat '

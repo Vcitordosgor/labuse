@@ -124,7 +124,7 @@ h1.idu-code { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font
 .toc li { padding: 3pt 0; border-bottom: 1px dotted var(--line); break-inside: avoid; display: flex; justify-content: space-between; }
 .toc li span { color: var(--muted); }
 
-/* le cartouche du bas de garde : n° de rapport · généré le · données à jour au */
+/* le cartouche du bas de garde : n° de rapport · généré le */
 .cover-cartouche { display: flex; flex-wrap: wrap; gap: 26pt; margin: 16pt 0 6pt; font-size: var(--fs-xs); color: var(--muted); }
 .cover-cartouche > div b { color: var(--ink); display: block; font-size: var(--fs-md); font-weight: 600; letter-spacing: 0; }
 .cover-cartouche .mono b { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; }

@@ -590,15 +590,6 @@ def _pdf_a4():
             self.cell(self.get_string_width("LABUSE") + 3.5, 4.5, "LABUSE")
             self.set_font("inter", size=8.25)
             self.cell(90, 4.5, "PRÉ-DOSSIER DE PERMIS")
-            try:   # la date de la donnée servie, comme l'en-tête commun (rendu.entete_marque)
-                from ..exports.builder import donnees_a_jour_au
-                _au = donnees_a_jour_au()
-            except Exception:  # noqa: BLE001
-                _au = None
-            if _au:
-                self.set_font("inter", size=7.875)
-                self.set_text_color(107, 116, 110)
-                self.cell(0, 4.5, f"données à jour au {_au}", align="R")
             self.set_draw_color(74, 222, 128)
             self.set_line_width(0.7)
             self.line(self.l_margin, 14, self.w - self.r_margin, 14)
