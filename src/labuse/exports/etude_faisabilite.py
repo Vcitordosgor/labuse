@@ -1020,6 +1020,8 @@ def _p5_plan_masse(payload: dict, retenu: dict, *, titre: str = None) -> str:
         f'<section><h2>{esc(h2)}</h2>'
         f'<div class="verdict">{esc(forme).capitalize()} en {esc(sc.get("niveaux_label", ""))} : '
         f'{sc["resume"]["logements"]} logements, {st.get("places")} places {lieu_places}.</div>'
+        + _combles_ligne(sc)
+        + _secours_ligne(sc)
         + fig + _legende(["batiment_emprise", "place", "allee", "espace_libre", "acces", "zone"])
         # ETUDE-REPRISE-1 (parcours 11) — le tableau et sa note restent ensemble (plus de page portant une
         # seule ligne orpheline).
@@ -1126,8 +1128,22 @@ def _p6_distribution(payload: dict, retenu: dict) -> str:
         '<section><h2>5. Distribution et coupe</h2>'
         f'<div class="verdict">{esc(sc.get("niveaux_label", ""))} : la répartition des logements par '
         'niveau, chaque module dessiné = un logement compté.</div>'
-        f'<table class="kv"><tr><th>Niveau</th>{thead}<th class="num">SDP du scénario</th></tr>'
+        + _combles_ligne(sc)
+        + f'<table class="kv"><tr><th>Niveau</th>{thead}<th class="num">SDP du scénario</th></tr>'
         + "".join(rows) + "</table>" + coupe + "</section>")
+
+
+def _secours_ligne(sc: dict) -> str:
+    """ETUDE-FORMES-4 (point 2) — 3e famille : accès des secours à vérifier (même texte que l'écran)."""
+    t = (sc or {}).get("a_verifier_secours")
+    return f'<p class="note">{esc(t)}</p>' if t else ""
+
+
+def _combles_ligne(sc: dict) -> str:
+    """ETUDE-FORMES-3 (point 2) — « dont N logements en combles », article et page, volume égout → faîtage :
+    MÊME texte que l'écran (payload `combles`, source unique). Rien sans combles."""
+    c = (sc or {}).get("combles") or {}
+    return f'<p class="note">{esc(c["texte"])}</p>' if c.get("texte") else ""
 
 
 def _p7_capacite(payload: dict, retenu: dict) -> str:
@@ -1566,6 +1582,9 @@ def note_hors_perimetre(code, message) -> str:
     """Relecture du 30/11/2026 — la note d'un refus dit SON motif. « Absence de règle de constructibilité » est
     réservé aux cas où il n'y a pas de règle (RNU, zone non chiffrable) ; un terrain trop exigu, une zone
     fermée, un habitat interdit… ont une règle : on cite le motif, partagé avec la fiche et le Dossier."""
+    if code == "terrain_trop_grand":   # ETUDE-FORMES-4 — limite de l'outil, pas un motif de la fiche ni du Dossier
+        return ("Aucun programme n'est chiffré : c'est une limite de l'étude automatique de LABUSE, pas un refus "
+                "d'urbanisme ni une affirmation d'inconstructibilité. Une étude d'architecte peut chiffrer ce terrain.")
     if code in ("rnu", "zone_non_constructible") or not message:
         return ("Aucun programme n'est chiffré : il n'existe pas de règle de constructibilité opposable permettant "
                 "de dimensionner une capacité sur cette parcelle. Ce n'est ni un refus d'urbanisme, ni une "

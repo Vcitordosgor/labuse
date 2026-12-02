@@ -207,6 +207,7 @@ def test_etude_constructible_atteint_le_solveur(monkeypatch):
     """Garde-fou symétrique : une parcelle CONSTRUCTIBLE passe le verdict et atteint bien le solveur."""
     from labuse.implantation import service, moteur as M
     monkeypatch.setattr(service, "_refus_constructibilite", lambda s, idus: None)
+    monkeypatch.setattr(service, "_surface_assiette_m2", lambda s, idus: 1000.0)   # ETUDE-FORMES-4 : sous la limite
     atteint = {}
 
     def _sentinel(*a, **k):

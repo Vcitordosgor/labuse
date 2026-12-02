@@ -2728,6 +2728,9 @@ export interface EtudeScenario {
     rdc_activite?: { usage: string; surface_m2: number } | null
   }
   distribution_niveaux: Array<{ niveau: number; par_type: Record<string, number>; sdp_m2: number }>
+  // ETUDE-FORMES-3 (point 2) — logements en combles dits à part (même texte que le PDF)
+  combles?: { logements: number; citation: string | null; phrase: string; texte: string } | null
+  a_verifier_secours?: string | null   // ETUDE-FORMES-4 — 3e famille : accès des secours à vérifier
   stationnement: {
     places: number; places_imposees: number | null; details_places: Record<string, { nb: number; places_unitaires: number | null }>
     m2_par_place: number | null; surface_stationnement_m2: number
@@ -2794,6 +2797,7 @@ export interface EtudePayload {
   // indépendante de la demande), la demande confrontée à ce maximum, et les facteurs limitants classés
   // par impact (le stationnement prouvé par contrefactuel « sans places »).
   capacite_maximale?: {
+    combles?: { logements: number; citation: string | null; phrase: string; texte: string } | null
     logements: number; par_type: Record<string, number>; sdp_m2: number
     niveaux: number; niveaux_label: string; forme: string; places: number
     surface_stationnement_m2: number; repartition: string; note: string

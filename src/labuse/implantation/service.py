@@ -180,8 +180,48 @@ def _facteur_limitant_detail(facteur: Optional[str], variante: Optional[dict]) -
     return base + ". Le sous-sol est modélisé entièrement enterré, sans RDC surélevé."
 
 
+COMBLES_PHRASE = "volume entre la hauteur à l'égout et la hauteur au faîtage"
+
+
+def combles_affiches(scenario) -> Optional[dict]:
+    """ETUDE-FORMES-3 (point 2) — les logements en combles DITS À PART : « dont N logements en combles », l'article
+    et la page (citation du contrôle « Combles habitables », dédoublonnée) et la phrase du volume utilisé. Lecture
+    seule du plan : N = modules du niveau combles de la distribution ; aucun chiffre ne change. None sans combles."""
+    dist = getattr(getattr(scenario, "capacite", None), "distribution_niveaux", None) or []
+    n = sum(sum((d.get("par_type") or {}).values()) for d in dist if d.get("combles"))
+    if not n:
+        return None
+    ctrl = next((c for c in (getattr(scenario, "controles", None) or [])
+                 if getattr(c, "nom", "") == "Combles habitables"), None)
+    morceaux = []
+    for m in ((getattr(ctrl, "citation", None) or "").split(" ; ")):
+        if m.strip() and m.strip() not in morceaux:
+            morceaux.append(m.strip())
+    cit = " ; ".join(morceaux) or None
+    pluriel = "s" if n > 1 else ""
+    texte = (f"dont {n} logement{pluriel} en combles — {COMBLES_PHRASE}"
+             + (f" ({cit})" if cit else " (article non cité)"))
+    return {"logements": n, "citation": cit, "phrase": COMBLES_PHRASE, "texte": texte}
+
+
+LIGNE_SECOURS = ("À vérifier : accès aux escaliers à moins de 50 m d'une voie praticable par les secours "
+                 "(arrêté du 31/01/1986, art. 3)")
+
+
+def a_verifier_secours(scenario) -> Optional[str]:
+    """ETUDE-FORMES-4 (point 2) — texte seul, aucun calcul. Bâtiment de 3e famille (au-delà de R+3, combles comptés,
+    `incendie.famille`) : la 3e famille A exige notamment des escaliers atteints par la voie échelles, que LABUSE ne
+    vérifie pas ; la B ne peut donc pas être écartée et l'art. 3 lui impose des accès aux escaliers à moins de 50 m
+    d'une voie engins. On le signale à vérifier. Rien en 2e famille."""
+    from .incendie import famille
+    dist = getattr(getattr(scenario, "capacite", None), "distribution_niveaux", None) or []
+    combles = any(d.get("combles") for d in dist)
+    return LIGNE_SECOURS if famille(int(scenario.niveaux) + (1 if combles else 0)) >= 3 else None
+
+
 def _scenario_public(scenario, ref: str, conv=None) -> dict:
     """Vue servie d'un scénario : résumé (3 chiffres clés), sections repliables, contrôles, GeoJSON."""
+    conv = getattr(scenario, "conventions", None) or conv   # ETUDE-FORMES-2 — profondeur DE CE scénario
     cap = scenario.capacite
     sd = rendu_mod.scenario_dict(scenario)
     controles = sd["controles_reglementaires"]
@@ -224,6 +264,8 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
             "surface_tenue_m2": surface_tenue,
         },
         "distribution_niveaux": cap.distribution_niveaux,
+        "combles": combles_affiches(scenario),             # ETUDE-FORMES-3 (point 2) — dits à part
+        "a_verifier_secours": a_verifier_secours(scenario),   # ETUDE-FORMES-4 (point 2)
         "stationnement": {
             "places": cap.places,
             "places_imposees": cap.places_imposees,
@@ -270,6 +312,7 @@ def _grandeurs(terrain, regles, conv, scenario) -> dict:
     """Les QUATRE grandeurs du mandat, JAMAIS confondues : sol restant au sol, emprise encore
     mobilisable, SDP autorisée (plafond réglementaire), m² de programme (plancher) envisageables.
     Chacune porte un statut : mesuré (sur le dessin), dérivé (d'une règle), non vérifié (règle absente)."""
+    conv = getattr(scenario, "conventions", None) or conv   # ETUDE-FORMES-2 — profondeur DE CE scénario
     cap = scenario.capacite
     # FAISA-REGLES-1 (E-058) — MÊME base que le dessin : l'emprise et le stationnement sont MESURÉS sur la
     # géométrie, donc les grandeurs dérivées (sol restant, emprise mobilisable, SDP autorisée) se calculent
@@ -312,6 +355,7 @@ def _variante_absente(role: str, reason: str) -> dict:
 def _variante_public(role: str, scenario, terrain, conv, regles, demande: dict) -> dict:
     """Vue servie d'une variante : le scénario public + rôle (mandat), verdict global (3 libellés),
     les 4 grandeurs, et l'écart CHIFFRÉ demande ↔ variante dessinée (donc prouvé)."""
+    conv = getattr(scenario, "conventions", None) or conv   # ETUDE-FORMES-2 — profondeur DE CE scénario
     pub = _scenario_public(scenario, role, conv)
     pub["absente"] = False
     pub["raison"] = None
@@ -359,6 +403,7 @@ def _appliquer_programme_au_scenario(scenario, demande: dict, conv, regles) -> b
     niveau, coupe, SDP, places, contrôles et SHAB viennent TOUS du même plan (plus de patch de façade sur
     la vue servie). Renvoie True si le scénario a été rogné, False sinon (la demande ne couvre pas → prorata
     déjà dessiné par le moteur)."""
+    conv = getattr(scenario, "conventions", None) or conv   # ETUDE-FORMES-2 — profondeur DE CE scénario
     from . import capacite as cap_mod
     from . import controles as ctrl_mod
     cap = scenario.capacite
@@ -428,6 +473,7 @@ def _appliquer_programme_au_scenario(scenario, demande: dict, conv, regles) -> b
 
 
 def _sol_libere_note(scenario, conv, regles) -> Optional[str]:
+    conv = getattr(scenario, "conventions", None) or conv   # ETUDE-FORMES-2 — profondeur DE CE scénario
     cap = scenario.capacite
     if cap.stationnement_mode != "sous_sol":
         return None
@@ -448,6 +494,7 @@ def _prorata_note(scenario, demande: dict, conv, regles) -> Optional[str]:
     """Si le plan dessiné dévie du PRORATA EXACT de la demande POUR tenir dans les places du −1 (le prorata
     exact exigerait plus de places que le sous-sol n'en offre), on l'explique en une phrase : types retirés
     remplacés par des types plus sobres en places, pour tenir dans les N places du sous-sol. Sinon None."""
+    conv = getattr(scenario, "conventions", None) or conv   # ETUDE-FORMES-2 — profondeur DE CE scénario
     cap = scenario.capacite
     if cap.stationnement_mode != "sous_sol" or not demande:
         return None
@@ -709,6 +756,9 @@ def conventions_depuis_hypotheses(hyp: dict | None, insee: str | None = None):
     if not hyp:
         return conv
     etage = hyp.get("hauteur_etage_m")
+    if hyp.get("profondeur_m") is not None:          # ETUDE-FORMES-2 — profondeur saisie : le moteur n'en essaie pas d'autre
+        from dataclasses import replace as _rep
+        conv = _rep(conv, profondeurs_essai=())
     return avec_surcharges(
         conv,
         profondeur_m=hyp.get("profondeur_m"),
@@ -1453,6 +1503,28 @@ def valider_entree_etude(entree: dict) -> None:
 
 
 # ------------------------------------------------------------------ point d'entrée
+# ETUDE-FORMES-4 (point 1) — au-delà de cette SURFACE d'assiette (somme des contenances cadastrales), l'étude
+# automatique est refusée AVANT tout calcul. Mesuré le 02/12/2026 (machine au repos) : 0,8 ha 45 s, 1,2 ha 68 s,
+# 1,5 ha 51 s, 1,9 ha 111 s, 19 ha 259 s, 38 ha 403 s, 32 et 35 ha erreur brute après 621 et 883 s. Critère connu
+# avant calcul → même réponse à chaque lancement (le temps ne décide toujours de rien). 10 000 m² et non 15 000 :
+# la production est ~1,7× plus lente (ETUDE-PLAFOND-1), 68 s ici à 1,2 ha y dépasseraient 100 s. Le plus grand
+# collectif du banc fait 5 122 m² ; le lotissement (autre chemin) n'est pas concerné.
+SURFACE_MAX_ETUDE_AUTO_M2 = 10000.0
+MESSAGE_TERRAIN_TROP_GRAND = ("Terrain de plus de 1 hectare : l'étude automatique n'est pas encore disponible "
+                              "pour cette surface")   # texte de Vic (02/12/2026), écran et PDF
+
+
+def _surface_assiette_m2(session, idus: list[str]) -> float:
+    """Somme des contenances cadastrales de l'assiette (lecture seule)."""
+    from sqlalchemy import text
+    return float(session.execute(text("SELECT COALESCE(SUM(surface_m2), 0) FROM parcels WHERE idu = ANY(:i)"),
+                                 {"i": list(idus)}).scalar() or 0.0)
+
+
+def terrain_trop_grand(surface_m2: float) -> bool:
+    return float(surface_m2 or 0.0) > SURFACE_MAX_ETUDE_AUTO_M2
+
+
 def etudier_payload(session, entree: dict) -> dict:
     """Payload d'étude servi par l'API. `entree` = {idus, type_projet, objectif, programme,
     stationnement, terrain, hypotheses}. Lève ValueError sur entrée invalide (→ 400 côté route)."""
@@ -1482,6 +1554,11 @@ def etudier_payload(session, entree: dict) -> dict:
         return _payload_hors_perimetre(session, idus, entree,
                                        moteur_mod.EtudeHorsPerimetre("non_constructible", _ferme[1],
                                                                      zone_dominante=_ferme[0]))
+
+    _surf = _surface_assiette_m2(session, idus)
+    if terrain_trop_grand(_surf):
+        return _payload_hors_perimetre(session, idus, entree, moteur_mod.EtudeHorsPerimetre(
+            "terrain_trop_grand", MESSAGE_TERRAIN_TROP_GRAND))
 
     # hypothèses modifiables → conventions surchargées
     hyp = entree.get("hypotheses") or {}
@@ -1585,6 +1662,7 @@ def etudier_payload(session, entree: dict) -> dict:
             "logements": cmax.logements, "par_type": cmax.par_type, "sdp_m2": cmax.sdp_m2,
             "niveaux": scn_max.niveaux, "niveaux_label": f"R+{max(0, scn_max.niveaux - 1)}",
             "forme": scn_max.forme, "places": cmax.places,
+            "combles": combles_affiches(scn_max),          # ETUDE-FORMES-3 (point 2)
             "surface_stationnement_m2": cmax.surface_stationnement_m2,
             "stationnement_mode": cmax.stationnement_mode,
             # ETUDE-V6-3 (item 11) — libellé propre (l'écran préfixe « répartition … », pas de doublon).
@@ -1854,7 +1932,10 @@ def etudier_payload(session, entree: dict) -> dict:
             "parcelles": sd0["terrain"]["parcelles"],
         },
         "hypotheses": {
-            "profondeur_m": conv.profondeur_m,
+            # ETUDE-FORMES-2 (point 2) — profondeur DU PLAN servi (le moteur en essaie plusieurs, Estimé), et la liste
+            # des profondeurs essayées (vide quand le client l'a saisie).
+            "profondeur_m": getattr(getattr(ref_scn, "conventions", None), "profondeur_m", None) or conv.profondeur_m,
+            "profondeurs_essayees_m": sorted({conv.profondeur_m, *(getattr(conv, "profondeurs_essai", ()) or ())}),
             "coef_plancher_habitable": conv.coef_plancher_habitable,
             # ETUDE-REPRISE-7 — valeurs AFFICHÉES servies par le payload (écran = PDF) : coefficient arrondi au
             # centième et sa source, le coefficient du Bilan (plancher ≈ habitable × 1,15).

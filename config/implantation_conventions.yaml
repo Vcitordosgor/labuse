@@ -11,6 +11,11 @@ etiquette: Estimé
 
 batiment:
   profondeur_m: 13.0            # barre traversante, coursive extérieure
+  # ETUDE-FORMES-2 (point 2) — PROFONDEURS ESSAYÉES par le moteur en plus de `profondeur_m` (Estimé, jamais une
+  # règle PLU) : plage relevée sur les plans du banc d'architectes (corps de bâtiment de 9,6 à 14 m, ETUDE-FORMES-1,
+  # chiffres hors dépôt). Les meilleures implantations et les compositions sont rejouées à chaque profondeur, avec
+  # TOUTES les règles et le stationnement ; on garde la meilleure. Une profondeur SAISIE par le client coupe l'essai.
+  profondeurs_essai_m: [9.6, 11.0, 12.0, 14.0]
   largeur_coursive_m: 1.4       # coursive extérieure de desserte (circulation, non habitable)
   surface_noyau_m2: 20.0        # PLU-CALIBRAGE-10 pt 3 — surface USUELLE d'un noyau (escalier +
                                 # ascenseur + palier) par niveau et par bâtiment, Estimé. Remplace
