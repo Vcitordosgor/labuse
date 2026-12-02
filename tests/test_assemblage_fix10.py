@@ -315,9 +315,13 @@ def test_comparatif_conserve_la_lecture_du_bilan_quand_la_fiche_manque(session_t
     assert "Capacité non calculée" in data.get("capacites_sans_fiche", {}).get(idu, "")
 
 
-def test_hypothese_bati_conserve_reste_lisible_sous_condition(session_test):
+def test_hypothese_bati_conserve_reste_lisible_sous_condition(session_test, monkeypatch):
+    from labuse.bilan import reperes
     from labuse.bilan.reperes import garde_fou_bilan
     db = session_test
+    # EXPORTS-FIX-5 LOT 4 — « Hypothèse bâti conservé » seulement s'il y a un bâti (état de la fiche) :
+    # le terrain de test est nu, on y pose un bâti pour garder le cas « sous condition » lisible.
+    monkeypatch.setattr(reperes, "_bati_present", lambda db, idu: True)
     pid = terrain_decoupe(db, [("AUc", "AU3c", 0, 100)])
     db.execute(text("CREATE TEMP TABLE parcel_residuel (LIKE public.parcel_residuel) ON COMMIT DROP"))
     db.execute(text("INSERT INTO parcel_residuel (parcel_id,sdp_residuelle_m2) VALUES (:p,75)"), {"p": pid})
