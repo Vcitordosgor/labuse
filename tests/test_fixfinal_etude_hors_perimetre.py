@@ -87,8 +87,9 @@ def test_contraintes_signalees_ne_plante_pas_sur_terrain_none(monkeypatch):
     assert isinstance(t, dict)                      # terrain get-or-créé, jamais None
     contr = t.get("contraintes_signalees") or []
     assert any("inondation" in c for c in contr)    # les contraintes sont bien portées
-    # EXPORTS-FIX-3 LOT 3 (#4, relecture) — DPU dit « non ingéré pour cette commune », comme le Dossier.
-    assert any("Droit de préemption" in c and "non ingéré" in c for c in contr)
+    # EXPORTS-FIX-3 LOT 3 (#4, relecture) — DPU d'une commune sans périmètre : jamais « signalé ».
+    # Décision Vic (EXPORTS-FIX-4 / COUVERTURE-24) : « non vérifié » remplace « non ingéré ».
+    assert any("Droit de préemption" in c and "non vérifié" in c for c in contr)
     # le refus reste un refus : aucune étude n'est née de l'enrichissement
     assert payload["hors_perimetre"] is True and payload["verdict"] == "Étude hors périmètre"
 

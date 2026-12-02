@@ -210,7 +210,7 @@ donnees:
     # COUCHES-RECETTE-2 (retour) : plus de zoom_min — la couche est subdivisée, sa tuile île mesure
     # 0,18 s (821 Ko) malgré 38 460 parcelles / 1,28 M sommets → visible dès l'île comme les autres.
     carte: { kind: safer, limite: 40000, famille: foncier, geometrie: polygone, zoom_min: 0, rang_carte: 22, style: { couleur: "#8A9A5B", opacite: 0.20, trait: "#5a663b" }, legende: "Parcelle agricole déclarée à la PAC (RPG)" }
-    absence: "Parcelles agricoles déclarées : parcelle non déclarée à la PAC (RPG)."
+    absence: "Parcelles agricoles déclarées : aucune déclaration à la PAC (RPG) sur cette parcelle."
     absence_type: absente_ici
     statut_juridique: informatif
     pourquoi: "FUSION SAFER×RPG (finding recensement, Vic) : une seule couche, le toggle rpg legacy est retiré au profit de celle-ci (bascule lot 6)."

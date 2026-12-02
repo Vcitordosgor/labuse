@@ -440,7 +440,10 @@ def test_pdf_pilote_detail_et_parite():
              "axes_plan": {"A": {"label": "A", "p0": [0, 5], "p1": [10, 5]}, "B": {"label": "B", "p0": [5, 0], "p1": [5, 10]}},
              "coupes": [cA, cB]}
     bloc = BL._bloc_coupes_pilote(scene)
-    assert "sid-abc123" in bloc                                   # identifiant de scène porté par le PDF
+    # EXPORTS-FIX-4 (§4, e23ea26db ; compte rendu Gabarit 3D C10) — plus d'identifiant de scène imprimé ;
+    # la référence de la parcelle, elle, l'est toujours.
+    assert "sid-abc123" not in bloc
+    assert "97411000BZ1065" in bloc
     cotes = lambda s: sorted(re.findall(r">([\d]+,[\d]+ m)<", s))
     for c in (cA, cB):
         ecran = coupe_svg(c, theme="clair", adresse="12 Rue X", idu="97411000BZ1065", detail=True)

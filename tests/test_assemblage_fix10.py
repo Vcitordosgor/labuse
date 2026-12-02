@@ -315,9 +315,13 @@ def test_comparatif_conserve_la_lecture_du_bilan_quand_la_fiche_manque(session_t
     assert "Capacité non calculée" in data.get("capacites_sans_fiche", {}).get(idu, "")
 
 
-def test_hypothese_bati_conserve_reste_lisible_sous_condition(session_test):
+def test_hypothese_bati_conserve_reste_lisible_sous_condition(session_test, monkeypatch):
+    from labuse.bilan import reperes
     from labuse.bilan.reperes import garde_fou_bilan
     db = session_test
+    # EXPORTS-FIX-5 LOT 4 — « Hypothèse bâti conservé » seulement s'il y a un bâti (état de la fiche) :
+    # le terrain de test est nu, on y pose un bâti pour garder le cas « sous condition » lisible.
+    monkeypatch.setattr(reperes, "_bati_present", lambda db, idu: True)
     pid = terrain_decoupe(db, [("AUc", "AU3c", 0, 100)])
     db.execute(text("CREATE TEMP TABLE parcel_residuel (LIKE public.parcel_residuel) ON COMMIT DROP"))
     db.execute(text("INSERT INTO parcel_residuel (parcel_id,sdp_residuelle_m2) VALUES (:p,75)"), {"p": pid})
@@ -338,5 +342,8 @@ def test_comparatif_bati_a_verifier_si_les_sources_divergent(session_test, monke
         "idu": idu, "commune": "Saint-Paul", "surface_m2": 5000, "etat_bien": "nu",
         "le_bien": {"emprise_batie_m2": 0}})
     row = api.compare(idu, db)["parcels"][0]
-    assert row["bati_existant_pct"] is None
-    assert "à vérifier" in _bati_existant(row)
+    # EXPORTS-FIX-3 LOT 3 (#5) puis EXPORTS-FIX-5 LOT 4 — un seul état du bâti, celui de la FICHE :
+    # le modèle figé (p_model_bati 45 m²) ne fait plus dire « bâti détecté » sur un terrain que la fiche
+    # dit nu (AS0616, AL1751). La divergence se lit « aucun », comme la fiche.
+    assert row["bati_existant_pct"] == 0
+    assert _bati_existant(row) == "aucun"

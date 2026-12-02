@@ -382,12 +382,11 @@ def veille_promoteurs(commune: str | None = Query(None), categorie: str | None =
     n_depot_inconnu = None
     if depuis:
         from .. import permis_classe
-        _aff = permis_classe.depot_affichable_sql("s.")
         n_depot_inconnu = int(db.execute(text(
             "SELECT count(*) FROM sitadel_permits s WHERE (s.raw->>'nb_lgt') ~ '^[0-9]+$' "
             "AND (s.raw->>'nb_lgt')::int >= 1 AND s.geom IS NOT NULL "
             "AND (CAST(:c AS text) IS NULL OR s.commune = :c) "
-            f"AND ({_aff}) IS NULL AND NOT (coalesce(s.raw->>'an_depot','') ~ '^[0-9]{{4}}$')"),
+            f"AND {permis_classe.depot_indatable_cond_sql('s.')}"),
             {"c": commune}).scalar() or 0)
     return {
         "n_total": n_total, "n_servi": min(n_total, lim), "tronquee": tronquee, "plafond": PLAFOND,
