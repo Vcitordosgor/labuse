@@ -46,7 +46,7 @@ import { IC, FicheAccordionCtx, RefDrawer, GroupLabel, MicroPastilles, RateLimit
 import { libellePotentielNonChiffre, TransformationBlock, BilanTab, TaxeAmenagementBlock, RtaaFromBilan, DispositifsBody, ModeBBody } from './constructibilite'
 import { BatiBlock, FiliationBlock } from './leBien'
 // KELFONCIER-FIX-2 (Partie B) — les formes de la maquette v3 (Verdict · Tuiles · BarreEmpilée…).
-import { Verdict, Tuiles, type Tuile, BarreEmpilee, type Part, Lignes, Ligne, Pastilles, type Pastille, OutilsSection, type OutilSection, InfoI, Repli } from './formes'
+import { Verdict, Tuiles, type Tuile, BarreEmpilee, type Part, Lignes, Ligne, Pastilles, type Pastille, OutilsSection, type OutilSection, AllerPlusLoin, type OutilAPL, CaseHachuree, InfoI, Repli } from './formes'
 import { RisquesSection } from './risques'
 import { MarcheSection, DerniereVenteBlock } from './marche'
 import { ReseauxSection, EquipementsBadges } from './reseaux'
@@ -1672,7 +1672,9 @@ export function Fiche({ idu }: { idu: string }) {
                     (1ʳᵉ apparition du SIREN) ; PP = dernière mutation DVF (jamais nommée). */}
                 {f.anciennete_detention?.disponible && (
                   <div data-anciennete><Lignes>
-                    <Ligne label={<>Détention<InfoI tip={`${f.anciennete_detention.source}${f.anciennete_detention.millesime ? ` · ${f.anciennete_detention.millesime}` : ''}`} aria="Source de l'ancienneté de détention" /></>}
+                    {/* FICHE-V8 point C — le millésime de la source (date de mise à jour de la donnée)
+                        est retiré de l'infobulle ; l'année « depuis AAAA » reste dans la valeur. */}
+                    <Ligne label={<>Détention<InfoI tip={f.anciennete_detention.source} aria="Source de l'ancienneté de détention" /></>}
                       valeur={<>≥ {f.anciennete_detention.depuis_ans} an{(f.anciennete_detention.depuis_ans ?? 0) > 1 ? 's' : ''}{f.anciennete_detention.depuis_annee ? ` (depuis ${f.anciennete_detention.depuis_annee})` : ''}</>} />
                   </Lignes></div>
                 )}
@@ -1681,10 +1683,10 @@ export function Fiche({ idu }: { idu: string }) {
                 {/* FICHE-FIX-4 (Lot C) — outil en pied : Scan patrimoine (PM) OU Courrier SPF (PP), en
                     bouton OutilsSection au lieu d'une grande carte PorteOutil. */}
                 {f.proprietaire_moral?.siren ? (
-                  <OutilsSection outils={[{ label: 'Scan patrimoine du propriétaire', principal: true, full: true, data: 'patrimoine',
+                  <AllerPlusLoin outils={[{ titre: 'Scan patrimoine du propriétaire', sous: 'Toutes les parcelles détenues par la société', data: 'patrimoine',
                     onClick: () => { setM02Prefill(f.proprietaire_moral!.siren!); setModule('patrimoine') } }]} />
                 ) : !f.proprietaire_moral ? (
-                  <OutilsSection outils={[{ label: CLIENT.fiche.export.spf, principal: true, full: true, data: 'spf-letter',
+                  <AllerPlusLoin outils={[{ titre: 'Courrier au SPF', sous: 'Demander le nom du propriétaire', data: 'spf-letter',
                     onClick: () => { setCourrierPrefill(idu); setModule('courriers') } }]} />
                 ) : null}
                 </div>

@@ -644,6 +644,26 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 .fiche-v6 .porte-outil.compacte .po-t { font-size:12.5px; }
 .fiche-v6 .porte-outil.compacte .po-s { font-size:10.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
+/* FICHE-V8 point 5 — LISTE « Aller plus loin » (remplace les boutons d'outils des sections). Conteneur
+   bordé teinté mint, en-tête « Aller plus loin », une ligne par outil (nom + description + flèche),
+   SURVOL VERT PLEIN (fond mint, texte en encre sombre). Couleurs = tokens de l'app. */
+.fiche-v6 .apl { margin-top:10px; border:0.5px solid color-mix(in srgb, var(--mint) 32%, transparent); border-radius:6px; background:var(--mint-bg); overflow:hidden; }
+.fiche-v6 .apl-h { padding:9px 12px 3px; font-size:10px; letter-spacing:.11em; text-transform:uppercase; color:var(--mint); font-weight:500; }
+.fiche-v6 .apl-row { width:100%; display:flex; align-items:center; gap:10px; padding:9px 12px; background:none; border:none; border-top:0.5px solid color-mix(in srgb, var(--mint) 18%, transparent); text-align:left; cursor:pointer; transition:background var(--dur-fast) var(--ease); }
+.fiche-v6 .apl-t { flex:1; min-width:0; font-size:13px; color:var(--txt-hi); font-weight:500; }
+.fiche-v6 .apl-s { display:block; font-size:11px; color:var(--txt-mut); font-weight:400; margin-top:1px; }
+.fiche-v6 .apl-arrow { flex-shrink:0; font-size:15px; color:var(--mint); }
+@media (hover:hover) and (pointer:fine) {
+  .fiche-v6 .apl-row:hover { background:var(--mint); }
+  .fiche-v6 .apl-row:hover, .fiche-v6 .apl-row:hover * { color:var(--ink) !important; }
+}
+
+/* FICHE-V8 point 4 — CASE HACHURÉE (« non vérifié pour cette parcelle » / « non couvert ») : fond rayé,
+   contour ambre discret, titre ambre. Range à part ce qui n'est pas établi, sans rien retirer. */
+.fiche-v6 .case-hachuree { margin-top:10px; padding:10px 12px; border-radius:6px; border:0.5px solid color-mix(in srgb, var(--amber) 34%, transparent); background:repeating-linear-gradient(135deg, var(--bg-2) 0 8px, var(--bg-3) 8px 16px); }
+.fiche-v6 .case-hachuree .ch-t { font-size:10px; letter-spacing:.07em; text-transform:uppercase; color:var(--amber); font-weight:600; margin-bottom:5px; }
+.fiche-v6 .case-hachuree .ch-c { font-size:12.5px; line-height:1.5; color:var(--txt); }
+
 /* M65 P1 — bandeau d'attention .band (« Marché peu actif à … ») supprimé (voir Fiche.tsx). */
 
 /* conteneur des 2 boutons IA de la fiche (les boutons eux-mêmes = <Bouton ton="ia"> depuis DA-FIX-1 Lot 4) */

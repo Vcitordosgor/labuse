@@ -294,3 +294,38 @@ export function OutilsSection({ outils, colonne }: { outils: OutilSection[]; col
     </div>
   )
 }
+
+// ── 13 · ALLER PLUS LOIN ────────────────────────────────────────────────────
+// FICHE-V8 point 5 — la LISTE « Aller plus loin » qui remplace les boutons d'outils des sections :
+// une seule colonne, chaque ligne = NOM + une ligne qui dit ce que l'outil apporte + flèche ; survol
+// VERT PLEIN (texte en encre sombre). Styles (`.apl*`) dans index.css, scopés `.fiche-v6` — le :hover
+// plein ne peut pas s'écrire en inline (contrairement aux autres formes). Rien n'ouvre si `onClick`
+// manque ; une liste vide ne rend rien.
+export type OutilAPL = { titre: ReactNode; sous: ReactNode; onClick: () => void; data?: string }
+export function AllerPlusLoin({ outils }: { outils: OutilAPL[] }) {
+  if (!outils.length) return null
+  return (
+    <div className="apl" data-forme="aller-plus-loin">
+      <div className="apl-h">Aller plus loin</div>
+      {outils.map((o, i) => (
+        <button key={i} type="button" className="apl-row" data-porte={o.data} onClick={o.onClick}>
+          <span className="apl-t">{o.titre}<span className="apl-s">{o.sous}</span></span>
+          <span className="apl-arrow">→</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// ── 14 · CASE HACHURÉE ──────────────────────────────────────────────────────
+// FICHE-V8 point 4 — la case HACHURÉE pour « non vérifié pour cette parcelle » et « non couvert » :
+// fond rayé (repeating-linear-gradient), contour ambre discret, titre ambre. Rien n'est retiré, on
+// range ce qui n'est pas établi à part. Styles (`.case-hachuree`/`.ch-*`) dans index.css.
+export function CaseHachuree({ titre, children }: { titre: ReactNode; children: ReactNode }) {
+  return (
+    <div className="case-hachuree" data-forme="case-hachuree">
+      <div className="ch-t">{titre}</div>
+      <div className="ch-c">{children}</div>
+    </div>
+  )
+}
