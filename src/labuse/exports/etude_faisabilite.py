@@ -1017,6 +1017,7 @@ def _p5_plan_masse(payload: dict, retenu: dict, *, titre: str = None) -> str:
         f'<section><h2>{esc(h2)}</h2>'
         f'<div class="verdict">{esc(forme).capitalize()} en {esc(sc.get("niveaux_label", ""))} : '
         f'{sc["resume"]["logements"]} logements, {st.get("places")} places {lieu_places}.</div>'
+        + _combles_ligne(sc)
         + fig + _legende(["batiment_emprise", "place", "allee", "espace_libre", "acces", "zone"])
         # ETUDE-REPRISE-1 (parcours 11) — le tableau et sa note restent ensemble (plus de page portant une
         # seule ligne orpheline).
@@ -1117,8 +1118,16 @@ def _p6_distribution(payload: dict, retenu: dict) -> str:
         '<section><h2>5. Distribution et coupe</h2>'
         f'<div class="verdict">{esc(sc.get("niveaux_label", ""))} : la répartition des logements par '
         'niveau, chaque module dessiné = un logement compté.</div>'
-        f'<table class="kv"><tr><th>Niveau</th>{thead}<th class="num">SDP du scénario</th></tr>'
+        + _combles_ligne(sc)
+        + f'<table class="kv"><tr><th>Niveau</th>{thead}<th class="num">SDP du scénario</th></tr>'
         + "".join(rows) + "</table>" + coupe + "</section>")
+
+
+def _combles_ligne(sc: dict) -> str:
+    """ETUDE-FORMES-3 (point 2) — « dont N logements en combles », article et page, volume égout → faîtage :
+    MÊME texte que l'écran (payload `combles`, source unique). Rien sans combles."""
+    c = (sc or {}).get("combles") or {}
+    return f'<p class="note">{esc(c["texte"])}</p>' if c.get("texte") else ""
 
 
 def _p7_capacite(payload: dict, retenu: dict) -> str:

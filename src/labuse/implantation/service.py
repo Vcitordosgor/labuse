@@ -180,6 +180,30 @@ def _facteur_limitant_detail(facteur: Optional[str], variante: Optional[dict]) -
     return base + ". Le sous-sol est modélisé entièrement enterré, sans RDC surélevé."
 
 
+COMBLES_PHRASE = "volume entre la hauteur à l'égout et la hauteur au faîtage"
+
+
+def combles_affiches(scenario) -> Optional[dict]:
+    """ETUDE-FORMES-3 (point 2) — les logements en combles DITS À PART : « dont N logements en combles », l'article
+    et la page (citation du contrôle « Combles habitables », dédoublonnée) et la phrase du volume utilisé. Lecture
+    seule du plan : N = modules du niveau combles de la distribution ; aucun chiffre ne change. None sans combles."""
+    dist = getattr(getattr(scenario, "capacite", None), "distribution_niveaux", None) or []
+    n = sum(sum((d.get("par_type") or {}).values()) for d in dist if d.get("combles"))
+    if not n:
+        return None
+    ctrl = next((c for c in (getattr(scenario, "controles", None) or [])
+                 if getattr(c, "nom", "") == "Combles habitables"), None)
+    morceaux = []
+    for m in ((getattr(ctrl, "citation", None) or "").split(" ; ")):
+        if m.strip() and m.strip() not in morceaux:
+            morceaux.append(m.strip())
+    cit = " ; ".join(morceaux) or None
+    pluriel = "s" if n > 1 else ""
+    texte = (f"dont {n} logement{pluriel} en combles — {COMBLES_PHRASE}"
+             + (f" ({cit})" if cit else " (article non cité)"))
+    return {"logements": n, "citation": cit, "phrase": COMBLES_PHRASE, "texte": texte}
+
+
 def _scenario_public(scenario, ref: str, conv=None) -> dict:
     """Vue servie d'un scénario : résumé (3 chiffres clés), sections repliables, contrôles, GeoJSON."""
     conv = getattr(scenario, "conventions", None) or conv   # ETUDE-FORMES-2 — profondeur DE CE scénario
@@ -225,6 +249,7 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
             "surface_tenue_m2": surface_tenue,
         },
         "distribution_niveaux": cap.distribution_niveaux,
+        "combles": combles_affiches(scenario),             # ETUDE-FORMES-3 (point 2) — dits à part
         "stationnement": {
             "places": cap.places,
             "places_imposees": cap.places_imposees,
@@ -1594,6 +1619,7 @@ def etudier_payload(session, entree: dict) -> dict:
             "logements": cmax.logements, "par_type": cmax.par_type, "sdp_m2": cmax.sdp_m2,
             "niveaux": scn_max.niveaux, "niveaux_label": f"R+{max(0, scn_max.niveaux - 1)}",
             "forme": scn_max.forme, "places": cmax.places,
+            "combles": combles_affiches(scn_max),          # ETUDE-FORMES-3 (point 2)
             "surface_stationnement_m2": cmax.surface_stationnement_m2,
             "stationnement_mode": cmax.stationnement_mode,
             # ETUDE-V6-3 (item 11) — libellé propre (l'écran préfixe « répartition … », pas de doublon).

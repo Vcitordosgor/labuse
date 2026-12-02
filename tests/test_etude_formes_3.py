@@ -57,3 +57,57 @@ def test_une_horloge_qui_file_ne_change_pas_le_chiffre(monkeypatch):
     monkeypatch.setattr(_time, "monotonic", _file)
     assert _run() == normal
 
+
+# ---------------------------------------------------------------------------------------------------------------
+# Point 2 — combles affichés à part : « dont N logements en combles », article et page, et la phrase « volume entre
+# la hauteur à l'égout et la hauteur au faîtage ». Écran (payload) ET PDF. Aucun chiffre ne change.
+
+PHRASE = "volume entre la hauteur à l'égout et la hauteur au faîtage"
+
+
+def test_combles_affiches_depuis_la_distribution():
+    from types import SimpleNamespace
+    from labuse.implantation.controles import ControleReg
+    from labuse.implantation.service import combles_affiches
+    sc = SimpleNamespace(
+        capacite=SimpleNamespace(distribution_niveaux=[
+            {"niveau": 0, "par_type": {"T1": 20}}, {"niveau": 3, "par_type": {"T1": 7, "T2": 2}, "combles": True}]),
+        controles=[ControleReg("Combles habitables", "r", "m", "réussi",
+                               "PLU art. U1f.10.2 · p. 24 ; PLU art. U1f.10.2 · p. 24")])
+    c = combles_affiches(sc)
+    assert c["logements"] == 9
+    assert c["texte"].startswith("dont 9 logements en combles")
+    assert PHRASE in c["texte"] and "10.2" in c["texte"] and "p. 24" in c["texte"]
+    assert c["citation"].count("p. 24") == 1                   # citation dédoublonnée
+    sans = SimpleNamespace(capacite=SimpleNamespace(distribution_niveaux=[{"niveau": 0, "par_type": {"T1": 3}}]),
+                           controles=[])
+    assert combles_affiches(sans) is None
+
+
+def test_pdf_porte_la_ligne_combles():
+    from labuse.exports import etude_faisabilite as ef
+    t = "dont 9 logements en combles — " + PHRASE + " (PLU art. 10.2 · p. 24)"
+    assert "dont 9 logements en combles" in ef._combles_ligne({"combles": {"texte": t}})
+    assert ef._combles_ligne({"combles": None}) == ""
+
+
+@pytest.mark.reel
+def test_bv220_dont_combles_ecran_et_pdf():
+    os.environ["LABUSE_PDF_PROCESS_ISOLE"] = "0"
+    from labuse.exports import etude_faisabilite as ef
+    from labuse.implantation.service import etudier_payload
+    from test_etude_formes_2 import BV220_MAX
+    s = _session()
+    try:
+        p = etudier_payload(s, dict(BV220_MAX))
+    finally:
+        s.rollback(); s.close()
+    sc = p["scenarios"][0]
+    n = sum(sum(d["par_type"].values()) for d in sc["distribution_niveaux"] if d.get("combles"))
+    assert n > 0 and sc["combles"]["logements"] == n
+    assert f"dont {n} logements en combles" in sc["combles"]["texte"]
+    assert p["capacite_maximale"]["combles"]["logements"] > 0
+    html = ef.rendu_etude(p, genere_le="2026-12-02")["html"]
+    assert "logements en combles" in html
+    assert PHRASE in html or PHRASE.replace("'", "&#x27;") in html
+

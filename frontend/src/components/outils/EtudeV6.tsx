@@ -446,6 +446,7 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
               {active.geojson && (
                 <div className="rounded-lg border border-line-2 bg-surface-2 p-3">
                   <p className="mb-2 text-[11px] font-semibold text-txt">Plan masse — {String(active.forme ?? '').replace(/_/g, ' ')} · {active.niveaux_label}</p>
+                  {active.combles?.texte && <p data-combles className="mb-2 text-[10.5px] text-txt">{active.combles.texte}</p>}
                   <PlanMasseSvg fc={active.geojson} svg={active.planche_svg} groupesCaches={[]} />
                 </div>
               )}
@@ -486,6 +487,7 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
                   ? <p className="mt-1 text-[11px] text-txt">Réserve de <b className="text-mint">{fmtInt(reserve)}</b> logement(s) jusqu'à la meilleure capacité trouvée.</p>
                   : <p className="mt-1 text-[11px] text-txt">Dépassement de <b className="text-amber">{fmtInt(-reserve)}</b> logement(s) au-delà de cette capacité.</p>)}
                 <p className="mt-0.5 text-[9.5px] text-txt-dim">{descriptionMax ? 'Meilleure capacité trouvée avec cette composition' : `Meilleure capacité trouvée avec ces hypothèses (répartition ${repLabel}) — indépendante du nombre demandé.`} · {resultat.capacite_maximale?.niveaux_label}</p>
+                {resultat.capacite_maximale?.combles?.texte && <p data-combles-max className="mt-0.5 text-[10.5px] text-txt">{resultat.capacite_maximale.combles.texte}</p>}
                 {divergence && (
                   <p data-divergence className="mt-1 text-[10.5px] text-amber">⚠ L'estimation de l'étape 3 (≈ {fmtInt(divergence.estime)} logements) et le calcul ({fmtInt(divergence.calcule)} logements) divergent de {divergence.pct} % : la jauge était {divergence.estime > divergence.calcule ? 'optimiste' : 'prudente'} — fiez-vous au calcul.</p>
                 )}
