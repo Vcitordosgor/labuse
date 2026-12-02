@@ -1382,7 +1382,9 @@ def _verdict_factuel(sec_id: str, valeurs: dict[str, Valeur]) -> tuple[str, str,
             # KELFONCIER-FIX-1 (Lot F) — le résumé compte AUSSI les dispositifs de commune au-delà du
             # zonage (TVA DOM, Petites Villes de Demain/ACV/ORT), plus seulement zfang/frr/périmètres.
             # EXPORTS-FIX-1 B2 — la piscine n'est pas un dispositif : hors du compte des dispositifs.
-            n_disp = sum(1 for k in ("zfang", "frr") if (tf.get(k) or {}).get("libelle")) \
+            # FICHE-20-FIX-1 A1 — FRR compté SEULEMENT si la commune y est classée (Le Port : « hors »).
+            n_disp = sum(1 for k in ("zfang", "frr") if (tf.get(k) or {}).get("libelle")
+                         and (tf.get(k) or {}).get("classement") != "hors") \
                 + len(_perimetres_hors_piscine(tf)) + max(0, len(_doms) - 1)
             t = esc(z) if z else "Régime fiscal de droit commun"
             if n_disp:

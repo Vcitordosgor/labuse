@@ -1,4 +1,5 @@
 import { useContraintesParcelle } from '../../lib/contraintesParcelle'
+import { frrClasse, frrVerdict } from '../../lib/dispositifs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Tip } from '../Tip'
 import { Bouton } from '../ui/Bouton'
@@ -2112,7 +2113,7 @@ export function Fiche({ idu }: { idu: string }) {
                   const qpvBande = (terf?.perimetres ?? []).some((p) => /bande autour d.un quartier prioritaire/i.test(p.libelle))
                   const disp: Pastille[] = [
                     { label: 'ZFANG', on: !!terf?.zfang },
-                    { label: 'FRR', on: !!terf?.frr },
+                    { label: 'FRR', on: !!frrClasse(terf?.frr) },
                     { label: 'ORT', on: has(/\bort\b|revitalisation/), date: ortDate ? fmtDateNum(ortDate) : undefined },
                     { label: 'PVD', on: has(/petites villes/) },
                     { label: 'Cœur de ville', on: has(/c[œo]eur de ville/) },
@@ -2126,9 +2127,9 @@ export function Fiche({ idu }: { idu: string }) {
                   if (tvaM) tuiles.push({ label: 'TVA', valeur: `${tvaM[1]} %`, sous: 'DOM · 2,1 % LLS' })
                   return (
                     <>
-                      {(terf?.zfang || terf?.frr || zonageVal) && (
+                      {(terf?.zfang || frrClasse(terf?.frr) || zonageVal) && (
                         <Verdict ton="vert"
-                          reponse={[terf?.zfang ? 'Zone franche (ZFANG)' : null, terf?.frr ? 'France Ruralités (FRR)' : null, disp[2].on ? 'ORT signée' : null].filter(Boolean).join(', ') || 'Dispositifs fiscaux'}
+                          reponse={[terf?.zfang ? 'Zone franche (ZFANG)' : null, frrVerdict(terf?.frr), disp[2].on ? 'ORT signée' : null].filter(Boolean).join(', ') || 'Dispositifs fiscaux'}
                           contexte={[zonageVal ? `zone ${zonageVal} (PTZ/loyers)` : null, tvaM ? `TVA ${tvaM[1]} %` : null].filter(Boolean).join(' · ') || undefined} />
                       )}
                       {tuiles.length > 0 && <Tuiles items={tuiles} />}
@@ -2168,7 +2169,7 @@ export function Fiche({ idu }: { idu: string }) {
                                 </div>
                               ))}
                               {([['ZFANG — zone franche d’activité', terf.zfang],
-                                 ['FRR — France Ruralités Revitalisation (ex-ZRR)', terf.frr]] as const)
+                                 ['FRR — France Ruralités Revitalisation (ex-ZRR)', frrClasse(terf.frr) ? terf.frr : null]] as const)
                                 .filter(([, a]) => !!a).map(([titre, a]) => (
                                 <div key={titre}>
                                   <p className="text-[12px] font-semibold text-txt-hi">{titre}</p>
