@@ -2237,7 +2237,8 @@ export function Fiche({ idu }: { idu: string }) {
                   // seul « Étude de faisabilité » + « Densifier », « Calculette foncière » et « Assemblage ».
                   outils.push({ label: 'Étude de faisabilité', principal: true, data: 'etude-outil',
                     onClick: () => useApp.getState().ouvrirEtude([idu]) })
-                  if (f.commune) outils.push({ label: "Densifier l'existant", data: 'densifier-filtre',
+                  // FICHE-20-FIX-1 D15 — le bouton ouvre le filtre « Densifier l'existant » sur la COMMUNE de la fiche : le libellé le dit.
+                  if (f.commune) outils.push({ label: `Densifier l'existant — ${f.commune}`, data: 'densifier-filtre',
                     onClick: () => { const st = useApp.getState(); st.setCommunesFilter([f.commune!]); st.setFilter('renouvellement', true); st.setFilter('sdpMin', 200); st.openFiltres() } })
                   outils.push({ label: 'Calculette foncière', data: 'calculette',
                     onClick: () => { setCalcPrefill(idu); setModule('calculette-fonciere') } })

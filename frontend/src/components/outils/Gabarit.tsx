@@ -1,3 +1,4 @@
+import { consommerPrefillParcelle } from '../../lib/prefillParcelle'
 import { Implantation, CotesProjet, PdfProjet, type ProjetDessine } from './Implantation'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'   // RETOURS-26 (pt 4) — étiquettes de hauteur sur la vue 3D (Marker)
@@ -307,6 +308,13 @@ export function Gabarit() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedIdu])
   useEffect(() => () => { setTerrain3d(false) }, [setTerrain3d])   // RECETTE-1 H11 — sortie → 2D
+  // FICHE-20-FIX-1 D15 — ouvert depuis la fiche : s'ouvre sur SA parcelle (parcelPrefill posé par le bouton).
+  const parcelPrefill = useApp((s) => s.parcelPrefill)
+  const setParcelPrefill = useApp((s) => s.setParcelPrefill)
+  useEffect(() => {
+    consommerPrefillParcelle(parcelPrefill, (i) => { setIdu(i); setSource('adresse'); focusParcelle(i) },
+      () => setParcelPrefill(null))
+  }, [parcelPrefill])   // eslint-disable-line react-hooks/exhaustive-deps
   const resetAll = () => {
     if (selectedIdu) select(null)
     setIdu(null); setSource(null); setTerrain3d(false)
