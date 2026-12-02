@@ -480,7 +480,7 @@ export function Gabarit() {
               → on n'invente pas, on garde la Surface parcelle réelle.) */}
           <div data-gabarit-chiffres className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-line-2 bg-surface-2 p-3">
             <Num label="Zone d'implantation" value={res.zoneImplantationM2} unit="m²" accent
-              sub={res.batiDeduitM2 ? `après reculs · bâti déduit ${fmtInt(res.batiDeduitM2)} m²` : 'après reculs'} />
+              sub={res.batiDeduitM2 ? `après reculs · bâti existant ${fmtInt(res.batiEmpriseM2 ?? res.batiDeduitM2)} m²${res.batiEmpriseM2 != null && Math.round(res.batiEmpriseM2) !== Math.round(res.batiDeduitM2) ? ` (dont ${fmtInt(res.batiDeduitM2)} m² dans la zone)` : ''}` : 'après reculs'} />
             <Num label="Emprise maximale" value={res.plafondEmpriseM2} unit="m²"
               statusLabel={res.plafondEmpriseStatus === 'absent' ? 'Non réglementé' : null}
               sub={res.zoneImplantationM2 === 0 ? 'aucune implantation disponible' : res.plafondEmpriseStatus === 'absent' ? 'pas de règle d’emprise au sol'

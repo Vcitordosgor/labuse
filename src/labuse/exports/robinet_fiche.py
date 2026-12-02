@@ -1079,7 +1079,9 @@ def _gabarit(db, idu: str) -> dict:
         out.update(served=True, zone_m2=res.zoneImplantationM2, couverture=txt,
                    bati_deduit_m2=res.batiDeduitM2,   # S7 — emprise bâti retranchée (None si aucune)
                    # A3 — « terrain libéré » (X, avant déduction du bâti) = zone + bâti retranché.
-                   zone_libere_m2=((res.zoneImplantationM2 or 0) + (res.batiDeduitM2 or 0)),
+                   # FICHE-20-FIX-2 (2) — aire avant déduction SERVIE (le bâti déduit est désormais mesuré)
+                   zone_libere_m2=(res.zoneAvantDeductionM2 if res.zoneAvantDeductionM2 is not None
+                                   else (res.zoneImplantationM2 or 0) + (res.batiDeduitM2 or 0)),
                    plafond=("Non réglementé" if res.plafondEmpriseStatus == "absent" else res.plafondEmpriseM2),
                    hauteur=hauteur,
                    svg=gabarit_svg(res),

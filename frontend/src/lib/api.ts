@@ -1104,6 +1104,7 @@ export interface GabaritResult {
   surfacesContinuesM2?: number[]
   reculSepScenario?: string | null
   batiDeduitM2?: number | null   // RECETTE-OUTILS-3 (S7) — emprise bâti retranchée de la zone d'implantation
+  batiEmpriseM2?: number | null  // FICHE-20-FIX-2 (2) — emprise bâtie totale (même lecture que la fiche)
   plafondEmpriseM2?: number | null
   plafondEmpriseStatus?: string | null   // 'absent' → « Non réglementé »
   hauteurReglementaireM?: number | null

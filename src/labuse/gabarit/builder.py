@@ -1503,7 +1503,13 @@ def deduire_bati_de_zone(result) -> None:
         result.batiExistantGeoJSON = {"type": "FeatureCollection", "features": feats}
         result.zoneImplantationGeoJSON = None if zone_deduit.is_empty else mapping(to_wgs(zone_deduit))
         result.zoneImplantationM2 = restant
-        result.batiDeduitM2 = round(avant - restant, 1)
+        # FICHE-20-FIX-2 (2) — UNE lecture de l'emprise : le bâti est l'union BD TOPO découpée au contour,
+        # MESURÉE (même méthode que bati.emprise_bati_bdtopo_m2, la fiche) ; le bâti déduit = sa part DANS
+        # la zone, mesurée aussi. Plus « avant − restant » à l'échelle de la contenance (AV0342 : 175,9 m²
+        # déduits pour 172 m² d'emprise totale — impossible). L'aire de la zone garde son échelle (S7).
+        result.batiEmpriseM2 = round(bati_union.area, 1)
+        result.zoneAvantDeductionM2 = avant   # zone libérée (avant déduction du bâti), inchangée
+        result.batiDeduitM2 = round(zone_m.intersection(bati_union).area, 1)
         if zone_deduit.is_empty:
             result.plafondEmpriseM2 = None
             result.hauteurReglementaireM = None
