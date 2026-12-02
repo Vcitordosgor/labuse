@@ -45,6 +45,8 @@ USAGES_AUTORISES: dict[tuple[str, str], str] = {
         "sinon 1er janvier de AN_DEPOT) pour FILTRER/GROUPER « ce qui est déposé » (Scan patrimoine).",
     ("permis_classe.py", "depot_depuis_cond_sql"): "fonction UNIQUE (FIX-16) — filtre « déposées depuis » "
         "SANS jour inventé (jour-contre-jour si affichable, année-contre-année sinon ; via depot_affichable_sql).",
+    ("permis_classe.py", "depot_indatable_cond_sql"): "fonction UNIQUE (TESTS-PUSH-1) — permis ni datés au jour "
+        "ni à l'année (complément de depot_depuis_cond_sql), comptés par la Veille promoteurs.",
     # ── SÉLECTION / AFFICHAGE via la fonction unique (clé de SORTIE date_depot = valeur gatée) ──
     ("alertes.py", "compute_alertes"): "alerte de zone — « déposé le <date_depot> » SEULEMENT si le dépôt "
         "est affichable ; la SÉLECTION passe par evenement_date_sql (jamais la date brute).",

@@ -145,6 +145,14 @@ def depot_depuis_cond_sql(a: str = "s.", param: str = ":depuis") -> str:
             f"AND ({a}date IS NULL OR {a}date::date >= {seuil})))")
 
 
+def depot_indatable_cond_sql(a: str = "s.") -> str:
+    """Prédicat SQL « ce permis ne peut pas être daté au dépôt » : ni jour affichable, ni année AN_DEPOT.
+    Complément exact de ce que `depot_depuis_cond_sql` sait comparer — la Veille promoteurs COMPTE ces
+    permis écartés par le filtre de date (jamais un « 0 » sans explication)."""
+    return (f"(({depot_affichable_sql(a)}) IS NULL "
+            f"AND NOT (coalesce({a}raw->>'an_depot','') ~ '^[0-9]{{4}}$'))")
+
+
 def depot_jour_connu_sql(a: str = "s.") -> str:
     """Booléen SQL « le JOUR de dépôt est connu » (dépôt affichable non nul) — l'écran peut dire « jour de
     dépôt inconnu » sinon, plutôt que d'exhiber un jour fabriqué."""
