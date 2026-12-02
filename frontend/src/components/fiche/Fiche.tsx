@@ -1637,7 +1637,7 @@ export function Fiche({ idu }: { idu: string }) {
                           {/* Dirigeant aîné au RNE (INPI) : nom + âge exact. Servi pour TOUTE société qui en a
                               un de connu (pas seulement les cibles Successions) ; âge inconnu → rien (pas de tiret). */}
                           {/* CHASSE-INVARIANTS-FIX-1 Lot 6 (E-05) — âge hors [18;110] (date INPI aberrante) → « âge inconnu », jamais 117 ans. */}
-                          {pm.dirigeant && <Ligne label="Dirigeant" valeur={<>{pm.dirigeant.nom}{pm.dirigeant.fonction ? <small> · {pm.dirigeant.fonction}</small> : null}</>} />}   {/* FICHE-20-FIX-2 (4) — âge masqué */}
+                          {pm.dirigeant && <Ligne label="Dirigeant" valeur={<>{pm.dirigeant.nom}<small> · {pm.dirigeant.age != null ? `${pm.dirigeant.age} ans` : 'âge inconnu'}{pm.dirigeant.fonction ? ` · ${pm.dirigeant.fonction}` : ''}</small></>} />}
                           {pm.groupe_label && <Ligne label="Groupe" valeur={pm.groupe_label} />}
                         </Lignes>
                       )}

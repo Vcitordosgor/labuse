@@ -322,7 +322,7 @@ export interface Fiche {
     } | null
     // Dirigeant aîné (personne physique) connu au RNE : nom + âge. null = inconnu → rien affiché.
     // CHASSE-INVARIANTS-FIX-1 Lot 6 (E-05) : age peut être null (date INPI aberrante) → « âge inconnu ».
-    dirigeant?: { nom: string; fonction?: string | null } | null   // FICHE-20-FIX-2 (4) — âge masqué
+    dirigeant?: { nom: string; age: number | null; fonction?: string | null } | null
     // CORRECTION-1 — propriétaire servi par le point unique `proprietaire_servi` : `denomination`/`siren`
     // = TOUJOURS le propriétaire (famille P/X/U/N/B/V). `est_proprietaire` : true (droit connu), false
     // (le fichier ne porte qu'un titulaire NON propriétaire — servi à part), null (droit non chargé).

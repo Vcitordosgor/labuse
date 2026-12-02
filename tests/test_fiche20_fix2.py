@@ -49,9 +49,9 @@ def test_3_cause_sdp_zone_au():
     assert motif_tuile_sdp({"potentiel_a_batir": {"fermeture_au": False}}) is None
 
 
-# 4 — Dirigeant : nom et fonction, âge MASQUÉ (donnée personnelle, avis juridique en attente) — même
-# règle partout (la charge utile ne porte plus l'âge : fiche, Dossier et Copilote lisent la même).
-def test_4_dirigeant_nom_et_fonction_sans_age():
+# 4 — Dirigeant (décision Vic 02/12, annule le masquage) : nom, âge ET fonction servis — l'âge borné
+# [18;110] comme après FIX-1, la fonction lue au registre RNE.
+def test_4_dirigeant_nom_age_et_fonction():
     import os
 
     from labuse.api.app import _pm_dirigeant
@@ -59,7 +59,7 @@ def test_4_dirigeant_nom_et_fonction_sans_age():
     from sqlalchemy.orm import Session
     with Session(make_engine("postgresql+psycopg://openclaw@localhost:5432/labuse")) as db:
         d = _pm_dirigeant(db, "310836309")
-    assert d and d["nom"] and "age" not in d
+    assert d and d["nom"] and "age" in d and (d["age"] is None or 18 <= d["age"] <= 110)
     assert d["fonction"] == "Directeur général"   # code RNE 53, libellé de la source
 
 

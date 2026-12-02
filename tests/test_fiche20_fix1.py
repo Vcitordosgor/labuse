@@ -119,7 +119,7 @@ def test_a4_dirigeant_servi():
     from labuse.api.app import _pm_dirigeant
     with _db() as db:
         d = _pm_dirigeant(db, "310836309")   # société avec un dirigeant personne physique daté
-    assert d and d["nom"] and "age" not in d   # FICHE-20-FIX-2 (4) — âge masqué
+    assert d and d["nom"] and (d["age"] is None or 18 <= d["age"] <= 110)
 
 
 def test_a4_erreur_dirigeant_journalisee(caplog):

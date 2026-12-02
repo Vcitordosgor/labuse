@@ -7138,10 +7138,12 @@ def _pm_dirigeant(db: Session, siren: str | None) -> dict | None:
     nom = " ".join(x for x in [(r["prenoms"] or "").strip(), (r["nom"] or "").strip()] if x).strip()
     if not nom:
         return None
-    # FICHE-20-FIX-2 (4) — l'ÂGE N'EST PLUS SERVI (donnée personnelle, avis juridique en attente) : il sert
-    # seulement à choisir le dirigeant aîné (tri SQL). On sert le nom et la FONCTION (rôle RNE libellé).
+    # Décision Vic (02/12) — l'âge reste servi et affiché (borné [18;110], sinon « âge inconnu »), avec la
+    # FONCTION lue au registre RNE (FICHE-20-FIX-2 : libellé de la source, « fonction non précisée au RNE »).
+    age = r["age"]
+    age = int(age) if age is not None and 18 <= age <= 110 else None   # hors bornes → « âge inconnu »
     from ..roles_rne import fonction_rne
-    return {"nom": nom, "fonction": fonction_rne(r["role_entreprise"])}
+    return {"nom": nom, "age": age, "fonction": fonction_rne(r["role_entreprise"])}
 
 
 def _pm_etat_societe(db: Session, siren: str | None) -> dict | None:
