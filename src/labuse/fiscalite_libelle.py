@@ -13,14 +13,16 @@ _HORS = "hors part départementale et taxes spéciales"
 
 
 def _pct(v) -> str | None:
-    """« 48,68 % » depuis un nombre ; None si absent/illisible. Deux décimales, virgule décimale."""
+    """« 48,68 % » depuis un nombre ; None si absent/illisible. FICHE-20-FIX-2 (1) — taux LÉGAL : valeur
+    exacte, virgule décimale, sans zéros inutiles (« 41,77 % », « 16 % », « 40,7 % »)."""
     if v is None:
         return None
     try:
         n = float(v)
     except (TypeError, ValueError):
         return None
-    return f"{n:.2f}".replace(".", ",") + " %"
+    txt = f"{round(n, 4):.4f}".rstrip("0").rstrip(".")
+    return txt.replace(".", ",") + " %"
 
 
 def lignes_taxe_fonciere(fisc) -> list[dict]:
