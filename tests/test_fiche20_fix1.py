@@ -132,3 +132,19 @@ def test_a4_erreur_dirigeant_journalisee(caplog):
     with caplog.at_level("WARNING"):
         assert _pm_dirigeant(Casse(), "444764096") is None
     assert any("dirigeant" in r.getMessage().lower() for r in caplog.records)
+
+
+# A6 — Pôle d'échange : seuls les vrais pôles (un point de taxi 4x4 n'en est pas un).
+def test_a6_pas_de_taxi_4x4_comme_pole():
+    from labuse.api.app import _proximites_block
+    with _db() as db:
+        p = _proximites_block(db, "97415000AV0342") or {}
+    pole = p.get("pole") or {}
+    assert "4X4" not in (pole.get("nom") or "")
+
+
+def test_a6_vrai_pole_garde():
+    from labuse.api.app import _proximites_block
+    with _db() as db:
+        p = _proximites_block(db, "97411000BD0821") or {}
+    assert "Chaudron" in ((p.get("pole") or {}).get("nom") or "")

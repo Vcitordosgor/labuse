@@ -6541,6 +6541,17 @@ SEUILS_PROXIMITE_M = {
 }
 
 
+#: FICHE-20-FIX-1 A6 — un « pôle d'échange » affiché est un VRAI pôle : confirmé (OSM + GTFS) ou vu au
+#: GTFS ; un point OSM seul n'est retenu que s'il a un exploitant ou un nom de pôle (gare, pôle,
+#: échangeur). Écartés : points de taxi 4x4 (« départ rando Mafate »), dépôts d'autocars, collège,
+#: impasse, stations sans nom. Affichage de la fiche seulement (la cascade n'est pas touchée).
+POLE_ECHANGE_VRAI_SQL = (
+    "(COALESCE(sl.attrs->>'concordance', '') <> 'osm_seul' "
+    " OR NULLIF(sl.attrs->>'operateur', '') IS NOT NULL "
+    " OR (COALESCE(sl.attrs->>'sans_nom', 'false') <> 'true' "
+    "     AND sl.name ~* '(gare|p[ôo]le|échangeur)' AND sl.name !~* '(4x4|taxi|dépôt)'))")
+
+
 # VITESSE-FICHE-2 — les 7 « plus proches » de kind distinct du bloc proximités étaient 7
 # allers-retours KNN (`plus_proche` une fois par kind). Chacun est un `ORDER BY geom_2975 <-> g
 # LIMIT 1` indépendant sur l'index GiST ; on les exécute EN UNE requête via `UNION ALL` de 7
@@ -6570,6 +6581,8 @@ def _plus_proche_multi(db: Session, idu: str,
     params: dict = {"idu": idu}
     for i, (_sel, kind, st) in enumerate(specs):
         st_ok = "TRUE" if st is None else f"sl.subtype = :st{i}"
+        if kind == "pole_echange":
+            st_ok += f" AND {POLE_ECHANGE_VRAI_SQL}"   # FICHE-20-FIX-1 A6 — vrais pôles seulement
         if st is not None:
             params[f"st{i}"] = st
         branches.append(
