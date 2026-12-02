@@ -10,7 +10,6 @@
  */
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Bouton } from '../ui/Bouton'
-import { Chevron } from '../ui/Chevron'   // FICHE-ORFEVRERIE-1 (Lot D, pt 26) — accordéon standard partagé
 import { Chip } from '../ui/Chip'
 import { Tip } from '../Tip'
 
@@ -29,26 +28,23 @@ export function InfoI({ tip, aria = 'Détails' }: { tip: ReactNode; aria?: strin
 // Maquette v3 → tokens de l'app. Le vert redevient un SIGNAL (mint), l'ambre = attention, le rouge =
 // blocage, le gris = neutre/absent. « txt » = clair (--txt-hi), « mut » = gris libellé, « dim » = discret.
 export type FormeTon = 'vert' | 'ambre' | 'rouge' | 'gris'
-const DOT: Record<FormeTon, string> = {
-  vert: 'var(--mint)', ambre: 'var(--amber)', rouge: 'var(--st-ecartee)', gris: 'var(--txt-off)',
-}
 const VAL_COLOR: Partial<Record<FormeTon, string>> = {
   ambre: 'var(--amber)', rouge: 'var(--st-ecartee)', gris: 'var(--txt-dim)', vert: 'var(--mint)',
 }
 const mono: CSSProperties = { fontFamily: 'var(--mono, ui-monospace, Menlo, monospace)', fontVariantNumeric: 'tabular-nums' }
 
 // ── 1 · VERDICT ─────────────────────────────────────────────────────────────
-// Puce colorée + phrase : la RÉPONSE en gras, le CONTEXTE en gris. Jamais une boîte (maquette .verdict).
+// FICHE-V8 point 2 — BANDEAU plein (maquette .vb) : fond vert par défaut, AMBRE (.vb.a) s'il y a un
+// point d'attention (ton ambre/rouge). Plus de puce + phrase à plat. La RÉPONSE en avant, le CONTEXTE
+// un ton en dessous, DANS le bandeau. Styles (.vb) dans index.css (scopés .fiche-v6).
 export function Verdict({ ton = 'vert', reponse, contexte }: {
   ton?: FormeTon; reponse: ReactNode; contexte?: ReactNode
 }) {
+  const attention = ton === 'ambre' || ton === 'rouge'
   return (
-    <div data-forme="verdict" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 10 }}>
-      <span style={{ width: 8, height: 8, borderRadius: '50%', marginTop: 5, flex: 'none', background: DOT[ton] }} />
-      <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.4, color: 'var(--txt-hi)' }}>
-        <b style={{ fontWeight: 500 }}>{reponse}</b>{contexte != null && <> <span style={{ color: 'var(--txt-dim)' }}>{contexte}</span></>}
-      </p>
-    </div>
+    <p data-forme="verdict" className={`vb${attention ? ' a' : ''}`}>
+      <b>{reponse}</b>{contexte != null && <> <span className="vb-c">{contexte}</span></>}
+    </p>
   )
 }
 
@@ -69,7 +65,7 @@ export function Tuiles({ cols = 2, items }: { cols?: 2 | 3; items: Tuile[] }) {
             {t.marque && <span aria-hidden style={{ color: 'var(--amber)', fontWeight: 700, flex: 'none' }}>*</span>}
             {t.info}
           </div>
-          <div style={{ ...mono, fontSize: 14, fontWeight: 500, marginTop: 2, overflowWrap: 'anywhere', color: (t.ton && VAL_COLOR[t.ton]) || 'var(--txt-hi)' }}>{t.valeur}</div>
+          <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: 14, fontWeight: 600, marginTop: 2, overflowWrap: 'anywhere', color: (t.ton && VAL_COLOR[t.ton]) || 'var(--txt-hi)' }}>{t.valeur}</div>
           {t.sous != null && <div title={typeof t.sous === 'string' ? t.sous : undefined} style={{ fontSize: 10.5, color: 'var(--txt-off)', marginTop: 1, overflowWrap: 'anywhere' }}>{t.sous}</div>}
         </div>
       ))}
@@ -96,10 +92,10 @@ export function Ligne({ label, valeur, ton, info, title, long }: {
   return (
     <div data-forme="ligne" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '2px 10px', padding: '5px 0', borderBottom: '1px solid var(--line)', fontSize: 12.5 }}>
       <span style={{ color: 'var(--txt-hi)', display: 'flex', alignItems: 'baseline', gap: 5, minWidth: 0 }}>{label}{info}</span>
-      <span title={title} style={{ ...mono,
+      <span title={title} style={{ fontVariantNumeric: 'tabular-nums',
         ...(long
           ? { flex: '1 1 100%', textAlign: 'left', whiteSpace: 'normal', overflowWrap: 'anywhere', marginLeft: 0 }
-          : { textAlign: 'right', flex: 'none', marginLeft: 'auto', minWidth: 0, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }),
+          : { textAlign: 'right', flex: 'none', marginLeft: 'auto', minWidth: 0, maxWidth: '100%', whiteSpace: 'normal', overflowWrap: 'anywhere' }),
         color: (ton && VAL_COLOR[ton]) || 'var(--txt-hi)' }}>{valeur}</span>
     </div>
   )
@@ -118,7 +114,7 @@ export function Jauge3({ label, niveau, pct, extra }: {
       <span style={{ display: 'flex', gap: 2 }}>
         {[0, 1, 2].map((i) => <i key={i} style={{ width: 14, height: 6, borderRadius: 2, background: on(i) ? color : 'var(--line-2)' }} />)}
       </span>
-      <span style={{ ...mono, fontSize: 11, color: 'var(--txt-dim)', minWidth: 40, textAlign: 'right' }}>{pct}</span>
+      <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: 12, color: 'var(--txt-dim)', minWidth: 40, textAlign: 'right' }}>{pct}</span>
     </div>
   )
 }
@@ -153,7 +149,7 @@ export function CasesEtat({ cases }: { cases: CaseEtat[] }) {
         <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 6, background: 'var(--bg-3)', padding: '6px 4px', textAlign: 'center' }}>
           <div style={{ fontSize: 14, lineHeight: 1, color: CASE_COLOR[c.etat] }}>{CASE_MARK[c.etat]}</div>
           <div style={{ fontSize: 10.5, color: 'var(--txt-dim)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.label}</div>
-          {c.valeur != null && <div style={{ ...mono, fontSize: 11, marginTop: 1, color: 'var(--txt-hi)' }}>{c.valeur}</div>}
+          {c.valeur != null && <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: 12, marginTop: 1, color: 'var(--txt-hi)' }}>{c.valeur}</div>}
         </div>
       ))}
     </div>
@@ -243,22 +239,20 @@ export function Tableau3({ entetes = ['Zone', 'Commune', 'Île'], lignes }: {
 function Frag({ children }: { children: ReactNode }) { return <>{children}</> }
 
 // ── 11 · REPLI ──────────────────────────────────────────────────────────────
-// ◀ + compteur (fermé) ; ▼ vert (ouvert). Aucune donnée cachée : le contenu est rendu, replié par défaut.
+// FICHE-V8 point 6 — REPLI en boîte à bord POINTILLÉ (maquette .fd) : libellé (+ compteur) à gauche,
+// « Déplier » / « Replier » à droite. Aucune donnée cachée : le contenu est rendu, replié par défaut.
+// Styles (.fd) dans index.css.
 export function Repli({ compteur, label, children, defaultOpen = false }: {
   compteur?: ReactNode; label: ReactNode; children: ReactNode; defaultOpen?: boolean
 }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
     <div data-forme="repli">
-      <button type="button" data-repli-toggle aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        style={{ display: 'flex', alignItems: 'center', gap: 6, color: open ? 'var(--mint)' : 'var(--txt-dim)', fontSize: 12, padding: '6px 0 0', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
-        {/* FICHE-ORFEVRERIE-1 (Lot D, pt 26) — le MÊME chevron d'accordéon que les sections (fermé →
-            droite, ouvert → bas), plus un glyphe texte ◀/▼ bespoke. */}
-        <Chevron open={open} />
-        {compteur != null && <b style={{ color: 'var(--txt-hi)', fontWeight: 500 }}>{compteur}</b>}
-        <span>{label}</span>
+      <button type="button" data-repli-toggle className="fd" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span>{compteur != null && <b style={{ color: 'var(--txt-hi)', fontWeight: 500, marginRight: 5 }}>{compteur}</b>}{label}</span>
+        <span className="fd-act">{open ? 'Replier' : 'Déplier'}</span>
       </button>
-      {open && <div style={{ marginTop: 4 }}>{children}</div>}
+      {open && <div style={{ marginTop: 8 }}>{children}</div>}
     </div>
   )
 }
@@ -313,6 +307,19 @@ export function AllerPlusLoin({ outils }: { outils: OutilAPL[] }) {
           <span className="apl-arrow">→</span>
         </button>
       ))}
+    </div>
+  )
+}
+
+// ── 13bis · CASE TITRÉE ──────────────────────────────────────────────────────
+// FICHE-V8 point 3 — CHAQUE sujet dans une case .cs (boîte bordée) avec son titre .ct (maquette).
+// `right` : slot optionnel à droite du titre (badge « Sourcé », renvoi « Voir l'article ↗ »). Les
+// rangées (Ligne / FactRow) vivent à l'intérieur. Styles (.cs / .ct) dans index.css.
+export function Case({ titre, right, children }: { titre?: ReactNode; right?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="cs" data-forme="case">
+      {titre != null && <p className="ct">{titre}{right != null && <span className="ct-r">{right}</span>}</p>}
+      {children}
     </div>
   )
 }

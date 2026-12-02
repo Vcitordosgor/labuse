@@ -664,6 +664,40 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 .fiche-v6 .case-hachuree .ch-t { font-size:10px; letter-spacing:.07em; text-transform:uppercase; color:var(--amber); font-weight:600; margin-bottom:5px; }
 .fiche-v6 .case-hachuree .ch-c { font-size:12.5px; line-height:1.5; color:var(--txt); }
 
+/* FICHE-V8 point 2 — BANDEAU DE VERDICT (maquette .vb) : boîte pleine, fond vert par défaut, AMBRE
+   (.vb.a) s'il y a un point d'attention. La réponse en avant (<b>), le contexte un ton en dessous. */
+.fiche-v6 .vb { margin:0; padding:10px 12px; border-radius:8px; font-size:13.5px; line-height:1.45; font-weight:500; color:var(--txt-hi);
+  background:color-mix(in srgb, var(--mint) 12%, var(--bg-2)); border:0.5px solid color-mix(in srgb, var(--mint) 40%, transparent); }
+.fiche-v6 .vb.a { background:color-mix(in srgb, var(--amber) 13%, var(--bg-2)); border-color:color-mix(in srgb, var(--amber) 42%, transparent); }
+.fiche-v6 .vb > b { font-weight:600; }
+.fiche-v6 .vb .vb-c { font-weight:400; color:var(--txt); }
+
+/* FICHE-V8 point 3 — CASE TITRÉE (maquette .cs / .ct) : chaque sujet dans une boîte bordée avec son
+   titre en capitales. Les rangées (.f-row / forme Ligne) vivent à l'intérieur. */
+.fiche-v6 .cs { background:var(--bg-2); border:0.5px solid var(--f-linecard); border-radius:8px; padding:10px 12px; }
+.fiche-v6 .cs > .ct { margin:0 0 4px; font-size:11px; font-weight:600; letter-spacing:.07em; text-transform:uppercase; color:var(--txt-dim); display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+.fiche-v6 .cs > .ct > .ct-r { text-transform:none; letter-spacing:0; font-weight:400; color:var(--txt-mut); }
+/* une case qui suit directement un GroupLabel/une autre case : l'écart vient du flex gap du corps. */
+
+/* FICHE-V8 point 6 — REPLI à bord POINTILLÉ (maquette .fd) : « Déplier » à droite, pas de chevron. */
+.fiche-v6 .fd { width:100%; display:flex; justify-content:space-between; gap:10px; align-items:baseline; padding:9px 12px; border:1px dashed var(--line-2); border-radius:8px; background:none; font-size:12.5px; line-height:1.4; color:var(--txt); text-align:left; cursor:pointer; }
+.fiche-v6 .fd:hover { border-color:var(--txt-dim); }
+.fiche-v6 .fd > .fd-act { flex:none; color:var(--mint); }
+
+/* FICHE-V8 point 7 — UNE SEULE POLICE dans les sections : les valeurs ne sont plus à chasse fixe
+   (« U4c constructible », « > 100 % », « hors zone », « DPU simple »…). On neutralise la police mono
+   portée par des CLASSES dans le corps ouvert d'une section (.t-open) ; l'alignement des chiffres est
+   gardé (tabular-nums). Les styles INLINE des formes ont déjà retiré leur mono. L'en-tête de fiche
+   (IDU, six tuiles) garde sa chasse fixe — hors périmètre. */
+.fiche-v6 .t-open .f-row > .v,
+.fiche-v6 .t-open .f-row > .v small,
+.fiche-v6 .t-open .f-ref,
+.fiche-v6 .t-open .b,
+.fiche-v6 .t-open .sl .v,
+.fiche-v6 .t-open .mono,
+.fiche-v6 .t-open .font-mono,
+.fiche-v6 .t-open [class*="font-mono"] { font-family:inherit !important; font-variant-numeric:tabular-nums; }
+
 /* M65 P1 — bandeau d'attention .band (« Marché peu actif à … ») supprimé (voir Fiche.tsx). */
 
 /* conteneur des 2 boutons IA de la fiche (les boutons eux-mêmes = <Bouton ton="ia"> depuis DA-FIX-1 Lot 4) */
