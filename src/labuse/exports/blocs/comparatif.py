@@ -357,40 +357,51 @@ def _sans_prefixe(texte: str, *prefixes: str) -> str:
     return t.rstrip(".").strip()
 
 
-def verdict_constructibilite(r) -> tuple[str, str] | None:
-    """EXPORTS — verdict du Comparatif (décision du 02/12), SOURCE UNIQUE de la ligne
-    « Constructibilité » ET de la carte en tête de colonne. Rend (cas, html) :
+def verdict_constructibilite(r) -> tuple[str, str, str] | None:
+    """EXPORTS — verdict du Comparatif (décisions du 02/12), SOURCE UNIQUE de la ligne
+    « Constructibilité » (texte complet) ET de la carte en tête de colonne (une ligne). Rend
+    (cas, html_ligne, html_carte) :
 
     - « inconstructible » : zone A ou N, zone rouge du PPR, autre exclusion (cause CERTAINE) →
-      « <strong>Non constructible</strong> — {motif} » (en gras, comme avant le 26/11) ;
-    - « au_non_ouverte » : zone à urbaniser non ouverte, ou ouverte sous condition →
-      « <strong>Non constructible en l'état</strong> — {motif exact du statut d'ouverture} » ;
-    - « non_calculee » : capacité simplement non calculée sur une parcelle constructible →
+      « <strong>Non constructible</strong> — {motif} » ;
+    - « au_fermee » : zone à urbaniser pas encore ouverte →
+      « <strong>Non constructible en l'état</strong> — {motif} » ; aucun chiffre de projet ;
+    - « au_sous_condition » : zone à urbaniser ouverte sous condition →
+      « <strong>Constructible sous condition</strong> — {condition exacte} » ; chiffres servis ;
+    - « non_calculee » : capacité simplement non calculée →
       « Capacité non calculée — {motif} ».
     None : rien à dire (parcelle constructible, capacité estimée)."""
     from ...faisabilite.engine import cause_certaine
     au = r.get("au_ouverture") or {}
+    if au and au.get("bloquant"):
+        titre = "<strong>Non constructible en l'état</strong>"
+        motif = au.get("motif") or au.get("statut") or "zone à urbaniser fermée"
+        return "au_fermee", f"{titre} — {esc(motif)}", f"{titre} — zone à urbaniser fermée"
     if au:
-        motif = au.get("motif") or au.get("statut") or "zone à urbaniser"
-        return "au_non_ouverte", f"<strong>Non constructible en l'état</strong> — {esc(motif)}"
+        titre = "<strong>Constructible sous condition</strong>"
+        cond = au.get("condition") or _sans_prefixe(au.get("motif") or "", "Zone à urbaniser —") \
+            or au.get("statut") or "condition à confirmer"
+        return "au_sous_condition", f"{titre} — {esc(cond)}", f"{titre} — zone à urbaniser"
     if r.get("constructible") is not False:
         return None
     cause = r.get("cause") or ""
     if cause_certaine(cause) or not cause:
         motif = _sans_prefixe(r.get("verdict_motif") or r.get("cause_libelle") or "zone non constructible",
                               "Zone non constructible —", "Non constructible —")
-        if r.get("verdict_motif", "").startswith("Zone non constructible —"):
+        if (r.get("verdict_motif") or "").startswith("Zone non constructible —"):
             motif = f"zone {motif}" + (f" ({r['zone']})" if r.get("zone") else "")
-        return "inconstructible", f"<strong>Non constructible</strong> — {esc(motif)}"
+        h = f"<strong>Non constructible</strong> — {esc(motif)}"
+        return "inconstructible", h, h
     motif = _sans_prefixe(r.get("cause_libelle") or r.get("verdict_motif") or "", "Analyse incomplète —",
                           "Capacité non calculée —")
-    return "non_calculee", "Capacité non calculée" + (f" — {esc(motif)}" if motif else "")
+    h = "Capacité non calculée" + (f" — {esc(motif)}" if motif else "")
+    return "non_calculee", h, h
 
 
 def _sans_chiffre_de_projet(r) -> bool:
-    """Cas 1 et 2 (et toute colonne au verdict ferme) : aucune capacité, aucun bilan."""
-    v = verdict_constructibilite(r)
-    return _est_non_constructible(r) or (v is not None and v[0] in ("inconstructible", "au_non_ouverte"))
+    """Aucune capacité ni bilan : verdict ferme de la fiche ou zone à urbaniser pas encore ouverte
+    (même règle qu'avant e3f8a9d72 : une AU ouverte sous condition garde ses chiffres)."""
+    return _est_non_constructible(r) or bool((r.get("au_ouverture") or {}).get("bloquant"))
 
 
 def _ligne_verdict(rows) -> str:
@@ -430,7 +441,7 @@ def rendu(rows) -> str:
         if (r.get("cause") or "").startswith("hors_classement:") and r.get("cause_libelle"):
             sub += f'<div class="sub">{esc(r["cause_libelle"])}</div>'
         if au:   # même phrase que la ligne « Constructibilité » (verdict_constructibilite)
-            sub += f'<div class="sub">{verdict_constructibilite(r)[1]}</div>'
+            sub += f'<div class="sub">{verdict_constructibilite(r)[2]}</div>'
         return f"<th>{idu}{sub}</th>"
     thead = "<tr><th></th>" + "".join(_col(r) for r in rows) + "</tr>"
     # EXPORTS-FIX-3 LOT 2 — verdict de constructibilité en tête du corps (avant l'urbanisme) : la même

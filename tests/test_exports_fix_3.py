@@ -332,6 +332,8 @@ def test_comparatif_contraintes_non_constructible_garde_zone_rouge():
 # parcelle témoin par cas.
 _MOTIF_1AUMUT = ("Secteur 1AUmut non encore ouvert à l'urbanisation : son ouverture suit l'échéancier "
                  "de l'OAP « Centrale EDF » (moyen et long terme).")
+_CONDITION_1AUM = ("constructions autorisées lors d'une opération d'aménagement d'ensemble ou au fur et à "
+                   "mesure de la réalisation des équipements internes à la zone")
 TEMOINS_COMPARATIF = {
     # cas 1 — inconstructible : zone N du Port
     "inconstructible": {"idu": "97407000AC0055", "zone": "N", "constructible": False,
@@ -347,6 +349,17 @@ TEMOINS_COMPARATIF = {
                        "au_ouverture": {"classe": "declasse_au_fermee", "statut": "fermée",
                                         "zone_lib": "1AUmut", "motif": _MOTIF_1AUMUT, "bloquant": True},
                        "sdp_max_m2": 4321, "surface_m2": 25623},
+    # cas 2 bis — zone à urbaniser OUVERTE sous condition : 1AUm du Port (chiffres de projet servis)
+    "au_sous_condition": {"idu": "97407000BA0011", "zone": "1AUm", "constructible": True,
+                          "sdp_max_m2": 2879, "sdp_residuelle_m2": 2384.0, "surface_m2": 2509,
+                          "au_ouverture": {"classe": "conditionnelle_operation", "zone_lib": "1AUm",
+                                           "statut": "constructible sous condition d'une opération d'aménagement d'ensemble",
+                                           "motif": "Zone à urbaniser — ouverture conditionnée…",
+                                           "condition": _CONDITION_1AUM, "bloquant": False}},
+    # cas 1 bis — contrainte rédhibitoire que la base ne nomme pas : La Possession BL0040
+    "redhibitoire_sans_nom": {"idu": "97408000BL0040", "zone": "UA", "constructible": False,
+                              "cause": "redhibitoire", "verdict_motif": "contrainte à vérifier",
+                              "sdp_max_m2": 1909, "charge_fonciere_m2": 19, "surface_m2": 1200},
     # cas 3 — capacité non calculée sur une parcelle constructible : surface incertaine (L'Étang-Salé)
     "non_calculee": {"idu": "97404000AC1092", "zone": "UB", "constructible": False,
                      "verdict_motif": "Analyse incomplète — surface incertaine.",
@@ -385,13 +398,40 @@ def test_comparatif_cas1_et_2_aucun_chiffre_de_projet(cas):
     assert "1 234" not in html and "4 321" not in html
 
 
-def test_comparatif_carte_et_ligne_disent_la_meme_phrase():
-    """Le Port 1AUmut : la carte en tête de colonne et la ligne lisent la même source."""
+def test_comparatif_carte_et_ligne_lisent_la_meme_source():
+    """Le Port 1AUmut : la carte dit le verdict en UNE ligne, la ligne « Constructibilité » le motif
+    complet ; les deux sortent de verdict_constructibilite. Plus de « sous condition d'une opération »."""
     from labuse.exports.blocs.comparatif import rendu
     html = rendu([TEMOINS_COMPARATIF["au_non_ouverte"], {"idu": "x", "constructible": True, "surface_m2": 500}])
     html = html.replace("&#x27;", "'")
-    assert html.count(_MOTIF_1AUMUT) == 2
+    assert html.count(_MOTIF_1AUMUT) == 1                                  # ligne seule
+    assert ("<div class=\"sub\"><strong>Non constructible en l'état</strong> — zone à urbaniser fermée"
+            "</div>") in html   # une ligne ; la zone est déjà écrite au-dessus (« 1AUmut · 25 623 m² »)                                       # carte, une ligne
     assert "constructible sous condition d'une opération" not in html
+
+
+def test_comparatif_au_ouverte_sous_condition():
+    """Zone AU ouverte sous condition : « Constructible sous condition — {condition exacte} », et les
+    chiffres de projet reviennent (comme avant e3f8a9d72)."""
+    from labuse.exports.blocs.comparatif import rendu
+    h = _ligne_constructibilite(TEMOINS_COMPARATIF["au_sous_condition"]).replace("&#x27;", "'")
+    assert f"<td><strong>Constructible sous condition</strong> — {_CONDITION_1AUM}" in h
+    html = rendu([TEMOINS_COMPARATIF["au_sous_condition"], {"idu": "x", "constructible": True, "surface_m2": 500}])
+    import re as _re
+    assert _re.search(r"2\D?879 m²", html) and _re.search(r"2\D?384 m²", html)   # chiffres servis
+
+
+def test_comparatif_redhibitoire_sans_nom():
+    h = _ligne_constructibilite(TEMOINS_COMPARATIF["redhibitoire_sans_nom"])
+    assert "<td><strong>Non constructible</strong> — contrainte à vérifier</td>" in h
+    assert "run" not in h
+
+
+def test_potentiel_redhibitoire_sans_rouge_ne_dit_plus_run():
+    """La source (potentiel_batir) ne sert plus « selon le run de capacité » : contrainte à vérifier."""
+    from pathlib import Path as _P
+    src = (_P(__file__).resolve().parents[1] / "src/labuse/faisabilite/potentiel_batir.py").read_text()
+    assert "selon le run de capacité" not in src
 
 
 @pytest.mark.reel
@@ -410,5 +450,9 @@ def test_comparatif_temoins_dans_leur_cas():
         assert cause["97404000AC1092"] == "surface_incertaine"
         au = _au_ouverture_block(s, "97407000BM0010")
         assert au and au["bloquant"] and au["motif"].startswith(_MOTIF_1AUMUT)
+        au = _au_ouverture_block(s, "97407000BA0011")
+        assert au and not au["bloquant"] and au["condition"].startswith(_CONDITION_1AUM)
+        from labuse.faisabilite.potentiel_batir import potentiel_batir
+        assert potentiel_batir(s, "97408000BL0040")["motif"] == "contrainte à vérifier"
     finally:
         s.close()

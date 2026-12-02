@@ -7402,6 +7402,8 @@ def _au_ouverture_block(db: Session, idu: str) -> dict | None:
         "statut": statut or _AU_STATUT_LIBELLE.get(classe, "statut d'ouverture à confirmer"),
         "zone_lib": r["zone_lib"],
         "motif": motif,   # citation du règlement (au_ouverture.py), servie telle quelle
+        # 02/12 — condition EXACTE d'une zone ouverte sous condition (calibrage), None si non calibrée
+        "condition": regime.get("condition") if classe not in _AU_CLASSES_BLOQUANTES else None,
         "bloquant": classe in _AU_CLASSES_BLOQUANTES,
         "source": "LABUSE — moteur d'ouverture AU (règlement PLU calibré)",
     }

@@ -96,7 +96,10 @@ communes:
         ouverture: fermee
         statut: "fermée — ouverture prévue par l'échéancier de l'OAP « Centrale EDF »"
         motif: "Secteur 1AUmut non encore ouvert à l'urbanisation : son ouverture suit l'échéancier de l'OAP « Centrale EDF » (moyen et long terme). Dans l'attente, seuls l'entretien et l'extension mesurée de l'existant et des constructions légères et démontables sont admis (règlement du Port, zone 1AU, p. 142 ; Art. 1AUindicée 2, p. 144-145)."
-    defaut: {ouverture: conditionnelle_operation}
+    defaut:
+      ouverture: conditionnelle_operation
+      # 02/12 — la condition EXACTE d'une 1AU ouverte du Port (zone 1AU, caractère, p. 142 ; art. 1AUindicée 2, p. 144)
+      condition: "constructions autorisées lors d'une opération d'aménagement d'ensemble ou au fur et à mesure de la réalisation des équipements internes à la zone, avec des infrastructures suffisantes (voirie, réseaux, sécurité incendie) et dans le respect de la desserte et des densités des OAP (règlement du Port, zone 1AU, p. 142 ; Art. 1AUindicée 2, p. 144)"
     note: "OAP 50 log/ha SANS min_log → pas de plancher ; annulation Uppp/Up2 hors zonage AU (VALIDE)"
 
   # ── Sainte-Suzanne (97420) : 1AU prioritaires (opération) ; 2AU date-butoir 2031 → non ouverts ──
