@@ -1982,7 +1982,7 @@ export function Fiche({ idu }: { idu: string }) {
                   // retire la ligne grossière (elle ne sert que de repli en l'absence de donnée fine).
                   const hasFinArtif = f.le_bien?.ocsge?.part_artif_pct != null || f.le_bien?.cosia_couverture?.part_impermeabilisee_pct != null
                   const rl = reglesLines.filter((l) => l.result !== 'PASS' && !['zonage_plu_gpu', 'bati', 'dpu', 'peb', 'residuel_socle'].includes(l.layer) && !(l.layer === 'ocs_ge' && hasFinArtif) && !estLigneErCascade(l)); return rl.length > 0
-                  ? <div><GroupLabel>Situation</GroupLabel><div className="flex flex-col gap-1">{rl.map((l, i) => <Line key={i} line={l} hideWeight hideDate />)}</div></div> : null })()}
+                  ? <Case titre="Situation"><div className="flex flex-col gap-1">{rl.map((l, i) => <Line key={i} line={l} hideWeight hideDate />)}</div></Case> : null })()}
                 {/* FICHE-V8 point 5 — les 2 outils PLU (Annuaire · Vérifier la procédure) en liste
                     « Aller plus loin ». M137-P : Annuaire ouvre le hub pré-rempli (commune + zone servie) ;
                     Vérif procédure lit selectedIdu. */}
@@ -1995,6 +1995,8 @@ export function Fiche({ idu }: { idu: string }) {
                     // sans ressaisie (constat ASTRA-11 n°1 : l'outil redemandait une parcelle, 8/8).
                     onClick: () => { setPluPrefillF({ insee: idu.slice(0, 5), zone: reglesZone ?? null, idu }); setPluVueF('procedure'); setModule('plu') } },
                 ]} />
+                {/* FICHE-V8 point 3 — RTAA DOM, dispositifs/périmètres et SCoT dans la case « Servitudes et obligations ». */}
+                <Case titre="Servitudes et obligations">
                 {/* RTAA DOM (§4) — rappel réglementaire de conception, servi par le bilan (b.rtaa). */}
                 <RtaaFromBilan idu={idu} />
                 {/* Dispositifs et périmètres (§4) — ER / EBC / doc urba / DPU / PEB / SUP (SOURCES-1 lot 1). */}
@@ -2016,6 +2018,7 @@ export function Fiche({ idu }: { idu: string }) {
                       title={f.scot.disponible ? (f.scot.nom ?? undefined) : undefined} />
                   </Lignes></div>
                   ) })()}
+                </Case>
                 {/* FICHE-FIX-2 P4 — mixité sociale (LLS) branchée sur la règle VALIDÉE de la zone
                     (reglement_plu.mixite, lue des regles calibrées). Validée → seuil + quota + citation
                     sourcés ; propose/absente → « non modélisée pour cette zone » (jamais « non
@@ -2024,8 +2027,7 @@ export function Fiche({ idu }: { idu: string }) {
                   const mx = f.reglement_plu?.mixite
                   const valide = mx?.statut === 'valide' && mx?.quota_pct != null
                   return (
-                    <div data-mixite>
-                      <GroupLabel right={valide ? <Badge ton="vert">Sourcé</Badge> : <Badge ton="neutre">non modélisée</Badge>}>Mixité sociale (LLS)</GroupLabel>
+                    <div data-mixite><Case titre="Mixité sociale (LLS)" right={valide ? <Badge ton="vert">Sourcé</Badge> : <Badge ton="neutre">non modélisée</Badge>}>
                       {valide ? (
                         <>
                           <FactRow label="Quota de logements sociaux" value={<>{mx!.quota_pct} <small>%</small></>} />
@@ -2057,7 +2059,7 @@ export function Fiche({ idu }: { idu: string }) {
                           </FactNote>
                         </>
                       )}
-                    </div>
+                    </Case></div>
                   )
                 })()}
                 {/* FICHE-SANS-OBJET-1 — §4 a désormais SON propre repli « N sans objet », calqué EXACT
@@ -2143,11 +2145,14 @@ export function Fiche({ idu }: { idu: string }) {
                       {/* RETOUCHES-1 point 2 — la ligne CANONIQUE de la taxe foncière, servie par le
                           producteur unique (fiscalite.lignes) : identique au Dossier et au Copilote.
                           Dit ce que le taux ne comprend pas au lieu d'énumérer EPCI/TEOM. */}
-                      {f.fiscalite?.lignes?.map((l, i) => (
-                        <p key={i} data-tf-ligne className="text-[11px] leading-snug text-txt-mut">{l.ligne}</p>
-                      ))}
-                      <GroupLabel>Dispositifs de la commune</GroupLabel>
-                      <Pastilles items={disp} />
+                      {f.fiscalite?.lignes && f.fiscalite.lignes.length > 0 && (
+                        <Case titre="Taxes locales">
+                          {f.fiscalite.lignes.map((l, i) => (
+                            <p key={i} data-tf-ligne className="text-[11px] leading-snug text-txt-mut" style={{ margin: '3px 0' }}>{l.ligne}</p>
+                          ))}
+                        </Case>
+                      )}
+                      <Case titre="Dispositifs de la commune"><Pastilles items={disp} /></Case>
                       {/* FICHE-ORFEVRERIE-1 (Lot A, pt 11) — statut QPV À LA PARCELLE (géométrie), dit en
                           clair « dans / hors QPV », séparé des dispositifs de la commune. */}
                       {(qpvDans || qpvBande) && (
@@ -2271,6 +2276,8 @@ export function Fiche({ idu }: { idu: string }) {
                           ? `Construction neuve non autorisée${reglesZone ? ` en ${reglesZone}` : ''}`
                           : (plancherNu ? `${fmtInt(plancherNu.valeur_m2)} m² de plancher possible (terrain nu)` : reglesSdp != null && reglesSdp > 0 ? `${fmtInt(reglesSdp)} m² de SDP constructible restante${bati ? ' · bâti conservé' : ''}` : sdpNulle ? 'Pas de SDP restante exploitable' : f.surface_incertaine ? motifSdpAbsente : f.potentiel_transformation?.libelle ?? 'Capacité non chiffrée'))}
                         contexte={!inconstructible && !libelleNonChiffre && fo?.niveaux ? `capacité ${fo.niveaux}` : undefined} />
+                      {/* FICHE-V8 point 3 — SDP restante + prix de sortie retenu dans une case titrée. */}
+                      <Case titre="Potentiel résiduel">
                       <ChiffreDissous l={libTuileSdp} t={tuileSdp} />
                       {/* FICHE-ORFEVRERIE-1 (Lot B, pt 16) — « Prix de sortie retenu » : une LIGNE du
                           Potentiel (ex-verdict de « Simulation »), base du bilan de charge foncière. */}
@@ -2283,6 +2290,7 @@ export function Fiche({ idu }: { idu: string }) {
                           s: ps?.label && ps.label.length <= 28 ? ps.label : 'base du bilan',
                           i: `Prix de sortie du neuf retenu${ps?.label ? ` — ${ps.label}` : ''}. C'est la base du bilan de charge foncière ci-dessous, et le même chiffre dans la Calculette, l'Assemblage et les documents. Distinct du prix de l'ancien (secteur) affiché dans « Marché ».` }} />
                       )}
+                      </Case>
                       {/* PPR-PARTIEL-FIX-1 (étape B) — tiroir Potentiel : la parcelle touche une zone
                           rouge PPR (servie 0 par prudence) mais garde du foncier HORS rouge (≥ 200 m²).
                           On le RÉVÈLE « à étudier » (jamais « constructible »). Même chiffre que la tuile
