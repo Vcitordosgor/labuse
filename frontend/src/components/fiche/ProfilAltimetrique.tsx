@@ -5,7 +5,7 @@
 // libre (« Tracer un autre profil ») est RETIRÉE : elle n'a pas sa place dans la fiche.
 import { useQuery } from '@tanstack/react-query'
 import { getProfilParcelle, type ProfilAltimetrique as Profil } from '../../lib/api'
-import { GroupLabel } from './primitives'
+import { Case } from './formes'
 
 // FRONT-CHIFFRES-1 — null → « — » (jamais un 0 fabriqué pour une absence) ; un vrai 0
 // (terrain plat, dénivelé nul) reste « 0 ». Le bloc est déjà gardé par `p.disponible`.
@@ -96,15 +96,15 @@ export function ProfilAltimetrique({ idu }: { idu: string }) {
   const axeQ = useQuery({ queryKey: ['profil', idu], queryFn: () => getProfilParcelle(idu), retry: false, staleTime: 5 * 60 * 1000 })
   const data = axeQ.data
   return (
-    <div data-profil-altimetrique className="border-t border-line-2 pt-2">
-      <GroupLabel>Profil altimétrique</GroupLabel>
-      <div className="mt-2 flex flex-col gap-2">
+    <div data-profil-altimetrique>
+      {/* FICHE-V8 point 3 — le profil dans sa case titrée (maquette « Profil altimétrique »). */}
+      <Case titre="Profil altimétrique">
         {axeQ.isLoading && <p className="py-1 text-[11px] text-txt-mut">Lecture du relief (RGE ALTI)…</p>}
         {!axeQ.isLoading && axeQ.isError && (
           <p className="py-1 text-[11px] text-st-ecartee">Profil indisponible — réessayez.</p>
         )}
         {!axeQ.isLoading && data && <Corps p={data} />}
-      </div>
+      </Case>
     </div>
   )
 }

@@ -46,7 +46,7 @@ import { IC, FicheAccordionCtx, RefDrawer, GroupLabel, MicroPastilles, RateLimit
 import { libellePotentielNonChiffre, TransformationBlock, BilanTab, TaxeAmenagementBlock, RtaaFromBilan, DispositifsBody, ModeBBody } from './constructibilite'
 import { BatiBlock, FiliationBlock } from './leBien'
 // KELFONCIER-FIX-2 (Partie B) — les formes de la maquette v3 (Verdict · Tuiles · BarreEmpilée…).
-import { Verdict, Tuiles, type Tuile, BarreEmpilee, type Part, Lignes, Ligne, Pastilles, type Pastille, AllerPlusLoin, type OutilAPL, InfoI, Repli } from './formes'
+import { Verdict, Tuiles, type Tuile, BarreEmpilee, type Part, Lignes, Ligne, Pastilles, type Pastille, AllerPlusLoin, type OutilAPL, Case, InfoI, Repli } from './formes'
 import { RisquesSection } from './risques'
 import { MarcheSection, DerniereVenteBlock } from './marche'
 import { ReseauxSection, EquipementsBadges } from './reseaux'
@@ -1735,7 +1735,9 @@ export function Fiche({ idu }: { idu: string }) {
                   ].filter(Boolean).join(' · ')
                   const tuiles: Tuile[] = [
                     { label: 'Pente', valeur: <>{tuilePente.v}{tuilePente.s ? <small> {tuilePente.s}</small> : null}</>, ton: tuilePente.vide ? 'gris' : undefined },
-                    { label: 'Exposition', valeur: tuileExpo.v, sous: tuileExpo.s, ton: tuileExpo.vide ? 'gris' : undefined },
+                    { label: 'Exposition', valeur: tuileExpo.v,
+                      /* FICHE-V8 point 3 — l'azimut précis rejoint la sous-ligne de la tuile Exposition (maquette), plus une ligne orpheline. */
+                      sous: expoData?.aspect_deg != null ? `azimut ${nf(expoData.aspect_deg)}° (0 = Nord)` : tuileExpo.s, ton: tuileExpo.vide ? 'gris' : undefined },
                   ]
                   if (lb?.surface_libre_m2 != null) tuiles.push({ label: 'Sol libre', valeur: <>{fmtInt(lb.surface_libre_m2)} <small>m²</small></> })
                   if (artif != null) tuiles.push({ label: 'Sol artificialisé', valeur: <>{artif.toLocaleString('fr-FR')} <small>%</small></>, sous: 'OCS GE · îlot' })
@@ -1749,23 +1751,18 @@ export function Fiche({ idu }: { idu: string }) {
                       <Verdict ton="vert" reponse={vRep} contexte={vCtx || undefined} />
                       <Tuiles items={tuiles} />
                       {parts.length > 0 && (
+                        /* FICHE-V8 point 3 — couverture du sol dans sa case titrée (millésime CoSIA retiré, point C). */
                         <div data-le-bien-terrain>
-                          {/* FICHE-V8 point C — millésime CoSIA retiré du libellé de groupe. */}
-                          <GroupLabel>Couverture du sol · CoSIA · parcelle</GroupLabel>
-                          <BarreEmpilee parts={parts} />
+                          <Case titre="Couverture du sol de la parcelle">
+                            <BarreEmpilee parts={parts} />
+                          </Case>
                         </div>
                       )}
                     </>
                   )
                 })()}
-                {/* FICHE-RANGEMENT-3 Lot 5 — AZIMUT du versant (aspect_deg, MNT RGE ALTI) : le cap
-                    précis derrière l'orientation lisible (0° = Nord, sens horaire). */}
-                {expoData?.aspect_deg != null && (
-                  <div data-terrain-azimut>
-                    <Ligne label="Azimut du versant"
-                      valeur={<>{nf(expoData.aspect_deg)}<small>° (0 = Nord, sens horaire)</small></>} />
-                  </div>
-                )}
+                {/* FICHE-V8 point 3 — l'azimut du versant (aspect_deg, MNT RGE ALTI) est désormais dans
+                    la sous-ligne de la tuile Exposition (maquette), plus une ligne orpheline ici. */}
                 <EquipementsBadges idu={idu} />
                 {/* RETOURS-13 P6 — coupe altimétrique (repliable) le long du plus grand axe, ou d'une
                     ligne dessinée. Lue LIVE dans le RGE ALTI (le même relief que la pente ci-dessus). */}
