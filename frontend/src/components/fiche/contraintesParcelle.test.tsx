@@ -52,7 +52,7 @@ it.each([
       expect(badge).toContain(attendu + ' contrainte')
       expect(container.querySelector('[data-outil] .num-key')?.textContent).toBe(String(attendu))
       // aucune information ne disparaît : la catégorie non comptée reste listée sous « À savoir aussi »
-      if (categories.includes('Préemption')) {
+      if ((categories as string[]).includes('Préemption')) {
         expect(container.querySelector('[data-outil] [data-o5-a-savoir]')?.textContent).toBe('À savoir aussi')
         expect(container.querySelector('[data-outil]')?.textContent).toContain('Préemption')
       }
