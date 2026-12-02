@@ -303,6 +303,11 @@ def retirer_pour_stationnement(scene, conv, regles, type_projet: str, places_des
 def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition=None,
              stationnement_mode="aerien", niveaux_sous_sol=1, type_projet="collectif", maximum=None,
              morceaux=False, combles=False):
+    # ETUDE-FORMES-3 (point 3) — distance porte la plus éloignée → escalier selon la FAMILLE (arrêté du 31/01/1986) :
+    # au-delà de R+3 (combles comptés), 3ᵉ famille → coursive à l'air libre de 25 m au plus par escalier (art. 30).
+    # 2ᵉ famille : rien d'établi, convention inchangée. Voir `incendie.py`.
+    from .incendie import conv_pour_famille
+    conv = conv_pour_famille(conv, niveaux + (1 if combles else 0))
     # hauteur : nb de niveaux borné par la hauteur réglementaire. FAISA-REGLES-1 (E-059) — on compare la
     # hauteur RÉELLE du projet (rez + étages, toiture comptée si la règle se mesure au faîtage), pas le seul
     # niveaux × étage.

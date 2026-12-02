@@ -111,3 +111,37 @@ def test_bv220_dont_combles_ecran_et_pdf():
     assert "logements en combles" in html
     assert PHRASE in html or PHRASE.replace("'", "&#x27;") in html
 
+
+# ---------------------------------------------------------------------------------------------------------------
+# Point 3 — distance à l'escalier (arrêté du 31 janvier 1986, relu sur Légifrance, version en vigueur au 01/12/2026).
+# Art. 3 : 2ᵉ famille = « habitations collectives comportant au plus trois étages sur rez-de-chaussée » ; au-delà,
+# 3ᵉ famille. Art. 30 : « Pour les circulations horizontales à l'air libre des bâtiments de troisième famille B et de
+# quatrième famille, la distance maximale à parcourir entre la porte de logement la plus éloignée et l'accès à
+# l'escalier doit être de 25 mètres. » (3ᵉ famille A : 10 m au plus, art. 3 — sinon c'est la B.) 2ᵉ famille :
+# aucune distance trouvée aux art. 4 à 28 → rien ne change pour elle.
+
+def test_famille_2_inchangee_famille_3_bornee_a_25_m():
+    from labuse.implantation.conventions import charger
+    from labuse.implantation.incendie import conv_pour_famille, famille
+    conv = charger()
+    assert conv.longueur_max_coursive_par_noyau_m == 30.0
+    assert famille(4) == 2 and famille(5) == 3
+    assert conv_pour_famille(conv, 4) is conv                               # R+3 : 2ᵉ famille, rien d'établi
+    assert conv_pour_famille(conv, 5).longueur_max_coursive_par_noyau_m == 25.0   # R+4 : art. 30
+
+
+def test_coursive_d_une_cage_ne_depasse_pas_25_m_en_3e_famille():
+    from labuse.implantation.conventions import charger
+    from labuse.implantation.geometrie import _tile_seq
+    from labuse.implantation.incendie import conv_pour_famille
+    conv = conv_pour_famille(charger(), 6)
+    mods, noy = _tile_seq(conv, 0.0, 200.0, ["T1"], cycle=True)
+    for i, (a, b) in enumerate(noy):
+        fin = noy[i + 1][0] if i + 1 < len(noy) else max(m[1] for m in mods)
+        assert fin - b <= 25.0 + 1e-6, (b, fin)
+
+
+def test_le_moteur_applique_la_famille():
+    from labuse.implantation import moteur
+    src = inspect.getsource(moteur._evaluer)
+    assert "conv_pour_famille(" in src
