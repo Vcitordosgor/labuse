@@ -1573,6 +1573,9 @@ def note_hors_perimetre(code, message) -> str:
     """Relecture du 30/11/2026 — la note d'un refus dit SON motif. « Absence de règle de constructibilité » est
     réservé aux cas où il n'y a pas de règle (RNU, zone non chiffrable) ; un terrain trop exigu, une zone
     fermée, un habitat interdit… ont une règle : on cite le motif, partagé avec la fiche et le Dossier."""
+    if code == "terrain_trop_grand":   # ETUDE-FORMES-4 — limite de l'outil, pas un motif de la fiche ni du Dossier
+        return ("Aucun programme n'est chiffré : c'est une limite de l'étude automatique de LABUSE, pas un refus "
+                "d'urbanisme ni une affirmation d'inconstructibilité. Une étude d'architecte peut chiffrer ce terrain.")
     if code in ("rnu", "zone_non_constructible") or not message:
         return ("Aucun programme n'est chiffré : il n'existe pas de règle de constructibilité opposable permettant "
                 "de dimensionner une capacité sur cette parcelle. Ce n'est ni un refus d'urbanisme, ni une "

@@ -35,7 +35,8 @@ def test_pdf_porte_la_ligne_secours():
 # BA0385 (32 ha) erreur brute après 883 s. Le refus est décidé par la SURFACE de l'assiette (connue avant tout calcul,
 # donc identique d'un lancement à l'autre), jamais par le temps : message clair, aucun résultat partiel.
 
-MESSAGE = "Terrain trop grand pour l'étude automatique"
+MESSAGE = ("Terrain de plus de 1 hectare : l'étude automatique n'est pas encore disponible pour cette "
+           "surface")
 
 
 def _session():
@@ -69,7 +70,29 @@ def test_grand_terrain_refuse_vite_et_clairement():
         finally:
             s.rollback(); s.close()
         assert time.monotonic() - t0 < 30
-        assert p["message"].startswith(MESSAGE) and p["motif_hors_perimetre"] == "terrain_trop_grand"
+        assert p["message"] == MESSAGE and p["motif_hors_perimetre"] == "terrain_trop_grand"
         assert p["scenarios"] == [] and p["capacite_maximale"] is None
         vus.append(p["message"])
     assert vus[0] == vus[1]
+
+
+def test_pdf_grand_terrain_dit_le_message_et_pas_le_motif_de_la_fiche():
+    import html
+    from labuse.exports.etude_faisabilite import note_hors_perimetre
+    n = note_hors_perimetre("terrain_trop_grand", MESSAGE)
+    assert "fiche" not in n and "refus d'urbanisme" in n
+
+
+@pytest.mark.reel
+def test_pdf_grand_terrain_porte_le_message():
+    import html
+    os.environ["LABUSE_PDF_PROCESS_ISOLE"] = "0"
+    from labuse.exports import etude_faisabilite as ef
+    from labuse.implantation.service import etudier_payload
+    s = _session()
+    try:
+        p = etudier_payload(s, {"idus": ["97415000AB0899"], "type_projet": "collectif"})
+    finally:
+        s.rollback(); s.close()
+    h = html.unescape(ef.rendu_hors_perimetre(p, genere_le="2026-12-02")["html"])
+    assert MESSAGE in h

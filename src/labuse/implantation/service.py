@@ -1510,8 +1510,8 @@ def valider_entree_etude(entree: dict) -> None:
 # la production est ~1,7× plus lente (ETUDE-PLAFOND-1), 68 s ici à 1,2 ha y dépasseraient 100 s. Le plus grand
 # collectif du banc fait 5 122 m² ; le lotissement (autre chemin) n'est pas concerné.
 SURFACE_MAX_ETUDE_AUTO_M2 = 10000.0
-MESSAGE_TERRAIN_TROP_GRAND = ("Terrain trop grand pour l'étude automatique : {s} m² au-delà de la limite de "
-                              "10 000 m² ; une étude d'architecte est nécessaire.")
+MESSAGE_TERRAIN_TROP_GRAND = ("Terrain de plus de 1 hectare : l'étude automatique n'est pas encore disponible "
+                              "pour cette surface")   # texte de Vic (02/12/2026), écran et PDF
 
 
 def _surface_assiette_m2(session, idus: list[str]) -> float:
@@ -1558,7 +1558,7 @@ def etudier_payload(session, entree: dict) -> dict:
     _surf = _surface_assiette_m2(session, idus)
     if terrain_trop_grand(_surf):
         return _payload_hors_perimetre(session, idus, entree, moteur_mod.EtudeHorsPerimetre(
-            "terrain_trop_grand", MESSAGE_TERRAIN_TROP_GRAND.format(s=f"{round(_surf):,}".replace(",", " "))))
+            "terrain_trop_grand", MESSAGE_TERRAIN_TROP_GRAND))
 
     # hypothèses modifiables → conventions surchargées
     hyp = entree.get("hypotheses") or {}
