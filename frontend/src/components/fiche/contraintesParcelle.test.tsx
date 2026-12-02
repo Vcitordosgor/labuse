@@ -25,7 +25,13 @@ it.each([
     potentiel_transformation: { ...ficheTemoin.potentiel_transformation, sdp_residuelle_m2: sdp, niveau: verdict },
   })
   const servitudes = categories.map((categorie, i) => ({ categorie, effet: 'Effet ' + i, source: 'Source' }))
-  const payload = { idu, n: servitudes.length, servitudes, non_couvert: [] }
+  // Décision Vic (02/12/2026) — le compteur qui fait foi est servitudes.pieges_risques (fiche, outil,
+  // Dossier) : la préemption n'y est pas comptée ; elle reste listée dans l'outil sous « À savoir aussi ».
+  const elements = servitudes.filter(s => s.categorie !== 'Préemption')
+    .map(s => ({ famille: s.categorie === 'PPR' ? 'Risque naturel' : 'Servitude qui limite la construction',
+      libelle: s.effet, gravite: 3 }))
+  const pieges_risques = { n: elements.length, elements, plus_grave: elements[0] ?? null }
+  const payload = { idu, n: servitudes.length, servitudes, non_couvert: [], pieges_risques }
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (attendu != null && String(url).includes('/servitudes-invisibles/')) return { ok: true, json: async () => payload }
     return { ok: false, status: 404 }
@@ -45,6 +51,11 @@ it.each([
     } else {
       expect(badge).toContain(attendu + ' contrainte')
       expect(container.querySelector('[data-outil] .num-key')?.textContent).toBe(String(attendu))
+      // aucune information ne disparaît : la catégorie non comptée reste listée sous « À savoir aussi »
+      if (categories.includes('Préemption')) {
+        expect(container.querySelector('[data-outil] [data-o5-a-savoir]')?.textContent).toBe('À savoir aussi')
+        expect(container.querySelector('[data-outil]')?.textContent).toContain('Préemption')
+      }
     }
     const potentiel = tuiles.find(el => el.textContent?.includes('SDP RESTANTE'))
     expect(potentiel?.querySelector('.stat-v')?.textContent).toBe(sdp == null ? '—' : sdp + ' m²')
