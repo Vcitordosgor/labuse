@@ -20,7 +20,7 @@ import { useApp } from '../../store/useApp'
 import { IC, RefDrawer, MicroSpark, Line, GroupLabel, FactRow, FactNote } from './primitives'
 // KELFONCIER-FIX-2 (Lot I) — maquette v3 : Verdict + Tuiles c3 (prix par type) + Réglette (secteur↔commune).
 // FICHE-FIX-4 (Lot J) — prix de sortie / valeur / loyers / acquéreur PM en Ligne, méthode en « i ».
-import { Verdict, Tuiles, type Tuile, Reglette, Lignes, Ligne, InfoI, OutilsSection } from './formes'
+import { Verdict, Tuiles, type Tuile, Reglette, Lignes, Ligne, InfoI, AllerPlusLoin } from './formes'
 
 // FICHE-RANGEMENT-2 Lot 1 — §1 Identité : la DERNIÈRE VENTE / mutation DVF de la parcelle (fait
 // d'identité du bien), extraite pour la future section. C4 : une mutation multi-parcelles porte le
@@ -281,7 +281,7 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
         <Lignes>
           {/* NU-3-M-H04 — la maille OLL est la ZONE (6 zones couvrent l'île), pas la commune : on le DIT. */}
           {f.loyers_oll?.disponible ? (
-            <Ligne label={<>Loyers (OLL)<InfoI aria="Sur les loyers OLL" tip={`${f.loyers_oll.par_type && (f.loyers_oll.par_type.maison != null || f.loyers_oll.par_type.appartement != null) ? `Maison ${f.loyers_oll.par_type.maison ?? '—'} · appart. ${f.loyers_oll.par_type.appartement ?? '—'} €/m². ` : ''}Médiane par ZONE OLL (6 zones couvrent l'île), pas par commune. ${f.loyers_oll.source} · ${f.loyers_oll.millesime}`} /></>}
+            <Ligne label={<>Loyers (OLL)<InfoI aria="Sur les loyers OLL" tip={`${f.loyers_oll.par_type && (f.loyers_oll.par_type.maison != null || f.loyers_oll.par_type.appartement != null) ? `Maison ${f.loyers_oll.par_type.maison ?? '—'} · appart. ${f.loyers_oll.par_type.appartement ?? '—'} €/m². ` : ''}Médiane par ZONE OLL (6 zones couvrent l'île), pas par commune. ${f.loyers_oll.source}`} /></>}
               valeur={<>{f.loyers_oll.loyer_median_eur_m2 != null ? Number(f.loyers_oll.loyer_median_eur_m2).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '—'} <small>€/m²/mois · zone {f.loyers_oll.zone}</small></>} />
           ) : f.loyers_oll ? (
             <Ligne label="Loyers (OLL)" ton="gris" valeur="zone non couverte" />
@@ -298,7 +298,7 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
           Comparateur · Vélocité · Rareté), ouvert sur la commune de la parcelle. Comparer et Remonter
           le temps sont retirés d'ici (même décision que Scan/Écrire au propriétaire). */}
       {f.commune && (
-        <OutilsSection outils={[{ label: `Outil Communes — ${f.commune}`, principal: true, full: true, data: 'communes',
+        <AllerPlusLoin outils={[{ titre: `Marché de ${f.commune}`, sous: 'Prix, ventes et permis de la commune', data: 'communes',
           onClick: () => { const st = useApp.getState(); st.setCommune(f.commune!); st.setModule('communes') } }]} />
       )}
     </RefDrawer>

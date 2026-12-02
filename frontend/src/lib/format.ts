@@ -398,3 +398,15 @@ export function casseSociete(s: string | null | undefined): string {
     return w.replace(/(^|[-'’])([a-zà-ÿ])/g, (_, sep, c) => sep + c.toUpperCase())
   }).join(' ')
 }
+
+/** FICHE-V8 point C — retire d'une phrase servie les DATES DE MISE À JOUR de la donnée
+ *  (« contacts à jour en MM/AAAA », « état au JJ/MM/AAAA », « mise à jour le … », « millésime … »).
+ *  Les DATES DE DOCUMENT (approbation, délibération, arrêté, transfert de compétence daté, vente,
+ *  permis) ne contiennent aucun de ces marqueurs : elles restent. Découpe en phrases et écarte
+ *  CELLES qui portent un marqueur de fraîcheur — jamais une date d'acte. */
+export const sansDateMaj = (s: string | null | undefined): string => {
+  if (!s) return ''
+  const marqueur = /(à\s+jour\s+(en|au|le)|état\s+au\b|mise?\s+à\s+jour\s+le|millésime)/i
+  return s.split(/(?<=[.;])\s+/).map((p) => p.trim()).filter((p) => p && !marqueur.test(p))
+    .join(' ').replace(/\s{2,}/g, ' ').trim()
+}

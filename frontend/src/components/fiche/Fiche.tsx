@@ -1731,14 +1731,14 @@ export function Fiche({ idu }: { idu: string }) {
                   const vCtx = [
                     penteDeg != null ? `${nf(penteDeg)}° (≈ ${pentePct} %)` : null,
                     lb?.surface_libre_m2 != null ? `sol libre ${fmtInt(lb.surface_libre_m2)} m²` : null,
-                    artif != null ? `${artif.toLocaleString('fr-FR')} % artificialisé (OCS GE, îlot, ${lb!.ocsge!.millesime})` : null,   // FICHE-20-FIX-1 C13
+                    artif != null ? `${artif.toLocaleString('fr-FR')} % artificialisé (OCS GE, îlot)` : null,   // FICHE-V8 point C — millésime OCS GE retiré
                   ].filter(Boolean).join(' · ')
                   const tuiles: Tuile[] = [
                     { label: 'Pente', valeur: <>{tuilePente.v}{tuilePente.s ? <small> {tuilePente.s}</small> : null}</>, ton: tuilePente.vide ? 'gris' : undefined },
                     { label: 'Exposition', valeur: tuileExpo.v, sous: tuileExpo.s, ton: tuileExpo.vide ? 'gris' : undefined },
                   ]
                   if (lb?.surface_libre_m2 != null) tuiles.push({ label: 'Sol libre', valeur: <>{fmtInt(lb.surface_libre_m2)} <small>m²</small></> })
-                  if (artif != null) tuiles.push({ label: 'Sol artificialisé', valeur: <>{artif.toLocaleString('fr-FR')} <small>%</small></>, sous: `OCS GE · îlot, ${lb!.ocsge!.millesime}` })
+                  if (artif != null) tuiles.push({ label: 'Sol artificialisé', valeur: <>{artif.toLocaleString('fr-FR')} <small>%</small></>, sous: 'OCS GE · îlot' })
                   const parts = ([
                     cos?.part_impermeabilisee_pct != null ? { pct: cos.part_impermeabilisee_pct, color: '#6b7280', label: `Imperméabilisé ${cos.part_impermeabilisee_pct.toLocaleString('fr-FR')} %` } : null,
                     cos?.part_vegetalisee_boisee_pct != null ? { pct: cos.part_vegetalisee_boisee_pct, color: 'var(--mint)', label: `Végétalisé ${cos.part_vegetalisee_boisee_pct.toLocaleString('fr-FR')} %` } : null,
@@ -1750,7 +1750,8 @@ export function Fiche({ idu }: { idu: string }) {
                       <Tuiles items={tuiles} />
                       {parts.length > 0 && (
                         <div data-le-bien-terrain>
-                          <GroupLabel>{`Couverture du sol · CoSIA · parcelle${cos?.millesime ? `, ${cos.millesime}` : ''}`}</GroupLabel>
+                          {/* FICHE-V8 point C — millésime CoSIA retiré du libellé de groupe. */}
+                          <GroupLabel>Couverture du sol · CoSIA · parcelle</GroupLabel>
                           <BarreEmpilee parts={parts} />
                         </div>
                       )}

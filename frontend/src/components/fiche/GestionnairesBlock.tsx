@@ -11,6 +11,7 @@ import { BlocIndisponible } from './BlocIndisponible'
 import type { Gestionnaires, GestOperateur } from '../../lib/types'
 import { GroupLabel, FactNote } from './primitives'
 import { Badge } from '../ui/Badge'
+import { sansDateMaj } from '../../lib/format'
 // FICHE-FIX-5 (Lot G) — gestionnaires en Lignes courtes (opérateur · type), les paragraphes de
 // méthode (bascule Runéo/Dionéo, DT-DICT) en source.
 import { Lignes, Ligne } from './formes'
@@ -44,9 +45,11 @@ export function GestionnairesBlock({ g }: { g: Gestionnaires }) {
         {g.electricite && <GestLigne label="Électricité" op={{ operateur: g.electricite.gestionnaire, type: g.electricite.raccordement }} />}
       </Lignes>
 
-      {/* Z3 — les paragraphes de méthode passent en NOTE 11,5 px sous les lignes (plus de plein texte). */}
-      {g.note && <FactNote>{g.note}</FactNote>}
-      {g.disclaimer && <FactNote>{g.disclaimer}</FactNote>}
+      {/* Z3 — les paragraphes de méthode passent en NOTE 11,5 px sous les lignes (plus de plein texte).
+          FICHE-V8 point C — on retire la date de mise à jour (« contacts à jour en MM/AAAA ») ; le
+          transfert de compétence daté (01/01/2020) et la demande DT-DICT restent. */}
+      {g.note && sansDateMaj(g.note) && <FactNote>{sansDateMaj(g.note)}</FactNote>}
+      {g.disclaimer && sansDateMaj(g.disclaimer) && <FactNote>{sansDateMaj(g.disclaimer)}</FactNote>}
     </div>
   )
 }

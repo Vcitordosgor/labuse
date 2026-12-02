@@ -20,7 +20,7 @@ import { useApp } from '../../store/useApp'
 import { IC, RefDrawer, GroupLabel, FactNote } from './primitives'
 // KELFONCIER-FIX-2 (Lot I) — maquette v3 : Verdict + OutilsSection (Permis commune · Fiche commune).
 // FICHE-FIX-4 (Lot K) — Proximité en 3 tuiles, quartier INSEE en tuiles 2 colonnes.
-import { Verdict, OutilsSection, type OutilSection, Tuiles, type Tuile } from './formes'
+import { Verdict, AllerPlusLoin, type OutilAPL, Tuiles, type Tuile } from './formes'
 
 // FICHE-RANGEMENT-2 Lot 1 — §1 Identité : l'historique des permis DE la parcelle (fait d'identité
 // du bien), extrait pour la future section.
@@ -89,14 +89,15 @@ export function AutourSection({ f, idu }: { f: Fiche; idu: string }) {
   const zPref = { idu, commune: f.commune ?? null, zone: null }
   // RECETTE-2 (A10/D8) — chemin UNIQUE : un seul bouton « Étude de zone » (les sous-destinations
   // Chalandise/Particulier fusionnent dans l'outil).
-  const outils: OutilSection[] = [
-    { label: 'Étude de zone', data: 'etude-zone', principal: true,
+  // FICHE-V8 point 5 — les outils de Quartier en liste « Aller plus loin » (nom + description + flèche).
+  const outils: OutilAPL[] = [
+    { titre: 'Étude de zone', sous: 'Population et commerces sur un rayon choisi', data: 'etude-zone',
       onClick: () => { const st = useApp.getState(); st.setEtudeZonePrefill({ ...zPref, sous_destination: '' }); st.setModule('etude-zone') } },
   ]
   if (f.commune) {
-    outils.push({ label: 'Permis commune', data: 'permis',
+    outils.push({ titre: 'Permis de la commune', sous: `Tous les permis de ${f.commune}`, data: 'permis',
       onClick: () => { const st = useApp.getState(); st.setCommune(f.commune!); st.setCommunesFilter([f.commune!]); st.setModule('permis') } })
-    outils.push({ label: 'Fiche commune', data: 'fiche-commune',
+    outils.push({ titre: 'Fiche commune', sous: `${f.commune} en chiffres`, data: 'fiche-commune',
       onClick: () => { const st = useApp.getState(); st.setCommune(f.commune!); st.setContexteCommune(f.commune!) } })
   }
   // FICHE-ORFEVRERIE-1 (Lot D, pt 25) — valeur d'en-tête = une valeur clé de même nature que les autres
@@ -154,7 +155,7 @@ export function AutourSection({ f, idu }: { f: Fiche; idu: string }) {
       {f.depots && <DepotsBlock d={f.depots} />}
       {/* KELFONCIER-FIX-2 (Lot I) — outils de section en pied (maquette v3) : Permis de la commune
           (M03, principal) + Fiche commune (contexte commune). */}
-      {outils.length > 0 && <OutilsSection outils={outils} />}
+      {outils.length > 0 && <AllerPlusLoin outils={outils} />}
     </RefDrawer>
   )
 }

@@ -288,12 +288,11 @@ function SourceRef({ line, hideDate }: { line: FicheLine; hideDate?: boolean }) 
           {line.source}
         </button>
       )}
-      {/* FIX-FICHE F4 — le MILLÉSIME AMONT (vraie fraîcheur de la source, pas la date de run) est
-          affiché INLINE, discret : la traçabilité se lit sans ouvrir un tiroir. La date de run
-          (line.date) reste masquée (hideDate) car uniforme/trompeuse. */}
-      {line.millesime_amont && (
-        <span className="break-words text-[10px] text-txt-dim">· {line.millesime_amont}</span>
-      )}
+      {/* FICHE-V8 point C — le MILLÉSIME AMONT (fraîcheur/millésime de la source) ne s'affiche plus
+          sur la fiche : c'est une date de mise à jour de la donnée, retirée par décision (02/12). Il
+          reste en base, dans les exports PDF et l'écran Sources. Les DATES DE DOCUMENT (approbation,
+          délibération, arrêté, vente, permis) vivent dans le texte des lignes, pas ici. La date de run
+          (line.date) reste masquée (hideDate) comme avant. */}
       {!hideDate && line.date && <span className="ml-auto shrink-0 font-mono tnum">{fmtDateNum(line.date)}</span>}
     </div>
   )

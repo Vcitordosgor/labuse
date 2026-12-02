@@ -95,7 +95,7 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
         <Lignes>
           {f.fibre && (
             <Ligne ton={f.fibre.etat === 'servi' ? (f.fibre.ftth ? undefined : 'gris') : 'gris'}
-              label={<>Fibre (Arcep)<InfoI aria="Sur la fibre" tip={`${f.fibre.etat === 'servi' ? `Immeuble Arcep le plus proche à ~${f.fibre.distance_m} m.${f.fibre.operateurs?.length ? ` Opérateurs : ${f.fibre.operateurs.join(', ')}.` : ''}` : (f.fibre.detail ?? '')} Arcep, Ma connexion internet (${f.fibre.millesime}).`} /></>}
+              label={<>Fibre (Arcep)<InfoI aria="Sur la fibre" tip={`${f.fibre.etat === 'servi' ? `Immeuble Arcep le plus proche à ~${f.fibre.distance_m} m.${f.fibre.operateurs?.length ? ` Opérateurs : ${f.fibre.operateurs.join(', ')}.` : ''}` : (f.fibre.detail ?? '')} Arcep, Ma connexion internet.`} /></>}
               valeur={f.fibre.etat === 'servi'
                 ? f.fibre.phrase ? <>{f.fibre.phrase.courte}</> : <>{f.fibre.ftth ? 'FttH' : 'non FttH'}{f.fibre.distance_m != null ? <small> · {f.fibre.distance_m === 0 ? 'sur la parcelle' : `${f.fibre.distance_m} m`}</small> : null}{f.fibre.ftth && f.fibre.operateurs?.length ? <small> · {f.fibre.operateurs.length} opérateur{f.fibre.operateurs.length > 1 ? 's' : ''}</small> : null}</>
                 : 'non renseignée'} />
@@ -114,7 +114,7 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
               valeur={<>{trans.tcsp.sous_800m ? 'rayon 800 m' : 'hors rayon'}<small> · {trans.tcsp.distance_m} m</small></>} />
           )}
           {f.trafic_rn?.disponible && (
-            <Ligne label={<>Trafic {f.trafic_rn.route}<InfoI aria="Sur le trafic" tip={`${f.trafic_rn.source}${f.trafic_rn.millesime ? ` · ${f.trafic_rn.millesime}` : ''}`} /></>}
+            <Ligne label={<>Trafic {f.trafic_rn.route}<InfoI aria="Sur le trafic" tip={f.trafic_rn.source} /></>}
               valeur={<>{f.trafic_rn.tmja?.toLocaleString('fr-FR')} <small>véh./j{f.trafic_rn.poids_lourds != null ? ` · ${f.trafic_rn.poids_lourds.toLocaleString('fr-FR')} PL` : ''}</small></>} />
           )}
         </Lignes>
