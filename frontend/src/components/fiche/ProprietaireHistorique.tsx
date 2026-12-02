@@ -21,6 +21,15 @@ export function aDesAnciensProprietaires(h: Histo | null | undefined): number {
   return h.changements.filter((c) => !c.non_identifiable).length
 }
 
+/** FICHE-20-FIX-1 A5 — nombre d'anciens propriétaires RÉELS (titulaires distincts, SIREN sinon
+ *  dénomination, hors titulaire actuel) — jamais le nombre de millésimes (années). */
+export function nbAnciensProprietaires(h: Histo | null | undefined): number {
+  if (!h || !h.millesimes?.length) return 0
+  const cle = (x: Histo['millesimes'][number]) => x.siren || x.denomination || '?'
+  const actuel = cle(h.millesimes[h.millesimes.length - 1])
+  return new Set(h.millesimes.map(cle).filter((k) => k !== actuel)).size
+}
+
 export function ProprietaireHistorique({ h, pm }: { h: Histo | null | undefined; pm: boolean }) {
   if (!h || h.n_millesimes < 2) {
     if (!pm) return null
@@ -64,7 +73,7 @@ export function ProprietaireHistorique({ h, pm }: { h: Histo | null | undefined;
       </GroupLabel>
       <Frise segments={friseSegments} />
       {aDesAnciensProprietaires(h) > 0 && (
-        <Repli compteur={h.n_millesimes} label={`anciens propriétaires (${premier.millesime}–${dernier.millesime})`}>
+        <Repli compteur={nbAnciensProprietaires(h)} label={`ancien${nbAnciensProprietaires(h) > 1 ? 's' : ''} propriétaire${nbAnciensProprietaires(h) > 1 ? 's' : ''} (${premier.millesime}–${dernier.millesime})`}>
           <Lignes>
             {h.millesimes.map((m) => (
               <Ligne key={m.millesime} label={<span className="font-mono text-txt-dim">{m.millesime}</span>}
