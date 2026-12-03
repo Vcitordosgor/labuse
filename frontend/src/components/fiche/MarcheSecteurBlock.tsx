@@ -5,7 +5,8 @@
  * Vic 18/09, réservé à l'admin) ; seules l'échelle et la provenance restent.
  */
 import type { MarcheSecteur } from '../../lib/types'
-import { GroupLabel, FactRow, FactNote } from './primitives'
+import { FactRow, FactNote } from './primitives'
+import { Case } from './formes'
 
 function eur(n: number | null): string {
   return n == null ? '—' : `${Math.round(n).toLocaleString('fr-FR')} €`
@@ -23,13 +24,8 @@ export function MarcheSecteurBlock({ ms }: { ms: MarcheSecteur }) {
   return (
     <div data-marche-secteur>
       {f && (
-        <>
-          {/* FICHE-ORFEVRERIE-1 (Lot B, pt 17) — chaque bloc porte SON ÉCHELLE : revenus = carreau INSEE
-              200 m. « Niveau de vie moyen » est VÉRIFIÉ : le champ servi est la MOYENNE du carreau
-              Filosofi (nivvie_moyen_eur, CHASSE-DONNEES-FIX-1 E-70), pas la médiane — « moyen » est exact. */}
-          <GroupLabel>Revenus du secteur · carreau INSEE 200 m</GroupLabel>
-          {/* CHASSE-APP-FIX-1 (pt 1) — le millésime de SOURCE (Filosofi) n'est plus affiché au client
-              (décision Vic 18/09, réservé à l'admin) ; le badge « sourcé » reste (provenance, pas une date). */}
+        /* FICHE-V8 point 3 — « Revenus du secteur » dans sa case titrée (carreau INSEE 200 m). */
+        <Case titre="Revenus du secteur · carreau INSEE 200 m">
           <FactRow label="Niveau de vie moyen" value={eur(f.nivvie_moyen_eur)}
             src={<span className="b s">sourcé</span>} />
           {partProp != null && (
@@ -38,22 +34,14 @@ export function MarcheSecteurBlock({ ms }: { ms: MarcheSecteur }) {
           {f.taux_pauvrete_pct != null && (
             <FactRow label="Pauvreté" value={<>{f.taux_pauvrete_pct} <small>%</small></>} />
           )}
-        </>
+        </Case>
       )}
       {r && (
-        <>
-          {/* FICHE-ORFEVRERIE-1 (Lot B, pt 17) — le PARC SOCIAL (RPLS, maille COMMUNE) SORT du bloc
-              « secteur » : son propre kicker d'échelle, pour qu'un chiffre communal ne se lise pas
-              comme du secteur (carreau 200 m). */}
-          <GroupLabel>Parc social · commune entière</GroupLabel>
-          {/* CHASSE-APP-FIX-1 (pt 1) — millésime de SOURCE (RPLS) retiré de l'affichage client ; on garde
-              l'échelle (« maille commune »), qui n'est pas une date. */}
+        /* FICHE-V8 point 3 — le PARC SOCIAL (RPLS, maille COMMUNE) dans sa propre case titrée. */
+        <Case titre="Parc social · commune entière">
           <FactRow label="Parc social" value={<>{r.nb_logements.toLocaleString('fr-FR')} <small>logements</small></>}
             src={<>maille commune</>} />
-          {/* FP-B-060 — le « % QPV » du parc social n'est PAS servi (`pct_qpv` vaut 100 % sur les 24
-              communes = champ mal ingéré, non discriminant ; retiré côté back). On ne promet donc plus
-              un « % QPV » à l'écran : ligne supprimée (plus un libellé décrivant un champ jamais servi). */}
-        </>
+        </Case>
       )}
       <FactNote>Contexte informatif. Revenus et pauvreté au carreau 200 m ; parc social à la commune.</FactNote>
     </div>

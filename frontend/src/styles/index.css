@@ -644,6 +644,65 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 .fiche-v6 .porte-outil.compacte .po-t { font-size:12.5px; }
 .fiche-v6 .porte-outil.compacte .po-s { font-size:10.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
+/* FICHE-V8 point 5 — LISTE « Aller plus loin » (remplace les boutons d'outils des sections). Conteneur
+   bordé teinté mint, en-tête « Aller plus loin », une ligne par outil (nom + description + flèche),
+   SURVOL VERT PLEIN (fond mint, texte en encre sombre). Couleurs = tokens de l'app. */
+.fiche-v6 .apl { margin-top:10px; border:0.5px solid color-mix(in srgb, var(--mint) 32%, transparent); border-radius:6px; background:var(--mint-bg); overflow:hidden; }
+.fiche-v6 .apl-h { padding:9px 12px 3px; font-size:10px; letter-spacing:.11em; text-transform:uppercase; color:var(--mint); font-weight:500; }
+.fiche-v6 .apl-row { width:100%; display:flex; align-items:center; gap:10px; padding:9px 12px; background:none; border:none; border-top:0.5px solid color-mix(in srgb, var(--mint) 18%, transparent); text-align:left; cursor:pointer; transition:background var(--dur-fast) var(--ease); }
+.fiche-v6 .apl-t { flex:1; min-width:0; font-size:13px; color:var(--txt-hi); font-weight:500; }
+.fiche-v6 .apl-s { display:block; font-size:11px; color:var(--txt-mut); font-weight:400; margin-top:1px; }
+.fiche-v6 .apl-arrow { flex-shrink:0; font-size:15px; color:var(--mint); }
+@media (hover:hover) and (pointer:fine) {
+  .fiche-v6 .apl-row:hover { background:var(--mint); }
+  .fiche-v6 .apl-row:hover, .fiche-v6 .apl-row:hover * { color:var(--ink) !important; }
+}
+
+/* FICHE-V8 point 4 — CASE HACHURÉE (« non vérifié pour cette parcelle » / « non couvert ») : fond rayé,
+   contour ambre discret, titre ambre. Range à part ce qui n'est pas établi, sans rien retirer. */
+.fiche-v6 .case-hachuree { margin-top:10px; padding:10px 12px; border-radius:6px; border:0.5px solid color-mix(in srgb, var(--amber) 34%, transparent); background:repeating-linear-gradient(135deg, var(--bg-2) 0 8px, var(--bg-3) 8px 16px); }
+.fiche-v6 .case-hachuree .ch-t { font-size:10px; letter-spacing:.07em; text-transform:uppercase; color:var(--amber); font-weight:600; margin-bottom:5px; }
+.fiche-v6 .case-hachuree .ch-c { font-size:12.5px; line-height:1.5; color:var(--txt); }
+
+/* FICHE-V8 point 2 — BANDEAU DE VERDICT (maquette .vb) : boîte pleine, fond vert par défaut, AMBRE
+   (.vb.a) s'il y a un point d'attention. La réponse en avant (<b>), le contexte un ton en dessous. */
+.fiche-v6 .vb { margin:0; padding:10px 12px; border-radius:8px; font-size:13.5px; line-height:1.45; font-weight:500; color:var(--txt-hi);
+  background:color-mix(in srgb, var(--mint) 12%, var(--bg-2)); border:0.5px solid color-mix(in srgb, var(--mint) 40%, transparent); }
+.fiche-v6 .vb.a { background:color-mix(in srgb, var(--amber) 13%, var(--bg-2)); border-color:color-mix(in srgb, var(--amber) 42%, transparent); }
+.fiche-v6 .vb > b { font-weight:600; }
+.fiche-v6 .vb .vb-c { font-weight:400; color:var(--txt); }
+
+/* FICHE-V8 point 3 — CASE TITRÉE (maquette .cs / .ct) : chaque sujet dans une boîte bordée avec son
+   titre en capitales. Les rangées (.f-row / forme Ligne) vivent à l'intérieur. */
+.fiche-v6 .cs { background:var(--bg-2); border:0.5px solid var(--f-linecard); border-radius:8px; padding:10px 12px; }
+.fiche-v6 .cs > .ct { margin:0 0 4px; font-size:11px; font-weight:600; letter-spacing:.07em; text-transform:uppercase; color:var(--txt-dim); display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+.fiche-v6 .cs > .ct > .ct-r { text-transform:none; letter-spacing:0; font-weight:400; color:var(--txt-mut); }
+/* une case qui suit directement un GroupLabel/une autre case : l'écart vient du flex gap du corps. */
+
+/* FICHE-V8 point 6 — REPLI à bord POINTILLÉ (maquette .fd) : « Déplier » à droite, pas de chevron. */
+.fiche-v6 .fd { width:100%; display:flex; justify-content:space-between; gap:10px; align-items:baseline; padding:9px 12px; border:1px dashed var(--line-2); border-radius:8px; background:none; font-size:12.5px; line-height:1.4; color:var(--txt); text-align:left; cursor:pointer; }
+.fiche-v6 .fd:hover { border-color:var(--txt-dim); }
+.fiche-v6 .fd > .fd-act { flex:none; color:var(--mint); }
+/* FICHE-V8 point 6 — les REPLIS <details> (« N couches sans objet — déplier ») aussi en bord pointillé. */
+.fiche-v6 .t-open details > summary { list-style:none; cursor:pointer; display:block; padding:9px 12px; border:1px dashed var(--line-2); border-radius:8px; font-size:12.5px; line-height:1.4; color:var(--txt); }
+.fiche-v6 .t-open details > summary::-webkit-details-marker { display:none; }
+.fiche-v6 .t-open details > summary:hover { border-color:var(--txt-dim); }
+.fiche-v6 .t-open details[open] > summary { margin-bottom:8px; }
+
+/* FICHE-V8 point 7 — UNE SEULE POLICE dans les sections : les valeurs ne sont plus à chasse fixe
+   (« U4c constructible », « > 100 % », « hors zone », « DPU simple »…). On neutralise la police mono
+   portée par des CLASSES dans le corps ouvert d'une section (.t-open) ; l'alignement des chiffres est
+   gardé (tabular-nums). Les styles INLINE des formes ont déjà retiré leur mono. L'en-tête de fiche
+   (IDU, six tuiles) garde sa chasse fixe — hors périmètre. */
+.fiche-v6 .t-open .f-row > .v,
+.fiche-v6 .t-open .f-row > .v small,
+.fiche-v6 .t-open .f-ref,
+.fiche-v6 .t-open .b,
+.fiche-v6 .t-open .sl .v,
+.fiche-v6 .t-open .mono,
+.fiche-v6 .t-open .font-mono,
+.fiche-v6 .t-open [class*="font-mono"] { font-family:inherit !important; font-variant-numeric:tabular-nums; }
+
 /* M65 P1 — bandeau d'attention .band (« Marché peu actif à … ») supprimé (voir Fiche.tsx). */
 
 /* conteneur des 2 boutons IA de la fiche (les boutons eux-mêmes = <Bouton ton="ia"> depuis DA-FIX-1 Lot 4) */
@@ -691,12 +750,15 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 /* RETOURS-19 (pt 11) — le TITRE de section tient sur UNE SEULE LIGNE (« Réseaux et desserte »,
    « Risques et environnement »… ne se coupent plus en deux) ; le corps flex:1 min-width:0 l'ellipse
    au besoin plutôt que de l'enrouler. */
-.fiche-v6 .t-title { font-size:14px; color:var(--txt-hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-/* RECETTE-2 (T4) — plus de troncature « … » : sous-titre et valeur des tuiles passent sur 2+ lignes. */
-.fiche-v6 .t-sub { font-size:11px; color:var(--txt-mut); margin-top:2px; white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
-.fiche-v6 .t-right { display:flex; align-items:center; gap:9px; flex-shrink:0; min-width:0; }
-.fiche-v6 .t-val { font-size:12.5px; color:var(--txt); white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:break-word; max-width:150px; text-align:right; }
-.fiche-v6 .t-val.absent { color:var(--txt-faint); }
+/* FICHE-V8 point 1 — le TITRE de section tient sur une ligne ENTIÈRE et s'enroule au besoin (plus
+   d'ellipse « … » : « Risques et environnement », « Fiscalité et dispositifs » ne sont plus coupés).
+   Il ne partage plus sa largeur avec une colonne de valeur : seul le chevron reste à droite. */
+.fiche-v6 .t-title { font-size:14px; color:var(--txt-hi); white-space:normal; overflow-wrap:anywhere; line-height:1.3; }
+/* RÉSUMÉ (point 1) sur la ligne du dessous : contexte gris + valeur fondue (brève, « 9 m max », pastille…). */
+.fiche-v6 .t-sub { font-size:11px; color:var(--txt-mut); margin-top:2px; white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.35; }
+.fiche-v6 .t-right { display:flex; align-items:center; gap:9px; flex-shrink:0; }
+.fiche-v6 .t-sub .t-val { color:var(--txt); }
+.fiche-v6 .t-sub .t-val-sep { color:var(--txt-faint); }
 
 /* ════════ RETOURS-20 Z1 — grammaire partagée des accordéons (maquette-fiche-parcelle-accordeons.html).
    Structure/espacements de la maquette ; couleurs & police = tokens de l'app (aucun hex recopié). ════════ */

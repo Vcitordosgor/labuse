@@ -123,20 +123,25 @@ function RefDrawer({ id, name, context, value, valueColor, accent, icon, micro, 
       <button className={`tiroir${open ? ' is-open' : ''}${id && children ? ' is-lien' : ''}`} onClick={() => id && children && acc.toggle(id)} aria-expanded={open}
         style={children ? undefined : { cursor: 'default' }}>
         <div className="t-ico">{icon}</div>
+        {/* FICHE-V8 point 1 — TITRE sur une ligne ENTIÈRE (plus de troncature « … »), RÉSUMÉ sur la
+            ligne du dessous (contexte + valeur fondus), CHEVRON SEUL à droite. La valeur (« 9 m max »,
+            pastille « 3 contraintes relevées »…) descend dans le résumé : rien n'est retiré, le titre
+            n'est plus rogné par une colonne de valeur qui lui disputait la largeur. */}
         <div className="t-body">
           <div className="t-title" style={accent ? { color: 'var(--iris-2)' } : undefined}>{name}</div>
-          {context != null && <div className="t-sub">{context}</div>}
+          {(context != null || (value != null && !absent)) && (
+            <div className="t-sub">
+              {context}
+              {context != null && value != null && !absent && <span className="t-val-sep"> · </span>}
+              {value != null && !absent && (isValidElement(value)
+                ? value
+                : <span className="t-val" style={valueColor ? { color: valueColor } : undefined}>{value}</span>)}
+            </div>
+          )}
         </div>
         <div className="t-right">
-          {/* jamais une colonne droite VIDE : valeur, pastille, ou « — » (--txt-faint). */}
-          {value != null
-            ? (isValidElement(value)
-              ? value
-              : <span className={`t-val${absent ? ' absent' : ''}`} style={!absent && valueColor ? { color: valueColor } : undefined}>{value}</span>)
-            : <span className="t-val absent">—</span>}
-          {/* RECETTE-2 (T8) — chevron UNIQUE partagé (fermé = ◀, ouvert = ▼ vert), comme la fiche commune
-              (remplace le glyphe texte ⌄/›). RETOURS-17 — classe `t-chev` : au survol de la carte, le
-              chevron passe en NOIR (--ink), plus en gris (règle index.css). */}
+          {/* RECETTE-2 (T8) — chevron UNIQUE partagé (fermé = ◀, ouvert = ▼ vert), comme la fiche commune.
+              FICHE-V8 point 1 : plus que le chevron ici — la valeur a rejoint le résumé. */}
           {children && <Chevron open={open} className="t-chev" />}
         </div>
       </button>
@@ -283,12 +288,11 @@ function SourceRef({ line, hideDate }: { line: FicheLine; hideDate?: boolean }) 
           {line.source}
         </button>
       )}
-      {/* FIX-FICHE F4 — le MILLÉSIME AMONT (vraie fraîcheur de la source, pas la date de run) est
-          affiché INLINE, discret : la traçabilité se lit sans ouvrir un tiroir. La date de run
-          (line.date) reste masquée (hideDate) car uniforme/trompeuse. */}
-      {line.millesime_amont && (
-        <span className="break-words text-[10px] text-txt-dim">· {line.millesime_amont}</span>
-      )}
+      {/* FICHE-V8 point C — le MILLÉSIME AMONT (fraîcheur/millésime de la source) ne s'affiche plus
+          sur la fiche : c'est une date de mise à jour de la donnée, retirée par décision (02/12). Il
+          reste en base, dans les exports PDF et l'écran Sources. Les DATES DE DOCUMENT (approbation,
+          délibération, arrêté, vente, permis) vivent dans le texte des lignes, pas ici. La date de run
+          (line.date) reste masquée (hideDate) comme avant. */}
       {!hideDate && line.date && <span className="ml-auto shrink-0 font-mono tnum">{fmtDateNum(line.date)}</span>}
     </div>
   )

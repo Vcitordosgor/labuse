@@ -9,7 +9,8 @@
  * Le bloc n'est pas rendu hors couverture (payload `depots` = null).
  */
 import { BlocIndisponible } from './BlocIndisponible'
-import { GroupLabel, FactNote } from './primitives'
+import { FactNote } from './primitives'
+import { Case } from './formes'
 // FICHE-ORFEVRERIE-1 (Lot A, pt 12) — Sitadel date souvent à précision ANNUELLE (01/01/AAAA) : on
 // l'affiche « AAAA » (fmtDateSitadel), jamais un faux jour « 01/01/2024 » qui ment sur la précision.
 import { fmtDateSitadel } from '../../lib/format'
@@ -36,11 +37,11 @@ export function DepotsBlock({ d }: { d: Depots }) {
     <div data-depots>
       {/* Z1·02 / Z3 — la boîte (card-elev) devient un KICKER + badge de source à droite ; plus de
           boîte dans la boîte. Les deux lignes et la note de méthode (→ FactNote) sont inchangées. */}
-      <GroupLabel right={
+      <Case titre="Activité de dépôt de permis" right={
         <span className="rounded-full border border-mint/40 bg-mint/10 px-2 py-0.5 text-[10px] font-semibold text-mint">
           {d.sourcage} {d.source}
         </span>
-      }>Activité de dépôt de permis</GroupLabel>
+      }>
       <div className="mt-1 flex flex-col gap-1">
         {d.parcelle && (
           <p className="text-[11px] leading-snug text-txt">
@@ -59,6 +60,7 @@ export function DepotsBlock({ d }: { d: Depots }) {
         )}
       </div>
       <FactNote>{d.libelle}.</FactNote>
+      </Case>
     </div>
   )
 }

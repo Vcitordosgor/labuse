@@ -10,7 +10,7 @@
 import type { AncStatut, Viabilisation } from '../../lib/types'
 // FICHE-FIX-5 (Lot G) — la viabilisation, le raccordement, le solaire et l'assainissement passent en
 // Lignes ; le faisceau de preuves (indices) va dans un Repli. Plus de kickers ni de paragraphes.
-import { Lignes, Ligne, InfoI, Repli } from './formes'
+import { Lignes, Ligne, InfoI, Repli, Case } from './formes'
 import { Badge } from '../ui/Badge'
 
 // FICHE-FIX-2 P1 — résumé d'assainissement dérivé du zonage SIG (anc), source unique partagée avec
@@ -31,7 +31,7 @@ export function ViabilisationBlock({ via, anc }: { via: Viabilisation; anc?: Anc
   const assain = assainissementResume(anc)
   return (
     <div data-viabilisation>
-      <Lignes>
+      <Case titre="Viabilisation et raccordement"><Lignes>
         <Ligne ton={via.band === 'confirmee' ? 'vert' : (via.band === 'probable' || via.band === 'lourde') ? 'ambre' : undefined}
           label={<>Viabilisation eau · élec<InfoI aria="Sur la viabilisation" tip={`Probabilité par faisceau de preuves, jamais une certitude. ${via.disclaimer}`} /></>}
           valeur={via.libelle.replace(/^Viabilisation\s+/i, '')} />
@@ -50,7 +50,7 @@ export function ViabilisationBlock({ via, anc }: { via: Viabilisation; anc?: Anc
             label={<>Assainissement<InfoI aria="Sur l'assainissement" tip={`${anc.libelle}. ${anc.phrase} ${via.cout_raccordement.assainissement}`} /></>}
             valeur={assain.plein} />
         )}
-      </Lignes>
+      </Lignes></Case>
       {/* FICHE-ORFEVRERIE-1 (reprise, pt 19/23) — « faisceau de preuves » (jargon) → « indices » ; chaque
           indice en valeur-longue (plus de paragraphe gris ni de valeur tronquée). */}
       {via.contributions.length > 0 && (

@@ -13,12 +13,12 @@
  */
 import type { Fiche } from '../../lib/types'
 import { fmtInt, fmtDec, fmtDateNum } from '../../lib/format'
-import { IC, RefDrawer, FactRow, FactNote, GroupLabel } from './primitives'
+import { IC, RefDrawer, FactRow, FactNote } from './primitives'
 import { Badge } from '../ui/Badge'
 // KELFONCIER-FIX-2 (Partie B, Lot F) — les blocs Bâti/Terrain composent désormais les FORMES de la
 // maquette v3 (Verdict · Tuiles · Lignes · Repli). Aucune donnée recalculée : les valeurs, hauteurs,
 // verdicts « terrain nu » viennent servis par le back et sont réagencés tels quels.
-import { Verdict, Tuiles, type Tuile, Lignes, Ligne, Repli } from './formes'
+import { Verdict, Tuiles, type Tuile, Lignes, Ligne, Repli, Case } from './formes'
 
 type Etab = NonNullable<Fiche['etablissements']>['liste'][number]
 /** Une ligne Établissement (SIRENE) — nom masqué en italique, NAF · effectif · état · régime collectif. */
@@ -125,10 +125,10 @@ export function BatiBlock({ f }: { f: Fiche }) {
       {/* FICHE-FIX-4 (Lot E) — UNE ligne de comptes cohérente : bâtiments BD TOPO · RNB · adresses BAN
           (les identifiants RNB liés vivent dans le repli « détail du bâti » ci-dessous). */}
       {bati && (
-        <Lignes>
+        <Case titre="Bâtiments recensés"><Lignes>
           <Ligne label="Bâtiments"
             valeur={<>{nb ?? '—'} <small>BD&nbsp;TOPO</small> · {nbRnb} <small>RNB</small> · {nbBan} <small>adr.&nbsp;BAN</small></>} />
-        </Lignes>
+        </Lignes></Case>
       )}
 
       {b.hauteur_discordante && (
@@ -182,9 +182,7 @@ export function BatiBlock({ f }: { f: Fiche }) {
       {/* KELFONCIER-FIX-1 (Lot H) — ÉTABLISSEMENTS (SIRENE, rattachés par l'adresse BAN). Les 3
           premiers visibles, le reste derrière un Repli (aucune donnée cachée). */}
       {etab && etab.n > 0 ? (
-        <div data-etablissements>
-          <GroupLabel>Établissements sur la parcelle{etab.n > etab.affiches
-            ? ` (${etab.affiches} sur ${etab.n})` : ` (${etab.n})`}</GroupLabel>
+        <div data-etablissements><Case titre={`Établissements sur la parcelle${etab.n > etab.affiches ? ` (${etab.affiches} sur ${etab.n})` : ` (${etab.n})`}`}>
           <Lignes>{etabList.slice(0, 3).map((e) => <EtabLigne key={e.siret} e={e} />)}</Lignes>
           {etabList.length > 3 && (
             <Repli compteur={etabList.length - 3} label="autres établissements">
@@ -192,7 +190,7 @@ export function BatiBlock({ f }: { f: Fiche }) {
             </Repli>
           )}
           <FactNote>{etab.note}</FactNote>
-        </div>
+        </Case></div>
       ) : (!bati && (
         <Lignes><Ligne label="Établissements sur la parcelle" valeur={<>aucun <small>SIRENE, adresse exacte</small></>} ton="gris" /></Lignes>
       ))}
@@ -212,8 +210,9 @@ export function TerrainDuBienBlock({ f }: { f: Fiche }) {
         value={b.surface_libre_m2 != null ? <>{fmtInt(b.surface_libre_m2)} <small>m²</small></> : 'non déterminée'}
         tone={b.surface_libre_m2 != null ? undefined : 'mute'} />
       {/* REPARATIONS-1 lot 5 — artificialisation OFFICIELLE (OCS GE, donnée d'îlot), aucun effet score. */}
+      {/* FICHE-V8 point C — millésime OCS GE retiré (date de mise à jour de la donnée). */}
       {b.ocsge?.part_artif_pct != null && (
-        <FactRow label="Sol artificialisé" value={<>{b.ocsge.part_artif_pct.toLocaleString('fr-FR')}<small> % — OCS GE, îlot, {b.ocsge.millesime}</small></>}
+        <FactRow label="Sol artificialisé" value={<>{b.ocsge.part_artif_pct.toLocaleString('fr-FR')}<small> % — OCS GE, îlot</small></>}
           src={b.ocsge.source} />
       )}
       {/* DONNEES-2 — CoSIA COMPLÈTE OCS GE : couverture du sol de la parcelle à 20 cm, 3 parts en
@@ -245,8 +244,7 @@ export function FiliationBlock({ f }: { f: Fiche }) {
   if (!f.filiation) return null
   const fi = f.filiation
   return (
-    <div data-le-bien-filiation>
-      <GroupLabel>Filiation cadastrale</GroupLabel>
+    <div data-le-bien-filiation><Case titre="Filiation cadastrale">
       <Lignes>
         {fi.meres?.map((m) => (
           <Ligne key={`m-${m.idu}-${m.date}`} label="Issue de"
@@ -258,7 +256,7 @@ export function FiliationBlock({ f }: { f: Fiche }) {
         ))}
       </Lignes>
       <FactNote>{fi.division_recente ? 'Division récente (événement ≥ 2023) — signal de mouvement foncier. ' : ''}{fi.source}. Contrôle croisé avec le cadastre d'époque (géométrie).</FactNote>
-    </div>
+    </Case></div>
   )
 }
 
