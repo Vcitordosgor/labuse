@@ -967,7 +967,7 @@ _ANNONCE_PAGE_CSS = """
 .mcap { font-size:var(--fs-xs); color:var(--muted); padding:2pt 6pt; background:#fff; border-top:1px solid var(--line); }
 .zlabel { position:absolute; left:5pt; top:5pt; background:rgba(255,255,255,.9);
   border:1px solid var(--line); border-radius:2pt; padding:1pt 5pt; font-size:var(--fs-sm); font-weight:700; color:var(--ink); }
-.zalea { position:absolute; left:5pt; bottom:15pt; background:rgba(255,255,255,.86);
+.zalea { display:block; background:rgba(255,255,255,.86);
   border-radius:2pt; padding:1pt 5pt; font-size:var(--fs-xs); color:var(--amber); }
 .atiles { display:grid; grid-template-columns:repeat(6,1fr); gap:5pt; margin:5pt 0; }
 .atiles .tile { border:1px solid var(--line); border-radius:3pt; padding:4pt 6pt; }
