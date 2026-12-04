@@ -535,6 +535,7 @@ export const getContexteCommune = (commune: string) =>
 // + un motif honnête (jamais un rapport partiel). `marche` = sortie du moteur de prix Radar (`_badge`),
 // fiabilité « limitée » car l'annonce ne porte pas d'adresse précise (aucun rattachement parcelle).
 export interface AnnonceLue {
+  portail?: string; idu_confirme?: string | null; etat?: string | null; annee?: number | null; description?: string | null
   titre: string | null; type: string | null; prix: number | null
   surface_hab: number | null; surface_terrain: number | null
   pieces: number | null; prix_m2: number | null; commune: string | null
@@ -683,17 +684,34 @@ export interface Estimer3Question {
 export interface Estimer3Radar {
   biens: { type: string | null; pieces: number | null; surface_m2: number | null;
            terrain_m2: number | null; prix_affiche_eur: number | null;
-           commune?: string | null; distance_m?: number | null }[]
+           commune?: string | null; distance_m?: number | null; url?: string | null; observation?: string | null }[]
   ecart_affiche_vendu_pct: number | null; ecart_note: string | null; ecart_n: number
 }
 export interface Estimer3DerniereVente {
   date: string | null; surface_m2: number | null; terrain_m2: number | null
   prix_eur: number | null; nature?: string | null
 }
+export interface VenteMiroir {
+  mid: string; idu: string; jour: string; prix: number; score: number; documente: number
+  difference?: string | null; lieu?: string | null; distance: number; maille?: number | null
+  criteres: { cle: string; nom: string; poids: number; points: number | null
+    sujet: string | number | null; vente: string | number | null }[]
+}
+export interface Miroir {
+  top: VenteMiroir[]; total: number; actives: number; proches?: number; incomplets?: number
+  debut?: string; fin?: string; prix_scenario?: number | null; references_scenario?: string[]
+}
+export const getImplantationMiroir = (idu: string) => j<{
+  ppr_date?: string | null; ppr_interdit_pct?: number; ppr_bleu_pct?: number; bruit?: string | null
+  filiation?: { meres: { idu: string; date: string | null }[] | null; filles: { idu: string; date: string | null }[] | null } | null
+  motif?: string; tenant?: number; replat?: number | null; distance?: number | null
+  bord?: number | null; maille?: number | null; passage_3m?: boolean | null; passage_5m?: boolean | null
+}>(`/radar/annonce/miroir-implantation/${encodeURIComponent(idu)}`)
 export interface Estimer3Rapport {
   idu: string; commune: string | null; type_bien: 'maison' | 'appartement' | 'terrain'
   mesures: Estimer3Mesures
   estimation: Estimer3Estimation
+  miroir?: Miroir
   ventes_retenues: Estimer3Vente[]
   derniere_vente?: Estimer3DerniereVente | null
   niveau_info?: string
@@ -1752,11 +1770,12 @@ export const docEtudeZoneUrl = (idu: string, rayonKm: number, sousDestination?: 
 // OUTILS-P0-2 (P1) — le PDF reprend le scénario EXACT de l'écran : surface + pièces saisies, ventes
 // décochées (ecartees). Avant, seule la surface voyageait → le document divergeait de l'écran.
 export const docAnalyseAnnonceUrl = (idu: string, surfaceHab?: number | null,
-                                     opts?: { pieces?: number | null; ecartees?: string[] }) => {
+                                     opts?: { pieces?: number | null; ecartees?: string[]; constat?: string }) => {
   const qs = new URLSearchParams()
   if (surfaceHab != null && surfaceHab > 0) qs.set('surface_hab', String(surfaceHab))
   if (opts?.pieces != null && opts.pieces > 0) qs.set('pieces', String(opts.pieces))
   for (const id of opts?.ecartees ?? []) qs.append('ecartees', id)
+  if (opts?.constat?.trim()) qs.set('constat', opts.constat.trim())
   const s = qs.toString()
   return `/analyse-annonce/${encodeURIComponent(idu)}.pdf` + (s ? `?${s}` : '')
 }

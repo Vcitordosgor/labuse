@@ -64,8 +64,7 @@ def test_message_echec_front_est_la_phrase_du_mandat():
     sans aucun code HTTP. La phrase est portée par le code d'erreur `url_bloquee` (seul cas restant :
     le lookup Radar est tenté d'abord, donc `url_bloquee` ⇒ absent du Radar)."""
     tsx = (_ROOT / "frontend" / "src" / "components" / "outils" / "AnalyserAnnonce.tsx").read_text(encoding="utf-8")
-    phrase = ("Cette annonce n’a pas encore été relevée par LABUSE et Leboncoin bloque sa lecture "
-              "automatique. Entrez l’adresse du bien pour l’analyser.")
+    phrase = "Cette annonce n’a pas encore été relevée par LABUSE. Entrez l’adresse du bien pour l’analyser."
     assert phrase in tsx, "la phrase d'échec imposée par le mandat ANNONCE-2 est absente du front"
 
 

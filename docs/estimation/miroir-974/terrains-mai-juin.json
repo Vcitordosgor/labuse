@@ -1,0 +1,219 @@
+{
+  "debut": "2026-05-19",
+  "fin": "2026-06-30",
+  "cibles": 12,
+  "avec_cadastre_et_historique": 11,
+  "predictions": [
+    {
+      "secteur": 109000,
+      "usage_distance": 109000,
+      "usage_distance_date": 109000,
+      "usage_distance_surface": 109000,
+      "miroir": 109000,
+      "miroir_forme": 109000,
+      "idu": "97410000AS1439",
+      "mid": "2026-598296",
+      "reel": 107700.0
+    },
+    {
+      "secteur": 67000,
+      "usage_distance": 52000,
+      "usage_distance_date": 52000,
+      "usage_distance_surface": 52000,
+      "miroir": 52000,
+      "miroir_forme": 52000,
+      "idu": "97410000AV0656",
+      "mid": "2026-598396",
+      "reel": 71356.75
+    },
+    {
+      "secteur": 37000,
+      "usage_distance": null,
+      "usage_distance_date": null,
+      "usage_distance_surface": null,
+      "miroir": null,
+      "miroir_forme": null,
+      "idu": "97412000BS0315",
+      "mid": "2026-598427",
+      "reel": 20000.0
+    },
+    {
+      "secteur": 453000,
+      "usage_distance": 479000,
+      "usage_distance_date": 515000,
+      "usage_distance_surface": 347000,
+      "miroir": 289000,
+      "miroir_forme": 347000,
+      "idu": "97414000DE1639",
+      "mid": "2026-598519",
+      "reel": 280000.0
+    },
+    {
+      "secteur": 61000,
+      "usage_distance": 108000,
+      "usage_distance_date": 105000,
+      "usage_distance_surface": 112000,
+      "miroir": 107000,
+      "miroir_forme": 112000,
+      "idu": "97414000EK0721",
+      "mid": "2026-598543",
+      "reel": 99000.0
+    },
+    {
+      "secteur": null,
+      "usage_distance": null,
+      "usage_distance_date": null,
+      "usage_distance_surface": null,
+      "miroir": null,
+      "miroir_forme": null,
+      "idu": "97414000EN3724",
+      "mid": "2026-598423",
+      "reel": 400000.0
+    },
+    {
+      "secteur": 123000,
+      "usage_distance": 151000,
+      "usage_distance_date": 165000,
+      "usage_distance_surface": 176000,
+      "miroir": 218000,
+      "miroir_forme": 196000,
+      "idu": "97415000AH1368",
+      "mid": "2026-598399",
+      "reel": 127422.4
+    },
+    {
+      "secteur": 165000,
+      "usage_distance": 135000,
+      "usage_distance_date": 164000,
+      "usage_distance_surface": 158000,
+      "miroir": 202000,
+      "miroir_forme": 202000,
+      "idu": "97416000DE1914",
+      "mid": "2026-598227",
+      "reel": 199900.0
+    },
+    {
+      "secteur": null,
+      "usage_distance": null,
+      "usage_distance_date": null,
+      "usage_distance_surface": null,
+      "miroir": null,
+      "miroir_forme": null,
+      "idu": "97420000AO0654",
+      "mid": "2026-598500",
+      "reel": 123000.0
+    },
+    {
+      "secteur": null,
+      "usage_distance": null,
+      "usage_distance_date": null,
+      "usage_distance_surface": null,
+      "miroir": null,
+      "miroir_forme": null,
+      "idu": "97420000BH1530",
+      "mid": "2026-598487",
+      "reel": 79090.0
+    },
+    {
+      "secteur": 101000,
+      "usage_distance": 130000,
+      "usage_distance_date": 124000,
+      "usage_distance_surface": 123000,
+      "miroir": 114000,
+      "miroir_forme": 114000,
+      "idu": "97422000AZ0506",
+      "mid": "2026-598568",
+      "reel": 100000.0
+    }
+  ],
+  "disponibles": {
+    "secteur": {
+      "n": 8,
+      "mediane_pct": 11.8,
+      "biais_pct": -1.2,
+      "dans_20_pct": 62.5
+    },
+    "usage_distance": {
+      "n": 7,
+      "mediane_pct": 27.1,
+      "biais_pct": 9.1,
+      "dans_20_pct": 42.9
+    },
+    "usage_distance_date": {
+      "n": 7,
+      "mediane_pct": 24.0,
+      "biais_pct": 6.1,
+      "dans_20_pct": 42.9
+    },
+    "usage_distance_surface": {
+      "n": 7,
+      "mediane_pct": 23.0,
+      "biais_pct": 13.1,
+      "dans_20_pct": 28.6
+    },
+    "miroir": {
+      "n": 7,
+      "mediane_pct": 8.1,
+      "biais_pct": 3.2,
+      "dans_20_pct": 71.4
+    },
+    "miroir_forme": {
+      "n": 7,
+      "mediane_pct": 14.0,
+      "biais_pct": 13.1,
+      "dans_20_pct": 57.1
+    }
+  },
+  "support_commun": {
+    "secteur": {
+      "n": 7,
+      "mediane_pct": 6.1,
+      "biais_pct": -3.5,
+      "dans_20_pct": 71.4
+    },
+    "usage_distance": {
+      "n": 7,
+      "mediane_pct": 27.1,
+      "biais_pct": 9.1,
+      "dans_20_pct": 42.9
+    },
+    "usage_distance_date": {
+      "n": 7,
+      "mediane_pct": 24.0,
+      "biais_pct": 6.1,
+      "dans_20_pct": 42.9
+    },
+    "usage_distance_surface": {
+      "n": 7,
+      "mediane_pct": 23.0,
+      "biais_pct": 13.1,
+      "dans_20_pct": 28.6
+    },
+    "miroir": {
+      "n": 7,
+      "mediane_pct": 8.1,
+      "biais_pct": 3.2,
+      "dans_20_pct": 71.4
+    },
+    "miroir_forme": {
+      "n": 7,
+      "mediane_pct": 14.0,
+      "biais_pct": 13.1,
+      "dans_20_pct": 57.1
+    }
+  },
+  "paires_reference_miroir": {
+    "secteur": {
+      "n": 7,
+      "mediane_pct": 6.1,
+      "biais_pct": -3.5,
+      "dans_20_pct": 71.4
+    },
+    "miroir": {
+      "n": 7,
+      "mediane_pct": 8.1,
+      "biais_pct": 3.2,
+      "dans_20_pct": 71.4
+    }
+  }
+}

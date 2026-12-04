@@ -157,7 +157,69 @@ def rendu_parcelle(rapport: dict, *, plan_ortho_html: str = "", plan_zonage_html
     corps += _marche(r.get("marche") or {}, titre_lieu=r.get("commune"))
     corps += _a_verifier(r.get("a_verifier") or [])
     corps += "</div>"
+    if est.get("miroir") is not None:
+        corps += _miroirs(est["miroir"])
+    if r.get("constat"):
+        corps += "<h2>Déclaration sur le bien étudié</h2><p>" + esc(r["constat"]) + "</p>"
     return corps
+
+
+def _miroirs(m: dict) -> str:
+    top = m.get("top") or []
+    html = ['<div class="miroir-ventes"><h2>Les ventes qui ressemblent au bien</h2>']
+    html.append(f'<p>{len(top)} ventes présentées sur {esc(m.get("actives"))} après exclusions.</p>')
+    if m.get("debut"):
+        html.append(f'<p>Terrains à bâtir identifiés dans DVF, même commune, à moins de 3 km · '
+                    f'{esc(m["debut"])} au {esc(m["fin"])}. {esc(m["proches"])} profils proches '
+                    f'(même quartier INSEE et zonage actuel, surface de 80 à 125 %, pente à 3° près). '
+                    f'{esc(m["incomplets"])} profils incomplets.</p>')
+    for v in top:
+        html.append(f'<p><b>{esc(v["idu"])} · {esc(_eur(v["prix"]))} signés</b> · {esc(v["jour"])} '
+                    f'· acte {esc(v["mid"])} · {esc(v["score"])}/100. '
+                    f'Écart principal documenté · {esc(v.get("difference") or "aucun écart chiffrable")}.</p>')
+    if top:
+        html.append('<table><thead><tr><th>Critère</th><th>Bien étudié</th>')
+        for v in top:
+            html.append(f'<th>{esc(v["idu"][-6:])}</th>')
+        html.append('</tr></thead><tbody>')
+        for i,c in enumerate(top[0]["criteres"]):
+            def valeur(v):
+                if v is None:
+                    return "Inconnu"
+                return esc(str(v).replace(".",",") if isinstance(v,(int,float)) else v)
+            html.append(f'<tr><td>{esc(c["nom"])} · {esc(c["poids"])} pts</td><td>{valeur(c["sujet"])}</td>')
+            for v in top:
+                html.append(f'<td>{valeur(v["criteres"][i]["vente"])}</td>')
+            html.append('</tr>')
+        html.append('</tbody></table><p>Le score décrit la ressemblance. Un critère inconnu apporte zéro point. '
+                    'Le détail des points figure dans l’outil.</p>')
+    if m.get("debut"):
+        html.append('<p>Géométrie cadastrale, PLU et relief actuels. Replat mesuré à une pente ≤ 12°. '
+                    'Portail, droits de passage, viabilisation et division à documenter.</p>')
+    controles = m.get("implantations") or []
+    if controles:
+        html.append('<h3>Implantation et accès côté voie</h3><table><thead><tr><th>Mesure actuelle</th>'
+                    '<th>Bien étudié</th>')
+        html.extend(f'<th>{esc(v["idu"][-6:])}</th>' for v in top)
+        html.append('</tr></thead><tbody>')
+        for cle, nom in (("tenant", "Enveloppe d’un seul tenant (m²)"),
+                         ("replat", "Replat dans l’enveloppe (m²)"), ("distance", "Distance du replat au bord (m)"),
+                         ("passage_3m", "Passage géométrique de 3 m"), ("passage_5m", "Passage géométrique de 5 m")):
+            html.append(f'<tr><td>{nom}</td>')
+            for profil in controles:
+                valeur = profil.get(cle)
+                lib = "Inconnu" if valeur is None else ("Possible" if valeur is True else
+                      "Non trouvé" if valeur is False else str(valeur).replace(".", ","))
+                html.append(f'<td>{esc(lib)}</td>')
+            html.append('</tr>')
+        html.append('</tbody></table><p>Le passage teste la largeur du contour entre le bord côté voie et le replat. '
+                    'Une visite et les titres renseignent l’accès réel.</p>')
+    if m.get("prix_scenario") is not None:
+        html.append(f'<p>Simulation par surface, distance et date · {esc(_eur(m["prix_scenario"]))}. '
+                    'Précision à valider. Actes utilisés · '
+                    + esc(", ".join(m["references_scenario"])) + '.</p>')
+    html.append('</div>')
+    return "".join(html)
 
 
 def _tuiles(r: dict, est: dict) -> str:
@@ -247,6 +309,8 @@ def _estimation(est: dict) -> str:
                 f"d'après les ventes de <b>{esc(pl)}</b> semblables (méthode LABUSE pondérée par la "
                 "ressemblance) ; ce n'est pas le prix médian du secteur. État et prestations du bien non "
                 "connus du modèle." + prec_txt)
+    if not terrain and est.get("methode_prix") == "secteur":
+        note = "Médiane des prix au mètre carré des logements retenus dans le secteur." + prec_txt
     # FIX-P-1 (P-04) — le prix au m² d'Estimer est une ESTIMATION pondérée (comparables de précision),
     # JAMAIS une médiane : il porte son propre libellé « Prix estimé au m² ». La « médiane » de marché
     # reste exclusivement le module unique marche_dvf_commune (bloc « La commune », « Prix médian … »).
@@ -273,9 +337,7 @@ def _estimation(est: dict) -> str:
         sect_html = (f'<div class="estsecteur"><span class="muted">Prix médian du secteur · {esc(sect.get("type_prix") or "bien")} : </span>'
                      f'<b>{_int(sect["median"])} €/m²</b>'
                      + (f' <span class="muted">{esc(_src)}</span>' if _src else "") + "</div>"
-                     + '<div class="estsecteur muted">Deux méthodes : l\'estimation pondère les comparables '
-                       'ressemblants (surface, terrain) ; la médiane de secteur retient les ventes du même type, '
-                       'sans tri de ressemblance.' + _diff + "</div>")
+                     + (f'<div class="estsecteur muted">Référence de marché de la fiche parcelle.{_diff}</div>'))
     gauche = ('<div class="estkicker">Prix estimé au m² — ce bien</div>'
               + f'<div class="estbig">{_int(median)} €/m²'
               + (f' <span class="estrange">{esc(fourch)}</span>' if fourch else "") + "</div>"
@@ -388,10 +450,8 @@ def _comparables(est: dict) -> str:
     # CHIRURGICAL-FIX-1 (LOT I 3d / LOT J pt3e) — ces 8 ventes sont les plus RESSEMBLANTES (par le poids
     # d'Estimer), pas l'échantillon du prix médian de tête (calculé, lui, sur l'ensemble du secteur) : on
     # le dit, pour ne pas laisser croire que la médiane affichée se lit sur ce tableau.
-    foot += (" Ces 8 ventes sont les plus ressemblantes (classées par ressemblance, pas par distance) ; "
-             "le prix médian indiqué plus haut est calculé sur tout le secteur, pas sur ce seul tableau.")
-    titre = ("Les 8 ventes de terrain nu les plus ressemblantes" if terrain
-             else "Les 8 ventes les plus ressemblantes retenues")
+    foot += " Le tableau présente une sélection des actes du calcul."
+    titre = "Ventes de terrain nu du secteur" if terrain else "Ventes de logements retenues"
     return (f'<h2>{titre}</h2>'
             f'<table class="acomp">{head}{rows}</table>'
             f'<p class="anote">{foot}</p>')
@@ -581,7 +641,7 @@ def _prix_face_marche(lectures: dict, a: dict) -> str:
         sub = (f"{_m2(tm)} × {_eur_m2(te)} de terrain nu" if isinstance(tm, (int, float))
                and isinstance(te, (int, float)) else "")
         concl = fonc.get("conclusion")
-        cartes += ('<div class="lcard"><div class="kicker">Lecture foncière · valeur du terrain</div>'
+        cartes += ('<div class="lcard"><div class="kicker">Repère communal · surface de terrain déclarée</div>'
                    f'<div class="estbig">{esc(_eur(fonc["valeur_eur"]))}</div>'
                    f'<div class="lcsub">{esc(sub)}</div>'
                    + (f'<p class="anote">{esc(concl)}</p>' if concl else "") + "</div>")

@@ -1030,6 +1030,13 @@ h2 { font-size:var(--fs-xl); margin:8pt 0 4pt; }
 .acomp th.r, .acomp td.r { text-align:right; padding-right:0; }
 .acomp tr { page-break-inside:avoid; }
 .apage2 { page-break-before:auto; }   /* EXPORTS-DA-FIX-1 (décision 8) — plus de page presque vide */
+.miroir-ventes { font-size:9pt; line-height:1.2; }
+.miroir-ventes p { margin:3pt 0; }
+.miroir-ventes table { border-collapse:collapse; width:100%; table-layout:fixed; }
+.miroir-ventes td, .miroir-ventes th { text-align:left; vertical-align:top; padding:2pt 3pt;
+  border-bottom:0.5pt solid var(--line); }
+.miroir-ventes th:first-child { width:32%; }
+.miroir-ventes tr { break-inside:avoid; }
 .fongrid .akv td.v { white-space:normal; }
 .fongrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18pt; page-break-inside:avoid; }
 .arisq { width:100%; border-collapse:collapse; font-size:var(--fs-md); }
@@ -1198,7 +1205,7 @@ def _alea_label_carte(risques: list[dict]) -> str | None:
 
 
 def construire_analyse_annonce_parc(db, idu: str, *, request=None, surface_hab: float | None = None,
-                                    pieces: int | None = None, ecartees=None,
+                                    pieces: int | None = None, ecartees=None, constat: str = "",
                                     jour: date | None = None) -> ResultatDoc:
     """Variante PARCELLE (entrée adresse), 2 PAGES selon la maquette. Un SEUL point de données :
     `pige.api.rapport_parcelle` (lu AUSSI par l'écran → PDF == outil). Deux cartes (ortho + cadastre /
@@ -1215,6 +1222,12 @@ def construire_analyse_annonce_parc(db, idu: str, *, request=None, surface_hab: 
                                pieces=pieces, ecartees=ecartees)
     # CHIRURGICAL-FIX-1 (LOT K 3g) — le numéro d'Estimer change quand SON CONTENU change (surface, pièces,
     # ventes retenues…) : on rend avec un jeton, on signe le corps, puis on substitue le vrai numéro.
+    miroir = (rapport.get("estimation") or {}).get("miroir") or {}
+    if miroir.get("debut"):
+        from ..pige.miroir import implantation
+        miroir["implantations"] = [implantation(db, ref) for ref in
+                                   [idu, *(v["idu"] for v in miroir["top"])]]
+    rapport["constat"] = constat.strip()
     rapport["_ref_droite"] = f"{_NUMERO_PLACEHOLDER} · {j:%d/%m/%Y}"
     adresse = rapport.get("adresse") or ""
     lieu = adresse or rapport.get("commune") or idu

@@ -26,6 +26,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
 
+import { MiroirsVentes } from './MiroirsVentes'
 import { EntreeParcelle, type SourceParcelle } from './EntreeParcelle'
 import {
   analyserAnnonce, docAnalyseAnnonceLienUrl, docAnalyseAnnonceUrl, getEstimation3,
@@ -233,7 +234,7 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
     const surfaceManque = e.eur_m2 != null
     return (
       <section className={SECTION} role="status" aria-live="polite">
-        <p className={SECTION_TITRE}>Valeur estimée</p>
+        <p className={SECTION_TITRE}>{typeBien === 'terrain' ? 'Repère de secteur · ventes de terrains nus' : 'Valeur estimée'}</p>
         <p className="mt-1 text-[12px] leading-snug text-txt-dim">
           {surfaceManque
             ? 'Saisissez la surface habitable pour obtenir l’estimation.'
@@ -254,7 +255,7 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
         : [])
   return (
     <section className={SECTION} role="status" aria-live="polite">
-      <p className={SECTION_TITRE}>Valeur estimée</p>
+      <p className={SECTION_TITRE}>{typeBien === 'terrain' ? 'Repère de secteur · ventes de terrains nus' : 'Valeur estimée'}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <span className="text-[26px] font-semibold leading-none text-txt-hi">{fmtInt(e.valeur_eur)} €</span>
         <Badge ton={fi.ton} point>Fiabilité {fi.mot.toLowerCase()}</Badge>
@@ -275,7 +276,7 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
           {/* OUTILS-P0-2 (P4 + recette L2 point 6) — d'où viennent les fourchettes ; SINGULIER quand une
               seule bande est affichée. */}
           <p className="mt-1.5 text-[11px] leading-snug text-txt-mut">
-            {bandes.length > 1
+            {typeBien === 'terrain' ? 'Intervalle central des prix au m² des ventes du secteur, appliqué à votre surface.' : bandes.length > 1
               ? 'Fourchettes mesurées sur des ventes passées de biens comparables.'
               : 'Fourchette mesurée sur des ventes passées de biens comparables.'}
           </p>
@@ -290,6 +291,7 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
 function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
   ventes: Estimer3Vente[]; ecartees: Set<string>; onToggle: (id: string) => void; typeBien: string
 }) {
+  const [tout, montrerTout] = useState(false)
   if (!ventes.length) return null
   // Une mutation peut arriver deux fois (plusieurs lots d'un même acte) : on ne garde qu'une ligne par
   // identifiant pour l'affichage (clé stable, pas de doublon à l'écran).
@@ -297,7 +299,7 @@ function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
   const dedup = ventes.filter((v) => (vues.has(v.id) ? false : (vues.add(v.id), true)))
   // OUTILS-P0-2 (recette L2, point 6) — les ventes à distance INCONNUE (« — » : distance 0/absente) passent
   // EN FIN de liste (une distance manquante ne doit pas se présenter comme « la plus proche »). Tri stable.
-  const dist = (v: Estimer3Vente) => (v.distance_m != null && v.distance_m > 0 ? v.distance_m : Infinity)
+  const dist = (v: Estimer3Vente) => (v.distance_m != null ? v.distance_m : Infinity)
   const uniques = dedup.map((v, i) => [v, i] as const).sort((a, b) => (dist(a[0]) - dist(b[0])) || (a[1] - b[1])).map(([v]) => v)
   return (
     <section>
@@ -311,7 +313,7 @@ function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
           · MAISON → habitable + terrain (si renseigné, sinon rien — plus de « terrain non renseigné ») ;
           · distance = la VRAIE (ST_Distance), « — » si inconnue, jamais « 0 m » par défaut. */}
       <ul className="mt-1.5 flex flex-col gap-1">
-        {uniques.map((v) => {
+        {(tout ? uniques : uniques.slice(0, 8)).map((v) => {
           const off = ecartees.has(v.id)
           const terrain = typeBien === 'terrain'
           const appart = typeBien === 'appartement'
@@ -319,7 +321,7 @@ function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
             ? (terrain ? `${fmtM2(v.surface_m2)} de terrain` : `${fmtM2(v.surface_m2)} habitable`)
             : null
           const terrTxt = (!terrain && !appart && v.terrain_m2) ? `${fmtM2(v.terrain_m2)} de terrain` : null
-          const distTxt = v.distance_m != null && v.distance_m > 0 ? `${fmtInt(v.distance_m)} m` : '—'
+          const distTxt = v.distance_m != null ? `${fmtInt(v.distance_m)} m` : '—'
           return (
             <li key={v.id}>
               <label className={`flex cursor-pointer items-start gap-2 rounded-md border px-2 py-1.5 text-[11px] ${off ? 'border-line-2 bg-surface-2 opacity-50' : 'border-line-2 bg-surface-3'}`}>
@@ -333,7 +335,7 @@ function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
                   <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 tabular-nums text-txt-dim">
                     {surfTxt && <span>{surfTxt}</span>}
                     {terrTxt && <span>{terrTxt}</span>}
-                    <span>· {distTxt}</span>
+                    <span>· {distTxt}</span><span>· Acte {v.id}</span>
                   </div>
                 </div>
               </label>
@@ -341,6 +343,9 @@ function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
           )
         })}
       </ul>
+      {uniques.length > 8 && <button className="mt-2 text-xs text-mint underline" onClick={()=>montrerTout(!tout)}>
+        {tout ? 'Réduire la liste' : 'Voir les '+uniques.length+' actes'}
+      </button>}
     </section>
   )
 }
@@ -353,7 +358,7 @@ function RadarEnVente({ radar }: { radar: Estimer3Rapport['radar'] }) {
   if (!radar?.biens?.length) return null
   return (
     <section>
-      <p className={SECTION_TITRE}>En vente en ce moment · Radar</p>
+      <p className={SECTION_TITRE}>Offres relevées dans le secteur · Radar</p>
       <ul className="mt-1.5 flex flex-col gap-1">
         {radar.biens.map((b, i) => (
           <li key={i} className="flex items-start justify-between gap-2 rounded-md border border-line-2 bg-surface-3 px-2 py-1.5 text-[11px]">
@@ -363,7 +368,9 @@ function RadarEnVente({ radar }: { radar: Estimer3Rapport['radar'] }) {
               </div>
               <div className="mt-0.5 flex flex-wrap gap-x-1.5 text-[10.5px] text-txt-dim">
                 {b.commune && <span>{b.commune}</span>}
-                {fmtDist(b.distance_m) && <span>· {fmtDist(b.distance_m)}</span>}
+                {b.observation && <span>· relevée le {b.observation.split('-').reverse().join('/')}</span>}
+                {b.url && /^https:\/\//i.test(b.url) && <a className="text-mint underline" target="_blank" rel="noreferrer" href={b.url}>Voir l’annonce</a>}
+                {fmtDist(b.distance_m) && <span>· position indicative à {fmtDist(b.distance_m)}</span>}
               </div>
             </div>
             <span className="shrink-0 tabular-nums text-txt-dim">{b.prix_affiche_eur != null ? `${fmtInt(b.prix_affiche_eur)} € affiché` : ''}</span>
@@ -445,6 +452,7 @@ function Question({ rapport, surfaceStr, onSurfaceChange, onSurfaceCommit, surfa
 function Estimer3({ idu }: { idu: string }) {
   // Saisie locale : la surface est COMMISE au blur/Entrée (pas à chaque frappe) ; pièces & décochages
   // s'appliquent tout de suite. La requête se re-joue sur (surface commise, pièces, ventes écartées).
+  const [constat, setConstat] = useState('')
   const [surfaceStr, setSurfaceStr] = useState('')
   const [surfaceCommit, setSurfaceCommit] = useState<number | null>(null)
   const [surfaceTouchee, setSurfaceTouchee] = useState(false)
@@ -493,7 +501,7 @@ function Estimer3({ idu }: { idu: string }) {
   const terrain = r.type_bien === 'terrain'
   // Le PDF (route /analyse-annonce) partage le MÊME point : mêmes chiffres écran == document. OUTILS-P0-2
   // (P1) — on transmet le scénario EXACT affiché : surface + pièces saisies, ventes décochées (ecartees).
-  const pdfUrl = docAnalyseAnnonceUrl(idu, surfaceCommit, { pieces, ecartees: ecartList })
+  const pdfUrl = docAnalyseAnnonceUrl(idu, surfaceCommit, { pieces, ecartees: ecartList, constat })
 
   return (
     <>
@@ -505,7 +513,20 @@ function Estimer3({ idu }: { idu: string }) {
           onSurfaceCommit={commitSurface} surfaceTouchee={surfaceTouchee}
           pieces={pieces} onPieces={(n) => setPieces(n)} />
       )}
+      <details className={SECTION}>
+        <summary className="cursor-pointer text-sm text-txt-hi">Documenter les caractéristiques du bien</summary>
+        <label className="mt-2 block text-xs text-txt-dim">
+          {terrain ? 'Accès depuis la rue, servitude, viabilisation ou document de division'
+            : r.type_bien === 'maison' ? 'État, travaux datés, garage, stationnement, piscine, vue ou surface de varangue ouverte'
+            : 'Étage, ascenseur, état, vue, vis-à-vis, stationnement privatif, balcon ou varangue'}
+          <textarea className="mt-2 block w-full rounded border border-line-2 bg-surface-3 p-2 text-txt-hi"
+            rows={3} maxLength={600} value={constat} onChange={(e)=>setConstat(e.target.value)}
+            placeholder="Précisez la source et la date de votre constat." />
+        </label>
+        <p className="mt-1 text-[11px] text-txt-mut">Votre déclaration figurera dans le PDF. Son effet sur le prix reste à mesurer sur des ventes documentées.</p>
+      </details>
       <ValeurEstimee e={r.estimation} typeBien={r.type_bien} commune={r.commune} />
+      {r.miroir && <MiroirsVentes m={r.miroir} idu={idu} type={r.type_bien} ecartees={ecartees} toggle={toggle} />}
       <VentesRetenues ventes={r.ventes_retenues} ecartees={ecartees} onToggle={toggle} typeBien={r.type_bien} />
       <RadarEnVente radar={r.radar} />
       {/* OUTILS-P0-2 (recette L2, point 4) — « ce prix est un repère… » n'a de sens QUE si un prix est
@@ -535,7 +556,7 @@ function pairs(entries: { k: string; v: string }[]) {
   )
 }
 
-function RapportAnnonce({ res }: { res: AnnonceAnalyse }) {
+function RapportAnnonce({ res, choisir }: { res: AnnonceAnalyse; choisir: (idu:string) => void }) {
   const setContexteCommune = useApp((s) => s.setContexteCommune)
   const a = res.annonce!
   const commune = a.commune ?? ''
@@ -574,11 +595,13 @@ function RapportAnnonce({ res }: { res: AnnonceAnalyse }) {
     <Corps>
       <section className={SECTION}>
         <h3 className="text-sm font-medium text-txt-hi">Ce que dit l’annonce</h3>
-        <div className="mt-2">{pairs(rows)}</div>
+        <div className="mt-2">{pairs([...rows, ...(a.etat ? [{k:'État déclaré',v:a.etat}] : []), ...(a.annee ? [{k:'Année déclarée',v:String(a.annee)}] : [])])}</div>
+        <a className="mt-2 inline-block text-xs text-mint underline" href={a.url} target="_blank" rel="noreferrer">Voir l’annonce source</a>
+        {a.idu_confirme && <button className="ml-2 text-xs text-mint underline" onClick={()=>choisir(a.idu_confirme!)}>Étudier la parcelle confirmée</button>}
         {descCourt && (
           <p className="mt-2 border-l-2 border-line-2 pl-2 text-[11px] italic leading-snug text-txt-dim">« {descCourt} » <span className="not-italic text-txt-mut">— extrait, texte complet sur l’annonce</span></p>
         )}
-        <p className="mt-2 text-[11px] leading-snug text-txt-mut">Seules les informations présentes dans l’annonce sont affichées.</p>
+        <p className="mt-2 text-[11px] leading-snug text-txt-mut">Déclarations du vendeur. La pente, les risques et l’accès restent à confirmer sur une parcelle identifiée.</p>
       </section>
 
       <section className={SECTION}>
@@ -596,7 +619,7 @@ function RapportAnnonce({ res }: { res: AnnonceAnalyse }) {
               )}
               {lf && (
                 <div className="rounded-md border border-line-2 bg-surface-3 p-2.5">
-                  <p className="text-[10px] uppercase tracking-wide text-txt-dim">Lecture foncière · valeur du terrain</p>
+                  <p className="text-[10px] uppercase tracking-wide text-txt-dim">Repère communal · surface de terrain déclarée</p>
                   <p className="mt-1 text-xl font-semibold leading-none text-mint">{fmtInt(lf.valeur_eur)} €</p>
                   <p className="mt-0.5 text-[12px] text-txt-dim">{fmtM2(lf.terrain_m2)} × {fmtInt(lf.terrain_eur_m2)} €/m² de terrain nu</p>
                   <p className="mt-1 text-[11px] leading-snug text-txt-mut">{lf.conclusion}</p>
@@ -653,6 +676,7 @@ export function AnalyserAnnonce() {
   const [etape, setEtape] = useState<Etape>('entree')
   const [parcelle, setParcelle] = useState<string | null>(null)
   const [source, setSource] = useState<SourceParcelle>(null)
+  const [lien, setLien] = useState('')
   const [res, setRes] = useState<AnnonceAnalyse | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
 
@@ -674,11 +698,11 @@ export function AnalyserAnnonce() {
   const messageErreur = (erreur?: string): string => {
     switch (erreur) {
       case 'url_bloquee':
-        return 'Cette annonce n’a pas encore été relevée par LABUSE et Leboncoin bloque sa lecture automatique. Entrez l’adresse du bien pour l’analyser.'
+        return 'Cette annonce n’a pas encore été relevée par LABUSE. Entrez l’adresse du bien pour l’analyser.'
       case 'url_illisible':
         return 'Cette page n’est pas une annonce exploitable. Entrez l’adresse du bien pour l’analyser.'
       case 'url_invalide':
-        return 'Collez un lien d’annonce Leboncoin, ou entrez l’adresse du bien pour l’analyser.'
+        return 'Collez un lien d’annonce Leboncoin ou Bien’ici, ou entrez l’adresse du bien pour l’analyser.'
       default:
         return 'La lecture de l’annonce a échoué. Entrez l’adresse du bien pour l’analyser.'
     }
@@ -741,8 +765,8 @@ export function AnalyserAnnonce() {
     return (
       <>
         <Entete retour={{ label: 'Retour', onClick: () => { setRes(null); setEtape('entree') } }}
-          titre={titre} sous={`Annonce Leboncoin${d ? ` · relevée le ${d}` : ''}`} />
-        <RapportAnnonce res={res} />
+          titre={titre} sous={`Annonce ${a.portail === "bienici" ? "Bien’ici" : "Leboncoin"}${d ? ` · relevée le ${d}` : ''}`} />
+        <RapportAnnonce res={res} choisir={id=>choisir(id, 'adresse')} />
       </>
     )
   }
@@ -758,8 +782,15 @@ export function AnalyserAnnonce() {
             puis boîte remplie (adresse + IDU · zone · surface + ✕) à l'affichage instantané. Pas de libellé
             au-dessus : le sous-titre de l'en-tête le dit déjà. */}
         <EntreeParcelle source={source} picked={parcelle} onPick={choisir} onChanger={changerParcelle} />
+        {!parcelle && <form className="flex items-end gap-2" onSubmit={ev => { ev.preventDefault(); setErreur(null); analyse.mutate(lien.trim()) }}>
+          <label className="flex-1 text-[12px] text-txt-dim">Lien d’annonce du Radar
+            <input type="url" required value={lien} onChange={ev => setLien(ev.target.value)}
+              placeholder="https://…" className="mt-1 w-full rounded-md border border-line-2 bg-surface-3 p-2 text-txt-hi" />
+          </label>
+          <button type="submit" disabled={!lien.trim() || analyse.isPending} className="rounded-md border border-line-2 p-2 text-[12px] text-mint">{analyse.isPending ? 'Lecture…' : 'Lire l’annonce'}</button>
+        </form>}
         {parcelle ? (
-          <Estimer3 idu={parcelle} />
+          <Estimer3 key={parcelle} idu={parcelle} />
         ) : (
           erreur && <p role="alert" className="rounded-md border border-coral/40 bg-surface-3 px-3 py-2 text-[12px] leading-snug text-coral">{erreur}</p>
         )}

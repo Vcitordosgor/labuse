@@ -417,6 +417,7 @@ def analyse_annonce_parcelle_pdf(idu: str, request: Request,
                                  surface_hab: float | None = Query(None, gt=0, le=100000),
                                  pieces: int | None = Query(None, gt=0, le=50),
                                  ecartees: list[str] = Query(default=[]),
+                                 constat: str = Query(default="", max_length=600),
                                  db: Session = Depends(get_db)) -> Response:
     """Variante PARCELLE (entrée adresse) : rapport parcelle (tuiles + estimation + foncier + plan de
     situation). Lit les MÊMES endpoints que l'écran (fiche, exposition, classement du run servi).
@@ -436,7 +437,8 @@ def analyse_annonce_parcelle_pdf(idu: str, request: Request,
             "erreur": "parcelle_disparue", "message": _cd.phrase_disparue(_disp)})
     try:
         res = builder.construire_analyse_annonce_parc(db, idu, request=request, surface_hab=surface_hab,
-                                                      pieces=pieces, ecartees=list(ecartees or []))
+                                                      pieces=pieces, ecartees=list(ecartees or []),
+                                                      constat=constat if isinstance(constat, str) else "")
     except ValueError as exc:
         raise HTTPException(404, str(exc))
     except HTTPException:
