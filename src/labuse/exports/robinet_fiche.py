@@ -201,7 +201,8 @@ def _c_permis_parcelle(db, idu, f):
 
 def _famille_zone(code: str) -> str | None:
     """U1a → U · AUx → AU · Nh → N · A → A."""
-    c = (code or "").strip().upper()
+    from ..faisabilite.zone_norm import famille_normalisee
+    c = famille_normalisee(code)
     if c.startswith("AU"):
         return "AU"
     if c[:1] in ("U", "A", "N"):

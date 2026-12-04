@@ -41,3 +41,10 @@ def test_panne_mixite_journalisee(monkeypatch, caplog):
     assert "vérification indisponible" in resultat["mixite"]["note"].lower()
     assert any(r.exc_info and "mixité" in r.message.lower() for r in caplog.records)
 
+
+
+@pytest.mark.parametrize("zone", ["1AUm", "2AUc", "AUc"])
+def test_dossier_zone_phasee(zone):
+    from labuse.exports.robinet_fiche import _famille_zone
+    assert _famille_zone(zone) == "AU"
+
