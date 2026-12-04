@@ -151,7 +151,9 @@ def rendu_parcelle(rapport: dict, *, plan_ortho_html: str = "", plan_zonage_html
     # ── page 2 ──
     corps += '<div class="apage2">'
     corps += _foncier(r)
-    corps += _risques(r.get("risques") or [])
+    risques = r.get("risques") or []
+    corps += _risques([x for x in risques if not x.get("autre")])
+    corps += _risques([x for x in risques if x.get("autre")], autres=True)
     corps += _marche(r.get("marche") or {}, titre_lieu=r.get("commune"))
     corps += _a_verifier(r.get("a_verifier") or [])
     corps += "</div>"
@@ -169,15 +171,14 @@ def _tuiles(r: dict, est: dict) -> str:
         derniere_vente = f"{mmaaaa} · {_int(val)} €" if isinstance(val, (int, float)) else mmaaaa
     else:
         derniere_vente = "aucune depuis 2014"
-    risq = r.get("risques") or []
-    n_al = len(risq)
+    nombre = (r.get("pieges_risques") or {}).get("n")
     expo = r.get("exposition")
     tuiles = [
         (_m2(r.get("surface_m2")), "Surface"),
         (esc(r["zone"]) if r.get("zone") else None, "Zone PLU"),
         (_sdp_tuile(r), "SDP restante"),
         (esc(derniere_vente), "Dernière vente"),
-        (("aucun aléa" if n_al == 0 else f"{n_al} aléa" + ("s" if n_al > 1 else "")), "Risques"),
+        (str(nombre) if nombre is not None else "Non renseigné", "Pièges et risques"),
         (esc(expo) if expo else None, "Exposition"),
     ]
     cells = "".join(f'<div class="tile"><div class="v">{v}</div><div class="l">{esc(l)}</div></div>'
@@ -419,12 +420,12 @@ def _foncier(r: dict) -> str:
             f'<div class="fongrid"><div>{gauche}</div><div>{droite}</div></div>{note}')
 
 
-def _risques(rows: list[dict]) -> str:
+def _risques(rows: list[dict], autres: bool = False) -> str:
     """ANNONCE-5-FIX — une ligne PAR ALÉA (sans doublon DEAL/PPR) : aléa · niveau · zone PPR + part ·
     implication."""
     if not rows:
         return ""
-    head = ('<tr><th>Aléa</th><th>Niveau</th><th>Zone PPR · part</th>'
+    head = (f'<tr><th>{"Contrainte" if autres else "Aléa"}</th><th>Niveau</th><th>Zone PPR · part</th>'
             '<th>Ce que ça implique</th></tr>')
     body = ""
     for x in rows:
@@ -434,7 +435,7 @@ def _risques(rows: list[dict]) -> str:
                  f'<td>{esc(x.get("zone_part") or "")}</td>'
                  f'<td>{esc_noms(x.get("implique") or "")}</td>'
                  '</tr>')
-    return ('<h2>Risques et contraintes</h2>'
+    return (f'<h2>{"À savoir aussi" if autres else "Aléas naturels"}</h2>'
             f'<table class="arisq">{head}{body}</table>')
 
 

@@ -141,7 +141,7 @@ def test_parcelle_structure_maquette():
     assert '<div class="apage2">' in html
     assert "Le foncier" in html and "Hauteur maximale" in html and "Assiette constructible, aléa déduit" in html
     assert "la hauteur limite" in html and "10,3 m pour 7 m autorisés" in html   # nomme la règle qui limite
-    assert "Risques et contraintes" in html and "Inondation" in html and "Mouvement de terrain" in html
+    assert "Aléas naturels" in html and "Inondation" in html and "Mouvement de terrain" in html
     assert "Zone bleue · 100 %" in html and "constructible sous prescriptions" in html
     assert "Le marché · Saint-Denis" in html and "3 235 €/m²" in html
     assert "Prix médian maison" in html and 'class="barchart"' in html     # graphique 5 ans
@@ -189,7 +189,7 @@ def test_parcelle_jamais_un_champ_vide():
     assert "Exposition" not in html                       # tuile absente
     assert '<div class="v"></div>' not in html            # jamais une case de tuile vide
     assert "Le foncier" not in html                       # section vide → disparaît
-    assert "Risques et contraintes" not in html and "Le marché" not in html
+    assert "Aléas naturels" not in html and "À savoir aussi" not in html and "Le marché" not in html
 
 
 def test_parcelle_estimation_absente_est_sourcee():
@@ -403,3 +403,11 @@ def test_message_echec_lien_identique_a_l_outil():
         "automatique. Entrez l'adresse du bien pour l'analyser.")
     assert "pas une annonce exploitable" in _ANNONCE_ECHEC["url_illisible"]
     assert "Collez un lien" in _ANNONCE_ECHEC["url_invalide"]
+
+def test_preemption_reste_hors_du_compteur_des_pieges():
+    rapport = {**_RAPPORT_BATI, "pieges_risques": {"n": 0},
+               "risques": [{"alea": "Préemption", "autre": True, "implique": "DPU"}]}
+    html = bloc.rendu_parcelle(rapport)
+    assert '<div class="v">0</div><div class="l">Pièges et risques</div>' in html
+    assert "Aléas naturels" not in html
+    assert "Préemption" in html.split("À savoir aussi")[1]

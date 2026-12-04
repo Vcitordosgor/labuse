@@ -2661,6 +2661,7 @@ def rapport_parcelle(db, idu: str, fiche: dict | None = None, surface_hab: float
     zones = rp.get("zones") or []
     zone = (zones[0] or {}).get("zone") if zones and isinstance(zones[0], dict) else None
     commune = (fiche or {}).get("commune")
+    from ..api.servitudes import pieges_risques
     nature = _nature_parcelle(db, idu)
     est = _est_bloc_depuis_estimer3(db, idu, fiche, surface_hab, pieces=pieces, ecartees=ecartees)
     # CHIRURGICAL-FIX-1 (LOT F, E8) — le PRIX DE SECTEUR d'Estimer est celui de la FICHE (`prix_ancien`,
@@ -2746,6 +2747,7 @@ def rapport_parcelle(db, idu: str, fiche: dict | None = None, surface_hab: float
                     "regles": _regles_zone(zone, commune),
                     "parcelle": _parcelle_mesures(db, idu, fiche,
                                                   non_constructible=_non_constructible)},
+        "pieges_risques": pieges_risques(db, idu),
         "risques": _risques_complet(db, idu, fiche, commune),
         "marche": marche,
         "a_verifier": _a_verifier(fiche, nature, zone),
@@ -2768,7 +2770,7 @@ def _risques_complet(db, idu: str, fiche: dict, commune: str | None) -> list[dic
                 continue
             eff = str(a.get("effet") or "")
             if eff and not any(_nt(eff)[:30] in v for v in _vus):
-                rows.append({"alea": cat or "Contrainte", "niveau": "", "zone_part": "", "implique": eff})
+                rows.append({"autre": True, "alea": cat or "Contrainte", "niveau": "", "zone_part": "", "implique": eff})
                 _vus.add(_nt(eff))
     except Exception:  # noqa: BLE001 — une contrainte absente ne casse jamais l'Analyse
         pass
