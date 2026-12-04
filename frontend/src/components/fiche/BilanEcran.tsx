@@ -36,14 +36,21 @@ const fmtAssiette = (v: number | null | undefined, a: string | null, mode: strin
   const u = assietteUnite(a)
   return u == null || u === '€' ? fmtEur(v) : `${Math.round(v).toLocaleString('fr-FR')} ${u}`
 }
-const parseNum = (s: string): number | null => {
-  if (!s.trim()) return null
-  const n = parseFloat(s.replace(/\s/g, '').replace(',', '.'))
-  return isNaN(n) ? null : n
-}
-const pctToRate = (s: string): number | null => {
-  const v = parseNum(s)
-  return v == null ? null : v / 100
+export function ChampNombre({ onChange, nonNegatif, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'> & {
+  onChange: (valeur: number | null) => void; nonNegatif?: boolean
+}) {
+  return <input {...props} inputMode="decimal" onChange={e => {
+    const input = e.currentTarget
+    const texte = input.value.trim()
+    const nombre = texte ? Number(texte.replace(/[ \u00a0\u202f]/g, '').replace(',', '.')) : null
+    const format = /^[+-]?(?:(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[.,]\d*)?|[.,]\d+)$/
+    const erreur = texte && (!format.test(texte) || !Number.isFinite(nombre))
+      ? 'Saisissez un nombre complet, par exemple 1 234,50.'
+      : nonNegatif && nombre != null && nombre < 0 ? 'Saisissez une valeur positive ou nulle.' : ''
+    input.setCustomValidity(erreur)
+    if (erreur) input.reportValidity()
+    else onChange(nombre)
+  }} />
 }
 
 // G7 — l'état de chaque poste en PASTILLE : Sourcé (vert), Repère (jaune), Saisi, À renseigner
@@ -164,6 +171,7 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude, assembleDe 
   const majCalendrier = (id: string, v: number | null) =>
     setEntrees((e) => e && ({ ...e, calendrier: { ...e.calendrier, [id]: v } }))
 
+  const formulaire = useRef<HTMLDivElement>(null)
   const ligne = useMemo(() => {
     const m: Record<string, BilanResultat['lignes'][number]> = {}
     for (const l of res?.lignes ?? []) m[l.id] = l
@@ -196,6 +204,12 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude, assembleDe 
   // « Connectez-vous à votre compte » NE S'AFFICHE PLUS à l'écran (décision G7) ; une erreur
   // d'enregistrement reste dite, mais jamais ce rappel d'auth.
   const assurerDoc = async (): Promise<number | null> => {
+    const invalide = formulaire.current?.querySelector<HTMLInputElement>('input:invalid')
+    if (invalide) {
+      invalide.reportValidity()
+      setErreurGen(invalide.validationMessage)
+      return null
+    }
     if (docId != null) return docId
     try {
       const { doc_id } = await genererBilan(idu, entrees, empreinte(entrees))
@@ -276,7 +290,7 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude, assembleDe 
         {' '}Les exports s’ouvrent dès que le programme et un prix de vente sont saisis.{/* EXPORTS-FIX-4 (B1) */}
       </div>
 
-      <div className="grid gap-4 p-5">
+      <div ref={formulaire} className="grid gap-4 p-5">
         {/* OUTIL-ASSEMBLAGE-FIX-9 (LOT 7A) — assiette d'origine MULTI-parcelles : ce Bilan ne porte que
             sur la 1ʳᵉ parcelle, pas sur l'union. On le DIT en tête (fini l'ambiguïté « bilan de l'assemblage »). */}
         {assembleDe != null && assembleDe > 1 && (
@@ -335,9 +349,9 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude, assembleDe 
             </div>
             {entrees.mode === 'prix' && (
               <span className="flex items-center gap-1 text-[12px] text-txt-mut">
-                <input className="h-7 w-full rounded border border-line-2 bg-surface px-1.5 text-right tabular-nums text-[color:var(--ink)] placeholder:text-txt-mut"
+                <ChampNombre className="h-7 w-full rounded border border-line-2 bg-surface px-1.5 text-right tabular-nums text-[color:var(--ink)] placeholder:text-txt-mut"
                   defaultValue={entrees.marge_cible ?? ''} placeholder="marge visée"
-                  onChange={(ev) => setEntrees((e) => e && ({ ...e, marge_cible: parseNum(ev.target.value) }))} />
+                  onChange={(v) => setEntrees((e) => e && ({ ...e, marge_cible: v }))} />
                 <span className="text-txt-dim">% CA&nbsp;HT</span>
               </span>
             )}
@@ -443,9 +457,9 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude, assembleDe 
                     <td className="py-1 pr-3 text-right">
                       <span className="inline-flex items-center gap-1">
                         <span className="text-[11px] text-txt-dim">+</span>
-                        <input key={rev} className="h-7 w-14 rounded border border-line-2 bg-surface px-1.5 text-right tabular-nums text-[color:var(--ink)] placeholder:text-txt-mut"
+                        <ChampNombre key={rev} className="h-7 w-14 rounded border border-line-2 bg-surface px-1.5 text-right tabular-nums text-[color:var(--ink)] placeholder:text-txt-mut"
                           defaultValue={entrees.calendrier[c.id] ?? ''} placeholder="0"
-                          onChange={(ev) => majCalendrier(c.id, parseNum(ev.target.value))} />
+                          onChange={(v) => majCalendrier(c.id, v)} />
                         <span className="text-[11px] text-txt-dim">mois</span>
                       </span>
                     </td>
@@ -546,8 +560,8 @@ function TeteChamp({ label, unite, value, source, repere, revKey, onChange, onPi
     <label className="grid gap-0.5">
       <span className="inline-flex items-center gap-1.5 text-txt-mut">{label}{source && <Badge ton="vert">Sourcé</Badge>}</span>
       <span className="inline-flex items-center gap-1">
-        <input key={revKey} className="h-7 w-24 rounded border border-line-2 bg-surface px-1.5 pr-7 text-right tabular-nums text-[color:var(--ink)] placeholder:text-txt-mut"
-          defaultValue={value == null ? '' : fmtNum(value)} placeholder="0" onChange={(e) => onChange(parseNum(e.target.value))} />
+        <ChampNombre key={revKey} className="h-7 w-24 rounded border border-line-2 bg-surface px-1.5 pr-7 text-right tabular-nums text-[color:var(--ink)] placeholder:text-txt-mut"
+          defaultValue={value == null ? '' : fmtNum(value)} placeholder="0" onChange={onChange} />
         <span className="-ml-6 text-[11px] text-txt-dim">{unite}</span>
         {value == null && repere && (
           <button className="rounded-full border border-dashed border-line-2 px-1.5 text-[11px] text-txt-mut hover:bg-mint hover:text-mint-on"
@@ -561,15 +575,8 @@ function TeteChamp({ label, unite, value, source, repere, revKey, onChange, onPi
 
 function CellNum({ value, onChange, revKey, nonNegatif }: { nonNegatif?: boolean; value: number | null; onChange: (v: number | null) => void; revKey?: number }) {
   return (
-    <input key={revKey} className="w-24 rounded border border-line-2 bg-surface px-1.5 py-1 text-right tabular-nums text-[color:var(--ink)] placeholder:text-txt-mut"
-      defaultValue={value == null ? '' : fmtNum(value)} placeholder="0" onChange={(e) => {
-        const input = e.currentTarget
-        const n = parseNum(input.value)
-        const erreur = nonNegatif && n != null && n < 0 ? 'Saisissez une valeur positive ou nulle.' : ''
-        input.setCustomValidity(erreur)
-        if (erreur) input.reportValidity()
-        else onChange(n)
-      }} />
+    <ChampNombre key={revKey} className="w-24 rounded border border-line-2 bg-surface px-1.5 py-1 text-right tabular-nums text-[color:var(--ink)] placeholder:text-txt-mut"
+      defaultValue={value == null ? '' : fmtNum(value)} placeholder="0" nonNegatif={nonNegatif} onChange={onChange} />
   )
 }
 
@@ -616,17 +623,17 @@ function BlocLignes({ bloc, tot, entrees, ligne, rev, vrais, reperePoste, adopte
               {vrais[p.id] && <small className="block text-amber">{vrais[p.id]}</small>}</td>
             <td className="p-2 tabular-nums text-txt-mut">{fmtAssiette(l?.assiette_valeur, p.assiette, p.mode)}
               {p.besoin_assiette && (
-                <input key={rev} className="ml-1 w-24 rounded border border-line-2 bg-surface px-1 py-0.5 text-right"
+                <ChampNombre key={rev} className="ml-1 w-24 rounded border border-line-2 bg-surface px-1 py-0.5 text-right"
                   defaultValue={s.assiette_valeur ?? ''} placeholder="assiette"
-                  onChange={(e) => majPoste(p.id, { assiette_valeur: parseNum(e.target.value) })} />
+                  onChange={(v) => majPoste(p.id, { assiette_valeur: v })} />
               )}
             </td>
             <td className="p-2 text-right">
               {/* un seul composant de champ, l'unité À L'INTÉRIEUR (G7) ; le repère reste cliquable dessous */}
               <span className="relative inline-block">
-                <input key={rev} className="w-24 rounded border border-line-2 bg-surface px-1.5 py-1 pr-8 text-right tabular-nums"
+                <ChampNombre key={rev} className="w-24 rounded border border-line-2 bg-surface px-1.5 py-1 pr-8 text-right tabular-nums"
                   defaultValue={s.valeur == null ? '' : fmtNum(s.valeur)} placeholder="0"
-                  onChange={(e) => majPoste(p.id, { valeur: parseNum(e.target.value), etat: 'saisi' })} />
+                  onChange={(v) => majPoste(p.id, { valeur: v, etat: 'saisi' })} />
                 <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] text-txt-dim">{unite}</span>
               </span>
               {s.valeur == null && rep && (
@@ -643,9 +650,9 @@ function BlocLignes({ bloc, tot, entrees, ligne, rev, vrais, reperePoste, adopte
             <td className="p-2 text-right tabular-nums text-txt">{vide ? <span className="text-txt-dim">—</span> : fmtEur(l?.ht)}</td>
             <td className="p-2 text-right tabular-nums">
               {p.tva === 'a_saisir'
-                ? <input key={rev} className="w-14 rounded border border-line-2 bg-surface px-1 py-0.5 text-right"
+                ? <ChampNombre key={rev} className="w-14 rounded border border-line-2 bg-surface px-1 py-0.5 text-right"
                     defaultValue={s.tva == null ? '' : fmtNum(s.tva * 100)} placeholder="TVA %"
-                    onChange={(e) => majPoste(p.id, { tva: pctToRate(e.target.value) })} />
+                    onChange={(v) => majPoste(p.id, { tva: v == null ? null : v / 100 })} />
                 : (vide ? <span className="text-txt-dim">—</span> : fmtEur(l?.tva))}
             </td>
             <td className="p-2 text-right tabular-nums">{vide ? <span className="text-txt-dim">—</span> : fmtEur(l?.ttc)}</td>
