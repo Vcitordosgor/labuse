@@ -1785,10 +1785,9 @@ export function Fiche({ idu }: { idu: string }) {
                   // sous-titre dit « terrain nu » (il disait « bâti présent » sur une parcelle nue).
                   const nb = f.le_bien.nb_batiments
                   const nbRnb = Array.isArray(f.le_bien.rnb) ? f.le_bien.rnb.length : 0
-                  return !bati ? 'terrain nu'
-                    : (nb != null && nb >= 1 && nbRnb > 0 && nb !== nbRnb)
+                  return bati && nb != null && nb >= 1 && nbRnb > 0 && nb !== nbRnb
                     ? `sources discordantes : ${nb} BD TOPO · ${nbRnb} RNB`
-                    : (nb != null && nb >= 1) ? `${nb} bâtiment${nb > 1 ? 's' : ''}` : 'bâti présent'
+                    : undefined
                 })()}
                 value={bati
                   ? <Badge ton="vert">{f.le_bien.nb_batiments != null && f.le_bien.nb_batiments > 0 ? `${f.le_bien.nb_batiments} bâtiment${f.le_bien.nb_batiments > 1 ? 's' : ''}` : 'bâti présent'}</Badge>
