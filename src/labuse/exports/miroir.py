@@ -1871,6 +1871,8 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
             if l.quoi == "part_sol_nu_cosia_pct" and v is not None and not v.valeur:
                 continue
             if v is None:
+                if l.quoi == "prix_sortie_bati_eur_m2" and (fiche.get("prix_ancien") or {}).get("median") is not None:
+                    continue  # Le terrain nu masque le prix en tête, la distribution reste disponible.
                 # Faits dont l'ABSENCE n'est pas imprimée dans le Dossier (échantillon insuffisant,
                 # aucun millésime connu) : ni valeur, ni phrase d'absence.
                 if l.quoi in _RETIRES_ABSENCE_DOSSIER:
