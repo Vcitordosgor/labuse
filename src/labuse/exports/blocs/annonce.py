@@ -243,7 +243,7 @@ def _estimation(est: dict) -> str:
         # CHIRURGICAL-FIX-1 (E8) — ce chiffre est l'ESTIMATION du prix de CE bien (ESTIMER-3, pondérée par
         # la ressemblance), NOMMÉE comme telle : jamais « le prix du secteur » (qui, lui, est servi
         # ci-dessous par la fiche). On le dit explicitement pour qu'un lecteur ne confonde pas les deux.
-        note = (f"{(est.get('type_bien') or 'Bâti').capitalize()} — <b>estimation du prix de ce bien</b> "
+        note = (f"{(est.get('type_bien') or 'Bâti').capitalize()} <b>estimation du prix de ce bien</b> "
                 f"d'après les ventes de <b>{esc(pl)}</b> semblables (méthode LABUSE pondérée par la "
                 "ressemblance) ; ce n'est pas le prix médian du secteur. État et prestations du bien non "
                 "connus du modèle." + prec_txt)
