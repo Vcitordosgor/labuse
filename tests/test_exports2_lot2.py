@@ -90,6 +90,19 @@ FICHE = {
 }
 
 
+@pytest.fixture(autouse=True)
+def reference_marche(monkeypatch):
+    ancien = FICHE["prix_ancien"]
+    points = ancien["prix_points"]
+    reference = {
+        "eur_m2": ancien["median"], "n": ancien["n"], "rayon_m": ancien["radius_m"],
+        "q1": points[1], "q3": points[3], "periode": ancien["periode"],
+        "distribution": {"apres": {"min": ancien["min"], "max": ancien["max"]},
+                         "n_exclus_extremes": ancien["n_exclus"]},
+    }
+    monkeypatch.setattr("labuse.faisabilite.bilan.reference_locale", lambda *a, **kw: reference)
+
+
 def _dossier(fiche=FICHE):
     return builder.construire(_FakeDB(), "97415000BO0852", "dossier", fiche=fiche, jour=date(2026, 9, 5))
 

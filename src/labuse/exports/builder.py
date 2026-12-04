@@ -448,6 +448,32 @@ def _signature_contenu(corps: str) -> str:
 _NUMERO_PLACEHOLDER = "\x00§NUMERO§\x00"
 
 
+def _prix_ancien_dossier(db, idu: str, fiche: dict) -> dict:
+    """Pour un type identifié, reprendre la sélection locale du tiroir Marché."""
+    from ..faisabilite.bilan import reference_locale
+    from ..pige.signaux import SEUIL_REF_LOCAL
+
+    ancien = fiche.get("prix_ancien") or {}
+    libelle = ancien.get("type_prix") or ""
+    if libelle.startswith("maison"):
+        type_bien = "maison"
+    elif libelle.startswith("appartement"):
+        type_bien = "appartement"
+    else:
+        return ancien
+    ref = reference_locale(db, idu, type_bien, seuil=SEUIL_REF_LOCAL, return_echantillon=True)
+    if ref is None:
+        return {"type_prix": type_bien, "n": ancien.get("n"), "n_exclus": ancien.get("n_exclus"),
+                "commune_fallback": ancien.get("commune_fallback"), "radius_m": ancien.get("radius_m")}
+    distribution = ref["distribution"]
+    bornes = distribution["apres"]
+    return {**ancien, "type_bien": type_bien, "type_prix": type_bien, "n": ref["n"],
+            "median": round(ref["eur_m2"]), "q1": ref["q1"], "q3": ref["q3"],
+            "min": bornes["min"], "max": bornes["max"], "periode": ref["periode"],
+            "radius_m": ref["rayon_m"], "commune_fallback": False,
+            "n_exclus": distribution["n_exclus_extremes"]}
+
+
 def construire(db, idu: str, document: str = "dossier", *, fiche: dict | None = None,
                jour: date | None = None, compte_id: int | None = None) -> ResultatDoc:
     """Assemble le HTML complet d'un document et les Valeur lues (pour l'archive). Pour le Financier,
@@ -463,6 +489,7 @@ def construire(db, idu: str, document: str = "dossier", *, fiche: dict | None = 
     document = "dossier" if document == "flash" else document
     if DOCUMENTS[document] == _MIROIR:
         from . import miroir
+        f = {**f, "prix_ancien": _prix_ancien_dossier(db, idu, f)}
         ids = sorted(ids_m for ids_m in miroir.ids_declares() | {"run_label_servi"}
                      if ids_m in EXTRACTEURS)
         valeurs = collecte(db, idu, ids, fiche=f)

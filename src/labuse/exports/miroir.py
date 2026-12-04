@@ -1904,6 +1904,12 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
                 if (l.quoi in EXTRACTEURS and l.absence and not l.masquer_si_absent
                         and l.quoi not in _ABSENCE_MASQUEE):
                     _abs = l.absence
+                    if l.quoi == "prix_sortie_bati_eur_m2":
+                        ancien = fiche.get("prix_ancien") or {}
+                        n = ancien.get("n")
+                        if n is not None:
+                            _abs = (f"Ancien bâti — secteur : échantillon DVF insuffisant pour une médiane "
+                                    f"fiable ({groupe(n)} vente{'s' if n != 1 else ''} {_rayon_ventes(ancien)}).")
                     # EXPORTS-FIX-4 (E11) — la fenêtre DVF dite est celle des ventes RÉELLEMENT chargées.
                     if fiche.get("_fenetre_dvf"):
                         _abs = _re.sub(r"\(fenêtre \d{4}-\d{4}\)", f"({fiche['_fenetre_dvf']})", _abs)
