@@ -110,7 +110,8 @@ def test_une_seule_allee(scenario):
     # est une allée reliée au réseau ; le nombre d'allées dessinées = le nombre de bandes annoncé.
     n = len(scenario.scene.of("allee"))
     note = scenario.scene.stationnement_note or {}
-    assert n >= 1 and n == note.get("bandes", n), "allées dessinées ≠ bandes annoncées"
+    assert "bandes" in note, "nombre de bandes absent"
+    assert n >= 1 and n == note["bandes"], "allées dessinées ≠ bandes annoncées"
 
 
 def test_chaque_place_touche_une_allee(scenario):
