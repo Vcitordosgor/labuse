@@ -2277,7 +2277,10 @@ def _parcelle_mesures(db, idu: str, fiche: dict, non_constructible: bool = False
             "FROM parcel_residuel rb JOIN parcels p ON p.id = rb.parcel_id WHERE p.idu = :i"),
             {"i": idu}).mappings().first()
     ecartee = bool(srun) and (srun["rc"] is not None or srun["sc"] is not None)
-    if srun and isinstance(srun["s"], (int, float)) and not ecartee:
+    potentiel = fiche.get("potentiel_a_batir") or {}
+    if potentiel.get("sdp_restante_m2") is None and (potentiel.get("motif") or "").startswith("Capacité non calculée"):
+        out.append({"cle": "SDP restante estimée", "valeur": "non calculée"})
+    elif srun and isinstance(srun["s"], (int, float)) and not ecartee:
         # RESIDUEL-2 — repli qualifié OU non : inset uniforme → « estimation simplifiée » dans les deux cas.
         suff = " (estimation simplifiée)" if str(srun["a"] or "").startswith("residuel_legacy") else ""
         out.append({"cle": "SDP restante estimée", "valeur": f"{_fmt_m2_fr(round(srun['s']))}{suff}"})
