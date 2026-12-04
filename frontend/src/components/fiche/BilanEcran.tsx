@@ -21,7 +21,7 @@ import { Badge } from '../ui/Badge'
 import { Chargement } from '../Loading'
 
 const fmtEur = (n: number | null | undefined) =>
-  n == null ? '—' : `${Math.round(n).toLocaleString('fr-FR')} €`
+  n == null ? '—' : `${n.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €`
 const fmtPct = (n: number | null | undefined, d = 1) =>
   n == null ? '—' : `${(n * 100).toFixed(d).replace('.', ',')} %`
 const fmtNum = (n: number | null | undefined) =>
