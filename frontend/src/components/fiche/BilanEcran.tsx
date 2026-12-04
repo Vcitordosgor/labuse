@@ -496,7 +496,7 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude, assembleDe 
           <Tuile titre="Cash-flow" valeur={fmtEur(res?.cash_flow)} />
         </div>
 
-        <p className="text-center text-[11px] text-txt-dim">Document non contractuel · Données LABUSE au {(modele.sourcee as { donnees_au?: string }).donnees_au ?? '—'}</p>
+        <p className="text-center text-[11px] text-txt-dim">Document non contractuel</p>
       </div>
     </Overlay>
   )
