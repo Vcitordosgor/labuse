@@ -28,3 +28,16 @@ def test_panne_taux_secteur(monkeypatch):
     assert taux["part_communale_pct"] is None
     assert "taux à vérifier" in taux["millesime"].lower()
 
+
+
+def test_panne_mixite_journalisee(monkeypatch, caplog):
+    from unittest.mock import MagicMock
+    from labuse.api import bilan
+    from labuse.bilan.moteur import EntreesBilan
+    db = MagicMock()
+    db.execute.side_effect = RuntimeError("lecture interrompue")
+    monkeypatch.setattr(bilan, "_entrees_servies", lambda *a: (EntreesBilan(), None))
+    resultat = bilan.calculer_bilan("97415000AB0001", bilan.CalculIn(), db)
+    assert "vérification indisponible" in resultat["mixite"]["note"].lower()
+    assert any(r.exc_info and "mixité" in r.message.lower() for r in caplog.records)
+
