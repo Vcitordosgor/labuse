@@ -2088,7 +2088,7 @@ def _q_v2_where(run_label: str,
         params["f_sdp"] = sdp_min
     if evenement:
         conds.append("EXISTS (SELECT 1 FROM dryrun_cascade_results c0 WHERE c0.parcel_id = p.id"
-                     " AND c0.run_label = :runf AND c0.evenement = 'rouge')")
+                     " AND c0.run_label = :run AND c0.evenement = 'rouge')")
     # M45 (P2) : les filtres de vigilance PROBENT `parcel_flags` (dénormalisée au geste de bascule,
     # non-francs déjà résolus, indexée) — le seq-scan de dryrun_cascade_results (4-7 s île entière)
     # devient un probe indexé. Table run-scopée cohérente-par-construction (garde au build).
