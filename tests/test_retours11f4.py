@@ -85,10 +85,63 @@ def test_f5_prix_de_sortie_renvoie_vers_marche():
 
 # ── F6 Risques : vigilances d'abord + « sans objet » repliés ─────────────────────────────────────
 def test_f6_vigilances_dabord_sans_objet_replies():
+    import re
+    import subprocess
+
+    # Le job Python de CI n’installe pas le front. Il garde le contrat du repli
+    # natif, son contenu, la priorité des vigilances et le libellé de la commande.
     r = _read("risques.tsx")
-    assert "sans objet — déplier" in r
-    assert "Vigilances" in r
     assert "l.onglet === 'risques'" in r
+    assert "l.result === 'PASS'" in r
+    summary = re.search(r"<details data-risques-sans-objet>\s*<summary\b[^>]*>(.*?)</summary>(.*?)</details>", r, re.S)
+    assert summary and "sans objet" in summary[1] and "sansObjet.map" in summary[2]
+    assert r.index("autresVig.map") < summary.start()
+    frontend = ROOT / "frontend"
+    css = (frontend / "src/styles/index.css").read_text()
+    assert re.search(r"""details\s*>\s*summary::after\s*\{[^}]*content:\s*['"]Déplier['"]""", css)
+
+    if not (frontend / "node_modules/playwright").is_dir():
+        return
+
+    # Rendu réel du composant, puis activation du <summary> natif dans Chromium.
+    subprocess.run(["node", "--input-type=module", "-e", r"""
+        import assert from 'node:assert/strict'
+        import { existsSync } from 'node:fs'
+        import { createElement as h } from 'react'
+        import { renderToStaticMarkup } from 'react-dom/server'
+        import { createServer } from 'vite'
+        import { chromium } from 'playwright'
+
+        const vite = await createServer({ server: { middlewareMode: true, hmr: false } })
+        try {
+            const { RisquesSection } = await vite.ssrLoadModule('/src/components/fiche/risques.tsx')
+            const { FicheAccordionCtx } = await vite.ssrLoadModule('/src/components/fiche/primitives.tsx')
+            const browser = await chromium.launch(existsSync(chromium.executablePath())
+                ? { executablePath: chromium.executablePath() } : { channel: 'chrome' })
+            try {
+                const page = await browser.newPage()
+                const line = { onglet: 'risques', result: 'PASS', layer: 'risques', detail: 'Contrôle témoin' }
+                const f = { lines: [line, { ...line, onglet: 'marche', detail: 'Hors section' }] }
+                const section = h(RisquesSection, { f, etat: 'Rien à signaler' })
+                const html = renderToStaticMarkup(h(FicheAccordionCtx.Provider, { value: { openId: 'risques' } }, section))
+                await page.setContent('<main class="fiche-v6">' + html + '</main>')
+                await page.addStyleTag({ path: 'src/styles/index.css' })
+                const risques = page.locator('[data-drawer="risques"]')
+                const commande = risques.locator('summary').filter({ hasText: /1 vérification sans objet/i })
+                const detail = risques.getByText('Contrôle témoin', { exact: true })
+                const libelle = () => commande.evaluate(el => getComputedStyle(el, '::after').content)
+                assert.equal(await commande.isVisible(), true)
+                assert.equal(await libelle(), '"Déplier"')
+                assert.equal(await detail.isVisible(), false)
+                await commande.click()
+                assert.equal(await detail.isVisible(), true)
+                assert.equal(await risques.getByText('Hors section').count(), 0)
+                assert.equal(await libelle(), '"Replier"')
+                await commande.click()
+                assert.equal(await detail.isVisible(), false)
+            } finally { await browser.close() }
+        } finally { await vite.close() }
+    """], cwd=frontend, check=True, timeout=60)
 
 
 # ── F7 Marché : socio-éco parti (plus de MarcheSecteurBlock ici) ─────────────────────────────────
