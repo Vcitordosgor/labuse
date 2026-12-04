@@ -246,3 +246,30 @@ def test_l4_programme_saisi_sur_non_constructible_est_averti():
     assert "Programme saisi — non vérifié" in html and "Habitat interdit" in html
     ws = classeur_bilan(e, None, "t", garde_fou=gf).active
     assert "Habitat interdit" in (ws["A2"].value or "")
+
+
+@pytest.mark.parametrize("idu,terrain,surface,taxe,net", [
+    ("97411000BZ1065", 1567, 100, 49.06, 88037),
+    ("97406000AM0978", 518, 120, 66.90, 239743.60),
+    ("97411000BD0821", 304, 140, 49.06, 312231.80),
+])
+def test_bilan_ecran_reprend_les_lignes_publiques_des_exports(monkeypatch, idu, terrain, surface, taxe, net):
+    from labuse.api import bilan
+    from labuse.bilan import reperes
+
+    postes = {"txLog": SaisiePoste(valeur=taxe, etat=SOURCE),
+              "archeo": SaisiePoste(valeur=3.57, etat=SOURCE)}
+    monkeypatch.setattr(reperes, "bilan_prefill", lambda db, idu: {"postes": postes})
+    monkeypatch.setattr(bilan, "_mixite_structuree", lambda *args: None)
+    saisie = bilan.CalculIn.model_validate({
+        "programme": {"terrain": terrain, "surface_taxable": surface, "sdp": surface},
+        "produits": [{"libelle": "Témoin", "suv": surface, "lots": 1, "prix_ttc_m2_suv": 4340, "tva": 0.085}],
+        "postes": {"achat": {"etat": "saisi", "valeur": 100, "tva": 0},
+                   "constr": {"etat": "saisi", "valeur": 1500, "tva": 0.085}},
+    })
+    resultat = bilan.calculer_bilan(idu, saisie, db=None)
+    assert resultat["resultat_net"] == pytest.approx(net)
+    lignes = {ligne["id"]: ligne for ligne in resultat["lignes"]}
+    for identifiant, poste in postes.items():
+        assert lignes[identifiant]["etat"] == SOURCE
+        assert lignes[identifiant]["ht"] == pytest.approx(surface * poste.valeur)

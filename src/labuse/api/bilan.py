@@ -322,7 +322,7 @@ def _resultat_dict(r: ResultatBilan) -> dict:
 
 @router.post("/bilan/{idu}/calcul")
 def calculer_bilan(idu: str, corps: CalculIn, db: Session = Depends(get_db)) -> dict:
-    """Calcule le bilan à partir des seules saisies du client. BILAN-2 : calcul EN
+    """Calcule le bilan avec les saisies du client et les postes publics du préremplissage. BILAN-2 : calcul EN
     CONTINU (comme l'Excel) — une case vide vaut 0, la marge et les totaux
     s'affichent dès la première saisie. Les lignes vides sont seulement comptées
     (``lignes_vides``). Aucune donnée n'est inventée.
@@ -330,7 +330,8 @@ def calculer_bilan(idu: str, corps: CalculIn, db: Session = Depends(get_db)) -> 
     OUTIL-ASSEMBLAGE-FIX-8 (LOT 1) — l'écran de saisie porte la MÊME mention de mixité que le PDF/Excel
     (source unique `_mixite_structuree`) : obligation, dénominateur, et réserve rattachée à la charge
     foncière. Audit bloquant 1 : à 35 logements, l'écran n'affichait aucune mixité ni borne haute."""
-    r = Moteur().calculer(_entrees(corps))
+    entrees, _ = _entrees_servies(db, idu, corps)
+    r = Moteur().calculer(entrees)
     out = _resultat_dict(r)
     try:
         out["mixite"] = _mixite_structuree(db, idu, corps)
@@ -441,7 +442,8 @@ def generer_bilan(
     MOMENT (plus de porte « bilan complet »). Stocke ses saisies en JSON dans
     « Mes documents » (hypotheses). « Ouvrir » régénère PDF/Excel à partir de ces
     mêmes saisies. ``lignes_vides`` est remonté pour information."""
-    r = Moteur().calculer(_entrees(corps))
+    entrees, _ = _entrees_servies(db, idu, corps)
+    r = Moteur().calculer(entrees)
     from .documents_bibliotheque import millesimes_servis
 
     cid = compte_ou_401(request)
