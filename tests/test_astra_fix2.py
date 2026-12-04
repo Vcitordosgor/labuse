@@ -48,3 +48,21 @@ def test_dossier_zone_phasee(zone):
     from labuse.exports.robinet_fiche import _famille_zone
     assert _famille_zone(zone) == "AU"
 
+
+
+def test_commune_inconnue_404():
+    from fastapi import HTTPException
+    from labuse.api.app import commune_contexte
+    with pytest.raises(HTTPException) as exc:
+        commune_contexte("Commune fictive", None)
+    assert exc.value.status_code == 404 and "Commune fictive" in exc.value.detail
+
+def test_commune_reconnue_avec_apostrophe_typographique(monkeypatch):
+    from unittest.mock import MagicMock
+    from labuse.api import app
+    db = MagicMock()
+    db.execute.return_value.mappings.return_value.first.return_value = None
+    monkeypatch.setattr(app, "_ensure_contexte_cache", lambda db: None)
+    monkeypatch.setattr("labuse.fraicheur_caches.empreinte_attendue", lambda db: "")
+    monkeypatch.setattr(app, "_compute_commune_contexte", lambda db, nom: {"commune": nom})
+    assert app.commune_contexte("L’Étang-Salé", db)["commune"] == "L'Étang-Salé"
