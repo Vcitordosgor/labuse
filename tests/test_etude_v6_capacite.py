@@ -455,7 +455,12 @@ def test_lire_article_lien_reglement_officiel_bonne_page(session_reelle):
     millésime à la BONNE PAGE (`…reglement….pdf#page=N`), plus le viewer Géoportail générique sans page.
     Pour Étang-Salé, chaque règle porte le lien du document + sa page ; la hauteur à l'égout → page 19."""
     from labuse.implantation.service import etudier_payload, _plu_doc_url
+    from urllib.parse import urlsplit
     doc = _plu_doc_url("97404")
+    assert doc
+    lien = urlsplit(doc)
+    assert lien.scheme == "https" and lien.hostname == "data.geopf.fr"
+    assert "DU_97404" in lien.path.split("/")
     assert doc and "reglement" in doc.lower() and doc.lower().endswith(".pdf")
     p = etudier_payload(session_reelle, {"idus": _ETANG, "type_projet": "etudiante", "stationnement": "aerien",
                                           "programme": {"mode": "saisi", "lignes": _MIX}})
