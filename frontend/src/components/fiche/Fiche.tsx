@@ -1868,7 +1868,7 @@ export function Fiche({ idu }: { idu: string }) {
                     <div data-plu-modifie={pm.niveau || 'desync'}>
                       <Vigilance title={<><span aria-hidden className="mr-1">🔄</span>{titre}</>}>
                         {pm.message}
-                        {pm.nouveau ? ` Nouveau document : ${pm.nouveau}.` : ''}
+                        {pm.nouveau ? ` Nouveau document : plan local d’urbanisme${pm.date ? ` du ${pm.date}` : ''}.` : ''}
                       </Vigilance>
                     </div>
                   )

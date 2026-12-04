@@ -1579,7 +1579,9 @@ def _bloc_reglement(valeurs: dict[str, Valeur], fiche: dict | None = None) -> st
                        "Un emplacement réservé ou une servitude peut exister sans être publié : "
                        "à vérifier en mairie.", "rose")
     if z.get("idurba"):
-        corps += note(f"Règlement complet : {z['idurba']} sur le Géoportail de l'urbanisme. "
+        horizon = (fiche.get("plu_fraicheur") or {}).get("horizon")
+        date_document = f" du {_fr_dates(horizon)}" if horizon else ""
+        corps += note(f"Règlement complet du PLU{date_document} sur le Géoportail de l'urbanisme. "
                       "Les valeurs ci-dessus sont une aide à la lecture ; le règlement fait foi.")
     corps += _bloc_procedure_plu(fiche)
     return corps
