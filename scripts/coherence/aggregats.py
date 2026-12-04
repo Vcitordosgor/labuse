@@ -19,6 +19,8 @@ import urllib.request
 
 import psycopg
 
+from labuse import runs
+
 from .lib import API, DSN, RUN, SORTIE
 
 
@@ -34,6 +36,11 @@ def _json(url):
 #: `_q_v2_where`). Un oracle qui recompte une AUTRE définition ne mesure pas une incohérence.
 _SURFACE = "COALESCE(p.contenance_m2, p.surface_m2)"
 _SLIVER = f"AND ({_SURFACE} IS NULL OR {_SURFACE} >= 2.0)"
+_TIERS_ACTIFS = (
+    "SELECT count(*) FROM parcel_p_score_v2 s JOIN parcels p ON p.idu=s.parcelle_id "
+    "JOIN dryrun_parcel_evaluations d ON d.parcel_id=p.id AND d.run_label=%(cascade)s "
+    f"WHERE s.run_id=%(run)s AND d.status NOT IN ('exclue','faux_positif_probable') {_SLIVER}"
+)
 COMBINAISONS = [
     ("commune=Saint-Paul", "commune=Saint-Paul",
      "SELECT count(*) FROM parcel_p_score_v2 s JOIN parcels p ON p.idu=s.parcelle_id "
@@ -43,11 +50,9 @@ COMBINAISONS = [
      "WHERE s.run_id=%(run)s AND p.commune='Saint-Denis' "
      f"AND round({_SURFACE}::numeric)>=1000 {_SLIVER}"),
     ("tiers=brulante", "tiers=brulante",
-     "SELECT count(*) FROM parcel_p_score_v2 s JOIN parcels p ON p.idu=s.parcelle_id "
-     f"WHERE s.run_id=%(run)s AND s.tier='brulante' {_SLIVER}"),
+     _TIERS_ACTIFS + " AND s.tier IN ('priorite','brulante')"),
     ("tiers=brulante,chaude", "tiers=brulante,chaude",
-     "SELECT count(*) FROM parcel_p_score_v2 s JOIN parcels p ON p.idu=s.parcelle_id "
-     f"WHERE s.run_id=%(run)s AND s.tier IN ('brulante','chaude') {_SLIVER}"),
+     _TIERS_ACTIFS + " AND s.tier IN ('priorite','brulante','a_suivre','chaude')"),
     ("zonage=U (St-Pierre)", "commune=Saint-Pierre&zonage=U",
      None),   # le prédicat zonage du filtre a sa propre grammaire — recompte non réécrit, dit
     ("surface 500-2000 (Le Tampon)", "commune=Le%20Tampon&surface_min=500&surface_max=2000",
@@ -79,7 +84,7 @@ def compteurs(conn, lignes):
         sql_n = None
         if sql:
             with conn.cursor() as cur:
-                cur.execute(sql, {"run": RUN})
+                cur.execute(sql, {"run": RUN, "cascade": runs.cascade()})
                 sql_n = cur.fetchone()[0]
         ok_liste = (n_idus == compte) or bool(tronque)
         ok_stats = compte == total_s
