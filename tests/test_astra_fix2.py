@@ -16,3 +16,15 @@ def test_produit_negatif(champ):
     assert erreur.value.errors()[0]["loc"] == (champ,)
     assert getattr(ProduitIn(**{champ: 0}), champ) == 0
 
+
+
+def test_panne_taux_secteur(monkeypatch):
+    from unittest.mock import MagicMock
+    from labuse import taxe_amenagement as taxe
+    db = MagicMock()
+    db.execute.side_effect = RuntimeError("secteur indisponible")
+    monkeypatch.setattr(taxe, "taux_communal_public", lambda *a, **k: {"part_communale_pct": 5})
+    taux = taxe.taux_parcelle(db, "97415000AB0001")
+    assert taux["part_communale_pct"] is None
+    assert "taux à vérifier" in taux["millesime"].lower()
+
