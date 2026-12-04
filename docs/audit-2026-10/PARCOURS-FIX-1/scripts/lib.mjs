@@ -7,7 +7,8 @@ import { dirname, resolve } from 'node:path'
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const ROOT = resolve(HERE, '..')                       // …/PARCOURS-FIX-1
 export const BASE = process.env.PARCOURS_BASE || 'http://127.0.0.1:6005'
-export const PILOTE_PW = process.env.LABUSE_AUTH_PASSWORD || 'parcours-vic-2026'
+export const PILOTE_PW = process.env.LABUSE_AUTH_PASSWORD
+if (!PILOTE_PW) throw new Error('Définir LABUSE_AUTH_PASSWORD pour la recette')
 
 const PW = process.env.PW_PKG || (process.env.HOME + '/Desktop/labuse/frontend/node_modules/playwright/index.js')
 const _pwmod = await import(PW)

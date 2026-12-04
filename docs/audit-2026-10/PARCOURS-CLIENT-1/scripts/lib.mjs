@@ -10,7 +10,8 @@ export const ROOT = resolve(HERE, '..')            // …/PARCOURS-CLIENT-1
 // App servie single-origin par le dev vite (8795) qui proxifie l'API (5995). Le build prod
 // (Rolldown, chunk vendor) rend blanc sous le chromium dispo — voir RAPPORT (finding BUILD).
 export const BASE = process.env.PARCOURS_BASE || 'http://127.0.0.1:8795'
-export const PILOTE_PW = process.env.LABUSE_AUTH_PASSWORD || 'parcours-vic-2026'
+export const PILOTE_PW = process.env.LABUSE_AUTH_PASSWORD
+if (!PILOTE_PW) throw new Error('Définir LABUSE_AUTH_PASSWORD pour la recette')
 
 const PW = process.env.PW_PKG || 'playwright'
 const _pwmod = await import(PW)
