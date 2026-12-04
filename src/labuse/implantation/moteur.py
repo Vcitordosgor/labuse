@@ -1013,7 +1013,7 @@ def etudier_multi(session=None, *, idus: Optional[list[str]] = None, zone: Optio
     if _manque:
         raise EtudeHorsPerimetre(
             "regles_non_validees",
-            f"Capacité non chiffrée : {', '.join(_manque)} non validé(e)s dans LABUSE pour la zone {regles.zone} "
+            f"Capacité non chiffrée : vérification manquante pour la zone {regles.zone} ({', '.join(_manque)}) "
             f"(règlement non encore lu article par article). LABUSE ne dessine pas de programme sans ces règles.",
             zone_dominante=regles.zone)
     zi = terrain.zone_implantation
@@ -1264,7 +1264,7 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
     if _manque:
         raise EtudeHorsPerimetre(
             "regles_non_validees",
-            f"Capacité non chiffrée : {', '.join(_manque)} non validé(e)s dans LABUSE pour la zone {regles.zone} "
+            f"Capacité non chiffrée : vérification manquante pour la zone {regles.zone} ({', '.join(_manque)}) "
             f"(règlement non encore lu article par article). LABUSE ne dessine pas de programme sans ces règles.",
             zone_dominante=regles.zone)
     zi = terrain.zone_implantation
