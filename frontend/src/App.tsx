@@ -291,7 +291,7 @@ function titreVueA11y(view: string, module: string | null): string {
     cartes: 'Carte du foncier', documents: 'Documents', sources: 'Sources',
     copilote: 'Copilote', radar: 'Radar foncier', veille: 'Veille', projets: 'Projets', crm: 'CRM',
   }
-  if (view === 'cartes' && module) return `Outil — ${module}`
+  if (view === 'cartes' && module) return MODULES.find((outil) => outil.key === module)?.label ?? 'Outils'
   return vues[view] || 'LABUSE — Radar foncier'
 }
 
