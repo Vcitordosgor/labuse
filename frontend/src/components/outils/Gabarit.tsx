@@ -532,7 +532,7 @@ export function Gabarit() {
                 const badge = ruleBadge(r)
                 return (
                   <div key={i} data-gabarit-regle className="flex items-baseline justify-between gap-2 border-b border-line py-1.5 last:border-0">
-                    <span className="min-w-0 flex-1 text-[11px] text-txt">{r.label}</span>
+                    <span className="min-w-0 flex-1 text-[11px] text-txt">{r.label}{r.category === 'setback' && <small className="block text-txt-mut">{r.source?.article || 'article non renseigné'} · {r.source?.provider}</small>}</span>
                     {r.value != null
                       ? <span className="shrink-0 font-mono text-[11px] tabular-nums text-txt-hi">{r.value}{r.unit ? ` ${r.unit}` : ''}</span>
                       : r.detail ? <span className="shrink-0 text-[10px] italic text-txt-dim">{r.detail}</span> : null}

@@ -883,24 +883,26 @@ def build_gabarit_input(session: Session, idu: str) -> Optional[BuildResult]:
         mill = _bdtopo_millesime(session)
         # CHASSE-DOCS-FIX-1 (E-17) — le millésime (ex. « BD TOPO® V3 (IGN) … ») est DÉJÀ porté par
         # versionDate ; ne pas le recoller dans provider, sinon « …+ BD TOPO BD TOPO® V3 … » (doublon).
-        bdtopo_src = RegulatorySource(
-            document="BD TOPO® — voirie + cadastre",
-            versionDate=mill, provider="LABUSE — adjacence cadastre + BD TOPO")
-        # arête sur domaine public non cadastré, classée voie par la citation « voies et emprises publiques »
-        empub_src = RegulatorySource(
-            document=f"Domaine public non cadastré — PLU {commune} {work_zone} {voie_article}".strip(),
-            article=voie_article or None,
-            provider=f"LABUSE — cadastre (non cadastré = domaine public) + citation PLU {voie_article}".strip())
-        # arête collée à une parcelle de voie privée cadastrée (E2), servie par citation « voies privées »
-        voiepriv_src = RegulatorySource(
-            document=f"Parcelle de voie privée (cadastre) — PLU {commune} {work_zone} {voie_article}".strip(),
-            article=voie_article or None,
-            provider=f"LABUSE — parcelle de voie privée (cadastre) + citation PLU {voie_article}".strip())
+        from ..plu_reglement import resolve_reglement
+        reglement = resolve_reglement(commune, work_zone) or {}
+        articles = {r["cle"]: r.get("reference") for r in reglement.get("regles_valeurs", [])}
+
+        def source_recul(cle, trace):
+            return RegulatorySource(document=f"PLU {commune}", zone=work_zone,
+                                    article=articles.get(cle) or "article non renseigné",
+                                    provider=f"Tracé : {trace}", versionDate=mill)
+
+        bdtopo_src = source_recul("recul_voirie", "adjacence cadastre + BD TOPO")
+        sep_src = source_recul("recul_limites", "adjacence cadastre + BD TOPO")
+        empub_src = source_recul("recul_voirie", "domaine public non cadastré")
+        voiepriv_src = source_recul("recul_voirie", "parcelle de voie privée cadastrée")
 
         def _src_for(e):
-            if e.type == "voie" and e.source_kind == "emprise_publique":
+            if e.type != "voie":
+                return sep_src
+            if e.source_kind == "emprise_publique":
                 return empub_src
-            if e.type == "voie" and e.source_kind == "voie_privee":
+            if e.source_kind == "voie_privee":
                 return voiepriv_src
             return bdtopo_src
 
@@ -1107,11 +1109,11 @@ def build_gabarit_input(session: Session, idu: str) -> Optional[BuildResult]:
                         setbacks.append(Setback(id=f"lim-{i}", ruleId="limite-sep-fond",
                                                 type=e.type,
                                                 geometry=geojson_from_shape(to_wgs(e.geom)),
-                                                setbackM=float(_fond_fixe), source=bdtopo_src))
+                                                setbackM=float(_fond_fixe), source=sep_src))
                         return
                     setbacks.append(Setback(id=f"lim-{i}", ruleId="limite-sep", type=e.type,
                                             geometry=geojson_from_shape(to_wgs(e.geom)),
-                                            setbackM=recul_sep, source=bdtopo_src))
+                                            setbackM=recul_sep, source=sep_src))
                     return
                 g_lim, g_ret = e.geom, None
                 band = _band(dec["bande_m"])
@@ -1142,7 +1144,7 @@ def build_gabarit_input(session: Session, idu: str) -> Optional[BuildResult]:
                         continue
                     setbacks.append(Setback(id=f"lim-{i}-{j}", ruleId=rid, type=e.type,
                                             geometry=geojson_from_shape(to_wgs(g)),
-                                            setbackM=dd, source=bdtopo_src))
+                                            setbackM=dd, source=sep_src))
 
             for i, e in enumerate(edges):
                 if e.type == "side":
@@ -1171,7 +1173,7 @@ def build_gabarit_input(session: Session, idu: str) -> Optional[BuildResult]:
             if recul_sep is not None and any(e.type in ("side", "rear") for e in edges):
                 applicable.append(ApplicableRule(id="limite-sep", label="Limites séparatives",
                     category="setback", integrationStatus="integrated",
-                    detail=f"Recul séparatif {recul_sep:g} m — PLU {commune} {work_zone} (validé)", source=bdtopo_src))
+                    detail=f"Recul séparatif {recul_sep:g} m — PLU {commune} {work_zone} (validé)", source=sep_src))
             # MOTEUR-VERITE-FIX-1 (LOT 2) — arêtes posées EN LIMITE (recul 0 sourcé au règlement).
             if ((dec_lat["ouvre"] and any(e.type == "side" for e in edges))
                     or (dec_fond["ouvre"] and any(e.type == "rear" for e in edges))):
@@ -1180,7 +1182,7 @@ def build_gabarit_input(session: Session, idu: str) -> Optional[BuildResult]:
                     id="limite-sep-limite", label="Limites séparatives — en limite",
                     category="setback", integrationStatus="integrated",
                     detail=f"Recul 0 m — {_det} — PLU {commune} {work_zone} (validé)",
-                    source=bdtopo_src))
+                    source=sep_src))
             if include_voie and any(e.type == "voie" and e.source_kind == "bdtopo" for e in edges):
                 applicable.append(ApplicableRule(id="limite-voie", label="Recul voie", category="setback",
                     integrationStatus="integrated",
@@ -1265,7 +1267,7 @@ def build_gabarit_input(session: Session, idu: str) -> Optional[BuildResult]:
                 elif recul_sep is None:
                     blocking.append("recul sur limite séparative non réglementé / non validé")
                 else:
-                    sources.append(bdtopo_src)
+                    sources.extend([bdtopo_src, sep_src])
                     _rules_present(lim.edges, include_voie=False)
                     applicable.append(ApplicableRule(
                         id="limite-voie-sansobjet", label="Recul voie", category="setback",
@@ -1279,7 +1281,7 @@ def build_gabarit_input(session: Session, idu: str) -> Optional[BuildResult]:
                 if n_sep and recul_sep is None:
                     blocking.append("recul sur limite séparative non réglementé / non validé")
                 if not blocking:
-                    sources.append(bdtopo_src)
+                    sources.extend([bdtopo_src, sep_src])
                     _rules_present(lim.edges, include_voie=True)
                     _setbacks_for(lim.edges, include_voie=True)
 
