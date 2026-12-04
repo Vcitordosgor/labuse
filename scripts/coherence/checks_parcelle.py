@@ -82,6 +82,14 @@ def _prix_maison_fiche(ctx, idu):
                  if isinstance(s, dict) and s.get("type_bien") == "maison"), ABSENT)
 
 
+def _meres_fiche(ctx, idu):
+    fiche = ctx.fiche(idu)
+    if not isinstance(fiche, dict):
+        return fiche
+    meres = (fiche.get("filiation") or {}).get("meres") or []
+    return sorted([[m["idu"], m.get("date")] for m in meres], key=lambda m: (m[0], m[1] or ""))
+
+
 def _copro_fiche(ctx, idu):
     v = chemin(ctx.fiche(idu), "coproprietes")
     if isinstance(v, list):
@@ -279,10 +287,12 @@ CHECKS: list[tuple] = [
     ], "source_differente"),
 
     ("filiation_mere", "0", [
-        ("fiche:filiation.meres.0.idu", _f("filiation.meres.0.idu")),
-        ("sql:dfi_filiation.idu_mere",
-         _sql("SELECT idu_mere FROM dfi_filiation WHERE idu_fille=%(idu)s "
-              "ORDER BY date_validation DESC NULLS LAST, id DESC LIMIT 1")),
+        ("fiche:filiation.meres (identifiants et dates)", _meres_fiche),
+        ("sql:dfi_filiation (mêmes liens maternels)",
+         _sql("SELECT COALESCE(jsonb_agg(jsonb_build_array(idu_mere, date_validation) "
+              "ORDER BY idu_mere, date_validation NULLS FIRST), '[]'::jsonb) "
+              "FROM (SELECT idu_mere, date_validation FROM dfi_filiation WHERE idu_fille=%(idu)s "
+              "ORDER BY date_validation DESC NULLS LAST LIMIT 24) meres")),
     ], "source_differente"),
 
     ("proprietaire_moral_denomination", "0", [
