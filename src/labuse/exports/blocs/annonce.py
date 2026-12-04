@@ -270,11 +270,11 @@ def _estimation(est: dict) -> str:
         _per_est = _periode(est.get("periode")) if est.get("periode") else None
         _diff = (f" Périodes différentes : {esc(_per_est)} pour l'estimation, {esc(_per)} pour le secteur."
                  if (_per_est and _per and _per_est != _per) else "")
-        sect_html = (f'<div class="estsecteur"><span class="muted">Prix médian du secteur (fiche) : </span>'
+        sect_html = (f'<div class="estsecteur"><span class="muted">Prix médian du secteur · {esc(sect.get("type_prix") or "bien")} : </span>'
                      f'<b>{_int(sect["median"])} €/m²</b>'
                      + (f' <span class="muted">{esc(_src)}</span>' if _src else "") + "</div>"
                      + '<div class="estsecteur muted">Deux méthodes : l\'estimation pondère les comparables '
-                       'ressemblants (surface, terrain) ; la médiane de secteur prend toutes les ventes du rayon, '
+                       'ressemblants (surface, terrain) ; la médiane de secteur retient les ventes du même type, '
                        'sans tri de ressemblance.' + _diff + "</div>")
     gauche = ('<div class="estkicker">Prix estimé au m² — ce bien</div>'
               + f'<div class="estbig">{_int(median)} €/m²'

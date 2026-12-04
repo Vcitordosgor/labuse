@@ -18,7 +18,7 @@ def _est(**extra):
 def test_estimer_affiche_le_prix_de_secteur_de_la_fiche():
     html = _estimation(_est())
     # le prix de secteur montré = la médiane de la FICHE (2 333), pas l'estimation ESTIMER-3 (2 652)
-    assert "Prix médian du secteur (fiche)" in html
+    assert "Prix médian du secteur · maison" in html
     assert f"{_int(2333)} €/m²" in html and "43 vente" in html
     # l'estimation ESTIMER-3 est nommée « ce bien », jamais « le prix du secteur »
     assert "Prix estimé au m² — ce bien" in html
@@ -29,5 +29,5 @@ def test_estimer_affiche_le_prix_de_secteur_de_la_fiche():
 def test_sans_secteur_fiche_pas_de_ligne_secteur():
     # robustesse : si la fiche ne sert pas de médiane de secteur, aucune ligne secteur n'est inventée.
     html = _estimation(_est(secteur_fiche=None))
-    assert "Prix médian du secteur (fiche)" not in html
+    assert "Prix médian du secteur" not in html
     assert "Prix estimé au m² — ce bien" in html   # l'estimation reste nommée
