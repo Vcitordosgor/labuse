@@ -14,7 +14,8 @@ cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 
 export LABUSE_DATABASE_URL="postgresql+psycopg://openclaw@localhost:5432/labuse"
 export LABUSE_ENV="local"
-export LABUSE_AUTH_PASSWORD="parcours-vic-2026"
+: "${LABUSE_AUTH_PASSWORD:?Définir LABUSE_AUTH_PASSWORD pour la recette}"
+export LABUSE_AUTH_PASSWORD
 # DRY-RUN mail (override .env) — ⚠ config.py appelle load_dotenv(.env, override=False) : toute
 # variable NON posée ici serait injectée depuis .env au runtime (invisible à `ps`). Il faut donc
 # vider EXPLICITEMENT chaque canal d'envoi, y compris BREVO (mails templatisés du cycle de vie,

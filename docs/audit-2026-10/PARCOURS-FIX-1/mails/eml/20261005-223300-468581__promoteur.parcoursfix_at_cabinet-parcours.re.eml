@@ -17,6 +17,6 @@ Param=C3=A8tres :
 {
   "PRENOM": "[CT-PARCOURS]",
   "VALIDITE": "1 heure",
-  "LIEN_RESET": "http://127.0.0.1:8000/reset?token=3Dd2NmpU55ydzdp_xdP7L93T0s=
+  "LIEN_RESET": "http://127.0.0.1:8000/reset?token=[EXPURGÉ]=
 dE3wMYe2pUI3rcfsKEE"
 }

@@ -10,7 +10,8 @@ cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 
 export LABUSE_DATABASE_URL="postgresql+psycopg://openclaw@localhost:5432/labuse"
 export LABUSE_ENV="local"
-export LABUSE_AUTH_PASSWORD="parcours-vic-2026"
+: "${LABUSE_AUTH_PASSWORD:?Définir LABUSE_AUTH_PASSWORD pour la recette}"
+export LABUSE_AUTH_PASSWORD
 # PREUVE d'étanchéité : une clé Brevo bidon est présente ; la garde doit l'ignorer en local.
 export BREVO_API_KEY="xkeysib-FAUSSE-CLE-NE-DOIT-JAMAIS-SERVIR-parcoursfix"
 # PAS de LABUSE_MAIL_REEL → dry-run étanche. PAS de Stripe.
