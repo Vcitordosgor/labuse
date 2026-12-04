@@ -6,3 +6,13 @@ def test_arrondi_euro(brut, affiche):
     from labuse.bilan.pdf import _eur
     assert _eur(brut) == affiche
 
+
+@pytest.mark.parametrize("champ", ["suv", "lots"])
+def test_produit_negatif(champ):
+    from pydantic import ValidationError
+    from labuse.api.bilan import ProduitIn
+    with pytest.raises(ValidationError) as erreur:
+        ProduitIn(**{champ: -1})
+    assert erreur.value.errors()[0]["loc"] == (champ,)
+    assert getattr(ProduitIn(**{champ: 0}), champ) == 0
+

@@ -397,8 +397,8 @@ export function BilanEcran({ idu, onClose, onGenerated, depuisEtude, assembleDe 
                   return (
                     <tr key={i} className="border-b border-line align-top">
                       <td className="p-2"><input className="w-32 rounded border border-line-2 bg-surface px-1.5 py-1 text-[color:var(--ink)] placeholder:text-txt-mut" defaultValue={p.libelle} onChange={(e) => majProduit(i, { libelle: e.target.value })} /></td>
-                      <td className="p-2"><CellNum revKey={rev} value={p.lots} onChange={(v) => majProduit(i, { lots: v })} /></td>
-                      <td className="p-2"><CellNum revKey={rev} value={p.suv} onChange={(v) => majProduit(i, { suv: v })} /></td>
+                      <td className="p-2"><CellNum revKey={rev} nonNegatif value={p.lots} onChange={(v) => majProduit(i, { lots: v })} /></td>
+                      <td className="p-2"><CellNum revKey={rev} nonNegatif value={p.suv} onChange={(v) => majProduit(i, { suv: v })} /></td>
                       <td className="p-2">
                         <CellNum revKey={rev} value={p.prix_ttc_m2_suv} onChange={(v) => majProduit(i, { prix_ttc_m2_suv: v })} />
                         {p.prix_ttc_m2_suv == null && dvf && (
@@ -559,10 +559,17 @@ function TeteChamp({ label, unite, value, source, repere, revKey, onChange, onPi
   )
 }
 
-function CellNum({ value, onChange, revKey }: { value: number | null; onChange: (v: number | null) => void; revKey?: number }) {
+function CellNum({ value, onChange, revKey, nonNegatif }: { nonNegatif?: boolean; value: number | null; onChange: (v: number | null) => void; revKey?: number }) {
   return (
     <input key={revKey} className="w-24 rounded border border-line-2 bg-surface px-1.5 py-1 text-right tabular-nums text-[color:var(--ink)] placeholder:text-txt-mut"
-      defaultValue={value == null ? '' : fmtNum(value)} placeholder="0" onChange={(e) => onChange(parseNum(e.target.value))} />
+      defaultValue={value == null ? '' : fmtNum(value)} placeholder="0" onChange={(e) => {
+        const input = e.currentTarget
+        const n = parseNum(input.value)
+        const erreur = nonNegatif && n != null && n < 0 ? 'Saisissez une valeur positive ou nulle.' : ''
+        input.setCustomValidity(erreur)
+        if (erreur) input.reportValidity()
+        else onChange(n)
+      }} />
   )
 }
 

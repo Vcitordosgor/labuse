@@ -16,7 +16,7 @@ import math
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -131,8 +131,8 @@ def oublier_ratio(
 # ===========================================================================
 class ProduitIn(BaseModel):
     libelle: str = "Produit"
-    lots: float | None = None
-    suv: float | None = None
+    lots: float | None = Field(default=None, ge=0)
+    suv: float | None = Field(default=None, ge=0)
     prix_ttc_m2_suv: float | None = None
     tva: float | None = None
 
