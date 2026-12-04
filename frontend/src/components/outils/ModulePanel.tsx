@@ -763,7 +763,6 @@ export function M03() {
     queryFn: () => modParcellePermis(parcelIdu!), enabled: !!parcelIdu })
   // date du millésime Sitadel servi — lue de la partition (toujours active). OUTIL-PERMIS-FIX-1 (LOT 4) :
   // c'est la « dernière autorisation intégrée » (max date Sitadel), pas aujourd'hui.
-  const donneesJusquAu = qEtats.data?.donnees_jusqu_au
 
   const q = pointMort ? qPm : qRadar
   const pages = (q.data?.pages ?? []) as Record<string, any>[]
@@ -967,9 +966,8 @@ export function M03() {
           {/* RETOUCHES-1129 (F, n° 14) — la FRAÎCHEUR reste visible en une courte mention (« Sitadel, à jour au … » =
               dernière autorisation intégrée, OUTIL-PERMIS-FIX-1 LOT 4) ; ce que couvre Sitadel (LOT 6) et les
               pertes de couverture (non géolocalisés, sans date : LOT 3/4) passent dans le « i ». */}
-          <span data-permis-sitadel-date className="text-[12px] text-txt-mut">permis autorisés{donneesJusquAu ? ` · Sitadel, à jour au ${fmtDateNum(donneesJusquAu)}` : ''}</span>
+          <span data-permis-sitadel-date className="text-[12px] text-txt-mut">permis autorisés · Sitadel</span>
           <Tip garder tip={<span className="flex flex-col gap-1">
-            {donneesJusquAu && <span>« À jour au » = dernière autorisation intégrée, le {fmtDateNum(donneesJusquAu)}.</span>}
             <span>Sitadel recense les autorisations d'urbanisme ACCORDÉES (y compris celles annulées ensuite), pas les refus ni les demandes en cours d'instruction.</span>
             {(sansPoint || sansDate) ? <span data-permis-couverture>
               {sansPoint ? <>{fmt(sansPoint)} sans point sur la carte (non géolocalisés)</> : null}
@@ -1108,7 +1106,7 @@ export function M03() {
                 {total != null ? fmt(total) : '…'} dossier{(total ?? 0) > 1 ? 's' : ''}
                 {geocodesSel != null && <> · <span data-permis-geocodes>{fmt(geocodesSel)} géolocalisé{geocodesSel > 1 ? 's' : ''}</span></>}
                 {/* RETOUCHES-1129 (F, n° 17) — fraîcheur en courte mention (le détail est dans le « i » de l'en-tête). */}
-                {donneesJusquAu && <> · Sitadel, à jour au {fmtDateNum(donneesJusquAu)}</>}
+                 · Sitadel
               </p>
             )
           })()}
