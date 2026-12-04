@@ -1898,22 +1898,41 @@ export function MapView() {
     // couvre les 400 px de droite ; on décale la cible de ~200 px vers la gauche pour que la parcelle
     // (détourée du liseré blanc `parcels-sel`) soit centrée dans la zone VISIBLE, pas sous le panneau.
     // Le focus sans fiche (focusIdu seul) ne décale pas.
-    const panelOffset: [number, number] = selectedIdu ? [-200, 0] : [0, 0]
-    const centroidReady = (c: [number, number] | null, surface?: number | null) => {
+
+    const centroidReady = (c: [number, number] | null, surface?: number | null, bounds?: maplibregl.LngLatBounds) => {
       if (!c || !cibleActive()) return
-      setParcelCamera({ idu: cible, center: c, zoom: zoomCible(surface) })
+      const canvas = m.getCanvas().getBoundingClientRect()
+      const panel = selectedIdu ? document.querySelector('.fiche-v6')?.getBoundingClientRect() : null
+      // Au premier clic, la géométrie peut arriver avant le composant chargé à la demande.
+      const panelWidth = panel ? canvas.right - panel.left
+        : selectedIdu ? parseFloat(getComputedStyle(m.getContainer()).getPropertyValue('--largeur-fiche-parcelle')) : 0
+      const covered = Math.max(0, Math.min(canvas.width - 80, panelWidth || 0))
+      const panelOffset: [number, number] = [-covered / 2, 0]
+      const marginX = Math.min(64, Math.max(0, (canvas.width - covered) / 5))
+      const marginY = Math.min(60, canvas.height / 5)
+      const camera = bounds ? m.cameraForBounds(bounds, {
+        padding: { left: marginX, right: covered + marginX, top: marginY, bottom: marginY },
+        maxZoom: 18, bearing: m.getBearing(),
+      }) : undefined
+      const zoom = camera?.zoom ?? zoomCible(surface)
+      setParcelCamera({ idu: cible, center: c, zoom })
       if (manualParcelNavigation.current) return
       const st = useApp.getState()
       manualNavigationScope.current = { commune: st.commune, nonce: st.fitCommuneNonce }
       if (selectedIdu && selectedIdu === focusIdu && m.getTerrain() && st.module !== 'gabarit') {
         cancelTerrainFraming.current?.()
-        cadrerSurRelief(m, c, zoomCible(surface), m.getBearing(), panelOffset, cible)
+        cadrerSurRelief(m, c, zoom, m.getBearing(), panelOffset, cible)
         return
       }
       m.stop()
+      if (camera) {
+        // Un saut direct évite de charger les tuiles des communes traversées.
+        m.jumpTo({ center: camera.center, zoom }, { volParcelle: cible })
+        return
+      }
       volEnCours = true
       m.on('moveend', finVol)
-      m.flyTo({ center: c, zoom: Math.max(m.getZoom(), zoomCible(surface)), offset: panelOffset, duration: 800 }, { volParcelle: cible })
+      m.flyTo({ center: c, zoom, offset: panelOffset, duration: 800 }, { volParcelle: cible })
     }
     // FICHE-FIX-5 (Lot A) — on charge la GÉOMÉTRIE de la parcelle (une seule requête, cache react-
     // query côté outils) : elle alimente la source `selection` (liseré garanti) ET donne le centroïde
@@ -1925,11 +1944,18 @@ export function MapView() {
       selSrc()?.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: fc.geometry as GeoJSON.Geometry, properties: { idu: cible } }] })
       if (m.getLayer('selection-halo')) m.moveLayer('selection-halo')   // au-dessus de tout (tuyau inclus)
       if (m.getLayer('selection-line')) m.moveLayer('selection-line')
-      centroidReady(fc.centroid, surfaceHint)
+      const geometry = fc.geometry as GeoJSON.Geometry
+      const bounds = new maplibregl.LngLatBounds()
+      const polygons = geometry.type === 'Polygon' ? [geometry.coordinates]
+        : geometry.type === 'MultiPolygon' ? geometry.coordinates : []
+      for (const polygon of polygons) {
+        for (const [lng, lat] of polygon[0] ?? []) bounds.extend([lng, lat])
+      }
+      centroidReady(fc.centroid, surfaceHint, bounds.isEmpty() ? undefined : bounds)
     }).catch(() => {
       // repli : au moins recentrer via le centroïde de la fiche si la géométrie échoue.
       if (feat) { centroidReady(roughCentroid(feat.geometry), surfaceHint); return }
-      getFiche(cible).then((f) => {
+      queryClient.fetchQuery({ queryKey: ['fiche', cible], queryFn: () => getFiche(cible) }).then((f) => {
         const c = (f as unknown as { coords?: [number, number] }).coords
         if (Array.isArray(c) && c.length === 2) centroidReady([c[0], c[1]], (f as unknown as { surface_terrain_m2?: number; surface_m2?: number }).surface_terrain_m2 ?? (f as unknown as { surface_m2?: number }).surface_m2)
       }).catch(() => undefined)

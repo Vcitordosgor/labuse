@@ -1044,7 +1044,7 @@ function RtaaBlock({ rtaa }: { rtaa: { meta: Record<string, string>; exigences: 
       {/* FICHE-FIX-5 (reste 3) — RTAA DOM en une Ligne « N exigences → » ; le rappel de conception
           passe derrière le « i ». Le dépliage garde la liste détaillée. */}
       <Lignes>
-        <Ligne label={<>RTAA DOM<InfoI aria="Sur le RTAA DOM" tip="Construction neuve de logements : protection solaire, ventilation traversante, acoustique, aération et ECS renouvelable s'appliquent (seuils d'altitude 400/600 m). Rappel de conception, ne remplace pas l'étude du maître d'œuvre." /></>}
+        <Ligne label={<>Règles de construction outre-mer<InfoI aria="Sur le RTAA DOM" tip="Construction neuve de logements : protection solaire, ventilation traversante, acoustique, aération et ECS renouvelable s'appliquent (seuils d'altitude 400/600 m). Rappel de conception, ne remplace pas l'étude du maître d'œuvre." /></>}
           valeur={<button data-rtaa-toggle onClick={() => setOpen((o) => !o)} className="text-mint hover:underline">{open ? 'replier' : `${rtaa.exigences.length} exigences →`}</button>} />
       </Lignes>
       {open && (

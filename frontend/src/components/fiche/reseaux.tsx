@@ -53,6 +53,7 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
   // FRONT-CHIFFRES-2 (F23) — mot + ton du badge SERVIS (viabilisation.py BANDE_DA) ; le front ne
   // mappe plus band→libellé/ton en dur. Repli neutre « à confirmer » si non servi.
   const viabMot = f.viabilisation ? { mot: f.viabilisation.mot ?? 'à confirmer', ton: f.viabilisation.ton ?? 'neutre' } : null
+  const raccordementConfirme = viabMot?.ton === 'vert' && viabMot.mot !== 'à confirmer'
   const assain = assainissementResume(f.anc)
   // FICHE-ORFEVRERIE-1 (Lot B pt 13 + Lot D pt 25) — l'assainissement vit à DEUX endroits voulus : la
   // VALEUR d'en-tête (valeur clé, comme les autres sections) et la « case » Réseaux (CasesEtat). On
@@ -64,15 +65,15 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
   const trans = f.proximites
   // KELFONCIER-FIX-2 (Lot H) — glance CasesEtat, dérivé de faits DÉJÀ servis (aucun calcul de score).
   const cases: CaseEtat[] = []
-  if (viabMot) cases.push({ etat: viabMot.ton === 'vert' ? 'ok' : 'q', label: 'Eau/élec', valeur: viabMot.mot })
-  if (f.fibre) cases.push({ etat: f.fibre.ftth ? 'ok' : (f.fibre.etat === 'servi' ? 'ko' : 'q'), label: 'Fibre',
-    valeur: f.fibre.ftth ? 'FttH' : (f.fibre.distance_m != null ? `${f.fibre.distance_m} m` : '—') })
-  if (trans?.arret) cases.push({ etat: 'ok', label: 'Bus', valeur: fmtDistanceM(trans.arret.distance_m) })
+  if (viabMot) cases.push({ etat: raccordementConfirme ? 'ok' : 'q', label: 'Eau/élec', valeur: viabMot.mot })
+  if (assain.ton !== 'neutre') cases.push({ etat: assain.ton === 'vert' ? 'ok' : 'q', label: 'Assainissement', valeur: assain.court })
+  if (f.fibre?.etat === 'servi') cases.push({ etat: f.fibre.ftth ? 'ok' : 'ko', label: 'Fibre',
+    valeur: f.fibre.ftth ? 'Fibre jusqu’au bâtiment' : (f.fibre.distance_m != null ? `${f.fibre.distance_m} m` : 'Sans fibre jusqu’au bâtiment') })
+  if (accesLignes[0]?.detail) cases.push({ etat: accesLignes[0].result === 'PASS' ? 'ok' : 'q', label: 'Voie publique', valeur: accesLignes[0].detail.match(/(?:moins de |environ |~)?[\d\u202f ]+ m\b/i)?.[0].trim() ?? accesLignes[0].detail.split(' — ')[0] })
   // RECETTE-PROD-1 (A1) — « une seule vérité » : l'assainissement ne s'affiche en case que s'il porte
   // un verdict réel (collectif / non collectif, ton ≠ neutre). Le cas « non renseigné » (anc INSEE
   // secteur indicatif) contredisait le détail servi (gestionnaire DSP confirmé) → on ne l'affiche plus
   // ici ; la vérité du gestionnaire reste dans le détail déplié (GestionnairesBlock).
-  if (assain.ton !== 'neutre') cases.push({ etat: assain.ton === 'vert' ? 'ok' : 'q', label: 'Assainissement', valeur: assain.court })
   return (
     // RECETTE-2 (A7b) — « Viabilisation eau/élec … » était dans le BANDEAU (badge) ET en ligne (Verdict)
     // plus bas : on garde la LIGNE, on retire le badge du bandeau (plus de doublon). Le contexte
@@ -82,7 +83,7 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
       <div className="flex flex-col gap-3">
         {/* KELFONCIER-FIX-2 (Lot H) — Verdict (viabilisation servie) + CasesEtat en glance. Le détail
             (accès, transport, gestionnaires, viabilisation, axes…) reste rendu en dessous, inchangé. */}
-        <Verdict ton={viabMot?.ton === 'vert' ? 'vert' : viabMot?.ton === 'ambre' ? 'ambre' : 'gris'}
+        <Verdict ton={raccordementConfirme ? 'vert' : 'ambre'}
           reponse={viabMot ? `Viabilisation eau/élec ${viabMot.mot}` : (f.gestionnaires ? 'Réseaux renseignés' : 'Réseaux non renseignés')} />
         {cases.length > 0 && <CasesEtat cases={cases} />}
         {/* FICHE-RANGEMENT-2 Lot 1 — les caractéristiques du terrain (piscine, EquipementsBadges) sont
@@ -92,11 +93,11 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
             Les paragraphes (détail Arcep, discordance de pôle, plafond L151-36, sources) passent
             derrière le « i ». Aucune donnée retirée. */}
         <Case titre="Transports et desserte"><Lignes>
-          {f.fibre && (
+          {f.fibre?.etat === 'servi' && (
             <Ligne ton={f.fibre.etat === 'servi' ? (f.fibre.ftth ? undefined : 'gris') : 'gris'}
               label={<>Fibre (Arcep)<InfoI aria="Sur la fibre" tip={`${f.fibre.etat === 'servi' ? `Immeuble Arcep le plus proche à ~${f.fibre.distance_m} m.${f.fibre.operateurs?.length ? ` Opérateurs : ${f.fibre.operateurs.join(', ')}.` : ''}` : (f.fibre.detail ?? '')} Arcep, Ma connexion internet.`} /></>}
               valeur={f.fibre.etat === 'servi'
-                ? f.fibre.phrase ? <>{f.fibre.phrase.courte}</> : <>{f.fibre.ftth ? 'FttH' : 'non FttH'}{f.fibre.distance_m != null ? <small> · {f.fibre.distance_m === 0 ? 'sur la parcelle' : `${f.fibre.distance_m} m`}</small> : null}{f.fibre.ftth && f.fibre.operateurs?.length ? <small> · {f.fibre.operateurs.length} opérateur{f.fibre.operateurs.length > 1 ? 's' : ''}</small> : null}</>
+                ? f.fibre.phrase ? <>{f.fibre.phrase.courte.replace(/FttH/ig, 'Fibre jusqu’au bâtiment')}</> : <>{f.fibre.ftth ? 'Fibre jusqu’au bâtiment' : 'Bâtiment non raccordé'}{f.fibre.distance_m != null ? <small> · {f.fibre.distance_m === 0 ? 'sur la parcelle' : `${f.fibre.distance_m} m`}</small> : null}{f.fibre.ftth && f.fibre.operateurs?.length ? <small> · {f.fibre.operateurs.length} opérateur{f.fibre.operateurs.length > 1 ? 's' : ''}</small> : null}</>
                 : 'non renseignée'} />
           )}
           {trans?.arret && <Ligne label="Arrêt de bus" title={trans.arret.nom} valeur={<>{trans.arret.nom}<small> · {fmtDistanceM(trans.arret.distance_m)}</small></>} />}
@@ -152,8 +153,8 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
           <Case titre="Électricité et axes"><Lignes>
             {f.proximites?.axe && (
               <Ligne title={f.proximites.axe.libelle}
-                label={<>Axe structurant<InfoI aria="Sur l'axe" tip={f.proximites.axe.source} /></>}
-                valeur={f.proximites.axe.libelle} />
+                label={<>Axe structurant<InfoI aria="Sur l'axe" tip={`${f.proximites.axe.libelle}. ${f.proximites.axe.source}`} /></>}
+                valeur={f.proximites.axe.libelle.split(' — ')[0]} />
             )}
             {f.proximites?.poste_transformation && (
               <Ligne title={f.proximites.poste_transformation.libelle}

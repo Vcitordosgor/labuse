@@ -1,6 +1,6 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { createProjet, getPrefsCarte, postPrefsCarte } from './lib/api'
+import { createProjet, getFiche, getPrefsCarte, postPrefsCarte } from './lib/api'
 import { AvisIA } from './components/AvisIA'
 import { CookieConsent } from './components/CookieConsent'
 import { Squelette } from './components/Loading'
@@ -296,6 +296,7 @@ function titreVueA11y(view: string, module: string | null): string {
 }
 
 export default function App() {
+  const queryClient = useQueryClient()
   const { view, selectedIdu, select, setView, filters, setFilters, zone, setZone, module, setModule, setFlyTo, flyTo, commune, setCommune, verdict, setVerdict, outilsOpen, parcours, setMsel, setPermitToOpen, setIaRestitution, compareOpen, contexteCommune, setContexteCommune, togglePanel, setTuyauActives, toggleTuyau, setModuleMap, etudeIdus } = useApp()
   // Hook d'auto-QA (stable, sans effet produit) : sélection directe d'une parcelle / d'une vue.
   // RECETTE-10 — + setContexteCommune / togglePanel / setFilters exposés pour piloter les captures
@@ -458,13 +459,15 @@ export default function App() {
   // même si son composant ou ses données ne sont pas encore arrivés.
   useEffect(() => {
     if (!selectedIdu || view === 'sources' || view === 'radar' || view === 'admin') return
+    // Lancer la lecture en parallèle du chargement du composant de fiche.
+    void queryClient.prefetchQuery({ queryKey: ['fiche', selectedIdu], queryFn: () => getFiche(selectedIdu) })
     const fermer = (event: KeyboardEvent) => {
       const s = useApp.getState()
       if (event.key === 'Escape' && !event.defaultPrevented && !s.sourceLine && !s.tool) s.fermerFicheParcelle()
     }
     window.addEventListener('keydown', fermer)
     return () => window.removeEventListener('keydown', fermer)
-  }, [selectedIdu, view])
+  }, [selectedIdu, view, queryClient])
 
   // DASHBOARD-V1 — la Tour de contrôle est PLEIN ÉCRAN (maquette : son propre rail + sections),
   // elle remplace tout le shell client ; « Ouvrir l'app cliente → » (pied de rail admin) revient.

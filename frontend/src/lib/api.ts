@@ -782,7 +782,7 @@ export const getBatiments = (bbox: [number, number, number, number]) =>
 // « Remonter le temps » sans charger tout le GeoJSON commune.
 export const getParcelGeojson = (idu: string) =>
   j<{ type: 'Feature'; geometry: unknown; properties: { idu: string }; centroid: [number, number] }>(`/parcels/${encodeURIComponent(idu)}/geojson`)
-export const getFiche = (idu: string) => j<Fiche>(`/parcels/${idu}?source=${SOURCE}`)
+export const getFiche = (idu: string) => j<Fiche>(`/parcels/${idu}?source=${SOURCE}`, { priority: 'high' })
 // RECETTE-8 W22 — l'exposition (orientation du versant + pente) calculée sur le MNT RGE ALTI,
 // lazy (fetch WMS + gdaldem ~0,5 s). Remplace la vue mer abandonnée dans la tête de fiche.
 export interface Exposition { idu: string; orientation: string | null; aspect_deg?: number | null; erreur?: string }

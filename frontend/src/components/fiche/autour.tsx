@@ -20,7 +20,7 @@ import { useApp } from '../../store/useApp'
 import { IC, RefDrawer, GroupLabel, FactNote } from './primitives'
 // KELFONCIER-FIX-2 (Lot I) — maquette v3 : Verdict + OutilsSection (Permis commune · Fiche commune).
 // FICHE-FIX-4 (Lot K) — Proximité en 3 tuiles, quartier INSEE en tuiles 2 colonnes.
-import { Verdict, AllerPlusLoin, type OutilAPL, Tuiles, type Tuile } from './formes'
+import { Verdict, Repli, AllerPlusLoin, type OutilAPL, Tuiles, type Tuile } from './formes'
 
 // FICHE-RANGEMENT-2 Lot 1 — §1 Identité : l'historique des permis DE la parcelle (fait d'identité
 // du bien), extrait pour la future section.
@@ -83,7 +83,7 @@ export function AutourSection({ f, idu }: { f: Fiche; idu: string }) {
     filo?.nivvie_moyen_eur != null ? `niveau de vie moyen ${fmtInt(filo.nivvie_moyen_eur)} € (carreau 200 m)` : null,   // FICHE-20-FIX-1 B11
     filo?.taux_pauvrete_pct != null ? `${filo.taux_pauvrete_pct} % sous le seuil de pauvreté` : null,
     commerce ? `commerces à ${fmtDist(commerce.distance_m)}` : null,
-  ].filter(Boolean).join(', ') || undefined
+  ].filter(Boolean).join('. ') || undefined
   // FICHE-FIX-5 (Lot I) — outils alignés sur l'outil ÉTUDE DE ZONE (ouvert SUR LA PARCELLE, ses deux
   // portes) + Permis / Fiche commune.
   const zPref = { idu, commune: f.commune ?? null, zone: null }
@@ -95,7 +95,7 @@ export function AutourSection({ f, idu }: { f: Fiche; idu: string }) {
       onClick: () => { const st = useApp.getState(); st.setEtudeZonePrefill({ ...zPref, sous_destination: '' }); st.setModule('etude-zone') } },
   ]
   if (f.commune) {
-    outils.push({ titre: 'Permis de la commune', sous: `Tous les permis de ${f.commune}`, data: 'permis',
+    outils.push({ titre: 'Permis de la commune', sous: `Tous les permis · ${f.commune}`, data: 'permis',
       onClick: () => { const st = useApp.getState(); st.setCommune(f.commune!); st.setCommunesFilter([f.commune!]); st.setModule('permis') } })
     outils.push({ titre: 'Fiche commune', sous: `${f.commune} en chiffres`, data: 'fiche-commune',
       onClick: () => { const st = useApp.getState(); st.setCommune(f.commune!); st.setContexteCommune(f.commune!) } })
@@ -125,6 +125,7 @@ export function AutourSection({ f, idu }: { f: Fiche; idu: string }) {
       {/* QUI VIT LÀ — socio-éco secteur (Filosofi Sourcé + parc social) rapatrié de Marché, + isochrone. */}
       {f.marche_secteur && <MarcheSecteurBlock ms={f.marche_secteur} />}
 
+      <AutourZoneBlock idu={idu} />
       {/* FICHE-FIX-4 (Lot K) — le QUARTIER INSEE (IRIS) en tuiles 2 colonnes ; source en note. */}
       {iris && (() => {
         const t: Tuile[] = []
@@ -137,13 +138,13 @@ export function AutourSection({ f, idu }: { f: Fiche; idu: string }) {
         if (iris.part_hlm_pct != null) t.push({ label: 'HLM', valeur: <>{String(iris.part_hlm_pct).replace('.', ',')} <small>%</small></> })
         return (
           <div data-iris-quartier>
-            <GroupLabel>Quartier INSEE{iris.nom ? ` — ${iris.nom}` : ''}</GroupLabel>
+            <Repli label={`Statistiques du quartier${iris.nom ? ` · ${iris.nom}` : ''}`}>
             {t.length > 0 && <Tuiles cols={2} items={t} />}
-            <FactNote>{iris.source} — {iris.millesime}. Maille quartier (IRIS) : affine la commune, ne la remplace pas.</FactNote>
+            <FactNote>{iris.source} — {iris.millesime}. Statistiques à l’échelle du quartier (IRIS).</FactNote>
+            </Repli>
           </div>
         )
       })()}
-      <AutourZoneBlock idu={idu} />
 
       {/* PERMIS À PROXIMITÉ — UN tableau cliquable (rapatrié de Réseaux, F0). */}
       <PermitsProximityBlock idu={idu} />

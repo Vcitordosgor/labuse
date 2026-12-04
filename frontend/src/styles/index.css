@@ -489,7 +489,8 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
   --f-card:#121815; --f-linecard:#253029; --f-linehead:#232C27; --f-icotxt:#97A39B;
   /* M65 P1 — tokens --f-amber* retirés avec le bandeau d'attention .band (plus aucun usage). */
 }
-.fiche-v6 { background:var(--bg-0); }
+:root { --largeur-fiche-parcelle:420px; }
+.fiche-v6 { width:var(--largeur-fiche-parcelle); background:var(--bg-0); }
 
 /* en-tête en carte */
 /* RETOURS-21 (pt 5) — plus de grand cadre gris derrière les six tuiles : `.head` devient transparent
@@ -670,6 +671,7 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
   background:color-mix(in srgb, var(--mint) 12%, var(--bg-2)); border:0.5px solid color-mix(in srgb, var(--mint) 40%, transparent); }
 .fiche-v6 .vb.a { background:color-mix(in srgb, var(--amber) 13%, var(--bg-2)); border-color:color-mix(in srgb, var(--amber) 42%, transparent); }
 .fiche-v6 .vb > b { font-weight:600; }
+.fiche-v6 .vb .vb-c::before { content:" · "; white-space:pre; }
 .fiche-v6 .vb .vb-c { font-weight:400; color:var(--txt); }
 
 /* FICHE-V8 point 3 — CASE TITRÉE (maquette .cs / .ct) : chaque sujet dans une boîte bordée avec son
@@ -860,3 +862,56 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 .alti-i:hover::after, .alti-i:focus::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 8px); left:50%;
   transform:translateX(-50%); width:max-content; max-width:240px; white-space:normal; padding:6px 9px; border-radius:8px;
   background:#0F1A14; border:1px solid #2A3A31; color:#D8E4DC; font:400 11px/1.35 Inter,system-ui,sans-serif; z-index:5; }
+
+/* Fiche parcelle — dimensions et couleurs de la maquette validée. */
+.fiche-v6 {
+  --f-card:#131816; --f-linecard:#222A26; --txt-hi:#E8ECEA;
+  --txt-mut:#9BA7A1; --txt-dim:#9BA7A1; --txt-off:#9BA7A1; --txt-faint:#9BA7A1;
+}
+.fiche-v6 .tete-collee { position:relative; z-index:auto; }
+.fiche-v6 .ref { font-size:24px; }
+.fiche-v6 .stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.fiche-v6 .stat-l { font-size:11px; white-space:normal; flex-wrap:wrap; overflow-wrap:anywhere; }
+.fiche-v6 .stat-v, .fiche-v6 .stat-s { display:block; overflow:visible; overflow-wrap:anywhere; -webkit-line-clamp:unset; }
+.fiche-v6 .stat-s { font-size:12px; }
+.fiche-v6 .tiroir { min-height:60px; padding:10px 14px; border-radius:10px; }
+.fiche-v6 .tiroir.is-open { border-radius:10px 10px 0 0; }
+.fiche-v6 .t-open { border-radius:0 0 10px 10px; padding:2px 12px 14px; }
+.fiche-v6 .t-title { font-size:16px; font-weight:500; }
+.fiche-v6 .t-sub { font-size:13px; }
+.fiche-v6 .t-ico { width:36px; height:36px; border-radius:8px; background:#1B211E; }
+.fiche-v6 .t-chev { width:26px; height:26px; border:1px solid #2C3531; border-radius:6px; }
+.fiche-v6 .vb { background:#0F2318; border:1px solid #1F4A31; font-size:14px; }
+.fiche-v6 .vb.a { background:#261D0C; border-color:#5A4417; }
+.fiche-v6 .cs { background:#0D1210; border:1px solid #1F2623; }
+.fiche-v6 .cs + .cs, .fiche-v6 .vb + .vb { margin-top:10px; }
+.fiche-v6 .case-hachuree { border:1px solid #3B321A; border-radius:8px; background:repeating-linear-gradient(135deg,#0D1210 0 8px,#14180F 8px 16px); }
+.fiche-v6 .apl { background:#0C1A13; border:1px solid #1F4A31; border-radius:8px; }
+.fiche-v6 .apl-h { color:#6FCF97; font-size:11px; }
+.fiche-v6 .apl-row { border-color:#173224; }
+.fiche-v6 .apl-t { font-size:14px; }
+.fiche-v6 .apl-s { font-size:12px; }
+.fiche-v6 .f-ref { white-space:normal; overflow-wrap:anywhere; }
+.fiche-v6 .sec-r { min-width:0; }
+.fiche-v6 .t-open details > summary { display:flex; align-items:baseline; gap:5px; }
+.fiche-v6 .t-open details > summary::after { content:'Déplier'; margin-left:auto; color:var(--mint); }
+.fiche-v6 .t-open details[open] > summary::after { content:'Replier'; }
+.fiche-v6 :is(button,a,summary,[tabindex]):focus-visible { outline:2px solid #4ADE80; outline-offset:2px; }
+.fiche-v6 .addr.addr-row { font-size:15px; }
+.fiche-v6 .stat-v { font-size:20px; }
+.fiche-v6 .act.act-cmp:disabled { opacity:1; }
+.fiche-v6 .act > .truncate { white-space:normal; overflow-wrap:anywhere; }
+.fiche-v6 .drawer-closing { interpolate-size:allow-keywords; overflow:clip; animation:fiche-fermeture 150ms ease-in both; pointer-events:none; }
+@keyframes fiche-fermeture { from { height:auto; } to { opacity:0; height:0; margin-bottom:0; padding-block:0; } }
+.fiche-v6 .ia > button { min-height:46px; font-size:16px; }
+.fiche-v6 [data-outil-case] { min-height:64px; }
+.fiche-v6 [data-outil-case] b { font-size:13px; font-weight:600; }
+.fiche-v6 .actions .act { min-height:48px; font-size:15px; }
+.fiche-v6 [data-forme="pastilles"] [aria-disabled="true"] { opacity:1; }
+.fiche-v6 .t-open .ct { color:#9BA7A1; font-size:11px; font-weight:600; text-transform:uppercase; }
+.fiche-v6 .t-open h4.ct { margin-top:8px; }
+.fiche-v6 { --amber:#E5B567; --f-icotxt:#9BA7A1; --txt:#C3CBC7; --line:#222A26; --line-2:#2C3531; }
+.fiche-v6 .addr > span { white-space:normal; overflow-wrap:anywhere; }
+.fiche-v6 .sect-line { font-size:14px; }
+.fiche-v6 .head-actions .hbtn { width:clamp(28px, 8.8cqw, 40px); height:clamp(28px, 8.8cqw, 40px); }
+.fiche-v6 .head-actions { container-type:inline-size; }

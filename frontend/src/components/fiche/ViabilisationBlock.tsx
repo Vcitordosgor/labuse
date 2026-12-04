@@ -11,7 +11,6 @@ import type { AncStatut, Viabilisation } from '../../lib/types'
 // FICHE-FIX-5 (Lot G) — la viabilisation, le raccordement, le solaire et l'assainissement passent en
 // Lignes ; le faisceau de preuves (indices) va dans un Repli. Plus de kickers ni de paragraphes.
 import { Lignes, Ligne, InfoI, Repli, Case } from './formes'
-import { Badge } from '../ui/Badge'
 
 // FICHE-FIX-2 P1 — résumé d'assainissement dérivé du zonage SIG (anc), source unique partagée avec
 // l'en-tête (reseaux.tsx). `court` = en-tête, `plein` = tiroir. L'assainissement N'ENTRE PAS dans le
@@ -39,11 +38,6 @@ export function ViabilisationBlock({ via, anc }: { via: Viabilisation; anc?: Anc
         <Ligne long title={via.cout_raccordement.niveau}
           label={<>Raccordement eau · élec<InfoI aria="Sur le raccordement" tip={via.cout_raccordement.niveau} /></>}
           valeur={via.cout_raccordement.niveau} />
-        {via.solaire && (
-          <Ligne long title={`${via.solaire.note} ${via.solaire.etat}`}
-            label={<>Solaire<InfoI aria="Sur le solaire" tip={`${via.solaire.note} ${via.solaire.etat}.`} /></>}
-            valeur={<>{via.solaire.note} <Badge ton="ambre">Estimé</Badge></>} />
-        )}
         {anc && (
           <Ligne long ton={assain.ton === 'vert' ? 'vert' : assain.ton === 'ambre' ? 'ambre' : 'gris'}
             title={`${anc.libelle} — ${anc.phrase}`}
@@ -51,6 +45,10 @@ export function ViabilisationBlock({ via, anc }: { via: Viabilisation; anc?: Anc
             valeur={assain.plein} />
         )}
       </Lignes></Case>
+      {via.solaire && (
+        <Case titre="Solaire"><Ligne label={<>Production estimée<InfoI aria="Sur le solaire" tip={via.solaire.note} /></>}
+          valeur={`${via.solaire.prod_kwh_kwc.toLocaleString('fr-FR')} kWh/kWc/an`} /></Case>
+      )}
       {/* FICHE-ORFEVRERIE-1 (reprise, pt 19/23) — « faisceau de preuves » (jargon) → « indices » ; chaque
           indice en valeur-longue (plus de paragraphe gris ni de valeur tronquée). */}
       {via.contributions.length > 0 && (

@@ -13,7 +13,6 @@ import type { FicheZoneDestinations, ReglementPlu, PluException } from '../../li
 import { BlocIndisponible } from './BlocIndisponible'
 import { DestinationBadge } from '../outils/DestinationSelect'   // DESTINATIONS-1 (X4.2) — pastille contour partagée
 import { GroupLabel, FactNote } from './primitives'
-import { Chevron } from '../ui/Chevron'
 // KELFONCIER-FIX-2 (Lot G) — les règles-valeurs de la zone passent en Tuiles de la maquette v3.
 import { Tuiles, type Tuile, InfoI } from './formes'
 // PLU-EXCEPTIONS-1 — l'exception au règlement, affichée sous le « i » de la tuile de règle.
@@ -62,7 +61,7 @@ export function ZoneDestinationsLigne({ d }: { d: FicheZoneDestinations }) {
     return <p data-fiche-destinations className="mt-1 text-[10.5px] text-txt-mut">Destinations · {d.phrase}</p>
   }
   const resume = [
-    d.autorisees?.length ? `${d.autorisees.length} autorisée${d.autorisees.length > 1 ? 's' : ''} (${d.autorisees.slice(0, 3).join(', ')}${d.autorisees.length > 3 ? '…' : ''})` : null,
+    d.autorisees?.length ? `${d.autorisees.length} autorisée${d.autorisees.length > 1 ? 's' : ''}` : null,
     d.interdites?.length ? `${d.interdites.length} interdite${d.interdites.length > 1 ? 's' : ''}` : null,
     d.sous_conditions?.length ? `${d.sous_conditions.length} sous condition` : null,
     d.seuil_commerce_m2 != null
@@ -70,10 +69,9 @@ export function ZoneDestinationsLigne({ d }: { d: FicheZoneDestinations }) {
   ].filter(Boolean).join(' · ')
   return (
     <div data-fiche-destinations className="mt-1">
-      <button onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[10.5px] text-txt-mut transition-colors duration-quick hover:bg-surface-3 hover:text-txt">
-        <Chevron open={open} />
-        <span className="min-w-0 flex-1 truncate"><b className="text-txt">Destinations</b>{resume ? ` · ${resume}` : ''}</span>
+      <button type="button" aria-expanded={open} className="fd" onClick={() => setOpen(v => !v)}>
+        <span><b>Destinations</b>{resume ? ` · ${resume}` : ''}</span>
+        <span className="fd-act">{open ? 'Replier' : 'Déplier'}</span>
       </button>
       {open && (
         <div className="mt-1 flex flex-col gap-1 border-l border-line-2 pl-2.5">
@@ -198,7 +196,7 @@ export function ReglementPluBlock({ rp, tcsp }: { rp: ReglementPlu; tcsp?: { sta
             <>
               {/* RECETTE-PROD-1 (A1) — la note « zones agricoles et naturelles non indexées » ne doit
                   s'afficher QU'EN zone A/N (elle apparaissait sur Ub, zone U). Garde sur la famille servie. */}
-              {z.note && (rp.zone_famille === 'A' || rp.zone_famille === 'N') && <p className="text-[12px] leading-snug text-txt-mut">{z.note}</p>}
+              {z.note && !rp.zones.slice(0, i).some(previous => previous.note === z.note) && (rp.zone_famille === 'A' || rp.zone_famille === 'N') && <p className="text-[12px] leading-snug text-txt-mut">{z.note}</p>}
               {z.articles.length > 0 && (
                 <ul className="mt-1 flex flex-col gap-0.5">
                   {z.articles.slice(0, 6).map((a, j) => (

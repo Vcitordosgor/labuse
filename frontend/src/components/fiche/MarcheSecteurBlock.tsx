@@ -23,9 +23,8 @@ export function MarcheSecteurBlock({ ms }: { ms: MarcheSecteur }) {
   // FactRow (valeur mono à droite, source datée dessous). Données/libellés/millésimes inchangés.
   return (
     <div data-marche-secteur>
-      {f && (
-        /* FICHE-V8 point 3 — « Revenus du secteur » dans sa case titrée (carreau INSEE 200 m). */
-        <Case titre="Revenus du secteur · carreau INSEE 200 m">
+      <Case titre={f ? "Revenus du secteur · carreau INSEE 200 m" : "Parc social"}>
+        {f && <>
           <FactRow label="Niveau de vie moyen" value={eur(f.nivvie_moyen_eur)}
             src={<span className="b s">sourcé</span>} />
           {partProp != null && (
@@ -34,15 +33,9 @@ export function MarcheSecteurBlock({ ms }: { ms: MarcheSecteur }) {
           {f.taux_pauvrete_pct != null && (
             <FactRow label="Pauvreté" value={<>{f.taux_pauvrete_pct} <small>%</small></>} />
           )}
-        </Case>
-      )}
-      {r && (
-        /* FICHE-V8 point 3 — le PARC SOCIAL (RPLS, maille COMMUNE) dans sa propre case titrée. */
-        <Case titre="Parc social · commune entière">
-          <FactRow label="Parc social" value={<>{r.nb_logements.toLocaleString('fr-FR')} <small>logements</small></>}
-            src={<>maille commune</>} />
-        </Case>
-      )}
+        </>}
+        {r && <FactRow label="Parc social (commune entière)" value={<>{r.nb_logements.toLocaleString('fr-FR')} <small>logements</small></>} />}
+      </Case>
       <FactNote>Contexte informatif. Revenus et pauvreté au carreau 200 m ; parc social à la commune.</FactNote>
     </div>
   )
