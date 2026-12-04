@@ -10,6 +10,8 @@ donnée » affiché ; ABSENT = le lecteur ne porte pas la notion ici (pas compar
 """
 from __future__ import annotations
 
+from labuse.dvf_secteur import seuil_section
+
 from .lib import ABSENT, RUN, chemin
 
 
@@ -271,7 +273,7 @@ CHECKS: list[tuple] = [
     ("prix_maison_secteur_section_cadastrale", "0", [
         ("fiche:dvf_parcelle.secteur[maison].mediane_prix_m2", _prix_maison_fiche),
         ("sql:dvf_secteur_medianes[maison] (section cadastrale)",
-         _sql("SELECT mediane_prix_m2 FROM dvf_secteur_medianes "
+         _sql(f"SELECT CASE WHEN n_ventes >= {seuil_section()} THEN mediane_prix_m2 END FROM dvf_secteur_medianes "
               "WHERE secteur=substring(%(idu)s FROM 1 FOR 10) AND type_bien='maison' "
               "ORDER BY n_ventes DESC NULLS LAST LIMIT 1")),
     ], "source_differente"),
