@@ -1157,6 +1157,8 @@ def estimate_capacity(rules: ZoneRules, surface_m2: float,
               # GEOMETRIE-1 lot B — provenance de l'assiette ('gabarit' / 'residuel_legacy' ;
               # None hors parcel_faisabilite, ex. tests purs sur modèle carré).
               "assiette_source": _asrc}
+    if rules.recul_voirie_alignement and _asrc == "gabarit" and sdp > 0:
+        fourch["reserve_alignement"] = "Implantation à l’alignement : alignement physique à confirmer."
 
     if facteur == 0.0:
         return fini(False, f"Non constructible en l'état malgré le zonage ({rp} théorique) — "
