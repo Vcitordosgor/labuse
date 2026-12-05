@@ -1411,7 +1411,7 @@ def parcel_faisabilite(session: Session, parcel_id: int,
                 return _fa if _ua is None else min(_fa, _ua)
 
             recul, niveaux_repli = _rsn(_frac_rp, float(rules.recul_limites_sep_m), _etg,
-                                        _nmx, _mrg, _emprise_base)
+                                        rules.borner_niveaux(_nmx), _mrg, _emprise_base)
             args = dict(args); args["d"] = recul
             ctx.contraintes.libelles.append(
                 f"Repli : retrait relatif niveau par niveau (R+{niveaux_repli - 1}, recul "

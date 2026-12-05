@@ -575,7 +575,7 @@ def build_gabarit_input(session: Session, idu: str) -> Optional[BuildResult]:
                 if _nmax is not None:
                     recul_formule_obj = ReculSepFormule(
                         fraction=_frac_h, minimumM=float(recul_sep), etageM=_etage,
-                        niveauxMax=_nmax, margeM=_marge,
+                        niveauxMax=zr.borner_niveaux(_nmax), margeM=_marge,
                         reference=_h_ref_type or "egout",
                         formule=str(getattr(zr, "recul_limites_formule", "") or ""),
                         # FIX-8 LOT 3 — faîtage maximal de la zone (prudent de référence, main) ;
