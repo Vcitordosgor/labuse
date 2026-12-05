@@ -15,7 +15,8 @@ def _install_mocks(monkeypatch, page_counts, nature="Route"):
     page OU callable(idx)->taille. `nature` : valeur de l'attribut BD TOPO `nature` posée sur chaque
     feature mockée (ex. « Ravine » pour la régression ravines, filtrée sur `nature=='Ravine'`).
     Renvoie la liste des appels fetch_layer (pour les assertions)."""
-    monkeypatch.setattr(layers_ingest, "commune_troncon", lambda geom: "Test")
+    from types import SimpleNamespace
+    monkeypatch.setattr(layers_ingest, "contours_reunion", lambda db: SimpleNamespace(commune=lambda geom: "Test"))
     calls: list[dict] = []
     inserted: list[str] = []
 
@@ -116,7 +117,8 @@ def test_regression_ravines_paginees(monkeypatch):
 
 # ── A1 : voirie stocke largeur/importance/nb_voies ; water garde attrs=None ──
 def test_voirie_stocke_largeur_attrs(monkeypatch):
-    monkeypatch.setattr(layers_ingest, "commune_troncon", lambda geom: "Test")
+    from types import SimpleNamespace
+    monkeypatch.setattr(layers_ingest, "contours_reunion", lambda db: SimpleNamespace(commune=lambda geom: "Test"))
     captured: list[tuple] = []
 
     class FakeWfs:
@@ -139,7 +141,7 @@ def test_voirie_stocke_largeur_attrs(monkeypatch):
     layers_ingest.ingest_bdtopo(None, (0, 0, 1, 1), "Test", 1, {}, "voirie", "BDTOPO_V3:troncon_de_route")
     kind, sub, attrs = captured[-1]
     assert kind == "voirie" and sub == "Route à 1 chaussée"
-    assert attrs == {"largeur": 5.5, "importance": "4", "nb_voies": 2}
+    assert attrs == {"cleabs": "BDTOPO0000001", "largeur": 5.5, "importance": "4", "nb_voies": 2}
 
     # water → attrs None (non-régression : aucun attribut)
     captured.clear()
@@ -155,7 +157,7 @@ def test_voirie_bbox_deborde_sur_la_commune_voisine(monkeypatch):
         {"properties": {"nom": nom}, "geometry": mapping(box(x, -22, x + 1, -20))}
         for nom, x in [("Ouest", 55), ("Est", 56)]
     ])
-    monkeypatch.setattr(voirie_communes, "contours_reunion", lambda: contours)
+    monkeypatch.setattr(layers_ingest, "contours_reunion", lambda db: contours)
     lignes = [
         {"type": "LineString", "coordinates": [(a, -21), (b, -21)]}
         for a, b in [(55.1, 55.8), (56.1, 56.9), (55.9, 56.8)]

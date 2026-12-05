@@ -27,7 +27,7 @@ LOT = """kind='voirie' AND data_source_id=(SELECT id FROM data_sources WHERE nam
 
 
 def reattribuer_voirie(db):
-    contours = contours_reunion()
+    contours = contours_reunion(db)
     rows = db.execute(text(f"SELECT id, commune, ST_AsBinary(geom) FROM spatial_layers "
                            f"WHERE {LOT} ORDER BY id FOR UPDATE")).all()
     changements = {}
