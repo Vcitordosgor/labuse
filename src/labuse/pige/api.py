@@ -2647,6 +2647,7 @@ def _est_bloc_depuis_estimer3(db, idu: str, fiche: dict, surface_hab: float | No
             "ligne": ligne, "note": note,
         } if (e.get("valeur_eur") is not None and not masque) else None),
         "comparables": comps, "miroir": r3.get("miroir"), "methode_prix": methode,
+        "explication": e.get("explication") or [],
         # OUTILS-P0-2 (P2) — terrain sans total (hors gamme / non constructible) : la raison imprimée.
         "terrain_sans_total_raison": e.get("terrain_sans_total_raison"),
         # OUTILS-P0-2 (recette) — terrain NON CONSTRUCTIBLE : pas de prix du tout, la raison tient lieu de

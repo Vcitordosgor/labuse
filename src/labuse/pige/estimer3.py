@@ -771,6 +771,14 @@ def _surface_hab_detail(src: str | None, mut: dict | None, mesures: dict, surfac
 
 def rapport3(db, idu: str, fiche: dict, *, surface_hab: float | None = None,
              pieces: int | None = None, ecartees=None) -> dict:
+    from .explication_prix import expliquer
+
+    rapport = _calcul_rapport3(db, idu, fiche, surface_hab=surface_hab, pieces=pieces, ecartees=ecartees)
+    rapport["estimation"]["explication"] = expliquer(rapport)
+    return rapport
+
+
+def _calcul_rapport3(db, idu: str, fiche: dict, *, surface_hab=None, pieces=None, ecartees=None) -> dict:
     """ESTIMER-3 — le rapport COMPLET de l'outil « Estimer un bien » en trois temps, POINT UNIQUE lu par
     l'écran (endpoint), l'API et le PDF. Pour un bien BÂTI : mesures LABUSE + estimation semblable +
     questions + ventes retenues + précision par niveau + Radar. Pour un TERRAIN : repère de secteur

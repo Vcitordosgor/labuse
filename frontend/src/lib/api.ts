@@ -639,6 +639,7 @@ export interface Estimer3Mesures {
   zone: string | null
 }
 export interface Estimer3Estimation {
+  explication?: string[]
   valeur_eur: number | null
   valeur_basse: number | null; valeur_haute: number | null              // « 1 fois sur 2 » (écart médian)
   valeur_basse_q3: number | null; valeur_haute_q3: number | null        // « 3 fois sur 4 » (Q3 prudent)

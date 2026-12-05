@@ -262,27 +262,27 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
       </div>
       {bandes.length > 0 && (
         <>
-          {bm != null && hm != null && (
+          {typeBien !== 'terrain' && bm != null && hm != null && (
             <Jauge valeur={e.valeur_eur} basse={bm} haute={hm} basseQ3={bq ?? bm} hauteQ3={hq ?? hm} />
           )}
           <div className="mt-2 space-y-1">
             {bandes.map((b, i) => (
               <div key={b.nom} className="flex items-center justify-between gap-2 text-[12px]">
-                <span className="text-txt-dim">{b.nom}</span>
-                <span className={`tabular-nums ${i === 0 ? 'font-medium text-txt-hi' : 'text-txt-dim'}`}>{fmtInt(b.basse)} – {fmtInt(b.haute)} €</span>
+                <span className="text-txt-dim">{typeBien === 'terrain' ? 'Moitié centrale des ventes, à votre surface' : b.nom}</span>
+                <span className={`whitespace-nowrap tabular-nums ${i === 0 ? 'font-medium text-txt-hi' : 'text-txt-dim'}`}>{fmtInt(b.basse)} – {fmtInt(b.haute)} €</span>
               </div>
             ))}
           </div>
-          {/* OUTILS-P0-2 (P4 + recette L2 point 6) — d'où viennent les fourchettes ; SINGULIER quand une
-              seule bande est affichée. */}
-          <p className="mt-1.5 text-[11px] leading-snug text-txt-mut">
-            {typeBien === 'terrain' ? 'Intervalle central des prix au m² des ventes du secteur, appliqué à votre surface.' : bandes.length > 1
-              ? 'Fourchettes mesurées sur des ventes passées de biens comparables.'
-              : 'Fourchette mesurée sur des ventes passées de biens comparables.'}
-          </p>
         </>
       )}
-      {ligneMethode}
+      {e.explication?.length ? <div className="mt-3 border-t border-line-2 pt-2 text-[12px] leading-relaxed text-txt-dim">
+        <p className="font-medium text-txt-hi">Comment ce prix est calculé</p>
+        <p className="mt-1">{e.explication[0]}</p>
+        {e.explication.length > 1 && <details className="mt-2">
+          <summary className="cursor-pointer text-mint">{typeBien === 'terrain' ? 'Pourquoi cet écart entre les ventes ?' : 'Comment lire la fourchette ?'}</summary>
+          {e.explication.slice(1).map(phrase => <p className="mt-1" key={phrase}>{phrase}</p>)}
+        </details>}
+      </div> : ligneMethode}
     </section>
   )
 }

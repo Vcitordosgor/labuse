@@ -91,3 +91,22 @@ PYTHONPATH=src .venv/bin/python scripts/estimation/banc_logements.py
 ```
 
 Les deux fichiers JSON terrains adjacents donnent le prix masqué, les prédictions ou l’abstention par acte. Le JSON logements donne les résultats par type. Les données de démonstration de La Montagne sont issues de la base locale du 4 décembre 2026.
+
+## Essai du 5 décembre sur l’erreur des maisons
+
+Sur les 684 maisons du premier semestre 2026 à surface connue, un modèle d’arbres à gradient utilise les coordonnées cadastrales, la surface du logement, la superficie cadastrale du terrain et la date. Il apprend le logarithme du prix signé sur les ventes simples antérieures à 2026. Pour cet essai, toutes les parcelles cibles sont retirées de l’historique des deux méthodes, ce qui explique le léger écart avec les 23,5 % du contrôle précédent.
+
+| Mesure sur les mêmes 684 ventes | Méthode de LABUSE | Variante géographique |
+|---|---:|---:|
+| Écart absolu médian | 23,6 % | 21,8 % |
+| Écart absolu médian en euros | 62 365 € | 54 700 € |
+| Part à ±10 % | 21,5 % | 25,3 % |
+| Part à ±20 % | 42,7 % | 47,2 % |
+
+Ce semestre avait déjà été examiné. Le cadastre est celui de la base actuelle et la surface du logement est supposée connue. Le résultat motive une épreuve sur des ventes ultérieures et une calibration des bandes avant d’utiliser cette variante pour afficher un prix.
+
+Pour reproduire ce contrôle avec scikit-learn installé dans l’environnement de recherche :
+
+```sh
+OMP_NUM_THREADS=2 PYTHONPATH=src .venv/bin/python scripts/estimation/banc_logements.py --tester-maisons
+```

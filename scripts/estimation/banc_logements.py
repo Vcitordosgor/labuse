@@ -2,6 +2,7 @@
 Base locale via libpq (PGDATABASE=labuse par défaut). Écrit uniquement un JSON sur stdout.
 """
 
+import argparse
 import json
 import os
 from collections import Counter, defaultdict
@@ -39,6 +40,13 @@ AND dm.valeur_fonciere>0 AND dm.date_mutation < DATE '2026-07-01'
 AND (dm.date_mutation >= DATE '2026-01-01' OR dm.valeur_fonciere/dm.surface_reelle_bati BETWEEN 1000 AND 12000)
 ORDER BY dm.id_mutation, dm.id_parcelle, dd.nombre_pieces DESC NULLS LAST, dm.id
 """
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument(
+    "--tester-maisons",
+    action="store_true",
+    help="Compare un modèle géographique au moteur servi, sur les mêmes maisons à surface connue.",
+)
+args = parser.parse_args()
 cutoff = date(2026, 1, 1)
 with psycopg.connect(
     dbname=os.environ.get("PGDATABASE", "labuse"), row_factory=dict_row, options="-c default_transaction_read_only=on"
@@ -64,6 +72,34 @@ for r in rows:
     elif r["d"] >= cutoff and r["simple"]:
         subjects.append(r)
 
+if args.tester_maisons:
+    from sklearn.ensemble import HistGradientBoostingRegressor
+
+    def caracteristiques(vente):
+        centre = vente["geom"].centroid
+        terrain = vente["terrain_cadastre"] or np.nan
+        return [centre.x, centre.y, np.log(vente["surface_m2"]), np.log(terrain), vente["ydec"]]
+
+    subjects = [r for r in subjects if r["type_local"] == "Maison"]
+    parcelles_test = {r["idu"] for r in subjects}
+    history = {
+        key: [r for r in groupe if r["idu"] not in parcelles_test]
+        for key, groupe in history.items()
+        if key[1] == "Maison"
+    }
+    train = [r for groupe in history.values() for r in groupe]
+    modele = HistGradientBoostingRegressor(
+        loss="absolute_error",
+        max_iter=160,
+        max_leaf_nodes=15,
+        min_samples_leaf=25,
+        learning_rate=0.07,
+        random_state=974,
+    )
+    modele.fit([caracteristiques(r) for r in train], np.log([r["prix"] for r in train]))
+    predictions = dict(
+        zip([r["mid"] for r in subjects], np.exp(modele.predict([caracteristiques(r) for r in subjects])))
+    )
 geoms = {k: np.array([r["geom"] for r in g]) for k, g in history.items()}
 results = defaultdict(list)
 counts = Counter()
@@ -96,20 +132,25 @@ for s in subjects:
         upper = moteur._arrondi_mille(raw / (1 - half)) if half < 1 else float("inf")
         covers.append(moteur._arrondi_mille(raw / (1 + half)) <= s["prix"] <= upper)
     results[kind].append((pred / s["prix"] - 1, abs(pred - s["prix"]), *covers))
+    if args.tester_maisons:
+        prix_modele = moteur._arrondi_mille(predictions[s["mid"]])
+        results["Modele"].append((prix_modele / s["prix"] - 1, abs(prix_modele - s["prix"])))
 
 
 def metrics(rr):
     e = np.array([r[0] for r in rr])
-    return {
+    statistiques = {
         "n": len(e),
         "erreur_mediane_pct": round(float(np.median(abs(e)) * 100), 1),
         "erreur_mediane_eur": round(float(np.median([r[1] for r in rr]))),
         "biais_median_pct": round(float(np.median(e) * 100), 1),
         "dans_10_pct": round(float(np.mean(abs(e) <= 0.10) * 100), 1),
         "dans_20_pct": round(float(np.mean(abs(e) <= 0.20) * 100), 1),
-        "couverture_50": round(float(np.mean([r[2] for r in rr]) * 100), 1),
-        "couverture_75": round(float(np.mean([r[3] for r in rr]) * 100), 1),
     }
+    if len(rr[0]) > 2:
+        for colonne, niveau in ((2, 50), (3, 75)):
+            statistiques[f"couverture_{niveau}"] = round(float(np.mean([r[colonne] for r in rr]) * 100), 1)
+    return statistiques
 
 
 print(json.dumps({"eligibles": counts, "resultats": {k: metrics(v) for k, v in results.items()}}, indent=2))

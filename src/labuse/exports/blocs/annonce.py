@@ -146,6 +146,9 @@ def rendu_parcelle(rapport: dict, *, plan_ortho_html: str = "", plan_zonage_html
     corps += _tuiles(r, est)
     # ── estimation + valeur indicative ──
     corps += _estimation(est)
+    if est.get("explication"):
+        corps += "<h3>Comment ce prix est calculé</h3>"
+        corps += "".join(f'<p class="anote">{esc(phrase)}</p>' for phrase in est["explication"])
     # ── tableau des comparables ──
     corps += _comparables(est)
     # ── page 2 ──
