@@ -1337,8 +1337,8 @@ export interface SuggestReponse {
   q: string; groupes: { type: SuggestType; items: Omit<SuggestItem, 'type'>[] }[]
   total: number; ms: number; formats: string
 }
-export const rechercheSuggest = (q: string, types: SuggestType[], signal?: AbortSignal) =>
-  j<SuggestReponse>(`/api/recherche/suggest?q=${encodeURIComponent(q)}&types=${types.join(',')}`, { signal })
+export const rechercheSuggest = (q: string, types: SuggestType[], signal?: AbortSignal, adresseExacte = false) =>
+  j<SuggestReponse>(`/api/recherche/suggest?q=${encodeURIComponent(q)}&types=${types.join(',')}${adresseExacte ? '&parcelle_exacte=true' : ''}`, { signal })
 
 // O3 · anti-fiche « pourquoi pas » : motifs d'écartement hiérarchisés, sourcés (cascade servie).
 export interface AntiFicheMotif { couche: string; motif: string; source: string }

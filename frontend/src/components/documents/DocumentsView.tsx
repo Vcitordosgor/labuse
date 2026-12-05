@@ -18,7 +18,7 @@ import { BilanEcran } from '../fiche/BilanEcran'
 import {
   getFiche, getGabarit,
   docDossierUrl, docBilanUrl, docBilanExcelUrl, docApporteurUrl, docPreDossierUrl, docGabaritUrl, docComparatifUrl, docEtudeZoneUrl,
-  docAnalyseAnnonceUrl, docAnalyseAnnonceLienUrl,
+  docAnalyseAnnonceUrl,
   ETUDE_PDF_URL, etudePdfInit, postEtude, messageEtudeErreur,
   listerDocuments, enregistrerDocument, rafraichirDocument,
   type DocType, type DocGenereRow, type EtudePdfIn,
@@ -143,7 +143,6 @@ function Porte({ d, onClose, initialIdu }: { d: DocCatalogue; onClose: () => voi
   const [idu, setIdu] = useState<string | null>(initialIdu ?? null)                // parcelle & zone
   const [idus, setIdus] = useState<(string | null)[]>([initialIdu ?? null, null, null])  // multi (2 à 3)
   const [rayon, setRayon] = useState(2)                              // zone : rayon servi, défaut 2
-  const [lien, setLien] = useState('')                               // ANNONCE-3 : lien d'annonce (variante annonce)
   const [surfaceHab, setSurfaceHab] = useState('')                   // ESTIMER-PRECISION-1 : surface habitable facultative (variante adresse)
   // RECETTE-4 — menu Activité (sous-destination) retiré de l'Étude de zone (Docs incluse).
   // CHASSE-DONNEES-FIX-1 (suite 2, E-77) — rayons SERVIS (config/moteurs.yaml), plus la liste 1..20 en dur.
@@ -292,15 +291,13 @@ function Porte({ d, onClose, initialIdu }: { d: DocCatalogue; onClose: () => voi
           </div>
         )}
 
-        {/* ── ANNONCE-3 — variante annonce (Analyse d'annonce) : une adresse OU un lien, comme l'outil.
-            Adresse → rapport parcelle (/analyse-annonce/{idu}.pdf), inscrit à « Mes documents » (IDU
-            stable). Lien → rapport commune (/analyse-annonce.pdf?url=…), Radar d'abord puis fetch côté
-            serveur, le même message d'échec qu'à l'outil (pas d'inscription : pas d'objet stable). ── */}
         {d.kind === 'annonce' && (
           <div>
-            <div className="mb-2 font-semibold text-txt">Une adresse</div>
-            <ParcelInput placeholder={placeholder} withCarte={false} autoFocus onPick={setIdu} />
-            {idu && <ParcelleResolue idu={idu} />}
+            <div className="mb-2 font-semibold text-txt">Adresse exacte ou référence cadastrale</div>
+            {idu ? <>
+              <ParcelleResolue idu={idu} />
+              <button className="my-1 text-[12px] text-mint underline" onClick={() => { setIdu(''); setSurfaceHab('') }}>Changer de parcelle</button>
+            </> : <ParcelInput adresseExacte placeholder="Adresse exacte ou référence cadastrale" withCarte={false} autoFocus onPick={setIdu} />}
             {/* ESTIMER-PRECISION-1 — surface habitable facultative : si renseignée, le total du rapport
                 l'utilise (« surface saisie »), à l'identique de l'écran de l'outil (écran == PDF == Doc). */}
             {idu && (
@@ -315,22 +312,7 @@ function Porte({ d, onClose, initialIdu }: { d: DocCatalogue; onClose: () => voi
               onClick={async () => { const sh = surfaceHab.trim() ? Math.round(Number(surfaceHab)) : null; const shv = sh != null && Number.isFinite(sh) && sh > 0 ? sh : null; if (idu && await ouvrir(docAnalyseAnnonceUrl(idu, shv), 'analyse-annonce', undefined, nomExport(idu))) { enregistrer('analyse-annonce', [idu]); onClose() } }}>
               {enCours === 'analyse-annonce' ? <Chargement variant="inline" accent="courant" label="Génération…" /> : d.cta}
             </Bouton>
-            <div className="my-3 flex items-center gap-2 text-[13px] text-txt-mut">
-              <span className="h-px flex-1 bg-line-2" />OU<span className="h-px flex-1 bg-line-2" />
-            </div>
-            <div className="mb-2 font-semibold text-txt">Un lien d’annonce</div>
-            <input
-              className="h-10 w-full rounded-md border border-line-2 bg-surface-3 px-3 text-[13px] text-txt-hi placeholder:text-txt-mut focus:outline-none"
-              placeholder="https://www.leboncoin.fr/ventes_immobilieres/…"
-              value={lien} onChange={(e) => setLien(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && lien.trim() && !enCours) void ouvrir(docAnalyseAnnonceLienUrl(lien.trim()), 'analyse-annonce', undefined, `${d.fichier ?? d.nom}.pdf`).then((ok) => { if (ok) onClose() }) }}
-            />
-            {d.explication && <p className="my-3 border-l-2 border-line-2 pl-2.5 text-[13px] text-txt-dim">{d.explication}</p>}
-            {erreur && <p className="my-3 border-l-2 border-amber pl-2.5 text-[13px] text-amber">{erreur}</p>}
-            <Bouton niveau="secondaire" ton="vert" className="w-full" disabled={!lien.trim() || !!enCours}
-              onClick={async () => { if (await ouvrir(docAnalyseAnnonceLienUrl(lien.trim()), 'analyse-annonce', undefined, `${d.fichier ?? d.nom}.pdf`)) onClose() }}>
-              {enCours ? <Chargement variant="inline" accent="courant" label="Génération…" /> : 'Générer depuis le lien'}
-            </Bouton>
+            {erreur && <p role="alert" className="my-3 text-[13px] text-amber">{erreur}</p>}
           </div>
         )}
       </div>

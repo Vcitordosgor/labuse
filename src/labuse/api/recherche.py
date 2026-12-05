@@ -190,7 +190,7 @@ def _colonne_suggest_norm(db: Session) -> bool:
     return _SUGGEST_NORM_COL
 
 
-def _sugg_adresse(db: Session, q: str, n: int) -> list[dict]:
+def _sugg_adresse(db: Session, q: str, n: int, *, parcelle_exacte: bool = False) -> list[dict]:
     # PERMIS-CHECK-1 P3 — texte cherché ÉTENDU (numéro+rep+voie+CP+commune) et NORMALISÉ (séparateurs
     # réduits) : une adresse recopiée depuis une fiche (« 1 bis Chemin de la Citerne, 97417 Saint-Denis »)
     # retrouve sa parcelle — avant, le rep (bis/ter) et le suffixe CP+commune la faisaient échouer.
@@ -245,6 +245,27 @@ def _sugg_adresse(db: Session, q: str, n: int) -> list[dict]:
                  f"abs({num_expr} - :num) NULLS LAST, length(voie), voie, {num_expr}, idu")
     else:
         ordre = f"({col} LIKE :qp || '%') DESC, length(voie), voie, {num_expr} NULLS LAST, numero, idu"
+    if parcelle_exacte:
+        # L'index inverse conserve aussi les parcelles secondaires déclarées par la BAN.
+        # Chaque proposition identifie une parcelle. Un rattachement par proximité
+        # ou par bâtiment partagé est insuffisant pour proposer un prix à cette adresse.
+        if num_tete is not None:
+            conds += f" AND {num_expr} = :num"
+        candidats = db.execute(text(f"""
+            SELECT trim(concat_ws(' ', nullif(numero,''), nullif(rep,''), voie)) AS label,
+                   code_postal, commune, correspondance.parcelle, ST_X(geom) lon, ST_Y(geom) lat
+            FROM adresses a
+            JOIN LATERAL (
+                SELECT a.idu AS parcelle WHERE a.rattachement IN ('parcelle','ban_cad')
+                UNION
+                SELECT ap.idu FROM adresse_parcelles ap
+                WHERE ap.id_ban = a.id_ban AND ap.source = 'ban_cad'
+            ) correspondance ON correspondance.parcelle IS NOT NULL
+            WHERE geom IS NOT NULL AND {conds}
+            ORDER BY {ordre}, correspondance.parcelle LIMIT :lim
+        """), params).mappings()
+        return [dict(label=r["label"], sub=f"{r['code_postal'] or ''} {r['commune']} · {r['parcelle']}",
+                     idu=r["parcelle"], lon=r["lon"], lat=r["lat"]) for r in candidats]
     rows = db.execute(text(
         f"""SELECT trim(concat_ws(' ', nullif(numero,''), nullif(rep,''), voie)) AS label,
                    commune, code_postal, idu, {num_expr} AS numero_num,
@@ -347,7 +368,7 @@ FORMATS = "adresse, IDU, référence courte (BZ1065), SIREN, nom de propriétair
 
 @router.get("/suggest")
 def suggest(request: Request, q: str = Query(..., min_length=1),
-            types: str | None = None, db: Session = Depends(get_db)) -> dict:
+            types: str | None = None, db: Session = Depends(get_db), parcelle_exacte: bool = False) -> dict:
     """Suggestions groupées par type. `types` (csv) restreint aux grammaires que la barre
     appelante sait consommer (une barre parcelle ne propose pas un projet). Déclenché à
     2 caractères côté client (anti-rebond ~200 ms + annulation)."""
@@ -381,7 +402,7 @@ def suggest(request: Request, q: str = Query(..., min_length=1),
         n = min(reste, 5 if len(ordre) == 1 else 4 if t == ordre[0] else 3)
         try:
             items = ({"cadastre": lambda: _sugg_cadastre(db, q, n),
-                      "adresse": lambda: _sugg_adresse(db, q, n),
+                      "adresse": lambda: _sugg_adresse(db, q, n, parcelle_exacte=True) if parcelle_exacte else _sugg_adresse(db, q, n),
                       "proprietaire": lambda: _sugg_proprietaire(db, q, n),
                       "siren": lambda: _sugg_siren(db, q, n),
                       "commune": lambda: _sugg_commune(q, n),

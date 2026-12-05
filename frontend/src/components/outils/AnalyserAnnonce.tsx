@@ -1,36 +1,11 @@
-/**
- * ESTIMER-ECRAN-1 — l'outil « Estimer un bien » sur la maquette validée (nov-2026/12-estimer-un-ecran).
- *
- * UN SEUL ÉCRAN, bâti autour de la BOÎTE PARCELLE (option A : adresse en gras + « IDU · zone · surface »
- * + ✕ pour changer). Une fois la parcelle choisie (adresse, clic carte, ou pont « Estimer » de la fiche),
- * tout se construit DESSOUS, sur le point unique ESTIMER-3 (`POST /radar/annonce/estimation3/{idu}`) :
- *   · « Ce que LABUSE a mesuré » — en puces, UNIQUEMENT ce qui est connu (type, terrain, bâti au sol,
- *     niveaux, piscine, pente) ;
- *   · UNE SEULE question — la surface habitable, pré-remplie par l'estimation de LABUSE (badge « estimée »,
- *     hypothèse écrite dessous), saisie au clavier (badge « saisie » dès qu'on la change). Pour un
- *     APPARTEMENT s'ajoute le nombre de pièces ; pour un TERRAIN nu, aucune question ;
- *   · la VALEUR estimée — le montant, le badge de fiabilité, et une jauge à DEUX bandes servies telles
- *     quelles par l'API (« 1 fois sur 2 » = écart médian ; « 3 fois sur 4 » = Q3), chacune avec ses deux
- *     bornes en euros ; dessous la méthode servie (« Prix du secteur » / « Biens semblables ») ;
- *   · les VENTES RETENUES — chaque ligne se décoche (l'API recalcule) ;
- *   · « En vente en ce moment · Radar » — les biens similaires s'il y en a ;
- *   · le repère de marché (pas une expertise) et l'export PDF.
- *
- * L'entrée par LIEN d'annonce (Leboncoin) reste atteignable DEPUIS le Radar (« Estimer ce bien → ») et
- * rend son rapport commune inchangé ; la maquette validée, elle, est l'écran PARCELLE ci-dessus.
- *
- * DA : panneau gauche + carte, en-tête maison (le MÊME bandeau que ModulePanel) porté ici. La boîte
- * parcelle est le composant COMMUN des outils `EntreeParcelle` (option A, affichage instantané via
- * `getParcelApercu` : adresse + zone + surface d'un coup). Changer d'outil vide tout (T1).
- */
-import { useEffect, useRef, useState } from 'react'
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 
 import { MiroirsVentes } from './MiroirsVentes'
 import { EntreeParcelle, type SourceParcelle } from './EntreeParcelle'
 import {
-  analyserAnnonce, docAnalyseAnnonceLienUrl, docAnalyseAnnonceUrl, getEstimation3,
-  type AnnonceAnalyse, type Estimer3Mesures, type Estimer3Rapport, type Estimer3Vente,
+  docAnalyseAnnonceUrl, getEstimation3,
+  type Estimer3Mesures, type Estimer3Rapport, type Estimer3Vente,
 } from '../../lib/api'
 import { fmtInt, fmtM2, aCommune } from '../../lib/format'
 import { useApp } from '../../store/useApp'
@@ -56,18 +31,14 @@ function ExportPdf({ url }: { url: string }) {
   )
 }
 
-type Etape = 'entree' | 'parcelle' | 'annonce'
 
 // Fiabilité : le MOT vient du backend (`fiabilite_mot`), le front l'affiche tel quel ; seule la couleur
 // est dérivée (Élevée → vert, sinon ambre) — même règle qu'ESTIMER-2.
 function fiab(mot?: string | null): { mot: string; ton: 'vert' | 'ambre' } {
   return { mot: mot || 'Moyenne', ton: mot === 'Élevée' ? 'vert' : 'ambre' }
 }
-const cap = (s: string | null | undefined) => (s ? s[0].toUpperCase() + s.slice(1) : null)
 const dePl = (pl: string) => (/^[aeiouyàâäéèêëîïôöùûü]/i.test(pl) ? `d’${pl}` : `de ${pl}`)
 
-const LBL = 'text-[10.5px] leading-tight text-txt-dim'
-const VAL = 'mt-0.5 text-[13px] font-medium leading-tight text-txt-hi'
 const SECTION = 'rounded-md border border-line-2 bg-surface-2 p-3'
 const SECTION_TITRE = 'text-[10px] font-semibold uppercase tracking-wide text-txt-dim'
 
@@ -350,37 +321,6 @@ function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
   )
 }
 
-// ── « En vente en ce moment · Radar » : les 5 annonces similaires LES PLUS PROCHES (commune + distance) ;
-//    le bloc n'apparaît pas s'il n'y en a aucune à proximité. ──
-const fmtDist = (m?: number | null): string | null =>
-  m == null ? null : (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${fmtInt(m)} m`)
-function RadarEnVente({ radar }: { radar: Estimer3Rapport['radar'] }) {
-  if (!radar?.biens?.length) return null
-  return (
-    <section>
-      <p className={SECTION_TITRE}>Offres relevées dans le secteur · Radar</p>
-      <ul className="mt-1.5 flex flex-col gap-1">
-        {radar.biens.map((b, i) => (
-          <li key={i} className="flex items-start justify-between gap-2 rounded-md border border-line-2 bg-surface-3 px-2 py-1.5 text-[11px]">
-            <div className="min-w-0 flex-1">
-              <div className="text-txt">
-                {[b.type, b.pieces != null ? `${b.pieces} p.` : null, b.surface_m2 != null ? fmtM2(b.surface_m2) : null].filter(Boolean).join(' · ')}
-              </div>
-              <div className="mt-0.5 flex flex-wrap gap-x-1.5 text-[10.5px] text-txt-dim">
-                {b.commune && <span>{b.commune}</span>}
-                {b.observation && <span>· relevée le {b.observation.split('-').reverse().join('/')}</span>}
-                {b.url && /^https:\/\//i.test(b.url) && <a className="text-mint underline" target="_blank" rel="noreferrer" href={b.url}>Voir l’annonce</a>}
-                {fmtDist(b.distance_m) && <span>· position indicative à {fmtDist(b.distance_m)}</span>}
-              </div>
-            </div>
-            <span className="shrink-0 tabular-nums text-txt-dim">{b.prix_affiche_eur != null ? `${fmtInt(b.prix_affiche_eur)} € affiché` : ''}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
 // ── La question UNIQUE : surface habitable (+ pièces pour l'appartement). Terrain nu : aucune. ──
 function Question({ rapport, surfaceStr, onSurfaceChange, onSurfaceCommit, surfaceTouchee, pieces, onPieces }: {
   rapport: Estimer3Rapport
@@ -528,7 +468,6 @@ function Estimer3({ idu }: { idu: string }) {
       <ValeurEstimee e={r.estimation} typeBien={r.type_bien} commune={r.commune} />
       {r.miroir && <MiroirsVentes m={r.miroir} idu={idu} type={r.type_bien} ecartees={ecartees} toggle={toggle} />}
       <VentesRetenues ventes={r.ventes_retenues} ecartees={ecartees} onToggle={toggle} typeBien={r.type_bien} />
-      <RadarEnVente radar={r.radar} />
       {/* OUTILS-P0-2 (recette L2, point 4) — « ce prix est un repère… » n'a de sens QUE si un prix est
           affiché. Terrain non constructible (ni €/m² ni total) → on retire la phrase. Le PDF reste proposé :
           il n'est pas vide (zonage, foncier, risques, classement, plan de situation). */}
@@ -542,258 +481,34 @@ function Estimer3({ idu }: { idu: string }) {
   )
 }
 
-// ════════════════════════════════════════ RAPPORT ANNONCE (lien) ════════════════════════════════════════
-function pairs(entries: { k: string; v: string }[]) {
-  return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-      {entries.map((e) => (
-        <div key={e.k}>
-          <p className={LBL}>{e.k}</p>
-          <p className={VAL}>{e.v}</p>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function RapportAnnonce({ res, choisir }: { res: AnnonceAnalyse; choisir: (idu:string) => void }) {
-  const setContexteCommune = useApp((s) => s.setContexteCommune)
-  const a = res.annonce!
-  const commune = a.commune ?? ''
-  const lb = res.lectures?.bati
-  const lf = res.lectures?.fonciere
-  const cm = res.commune
-
-  const NP = 'non précisé dans l’annonce'
-  const prixM2 = a.prix_m2 != null ? ` · ${fmtInt(a.prix_m2)} €/m²` : ''
-  const rows: { k: string; v: string }[] = [
-    { k: 'Prix demandé', v: a.prix != null ? `${fmtInt(a.prix)} €` : NP },
-    { k: 'Type', v: cap(a.type) ?? NP },
-  ]
-  if (a.type === 'terrain') {
-    rows.push({ k: 'Surface du terrain', v: a.surface_terrain != null ? `${fmtM2(a.surface_terrain)}${prixM2}` : NP })
-  } else if (a.type === 'maison' || a.type === 'appartement') {
-    rows.push({ k: 'Surface', v: a.surface_hab != null ? `${fmtM2(a.surface_hab)}${prixM2}` : NP })
-    rows.push({ k: 'Pièces', v: a.pieces != null ? String(a.pieces) : NP })
-    if (a.type === 'maison') rows.push({ k: 'Terrain', v: a.surface_terrain != null ? fmtM2(a.surface_terrain) : NP })
-  } else {
-    if (a.surface_hab != null) rows.push({ k: 'Surface', v: `${fmtM2(a.surface_hab)}${prixM2}` })
-    if (a.pieces != null) rows.push({ k: 'Pièces', v: String(a.pieces) })
-    if (a.surface_terrain != null) rows.push({ k: 'Terrain', v: fmtM2(a.surface_terrain) })
-  }
-
-  const pctSigne = (n: number) => {
-    const s = n.toFixed(1).replace('.', ',').replace(/,0$/, '')
-    return n > 0 ? `+${s} %` : `${s} %`
-  }
-  const desc = (a as { description?: string | null }).description
-  const descCourt = typeof desc === 'string' && desc.trim()
-    ? (desc.trim().replace(/\s+/g, ' ').length > 150 ? desc.trim().replace(/\s+/g, ' ').slice(0, 148) + '…' : desc.trim().replace(/\s+/g, ' '))
-    : null
-
-  return (
-    <Corps>
-      <section className={SECTION}>
-        <h3 className="text-sm font-medium text-txt-hi">Ce que dit l’annonce</h3>
-        <div className="mt-2">{pairs([...rows, ...(a.etat ? [{k:'État déclaré',v:a.etat}] : []), ...(a.annee ? [{k:'Année déclarée',v:String(a.annee)}] : [])])}</div>
-        <a className="mt-2 inline-block text-xs text-mint underline" href={a.url} target="_blank" rel="noreferrer">Voir l’annonce source</a>
-        {a.idu_confirme && <button className="ml-2 text-xs text-mint underline" onClick={()=>choisir(a.idu_confirme!)}>Étudier la parcelle confirmée</button>}
-        {descCourt && (
-          <p className="mt-2 border-l-2 border-line-2 pl-2 text-[11px] italic leading-snug text-txt-dim">« {descCourt} » <span className="not-italic text-txt-mut">— extrait, texte complet sur l’annonce</span></p>
-        )}
-        <p className="mt-2 text-[11px] leading-snug text-txt-mut">Déclarations du vendeur. La pente, les risques et l’accès restent à confirmer sur une parcelle identifiée.</p>
-      </section>
-
-      <section className={SECTION}>
-        <h3 className="text-sm font-medium text-txt-hi">Prix face au marché</h3>
-        {(lb || lf) ? (
-          <>
-            <div className="mt-2 flex flex-col gap-2">
-              {lb && (
-                <div className="rounded-md border border-line-2 bg-surface-3 p-2.5">
-                  <p className="text-[10px] uppercase tracking-wide text-txt-dim">Lecture bâti · au m² habitable</p>
-                  <p className="mt-1 text-xl font-semibold leading-none text-txt-hi">{lb.ecart_pct > 0 ? '+' : ''}{lb.ecart_pct} %</p>
-                  <p className="mt-0.5 text-[12px] text-txt-dim">face aux {lb.type_label_pluriel} de la commune{lb.referentiel_eur_m2 != null ? ` : ${fmtInt(lb.referentiel_eur_m2)} €/m²` : ''}</p>
-                  {lb.n != null && <p className="mt-0.5 text-[11px] text-txt-mut">{fmtInt(lb.n)} ventes · {lb.type_label_pluriel}</p>}
-                </div>
-              )}
-              {lf && (
-                <div className="rounded-md border border-line-2 bg-surface-3 p-2.5">
-                  <p className="text-[10px] uppercase tracking-wide text-txt-dim">Repère communal · surface de terrain déclarée</p>
-                  <p className="mt-1 text-xl font-semibold leading-none text-mint">{fmtInt(lf.valeur_eur)} €</p>
-                  <p className="mt-0.5 text-[12px] text-txt-dim">{fmtM2(lf.terrain_m2)} × {fmtInt(lf.terrain_eur_m2)} €/m² de terrain nu</p>
-                  <p className="mt-1 text-[11px] leading-snug text-txt-mut">{lf.conclusion}</p>
-                </div>
-              )}
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="text-[11px] text-txt-dim">Fiabilité</span>
-              <Badge ton="ambre" point>Limitée</Badge>
-              <span className="text-[11px] text-txt-dim">repère communal, sans adresse précise · les deux lectures sont indicatives</span>
-            </div>
-          </>
-        ) : (
-          <p className="mt-1 text-[12px] text-txt-dim">
-            Comparaison au marché indisponible : le prix, la surface ou le repère communal manquent pour cette annonce.
-          </p>
-        )}
-      </section>
-
-      <section className={SECTION}>
-        <h3 className="text-sm font-medium text-txt-hi">La commune{commune ? ` · ${commune}` : ''}</h3>
-        <div className="mt-2">
-          {pairs([
-            { k: 'Ventes de maisons, 12 mois', v: cm?.ventes_maison_12m != null ? fmtInt(cm.ventes_maison_12m) : '—' },
-            { k: 'Prix médian maison', v: cm?.median_maison_eur_m2 != null ? `${fmtInt(cm.median_maison_eur_m2)} €/m²` : '—' },
-            { k: 'Terrain nu, médiane', v: cm?.median_terrain_eur_m2 != null ? `${fmtInt(cm.median_terrain_eur_m2)} €/m²` : '—' },
-            { k: 'Évolution maisons, 12 mois', v: cm?.evolution_maison_12m_pct != null ? pctSigne(cm.evolution_maison_12m_pct) : '—' },
-            { k: 'PLU', v: cm?.plu_statut ?? '—' },
-            { k: 'Aléas principaux', v: cm?.aleas?.length ? cm.aleas.join(', ') : '—' },
-            { /* OUTIL-PERMIS-FIX-2 (Défaut D) — `permis_12m` compte par date d'AUTORISATION (fiche_commune.permis_bloc,
-                  fenêtre 12 mois sur max(date)) : même indicateur que la fiche commune (« Permis autorisés (12 mois) »).
-                  « déposés » était faux. */
-              k: 'Permis autorisés, 12 mois', v: cm?.permis_12m != null ? fmtInt(cm.permis_12m) : '—' },
-          ])}
-        </div>
-        {commune && (
-          <Bouton niveau="lien" ton="vert" className="mt-2" onClick={() => setContexteCommune(commune)}>Fiche commune →</Bouton>
-        )}
-      </section>
-
-      <ExportPdf url={docAnalyseAnnonceLienUrl(a.url)} />
-    </Corps>
-  )
-}
-
-// ══════════════════════════════════════════ ÉCRAN ESTIMER ══════════════════════════════════════════
 export function AnalyserAnnonce() {
-  const toggleOutils = useApp((s) => s.toggleOutils)
-  const focusParcelle = useApp((s) => s.focusParcelle)
-  const setModuleMap = useApp((s) => s.setModuleMap)
-  const setFlyTo = useApp((s) => s.setFlyTo)
-  const selectedIdu = useApp((s) => s.selectedIdu)
-
-  const [etape, setEtape] = useState<Etape>('entree')
-  const [parcelle, setParcelle] = useState<string | null>(null)
+  const toggleOutils = useApp(s => s.toggleOutils)
+  const focusParcelle = useApp(s => s.focusParcelle)
+  const selectedIdu = useApp(s => s.selectedIdu)
+  const prefill = useApp(s => s.annonceParcellePrefill)
+  const setPrefill = useApp(s => s.setAnnonceParcellePrefill)
   const [source, setSource] = useState<SourceParcelle>(null)
-  const [lien, setLien] = useState('')
-  const [res, setRes] = useState<AnnonceAnalyse | null>(null)
-  const [erreur, setErreur] = useState<string | null>(null)
 
-  // `source` (adresse | carte) grise l'autre entrée dans EntreeParcelle ; l'écran reste identique
-  // quelle que soit la provenance (la boîte option A s'affiche dans les deux cas).
-  const choisir = (idu: string, src: 'adresse' | 'carte') => { setParcelle(idu); setSource(src); setEtape('parcelle') }
-
-  // Clic carte : la parcelle sélectionnée est ADOPTÉE (source carte) tant qu'on est sur l'écran d'entrée
-  // ou déjà en mode parcelle — même idiome que les autres outils (selectedIdu suivi en continu).
-  const lastSelected = useRef<string | null>(null)
   useEffect(() => {
-    if (selectedIdu && selectedIdu !== lastSelected.current && etape !== 'annonce' && !parcelle) {
-      choisir(selectedIdu, 'carte')
+    if (prefill) {
+      focusParcelle(prefill, { fiche: true })
+      setSource('adresse')
+      setPrefill(null)
     }
-    lastSelected.current = selectedIdu
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedIdu])
+  }, [prefill, focusParcelle, setPrefill])
 
-  const messageErreur = (erreur?: string): string => {
-    switch (erreur) {
-      case 'url_bloquee':
-        return 'Cette annonce n’a pas encore été relevée par LABUSE. Entrez l’adresse du bien pour l’analyser.'
-      case 'url_illisible':
-        return 'Cette page n’est pas une annonce exploitable. Entrez l’adresse du bien pour l’analyser.'
-      case 'url_invalide':
-        return 'Collez un lien d’annonce Leboncoin ou Bien’ici, ou entrez l’adresse du bien pour l’analyser.'
-      default:
-        return 'La lecture de l’annonce a échoué. Entrez l’adresse du bien pour l’analyser.'
-    }
-  }
-  const analyse = useMutation({
-    mutationFn: (url: string) => analyserAnnonce(url),
-    onSuccess: (data) => {
-      if (!data.ok || !data.annonce) { setErreur(messageErreur(data.erreur)); return }
-      setErreur(null); setRes(data); setEtape('annonce')
-    },
-    onError: () => setErreur(messageErreur()),
-  })
-
-  // Pont Radar « Ce bien » → rapport COMMUNE (lien) ; pont fiche « Estimer » → écran PARCELLE.
-  const annonceLienPrefill = useApp((s) => s.annonceLienPrefill)
-  const setAnnonceLienPrefill = useApp((s) => s.setAnnonceLienPrefill)
-  const annonceParcellePrefill = useApp((s) => s.annonceParcellePrefill)
-  const setAnnonceParcellePrefill = useApp((s) => s.setAnnonceParcellePrefill)
-  useEffect(() => {
-    if (annonceParcellePrefill) {
-      choisir(annonceParcellePrefill, 'adresse')
-      setAnnonceParcellePrefill(null)
-      return
-    }
-    if (!annonceLienPrefill) return
-    analyse.mutate(annonceLienPrefill)
-    setAnnonceLienPrefill(null)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // Carte : parcelle zoomée+surlignée (parcelle) · commune centrée (lien) · rien (entrée).
-  const lastCommune = useRef<string | null>(null)
-  useEffect(() => {
-    if (etape === 'parcelle' && parcelle) {
-      // MINI-CORRECTIONS-2 (pt 30) — choisir une parcelle OUVRE sa fiche (`fiche: true`) en même temps,
-      // l'outil restant ouvert à gauche : plus besoin d'un lien « Ouvrir la fiche parcelle → ».
-      focusParcelle(parcelle, { fiche: true })
-    } else if (etape === 'annonce' && res?.annonce) {
-      focusParcelle(null)
-      setModuleMap({ idus: [], extra: null })
-      const { lat, lng } = res.annonce
-      if (lat != null && lng != null && res.annonce.commune !== lastCommune.current) {
-        setFlyTo({ center: [lng, lat], zoom: 12 })
-        lastCommune.current = res.annonce.commune
-      }
-    } else {
-      focusParcelle(null)
-      setModuleMap({ idus: [], extra: null })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [etape, parcelle, res])
-
-  const changerParcelle = () => { setParcelle(null); setSource(null); setEtape('entree') }
-
-  // ── Rapport annonce (lien, depuis le Radar) — inchangé ──
-  if (etape === 'annonce' && res?.annonce) {
-    const a = res.annonce
-    const titre = `${a.type ? a.type[0].toUpperCase() + a.type.slice(1) : 'Annonce'}${a.pieces != null ? ` ${a.pieces} pièces` : ''}${a.commune ? ` · ${a.commune}` : ''}`
-    const d = a.releve_le ? a.releve_le.split('-').reverse().join('/') : null
-    return (
-      <>
-        <Entete retour={{ label: 'Retour', onClick: () => { setRes(null); setEtape('entree') } }}
-          titre={titre} sous={`Annonce ${a.portail === "bienici" ? "Bien’ici" : "Leboncoin"}${d ? ` · relevée le ${d}` : ''}`} />
-        <RapportAnnonce res={res} choisir={id=>choisir(id, 'adresse')} />
-      </>
-    )
-  }
-
-  // ── Écran ESTIMER (maquette validée) : un seul écran, la boîte parcelle puis tout dessous ──
+  const parcelle = prefill || selectedIdu
   return (
     <>
-      <Entete retour={{ label: 'Retour', onClick: toggleOutils }}
-        titre="Estimer un bien"
-        sous="Une adresse ou une parcelle : LABUSE part des ventes réelles de biens semblables." />
+      <Entete retour={{ label: 'Retour', onClick: toggleOutils }} titre="Estimer un bien"
+        sous="Choisissez la parcelle à estimer par son adresse exacte ou sa référence cadastrale." />
       <Corps>
-        {/* Boîte parcelle COMMUNE (EntreeParcelle, option A) : champ de recherche tant qu'aucune parcelle,
-            puis boîte remplie (adresse + IDU · zone · surface + ✕) à l'affichage instantané. Pas de libellé
-            au-dessus : le sous-titre de l'en-tête le dit déjà. */}
-        <EntreeParcelle source={source} picked={parcelle} onPick={choisir} onChanger={changerParcelle} />
-        {!parcelle && <form className="flex items-end gap-2" onSubmit={ev => { ev.preventDefault(); setErreur(null); analyse.mutate(lien.trim()) }}>
-          <label className="flex-1 text-[12px] text-txt-dim">Lien d’annonce du Radar
-            <input type="url" required value={lien} onChange={ev => setLien(ev.target.value)}
-              placeholder="https://…" className="mt-1 w-full rounded-md border border-line-2 bg-surface-3 p-2 text-txt-hi" />
-          </label>
-          <button type="submit" disabled={!lien.trim() || analyse.isPending} className="rounded-md border border-line-2 p-2 text-[12px] text-mint">{analyse.isPending ? 'Lecture…' : 'Lire l’annonce'}</button>
-        </form>}
-        {parcelle ? (
-          <Estimer3 key={parcelle} idu={parcelle} />
-        ) : (
-          erreur && <p role="alert" className="rounded-md border border-coral/40 bg-surface-3 px-3 py-2 text-[12px] leading-snug text-coral">{erreur}</p>
-        )}
+        <EntreeParcelle adresseExacte placeholder="Adresse exacte ou référence cadastrale"
+          source={source} picked={parcelle} onPick={(idu, src) => {
+            setSource(src)
+            focusParcelle(idu, { fiche: true })
+          }} onChanger={() => { setSource(null); focusParcelle(null) }} />
+        {parcelle && <Estimer3 key={parcelle} idu={parcelle} />}
       </Corps>
     </>
   )
