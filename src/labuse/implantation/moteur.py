@@ -117,6 +117,54 @@ def _construire_morceaux(scene: Scene, conv: Conventions, *, niveaux: int, repar
     return total
 
 
+def _composer_fragments(scene: Scene, conv: Conventions, *, niveaux: int,
+                        repartition: list[str], ecart_m: float, maximum: int) -> int:
+    """Compose plusieurs volumes dans les vides restants, sans traverser les exclusions.
+
+    Chaque volume conserve ses modules, noyaux et coursives. Les bâtiments déjà
+    placés sont soustraits avec leur distance réglementaire avant chaque essai.
+    Les contraintes globales (parking compris) restent évaluées par _evaluer.
+    """
+    from copy import copy
+    from shapely.ops import unary_union
+    zone = unary_union([scene.zone_local, *scene.morceaux_local])
+    total = 0
+    for i in range(maximum):
+        bati = unary_union([o.geom_local for o in scene.of("batiment_emprise")])
+        libre = zone.difference(bati.buffer(ecart_m)) if not bati.is_empty else zone
+        parts = sorted((g for g in getattr(libre, "geoms", [libre])
+                        if g.geom_type == "Polygon" and g.area >= 60),
+                       key=lambda g: (-g.area, g.bounds))
+        meilleur = None
+        for part in parts:
+            essai = copy(scene)
+            essai.objets = []
+            n = poser_dans_morceau(essai, conv, part, repartition=repartition,
+                                  niveaux=niveaux, ref=f"C{i + 1}")
+            if n and (meilleur is None or n > meilleur[0]):
+                meilleur = (n, essai.objets)
+            if maximum >= 5:
+                # Une aile accolée partage la référence du bâtiment : elle ne
+                # consomme pas artificiellement un retrait entre ses deux bras.
+                for forme in ("en_L", "en_U"):
+                    aile = copy(scene)
+                    aile.objets = []
+                    aile.zone_local = part
+                    aile.morceaux_local = []
+                    k = _construire_forme(forme, aile, conv, niveaux=niveaux,
+                                         fraction=1.0, repartition=repartition,
+                                         distance_min_m=ecart_m)
+                    if k and (meilleur is None or k > meilleur[0]):
+                        for objet in aile.objets:
+                            objet.ref = f"C{i + 1}"
+                        meilleur = (k, aile.objets)
+        if meilleur is None:
+            break
+        total += meilleur[0]
+        scene.objets.extend(meilleur[1])
+    return total
+
+
 def _aile_vers_cour(scene: Scene, conv: Conventions, emprise, *, cote: str, fraction: float,
                     repartition: list[str], niveaux: int, ref: str) -> int:
     """Aile perpendiculaire accrochée à l'extrémité `cote` (« debut »/« fin » de x) de la barre `emprise`,
@@ -144,6 +192,9 @@ def _construire_forme(forme: str, scene: Scene, conv: Conventions, *, niveaux: i
     x_end = zx0 + fraction * L
     rep = repartition or conv.repartition_equilibre
     ecart = max(conv.retrait_inter_barre_m, distance_min_m)
+    if forme == "composition_fragments":
+        return _composer_fragments(scene, conv, niveaux=niveaux, repartition=rep,
+                                    ecart_m=ecart, maximum=3 if fraction < 1 else 5)
     if forme in ("en_L", "en_U"):
         # ETUDE-REPRISE-2 (étape 4) — barre plaquée (comme « barre ») + aile(s) perpendiculaire(s) contiguë(s) vers
         # la cour : UN bâtiment (même `ref`). En U, les deux ailes se font face : la cour garde au moins la
@@ -296,13 +347,18 @@ def retirer_pour_stationnement(scene, conv, regles, type_projet: str, places_des
                if o.kind in ("module", "rdc_activite")}
     for o in [o for o in scene.objets if o.kind in ("noyau", "coursive")]:
         if (o.ref, o.niveau, bool(getattr(o, "comble", False))) not in occupes:
-            scene.objets.remove(o)
+            # Un étage sans logement peut encore porter l'escalier vers un étage
+            # occupé : l'allocation par étage ne doit jamais couper cette desserte.
+            dessert_plus_haut = any(ref == o.ref and (niv or 0) > (o.niveau or 0)
+                                   for ref, niv, _ in occupes)
+            if not dessert_plus_haut:
+                scene.objets.remove(o)
     return n0 - len(scene.of("module"))
 
 
 def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition=None,
              stationnement_mode="aerien", niveaux_sous_sol=1, type_projet="collectif", maximum=None,
-             morceaux=False, combles=False):
+             morceaux=False, combles=False, scene_preparee=None):
     # ETUDE-FORMES-3 (point 3) — distance porte la plus éloignée → escalier selon la FAMILLE (arrêté du 31/01/1986) :
     # au-delà de R+3 (combles comptés), 3ᵉ famille → coursive à l'air libre de 25 m au plus par escalier (art. 30).
     # 2ᵉ famille : rien d'établi, convention inchangée. Voir `incendie.py`.
@@ -344,8 +400,12 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     # ETUDE-REPRISE-2 (étape 4) — une barre + bâtiments dans les autres morceaux = plusieurs bâtiments.
     if (forme != "barre" or morceaux) and dc.est_chiffrable:
         distance_min_m = ctrl_mod.distance_requise(dc, niveaux, conv)[0]
-    n_mod = _construire(forme, scene, conv, niveaux=niveaux, fraction=fraction,
-                        repartition=repartition, distance_min_m=distance_min_m, morceaux=morceaux)
+    if scene_preparee is None:
+        n_mod = _construire(forme, scene, conv, niveaux=niveaux, fraction=fraction,
+                            repartition=repartition, distance_min_m=distance_min_m, morceaux=morceaux)
+    else:
+        scene = scene_preparee
+        n_mod = len(scene.of("module"))
     if n_mod <= 0:
         motif = "configuration sans bâtiment complet" if forme != "barre" else "aucun module implantable"
         return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, motif)
@@ -371,7 +431,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
                 scene.relief_sous_bati_m = round(min(float(_pente.get("denivele_m") or 0.0),
                                                      float(_pente.get("pente_moyenne_pct") or 0.0) / 100.0
                                                      * max(_x1 - _x0, _y1 - _y0)), 1)
-        objets_batiment = list(scene.objets)
+        objets_batiment = [o for o in scene.objets if o.kind not in ("place", "allee", "acces")]
         cap0 = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
         cible = cap0.places_imposees or 0
         # ETUDE-V6-2 (Lot 3) — sous-sol : places au niveau −1 (le sol reste libre → plus de logements) ;
@@ -379,7 +439,8 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         if stationnement_mode == "sous_sol":
             poser_sous_sol(scene, conv, cible=cible, niveaux=niveaux_sous_sol)
         else:
-            poser_stationnement(scene, conv, cible=cible)
+            if not getattr(scene, "stationnement_reserve", False):
+                poser_stationnement(scene, conv, cible=cible)
             # ETUDE-STATIONNEMENT-FIX-6 (point 1) — APRÈS le pavage, AVANT le contrôle : on prolonge la bouche de
             # chaque accès jusqu'à la limite sur voie (le dernier demi-mètre, marge interne du couloir) → le plan
             # DESSINÉ touche réellement la voie. La recherche et l'ordre des candidats sont inchangés ; le contrôle
@@ -662,7 +723,7 @@ def _clef(objectif: str, statut: str, cap: cap_mod.Capacite, niveaux: int, forme
     return (rank, cap.logements, cap.shab_estimee_m2, -niveaux, fraction)
 
 
-def _charger(session, idus, zone, conv, avec_pente):
+def _charger(session, idus, zone, conv, avec_pente, *, perimetre_projet=None):
     """(terrain, regles, zone) — résout la zone dominante puis charge règles + terrain. Gère la
     session elle-même si aucune n'est fournie."""
     insee = idus[0][:5]
@@ -694,6 +755,7 @@ def _charger(session, idus, zone, conv, avec_pente):
             # assemblage : l'implantation se trace sur la part de la zone RETENUE (habitat admis), pas sur
             # toute la famille U (sinon des logements se dessinent en UE/économique — cf. L'Étang-Salé).
             zone_cible=zone,
+            **({"perimetre_projet": perimetre_projet} if perimetre_projet is not None else {}),
         )
     finally:
         if fermer:
@@ -892,6 +954,19 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
                 if _jouer(ess, conv_d):
                     garde_fou = True
                     break
+        # Budget indépendant : aucune ancienne variante n'est remplacée. Les deux
+        # nombres de volumes laissent au parking une chance de retenir la version moins dense.
+        if not garde_fou:
+            meilleurs = sorted(faisables, key=lambda it: it[0], reverse=True)
+            n = meilleurs[0][3] if meilleurs else (etages[0] if etages else 1)
+            for d in dict.fromkeys((conv.profondeur_m, *conv.profondeurs_essai)):
+                conv_c = replace(conv, profondeur_m=d, profondeurs_essai=())
+                essais = [("composition_fragments", replace(frame, angle_deg=frame.angle_deg + a),
+                           n, f, False, combles)
+                          for a in (0, 180) for f in (0.8, 1.0)
+                          for combles in (False, True)
+                          if not combles or ctrl_mod.ratio_combles(conv_c, regles, n)[0] > 0]
+                _jouer(essais, conv_c)
     # état de recherche : complète = on a examiné tous les candidats PRÉVUS sans que le filet temps coupe.
     examines = n_origine
     terrain.grille_candidats_examines = examines
@@ -1203,6 +1278,96 @@ def _plafond_l151(session, idus, type_projet, bareme):
     return cap, art, cite, conditionnel
 
 
+def _optimiser_collectif(faisables, programme, conv, objectif, regles_courantes, *, stationnement_mode,
+                         niveaux_sous_sol, type_projet, repartition):
+    """Budget propre d'allocation globale et de co-conception avec le parking.
+
+    Ajoute des candidats ; ne remplace ni les règles ni les variantes historiques.
+    Les programmes spécialisés (duplex, RDC d'activité) restent à leur moteur.
+    """
+    from copy import copy
+    from .collectif import optimiser_plateaux, variantes_enveloppes, enveloppes_parking
+    from .geometrie import Objet
+    from .incendie import conv_pour_famille
+    if not faisables or conv.rdc_activite or any(conv.modules[t].duplex for t in programme):
+        return [], []
+    nouveaux, candidats = [], []
+    vus = set()
+    graines = []
+    for it in sorted(faisables, key=lambda x:x[0], reverse=True):
+        sc = it[1][0]
+        if any(o.comble for o in sc.of("module")):
+            continue
+        cv = getattr(sc, "conv_etude", conv)
+        signature = (it[3], cv.profondeur_m, tuple(o.geom_local.wkb for o in sc.of("batiment_emprise")))
+        if signature in vus:
+            continue
+        vus.add(signature)
+        graines.append((it, cv))
+        if len(graines) >= 3:
+            break
+
+    def jouer(env, cv, it, parking=None):
+        sc = it[1][0]
+        terrain = sc.terrain_etude
+        regles = regles_courantes
+        cv = conv_pour_famille(cv, it[3])
+        preparee = optimiser_plateaux(env, cv, programme, it[3])
+        if preparee is None:
+            return
+        if parking is not None:
+            preparee.objets.extend(parking.objets)
+            preparee.stationnement_reserve = True
+            preparee.stationnement_note = parking.stationnement_note
+            preparee.acces_ppr_rouge_m2 = parking.acces_ppr_rouge_m2
+        paquet, cand = _evaluer(terrain, sc.frame, cv, regles, "composition_conjointe", it[3], 1.0,
+                               repartition=repartition, stationnement_mode=stationnement_mode,
+                               niveaux_sous_sol=niveaux_sous_sol, type_projet=type_projet,
+                               scene_preparee=preparee)
+        candidats.append(cand)
+        if paquet is not None and not any(c.resultat == ctrl_mod.ECHOUE for c in paquet[2]):
+            paquet[0].conv_etude = cv
+            nouveaux.append((_clef(objectif, paquet[-1], paquet[1], it[3], "composition_conjointe", 1.0),
+                             paquet, "composition_conjointe", it[3], 1.0))
+
+    for it, cv in graines:
+        sc = it[1][0]
+        ecart = max(cv.retrait_inter_barre_m, ctrl_mod.distance_requise(
+                    regles_courantes.distance_constructions, it[3], cv)[0]) if regles_courantes.distance_constructions.est_chiffrable else cv.retrait_inter_barre_m
+        jouer(sc, cv, it)
+        for env in variantes_enveloppes(sc, cv, ecart):
+            jouer(env, cv, it)
+    if stationnement_mode == "aerien" and graines:
+        it, _ = graines[0]
+        sc = it[1][0]
+        for d in dict.fromkeys((conv.profondeur_m, *conv.profondeurs_essai)):
+            cv = conv_pour_famille(replace(conv, profondeur_m=d, profondeurs_essai=()), it[3])
+            ecart = max(cv.retrait_inter_barre_m, ctrl_mod.distance_requise(
+                        regles_courantes.distance_constructions, it[3], cv)[0]) if regles_courantes.distance_constructions.est_chiffrable else cv.retrait_inter_barre_m
+            demande = copy(sc)
+            demande.objets = [Objet("module", sc.zone_local, niveau=0, type_logement=t)
+                              for t,n in programme.items() for _ in range(n)]
+            cible = cap_mod._places_imposees(demande, cv, regles_courantes, type_projet)[0]
+            if not cible:
+                continue
+            options = list(enveloppes_parking(sc, cv, it[3], repartition, ecart, cible))
+            # Présélection géométrique par profondeur : aucune capacité annoncée à ce stade.
+            # Les candidats sélectionnés sont alloués puis contrôlés intégralement.
+            options.sort(key=lambda ep: sum(o.geom_local.area for o in ep[0].of("batiment_emprise")), reverse=True)
+            distincts = set()
+            retenus = 0
+            for env, parking in options:
+                sig = tuple(o.geom_local.wkb for o in env.of("batiment_emprise"))
+                if sig in distincts:
+                    continue
+                distincts.add(sig)
+                jouer(env, cv, it, parking)
+                retenus += 1
+                if retenus >= 4:
+                    break
+    return nouveaux, candidats
+
+
 def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Optional[str] = None,
                     objectif: str = "equilibre", conv: Optional[Conventions] = None,
                     avec_pente: bool = True, programme: Optional[dict[str, int]] = None,
@@ -1294,6 +1459,14 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
                 _message_impossible(terrain, regles, candidats, conv, stationnement_mode),
                 terrain, regles, conv, None)
 
+    if programme and not maximum:
+        ajouts, essais = _optimiser_collectif(faisables, programme, conv, objectif, regles,
+                                              stationnement_mode=stationnement_mode,
+                                              niveaux_sous_sol=niveaux_sous_sol,
+                                              type_projet=type_projet or "collectif", repartition=repartition)
+        faisables.extend(ajouts)
+        candidats.extend(essais)
+        faisables.sort(key=lambda it: it[0], reverse=True)
     if maximum:
         best = _best_faisable(faisables)
         faisables = [best, *(it for it in faisables if it is not best)]

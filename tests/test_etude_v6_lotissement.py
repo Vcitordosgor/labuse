@@ -111,7 +111,7 @@ def test_zero_lot_jamais_muet(session_reelle):
         assert "voie latérale" in lot["raison"]                          # la vraie raison (profondeur latérale)
         assert lot["remede"]                                             # ce qui le permettrait
         assert p["message"] == lot["raison"]                             # remonte comme message de l'étude
-        assert p["verdict"] == "Aucun lot dessinable"
+        assert p["verdict"] == "Desserte à étudier"
     else:
         assert lot["tableau_lots"]["nombre"] >= 1                        # sinon : quelques lots (voie latérale)
 
@@ -140,3 +140,34 @@ def test_lotissement_via_payload_type_projet(session_reelle):
     # les T1–T4 saisis sont une HYPOTHÈSE de logements futurs, jamais le nombre de lots
     assert p["logements_hypothese"]["demande"] == {"T3": 14}
     assert p["lotissement"]["tableau_lots"]["nombre"] != 14 or True   # non corrélé par construction
+
+
+@pytest.mark.reel
+@pytest.mark.parametrize("idu,zones,surface,nombre", [
+    ("97415000EP0865", {"AU5b", "U5b"}, 18586.6, 19),
+    ("97420000AI1002", {"UA"}, 1128.3, 1),
+    ("97413000CX2347", {"UD"}, 624.1, 0),
+])
+def test_perimetre_residentiel_lotissement(session_reelle, idu, zones, surface, nombre):
+    from labuse.implantation.service import etudier_payload
+
+    p = etudier_payload(session_reelle, {"idus": [idu], "type_projet": "lotissement"})
+    lot = p["lotissement"]
+    assert set(lot["zone"].split(" + ")) == zones
+    assert lot["assiette_m2"] == pytest.approx(surface, abs=1)
+    assert lot["tableau_lots"]["nombre"] == nombre
+    if idu.endswith("EP0865"):
+        from shapely.geometry import shape
+        features = lot["geojson"]["features"]
+        voie = next(shape(f["geometry"]) for f in features if f["properties"]["kind"] == "allee")
+        lots = [shape(f["geometry"]) for f in features if f["properties"]["kind"] == "lot"]
+        assert lot["voirie_config"] == "voie courbe avec placette"
+        assert voie.geom_type == "Polygon"
+        for i, g in enumerate(lots):
+            assert g.intersection(voie).area < 1e-14
+            assert all(g.intersection(h).area < 1e-14 for h in lots[:i])
+    elif nombre:
+        assert lot["tableau_lots"]["surfaces_m2"] == [440.6]
+        assert lot["tableau_lots"]["nombre_atteignant_cible"] == 0
+    else:
+        assert p["verdict"] == "Surface disponible insuffisante"

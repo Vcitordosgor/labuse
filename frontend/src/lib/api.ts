@@ -2855,9 +2855,10 @@ export interface EtudeLotissement {
   raison?: string | null; remede?: string | null
   // ETUDE-V6-6 (item 1) — règles PLU servies de la zone, chacune sourcée.
   regles_sourcees?: Array<{ nom: string; valeur: string; article: string | null; citation?: string | null; servie: boolean }>
+  verdict?: string; mentions_zonage?: string[]
   assiette_m2: number; contenance_m2: number; net_constructible_m2: number; lot_cible_m2: number
   tableau_lots: {
-    nombre: number; surface_moyenne_m2: number | null; surface_min_m2: number | null
+    nombre: number; nombre_atteignant_cible?: number; surface_moyenne_m2: number | null; surface_min_m2: number | null
     surface_max_m2: number | null; surfaces_m2: number[]; acces: string
     // ETUDE-AUDIT-FIX-1 LOT 3 (défaut 6) — couple numéro↔surface du polygone du plan (= GeoJSON).
     lots?: { numero: number; surface_m2: number }[]
