@@ -657,7 +657,7 @@ export interface Estimer3Estimation {
   surface_utilisee_m2?: number | null; surface_source?: string
   n_comparables?: number | null; comparables_desc?: string | null
   radius_m?: number | null; commune_fallback?: boolean; periode?: number[] | null
-  methode_prix: 'semblable' | 'secteur' | 'repli_secteur'
+  methode_prix: 'semblable' | 'secteur' | 'repli_secteur' | 'maison-quartier-2025-v1'
   repli_secteur?: boolean; repli_note?: string | null
   // OUTILS-P0-2 (P2) — terrain nu sans total à bâtir : hors gamme (surface > p90 des ventes de
   // référence) ou non constructible. La raison est servie ; le repère au m² et les ventes restent.

@@ -2626,6 +2626,8 @@ def _est_bloc_depuis_estimer3(db, idu: str, fiche: dict, surface_hab: float | No
     note = ("Ordre de grandeur issu des ventes de biens semblables — un repère de marché, pas une expertise."
             if methode == "semblable"
             else "Ordre de grandeur au prix du secteur — un repère de marché, pas une expertise.")
+    if methode == "maison-quartier-2025-v1":
+        note = "Modèle du prix total de la maison avec correction de quartier, version maison-quartier-2025-v1."
     masque = bool(e.get("total_masque"))
     return {
         "type_comparateur": "terrain_nu" if terrain else "bati",

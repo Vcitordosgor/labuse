@@ -38,24 +38,26 @@ export function MiroirsVentes({ m, idu, type, ecartees, toggle }: {
 }) {
   const terrain = type === 'terrain'
   return <section className="rounded-lg border border-line-2 bg-surface-2 p-3 text-xs text-txt-dim">
-    <h3 className="text-sm font-semibold text-txt-hi">Les ventes qui ressemblent à votre bien</h3>
+    <h3 className="text-sm font-semibold text-txt-hi">Ventes miroir</h3>
     <p className="mt-1">{m.top.length} présentée{m.top.length > 1 ? 's' : ''} sur {m.actives} vente{m.actives > 1 ? 's' : ''} examinée{m.actives > 1 ? 's' : ''} après exclusions.</p>
     {terrain && <>
       <p className="mt-1">Terrains à bâtir identifiés dans DVF · même commune, à moins de 3 km · {m.debut && dateFR(m.debut)} au {m.fin && dateFR(m.fin ?? '')}.</p>
       <p className="mt-2"><strong>{m.proches} vente(s) de profil proche</strong> · même quartier INSEE et même zonage actuel, surface de 80 à 125 % de la vôtre et pente à 3° près. {m.incomplets} profil(s) incomplet(s).</p>
       <Implantation idu={idu} />
     </>}
-    {m.top.map(v => {
+    {m.top.map((v, index) => {
       const ecart = v.criteres.find(c => c.nom === v.difference)
-      const communs = v.criteres.filter(c => c.points != null && c.sujet != null && !['date', 'distance'].includes(c.cle))
+      const communs = v.criteres.filter(c => c.points != null && c.points > 0 && c.poids > 0 && c.sujet != null && c.vente != null && !['date', 'distance'].includes(c.cle))
         .sort((a,b) => (b.points!/b.poids) - (a.points!/a.poids)).slice(0,2)
       return <details key={v.mid} className="mt-2 rounded-md border border-line-2 bg-surface-3 px-2.5 py-2">
       <summary className="cursor-pointer">
+        <span className="mb-1 block font-medium text-mint">{index === 0 ? 'Miroir principal · meilleur score de ressemblance documentée' : 'Autre vente ressemblante'}</span>
         <strong className="text-txt-hi">{nombre.format(v.prix)} € signés</strong> · {v.lieu || v.idu.slice(-6)} · {dateFR(v.jour)}
         <span className="block pl-3">Ressemblance {val(v.score)}/100 · {Math.round(v.distance)} m</span>
-        {communs.length > 0 && <span className="block pl-3">Points les plus proches · {communs.map(c => c.nom+' · '+val(c.sujet)+' / '+val(c.vente)).join(' ; ')}</span>}
-        {ecart && <span className="block pl-3">Écart principal · {ecart.nom} · votre bien {val(ecart.sujet)}, vente {val(ecart.vente)}</span>}
+        {communs.length > 0 && <span className="block pl-3">Ce qui rapproche les deux biens · {communs.map(c => c.nom+' · '+val(c.sujet)+' / '+val(c.vente)).join(' ; ')}</span>}
+        {ecart && <span className="block pl-3">Principale différence · {ecart.nom} · votre bien {val(ecart.sujet)}, vente {val(ecart.vente)}</span>}
       </summary>
+      <p className="mt-2 text-txt-mut">Les critères inconnus restent à confirmer. Ce classement décrit la ressemblance sur les informations disponibles.</p>
       <p className="mt-2">Acte DVF {v.mid} · parcelle {v.idu}</p>
 
       <table className="mt-2 w-full text-left text-[11px]"><thead><tr><th>Critère</th><th>Votre bien</th><th>Vente</th><th>Points</th></tr></thead>

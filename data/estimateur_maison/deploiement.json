@@ -1,0 +1,13 @@
+{
+  "version": "maison-quartier-2025-v1",
+  "empreinte": "2d08b4323f5f9b6799038ca5ca14a41fd53caf86eccf9d24b32e43d24e4c0ecb",
+  "prix": 159000,
+  "prix_exclusion": 161000,
+  "prix_pdf": 161000,
+  "apprentissage": 10652,
+  "maisons_verifiees": 684,
+  "ecarts_avec_modele_experimental": 0,
+  "erreur_mediane_pct": 21.052631578947366,
+  "perimetre": "Maisons réunionnaises avec surface connue et caractéristiques disponibles",
+  "validation": "Fonction du point d'entrée estimation3 exécutée sur le serveur avec sa configuration production, et calcul partagé PDF. Contrôle du navigateur local."
+}

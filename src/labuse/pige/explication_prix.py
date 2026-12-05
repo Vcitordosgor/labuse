@@ -11,6 +11,19 @@ def expliquer(rapport: dict) -> list[str]:
     if not (total and surface and median):
         return []
 
+    if e.get("modele_version") == "maison-quartier-2025-v1":
+        return [
+            f"Le modèle LABUSE estime cette maison à {montant(total)} €. Il utilise la localisation, "
+            "les surfaces de la maison et du terrain, la date, le relief et les emprises cadastrales des bâtiments.",
+            f"Il est entraîné sur {montant(e['modele_apprentissage'])} ventes historiques jusqu’à fin 2025. "
+            f"{e['n_comparables']} ventes voisines servent à sa correction de quartier. "
+            "Les ventes écartées sont retirées de l’apprentissage et de cette correction.",
+            f"Sur les 684 maisons de validation, l’erreur médiane était de {e['ecart_median_pct']:.2f} %. "
+            "Les fourchettes sont issues des erreurs de ce test. Leur couverture après exclusion reste à vérifier.",
+            "Le relief et les emprises cadastrales proviennent des archives utilisées pour le modèle. "
+            "L’état intérieur et la vue restent à confirmer."
+        ]
+
     n = e["n_comparables"]
     lieu = f"dans un rayon de {montant(e['radius_m'])} m" if e.get("radius_m") else "dans la commune"
     annees = e.get("periode") or []

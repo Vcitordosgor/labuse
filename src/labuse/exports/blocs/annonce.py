@@ -189,7 +189,7 @@ def _miroirs(m: dict) -> str:
             def valeur(v):
                 if v is None:
                     return "Inconnu"
-                return esc(str(v).replace(".",",") if isinstance(v,(int,float)) else v)
+                return esc(f"{v:,.2f}".rstrip("0").rstrip(".").replace(",", " ").replace(".", ",") if isinstance(v,(int,float)) else v)
             html.append(f'<tr><td>{esc(c["nom"])} · {esc(c["poids"])} pts</td><td>{valeur(c["sujet"])}</td>')
             for v in top:
                 html.append(f'<td>{valeur(v["criteres"][i]["vente"])}</td>')
@@ -314,6 +314,9 @@ def _estimation(est: dict) -> str:
                 "connus du modèle." + prec_txt)
     if not terrain and est.get("methode_prix") == "secteur":
         note = "Médiane des prix au mètre carré des logements retenus dans le secteur." + prec_txt
+    if est.get("methode_prix") == "maison-quartier-2025-v1":
+        prec_txt = f" Erreur médiane sur 684 maisons du premier semestre 2026 · {_int(prec)} %."
+        note = "Modèle du prix total de la maison avec correction de quartier. État intérieur et vue à confirmer." + prec_txt
     # FIX-P-1 (P-04) — le prix au m² d'Estimer est une ESTIMATION pondérée (comparables de précision),
     # JAMAIS une médiane : il porte son propre libellé « Prix estimé au m² ». La « médiane » de marché
     # reste exclusivement le module unique marche_dvf_commune (bloc « La commune », « Prix médian … »).

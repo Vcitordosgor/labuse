@@ -137,7 +137,7 @@ function Jauge({ valeur, basse, haute, basseQ3, hauteQ3 }: {
 function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimation']; typeBien: string; commune: string | null }) {
   const fi = fiab(e.fiabilite_mot)
   const typePl = typeBien === 'maison' ? 'maisons' : typeBien === 'appartement' ? 'appartements' : 'terrains'
-  const methode = e.methode_prix === 'semblable' ? 'Biens semblables' : 'Prix du secteur'
+  const methode = e.methode_prix === 'maison-quartier-2025-v1' ? 'Modèle maison · correction de quartier' : e.methode_prix === 'semblable' ? 'Biens semblables' : 'Prix du secteur'
   const ligneMethode = (
     <p className="mt-2 text-[11px] leading-snug text-txt-mut">
       <strong className="font-medium text-txt-dim">{methode}</strong> · mesuré sur les ventes réelles {dePl(typePl)}{commune ? ` ${aCommune(commune)}` : ''}.
@@ -247,7 +247,7 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
         </>
       )}
       {e.explication?.length ? <div className="mt-3 border-t border-line-2 pt-2 text-[12px] leading-relaxed text-txt-dim">
-        <p className="font-medium text-txt-hi">Comment ce prix est calculé</p>
+        <p className="font-medium text-txt-hi">Pourquoi ce prix ?</p>
         <p className="mt-1">{e.explication[0]}</p>
         {e.explication.length > 1 && <details className="mt-2">
           <summary className="cursor-pointer text-mint">{typeBien === 'terrain' ? 'Pourquoi cet écart entre les ventes ?' : 'Comment lire la fourchette ?'}</summary>
@@ -393,6 +393,7 @@ function Estimer3({ idu }: { idu: string }) {
   // Saisie locale : la surface est COMMISE au blur/Entrée (pas à chaque frappe) ; pièces & décochages
   // s'appliquent tout de suite. La requête se re-joue sur (surface commise, pièces, ventes écartées).
   const [constat, setConstat] = useState('')
+  const [honoraires, setHonoraires] = useState('')
   const [surfaceStr, setSurfaceStr] = useState('')
   const [surfaceCommit, setSurfaceCommit] = useState<number | null>(null)
   const [surfaceTouchee, setSurfaceTouchee] = useState(false)
@@ -400,7 +401,7 @@ function Estimer3({ idu }: { idu: string }) {
   const [ecartees, setEcartees] = useState<Set<string>>(new Set())
   // la parcelle change → on repart de zéro (nouvelle estimation).
   useEffect(() => {
-    setSurfaceStr(''); setSurfaceCommit(null); setSurfaceTouchee(false); setPieces(null); setEcartees(new Set())
+    setHonoraires(''); setConstat(''); setSurfaceStr(''); setSurfaceCommit(null); setSurfaceTouchee(false); setPieces(null); setEcartees(new Set())
   }, [idu])
 
   const ecartList = Array.from(ecartees).sort()
@@ -465,8 +466,31 @@ function Estimer3({ idu }: { idu: string }) {
         </label>
         <p className="mt-1 text-[11px] text-txt-mut">Votre déclaration figurera dans le PDF. Son effet sur le prix reste à mesurer sur des ventes documentées.</p>
       </details>
-      <ValeurEstimee e={r.estimation} typeBien={r.type_bien} commune={r.commune} />
-      {r.miroir && <MiroirsVentes m={r.miroir} idu={idu} type={r.type_bien} ecartees={ecartees} toggle={toggle} />}
+      <div className="@container">
+        <div className="grid items-start gap-3 @min-[760px]:grid-cols-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))' }}>
+          <div className="space-y-3">
+            <ValeurEstimee e={r.estimation} typeBien={r.type_bien} commune={r.commune} />
+            {!r.estimation.total_masque && r.estimation.valeur_eur != null && (
+              <section className={SECTION}>
+                <label className="block text-xs text-txt-dim">
+                  Honoraires à la charge du vendeur (€)
+                  <input type="number" min="0" max={r.estimation.valeur_eur} step="0.01"
+                    value={honoraires} onChange={event => setHonoraires(event.target.value)}
+                    className="mt-2 block w-full rounded-md border border-line-2 bg-surface-3 p-2 text-txt-hi"
+                    placeholder="Renseigner le montant du mandat" />
+                </label>
+                {honoraires !== '' && (Number.isFinite(Number(honoraires)) && Number(honoraires) >= 0 && Number(honoraires) <= r.estimation.valeur_eur
+                  ? <p role="status" className="mt-3 flex flex-wrap justify-between gap-2 rounded-md border border-mint/30 bg-mint/10 p-3 text-mint">
+                    <span>Net vendeur estimé</span><strong>{fmtInt(r.estimation.valeur_eur - Number(honoraires))} €</strong>
+                  </p>
+                  : <p role="alert" className="mt-2 text-xs text-txt-dim">Saisissez des honoraires entre 0 € et le prix estimé.</p>)}
+                <p className="mt-2 text-[11px] text-txt-mut">Prix estimé moins les honoraires renseignés. Les autres frais et le capital restant dû restent à déduire le cas échéant.</p>
+              </section>
+            )}
+          </div>
+          {r.miroir && <MiroirsVentes m={r.miroir} idu={idu} type={r.type_bien} ecartees={ecartees} toggle={toggle} />}
+        </div>
+      </div>
       <VentesRetenues ventes={r.ventes_retenues} ecartees={ecartees} onToggle={toggle} typeBien={r.type_bien} />
       {/* OUTILS-P0-2 (recette L2, point 4) — « ce prix est un repère… » n'a de sens QUE si un prix est
           affiché. Terrain non constructible (ni €/m² ni total) → on retire la phrase. Le PDF reste proposé :

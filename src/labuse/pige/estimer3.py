@@ -774,6 +774,8 @@ def rapport3(db, idu: str, fiche: dict, *, surface_hab: float | None = None,
     from .explication_prix import expliquer
 
     rapport = _calcul_rapport3(db, idu, fiche, surface_hab=surface_hab, pieces=pieces, ecartees=ecartees)
+    from .modele_maison import appliquer
+    rapport = appliquer(rapport, idu, set(ecartees or ()))
     rapport["estimation"]["explication"] = expliquer(rapport)
     return rapport
 
