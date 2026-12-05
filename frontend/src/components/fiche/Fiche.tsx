@@ -2278,6 +2278,9 @@ export function Fiche({ idu }: { idu: string }) {
                       {/* FICHE-V8 point 3 — SDP restante + prix de sortie retenu dans une case titrée. */}
                       <Case titre="Potentiel résiduel">
                       <ChiffreDissous l={libTuileSdp} t={tuileSdp} />
+                      {fo?.reserve_alignement && (
+                        <FactNote>{fo.reserve_alignement}</FactNote>
+                      )}
                       {/* FICHE-ORFEVRERIE-1 (Lot B, pt 16) — « Prix de sortie retenu » : une LIGNE du
                           Potentiel (ex-verdict de « Simulation »), base du bilan de charge foncière. */}
                       {prixSortie != null && (

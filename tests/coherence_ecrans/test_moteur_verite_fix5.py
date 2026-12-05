@@ -25,7 +25,8 @@ def _sdp(app_session, idu: str):
 HAUSSES_APPROUVEES = [
     ("97421000AV1267", 752),     # Salazie UA, un seul front établi
     ("97408000AC3589", 207),     # La Possession UBc, H/2 égout hors AU
-    ("97408000AP0762", 1089),    # La Possession UAm, H/2 égout hors AU
+    # décision Vic 05/12/2026 : voie empierrée IGN TRONROUT0000002499999478 en service, ouverte aux VL (UA 6.1), importée le 05/12 ; alignement physique à confirmer
+    ("97408000AP0762", 1411),
     ("97418000AS1397", 1352),    # Sainte-Marie UAz, façade du projet sous plafonds
     ("97418000AV2758", 578),     # Sainte-Marie UA
     ("97402000AH1916", 184),     # Bras-Panon Ub
