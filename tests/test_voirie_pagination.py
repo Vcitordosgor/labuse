@@ -15,6 +15,7 @@ def _install_mocks(monkeypatch, page_counts, nature="Route"):
     page OU callable(idx)->taille. `nature` : valeur de l'attribut BD TOPO `nature` posée sur chaque
     feature mockée (ex. « Ravine » pour la régression ravines, filtrée sur `nature=='Ravine'`).
     Renvoie la liste des appels fetch_layer (pour les assertions)."""
+    monkeypatch.setattr(layers_ingest, "commune_troncon", lambda geom: "Test")
     calls: list[dict] = []
     inserted: list[str] = []
 
@@ -115,6 +116,7 @@ def test_regression_ravines_paginees(monkeypatch):
 
 # ── A1 : voirie stocke largeur/importance/nb_voies ; water garde attrs=None ──
 def test_voirie_stocke_largeur_attrs(monkeypatch):
+    monkeypatch.setattr(layers_ingest, "commune_troncon", lambda geom: "Test")
     captured: list[tuple] = []
 
     class FakeWfs:
@@ -143,3 +145,32 @@ def test_voirie_stocke_largeur_attrs(monkeypatch):
     captured.clear()
     layers_ingest.ingest_bdtopo(None, (0, 0, 1, 1), "Test", 1, {}, "water", "BDTOPO_V3:surface_hydrographique")
     assert captured[-1][0] == "water" and captured[-1][2] is None
+
+
+def test_voirie_bbox_deborde_sur_la_commune_voisine(monkeypatch):
+    from shapely.geometry import box, mapping
+    from labuse.ingestion import voirie_communes
+
+    contours = voirie_communes.ContoursCommunaux([
+        {"properties": {"nom": nom}, "geometry": mapping(box(x, -22, x + 1, -20))}
+        for nom, x in [("Ouest", 55), ("Est", 56)]
+    ])
+    monkeypatch.setattr(voirie_communes, "contours_reunion", lambda: contours)
+    lignes = [
+        {"type": "LineString", "coordinates": [(a, -21), (b, -21)]}
+        for a, b in [(55.1, 55.8), (56.1, 56.9), (55.9, 56.8)]
+    ]
+
+    class Wfs:
+        def fetch_layer(self, *args, **kwargs):
+            return {"features": [{"geometry": g, "properties": {}} for g in lignes]}
+
+    monkeypatch.setattr(layers_ingest, "WfsConnector", lambda *args: Wfs())
+    inserees = []
+    monkeypatch.setattr(layers_ingest, "_insert_layer",
+                        lambda session, kind, subtype, name, geom, src, commune, run_id, attrs:
+                        inserees.append((geom, commune)))
+    for commune in ("Est", "Ouest"):
+        layers_ingest.ingest_bdtopo(None, (55, -22, 57, -20), commune, None, {},
+                                    "voirie", "BDTOPO_V3:troncon_de_route")
+    assert inserees == [(lignes[1], "Est"), (lignes[2], "Est"), (lignes[0], "Ouest")]

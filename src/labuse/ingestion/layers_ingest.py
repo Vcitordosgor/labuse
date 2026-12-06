@@ -28,6 +28,7 @@ from .. import constants
 from ..config import get_settings
 from ..connectors.wfs import WfsConnector
 from . import agorah_plu
+from .voirie_communes import commune_troncon
 
 APICARTO = "https://apicarto.ign.fr/api"
 ODS_BASE = "https://data.regionreunion.com/api/explore/v2.1/catalog/datasets"
@@ -701,6 +702,9 @@ def ingest_bdtopo(session, bbox, commune, run_id, sids, kind: str, typename: str
         feats = fc.get("features", []) or []
         for f in feats:
             if not f.get("geometry"):
+                continue
+            if kind == "voirie" and commune_troncon(f["geometry"]) != commune:
+                # Le remplacement est communal. L'axe voisin sera chargé par son propre lot.
                 continue
             p = f.get("properties") or {}
             # voirie : on garde largeur de chaussée + importance + nb voies (même flux WFS, jusque-là

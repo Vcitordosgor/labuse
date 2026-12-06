@@ -16,7 +16,7 @@ from typing import Optional
 from shapely.geometry import Polygon
 from shapely.geometry.base import BaseGeometry
 
-from shapely.geometry import Point
+from shapely.geometry import LineString, Point
 from shapely.ops import unary_union
 
 from . import terrain as terrain_mod
@@ -28,6 +28,14 @@ LOT_PROFONDEUR_MIN_M = 12.0 # en deçà, un lot n'est pas bâtissable (profondeu
 LOT_FACADE_MIN_M = 12.0     # façade minimale d'un lot sur voirie
 GARDE_INTERIEUR = 0.55      # un lot n'est retenu que si ≥ 55 % de sa surface tombe dans l'assiette nette
 TOURNE_FACTEUR = 2.2        # côté de l'aire de retournement (palette) = 2,2 × largeur de voirie
+
+
+def nombre_atteignant_cible(lots, cible_m2):
+    """Évite de rejeter 449,99999997 m² pour une cible de 450 (erreur GEOS).
+
+    Tolérance numérique de 1 mm², sans arrondir les vraies surfaces sous cible.
+    """
+    return sum(g.area + 1e-6 >= cible_m2 for g in lots)
 
 
 def _frame(poly: BaseGeometry):
@@ -257,13 +265,177 @@ def _raccordements(session, idus: list[str]) -> list[dict]:
     return out
 
 
+def _regles_division(insee, zone):
+    """Valeurs utilisées par le pavage et ses contrôles, hors libellés de citation."""
+    from .regles import charger
+    r = charger(insee, zone)
+    return (
+        [(v.validee, v.valeur) for v in (r.recul_voie, r.recul_separatives, r.emprise_ces, r.pleine_terre)],
+        r.recul_voie_par_largeur, r.voie_creation,
+        r.stationnement.places_pour(pieces=4, sdp_m2=100, destination="individuel"),
+        r.stationnement.validee, r.stationnement.visiteur_lotissement,
+    )
+
+
+def _lots_sur_axe(axe, route, net, largeur, profondeur, facade, cible):
+    libre = net.difference(route)
+    lots = []
+    for j in range(int(axe.length // facade)):
+        debut = axe.interpolate(j*facade)
+        bout = axe.interpolate((j+1)*facade)
+        segment = LineString([debut, bout])
+        for cote in (-1, 1):
+            bande = segment.buffer(cote*(largeur/2+profondeur), single_sided=True)
+            morceau = libre.intersection(bande)
+            for g in getattr(morceau, "geoms", [morceau]):
+                if (g.geom_type == "Polygon" and g.area >= max(120, cible*GARDE_INTERIEUR)
+                        and g.boundary.intersection(route.boundary).length >= LOT_FACADE_MIN_M):
+                    lots.append(g)
+                    libre = libre.difference(g)
+    return lots
+
+
+def _voie_courbe(terrain, net, ebc, cible, largeur):
+    """Tester des arcs quadratiques depuis une limite sur voie, avec une placette terminale."""
+    disponible = terrain.assiette
+    for obstacle in (terrain.ppr_rouge, ebc):
+        if obstacle is not None:
+            disponible = disponible.difference(obstacle)
+    profondeur, facade = _dims(cible)
+    xmin, ymin, xmax, ymax = net.bounds
+    destinations = [Point(xmin + (xmax-xmin)*i/6, ymin + (ymax-ymin)*j/6)
+                    for i in range(1, 6) for j in range(1, 6)]
+    destinations = [p for p in destinations if net.contains(p)]
+    meilleur, voie, axe_retenu = [], None, None
+    for bord in sorted(terrain.voie_edges, key=lambda g: -g.length)[:4]:
+        for fraction in (0.25, 0.5, 0.75):
+            depart = bord.interpolate(fraction, normalized=True)
+            if depart.distance(disponible) > 0.05:
+                continue
+            for fin in destinations:
+                dx, dy = fin.x-depart.x, fin.y-depart.y
+                if math.hypot(dx, dy) < 2*facade:
+                    continue
+                for courbure in (-0.3, 0.3):
+                    points = []
+                    for i in range(33):
+                        t = i/32
+                        fleche = 4*t*(1-t)*courbure
+                        points.append((depart.x+t*dx-fleche*dy, depart.y+t*dy+fleche*dx))
+                    axe = LineString(points)
+                    chaussee = axe.buffer(largeur/2, cap_style=2)
+                    # Seule la jonction à la voie existante peut déborder du contour.
+                    if chaussee.difference(depart.buffer(largeur)).difference(disponible).area > 0.01:
+                        continue
+                    palette = fin.buffer(largeur*TOURNE_FACTEUR/2, cap_style=3)
+                    if not disponible.covers(palette):
+                        continue
+                    # Prolonger la tangente jusqu’à la limite pour raccorder toute la chaussée.
+                    vers_interieur = axe.interpolate(min(1.0, axe.length))
+                    amont = (depart.x + largeur*(depart.x-vers_interieur.x),
+                             depart.y + largeur*(depart.y-vers_interieur.y))
+                    raccord = LineString([amont, points[1]]).buffer(largeur/2, cap_style=2)
+                    route = chaussee.union(raccord).intersection(disponible).union(palette)
+                    if route.geom_type != "Polygon" or route.intersection(bord).length < largeur - 0.05:
+                        continue
+                    lots = _lots_sur_axe(axe, route, net, largeur, profondeur, facade, cible)
+                    if len(lots) > len(meilleur):
+                        meilleur, voie, axe_retenu = lots, route, axe
+    if axe_retenu is not None:
+        # Chercher un second bras vers les parties encore éloignées de la première voie.
+        initial = voie
+        for position in (0.25, 0.5, 0.75, 1.0):
+            depart = axe_retenu.interpolate(position, normalized=True)
+            for fin in destinations:
+                if fin.distance(initial) < facade:
+                    continue
+                dx, dy = fin.x-depart.x, fin.y-depart.y
+                for courbure in (-0.2, 0.0, 0.2):
+                    points = []
+                    for i in range(25):
+                        t = i / 24
+                        fleche = 4*t*(1-t)*courbure
+                        points.append((depart.x+t*dx-fleche*dy, depart.y+t*dy+fleche*dx))
+                    bras = LineString(points)
+                    ajout = bras.buffer(largeur/2).union(fin.buffer(largeur*TOURNE_FACTEUR/2, cap_style=3))
+                    if not disponible.covers(ajout):
+                        continue
+                    reseau = initial.union(ajout)
+                    lots = _lots_sur_axe(axe_retenu, reseau, net, largeur, profondeur, facade, cible)
+                    restant = net.difference(unary_union(lots))
+                    lots.extend(_lots_sur_axe(bras, reseau, restant, largeur, profondeur, facade, cible))
+                    if len(lots) > len(meilleur):
+                        meilleur, voie = lots, reseau
+    return meilleur, voie
+
+
+def _perimetre_residentiel(session, idus):
+    """Sélectionner sur toute l'assiette les portions relevant du même règlement résidentiel."""
+    from sqlalchemy import text
+    from shapely import wkt
+    from labuse.faisabilite.au_ouverture import classify, OUVERTURE_CONDITIONNELLE
+    from labuse.plu import destinations
+    from .moteur import EtudeHorsPerimetre
+    from .service import _logement_fonction_seulement
+
+    insee = idus[0][:5]
+    contour = session.execute(text(
+        "SELECT ST_AsText(ST_Union(geom_2975)) FROM parcels WHERE idu = ANY(:i)"
+    ), {"i": idus}).scalar()
+    morceaux = {}
+    for famille, zone, dessin in terrain_mod._intersections_plu(session, contour):
+        if famille in ("U", "AU") and zone and dessin:
+            geom = wkt.loads(dessin)
+            if geom.area > 0:
+                morceaux.setdefault((famille, zone), []).append(geom)
+    groupes = {}
+    mentions = []
+    zones_doc = (destinations._doc(insee) or {}).get("zones", {})
+    fiches = {k.casefold(): v for k, v in zones_doc.items()}
+    for (famille, zone), parties in sorted(morceaux.items()):
+        geom = unary_union(parties)
+        ouverture = classify(insee, zone, geom.area) if famille == "AU" else None
+        if famille == "AU" and (not ouverture or ouverture[0] != OUVERTURE_CONDITIONNELLE):
+            mentions.append(f"{zone} : {ouverture[1] if ouverture else 'ouverture à vérifier'}")
+            continue
+        droit = destinations.verdict(insee, zone, "logement")
+        if droit["statut_effectif"] not in ("autorise", "sous_condition") or _logement_fonction_seulement(insee, zone):
+            mentions.append(f"{zone} : {droit['phrase']}")
+            continue
+        if droit.get("condition"):
+            mentions.append(f"{zone} : {droit['condition']}")
+        fiche = fiches.get(zone.casefold()) or {}
+        reglement = (fiche.get("renvoi") or zone) if famille == "AU" else zone
+        if reglement != zone and _regles_division(insee, reglement) != _regles_division(insee, zone):
+            reglement = zone
+        groupes.setdefault(reglement.casefold(), []).append((zone, geom))
+        if ouverture:
+            condition = (fiche.get("condition_generale") or {}).get("condition") or ouverture[1]
+            mentions.append(f"{zone} : {condition}.")
+    if not groupes:
+        raise EtudeHorsPerimetre("zone_non_constructible", "Aucune portion retenue pour le logement. "
+                                 + (" ".join(mentions) or "Zonage résidentiel à vérifier."))
+    retenu = max(groupes.values(), key=lambda groupe: sum(g.area for _, g in groupe))
+    for groupe in groupes.values():
+        if groupe is not retenu:
+            mentions.append("Règlement distinct à étudier séparément : " + ", ".join(z for z, _ in groupe) + ".")
+    principale = max(retenu, key=lambda part: part[1].area)[0]
+    return principale, [z for z, _ in retenu], unary_union([g for _, g in retenu]), mentions
+
+
 def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_CIBLE_M2,
                         voirie_largeur_m: float = VOIRIE_LARGEUR_M) -> dict:
     """Plan de division d'UNE assiette. Renvoie tableau des lots, voirie, pleine terre, stationnement,
     EBC, raccordements, régime et GeoJSON (assiette/voirie/lots/PPR/EBC). ValueError si assiette vide."""
     from . import moteur as moteur_mod
     from .conventions import charger as charger_conv
-    terrain, regles, zone = moteur_mod._charger(session, idus, None, charger_conv(), avec_pente=False)
+    if session is None:
+        from labuse.db import session_scope
+        with session_scope() as db:
+            return etudier_lotissement(db, idus, lot_cible_m2=lot_cible_m2, voirie_largeur_m=voirie_largeur_m)
+    zone, zones, perimetre, mentions = _perimetre_residentiel(session, idus)
+    terrain, regles, zone = moteur_mod._charger(session, idus, zone, charger_conv(), avec_pente=False,
+                                               perimetre_projet=perimetre)
     assiette = terrain.assiette
     net = terrain.zone_implantation if terrain.zone_implantation is not None else assiette
     # ETUDE-REPRISE-1 — prescriptions du PLU (EBC, ER) lues en base par le terrain (déjà retirées de la zone).
@@ -319,6 +491,11 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
     else:
         lots, voirie, voie_label, impasse, prof_laterale = _pave_reseau(
             net, lot_cible_m2, voirie_largeur_m, recul=recul_lat)
+        if not lots and terrain.voie_edges and not terrain.voie_hypothese:
+            variantes, courbe = _voie_courbe(terrain, net, ebc_geom, lot_cible_m2, voirie_largeur_m)
+            if variantes:
+                lots, voirie, voie_label, impasse = variantes, courbe, "voie courbe avec placette", True
+                mentions.append("Accès, pente et giration des véhicules à confirmer sur le tracé proposé.")
     # ETUDE-AUDIT-FIX-1 LOT 3 (défaut 6) — les surfaces RESTENT dans l'ordre des polygones (= numéro du
     # plan), elles ne sont PLUS triées : le tableau n'affecte plus la surface d'un lot au numéro d'un autre.
     aires = [round(g.area, 1) for g in lots]
@@ -328,9 +505,12 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
     lots_voirie_inter_m2 = (round(sum(g.intersection(voirie).area for g in lots), 2)
                             if (voirie is not None and lots) else 0.0)
     raison = remede = None
+    verdict = "À compléter"
     if nb == 0:
+        verdict = "Desserte à étudier"
         apres_voirie = round(max(0.0, net.area - voirie_m2), 1)
         if voirie_sous_minimum:
+            verdict = "Largeur de voie insuffisante"
             _art = (_vc or {}).get("article")
             _lm = f"{voirie_min_m:.2f}".replace(".", ",")
             _lv = f"{voirie_largeur_m:.2f}".rstrip("0").rstrip(".").replace(".", ",")
@@ -341,6 +521,7 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
                       + (f" ({_art})" if _art else "") + ", ou desservez les lots par un accès direct sur la "
                       "voie existante plutôt qu'une voirie interne à créer.")
         elif trop_petit:
+            verdict = "Surface disponible insuffisante"
             raison = (f"Assiette constructible trop petite pour un lotissement : {net.area:.0f} m² nets "
                       f"(après zone, PPR, EBC) ne suffisent pas à des lots de {lot_cible_m2:.0f} m² plus une voirie.")
         elif prof_laterale is not None and prof_laterale < LOT_PROFONDEUR_MIN_M:
@@ -353,10 +534,9 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
         elif voirie_m2 <= 0:
             # ETUDE-REPRISE-1 (parcours 9) — aucune voirie n'a pu être tracée : ce n'est PAS un manque de
             # surface (plus de « il reste X m² sur X m² — insuffisant ») mais une limite du découpage automatique.
-            raison = (f"Aucun lot dessiné : le découpage automatique (voie en peigne ou latérale, droite) n'a "
+            raison = (f"Aucun lot dessiné : la recherche automatique n'a "
                       f"trouvé aucune desserte sur cette forme d'assiette ({net.area:.0f} m² nets). Ce n'est pas "
-                      f"un manque de surface : la forme demande un tracé de voie que LABUSE ne sait pas faire "
-                      f"(voie courbe, plusieurs accès).")
+                      f"un manque de surface établi. Un autre tracé ou un autre accès reste à étudier.")
         else:
             raison = (f"Aucun lot de {lot_cible_m2:.0f} m² n'est dessinable : après la voirie de desserte "
                       f"({voirie_m2:.0f} m²), il reste {apres_voirie:.0f} m² sur {net.area:.0f} m² nets — "
@@ -408,8 +588,12 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
         {"nom": "Stationnement / lot", "valeur": f"{places_par_lot:g} pl.", "article": stat_article,
          "citation": stat_citation, "servie": stat_servie},
     ]
+    from .ppr_diagnostic import diagnostic_lotissement
+    diag_ppr = diagnostic_lotissement(terrain, lots, voirie)
+
     return {
-        "commune": commune, "insee": terrain.insee, "zone": zone,
+        "commune": commune, "insee": terrain.insee, "zone": " + ".join(zones),
+        "verdict": verdict, "mentions_zonage": mentions,
         # ETUDE-V6-6 (item 2) — raison + remède quand aucun lot n'est dessinable (jamais muet).
         "raison": raison, "remede": remede,
         "regles_sourcees": regles_sourcees,
@@ -419,6 +603,7 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
         "lot_cible_m2": lot_cible_m2,
         "tableau_lots": {
             "nombre": nb,
+            "nombre_atteignant_cible": nombre_atteignant_cible(lots, lot_cible_m2),
             "surface_moyenne_m2": round(sum(aires) / nb, 1) if nb else None,
             "surface_min_m2": min(aires) if aires else None,
             "surface_max_m2": max(aires) if aires else None,
@@ -443,7 +628,14 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
         "pleine_terre": {"exigee_pct": pt_pct, "exigee_m2": pt_requis, "estimee_m2": pt_totale,
                          "jardins_privatifs_m2": jardins_privatifs, "communs_m2": communs,
                          "ces_pct": ces_pct, "resultat": "Réussi" if pt_ok else "Échoué", "article": pt_article},
-        "controles": [controle_pt],
+        "controles": [controle_pt] + [
+            {"nom": "PPR — instruction par zone", "regle": f"{d['plan']} {d['code']} ({d['approbation']})",
+             "mesure": f"lots : {d['intersections_m2']['lots']:.2f} m² ; desserte : {d['intersections_m2']['desserte']:.2f} m²",
+             "resultat": "À confirmer", "citation": None,
+             "detail": d["etat"] + " — " + " ".join(d["a_obtenir"])
+             + (" Source : " + d["source_url"] if d["source_url"] else "")}
+            for d in diag_ppr],
+        "diagnostic_ppr": diag_ppr,
         # BILAN SURFACIQUE (Lot E) : assiette = lots + voirie + communs + PPR rouge + EBC + hors-zone.
         # ETUDE-AUDIT-FIX-1 (relecture pt8) — l'écart AFFICHÉ est désormais celui des COMPOSANTS ARRONDIS
         # (ce que le lecteur additionne) vs l'assiette, et non « somme non arrondie − assiette » (qui vaut ≈ 0

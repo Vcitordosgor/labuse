@@ -541,14 +541,17 @@ def _bandes_stationnement(free, bounds, pl, pw, aw):
 
 
 def _poser_une_bande(scene: Scene, conv: Conventions, free: BaseGeometry, bati: Optional[BaseGeometry],
-                     reseau: Optional[BaseGeometry], cible: int, bounds):
+                     reseau: Optional[BaseGeometry], cible: int, bounds, ordonnee=None):
     """Pose UNE bande d'allée (places des deux côtés si la largeur le permet) dans l'espace `free`, reliée
     par un accès à `reseau` (voie ∪ allées déjà posées). Renvoie (nb, allée, accès, places, cotes) ou None."""
     ax0, ay0, ax1, ay1 = bounds
     pl, pw, aw = conv.place_longueur_m, conv.place_largeur_m, conv.allee_largeur_m
 
     occupe = [o.geom_local for o in scene.objets if o.kind in ("place", "allee", "acces")]
-    for _, allee_g, cands in _bandes_stationnement(free, bounds, pl, pw, aw):
+    bandes = _bandes_stationnement(free, bounds, pl, pw, aw)
+    if ordonnee is not None:
+        bandes = sorted(bandes, key=lambda b: abs(b[1].centroid.y - ordonnee))
+    for _, allee_g, cands in bandes:
         raccord = _raccorder_bande(scene, conv, bati, reseau, cible, allee_g, cands, ay0, ay1)
         if raccord is not None:
             _, _, acces, _, _ = raccord
@@ -599,7 +602,7 @@ def _raccorder_bande(scene, conv, bati, reseau, cible, allee_g, cands, ay0, ay1)
     return len(retenues), allee_final, acces_g, places, cotes
 
 
-def poser_stationnement(scene: Scene, conv: Conventions, *, cible: int) -> int:
+def poser_stationnement(scene: Scene, conv: Conventions, *, cible: int, premiere_bande_y=None) -> int:
     """PLUSIEURS bandes d'allée (une grande assiette en porte plusieurs) : chaque bande est desservie par
     un accès relié à la VOIE ou au réseau de parking déjà posé, et chaque place touche son allée (aire ∩ =
     0). On pose la meilleure bande, on la retire du libre, on l'ajoute au réseau atteignable, et on
@@ -621,7 +624,8 @@ def poser_stationnement(scene: Scene, conv: Conventions, *, cible: int) -> int:
     total, n_bandes = 0, 0
     cotes_all: set = set()
     while total < cible and n_bandes < _MAX_BANDES_PARKING:
-        res = _poser_une_bande(scene, conv, free, bati, reseau, cible - total, bounds)
+        res = _poser_une_bande(scene, conv, free, bati, reseau, cible - total, bounds,
+                               ordonnee=premiere_bande_y if n_bandes == 0 else None)
         if res is None:
             break
         nb, allee_final, acces_g, places, cotes = res

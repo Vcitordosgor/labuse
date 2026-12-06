@@ -1522,6 +1522,22 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
                                detail="à vérifier au règlement (local vélos) — non modélisé"))
     out.append(ControleReg("Local déchets", "non modélisé", "—", NON_EFFECTUE))
 
+    # L'instruction documentaire bloque le verdict ; les intersections détaillées
+    # sont calculées sur les seuls scénarios rendus, pas sur chaque candidat exploré.
+    from .ppr_diagnostic import prescription
+    ppr_details = []
+    for z in getattr(terrain, "ppr_zones", []):
+        if z["geom"].is_empty or z["geom"].area <= 0:
+            continue
+        a = z["attrs"]
+        dp = prescription(a)
+        ppr_details.append(dp)
+        out.append(ControleReg(
+            "PPR — instruction par zone", f"{a.get('document')} {a.get('code_degre')} ({a.get('approbation')})",
+            f"{z['geom'].area:.2f} m² sur l'assiette étudiée",
+            A_CONFIRMER, detail=dp["etat"] + " — " + " ".join(dp["a_obtenir"])
+            + (" Source : " + dp["source_url"] if dp["source_url"] else "")))
+
     # PPR rouge (interdiction) : déduite de l'implantation, mais l'interdiction reste à CONFIRMER au
     # règlement (on la retire par prudence, ce n'est pas une preuve de constructibilité du reste).
     if terrain.contraintes.get("ppr_rouge"):
@@ -1549,6 +1565,13 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
                                    A_CONFIRMER, detail="signalée, prescriptions à lire"))
     else:
         out.append(ControleReg("PPR zone bleue (prescription)", "absente du terrain", "—", NON_APPLICABLE))
+
+    # Un article retrouvé ne doit plus être présenté comme jamais lu ; ses pièces
+    # techniques restent à justifier et le statut conditionnel reste inchangé.
+    if ppr_details and all(d["source_url"] for d in ppr_details):
+        for c in out:
+            if c.nom in ("Prescriptions PPR à vérifier", "PPR zone bleue (prescription)") and c.resultat == A_CONFIRMER:
+                c.detail = "Sources et pièces requises détaillées dans « PPR — instruction par zone » ; conformité du projet non établie."
 
     # ER / EBC / SUP
     autres = [k for k in ("emplacement_reserve", "ebc", "sup", "servitude") if terrain.contraintes.get(k)]
@@ -1636,6 +1659,7 @@ VERDICT_IMPOSSIBLE = "Impossible pour cause établie"
 
 # contrôles dont l'état « À confirmer » est RÉDHIBITOIRE pour un verdict exploitable (mandat §4).
 _A_CONFIRMER_BLOQUANTS = frozenset({
+    "PPR — instruction par zone",
     "PPR zone rouge (interdiction)", "PPR zone bleue (prescription)",
     # ETUDE-FIABLE-1 (LOT C5) — PPR bleu touchant bâtiment/accès/sous-sol : bloque « Exploitable » (comme
     # l'ancien contrôle « PPR zone bleue » qui, lorsqu'il touchait le bâti, rendait l'étude non exploitable).

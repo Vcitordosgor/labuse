@@ -230,6 +230,7 @@ class Terrain:
     ppr_bleue: Optional[BaseGeometry] = None       # prescription, signalée
     ppr_rouge_m2: float = 0.0
     ppr_bleue_m2: float = 0.0
+    ppr_zones: list = field(default_factory=list)
     pente: Optional[dict] = None                   # dénivelé LiDAR (fait contextuel)
     # FAISA-REGLES-1 (D-003/E-057) — posé par le moteur : grille réduite (grande assiette) et/ou recherche
     # bornée par le budget de temps (résultat rendu dans la borne au lieu d'un 503). Dit au client.
@@ -298,6 +299,23 @@ def _ppr_par_couleur(session, aw: str):
     return lire_zones_interdites_wkt(session, aw)
 
 
+def _intersections_plu(session, aw: str):
+    from sqlalchemy import text
+
+    # Le libellé PRÉCIS de la zone (UE, UB…) vit dans attrs->>'libelle' (1er token), PAS dans subtype
+    # (qui ne porte que la FAMILLE « U »). On extrait donc le même token que zone_servie._TOK, sinon un
+    # `zone_cible="UB"` ne pourrait jamais matcher (subtype='U') et le clip retomberait sur toute la
+    # famille U — y compris UE où l'habitat est de fonction (bug d'assemblage L'Étang-Salé / La Possession).
+    return session.execute(text(
+        "SELECT labuse_zone_famille(subtype) AS fam, "
+        "COALESCE(NULLIF(rtrim(split_part(btrim(attrs->>'libelle'), ' ', 1), ':'), ''), name) AS zone_lib, "
+        "ST_AsText(ST_CollectionExtract(ST_MakeValid(ST_Intersection("
+        "ST_MakeValid(geom_2975), ST_GeomFromText(:g,2975))), 3)) AS wkt "
+        "FROM spatial_layers WHERE kind='plu_gpu_zone' "
+        "AND ST_Intersects(geom_2975, ST_GeomFromText(:g,2975))"
+    ), {"g": aw}).fetchall()
+
+
 def _zone_constructible(session, aw: str, zone_cible: Optional[str] = None):
     """ETUDE-ZONE-1 — portion CONSTRUCTIBLE de l'assiette, déjà intersectée avec elle (2975).
 
@@ -314,21 +332,8 @@ def _zone_constructible(session, aw: str, zone_cible: Optional[str] = None):
         clippe PAS (impossible de statuer sur la constructibilité → on garde l'assiette pleine) ;
       - `zonee=True` sinon ; `geom=None` si la zone PLU existe mais est entièrement A/N.
     """
-    from sqlalchemy import text
     from labuse.faisabilite.zone_servie import FAMILLES_CONSTRUCTIBLES
-
-    # Le libellé PRÉCIS de la zone (UE, UB…) vit dans attrs->>'libelle' (1er token), PAS dans subtype
-    # (qui ne porte que la FAMILLE « U »). On extrait donc le même token que zone_servie._TOK, sinon un
-    # `zone_cible="UB"` ne pourrait jamais matcher (subtype='U') et le clip retomberait sur toute la
-    # famille U — y compris UE où l'habitat est de fonction (bug d'assemblage L'Étang-Salé / La Possession).
-    rows = session.execute(text(
-        "SELECT labuse_zone_famille(subtype) AS fam, "
-        "COALESCE(NULLIF(rtrim(split_part(btrim(attrs->>'libelle'), ' ', 1), ':'), ''), name) AS zone_lib, "
-        "ST_AsText(ST_CollectionExtract(ST_MakeValid(ST_Intersection("
-        "ST_MakeValid(geom_2975), ST_GeomFromText(:g,2975))), 3)) AS wkt "
-        "FROM spatial_layers WHERE kind='plu_gpu_zone' "
-        "AND ST_Intersects(geom_2975, ST_GeomFromText(:g,2975))"
-    ), {"g": aw}).fetchall()
+    rows = _intersections_plu(session, aw)
     if not rows:
         return None, False
     _cible = str(zone_cible).strip().lower() if zone_cible else None
@@ -375,7 +380,7 @@ def _pente_lidar(session, parcelles: list[Parcelle]) -> Optional[dict]:
 
 def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m: float,
             inset_m: float = 0.0, avec_pente: bool = True, zone_cible: Optional[str] = None,
-            recul_voie_par_largeur: Optional[dict] = None) -> Terrain:
+            recul_voie_par_largeur: Optional[dict] = None, perimetre_projet=None) -> Terrain:
     from sqlalchemy import text
     from labuse.gabarit.limites import classify_parcel_limits
 
@@ -446,14 +451,27 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
 
     # Clip GÉOMÉTRIQUE de l'assiette (dessin) à la portion constructible. No-op si ~100 % U/AU :
     # l'intersection PostGIS, même pleine, perturberait les sommets au flottant → dérive des témoins `reel`.
-    geom_c, zonee = _zone_constructible(session, aw, zone_cible=zone_cible)
+    if perimetre_projet is None:
+        geom_c, zonee = _zone_constructible(session, aw, zone_cible=zone_cible)
+    else:
+        geom_c, zonee = perimetre_projet, True
     if zonee and geom_c is None:                # zone PLU connue mais 100 % A/N → rien de constructible
         assiette = Polygon()
     elif zonee and geom_c is not None:
         full_c = assiette.intersection(geom_c)
-        if aire_dessin_pleine - float(full_c.area) > max(1.0, 0.005 * aire_dessin_pleine):
+        if perimetre_projet is not None or aire_dessin_pleine - float(full_c.area) > max(1.0, 0.005 * aire_dessin_pleine):
             assiette = _plus_grand_polygone(full_c)  # frame d'implantation = plus grand morceau constructible
     aire_dessin = float(assiette.area)
+    if perimetre_projet is not None and aire_dessin_pleine > 0:
+        # Même fraction cadastrale que le dessin réellement retenu pour la division.
+        contenance_totale = sum(
+            (p.contenance_m2 or p.aire_dessin_m2) * p.geom_2975.intersection(assiette).area / p.aire_dessin_m2
+            for p in parcelles if p.geom_2975 is not None and p.aire_dessin_m2 > 0
+        )
+        aire_hors_zone = max(0.0, contenance_pleine - contenance_totale)
+        pct_c = round(100 * contenance_totale / contenance_pleine, 1) if contenance_pleine else None
+        note_c = (f"{aire_hors_zone:.0f} m² hors du périmètre résidentiel étudié."
+                  if aire_hors_zone > 1 else None)
 
     # ETUDE-REPRISE-3 (étape 5) — référence cadastrale = l'UNION des parcelles de l'assiette (`aw`).
     # ETUDE-REPRISE-4 (étape 11) — une parcelle de voirie (allée cadastrée) n'est plus perdue parce qu'un
@@ -534,6 +552,8 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
            [g.buffer(recul_separative_m) for g in autres_edges]
     zone = assiette.difference(unary_union(bufs)) if bufs else assiette
 
+    from .ppr_diagnostic import lire_zones
+    ppr_zones = lire_zones(session, assiette)
     ppr_rouge, ppr_bleue = _ppr_par_couleur(session, aw)
     # ETUDE-REPRISE-1 (parcours 12) — PPR DÉCOUPÉ à l'assiette : surfaces citées, bilan et dessin ne portent
     # plus la part du polygone PPR située hors du terrain.
@@ -585,7 +605,7 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
         contraintes=contraintes,
         aire_hors_zone_m2=round(aire_hors_zone, 1), pct_constructible=pct_c,
         note_constructibilite=note_c,
-        ppr_rouge=ppr_rouge, ppr_bleue=ppr_bleue,
+        ppr_rouge=ppr_rouge, ppr_bleue=ppr_bleue, ppr_zones=ppr_zones,
         prescriptions_retirees_m2=presc["m2"], prescriptions_libelles=presc["libelles"],
         prescriptions_geom=presc["geom"],
         autres_types=autres_types, autres_cadastrales=autres_cad, inset_m=inset_m,
