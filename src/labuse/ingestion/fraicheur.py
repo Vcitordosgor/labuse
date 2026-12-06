@@ -47,6 +47,10 @@ SOURCES = {
                 # M-R : cadence BORNABLE — SDES publie mensuellement, max(date) avance chaque mois
                 # (permis fréquents sur l'île). check_fraicheur peut donc l'évaluer (seuil 2×30 j).
                 "cadence_norme": "mensuel",
+                # PROD-URGENT-1206 — le millésime (« AAAA-MM ») est ÉCRIT PAR L'INGESTER
+                # (permits_sdes, horizon réel des permis). persist_millesime ne doit PAS l'écraser
+                # par NULL en fin de job (cause du millésime vide en prod après ingest-sitadel).
+                "millesime_par_ingester": True,
                 "detection": "refresh delta quotidien (recouvrement 3 mois) — no-op si rien de neuf"},
     "bodacc": {"label": "BODACC (procédures collectives)", "cadence": "quotidienne",
                "date_sql": "SELECT max(date_annonce)::date FROM bodacc_procedures",
@@ -378,11 +382,13 @@ def persist_millesime(session: Session, only: str | None = None, *, commit: bool
         if names:                                # noms EXACTS (plus de pattern % : aucun fan-out)
             session.execute(text(
                 "UPDATE data_sources SET source_horizon_at = :h, source_cadence = :c, "
-                "source_millesime = CASE WHEN :cle = 'dvf' AND source_millesime LIKE "
+                "source_millesime = CASE WHEN :garde THEN source_millesime "
+                "WHEN :cle = 'dvf' AND source_millesime LIKE "
                 "'géo-DVF Etalab — millésime %' THEN source_millesime ELSE :m END, "
                 "prochain_millesime_at = :p, updated_at = now() "
                 "WHERE name = ANY(:names)"),
                 {"h": horizon, "cle": key, "c": s.get("cadence_norme"), "m": s.get("millesime"),
+                 "garde": bool(s.get("millesime_par_ingester")),
                  "p": s.get("prochain"), "names": names})
         rendu.append({"source": key, "ds_names": names, "horizon": str(horizon) if horizon else None,
                       "cadence": s.get("cadence_norme"), "millesime": s.get("millesime"),

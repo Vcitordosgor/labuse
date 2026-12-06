@@ -865,7 +865,7 @@ def _run_sous_process_borne(cmd: list[str], budget_s: float) -> subprocess.Compl
     import signal as _signal
 
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                            cwd=os.getcwd(), start_new_session=True)
+                            start_new_session=True)
 
     def _tuer_groupe() -> None:
         try:
@@ -1606,7 +1606,7 @@ def _run_sous_process_nice(cmd, budget_s, preexec):
     import signal as _signal
 
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                            cwd=os.getcwd(), start_new_session=True, preexec_fn=preexec)
+                            start_new_session=True, preexec_fn=preexec)
 
     def _tuer_groupe():
         try:

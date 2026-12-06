@@ -75,6 +75,8 @@ export function RisquesSection({ f, contraintes, etat }: {
             « À savoir aussi ». « Lecture indisponible » (lecture échouée, transitoire) reste en note ;
             « couverture inconnue » et « non couvert » descendent dans la case hachurée (point 4). */}
         {!!contraintes?.lecture_indisponible?.length && <FactNote>Lecture indisponible · {contraintes.lecture_indisponible.join(', ')}</FactNote>}
+        {/* PROD-URGENT-1206 — couche vide en base : dit, jamais tu (un silence vaudrait « hors périmètre »). */}
+        {!!contraintes?.donnee_indisponible?.length && <FactNote>Donnée indisponible · {contraintes.donnee_indisponible.join(', ')}</FactNote>}
         {/* FICHE-1 lot 3 — ALÉAS : nature · niveau (Jauge3, 3 crans) · part de la parcelle · réf PPR.
             Les aléas sans niveau (PPR — zone bleue) portent une pastille au lieu des crans. Références
             PPR + sources consolidées en note (aucune donnée perdue). */}
