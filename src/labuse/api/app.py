@@ -7661,7 +7661,7 @@ def _reglement_plu_block(db: Session, idu: str, commune: str) -> dict | None:
     # (zone principale d'abord) et on écarte les zones sous le SEUIL (2 %) — en gardant TOUJOURS au moins
     # la dominante (une parcelle 100 % UD garde UD ; une 60/40 U/N garde les deux ; le contact de bord tombe).
     # PLU-FIX-1 (D2/D3) — les parts viennent de LA règle unique (`zone_servie.parts_zones`) : surfaces
-    # sommées par code, zones de LA commune seulement, part ≥ 5 % ET ≥ 10 m². La 1re zone est la zone
+    # sommées par code, zones de LA commune seulement, part ≥ 5 % ET (≥ 10 m² OU ≥ 50 %). La 1re zone est la zone
     # SERVIE (`zone_dominante`, la même que la carte/le Gabarit/le Copilote) — plus jamais un second
     # calcul ici (148 parcelles où la fiche et la carte se contredisaient ; zone d'une commune voisine
     # servie à une commune au RNU). Commune sans zone qualifiée → aucune zone (zones = []).

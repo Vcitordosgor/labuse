@@ -95,7 +95,7 @@ def build_parcel_zone_plu(db: Session) -> int:
     # ST_MakeValid sur les 5 848 zones (une géométrie GPU invalide ferait échouer
     # ST_Intersection) ; la jointure s'appuie sur idx_parcels_geom_2975 (nested loop côté zones).
     # PLU-FIX-1 (D2/D3) — LA règle unique (faisabilite.zone_servie.sql_zone_servie) : surfaces SOMMÉES
-    # par code de zone, zones de LA commune de la parcelle seulement (idurba), part ≥ 5 % et ≥ 10 m².
+    # par code de zone, zones de LA commune de la parcelle seulement (idurba), part ≥ 5 % et (≥ 10 m² ou ≥ 50 %).
     # Avant : « le plus grand polygone », toutes communes confondues (148 divergences fiche/carte,
     # zones de Saint-Joseph servies à Saint-Philippe). Colonnes servies inchangées.
     from ..faisabilite.zone_servie import sql_zone_servie

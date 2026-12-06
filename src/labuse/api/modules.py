@@ -1440,7 +1440,7 @@ def _successions_zones_a_cheval(db: Session, idus: list[str]) -> dict[str, str]:
     if not idus or not db.execute(
             text("SELECT to_regclass('spatial_layers') IS NOT NULL")).scalar():
         return {}
-    # PLU-FIX-1 (D2/D3) — parts de LA règle unique (même commune, ≥ 5 % et ≥ 10 m², somme par code).
+    # PLU-FIX-1 (D2/D3) — parts de LA règle unique (même commune, ≥ 5 % et (≥ 10 m² ou ≥ 50 %), somme par code).
     from ..faisabilite.zone_servie import parts_zones
     parts = {idu: [(p["zone"], p["pct"]) for p in ps] for idu, ps in parts_zones(db, idus).items()}
     out: dict[str, str] = {}

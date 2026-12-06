@@ -7,7 +7,8 @@ D1 — une hauteur générique ne sort plus jamais comme un chiffre : zone sans 
 D2 — UNE règle de zone servie (faisabilite.zone_servie) : verrou — tout fichier qui lit la couche
      `plu_gpu_zone` doit figurer dans la liste ci-dessous avec sa raison ; un nouveau lecteur qui
      calcule la zone d'une parcelle autrement fait échouer ce test.
-D3 — la zone ne vient que d'un document de LA commune (idurba), seuil 5 % ET 10 m².
+D3 — la zone ne vient que d'un document de LA commune (idurba), seuil 5 % ET (10 m² OU 50 % de la
+     parcelle) — décision Vic 06/12 : une micro-parcelle entièrement dans une zone garde sa zone.
 
 Les cas par PARCELLE (une par secteur de Saint-Benoît, Le Tampon BW1541, Saint-Philippe BE0017) sont
 des tests `reel` (base) : tests/test_plu_fix1_reel.py.
@@ -62,14 +63,34 @@ def test_d1_moteur_capacite_non_calculee(commune, zone):
     assert f.fourchette.get("logements_au_sol") == (0, 0)
 
 
-@pytest.mark.parametrize("commune,zone", [("Saint-Benoît", "Ub"), ("La Possession", "UAv")])
+@pytest.mark.parametrize("commune,zone", [("La Possession", "UAv"), ("Saint-Denis", "Uma")])
 def test_d1_fiche_hauteur_a_verifier_au_reglement(commune, zone):
+    """Pas de fourchette au règlement → « hauteur à vérifier au règlement », aucun chiffre."""
     from labuse.plu_reglement import resolve_reglement
     ref = resolve_reglement(commune, zone)
     assert ref["calibree"] is False and ref["hauteur_a_verifier"] is True
     h = next(v for v in ref["regles_valeurs"] if v["cle"] == "hauteur")
     assert h["etat"] == "a_verifier" and h["valeur"] == "à vérifier au règlement"
-    assert "à vérifier au règlement" in ref["note"]
+    assert "à vérifier au règlement" in ref["note"] and "capacité non calculée" in ref["note"]
+
+
+@pytest.mark.parametrize("zone", ["Ua", "Ub", "Ue", "Ut"])
+def test_d1_fiche_saint_benoit_fourchette_du_reglement(zone):
+    """Secteur de hauteur non cartographié : la fiche montre la fourchette ÉCRITE au règlement
+    (4 à 15 m à l'égout, Art. U 4 p.9) et renvoie au plan des hauteurs ; état « à vérifier » (jamais
+    « chiffre »), zone non calibrée, capacité non calculée (décision Vic 06/12)."""
+    from labuse.faisabilite.engine import estimate_capacity
+    from labuse.faisabilite.zonage import resolve_zone
+    from labuse.plu_reglement import resolve_reglement
+    ref = resolve_reglement("Saint-Benoît", zone)
+    assert ref["calibree"] is False and ref["hauteur_a_verifier"] is True
+    h = next(v for v in ref["regles_valeurs"] if v["cle"] == "hauteur")
+    assert h["valeur"] == "4 à 15 m à l'égout selon le secteur — plan des hauteurs à consulter"
+    assert h["etat"] == "a_verifier"
+    assert h["reference"] == "Art. U 4 · p.9" and (h["url"] or "").endswith("#page=9")
+    assert "4 à 15 m" in ref["note"] and "capacité non calculée" in ref["note"]
+    f = estimate_capacity(resolve_zone(zone, "Saint-Benoît"), 1000.0)
+    assert f.cause == "hauteur_indispo" and f.fourchette.get("logements_au_sol") == (0, 0)
 
 
 def test_d1_constante_generique_plus_lue_par_le_resolveur():
@@ -82,10 +103,28 @@ def test_d2_d3_regle_unique():
     from labuse.faisabilite import zone_servie as zs
     sql = zs.sql_parts_zones("SELECT 1")
     assert "left(z.attrs->>'idurba', 5) = left(s.idu, 5)" in sql          # D3 : même commune
-    assert f"m2 >= {zs.SEUIL_PART_MIN_M2}" in sql                          # D3 : ≥ 10 m²
-    assert f"100 * m2 >= {zs.SEUIL_PART_MIN_PCT} * a" in sql               # D3 : ≥ 5 %
+    assert f"100 * m2 >= {zs.SEUIL_PART_MIN_PCT} * a" in sql               # D3 : ≥ 5 % ET
+    assert (f"(m2 >= {zs.SEUIL_PART_MIN_M2} OR 100 * m2 >= {zs.SEUIL_PART_MAJORITAIRE_PCT} * a)"
+            in sql)                                                         # (≥ 10 m² OU ≥ 50 %)
     assert "sum(m2)" in sql and "GROUP BY idu, zone, fam" in sql           # D2 : somme par code
-    assert (zs.SEUIL_PART_MIN_PCT, zs.SEUIL_PART_MIN_M2) == (5.0, 10.0)
+    assert (zs.SEUIL_PART_MIN_PCT, zs.SEUIL_PART_MIN_M2, zs.SEUIL_PART_MAJORITAIRE_PCT) == (5.0, 10.0, 50.0)
+
+
+@pytest.mark.parametrize("m2,a,qualifie", [
+    (7.0, 7.0, True),        # micro-parcelle entièrement dans la zone : garde sa zone
+    (4.0, 7.0, True),        # micro-parcelle, zone majoritaire (57 %)
+    (3.0, 7.0, False),       # micro-parcelle, zone minoritaire (< 10 m² et < 50 %)
+    (5.0, 77134.0, False),   # Saint-Philippe BE0017 : 5 m² sur 7,7 ha
+    (12.0, 200.0, True),     # 6 %, 12 m²
+    (9.0, 150.0, False),     # 6 %, mais 9 m² (< 10 m², < 50 %)
+    (300.0, 10000.0, False), # 3 % (< 5 %)
+])
+def test_d3_seuil_micro_parcelles(m2, a, qualifie):
+    """Le prédicat SQL, rejoué en Python à l'identique (mêmes constantes)."""
+    from labuse.faisabilite import zone_servie as zs
+    ok = (100 * m2 >= zs.SEUIL_PART_MIN_PCT * a
+          and (m2 >= zs.SEUIL_PART_MIN_M2 or 100 * m2 >= zs.SEUIL_PART_MAJORITAIRE_PCT * a))
+    assert ok is qualifie
     assert "ORDER BY idu, m2 DESC, zone" in zs.sql_zone_servie("SELECT 1")
 
 
@@ -111,7 +150,7 @@ def test_d2_fiche_dossier_lisent_la_regle_unique():
 LECTEURS_AUTORISES = {
     "faisabilite/zone_servie.py": "LA règle de zone servie",
     "api/tiles.py": "matérialise la règle (parcel_zone_plu) + signature d'entrées",
-    "gabarit/builder.py": "découpe GÉOMÉTRIQUE des morceaux à cheval (même commune, ≥ 5 %/10 m²)",
+    "gabarit/builder.py": "découpe GÉOMÉTRIQUE des morceaux à cheval (même commune, ≥ 5 % et (10 m² ou 50 %))",
     "faisabilite/db.py": "union géométrique U/AU de la commune (hors rouge), pas d'identité de zone",
     "pige/api.py": "union géométrique U/AU de la commune (assiette aléa déduit)",
     "faisabilite/potentiel_batir.py": "liste des codes U/AU de la commune (référentiel)",

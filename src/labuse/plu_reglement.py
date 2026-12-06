@@ -112,6 +112,38 @@ def _hauteur_regle_ecrite(commune: str | None, zone: str | None) -> tuple[str, s
     return regle
 
 
+def _hauteur_fourchette(commune: str | None, zone: str | None) -> tuple[str, str] | None:
+    """PLU-FIX-1 (D1, décision Vic 06/12) — hauteur fixée SECTEUR PAR SECTEUR au document graphique,
+    secteur de la parcelle non cartographié : la fiche montre la FOURCHETTE écrite au règlement
+    (« 4 à 15 m à l'égout selon le secteur — plan des hauteurs à consulter ») avec son article et sa
+    page. Affichage seul : aucune capacité n'en est tirée (la zone reste non calibrée). None si le
+    règlement ne donne pas de table de valeurs pour la zone (→ « hauteur à vérifier au règlement »)."""
+    if not zone:
+        return None
+    try:
+        from .faisabilite.zonage import _insee
+        from .plu import destinations as _D
+        insee = _insee(commune) if commune and not str(commune).isdigit() else commune
+        h = (_D.regles_zone(str(insee or ""), str(zone)) or {}).get("hauteur") or {}
+    except Exception:  # noqa: BLE001 — commune/zone non calibrée : pas de fourchette
+        return None
+    for cle, lieu in (("egout", "à l'égout"), ("faitage", "au faîtage")):
+        f = h.get(cle)
+        if not (isinstance(f, dict) and f.get("plage")):
+            continue
+        pm = f.get("plage_m")
+        vals = sorted(float(v) for v in (pm.values() if isinstance(pm, dict) else pm or [])
+                      if isinstance(v, (int, float)))
+        if len(vals) < 2:
+            continue
+        fmt = lambda v: str(int(v)) if v.is_integer() else str(v).replace(".", ",")  # noqa: E731
+        ref = " · ".join(x for x in (f"Art. {f['article']}" if f.get("article") else None,
+                                      f"p.{f['page_pdf']}" if f.get("page_pdf") else None) if x)
+        return (f"{fmt(vals[0])} à {fmt(vals[-1])} m {lieu} selon le secteur — "
+                "plan des hauteurs à consulter", ref or None)
+    return None
+
+
 def _regles_valeurs(rules, base_url: str | None, offset: int, commune: str | None = None,
                     zone: str | None = None) -> list[dict]:
     """Le TABLEAU des règles clés de la zone AVEC leurs VALEURS (F4) — pas seulement des références
@@ -144,6 +176,12 @@ def _regles_valeurs(rules, base_url: str | None, offset: int, commune: str | Non
     else:
         htxt, hetat = "non réglementé", "absent"
     ref_h = src.get("hauteur")
+    _fourchette = _hauteur_fourchette(commune, zone) if hetat == "a_verifier" else None
+    if _fourchette:
+        # PLU-FIX-1 — fourchette du règlement (secteur non cartographié) : texte + article/page ;
+        # l'état reste « a_verifier » (badge « À vérifier », jamais « chiffre » ni « Sourcé ») — la
+        # capacité reste non calculée.
+        htxt, ref_h = _fourchette[0], (_fourchette[1] or ref_h)
     _ecrite = _hauteur_regle_ecrite(commune, zone)
     if _ecrite:
         htxt, ref_h = _ecrite
@@ -286,6 +324,7 @@ def resolve_reglement(commune: str | None, zone_code: str | None,
     h_a_verifier = bool(rules and getattr(rules, "hauteur_a_verifier", False)
                         and (rules.sources or {}).get("zone") != "estimation générique")
     lisible = bool(rules and (rules.calibree or h_a_verifier))
+    _fourchette_h = _hauteur_fourchette(commune, zone_code) if h_a_verifier else None
     articles = []
     if lisible and rules.sources:
         from .api.export_commun import purger_marqueurs_internes
@@ -323,8 +362,11 @@ def resolve_reglement(commune: str | None, zone_code: str | None,
         # d'articles indexés dans le corpus M51). Condition INCHANGÉE ; seul le libellé est
         # reformulé — il ne doit pas laisser croire à un manque de couverture de la commune.
         "hauteur_a_verifier": h_a_verifier,
-        "note": ("Hauteur réglementaire fixée secteur par secteur au document graphique : secteur de "
-                 "la parcelle non déterminé — hauteur à vérifier au règlement ; capacité non calculée."
+        "note": ((f"Hauteur réglementaire fixée secteur par secteur au document graphique : "
+                  f"{_fourchette_h[0]} ({_fourchette_h[1]}) ; capacité non calculée."
+                  if _fourchette_h else
+                  "Hauteur réglementaire non déterminée pour la parcelle — hauteur à vérifier au "
+                  "règlement ; capacité non calculée.")
                  if h_a_verifier else
                  src.get("note_locale") if calibree else
                  "Le règlement des zones agricoles et naturelles n'est pas indexé article "

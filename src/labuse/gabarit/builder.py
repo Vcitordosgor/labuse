@@ -387,14 +387,15 @@ def _multizone_split(session: Session, parcel_id: int):
           AND {meme}
         """
     # PLU-FIX-1 (D3) — seules les zones d'un document de LA commune de la parcelle (règle unique
-    # zone_servie) ; un morceau < SEUIL_PART_MIN_M2 est une bande, comme un morceau < 5 %.
-    from ..faisabilite.zone_servie import SEUIL_PART_MIN_M2, meme_commune_sql
+    # zone_servie) ; un morceau < 5 %, ou < SEUIL_PART_MIN_M2 sans être majoritaire, est une bande.
+    from ..faisabilite.zone_servie import SEUIL_PART_MAJORITAIRE_PCT, SEUIL_PART_MIN_M2, meme_commune_sql
     sql = sql.replace("{meme}", meme_commune_sql("z", "p"))
     rows = session.execute(text(sql), {"pid": parcel_id}).mappings().all()
     cons, noncons, bandes = [], [], []
     for r in rows:
         pct = float(r["pct"] or 0)
-        if pct < 0.05 or float(r["area_m2"] or 0) < SEUIL_PART_MIN_M2:
+        if pct < 0.05 or (float(r["area_m2"] or 0) < SEUIL_PART_MIN_M2
+                          and pct * 100 < SEUIL_PART_MAJORITAIRE_PCT):
             if pct > 0:
                 bandes.append((r["code"], round(pct * 100, 1)))
             continue

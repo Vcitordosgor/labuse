@@ -308,7 +308,7 @@ def plu_detail(db: Session, parcel_id: int, lon: float, lat: float) -> dict[str,
     out: dict[str, Any] = {"source": "API Carto GPU (IGN) + zonage ingéré"}
 
     # Zonage : depuis la couche déjà ingérée (intersection précise en 2975)
-    # PLU-FIX-1 (D2/D3) — zones de LA règle unique (même commune, ≥ 5 % et ≥ 10 m², zone servie en tête).
+    # PLU-FIX-1 (D2/D3) — zones de LA règle unique (même commune, ≥ 5 % et (≥ 10 m² ou ≥ 50 %), zone servie en tête).
     from ..faisabilite.zone_servie import parts_zones
     _idu = db.execute(text("SELECT idu FROM parcels WHERE id=:p"), {"p": parcel_id}).scalar()
     zones = [{"lib": z["libelle"], "idurba": z["idurba"]}

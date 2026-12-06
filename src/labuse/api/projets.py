@@ -1623,7 +1623,7 @@ def _shortlist_pdf(db: Session, p: models.Projet) -> dict:
     zones_par_idu: dict[str, list] = {}
     if idus:
         # PLU-FIX-1 (D2/D3) — parts de LA règle unique (zone_servie.parts_zones : somme par code, même
-        # commune, ≥ 5 % et ≥ 10 m²) ; la 1re est la zone SERVIE, la même que la fiche et la carte.
+        # commune, ≥ 5 % et (≥ 10 m² ou ≥ 50 %)) ; la 1re est la zone SERVIE, la même que la fiche et la carte.
         from ..faisabilite.zone_servie import parts_zones
         for _idu, _ps in parts_zones(db, idus).items():
             for _p in _ps:

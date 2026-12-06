@@ -45,7 +45,7 @@ class ZoneServie:
 #   2. Les surfaces sont SOMMÉES PAR CODE de zone (deux polygones « Uc » = une zone « Uc »), jamais
 #      « le plus grand polygone » (D2 : 148 parcelles où carte/Gabarit et fiche/Dossier divergeaient).
 #   3. Un recouvrement minuscule ne donne pas de zone : une zone ne compte que si elle couvre
-#      ≥ SEUIL_PART_MIN_PCT de la parcelle ET ≥ SEUIL_PART_MIN_M2 (règle « à cheval » de l'audit).
+#      ≥ SEUIL_PART_MIN_PCT de la parcelle ET (≥ SEUIL_PART_MIN_M2 OU ≥ SEUIL_PART_MAJORITAIRE_PCT) (règle « à cheval » de l'audit).
 #   4. La zone servie = la zone qualifiée de plus grande surface cumulée (égalité → ordre du code).
 #
 # Matérialisée dans `parcel_zone_plu` (api/tiles.build_parcel_zone_plu : carte, filtres, Gabarit,
@@ -55,8 +55,11 @@ class ZoneServie:
 # ═══════════════════════════════════════════════════════════════════════════════════════════════
 SEUIL_PART_MIN_PCT = 5.0
 SEUIL_PART_MIN_M2 = 10.0
+#: … OU cette part de la parcelle (décision Vic 06/12) : une micro-parcelle (< 10 m², 5 110 cas) entièrement
+#: dans une zone garde sa zone ; un recouvrement minuscule d'une grande parcelle reste exclu.
+SEUIL_PART_MAJORITAIRE_PCT = 50.0
 #: entre dans la signature de `parcel_zone_plu` : changer la règle rend la table PÉRIMÉE.
-REGLE_ZONE_VERSION = "plu-fix-1:somme-par-code|meme-commune|5pct-10m2"
+REGLE_ZONE_VERSION = "plu-fix-1:somme-par-code|meme-commune|5pct-et-(10m2-ou-50pct)"
 
 # Famille via la SOURCE SQL UNIQUE (models.labuse_zone_famille sur le typezone GPU `subtype`).
 _FAM = "labuse_zone_famille(z.subtype)"
@@ -107,7 +110,8 @@ def sql_parts_zones(source_sql: str) -> str:
     SELECT idu, zone, fam, libelle, idurba, m2,
            round((100 * m2 / NULLIF(a, 0))::numeric, 1) AS pct
     FROM agg
-    WHERE m2 >= {SEUIL_PART_MIN_M2} AND 100 * m2 >= {SEUIL_PART_MIN_PCT} * a
+    WHERE 100 * m2 >= {SEUIL_PART_MIN_PCT} * a
+      AND (m2 >= {SEUIL_PART_MIN_M2} OR 100 * m2 >= {SEUIL_PART_MAJORITAIRE_PCT} * a)
     """
 
 
@@ -148,7 +152,7 @@ def _table_ecran_existe(session: Session) -> bool:
 
 def parts_zones(session: Session, idus: list[str]) -> dict[str, list[dict]]:
     """{idu: [{zone, fam, libelle, idurba, m2, pct}] tri surface DESC} — parts QUALIFIÉES (même
-    commune, ≥ 5 % et ≥ 10 m²), la 1re est LA zone servie. Une parcelle sans zone qualifiée est
+    commune, ≥ 5 % et (≥ 10 m² ou ≥ 50 %)), la 1re est LA zone servie. Une parcelle sans zone qualifiée est
     absente du dict. Seul lecteur autorisé des parts de zone d'une parcelle (fiche, Dossier, listes)."""
     out: dict[str, list[dict]] = {}
     if not idus:
@@ -161,7 +165,7 @@ def parts_zones(session: Session, idus: list[str]) -> dict[str, list[dict]]:
 
 
 def zone_dominante(session: Session, parcel_id: int) -> ZoneServie:
-    """LA zone PLU de la parcelle — règle PLU-FIX-1 (somme par code, même commune, seuil 5 %/10 m²),
+    """LA zone PLU de la parcelle — règle PLU-FIX-1 (somme par code, même commune, seuil 5 % et (10 m² ou 50 %)),
     LA MÊME que l'écran.
 
     Lit `parcel_zone_plu` (matérialisation de la même règle : écran/tuiles/filtres) quand la table
