@@ -68,7 +68,7 @@ def nettoyer(c, kind, bak):
         SELECT 'supprimee', s.id, s.kind, s.commune, to_jsonb(s) - 'geom_2975' - 'geom_simple' - 'geom_ile'
         FROM spatial_layers s JOIN _dup d USING (id)"""))
     n_dup = c.execute(text("DELETE FROM spatial_layers s USING _dup d WHERE s.id = d.id")).rowcount
-    c.execute(text(f"""
+    c.execute(text("""
         CREATE TEMP TABLE _com ON COMMIT DROP AS
         SELECT s.id, s.commune AS avant, labuse_commune_geo(s.geom_2975) AS apres
         FROM spatial_layers s WHERE s.kind = :k AND s.commune IS NOT NULL"""), {"k": kind})

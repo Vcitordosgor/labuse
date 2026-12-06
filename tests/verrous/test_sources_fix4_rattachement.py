@@ -34,10 +34,7 @@ def tx():
             pytest.skip("aucun contour communal en base")
         t = c.begin()
         c.execute(text("SET LOCAL statement_timeout = '120s'"))
-        rc.construire_referentiel(c)
-        c.execute(text(rc.FONCTION_COMMUNE))
-        c.execute(text(rc.FONCTION_TRIGGER))
-        c.execute(text(rc.TRIGGER))
+        rc.poser(c)
         try:
             yield c
         finally:
@@ -81,3 +78,47 @@ def test_plus_grande_part_pour_un_objet_a_cheval(tx):
         SELECT ST_Union(ST_Intersection(ST_Buffer(p.pt, 100), t.g), ST_Buffer(p.pt, 10)) FROM p, t"""
     g = tx.execute(text(obj)).scalar()
     assert tx.execute(text("SELECT labuse_commune_geo(CAST(:g AS geometry))"), {"g": g}).scalar() == "Le Tampon"
+
+
+def test_contours_crees_et_remplis_avant_le_trigger(tx):
+    """Base sans `communes_contours` (cas de la prod au 06/12/2026) : la pose crée la table depuis le
+    fichier embarqué, construit le référentiel officiel, PUIS pose le trigger."""
+    tx.execute(text("DROP TRIGGER IF EXISTS trg_layers_rattachement ON spatial_layers"))
+    tx.execute(text("DROP TABLE IF EXISTS communes_rattachement"))
+    tx.execute(text("DROP TABLE IF EXISTS communes_contours"))
+    assert rc.poser(tx) == "communes_contours"
+    e = rc.etat(tx)
+    assert e["contours_officiels"] and e["trigger"] and e["origine_referentiel"] == "communes_contours"
+    assert tx.execute(text("SELECT count(*) FROM communes_contours")).scalar() == 24
+    _inserer(tx, "Saint-Pierre")
+    assert tx.execute(text("SELECT commune FROM spatial_layers WHERE subtype = 'test_sf4'")).scalar() \
+        == "Entre-Deux"
+
+
+def test_referentiel_absent_ne_bloque_aucune_ecriture(tx):
+    tx.execute(text("DROP TABLE communes_rattachement"))
+    assert _inserer(tx, "Saint-Pierre") == 1
+    assert tx.execute(text("SELECT commune FROM spatial_layers WHERE subtype = 'test_sf4'")).scalar() \
+        == "Saint-Pierre"
+
+
+def test_referentiel_vide_ne_bloque_aucune_ecriture(tx):
+    tx.execute(text("TRUNCATE communes_rattachement"))
+    assert _inserer(tx, "Saint-Pierre") == 1
+    assert tx.execute(text("SELECT commune FROM spatial_layers WHERE subtype = 'test_sf4'")).scalar() \
+        == "Saint-Pierre"
+
+
+def test_ensure_ne_leve_jamais():
+    """Base injoignable : `ensure_schema` continue, rien n'est levé."""
+    from labuse.db import make_engine
+    eng = make_engine(url="postgresql+psycopg://personne@127.0.0.1:1/aucune")
+    assert rc.ensure_rattachement_commune(eng) is False
+
+
+def test_fichier_contours_embarque_complet():
+    import gzip
+    import json
+    with gzip.open(rc.CONTOURS_FICHIER, "rt") as f:
+        fc = json.load(f)
+    assert {x["properties"]["code"] for x in fc["features"]} == rc.CODES_974

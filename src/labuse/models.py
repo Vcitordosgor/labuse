@@ -1336,6 +1336,12 @@ SQL_FUNCTIONS: dict[str, str | None] = {
 #: Noms des fonctions SQL requises (ordre de `SQL_FUNCTIONS`) — consommé par `state.schema_status`.
 REQUIRED_SQL_FUNCTIONS: tuple[str, ...] = tuple(SQL_FUNCTIONS)
 
+#: SOURCES-FIX-4 — fonctions déclarées mais NON bloquantes : posées par `ensure_rattachement_commune`
+#: (rattachement communal de spatial_layers). Leur absence ne fait tomber aucune requête (sans trigger,
+#: les écritures passent comme avant) : elles ne rendent donc pas le schéma « non prêt ». Leur présence
+#: sur la base applicative est exigée par tests/verrous/test_sources_fix4_rattachement.py.
+SQL_FUNCTIONS_NON_BLOQUANTES: tuple[str, ...] = ("labuse_commune_geo", "labuse_layers_rattacher")
+
 
 def ensure_sql_functions(engine) -> None:
     """POSTDEPLOY-1027 (P1) — crée/actualise les fonctions SQL à DDL autonome (zone_famille, borne

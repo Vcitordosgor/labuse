@@ -39,7 +39,7 @@ from refresh_couches_versions_20261205 import CompleteWfs  # noqa: E402 — pagi
 
 OUT = Path("docs/audit-2026-12/SOURCES-FIX-4/lot-a-nuit")
 SID_BDTOPO = 17
-EDITION = "BD TOPO 3.5 — édition 2026-09-15 (IGN, publiée le 2026-10-05)"
+EDITION = "BD TOPO 3.5 — édition du 15/09/2026 (IGN)"   # source_millesime : varchar(64)
 
 PAR_COMMUNE = {
     "water": lambda *a: layers.ingest_bdtopo(*a, "water", "BDTOPO_V3:surface_hydrographique"),
@@ -59,7 +59,8 @@ PAR_COMMUNE = {
 
 
 def _ile(kind):
-    from labuse.ingestion import pylones, postes_transformation, transport_reseaux as tr
+    from labuse.ingestion import postes_transformation, pylones
+    from labuse.ingestion import transport_reseaux as tr
     return {
         "ligne_ht": lambda s, sids: tr.ingest_lignes_ht(s, None, sids),
         "axe_structurant": lambda s, sids: tr.ingest_axes(s, None, sids),
@@ -180,7 +181,7 @@ def millesime(eng):
                           {"i": SID_BDTOPO}).scalar()
         c.execute(text("""UPDATE data_sources SET source_millesime=:m, source_horizon_at=DATE '2026-09-15',
                           last_sync_at=now(), updated_at=now() WHERE id=:i"""),
-                  {"m": EDITION + f" ; WFS Géoplateforme lu le {datetime.now():%d/%m/%Y}", "i": SID_BDTOPO})
+                  {"m": EDITION, "i": SID_BDTOPO})
     noter(etape="millesime_source_17", avant=avant, apres=EDITION)
 
 

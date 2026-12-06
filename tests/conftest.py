@@ -441,3 +441,25 @@ def cascade_live_layers(db_session):
     from sqlalchemy import text
     db_session.execute(text("DROP TABLE IF EXISTS spatial_layers_sub"))
     return db_session
+
+
+
+@pytest.fixture()
+def sans_rattachement():
+    """SOURCES-FIX-4 — coupe le trigger `trg_layers_rattachement` le temps d'un test qui fabrique un
+    état que la base refuse désormais (doublon exact pour tester un détecteur, commune étiquette sur
+    une géométrie fictive). Base de test seulement ; le trigger est remis à la fin."""
+    from sqlalchemy import create_engine
+    from sqlalchemy import text as _t
+    eng = create_engine(os.environ["LABUSE_DATABASE_URL"], isolation_level="AUTOCOMMIT")
+    with eng.connect() as c:
+        present = c.execute(_t("SELECT count(*) FROM pg_trigger WHERE tgname='trg_layers_rattachement'")).scalar()
+        if present:
+            c.execute(_t("ALTER TABLE spatial_layers DISABLE TRIGGER trg_layers_rattachement"))
+    try:
+        yield
+    finally:
+        if present:
+            with eng.connect() as c:
+                c.execute(_t("ALTER TABLE spatial_layers ENABLE TRIGGER trg_layers_rattachement"))
+        eng.dispose()

@@ -455,3 +455,7 @@ def test_alea_pac_nomme_et_part_a_une_decimale(db_session):
     assert "porter à connaissance du 26/11/2026" in a["millesime"], a["millesime"]
     assert "porter à connaissance du 26/11/2026" in a["libelle"] and "17,8 %" in a["libelle"], a["libelle"]
     assert "PPR" not in a["millesime"]
+
+
+# SOURCES-FIX-4 — fixtures fictives (commune étiquette / doublon exact voulu) : trigger de rattachement coupé.
+pytestmark = pytest.mark.usefixtures("sans_rattachement")

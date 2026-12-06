@@ -22,14 +22,21 @@ discipline que `models.ensure_geom_2975` : pas de DDL sur `spatial_layers` au bo
 """
 from __future__ import annotations
 
+import gzip
+import json
 import logging
+from pathlib import Path
 
 from sqlalchemy import text
 
 log = logging.getLogger(__name__)
 
 REFERENTIEL = "communes_rattachement"
-VERSION = "sources-fix-4.1"   # change ⇒ la fonction et le trigger sont reposés
+VERSION = "sources-fix-4.2"   # change ⇒ la fonction et le trigger sont reposés
+#: Contours officiels geo.api.gouv.fr (24 communes), embarqués : la prod n'a pas `communes_contours`
+#: (vérifié le 06/12/2026) et `ensure_schema` ne doit dépendre d'aucun appel réseau au démarrage.
+CONTOURS_FICHIER = Path(__file__).with_name("donnees") / "communes_contours_974.geojson.gz"
+CODES_974 = {f"974{i:02}" for i in range(1, 25)}
 
 FONCTION_COMMUNE = f"""
 CREATE OR REPLACE FUNCTION labuse_commune_geo(obj geometry) RETURNS text
@@ -61,7 +68,9 @@ FONCTION_TRIGGER = f"""
 CREATE OR REPLACE FUNCTION labuse_layers_rattacher() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  IF NEW.commune IS NOT NULL AND NEW.geom IS NOT NULL THEN
+  -- jamais bloquant : sans référentiel (base neuve, chargement raté), la commune de l'écrivain est gardée
+  IF NEW.commune IS NOT NULL AND NEW.geom IS NOT NULL
+     AND to_regclass('{REFERENTIEL}') IS NOT NULL THEN
     NEW.commune := coalesce(labuse_commune_geo(coalesce(NEW.geom_2975, ST_Transform(NEW.geom, 2975))),
                             NEW.commune);
   END IF;
@@ -88,6 +97,30 @@ FOR EACH ROW EXECUTE FUNCTION labuse_layers_rattacher();
 """
 
 
+def charger_contours(db) -> int:
+    """Crée `communes_contours` (même DDL et même verrou que scripts/charger_communes_contours.py de
+    fix/voirie-169) et la remplit depuis le fichier embarqué si elle est VIDE. Une table partielle n'est
+    jamais complétée en silence : elle est laissée telle quelle (le référentiel prend alors le repli)."""
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext('labuse.communes_contours'))"))
+    db.execute(text("""
+        CREATE TABLE IF NOT EXISTS communes_contours (
+            code text PRIMARY KEY, nom text NOT NULL,
+            geom geometry(MultiPolygon, 4326) NOT NULL CHECK (ST_IsValid(geom) AND NOT ST_IsEmpty(geom)),
+            charge_le timestamptz NOT NULL DEFAULT now())"""))
+    if db.execute(text("SELECT count(*) FROM communes_contours")).scalar():
+        return 0
+    with gzip.open(CONTOURS_FICHIER, "rt") as f:
+        fc = json.load(f)
+    feats = fc["features"]
+    if {x["properties"]["code"] for x in feats} != CODES_974:
+        raise RuntimeError("fichier de contours embarqué incomplet")
+    db.execute(text("""INSERT INTO communes_contours (code, nom, geom, charge_le)
+        VALUES (:code, :nom, ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326)), CAST(:le AS timestamptz))"""),
+               [{"code": x["properties"]["code"], "nom": x["properties"]["nom"],
+                 "g": json.dumps(x["geometry"]), "le": fc["charge_le"]} for x in feats])
+    return len(feats)
+
+
 def construire_referentiel(db) -> str:
     """(Re)construit `communes_rattachement` : contours officiels découpés (≤ 256 sommets) en 2975.
     Renvoie la source utilisée. 24 communes exigées."""
@@ -105,12 +138,19 @@ def construire_referentiel(db) -> str:
     db.execute(text(f"CREATE INDEX ON {REFERENTIEL}_neuf USING gist (g)"))
     db.execute(text(f"DROP TABLE IF EXISTS {REFERENTIEL}"))
     db.execute(text(f"ALTER TABLE {REFERENTIEL}_neuf RENAME TO {REFERENTIEL}"))
-    return "communes_contours" if officiels else "mvt_communes"
+    origine = "communes_contours" if officiels else "mvt_communes"
+    db.execute(text(f"COMMENT ON TABLE {REFERENTIEL} IS '{origine}'"))
+    return origine
 
 
 def etat(db) -> dict:
     return {
         "referentiel": bool(db.execute(text(f"SELECT to_regclass('{REFERENTIEL}') IS NOT NULL")).scalar()),
+        "origine_referentiel": db.execute(text(
+            f"SELECT obj_description(to_regclass('{REFERENTIEL}'), 'pg_class')")).scalar(),
+        "contours_officiels": bool(db.execute(text(
+            "SELECT to_regclass('communes_contours') IS NOT NULL")).scalar()) and db.execute(text(
+            "SELECT count(DISTINCT code) FROM communes_contours")).scalar() == 24,
         "version_fonction": db.execute(text(
             "SELECT obj_description(to_regprocedure('labuse_commune_geo(geometry)'), 'pg_proc')")).scalar(),
         "trigger": bool(db.execute(text(
@@ -119,26 +159,40 @@ def etat(db) -> dict:
     }
 
 
+def poser(db) -> str:
+    """Dans la transaction de l'appelant : contours officiels, PUIS référentiel, PUIS fonctions et
+    trigger (jamais le trigger sans référentiel). Renvoie l'origine du référentiel."""
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext('labuse.rattachement_commune'))"))
+    charger_contours(db)
+    e = etat(db)
+    origine = e["origine_referentiel"]
+    if not e["referentiel"] or (e["contours_officiels"] and origine != "communes_contours"):
+        origine = construire_referentiel(db)
+    db.execute(text(FONCTION_COMMUNE))
+    db.execute(text(FONCTION_TRIGGER))
+    db.execute(text(TRIGGER))
+    return origine
+
+
 def ensure_rattachement_commune(engine) -> bool:
-    """Pose référentiel + fonctions + trigger s'ils manquent ou ont changé de VERSION.
-    Chemin nominal (tout posé, même version) : une lecture, aucun DDL. Renvoie True si posé ici."""
-    with engine.connect() as c:
-        e = etat(c)
-    if e["referentiel"] and e["version_fonction"] == VERSION and e["trigger"]:
+    """Pose contours + référentiel + fonctions + trigger s'ils manquent ou ont changé de VERSION.
+    Chemin nominal (tout posé, même version, référentiel officiel) : une lecture, aucun DDL.
+    Ne lève JAMAIS : un échec est journalisé et `ensure_schema` continue (les écritures ne sont pas
+    bloquées : sans trigger, elles passent comme avant). Renvoie True si posé ici."""
+    try:
+        with engine.connect() as c:
+            if not c.execute(text("SELECT to_regclass('spatial_layers') IS NOT NULL")).scalar():
+                return False
+            e = etat(c)
+        if (e["referentiel"] and e["version_fonction"] == VERSION and e["trigger"]
+                and e["origine_referentiel"] == "communes_contours"):
+            return False
+        with engine.begin() as db:
+            db.execute(text("SET LOCAL statement_timeout = '300s'"))
+            db.execute(text("SET LOCAL lock_timeout = '30s'"))
+            origine = poser(db)
+        log.info("rattachement communal posé (référentiel : %s)", origine)
+        return True
+    except Exception:  # noqa: BLE001 — jamais bloquant au démarrage
+        log.exception("rattachement communal NON posé — les écritures continuent sans lui")
         return False
-    with engine.connect() as c:
-        disponible = any(c.execute(text(f"SELECT to_regclass('{t}') IS NOT NULL")).scalar()
-                         for t in ("communes_contours", "mvt_communes"))
-    if not e["referentiel"] and not disponible:
-        # base vide (tests, première installation) : rien à rattacher tant qu'aucun contour n'existe ;
-        # `doctor`/le test de verrou signalent l'absence du trigger sur une base peuplée.
-        log.warning("rattachement communal non posé : ni communes_contours ni mvt_communes")
-        return False
-    with engine.begin() as db:
-        db.execute(text("SELECT pg_advisory_xact_lock(hashtext('labuse.rattachement_commune'))"))
-        if not e["referentiel"]:
-            construire_referentiel(db)
-        db.execute(text(FONCTION_COMMUNE))
-        db.execute(text(FONCTION_TRIGGER))
-        db.execute(text(TRIGGER))
-    return True

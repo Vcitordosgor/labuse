@@ -224,3 +224,7 @@ def test_ingest_egoul_fixture(db_session, tmp_path):
 #  spin-off « Vues » — M12 Lot C-bis : ils validaient le preset ANC et sa mention légale
 #  du moteur de segments, parti avec « Vues ». Le calcul ANC lui-même reste couvert
 #  ci-dessus. Archivés dans docs/mandats/M12_LOT_C_BIS.md.)
+
+
+# SOURCES-FIX-4 — fixtures fictives (commune étiquette / doublon exact voulu) : trigger de rattachement coupé.
+pytestmark = pytest.mark.usefixtures("sans_rattachement")
