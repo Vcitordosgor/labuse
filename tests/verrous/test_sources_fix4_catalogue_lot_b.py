@@ -67,3 +67,12 @@ def test_correction_ne_recouvre_pas_une_source_rechargee_apres_l_audit():
     from labuse.ingestion import seed_sources as ss
     src = inspect.getsource(ss.appliquer_corrections_catalogue)
     assert "last_sync_at" in src and "CORRECTIONS_AUDITEES_LE" in src
+
+
+def test_etiquettes_tiennent_dans_la_colonne():
+    """`data_sources.source_millesime` est un varchar(64) : une étiquette plus longue fait échouer seed()."""
+    from labuse.ingestion import seed_sources as ss
+    trop = {n: len(m) for n, (m, _h, _p) in ss.CORRECTIONS_MILLESIME.items() if m and len(m) > 64}
+    trop |= {r["name"]: len(r["source_millesime"]) for r in ss.SOURCES
+             if r.get("source_millesime") and len(r["source_millesime"]) > 64}
+    assert not trop, trop

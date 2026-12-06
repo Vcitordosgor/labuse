@@ -1840,9 +1840,9 @@ MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
 #   nom → (millésime, horizon ISO ou None, preuve)
 CORRECTIONS_MILLESIME: dict[str, tuple[str | None, str | None, str]] = {
     "Cadastre (API Carto PCI)": (
-        "PCI Parcellaire Express (DGFiP) — flux API Carto chargé le 11/10/2026 (édition D974 alors en ligne : 01/06/2026)",
+        "PCI Express DGFiP D974 01/06/2026 — API Carto chargée 11/10/2026",
         None, "fiche 001 : l'API ne publie pas son millésime ; édition Parcellaire Express D974 la plus récente 2026-06-01"),
-    "Géorisques": ("Géorisques API — interrogée le 05/12/2026 (le producteur ne publie pas de version)", "2026-12-05",
+    "Géorisques": ("Géorisques API interrogée le 05/12/2026 (aucune version publiée)", "2026-12-05",
                    "fiche 004 : aucune version ni date publiée par l'API"),
     "RGE ALTI (altimétrie)": ("RGE ALTI® 2.0 1 m D974 — édition du 05/09/2023 (IGN)", "2023-09-05",
                               "fiche 006 : 3 entrées D974, toutes editionDate 2023-09-05"),
@@ -1850,10 +1850,10 @@ CORRECTIONS_MILLESIME: dict[str, tuple[str | None, str | None, str]] = {
     "OpenStreetMap / Overpass": ("OpenStreetMap (Overpass) — extraction du 05/12/2026", "2026-12-05",
                                  "fiche 019 : base vivante, date d'extraction = dernier chargement"),
     "IGN BD CARTO V5 — occupation du sol": (
-        "BD CARTO® V5 — service IGN au 05/12/2026 (dernière édition D974 : 15/03/2026)", "2026-03-15",
+        "BD CARTO V5 D974 — édition du 15/03/2026 (service au 05/12/2026)", "2026-03-15",
         "fiche 022 : flux Géoplateforme, dernière édition D974 2026-03-15 ; « Saint-Paul » = ingestion par commune"),
     "INPN / patrinat — espaces protégés": (
-        "INPN/PatriNat — 8 couches WFS 974 chargées le 05/12/2026 (dates par espace)", "2026-12-05",
+        "INPN/PatriNat — 8 couches WFS 974 chargées le 05/12/2026", "2026-12-05",
         "fiche 025 : pas de version globale ; « Saint-Paul » = ingestion par commune"),
     "Fichiers fonciers (Cerema)": ("convention non instruite (FF 2025 au portail Cerema)", None,
                                    "fiche 027 : « Dernier millésime disponible : 2025 »"),
@@ -1863,7 +1863,7 @@ CORRECTIONS_MILLESIME: dict[str, tuple[str | None, str | None, str]] = {
                                            "fiche 032 : aucune version publiée"),
     "Géorisques — cavités souterraines": ("Géorisques cavités (BRGM) — extrait 974 du 05/12/2026", "2026-12-05",
                                            "fiche 033 : aucune version publiée"),
-    "Inventaire SRU (DHUP)": ("Inventaire SRU DHUP — chargé le 08/07/2026 (avant la parution DHUP 2026 du 11/08/2026)",
+    "Inventaire SRU (DHUP)": ("Inventaire SRU DHUP chargé 08/07/2026 (parution 2026 : 11/08)",
                               None, "fiche 039 : parution DHUP 2026 le 2026-08-11, chargement local le 2026-07-08"),
     "NPNRU (DEAL Réunion / ANCT)": ("NPNRU (ANCT) — liste du 25/11/2022, chargée le 08/07/2026", "2022-11-25",
                                     "fiche 040 : publication 2022-11-25"),
@@ -1871,20 +1871,20 @@ CORRECTIONS_MILLESIME: dict[str, tuple[str | None, str | None, str]] = {
                                "fiche 041 : millésime du fichier chargé non tracé ; date de chargement seule"),
     "PLH des 5 EPCI (extraction documentaire)": ("PLH des 5 EPCI — extraction documentaire du 08/07/2026", None,
                                                  "fiche 042 : pièces PDF, pas de millésime machine"),
-    "RTAA DOM (textes réglementaires)": ("RTAA DOM — arrêté du 14/01/2016 consolidé (Légifrance), chargé le 08/07/2026",
+    "RTAA DOM (textes réglementaires)": ("RTAA DOM — arrêté du 14/01/2016 consolidé, chargé le 08/07/2026",
                                          "2016-01-14", "fiche 043 : texte du 2016-01-14"),
     "Parkings OSM (loi APER)": ("OpenStreetMap — parkings, extraction du 11/07/2026", "2026-07-11",
                                 "fiche 051 : base vivante, date d'extraction = dernier chargement"),
     "BD ORTHO IRC (IGN)": ("BD ORTHO IRC IGN D974 2025 — service WMS (lu en direct)", None,
                            "fiche 069 : millésimes IRC D974 2013/2017/2022/2025, service WMS"),
     "BAN PLUS — lien adresse ↔ bâtiment (IGN)": (
-        "BAN PLUS IGN D974 — édition du 15/09/2026 (service au 05/12/2026)", "2026-09-15",
+        "BAN PLUS IGN D974 — édition du 15/09/2026, chargée le 05/12/2026", "2026-09-15",
         "fiche 147 : BAN PLUS D974 15/09/2026, publié le 02/11/2026, chargé le 05/12/2026"),
     "Communes La Réunion — contours (IGN ADMIN EXPRESS via geo.api.gouv, seed)": (
         "ADMIN EXPRESS 2026 — contours communaux (geo.api.gouv)", None, "fiche 148 : dossier 2026 du dépôt"),
     # Lot C — données déjà au dernier millésime en base, seule l'étiquette était restée en arrière.
     "Fibre Arcep — Ma connexion internet (immeuble)": (
-        "2026_T2 — données au 30/06/2026 (fichier Arcep 974 du 14/09/2026)", "2026-06-30",
+        "2026_T2 — données au 30/06/2026 (fichier Arcep du 14/09/2026)", "2026-06-30",
         "fiche 126 : arcep_immeubles.millesime = 2026_T2 (local et prod) ; étiquette « 2026_T1 » fausse"),
     "INSEE RP2022 — bases IRIS (logement, population)": (
         "RP2023 — parution 15/10/2026, géographie du 01/01/2025", "2023-01-01",
