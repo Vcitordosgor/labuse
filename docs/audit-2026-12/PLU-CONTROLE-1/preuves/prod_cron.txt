@@ -1,0 +1,2 @@
+19:10 8 * * *   labuse  sh -c 'set -a; . /etc/labuse/labuse.env; set +a; exec /opt/labuse/venv/bin/labuse jobs run plu-veille-nuit'
+46:0 4 15 * *   labuse  sh -c 'set -a; . /etc/labuse/labuse.env; set +a; exec /opt/labuse/venv/bin/labuse jobs run sync-gpu'

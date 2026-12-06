@@ -1,0 +1,737 @@
+Bras-Panon|1AUa|35
+Bras-Panon|1AUb|80
+Bras-Panon|1AUc|25
+Bras-Panon|1AUd|2
+Bras-Panon|1AUe|41
+Bras-Panon|1AUec|31
+Bras-Panon|1AUt|1
+Bras-Panon|2AUa|18
+Bras-Panon|2AUb|6
+Bras-Panon|2AUc|3
+Bras-Panon|2AUec|3
+Bras-Panon|A|660
+Bras-Panon|AUst|2
+Bras-Panon|Acu|121
+Bras-Panon|N|214
+Bras-Panon|Nli|39
+Bras-Panon|Npnr|98
+Bras-Panon|Nr|128
+Bras-Panon|Nsc|3
+Bras-Panon|Nt3|1
+Bras-Panon|Ua|58
+Bras-Panon|Ub|2185
+Bras-Panon|Uba|798
+Bras-Panon|Uc|945
+Bras-Panon|Ud|406
+Bras-Panon|Udu|9
+Bras-Panon|Ue|144
+Cilaos|A|1485
+Cilaos|AUb|175
+Cilaos|AUb1|11
+Cilaos|AUb2|54
+Cilaos|AUst|5
+Cilaos|Anc|66
+Cilaos|N|919
+Cilaos|Nco|1
+Cilaos|Ndé|3
+Cilaos|Nto|4
+Cilaos|NtoPOS|1
+Cilaos|Ua|270
+Cilaos|Uah|141
+Cilaos|Ub|3294
+Cilaos|Ub1|1
+Cilaos|Uc|153
+Entre-Deux|A|1111
+Entre-Deux|AUb|121
+Entre-Deux|AUe|16
+Entre-Deux|AUst|7
+Entre-Deux|Aba|35
+Entre-Deux|N|1131
+Entre-Deux|Nci|4
+Entre-Deux|Npnr|368
+Entre-Deux|Nr|340
+Entre-Deux|Nstep|5
+Entre-Deux|Nt|1
+Entre-Deux|Ua|812
+Entre-Deux|Ub|2233
+Entre-Deux|Ub1|81
+Entre-Deux|Ub2|76
+L'Étang-Salé|A|1722
+L'Étang-Salé|AUa|19
+L'Étang-Salé|AUb|145
+L'Étang-Salé|AUc|50
+L'Étang-Salé|AUe|16
+L'Étang-Salé|AUs|4
+L'Étang-Salé|AUt|4
+L'Étang-Salé|Acu|27
+L'Étang-Salé|N|305
+L'Étang-Salé|Nce|365
+L'Étang-Salé|Ne|4
+L'Étang-Salé|Nerl|155
+L'Étang-Salé|Nparc|42
+L'Étang-Salé|Nt|9
+L'Étang-Salé|Nt1|1
+L'Étang-Salé|UA|1599
+L'Étang-Salé|UB|689
+L'Étang-Salé|UBv|691
+L'Étang-Salé|UC|2823
+L'Étang-Salé|UD|245
+L'Étang-Salé|UE|193
+L'Étang-Salé|UT|25
+La Plaine-des-Palmistes|A|825
+La Plaine-des-Palmistes|AUb|167
+La Plaine-des-Palmistes|AUc|56
+La Plaine-des-Palmistes|AUe|5
+La Plaine-des-Palmistes|AUr|59
+La Plaine-des-Palmistes|AUs1|41
+La Plaine-des-Palmistes|AUs2|50
+La Plaine-des-Palmistes|Aco|92
+La Plaine-des-Palmistes|Ama|22
+La Plaine-des-Palmistes|N|229
+La Plaine-des-Palmistes|Nco|264
+La Plaine-des-Palmistes|Nma|1
+La Plaine-des-Palmistes|Np|11
+La Plaine-des-Palmistes|Nr|281
+La Plaine-des-Palmistes|Nto|32
+La Plaine-des-Palmistes|Nu|11
+La Plaine-des-Palmistes|Ua|24
+La Plaine-des-Palmistes|Ub|2553
+La Plaine-des-Palmistes|Uc|779
+La Plaine-des-Palmistes|Ue|29
+La Plaine-des-Palmistes|Ur|934
+La Possession|A|519
+La Possession|AUAv|95
+La Possession|AUB|321
+La Possession|AUBb|1
+La Possession|AUBm|242
+La Possession|AUBpsfr2|1
+La Possession|AUEm|39
+La Possession|AUT|1
+La Possession|AUst|96
+La Possession|N|795
+La Possession|Ni1|8
+La Possession|Ni2|13
+La Possession|Nli|424
+La Possession|Npnr|286
+La Possession|Nr|131
+La Possession|UA|1845
+La Possession|UAa|50
+La Possession|UAm|216
+La Possession|UApsfr2|342
+La Possession|UAv|172
+La Possession|UB|4934
+La Possession|UBa|48
+La Possession|UBb|767
+La Possession|UBc|1090
+La Possession|UBpsfr2|725
+La Possession|UBpszc|9
+La Possession|UE|160
+La Possession|UEm|56
+La Possession|UT|14
+La Possession|UTfr2|6
+La Possession|Up|1
+Le Port|1AUa|70
+Le Port|1AUc|6
+Le Port|1AUe|4
+Le Port|1AUem|10
+Le Port|1AUm|13
+Le Port|1AUmut|20
+Le Port|1AUs|3
+Le Port|1AUv|1
+Le Port|2AUem|3
+Le Port|2AUmut|6
+Le Port|2AUp|12
+Le Port|A|35
+Le Port|N|28
+Le Port|Ua|1934
+Le Port|Ub|876
+Le Port|Uc|5527
+Le Port|Uca|117
+Le Port|Ud|417
+Le Port|Ue|441
+Le Port|Uem|200
+Le Port|Umi|21
+Le Port|Uoap|111
+Le Port|Up|96
+Le Port|Uppp|52
+Le Port|Us|61
+Le Port|Uv|178
+Le Tampon|1AUa|70
+Le Tampon|1AUb|106
+Le Tampon|1AUc|108
+Le Tampon|1AUcto|13
+Le Tampon|1AUe|151
+Le Tampon|1AUto|17
+Le Tampon|2AUa|4
+Le Tampon|2AUb|19
+Le Tampon|2AUc|155
+Le Tampon|2AUd|22
+Le Tampon|2AUe|44
+Le Tampon|A|9012
+Le Tampon|Aba|131
+Le Tampon|N|107
+Le Tampon|Nco|2194
+Le Tampon|Npnr|80
+Le Tampon|Nto1|2
+Le Tampon|Nto4|11
+Le Tampon|Nto5|56
+Le Tampon|UCto|26
+Le Tampon|UCtom|57
+Le Tampon|Ua|5231
+Le Tampon|Uav|4564
+Le Tampon|Ub|6131
+Le Tampon|Uc|13485
+Le Tampon|Ucm|89
+Le Tampon|Ud|886
+Le Tampon|Ue|106
+Les Avirons|A|1948
+Les Avirons|AUa|17
+Les Avirons|AUc|56
+Les Avirons|AUd|80
+Les Avirons|AUec|1
+Les Avirons|AUes|15
+Les Avirons|AUt|9
+Les Avirons|N|540
+Les Avirons|Nli|7
+Les Avirons|Npnr|488
+Les Avirons|Nr|254
+Les Avirons|Nto|5
+Les Avirons|Ua|466
+Les Avirons|Ub|43
+Les Avirons|Ub1|12
+Les Avirons|Ub2|62
+Les Avirons|Ub3|195
+Les Avirons|Ub4|6
+Les Avirons|Ub5|3
+Les Avirons|Uc|1804
+Les Avirons|Uc1|100
+Les Avirons|Uc3|284
+Les Avirons|Ud|1424
+Les Avirons|Ud1|152
+Les Avirons|Ud2|51
+Les Avirons|Ud3|608
+Les Avirons|Ue|6
+Les Trois-Bassins|1AUa|30
+Les Trois-Bassins|1AUb|408
+Les Trois-Bassins|1AUc|27
+Les Trois-Bassins|1AUe|14
+Les Trois-Bassins|1AUt|10
+Les Trois-Bassins|2AUa|1
+Les Trois-Bassins|2AUb|92
+Les Trois-Bassins|2AUc|8
+Les Trois-Bassins|A|936
+Les Trois-Bassins|AUs|11
+Les Trois-Bassins|AUse|2
+Les Trois-Bassins|Acu|56
+Les Trois-Bassins|Arh|26
+Les Trois-Bassins|N|404
+Les Trois-Bassins|Nco|461
+Les Trois-Bassins|Nli|58
+Les Trois-Bassins|Nr|62
+Les Trois-Bassins|Nto|1
+Les Trois-Bassins|Nto1|3
+Les Trois-Bassins|Nto2|1
+Les Trois-Bassins|Nto3|1
+Les Trois-Bassins|Nto4|7
+Les Trois-Bassins|Nto5|3
+Les Trois-Bassins|Nu|3
+Les Trois-Bassins|Ua|620
+Les Trois-Bassins|Uaa|39
+Les Trois-Bassins|Ub|1451
+Les Trois-Bassins|Uc|594
+Les Trois-Bassins|Ue|12
+Petite-Île|1AU|12
+Petite-Île|1AUa|36
+Petite-Île|1AUz|73
+Petite-Île|2AU|70
+Petite-Île|2AUe|11
+Petite-Île|A|4044
+Petite-Île|AUE|5
+Petite-Île|AUF|2
+Petite-Île|AUT|1
+Petite-Île|AUs|3
+Petite-Île|Ac|2
+Petite-Île|Acu|182
+Petite-Île|Ad|18
+Petite-Île|Ae|42
+Petite-Île|N|1413
+Petite-Île|Na|66
+Petite-Île|Nce|613
+Petite-Île|Ncu|62
+Petite-Île|Ne|19
+Petite-Île|Np|7
+Petite-Île|Ntl|13
+Petite-Île|Ntla|18
+Petite-Île|UB|1060
+Petite-Île|UC|4053
+Petite-Île|UCe|18
+Petite-Île|UD|1085
+Petite-Île|UDe|4
+Petite-Île|UE|2
+Petite-Île|UEa|27
+Petite-Île|UF|81
+Petite-Île|UFcim|8
+Petite-Île|UT|13
+Petite-Île|UZ|133
+Saint-André|1AUb|27
+Saint-André|1AUc|131
+Saint-André|1AUcr|9
+Saint-André|1AUd|65
+Saint-André|1AUe|7
+Saint-André|1AUs|19
+Saint-André|1AUt|17
+Saint-André|2AUb|15
+Saint-André|2AUc|70
+Saint-André|2AUd|8
+Saint-André|A|1946
+Saint-André|Aba|87
+Saint-André|Acu|54
+Saint-André|N|77
+Saint-André|Nli|64
+Saint-André|Nlit|3
+Saint-André|Npnr|16
+Saint-André|Nr|14
+Saint-André|Ntvb|324
+Saint-André|UA|632
+Saint-André|UA1|110
+Saint-André|UB|7401
+Saint-André|UC|10121
+Saint-André|UD|1217
+Saint-André|UE|120
+Saint-André|US|131
+Saint-André|UT|10
+Saint-Benoît|A|4180
+Saint-Benoît|AUa18|6
+Saint-Benoît|AUa5|83
+Saint-Benoît|AUa8|13
+Saint-Benoît|AUa9|1
+Saint-Benoît|AUb10|6
+Saint-Benoît|AUb11|3
+Saint-Benoît|AUb12|3
+Saint-Benoît|AUb13|1
+Saint-Benoît|AUb14|13
+Saint-Benoît|AUb15|8
+Saint-Benoît|AUb16|2
+Saint-Benoît|AUb17|1
+Saint-Benoît|AUb19|65
+Saint-Benoît|AUb2|4
+Saint-Benoît|AUb6|13
+Saint-Benoît|AUb7|15
+Saint-Benoît|AUe3|2
+Saint-Benoît|AUp1|10
+Saint-Benoît|Acor|334
+Saint-Benoît|Acu|465
+Saint-Benoît|Ai|37
+Saint-Benoît|N|956
+Saint-Benoît|Nci|43
+Saint-Benoît|Nerl|63
+Saint-Benoît|Np|59
+Saint-Benoît|Npnr|414
+Saint-Benoît|Ns20|16
+Saint-Benoît|Ns21|54
+Saint-Benoît|Ns22|10
+Saint-Benoît|Ns23|4
+Saint-Benoît|Ns24|14
+Saint-Benoît|Ns25|23
+Saint-Benoît|Ns26|5
+Saint-Benoît|Ns27|3
+Saint-Benoît|Ns28|17
+Saint-Benoît|Ns32|9
+Saint-Benoît|Ns33|3
+Saint-Benoît|Ns34|12
+Saint-Benoît|Ns35|5
+Saint-Benoît|Ns36|4
+Saint-Benoît|Ns37|7
+Saint-Benoît|Ns38|23
+Saint-Benoît|Ns39|6
+Saint-Benoît|Ns40|15
+Saint-Benoît|Ns41|55
+Saint-Benoît|Ns42|13
+Saint-Benoît|Ns43|7
+Saint-Benoît|Ns44|7
+Saint-Benoît|Ns45|5
+Saint-Benoît|Ns46|9
+Saint-Benoît|Nta47|10
+Saint-Benoît|Nta48|1
+Saint-Benoît|Nta49|2
+Saint-Benoît|Nta50|1
+Saint-Benoît|Nta51|1
+Saint-Benoît|Nta52|1
+Saint-Benoît|Nta53|1
+Saint-Benoît|Nta54|3
+Saint-Benoît|Ntb57|2
+Saint-Benoît|Ntb59|2
+Saint-Benoît|Ua|3765
+Saint-Benoît|Uap|302
+Saint-Benoît|Ub|10208
+Saint-Benoît|Ue|302
+Saint-Benoît|Up|19
+Saint-Benoît|Ut|2
+Saint-Denis|A|796
+Saint-Denis|AUa|3
+Saint-Denis|AUh|206
+Saint-Denis|AUj|114
+Saint-Denis|AUm|386
+Saint-Denis|AUx|101
+Saint-Denis|Ac|123
+Saint-Denis|N|1510
+Saint-Denis|Npf|335
+Saint-Denis|Ntc|103
+Saint-Denis|Ntn|45
+Saint-Denis|Ua|345
+Saint-Denis|Uac|91
+Saint-Denis|Uad|6
+Saint-Denis|Uat|68
+Saint-Denis|Uavap|3511
+Saint-Denis|Ud|3447
+Saint-Denis|Udo|10
+Saint-Denis|Udop|55
+Saint-Denis|Udp|343
+Saint-Denis|Uh|5595
+Saint-Denis|Ui|6098
+Saint-Denis|Uicm|42
+Saint-Denis|Uip|100
+Saint-Denis|Uj|2578
+Saint-Denis|Um|11718
+Saint-Denis|Uma|37
+Saint-Denis|Upi|11
+Saint-Denis|Upr|6
+Saint-Denis|Uu|89
+Saint-Denis|Uva|221
+Saint-Denis|Uvac|23
+Saint-Denis|Uvl|179
+Saint-Joseph|1AU3|15
+Saint-Joseph|1AU3a|11
+Saint-Joseph|1AU5|110
+Saint-Joseph|1AU5ru|46
+Saint-Joseph|1AU5vi|62
+Saint-Joseph|1AU6|45
+Saint-Joseph|1AU6c|54
+Saint-Joseph|1AUto|18
+Saint-Joseph|1AUtok|1
+Saint-Joseph|2AU2|1
+Saint-Joseph|2AU3|2
+Saint-Joseph|2AU3a|10
+Saint-Joseph|2AU5|25
+Saint-Joseph|2AU5cvd|5
+Saint-Joseph|2AU5ma|1
+Saint-Joseph|2AU5st|7
+Saint-Joseph|2AU5vi|1
+Saint-Joseph|2AU6|16
+Saint-Joseph|2AU6ch|5
+Saint-Joseph|3AU3|11
+Saint-Joseph|3AU3a|12
+Saint-Joseph|3AU3st|26
+Saint-Joseph|3AU5|14
+Saint-Joseph|3AU5ma|12
+Saint-Joseph|3AU5st|10
+Saint-Joseph|3AU5vist|20
+Saint-Joseph|3AU6|10
+Saint-Joseph|3AU6ch|4
+Saint-Joseph|A|8391
+Saint-Joseph|Aba|307
+Saint-Joseph|Acu|153
+Saint-Joseph|N|847
+Saint-Joseph|Nba|19
+Saint-Joseph|Nci|9
+Saint-Joseph|Nco|1791
+Saint-Joseph|Nli|429
+Saint-Joseph|Nma|51
+Saint-Joseph|Npnr|240
+Saint-Joseph|Ntoh|19
+Saint-Joseph|Ntok|1
+Saint-Joseph|Ntol|2
+Saint-Joseph|U1|98
+Saint-Joseph|U2|442
+Saint-Joseph|U2a|132
+Saint-Joseph|U3|2428
+Saint-Joseph|U3a|3216
+Saint-Joseph|U3ar|26
+Saint-Joseph|U4|523
+Saint-Joseph|U5|5534
+Saint-Joseph|U5cv|47
+Saint-Joseph|U5cvd|222
+Saint-Joseph|U5ma|570
+Saint-Joseph|U5ru|1670
+Saint-Joseph|U5vi|1173
+Saint-Joseph|U6|108
+Saint-Joseph|U6c|25
+Saint-Leu|A|933
+Saint-Leu|AD|729
+Saint-Leu|APF|3211
+Saint-Leu|APF1|3
+Saint-Leu|AUA|190
+Saint-Leu|AUB|290
+Saint-Leu|AUC|208
+Saint-Leu|AUD|40
+Saint-Leu|AUE|140
+Saint-Leu|AUS|132
+Saint-Leu|AUT|2
+Saint-Leu|N|1678
+Saint-Leu|NB|1
+Saint-Leu|NH|183
+Saint-Leu|NL|64
+Saint-Leu|NSC|155
+Saint-Leu|NT|3
+Saint-Leu|UA|464
+Saint-Leu|UAA|57
+Saint-Leu|UAT|8
+Saint-Leu|UB|1606
+Saint-Leu|UC|6067
+Saint-Leu|UCA|843
+Saint-Leu|UCC|27
+Saint-Leu|UD|5713
+Saint-Leu|UDB|7
+Saint-Leu|UDP|20
+Saint-Leu|UE|80
+Saint-Leu|UF|97
+Saint-Leu|UFe|4
+Saint-Louis|1AUa|149
+Saint-Louis|1AUb1|78
+Saint-Louis|1AUb2|220
+Saint-Louis|1AUc|112
+Saint-Louis|1AUc1|27
+Saint-Louis|1AUc2|12
+Saint-Louis|1AUd|98
+Saint-Louis|1AUd1|28
+Saint-Louis|1AUe|37
+Saint-Louis|1AUst|12
+Saint-Louis|1AUste|11
+Saint-Louis|2AUb1|29
+Saint-Louis|2AUb2|144
+Saint-Louis|2AUd|9
+Saint-Louis|2AUd1|38
+Saint-Louis|2AUe|7
+Saint-Louis|2AUst|9
+Saint-Louis|2AUste|6
+Saint-Louis|A|4739
+Saint-Louis|Aco|84
+Saint-Louis|Acu|144
+Saint-Louis|Ama|809
+Saint-Louis|Arh|62
+Saint-Louis|Ato|208
+Saint-Louis|N|221
+Saint-Louis|Nco|1113
+Saint-Louis|Nli|18
+Saint-Louis|Nma|8
+Saint-Louis|Npnr|130
+Saint-Louis|Nr|38
+Saint-Louis|Nstep|6
+Saint-Louis|Nto|25
+Saint-Louis|Nto3|9
+Saint-Louis|UA|5520
+Saint-Louis|UA1|581
+Saint-Louis|UB|2834
+Saint-Louis|UC|4174
+Saint-Louis|UC1|69
+Saint-Louis|UC2|3390
+Saint-Louis|UD|2178
+Saint-Louis|UD1|1308
+Saint-Louis|UE|148
+Saint-Louis|US|148
+Saint-Louis|UZ|314
+Saint-Paul|A|8244
+Saint-Paul|AU1b|2
+Saint-Paul|AU1e|90
+Saint-Paul|AU1ec|84
+Saint-Paul|AU1est|32
+Saint-Paul|AU1lec|1
+Saint-Paul|AU1st|189
+Saint-Paul|AU2c|223
+Saint-Paul|AU2h|80
+Saint-Paul|AU3a|41
+Saint-Paul|AU3b|9
+Saint-Paul|AU3c|345
+Saint-Paul|AU3e|8
+Saint-Paul|AU3st|156
+Saint-Paul|AU4b|6
+Saint-Paul|AU4c|284
+Saint-Paul|AU5a|54
+Saint-Paul|AU5b|120
+Saint-Paul|AU5c|14
+Saint-Paul|AU5e|5
+Saint-Paul|AU5st|12
+Saint-Paul|AU6a|2
+Saint-Paul|AU6b|2
+Saint-Paul|AU6c|121
+Saint-Paul|AU6st|13
+Saint-Paul|Acu|612
+Saint-Paul|An|233
+Saint-Paul|N|2280
+Saint-Paul|Ncor|345
+Saint-Paul|Ncu|197
+Saint-Paul|Nerl|535
+Saint-Paul|Ni|29
+Saint-Paul|Nrh|51
+Saint-Paul|Nto|39
+Saint-Paul|Ntoa|3
+Saint-Paul|U1a|401
+Saint-Paul|U1b|1827
+Saint-Paul|U1c|771
+Saint-Paul|U1d|69
+Saint-Paul|U1e|267
+Saint-Paul|U1f|1093
+Saint-Paul|U1g|276
+Saint-Paul|U1l|9
+Saint-Paul|U1pru|78
+Saint-Paul|U1pso|5
+Saint-Paul|U2a|295
+Saint-Paul|U2b|114
+Saint-Paul|U2c|3705
+Saint-Paul|U2d|1640
+Saint-Paul|U2e|47
+Saint-Paul|U2h|217
+Saint-Paul|U3a|400
+Saint-Paul|U3b|296
+Saint-Paul|U3c|7086
+Saint-Paul|U3e|97
+Saint-Paul|U4a|508
+Saint-Paul|U4b|3225
+Saint-Paul|U4c|2904
+Saint-Paul|U5a|234
+Saint-Paul|U5b|2784
+Saint-Paul|U5c|544
+Saint-Paul|U6a|214
+Saint-Paul|U6b|936
+Saint-Paul|U6c|5526
+Saint-Paul|Usdu|1330
+Saint-Philippe|Nli|7
+Saint-Philippe|Npnr|2
+Saint-Pierre|A|5390
+Saint-Pierre|AU01|4
+Saint-Pierre|AU02|37
+Saint-Pierre|AU03|31
+Saint-Pierre|AU0c-1|31
+Saint-Pierre|AUazc|5
+Saint-Pierre|AUazi|17
+Saint-Pierre|AUdma|60
+Saint-Pierre|AUf|5
+Saint-Pierre|AUfGB|8
+Saint-Pierre|AUg|19
+Saint-Pierre|AUt1|4
+Saint-Pierre|Ac|51
+Saint-Pierre|Ac1|119
+Saint-Pierre|Acu|340
+Saint-Pierre|Acu1|47
+Saint-Pierre|At|56
+Saint-Pierre|N|1200
+Saint-Pierre|Nc|13
+Saint-Pierre|Nci|6
+Saint-Pierre|Ncu|13
+Saint-Pierre|Nge|6
+Saint-Pierre|Np|120
+Saint-Pierre|Npnr|8
+Saint-Pierre|Nr|50
+Saint-Pierre|Uaza|228
+Saint-Pierre|Uazc|127
+Saint-Pierre|Uazi|561
+Saint-Pierre|Uazp|369
+Saint-Pierre|Uazpc|11
+Saint-Pierre|Ucv|906
+Saint-Pierre|Ud|4345
+Saint-Pierre|UdBO|538
+Saint-Pierre|Udl|74
+Saint-Pierre|Ue|61
+Saint-Pierre|Uea|32
+Saint-Pierre|Uemi|3
+Saint-Pierre|Uep|12
+Saint-Pierre|Uf|11020
+Saint-Pierre|UfCA|350
+Saint-Pierre|Ug|14015
+Saint-Pierre|Up|1461
+Saint-Pierre|Us|798
+Saint-Pierre|Ut|7
+Sainte-Marie|1AUb|26
+Sainte-Marie|1AUc|10
+Sainte-Marie|1AUep|27
+Sainte-Marie|2AUa|9
+Sainte-Marie|2AUb|6
+Sainte-Marie|2AUc|4
+Sainte-Marie|A|1466
+Sainte-Marie|Acu|102
+Sainte-Marie|Aenr|3
+Sainte-Marie|Ap|46
+Sainte-Marie|N|1937
+Sainte-Marie|Ncu|10
+Sainte-Marie|Nli|2
+Sainte-Marie|Npnr|89
+Sainte-Marie|Npv|7
+Sainte-Marie|Nr|19
+Sainte-Marie|UA|2257
+Sainte-Marie|UAb|134
+Sainte-Marie|UAz|4
+Sainte-Marie|UB|2635
+Sainte-Marie|UC|2210
+Sainte-Marie|UC1|205
+Sainte-Marie|UC2|40
+Sainte-Marie|UD|3528
+Sainte-Marie|UD1|681
+Sainte-Marie|UEa|81
+Sainte-Marie|UEc|141
+Sainte-Marie|UEm|607
+Sainte-Marie|UEp|139
+Sainte-Marie|UR|328
+Sainte-Marie|UT|5
+Sainte-Marie|UTp|26
+Sainte-Rose|1AUa|128
+Sainte-Rose|1AUc|50
+Sainte-Rose|1AUe|6
+Sainte-Rose|1AUto|1
+Sainte-Rose|2AUa|28
+Sainte-Rose|2AUb|9
+Sainte-Rose|2AUc|9
+Sainte-Rose|2AUd|10
+Sainte-Rose|A|1458
+Sainte-Rose|Acu|214
+Sainte-Rose|Ai|2
+Sainte-Rose|N|436
+Sainte-Rose|Nec|1
+Sainte-Rose|Nli|222
+Sainte-Rose|Npnr|475
+Sainte-Rose|Nrev|3
+Sainte-Rose|Ntvb|68
+Sainte-Rose|UC|253
+Sainte-Rose|Ua|975
+Sainte-Rose|Ub|595
+Sainte-Rose|Uc|1317
+Sainte-Rose|Ud|32
+Sainte-Rose|Ue|3
+Sainte-Suzanne|1AUa|29
+Sainte-Suzanne|1AUac|3
+Sainte-Suzanne|1AUb|35
+Sainte-Suzanne|1AUc|1
+Sainte-Suzanne|1AUe|6
+Sainte-Suzanne|2AUa|25
+Sainte-Suzanne|2AUb|1
+Sainte-Suzanne|A|2388
+Sainte-Suzanne|Acu|251
+Sainte-Suzanne|Aenr|20
+Sainte-Suzanne|N|750
+Sainte-Suzanne|Ndé|7
+Sainte-Suzanne|Nenr|2
+Sainte-Suzanne|Nlit|111
+Sainte-Suzanne|Npnr|14
+Sainte-Suzanne|Nr|112
+Sainte-Suzanne|Nt|2
+Sainte-Suzanne|UA|2507
+Sainte-Suzanne|UAc|14
+Sainte-Suzanne|UAv|4
+Sainte-Suzanne|UB|4499
+Sainte-Suzanne|UC|1324
+Sainte-Suzanne|UC1|415
+Sainte-Suzanne|UE|95
+Salazie|A|1986
+Salazie|AUa1|23
+Salazie|AUb|157
+Salazie|AUc|18
+Salazie|AUe|2
+Salazie|AUt|3
+Salazie|Aba|99
+Salazie|N|1640
+Salazie|Npnr|186
+Salazie|Nr|338
+Salazie|UA|234
+Salazie|UA1|332
+Salazie|UB|1572
+Salazie|UC|462
+Salazie|UT|1

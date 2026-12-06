@@ -1,0 +1,37 @@
+insee|etat|publie|publie_source|reference|couches_en_retard|gpu_timestamp|gpu_statut|vigilance_statut|statut_motif|detecte_le
+97401|a_jour|97401_PLU_20241206|geoportail|97401_PLU_20241206|[]|2024-12-20T04:37:30.217Z|a_jour|f||2026-12-06 08:10:42.906533+04
+97402|a_jour|97402_PLU_20260428|geoportail|97402_PLU_20260428|[]|2026-06-22T13:26:01.673Z|a_jour|t|Document republié au Géoportail le 22/06/2026 à identifiant constant — statut à vérifier.|2026-12-06 08:10:42.906533+04
+97403|a_jour|97403_PLU_20240924|geoportail|97403_PLU_20240924|[]|2024-10-03T12:00:34.798Z|a_jour|f||2026-12-06 08:10:42.906533+04
+97404|a_jour|97404_PLU_20250917|geoportail|97404_PLU_20250917|[]|2025-12-05T10:34:21.266Z|a_jour|t|Document republié au Géoportail le 05/12/2025 à identifiant constant — statut à vérifier.|2026-12-06 08:10:42.906533+04
+97405|a_jour|97405_PLU_20230609|geoportail|97405_PLU_20230609|[]|2025-04-17T04:10:22.364Z|a_jour|t|Document republié au Géoportail le 17/04/2025 à identifiant constant — statut à vérifier.|2026-12-06 08:10:42.906533+04
+97406|a_jour|97406_PLU_20230527|geoportail|97406_PLU_20230527|[]|2023-06-28T08:09:31Z|a_jour|f||2026-12-06 08:10:42.906533+04
+97407|a_jour|97407_PLU_20241209|geoportail|97407_PLU_20241209|[]|2025-11-18T06:36:20.630Z|annule_partiel|t|PLU partiellement annulé (republié au Géoportail le 18/11/2025) — portée de l'annulation à vérifier ; zonage résidentiel servi inchangé.|2026-12-06 08:10:42.906533+04
+97408|a_jour|97408_PLU_20260625|geoportail|97408_PLU_20260625|[]|2026-10-21T05:09:02.811Z|a_jour|t|Document republié au Géoportail le 21/10/2026 à identifiant constant — statut à vérifier.|2026-12-06 08:10:42.906533+04
+97409|a_jour|97409_20190228|catalogue|97409_20190228|[]||opposabilite_en_attente|f||2026-12-06 08:10:42.906533+04
+97410|a_jour|97410_PLU_20200206|geoportail|97410_PLU_20200206|[]|2020-09-21T14:42:10Z|a_jour|t|Document republié au Géoportail le 21/09/2020 à identifiant constant — statut à vérifier.|2026-12-06 08:10:42.906533+04
+97411|a_jour|97411_PLU_20260805|geoportail|97411_PLU_20260805|[]|2026-08-24T10:12:05.392Z|a_jour|f||2026-12-06 08:10:42.906533+04
+97412|a_jour|97412_PLU_20251210|geoportail|97412_PLU_20251210|[]|2026-07-02T06:42:23.813Z|a_jour|t|Document republié au Géoportail le 02/07/2026 à identifiant constant — statut à vérifier.|2026-12-06 08:10:42.906533+04
+97413|a_jour|97413_20070226|catalogue|97413_20070226|[]||opposabilite_en_attente|f||2026-12-06 08:10:42.906533+04
+97414|a_jour|97414_PLU_20251218|geoportail|97414_PLU_20251218|[]|2026-07-22T10:02:43.647Z|a_jour|t|Document republié au Géoportail le 22/07/2026 à identifiant constant — statut à vérifier.|2026-12-06 08:10:42.906533+04
+97415|a_jour|97415_PLU_20251217|geoportail|97415_PLU_20251217|[]|2026-03-09T05:03:58.840Z|a_jour|t|Document republié au Géoportail le 09/03/2026 à identifiant constant — statut à vérifier.|2026-12-06 08:10:42.906533+04
+97416|a_jour|97416_PLU_20240625|geoportail|97416_PLU_20240625|[]|2024-07-16T08:20:55.627Z|a_jour|f||2026-12-06 08:10:42.906533+04
+97417|rnu||catalogue||[]|||f||2026-12-06 08:10:42.906533+04
+97418|a_jour|97418_PLU_20251126|geoportail|97418_PLU_20251126|[]|2026-03-09T12:35:25.675Z|a_jour|t|Document republié au Géoportail le 09/03/2026 à identifiant constant — statut à vérifier.|2026-12-06 08:10:42.906533+04
+97419|a_jour|97419_PLU_20190504|geoportail|97419_PLU_20190504|[]|2019-08-13T14:29:10Z|a_jour|t|Document republié au Géoportail le 13/08/2019 à identifiant constant — statut à vérifier.|2026-12-06 08:10:42.906533+04
+97420|a_jour|97420_PLU_20250929|geoportail|97420_PLU_20250929|[]|2025-10-15T13:38:04.077Z|a_jour|f||2026-12-06 08:10:42.906533+04
+97421|a_jour|97421_PLU_20220524|geoportail|97421_PLU_20220524|[]|2022-10-06T13:17:11Z|a_jour|t|Document republié au Géoportail le 06/10/2022 à identifiant constant — statut à vérifier.|2026-12-06 08:10:42.906533+04
+97422|a_jour|97422_PLU_20230811|geoportail|97422_PLU_20230811|[]|2023-10-13T12:31:56Z|a_jour|t|Document republié au Géoportail le 13/10/2023 à identifiant constant — statut à vérifier.|2026-12-06 08:10:42.906533+04
+97423|a_jour|97423_PLU_20220602|geoportail|97423_PLU_20220602|[]|2023-05-31T08:55:25Z|a_jour|t|Document republié au Géoportail le 31/05/2023 à identifiant constant — statut à vérifier.|2026-12-06 08:10:42.906533+04
+97424|a_jour|97424_PLU_20240213|geoportail|97424_PLU_20240213|[]|2024-04-04T07:45:41.559Z|a_jour|t|Document republié au Géoportail le 04/04/2024 à identifiant constant — statut à vérifier.|2026-12-06 08:10:42.906533+04
+(24 rows)
+nom|debut|statut|duree_s|compteurs
+plu-veille-nuit|2026-12-06 08:10:04.101175+04|ok|51|{"total": 24, "a_jour": 23, "desync": 0, "rappels_7j": 0, "overlay_lignes": 0, "communes_desync": [], "incidents_resolus": 0, "procedures_a_relire": 17}
+plu-veille-nuit|2026-12-05 08:10:04.169322+04|ok|54.4|{"total": 24, "a_jour": 23, "desync": 0, "rappels_7j": 0, "overlay_lignes": 0, "communes_desync": [], "incidents_resolus": 0, "procedures_a_relire": 17}
+plu-veille-nuit|2026-12-04 08:10:04.434646+04|ok|52.1|{"total": 24, "a_jour": 23, "desync": 0, "rappels_7j": 0, "overlay_lignes": 0, "communes_desync": [], "incidents_resolus": 0, "procedures_a_relire": 17}
+plu-veille-nuit|2026-12-03 08:10:04.512838+04|ok|53.2|{"total": 24, "a_jour": 23, "desync": 0, "rappels_7j": 0, "overlay_lignes": 0, "communes_desync": [], "incidents_resolus": 0, "procedures_a_relire": 17}
+plu-veille-nuit|2026-12-02 08:10:03.877741+04|ok|53.8|{"total": 24, "a_jour": 23, "desync": 0, "rappels_7j": 0, "overlay_lignes": 0, "communes_desync": [], "incidents_resolus": 0, "procedures_a_relire": 17}
+plu-veille-nuit|2026-12-01 08:10:04.503315+04|ok|53.5|{"total": 24, "a_jour": 23, "desync": 0, "rappels_7j": 0, "overlay_lignes": 0, "communes_desync": [], "incidents_resolus": 0, "procedures_a_relire": 17}
+(6 rows)
+sig|built_at
+434582|2026-10-13 03:30:15.520516+04|5841|2170600|2348269218|2026-10-27 18:45:43.979535+04
+(1 row)

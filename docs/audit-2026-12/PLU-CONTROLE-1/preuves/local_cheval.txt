@@ -1,0 +1,24 @@
+97401|Les Avirons|2830|1232|1232
+97402|Bras-Panon|1521|563|563
+97403|Entre-Deux|2638|1453|1453
+97404|L'Étang-Salé|2294|890|890
+97405|Petite-Île|6254|2385|2385
+97406|La Plaine-des-Palmistes|2908|1559|1559
+97407|Le Port|1635|125|125
+97408|La Possession|3424|1199|1199
+97409|Saint-André|3945|1034|1034
+97410|Saint-Benoît|4866|1739|1739
+97411|Saint-Denis|6441|2910|2910
+97412|Saint-Joseph|9049|3806|3806
+97413|Saint-Leu|6397|3370|3370
+97414|Saint-Louis|6696|2602|2602
+97415|psql:/private/tmp/claude-502/s/938478622123/scratchpad/cheval.sql:6: ERROR:  canceling statement due to statement timeout
+97416|Saint-Pierre|9397|3201|3201
+97417|Saint-Philippe|0|0|0
+97418|Sainte-Marie|5382|2389|2389
+97419|Sainte-Rose|2114|898|898
+97420|Sainte-Suzanne|3341|1464|1464
+97421|Salazie|3604|2109|2109
+97422|Le Tampon|10728|5575|5575
+97423|Les Trois-Bassins|2103|1129|1129
+97424|Cilaos|2622|775|775
