@@ -574,7 +574,11 @@ def estimate_capacity(rules: ZoneRules, surface_m2: float,
     avert: list[str] = []
     modul: list[str] = []
 
-    if not rules.calibree:
+    if not rules.calibree and getattr(rules, "hauteur_a_verifier", False):
+        # PLU-FIX-1 (D1) — hauteur réglementaire non résolue : AUCUNE hauteur par défaut, capacité non calculée.
+        avert.append("Zone non calibrée : hauteur réglementaire à vérifier au règlement — "
+                     "capacité non calculée (aucune hauteur par défaut).")
+    elif not rules.calibree:
         # M73 C2 : ne plus affirmer « commune non outillée » (la calibration couvre 23/24 communes) —
         # ici c'est la ZONE qui n'est pas calibrée finement. Aucun chemin de config côté client.
         avert.append("Capacité ESTIMÉE — zone non calibrée finement : hypothèses génériques "

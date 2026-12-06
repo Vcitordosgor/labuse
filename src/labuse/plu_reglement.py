@@ -280,8 +280,14 @@ def resolve_reglement(commune: str | None, zone_code: str | None,
     offset = int(src.get("offset") or 0)      # regles portent page_pdf (page PDF réelle) → 0
     rules = _zonage.resolve_zone(zone_code, commune)
 
+    # PLU-FIX-1 (D1) — zone dont SEULE la hauteur n'est pas résolue pour la parcelle (table graphique par
+    # secteur) : non calibrée pour la capacité, mais ses valeurs lues au règlement (emprise, reculs…) restent
+    # servies à la fiche, la hauteur y étant « à vérifier au règlement » — jamais un chiffre générique.
+    h_a_verifier = bool(rules and getattr(rules, "hauteur_a_verifier", False)
+                        and (rules.sources or {}).get("zone") != "estimation générique")
+    lisible = bool(rules and (rules.calibree or h_a_verifier))
     articles = []
-    if rules and rules.calibree and rules.sources:
+    if lisible and rules.sources:
         from .api.export_commun import purger_marqueurs_internes
         for regle, reference in rules.sources.items():
             pi = _page_imprimee(reference)
@@ -299,7 +305,7 @@ def resolve_reglement(commune: str | None, zone_code: str | None,
     # pleine terre, stationnement), pas seulement des références d'articles. Servi quand la zone est
     # calibrée (valeurs lues du YAML PLU, jamais inventées).
     regles_valeurs = (_regles_valeurs(rules, base_url, offset, commune=commune, zone=zone_code)
-                      if (rules and rules.calibree) else [])
+                      if lisible else [])
     return {
         "zone": zone_code,
         "calibree": calibree,
@@ -316,9 +322,13 @@ def resolve_reglement(commune: str | None, zone_code: str | None,
         # M57-P1 (Q3) : le repli est LÉGITIME (calibration par TYPE de zone ; A/N n'ont pas
         # d'articles indexés dans le corpus M51). Condition INCHANGÉE ; seul le libellé est
         # reformulé — il ne doit pas laisser croire à un manque de couverture de la commune.
-        "note": src.get("note_locale") if calibree else
-                "Le règlement des zones agricoles et naturelles n'est pas indexé article "
-                "par article dans LABUSE. Consultez le document complet.",
+        "hauteur_a_verifier": h_a_verifier,
+        "note": ("Hauteur réglementaire fixée secteur par secteur au document graphique : secteur de "
+                 "la parcelle non déterminé — hauteur à vérifier au règlement ; capacité non calculée."
+                 if h_a_verifier else
+                 src.get("note_locale") if calibree else
+                 "Le règlement des zones agricoles et naturelles n'est pas indexé article "
+                 "par article dans LABUSE. Consultez le document complet."),
     }
 
 

@@ -2356,6 +2356,7 @@ _HORS_ROUGE_FRAGMENT = text(
     "uau AS ("
     "  SELECT ST_Union(ST_MakeValid(ST_ClipByBox2D(z.geom_2975, p.geom_2975))) AS g "
     "  FROM spatial_layers z, parcels p WHERE p.id = :pid AND z.kind = 'plu_gpu_zone' "
+    "  AND z.commune = p.commune "   # PLU-FIX-1 (D3) — zones de LA commune, comme les autres requêtes du module
     "  AND labuse_zone_famille(z.subtype) IN ('U','AU') AND ST_Intersects(z.geom_2975, p.geom_2975)), "
     "hr AS (SELECT ST_Intersection("
     "       ST_Difference(p.geom_2975, COALESCE((SELECT g FROM rouge), "

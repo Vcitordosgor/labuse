@@ -372,7 +372,7 @@ def _multizone_split(session: Session, parcel_id: int):
         FROM parcel_couche_intersection pci
         JOIN spatial_layers z ON z.id = pci.layer_id
         JOIN parcels p ON p.id = pci.parcel_id
-        WHERE pci.parcel_id = :pid AND pci.kind = 'plu_gpu_zone'
+        WHERE pci.parcel_id = :pid AND pci.kind = 'plu_gpu_zone' AND {meme}
         """
     else:
         sql = """
@@ -384,12 +384,17 @@ def _multizone_split(session: Session, parcel_id: int):
                ST_AsText(ST_CollectionExtract(ST_Intersection(z.geom_2975, p.geom_2975), 3)) AS g2975
         FROM spatial_layers z, parcels p
         WHERE p.id = :pid AND z.kind = 'plu_gpu_zone' AND ST_Intersects(z.geom_2975, p.geom_2975)
+          AND {meme}
         """
+    # PLU-FIX-1 (D3) — seules les zones d'un document de LA commune de la parcelle (règle unique
+    # zone_servie) ; un morceau < SEUIL_PART_MIN_M2 est une bande, comme un morceau < 5 %.
+    from ..faisabilite.zone_servie import SEUIL_PART_MIN_M2, meme_commune_sql
+    sql = sql.replace("{meme}", meme_commune_sql("z", "p"))
     rows = session.execute(text(sql), {"pid": parcel_id}).mappings().all()
     cons, noncons, bandes = [], [], []
     for r in rows:
         pct = float(r["pct"] or 0)
-        if pct < 0.05:
+        if pct < 0.05 or float(r["area_m2"] or 0) < SEUIL_PART_MIN_M2:
             if pct > 0:
                 bandes.append((r["code"], round(pct * 100, 1)))
             continue
@@ -485,7 +490,11 @@ def build_gabarit_input(session: Session, idu: str) -> Optional[BuildResult]:
         elif getattr(zr, "regle_non_validee", None):
             blocking.append(f"règle PLU non validée (propose) : {zr.regle_non_validee}")
         elif not getattr(zr, "calibree", False):
-            blocking.append(f"PLU non calibré pour la zone {work_zone} (estimation générique)")
+            # PLU-FIX-1 (D1) — hauteur non résolue (table graphique par secteur) : « PLU non calibré »,
+            # jamais une hauteur générique extrudée.
+            blocking.append(f"PLU non calibré pour la zone {work_zone} (hauteur réglementaire à vérifier au règlement)"
+                            if getattr(zr, "hauteur_a_verifier", False)
+                            else f"PLU non calibré pour la zone {work_zone} (estimation générique)")
         else:
             # renvoi de zone (AU→U) : zonage.py résout et cite la zone de rattachement (via_renvoi)
             via_renvoi = getattr(zr, "via_renvoi", None)

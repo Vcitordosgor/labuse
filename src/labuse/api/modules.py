@@ -131,15 +131,13 @@ def division_compute(request: Request, commune: str = "Saint-Paul", db: Session 
               FROM (SELECT DISTINCT sl.geom_2975 AS g FROM spatial_layers sl
                     WHERE sl.kind = 'batiment' AND ST_Intersects(sl.geom_2975, p.geom_2975)) d
             ) b ON true
-            JOIN LATERAL (
-              SELECT sl.subtype AS zone FROM spatial_layers sl
-              WHERE sl.kind = 'plu_gpu_zone' AND ST_Intersects(sl.geom_2975, p.geom_2975)
-              ORDER BY ST_Area(ST_Intersection(sl.geom_2975, p.geom_2975)) DESC LIMIT 1
-            ) z ON true
+            -- PLU-FIX-1 (D2) — zone SERVIE (parcel_zone_plu, règle unique zone_servie), plus « le plus
+            -- grand polygone » recalculé ici.
+            JOIN parcel_zone_plu z ON z.idu = p.idu
             WHERE p.commune = :c
               AND p.surface_m2 BETWEEN 600 AND 5000                       -- C1
               AND b.n BETWEEN 1 AND 3 AND b.emprise BETWEEN 0.05 AND 0.40 -- C2
-              AND upper(z.zone) LIKE 'U%'                                 -- C3
+              AND z.zone_fam = 'U'                                        -- C3
           ),
           libre AS (
             SELECT c.*,
@@ -1442,20 +1440,9 @@ def _successions_zones_a_cheval(db: Session, idus: list[str]) -> dict[str, str]:
     if not idus or not db.execute(
             text("SELECT to_regclass('spatial_layers') IS NOT NULL")).scalar():
         return {}
-    rows = db.execute(text("""
-        WITH page AS (SELECT idu, geom_2975 AS g FROM parcels WHERE idu = ANY(:idus))
-        SELECT page.idu AS idu,
-               COALESCE(NULLIF(rtrim(split_part(btrim(z.attrs->>'libelle'), ' ', 1), ':'), ''), z.subtype) AS zone,
-               round((100 * ST_Area(ST_Intersection(ST_MakeValid(z.geom_2975), page.g))
-                      / NULLIF(ST_Area(page.g), 0))::numeric, 1) AS pct
-          FROM page
-          JOIN spatial_layers z ON z.kind = 'plu_gpu_zone' AND ST_Intersects(z.geom_2975, page.g)
-         WHERE ST_Area(ST_Intersection(ST_MakeValid(z.geom_2975), page.g)) > 0
-    """), {"idus": idus}).mappings().all()
-    from collections import defaultdict
-    parts: dict[str, list[tuple[str, float]]] = defaultdict(list)
-    for r in rows:
-        parts[r["idu"]].append((r["zone"], float(r["pct"] or 0)))
+    # PLU-FIX-1 (D2/D3) — parts de LA règle unique (même commune, ≥ 5 % et ≥ 10 m², somme par code).
+    from ..faisabilite.zone_servie import parts_zones
+    parts = {idu: [(p["zone"], p["pct"]) for p in ps] for idu, ps in parts_zones(db, idus).items()}
     out: dict[str, str] = {}
     for idu, ps in parts.items():
         ps.sort(key=lambda x: x[1], reverse=True)

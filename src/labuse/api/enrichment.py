@@ -308,14 +308,11 @@ def plu_detail(db: Session, parcel_id: int, lon: float, lat: float) -> dict[str,
     out: dict[str, Any] = {"source": "API Carto GPU (IGN) + zonage ingéré"}
 
     # Zonage : depuis la couche déjà ingérée (intersection précise en 2975)
-    zones = db.execute(
-        text(
-            "SELECT DISTINCT attrs->>'libelle' lib, attrs->>'idurba' idurba "
-            "FROM spatial_layers sl, parcels p "
-            "WHERE p.id=:p AND sl.kind='plu_gpu_zone' AND ST_Intersects(sl.geom_2975, p.geom_2975) "
-            "AND attrs->>'libelle' IS NOT NULL"
-        ), {"p": parcel_id},
-    ).mappings().all()
+    # PLU-FIX-1 (D2/D3) — zones de LA règle unique (même commune, ≥ 5 % et ≥ 10 m², zone servie en tête).
+    from ..faisabilite.zone_servie import parts_zones
+    _idu = db.execute(text("SELECT idu FROM parcels WHERE id=:p"), {"p": parcel_id}).scalar()
+    zones = [{"lib": z["libelle"], "idurba": z["idurba"]}
+             for z in (parts_zones(db, [_idu]).get(_idu, []) if _idu else []) if z["libelle"]]
     out["zonage"] = [z["lib"] for z in zones]
     out["idurba"] = next((z["idurba"] for z in zones if z["idurba"]), None)
 

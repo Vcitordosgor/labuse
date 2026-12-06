@@ -57,6 +57,9 @@ class ZoneRules:
     constructible_neuf: bool = True          # False pour les zones AU*st
     habitat: str | None = None               # "interdit" = vocation non résidentielle au règlement
     calibree: bool = True                    # True = règles d'une commune ; False = estimation générique
+    hauteur_a_verifier: bool = False         # PLU-FIX-1 (D1) : hauteur réglementaire NON RÉSOLUE pour la
+    #  parcelle (table graphique par secteur, zone hors calibrage) → aucune hauteur chiffrée, zone traitée
+    #  comme NON CALIBRÉE (capacité non calculée, Gabarit « PLU non calibré »), fiche « à vérifier au règlement »
     hauteur_estimee: bool = False            # RECETTE-PROD-1 (A7) : enveloppe calibrée mais HAUTEUR non
     #  réductible à une valeur unique (table graphique par secteur) → hauteur de repli, à présenter
     #  comme ESTIMÉE (jamais comme la valeur validée du règlement)
@@ -592,17 +595,20 @@ def _resolve_zone_base(code: str, commune: str | None = None) -> ZoneRules | Non
                 r.via_renvoi = f"{lib} → règles de {hit} (zone AU phasée « {prefixe_phase} »)"
             if strict or _has_usable_height(r):
                 return r
-            # RECETTE-PROD-1 (A7) — zone calibrée pour l'enveloppe mais sans hauteur unique exploitable :
-            # on GARDE ses valeurs calibrées (calibree=True → plus de faux « PLU non calibré ») et on
-            # complète la SEULE hauteur par le repli générique, en le DISANT (note + source). On ne jette
-            # plus l'emprise/les reculs calibrés au profit d'une estimation entièrement générique.
+            # PLU-FIX-1 (D1) — zone calibrée pour l'enveloppe mais sans hauteur exploitable pour la parcelle
+            # (ex. Saint-Benoît : hauteur fixée SECTEUR PAR SECTEUR au document graphique). Avant
+            # (RECETTE-PROD-1 A7), on comblait par le défaut générique de 9 m, servi comme un chiffre
+            # (fiche, Gabarit extrudé, capacité, bilan, scoring) — 9 m n'est même pas une valeur du
+            # règlement. Désormais : AUCUNE hauteur chiffrée, la zone est traitée comme NON CALIBRÉE
+            # (capacité non calculée, Gabarit « PLU non calibré ») ; les autres valeurs calibrées restent
+            # lisibles sur la fiche, avec « hauteur à vérifier au règlement ».
             from .zone_norm import est_famille
             if _a_enveloppe_calibree(r) and est_famille(lib, _positive_prefixes()):
-                from .engine import HE_DEFAUT_GENERIQUE_M
                 return _replace(
-                    r, he_m=float(HE_DEFAUT_GENERIQUE_M), hauteur_estimee=True,
+                    r, he_m=A_VERIFIER, hf_m=None, calibree=False, hauteur_a_verifier=True,
+                    hauteur_estimee=False,
                     notes=[*(r.notes or []), _NOTE_HAUTEUR_GRAPHIQUE],
-                    sources={**(r.sources or {}), "hauteur": "hauteur estimée (table graphique par secteur, non chiffrable en valeur unique)"})
+                    sources={**(r.sources or {}), "hauteur": "hauteur à vérifier au règlement (table graphique par secteur, secteur de la parcelle non déterminé)"})
             return _zone_generique(lib, commune)
 
         # 1) correspondance directe (normalisée)
@@ -1021,7 +1027,7 @@ def _has_usable_height(r: ZoneRules) -> bool:
 # La Réunion). Sans cette distinction, `_resolu_direct` la jetait en `_zone_generique` (calibree=False)
 # → le gabarit affichait « PLU non calibré pour la zone Ub », FAUX (l'emprise CES 80 % est calibrée).
 _NOTE_HAUTEUR_GRAPHIQUE = ("Hauteur réglementaire non réductible à une valeur unique (table graphique "
-                           "par secteur) — hauteur estimée ; emprise et reculs restent calibrés.")
+                           "par secteur) — hauteur à vérifier au règlement ; capacité non calculée.")
 
 
 def _a_enveloppe_calibree(r: ZoneRules) -> bool:
@@ -1052,8 +1058,9 @@ def _zone_generique(code: str, commune: str | None = None) -> ZoneRules:
     if not constructible:
         return ZoneRules(code=code, calibree=False, constructible_neuf=False,
                          notes=[note], sources={"zone": "estimation générique"})
-    from .engine import HE_DEFAUT_GENERIQUE_M
-    he = float(HE_DEFAUT_GENERIQUE_M)
+    # PLU-FIX-1 (D1) — plus de hauteur générique (HE_DEFAUT_GENERIQUE_M) servie à la place de la règle :
+    # sans feuille de hauteur propre, la hauteur est « à vérifier au règlement » et la capacité n'est
+    # pas calculée (moteur : « Hauteur de zone non calibrée — capacité non calculable »).
     # MOTEUR-VERITE-FIX-2 LOT C puis FIX-3 LOT 2 — le REPLI générique lit TOUTES les valeurs
     # calibrées de la zone quand elles existent (feuilles validées des destinations), au lieu
     # des défauts : Saint-Denis Uicm porte « 5 m minimum » ET un CES de 40 % (Ui.9) en propre,
@@ -1088,11 +1095,12 @@ def _zone_generique(code: str, commune: str | None = None) -> ZoneRules:
             _cav = (f"hauteur en zone {code} réglée en propre ({_lh.get('article') or '?'}, "
                     f"p. {_lh.get('page_pdf') or '?'}) mais non réductible à un nombre par "
                     "parcelle — aucune hauteur générique appliquée à sa place.")
-    src_h = ("règle propre de la zone (feuille validée lue par le repli)"
-             if (_he is not None or _hf is not None)
-             else "estimation générique (PLU non outillé)")
+    _sans_h = _he is None and _hf is None
+    src_h = ("hauteur à vérifier au règlement (zone non calibrée)" if _sans_h
+             else "règle propre de la zone (feuille validée lue par le repli)")
     return ZoneRules(code=code, calibree=False, notes=[note],
-                     he_m=_he if _he is not None else he, hf_m=_hf,
+                     he_m=(A_VERIFIER if _sans_h else _he), hf_m=_hf,
+                     hauteur_a_verifier=_sans_h,
                      emprise_sol_pct=_num("emprise_sol", "ces", "pct"),
                      recul_voirie_m=_num("retraits", "voie", "min_m"),
                      recul_limites_sep_m=_num("retraits", "limites_separatives", "min_m"),
