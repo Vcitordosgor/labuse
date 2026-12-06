@@ -1130,7 +1130,7 @@ export function DispositifsBody({ d }: { d: NonNullable<Fiche['dispositifs']> })
           {(d.preemption_autres ?? []).map((x, i) => x.etat === 'non_verifie' ? (
             <Ligne key={`pre${i}`} data-dispositifs-preemption={x.type} data-non-verifie ton="gris"
               label={<>{x.libelle}<InfoI aria={`Sur ${x.libelle}`} tip={x.detail ?? ''} /></>}
-              valeur="non vérifié" />
+              valeur={x.indisponible ? 'donnée indisponible' : 'non vérifié'} />
           ) : (
             <Ligne key={`pre${i}`} data-dispositifs-preemption={x.type} ton="ambre"
               label={<>{x.libelle}<InfoI aria={`Sur ${x.libelle}`} tip={`${x.nom && x.nom !== x.libelle ? `${x.nom}. ` : ''}${x.detail ?? ''}${x.reserve ? ` — ${x.reserve}.` : ''}`} />

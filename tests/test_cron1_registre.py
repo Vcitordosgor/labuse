@@ -50,7 +50,7 @@ def test_recoupements_arbitres():
     attendu = {
         "backup-postgres": ("30 9 * * *", "quotidien"),   # legacy (le vivant), sans trou
         "ingest-bodacc":   ("40 2 * * *", "quotidien"),   # quotidien, avant les alertes
-        "ingest-sitadel":  ("30 0 10 * *", "mensuel (10)"),  # mensuel (producteur mensuel)
+        "ingest-sitadel":  ("30 1 * * 1", "hebdo (lun)"),  # PROD-URGENT-1206 : hebdo, no-op sans nouveau mois
         "ingest-dpe":      ("0 0 12 * *", "mensuel (12)"),   # mensuel (producteur mensuel)
     }
     for nom, (cron, cad) in attendu.items():
