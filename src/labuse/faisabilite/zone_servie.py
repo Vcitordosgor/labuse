@@ -88,10 +88,19 @@ def meme_commune_sql(z: str = "z", p: str = "s") -> str:
 _MEME_COMMUNE = meme_commune_sql()
 
 
-def sql_parts_zones(source_sql: str) -> str:
+_FILTRE_SEUIL = (f"100 * m2 >= {SEUIL_PART_MIN_PCT} * a\n"
+                 f"      AND (m2 >= {SEUIL_PART_MIN_M2} OR 100 * m2 >= {SEUIL_PART_MAJORITAIRE_PCT} * a)")
+
+
+def sql_parts_zones(source_sql: str, seuil: bool = True) -> str:
     """SQL des parts de zone QUALIFIÉES pour les parcelles de `source_sql`, qui doit rendre les
     colonnes `idu`, `commune`, `g` (géométrie 2975) et `a` (aire de g). Colonnes rendues :
-    idu, zone, fam, libelle (libellé complet du plus grand morceau), idurba, m2, pct."""
+    idu, zone, fam, libelle (libellé complet du plus grand morceau), idurba, m2, pct.
+
+    `seuil=False` : TOUTES les parts de la commune (somme par code, aire > 0), sans le seuil
+    5 %/10 m² — réservé à la composition fine de la faisabilité (`zone_dominante().parts`), qui juge
+    elle-même un éclat U/AU par son aire réelle (garde 50 m² + érosion 3 m). La zone SERVIE, elle,
+    est toujours la 1re part qualifiée (seuil)."""
     return f"""
     WITH s AS ({source_sql}),
     z0 AS (
@@ -108,10 +117,10 @@ def sql_parts_zones(source_sql: str) -> str:
         FROM z0 GROUP BY idu, zone, fam
     )
     SELECT idu, zone, fam, libelle, idurba, m2,
-           round((100 * m2 / NULLIF(a, 0))::numeric, 1) AS pct
+           round((100 * m2 / NULLIF(a, 0))::numeric, 1) AS pct{
+           "" if seuil else f", ({_FILTRE_SEUIL}) AS qualifiee"}
     FROM agg
-    WHERE 100 * m2 >= {SEUIL_PART_MIN_PCT} * a
-      AND (m2 >= {SEUIL_PART_MIN_M2} OR 100 * m2 >= {SEUIL_PART_MAJORITAIRE_PCT} * a)
+    WHERE {_FILTRE_SEUIL if seuil else "m2 > 0"}
     """
 
 
@@ -124,6 +133,9 @@ def sql_zone_servie(source_sql: str) -> str:
 _SRC_IDUS = ("SELECT idu, commune, geom_2975 AS g, ST_Area(geom_2975) AS a "
              "FROM parcels WHERE idu = ANY(:idus)")
 _PARTS_IDUS = text(f"SELECT * FROM ({sql_parts_zones(_SRC_IDUS)}) q ORDER BY idu, m2 DESC, zone")
+#: toutes les parts de LA commune, sans seuil (composition fine de la faisabilité), même tri.
+_PARTS_IDUS_TOUTES = text(
+    f"SELECT * FROM ({sql_parts_zones(_SRC_IDUS, seuil=False)}) q ORDER BY idu, m2 DESC, zone")
 
 # Sonde bon marché (index gist, pas d'aire) : combien de zones distinctes DE LA COMMUNE touchent la
 # parcelle, et la parcelle est-elle entièrement couverte par l'une d'elles ? 1 zone qui couvre tout →
@@ -136,6 +148,9 @@ FROM spatial_layers z,
 WHERE z.kind = 'plu_gpu_zone' AND z.geom_2975 && s.g AND ST_Intersects(z.geom_2975, s.g)
   AND {_MEME_COMMUNE}
 """)
+
+#: nom historique de la sonde (garde statique CALCULS-FIX-1 : comptage par (token, famille)).
+_N_ZONES = _SONDE
 
 _IDU = text("SELECT idu FROM parcels WHERE id = :pid")
 
@@ -177,9 +192,10 @@ def zone_dominante(session: Session, parcel_id: int) -> ZoneServie:
 
     probe = session.execute(_SONDE, {"pid": parcel_id}).one_or_none()
     n = int(probe.n or 0) if probe else 0
-    if n == 0:
+    if n == 0 and not (ecran and ecran.zone_lib):
         return ZoneServie(None, None, False, [], None, "aucune")
-    if n == 1 and probe.couvre:
+    if n == 0 or (n == 1 and probe.couvre):
+        # n == 0 avec une ligne écran : la table matérialisée fait foi (jamais deux vérités).
         zone = (ecran.zone_lib if ecran else None) or probe.zone
         fam = (ecran.zone_fam if ecran else None) or probe.fam
         return ZoneServie(zone, fam, False,
@@ -188,9 +204,13 @@ def zone_dominante(session: Session, parcel_id: int) -> ZoneServie:
                           "parcel_zone_plu" if ecran else "calcul")
 
     idu = session.execute(_IDU, {"pid": parcel_id}).scalar()
-    parts = [{"zone": p["zone"], "fam": p["fam"], "pct": p["pct"]}
-             for p in parts_zones(session, [idu]).get(idu, [])]
-    if not parts:
+    # Composition fine : TOUTES les parts de la commune (un éclat U/AU < 5 % reste visible de la
+    # faisabilité, qui le juge par son aire réelle) ; la zone SERVIE = 1re part QUALIFIÉE (seuil).
+    rows = session.execute(_PARTS_IDUS_TOUTES, {"idus": [idu]}).mappings().all()
+    parts = [{"zone": r["zone"], "fam": r["fam"],
+              "pct": float(r["pct"]) if r["pct"] is not None else None} for r in rows]
+    qualifiee = next((r for r in rows if r["qualifiee"]), None)   # même prédicat SQL que l'écran
+    if not parts or (qualifiee is None and not (ecran and ecran.zone_lib)):
         return ZoneServie(None, None, False, [], None, "aucune")
     # La dominante SERVIE reste celle de l'écran quand la table est là (jamais deux vérités) ;
     # le calcul ne prime que si la table est absente (test, parcelle née après la bascule).
@@ -198,7 +218,7 @@ def zone_dominante(session: Session, parcel_id: int) -> ZoneServie:
         zone, fam = ecran.zone_lib, ecran.zone_fam
         source = "parcel_zone_plu"
     else:
-        zone, fam, source = parts[0]["zone"], parts[0]["fam"], "calcul"
+        zone, fam, source = qualifiee["zone"], qualifiee["fam"], "calcul"
     dominante_pct = next((p["pct"] for p in parts if p["zone"] == zone), parts[0]["pct"])
     pct_constructible = round(sum(p["pct"] for p in parts
                                   if p["fam"] in FAMILLES_CONSTRUCTIBLES), 1)
