@@ -29,6 +29,7 @@ from . import rendu as rendu_mod
 from .conventions import avec_surcharges, charger as charger_conventions
 from .controles import (A_CONFIRMER, ECHOUE, NON_APPLICABLE, NON_EFFECTUE, REUSSI,
                         verdict_global)
+from .ppr_diagnostic import diagnostic as diagnostic_ppr
 from .programme_maximum import ProgrammeMaximum
 from .regles import quantifier_surface_m2
 from .verdict_etude import annoter as annoter_verdicts_affiches
@@ -225,6 +226,9 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
     cap = scenario.capacite
     sd = rendu_mod.scenario_dict(scenario)
     controles = sd["controles_reglementaires"]
+    ppr_detail = diagnostic_ppr(scenario.scene, getattr(scenario.terrain, "ppr_zones", []))
+    for c, d in zip((c for c in controles if c["nom"] == "PPR — instruction par zone"), ppr_detail):
+        c["mesure"] = " ; ".join(f"{k} : {v:.2f} m²" for k, v in d["intersections_m2"].items())
     # ETUDE-V6-7 (item 2) — SURFACE TENUE = Σ (logements DESSINÉS par type × surface saisie du type). Une
     # seule vérité (le plan), jamais la surface de la demande. `conv.modules[t].surface_m2` = surface saisie.
     surface_tenue = None
@@ -300,6 +304,7 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
         "controles": controles,
         "checks_geometriques": sd["controles_geometriques"],
         "geojson": _geojson_scenario(scenario),
+        "diagnostic_ppr": ppr_detail,
     }
 
 
@@ -1275,7 +1280,7 @@ def _lotissement_payload(session, idus: list[str], entree: dict) -> dict:
         "lotissement": lot,
         "logements_hypothese": ({"demande": demande} if demande else None),
         "statut_global": "à compléter" if nb > 0 else "aucun lot",
-        "verdict": "À compléter" if nb > 0 else "Aucun lot dessinable",
+        "verdict": lot["verdict"],
         "message": lot.get("raison"),
     }
 
@@ -1542,7 +1547,10 @@ def etudier_payload(session, entree: dict) -> dict:
     # l'assiette (division-or à la demande, pas le batch île) et on sert un plan de division, pas des
     # scénarios d'implantation. Même borne de temps (la route 30 s enveloppe cet appel) et même message.
     if type_projet == "lotissement":
-        return _lotissement_payload(session, idus, entree)
+        try:
+            return _lotissement_payload(session, idus, entree)
+        except moteur_mod.EtudeHorsPerimetre as exc:
+            return _payload_hors_perimetre(session, idus, entree, exc)
 
     # ETUDE-STATIONNEMENT-FIX-1 — l'Étude lit le MÊME verdict de constructibilité que tous les autres
     # documents (`potentiel_batir`, un seul verdict partout) et REFUSE immédiatement, avec le motif, SANS

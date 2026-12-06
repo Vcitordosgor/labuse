@@ -803,7 +803,7 @@ function LotissementResultat({ lot, hypothese, boutonPdf, pdfErreur, editeur }: 
         {/* ETUDE-V6-6 (item 2) — 0 lot n'est jamais muet : la raison + ce qui le permettrait. */}
         {tl.nombre === 0 && lot.raison && (
           <div data-lot-raison className="rounded-lg border border-amber/50 bg-amber-bg px-4 py-3">
-            <b className="text-[12px] text-amber">Aucun lot dessinable</b>
+            <b className="text-[12px] text-amber">{lot.verdict ?? 'Aucun lot dessinable'}</b>
             <p className="mt-1 text-[11.5px] text-txt">{lot.raison}</p>
             {lot.remede && <p className="mt-1 text-[11px] text-txt-dim"><b>Ce qui le permettrait :</b> {lot.remede}</p>}
           </div>
@@ -828,12 +828,13 @@ function LotissementResultat({ lot, hypothese, boutonPdf, pdfErreur, editeur }: 
             </div>
           </div>
         )}
-        {lot.geojson && tl.nombre > 0 && (
+        {lot.geojson && (
           <div className="rounded-lg border border-line-2 bg-surface-2 p-3">
-            <p className="mb-2 text-[11px] font-semibold text-txt">Plan de division — {tl.nombre} lots · {lot.voirie_config}</p>
+            <p className="mb-2 text-[11px] font-semibold text-txt">{tl.nombre ? `Plan de division — ${tl.nombre} lots · ${lot.voirie_config}` : 'Périmètre étudié'}</p>
             <PlanMasseSvg fc={lot.geojson} groupesCaches={[]} />
           </div>
         )}
+        {lot.mentions_zonage?.map((mention) => <p key={mention} className="text-[11px] text-txt-dim">{mention}</p>)}
         {/* contrôles (pleine terre : Réussi / Échoué avec chiffres) */}
         {(lot.controles?.length ?? 0) > 0 && (
           <div className="rounded-lg border border-line-2 bg-surface-2 p-3">
@@ -849,12 +850,15 @@ function LotissementResultat({ lot, hypothese, boutonPdf, pdfErreur, editeur }: 
         )}
         {/* tableau des lots */}
         <div className="rounded-lg border border-line-2 bg-surface-2 p-3">
-          <b className="text-[11px] font-semibold text-txt">Tableau des lots — accès {tl.acces}</b>
+          <b className="text-[11px] font-semibold text-txt">Tableau des lots · cible indicative {fmtDec(lot.lot_cible_m2)} m² · accès {tl.acces}</b>
+          {tl.nombre > 0 && tl.nombre_atteignant_cible != null && (
+            <p className="text-[11px] text-txt-dim">Lots atteignant la cible : {tl.nombre_atteignant_cible} sur {tl.nombre}</p>
+          )}
           <div className="mt-1.5 grid grid-cols-6 gap-1 text-[10.5px] sm:grid-cols-8">
             {/* ETUDE-AUDIT-FIX-1 LOT 3 (défaut 6) — on affiche le NUMÉRO du polygone du plan (tl.lots),
                 plus un index de surfaces triées. Repli sur surfaces_m2 (déjà en ordre de polygone). */}
             {(tl.lots ?? tl.surfaces_m2.map((s, i) => ({ numero: i + 1, surface_m2: s }))).map((l) => (
-              <span key={l.numero} className="rounded border border-line-2 bg-surface-1 px-1.5 py-1 text-center"><b className="text-txt">#{l.numero}</b> <span className="text-txt-dim">{fmtInt(l.surface_m2)}</span></span>
+              <span key={l.numero} className="rounded border border-line-2 bg-surface-1 px-1.5 py-1 text-center"><b className="text-txt">#{l.numero}</b> <span className="text-txt-dim">{fmtDec(l.surface_m2)} m²</span></span>
             ))}
           </div>
         </div>

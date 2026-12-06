@@ -1499,9 +1499,11 @@ def rendu_lotissement(payload: dict, *, genere_le: str) -> dict:
     # ETUDE-V6-6 (item 1) — article de règle servie ou « règle non servie » ; (item 2) — raison si 0 lot.
     pt_art = esc(pt["article"]) if pt.get("article") else "règle non servie (hypothèse)"
     st_art = esc(st["article"]) if st.get("article") else "hypothèse (barème non servi)"
+    cible_html = (f"<p>Lots atteignant la cible : {tl['nombre_atteignant_cible']} sur {tl['nombre']}</p>"
+                  if tl["nombre"] and "nombre_atteignant_cible" in tl else "")
     raison_html = ""
     if tl["nombre"] == 0 and lot.get("raison"):
-        raison_html = (f"<div class='aside rose'><b>Aucun lot dessinable.</b> {esc(lot['raison'])}"
+        raison_html = (f"<div class='aside rose'><b>{esc(lot.get('verdict') or 'Aucun lot dessinable')}.</b> {esc(lot['raison'])}"
                        + (f" <b>Ce qui le permettrait :</b> {esc(lot['remede'])}" if lot.get("remede") else "")
                        + "</div>")
     corps = (
@@ -1509,6 +1511,7 @@ def rendu_lotissement(payload: dict, *, genere_le: str) -> dict:
         f"<section class='page'><h1>Lotissement — {commune} · zone {zone}</h1>"
         f"<p>{esc(numero)} · {esc(', '.join(idus))} · {esc(payload.get('verdict') or '')}</p>"
         f"<p class='sub'>Division foncière indicative (pré-faisabilité). {lot['note']}</p>"
+        + "".join(f"<p>{esc(m)}</p>" for m in lot.get("mentions_zonage", []))
         + raison_html
         + f"<div class='kpis'><div class='kpi'><b>{fr(tl['nombre'])}</b><span>lots</span></div>"
         f"<div class='kpi'><b>{fr(tl['surface_moyenne_m2'])} m²</b><span>surface moyenne</span></div>"
@@ -1528,7 +1531,7 @@ def rendu_lotissement(payload: dict, *, genere_le: str) -> dict:
         f"<h2>Raccordements</h2><table class='t'>{racc}</table>"
         f"<p class='note'>{lot['min_lot_plu']['note']}</p>"
         f"<p class='note'>{lot['regime_procedural']}</p></section>"
-        f"<section class='page'><h2>Tableau des lots</h2><table class='t'>{lignes}</table></section>")
+        f"<section class='page'><h2>Tableau des lots · cible indicative {fr(lot.get('lot_cible_m2'))} m²</h2>{cible_html}<table class='t'>{lignes}</table></section>")
     html = page_html("Lotissement", cart, corps)
     return {"html": html, "numero": numero, "retenu_ref": "lotissement"}
 

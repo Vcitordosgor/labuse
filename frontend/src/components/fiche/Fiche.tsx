@@ -2298,6 +2298,9 @@ export function Fiche({ idu }: { idu: string }) {
                         { label: libTuileSdp, valeur: tuileSdp.v, sous: tuileSdp.s, info: <InfoI aria={libTuileSdp} tip={tuileSdp.i} /> },
                         ...(prixSortie != null ? [{ label: 'Prix de sortie retenu', valeur: `${fmtInt(Number(prixSortie))} €/m²`, sous: 'Neuf' }] : []),
                       ]} />
+                      {fo?.reserve_alignement && (
+                        <FactNote>{fo.reserve_alignement}</FactNote>
+                      )}
                       {prixSortie != null && <Case titre="Prix de sortie retenu">{ps?.label && <p>{ps.label}.</p>}Ce prix du neuf sert de base au bilan.</Case>}
                       {/* PPR-PARTIEL-FIX-1 (étape B) — tiroir Potentiel : la parcelle touche une zone
                           rouge PPR (servie 0 par prudence) mais garde du foncier HORS rouge (≥ 200 m²).
