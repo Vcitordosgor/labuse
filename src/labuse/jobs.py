@@ -956,7 +956,8 @@ _FAMILLE_LIBELLE_ROLE: dict[str, tuple[int, str, str, bool]] = {
     "ingest-rnb": (2, "Livreur RNB", "Référentiel national des bâtiments, chaque semaine.", True),
     "ingest-rnic": (2, "Livreur RNIC", "Copropriétés, contrôle chaque semaine (téléchargé s'il a changé).", True),
     "ingest-sirene": (2, "Livreur SIRENE", "Entreprises géolocalisées, une fois par mois.", True),
-    "sync-gpu": (2, "Livreur GPU", "Documents d'urbanisme (PLU), une fois par mois.", True),
+    # SOURCES-FIX-4 lot B (défaut 17) : ce job DÉTECTE les révisions, il ne recharge pas le stock des zones.
+    "sync-gpu": (2, "Veilleur GPU", "Détecte les révisions de PLU (ne recharge pas les zones), une fois par mois.", True),
     "injection-nuit": (2, "L'injection de nuit",
                        "Injecte seule, chaque nuit, les sources de référence à faible risque (classe A), "
                        "avec contrôles et retour arrière ; les structurantes attendent ton clic.", True),

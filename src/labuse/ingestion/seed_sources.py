@@ -1659,6 +1659,7 @@ def seed(session: Session) -> int:
     appliquer_modes_cadences(session)   # CIRCUIT-1 lot 1.7 — modes + cadences déclarés
     appliquer_statuts_circuit(session)  # CIRCUIT-5 lot 2.1 — alias/retiree/hub de première classe
     appliquer_arbitrages_doublons(session)  # REPARATIONS-1 lot 4 — arbitrages G1 durables (code)
+    appliquer_corrections_catalogue(session)  # SOURCES-FIX-4 lot B — millésimes audités
     return session.query(DataSource).count()
 
 
@@ -1676,8 +1677,10 @@ MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
     "Conservatoire du littoral — périmètres d'intervention": ("one_shot", 365, "proposee"),
     "GPU — ZAD et préemption ENS (info-surf)": ("one_shot", 365, "proposee"),
     "Préemption SAFER — zones A et N du PLU (règle LABUSE)": ("one_shot", 365, "proposee"),
-    "Carte hypsométrique du littoral (DEAL Lizmap)": ("one_shot", None, "sans_objet"),
-    "BAN PLUS — lien adresse ↔ bâtiment (IGN)": ("cron_mensuel", 30, "proposee"),
+    # SOURCES-FIX-4 lot B (défaut 139) : aucune donnée stockée (WMS image seul, vecteur demandé à la DEAL) → absente
+    "Carte hypsométrique du littoral (DEAL Lizmap)": ("absente", None, "sans_objet"),
+    # SOURCES-FIX-4 lot B (défaut 140) : aucun job ne la recharge → ingestion à la main
+    "BAN PLUS — lien adresse ↔ bâtiment (IGN)": ("one_shot", 90, "proposee"),
     "RNB — Référentiel National des Bâtiments": ("cron_hebdo", 7, "declaree"),   # SOURCES-FIX-4 §3.6 : flux prod hebdomadaire
     "OCS GE (IGN) — occupation du sol et artificialisation": ("one_shot", 365, "proposee"),
     "Cadastre (API Carto PCI)": ("one_shot", 365, "proposee"),
@@ -1724,7 +1727,7 @@ MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
     "INSEE RP Logement 2023": ("one_shot", 365, "proposee"),
     "PLH des 5 EPCI (extraction documentaire)": ("depot_manuel", 365, "proposee"),
     "RTAA DOM (textes réglementaires)": ("one_shot", 365, "proposee"),
-    "SUP — assiettes GPU (API Carto)": ("cron_mensuel", 35, "proposee"),
+    "SUP — assiettes GPU (API Carto)": ("one_shot", 35, "proposee"),   # SOURCES-FIX-4 lot B (96) : aucun job
     "Recherche d'entreprises (DINUM)": ("en_direct", None, "sans_objet"),
     "Classement sonore ITT (Cerema)": ("one_shot", 365, "proposee"),
     "50 pas géométriques — limite haute (DEAL)": ("one_shot", 365, "proposee"),
@@ -1750,6 +1753,9 @@ MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
     "OSM — transport (pôles d'échange & téléphérique)": ("one_shot", 365, "proposee"),
     "ZNIEFF (INPN/MNHN)": ("one_shot", 365, "proposee"),
     "GéoMCE — mesures compensatoires": ("one_shot", 365, "proposee"),
+    # SOURCES-FIX-4 lot B (141, 148) : mode vide → déclaré
+    "Communes La Réunion — contours (IGN ADMIN EXPRESS via geo.api.gouv, seed)": ("one_shot", 365, "proposee"),
+    "Population légale (INSEE via geo.api.gouv)": ("one_shot", 365, "declaree"),
     "SCOT (GPU)": ("one_shot", 365, "proposee"),
     "Zones exclues EnR sauf toiture (OFB/APER)": ("one_shot", 365, "proposee"),
     "Contraintes EnR près des habitations (Géoplateforme)": ("one_shot", 365, "proposee"),
@@ -1778,7 +1784,7 @@ MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
     "Taxe d'aménagement — taux communaux (délibérations)": ("job_sur_clic", 200, "proposee"),
     "Cadastre d'époque (Etalab / PCI vecteur DGFiP)": ("one_shot", 365, "proposee"),
     # CIRCUIT-5b lot 1 — les quatre « à rattacher » entrent au catalogue avec leur cadence :
-    "Annuaire de l'administration (service-public.fr / DILA)": ("cron_mensuel", 35, "proposee"),
+    "Annuaire de l'administration (service-public.fr / DILA)": ("one_shot", 365, "proposee"),   # SOURCES-FIX-4 lot B (113) : aucun job
     "RNIC — registre national des copropriétés (Anah)": ("cron_hebdo", 7, "declaree"),   # SOURCES-FIX-4 §3.6 : flux prod hebdomadaire
     "RPLS — répertoire des logements locatifs sociaux (SDES)": ("one_shot", 365, "proposee"),
     "Consommation d'espaces NAF (Cerema — portail de l'artificialisation)": ("one_shot", 365, "proposee"),
@@ -1824,6 +1830,87 @@ MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
     "LOVAC (logements vacants)": ("absente", None, "sans_objet"),
     "DV3F (Cerema)": ("absente", None, "sans_objet"),
 }
+
+
+# ═══════════════ SOURCES-FIX-4 lot B — millésimes AUDITÉS (SOURCES-AUDIT-4, 06/12/2026) ═══════════════
+# Le seed n'écrase jamais l'édition d'une source déjà ingérée (une ingestion datée a autorité). Ces lignes-ci
+# sont l'EXCEPTION : libellés vides, « latest », « non datée », « Saint-Paul » collé par une ingestion par
+# commune, ou périmés, relus un par un contre la fiche d'audit et la base. Chaque libellé dit ce qui est
+# RÉELLEMENT chargé (date de chargement quand le producteur ne publie pas de version). Appliqué par seed().
+#   nom → (millésime, horizon ISO ou None, preuve)
+CORRECTIONS_MILLESIME: dict[str, tuple[str | None, str | None, str]] = {
+    "Cadastre (API Carto PCI)": (
+        "PCI Parcellaire Express (DGFiP) — flux API Carto chargé le 11/10/2026 (édition D974 alors en ligne : 01/06/2026)",
+        None, "fiche 001 : l'API ne publie pas son millésime ; édition Parcellaire Express D974 la plus récente 2026-06-01"),
+    "Géorisques": ("Géorisques API — interrogée le 05/12/2026 (le producteur ne publie pas de version)", "2026-12-05",
+                   "fiche 004 : aucune version ni date publiée par l'API"),
+    "RGE ALTI (altimétrie)": ("RGE ALTI® 2.0 1 m D974 — édition du 05/09/2023 (IGN)", "2023-09-05",
+                              "fiche 006 : 3 entrées D974, toutes editionDate 2023-09-05"),
+    "DEAL Réunion (WMS/WFS)": (None, None, "fiche 013 : hub sans donnée propre, le libellé NPNRU appartient à la source 40"),
+    "OpenStreetMap / Overpass": ("OpenStreetMap (Overpass) — extraction du 05/12/2026", "2026-12-05",
+                                 "fiche 019 : base vivante, date d'extraction = dernier chargement"),
+    "IGN BD CARTO V5 — occupation du sol": (
+        "BD CARTO® V5 — service IGN au 05/12/2026 (dernière édition D974 : 15/03/2026)", "2026-03-15",
+        "fiche 022 : flux Géoplateforme, dernière édition D974 2026-03-15 ; « Saint-Paul » = ingestion par commune"),
+    "INPN / patrinat — espaces protégés": (
+        "INPN/PatriNat — 8 couches WFS 974 chargées le 05/12/2026 (dates par espace)", "2026-12-05",
+        "fiche 025 : pas de version globale ; « Saint-Paul » = ingestion par commune"),
+    "Fichiers fonciers (Cerema)": ("convention non instruite (FF 2025 au portail Cerema)", None,
+                                   "fiche 027 : « Dernier millésime disponible : 2025 »"),
+    "BODACC (procédures collectives)": ("BODACC — flux interrogé le 05/12/2026", None,
+                                        "fiche 029 : flux sans millésime ; job quotidien"),
+    "Géorisques — sites et sols pollués": ("Géorisques SSP — extrait 974 du 05/12/2026", "2026-12-05",
+                                           "fiche 032 : aucune version publiée"),
+    "Géorisques — cavités souterraines": ("Géorisques cavités (BRGM) — extrait 974 du 05/12/2026", "2026-12-05",
+                                           "fiche 033 : aucune version publiée"),
+    "Inventaire SRU (DHUP)": ("Inventaire SRU DHUP — chargé le 08/07/2026 (avant la parution DHUP 2026 du 11/08/2026)",
+                              None, "fiche 039 : parution DHUP 2026 le 2026-08-11, chargement local le 2026-07-08"),
+    "NPNRU (DEAL Réunion / ANCT)": ("NPNRU (ANCT) — liste du 25/11/2022, chargée le 08/07/2026", "2022-11-25",
+                                    "fiche 040 : publication 2022-11-25"),
+    "INSEE RP Logement 2023": ("INSEE RP Logement — chargé le 08/07/2026", None,
+                               "fiche 041 : millésime du fichier chargé non tracé ; date de chargement seule"),
+    "PLH des 5 EPCI (extraction documentaire)": ("PLH des 5 EPCI — extraction documentaire du 08/07/2026", None,
+                                                 "fiche 042 : pièces PDF, pas de millésime machine"),
+    "RTAA DOM (textes réglementaires)": ("RTAA DOM — arrêté du 14/01/2016 consolidé (Légifrance), chargé le 08/07/2026",
+                                         "2016-01-14", "fiche 043 : texte du 2016-01-14"),
+    "Parkings OSM (loi APER)": ("OpenStreetMap — parkings, extraction du 11/07/2026", "2026-07-11",
+                                "fiche 051 : base vivante, date d'extraction = dernier chargement"),
+    "BD ORTHO IRC (IGN)": ("BD ORTHO IRC IGN D974 2025 — service WMS (lu en direct)", None,
+                           "fiche 069 : millésimes IRC D974 2013/2017/2022/2025, service WMS"),
+    "BAN PLUS — lien adresse ↔ bâtiment (IGN)": (
+        "BAN PLUS IGN D974 — édition du 15/09/2026 (service au 05/12/2026)", "2026-09-15",
+        "fiche 147 : BAN PLUS D974 15/09/2026, publié le 02/11/2026, chargé le 05/12/2026"),
+    "Communes La Réunion — contours (IGN ADMIN EXPRESS via geo.api.gouv, seed)": (
+        "ADMIN EXPRESS 2026 — contours communaux (geo.api.gouv)", None, "fiche 148 : dossier 2026 du dépôt"),
+    # Lot C — données déjà au dernier millésime en base, seule l'étiquette était restée en arrière.
+    "Fibre Arcep — Ma connexion internet (immeuble)": (
+        "2026_T2 — données au 30/06/2026 (fichier Arcep 974 du 14/09/2026)", "2026-06-30",
+        "fiche 126 : arcep_immeubles.millesime = 2026_T2 (local et prod) ; étiquette « 2026_T1 » fausse"),
+    "INSEE RP2022 — bases IRIS (logement, population)": (
+        "RP2023 — parution 15/10/2026, géographie du 01/01/2025", "2023-01-01",
+        "fiche 133 : iris_rp.millesime = RP2023 (local et prod) ; étiquette RP2022 périmée"),
+    "Consommation d'espaces NAF (Cerema — portail de l'artificialisation)": (
+        "Cerema ENAF au 01/01/2025 — fichier 974 révisé le 24/07/2026", "2025-01-01",
+        "fiche 102 : commune_conso_enaf.millesime = 2011-2025 publié 24/07/2026 (local et prod)"),
+}
+
+#: date de l'audit : une source RECHARGÉE depuis garde l'étiquette posée par son ingesteur
+#: (sinon chaque seed ramènerait l'étiquette auditée par-dessus un millésime plus récent).
+CORRECTIONS_AUDITEES_LE = "2026-12-07"
+
+
+def appliquer_corrections_catalogue(session: Session) -> int:
+    """SOURCES-FIX-4 lot B — pose les millésimes audités, même sur une source déjà ingérée, SAUF si
+    elle a été rechargée après l'audit (l'ingesteur fait alors foi)."""
+    n = 0
+    for nom, (mill, horizon, _preuve) in CORRECTIONS_MILLESIME.items():
+        n += session.execute(text(
+            "UPDATE data_sources SET source_millesime = :m, "
+            "  source_horizon_at = COALESCE(CAST(:h AS date), source_horizon_at) WHERE name = :n "
+            "  AND source_millesime IS DISTINCT FROM :m "
+            "  AND (last_sync_at IS NULL OR last_sync_at < CAST(:audit AS date))"),
+            {"m": mill, "h": horizon, "n": nom, "audit": CORRECTIONS_AUDITEES_LE}).rowcount
+    return n
 
 
 def appliquer_modes_cadences(session: Session) -> int:
