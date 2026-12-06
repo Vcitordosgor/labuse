@@ -1,0 +1,58 @@
+57 valeur(s) changent sur 46710
+   97411000IN0347 anc.libelle '81 % des logements du secteur ne sont pas raccordés au réseau collectif' → '79 % des logements du secteur ne sont pas raccordés au réseau collectif'
+   97411000IN0347 anc.millesime 'RP2022' → 'RP2023'
+   97411000IN0347 anc.phrase "Dans ce secteur IRIS « Bellevue-l'Église », 81 % des logements ne sont pas racc → "Dans ce secteur IRIS « Bellevue-l'Église », 79 % des logements ne sont pas racc
+   97411000IN0347 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'
+   97411000IN0347 anc.taux_non_racc 81 → 79
+   97424000AE0050 anc.millesime 'RP2022' → 'RP2023'
+   97424000AE0050 anc.phrase "Dans ce secteur IRIS « La Ville-Mare Sèche », 55 % des logements ne sont pas ra → "Dans ce secteur IRIS « La Ville-Mare Sèche », 55 % des logements ne sont pas ra
+   97424000AE0050 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'
+   97424000AM0893 anc.millesime 'RP2022' → 'RP2023'
+   97424000AM0893 anc.phrase "Dans ce secteur IRIS « La Ville-Les Thermes », 42 % des logements ne sont pas r → "Dans ce secteur IRIS « La Ville-Les Thermes », 42 % des logements ne sont pas r
+   97424000AM0893 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'
+   97421000AB0133 anc.millesime 'RP2022' → 'RP2023'
+   97421000AB0133 anc.phrase "Dans ce secteur IRIS « Mare à Martin », 100 % des logements ne sont pas raccord → "Dans ce secteur IRIS « Mare à Martin », 100 % des logements ne sont pas raccord
+   97421000AB0133 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'
+   97411000AO0753 anc.libelle '7 % des logements du secteur ne sont pas raccordés au réseau collectif' → '6 % des logements du secteur ne sont pas raccordés au réseau collectif'
+   97411000AO0753 anc.millesime 'RP2022' → 'RP2023'
+   97411000AO0753 anc.phrase "Dans ce secteur IRIS « Maréchal Leclerc-Le Petit Marché », 7 % des logements ne → "Dans ce secteur IRIS « Maréchal Leclerc-Le Petit Marché », 6 % des logements ne
+   97411000AO0753 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'
+   97411000AO0753 anc.taux_non_racc 7 → 6
+   97411000EY0173 anc.libelle '15 % des logements du secteur ne sont pas raccordés au réseau collectif' → '14 % des logements du secteur ne sont pas raccordés au réseau collectif'
+   97411000EY0173 anc.millesime 'RP2022' → 'RP2023'
+   97411000EY0173 anc.phrase "Dans ce secteur IRIS « C.E.S. Montgaillard », 15 % des logements ne sont pas ra → "Dans ce secteur IRIS « C.E.S. Montgaillard », 14 % des logements ne sont pas ra
+   97411000EY0173 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'
+   97411000EY0173 anc.taux_non_racc 15 → 14
+   97417000BI0076 anc.millesime 'RP2022' → 'RP2023'
+   97417000BI0076 anc.phrase "Dans ce secteur IRIS « Forêt des Hauts de Basse Vallée », 100 % des logements n → "Dans ce secteur IRIS « Forêt des Hauts de Basse Vallée », 100 % des logements n
+   97417000BI0076 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'
+   97408000AP0762 anc.libelle '21 % des logements du secteur ne sont pas raccordés au réseau collectif' → '23 % des logements du secteur ne sont pas raccordés au réseau collectif'
+   97408000AP0762 anc.millesime 'RP2022' → 'RP2023'
+   97408000AP0762 anc.phrase "Dans ce secteur IRIS « La Rivière des Galets », 21 % des logements ne sont pas  → "Dans ce secteur IRIS « La Rivière des Galets », 23 % des logements ne sont pas 
+   97408000AP0762 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'
+   97408000AP0762 anc.taux_non_racc 21 → 23
+   97403000AH0244 anc.millesime 'RP2022' → 'RP2023'
+   97403000AH0244 anc.phrase "Dans ce secteur IRIS « Zone des Hauts de l'Entre Deux », 100 % des logements ne → "Dans ce secteur IRIS « Zone des Hauts de l'Entre Deux », 100 % des logements ne
+   97403000AH0244 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'
+   97408000AB0327 anc.millesime 'RP2022' → 'RP2023'
+   97408000AB0327 anc.phrase "Dans ce secteur IRIS « La Ravine à Malheur », 46 % des logements ne sont pas ra → "Dans ce secteur IRIS « La Ravine à Malheur », 46 % des logements ne sont pas ra
+   97408000AB0327 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'
+   97422000AD1249 anc.millesime 'RP2022' → 'RP2023'
+   97422000AD1249 anc.phrase "Dans ce secteur IRIS « Bourg Murat-Route Notre-Dame de la Paix », 98 % des loge → "Dans ce secteur IRIS « Bourg Murat-Route Notre-Dame de la Paix », 98 % des loge
+   97422000AD1249 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'
+   97401000AD0875 anc.libelle '93 % des logements du secteur ne sont pas raccordés au réseau collectif' → '92 % des logements du secteur ne sont pas raccordés au réseau collectif'
+   97401000AD0875 anc.millesime 'RP2022' → 'RP2023'
+   97401000AD0875 anc.phrase "Dans ce secteur IRIS « Le Tévelave », 93 % des logements ne sont pas raccordés  → "Dans ce secteur IRIS « Le Tévelave », 92 % des logements ne sont pas raccordés 
+   97401000AD0875 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'
+   97401000AD0875 anc.taux_non_racc 93 → 92
+   97411000AV0466 anc.libelle '77 % des logements du secteur ne sont pas raccordés au réseau collectif' → '76 % des logements du secteur ne sont pas raccordés au réseau collectif'
+   97411000AV0466 anc.millesime 'RP2022' → 'RP2023'
+   97411000AV0466 anc.phrase "Dans ce secteur IRIS « Le Brûlé », 77 % des logements ne sont pas raccordés au  → "Dans ce secteur IRIS « Le Brûlé », 76 % des logements ne sont pas raccordés au 
+   97411000AV0466 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'
+   97411000AV0466 anc.taux_non_racc 77 → 76
+   97419000AD0229 anc.millesime 'RP2022' → 'RP2023'
+   97419000AD0229 anc.phrase "Dans ce secteur IRIS « La Rivière de l'Est », 92 % des logements ne sont pas ra → "Dans ce secteur IRIS « La Rivière de l'Est », 92 % des logements ne sont pas ra
+   97419000AD0229 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'
+   97421000AB0368 anc.millesime 'RP2022' → 'RP2023'
+   97421000AB0368 anc.phrase "Dans ce secteur IRIS « Mare à Martin », 100 % des logements ne sont pas raccord → "Dans ce secteur IRIS « Mare à Martin », 100 % des logements ne sont pas raccord
+   97421000AB0368 anc.source 'INSEE RP2022 — variable EGOUL, agrégée par IRIS' → 'INSEE RP2023 — variable EGOUL, agrégée par IRIS'

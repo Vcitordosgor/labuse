@@ -86,6 +86,10 @@ Diff prod ↔ catalogue (après lot B sur le Mac) : `prod/data_sources-prod-vs-c
   75 et 94 (injoignables ×16) : je relève l'URL et la réponse de chacune en lecture, et je te propose
   pour chacune la correction (URL ou méthode) avant d'écrire.
 
+- **source 128** (ACV / PVD / ORT) : `last_sync_at` vide en prod comme sur le Mac (défaut 133) →
+  `UPDATE data_sources SET last_sync_at = (SELECT max(maj_at) FROM commune_ort) WHERE id = 128 AND last_sync_at IS NULL`
+  (= 07/09/2026 10:57, date réelle du chargement, identique Mac et prod) ; l'ingesteur corrigé la pose désormais.
+
 ## E6. Jobs hebdomadaires (décision §3.6)
 
 `ingest-catnat`, `ingest-abf`, `ingest-rnb`, `ingest-rnic` sont au registre de la branche (jobs.py) ;

@@ -1,3 +1,24 @@
 [32m✓ base locale OK (run résiduel servi = 18) — suite de cohérence lancée…[0m
 ........................................................................ [ 80%]
-..........
+.................                                                        [100%]
+=============================== warnings summary ===============================
+tests/coherence_ecrans/test_dossier_prix_par_type.py: 4 warnings
+tests/coherence_ecrans/test_temoins.py: 11 warnings
+  /Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/faisabilite/exposition.py:71: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    aspect = a.read(1).astype("float64")
+
+tests/coherence_ecrans/test_dossier_prix_par_type.py: 4 warnings
+tests/coherence_ecrans/test_temoins.py: 11 warnings
+  /Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/faisabilite/exposition.py:73: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    slope = s.read(1).astype("float64")
+
+tests/coherence_ecrans/test_dossier_prix_par_type.py::test_dossier_suit_la_mediane_de_la_fiche[97419000AS0260-appartement-3-False]
+tests/coherence_ecrans/test_dossier_prix_par_type.py::test_dossier_suit_la_mediane_de_la_fiche[97406000AM0978-maison-22-True]
+  /Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/api/plan_situation.py:115: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+    _sample = [p for p in img.resize((48, 32)).getdata() if p != _bg]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+89 passed, 32 warnings in 1423.17s (0:23:43)
+[32m✓ cohérence : aucun écart (1 €/1 m²) sur les témoins.[0m

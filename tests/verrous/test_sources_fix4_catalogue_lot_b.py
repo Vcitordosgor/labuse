@@ -76,3 +76,12 @@ def test_etiquettes_tiennent_dans_la_colonne():
     trop |= {r["name"]: len(r["source_millesime"]) for r in ss.SOURCES
              if r.get("source_millesime") and len(r["source_millesime"]) > 64}
     assert not trop, trop
+
+
+def test_ort_date_son_chargement():
+    """Défaut 133 (fiche 128) : l'ingesteur ACV/PVD/ORT pose last_sync_at de sa source."""
+    import inspect
+
+    from labuse.ingestion import ort
+    src = inspect.getsource(ort.ingest_ort)
+    assert "SET last_sync_at = now()" in src and "SOURCE_NAME" in src

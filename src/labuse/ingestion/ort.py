@@ -107,6 +107,9 @@ def ingest_ort(session: Session, *, url: str = URL_CSV, csv_text: str | None = N
         session, table="commune_ort", charger_staging=charger, a_geometrie=False,
         like_including="ALL", couverture_974_min=0, delta_max_pct=50.0,
         alerter=injection_sure.alerte_injection("commune_ort", SOURCE_NAME))
+    # SOURCES-FIX-4 (défaut 133, fiche 128) : la source n'était jamais datée → chargement indatable
+    session.execute(text("UPDATE data_sources SET last_sync_at = now() WHERE name = :n"),
+                    {"n": SOURCE_NAME})
     session.flush()
     ecart = sorted(f"{nom} ({insee}) attendue ACV, absente ou non-ACV dans la table"
                    for insee, nom in ACV_ATTENDUES.items()
