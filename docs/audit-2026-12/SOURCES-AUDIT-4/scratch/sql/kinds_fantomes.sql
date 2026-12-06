@@ -1,0 +1,5 @@
+SET statement_timeout='120s';
+SET default_transaction_read_only = on;
+SELECT 'KCNT', kind, count(*), count(*) FILTER (WHERE data_source_id IS NULL), count(*) FILTER (WHERE commune IS NULL), coalesce(string_agg(DISTINCT data_source_id::text, ','),''), max(created_at)::text, min(created_at)::text FROM spatial_layers WHERE kind IN ('cdl_intervention','ens_preemption','plu_gpu_zone__archive_m40','poste_transformation','ppr_etat','pylone','safer_preemption','zad','plu_lineaire_commercial','plu_repere_er') GROUP BY kind ORDER BY kind;
+SELECT 'KCOMATTR', kind, coalesce(commune,'∅'), count(*) FROM spatial_layers WHERE kind IN ('cdl_intervention','ens_preemption','poste_transformation','ppr_etat','pylone','safer_preemption','zad') GROUP BY 2,3 ORDER BY 2,3;
+SELECT 'KDUP', kind, count(*) - count(DISTINCT md5(ST_AsBinary(geom)::text || '|' || coalesce(subtype,'') || '|' || coalesce(name,'') || '|' || coalesce(attrs::text,''))) FROM spatial_layers WHERE kind IN ('cdl_intervention','ens_preemption','poste_transformation','ppr_etat','pylone','safer_preemption','zad') GROUP BY kind;
