@@ -158,3 +158,24 @@ def test_moteur_applicatif_transmet_le_reglage_de_la_suite():
     with make_engine().connect() as c:
         assert c.execute(text("SELECT current_setting('labuse.rattachement', true)")).scalar() == "off"
         assert c.execute(text("SHOW timezone")).scalar() == "Indian/Reunion"
+
+
+def test_commune_du_producteur_gardee_ecart_dans_commune_geometrie(tx):
+    """v4.5 (PAUSE-2) : prescription du PLU de Saint-Pierre dessinée en Entre-Deux → la commune du
+    document fait foi, la commune de la géométrie va dans `commune_geometrie`."""
+    tx.execute(text("""INSERT INTO spatial_layers (kind, subtype, geom, attrs, commune)
+        VALUES ('plu_gpu_prescription', 'test_sf4', ST_SetSRID(ST_GeomFromText(:g), 4326),
+                '{"partition": "DU_97416"}'::jsonb, 'Saint-Pierre')"""), {"g": CARRE_ENTRE_DEUX})
+    assert tx.execute(text("SELECT commune, commune_geometrie FROM spatial_layers "
+                           "WHERE subtype = 'test_sf4'")).one() == ("Saint-Pierre", "Entre-Deux")
+
+
+def test_couche_physique_toujours_recalculee_par_la_geometrie(tx):
+    _inserer(tx, "Saint-Pierre")
+    assert tx.execute(text("SELECT commune, commune_geometrie FROM spatial_layers "
+                           "WHERE subtype = 'test_sf4'")).one() == ("Entre-Deux", None)
+
+
+def test_liste_producteur_contient_les_couches_georisques_et_urbanisme():
+    assert {"cavite", "mvt", "sol_pollue", "plu_gpu_zone", "plu_gpu_prescription", "dpu", "sup"} \
+        <= set(rc.KINDS_COMMUNE_PRODUCTEUR)

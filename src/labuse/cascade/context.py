@@ -477,9 +477,18 @@ class EvalContext:
             return self.kind_present(kind)
         key = (kind, commune)
         if key not in self._kind_present_commune:
-            self._kind_present_commune[key] = bool(self.session.execute(
+            # SOURCES-FIX-4 : une commune par objet (plus grande part) → l'objet à cheval ne porte
+            # plus l'étiquette de l'autre commune. Présence = étiquette OU géométrie dans la commune.
+            present = bool(self.session.execute(
                 text("SELECT EXISTS(SELECT 1 FROM spatial_layers WHERE kind = :k AND commune = :c)"),
                 {"k": kind, "c": commune}).scalar())
+            if not present and self.session.execute(
+                    text("SELECT to_regclass('communes_rattachement') IS NOT NULL")).scalar():
+                present = bool(self.session.execute(text(
+                    "SELECT EXISTS(SELECT 1 FROM communes_rattachement c JOIN spatial_layers s "
+                    "ON s.kind = :k AND s.geom_2975 && c.g AND ST_Intersects(s.geom_2975, c.g) "
+                    "WHERE c.nom = :c)"), {"k": kind, "c": commune}).scalar())
+            self._kind_present_commune[key] = present
         return self._kind_present_commune[key]
 
     def table_has_commune(self, table: str, commune: str | None) -> bool:

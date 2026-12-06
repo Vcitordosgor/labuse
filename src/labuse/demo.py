@@ -175,7 +175,7 @@ def healthcheck(session: Session, commune: str = "Saint-Paul") -> dict:
           WHERE p.commune=:c AND s.tier IN ('brulante','chaude','priorite','a_suivre')
           ORDER BY s.rang ASC NULLS LAST, ST_Area(p.geom_2975) DESC LIMIT 20)
         SELECT count(*) FROM opp o WHERE o.a < 100
-           OR EXISTS (SELECT 1 FROM spatial_layers s WHERE s.kind='osm_faux_positif' AND s.commune=:c
+           OR EXISTS (SELECT 1 FROM spatial_layers s WHERE s.kind='osm_faux_positif'
                       AND ST_Area(ST_Intersection(s.geom_2975,o.geom_2975))/NULLIF(o.a,0) >= 0.5)""",
                run=runs.current()) if has_col else None
     chk("Top 20 sans faux positif évident", bad == 0, f"{bad} faux positif(s) dans le top 20")

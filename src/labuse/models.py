@@ -552,6 +552,8 @@ class SpatialLayer(Base):
     attrs: Mapped[dict | None] = mapped_column(JSONB)
     data_source_id: Mapped[int | None] = mapped_column(ForeignKey("data_sources.id"))
     commune: Mapped[str | None] = mapped_column(String(64))
+    #: SOURCES-FIX-4 v4.5 : commune de la géométrie pour les couches à commune du producteur
+    commune_geometrie: Mapped[str | None] = mapped_column(Text)
     ingestion_run_id: Mapped[int | None] = mapped_column(ForeignKey("ingestion_runs.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

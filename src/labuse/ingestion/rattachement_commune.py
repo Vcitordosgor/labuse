@@ -33,7 +33,18 @@ from sqlalchemy import text
 log = logging.getLogger(__name__)
 
 REFERENTIEL = "communes_rattachement"
-VERSION = "sources-fix-4.4"   # change ⇒ la fonction et le trigger sont reposés
+VERSION = "sources-fix-4.5"   # change ⇒ la fonction et le trigger sont reposés
+
+#: v4.5 (décision Vic PAUSE-2, 06/12/2026, même règle que §3.3 pour BAN/DVF) : couches dont la commune est
+#: un attribut du PRODUCTEUR — document d'urbanisme ou servitude de CETTE commune (partition DU_974xx,
+#: liste GPU de la commune), ou code INSEE officiel Géorisques. Elle fait foi : jamais recalculée ;
+#: la commune de la géométrie est portée à côté, dans `commune_geometrie`.
+KINDS_COMMUNE_PRODUCTEUR: tuple[str, ...] = (
+    "plu_gpu_zone", "plu_gpu_prescription", "dpu", "sup", "ppr", "ppr_etat", "zad", "ens_preemption",
+    "safer_preemption", "zonage_assainissement", "peb", "scot",
+    "cavite", "mvt", "sol_pollue", "icpe", "georisque_alea",
+)
+_KINDS_SQL = "ARRAY[" + ",".join(f"'{k}'" for k in KINDS_COMMUNE_PRODUCTEUR) + "]::text[]"
 #: Contours officiels geo.api.gouv.fr (24 communes), embarqués : la prod n'a pas `communes_contours`
 #: (vérifié le 06/12/2026) et `ensure_schema` ne doit dépendre d'aucun appel réseau au démarrage.
 CONTOURS_FICHIER = Path(__file__).with_name("donnees") / "communes_contours_974.geojson.gz"
@@ -76,9 +87,14 @@ BEGIN
     RETURN NEW;
   END IF;
   -- jamais bloquant : sans référentiel (base neuve, chargement raté), la commune de l'écrivain est gardée
-  IF NEW.commune IS NOT NULL AND NEW.geom IS NOT NULL AND to_regclass('{REFERENTIEL}') IS NOT NULL THEN
-    NEW.commune := coalesce(labuse_commune_geo(coalesce(NEW.geom_2975, ST_Transform(NEW.geom, 2975))),
-                            NEW.commune);
+  IF NEW.geom IS NOT NULL AND to_regclass('{REFERENTIEL}') IS NOT NULL THEN
+    IF NEW.kind = ANY({_KINDS_SQL}) THEN
+      -- commune du producteur : elle fait foi ; l'écart de la géométrie va à côté
+      NEW.commune_geometrie := labuse_commune_geo(coalesce(NEW.geom_2975, ST_Transform(NEW.geom, 2975)));
+    ELSIF NEW.commune IS NOT NULL THEN
+      NEW.commune := coalesce(labuse_commune_geo(coalesce(NEW.geom_2975, ST_Transform(NEW.geom, 2975))),
+                              NEW.commune);
+    END IF;
   END IF;
   IF TG_OP = 'INSERT' AND EXISTS (
        SELECT 1 FROM spatial_layers s
@@ -175,6 +191,7 @@ def poser(db) -> str:
     if not e["referentiel"] or (e["contours_officiels"] and origine != "communes_contours"):
         origine = construire_referentiel(db)
     db.execute(text(FONCTION_COMMUNE))
+    db.execute(text("ALTER TABLE spatial_layers ADD COLUMN IF NOT EXISTS commune_geometrie text"))
     db.execute(text(FONCTION_TRIGGER))
     db.execute(text(TRIGGER))
     return origine

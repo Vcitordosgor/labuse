@@ -23,7 +23,7 @@ from datetime import datetime
 from sqlalchemy import text
 
 from labuse.db import make_engine
-from labuse.ingestion.rattachement_commune import ensure_rattachement_commune
+from labuse.ingestion.rattachement_commune import KINDS_COMMUNE_PRODUCTEUR, ensure_rattachement_commune
 
 KINDS = [
     "batiment", "voirie", "water", "ravine", "cimetiere", "construction_lineaire",
@@ -79,6 +79,8 @@ def nettoyer(c, kind, bak):
         SELECT s.id, s.commune AS avant, labuse_commune_geo(s.geom_2975) AS apres
         FROM spatial_layers s WHERE s.kind = :k AND s.commune IS NOT NULL"""), {"k": kind})
     c.execute(text("DELETE FROM _com WHERE apres IS NULL OR apres = avant"))
+    if kind in KINDS_COMMUNE_PRODUCTEUR:   # v4.5 : la commune du producteur fait foi, jamais recalculée
+        c.execute(text("DELETE FROM _com"))
     c.execute(text(f"""INSERT INTO {bak} (action, id, kind, commune_avant)
         SELECT 'commune', id, :k, avant FROM _com"""), {"k": kind})
     n_com = c.execute(text(
@@ -99,11 +101,21 @@ def nettoyer(c, kind, bak):
                 AND commune = :c"""), {"st": st, "c": com}).scalar()
             PREUVES.append({"kind": kind, "subtype": st, "commune_perdue": com, "objets_etiquetes": etiq,
                             "objets_avec_geometrie_dans_la_commune": n})
+            if n and kind in ETIQUETTE_AUTORISEE:
+                # go Vic PAUSE-2 : copies d'une même géométrie par commune. Acceptée ssi la géométrie
+                # couvre TOUJOURS la commune après dédoublonnage (seule l'étiquette se perd).
+                reste = c.execute(text("""SELECT count(*) FROM spatial_layers s JOIN communes_contours cc
+                    ON cc.nom = :c WHERE s.kind = :k AND s.subtype IS NOT DISTINCT FROM :st
+                    AND ST_Intersects(cc.geom, s.geom) AND NOT ST_Touches(cc.geom, s.geom)"""),
+                    {"c": com, "k": kind, "st": st}).scalar()
+                PREUVES[-1]["objets_couvrant_encore_la_commune"] = reste
+                if reste:
+                    continue
             if n:
                 vraies.append(f"{kind}/{st} perd {com} ({n}/{etiq} objet(s) y ont une partie)")
     if vraies:
         raise VraiePerte(" ; ".join(vraies))
-    if any(p["kind"] == kind for p in PREUVES) and kind not in BAISSE_AUTORISEE:
+    if any(p["kind"] == kind for p in PREUVES) and kind not in BAISSE_AUTORISEE | ETIQUETTE_AUTORISEE:
         # pertes toutes fausses, mais le go de Vic (06/12) ne couvre que water et zone_activite :
         # kind annulé, preuve gardée, go à demander.
         raise PerteAProuver(f"{kind} : pertes de commune toutes fausses (preuve), hors go — annulé")
@@ -125,7 +137,11 @@ class PerteAProuver(Exception):
 
 
 #: go Vic du 06/12 : perte de couverture acceptée, si prouvée fausse objet par objet, pour ces kinds seulement
-BAISSE_AUTORISEE = {"water", "zone_activite"}
+BAISSE_AUTORISEE = {"water", "zone_activite",
+                    # go Vic PAUSE-2 (06/12) : pertes toutes prouvées fausses
+                    "amenite", "osm_faux_positif", "qpv", "tva_primo", "endiguement"}
+#: go Vic PAUSE-2 : couches physiques copiées par commune, perte d'étiquette seule (géométrie prouvée intacte)
+ETIQUETTE_AUTORISEE = {"trait_de_cote", "ens", "foret_publique"}
 
 
 def _couverture(c, table):
