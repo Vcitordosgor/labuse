@@ -199,7 +199,9 @@ def _load_nu_parcelles(session: Session, idus: list[str]) -> set[str]:
         chunk = idus[k:k + 5000]
         rows = session.execute(text(
             "SELECT p.idu, COALESCE(LEAST(1.0, "
-            "  (SELECT SUM(ST_Area(ST_Intersection(b.geom_2975, p.geom_2975))) "
+            # SOURCES-FIX-4 lot A — union avant aire (aligné bati.stats_batch) : un bâtiment en double
+            # doublait le ratio et pouvait faire perdre le « terrain nu ».
+            "  (SELECT ST_Area(ST_Union(ST_Intersection(b.geom_2975, p.geom_2975))) "
             "   FROM spatial_layers b "
             "   WHERE b.kind='batiment' AND ST_Intersects(b.geom_2975, p.geom_2975)) "
             "  / NULLIF(ST_Area(p.geom_2975), 0)), 0) AS ratio "

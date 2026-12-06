@@ -1,0 +1,262 @@
+{
+ "stats_correction": {
+  "kind:plu_gpu_zone": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 0
+  },
+  "kind:plu_gpu_prescription": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 1
+  },
+  "kind:pente": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 10138
+  },
+  "kind:foret_publique": {
+   "doublons_supprimes": 7,
+   "commune_corrigee": 0
+  },
+  "kind:potentiel_foncier": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 29
+  },
+  "kind:sar": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 29
+  },
+  "kind:safer": {
+   "doublons_supprimes": 1595,
+   "commune_corrigee": 851
+  },
+  "kind:batiment": {
+   "doublons_supprimes": 54109,
+   "commune_corrigee": 27146
+  },
+  "kind:voirie": {
+   "doublons_supprimes": 7029,
+   "commune_corrigee": 12111
+  },
+  "kind:water": {
+   "doublons_supprimes": 463,
+   "commune_corrigee": 230
+  },
+  "kind:ravine": {
+   "doublons_supprimes": 1071,
+   "commune_corrigee": 533
+  },
+  "kind:cimetiere": {
+   "doublons_supprimes": 11,
+   "commune_corrigee": 7
+  },
+  "kind:construction_lineaire": {
+   "doublons_supprimes": 504,
+   "commune_corrigee": 247
+  },
+  "kind:construction_surfacique": {
+   "doublons_supprimes": 24,
+   "commune_corrigee": 5
+  },
+  "kind:zone_activite": {
+   "doublons_supprimes": 848,
+   "commune_corrigee": 298
+  },
+  "kind:bassin_versant": {
+   "doublons_supprimes": 83,
+   "commune_corrigee": 14
+  },
+  "kind:amenite": {
+   "doublons_supprimes": 1370,
+   "commune_corrigee": 636
+  },
+  "kind:osm_faux_positif": {
+   "doublons_supprimes": 673,
+   "commune_corrigee": 202
+  },
+  "kind:amenite_bpe": {
+   "doublons_supprimes": 467,
+   "commune_corrigee": 0
+  },
+  "kind:ocs_ge": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 149
+  },
+  "kind:ens": {
+   "doublons_supprimes": 10,
+   "commune_corrigee": 3
+  },
+  "kind:trait_de_cote": {
+   "doublons_supprimes": 3013,
+   "commune_corrigee": 131
+  },
+  "kind:sol_pollue": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 2
+  },
+  "kind:cavite": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 0
+  },
+  "kind:icpe": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 0
+  },
+  "kind:mvt": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 9
+  },
+  "kind:qpv": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 2
+  },
+  "kind:tva_primo": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 1
+  },
+  "kind:sup": {
+   "doublons_supprimes": 185,
+   "commune_corrigee": 41
+  },
+  "kind:dpu": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 2
+  },
+  "kind:zone_humide": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 0
+  },
+  "kind:endiguement": {
+   "doublons_supprimes": 0,
+   "commune_corrigee": 0
+  },
+  "table:dvf_mutations": {
+   "commune_corrigee": 5
+  },
+  "table:sitadel_permits": {
+   "commune_corrigee": 0
+  },
+  "table:adresses": {
+   "commune_corrigee": 15
+  },
+  "table:sirene_etablissements": {
+   "commune_corrigee": 6
+  },
+  "table:arcep_immeubles": {
+   "commune_corrigee": 7
+  },
+  "table:lieux_dits": {
+   "commune_corrigee": 0
+  },
+  "table:dvf_mutations_parcelle": {
+   "doublons_supprimes": 24289
+  },
+  "table:dvf_mutations_histo": {
+   "doublons_supprimes": 22715
+  },
+  "table:pige_prix_historique": {
+   "doublons_supprimes": 62
+  },
+  "table:trafic_rn": {
+   "doublons_supprimes": 24
+  }
+ },
+ "parcelles": {
+  "97411000IN0347": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97411000IE0241": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97411000HC0139": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97424000AE0050": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97424000AM0893": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97421000AB0133": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97411000AO0753": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97411000EY0173": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97417000BI0076": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97411000AB0785": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97411000HN0074": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97411000DR0042": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97408000AP0762": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97403000AH0244": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97408000AB0327": {
+   "bruit_ignore": [],
+   "changements": {
+    "potentiel_transformation.calcul.emprise_batie_m2": {
+     "avant": 207,
+     "apres": 104
+    },
+    "potentiel_transformation.calcul.sdp_existante_m2": {
+     "avant": 197,
+     "apres": 98
+    }
+   }
+  },
+  "97422000AD1249": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97401000AD0875": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97411000AV0466": {
+   "bruit_ignore": [],
+   "changements": {
+    "potentiel_transformation.calcul.emprise_batie_m2": {
+     "avant": 160,
+     "apres": 80
+    },
+    "potentiel_transformation.calcul.sdp_existante_m2": {
+     "avant": 152,
+     "apres": 76
+    }
+   }
+  },
+  "97419000AD0229": {
+   "bruit_ignore": [],
+   "changements": {}
+  },
+  "97421000AB0368": {
+   "bruit_ignore": [],
+   "changements": {}
+  }
+ }
+}

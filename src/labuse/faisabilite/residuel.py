@@ -96,7 +96,10 @@ uau AS (SELECT ST_Union(ST_MakeValid(z.geom_2975)) AS u
 assiette AS (SELECT CASE WHEN uau.u IS NULL THEN p.g
                          ELSE ST_Intersection(p.g, uau.u) END AS a
              FROM p LEFT JOIN uau ON TRUE)
-SELECT COALESCE(SUM(ST_Area(ST_Intersection(ST_MakeValid(b.geom_2975), a.a))), 0.0)
+-- SOURCES-FIX-4 lot A — ST_Union AVANT ST_Area (même règle que bati.emprise_bati_bdtopo_m2) : un
+-- bâtiment présent deux fois (ingestion par rectangle de deux communes) comptait double
+-- (97408000AB0327 : 207 m² servis pour 104 m² réels).
+SELECT COALESCE(ST_Area(ST_Union(ST_Intersection(ST_MakeValid(b.geom_2975), a.a))), 0.0)
 FROM spatial_layers b, assiette a
 WHERE b.kind = 'batiment' AND ST_Intersects(b.geom_2975, a.a)
 """)

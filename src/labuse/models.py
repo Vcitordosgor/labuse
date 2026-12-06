@@ -1154,6 +1154,8 @@ def _ensure_schema_steps(engine, *, geom_backfill: bool) -> None:
         schema_via_permits_geo(db)
     ensure_parcel_contenance(engine)             # CONTENANCE-1 : surface cadastrale (Etalab)
     ensure_geom_2975(engine, backfill=geom_backfill)       # pose labuse_set_geom_2975 + ses triggers
+    from .ingestion.rattachement_commune import ensure_rattachement_commune
+    ensure_rattachement_commune(engine)   # SOURCES-FIX-4 lot A : commune = géométrie, pas de doublon strict
     ensure_sql_functions(engine)                           # POSTDEPLOY-1027 (P1) : zone_famille + borne LiDAR
     ensure_parcel_origine(engine)
     ensure_residuel_cache(engine)
