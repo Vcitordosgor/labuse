@@ -52,7 +52,8 @@ NON_HAUSSES = [
     ("97408000AS0606", 74),      # La Possession AUB : zone AU
     ("97408000AC3540", 85),      # 0 m de façade qualifiée → à vérifier
     ("97402000AD0323", 452),     # Bras-Panon 1AUc : AU + 40 % rouge → à vérifier/≤ main
-    ("97419000AK0024", 5894),    # Sainte-Rose 1AUa : jamais de hausse à Sainte-Rose
+    # décision Vic 06/12/2026 : voirie IGN édition 15/09 (5 894 → 5 895 m²)
+    ("97419000AK0024", 5895),    # Sainte-Rose 1AUa : jamais de hausse à Sainte-Rose
     ("97419000AS0724", 201),     # Sainte-Rose 1AUc
 ]
 
