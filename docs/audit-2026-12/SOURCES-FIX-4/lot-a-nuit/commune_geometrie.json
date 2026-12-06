@@ -1,0 +1,37 @@
+{
+ "adresses": {
+  "remplies": 340363,
+  "geolocalisees": 340363,
+  "non_remplies": 0,
+  "ecarts": 301,
+  "duree_s": 34
+ },
+ "sirene_etablissements": {
+  "remplies": 155505,
+  "geolocalisees": 155505,
+  "non_remplies": 0,
+  "ecarts": 13,
+  "duree_s": 5
+ },
+ "dvf_mutations": {
+  "remplies": 31171,
+  "geolocalisees": 31171,
+  "non_remplies": 0,
+  "ecarts": 10,
+  "duree_s": 1
+ },
+ "sitadel_permits": {
+  "remplies": 50999,
+  "geolocalisees": 50999,
+  "non_remplies": 0,
+  "ecarts": 0,
+  "duree_s": 2
+ },
+ "arcep_immeubles": {
+  "remplies": 330310,
+  "geolocalisees": 330310,
+  "non_remplies": 0,
+  "ecarts": 383,
+  "duree_s": 12
+ }
+}
