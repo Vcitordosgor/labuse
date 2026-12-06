@@ -10,6 +10,7 @@ import {
 } from '../../lib/api'
 import { Squelette } from '../Loading'
 import { ErrorState } from '../States'
+import { useApp } from '../../store/useApp'
 import { fmtEur, fmtInt, fmtPct } from '../../lib/format'
 
 // `fmtInt` pour un nombre nu (groupé fr) ; `fmtEur` pose « €/m² » ou « € » avec l'espace INSÉCABLE.
@@ -237,6 +238,10 @@ function EcartInline({ label, cmp }: { label: string; cmp: RadarBienCmp }) {
 function CeBienBloc({ loading, error, bien, onClose }: {
   loading: boolean; error: boolean; bien: RadarBienVsMarche | null; onClose?: () => void
 }) {
+  // ESTIMATEUR-FIX-1 — pont « Estimer ce bien → » : ouvre « Estimer un bien » sur la PARCELLE rattachée
+  // à l'annonce (même prefill que le bouton « Estimer » de la fiche). Sans parcelle rattachée : pas de bouton.
+  const setAnnonceParcellePrefill = useApp((s) => s.setAnnonceParcellePrefill)
+  const setModule = useApp((s) => s.setModule)
   const baisses = (bien?.historique_prix ?? []).filter((h) => (h.nouveau ?? 0) < (h.ancien ?? 0))
   const der = baisses[baisses.length - 1]
   const histLigne = baisses.length === 0
@@ -276,6 +281,13 @@ function CeBienBloc({ loading, error, bien, onClose }: {
               data-ce-bien-portail className="inline-flex text-[12px] font-medium text-amber underline decoration-amber/40 underline-offset-2 hover:decoration-amber">
               Voir l’annonce ↗
             </a>
+            {bien.idu && (
+              <button data-ce-bien-estimer
+                onClick={() => { setAnnonceParcellePrefill(bien.idu ?? null); setModule('analyser-annonce') }}
+                className="inline-flex text-[12px] font-medium text-mint underline decoration-mint/40 underline-offset-2 hover:decoration-mint">
+                Estimer ce bien →
+              </button>
+            )}
           </div>
         </>
       )}

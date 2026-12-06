@@ -659,6 +659,7 @@ export interface Estimer3Estimation {
   radius_m?: number | null; commune_fallback?: boolean; periode?: number[] | null
   methode_prix: 'semblable' | 'secteur' | 'repli_secteur' | 'maison-quartier-2025-v1'
   repli_secteur?: boolean; repli_note?: string | null
+  modele_note?: string | null   // ESTIMATEUR-FIX-1 — repli sur la méthode actuelle si le modèle maison échoue
   // OUTILS-P0-2 (P2) — terrain nu sans total à bâtir : hors gamme (surface > p90 des ventes de
   // référence) ou non constructible. La raison est servie ; le repère au m² et les ventes restent.
   terrain_sans_total_raison?: string | null
@@ -3515,6 +3516,7 @@ export interface RadarBienVsMarche {
   anciennete_j: number | null; anciennete_mediane_j: number | null; anciennete_n: number; anciennete_sous_seuil: boolean
   historique_prix: { date: string | null; ancien: number | null; nouveau: number | null }[]
   url_sortante: string; portail: string; seuil_n: number; introuvable?: boolean
+  idu?: string | null   // parcelle rattachée (null = non rattachée)
 }
 export const getRadarBienVsMarche = (bienId: number) => j<RadarBienVsMarche>(`/radar/biens/${bienId}/vs-marche`)
 

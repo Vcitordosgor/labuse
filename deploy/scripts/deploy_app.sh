@@ -171,11 +171,14 @@ echo "── 2bis. Dépendances du CALCUL DE NUIT (AUTONOMIE-1 — tracées, sou
 # Le mandat AUTONOMIE-1 calcule le classement la NUIT sur le serveur : le scoring v2 a besoin de
 # sklearn/joblib/pandas. On les installe AU VENV PROD de façon tracée (deploy/requirements-calcul.txt),
 # et on VÉRIFIE l'import — le job calcul-nuit refuse de tourner sans (jamais un faux vert).
+# ESTIMATEUR-FIX-1 — le modèle maison (pige/modele_maison.py, derrière LABUSE_MODELE_MAISON) importe
+# sklearn + scipy.spatial + threadpoolctl côté API : même fichier, même vérification. Ses données
+# (data/estimateur_maison/) partent avec le rsync du code (dossier non exclu).
 ssh -o BatchMode=yes "$HOST" 'sudo -u labuse bash -c "
   set -e
   cd /opt/labuse
   ./venv/bin/pip install -q -r ./app/deploy/requirements-calcul.txt
-  ./venv/bin/python -c \"import pandas, numpy, joblib, sklearn; print(\\\"deps calcul-nuit importables ✓\\\")\"
+  ./venv/bin/python -c \"import pandas, numpy, joblib, sklearn, scipy.spatial, threadpoolctl; print(\\\"deps calcul-nuit + modèle maison importables ✓\\\")\"
 "'
 
 echo "── 2ter. selftest des jobs (PROD-SUITE-1 — « charge chaque job à blanc », garde de livraison) ──"

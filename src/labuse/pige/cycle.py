@@ -65,6 +65,10 @@ def marquer_a_reverifier(db: Session) -> int:
     return len(rows)
 
 
+# ESTIMATEUR-FIX-1 — surface annoncée vs surface de l'acte : tolérance relative (±10 %), plus d'égalité stricte.
+TOLERANCE_SURFACE = 0.10
+
+
 def matcher_dvf(db: Session) -> int:
     """`vendue` : rattachement SOURCÉ + mutation DVF « Vente » dans [3 ; 18] mois après publication.
     Enregistre le délai et l'écart prix affiché/acté (servi seulement sur Sourcé, garanti par le WHERE)."""
@@ -78,8 +82,8 @@ def matcher_dvf(db: Session) -> int:
         "AND b.date_publication IS NOT NULL AND f.valide_at IS NOT NULL")).mappings().all()
     n = 0
     for c in cands:
-        # Une adresse d'immeuble ne désigne aucun lot. Une annonce doit désigner
-        # le même usage et la même surface sur un acte univoque avant toute clôture.
+        # Une adresse d'immeuble ne désigne aucun lot. Une annonce doit désigner le même usage et la
+        # même surface (à ±10 % : surface annoncée ≠ surface déclarée à l'acte) sur un acte univoque.
         typ = c.get("type_bien")
         surface = c.get("surface_hab") if typ == "maison" else c.get("surface_terrain")
         if typ not in ("maison","terrain") or not surface:
@@ -97,10 +101,12 @@ def matcher_dvf(db: Session) -> int:
               AND bool_and(nature_mutation IN ('Vente','Vente terrain à bâtir'))
               AND ((:typ='maison' AND count(*) FILTER(WHERE type_local='Maison')=1
                     AND count(*) FILTER(WHERE type_local NOT IN ('Maison','Dépendance'))=0
-                    AND max(surface_reelle_bati) FILTER(WHERE type_local='Maison')=:surface)
+                    AND abs(max(surface_reelle_bati) FILTER(WHERE type_local='Maison') - CAST(:surface AS float))
+                        <= :tol * CAST(:surface AS float))
                 OR (:typ='terrain' AND count(*)=1 AND count(type_local)=0
-                    AND max(surface_terrain)=:surface)) LIMIT 2
-        """),dict(idu=c["idu"],pub=c["date_publication"],typ=typ,surface=surface)).mappings().all()
+                    AND abs(max(surface_terrain) - CAST(:surface AS float)) <= :tol * CAST(:surface AS float))) LIMIT 2
+        """),dict(idu=c["idu"],pub=c["date_publication"],typ=typ,surface=surface,
+                  tol=TOLERANCE_SURFACE)).mappings().all()
         m = actes[0] if len(actes)==1 else None
         if not m:
             continue

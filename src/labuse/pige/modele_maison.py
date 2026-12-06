@@ -34,16 +34,33 @@ def apprendre(x, y):
     return model.fit(x, y)
 
 
+def _plis(x, y, groupes):
+    """Résidus hors pli (GroupKFold par parcelle)."""
+    residus = np.empty(len(y))
+    for train, test in GroupKFold(n_splits=4).split(x, y, groupes):
+        residus[test] = y[test] - apprendre(x[train], y[train]).predict(x[test])
+    return residus
+
+
 @lru_cache(maxsize=8)
 def entrainer(exclusions):
     data = donnees()
     mask = ~np.isin(data["mids"], exclusions)
     index = np.flatnonzero(mask)
     x, y = data["x"][index], data["y"][index]
-    residus = np.empty(len(y))
-    groupes = data["idus"][index]
-    for train, test in GroupKFold(n_splits=4).split(x, y, groupes):
-        residus[test] = y[test] - apprendre(x[train], y[train]).predict(x[test])
+    residus = _plis(x, y, data["idus"][index])
+    return apprendre(x, y), index, residus, cKDTree(x[:, :2])
+
+
+@lru_cache(maxsize=1)
+def base():
+    """ESTIMATEUR-FIX-1 — modèle de BASE, entraîné une seule fois par processus et gardé en mémoire :
+    toutes les ventes et leurs résidus hors pli. Identique à `entrainer(())`, mais dans son propre cache :
+    les réentraînements avec exclusions (cache de 8) ne peuvent plus l'évincer."""
+    data = donnees()
+    index = np.arange(len(data["y"]))
+    x, y = data["x"], data["y"]
+    residus = _plis(x, y, data["idus"])
     return apprendre(x, y), index, residus, cKDTree(x[:, :2])
 
 
@@ -53,9 +70,17 @@ def calculer(idu, surface, exclusions=(), jour=None):
         data = donnees()
         if idu not in data["index"]:
             return None
-        # Une vente exclue ne participe ni à l'apprentissage ni aux résidus de quartier.
-        exclus = tuple(sorted(set(exclusions) | set(data["mids"][data["idus"] == idu])))
-        model, index, residus, tree = entrainer(exclus)
+        propres = data["idus"] == idu
+        # Seules les ventes RÉELLEMENT présentes dans l'apprentissage comptent comme écartées.
+        ecartees = sorted(set(map(str, exclusions)) & set(data["mids"].tolist())) if exclusions else []
+        exclus = tuple(sorted(set(ecartees) | set(data["mids"][propres])))
+        if exclus:
+            # Une vente exclue (écartée, ou vente de la parcelle elle-même) ne participe ni à
+            # l'apprentissage ni aux résidus de quartier : réentraînement exact, gardé en cache.
+            model, index, residus, tree = entrainer(exclus)
+        else:
+            # Aucune vente écartée : le modèle de BASE, entraîné une fois, jamais évincé du cache.
+            model, index, residus, tree = base()
         obs = data["features"][data["index"][idu]].copy()
         obs[2] = np.log(surface)
         obs[4] = _annee_dec(jour or date.today())

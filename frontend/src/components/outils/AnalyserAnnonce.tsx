@@ -246,6 +246,12 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
           </div>
         </>
       )}
+      {/* ESTIMATEUR-FIX-1 — modèle maison en panne : la méthode actuelle a servi le prix, on le dit. */}
+      {e.modele_note && (
+        <p data-estimer-modele-note className="mt-2 rounded-md border border-cp-amber/30 bg-cp-amber/[0.07] px-2.5 py-2 text-[11px] leading-snug text-txt-dim">
+          {e.modele_note}
+        </p>
+      )}
       {e.explication?.length ? <div className="mt-3 border-t border-line-2 pt-2 text-[12px] leading-relaxed text-txt-dim">
         <p className="font-medium text-txt-hi">Pourquoi ce prix ?</p>
         <p className="mt-1">{e.explication[0]}</p>
@@ -317,6 +323,35 @@ function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
       {uniques.length > 8 && <button className="mt-2 text-xs text-mint underline" onClick={()=>montrerTout(!tout)}>
         {tout ? 'Réduire la liste' : 'Voir les '+uniques.length+' actes'}
       </button>}
+    </section>
+  )
+}
+
+// ── « En vente en ce moment · Radar » : les 5 annonces similaires LES PLUS PROCHES (commune + distance) ;
+//    le bloc n'apparaît pas s'il n'y en a aucune à proximité. ──
+const fmtDist = (m?: number | null): string | null =>
+  m == null ? null : (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${fmtInt(m)} m`)
+function RadarEnVente({ radar }: { radar: Estimer3Rapport['radar'] }) {
+  if (!radar?.biens?.length) return null
+  return (
+    <section>
+      <p className={SECTION_TITRE}>En vente en ce moment · Radar</p>
+      <ul className="mt-1.5 flex flex-col gap-1">
+        {radar.biens.map((b, i) => (
+          <li key={i} className="flex items-start justify-between gap-2 rounded-md border border-line-2 bg-surface-3 px-2 py-1.5 text-[11px]">
+            <div className="min-w-0 flex-1">
+              <div className="text-txt">
+                {[b.type, b.pieces != null ? `${b.pieces} p.` : null, b.surface_m2 != null ? fmtM2(b.surface_m2) : null].filter(Boolean).join(' · ')}
+              </div>
+              <div className="mt-0.5 flex flex-wrap gap-x-1.5 text-[10.5px] text-txt-dim">
+                {b.commune && <span>{b.commune}</span>}
+                {fmtDist(b.distance_m) && <span>· {fmtDist(b.distance_m)}</span>}
+              </div>
+            </div>
+            <span className="shrink-0 tabular-nums text-txt-dim">{b.prix_affiche_eur != null ? `${fmtInt(b.prix_affiche_eur)} € affiché` : ''}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -492,6 +527,7 @@ function Estimer3({ idu }: { idu: string }) {
         </div>
       </div>
       <VentesRetenues ventes={r.ventes_retenues} ecartees={ecartees} onToggle={toggle} typeBien={r.type_bien} />
+      <RadarEnVente radar={r.radar} />
       {/* OUTILS-P0-2 (recette L2, point 4) — « ce prix est un repère… » n'a de sens QUE si un prix est
           affiché. Terrain non constructible (ni €/m² ni total) → on retire la phrase. Le PDF reste proposé :
           il n'est pas vide (zonage, foncier, risques, classement, plan de situation). */}

@@ -100,3 +100,15 @@ def test_retiree_sans_vente_qualifie_et_garde(seed):
     assert n >= 1
     assert _statut(seed["retire"]) == "retiree_sans_vente"       # rattachée, 13 mois, aucune vente DVF
     assert _statut(seed["retire_recent"]) == "retiree"          # retirée depuis 2 mois → PAS encore qualifiée
+
+
+@pytest.mark.parametrize("surface_acte, vendue", [(108, True), (91, True), (112, False), (89, False)])
+def test_dvf_vendue_tolere_dix_pour_cent_de_surface(seed, surface_acte, vendue):
+    """ESTIMATEUR-FIX-1 — annonce 100 m² : l'acte à ±10 % clôt le bien, au-delà il reste en vente."""
+    with session_scope() as db:
+        db.execute(text("UPDATE dvf_mutations_parcelle SET surface_reelle_bati = :s "
+                        "WHERE id_parcelle = (SELECT idu FROM pige_biens WHERE bien_id = :b)"),
+                   {"s": surface_acte, "b": seed["vendable"]})
+    with session_scope() as db:
+        cycle.matcher_dvf(db)
+    assert (_statut(seed["vendable"]) == "vendue") is vendue

@@ -89,7 +89,7 @@ dev = ["pytest>=8.0", "ruff>=0.5", "freezegun>=1.5", "CairoSVG>=2.7"]  # freezeg
 # CI-1 (Lot 3) — sous-ensemble ml « léger » que la sélection CI (unitaires + base de test) importe
 # vraiment (pandas/sklearn via scoring p_model/p_v2 ; openpyxl via Bilan xlsx) SANS torch ni
 # segmentation-models (ML lourd, jamais en CI — cf. [ml]). Installé en CI : `pip install -e .[dev,ci]`.
-ci = ["pandas>=2.0", "scikit-learn>=1.4", "joblib>=1.3"]  # MISE-EN-LIGNE-3 : openpyxl passé en série
+ci = ["pandas>=2.0", "scikit-learn>=1.4", "joblib>=1.3", "threadpoolctl>=3.1"]  # MISE-EN-LIGNE-3 : openpyxl passé en série
 
 [project.scripts]
 labuse = "labuse.cli:app"
