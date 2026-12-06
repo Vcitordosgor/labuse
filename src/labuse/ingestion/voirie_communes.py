@@ -27,7 +27,15 @@ class ContoursCommunaux:
         )
         longueur, nom = max(longueurs, default=(0, None))
         if longueur <= 0:
-            raise ValueError("Aucune portion de ce tronçon dans les contours communaux de La Réunion")
+            # SOURCES-FIX-4 — tronçon entièrement en mer (viaduc de la Nouvelle Route du Littoral, jetée) :
+            # aucun contour ne le contient. Il va à la commune la PLUS PROCHE (distance en mètres), au lieu
+            # de faire échouer le remplacement de toute la voirie.
+            ligne_m = transform(self.projeter, ligne)
+            distances = [(transform(self.projeter, c).distance(ligne_m), n)
+                         for c, n in zip(self.contours, self.noms)]
+            distance, nom = min(distances)
+            if distance > 5000:
+                raise ValueError("Tronçon à plus de 5 km de toute commune de La Réunion")
         return nom
 
 

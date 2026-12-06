@@ -29,6 +29,8 @@ from unittest.mock import patch
 from sqlalchemy import text
 
 from labuse.connectors import wfs as wfs_mod
+from sqlalchemy.orm import Session
+
 from labuse.db import make_engine, session_factory
 from labuse.ingestion import layers_ingest as layers
 from labuse.ingestion.rattachement_commune import ensure_rattachement_commune, etat
@@ -106,10 +108,43 @@ def remplacer(kind, seulement=None, essai=False):
         return False
 
 
+#: kinds autorisés à « perdre » une commune à la garde de couverture, APRÈS preuve objet par objet que
+#: chaque perte est une fausse attribution (go Vic du 06/12 : `preuve_baisse`, écrite dans DEFAUTS.csv).
+BAISSE_AUTORISEE: set[str] = set()
+
+
+def preuve_baisse(db, kind):
+    """Pour chaque (sous-type, commune) de la SAUVEGARDE : objets étiquetés de cette commune dont la
+    géométrie a une partie (intérieur, pas un simple contact de limite) DANS cette commune. Une perte
+    signalée par la garde est fausse ssi ce nombre est 0. Lecture seule."""
+    bak = db.execute(text("SELECT max(tablename) FROM pg_tables WHERE tablename LIKE "
+                          "'spatial_layers_bak_sourcesfix4_bdtopo__%'")).scalar()
+    return [dict(r) for r in db.execute(text(f"""
+        SELECT b.subtype, b.commune, count(*) AS objets_etiquetes,
+               count(*) FILTER (WHERE EXISTS (SELECT 1 FROM communes_contours c WHERE c.nom = b.commune
+                   AND ST_Intersects(c.geom, b.geom) AND NOT ST_Touches(c.geom, b.geom))) AS geometrie_dans_la_commune,
+               (SELECT count(*) FROM spatial_layers s WHERE s.kind = b.kind
+                  AND s.subtype IS NOT DISTINCT FROM b.subtype AND s.commune = b.commune) AS apres_dans_la_commune
+        FROM {bak} b WHERE b.kind = :k AND b.data_source_id = :sid
+        GROUP BY b.kind, b.subtype, b.commune"""), {"k": kind, "sid": SID_BDTOPO}).mappings()]
+
+
 def _remplacer(kind, seulement, essai):
     t0 = time.time()
-    with session_factory()() as db, patch.object(layers, "WfsConnector", CompleteWfs), \
+    # Moteur NEUF par kind : la garde de couverture lève dans l'événement « commit », la connexion reste
+    # « en transaction » ; réutilisée par le kind suivant, elle le faisait échouer (ravine, bassin_versant).
+    eng = make_engine()
+    try:
+        return _remplacer_sur(eng, kind, seulement, essai, t0)
+    finally:
+        eng.dispose()
+
+
+def _remplacer_sur(eng, kind, seulement, essai, t0):
+    with Session(eng) as db, patch.object(layers, "WfsConnector", CompleteWfs), \
             patch.object(wfs_mod, "WfsConnector", CompleteWfs):
+        if kind in BAISSE_AUTORISEE:
+            db.connection().info["couverture_baisse_autorisee"] = True
         db.execute(text("SET LOCAL statement_timeout='3600s'"))
         db.execute(text("SET LOCAL lock_timeout='60s'"))
         sids = layers._source_ids(db)
@@ -191,9 +226,20 @@ def main() -> int:
     ap.add_argument("--commune")
     ap.add_argument("--kind", action="append")
     ap.add_argument("--sans-derives", action="store_true")
+    ap.add_argument("--sans-sauvegarde", action="store_true",
+                    help="reprise : la sauvegarde du premier passage (avant tout remplacement) fait foi")
+    ap.add_argument("--baisse-autorisee", action="append", default=[],
+                    help="kind dont chaque perte de commune est PROUVÉE fausse (preuve_baisse)")
+    ap.add_argument("--millesime", action="store_true",
+                    help="pose l'édition sur la source 17 (les 13 kinds remplacés, passages cumulés)")
     a = ap.parse_args()
+    BAISSE_AUTORISEE.update(a.baisse_autorisee)
     if a.essai and not a.kind:
         ap.error("--essai exige --kind (et --commune pour un seul rectangle)")
+    ancien = OUT / "journal.json"          # reprise : le journal du passage précédent est gardé
+    if ancien.exists():
+        d = json.loads(ancien.read_text()).get("debut", "inconnu")[:19].replace(":", "")
+        ancien.rename(OUT / f"journal-{d}.json")
     eng = make_engine()
     ensure_rattachement_commune(eng)
     with eng.connect() as c:
@@ -207,7 +253,8 @@ def main() -> int:
         for k in kinds:
             remplacer(k, a.commune, essai=True)
         return 0
-    sauvegarder(eng, kinds)
+    if not a.sans_sauvegarde:
+        sauvegarder(eng, kinds)
     ok = [k for k in kinds if remplacer(k)]
     with eng.connect() as c:   # statistiques du planificateur à jour après ~1,3 M lignes remplacées
         c.execute(text("SET statement_timeout='1800s'"))
@@ -215,7 +262,7 @@ def main() -> int:
         c.commit()
     if not a.sans_derives and "batiment" in ok:
         derives(eng)
-    if set(ok) == set(PAR_COMMUNE) | set(ILE):
+    if set(ok) == set(PAR_COMMUNE) | set(ILE) or (a.millesime and set(ok) == set(kinds)):
         millesime(eng)
     noter(etape="fin", remplaces=ok, refuses=sorted(set(kinds) - set(ok)))
     return 0 if set(ok) == set(kinds) else 1

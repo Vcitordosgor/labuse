@@ -56,6 +56,11 @@ def references(c):
 
 def nettoyer(c, kind, bak):
     references(c)
+    # photographie AVANT toute modification : base de la preuve de couverture
+    c.execute(text("""CREATE TEMP TABLE _avant ON COMMIT DROP AS
+        SELECT id, subtype, commune, geom FROM spatial_layers WHERE kind = :k AND commune IS NOT NULL"""),
+              {"k": kind})
+    avant = _couverture(c, "_avant")
     c.execute(text(f"""
         CREATE TEMP TABLE _dup ON COMMIT DROP AS
         SELECT id FROM (
@@ -67,7 +72,8 @@ def nettoyer(c, kind, bak):
     c.execute(text(f"""INSERT INTO {bak} (action, id, kind, commune_avant, ligne)
         SELECT 'supprimee', s.id, s.kind, s.commune, to_jsonb(s) - 'geom_2975' - 'geom_simple' - 'geom_ile'
         FROM spatial_layers s JOIN _dup d USING (id)"""))
-    n_dup = c.execute(text("DELETE FROM spatial_layers s USING _dup d WHERE s.id = d.id")).rowcount
+    # forme « WHERE id IN » : la garde de couverture rejoue la clause WHERE pour photographier la couche
+    n_dup = c.execute(text("DELETE FROM spatial_layers WHERE id IN (SELECT id FROM _dup)")).rowcount
     c.execute(text("""
         CREATE TEMP TABLE _com ON COMMIT DROP AS
         SELECT s.id, s.commune AS avant, labuse_commune_geo(s.geom_2975) AS apres
@@ -77,7 +83,56 @@ def nettoyer(c, kind, bak):
         SELECT 'commune', id, :k, avant FROM _com"""), {"k": kind})
     n_com = c.execute(text(
         "UPDATE spatial_layers s SET commune = x.apres FROM _com x WHERE s.id = x.id")).rowcount
+    c.execute(text("""CREATE TEMP TABLE _apres ON COMMIT DROP AS
+        SELECT subtype, commune FROM spatial_layers WHERE kind = :k AND commune IS NOT NULL"""), {"k": kind})
+    apres = _couverture(c, "_apres")
+    vraies = []
+    for st, communes in avant.items():
+        for com in sorted(communes - apres.get(st, set())):
+            # go Vic 06/12 : perte acceptée ssi AUCUN objet qui portait cette commune n'a de géométrie
+            # (intérieur, pas un contact de limite) dans cette commune.
+            n = c.execute(text("""SELECT count(*) FROM _avant a JOIN communes_contours cc ON cc.nom = a.commune
+                WHERE a.subtype IS NOT DISTINCT FROM :st AND a.commune = :c
+                  AND ST_Intersects(cc.geom, a.geom) AND NOT ST_Touches(cc.geom, a.geom)"""),
+                {"st": st, "c": com}).scalar()
+            etiq = c.execute(text("""SELECT count(*) FROM _avant WHERE subtype IS NOT DISTINCT FROM :st
+                AND commune = :c"""), {"st": st, "c": com}).scalar()
+            PREUVES.append({"kind": kind, "subtype": st, "commune_perdue": com, "objets_etiquetes": etiq,
+                            "objets_avec_geometrie_dans_la_commune": n})
+            if n:
+                vraies.append(f"{kind}/{st} perd {com} ({n}/{etiq} objet(s) y ont une partie)")
+    if vraies:
+        raise VraiePerte(" ; ".join(vraies))
+    if any(p["kind"] == kind for p in PREUVES) and kind not in BAISSE_AUTORISEE:
+        # pertes toutes fausses, mais le go de Vic (06/12) ne couvre que water et zone_activite :
+        # kind annulé, preuve gardée, go à demander.
+        raise PerteAProuver(f"{kind} : pertes de commune toutes fausses (preuve), hors go — annulé")
+    # toutes les pertes sont prouvées fausses : la garde (qui ne sait pas faire cette preuve) est levée
+    # pour CETTE transaction seulement.
+    c.info["couverture_baisse_autorisee"] = True
     return n_dup, n_com
+
+
+PREUVES: list[dict] = []
+
+
+class VraiePerte(Exception):
+    pass
+
+
+class PerteAProuver(Exception):
+    pass
+
+
+#: go Vic du 06/12 : perte de couverture acceptée, si prouvée fausse objet par objet, pour ces kinds seulement
+BAISSE_AUTORISEE = {"water", "zone_activite"}
+
+
+def _couverture(c, table):
+    out: dict = {}
+    for st, com in c.execute(text(f"SELECT DISTINCT subtype, commune FROM {table}")):
+        out.setdefault(st, set()).add(com)
+    return out
 
 
 def restaurer(c, bak):
@@ -121,14 +176,25 @@ def main() -> int:
         c.execute(text(f"""CREATE TABLE {bak} (action text NOT NULL, id integer NOT NULL, kind text,
                            commune_avant text, ligne jsonb, le timestamptz DEFAULT now())"""))
     print("sauvegarde :", bak)
+    echecs = []
     for k in kinds:
         t = time.time()
-        with eng.begin() as c:   # une transaction par kind : un échec n'emporte que ce kind
-            c.execute(text("SET LOCAL statement_timeout = '3600s'"))
-            n_dup, n_com = nettoyer(c, k, bak)
-        print(f"{k}: {n_dup} doublon(s) supprimé(s), {n_com} commune(s) corrigée(s) "
-              f"({time.time() - t:.0f} s)", flush=True)
-    return 0
+        try:
+            with eng.begin() as c:   # une transaction par kind : un échec n'emporte que ce kind
+                c.execute(text("SET LOCAL statement_timeout = '3600s'"))
+                n_dup, n_com = nettoyer(c, k, bak)
+            print(f"{k}: {n_dup} doublon(s) supprimé(s), {n_com} commune(s) corrigée(s) "
+                  f"({time.time() - t:.0f} s)", flush=True)
+        except Exception as exc:  # noqa: BLE001 — kind annulé, ancien contenu gardé, on continue
+            echecs.append(k)
+            print(f"{k}: ANNULÉ — {type(exc).__name__}: {str(exc)[:600]}", flush=True)
+        eng.dispose()   # la garde lève dans « commit » : ne jamais réutiliser la connexion
+    import json
+    from pathlib import Path
+    Path("docs/audit-2026-12/SOURCES-FIX-4/lot-a-nuit/nettoyage-preuves-couverture.json").write_text(
+        json.dumps({"sauvegarde": bak, "pertes_examinees": PREUVES, "kinds_annules": echecs},
+                   ensure_ascii=False, indent=1))
+    return 1 if echecs else 0
 
 
 if __name__ == "__main__":

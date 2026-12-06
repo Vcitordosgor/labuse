@@ -1,0 +1,35 @@
+sauvegarde : spatial_layers_bak_sourcesfix4__20261206_170211
+Traceback (most recent call last):
+  File "/Users/openclaw/Desktop/labuse-sources-fix4/scripts/sources_fix4_lot_a_nettoyer.py", line 135, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/Users/openclaw/Desktop/labuse-sources-fix4/scripts/sources_fix4_lot_a_nettoyer.py", line 128, in main
+    n_dup, n_com = nettoyer(c, k, bak)
+                   ^^^^^^^^^^^^^^^^^^^
+  File "/Users/openclaw/Desktop/labuse-sources-fix4/scripts/sources_fix4_lot_a_nettoyer.py", line 70, in nettoyer
+    n_dup = c.execute(text("DELETE FROM spatial_layers s USING _dup d WHERE s.id = d.id")).rowcount
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1421, in execute
+    return meth(
+           ^^^^^
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 526, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1643, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1848, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1891, in _exec_single_context
+    str_statement, effective_parameters = fn(
+                                          ^^^
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/events.py", line 183, in wrap_before_cursor_execute
+    orig_fn(
+  File "/Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/couverture.py", line 863, in _avant_purge
+    cur.execute("SELECT DISTINCT kind, subtype FROM spatial_layers " + m.group(1), parameters)
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.SyntaxError: syntax error at or near "USING"
+LINE 1: ...ECT DISTINCT kind, subtype FROM spatial_layers  s USING _dup...
+                                                             ^
