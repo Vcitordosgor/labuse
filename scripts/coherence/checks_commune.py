@@ -140,7 +140,12 @@ CHECKS: list[tuple] = [
     # ── risques : compte CatNat ──
     ("catnat_n", "0 (entier)", [
         ("ctx:risques.catnat_arretes", _c("risques.catnat_arretes")),
-        ("sql:catnat_arretes.count",
+        ("sql:catnat_arretes.dates_distinctes",
+         _sql_insee("SELECT count(DISTINCT date_arrete) FROM catnat_arretes WHERE insee=%(insee)s")),
+    ], "cache_perime", False),
+    ("catnat_perils", "0 (entier)", [
+        ("ctx:risques.catnat_perils", _c("risques.catnat_perils")),
+        ("sql:catnat_arretes.perils",
          _sql_insee("SELECT count(*) FROM catnat_arretes WHERE insee=%(insee)s")),
     ], "cache_perime", False),
 

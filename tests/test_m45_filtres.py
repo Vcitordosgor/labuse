@@ -96,3 +96,12 @@ def test_params_morts_inertes(client):
     avec = client.get("/stats", params={"source": Q_A_RUN_LABEL, "commune": "Saint-Paul",
                                         "v_signal": "pcl", "statuts": "chaude", "brulantes": "true"}).json()
     assert avec["total"] == base["total"]
+
+
+def test_evenement_utilise_la_cascade_resolue_et_non_le_run_des_flags():
+    from labuse.api.app import FiltreCriteres
+
+    condition, params = FiltreCriteres(source="score_témoin", evenement=True, flags="risques").where()
+    assert "c0.run_label = :run AND c0.evenement = 'rouge'" in condition
+    assert "c1.run_label = :runf" in condition
+    assert params["runf"] == "score_témoin"

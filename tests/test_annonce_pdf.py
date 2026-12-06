@@ -411,3 +411,10 @@ def test_preemption_reste_hors_du_compteur_des_pieges():
     assert '<div class="v">0</div><div class="l">Pièges et risques</div>' in html
     assert "Aléas naturels" not in html
     assert "Préemption" in html.split("À savoir aussi")[1]
+
+
+def test_estimation_separe_type_et_methode():
+    import re
+    from labuse.exports.rendu import sans_date_maj
+    html = sans_date_maj(bloc.rendu_parcelle(_RAPPORT_BATI))
+    assert re.search(r"Maison\s+estimation du prix de ce bien", re.sub("<[^>]+>", "", html))

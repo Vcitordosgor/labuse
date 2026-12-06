@@ -2088,7 +2088,7 @@ def _q_v2_where(run_label: str,
         params["f_sdp"] = sdp_min
     if evenement:
         conds.append("EXISTS (SELECT 1 FROM dryrun_cascade_results c0 WHERE c0.parcel_id = p.id"
-                     " AND c0.run_label = :runf AND c0.evenement = 'rouge')")
+                     " AND c0.run_label = :run AND c0.evenement = 'rouge')")
     # M45 (P2) : les filtres de vigilance PROBENT `parcel_flags` (dénormalisée au geste de bascule,
     # non-francs déjà résolus, indexée) — le seq-scan de dryrun_cascade_results (4-7 s île entière)
     # devient un probe indexé. Table run-scopée cohérente-par-construction (garde au build).
@@ -2875,6 +2875,11 @@ def commune_contexte(commune: str, db: Session = Depends(get_db),
     par le job `fiche-commune-cache`) : ouverture < 500 ms. `cache_calcule_le` = date du calcul (pied
     de fiche). Cache absent (base neuve, avant 1er job) → calcul EN DIRECT, lent mais jamais un faux
     zéro (`cache_calcule_le` = null → le front dit « calcul en direct »)."""
+    from ..communes import insee_officiel, nom_officiel
+    insee = insee_officiel(commune)
+    if not insee:
+        raise HTTPException(404, f"Commune inconnue : {commune}")
+    commune = nom_officiel(insee)
     _ensure_contexte_cache(db)
     hit = db.execute(text(
         "SELECT payload, computed_at, cle_fraicheur FROM commune_contexte_cache WHERE commune = :c"),

@@ -2041,12 +2041,10 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
             # CHASSE-DOCS-FIX-1 (E-05) — parcelle À CHEVAL avec une portion CONSTRUCTIBLE (famille U/AU) :
             # la portion constructible fait foi. On ne dit JAMAIS « zone non constructible » (Comparer et
             # l'Étude servent une capacité) ; on renvoie à l'Étude, comme pour la capacité en logements.
-            def _fam_z(z):
-                z = str(z or "").upper()
-                return "AU" if z.startswith("AU") else (z[:1] if z else "")
+            from ..faisabilite.zone_norm import est_famille
             _rp = fiche.get("reglement_plu") or {}
             _acheval_const = bool(_rp.get("a_cheval")) and any(
-                _fam_z(z.get("zone")) in ("U", "AU") for z in (_rp.get("zones") or []))
+                est_famille(z.get("zone"), ("U", "AU")) for z in (_rp.get("zones") or []))
             # DOCS-1 (décision Vic) — PPR-PARTIEL : sur une parcelle constructible hors zone rouge, AUCUNE
             # ligne de capacité ne dit « non calculable (capacité nulle) » : la capacité (découpée du rouge)
             # est celle de l'Étude de faisabilité. On renvoie, comme pour la parcelle à cheval.

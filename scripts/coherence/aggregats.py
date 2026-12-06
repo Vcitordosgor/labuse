@@ -19,6 +19,8 @@ import urllib.request
 
 import psycopg
 
+from labuse import runs
+
 from .lib import API, DSN, RUN, SORTIE
 
 
@@ -32,7 +34,13 @@ def _json(url):
 #: (parcelles filtrables) : slivers < 2 m² exclus (MIN_DISPLAY_SURFACE_M2, note Sources) et bornes
 #: de surface sur l'ARRONDI (round(surface_m2), la valeur que la fiche affiche — même règle que
 #: `_q_v2_where`). Un oracle qui recompte une AUTRE définition ne mesure pas une incohérence.
-_SLIVER = "AND (p.surface_m2 IS NULL OR p.surface_m2 >= 2.0)"
+_SURFACE = "COALESCE(p.contenance_m2, p.surface_m2)"
+_SLIVER = f"AND ({_SURFACE} IS NULL OR {_SURFACE} >= 2.0)"
+_TIERS_ACTIFS = (
+    "SELECT count(*) FROM parcel_p_score_v2 s JOIN parcels p ON p.idu=s.parcelle_id "
+    "JOIN dryrun_parcel_evaluations d ON d.parcel_id=p.id AND d.run_label=%(cascade)s "
+    f"WHERE s.run_id=%(run)s AND d.status NOT IN ('exclue','faux_positif_probable') {_SLIVER}"
+)
 COMBINAISONS = [
     ("commune=Saint-Paul", "commune=Saint-Paul",
      "SELECT count(*) FROM parcel_p_score_v2 s JOIN parcels p ON p.idu=s.parcelle_id "
@@ -40,19 +48,17 @@ COMBINAISONS = [
     ("commune+surface>=1000", "commune=Saint-Denis&surface_min=1000",
      "SELECT count(*) FROM parcel_p_score_v2 s JOIN parcels p ON p.idu=s.parcelle_id "
      "WHERE s.run_id=%(run)s AND p.commune='Saint-Denis' "
-     f"AND round(p.surface_m2::numeric)>=1000 {_SLIVER}"),
+     f"AND round({_SURFACE}::numeric)>=1000 {_SLIVER}"),
     ("tiers=brulante", "tiers=brulante",
-     "SELECT count(*) FROM parcel_p_score_v2 s JOIN parcels p ON p.idu=s.parcelle_id "
-     f"WHERE s.run_id=%(run)s AND s.tier='brulante' {_SLIVER}"),
+     _TIERS_ACTIFS + " AND s.tier IN ('priorite','brulante')"),
     ("tiers=brulante,chaude", "tiers=brulante,chaude",
-     "SELECT count(*) FROM parcel_p_score_v2 s JOIN parcels p ON p.idu=s.parcelle_id "
-     f"WHERE s.run_id=%(run)s AND s.tier IN ('brulante','chaude') {_SLIVER}"),
+     _TIERS_ACTIFS + " AND s.tier IN ('priorite','brulante','a_suivre','chaude')"),
     ("zonage=U (St-Pierre)", "commune=Saint-Pierre&zonage=U",
      None),   # le prédicat zonage du filtre a sa propre grammaire — recompte non réécrit, dit
     ("surface 500-2000 (Le Tampon)", "commune=Le%20Tampon&surface_min=500&surface_max=2000",
      "SELECT count(*) FROM parcel_p_score_v2 s JOIN parcels p ON p.idu=s.parcelle_id "
      "WHERE s.run_id=%(run)s AND p.commune='Le Tampon' "
-     f"AND round(p.surface_m2::numeric) BETWEEN 500 AND 2000 {_SLIVER}"),
+     f"AND round({_SURFACE}::numeric) BETWEEN 500 AND 2000 {_SLIVER}"),
     ("flags=ravine (île)", "flags=ravine",
      "SELECT count(DISTINCT f.parcel_id) FROM parcel_flags f JOIN parcels p ON p.id=f.parcel_id "
      f"WHERE f.run_label=%(run)s AND f.layer_name='ravine' {_SLIVER}"),
@@ -78,7 +84,7 @@ def compteurs(conn, lignes):
         sql_n = None
         if sql:
             with conn.cursor() as cur:
-                cur.execute(sql, {"run": RUN})
+                cur.execute(sql, {"run": RUN, "cascade": runs.cascade()})
                 sql_n = cur.fetchone()[0]
         ok_liste = (n_idus == compte) or bool(tronque)
         ok_stats = compte == total_s
@@ -107,8 +113,9 @@ def predicat_fiche(conn, lignes, n=20):
             continue
         if fiche.get("commune") != "Saint-Paul":
             ko.append(f"{idu}:commune={fiche.get('commune')}")
-        if (fiche.get("surface_m2") or 0) < 1000 * 0.99:
-            ko.append(f"{idu}:surface={fiche.get('surface_m2')}")
+        surface = fiche.get("surface_terrain_m2")
+        if surface is None or surface < 1000:
+            ko.append(f"{idu}:surface={surface}")
     lignes.append({"verification": f"predicat=fiche (commune+surface, {len(idus)} ouvertes)",
                    "a": "toutes conformes" if not ko else " ; ".join(ko[:5]),
                    "b": f"{len(ko)} non conformes",
