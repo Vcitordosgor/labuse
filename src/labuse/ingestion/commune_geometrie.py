@@ -94,20 +94,29 @@ def ensure_commune_geometrie(engine) -> list[str]:
 
 
 def remplir(db, table: str, lot: int = 20000) -> int:
-    """Remplit `commune_geometrie` des lignes existantes, par lots (statement_timeout par lot)."""
+    """Remplit `commune_geometrie` des lignes existantes, par lots en ordre de clé (statement_timeout
+    par lot). Parcours par clé croissante : un point hors de toute commune (NULL) n'est pas repris au
+    lot suivant (sinon boucle sans fin dès qu'il y en a plus qu'un lot)."""
     geom = TABLES[table]
     pk = {"adresses": "id_ban", "sirene_etablissements": "siret", "arcep_immeubles": "imb_id"}.get(table, "id")
-    total = 0
+    typ = db.execute(text("SELECT format_type(a.atttypid, a.atttypmod) FROM pg_attribute a "
+                          "WHERE a.attrelid = to_regclass(:t) AND a.attname = :c"), {"t": table, "c": pk}).scalar()
+    apres = f"(CAST(:d AS text) IS NULL OR {{c}} > CAST(:d AS {typ}))"
+    total, dernier = 0, None
     while True:
+        borne = db.execute(text(f"""
+            SELECT max({pk})::text FROM (SELECT {pk} FROM {table}
+                WHERE commune_geometrie IS NULL AND {geom} IS NOT NULL AND {apres.format(c=pk)}
+                ORDER BY {pk} LIMIT :n) x"""), {"n": lot, "d": dernier}).scalar()
+        if borne is None:
+            return total
         n = db.execute(text(f"""
             UPDATE {table} t SET commune_geometrie = labuse_commune_geo(ST_Transform(t.{geom}, 2975))
-            WHERE t.{pk} IN (SELECT {pk} FROM {table}
-                             WHERE commune_geometrie IS NULL AND {geom} IS NOT NULL LIMIT :n)"""),
-                       {"n": lot}).rowcount
+            WHERE t.commune_geometrie IS NULL AND t.{geom} IS NOT NULL AND {apres.format(c="t." + pk)}
+              AND t.{pk} <= CAST(:b AS {typ})"""), {"d": dernier, "b": borne}).rowcount
         db.commit()
         total += n
-        if n < lot:
-            return total
+        dernier = borne
 
 
 def ecarts(db, table: str) -> dict:
