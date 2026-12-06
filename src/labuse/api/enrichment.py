@@ -459,7 +459,7 @@ def networks(db: Session, parcel_id: int) -> dict[str, Any]:
     dist = db.execute(text(
         "SELECT round(ST_Distance(p.geom_2975, v.geom_2975)) "
         "FROM parcels p CROSS JOIN LATERAL ("
-        "  SELECT geom_2975 FROM spatial_layers WHERE commune = p.commune AND kind = 'voirie' "
+        "  SELECT geom_2975 FROM spatial_layers WHERE kind = 'voirie' "
         "  ORDER BY p.geom_2975 <-> geom_2975 LIMIT 1) v WHERE p.id = :pid"),
         {"pid": parcel_id}).scalar()
     dist = float(dist) if dist is not None else None

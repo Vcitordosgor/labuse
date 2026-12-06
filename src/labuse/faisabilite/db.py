@@ -42,18 +42,18 @@ SELECT p.idu, p.commune,
        COALESCE(p.contenance_m2, ST_Area(p.geom_2975))    AS surface_m2,
        ST_Area(p.geom_2975)                               AS surface_dessin_m2,
        (SELECT max((pl.attrs->>'slope_pct')::float) FROM spatial_layers pl
-          WHERE pl.commune = p.commune AND pl.kind = 'pente'
+          WHERE pl.kind = 'pente'
             AND ST_Intersects(pl.geom_2975, p.geom_2975))  AS pente_pct,
        -- PPR-UNIQUE-1 (E-006) — PART réellement dans la bande littorale (0..1), pas un booléen :
        -- un simple contact (12,7 % max observé) annulait toute la parcelle. On ne retire que la part.
        COALESCE((SELECT ST_Area(ST_Union(ST_Intersection(t.geom_2975, p.geom_2975)))
                  FROM spatial_layers t
-                 WHERE t.commune = p.commune AND t.kind = 'trait_de_cote'
+                 WHERE t.kind = 'trait_de_cote'
                    AND t.subtype IN ('bande_courte','bande_longue')
                    AND ST_Intersects(t.geom_2975, p.geom_2975))
                 / NULLIF(ST_Area(p.geom_2975), 0), 0.0)        AS littoral_pct,
        EXISTS(SELECT 1 FROM spatial_layers a
-          WHERE a.commune = p.commune AND a.kind = 'safer'
+          WHERE a.kind = 'safer'
             AND ST_Intersects(a.geom_2975, p.geom_2975))     AS safer
 FROM parcels p
 WHERE p.id = :pid
@@ -190,7 +190,7 @@ _CERT_UNION_SQL = """
       WHERE g.kind = 'dpf' AND g.commune = p.commune AND ST_DWithin(g.geom_2975, {clip}, :dpf_m)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g.geom_2975), :rav_m) FROM spatial_layers g, p
-      WHERE g.kind = 'ravine' AND g.commune = p.commune AND ST_DWithin(g.geom_2975, {clip}, :rav_m)
+      WHERE g.kind = 'ravine' AND ST_DWithin(g.geom_2975, {clip}, :rav_m)
   UNION ALL
     SELECT ST_MakeValid(ST_ClipByBox2D(g.geom_2975, {clip})) FROM spatial_layers g, p
       WHERE g.kind = 'cinquante_pas' AND g.commune = p.commune AND ST_Intersects(g.geom_2975, {clip})
@@ -212,7 +212,7 @@ ebc AS (SELECT ST_Union(ST_MakeValid(ST_ClipByBox2D(e.geom_2975, p.b))) AS u FRO
           AND ST_Intersects(e.geom_2975, p.b)),
 cert AS (SELECT ST_Union(geom) AS u FROM (""" + _CERT_UNION_SQL.format(clip="p.b") + """) s),
 band AS (SELECT ST_Union(ST_MakeValid(ST_ClipByBox2D(t.geom_2975, p.pg))) AS u FROM spatial_layers t, p
-         WHERE t.commune = p.commune AND t.kind = 'trait_de_cote'
+         WHERE t.kind = 'trait_de_cote'
            AND t.subtype IN ('bande_courte','bande_longue') AND ST_Intersects(t.geom_2975, p.pg)),
 net AS (SELECT ST_Difference(a.g, ST_Union(ST_Union(
           COALESCE((SELECT u FROM er),  ST_GeomFromText('GEOMETRYCOLLECTION EMPTY',2975)),
@@ -239,7 +239,7 @@ ebc AS (SELECT ST_Union(ST_MakeValid(ST_ClipByBox2D(e.geom_2975, p.b))) AS u FRO
           AND ST_Intersects(e.geom_2975, p.b)),
 cert AS (SELECT ST_Union(geom) AS u FROM (""" + _CERT_UNION_SQL.format(clip="p.b") + """) s),
 band AS (SELECT ST_Union(ST_MakeValid(ST_ClipByBox2D(t.geom_2975, p.pg))) AS u FROM spatial_layers t, p
-         WHERE t.commune = p.commune AND t.kind = 'trait_de_cote'
+         WHERE t.kind = 'trait_de_cote'
            AND t.subtype IN ('bande_courte','bande_longue') AND ST_Intersects(t.geom_2975, p.pg)),
 net AS (SELECT ST_Difference(ass.g, ST_Union(ST_Union(
           COALESCE((SELECT u FROM er),  ST_GeomFromText('GEOMETRYCOLLECTION EMPTY',2975)),
@@ -325,7 +325,7 @@ _CLASSE_LARGEUR = {
 _FACADE_SQL = text("""
     SELECT (s.attrs->>'largeur')::float AS largeur, s.subtype AS nature
     FROM parcels p JOIN spatial_layers s
-      ON s.commune = :c AND s.kind = 'voirie'
+      ON s.kind = 'voirie'
          AND ST_DWithin(p.geom_2975, s.geom_2975, :seuil)
     WHERE p.id = :pid
 """)
@@ -401,7 +401,7 @@ greves AS (
       WHERE g.kind = 'dpf' AND g.commune = p.commune AND ST_DWithin(g.geom_2975, p.b, :dpf_m)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g.geom_2975), :rav_m) FROM spatial_layers g, p
-      WHERE g.kind = 'ravine' AND g.commune = p.commune AND ST_DWithin(g.geom_2975, p.b, :rav_m)
+      WHERE g.kind = 'ravine' AND ST_DWithin(g.geom_2975, p.b, :rav_m)
   UNION ALL
     SELECT ST_MakeValid(ST_ClipByBox2D(g.geom_2975, p.b)) FROM spatial_layers g, p
       WHERE g.kind = 'cinquante_pas' AND g.commune = p.commune AND ST_Intersects(g.geom_2975, p.b)
@@ -469,7 +469,7 @@ cert AS (SELECT ST_Union(geom) AS u FROM (
       WHERE g.kind = 'dpf' AND g.commune = p.commune AND ST_DWithin(g.geom_2975, p.b, :dpf_m)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g.geom_2975), :rav_m) FROM spatial_layers g, p
-      WHERE g.kind = 'ravine' AND g.commune = p.commune AND ST_DWithin(g.geom_2975, p.b, :rav_m)
+      WHERE g.kind = 'ravine' AND ST_DWithin(g.geom_2975, p.b, :rav_m)
   UNION ALL
     SELECT ST_MakeValid(ST_ClipByBox2D(g.geom_2975, p.b)) FROM spatial_layers g, p
       WHERE g.kind = 'cinquante_pas' AND g.commune = p.commune AND ST_Intersects(g.geom_2975, p.b)
@@ -526,7 +526,7 @@ cert AS (SELECT ST_Union(geom) AS u FROM (
       WHERE g.kind = 'dpf' AND g.commune = p.commune AND ST_DWithin(g.geom_2975, p.b, :dpf_m)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g.geom_2975), :rav_m) FROM spatial_layers g, p
-      WHERE g.kind = 'ravine' AND g.commune = p.commune AND ST_DWithin(g.geom_2975, p.b, :rav_m)
+      WHERE g.kind = 'ravine' AND ST_DWithin(g.geom_2975, p.b, :rav_m)
   UNION ALL
     SELECT ST_MakeValid(ST_ClipByBox2D(g.geom_2975, p.b)) FROM spatial_layers g, p
       WHERE g.kind = 'cinquante_pas' AND g.commune = p.commune AND ST_Intersects(g.geom_2975, p.b)
@@ -625,7 +625,7 @@ cert AS (SELECT ST_Union(geom) AS u FROM (
       WHERE g2.kind = 'dpf' AND g2.commune = p.commune AND ST_DWithin(g2.geom_2975, a.g, :dpf_m)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g2.geom_2975), :rav_m) FROM spatial_layers g2, p, a
-      WHERE g2.kind = 'ravine' AND g2.commune = p.commune AND ST_DWithin(g2.geom_2975, a.g, :rav_m)
+      WHERE g2.kind = 'ravine' AND ST_DWithin(g2.geom_2975, a.g, :rav_m)
   UNION ALL
     SELECT ST_MakeValid(ST_ClipByBox2D(g2.geom_2975, a.g)) FROM spatial_layers g2, p, a
       WHERE g2.kind = 'cinquante_pas' AND g2.commune = p.commune

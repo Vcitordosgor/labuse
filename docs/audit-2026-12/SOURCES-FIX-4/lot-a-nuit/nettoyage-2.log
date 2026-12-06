@@ -1,0 +1,33 @@
+sauvegarde : spatial_layers_bak_sourcesfix4__20261206_184931
+batiment: 0 doublon(s) supprimé(s), 0 commune(s) corrigée(s) (21 s)
+voirie: 0 doublon(s) supprimé(s), 0 commune(s) corrigée(s) (3 s)
+water: 0 doublon(s) supprimé(s), 0 commune(s) corrigée(s) (3 s)
+ravine: 0 doublon(s) supprimé(s), 0 commune(s) corrigée(s) (3 s)
+cimetiere: 0 doublon(s) supprimé(s), 0 commune(s) corrigée(s) (2 s)
+construction_lineaire: 0 doublon(s) supprimé(s), 0 commune(s) corrigée(s) (2 s)
+construction_surfacique: 0 doublon(s) supprimé(s), 0 commune(s) corrigée(s) (2 s)
+zone_activite: 0 doublon(s) supprimé(s), 0 commune(s) corrigée(s) (2 s)
+bassin_versant: 0 doublon(s) supprimé(s), 0 commune(s) corrigée(s) (2 s)
+plu_gpu_zone: 0 doublon(s) supprimé(s), 0 commune(s) corrigée(s) (4 s)
+plu_gpu_prescription: 7 doublon(s) supprimé(s), 26 commune(s) corrigée(s) (10 s)
+pente: 0 doublon(s) supprimé(s), 66502 commune(s) corrigée(s) (10 s)
+foret_publique: ANNULÉ — VraiePerte: foret_publique/domaniale perd Saint-Paul (6/9 objet(s) y ont une partie) ; foret_publique/publique perd Saint-Paul (1/2 objet(s) y ont une partie)
+potentiel_foncier: 0 doublon(s) supprimé(s), 37 commune(s) corrigée(s) (2 s)
+sar: 0 doublon(s) supprimé(s), 37 commune(s) corrigée(s) (3 s)
+safer: 16004 doublon(s) supprimé(s), 7853 commune(s) corrigée(s) (6 s)
+amenite: ANNULÉ — PerteAProuver: amenite : pertes de commune toutes fausses (preuve), hors go — annulé
+osm_faux_positif: ANNULÉ — PerteAProuver: osm_faux_positif : pertes de commune toutes fausses (preuve), hors go — annulé
+amenite_bpe: 2179 doublon(s) supprimé(s), 0 commune(s) corrigée(s) (3 s)
+ocs_ge: 0 doublon(s) supprimé(s), 672 commune(s) corrigée(s) (2 s)
+ens: ANNULÉ — VraiePerte: ens/conservatoire_du_littoral perd L'Étang-Salé (1/1 objet(s) y ont une partie) ; ens/réserve_biologique perd Entre-Deux (1/2 objet(s) y ont une partie) ; ens/réserve_biologique perd La Plaine-des-Palmistes (1/2 objet(s) y ont une partie) ; ens/réserve_biologique perd Le Tampon (1/2 objet(s) y ont une partie) ; ens/réserve_biologique perd Les Avirons (1/1 objet(s) y ont une partie) ; ens/réserve_biologique perd Saint-Joseph (1/4 objet(s) y ont une partie) ; ens/réserve_biologique perd Saint-Leu (1/1 objet(s) y ont une partie) ; ens/réserve_biologique perd Salazie (4/4 objet(s) y ont une partie
+trait_de_cote: ANNULÉ — VraiePerte: trait_de_cote/indetermine perd Petite-Île (1/140 objet(s) y ont une partie) ; trait_de_cote/bande_courte perd Saint-André (1/2 objet(s) y ont une partie)
+sol_pollue: 0 doublon(s) supprimé(s), 27 commune(s) corrigée(s) (2 s)
+cavite: 0 doublon(s) supprimé(s), 61 commune(s) corrigée(s) (1 s)
+icpe: 0 doublon(s) supprimé(s), 0 commune(s) corrigée(s) (1 s)
+mvt: 0 doublon(s) supprimé(s), 35 commune(s) corrigée(s) (1 s)
+qpv: ANNULÉ — PerteAProuver: qpv : pertes de commune toutes fausses (preuve), hors go — annulé
+tva_primo: ANNULÉ — PerteAProuver: tva_primo : pertes de commune toutes fausses (preuve), hors go — annulé
+sup: ANNULÉ — VraiePerte: sup/el10 perd Bras-Panon (1/1 objet(s) y ont une partie) ; sup/el10 perd Cilaos (1/1 objet(s) y ont une partie) ; sup/el10 perd Entre-Deux (1/1 objet(s) y ont une partie) ; sup/el10 perd L'Étang-Salé (1/1 objet(s) y ont une partie) ; sup/el10 perd La Plaine-des-Palmistes (1/1 objet(s) y ont une partie) ; sup/el10 perd La Possession (1/1 objet(s) y ont une partie) ; sup/el10 perd Le Tampon (1/1 objet(s) y ont une partie) ; sup/el10 perd Les Avirons (1/1 objet(s) y ont une partie) ; sup/el10 perd Les Trois-Bassins (1/1 objet(s) y ont une partie) ; sup/el10 perd Petite-Île (1/1 objet(s) y ont une
+dpu: 0 doublon(s) supprimé(s), 2 commune(s) corrigée(s) (2 s)
+zone_humide: 3 doublon(s) supprimé(s), 0 commune(s) corrigée(s) (1 s)
+endiguement: ANNULÉ — PerteAProuver: endiguement : pertes de commune toutes fausses (preuve), hors go — annulé

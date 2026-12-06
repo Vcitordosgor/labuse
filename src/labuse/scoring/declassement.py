@@ -111,7 +111,7 @@ def compute_declass_signals(session, parcel_ids: list[int]) -> dict[int, dict]:
 
     pente = session.execute(text(
         "SELECT p.id, max((pl.attrs->>'slope_pct')::float) "
-        "FROM parcels p JOIN spatial_layers pl ON pl.commune = p.commune AND pl.kind = 'pente' "
+        "FROM parcels p JOIN spatial_layers pl ON pl.kind = 'pente' "
         "  AND ST_Intersects(pl.geom_2975, p.geom_2975) "
         "WHERE p.id = ANY(:ids) GROUP BY p.id"), {"ids": list(ids)}).all()
     for pid, mx in pente:
@@ -123,7 +123,7 @@ def compute_declass_signals(session, parcel_ids: list[int]) -> dict[int, dict]:
         "    ST_Area(ST_Intersection(s.geom_2975, p.geom_2975)) / NULLIF(ST_Area(p.geom_2975), 0) cov, "
         "    row_number() OVER (PARTITION BY p.id ORDER BY "
         "      ST_Area(ST_Intersection(s.geom_2975, p.geom_2975)) DESC) rn "
-        "  FROM parcels p JOIN spatial_layers s ON s.commune = p.commune AND s.kind = 'osm_faux_positif' "
+        "  FROM parcels p JOIN spatial_layers s ON s.kind = 'osm_faux_positif' "
         "    AND ST_Intersects(s.geom_2975, p.geom_2975) "
         "  WHERE p.id = ANY(:ids)) t WHERE rn = 1"), {"ids": list(ids)}).all()
     for pid, sub, cov in osm:

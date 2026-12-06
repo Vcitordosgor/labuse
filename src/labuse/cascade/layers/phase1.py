@@ -1122,7 +1122,7 @@ class AccesLayer(Layer):
         row = ctx.session.execute(text(
             """SELECT EXISTS(
                  SELECT 1 FROM spatial_layers v, parcels p
-                 WHERE p.id = :pid AND v.kind = :kind AND v.commune = p.commune
+                 WHERE p.id = :pid AND v.kind = :kind
                    AND ST_DWithin(v.geom_2975, p.geom_2975, 10)) AS voie10"""),
             {"pid": parcel.id, "kind": params["spatial_kind"]}).mappings().first()
         if row is None or not ctx.kind_present(params["spatial_kind"]):

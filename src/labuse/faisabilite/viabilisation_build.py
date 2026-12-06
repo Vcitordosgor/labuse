@@ -187,11 +187,11 @@ FROM (
     (SELECT count(*) FROM via_permits_geo w WHERE ST_DWithin(p.geom_2975,w.g,200)) c200,
     (SELECT count(*) FROM via_permits_geo w WHERE ST_DWithin(p.geom_2975,w.g,100) AND w.d>=make_date(:annee,1,1)) c100_recent,
     (SELECT count(*) FROM via_permits_geo w WHERE ST_DWithin(p.geom_2975,w.g,100) AND w.etat='6') c100_acheve,
-    EXISTS(SELECT 1 FROM spatial_layers v WHERE v.kind='voirie' AND v.commune=p.commune AND ST_DWithin(p.geom_2975,v.geom_2975,10)) voie10,
-    EXISTS(SELECT 1 FROM spatial_layers v WHERE v.kind='voirie' AND v.commune=p.commune AND ST_DWithin(p.geom_2975,v.geom_2975,75)) voie75,
-    EXISTS(SELECT 1 FROM spatial_layers b WHERE b.kind='batiment' AND b.commune=p.commune AND ST_DWithin(p.geom_2975,b.geom_2975,10)) bati10,
-    EXISTS(SELECT 1 FROM spatial_layers b WHERE b.kind='batiment' AND b.commune=p.commune AND ST_DWithin(p.geom_2975,b.geom_2975,30)) bati30,
-    EXISTS(SELECT 1 FROM spatial_layers b WHERE b.kind='batiment' AND b.commune=p.commune AND ST_DWithin(p.geom_2975,b.geom_2975,75)) bati75,
+    EXISTS(SELECT 1 FROM spatial_layers v WHERE v.kind='voirie' AND ST_DWithin(p.geom_2975,v.geom_2975,10)) voie10,
+    EXISTS(SELECT 1 FROM spatial_layers v WHERE v.kind='voirie' AND ST_DWithin(p.geom_2975,v.geom_2975,75)) voie75,
+    EXISTS(SELECT 1 FROM spatial_layers b WHERE b.kind='batiment' AND ST_DWithin(p.geom_2975,b.geom_2975,10)) bati10,
+    EXISTS(SELECT 1 FROM spatial_layers b WHERE b.kind='batiment' AND ST_DWithin(p.geom_2975,b.geom_2975,30)) bati30,
+    EXISTS(SELECT 1 FROM spatial_layers b WHERE b.kind='batiment' AND ST_DWithin(p.geom_2975,b.geom_2975,75)) bati75,
     (SELECT za.subtype FROM spatial_layers za WHERE za.kind='zonage_assainissement'
        AND za.commune=p.commune AND ST_Intersects(p.geom_2975, za.geom_2975)
        ORDER BY CASE za.subtype WHEN 'collectif' THEN 0 ELSE 1 END LIMIT 1) assainissement_zonage
