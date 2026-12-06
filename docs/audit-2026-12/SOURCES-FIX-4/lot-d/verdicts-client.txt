@@ -1,0 +1,194 @@
+# lecture seule 06/12/2026 — couverture.couvre(db, famille, commune) pour chaque (kind, commune) à 0 par étiquette ; True = le client lit « rien à signaler », False = « non vérifié »
+foret_publique;foret_publique;ile;Le Port;geometrie=0;couvre=True
+abf;abf;ile;L'Étang-Salé;geometrie=0;couvre=True
+abf;abf;ile;La Plaine-des-Palmistes;geometrie=0;couvre=True
+abf;abf;ile;Les Trois-Bassins;geometrie=0;couvre=True
+ens;ens;par_commune;Le Port;geometrie=0;couvre=False
+ens;ens;par_commune;Sainte-Marie;geometrie=0;couvre=False
+sol_pollue;sol_pollue;par_commune;Entre-Deux;geometrie=0;couvre=False
+cavite;cavite;ile;Bras-Panon;geometrie=0;couvre=True
+cavite;cavite;ile;La Possession;geometrie=0;couvre=True
+cavite;cavite;ile;Le Port;geometrie=0;couvre=True
+cavite;cavite;ile;Petite-Île;geometrie=0;couvre=True
+cavite;cavite;ile;Saint-André;geometrie=0;couvre=True
+cavite;cavite;ile;Saint-Louis;geometrie=0;couvre=True
+cavite;cavite;ile;Saint-Pierre;geometrie=0;couvre=True
+cavite;cavite;ile;Sainte-Marie;geometrie=0;couvre=True
+cavite;cavite;ile;Sainte-Suzanne;geometrie=0;couvre=True
+icpe;icpe;ile;Entre-Deux;geometrie=0;couvre=True
+friche;friche;par_commune;Saint-Leu;geometrie=0;couvre=False
+friche;friche;par_commune;Sainte-Marie;geometrie=0;couvre=False
+bruit_route;bruit_route;ile;Cilaos;geometrie=0;couvre=True
+zone_humide;zone_humide;secteurs;Les Avirons;geometrie=0;couvre=False
+scot;scot;ile;Bras-Panon;geometrie=0;couvre=True
+qpv;dispositifs;ile;Bras-Panon;geometrie=0;couvre=True
+qpv;dispositifs;ile;Cilaos;geometrie=0;couvre=True
+qpv;dispositifs;ile;Entre-Deux;geometrie=0;couvre=True
+qpv;dispositifs;ile;L'Étang-Salé;geometrie=0;couvre=True
+qpv;dispositifs;ile;La Plaine-des-Palmistes;geometrie=0;couvre=True
+qpv;dispositifs;ile;Les Avirons;geometrie=0;couvre=True
+qpv;dispositifs;ile;Les Trois-Bassins;geometrie=0;couvre=True
+qpv;dispositifs;ile;Petite-Île;geometrie=0;couvre=True
+qpv;dispositifs;ile;Saint-Philippe;geometrie=0;couvre=True
+qpv;dispositifs;ile;Sainte-Rose;geometrie=0;couvre=True
+qpv;dispositifs;ile;Salazie;geometrie=0;couvre=True
+tva_primo;dispositifs;ile;Bras-Panon;geometrie=1;couvre=True
+tva_primo;dispositifs;ile;Cilaos;geometrie=0;couvre=True
+tva_primo;dispositifs;ile;Entre-Deux;geometrie=0;couvre=True
+tva_primo;dispositifs;ile;L'Étang-Salé;geometrie=1;couvre=True
+tva_primo;dispositifs;ile;La Plaine-des-Palmistes;geometrie=0;couvre=True
+tva_primo;dispositifs;ile;Les Avirons;geometrie=0;couvre=True
+tva_primo;dispositifs;ile;Les Trois-Bassins;geometrie=1;couvre=True
+tva_primo;dispositifs;ile;Petite-Île;geometrie=0;couvre=True
+tva_primo;dispositifs;ile;Saint-Philippe;geometrie=0;couvre=True
+tva_primo;dispositifs;ile;Sainte-Rose;geometrie=0;couvre=True
+tva_primo;dispositifs;ile;Salazie;geometrie=0;couvre=True
+zonage_assainissement;zonage_assainissement;par_commune;Bras-Panon;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Cilaos;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Entre-Deux;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;La Plaine-des-Palmistes;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;La Possession;geometrie=2;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Le Tampon;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Les Avirons;geometrie=1;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Les Trois-Bassins;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Petite-Île;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Saint-André;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Saint-Benoît;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Saint-Joseph;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Saint-Leu;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Saint-Louis;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Saint-Philippe;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Saint-Pierre;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Sainte-Marie;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Sainte-Rose;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Sainte-Suzanne;geometrie=0;couvre=False
+zonage_assainissement;zonage_assainissement;par_commune;Salazie;geometrie=0;couvre=False
+dpu;dpu;par_commune;Bras-Panon;geometrie=0;couvre=False
+dpu;dpu;par_commune;Cilaos;geometrie=0;couvre=False
+dpu;dpu;par_commune;Entre-Deux;geometrie=0;couvre=False
+dpu;dpu;par_commune;L'Étang-Salé;geometrie=0;couvre=False
+dpu;dpu;par_commune;La Plaine-des-Palmistes;geometrie=0;couvre=False
+dpu;dpu;par_commune;La Possession;geometrie=13;couvre=False
+dpu;dpu;par_commune;Les Avirons;geometrie=0;couvre=False
+dpu;dpu;par_commune;Les Trois-Bassins;geometrie=0;couvre=False
+dpu;dpu;par_commune;Petite-Île;geometrie=0;couvre=False
+dpu;dpu;par_commune;Saint-André;geometrie=0;couvre=False
+dpu;dpu;par_commune;Saint-Benoît;geometrie=0;couvre=False
+dpu;dpu;par_commune;Saint-Joseph;geometrie=0;couvre=False
+dpu;dpu;par_commune;Saint-Leu;geometrie=0;couvre=False
+dpu;dpu;par_commune;Saint-Louis;geometrie=0;couvre=False
+dpu;dpu;par_commune;Saint-Philippe;geometrie=0;couvre=False
+dpu;dpu;par_commune;Saint-Pierre;geometrie=1;couvre=False
+dpu;dpu;par_commune;Sainte-Rose;geometrie=0;couvre=False
+dpu;dpu;par_commune;Sainte-Suzanne;geometrie=0;couvre=False
+dpu;dpu;par_commune;Salazie;geometrie=0;couvre=False
+peb;peb;ile;Bras-Panon;geometrie=0;couvre=True
+peb;peb;ile;Cilaos;geometrie=0;couvre=True
+peb;peb;ile;Entre-Deux;geometrie=0;couvre=True
+peb;peb;ile;L'Étang-Salé;geometrie=0;couvre=True
+peb;peb;ile;La Plaine-des-Palmistes;geometrie=0;couvre=True
+peb;peb;ile;La Possession;geometrie=0;couvre=True
+peb;peb;ile;Le Port;geometrie=0;couvre=True
+peb;peb;ile;Le Tampon;geometrie=0;couvre=True
+peb;peb;ile;Les Avirons;geometrie=0;couvre=True
+peb;peb;ile;Les Trois-Bassins;geometrie=0;couvre=True
+peb;peb;ile;Petite-Île;geometrie=0;couvre=True
+peb;peb;ile;Saint-André;geometrie=0;couvre=True
+peb;peb;ile;Saint-Benoît;geometrie=0;couvre=True
+peb;peb;ile;Saint-Denis;geometrie=4;couvre=True
+peb;peb;ile;Saint-Joseph;geometrie=0;couvre=True
+peb;peb;ile;Saint-Leu;geometrie=0;couvre=True
+peb;peb;ile;Saint-Louis;geometrie=0;couvre=True
+peb;peb;ile;Saint-Paul;geometrie=0;couvre=True
+peb;peb;ile;Saint-Philippe;geometrie=0;couvre=True
+peb;peb;ile;Sainte-Marie;geometrie=4;couvre=True
+peb;peb;ile;Sainte-Rose;geometrie=0;couvre=True
+peb;peb;ile;Sainte-Suzanne;geometrie=1;couvre=True
+peb;peb;ile;Salazie;geometrie=0;couvre=True
+tri_zone;tri_zone;ile;Bras-Panon;geometrie=0;couvre=True
+tri_zone;tri_zone;ile;Cilaos;geometrie=0;couvre=True
+tri_zone;tri_zone;ile;Entre-Deux;geometrie=0;couvre=True
+tri_zone;tri_zone;ile;L'Étang-Salé;geometrie=0;couvre=True
+tri_zone;tri_zone;ile;La Plaine-des-Palmistes;geometrie=0;couvre=True
+tri_zone;tri_zone;ile;La Possession;geometrie=0;couvre=True
+tri_zone;tri_zone;ile;Le Port;geometrie=0;couvre=True
+tri_zone;tri_zone;ile;Le Tampon;geometrie=10;couvre=True
+tri_zone;tri_zone;ile;Les Avirons;geometrie=0;couvre=True
+tri_zone;tri_zone;ile;Les Trois-Bassins;geometrie=3;couvre=True
+tri_zone;tri_zone;ile;Petite-Île;geometrie=0;couvre=True
+tri_zone;tri_zone;ile;Saint-André;geometrie=21;couvre=True
+tri_zone;tri_zone;ile;Saint-Benoît;geometrie=20;couvre=True
+tri_zone;tri_zone;ile;Saint-Denis;geometrie=21;couvre=True
+tri_zone;tri_zone;ile;Saint-Joseph;geometrie=15;couvre=True
+tri_zone;tri_zone;ile;Saint-Leu;geometrie=0;couvre=True
+tri_zone;tri_zone;ile;Saint-Louis;geometrie=0;couvre=True
+tri_zone;tri_zone;ile;Saint-Paul;geometrie=30;couvre=True
+tri_zone;tri_zone;ile;Saint-Philippe;geometrie=0;couvre=True
+tri_zone;tri_zone;ile;Saint-Pierre;geometrie=21;couvre=True
+tri_zone;tri_zone;ile;Sainte-Marie;geometrie=16;couvre=True
+tri_zone;tri_zone;ile;Sainte-Rose;geometrie=0;couvre=True
+tri_zone;tri_zone;ile;Sainte-Suzanne;geometrie=21;couvre=True
+tri_zone;tri_zone;ile;Salazie;geometrie=0;couvre=True
+bruit_carte;bruit_carte;ile;Bras-Panon;geometrie=2;couvre=True
+bruit_carte;bruit_carte;ile;Cilaos;geometrie=0;couvre=True
+bruit_carte;bruit_carte;ile;Entre-Deux;geometrie=0;couvre=True
+bruit_carte;bruit_carte;ile;L'Étang-Salé;geometrie=4;couvre=True
+bruit_carte;bruit_carte;ile;La Plaine-des-Palmistes;geometrie=1;couvre=True
+bruit_carte;bruit_carte;ile;La Possession;geometrie=6;couvre=True
+bruit_carte;bruit_carte;ile;Le Port;geometrie=4;couvre=True
+bruit_carte;bruit_carte;ile;Le Tampon;geometrie=6;couvre=True
+bruit_carte;bruit_carte;ile;Les Avirons;geometrie=3;couvre=True
+bruit_carte;bruit_carte;ile;Les Trois-Bassins;geometrie=2;couvre=True
+bruit_carte;bruit_carte;ile;Petite-Île;geometrie=2;couvre=True
+bruit_carte;bruit_carte;ile;Saint-André;geometrie=4;couvre=True
+bruit_carte;bruit_carte;ile;Saint-Benoît;geometrie=2;couvre=True
+bruit_carte;bruit_carte;ile;Saint-Denis;geometrie=6;couvre=True
+bruit_carte;bruit_carte;ile;Saint-Joseph;geometrie=2;couvre=True
+bruit_carte;bruit_carte;ile;Saint-Leu;geometrie=5;couvre=True
+bruit_carte;bruit_carte;ile;Saint-Louis;geometrie=2;couvre=True
+bruit_carte;bruit_carte;ile;Saint-Paul;geometrie=6;couvre=True
+bruit_carte;bruit_carte;ile;Saint-Philippe;geometrie=0;couvre=True
+bruit_carte;bruit_carte;ile;Saint-Pierre;geometrie=6;couvre=True
+bruit_carte;bruit_carte;ile;Sainte-Marie;geometrie=4;couvre=True
+bruit_carte;bruit_carte;ile;Sainte-Rose;geometrie=0;couvre=True
+bruit_carte;bruit_carte;ile;Sainte-Suzanne;geometrie=3;couvre=True
+bruit_carte;bruit_carte;ile;Salazie;geometrie=0;couvre=True
+endiguement;endiguement;ile;Bras-Panon;geometrie=0;couvre=True
+endiguement;endiguement;ile;Cilaos;geometrie=0;couvre=True
+endiguement;endiguement;ile;Entre-Deux;geometrie=0;couvre=True
+endiguement;endiguement;ile;L'Étang-Salé;geometrie=0;couvre=True
+endiguement;endiguement;ile;La Plaine-des-Palmistes;geometrie=0;couvre=True
+endiguement;endiguement;ile;Le Tampon;geometrie=0;couvre=True
+endiguement;endiguement;ile;Les Avirons;geometrie=0;couvre=True
+endiguement;endiguement;ile;Les Trois-Bassins;geometrie=0;couvre=True
+endiguement;endiguement;ile;Petite-Île;geometrie=0;couvre=True
+endiguement;endiguement;ile;Saint-André;geometrie=0;couvre=True
+endiguement;endiguement;ile;Saint-Joseph;geometrie=0;couvre=True
+endiguement;endiguement;ile;Saint-Louis;geometrie=0;couvre=True
+endiguement;endiguement;ile;Saint-Philippe;geometrie=0;couvre=True
+endiguement;endiguement;ile;Sainte-Rose;geometrie=0;couvre=True
+endiguement;endiguement;ile;Salazie;geometrie=0;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Bras-Panon;geometrie=0;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Cilaos;geometrie=0;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Entre-Deux;geometrie=3;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;L'Étang-Salé;geometrie=1;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;La Plaine-des-Palmistes;geometrie=0;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;La Possession;geometrie=1;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Le Port;geometrie=0;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Le Tampon;geometrie=4;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Les Avirons;geometrie=2;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Les Trois-Bassins;geometrie=2;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Petite-Île;geometrie=2;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Saint-André;geometrie=1;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Saint-Benoît;geometrie=0;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Saint-Denis;geometrie=2;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Saint-Joseph;geometrie=5;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Saint-Leu;geometrie=2;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Saint-Louis;geometrie=1;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Saint-Paul;geometrie=6;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Saint-Philippe;geometrie=0;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Saint-Pierre;geometrie=2;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Sainte-Marie;geometrie=0;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Sainte-Rose;geometrie=0;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Sainte-Suzanne;geometrie=0;couvre=True
+mesures_compensatoires;mesures_compensatoires;ile;Salazie;geometrie=0;couvre=True

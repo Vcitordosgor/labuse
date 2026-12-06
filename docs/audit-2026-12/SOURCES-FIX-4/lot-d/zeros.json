@@ -1,0 +1,2153 @@
+[
+ {
+  "kind": "foret_publique",
+  "nom": "Le Port",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 65,
+  "sans_commune": 65
+ },
+ {
+  "kind": "abf",
+  "nom": "L'Étang-Salé",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 202,
+  "sans_commune": 9
+ },
+ {
+  "kind": "abf",
+  "nom": "La Plaine-des-Palmistes",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 202,
+  "sans_commune": 9
+ },
+ {
+  "kind": "abf",
+  "nom": "Les Trois-Bassins",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 202,
+  "sans_commune": 9
+ },
+ {
+  "kind": "ens",
+  "nom": "Le Port",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 377,
+  "sans_commune": 338
+ },
+ {
+  "kind": "ens",
+  "nom": "Sainte-Marie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 377,
+  "sans_commune": 338
+ },
+ {
+  "kind": "sol_pollue",
+  "nom": "Entre-Deux",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 600,
+  "sans_commune": 0
+ },
+ {
+  "kind": "cavite",
+  "nom": "Bras-Panon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 151,
+  "sans_commune": 0
+ },
+ {
+  "kind": "cavite",
+  "nom": "La Possession",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 151,
+  "sans_commune": 0
+ },
+ {
+  "kind": "cavite",
+  "nom": "Le Port",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 151,
+  "sans_commune": 0
+ },
+ {
+  "kind": "cavite",
+  "nom": "Petite-Île",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 151,
+  "sans_commune": 0
+ },
+ {
+  "kind": "cavite",
+  "nom": "Saint-André",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 151,
+  "sans_commune": 0
+ },
+ {
+  "kind": "cavite",
+  "nom": "Saint-Louis",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 151,
+  "sans_commune": 0
+ },
+ {
+  "kind": "cavite",
+  "nom": "Saint-Philippe",
+  "etiquette": 24,
+  "cg": 9,
+  "geometrie": 9,
+  "total_kind": 151,
+  "sans_commune": 0
+ },
+ {
+  "kind": "cavite",
+  "nom": "Saint-Pierre",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 151,
+  "sans_commune": 0
+ },
+ {
+  "kind": "cavite",
+  "nom": "Sainte-Marie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 151,
+  "sans_commune": 0
+ },
+ {
+  "kind": "cavite",
+  "nom": "Sainte-Suzanne",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 151,
+  "sans_commune": 0
+ },
+ {
+  "kind": "icpe",
+  "nom": "Entre-Deux",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 1277,
+  "sans_commune": 0
+ },
+ {
+  "kind": "friche",
+  "nom": "Saint-Leu",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 373,
+  "sans_commune": 0
+ },
+ {
+  "kind": "friche",
+  "nom": "Sainte-Marie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 373,
+  "sans_commune": 0
+ },
+ {
+  "kind": "bruit_route",
+  "nom": "Cilaos",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 1004,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zone_humide",
+  "nom": "Les Avirons",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 3119,
+  "sans_commune": 3119
+ },
+ {
+  "kind": "scot",
+  "nom": "Bras-Panon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 3,
+  "sans_commune": 3
+ },
+ {
+  "kind": "qpv",
+  "nom": "Bras-Panon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Cilaos",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Entre-Deux",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "L'Étang-Salé",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "La Plaine-des-Palmistes",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "La Possession",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Le Port",
+  "etiquette": 2,
+  "cg": 0,
+  "geometrie": 3,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Le Tampon",
+  "etiquette": 4,
+  "cg": 0,
+  "geometrie": 4,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Les Avirons",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Les Trois-Bassins",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Petite-Île",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Saint-André",
+  "etiquette": 4,
+  "cg": 0,
+  "geometrie": 4,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Saint-Benoît",
+  "etiquette": 2,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Saint-Denis",
+  "etiquette": 12,
+  "cg": 0,
+  "geometrie": 12,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Saint-Joseph",
+  "etiquette": 3,
+  "cg": 0,
+  "geometrie": 3,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Saint-Leu",
+  "etiquette": 2,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Saint-Louis",
+  "etiquette": 6,
+  "cg": 0,
+  "geometrie": 6,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Saint-Paul",
+  "etiquette": 11,
+  "cg": 0,
+  "geometrie": 11,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Saint-Philippe",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Saint-Pierre",
+  "etiquette": 6,
+  "cg": 0,
+  "geometrie": 6,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Sainte-Marie",
+  "etiquette": 2,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Sainte-Rose",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Sainte-Suzanne",
+  "etiquette": 2,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "qpv",
+  "nom": "Salazie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 57,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Bras-Panon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Cilaos",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Entre-Deux",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "L'Étang-Salé",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "La Plaine-des-Palmistes",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "La Possession",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Le Port",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Le Tampon",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Les Avirons",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Les Trois-Bassins",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Petite-Île",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Saint-André",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Saint-Benoît",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Saint-Denis",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Saint-Joseph",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Saint-Leu",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Saint-Louis",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Saint-Paul",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Saint-Philippe",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Saint-Pierre",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 3,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Sainte-Marie",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Sainte-Rose",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Sainte-Suzanne",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "tva_primo",
+  "nom": "Salazie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 13,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Bras-Panon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Cilaos",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Entre-Deux",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "L'Étang-Salé",
+  "etiquette": 20,
+  "cg": 20,
+  "geometrie": 20,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "La Plaine-des-Palmistes",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "La Possession",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Le Port",
+  "etiquette": 92,
+  "cg": 92,
+  "geometrie": 92,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Le Tampon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Les Avirons",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Les Trois-Bassins",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Petite-Île",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Saint-André",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Saint-Benoît",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Saint-Denis",
+  "etiquette": 119,
+  "cg": 119,
+  "geometrie": 119,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Saint-Joseph",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Saint-Leu",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Saint-Louis",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Saint-Paul",
+  "etiquette": 27,
+  "cg": 27,
+  "geometrie": 27,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Saint-Philippe",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Saint-Pierre",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Sainte-Marie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Sainte-Rose",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Sainte-Suzanne",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "zonage_assainissement",
+  "nom": "Salazie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 258,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Bras-Panon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Cilaos",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Entre-Deux",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "L'Étang-Salé",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "La Plaine-des-Palmistes",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "La Possession",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 13,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Le Port",
+  "etiquette": 101,
+  "cg": 101,
+  "geometrie": 101,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Le Tampon",
+  "etiquette": 2,
+  "cg": 2,
+  "geometrie": 2,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Les Avirons",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Les Trois-Bassins",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Petite-Île",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Saint-André",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Saint-Benoît",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Saint-Denis",
+  "etiquette": 41,
+  "cg": 39,
+  "geometrie": 41,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Saint-Joseph",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Saint-Leu",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Saint-Louis",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Saint-Paul",
+  "etiquette": 158,
+  "cg": 158,
+  "geometrie": 158,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Saint-Philippe",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Saint-Pierre",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Sainte-Marie",
+  "etiquette": 1,
+  "cg": 3,
+  "geometrie": 4,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Sainte-Rose",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Sainte-Suzanne",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "dpu",
+  "nom": "Salazie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 303,
+  "sans_commune": 0
+ },
+ {
+  "kind": "peb",
+  "nom": "Bras-Panon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Cilaos",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Entre-Deux",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "L'Étang-Salé",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "La Plaine-des-Palmistes",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "La Possession",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Le Port",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Le Tampon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Les Avirons",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Les Trois-Bassins",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Petite-Île",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Saint-André",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Saint-Benoît",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Saint-Denis",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 4,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Saint-Joseph",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Saint-Leu",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Saint-Louis",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Saint-Paul",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Saint-Philippe",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Saint-Pierre",
+  "etiquette": 4,
+  "cg": 4,
+  "geometrie": 4,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Sainte-Marie",
+  "etiquette": 0,
+  "cg": 4,
+  "geometrie": 4,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Sainte-Rose",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Sainte-Suzanne",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "peb",
+  "nom": "Salazie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 8,
+  "sans_commune": 4
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Bras-Panon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Cilaos",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Entre-Deux",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "L'Étang-Salé",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "La Plaine-des-Palmistes",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "La Possession",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Le Port",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Le Tampon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 10,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Les Avirons",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Les Trois-Bassins",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 3,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Petite-Île",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Saint-André",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 21,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Saint-Benoît",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 20,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Saint-Denis",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 21,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Saint-Joseph",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 15,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Saint-Leu",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Saint-Louis",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Saint-Paul",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 30,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Saint-Philippe",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Saint-Pierre",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 21,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Sainte-Marie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 16,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Sainte-Rose",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Sainte-Suzanne",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 21,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "tri_zone",
+  "nom": "Salazie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 128,
+  "sans_commune": 128
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Bras-Panon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Cilaos",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Entre-Deux",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "L'Étang-Salé",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 4,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "La Plaine-des-Palmistes",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "La Possession",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 6,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Le Port",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 4,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Le Tampon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 6,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Les Avirons",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 3,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Les Trois-Bassins",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Petite-Île",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Saint-André",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 4,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Saint-Benoît",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Saint-Denis",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 6,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Saint-Joseph",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Saint-Leu",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 5,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Saint-Louis",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Saint-Paul",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 6,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Saint-Philippe",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Saint-Pierre",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 6,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Sainte-Marie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 4,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Sainte-Rose",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Sainte-Suzanne",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 3,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "bruit_carte",
+  "nom": "Salazie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 6,
+  "sans_commune": 6
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Bras-Panon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Cilaos",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Entre-Deux",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "L'Étang-Salé",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "La Plaine-des-Palmistes",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "La Possession",
+  "etiquette": 6,
+  "cg": 0,
+  "geometrie": 13,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Le Port",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Le Tampon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Les Avirons",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Les Trois-Bassins",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Petite-Île",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Saint-André",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Saint-Benoît",
+  "etiquette": 10,
+  "cg": 0,
+  "geometrie": 15,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Saint-Denis",
+  "etiquette": 13,
+  "cg": 0,
+  "geometrie": 33,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Saint-Joseph",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Saint-Leu",
+  "etiquette": 3,
+  "cg": 0,
+  "geometrie": 11,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Saint-Louis",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Saint-Paul",
+  "etiquette": 5,
+  "cg": 0,
+  "geometrie": 16,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Saint-Philippe",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Saint-Pierre",
+  "etiquette": 6,
+  "cg": 0,
+  "geometrie": 16,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Sainte-Marie",
+  "etiquette": 3,
+  "cg": 0,
+  "geometrie": 8,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Sainte-Rose",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Sainte-Suzanne",
+  "etiquette": 1,
+  "cg": 0,
+  "geometrie": 5,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "endiguement",
+  "nom": "Salazie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 117,
+  "sans_commune": 69
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Bras-Panon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Cilaos",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Entre-Deux",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 3,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "L'Étang-Salé",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "La Plaine-des-Palmistes",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "La Possession",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Le Port",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Le Tampon",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 4,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Les Avirons",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Les Trois-Bassins",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Petite-Île",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Saint-André",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Saint-Benoît",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Saint-Denis",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Saint-Joseph",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 5,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Saint-Leu",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Saint-Louis",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 1,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Saint-Paul",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 6,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Saint-Philippe",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Saint-Pierre",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 2,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Sainte-Marie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Sainte-Rose",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Sainte-Suzanne",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 24,
+  "sans_commune": 24
+ },
+ {
+  "kind": "mesures_compensatoires",
+  "nom": "Salazie",
+  "etiquette": 0,
+  "cg": 0,
+  "geometrie": 0,
+  "total_kind": 24,
+  "sans_commune": 24
+ }
+]
