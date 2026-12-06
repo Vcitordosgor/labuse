@@ -165,3 +165,81 @@ def test_route_sert_donnee_indisponible(monkeypatch):
     out = sv.servitudes_invisibles("97415000AB0001", db=_Db())
     assert set(PREEMPTIONS.values()) <= set(out["donnee_indisponible"])
     assert not set(PREEMPTIONS.values()) & set(out["verifie"])
+
+
+# ───────────────────────── 4. Sitadel hebdomadaire — no-op sans nouveau mois ─────────────────────────
+
+def _dido(millesimes_par_rid):
+    from labuse.ingestion import permits_sdes as ps
+    return {"datafiles": [{"rid": df["rid"], "millesimes": [{"millesime": m} for m in millesimes_par_rid(k)]}
+                          for k, df in ps.DATAFILES.items()]}
+
+
+def test_dernier_millesime_publie():
+    from labuse.ingestion import permits_sdes as ps
+    d = _dido(lambda k: ["2026-10", "2026-11"])
+    assert ps.dernier_millesime_publie(http_get=lambda url: d) == "2026-11"
+    # un datafile en retard : le millésime n'est pas « publié » pour tous → le plus ancien
+    d = _dido(lambda k: ["2026-10"] if k == "pd" else ["2026-10", "2026-11"])
+    assert ps.dernier_millesime_publie(http_get=lambda url: d) == "2026-10"
+
+    def _boom(url):
+        raise RuntimeError("Dido HS")
+    assert ps.dernier_millesime_publie(http_get=_boom) is None
+
+
+def test_registre_sitadel_hebdomadaire():
+    from labuse.jobs import JOBS
+    j = JOBS["ingest-sitadel"]
+    assert j.cron_utc == "30 1 * * 1" and j.cadence == "hebdo (lun)"
+
+
+class _Ctx:
+    def __init__(self):
+        self.c, self.dry_run = {}, False
+
+        class _Db:
+            def commit(self):
+                pass
+        self.db = _Db()
+
+    def compte(self, **kw):
+        self.c.update(kw)
+
+
+def _brancher(monkeypatch, publie, deja):
+    from labuse.ingestion import fraicheur as fr
+    from labuse.ingestion import permits_sdes as ps
+    etat = {jobs_impl._CLE_SITADEL_MILLESIME: deja}
+    appels = []
+    monkeypatch.setattr(ps, "dernier_millesime_publie", lambda: publie)
+    monkeypatch.setattr(fr, "_etat_get", lambda db, cle: etat.get(cle))
+    monkeypatch.setattr(fr, "_etat_set", lambda db, cle, v: etat.__setitem__(cle, v))
+    monkeypatch.setattr(jobs_impl, "_ingest_via_cli", lambda ctx, *a: appels.append(a))
+    monkeypatch.setattr(jobs_impl, "_persist_millesime", lambda ctx, k: None)
+    import labuse.copilote_v2.veilles as veilles
+    import labuse.golden_ops as golden
+    monkeypatch.setattr(veilles, "evaluer_toutes", lambda db: {})
+    monkeypatch.setattr(golden, "rapport_candidat", lambda dry_run: appels.append("mail") or {})
+    return etat, appels
+
+
+def test_sitadel_rien_de_neuf_ne_fait_rien(monkeypatch):
+    etat, appels = _brancher(monkeypatch, "2026-11", "2026-11")
+    ctx = _Ctx()
+    jobs_impl.ingest_sitadel(ctx)
+    assert appels == [] and ctx.c["rien_de_neuf"] is True      # ni ingestion, ni mail candidat
+
+
+def test_sitadel_nouveau_mois_ingere_et_memorise(monkeypatch):
+    etat, appels = _brancher(monkeypatch, "2026-12", "2026-11")
+    jobs_impl.ingest_sitadel(_Ctx())
+    assert appels == [("ingest-permits", "--refresh"), "mail"]
+    assert etat[jobs_impl._CLE_SITADEL_MILLESIME] == "2026-12"
+
+
+def test_sitadel_dido_illisible_ingere_quand_meme(monkeypatch):
+    etat, appels = _brancher(monkeypatch, None, "2026-11")
+    jobs_impl.ingest_sitadel(_Ctx())
+    assert ("ingest-permits", "--refresh") in appels
+    assert etat[jobs_impl._CLE_SITADEL_MILLESIME] == "2026-11"   # rien mémorisé sans millésime lu
