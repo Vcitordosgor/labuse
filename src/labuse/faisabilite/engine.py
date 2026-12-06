@@ -829,6 +829,13 @@ def estimate_capacity(rules: ZoneRules, surface_m2: float,
     # ---- Niveaux (hé prioritaire) ----
     he_src = rules.sources.get("hauteur", "Art. 10")
     _n_retenu = extras.get("niveaux_retenus")
+    if getattr(rules, "hauteur_a_verifier", False) and not rules.calibree:
+        # PLU-FIX-1 (D1) — hauteur réglementaire NON RÉSOLUE pour la parcelle : aucun nombre de niveaux,
+        # même SUPPOSÉ par le scénario de recul séparatif (« repli R+0 » de faisabilite.db servait ~5 m²
+        # en La Possession UAv, 97408000BO0312). Capacité non calculée, jamais un chiffre.
+        return fini(False, "Hauteur réglementaire à vérifier au règlement — capacité non calculée.",
+                    {"logements_au_sol": (0, 0), "logements_sous_sol": (0, 0)},
+                    cause="hauteur_indispo")
     if _n_retenu:
         # MOTEUR-VERITE-FIX-1 (LOT 1) — recul séparatif en formule H/n : le moteur gabarit a évalué
         # chaque nombre de niveaux admis (H = égout du bâtiment envisagé) et retenu le scénario au

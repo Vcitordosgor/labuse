@@ -213,3 +213,16 @@ def test_d2_verrou_pas_de_zone_au_centroide():
                if f not in {"circuit_verrous.py"}
                and re.search(r"plu_gpu_zone'[^;]{0,200}(ST_Centroid|centroid\))", txt)]
     assert not fautifs, f"zone lue au centroïde dans : {fautifs}"
+
+
+@pytest.mark.parametrize("commune,zone", [("La Possession", "UAv"), ("Saint-Benoît", "Ub")])
+def test_d1_aucun_niveau_suppose_par_le_scenario_de_recul(commune, zone):
+    """Le scénario de recul séparatif (faisabilite.db → extras « niveaux_retenus », « repli R+0 ») ne
+    donne JAMAIS de niveaux à une zone dont la hauteur est à vérifier : BO0312 (La Possession UAv)
+    sortait « R+0 · ~5 m² de plancher » après PLU-FIX-1 (trouvé par la suite de cohérence)."""
+    from labuse.faisabilite.engine import estimate_capacity
+    from labuse.faisabilite.zonage import resolve_zone
+    f = estimate_capacity(resolve_zone(zone, commune), 1000.0, extras={"niveaux_retenus": 1})
+    assert f.cause == "hauteur_indispo" and f.constructible is False
+    assert (f.fourchette or {}).get("surface_plancher_m2") is None
+    assert f.fourchette.get("logements_au_sol") == (0, 0)
