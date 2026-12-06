@@ -1,0 +1,70 @@
+06/12 22:33:38 === début nuit 2
+20 témoins, 46710 valeurs → /Users/openclaw/Desktop/labuse-sources-fix4/docs/audit-2026-12/SOURCES-FIX-4/lot-c/temoins-avant.json
+06/12 23:11:40 aucun hook (2 contrôles à 1 min) — INEC essai
+Traceback (most recent call last):
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1969, in _exec_single_context
+    self.dialect.do_execute(
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 952, in do_execute
+    cursor.execute(statement, parameters)
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousParameter: inconsistent types deduced for parameter $3
+LINE 7: ...   SELECT 'trait_de_cote',sous_type,nom,g,attr,$2,$3,$4 FROM...
+                                                             ^
+DETAIL:  text versus character varying
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/openclaw/Desktop/labuse-sources-fix4/scripts/sources_fix4_lot_c_inec.py", line 71, in <module>
+    main()
+  File "/Users/openclaw/Desktop/labuse-sources-fix4/scripts/sources_fix4_lot_c_inec.py", line 48, in main
+    rapport["communes"][c] = layers_ingest.ingest_trait_de_cote(s, c, None, sids)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/ingestion/layers_ingest.py", line 1222, in ingest_trait_de_cote
+    n = session.execute(text("""WITH formes AS (
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2372, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2279, in _execute_internal
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1421, in execute
+    return meth(
+           ^^^^^
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 526, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1643, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1848, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1988, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2365, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1969, in _exec_single_context
+    self.dialect.do_execute(
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 952, in do_execute
+    cursor.execute(statement, parameters)
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+sqlalchemy.exc.ProgrammingError: (psycopg.errors.AmbiguousParameter) inconsistent types deduced for parameter $3
+LINE 7: ...   SELECT 'trait_de_cote',sous_type,nom,g,attr,$2,$3,$4 FROM...
+                                                             ^
+DETAIL:  text versus character varying
+[SQL: WITH formes AS (
+                SELECT v.*,ST_Transform(ST_Multi(ST_CollectionExtract(ST_MakeValid(
+                    ST_SetSRID(ST_GeomFromGeoJSON(v.geom),2975)),3)),4326) AS g
+                FROM jsonb_to_recordset(CAST(%(rows)s AS jsonb))
+                     AS v(sous_type text,nom text,attr jsonb,geom jsonb))
+            INSERT INTO spatial_layers (kind,subtype,name,geom,attrs,data_source_id,commune,ingestion_run_id)
+            SELECT 'trait_de_cote',sous_type,nom,g,attr,%(sid)s,%(c)s,%(run)s FROM formes f
+             WHERE attr->>'code_insee'=%(insee)s OR EXISTS
+                (SELECT 1 FROM parcels p WHERE p.commune=%(c)s AND ST_Intersects(p.geom,f.g))]
+[parameters: {'rows': '[{"sous_type": "bande_longue", "nom": "\\u00c9volution du trait de c\\u00f4te (-0.6 m/an)", "attr": {"NAxe": 1, "NTrace": 1819, "Loc": "00974", "ps_c ... (76196 characters truncated) ... 73, 7676637.531700538], [364969.39637560665, 7676665.188980745], [364998.1437507586, 7676668.5308198575], [365001.3941046996, 7676640.873531524]]]}}]', 'sid': 28, 'c': 'Bras-Panon', 'run': None, 'insee': '97402'}]
+(Background on this error at: https://sqlalche.me/e/20/f405)
+06/12 23:11:48 ARRÊT INEC essai en échec

@@ -1,2 +1,118 @@
-06/12 22:33:38 === début nuit 2
+06/12 23:17:26 === début nuit 2
 20 témoins, 46710 valeurs → /Users/openclaw/Desktop/labuse-sources-fix4/docs/audit-2026-12/SOURCES-FIX-4/lot-c/temoins-avant.json
+06/12 23:19:11 aucun hook (2 contrôles à 1 min) — EGOUL RP2023
+  téléchargement https://www.insee.fr/fr/statistiques/fichier/9070285/RP2023_logemtze.zip → /Users/openclaw/Desktop/labuse-sources-fix4/data/insee_rp/RP2023_logemtze.zip (~400 Mo, une fois)
+╭───────────────────── Traceback (most recent call last) ──────────────────────╮
+│ /Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/cli.py:5016 in        │
+│ anc_cmd                                                                      │
+│                                                                              │
+│   5013 │                                                                     │
+│   5014 │   with session_scope() as s:                                        │
+│   5015 │   │   if etape in ("insee", "tout"):                                │
+│ ❱ 5016 │   │   │   typer.echo(f"✓ INSEE EGOUL : {anc.ingest_insee_egoul(s,   │
+│        fichier=fichier, log=typer.echo)}")                                   │
+│   5017 │   │   if etape in ("iris", "tout"):                                 │
+│   5018 │   │   │   typer.echo(f"✓ contours IRIS :                            │
+│        {anc.ingest_iris_contours(s, log=typer.echo)}")                       │
+│   5019 │   │   if etape in ("zonages", "tout"):                              │
+│                                                                              │
+│ /Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/ingestion/anc.py:102  │
+│ in ingest_insee_egoul                                                        │
+│                                                                              │
+│    99 │   acc: dict[tuple[str, str], list[float]] = {}   # (maille, code) →  │
+│       [w_total, w_non_racc]                                                  │
+│   100 │   t0 = time.monotonic()                                              │
+│   101 │   n_974 = 0                                                          │
+│ ❱ 102 │   with zipfile.ZipFile(zpath) as z:                                  │
+│   103 │   │   name = next(n for n in z.namelist() if                         │
+│       n.lower().endswith(".csv"))                                            │
+│   104 │   │   with z.open(name) as raw:                                      │
+│   105 │   │   │   rd = csv.reader(io.TextIOWrapper(raw, encoding="utf-8",    │
+│       newline=""),                                                           │
+│                                                                              │
+│ /opt/homebrew/Cellar/python@3.12/3.12.13_2/Frameworks/Python.framework/Versi │
+│ ons/3.12/lib/python3.12/zipfile/__init__.py:1370 in __init__                 │
+│                                                                              │
+│   1367 │   │                                                                 │
+│   1368 │   │   try:                                                          │
+│   1369 │   │   │   if mode == 'r':                                           │
+│ ❱ 1370 │   │   │   │   self._RealGetContents()                               │
+│   1371 │   │   │   elif mode in ('w', 'x'):                                  │
+│   1372 │   │   │   │   # set the modified flag so central directory gets     │
+│        written                                                               │
+│   1373 │   │   │   │   # even if no files are added to the archive           │
+│                                                                              │
+│ /opt/homebrew/Cellar/python@3.12/3.12.13_2/Frameworks/Python.framework/Versi │
+│ ons/3.12/lib/python3.12/zipfile/__init__.py:1437 in _RealGetContents         │
+│                                                                              │
+│   1434 │   │   except OSError:                                               │
+│   1435 │   │   │   raise BadZipFile("File is not a zip file")                │
+│   1436 │   │   if not endrec:                                                │
+│ ❱ 1437 │   │   │   raise BadZipFile("File is not a zip file")                │
+│   1438 │   │   if self.debug > 1:                                            │
+│   1439 │   │   │   print(endrec)                                             │
+│   1440 │   │   size_cd = endrec[_ECD_SIZE]             # bytes in central    │
+│        directory                                                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+BadZipFile: File is not a zip file
+06/12 23:24:48 ÉCHEC anc --etape insee (suite quand même)
+06/12 23:25:48 aucun hook (2 contrôles à 1 min) — RP logement RP2023
+╭───────────────────── Traceback (most recent call last) ──────────────────────╮
+│ /Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/cli.py:4342 in        │
+│ ingest_rp_logement_cmd                                                       │
+│                                                                              │
+│   4339 │   from .ingestion import rp_logement                                │
+│   4340 │                                                                     │
+│   4341 │   with session_scope() as s:                                        │
+│ ❱ 4342 │   │   r = rp_logement.ingest_rp_logement(s, log=typer.echo)         │
+│   4343 │   │   s.commit()                                                    │
+│   4344 │   typer.echo(f"✓ RP logement : {r['communes']} communes 974,        │
+│        {r['logements_974']} logements, "                                     │
+│   4345 │   │   │      f"{r['variables']} variables.")                        │
+│                                                                              │
+│ /Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/ingestion/rp_logement │
+│ .py:62 in ingest_rp_logement                                                 │
+│                                                                              │
+│    59 │   acc: dict[str, dict] = {}                                          │
+│    60 │   t0 = time.monotonic()                                              │
+│    61 │   n_974 = 0                                                          │
+│ ❱  62 │   with zipfile.ZipFile(zpath) as z:                                  │
+│    63 │   │   name = next(n for n in z.namelist() if                         │
+│       n.lower().endswith(".csv"))                                            │
+│    64 │   │   with z.open(name) as raw:                                      │
+│    65 │   │   │   rd = csv.reader(io.TextIOWrapper(raw, encoding="utf-8",    │
+│       newline=""), delimiter=";")                                            │
+│                                                                              │
+│ /opt/homebrew/Cellar/python@3.12/3.12.13_2/Frameworks/Python.framework/Versi │
+│ ons/3.12/lib/python3.12/zipfile/__init__.py:1370 in __init__                 │
+│                                                                              │
+│   1367 │   │                                                                 │
+│   1368 │   │   try:                                                          │
+│   1369 │   │   │   if mode == 'r':                                           │
+│ ❱ 1370 │   │   │   │   self._RealGetContents()                               │
+│   1371 │   │   │   elif mode in ('w', 'x'):                                  │
+│   1372 │   │   │   │   # set the modified flag so central directory gets     │
+│        written                                                               │
+│   1373 │   │   │   │   # even if no files are added to the archive           │
+│                                                                              │
+│ /opt/homebrew/Cellar/python@3.12/3.12.13_2/Frameworks/Python.framework/Versi │
+│ ons/3.12/lib/python3.12/zipfile/__init__.py:1437 in _RealGetContents         │
+│                                                                              │
+│   1434 │   │   except OSError:                                               │
+│   1435 │   │   │   raise BadZipFile("File is not a zip file")                │
+│   1436 │   │   if not endrec:                                                │
+│ ❱ 1437 │   │   │   raise BadZipFile("File is not a zip file")                │
+│   1438 │   │   if self.debug > 1:                                            │
+│   1439 │   │   │   print(endrec)                                             │
+│   1440 │   │   size_cd = endrec[_ECD_SIZE]             # bytes in central    │
+│        directory                                                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+BadZipFile: File is not a zip file
+06/12 23:25:49 ÉCHEC ingest-rp-logement (suite quand même)
+06/12 23:26:49 aucun hook (2 contrôles à 1 min) — DPE
+  ✓ jeu existant (dpe03existant) : {'jeu': 'existant', 'dpe': 917, 'rattaches_parcelle': 906, 'rattaches_rnb': 291, 'rejetes_homonymie': 3}
+  ✓ jeu neuf (dpe02neuf) : {'jeu': 'neuf', 'dpe': 179, 'rattaches_parcelle': 176, 'rattaches_rnb': 26, 'rejetes_homonymie': 75}
+  ✓ jeu tertiaire (dpe01tertiaire) : {'jeu': 'tertiaire', 'dpe': 30, 'rattaches_parcelle': 27, 'rattaches_rnb': 8, 'rejetes_homonymie': 0}
+✓ DPE île (3 jeux, CP brut 974xx) : {'dpe': 1126, 'rattaches_parcelle': 1109, 'rattaches_rnb': 325} (121s)
+20 témoins, 46710 valeurs → /Users/openclaw/Desktop/labuse-sources-fix4/docs/audit-2026-12/SOURCES-FIX-4/lot-c/temoins-apres.json
+06/12 23:30:40 aucun hook (2 contrôles à 1 min) — cohérence

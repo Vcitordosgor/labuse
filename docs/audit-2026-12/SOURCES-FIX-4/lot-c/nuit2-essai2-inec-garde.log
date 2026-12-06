@@ -1,0 +1,32 @@
+06/12 23:12:36 === début nuit 2
+20 témoins, 46710 valeurs → /Users/openclaw/Desktop/labuse-sources-fix4/docs/audit-2026-12/SOURCES-FIX-4/lot-c/temoins-avant.json
+06/12 23:14:20 aucun hook (2 contrôles à 1 min) — INEC essai
+essai annulé · INEC 2026 · archive 4461 profils · avant 1007 → après 4461 · restes 2018 0
+06/12 23:15:35 aucun hook (2 contrôles à 1 min) — INEC application
+Traceback (most recent call last):
+  File "/Users/openclaw/Desktop/labuse-sources-fix4/scripts/sources_fix4_lot_c_inec.py", line 71, in <module>
+    main()
+  File "/Users/openclaw/Desktop/labuse-sources-fix4/scripts/sources_fix4_lot_c_inec.py", line 64, in main
+    s.commit()
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2034, in commit
+    trans.commit(_to_root=True)
+  File "<string>", line 2, in commit
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1322, in commit
+    trans.commit()
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2642, in commit
+    self._do_commit()
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2747, in _do_commit
+    self._connection_commit_impl()
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2718, in _connection_commit_impl
+    self.connection._commit_impl()
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1136, in _commit_impl
+    self.dispatch.commit(self)
+  File "/Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy/event/attr.py", line 516, in __call__
+    fn(*args, **kw)
+  File "/Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/couverture.py", line 885, in _au_commit
+    raise CouvertureEnBaisse(
+labuse.couverture.CouvertureEnBaisse: chargement refusé : la couche couvrirait moins de communes qu'avant — trait_de_cote/bande_courte perd Saint-Paul ; trait_de_cote/bande_longue perd L'Étang-Salé, La Possession, Les Trois-Bassins, Saint-Denis, Saint-Joseph, Saint-Leu, Saint-Louis, Saint-Paul, Saint-Philippe, Saint-Pierre, Sainte-Marie ; trait_de_cote/indetermine perd Bras-Panon, L'Étang-Salé, Les Avirons, Saint-Joseph, Saint-Leu, Saint-Pierre, Sainte-Marie, Sainte-Rose, Sainte-Suzanne ; trait_de_cote/stable perd Bras-Panon, L'Étang-Salé, La Possession, Les Avirons, Les Trois-Bassins, Petite-Île, Saint-Denis, Saint-Joseph, Saint-Leu, Saint-Paul, Saint-Pierre, Sainte-Marie, Sainte-Rose, Sainte-Suzanne
+06/12 23:15:49 ARRÊT INEC application en échec

@@ -82,6 +82,16 @@ def _telecharger_rp(url: str, dest: Path, log=print) -> Path:
         with tmp.open("wb") as f:
             for chunk in r.iter_bytes(1 << 20):
                 f.write(chunk)
+    # SOURCES-FIX-4 — l'INSEE ne donne pas de Content-Length : un flux coupé laissait une archive
+    # tronquée EN CACHE (BadZipFile à chaque relance). On ne garde que ce qui s'ouvre en entier.
+    import zipfile
+    try:
+        with zipfile.ZipFile(tmp) as z:
+            if not z.namelist():
+                raise zipfile.BadZipFile("archive vide")
+    except zipfile.BadZipFile:
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError(f"téléchargement INSEE incomplet ({url}) — rien mis en cache, relancer")
     tmp.rename(dest)
     return dest
 

@@ -1,0 +1,5 @@
+  RP : 5 M lignes lues, 0 au 974 (387245/s)
+✓ INSEE EGOUL : {'logements_974': 150985, 'communes': 24, 'iris': 327, 'millesime': 'RP2023'}
+  RP logement : 5 M lignes, 0 au 974 (383862/s)
+  RP logement : 24 communes 974, 172171 logements lus, 24 variables agrégées
+✓ RP logement : 24 communes 974, 172171 logements, 24 variables.
