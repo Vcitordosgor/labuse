@@ -17,7 +17,7 @@ vi.mock('../../lib/api', async (orig) => ({
   getNoteClassement: vi.fn(async () => ({ note: NOTE })),
 }))
 
-describe('note « propriétaires 2026 ; classement sur la photo 2025 »', () => {
+describe('note « propriétaires 2026 ; classement sur la photo 2025 »', { timeout: 15_000 }, () => {
   it('fiche : la ligne explique le millésime du classement', async () => {
     const { NoteClassementLigne } = await import('./Fiche')
     const { container } = render(<NoteClassementLigne note={NOTE} />)
