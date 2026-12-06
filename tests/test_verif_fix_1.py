@@ -98,8 +98,10 @@ def _tuile_url(layer: str) -> str:
 
 
 def _http_ortho(tuile_2026_status: int):
-    def _h(url: str, *, methode_http: str = "GET"):
+    def _h(url: str, *, methode_http: str = "GET", max_octets: int = 1_000_000):
         if url == _CAPS_URL:
+            # SOURCES-FIX-4 : le vrai GetCapabilities (~3,1 Mo) dépasse 1 Mo — la sonde doit lire au-delà
+            assert max_octets >= 4_000_000, max_octets
             return (200, {}, _CAPS)
         if url == _tuile_url("ORTHOIMAGERY.ORTHOPHOTOS.RVB-EXPRESS.2026"):
             return (tuile_2026_status, {}, "" if tuile_2026_status >= 400 else "JPEGDATA")

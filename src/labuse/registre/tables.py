@@ -228,6 +228,7 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
     "bd_nyme": Rt(("lieux_dits",), millesime="BD TOPO® V3 (IGN) — toponymes / lieux-dits"),
     "enr_habitation_wmts": Rt((), nature="flux", lecteur="frontend/src/components/map/CouchesTuyau.tsx#enr_habitation", note="couche RASTER WMTS (ENR.PERIMETRE.HABITATION) — pas de table locale"),
     "scan50_1950": Rt((), nature="flux", lecteur="frontend/src/components/map/basemaps.ts#{ key: 'bm-scan50-1950'", note="couche RASTER WMTS (SCAN 50 de 1950) — carte historique, pas de table locale"),
+    "fonds_ign_direct": Rt((), nature="flux", lecteur="frontend/src/components/map/basemaps.ts#'bm-ortho-now'", note="fonds RASTER WMTS IGN relayés en direct (Plan IGN v2, Ortho Express, 6 mosaïques historiques) — pas de table locale (SOURCES-FIX-4 F-10)"),
     "edugeo_1980": Rt((), nature="flux", note="couche RASTER WMTS (EduGéo Réunion 1980) — carte historique, pas de table locale ; "
                             "RETIRÉE des choix proposés (RECETTE-PROD-1, basemaps.ts) : aucun lecteur client"),
     # ── marché / valeurs ────────────────────────────────────────────────────────────

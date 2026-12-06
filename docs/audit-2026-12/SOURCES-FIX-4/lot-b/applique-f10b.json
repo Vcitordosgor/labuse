@@ -1,0 +1,14 @@
+{
+ "mode": "appliquer",
+ "sauvegarde": "data_sources_bak_sourcesfix4_lotb__20261207_004405",
+ "sources": 133,
+ "changements": [
+  {
+   "id": 162,
+   "nom": "Fonds de carte IGN en direct (Plan IGN v2, Ortho Express, orthos historiques)",
+   "colonne": "source_millesime",
+   "avant": "Ortho Express 2025 (la plus récente au 974, contrôle 07/12/2026)",
+   "apres": "Ortho Express 2025 — la plus récente couvrant La Réunion"
+  }
+ ]
+}

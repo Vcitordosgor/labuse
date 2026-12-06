@@ -21,6 +21,20 @@ from ..enums import DataSourceStatus as S
 from ..enums import ReliabilityLevel as R
 from ..models import DataSource
 
+#: SOURCES-FIX-4 F-10 — fonds de carte IGN servis en direct ; la liste fait foi pour le verrou
+#: (tests/verrous : chaque couche relayée par le code y figure).
+FONDS_IGN_EN_DIRECT = "Fonds de carte IGN en direct (Plan IGN v2, Ortho Express, orthos historiques)"
+FONDS_IGN_COUCHES = (
+    "GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2",
+    "ORTHOIMAGERY.ORTHOPHOTOS.ORTHO-EXPRESS.2025",
+    "ORTHOIMAGERY.ORTHOPHOTOS.1950-1965",
+    "ORTHOIMAGERY.ORTHOPHOTOS2000-2005",
+    "ORTHOIMAGERY.ORTHOPHOTOS2006-2010",
+    "ORTHOIMAGERY.ORTHOPHOTOS2011-2015",
+    "ORTHOIMAGERY.ORTHOPHOTOS2016-2020",
+    "ORTHOIMAGERY.ORTHOPHOTOS2021-2023",
+)
+
 # (name, category, provider, access_type, status, reliability_level, rate_limit, doc, endpoint, legal, technical)
 SOURCES: list[dict] = [
     # ── Cœur MVP — flux live confirmés au SPIKE (2026-06) ──
@@ -533,6 +547,22 @@ SOURCES: list[dict] = [
          legal_notes="Licence Ouverte 2.0 (Etalab) — attribution : « © IGN — EduGéo Réunion 1980 ».",
          technical_notes="GEOPF-3 : couche RASTER (Remonter le temps) — WMTS GEOGRAPHICALGRIDSYSTEMS."
                          "EDUGEO.LA-REUNION1980. Bbox = l'île entière. Relais brut."),
+    # SOURCES-FIX-4 (défaut 154, fantôme F-10) — les fonds de carte servis EN DIRECT (Plan IGN v2,
+    # Ortho Express « Actuelle », 6 mosaïques historiques) n'avaient aucune ligne : leurs libellés
+    # (« 2025 », « 1950-1965 »…) n'étaient vérifiés par personne. Vérifiés le 07/12/2026 : les 8
+    # identifiants existent aux capacités WMTS Géoplateforme avec ces titres ; RVB-EXPRESS.2026 est
+    # publiée mais NE COUVRE PAS La Réunion (GetTile 404 à Saint-Denis/Saint-Paul/Saint-Pierre, z15 et
+    # z17) quand ORTHO-EXPRESS.2025 y sert ses dalles → « Ortho Express 2025 » = la plus récente au 974.
+    dict(name=FONDS_IGN_EN_DIRECT, category="reference", provider="IGN / Géoplateforme",
+         access_type="WMTS", status=S.LIVE, reliability_level=R.VERIFIE,
+         source_millesime="Ortho Express 2025 — la plus récente couvrant La Réunion",   # pas d'autre année : la sonde ortho lit le max
+         documentation_url="https://geoservices.ign.fr/services-geoplateforme-diffusion",
+         endpoint_url="https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetCapabilities",
+         legal_notes="Licence Ouverte 2.0 (Etalab) — attribution : « © IGN Géoplateforme ».",
+         technical_notes="SOURCES-FIX-4 F-10 : fonds RASTER relayés en direct (frontend basemaps.ts, "
+                         "api/ortho_proxy.py), sans ingestion. Couches : " + " · ".join(FONDS_IGN_COUCHES)
+                         + ". Titres IGN = libellés servis. Bascule de l'« Actuelle » : env "
+                         "LABUSE_ORTHO_EXPRESS (décision humaine)."),
     # ── Spécifiques / accès restreint ──
     dict(name="ABF / Monuments historiques", category="patrimoine", provider="Base Mérimée (Ministère Culture)",
          access_type="REST/GeoJSON", status=S.CONNECTE, reliability_level=R.VERIFIE,
@@ -1767,6 +1797,8 @@ MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
     # producteur amont à contrôler » (même bucket qu'OSM/INPI) → G5 les exempte, à juste titre.
     "SCAN 50 historique 1950 (IGN)": ("sans_millesime", None, "sans_objet"),
     "EduGéo Réunion 1980 (IGN)": ("sans_millesime", None, "sans_objet"),
+    # SOURCES-FIX-4 F-10 — flux WMTS servi en direct (aucune copie locale), comme l'API Carto GPU.
+    FONDS_IGN_EN_DIRECT: ("en_direct", None, "sans_objet"),
     "ZNIEFF (INPN / Région)": ("absente", None, "sans_objet"),
     "CoSIA (couverture du sol IA, IGN)": ("one_shot", 800, "declaree"),
     "Radar (pige d'annonces)": ("depot_manuel", 3, "declaree"),

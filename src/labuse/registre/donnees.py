@@ -391,7 +391,8 @@ DONNEES: dict[str, Donnee] = {
  "n_densifiables": C("Parcelles densifiables", "nombre", "commune",
     "count parcel_renouvellement au run servi",
     moteur="renouvellement", calcul="moteur", fonction="src/labuse/api/app.py:renouvellement_liste",
-    reservoirs=(), portee="run"),
+    reservoirs=("cadastre_api_carto", "bd_topo", "cosia", "gpu_plu_api_carto", "rnic_anah", "dvf",
+                "deal_ppr", "georisques_mvt", "dgfip_parcelles_pm"), portee="run"),  # même moteur (F-11)
  # OUTILS-FIX-5 L6 — les deux outils neufs (Successions M28, Blocs M29) étaient invisibles du Circuit
  # (aucun robinet). On déclare leurs chiffres pour que leurs sources apparaissent dans /sources/rattachements.
  "n_successions_veille": C("Successions à venir", "nombre", "commune",
@@ -1102,7 +1103,10 @@ DONNEES: dict[str, Donnee] = {
     "parcelles bâties à capacité résiduelle (segment renouvellement du run servi)",
     moteur="renouvellement", calcul="moteur",
     fonction="src/labuse/api/app.py:renouvellement_geojson",
-    reservoirs=(), portee="run",
+    # SOURCES-FIX-4 F-11 : réservoirs amont réellement lus par renouvellement.py (parcelles, BatiLayer
+    # BD TOPO+CoSIA, zone PLU, copro RNIC/DVF, PPR, mouvements de terrain, ravines BD TOPO, foncier public)
+    reservoirs=("cadastre_api_carto", "bd_topo", "cosia", "gpu_plu_api_carto", "rnic_anah", "dvf",
+                "deal_ppr", "georisques_mvt", "dgfip_parcelles_pm"), portee="run",
     type="couche", table="parcel_renouvellement (run servi)", fabrication="vue"),
  "ppr_couche": C("PPR multirisque (couche)", "couche", "commune",
     "zonage réglementaire des Plans de Prévention des Risques (la RÈGLE, ≠ l'aléa)",

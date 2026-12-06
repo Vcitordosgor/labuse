@@ -306,7 +306,8 @@ def test_seed_et_raisons_couvrent_les_64_sources_par_nom_exact():
     # habitations, SCAN 50 1950, EduGéo Réunion 1980 (RAISONS_NON_SURVEILLEES, rasters figés) → 125.
     # SOURCES-FIX-4 lot B — +3 : ex-fantômes CdL, GPU ZAD/ENS, préemption SAFER (ids 158-160,
     # RAISONS_NON_SURVEILLEES) → 128.
-    assert len(noms) == 128
+    # SOURCES-FIX-4 F-10 — +1 : fonds de carte IGN en direct (SEED, sonde ortho) → 129.
+    assert len(noms) == 129
 
 
 def test_raison_non_surveillee_ne_rend_jamais_un_blanc():

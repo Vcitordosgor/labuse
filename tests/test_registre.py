@@ -124,7 +124,9 @@ def test_modes_cadences_declares(db_session):
     # 121 → 128 : GEOPF-3 (+7) — GéoMCE, SCOT (GPU), EnR sauf toiture (OFB/APER), EnR près habitations,
     # BD NYME lieux-dits, SCAN 50 1950, EduGéo Réunion 1980.
     # 128 → 131 : SOURCES-FIX-4 lot B (ex-fantômes F-01/F-02/F-03, ids 158-160).
-    assert len(MODE_ET_CADENCE) == 131
+    # 131 → 134 : SOURCES-FIX-4 — modes posés sur 2 lignes qui n'en avaient pas (contours communaux,
+    # population légale) + fonds IGN en direct (F-10).
+    assert len(MODE_ET_CADENCE) == 134
     modes = {m for m, _, _ in MODE_ET_CADENCE.values()}
     assert modes <= {"job_sur_clic", "cron_mensuel", "cron_hebdo", "depot_manuel", "one_shot", "en_direct",
                      "absente", "sans_millesime"}

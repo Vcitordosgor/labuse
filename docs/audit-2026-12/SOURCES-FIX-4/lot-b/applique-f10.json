@@ -1,0 +1,14 @@
+{
+ "mode": "appliquer",
+ "sauvegarde": "data_sources_bak_sourcesfix4_lotb__20261207_004012",
+ "sources": 133,
+ "changements": [
+  {
+   "id": 162,
+   "nom": "Fonds de carte IGN en direct (Plan IGN v2, Ortho Express, orthos historiques)",
+   "colonne": "*",
+   "avant": "absente",
+   "apres": "présente"
+  }
+ ]
+}

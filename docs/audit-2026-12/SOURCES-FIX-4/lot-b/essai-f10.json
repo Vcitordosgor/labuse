@@ -1,0 +1,14 @@
+{
+ "mode": "essai",
+ "sauvegarde": null,
+ "sources": 133,
+ "changements": [
+  {
+   "id": 161,
+   "nom": "Fonds de carte IGN en direct (Plan IGN v2, Ortho Express, orthos historiques)",
+   "colonne": "*",
+   "avant": "absente",
+   "apres": "présente"
+  }
+ ]
+}

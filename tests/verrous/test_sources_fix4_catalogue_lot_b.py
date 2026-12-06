@@ -85,3 +85,44 @@ def test_ort_date_son_chargement():
     from labuse.ingestion import ort
     src = inspect.getsource(ort.ingest_ort)
     assert "SET last_sync_at = now()" in src and "SOURCE_NAME" in src
+
+
+def test_fonds_de_carte_servis_sont_au_catalogue():
+    """Défaut 154 (F-10) : chaque fond IGN relayé par le code (proxy ortho + Plan IGN du front) a sa
+    couche déclarée sur la ligne catalogue des fonds en direct ; changer une couche sans la déclarer casse."""
+    import re
+    from pathlib import Path
+
+    from labuse.api import ortho_proxy
+    from labuse.ingestion import seed_sources as ss
+    servies = {layer for cle, (layer, _fmt) in ortho_proxy._COUCHES.items() if cle != "monde"}
+    front = Path(__file__).resolve().parents[2] / "frontend/src/components/map/basemaps.ts"
+    servies |= set(re.findall(r"WMTS\('([A-Z0-9_.\-]+)'", front.read_text()))
+    assert servies <= set(ss.FONDS_IGN_COUCHES), servies - set(ss.FONDS_IGN_COUCHES)
+    ligne = next(r for r in ss.SOURCES if r["name"] == ss.FONDS_IGN_EN_DIRECT)
+    assert all(c in ligne["technical_notes"] for c in ss.FONDS_IGN_COUCHES)
+    assert ss.FONDS_IGN_EN_DIRECT in ss.MODE_ET_CADENCE and not ss.verifier_catalogue([ligne])
+
+
+def test_couche_densifier_declare_ses_reservoirs():
+    """Défaut 155 (F-11) : la couche « Densifier l'existant » nomme les réservoirs amont du moteur
+    renouvellement (elle disait « aucune source ») ; le texte web du Copilote reste sans réservoir
+    PAR CONSTRUCTION — il cite l'URL de chaque page (recherche_web) et porte le marquage « web »."""
+    import inspect
+
+    from labuse.copilote_v2 import outils
+    from labuse.registre.donnees import DONNEES
+    for cle in ("densifier_couche", "n_densifiables"):
+        assert {"cadastre_api_carto", "bd_topo", "gpu_plu_api_carto"} <= set(DONNEES[cle].reservoirs)
+    assert "cit" in inspect.getsource(outils.recherche_web) and "url" in inspect.getsource(outils.recherche_web)
+
+
+def test_lignes_propres_f01_f03_datees_par_leur_ecrivain():
+    """G5 : les lignes 158-160 (ex-fantômes F-01/F-02/F-03) sont datées par leur écrivain — une
+    ligne vitrine sans date ni mention « jamais » casse la garantie."""
+    import inspect
+
+    from labuse import preemption_safer
+    from labuse.ingestion import cdl_perimetres, gpu_infos
+    for f in (cdl_perimetres.ingest_cdl_perimetres, gpu_infos.ingest_gpu_infos, preemption_safer.materialiser):
+        assert "SET last_sync_at = now()" in inspect.getsource(f), f.__name__

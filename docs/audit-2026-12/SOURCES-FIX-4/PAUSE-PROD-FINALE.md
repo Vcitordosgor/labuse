@@ -77,12 +77,19 @@ Diff prod ↔ catalogue (après lot B sur le Mac) : `prod/data_sources-prod-vs-c
 - `seed()` de la branche : d'abord un **essai annulé** en prod (`scripts/sources_fix4_lot_b_appliquer.py
   --essai`, transaction ROLLBACK) dont je te donne le diff, puis `--appliquer` (sauvegarde
   `data_sources_bak_…` incluse). Une source rechargée en prod après le 07/12 garde l'étiquette de son ingesteur.
-- crée les lignes **158, 159, 160** (absentes en prod) ;
+- crée les lignes **158, 159, 160** (absentes en prod) et la ligne **« Fonds de carte IGN en direct »** (F-10 ;
+  l'id sera celui de la séquence prod — 162 sur le Mac) ; puis `sentinelle.ensemencer` (sonde `ortho` de cette ligne) ;
+- **dates des lignes 158-160** (G5 : sinon « aucune date ni mention jamais » en vitrine) : même `UPDATE` que le Mac,
+  `last_sync_at = max(created_at)` de leurs couches (`cdl_intervention` ; `zad`+`ens_preemption` ; `safer_preemption`)
+  — **ces kinds sont tenus par PROD-URGENT-1206 en prod : à faire seulement avec son accord** ; leurs écrivains les datent désormais ;
 - **ligne 80** « ZNIEFF (INPN / Région) », présente en prod seulement, statut `retiree` : ancien nom
   purgé côté Mac par `znieff-build` → `DELETE` après contrôle qu'aucune FK ne la référence ;
 - **millésime vide en prod** de la source 15 (Région ODS — potentiel foncier) : posé par le seed ;
   la source 16 (Sitadel) reste à PROD-URGENT.
-- **sentinelles** `source_veille` des sources 51 (injoignable ×18), 61 (illisible ×15, méthode ortho),
+- **sentinelle 61 (illisible ×15) — cause trouvée et corrigée dans le code** : `_http` lisait au plus 1 Mo, le
+  GetCapabilities IGN fait 3,1 Mo et les couches Express sont après 2,1 Mo → « aucune couche ». Rien à écrire en
+  base : se répare au déploiement (sonde live sur le Mac 07/12 00:44 : `ok`, « 2026 publiée mais hors Réunion »).
+- **sentinelles** `source_veille` des sources 51 (injoignable ×18),
   75 et 94 (injoignables ×16) : je relève l'URL et la réponse de chacune en lecture, et je te propose
   pour chacune la correction (URL ou méthode) avant d'écrire.
 

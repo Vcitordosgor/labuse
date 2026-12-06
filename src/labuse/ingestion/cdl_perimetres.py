@@ -54,6 +54,8 @@ def ingest_cdl_perimetres(session: Session, log=print, client: httpx.Client | No
                       {"pera_id": p.get("pera_id"), "nom": p.get("pera_nom"), "delegation": p.get("nom_delg"),
                        "source": f"Conservatoire du littoral — Géoplateforme ({TYPENAME})"})
         n += 1
+    # SOURCES-FIX-4 (G5) : la ligne propre (F-01) est datée à chaque rechargement
+    session.execute(text("UPDATE data_sources SET last_sync_at = now() WHERE name = :n"), {"n": SOURCE})
     session.flush()
     log(f"✓ Conservatoire du littoral : {n} périmètre(s) d'intervention")
     return {"perimetres": n}

@@ -36,6 +36,8 @@ def materialiser(session) -> int:
     if sid is None:
         raise RuntimeError(f"source « {SOURCE} » absente du catalogue — lancer le seed d'abord")
     session.execute(text("DELETE FROM spatial_layers WHERE kind = 'safer_preemption'"))
+    # SOURCES-FIX-4 (G5) : la ligne propre (F-03) est datée à chaque fabrication
+    session.execute(text("UPDATE data_sources SET last_sync_at = now() WHERE name = :n"), {"n": SOURCE})
     return session.execute(text(
         "INSERT INTO spatial_layers (kind, subtype, name, geom, attrs, data_source_id, commune) "
         "SELECT 'safer_preemption', attrs->>'typezone', CAST(:lib AS text), geom, "

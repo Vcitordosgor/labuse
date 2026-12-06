@@ -101,6 +101,7 @@ NOM_VERS_SLUG = {
     'BD NYME — lieux-dits (IGN)': 'bd_nyme',
     'SCAN 50 historique 1950 (IGN)': 'scan50_1950',
     'EduGéo Réunion 1980 (IGN)': 'edugeo_1980',
+    'Fonds de carte IGN en direct (Plan IGN v2, Ortho Express, orthos historiques)': 'fonds_ign_direct',   # SOURCES-FIX-4 F-10
     # COUCHES-REGISTRE-2 lot 1 — seed des contours communaux (réservoir communes_ign, repère limites_communes).
     'Communes La Réunion — contours (IGN ADMIN EXPRESS via geo.api.gouv, seed)': 'communes_ign',
     # SOURCES-FIX-4 lot B — ex-fantômes F-01/F-02/F-03 (lignes data_sources 158-160).

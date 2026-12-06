@@ -90,7 +90,7 @@ def _ssl_context() -> "ssl.SSLContext":
     return _SSL_CONTEXT
 
 
-def _http(url: str, *, methode_http: str = "GET") -> tuple[int, dict, str]:
+def _http(url: str, *, methode_http: str = "GET", max_octets: int = 1_000_000) -> tuple[int, dict, str]:
     """Requête HTTP one-shot, timeout court, User-Agent LABUSE. Retourne (status, en-têtes, corps).
     Lève sur échec réseau (capté par l'appelant → `injoignable`). Aucun retry ici (doctrine W3.2).
     Le contexte TLS porte un faisceau de CA explicite (lot 0) ; ignoré pour un URL `http://`."""
@@ -98,7 +98,7 @@ def _http(url: str, *, methode_http: str = "GET") -> tuple[int, dict, str]:
     ctx = _ssl_context() if url.lower().startswith("https:") else None
     with urllib.request.urlopen(req, timeout=TIMEOUT_S, context=ctx) as resp:  # noqa: S310 — URL du catalogue, jamais client
         entetes = {k.lower(): v for k, v in resp.headers.items()}
-        corps = "" if methode_http == "HEAD" else resp.read(1_000_000).decode("utf-8", "replace")
+        corps = "" if methode_http == "HEAD" else resp.read(max_octets).decode("utf-8", "replace")
         return resp.status, entetes, corps
 
 
@@ -312,7 +312,10 @@ def evaluer(sonde: Sonde, servi: str | None) -> Sonde:
 # publiés, ancien ET nouveau nommage), on prend le plus récent, et on CONFIRME qu'il couvre bien l'île
 # par une tuile témoin à Saint-Denis (une 404 = publié métropole mais pas encore Réunion → on ne crie pas).
 _ORTHO_LAYER_RE = re.compile(r"ORTHOIMAGERY\.ORTHOPHOTOS\.(?:ORTHO-EXPRESS|RVB-EXPRESS)\.\d{4}")
-_ORTHO_TUILE_974 = (16, 42863, 36657)   # z/col/row — tuile Saint-Denis (témoin de couverture La Réunion)
+_ORTHO_TUILE_974 = (16, 42863, 36657)
+#: SOURCES-FIX-4 — le GetCapabilities WMTS IGN pèse ~3,1 Mo et les couches Express n'apparaissent qu'après
+#: ~2,1 Mo : la lecture plafonnée à 1 Mo de `_http` les coupait → « illisible » en boucle (source 61, prod ×15).
+_ORTHO_CAPS_MAX_OCTETS = 16_000_000   # z/col/row — tuile Saint-Denis (témoin de couverture La Réunion)
 _ORTHO_TUILE_URL = ("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal"
                     "&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&LAYER={layer}&FORMAT=image/jpeg")
 
@@ -330,7 +333,7 @@ def _ortho_couvre_974(layer: str) -> bool:
 def sonder_ortho(url: str, servi: str | None) -> Sonde:
     """`ortho` — GetCapabilities WMTS IGN : le millésime Ortho Express/RVB Express le plus récent qui
     COUVRE La Réunion, comparé au servi. `nouvelle_version` seulement si plus récent ET présent sur l'île."""
-    status, _, corps = _http(url)
+    status, _, corps = _http(url, max_octets=_ORTHO_CAPS_MAX_OCTETS)
     if status >= 400:
         return Sonde("injoignable", message=f"HTTP {status} (GetCapabilities)")
     par_annee = {int(lid[-4:]): lid for lid in _ORTHO_LAYER_RE.findall(corps)}
@@ -574,6 +577,10 @@ SEED: list[dict] = [
     # WMTS IGN (tous millésimes, ancien ET nouveau nommage RVB-EXPRESS) et confirme la présence sur La
     # Réunion par une tuile témoin → signale « nouvelle version » dans la page Données quand l'île l'a.
     {"name": "BD ORTHO 20 cm (IGN)", "methode": "ortho",
+     "url": "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetCapabilities&VERSION=1.0.0", "selecteur": None},
+    # SOURCES-FIX-4 F-10 — les fonds IGN en direct (dont l'« Actuelle ») : même sonde `ortho`, qui juge le
+    # millésime Express le plus récent COUVRANT La Réunion contre le millésime servi de la ligne.
+    {"name": "Fonds de carte IGN en direct (Plan IGN v2, Ortho Express, orthos historiques)", "methode": "ortho",
      "url": "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetCapabilities&VERSION=1.0.0", "selecteur": None},
     {"name": "BD ORTHO IRC (IGN)", "methode": "api",       # dérivée IRC de la BD ORTHO → même jeu bd-ortho-r
      "url": "https://www.data.gouv.fr/api/1/datasets/bd-ortho-r/", "selecteur": "last_update"},

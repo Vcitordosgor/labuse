@@ -196,6 +196,8 @@ def ingest_gpu_infos(session: Session, run_id: int | None = None,
     finally:
         if own:
             c.close()
+    # SOURCES-FIX-4 (G5) : la ligne propre ZAD/ENS (F-02) est datée à chaque passage info-surf
+    session.execute(text("UPDATE data_sources SET last_sync_at = now() WHERE name = :n"), {"n": SOURCE_ZAD_ENS})
     session.flush()
     non_publie = sorted(set(_NOM_PAR_INSEE.values()) - dpu_communes)
     return {"dpu": n_dpu, "peb": n_peb, "dpu_communes": sorted(dpu_communes),
