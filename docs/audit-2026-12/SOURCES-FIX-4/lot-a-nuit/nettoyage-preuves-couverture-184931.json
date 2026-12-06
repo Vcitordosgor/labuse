@@ -1,0 +1,716 @@
+{
+ "sauvegarde": "spatial_layers_bak_sourcesfix4__20261206_184931",
+ "pertes_examinees": [
+  {
+   "kind": "foret_publique",
+   "subtype": "domaniale",
+   "commune_perdue": "Saint-Paul",
+   "objets_etiquetes": 9,
+   "objets_avec_geometrie_dans_la_commune": 6
+  },
+  {
+   "kind": "foret_publique",
+   "subtype": "publique",
+   "commune_perdue": "Saint-Paul",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "amenite",
+   "subtype": "marche",
+   "commune_perdue": "Entre-Deux",
+   "objets_etiquetes": 3,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "amenite",
+   "subtype": "creche",
+   "commune_perdue": "Entre-Deux",
+   "objets_etiquetes": 7,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "amenite",
+   "subtype": "creche",
+   "commune_perdue": "Saint-André",
+   "objets_etiquetes": 3,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "osm_faux_positif",
+   "subtype": "school",
+   "commune_perdue": "Entre-Deux",
+   "objets_etiquetes": 12,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "ens",
+   "subtype": "conservatoire_du_littoral",
+   "commune_perdue": "L'Étang-Salé",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "ens",
+   "subtype": "conservatoire_du_littoral",
+   "commune_perdue": "Sainte-Marie",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "ens",
+   "subtype": "réserve_biologique",
+   "commune_perdue": "Entre-Deux",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "ens",
+   "subtype": "réserve_biologique",
+   "commune_perdue": "L'Étang-Salé",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "ens",
+   "subtype": "réserve_biologique",
+   "commune_perdue": "La Plaine-des-Palmistes",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "ens",
+   "subtype": "réserve_biologique",
+   "commune_perdue": "Le Tampon",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "ens",
+   "subtype": "réserve_biologique",
+   "commune_perdue": "Les Avirons",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "ens",
+   "subtype": "réserve_biologique",
+   "commune_perdue": "Les Trois-Bassins",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "ens",
+   "subtype": "réserve_biologique",
+   "commune_perdue": "Saint-Denis",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "ens",
+   "subtype": "réserve_biologique",
+   "commune_perdue": "Saint-Joseph",
+   "objets_etiquetes": 4,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "ens",
+   "subtype": "réserve_biologique",
+   "commune_perdue": "Saint-Leu",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "ens",
+   "subtype": "réserve_biologique",
+   "commune_perdue": "Salazie",
+   "objets_etiquetes": 4,
+   "objets_avec_geometrie_dans_la_commune": 4
+  },
+  {
+   "kind": "ens",
+   "subtype": "apb",
+   "commune_perdue": "Entre-Deux",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "ens",
+   "subtype": "apb",
+   "commune_perdue": "Saint-Benoît",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 2
+  },
+  {
+   "kind": "ens",
+   "subtype": "apb",
+   "commune_perdue": "Sainte-Rose",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_longue",
+   "commune_perdue": "Cilaos",
+   "objets_etiquetes": 200,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_longue",
+   "commune_perdue": "Entre-Deux",
+   "objets_etiquetes": 200,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_longue",
+   "commune_perdue": "La Plaine-des-Palmistes",
+   "objets_etiquetes": 200,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_longue",
+   "commune_perdue": "Le Tampon",
+   "objets_etiquetes": 200,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_longue",
+   "commune_perdue": "Les Avirons",
+   "objets_etiquetes": 200,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_longue",
+   "commune_perdue": "Petite-Île",
+   "objets_etiquetes": 200,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_longue",
+   "commune_perdue": "Salazie",
+   "objets_etiquetes": 200,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "indetermine",
+   "commune_perdue": "Cilaos",
+   "objets_etiquetes": 140,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "indetermine",
+   "commune_perdue": "Entre-Deux",
+   "objets_etiquetes": 140,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "indetermine",
+   "commune_perdue": "La Plaine-des-Palmistes",
+   "objets_etiquetes": 140,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "indetermine",
+   "commune_perdue": "Le Tampon",
+   "objets_etiquetes": 140,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "indetermine",
+   "commune_perdue": "Les Trois-Bassins",
+   "objets_etiquetes": 140,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "indetermine",
+   "commune_perdue": "Petite-Île",
+   "objets_etiquetes": 140,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "indetermine",
+   "commune_perdue": "Saint-André",
+   "objets_etiquetes": 140,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "indetermine",
+   "commune_perdue": "Saint-Benoît",
+   "objets_etiquetes": 140,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "indetermine",
+   "commune_perdue": "Saint-Philippe",
+   "objets_etiquetes": 140,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "indetermine",
+   "commune_perdue": "Salazie",
+   "objets_etiquetes": 140,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Cilaos",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Entre-Deux",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "L'Étang-Salé",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "La Plaine-des-Palmistes",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "La Possession",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Le Port",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Le Tampon",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Les Avirons",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Les Trois-Bassins",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Petite-Île",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Saint-André",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Saint-Benoît",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Saint-Denis",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Saint-Joseph",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Saint-Leu",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Saint-Louis",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Saint-Philippe",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Saint-Pierre",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Sainte-Marie",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Sainte-Rose",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Sainte-Suzanne",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "bande_courte",
+   "commune_perdue": "Salazie",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "stable",
+   "commune_perdue": "Cilaos",
+   "objets_etiquetes": 665,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "stable",
+   "commune_perdue": "Entre-Deux",
+   "objets_etiquetes": 665,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "stable",
+   "commune_perdue": "La Plaine-des-Palmistes",
+   "objets_etiquetes": 665,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "stable",
+   "commune_perdue": "Le Tampon",
+   "objets_etiquetes": 665,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "stable",
+   "commune_perdue": "Saint-Louis",
+   "objets_etiquetes": 665,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "trait_de_cote",
+   "subtype": "stable",
+   "commune_perdue": "Salazie",
+   "objets_etiquetes": 665,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "qpv",
+   "subtype": "974",
+   "commune_perdue": "Le Port, La Possession",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "tva_primo",
+   "subtype": "derive",
+   "commune_perdue": "Le Port, La Possession",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Bras-Panon",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Cilaos",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Entre-Deux",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "L'Étang-Salé",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "La Plaine-des-Palmistes",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "La Possession",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Le Tampon",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Les Avirons",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Les Trois-Bassins",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Petite-Île",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Saint-André",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Saint-Denis",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Saint-Joseph",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Saint-Leu",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Saint-Louis",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Saint-Paul",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Saint-Philippe",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Saint-Pierre",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Sainte-Marie",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Sainte-Rose",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Sainte-Suzanne",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "el10",
+   "commune_perdue": "Salazie",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "ac3",
+   "commune_perdue": "L'Étang-Salé",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "ac3",
+   "commune_perdue": "Les Avirons",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "ac3",
+   "commune_perdue": "Les Trois-Bassins",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "pm2",
+   "commune_perdue": "Le Port",
+   "objets_etiquetes": 10,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "sup",
+   "subtype": "pm2",
+   "commune_perdue": "Saint-André",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "sup",
+   "subtype": "ac2",
+   "commune_perdue": "Bras-Panon",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 1
+  },
+  {
+   "kind": "sup",
+   "subtype": "ac2",
+   "commune_perdue": "Les Avirons",
+   "objets_etiquetes": 1,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "sup",
+   "subtype": "pm3",
+   "commune_perdue": "La Plaine-des-Palmistes",
+   "objets_etiquetes": 6,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "sup",
+   "subtype": "ac1",
+   "commune_perdue": "Sainte-Suzanne",
+   "objets_etiquetes": 2,
+   "objets_avec_geometrie_dans_la_commune": 0
+  },
+  {
+   "kind": "endiguement",
+   "subtype": "zone_protegee",
+   "commune_perdue": "Saint-Benoit",
+   "objets_etiquetes": 10,
+   "objets_avec_geometrie_dans_la_commune": 0
+  }
+ ],
+ "kinds_annules": [
+  "foret_publique",
+  "amenite",
+  "osm_faux_positif",
+  "ens",
+  "trait_de_cote",
+  "qpv",
+  "tva_primo",
+  "sup",
+  "endiguement"
+ ]
+}

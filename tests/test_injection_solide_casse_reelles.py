@@ -141,8 +141,8 @@ class _Client:
 
 def _geojson(lines):
     return {"features": [{"type": "Feature", "geometry": {"type": "LineString",
-            "coordinates": _coords(wkt)}, "properties": {"route": "N1", "annee": 2024, "tmja": 1000}}
-            for wkt in lines]}
+            "coordinates": _coords(wkt)}, "properties": {"route": "N1", "annee": 2024, "tmja": 1000 + i}}
+            for i, wkt in enumerate(lines)]}   # tronçons DISTINCTS (l'écrivain écarte les doublons stricts)
 
 
 def _coords(wkt):
@@ -175,6 +175,17 @@ def test_trafic_nominal_sert_la_nouvelle_version(engine, monkeypatch):
     assert int(s.execute(text("SELECT count(*) FROM trafic_rn")).scalar()) == avant  # swap vu EN session
     assert s.execute(text("SELECT to_regclass('trafic_rn__inj_staging')")).scalar() is None
     assert _count(engine, "trafic_rn") == avant        # on annule → version servie intacte
+
+
+def test_trafic_doublons_stricts_de_la_source_ecartes(engine, monkeypatch):
+    """SOURCES-FIX-4 (défaut 111) : l'export Région publie certains tronçons deux fois → une seule ligne."""
+    avant = _exige_peuplee(engine, "trafic_rn", 10)
+    if avant > 5000:
+        pytest.skip("table trop volumineuse pour un nominal fabriqué")
+    fc = _geojson([_REUNION_LINE] * avant)
+    fc["features"] += [dict(fc["features"][0]) for _ in range(3)]
+    res, s = _run_trafic(engine, monkeypatch, pages=[fc])
+    assert res["n"] == avant
 
 
 @pytest.mark.parametrize("cas,attendu", [

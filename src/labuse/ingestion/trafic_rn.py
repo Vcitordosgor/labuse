@@ -65,11 +65,17 @@ def build_trafic_rn(session: Session, *, url: str = EXPORT_URL, log=lambda *_: N
     annees: set[int] = set()
 
     def charger(conn, staging):
+        vus: set[tuple] = set()   # SOURCES-FIX-4 : l'export publie certains tronçons deux fois (1992)
         for f in feats:
             geom = f.get("geometry")
             if not geom or geom.get("type") not in ("LineString", "MultiLineString"):
                 continue
             pr = f.get("properties", {})
+            cle = (pr.get("route"), pr.get("annee"), pr.get("tmja"), pr.get("nb_pl"),
+                   json.dumps(geom, sort_keys=True))
+            if cle in vus:
+                continue
+            vus.add(cle)
             annee = _int(pr.get("annee"))
             if annee:
                 annees.add(annee)

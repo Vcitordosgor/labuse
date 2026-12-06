@@ -58,6 +58,8 @@ def build_bd_nyme(session: Session, log=lambda *_: None) -> dict:
     counts = {"habite": 0, "non_habite": 0}
 
     def charger(conn, staging):
+        commune_pt = ("labuse_commune_geo(ST_Transform(pt.g, 2975))" if conn.execute(text(
+            "SELECT to_regprocedure('labuse_commune_geo(geometry)') IS NOT NULL")).scalar() else "NULL")
         for typename, habite in _LAYERS:
             start, page = 0, 2000
             while True:
@@ -70,12 +72,15 @@ def build_bd_nyme(session: Session, log=lambda *_: None) -> dict:
                     topo = (p.get("toponyme") or "").strip()
                     if not g or not topo:
                         continue
-                    # point représentatif (centroïde 4326) + commune = parcelle la plus proche.
+                    # point représentatif (centroïde 4326) + commune DU POINT (SOURCES-FIX-4, défaut 147 :
+                    # « parcelle la plus proche » donnait Sainte-Rose dans l'Enclos de Saint-Philippe,
+                    # sans parcelle) ; repli parcelle la plus proche si le référentiel communal manque.
                     conn.execute(text(
                         f"""INSERT INTO "{staging}" (cleabs, toponyme, nature, habite, commune, geom, geom_2975)
                            SELECT :cl, :topo, :nat, :hab,
-                                  (SELECT commune FROM parcels
-                                   ORDER BY geom_2975 <-> ST_Transform(pt.g, 2975) LIMIT 1),
+                                  coalesce({commune_pt},
+                                           (SELECT commune FROM parcels
+                                            ORDER BY geom_2975 <-> ST_Transform(pt.g, 2975) LIMIT 1)),
                                   pt.g, ST_Transform(pt.g, 2975)
                            FROM (SELECT ST_PointOnSurface(
                                      ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(:geo), 4326))) AS g) pt"""),
