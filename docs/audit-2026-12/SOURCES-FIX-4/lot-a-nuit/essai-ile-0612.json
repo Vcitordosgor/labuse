@@ -1,0 +1,108 @@
+{
+ "debut": "2026-12-06T12:36:15.668248",
+ "etapes": [
+  {
+   "etape": "trigger",
+   "etat": {
+    "referentiel": true,
+    "version_fonction": "sources-fix-4.1",
+    "trigger": true
+   },
+   "le": "2026-12-06T12:36:15.693642"
+  },
+  {
+   "kind": "cimetiere",
+   "statut": "essai annulé",
+   "commune": null,
+   "avant": 164,
+   "avant_distincts": 108,
+   "apres": 108,
+   "apres_distincts": 108,
+   "doublons_apres": 0,
+   "lus_service": 164,
+   "par_commune": {
+    "Bras-Panon": 3,
+    "Cilaos": 2,
+    "Entre-Deux": 5,
+    "L'Étang-Salé": 5,
+    "La Plaine-des-Palmistes": 2,
+    "La Possession": 17,
+    "Le Port": 6,
+    "Le Tampon": 12,
+    "Les Avirons": 4,
+    "Les Trois-Bassins": 1,
+    "Petite-Île": 4,
+    "Saint-André": 8,
+    "Saint-Benoît": 6,
+    "Saint-Denis": 15,
+    "Saint-Joseph": 5,
+    "Saint-Leu": 10,
+    "Saint-Louis": 3,
+    "Saint-Paul": 18,
+    "Saint-Philippe": 3,
+    "Saint-Pierre": 18,
+    "Sainte-Marie": 9,
+    "Sainte-Rose": 2,
+    "Sainte-Suzanne": 3,
+    "Salazie": 3
+   },
+   "duree_s": 24,
+   "le": "2026-12-06T12:36:39.699509"
+  },
+  {
+   "kind": "bassin_versant",
+   "statut": "essai annulé",
+   "commune": null,
+   "avant": 150,
+   "avant_distincts": 24,
+   "apres": 24,
+   "apres_distincts": 24,
+   "doublons_apres": 0,
+   "lus_service": 150,
+   "par_commune": {
+    "Bras-Panon": 8,
+    "Cilaos": 7,
+    "Entre-Deux": 4,
+    "L'Étang-Salé": 2,
+    "La Plaine-des-Palmistes": 9,
+    "La Possession": 8,
+    "Le Port": 3,
+    "Le Tampon": 9,
+    "Les Avirons": 4,
+    "Les Trois-Bassins": 3,
+    "Petite-Île": 3,
+    "Saint-André": 6,
+    "Saint-Benoît": 12,
+    "Saint-Denis": 8,
+    "Saint-Joseph": 8,
+    "Saint-Leu": 5,
+    "Saint-Louis": 5,
+    "Saint-Paul": 8,
+    "Saint-Philippe": 3,
+    "Saint-Pierre": 6,
+    "Sainte-Marie": 6,
+    "Sainte-Rose": 7,
+    "Sainte-Suzanne": 6,
+    "Salazie": 10
+   },
+   "duree_s": 33,
+   "le": "2026-12-06T12:37:12.851260"
+  },
+  {
+   "kind": "pylone",
+   "statut": "essai annulé",
+   "commune": null,
+   "avant": 1187,
+   "avant_distincts": 1187,
+   "apres": 1165,
+   "apres_distincts": 1165,
+   "doublons_apres": 0,
+   "lus_service": {
+    "pylone": 1165
+   },
+   "par_commune": null,
+   "duree_s": 6,
+   "le": "2026-12-06T12:37:18.917880"
+  }
+ ]
+}
