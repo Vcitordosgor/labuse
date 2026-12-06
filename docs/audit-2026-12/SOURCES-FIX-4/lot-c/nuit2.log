@@ -118,3 +118,5 @@ BadZipFile: File is not a zip file
 06/12 23:30:40 aucun hook (2 contrôles à 1 min) — cohérence
 06/12 23:54:25 cohérence : 89 passed, 32 warnings in 1423.17s (0:23:43) [32m✓ cohérence : aucun écart (1 €/1 m²) sur les témoins.[0m 
 06/12 23:55:25 aucun hook (2 contrôles à 1 min) — mesure DPF/50 pas
+07/12 02:35:02 mesure fiche terminée
+07/12 03:34:53 === fin nuit 2

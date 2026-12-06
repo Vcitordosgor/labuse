@@ -107,3 +107,18 @@ ils n'existent en prod qu'après fusion + déploiement (ton geste). Rien à écr
 
 INEC 2026, EGOUL RP2023, IRIS RP2023, ENAF 01/01/2025 et Arcep 2026_T2 sont **déjà** en prod (la prod
 était en avance sur le Mac) ; seules les étiquettes Arcep / IRIS / ENAF sont corrigées par E5.
+
+## E8. Tables orphelines de prod (F-08 / F-09) — geste de Vic
+
+Le registre de la branche les classe (`registre/tables.py`, `ACTIONS_PROPOSEES`) ; la purge est **ton geste**
+(`labuse tables purger --apply`, déplacement vers le schéma poubelle, jamais un `DROP`) :
+`agent_runs`, `agent_events`, `agent_run_parcels` (Copilote v1 retiré), `mvt_overlays` (6 009 lignes, overlay MVT
+v1 retiré, plus aucun lecteur) → purger ; `conso_baseline_commune` (24 lignes, sans écrivain ni lecteur) → archiver.
+`plu_layer_archive` appartient en prod à un autre rôle que le service (`count` refusé au rôle `labuse`) :
+à réattribuer (`ALTER TABLE … OWNER TO labuse`) seulement si tu le veux — rien de servi n'en dépend.
+
+## Hors PAUSE — décisions (aucune écriture prod)
+
+- **DPF / 50 pas** (`mesure-dpf-50pas/MESURE.md`) : DPF à appliquer (30 fiches / 11 assemblages sur 1 500,
+  1 312 m² et 509 m²) ; 50 pas à NE PAS soustraire tel quel (7 816 fiches perdent 4,2 M m², 6 498 en « à vérifier »).
+  Changement de code → nouvelles fiches : ton accord avant tout.
