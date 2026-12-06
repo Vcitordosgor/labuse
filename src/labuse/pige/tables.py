@@ -200,6 +200,9 @@ ALTER TABLE pige_annonces ADD COLUMN IF NOT EXISTS first_publication_date timest
 ALTER TABLE pige_annonces ADD COLUMN IF NOT EXISTS index_date timestamptz;          -- republication SEULEMENT
 ALTER TABLE pige_annonces ADD COLUMN IF NOT EXISTS expiration_date timestamptz;
 ALTER TABLE pige_annonces ADD COLUMN IF NOT EXISTS statut_portail varchar(16);      -- active|... (portail)
+-- SOURCES-FIX-4 §3.5 — dernier prix vu sur CETTE annonce : la variation de prix se mesure annonce par
+-- annonce (plusieurs lots d'une résidence rattachés au même bien alternaient leurs prix, biens 299/300).
+ALTER TABLE pige_annonces ADD COLUMN IF NOT EXISTS prix_vu integer;
 -- un list_id = une annonce (re-déposer le même fichier ne duplique jamais).
 CREATE UNIQUE INDEX IF NOT EXISTS uq_pige_annonces_list_id ON pige_annonces (list_id) WHERE list_id IS NOT NULL;
 

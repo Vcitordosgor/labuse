@@ -347,7 +347,3 @@ def test_comparatif_bati_a_verifier_si_les_sources_divergent(session_test, monke
     # dit nu (AS0616, AL1751). La divergence se lit « aucun », comme la fiche.
     assert row["bati_existant_pct"] == 0
     assert _bati_existant(row) == "aucun"
-
-
-# SOURCES-FIX-4 — fixtures fictives (commune étiquette / doublon exact voulu) : trigger de rattachement coupé.
-pytestmark = pytest.mark.usefixtures("sans_rattachement")

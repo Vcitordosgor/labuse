@@ -75,8 +75,15 @@ def _maj_prix(db: Session, bien_id: int, ancien, nouveau) -> None:
     (traçabilité) mais NE déclenche PAS d'événement (anti-bruit)."""
     if ancien is None or nouveau is None or nouveau == ancien:
         return
-    db.execute(text("INSERT INTO pige_prix_historique (bien_id, ancien_prix, nouveau_prix) "
-                    "VALUES (:b, :a, :n)"), {"b": bien_id, "a": ancien, "n": nouveau})
+    # SOURCES-FIX-4 §3.5 — idempotent dans la journée : la même variation déjà historisée aujourd'hui
+    # n'est pas réinsérée (62 lignes identiques en local, 217 en prod, dont 16-17 par bien le 06/10/2026).
+    n = db.execute(text(
+        "INSERT INTO pige_prix_historique (bien_id, ancien_prix, nouveau_prix) "
+        "SELECT :b, :a, :n WHERE NOT EXISTS (SELECT 1 FROM pige_prix_historique "
+        "  WHERE bien_id = :b AND date_constat = current_date AND ancien_prix = :a AND nouveau_prix = :n)"),
+        {"b": bien_id, "a": ancien, "n": nouveau}).rowcount
+    if not n:
+        return
     if ancien <= 0 or abs(nouveau - ancien) / ancien < SEUIL_VARIATION_PRIX:
         return
     if nouveau < ancien:
@@ -337,21 +344,31 @@ def _rattacher(db: Session, rec: dict, motifs: list[str]) -> dict:
             "pistes": [], "criteres": [], "motif": "rattachement automatique retiré (RADAR-4) — rattachement manuel en admin"}
 
 
-def _confirmer_bien_existant(db: Session, bien_id: int, rec: dict, commune: str, list_id) -> None:
+def _confirmer_bien_existant(db: Session, bien_id: int, rec: dict, commune: str, list_id,
+                             *, annonce_nouvelle: bool = False) -> None:
     """Re-vue PLEINE d'un bien existant (même list_id qu'avant, OU nouveau numéro d'un bien déjà connu) :
     cohérence, baisse/hausse de prix (prix précédent conservé), faits, face bien, confirmation. Le bien
     GARDE son statut (jamais retiree/vendue → active) et sa date de 1ʳᵉ publication (jamais réécrite)."""
     motifs = coherence.evaluer(rec, db)
     ratt = _rattacher(db, rec, motifs)
-    ancien = db.execute(text("SELECT prix FROM pige_faits WHERE bien_id = :b"), {"b": bien_id}).scalar()
+    # SOURCES-FIX-4 §3.5 — prix précédent : celui de CETTE annonce quand elle est déjà connue. Plusieurs
+    # annonces (lots d'une même résidence, règle B) peuvent être rattachées au même bien : comparer au prix
+    # du bien, réécrit par l'annonce voisine, fabriquait une fausse baisse/hausse à chaque passage (biens
+    # 299/300 : 129 000 ↔ 235 000 et 246 000 ↔ 450 000, 33 fois en 4 min). Une annonce NOUVELLEMENT
+    # rattachée (republication sous un nouveau numéro) se compare toujours au prix du bien.
+    propre = None if annonce_nouvelle else db.execute(
+        text("SELECT prix_vu FROM pige_annonces WHERE list_id = :l"), {"l": list_id}).scalar()
+    ancien = propre if propre is not None else db.execute(
+        text("SELECT prix FROM pige_faits WHERE bien_id = :b"), {"b": bien_id}).scalar()
     _maj_prix(db, bien_id, ancien, rec.get("prix"))
     # dates portail en COALESCE : un dépôt DÉGRADÉ (valeurs NULL) ne nulle jamais des dates riches acquises.
     db.execute(text(
         "UPDATE pige_annonces SET index_date = COALESCE(CAST(:idx AS timestamptz), index_date), "
         " expiration_date = COALESCE(CAST(:exp AS timestamptz), expiration_date), "
-        " statut_portail = COALESCE(:sp, statut_portail), date_saisie = now() WHERE list_id = :l"),
+        " statut_portail = COALESCE(:sp, statut_portail), prix_vu = COALESCE(:p, prix_vu), "
+        " date_saisie = now() WHERE list_id = :l"),
         {"idx": rec.get("index_date"), "exp": rec.get("expiration_date"),
-         "sp": rec.get("statut_portail"), "l": list_id})
+         "sp": rec.get("statut_portail"), "p": rec.get("prix"), "l": list_id})
     _ecrire_faits(db, bien_id, rec, insert=False)
     _ecrire_bien(db, bien_id, rec, ratt, motifs)
     # republication = confirmation « toujours en vente » : repousse a_reverifier, statut redevient active
@@ -403,7 +420,7 @@ def _ingester_annonce(db: Session, rec: dict) -> str:
                  "u": rec.get("url"), "l": list_id, "fpd": rec.get("first_publication_date"),
                  "idx": rec.get("index_date"), "exp": rec.get("expiration_date"),
                  "sp": rec.get("statut_portail")})
-            _confirmer_bien_existant(db, meme, rec, commune, list_id)
+            _confirmer_bien_existant(db, meme, rec, commune, list_id, annonce_nouvelle=True)
             return "fusion"
         ratt = _rattacher(db, rec, motifs)
         bien_id = db.execute(text(
@@ -419,6 +436,8 @@ def _ingester_annonce(db: Session, rec: dict) -> str:
              "u": rec.get("url"), "l": list_id, "fpd": rec.get("first_publication_date"),
              "idx": rec.get("index_date"), "exp": rec.get("expiration_date"),
              "sp": rec.get("statut_portail")})
+        db.execute(text("UPDATE pige_annonces SET prix_vu = :p WHERE list_id = :l"),
+                   {"p": rec.get("prix"), "l": list_id})
         _ecrire_faits(db, bien_id, rec, insert=True)
         _ecrire_bien(db, bien_id, rec, ratt, motifs)
         if not motifs:

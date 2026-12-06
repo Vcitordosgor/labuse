@@ -5,8 +5,6 @@ on rejoue le scénario du bug (ingestion par rectangle) et on vérifie que la ba
 """
 from __future__ import annotations
 
-import os
-
 import pytest
 from sqlalchemy import text
 
@@ -19,27 +17,19 @@ CARRE_ENTRE_DEUX = "POLYGON((55.4720 -21.2370,55.4721 -21.2370,55.4721 -21.2369,
 
 
 @pytest.fixture()
-def tx():
-    from labuse.db import make_engine
-    # base APPLICATIVE réelle (le conftest racine bascule LABUSE_DATABASE_URL sur labuse_test, vide)
-    url = os.environ.get("LABUSE_APP_DATABASE_URL") or os.environ.get("LABUSE_DATABASE_URL")
-    if not url:
-        pytest.skip("base applicative non configurée")
-    eng = make_engine(url=url)
-    with eng.connect() as c:
-        presents = c.execute(text("SELECT to_regclass('communes_contours') IS NOT NULL "
-                                  "OR to_regclass('mvt_communes') IS NOT NULL")).scalar()
+def tx(engine):
+    """Base de TEST (jamais la base applicative) : la pose charge les contours depuis le fichier embarqué,
+    tout se passe dans une transaction annulée."""
+    with engine.connect() as c:
         c.rollback()
-        if not presents:
-            pytest.skip("aucun contour communal en base")
         t = c.begin()
         c.execute(text("SET LOCAL statement_timeout = '120s'"))
+        c.execute(text("SET LOCAL labuse.rattachement = 'on'"))   # la suite le neutralise (conftest)
         rc.poser(c)
         try:
             yield c
         finally:
             t.rollback()
-
 
 def _inserer(c, commune):
     return c.execute(text("""
@@ -122,3 +112,29 @@ def test_fichier_contours_embarque_complet():
     with gzip.open(rc.CONTOURS_FICHIER, "rt") as f:
         fc = json.load(f)
     assert {x["properties"]["code"] for x in fc["features"]} == rc.CODES_974
+
+
+def test_reglage_de_session_des_tests_neutralise(tx):
+    """Seul `labuse.rattachement = off` (posé par la suite de tests) neutralise le trigger : la ligne
+    fictive garde sa commune et le doublon voulu est accepté. Sans le réglage, il s'applique."""
+    tx.execute(text("SET LOCAL labuse.rattachement = 'off'"))
+    assert _inserer(tx, "TESTVILLE") == 1
+    assert _inserer(tx, "TESTVILLE") == 1
+    assert tx.execute(text("SELECT count(*) FROM spatial_layers WHERE subtype = 'test_sf4' "
+                           "AND commune = 'TESTVILLE'")).scalar() == 2
+    tx.execute(text("SET LOCAL labuse.rattachement = 'on'"))
+    assert _inserer(tx, "TESTVILLE") == 0          # même ligne : refusée hors réglage de test
+
+
+def test_aucun_ecrivain_applicatif_ne_pose_le_reglage():
+    from pathlib import Path
+    import labuse
+    src = Path(labuse.__file__).resolve().parent
+    poseurs = [str(p.relative_to(src)) for p in src.rglob("*.py")
+               if "labuse.rattachement" in p.read_text(encoding="utf-8")
+               and p.name not in ("rattachement_commune.py", "commune_geometrie.py")]
+    assert not poseurs, poseurs
+
+def test_trigger_desactive_compte_comme_absent(tx):
+    tx.execute(text("ALTER TABLE spatial_layers DISABLE TRIGGER trg_layers_rattachement"))
+    assert rc.etat(tx)["trigger"] is False

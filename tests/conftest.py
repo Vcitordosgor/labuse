@@ -101,6 +101,12 @@ os.environ["LABUSE_DATABASE_URL"] = _TEST_URL
 # Base APPLICATIVE d'origine, exposée aux tests qui vérifient l'état SERVI (cohérence du
 # run des tuiles) — setdefault : un premier chargement fait foi, les réimports n'écrasent pas.
 os.environ.setdefault("LABUSE_APP_DATABASE_URL", _APP_URL)
+# SOURCES-FIX-4 — les triggers de rattachement communal (`trg_layers_rattachement`, `trg_commune_geometrie`)
+# sont posés par ensure_schema mais NEUTRALISÉS dans toute session de la suite : ses lignes fictives
+# (commune « TESTVILLE », doublons voulus) ne sont pas des ingestions. Réglage de session lu par le trigger ;
+# aucun écrivain applicatif ne le pose. Les verrous qui prouvent le trigger le remettent à « on ».
+if "labuse.rattachement" not in os.environ.get("PGOPTIONS", ""):
+    os.environ["PGOPTIONS"] = (os.environ.get("PGOPTIONS", "") + " -c labuse.rattachement=off").strip()
 
 
 @pytest.fixture(scope="session")
@@ -441,25 +447,3 @@ def cascade_live_layers(db_session):
     from sqlalchemy import text
     db_session.execute(text("DROP TABLE IF EXISTS spatial_layers_sub"))
     return db_session
-
-
-
-@pytest.fixture()
-def sans_rattachement():
-    """SOURCES-FIX-4 — coupe le trigger `trg_layers_rattachement` le temps d'un test qui fabrique un
-    état que la base refuse désormais (doublon exact pour tester un détecteur, commune étiquette sur
-    une géométrie fictive). Base de test seulement ; le trigger est remis à la fin."""
-    from sqlalchemy import create_engine
-    from sqlalchemy import text as _t
-    eng = create_engine(os.environ["LABUSE_DATABASE_URL"], isolation_level="AUTOCOMMIT")
-    with eng.connect() as c:
-        present = c.execute(_t("SELECT count(*) FROM pg_trigger WHERE tgname='trg_layers_rattachement'")).scalar()
-        if present:
-            c.execute(_t("ALTER TABLE spatial_layers DISABLE TRIGGER trg_layers_rattachement"))
-    try:
-        yield
-    finally:
-        if present:
-            with eng.connect() as c:
-                c.execute(_t("ALTER TABLE spatial_layers ENABLE TRIGGER trg_layers_rattachement"))
-        eng.dispose()

@@ -1156,6 +1156,8 @@ def _ensure_schema_steps(engine, *, geom_backfill: bool) -> None:
     ensure_geom_2975(engine, backfill=geom_backfill)       # pose labuse_set_geom_2975 + ses triggers
     from .ingestion.rattachement_commune import ensure_rattachement_commune
     ensure_rattachement_commune(engine)   # SOURCES-FIX-4 lot A : commune = géométrie, pas de doublon strict
+    from .ingestion.commune_geometrie import ensure_commune_geometrie
+    ensure_commune_geometrie(engine)      # SOURCES-FIX-4 §3.3 : commune officielle gardée + commune_geometrie
     ensure_sql_functions(engine)                           # POSTDEPLOY-1027 (P1) : zone_famille + borne LiDAR
     ensure_parcel_origine(engine)
     ensure_residuel_cache(engine)
@@ -1340,7 +1342,8 @@ REQUIRED_SQL_FUNCTIONS: tuple[str, ...] = tuple(SQL_FUNCTIONS)
 #: (rattachement communal de spatial_layers). Leur absence ne fait tomber aucune requête (sans trigger,
 #: les écritures passent comme avant) : elles ne rendent donc pas le schéma « non prêt ». Leur présence
 #: sur la base applicative est exigée par tests/verrous/test_sources_fix4_rattachement.py.
-SQL_FUNCTIONS_NON_BLOQUANTES: tuple[str, ...] = ("labuse_commune_geo", "labuse_layers_rattacher")
+SQL_FUNCTIONS_NON_BLOQUANTES: tuple[str, ...] = ("labuse_commune_geo", "labuse_layers_rattacher",
+                                                 "labuse_commune_geometrie")
 
 
 def ensure_sql_functions(engine) -> None:

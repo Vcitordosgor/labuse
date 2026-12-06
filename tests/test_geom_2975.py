@@ -2,7 +2,6 @@
 
 Sécurise l'ingestion PPR : une assiette GPU auto-sécante NE DOIT PAS casser la cascade
 (GEOS « side location conflict »). Tests DB (skippés si PostGIS injoignable)."""
-import pytest
 from sqlalchemy import text
 
 
@@ -72,7 +71,3 @@ def test_index_gist_geom_2975(engine):
             "SELECT indexname FROM pg_indexes WHERE indexname IN "
             "('idx_parcels_geom_2975','idx_spatial_layers_geom_2975')")).all()}
     assert "idx_parcels_geom_2975" in idx and "idx_spatial_layers_geom_2975" in idx
-
-
-# SOURCES-FIX-4 — fixtures fictives (commune étiquette / doublon exact voulu) : trigger de rattachement coupé.
-pytestmark = pytest.mark.usefixtures("sans_rattachement")

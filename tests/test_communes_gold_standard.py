@@ -338,7 +338,3 @@ def test_dedup_prescriptions_distinctes_meme_geom_pas_doublon(db_session):
     # 3e ligne = copie EXACTE de la 1ère → vrai doublon exact détecté (1 groupe).
     ins("18", "OAP sectorielle - OAP Ex ZI sud", '{"typepsc": "18"}')
     assert dup_groups() == 1, "vrai doublon exact (tout identique) non détecté"
-
-
-# SOURCES-FIX-4 — fixtures fictives (commune étiquette / doublon exact voulu) : trigger de rattachement coupé.
-pytestmark = pytest.mark.usefixtures("sans_rattachement")

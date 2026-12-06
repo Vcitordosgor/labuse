@@ -10,7 +10,6 @@ partagés (mesuré) — cf. docs/mandats/PAU_COSIA_PHASE2.md.
 """
 from __future__ import annotations
 
-import pytest
 from sqlalchemy import text
 
 from labuse import rnu
@@ -83,7 +82,3 @@ def test_avertissement_pau_reste_affiche():
     assert b is not None
     assert b["avertissement_pau"] == rnu.AVERTISSEMENT_PAU
     assert "estimée par LABUSE" in b["avertissement_pau"]
-
-
-# SOURCES-FIX-4 — fixtures fictives (commune étiquette / doublon exact voulu) : trigger de rattachement coupé.
-pytestmark = pytest.mark.usefixtures("sans_rattachement")

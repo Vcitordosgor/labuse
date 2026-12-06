@@ -10,7 +10,12 @@ from .dvf_etalab import Ressource
 
 COLONNES = ('id_mutation', 'date_mutation', 'nature_mutation', 'valeur_fonciere', 'code_commune',
             'id_parcelle', 'type_local', 'surface_reelle_bati', 'surface_terrain', 'nature_culture',
-            'longitude', 'latitude', 'millesime')
+            'longitude', 'latitude', 'millesime',
+            # SOURCES-FIX-4 (décision Vic PAUSE-1 §3.4) — n° du 1er lot geo-DVF : deux dispositions
+            # identiques d'un même acte sont deux lots distincts ; le numéro les distingue désormais.
+            'lot1_numero')
+#: colonne ajoutée à l'ingestion (pas au démarrage : aucun verrou au boot).
+LOT_DDL = 'ALTER TABLE dvf_mutations_parcelle ADD COLUMN IF NOT EXISTS lot1_numero text'
 NUMERIQUES = ('valeur_fonciere', 'surface_reelle_bati', 'surface_terrain', 'longitude', 'latitude')
 DETAILS = ('adresse', 'code_postal', 'nombre_pieces', 'surface_carrez_m2', 'nombre_lots',
            'ancien_id_parcelle', 'source_millesime')
@@ -44,6 +49,7 @@ def actualiser(session: Session, ressource: Ressource, lignes: list[dict]) -> di
     dispositions = _dispositions(ressource, lignes)
     debut, fin = ressource.bornes
     bornes = {'debut': debut, 'fin': fin}
+    session.execute(text(LOT_DDL))
     cols = ', '.join(COLONNES)
     valeurs = ', '.join(':' + col for col in COLONNES)
     session.execute(text(f'''CREATE TEMP TABLE dvf_nouvelles_dispositions ON COMMIT DROP AS

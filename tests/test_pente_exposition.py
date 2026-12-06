@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import text
 
-pytestmark = [pytest.mark.db, pytest.mark.usefixtures("sans_rattachement")]  # SOURCES-FIX-4
+pytestmark = pytest.mark.db
 
 
 def _parcel(db, idu, wkt):

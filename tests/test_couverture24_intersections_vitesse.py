@@ -118,7 +118,3 @@ def test_une_seule_intersection_par_paire(db_session):
         text("EXPLAIN VERBOSE " + C.tranche_sql(filtre, "pci_nouveau")),
         {"a": pid, "b": pid + 1, "lids": groupes[0], "reps": groupes[1]}))
     assert plan.lower().count("st_intersection(") == 2, plan
-
-
-# SOURCES-FIX-4 — fixtures fictives (commune étiquette / doublon exact voulu) : trigger de rattachement coupé.
-pytestmark = pytest.mark.usefixtures("sans_rattachement")

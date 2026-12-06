@@ -309,7 +309,3 @@ def test_n_sources_perimetre(engine):
                               " COALESCE(affichage_desactive, false) FROM data_sources")).all()
     n_py = sum(1 for (nom, tn, st, off) in rows if est_affichee(nom, tn, st, off))
     assert n_sql == n_py
-
-
-# SOURCES-FIX-4 — fixtures fictives (commune étiquette / doublon exact voulu) : trigger de rattachement coupé.
-pytestmark = pytest.mark.usefixtures("sans_rattachement")

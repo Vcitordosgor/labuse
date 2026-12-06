@@ -181,7 +181,3 @@ def test_t4_a_cheval_capacite_portion_constructible(zone1_env):
     clip = [m for m in (list(f.modulation or []) + list(ctx.contraintes.libelles))
             if "Zonage mixte" in m]
     assert clip, "l'emprise doit être clippée à la portion U/AU (Décision 1)"
-
-
-# SOURCES-FIX-4 — fixtures fictives (commune étiquette / doublon exact voulu) : trigger de rattachement coupé.
-pytestmark = pytest.mark.usefixtures("sans_rattachement")

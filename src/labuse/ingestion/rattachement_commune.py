@@ -32,7 +32,7 @@ from sqlalchemy import text
 log = logging.getLogger(__name__)
 
 REFERENTIEL = "communes_rattachement"
-VERSION = "sources-fix-4.2"   # change ⇒ la fonction et le trigger sont reposés
+VERSION = "sources-fix-4.4"   # change ⇒ la fonction et le trigger sont reposés
 #: Contours officiels geo.api.gouv.fr (24 communes), embarqués : la prod n'a pas `communes_contours`
 #: (vérifié le 06/12/2026) et `ensure_schema` ne doit dépendre d'aucun appel réseau au démarrage.
 CONTOURS_FICHIER = Path(__file__).with_name("donnees") / "communes_contours_974.geojson.gz"
@@ -68,9 +68,14 @@ FONCTION_TRIGGER = f"""
 CREATE OR REPLACE FUNCTION labuse_layers_rattacher() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
+  -- Neutralisé UNIQUEMENT par le réglage de session `labuse.rattachement = off`, que seule la suite de
+  -- tests pose (tests/conftest.py, PGOPTIONS) : ses lignes fictives (« TESTVILLE », doublons voulus) ne
+  -- sont pas des ingestions. Aucun écrivain applicatif ne pose ce réglage.
+  IF current_setting('labuse.rattachement', true) = 'off' THEN
+    RETURN NEW;
+  END IF;
   -- jamais bloquant : sans référentiel (base neuve, chargement raté), la commune de l'écrivain est gardée
-  IF NEW.commune IS NOT NULL AND NEW.geom IS NOT NULL
-     AND to_regclass('{REFERENTIEL}') IS NOT NULL THEN
+  IF NEW.commune IS NOT NULL AND NEW.geom IS NOT NULL AND to_regclass('{REFERENTIEL}') IS NOT NULL THEN
     NEW.commune := coalesce(labuse_commune_geo(coalesce(NEW.geom_2975, ST_Transform(NEW.geom, 2975))),
                             NEW.commune);
   END IF;
@@ -155,7 +160,7 @@ def etat(db) -> dict:
             "SELECT obj_description(to_regprocedure('labuse_commune_geo(geometry)'), 'pg_proc')")).scalar(),
         "trigger": bool(db.execute(text(
             "SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_layers_rattachement' "
-            "AND NOT tgisinternal")).scalar()),
+            "AND NOT tgisinternal AND tgenabled <> 'D'")).scalar()),   # désactivé = absent
     }
 
 

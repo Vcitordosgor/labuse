@@ -62,7 +62,13 @@ _ENTETES_VALIDES = (
 #: positions 0-based dans la ligne brute
 _COL = {"disposition": 7, "date": 8, "nature": 9, "valeur": 10, "dep": 18,
         "commune": 19, "prefixe": 20, "section": 21, "nplan": 22,
-        "type_local": 36, "srb": 38, "culture": 40, "terrain": 42}
+        "type_local": 36, "srb": 38, "culture": 40, "terrain": 42,
+        # SOURCES-FIX-4 (décision Vic PAUSE-1 §3.4) — n° du 1er lot : deux lignes identiques d'une même
+        # mutation sont deux lots distincts (ex. 170 parkings), le numéro les distingue désormais.
+        "lot1": 24}
+
+#: SOURCES-FIX-4 §3.4 — colonne ajoutée à l'ingestion (pas au démarrage : aucun verrou au boot).
+LOT_DDL = "ALTER TABLE dvf_mutations_histo ADD COLUMN IF NOT EXISTS lot1_numero text"
 
 #: table officielle DGFiP « nature de culture » code → libellé (mêmes libellés que
 #: geo-DVF/prod ; source : tables-de-reference-nature-de-culture, mirror cquest).
@@ -168,6 +174,7 @@ def parse_fichier(path: str | Path, annee: int) -> tuple[list[dict], dict]:
                 "surface_reelle_bati": _num(r[_COL["srb"]]),
                 "surface_terrain": _num(r[_COL["terrain"]]),
                 "nature_culture": CULTURES.get(culture) if culture else None,
+                "lot1_numero": (r[_COL["lot1"]] or "").strip() or None,
             })
     return lignes, {"lignes": len(lignes), "hors_annee": hors_annee}
 
@@ -192,6 +199,7 @@ def ingest_millesime(session: Session, annee: int, path: str | Path,
         raise ValueError(f"millésime {annee} ≥ 2021 : la prod fait foi, ingestion refusée")
     lignes, stats = parse_fichier(path, annee)
     n_mutations = _assigner_id_mutation(lignes, annee)
+    session.execute(text(LOT_DDL))
     session.execute(text("DELETE FROM dvf_mutations_histo WHERE millesime = :m"),
                     {"m": annee})
     for i in range(0, len(lignes), 5000):
@@ -200,11 +208,11 @@ def ingest_millesime(session: Session, annee: int, path: str | Path,
                  (id_mutation, date_mutation, nature_mutation, valeur_fonciere,
                   code_commune, id_parcelle, type_local, surface_reelle_bati,
                   surface_terrain, nature_culture, millesime, source_archive,
-                  millesime_source)
+                  millesime_source, lot1_numero)
                VALUES (:id_mutation, :date_mutation, :nature_mutation, :valeur_fonciere,
                        :code_commune, :id_parcelle, :type_local, :surface_reelle_bati,
                        :surface_terrain, :nature_culture, :millesime, :source_archive,
-                       :millesime_source)"""),
+                       :millesime_source, :lot1_numero)"""),
             [{**lg, "millesime": annee, "source_archive": source_archive,
               "millesime_source": millesime_source} for lg in lignes[i:i + 5000]])
     session.commit()
