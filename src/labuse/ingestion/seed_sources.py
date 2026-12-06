@@ -1663,7 +1663,7 @@ def seed(session: Session) -> int:
 
 
 # ═══════════════ CIRCUIT-1 lot 1.7 — mode de remplissage + cadence attendue DÉCLARÉS ═══════════════
-# Énum des modes (CIRCUIT-0) : job_sur_clic · cron_mensuel · depot_manuel · one_shot · en_direct ·
+# Énum des modes (CIRCUIT-0) : job_sur_clic · cron_mensuel · cron_hebdo (SOURCES-FIX-4) · depot_manuel · one_shot · en_direct ·
 # absente. `cadence_attendue_jours` : déclarée quand le producteur publie à cadence connue
 # (`declaree`), PROPOSÉE sinon (`proposee` — règle : mensuel pour un flux, 365 j pour un millésime,
 # spécifiques BAN 35 j / BODACC 3 j / Radar 7 j) ; `sans_objet` pour l'interrogé en direct et
@@ -1678,7 +1678,7 @@ MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
     "Préemption SAFER — zones A et N du PLU (règle LABUSE)": ("one_shot", 365, "proposee"),
     "Carte hypsométrique du littoral (DEAL Lizmap)": ("one_shot", None, "sans_objet"),
     "BAN PLUS — lien adresse ↔ bâtiment (IGN)": ("cron_mensuel", 30, "proposee"),
-    "RNB — Référentiel National des Bâtiments": ("cron_mensuel", 30, "proposee"),
+    "RNB — Référentiel National des Bâtiments": ("cron_hebdo", 7, "declaree"),   # SOURCES-FIX-4 §3.6 : flux prod hebdomadaire
     "OCS GE (IGN) — occupation du sol et artificialisation": ("one_shot", 365, "proposee"),
     "Cadastre (API Carto PCI)": ("one_shot", 365, "proposee"),
     "Cadastre Etalab (bulk DGFiP/Etalab)": ("one_shot", 365, "proposee"),
@@ -1702,7 +1702,7 @@ MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
     "BPE INSEE": ("one_shot", 365, "proposee"),
     "SIRENE": ("en_direct", None, "sans_objet"),
     "IGN BD CARTO V5 — occupation du sol": ("one_shot", 365, "proposee"),
-    "ABF / Monuments historiques": ("one_shot", 365, "proposee"),
+    "ABF / Monuments historiques": ("cron_hebdo", 7, "declaree"),   # SOURCES-FIX-4 §3.6 : flux prod hebdomadaire
     "INPN / patrinat — espaces protégés": ("one_shot", 365, "proposee"),
     # SILENCE-1 (point 7) — VRD/SPANC : manuelle « en attente de fichier » tant qu'aucun fichier n'existe
     # (ni carte ni mail) ; un rappel TRIMESTRIEL (91 j) suffit une fois qu'un premier fichier aura été posé.
@@ -1772,14 +1772,14 @@ MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
     "TCSP — voies bus en site propre (OSM)": ("one_shot", 365, "proposee"),
     "Réunion Express — hypothèses de tracé (débat public CNDP)": ("absente", None, "sans_objet"),
     # CIRCUIT-5 lot 2.3 — attrapées par verifier_catalogue() (entrées sans mode ni cadence) :
-    "CatNat (arrêtés GASPAR / Géorisques)": ("job_sur_clic", 190, "proposee"),
+    "CatNat (arrêtés GASPAR / Géorisques)": ("cron_hebdo", 7, "declaree"),   # SOURCES-FIX-4 §3.6 : flux prod hebdomadaire
     # TAXE-AMÉNAGEMENT-1 lot A — source auto (DELTA DGFiP), réingérée à la demande comme CatNat ;
     # DELTA publie 2×/an → cadence semestrielle (~200 j) ; contrôlée par le filtre `taxe_amenagement`.
     "Taxe d'aménagement — taux communaux (délibérations)": ("job_sur_clic", 200, "proposee"),
     "Cadastre d'époque (Etalab / PCI vecteur DGFiP)": ("one_shot", 365, "proposee"),
     # CIRCUIT-5b lot 1 — les quatre « à rattacher » entrent au catalogue avec leur cadence :
     "Annuaire de l'administration (service-public.fr / DILA)": ("cron_mensuel", 35, "proposee"),
-    "RNIC — registre national des copropriétés (Anah)": ("one_shot", 365, "proposee"),
+    "RNIC — registre national des copropriétés (Anah)": ("cron_hebdo", 7, "declaree"),   # SOURCES-FIX-4 §3.6 : flux prod hebdomadaire
     "RPLS — répertoire des logements locatifs sociaux (SDES)": ("one_shot", 365, "proposee"),
     "Consommation d'espaces NAF (Cerema — portail de l'artificialisation)": ("one_shot", 365, "proposee"),
     # ── SOURCES-1 lot 1 — droit des sols ──

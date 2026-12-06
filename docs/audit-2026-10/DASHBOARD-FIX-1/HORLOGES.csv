@@ -41,3 +41,7 @@ fraicheur-nuit;quotidien;07:50;eau;deploy.sh → /etc/cron.d/labuse (généré d
 couverture-nuit;quotidien;08:00;eau;deploy.sh → /etc/cron.d/labuse (généré du registre labuse.jobs);labuse jobs run couverture-nuit
 plu-veille-nuit;quotidien;08:10;eau;deploy.sh → /etc/cron.d/labuse (généré du registre labuse.jobs);labuse jobs run plu-veille-nuit
 ingest-inpi-rne;mensuel (6);05:00 le 6;eau;deploy.sh → /etc/cron.d/labuse (généré du registre labuse.jobs);labuse jobs run ingest-inpi-rne
+ingest-catnat;hebdo (dim);05:00 dimanche;eau;deploy.sh → /etc/cron.d/labuse (généré du registre labuse.jobs);labuse jobs run ingest-catnat
+ingest-abf;hebdo (dim);05:20 dimanche;eau;deploy.sh → /etc/cron.d/labuse (généré du registre labuse.jobs);labuse jobs run ingest-abf
+ingest-rnb;hebdo (dim);05:40 dimanche;eau;deploy.sh → /etc/cron.d/labuse (généré du registre labuse.jobs);labuse jobs run ingest-rnb
+ingest-rnic;hebdo (dim);06:10 dimanche;eau;deploy.sh → /etc/cron.d/labuse (généré du registre labuse.jobs);labuse jobs run ingest-rnic

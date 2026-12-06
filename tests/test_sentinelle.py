@@ -304,7 +304,9 @@ def test_seed_et_raisons_couvrent_les_64_sources_par_nom_exact():
     # EDF SEI · ODRÉ · ZNIEFF, signalées au rapport TESTS-1.
     # GEOPF-3 — +7 : GéoMCE, SCOT (GPU), EnR sauf toiture (OFB/APER), BD NYME (SEED) + EnR près
     # habitations, SCAN 50 1950, EduGéo Réunion 1980 (RAISONS_NON_SURVEILLEES, rasters figés) → 125.
-    assert len(noms) == 125
+    # SOURCES-FIX-4 lot B — +3 : ex-fantômes CdL, GPU ZAD/ENS, préemption SAFER (ids 158-160,
+    # RAISONS_NON_SURVEILLEES) → 128.
+    assert len(noms) == 128
 
 
 def test_raison_non_surveillee_ne_rend_jamais_un_blanc():

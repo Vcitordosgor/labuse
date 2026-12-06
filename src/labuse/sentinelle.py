@@ -928,6 +928,10 @@ SEED: list[dict] = [
 #: réels). Les 6 sources récupérées (DEAL PPR/WMS, Région ODS, Géorisques cavités/mvt/ssp) sont passées
 #: au SEED et retirées d'ici.
 RAISONS_NON_SURVEILLEES: dict[str, str] = {
+    # SOURCES-FIX-4 lot B — ex-fantômes F-01/F-02/F-03, désormais au catalogue sous leur propre ligne.
+    "Conservatoire du littoral — périmètres d'intervention": "Couche WFS Géoplateforme sans en-tête de version machine (pas de date de mise à jour exposée) ; périmètres quasi figés (27 à La Réunion), recontrôlés à la réingestion annuelle.",
+    "GPU — ZAD et préemption ENS (info-surf)": "Même canal que le DPU (API Carto GPU info-surf, déjà surveillé par la veille PLU des 24 communes) : un changement de document d'urbanisme y remonte.",
+    "Préemption SAFER — zones A et N du PLU (règle LABUSE)": "Calcul interne dérivé du zonage PLU servi (zones A et N) : pas de producteur amont à sonder ; suit la veille PLU.",
     # GEOPF-3 — couches RASTER servies en WMTS (overlay/fond) : millésime figé (carte 1950/1980) ou
     # zonage réglementaire sans en-tête de version machine amont ; aucun flux vecteur ni date à sonder.
     "Contraintes EnR près des habitations (Géoplateforme)": "Couche RASTER WMTS (ENR.PERIMETRE.HABITATION) — zonage réglementaire APER servi en tuiles image, sans millésime machine amont à sonder ; re-contrôlé à la demande.",

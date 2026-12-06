@@ -2426,3 +2426,72 @@ def estimer_banc_precision(ctx) -> None:
     ctx.compte(regression=bool(regressions))
     if regressions:
         raise RuntimeError("Banc Estimer — précision DÉGRADÉE : " + " ; ".join(regressions))
+
+
+
+# ── SOURCES-FIX-4 (décision Vic PAUSE-1 §3.6) — CatNat, ABF, RNB, RNIC : flux hebdomadaires prod ──
+
+def ingest_catnat(ctx: JobContext) -> None:
+    """Arrêtés CatNat GASPAR des 24 communes (commande existante, idempotente)."""
+    _ingest_via_cli(ctx, "ingest-catnat")
+    _persist_millesime(ctx, "catnat")
+
+
+def ingest_abf(ctx: JobContext) -> None:
+    """Abords ABF (base Mérimée), île entière (commande existante)."""
+    _ingest_via_cli(ctx, "ingest-abf")
+
+
+def ingest_rnb(ctx: JobContext) -> None:
+    """RNB : ingestion API paginée des 24 communes, puis rattachement aux bâtiments BD TOPO servis."""
+    _ingest_via_cli(ctx, "rnb", "--ingerer", "--rattacher")
+
+
+#: dernier « Last-Modified » de la ressource RNIC ingérée (fraicheur_etat).
+_CLE_RNIC_VERSION = "rnic:last_modified"
+
+
+def _rnic_version_publiee() -> str | None:
+    """Version publiée du CSV national RNIC : en-tête Last-Modified (ou ETag) de la ressource data.gouv,
+    après redirection. None si illisible (on ingère alors quand même : jamais de retard silencieux)."""
+    import httpx
+
+    from .ingestion.rnic import URL_STABLE
+    try:
+        r = httpx.head(URL_STABLE, follow_redirects=True, timeout=60)
+        r.raise_for_status()
+        return r.headers.get("last-modified") or r.headers.get("etag")
+    except Exception as exc:  # noqa: BLE001
+        log.warning("RNIC : version publiée illisible (%s) — ingestion quand même", exc)
+        return None
+
+
+def ingest_rnic(ctx: JobContext) -> None:
+    """RNIC : ne télécharge le CSV national (~450 Mo) que si la ressource a changé depuis la dernière
+    ingestion ; puis ingestion 974 et compléments (purge RGPD, rattachement proche)."""
+    import tempfile
+    from pathlib import Path
+
+    import httpx
+
+    from .ingestion import fraicheur as _fr
+    from .ingestion.rnic import URL_STABLE
+    publie = _rnic_version_publiee()
+    deja = _fr._etat_get(ctx.db, _CLE_RNIC_VERSION)
+    ctx.db.commit()
+    if publie and publie == deja:
+        ctx.compte(version=publie, rien_de_neuf=True)
+        return
+    with tempfile.TemporaryDirectory(prefix="labuse-rnic-") as d:
+        chemin = Path(d) / "rnic.csv"
+        with httpx.stream("GET", URL_STABLE, follow_redirects=True, timeout=600) as r:
+            r.raise_for_status()
+            with chemin.open("wb") as f:
+                for bloc in r.iter_bytes(1 << 20):
+                    f.write(bloc)
+        _ingest_via_cli(ctx, "ingest-rnic", "--csv", str(chemin))
+    _ingest_via_cli(ctx, "rnic-complements")
+    if publie and not ctx.dry_run:
+        _fr._etat_set(ctx.db, _CLE_RNIC_VERSION, publie)
+        ctx.db.commit()
+    ctx.compte(version=publie)

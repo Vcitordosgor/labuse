@@ -597,6 +597,30 @@ JOBS: dict[str, Job] = {j.nom: j for j in [
        raison="DVF (mutations) nourrit le marché (prix secteur, radar). Détection J+2 (Last-Modified) : "
               "contrôle HEBDOMADAIRE (mardi) qui ne recharge QUE si une nouvelle livraison est publiée.",
        test="tests/test_cron1_registre.py::test_job_a_une_raison"),   # dégel prod 20/10 : gel= retiré (job actif)
+    # SOURCES-FIX-4 (décision Vic PAUSE-1 §3.6, 06/12/2026) — CatNat, ABF, RNB et RNIC deviennent des FLUX :
+    # petites sources, la prod tourne seule, elle fait foi, le Mac les récupère. Hebdomadaires, le dimanche
+    # matin (Réunion, 05:00-06:10), décalés de 20-30 min. Chacun ne fait que relancer la commande d'ingestion existante.
+    _j("ingest-catnat", "CatNat — arrêtés GASPAR des 24 communes (Géorisques)",
+       "hebdo (dim)", "0 1 * * 0", "05:00 dimanche", touche="eau", timeout_s=1800,
+       raison="Les arrêtés CatNat paraissent au fil du JO : la fiche risques doit les montrer sous 7 jours. "
+              "Réingestion paginée des 24 communes (idempotente).",
+       test="tests/test_sources_fix4_jobs.py::test_jobs_flux_hebdo_au_registre"),
+    _j("ingest-abf", "ABF — abords des monuments historiques (base Mérimée)",
+       "hebdo (dim)", "20 1 * * 0", "05:20 dimanche", touche="eau", timeout_s=1800,
+       raison="Une protection au titre des monuments historiques crée un périmètre ABF : la fiche doit le "
+              "montrer sous 7 jours. Île entière, remplacée à chaque passage.",
+       test="tests/test_sources_fix4_jobs.py::test_jobs_flux_hebdo_au_registre"),
+    _j("ingest-rnb", "RNB — bâtiments (API RNB, 24 communes) puis rattachement BD TOPO",
+       "hebdo (dim)", "40 1 * * 0", "05:40 dimanche", touche="eau", timeout_s=3600,
+       raison="Le RNB publie en continu (export hebdomadaire) ; l'ID-RNB relie DPE, BAN et bâtiments. "
+              "Ingestion paginée idempotente puis rattachement aux bâtiments BD TOPO servis.",
+       test="tests/test_sources_fix4_jobs.py::test_jobs_flux_hebdo_au_registre"),
+    _j("ingest-rnic", "RNIC — copropriétés (Anah), si une nouvelle extraction est publiée",
+       "hebdo (dim)", "10 2 * * 0", "06:10 dimanche", touche="eau", timeout_s=3600,
+       raison="Le registre des copropriétés est republié sans date fixe : contrôle hebdomadaire de la "
+              "ressource data.gouv (Last-Modified) ; le CSV national (~450 Mo) n'est téléchargé et ingéré "
+              "que s'il a changé.",
+       test="tests/test_sources_fix4_jobs.py::test_rnic_ne_retelecharge_pas_un_fichier_inchange"),
 
     # ══════════════════ L'EXPLOITATION — faire tourner le serveur ══════════════════
     _j("backup-postgres", "Sauvegarde PostgreSQL (dump + rotation, 2 conservés)", "quotidien",
@@ -927,6 +951,10 @@ _FAMILLE_LIBELLE_ROLE: dict[str, tuple[int, str, str, bool]] = {
     "ingest-inpi-rne": (2, "Livreur INPI RNE",
                         "Dirigeants des sociétés foncières (outil Successions), une fois par mois.", True),
     "ingest-dpe": (2, "Livreur DPE", "Diagnostics énergie, une fois par mois.", True),
+    "ingest-catnat": (2, "Livreur CatNat", "Arrêtés de catastrophe naturelle, chaque semaine.", True),
+    "ingest-abf": (2, "Livreur ABF", "Abords des monuments historiques, chaque semaine.", True),
+    "ingest-rnb": (2, "Livreur RNB", "Référentiel national des bâtiments, chaque semaine.", True),
+    "ingest-rnic": (2, "Livreur RNIC", "Copropriétés, contrôle chaque semaine (téléchargé s'il a changé).", True),
     "ingest-sirene": (2, "Livreur SIRENE", "Entreprises géolocalisées, une fois par mois.", True),
     "sync-gpu": (2, "Livreur GPU", "Documents d'urbanisme (PLU), une fois par mois.", True),
     "injection-nuit": (2, "L'injection de nuit",
