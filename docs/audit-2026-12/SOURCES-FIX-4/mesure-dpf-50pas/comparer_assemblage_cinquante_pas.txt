@@ -1,0 +1,12 @@
+candidats 1500 · avec capacité servie 1288 · perdent de la capacité 935 · dont passent à « à vérifier »/0 732 · perte totale 1039588 m²
+perte médiane 434 m² · max 55558 m²
+  97409000AB0523 : 168906 → 113348 m²  (Capacité à vérifier — 3 378 m² de plancher estimés en reconstruction hors portions à vérif)
+  97413000CD0389 : 70270 → 27601 m²  (Capacité à vérifier — 2 534 m² de plancher estimés en reconstruction hors portions à vérif)
+  97416000EN1101 : 111460 → 77965 m²  (Capacité estimée pour l'assemblage — 77 965 m² de plancher en reconstruction. Ud : 77 965 )
+  97416000EN1472 : 111460 → 77965 m²  (Capacité estimée pour l'assemblage — 77 965 m² de plancher en reconstruction. Ud : 77 965 )
+  97416000EN1247 : 111377 → 77965 m²  (Capacité estimée pour l'assemblage — 77 965 m² de plancher en reconstruction. Ud : 77 965 )
+  97416000EN1110 : 111417 → 78199 m²  (Capacité estimée pour l'assemblage — 78 199 m² de plancher en reconstruction. Ud : 78 066 )
+  97407000AS0016 : 28044 → 0 m²  (Capacité non calculée pour l'assemblage. Vérifier le zonage et l'emprise disponible après )
+  97416000DN0258 : 27852 → 0 m²  (Capacité non calculée pour l'assemblage. Vérifier le zonage et l'emprise disponible après )
+  97409000AS0135 : 17223 → 0 m²  (Capacité non calculée pour l'assemblage. Vérifier le zonage et l'emprise disponible après )
+  97411000AR0077 : 16490 → 0 m²  (Capacité non calculée pour l'assemblage. Vérifier le zonage et l'emprise disponible après )

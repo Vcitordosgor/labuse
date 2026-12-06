@@ -1,0 +1,12 @@
+candidats 15007 · avec capacité servie 10461 · perdent de la capacité 7816 · dont passent à « à vérifier »/0 6498 · perte totale 4232713 m²
+perte médiane 187 m² · max 55616 m²
+  97409000AB0523 : 165998 → 110382 m²  (R+2 · estimation ~110382 m² de plancher)
+  97415000BO0027 : 53910 → None m²  (Constructible — capacité à vérifier : au retrait uniforme minimal de 0 m (minimum de l'art)
+  97413000CD0389 : 64019 → 23275 m²  (R+2 · estimation ~23275 m² de plancher)
+  97416000DT0323 : 42765 → 7559 m²  (R+4 · estimation ~7559 m² de plancher)
+  97416000EN1472 : 112234 → 78597 m²  (R+4 · estimation ~78597 m² de plancher)
+  97407000AM1478 : 40690 → 9235 m²  (R+2 · estimation ~9235 m² de plancher)
+  97411000AB0366 : 36214 → 6247 m²  (R+2 · estimation ~6247 m² de plancher)
+  97416000DN0067 : 27537 → None m²  (Constructible — capacité à vérifier : au retrait uniforme minimal de 3 m (minimum de l'art)
+  97414000DI0125 : 26381 → None m²  (Constructible — capacité à vérifier : au retrait uniforme minimal de 3 m (minimum de l'art)
+  97411000AP0001 : 25891 → None m²  (Constructible — capacité à vérifier : au retrait uniforme minimal de 4 m (minimum de l'art)

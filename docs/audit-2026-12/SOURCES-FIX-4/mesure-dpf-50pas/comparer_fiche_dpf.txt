@@ -1,0 +1,12 @@
+candidats 15007 · avec capacité servie 10461 · perdent de la capacité 30 · dont passent à « à vérifier »/0 0 · perte totale 1312 m²
+perte médiane 11 m² · max 434 m²
+  97410000AI0339 : 4964 → 4530 m²  (R+2 · estimation ~4530 m² de plancher)
+  97410000AI1165 : 1936 → 1772 m²  (R+2 · estimation ~1772 m² de plancher)
+  97403000AP2232 : 396 → 237 m²  (R+2 · estimation ~237 m² de plancher)
+  97410000AI1166 : 2723 → 2602 m²  (R+2 · estimation ~2602 m² de plancher)
+  97410000AH0230 : 6696 → 6593 m²  (R+2 · estimation ~6593 m² de plancher)
+  97410000AH0681 : 288 → 214 m²  (R+2 · estimation ~214 m² de plancher)
+  97410000AH0564 : 96 → 46 m²  (R+2 · estimation ~46 m² de plancher)
+  97410000AH1220 : 1115 → 1081 m²  (R+2 · estimation ~1081 m² de plancher)
+  97403000AP0824 : 516 → 492 m²  (R+2 · estimation ~492 m² de plancher)
+  97420000BI0282 : 297 → 282 m²  (R+1 · estimation ~282 m² de plancher)

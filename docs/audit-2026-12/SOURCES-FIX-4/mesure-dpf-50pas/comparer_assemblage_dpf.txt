@@ -1,0 +1,12 @@
+candidats 1500 · avec capacité servie 1288 · perdent de la capacité 11 · dont passent à « à vérifier »/0 0 · perte totale 509 m²
+perte médiane 29 m² · max 104 m²
+  97410000AH0218 : 6909 → 6805 m²  (Capacité estimée pour l'assemblage — 6 805 m² de plancher en reconstruction. Ub : 6 805 m²)
+  97410000AH0230 : 6909 → 6805 m²  (Capacité estimée pour l'assemblage — 6 805 m² de plancher en reconstruction. Ub : 6 805 m²)
+  97410000AH1267 : 7490 → 7386 m²  (Capacité estimée pour l'assemblage — 7 386 m² de plancher en reconstruction. Ub : 7 386 m²)
+  97410000AH1266 : 7411 → 7322 m²  (Capacité estimée pour l'assemblage — 7 322 m² de plancher en reconstruction. Ub : 7 322 m²)
+  97410000AH0564 : 113 → 75 m²  (Capacité estimée pour l'assemblage — 75 m² de plancher en reconstruction. Ub : 75 m² estim)
+  97403000AP0825 : 1288 → 1259 m²  (Capacité estimée pour l'assemblage — 1 259 m² de plancher en reconstruction. Ub : 1 259 m²)
+  97403000AP1204 : 750 → 731 m²  (Capacité estimée pour l'assemblage — 731 m² de plancher en reconstruction. Ub : 731 m² est)
+  97410000AH0299 : 1183 → 1174 m²  (Capacité estimée pour l'assemblage — 1 174 m² de plancher en reconstruction. Ub : 1 174 m²)
+  97410000AH0601 : 1183 → 1174 m²  (Capacité estimée pour l'assemblage — 1 174 m² de plancher en reconstruction. Ub : 1 174 m²)
+  97420000BI0283 : 336 → 334 m²  (Capacité estimée pour l'assemblage — 334 m² de plancher en reconstruction. UC : 334 m² est)
