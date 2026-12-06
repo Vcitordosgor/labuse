@@ -134,7 +134,7 @@ def test_parcelle_structure_maquette():
     # lecture FONCIÈRE à côté de la lecture bâti (comme la variante lien)
     assert "Lecture foncière" in html and "186 000 €" in html and "26 % de l" in html
     # tableau des comparables + total
-    assert "Ventes de logements retenues" in html and "08/2025" in html and "103 m" in html
+    assert "Les 8 ventes les plus ressemblantes retenues" in html and "08/2025" in html and "103 m" in html
     # CHASSE-4-FIX (C4-005) — le périmètre des comparables est DIT avec le rayon réel (radius_m = 500 m).
     assert "41 autres ventes de maisons à moins de 500 m" in html and "Source : DVF, ventes de maisons" in html
     # page 2 : foncier + classement DÉRIVÉ DES RÈGLES + risques UNE LIGNE PAR ALÉA + marché + à vérifier

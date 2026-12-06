@@ -1030,7 +1030,7 @@ h2 { font-size:var(--fs-xl); margin:8pt 0 4pt; }
 .acomp th.r, .acomp td.r { text-align:right; padding-right:0; }
 .acomp tr { page-break-inside:avoid; }
 .apage2 { page-break-before:auto; }   /* EXPORTS-DA-FIX-1 (décision 8) — plus de page presque vide */
-.miroir-ventes { font-size:9pt; line-height:1.2; }
+.miroir-ventes { font-size:var(--fs-md); line-height:1.2; }
 .miroir-ventes p { margin:3pt 0; }
 .miroir-ventes table { border-collapse:collapse; width:100%; table-layout:fixed; }
 .miroir-ventes td, .miroir-ventes th { text-align:left; vertical-align:top; padding:2pt 3pt;

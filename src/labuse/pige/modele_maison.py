@@ -3,6 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 from threading import RLock
 from datetime import date
+from ..tz import today_reunion
 import hashlib
 
 import numpy as np
@@ -83,7 +84,7 @@ def calculer(idu, surface, exclusions=(), jour=None):
             model, index, residus, tree = base()
         obs = data["features"][data["index"][idu]].copy()
         obs[2] = np.log(surface)
-        obs[4] = _annee_dec(jour or date.today())
+        obs[4] = _annee_dec(jour or today_reunion())
         obs[11] = surface / obs[9] if np.isfinite(obs[9]) and obs[9] > 0 else np.nan
         x = data["x"][index]
         distances, voisins = tree.query(obs[:2], k=24)
@@ -147,7 +148,7 @@ def appliquer(rapport, idu, exclusions):
         for r in result["refs"]]
     rapport["ventes_retenues"].extend(dict(v,ecartee=True) for k,v in anciens.items() if k in exclusions)
     terrain = float(np.exp(donnees()["features"][donnees()["index"][idu],3]))
-    top = ordonner(dict(surface=surface,terrain=terrain,pieces=None),result["refs"],"maison",date.today())
+    top = ordonner(dict(surface=surface,terrain=terrain,pieces=None),result["refs"],"maison",today_reunion())
     rapport["miroir"] = dict(top=top[:3],total=len(top),actives=len(top))
     annees = [r["jour"].year for r in result["refs"]]
     e["periode"] = [min(annees), max(annees)] if annees else None

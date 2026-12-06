@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 import statistics
 from datetime import date
+from ..tz import today_reunion
 
 from sqlalchemy import text
 
@@ -232,7 +233,7 @@ def debut_fenetre(au):
 
 
 def miroir_terrain(db, idu, exclusions, au=None):
-    au = au or date.today()
+    au = au or today_reunion()
     debut = debut_fenetre(au)
     ventes = [dict(r) for r in db.execute(text(VENTES), dict(idu=idu, debut=debut, fin=au)).mappings()]
     fiches = profils(db, [idu] + [v["idu"] for v in ventes])

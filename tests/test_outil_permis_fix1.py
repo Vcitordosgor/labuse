@@ -115,7 +115,10 @@ def test_fix2_defautD_F_libelles():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     aa = (root / "frontend/src/components/outils/AnalyserAnnonce.tsx").read_text(encoding="utf-8")
-    assert "Permis autorisés, 12 mois" in aa and "Permis déposés, 12 mois" not in aa
+    # ESTIMATEUR-FIX-1 — le rapport « lien d'annonce » (seul porteur de la ligne permis) est retiré de
+    # l'écran « Estimer un bien » (décision Vic) : le libellé faux ne doit pas revenir, le bon y reste s'il y est.
+    assert "Permis déposés, 12 mois" not in aa
+    assert "permis_12m" not in aa or "Permis autorisés, 12 mois" in aa
     tb = (root / "src/labuse/registre/tables.py").read_text(encoding="utf-8")
     assert 'millesime="2026-07"' not in tb
 

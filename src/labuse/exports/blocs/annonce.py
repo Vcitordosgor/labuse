@@ -456,8 +456,15 @@ def _comparables(est: dict) -> str:
     # CHIRURGICAL-FIX-1 (LOT I 3d / LOT J pt3e) — ces 8 ventes sont les plus RESSEMBLANTES (par le poids
     # d'Estimer), pas l'échantillon du prix médian de tête (calculé, lui, sur l'ensemble du secteur) : on
     # le dit, pour ne pas laisser croire que la médiane affichée se lit sur ce tableau.
-    foot += " Le tableau présente une sélection des actes du calcul."
-    titre = "Ventes de terrain nu du secteur" if terrain else "Ventes de logements retenues"
+    if terrain or est.get("methode_prix") == "maison-quartier-2025-v1":
+        # terrain (repère de secteur) ou modèle maison (voisines de la correction de quartier).
+        foot += " Le tableau présente une sélection des actes du calcul."
+        titre = "Ventes de terrain nu du secteur" if terrain else "Ventes de logements retenues"
+    else:
+        # ESTIMATEUR-FIX-1 — ventes semblables (méthode de main) : libellé de main inchangé.
+        foot += (" Ces 8 ventes sont les plus ressemblantes (classées par ressemblance, pas par distance) ; "
+                 "le prix médian indiqué plus haut est calculé sur tout le secteur, pas sur ce seul tableau.")
+        titre = "Les 8 ventes les plus ressemblantes retenues"
     return (f'<h2>{titre}</h2>'
             f'<table class="acomp">{head}{rows}</table>'
             f'<p class="anote">{foot}</p>')

@@ -39,7 +39,7 @@ from functools import lru_cache
 from importlib.resources import files
 import re
 import statistics
-from datetime import date
+from ..tz import today_reunion
 
 from . import miroir
 import time
@@ -644,7 +644,7 @@ def estimation_semblable(db, idu: str, fiche: dict, *, surface_hab: float | None
     offres_m = [dict(mid=c["mid"],idu=c["idu"],surface=c["surface_m2"],terrain=c.get("terrain_m2") or None,
                      pieces=c.get("pieces"),distance=c["distance_m"],jour=c["d"],prix=c["prix_eur"])
                 for c in active]
-    classes_m = miroir.ordonner(sujet_m,offres_m,type_bien,date.today())
+    classes_m = miroir.ordonner(sujet_m,offres_m,type_bien,today_reunion())
     return {
         "miroir":{"top":classes_m[:3],"total":len(active)+len(retirees),"actives":len(active)},
         "idu": idu, "type_bien": type_bien,
