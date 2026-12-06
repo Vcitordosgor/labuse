@@ -22,3 +22,25 @@ RESERVE = ("sous réserve des exemptions du code rural (notamment bois et forêt
 LIBELLE_COURT = "Préemption SAFER"
 #: formulations interdites (affirmation sans réserve)
 INTERDITS = ("préempté", "soumis à préemption", "soumise à préemption")
+
+
+#: SOURCES-FIX-4 (F-03) — la ligne catalogue de la couche dérivée (id 160), plus l'id GPU (3) en dur.
+SOURCE = "Préemption SAFER — zones A et N du PLU (règle LABUSE)"
+
+
+def materialiser(session) -> int:
+    """(Re)fabrique `spatial_layers.kind='safer_preemption'` depuis les zones A et N du PLU servi.
+    Seul écrivain de la couche (le script COUVERTURE-24 l'appelle) ; data_source_id = sa ligne propre."""
+    from sqlalchemy import text
+    sid = session.execute(text("SELECT id FROM data_sources WHERE name = :n"), {"n": SOURCE}).scalar()
+    if sid is None:
+        raise RuntimeError(f"source « {SOURCE} » absente du catalogue — lancer le seed d'abord")
+    session.execute(text("DELETE FROM spatial_layers WHERE kind = 'safer_preemption'"))
+    return session.execute(text(
+        "INSERT INTO spatial_layers (kind, subtype, name, geom, attrs, data_source_id, commune) "
+        "SELECT 'safer_preemption', attrs->>'typezone', CAST(:lib AS text), geom, "
+        "jsonb_build_object('zone', attrs->>'libelle', 'typezone', attrs->>'typezone', "
+        "'idurba', attrs->>'idurba', 'base_legale', CAST(:b AS text), 'reserve', CAST(:r AS text), "
+        "'source', 'règle LABUSE sur le zonage GPU (zones A et N)'), :sid, commune "
+        "FROM spatial_layers WHERE kind = 'plu_gpu_zone' AND attrs->>'typezone' IN ('A', 'N')"),
+        {"lib": LIBELLE, "b": BASE_LEGALE, "r": RESERVE, "sid": sid}).rowcount

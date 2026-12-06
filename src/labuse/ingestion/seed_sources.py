@@ -1405,7 +1405,7 @@ SOURCES: list[dict] = [
     dict(name="LOVAC (logements vacants)", category="logement",
          provider="Cerema / DGFiP (LOVAC)", access_type="convention",
          status=S.PARTENARIAT, reliability_level=R.SOUS_CONVENTION,
-         source_millesime="convention non instruite (millésime 2025 publié)",
+         source_millesime="convention non instruite (LOVAC 2026 publié le 18/05/2026)",
          documentation_url="https://datafoncier.cerema.fr/actualites/millesime-2025-lovac-disponible",
          legal_notes="LOVAC détail RÉSERVÉ aux collectivités, services de l'État, Anah et leurs prestataires désignés — un éditeur privé n'y a pas accès en propre.",
          technical_notes="SOUS CONVENTION (SOURCES-1 lot 7) — accès uniquement comme PRESTATAIRE "
@@ -1414,12 +1414,43 @@ SOURCES: list[dict] = [
     dict(name="DV3F (Cerema)", category="marche",
          provider="Cerema (DVF enrichi des Fichiers fonciers)", access_type="convention",
          status=S.PARTENARIAT, reliability_level=R.SOUS_CONVENTION,
-         source_millesime="convention non instruite (DV3F 2024-2 disponible)",
+         source_millesime="convention non instruite (DV3F 2026-1 disponible : 2010-2025)",
          documentation_url="https://datafoncier.cerema.fr",
          legal_notes="CGU restreintes — même convention que les Fichiers fonciers (une demande pour les trois).",
          technical_notes="SOUS CONVENTION (SOURCES-1 lot 7) — DVF enrichi (typologie fine, "
                          "acheteurs/vendeurs). En attendant : DVF ouvert + échantillon producteur "
                          "Région (lot 4)."),
+    # ══ SOURCES-FIX-4 lot B — les trois sources FANTÔMES de SOURCES-AUDIT-4 (F-01, F-02, F-03) ══
+    # Couches servies à la fiche parcelle sans ligne catalogue : chacune reçoit sa ligne propre, avec un
+    # id FIXE (158-160) identique en local et en prod (les familles de couverture citent l'id).
+    dict(id=158, name="Conservatoire du littoral — périmètres d'intervention", category="environnement",
+         provider="Conservatoire du littoral (via Géoplateforme IGN)", access_type="WFS/GeoJSON",
+         status=S.CONNECTE, reliability_level=R.VERIFIE,
+         source_millesime="périmètres d'intervention CdL — WFS Géoplateforme (27 à La Réunion)",
+         documentation_url="https://www.conservatoire-du-littoral.fr",
+         endpoint_url="https://data.geopf.fr/wfs/ows",
+         legal_notes="Licence Ouverte 2.0 — attribution : « Source : Conservatoire du littoral, via la Géoplateforme (IGN) ».",
+         technical_notes="SOURCES-FIX-4 (F-01) — ex-fantôme : kind `cdl_intervention` écrit par "
+                         "ingestion/cdl_perimetres.py sous l'id INPN (25) ; désormais sa propre ligne."),
+    dict(id=159, name="GPU — ZAD et préemption ENS (info-surf)", category="urbanisme",
+         provider="IGN / Géoportail de l'urbanisme", access_type="REST/GeoJSON",
+         status=S.CONNECTE, reliability_level=R.VERIFIE,
+         source_millesime="GPU info-surf — information CNIG 05 (ZAD) et 03 (préemption ENS)",
+         documentation_url="https://apicarto.ign.fr/api/doc/gpu",
+         endpoint_url="https://apicarto.ign.fr/api/gpu/municipality/document/info-surf",
+         legal_notes="Licence Ouverte (GPU) — attribution : « Source : Géoportail de l'urbanisme (IGN), informations des documents d'urbanisme ».",
+         technical_notes="SOURCES-FIX-4 (F-02) — ex-fantôme : kinds `zad` et `ens_preemption` écrits par "
+                         "ingestion/gpu_infos.py sous l'id DPU (107) ; même canal, sa propre ligne."),
+    dict(id=160, name="Préemption SAFER — zones A et N du PLU (règle LABUSE)", category="urbanisme",
+         provider="LABUSE (règle du décret n° 2017-1127, art. L. 143-1 code rural) sur le zonage GPU",
+         access_type="calcul interne",
+         status=S.CONNECTE, reliability_level=R.VERIFIE,
+         source_millesime="dérivé du zonage PLU GPU servi (zones A et N)",
+         documentation_url="https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000035088129",
+         legal_notes="Règle LABUSE : périmètre de préemption SAFER présumé sur les zones A et N du PLU (décret n° 2017-1127 du 30/06/2017) — réserve écrite à la fiche.",
+         technical_notes="SOURCES-FIX-4 (F-03) — ex-fantôme : kind `safer_preemption` (dérivé PLU) était "
+                         "rattaché par la couverture au RPG (id 10) et écrit sous l'id GPU (3) ; "
+                         "fabriqué par preemption_safer.materialiser()."),
 ]
 
 
@@ -1622,6 +1653,9 @@ def seed(session: Session) -> int:
         else:
             session.add(DataSource(**row))
     session.flush()
+    # SOURCES-FIX-4 — des lignes portent un id FIXE (158+) : la séquence ne doit jamais le reproposer.
+    session.execute(text("SELECT setval(pg_get_serial_sequence('data_sources', 'id'), "
+                         "(SELECT max(id) FROM data_sources))"))
     appliquer_modes_cadences(session)   # CIRCUIT-1 lot 1.7 — modes + cadences déclarés
     appliquer_statuts_circuit(session)  # CIRCUIT-5 lot 2.1 — alias/retiree/hub de première classe
     appliquer_arbitrages_doublons(session)  # REPARATIONS-1 lot 4 — arbitrages G1 durables (code)
@@ -1638,6 +1672,10 @@ def seed(session: Session) -> int:
 MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
     # SOURCES-2 lot 3 — les trois sources nouvelles.
     "Systèmes d'endiguement et zones protégées (DEAL Lizmap)": ("one_shot", 365, "proposee"),
+    # SOURCES-FIX-4 lot B — ex-fantômes F-01/F-02/F-03.
+    "Conservatoire du littoral — périmètres d'intervention": ("one_shot", 365, "proposee"),
+    "GPU — ZAD et préemption ENS (info-surf)": ("one_shot", 365, "proposee"),
+    "Préemption SAFER — zones A et N du PLU (règle LABUSE)": ("one_shot", 365, "proposee"),
     "Carte hypsométrique du littoral (DEAL Lizmap)": ("one_shot", None, "sans_objet"),
     "BAN PLUS — lien adresse ↔ bâtiment (IGN)": ("cron_mensuel", 30, "proposee"),
     "RNB — Référentiel National des Bâtiments": ("cron_mensuel", 30, "proposee"),

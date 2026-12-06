@@ -22,7 +22,7 @@ WFS = "https://data.geopf.fr/wfs/ows"
 TYPENAME = "CONSERVATOIRE_LITTORAL.PERIMETRES:perimetre_intervention"
 #: emprise de La Réunion en EPSG:3857 (x de 55,15° à 55,93° E ; y de 21,45° à 20,80° S)
 BBOX_3857 = "6140000,-2445000,6225000,-2365000,urn:ogc:def:crs:EPSG::3857"
-SOURCE = "INPN / patrinat — espaces protégés"
+SOURCE = "Conservatoire du littoral — périmètres d'intervention"   # SOURCES-FIX-4 (F-01) : sa propre ligne
 
 
 def ingest_cdl_perimetres(session: Session, log=print, client: httpx.Client | None = None) -> dict:

@@ -40,6 +40,8 @@ from .run_all import REUNION_COMMUNES
 BASE = "https://apicarto.ign.fr/api/gpu"
 SOURCE_DPU = "GPU — droit de préemption urbain (info-surf)"
 SOURCE_PEB = "PEB — plans d'exposition au bruit (DGAC via annexes GPU)"
+#: SOURCES-FIX-4 (F-02) — ZAD et préemption ENS : même canal info-surf, ligne catalogue propre.
+SOURCE_ZAD_ENS = "GPU — ZAD et préemption ENS (info-surf)"
 TYPEINF_DPU = "04"
 TYPEINF_PEB = "27"
 #: COUVERTURE-24 lot 3 — informations CNIG reçues par le MÊME appel info-surf et jusqu'ici JETÉES :
@@ -114,6 +116,8 @@ def ingest_gpu_infos(session: Session, run_id: int | None = None,
     infos_autres: dict[str, int] = {}
     typeinf_vus: dict[str, int] = {}
     own = client is None
+    source_id_zad_ens = session.execute(text("SELECT id FROM data_sources WHERE name = :n"),
+                                        {"n": SOURCE_ZAD_ENS}).scalar() or source_id_dpu
     c = client or httpx.Client(timeout=max(get_settings().http_timeout_s, 90.0),
                                headers={"User-Agent": constants.USER_AGENT},
                                follow_redirects=True)
@@ -158,7 +162,7 @@ def ingest_gpu_infos(session: Session, run_id: int | None = None,
                     _insert_layer(session, kind_i, kind_i,
                                   lib or ("Zone de préemption ENS" if ti == TYPEINF_ENS
                                           else "Zone d'aménagement différé"),
-                                  g, source_id_dpu, nom, run_id,
+                                  g, source_id_zad_ens, nom, run_id,
                                   attrs={"libelle": lib, "txt": p.get("txt"), "idurba": p.get("idurba"),
                                          "partition": p.get("partition"), "typeinf": ti,
                                          "datvalid": p.get("datvalid"), "urlfic": p.get("urlfic"),

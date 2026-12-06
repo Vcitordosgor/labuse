@@ -92,6 +92,13 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
                                 millesime="GPU — prescriptions typepsc 01 (idurba par commune)",
                                 note="réservoir LOGIQUE sur les EBC (typepsc 01) du kind "
                                      "plu_gpu_prescription — même canal que gpu_plu_api_carto"),
+    # SOURCES-FIX-4 lot B — les trois ex-fantômes (F-01 à F-03), chacun son réservoir et sa ligne.
+    "cdl_intervention": Rt(("spatial_layers",), couches=("cdl_intervention",),
+                           millesime="périmètres d'intervention du Conservatoire du littoral (Géoplateforme)"),
+    "gpu_zad_ens": Rt(("spatial_layers",), couches=("zad", "ens_preemption"),
+                      millesime="GPU info-surf — ZAD (CNIG 05) et préemption ENS (CNIG 03)"),
+    "safer_preemption_plu": Rt(("spatial_layers",), couches=("safer_preemption",),
+                               millesime="dérivé du zonage PLU GPU servi (zones A et N)"),
     "dpu_perimetres": Rt(("spatial_layers",), couches=("dpu",),
                          millesime="GPU typeinf 04 — 4/24 communes publiées (06/09/2026)"),
     "peb_dgac": Rt(("spatial_layers",), couches=("peb",),
@@ -191,7 +198,9 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
                               "lui est propre : l'aléa zoné vient de DEAL (deal_ppr), les cavités/ICPE/"
                               "SIS/CASIAS/MVT de leurs réservoirs Géorisques dédiés."),
     "catnat_gaspar": Rt(("catnat_arretes",), millesime="GASPAR — 426 arrêtés sur 24 communes"),
-    "deal_ppr": Rt(("spatial_layers",), couches=("ppr", "georisque_alea"),
+    # SOURCES-FIX-4 (F-04) — `ppr_etat` (état des PPR/PAC par commune, deal_carmen.py) déclaré ici :
+    # lu par le moteur PPR, il échappait à la couverture 24 et au contrôle de fraîcheur.
+    "deal_ppr": Rt(("spatial_layers",), couches=("ppr", "georisque_alea", "ppr_etat"),
                    # FICHE-ORFEVRERIE-1 (reprise, pt 19/20) — « DEAL Lizmap » (nom du portail) → « DEAL Réunion » (le producteur).
                    millesime="PPR/PPRL approuvés 2011–2026 (arrêtés, DEAL Réunion)"),
     "georisques_ssp": Rt(("spatial_layers",), couches=("sol_pollue",)),
@@ -279,14 +288,21 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
                   # leur source RÉELLE (data_source_id) est BD TOPO IGN, pas GTFS/EDF.
                   couches=("batiment", "voirie", "water", "ravine", "cimetiere",
                            "construction_lineaire", "construction_surfacique",
-                           "zone_activite", "bassin_versant", "axe_structurant", "ligne_ht"),
+                           "zone_activite", "bassin_versant", "axe_structurant", "ligne_ht",
+                           # SOURCES-FIX-4 (F-05) — pylônes et postes de transformation : écrits
+                           # avec data_source_id BD TOPO (pylones.py, postes_transformation.py),
+                           # servis au PDF client ; désormais comptés au réservoir et à la couverture.
+                           "pylone", "poste_transformation"),
                   millesime="BD TOPO® V3 (IGN)"),
     # COUCHES-REGISTRE-2 lot 1 — contours des 24 communes (repère `limites_communes`). Le seed
     # geo.api.gouv/ADMIN EXPRESS (fichier communes974.geojson, matérialisé en `mvt_communes` par
     # build-mvt) n'avait AUCUN data_source : une ligne est créée (scripts/registre2_raccord_db.py)
     # → le compteur vitrine « connecté » passe 91→92. Aucune table propre (le seed est un fichier ;
     # `mvt_communes` appartient déjà à build-mvt).
-    "communes_ign": Rt((), couches=("limites_communes",),
+    # SOURCES-FIX-4 lot A — `communes_contours` (contours officiels geo.api.gouv, chargés une fois) et
+    # son découpage indexé `communes_rattachement` : référentiel du rattachement communal par la
+    # géométrie (labuse_commune_geo, trigger trg_layers_rattachement).
+    "communes_ign": Rt(("communes_contours", "communes_rattachement"), couches=("limites_communes",),
                        millesime="IGN ADMIN EXPRESS (contours communaux, via geo.api.gouv — seed)"),
     "rge_alti": Rt(("rgealti_pente_5m", "rgealti_mnt_5m", "spatial_layers"),
                    couches=("pente", "altitude"), millesime="RGE ALTI® (IGN)"),   # RECETTE-7 D — MNT altitude ajouté
@@ -366,6 +382,21 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
 #: des réservoirs, changés au run/à la bascule — pas des réservoirs, pas de l'exploitation.
 #: valeur = qui les fabrique (lisible).
 TABLES_FABRIQUEES: dict[str, str] = {
+    # SOURCES-FIX-4 (F-08) — tables fabriquées que SOURCES-AUDIT-4 a trouvées hors registre : chacune
+    # déclarée avec son écrivain (fichier) ; plus aucune table « dont on ne sait pas d'où elle vient ».
+    "parcel_bati_emprise": "emprise bâtie par parcelle (faisabilite/viabilisation_build.py)",
+    "parcel_bati_emprise_meta": "emprise bâtie — métadonnée de construction (faisabilite/viabilisation_build.py)",
+    "parcel_emprise_bdtopo": "emprise BD TOPO précalculée, Prospection solaire (bati.ensure_parcel_emprise_bdtopo)",
+    "parcel_viabilisation_meta": "viabilisation — métadonnée de construction (faisabilite/viabilisation_build.py)",
+    "parcelle_pm_droit": "droits des personnes morales par parcelle (ingestion/pm_droits.py)",
+    "plu_couverture": "couverture PLU par commune (registre/moteurs/commune.py)",
+    "plu_layer_archive": "archive réversible des couches PLU remplacées (controle_plu.py)",
+    "plu_recalibrage": "recalibrage PLU des scénarios (controle_plu.py)",
+    "parcel_scenario_v2_runs": "scénarios V2 par run (scoring/scenarios_v2_persist.py ; purgé par run_label, purge-runs)",
+    "estimer3_precision": "banc de précision Estimer v3 (pige/banc_estimer.py)",
+    "estimer_precision_calibration": "calibration de précision Estimer (pige/banc_estimer.py)",
+    "commune_exposition_cache": "cache d'exposition par commune (api/exposition_commune.py)",
+    "etude_revisions": "révisions d'étude de capacité (implantation/revisions.py)",
     "cascade_results": "cascade (run complet)",
     "dryrun_cascade_results": "cascade (dryrun candidat)",
     "dryrun_parcel_evaluations": "évaluation (dryrun candidat)",
@@ -491,6 +522,9 @@ TABLES_FABRIQUEES: dict[str, str] = {
 #: Tables d'EXPLOITATION : la machine elle-même (comptes, journal, registre, filtres,
 #: événements, sessions, IA, CRM, paiement…). valeur = rôle (lisible).
 TABLES_EXPLOITATION: dict[str, str] = {
+    # SOURCES-FIX-4 (F-08/F-09) — journaux d'exploitation trouvés hors registre.
+    "plu_veille_etat": "état de la veille PLU nocturne (controle_plu.py, job plu-veille-nuit)",
+    "fraicheur_controle_nuit": "journal du contrôle de millésime nocturne (controle_millesime.py, job fraicheur-nuit)",
     "data_sources": "catalogue des sources",
     "communes_referentiel": "référentiel des 24 communes (cible des clés étrangères, CIRCUIT-5 lot 4)",
     "ingestion_runs": "journal d'ingestion",

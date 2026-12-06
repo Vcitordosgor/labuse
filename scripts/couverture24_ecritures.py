@@ -125,15 +125,7 @@ def etape(s, nom: str, log) -> None:
         ingest_cdl_perimetres(s, log=log)
     elif nom == "safer":
         from labuse import preemption_safer as S
-        s.execute(text("DELETE FROM spatial_layers WHERE kind = 'safer_preemption'"))
-        n = s.execute(text(
-            "INSERT INTO spatial_layers (kind, subtype, name, geom, attrs, data_source_id, commune) "
-            "SELECT 'safer_preemption', attrs->>'typezone', CAST(:lib AS text), geom, "
-            "jsonb_build_object('zone', attrs->>'libelle', 'typezone', attrs->>'typezone', "
-            "'idurba', attrs->>'idurba', 'base_legale', CAST(:b AS text), 'reserve', CAST(:r AS text), "
-            "'source', 'règle LABUSE sur le zonage GPU (zones A et N) — COUVERTURE-24 lot 3'), 3, commune "
-            "FROM spatial_layers WHERE kind = 'plu_gpu_zone' AND attrs->>'typezone' IN ('A', 'N')"),
-            {"lib": S.LIBELLE, "b": S.BASE_LEGALE, "r": S.RESERVE}).rowcount
+        n = S.materialiser(s)   # SOURCES-FIX-4 (F-03) : un seul écrivain, sa ligne catalogue
         log(f"  safer : {n} zone(s) A/N")
     elif nom == "dpu_port":
         s.execute(text("DELETE FROM spatial_layers WHERE kind = 'dpu' AND attrs->>'origine' = 'deliberation' "

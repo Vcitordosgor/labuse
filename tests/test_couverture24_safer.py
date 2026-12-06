@@ -48,8 +48,15 @@ def test_aucune_affirmation_sans_reserve():
 def test_le_script_ecrit_les_libelles_du_module():
     src = (RACINE / "scripts/couverture24_ecritures.py").read_text(encoding="utf-8")
     bloc = src[src.index('elif nom == "safer"'):src.index('elif nom == "dpu_port"')]
-    assert "S.LIBELLE" in bloc and "S.BASE_LEGALE" in bloc and "S.RESERVE" in bloc
+    # SOURCES-FIX-4 (F-03) — l'écriture vit dans le module (seul écrivain, sa ligne catalogue) ;
+    # le script l'appelle et n'écrit aucun libellé en dur.
+    assert "S.materialiser(" in bloc
     assert "Préemption SAFER" not in bloc, "libellé écrit en dur dans le script"
+    import inspect
+
+    from labuse import preemption_safer as S
+    corps = inspect.getsource(S.materialiser)
+    assert '"lib": LIBELLE' in corps and '"b": BASE_LEGALE' in corps and '"r": RESERVE' in corps
 
 
 # ── base réelle (lecture seule) ─────────────────────────────────────────────────────────────────
