@@ -318,4 +318,11 @@ def test_finition2_le_calcul_ne_bouge_pas():
     ud, uu, udo = (resolve_zone(z, "97411") for z in ("Ud", "Uu", "Udo"))
     assert ud.hauteur_mode == "prospect" and ud.hf_m is None and (ud.hauteur_plage or {}).get("plage_m", {}).get("min") == 12
     assert uu.hauteur_mode == "prospect" and uu.hf_m is None
-    assert udo.he_m == 9.0 and udo.hauteur_estimee is True
+    # PLU-FIX-1 (D1, accord Vic 06/12) — Udo n'a pas de hauteur générale (plafonds par rue) : plus de
+    # 9 m générique servi comme un chiffre. Hauteur NON RÉSOLUE = aucun chiffre, zone NON CALIBRÉE.
+    from labuse.faisabilite.engine import HE_DEFAUT_GENERIQUE_M
+    from labuse.faisabilite.zonage import A_VERIFIER, _has_usable_height
+    assert udo.he_m == A_VERIFIER and udo.hf_m is None
+    assert not isinstance(udo.he_m, (int, float)) and udo.he_m != HE_DEFAUT_GENERIQUE_M
+    assert udo.hauteur_estimee is False and udo.hauteur_a_verifier is True
+    assert udo.calibree is False and not _has_usable_height(udo)
