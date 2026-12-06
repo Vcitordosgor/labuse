@@ -328,7 +328,10 @@ def test_zone_blanche_aucune_famille_verifiee(db_session):
     _ins_parcelle(s, idu, "ZoneBlancheP0Test")
     out = sv.servitudes_invisibles(idu, s)
     assert not (set(out["verifie"]) & _FAM_COUCHES)            # aucune famille de couche « vérifiée »
-    assert set(out["couverture_inconnue"]) == _FAM_COUCHES     # toutes inconnues faute de preuve
+    # toutes inconnues faute de preuve — PROD-URGENT-1206 : celles dont la couche est VIDE en base
+    # (base de test) sont « Donnée indisponible », jamais « vérifiées » ni tues.
+    assert set(out["couverture_inconnue"]) | set(out["donnee_indisponible"]) == _FAM_COUCHES
+    assert not set(out["couverture_inconnue"]) & set(out["donnee_indisponible"])
     assert "familles" in out and len(out["familles"]) == len(_FAM_COUCHES) + 1   # + « Procédure PLU »
 
 
@@ -351,7 +354,7 @@ def test_couverte_sans_intersection_est_claire(db_session):
     assert "Anciens sites industriels (CASIAS)" in out["verifie"]                   # couverte (commune) + aucune intersection
     assert "Secteurs d’information sur les sols (SIS)" in out["couverture_inconnue"]
     # une couverture PARTIELLE : les AUTRES familles (non ingérées pour la commune) restent « inconnues »
-    assert "Préemption" in out["couverture_inconnue"]
+    assert "Préemption" in out["donnee_indisponible"]   # PROD-URGENT-1206 : couche dpu vide en base de test
 
 
 @pytest.mark.db

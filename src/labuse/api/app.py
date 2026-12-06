@@ -6214,6 +6214,20 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
                 "date": None})
     except Exception:  # noqa: BLE001
         pass
+    # PROD-URGENT-1206 — couche VIDE en base (jamais chargée sur ce serveur) : « donnée indisponible »,
+    # jamais un silence qui vaudrait « hors périmètre » (cas prod 06/12/2026 : 0 ligne pour les 4 kinds).
+    try:
+        with db.begin_nested():
+            _vides = [k for k in ("zad", "ens_preemption", "cdl_intervention")
+                      if not db.execute(text("SELECT 1 FROM spatial_layers WHERE kind = :k LIMIT 1"),
+                                        {"k": k}).first()]
+        for _k in _vides:
+            preemption_autres.append({
+                "type": _k, "libelle": _pre_lib[_k], "nom": None, "part_pct": None,
+                "detail": f"{_pre_lib[_k]} : donnée indisponible", "reserve": None, "etat": "non_verifie",
+                "indisponible": True, "date": None})
+    except Exception:  # noqa: BLE001
+        pass
     return {
         "preemption_autres": preemption_autres or None,
         "er": er or None,

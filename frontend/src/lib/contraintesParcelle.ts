@@ -24,6 +24,8 @@ type Servitudes = {
   verifie?: string[]
   couverture_inconnue?: string[]
   lecture_indisponible?: string[]
+  // PROD-URGENT-1206 — couche vide en base : « Donnée indisponible » (jamais un silence « hors périmètre »).
+  donnee_indisponible?: string[]
   plu_radar_ok?: boolean
   // RETOURS-27 (pt 2) — procédure PLU en cours (carte dédiée) ; null si aucune n'est servie.
   procedure_plu?: { source_url?: string; libelle: string; stade?: string | null; source?: string | null; date?: string | null; date_constat?: string | null } | null

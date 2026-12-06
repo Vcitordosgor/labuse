@@ -58,14 +58,18 @@ _KINDS = {
     # GEOPF-3 — mesures compensatoires ERC (GéoMCE) : obligation écologique dormante sur la parcelle.
     "mesures_compensatoires": "Mesure compensatoire biodiversité (ERC)",
     # COUVERTURE-24 — les AUTRES droits de préemption (chargés le 01/12/2026). Listés quand ils touchent la
-    # parcelle ; JAMAIS d'absence affirmée (retirés des contrôles ci-dessous : leur publication est partielle).
+    # parcelle. PROD-URGENT-1206 — ils sont désormais CONTRÔLÉS comme les autres familles : l'absence n'est
+    # affirmée que là où le registre de couverture la prouve (publication partielle → « couverture
+    # inconnue » ailleurs) ; couche VIDE en base → « donnée indisponible » (jamais « hors périmètre »).
     "zad": "Zone d'aménagement différé (ZAD)",
     "ens_preemption": "Zone de préemption ENS (Département)",
     "cdl_intervention": "Périmètre d'intervention du Conservatoire du littoral",
     "safer_preemption": "Préemption SAFER",
 }
-#: COUVERTURE-24 — familles listées SANS contrôle d'absence (aucune « aucune intersection détectée »)
-_SANS_CONTROLE_ABSENCE = ("zad", "ens_preemption", "cdl_intervention", "safer_preemption")
+#: COUVERTURE-24 — familles listées SANS contrôle d'absence. PROD-URGENT-1206 : VIDE. Les quatre
+#: préemptions (zad, ens_preemption, cdl_intervention, safer_preemption) y figuraient : en prod, couches à
+#: 0 ligne, la fiche ne signalait rien — un silence lu « hors périmètre ». Elles passent par le contrôle.
+_SANS_CONTROLE_ABSENCE: tuple[str, ...] = ()
 
 # typepsc CNIG surfacés = ceux qui GRÈVENT LA CONSTRUCTIBILITÉ. PIEGES-RISQUES-2 (Lot B, É3) élargit
 # {01 EBC, 05 ER} — chaque ajout justifié en une ligne dans `_PRESCRIPTION_LABEL` ci-dessous.
@@ -185,6 +189,9 @@ ETAT_CONTRAINTE = "contrainte"
 ETAT_CLAIR = "aucune_intersection"
 ETAT_INCONNU = "couverture_inconnue"
 ETAT_INDISPONIBLE = "lecture_indisponible"
+#: PROD-URGENT-1206 — la couche de la famille est VIDE en base (0 ligne) : « Donnée indisponible ».
+#: Prime sur « aucune intersection » ET sur « couverture inconnue » : une table vide ne prouve rien.
+ETAT_DONNEE_INDISPONIBLE = "donnee_indisponible"
 
 # Une entrée par couche réellement interrogée. CASIAS et SIS ont le même kind
 # mais documentent des inventaires différents.
@@ -206,19 +213,24 @@ def _controle(kind: str, subtype: str | None) -> str:
 
 
 def etats_familles(items: list[dict], couvertes: set[str] | None = None,
-                   indisponibles: tuple[str, ...] | set[str] = ()) -> list[dict]:
+                   indisponibles: tuple[str, ...] | set[str] = (),
+                   kinds_vides: tuple[str, ...] | set[str] = ()) -> list[dict]:
     """État (un parmi quatre) de chaque famille examinée sur la parcelle. PUR — pas de DB.
 
     `couvertes` : familles dont la source couvre DÉMONTRÉMENT la commune (cf. `couverture_familles`).
     `indisponibles` : familles dont la lecture a échoué. Priorité : indisponible > contrainte > clair >
-    inconnu. Sans preuve de couverture (`couvertes` vide), une famille muette est « Couverture inconnue »."""
+    inconnu. Sans preuve de couverture (`couvertes` vide), une famille muette est « Couverture inconnue ».
+    `kinds_vides` (PROD-URGENT-1206) : kinds `spatial_layers` à 0 ligne → « Donnée indisponible »."""
     couvertes = couvertes or set()
     indispo = set(indisponibles)
+    vides = set(kinds_vides)
     detectes = {i.get("controle") for i in items}
     out: list[dict] = []
     for cle, fam in _CONTROLES.items():
         if fam in indispo:
             etat = ETAT_INDISPONIBLE
+        elif cle.split(":")[0] in vides:
+            etat = ETAT_DONNEE_INDISPONIBLE
         elif cle in detectes:
             etat = ETAT_CONTRAINTE
         elif fam in couvertes:
@@ -256,6 +268,21 @@ def familles_verifiees(items: list[dict], couvertes: set[str] | None = None) -> 
     commune de façon démontrée. Sans preuve de couverture (`couvertes` vide/omis), AUCUNE famille n'est
     « vérifiée » → `familles_verifiees([])` ne renvoie plus les dix familles (OUTILS-P0-1 #2)."""
     return [e["famille"] for e in etats_familles(items, couvertes) if e["etat"] == ETAT_CLAIR]
+
+
+def kinds_vides(db: Session) -> set[str]:
+    """PROD-URGENT-1206 — kinds de `_KINDS` sans AUCUNE ligne dans `spatial_layers` (couche jamais
+    chargée sur ce serveur). Lecture en échec → ensemble vide (les autres garde-fous s'appliquent)."""
+    kinds = sorted(_KINDS)
+    try:
+        with db.begin_nested():
+            presents = {r[0] for r in db.execute(text(
+                "SELECT k FROM unnest(CAST(:k AS text[])) AS k "
+                "WHERE EXISTS (SELECT 1 FROM spatial_layers s WHERE s.kind = k)"), {"k": kinds})}
+    except SQLAlchemyError:
+        log.warning("comptage des couches vides impossible", exc_info=True)
+        return set()
+    return set(kinds) - presents
 
 
 def get_db():
@@ -855,7 +882,7 @@ def servitudes_invisibles(idu: str, db: Session = Depends(get_db)) -> dict:
     # « Pièges et risques — une parcelle » le lit ; la fiche §Risques et les PDF ont leur propre moteur
     # cascade, ils ne REPRENNENT pas `verifie`).
     couvertes = couverture_familles(db, commune)
-    etats = etats_familles(items, couvertes)
+    etats = etats_familles(items, couvertes, kinds_vides=kinds_vides(db))
     # Procédure PLU = une famille de plus, pilotée par le radar : panne → indisponible ; radar lu sans
     # procédure active → claire ; procédure active → servie en carte dédiée (pas de puce).
     if not plu_radar_ok:
@@ -867,6 +894,7 @@ def servitudes_invisibles(idu: str, db: Session = Depends(get_db)) -> dict:
     verifie = [e["famille"] for e in etats if e["etat"] == ETAT_CLAIR]
     couverture_inconnue = [e["famille"] for e in etats if e["etat"] == ETAT_INCONNU]
     lecture_indisponible = [e["famille"] for e in etats if e["etat"] == ETAT_INDISPONIBLE]
+    donnee_indisponible = [e["famille"] for e in etats if e["etat"] == ETAT_DONNEE_INDISPONIBLE]
     # RETOURS-28 (Pièges) — les procédures PLU ne figurent PLUS JAMAIS dans « Non couvert » : une
     # procédure active est servie en carte dédiée (procedure_plu) ; son absence devient une puce
     # « Procédure PLU » dans « Aucune intersection détectée » (côté front). On la retire donc toujours.
@@ -883,6 +911,7 @@ def servitudes_invisibles(idu: str, db: Session = Depends(get_db)) -> dict:
             "verifie": verifie,                          # « Aucune intersection détectée » (couverture démontrée)
             "couverture_inconnue": couverture_inconnue,  # « Couverture inconnue »
             "lecture_indisponible": lecture_indisponible,  # « Lecture indisponible » (ex. radar PLU en panne)
+            "donnee_indisponible": donnee_indisponible,    # « Donnée indisponible » (couche vide en base)
             "plu_radar_ok": plu_radar_ok,
             # RETOURS-27 (pt 2) — procédure PLU en cours (carte dédiée) ; null si aucune n'est servie.
             "procedure_plu": procedure_plu,
