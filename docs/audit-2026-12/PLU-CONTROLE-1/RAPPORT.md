@@ -32,6 +32,8 @@ Périmètre : 24 communes, base locale + prod (SELECT en transaction `read_only`
 - **D13 ·** Casse des idurba (« plu » / « PLU ») différente entre ingéré et GPU pour 6 communes, tolérée mais fragile. Trois-Bassins : idurba GPU 20220602 contre approbation Sudocuh 21/02/2017, non tranché.
 
 ## À REJOUER APRÈS NETTOYAGE
+- **Toutes les mesures en base (A.2, B, C.2) ont été prises le 06/12 pendant le run SOURCES-FIX-4.** Elles lisent `plu_gpu_zone`, `parcels` et `parcel_zone_plu`, que ce run ne remplace pas. L'égalité des empreintes local/prod le confirme. En revanche, la partie Gabarit de C.2 (qualification des limites, bâti) lit BD TOPO, qui était en cours de remplacement : les motifs de blocage du Gabarit sont à reconfirmer, pas la zone ni la hauteur. Tout est à rejouer au signal de Vic : `cheval.sql`, `diverg.sql`, `trois_ecrans.py`, `regles_l1.py`.
+- La vérification hors base est complète : Géoportail lu le 06/12 (`preuves/gpu/_date.txt`), lecture du code (C.1).
 - Aucune requête n'est restée en échec : les 3 dépassements de 60 s (Saint-Paul « à cheval », Saint-Denis et Le Tampon « divergence ») ont été refaits par tranches de sections.
 - Les mesures B et C n'ont pas été rejouées **en prod** par exécution : elles sont déduites de l'identité prouvée des données (zonage, table zone-par-parcelle), de la config et du code PLU. Un rejeu prod de `diverg.sql` est souhaitable par prudence.
 - **NON VÉRIFIÉ** : l'état réel des révisions de Saint-André et Saint-Leu (hors open data, à confirmer en mairie) ; les modifications éventuelles de Saint-Benoît postérieures à 2020 (non publiées au GPU, cf. catalogue).
