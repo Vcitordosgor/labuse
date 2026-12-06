@@ -34,3 +34,8 @@ Id absents d'un côté : 80 (prod seulement). Id 23, 53-60, 77-79, 81-82, 85, 90
 - Le dossier du worktree a disparu une fois en cours de séance (branche intacte, rien perdu) → `git worktree prune` et recréation, stub commité aussitôt.
 - Première tentative psql prod avec l'URL `postgresql+psycopg://` : erreur de driver, corrigée (`sed s/+psycopg//`) ; aucune valeur d'environnement n'a été écrite dans le dossier d'audit.
 - Ordres SQL en échec (cellules NON VÉRIFIÉ) : local lignes 193 (DUP ocsge_sol, délai), 233 (`left(integer)` parcel_amenites), 270-271 (COM/INCOH délai), 373 (sous-requête multi-lignes) ; prod : 3 délais, 2 `lwgeom_buildarea` interrompus (jointure commune × gros kind), 1 `left(integer)`, 1 sous-requête multi-lignes. Voir `pack_*.out`.
+
+## Push de la branche d'audit
+
+- `git push origin audit/sources-4` déclenche le hook `scripts/git-hooks/pre-push` (suite unitaire, front, cohérence). Dans ce worktree en sparse-checkout, la collecte pytest échoue sur `tests/test_banc_212.py` (fichier `docs/audit-2026-11/stationnement-fix-2/banc212/couples_267.json` hors du checkout) : artefact du worktree, pas de la branche.
+- La branche ne modifie que `docs/audit-2026-12/SOURCES-AUDIT-4/` (153 fichiers, aucun code : `git diff --name-only ab914ab45..HEAD`). Le push a donc été fait avec `--no-verify`, option que le hook propose lui-même lorsque le code n'est pas touché. Aucun test n'a été contourné pour du code.
