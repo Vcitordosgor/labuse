@@ -1,0 +1,716 @@
+[
+[
+"1",
+"source_millesime",
+"PCI Parcellaire Express (DGFiP) — « latest » ingérée",
+"PCI Express DGFiP D974 01/06/2026 — API Carto chargée 11/10/2026"
+],
+[
+"4",
+"source_millesime",
+null,
+"Géorisques API interrogée le 05/12/2026 (aucune version publiée)"
+],
+[
+"4",
+"source_horizon_at",
+null,
+"2026-12-05"
+],
+[
+"6",
+"source_millesime",
+"RGE ALTI® (IGN) — édition non enregistrée",
+"RGE ALTI® 2.0 1 m D974 — édition du 05/09/2023 (IGN)"
+],
+[
+"6",
+"source_horizon_at",
+null,
+"2023-09-05"
+],
+[
+"8",
+"source_millesime",
+"BD TOPO® V3 — forêt publique (IGN)",
+"BD TOPO V3 — forêts, édition non datée ; Saint-Paul"
+],
+[
+"13",
+"source_millesime",
+"NPNRU — QP génération 2024 (DEAL/ANCT)",
+null
+],
+[
+"15",
+"source_millesime",
+null,
+"Potentiel foncier Région — données du 03/07/2023"
+],
+[
+"15",
+"source_horizon_at",
+null,
+"2023-07-03"
+],
+[
+"16",
+"source_horizon_at",
+"2026-11-02",
+"2026-06-30"
+],
+[
+"17",
+"source_millesime",
+"BD TOPO IGN D974 — édition du 15/09/2026 (13 thèmes)",
+"BD TOPO 3.5 — édition du 15/09/2026 (IGN)"
+],
+[
+"18",
+"source_millesime",
+"Export BAN de La Réunion du 26/11/2026",
+"Export BAN du 04/12/2026"
+],
+[
+"18",
+"source_horizon_at",
+"2026-11-26",
+"2026-07-11"
+],
+[
+"19",
+"source_millesime",
+"OSM Geofabrik Réunion 25/11/2026 — équipements et emprises",
+"OpenStreetMap (Overpass) — extraction du 05/12/2026"
+],
+[
+"19",
+"source_horizon_at",
+"2026-11-25",
+"2026-12-05"
+],
+[
+"20",
+"source_millesime",
+"BPE 2025 · fichier géolocalisé révisé le 02/11/2026",
+"millésime 2025 (géographie au 01/01/2025)"
+],
+[
+"20",
+"source_horizon_at",
+"2026-11-02",
+"2025-12-31"
+],
+[
+"22",
+"source_millesime",
+"BD CARTO® V5 — occupation du sol (IGN, proxy)",
+"BD CARTO V5 D974 — édition du 15/03/2026 (service au 05/12/2026)"
+],
+[
+"22",
+"source_horizon_at",
+null,
+"2026-03-15"
+],
+[
+"24",
+"source_millesime",
+"Mérimée, extrait des monuments 974 du 26/11/2026",
+"Export POP/Mérimée du 03/12/2026 (dates par notice)"
+],
+[
+"24",
+"source_horizon_at",
+null,
+"2026-12-03"
+],
+[
+"24",
+"mode_remplissage",
+"one_shot",
+"cron_hebdo"
+],
+[
+"24",
+"cadence_attendue_jours",
+"365",
+"7"
+],
+[
+"24",
+"cadence_statut",
+"proposee",
+"declaree"
+],
+[
+"25",
+"source_millesime",
+"PatriNat, 8 couches WFS 974 au 26/11/2026",
+"INPN/PatriNat — 8 couches WFS 974 chargées le 05/12/2026"
+],
+[
+"25",
+"source_horizon_at",
+null,
+"2026-12-05"
+],
+[
+"27",
+"source_millesime",
+"convention non instruite (FF 2024 au portail Cerema)",
+"convention non instruite (FF 2025 au portail Cerema)"
+],
+[
+"28",
+"source_millesime",
+"INEC 2026 · archive Réunion du 23/10/2026 · P0 1950–2020",
+"millésime 2018"
+],
+[
+"28",
+"source_horizon_at",
+"2026-10-23",
+"2018-01-01"
+],
+[
+"29",
+"source_millesime",
+null,
+"BODACC — flux interrogé le 05/12/2026"
+],
+[
+"29",
+"source_horizon_at",
+"2026-12-04",
+"2026-07-02"
+],
+[
+"30",
+"source_millesime",
+"PPR/PPRL approuvés, état et aléas DEAL au 26/11/2026",
+"PPR/PPRL approuvés 2011–2026 (arrêtés, DEAL Réunion)"
+],
+[
+"30",
+"source_horizon_at",
+"2026-11-26",
+"2026-12-31"
+],
+[
+"31",
+"source_millesime",
+"RNE · sociétés foncières vérifiées le 26/11/2026",
+"Registre continu — date de mise à jour par entreprise"
+],
+[
+"31",
+"source_horizon_at",
+"2026-11-26",
+null
+],
+[
+"32",
+"source_millesime",
+"Géorisques SSP — extrait 974 du 26/11/2026",
+"Géorisques SSP — extrait 974 du 05/12/2026"
+],
+[
+"32",
+"source_horizon_at",
+null,
+"2026-12-05"
+],
+[
+"33",
+"source_millesime",
+null,
+"Géorisques cavités (BRGM) — extrait 974 du 05/12/2026"
+],
+[
+"33",
+"source_horizon_at",
+null,
+"2026-12-05"
+],
+[
+"34",
+"source_millesime",
+"Géorisques ICPE — extrait 974 du 26/11/2026",
+"Base ICPE au 03/12/2026 (dates par établissement)"
+],
+[
+"34",
+"source_horizon_at",
+null,
+"2026-12-03"
+],
+[
+"35",
+"source_millesime",
+"Cartofriches Cerema, extrait 974 du 26/11/2026",
+"Export du 07/10/2026 ; compléments API non datés"
+],
+[
+"35",
+"source_horizon_at",
+null,
+"2026-10-07"
+],
+[
+"36",
+"source_millesime",
+"Géorisques mouvements de terrain — extrait 974 du 26/11/2026",
+"Dates de mise à jour par événement (base évolutive)"
+],
+[
+"37",
+"source_millesime",
+"DPE existants ADEME · dernier diagnostic au 17/11/2026",
+null
+],
+[
+"37",
+"source_horizon_at",
+"2026-11-17",
+"2026-07-03"
+],
+[
+"39",
+"source_millesime",
+"DHUP 2026 — inventaire LLS 01/01/2025 ; périmètre 01/01/2026",
+"Inventaire SRU DHUP chargé 08/07/2026 (parution 2026 : 11/08)"
+],
+[
+"39",
+"source_horizon_at",
+"2025-01-01",
+null
+],
+[
+"40",
+"source_millesime",
+null,
+"NPNRU (ANCT) — liste du 25/11/2022, chargée le 08/07/2026"
+],
+[
+"40",
+"source_horizon_at",
+null,
+"2022-11-25"
+],
+[
+"41",
+"source_millesime",
+null,
+"INSEE RP Logement — chargé le 08/07/2026"
+],
+[
+"42",
+"source_millesime",
+"PLH des 5 EPCI — périodes vérifiées le 26/11/2026",
+"PLH des 5 EPCI — extraction documentaire du 08/07/2026"
+],
+[
+"43",
+"source_millesime",
+null,
+"RTAA DOM — arrêté du 14/01/2016 consolidé, chargé le 08/07/2026"
+],
+[
+"43",
+"source_horizon_at",
+null,
+"2016-01-14"
+],
+[
+"44",
+"source_millesime",
+null,
+"Publications GPU 974 : 17/11/2017–01/09/2026 (actes variables)"
+],
+[
+"44",
+"mode_remplissage",
+"cron_mensuel",
+"one_shot"
+],
+[
+"45",
+"source_millesime",
+"DINUM · sociétés du portefeuille vérifiées le 26/11/2026",
+"Sirene INSEE / RNE INPI (api.gouv.fr) — courant"
+],
+[
+"47",
+"source_millesime",
+"Limite historique des 50 pas, WFS DEAL au 26/11/2026",
+"cadastre 1877 (géoréf. 2012/1950)"
+],
+[
+"51",
+"source_millesime",
+"OSM Réunion — parkings au 25/11/2026",
+"OpenStreetMap — parkings, extraction du 11/07/2026"
+],
+[
+"51",
+"source_horizon_at",
+"2026-11-25",
+"2026-07-11"
+],
+[
+"66",
+"source_millesime",
+"RP2023 — fichier détail Logements INSEE, publié le 15/10/2026",
+"RP2022 — fichier détail Logements, publié le 16/10/2025 (INSEE)"
+],
+[
+"66",
+"source_horizon_at",
+"2023-01-01",
+null
+],
+[
+"69",
+"source_millesime",
+"BD ORTHO IRC IGN D974 2025 — service WMS de novembre 2026",
+"BD ORTHO IRC IGN D974 2025 — service WMS (lu en direct)"
+],
+[
+"71",
+"source_millesime",
+"Situations DGFiP au 1er janvier de 2019 à 2026",
+"Situation 2026 ; historique des titulaires 2019–2025"
+],
+[
+"71",
+"source_horizon_at",
+"2026-01-01",
+"2025-01-01"
+],
+[
+"74",
+"source_millesime",
+"7 fichiers GTFS du PAN — dernière édition le 17/11/2026",
+"7 jeux PAN, màj 2025-12-29 → 2026-10-10"
+],
+[
+"74",
+"source_horizon_at",
+"2026-11-17",
+"2026-12-31"
+],
+[
+"75",
+"source_millesime",
+"OSM Réunion — extrait Geofabrik du 25/11/2026",
+"extraction Overpass (base OSM vivante, ODbL)"
+],
+[
+"75",
+"source_horizon_at",
+"2026-11-25",
+null
+],
+[
+"80",
+"*",
+"présente en prod seulement",
+"ZNIEFF (INPN / Région)"
+],
+[
+"84",
+"mode_remplissage",
+"auto_quotidien",
+"depot_manuel"
+],
+[
+"84",
+"cadence_attendue_jours",
+"1",
+"3"
+],
+[
+"86",
+"source_millesime",
+"SIRENE géolocalisé 2026-11 (INSEE)",
+"SIRENE géolocalisé — publication mensuelle INSEE"
+],
+[
+"86",
+"source_horizon_at",
+"2026-11-23",
+null
+],
+[
+"88",
+"source_millesime",
+"Trafic RN Région — comptages 1992–2023 (octobre 2025)",
+"Trafic RN Région — comptages (millésime porté par tronçon)"
+],
+[
+"94",
+"source_millesime",
+"OSM Réunion — voies bus au 25/11/2026",
+"extraction Overpass (OSM, ODbL) — voies bus 974"
+],
+[
+"94",
+"source_horizon_at",
+"2026-11-25",
+null
+],
+[
+"97",
+"mode_remplissage",
+"job_sur_clic",
+"cron_hebdo"
+],
+[
+"97",
+"cadence_attendue_jours",
+"190",
+"7"
+],
+[
+"97",
+"cadence_statut",
+"proposee",
+"declaree"
+],
+[
+"98",
+"source_millesime",
+"DGFiP DELTA — 24/24 communes en vigueur (08/09/2026)",
+"DGFiP DELTA — publication du 03/03/2026"
+],
+[
+"98",
+"source_horizon_at",
+null,
+"2026-03-03"
+],
+[
+"99",
+"mode_remplissage",
+"cron_mensuel",
+"one_shot"
+],
+[
+"99",
+"cadence_attendue_jours",
+"35",
+"365"
+],
+[
+"100",
+"source_millesime",
+"Extraction Anah du 26/11/2026 · 2 358 copropriétés",
+"RNIC (ANAH) — registre des copropriétés (extraction annuelle)"
+],
+[
+"100",
+"source_horizon_at",
+"2026-11-26",
+null
+],
+[
+"100",
+"mode_remplissage",
+"one_shot",
+"cron_hebdo"
+],
+[
+"100",
+"cadence_attendue_jours",
+"365",
+"7"
+],
+[
+"100",
+"cadence_statut",
+"proposee",
+"declaree"
+],
+[
+"102",
+"endpoint_url",
+"https://static.data.gouv.fr/resources/consommation-despaces-naturels-agricoles-et-forestiers-du-1er-janvier-2011-au-1er-janvier-2025/20260724-142953/conso-com-974.gpkg",
+null
+],
+[
+"116",
+"source_millesime",
+"CASIAS — extrait Géorisques 974 du 26/11/2026",
+"453 sites 974 (435 points, 18 emprises) — canal SSP, 07/09/2026"
+],
+[
+"117",
+"source_millesime",
+"2022 — CBS 4e échéance, arrêté du 28 mars 2023",
+"CBS 2022 — 6 zones de dépassement Lden/Ln (RN/RD/VC)"
+],
+[
+"126",
+"source_millesime",
+"2026_T1 — 330 051 immeubles 974 (découpage départemental)",
+"2026_T2 — données au 30/06/2026 (fichier Arcep du 14/09/2026)"
+],
+[
+"126",
+"source_horizon_at",
+null,
+"2026-06-30"
+],
+[
+"132",
+"source_millesime",
+"Situation au 01/10/2026 · 414 304 liens à La Réunion",
+"Situation octobre 2026 — publication du 09/11/2026"
+],
+[
+"132",
+"source_horizon_at",
+"2026-10-01",
+"2026-11-09"
+],
+[
+"141",
+"source_millesime",
+"convention non instruite (millésime 2025 publié)",
+"convention non instruite (LOVAC 2026 publié le 18/05/2026)"
+],
+[
+"142",
+"source_millesime",
+"convention non instruite (DV3F 2024-2 disponible)",
+"convention non instruite (DV3F 2026-1 disponible : 2010-2025)"
+],
+[
+"143",
+"source_millesime",
+"RNB 974 du 21/11/2026, différentiel vérifié le 26/11/2026",
+"RNB — flux continu (ingéré par commune, 13/09/2026)"
+],
+[
+"143",
+"mode_remplissage",
+"cron_mensuel",
+"cron_hebdo"
+],
+[
+"143",
+"cadence_attendue_jours",
+"30",
+"7"
+],
+[
+"143",
+"cadence_statut",
+"proposee",
+"declaree"
+],
+[
+"146",
+"mode_remplissage",
+"one_shot",
+"absente"
+],
+[
+"147",
+"source_millesime",
+"BAN PLUS IGN D974 — 15/09/2026, publié le 02/11/2026",
+"BAN PLUS IGN D974 — édition du 15/09/2026, chargée le 05/12/2026"
+],
+[
+"147",
+"source_horizon_at",
+null,
+"2026-09-15"
+],
+[
+"147",
+"mode_remplissage",
+"cron_mensuel",
+"one_shot"
+],
+[
+"147",
+"cadence_attendue_jours",
+"30",
+"90"
+],
+[
+"148",
+"source_millesime",
+"ADMIN EXPRESS — contours communaux",
+"ADMIN EXPRESS 2026 — contours communaux (geo.api.gouv)"
+],
+[
+"148",
+"mode_remplissage",
+null,
+"one_shot"
+],
+[
+"148",
+"cadence_attendue_jours",
+null,
+"365"
+],
+[
+"148",
+"cadence_statut",
+null,
+"proposee"
+],
+[
+"150",
+"source_millesime",
+"GéoMCE, extrait des trois couches 974 du 26/11/2026",
+"GéoMCE — géoportail des mesures compensatoires (national)"
+],
+[
+"154",
+"source_millesime",
+"IGN BD TOPO V3 D974 — 1 795 toponymes, WFS du 26/11/2026",
+"BD TOPO® V3 (IGN) — toponymes / lieux-dits"
+],
+[
+"157",
+"mode_remplissage",
+null,
+"one_shot"
+],
+[
+"157",
+"cadence_attendue_jours",
+null,
+"365"
+],
+[
+"157",
+"cadence_statut",
+null,
+"declaree"
+],
+[
+"158",
+"*",
+"absente en prod",
+"Conservatoire du littoral — périmètres d'intervention"
+],
+[
+"159",
+"*",
+"absente en prod",
+"GPU — ZAD et préemption ENS (info-surf)"
+],
+[
+"160",
+"*",
+"absente en prod",
+"Préemption SAFER — zones A et N du PLU (règle LABUSE)"
+]
+]
