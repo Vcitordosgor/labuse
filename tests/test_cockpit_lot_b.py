@@ -113,8 +113,10 @@ def test_familles_attendues():
     # ESTIMER-2 (fix/estimer-2) : + estimer-banc-precision (F4, le banc de précision de nuit) → F4 24 à 25.
     # Fusion des deux branches : les DEUX jobs sont au registre → 41 jobs.
     # COUVERTURE-24 lot 2 : + couverture-nuit (F1, le contrôle de couverture de nuit) → F1 passe de 5 à 6.
-    assert par_fam == {1: 6, 2: 8, 3: 3, 4: 25}
-    assert sum(par_fam.values()) == 42
+    # SOURCES-FIX-4 (décision Vic §3.6) : + ingest-catnat, ingest-abf, ingest-rnb, ingest-rnic (F2, hebdo
+    # dimanche) → 46 jobs, F2 passe de 8 à 12.
+    assert par_fam == {1: 6, 2: 12, 3: 3, 4: 25}
+    assert sum(par_fam.values()) == 46
 
 
 # ─────────────── endpoints (db) ───────────────

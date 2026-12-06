@@ -107,6 +107,10 @@ os.environ.setdefault("LABUSE_APP_DATABASE_URL", _APP_URL)
 # aucun écrivain applicatif ne le pose. Les verrous qui prouvent le trigger le remettent à « on ».
 if "labuse.rattachement" not in os.environ.get("PGOPTIONS", ""):
     os.environ["PGOPTIONS"] = (os.environ.get("PGOPTIONS", "") + " -c labuse.rattachement=off").strip()
+# Sur `labuse_test`, base PARTAGÉE avec le hook pre-push des autres branches (sans ce réglage), les triggers ne
+# sont jamais LAISSÉS posés : ensure_schema ne les pose pas. Les verrous les posent dans une transaction annulée.
+if _TEST_URL.rsplit("/", 1)[-1].split("?")[0] == "labuse_test":
+    os.environ["LABUSE_RATTACHEMENT_SANS_POSE"] = "1"
 
 
 @pytest.fixture(scope="session")

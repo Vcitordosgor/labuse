@@ -25,6 +25,7 @@ from __future__ import annotations
 import gzip
 import json
 import logging
+import os
 from pathlib import Path
 
 from sqlalchemy import text
@@ -179,11 +180,19 @@ def poser(db) -> str:
     return origine
 
 
+#: Posé UNIQUEMENT par tests/conftest.py quand la suite tourne sur `labuse_test`, base partagée avec les
+#: hooks des autres branches (qui n'ont pas le réglage de session `labuse.rattachement=off`) : le trigger
+#: n'y est jamais laissé posé. Aucun écrivain applicatif ne le pose (verrou).
+SANS_POSE_ENV = "LABUSE_RATTACHEMENT_SANS_POSE"
+
+
 def ensure_rattachement_commune(engine) -> bool:
     """Pose contours + référentiel + fonctions + trigger s'ils manquent ou ont changé de VERSION.
     Chemin nominal (tout posé, même version, référentiel officiel) : une lecture, aucun DDL.
     Ne lève JAMAIS : un échec est journalisé et `ensure_schema` continue (les écritures ne sont pas
     bloquées : sans trigger, elles passent comme avant). Renvoie True si posé ici."""
+    if os.environ.get(SANS_POSE_ENV) == "1":   # suite de tests sur la base PARTAGÉE labuse_test (conftest)
+        return False
     try:
         with engine.connect() as c:
             if not c.execute(text("SELECT to_regclass('spatial_layers') IS NOT NULL")).scalar():

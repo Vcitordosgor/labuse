@@ -131,10 +131,30 @@ def test_aucun_ecrivain_applicatif_ne_pose_le_reglage():
     import labuse
     src = Path(labuse.__file__).resolve().parent
     poseurs = [str(p.relative_to(src)) for p in src.rglob("*.py")
-               if "labuse.rattachement" in p.read_text(encoding="utf-8")
+               if ("labuse.rattachement" in p.read_text(encoding="utf-8")
+                   or "LABUSE_RATTACHEMENT_SANS_POSE" in p.read_text(encoding="utf-8"))
                and p.name not in ("rattachement_commune.py", "commune_geometrie.py")]
     assert not poseurs, poseurs
 
 def test_trigger_desactive_compte_comme_absent(tx):
     tx.execute(text("ALTER TABLE spatial_layers DISABLE TRIGGER trg_layers_rattachement"))
     assert rc.etat(tx)["trigger"] is False
+
+
+def test_base_de_test_partagee_jamais_laissee_avec_le_trigger(monkeypatch):
+    """`labuse_test` sert aussi au hook des autres branches : ensure_schema n'y laisse jamais le trigger."""
+    monkeypatch.setenv(rc.SANS_POSE_ENV, "1")
+    from labuse.ingestion import commune_geometrie as cg
+    from labuse.db import make_engine
+    eng = make_engine()
+    assert rc.ensure_rattachement_commune(eng) is False
+    assert cg.ensure_commune_geometrie(eng) == []
+
+
+def test_moteur_applicatif_transmet_le_reglage_de_la_suite():
+    """`make_engine` passe des options explicites : elles ne doivent pas écraser PGOPTIONS (sinon le
+    trigger s'appliquerait aux lignes fictives de la suite)."""
+    from labuse.db import make_engine
+    with make_engine().connect() as c:
+        assert c.execute(text("SELECT current_setting('labuse.rattachement', true)")).scalar() == "off"
+        assert c.execute(text("SHOW timezone")).scalar() == "Indian/Reunion"

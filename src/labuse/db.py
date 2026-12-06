@@ -130,6 +130,12 @@ def make_engine(url: str | None = None, echo: bool = False) -> Engine:
     _rseq = os.environ.get("LABUSE_RESIDUEL_RUN_SEQ")
     if _rseq:
         opts += f" -c labuse.residuel_run_seq={int(_rseq)}"
+    # SOURCES-FIX-4 — `options` explicite REMPLACE la variable libpq `PGOPTIONS` au lieu de s'y ajouter :
+    # on la reprend en tête (comportement libpq standard ; vide en service). La suite de tests y pose
+    # le réglage qui neutralise le rattachement communal (tests/conftest.py) ; aucun écrivain applicatif ne la pose.
+    _pg = os.environ.get("PGOPTIONS", "").strip()
+    if _pg:
+        opts = f"{_pg} {opts}"
     eng = create_engine(url or settings.database_url, echo=echo, future=True,
                         pool_size=settings.db_pool_size, max_overflow=settings.db_max_overflow,
                         pool_pre_ping=settings.db_pool_pre_ping, pool_recycle=settings.db_pool_recycle_s,

@@ -13,10 +13,11 @@ sans référentiel communal, la colonne reste NULL et l'écriture passe.
 from __future__ import annotations
 
 import logging
+import os
 
 from sqlalchemy import text
 
-from .rattachement_commune import REFERENTIEL
+from .rattachement_commune import REFERENTIEL, SANS_POSE_ENV
 
 log = logging.getLogger(__name__)
 
@@ -71,6 +72,8 @@ def ensure_commune_geometrie(engine) -> list[str]:
     """Ajoute colonne + trigger là où ils manquent (aucun DDL au boot nominal). Ne lève jamais.
     Renvoie les tables touchées. Le remplissage des lignes existantes est fait par `remplir`."""
     touchees: list[str] = []
+    if os.environ.get(SANS_POSE_ENV) == "1":   # base de test partagée : jamais posé (conftest)
+        return []
     try:
         with engine.connect() as c:
             e = etat(c)
