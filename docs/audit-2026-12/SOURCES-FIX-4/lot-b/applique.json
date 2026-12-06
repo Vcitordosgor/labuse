@@ -1,0 +1,539 @@
+{
+ "mode": "appliquer",
+ "sauvegarde": "data_sources_bak_sourcesfix4_lotb__20261206_222834",
+ "sources": 132,
+ "changements": [
+  {
+   "id": 1,
+   "nom": "Cadastre (API Carto PCI)",
+   "colonne": "source_millesime",
+   "avant": "PCI Parcellaire Express (DGFiP) — « latest » ingérée",
+   "apres": "PCI Express DGFiP D974 01/06/2026 — API Carto chargée 11/10/2026"
+  },
+  {
+   "id": 4,
+   "nom": "Géorisques",
+   "colonne": "source_horizon_at",
+   "avant": null,
+   "apres": "2026-12-05"
+  },
+  {
+   "id": 4,
+   "nom": "Géorisques",
+   "colonne": "source_millesime",
+   "avant": null,
+   "apres": "Géorisques API interrogée le 05/12/2026 (aucune version publiée)"
+  },
+  {
+   "id": 6,
+   "nom": "RGE ALTI (altimétrie)",
+   "colonne": "source_horizon_at",
+   "avant": null,
+   "apres": "2023-09-05"
+  },
+  {
+   "id": 6,
+   "nom": "RGE ALTI (altimétrie)",
+   "colonne": "source_millesime",
+   "avant": "RGE ALTI® (IGN) — édition non enregistrée",
+   "apres": "RGE ALTI® 2.0 1 m D974 — édition du 05/09/2023 (IGN)"
+  },
+  {
+   "id": 13,
+   "nom": "DEAL Réunion (WMS/WFS)",
+   "colonne": "source_millesime",
+   "avant": "NPNRU — QP génération 2024 (DEAL/ANCT)",
+   "apres": null
+  },
+  {
+   "id": 15,
+   "nom": "data.regionreunion.com — Potentiel foncier",
+   "colonne": "documentation_url",
+   "avant": "https://data.regionreunion.com/api/explore/v2.1/catalog/datasets/potentiel-foncier",
+   "apres": "https://data.regionreunion.com/explore/dataset/potentiel-foncier/"
+  },
+  {
+   "id": 19,
+   "nom": "OpenStreetMap / Overpass",
+   "colonne": "source_horizon_at",
+   "avant": null,
+   "apres": "2026-12-05"
+  },
+  {
+   "id": 19,
+   "nom": "OpenStreetMap / Overpass",
+   "colonne": "source_millesime",
+   "avant": null,
+   "apres": "OpenStreetMap (Overpass) — extraction du 05/12/2026"
+  },
+  {
+   "id": 22,
+   "nom": "IGN BD CARTO V5 — occupation du sol",
+   "colonne": "source_horizon_at",
+   "avant": null,
+   "apres": "2026-03-15"
+  },
+  {
+   "id": 22,
+   "nom": "IGN BD CARTO V5 — occupation du sol",
+   "colonne": "source_millesime",
+   "avant": "BD CARTO V5 — édition non datée ; Saint-Paul",
+   "apres": "BD CARTO V5 D974 — édition du 15/03/2026 (service au 05/12/2026)"
+  },
+  {
+   "id": 24,
+   "nom": "ABF / Monuments historiques",
+   "colonne": "cadence_attendue_jours",
+   "avant": "365",
+   "apres": "7"
+  },
+  {
+   "id": 24,
+   "nom": "ABF / Monuments historiques",
+   "colonne": "cadence_statut",
+   "avant": "proposee",
+   "apres": "declaree"
+  },
+  {
+   "id": 24,
+   "nom": "ABF / Monuments historiques",
+   "colonne": "documentation_url",
+   "avant": "https://www.data.gouv.fr/datasets/5af120e5b595087cfabcde81/",
+   "apres": "https://www.data.gouv.fr/fr/datasets/5af120e5b595087cfabcde81/"
+  },
+  {
+   "id": 24,
+   "nom": "ABF / Monuments historiques",
+   "colonne": "endpoint_url",
+   "avant": "https://data.culture.gouv.fr/api/explore/v2.1/catalog/datasets/liste-des-immeubles-proteges-au-titre-des-monuments-historiques/records",
+   "apres": "https://tabular-api.data.gouv.fr/api/resources/3a52af4a-f9da-4dcc-8110-b07774dfb3bc/data/"
+  },
+  {
+   "id": 24,
+   "nom": "ABF / Monuments historiques",
+   "colonne": "mode_remplissage",
+   "avant": "one_shot",
+   "apres": "cron_hebdo"
+  },
+  {
+   "id": 24,
+   "nom": "ABF / Monuments historiques",
+   "colonne": "technical_notes",
+   "avant": "MESURÉ MAXIMUM (M74 C) sur les MONUMENTS : 200 tampons en base ≈ 200 immeubles MH 974 (amont data.gouv, dataset national). ⚠ la couche 'abf' compte des TAMPONS ~500 m autour des MH, PAS les périmètres ABF/SPR réglementaires (PDA + covisibilité) qui sont un objet distinct non mesuré. ⚠ ENDPOINT MORT : data.culture.gouv.fr (ODS) décommissionné (301→SPA, plus d'API) — re-ingestion à re-sourcer via le dump data.gouv ; les 200 en base datent du dernier run OK (05/07/2026). FLAG QUALITÉ étage 1, PAS exclusion étage 0 ; « covisibilité à instruire ».",
+   "apres": "MESURÉ MAXIMUM (M74 C) sur les MONUMENTS : 200 tampons en base ≈ 200 immeubles MH 974 (amont data.gouv, dataset national). ⚠ la couche 'abf' compte des TAMPONS ~500 m autour des MH, PAS les périmètres ABF/SPR réglementaires (PDA + covisibilité) qui sont un objet distinct non mesuré. COUVERTURE-24 (01/12/2026) : l'ancien point d'accès data.culture.gouv.fr (ODS) est mort (301→SPA) ; connecteur REBRANCHÉ sur le jeu officiel du ministère de la Culture sur data.gouv (export POP merimee.csv, API tabulaire, filtre Region = La Réunion : 206 notices dont 202 géolocalisées au 01/12/2026). Les 200 en base datent du run du 05/07/2026 (rechargement à autoriser). FLAG QUALITÉ étage 1, PAS exclusion étage 0 ; « covisibilité à instruire »."
+  },
+  {
+   "id": 25,
+   "nom": "INPN / patrinat — espaces protégés",
+   "colonne": "source_horizon_at",
+   "avant": "2026-12-31",
+   "apres": "2026-12-05"
+  },
+  {
+   "id": 25,
+   "nom": "INPN / patrinat — espaces protégés",
+   "colonne": "source_millesime",
+   "avant": "INPN/Patrinat — dates par espace ; Saint-Paul",
+   "apres": "INPN/PatriNat — 8 couches WFS 974 chargées le 05/12/2026"
+  },
+  {
+   "id": 27,
+   "nom": "Fichiers fonciers (Cerema)",
+   "colonne": "source_millesime",
+   "avant": "convention non instruite (FF 2024 au portail Cerema)",
+   "apres": "convention non instruite (FF 2025 au portail Cerema)"
+  },
+  {
+   "id": 29,
+   "nom": "BODACC (procédures collectives)",
+   "colonne": "source_millesime",
+   "avant": null,
+   "apres": "BODACC — flux interrogé le 05/12/2026"
+  },
+  {
+   "id": 31,
+   "nom": "INPI RNE (dirigeants)",
+   "colonne": "documentation_url",
+   "avant": "https://www.inpi.fr/ressources/formalites-dentreprises/acces-lapi-formalite-rne",
+   "apres": "https://www.inpi.fr/ressources/propriete-intellectuelle/acces-aux-api-et-ftp"
+  },
+  {
+   "id": 32,
+   "nom": "Géorisques — sites et sols pollués",
+   "colonne": "source_horizon_at",
+   "avant": null,
+   "apres": "2026-12-05"
+  },
+  {
+   "id": 32,
+   "nom": "Géorisques — sites et sols pollués",
+   "colonne": "source_millesime",
+   "avant": null,
+   "apres": "Géorisques SSP — extrait 974 du 05/12/2026"
+  },
+  {
+   "id": 33,
+   "nom": "Géorisques — cavités souterraines",
+   "colonne": "source_horizon_at",
+   "avant": null,
+   "apres": "2026-12-05"
+  },
+  {
+   "id": 33,
+   "nom": "Géorisques — cavités souterraines",
+   "colonne": "source_millesime",
+   "avant": null,
+   "apres": "Géorisques cavités (BRGM) — extrait 974 du 05/12/2026"
+  },
+  {
+   "id": 34,
+   "nom": "Géorisques — ICPE",
+   "colonne": "documentation_url",
+   "avant": "https://www.georisques.gouv.fr/risques/installations/donnees",
+   "apres": "https://www.georisques.gouv.fr/doc-api"
+  },
+  {
+   "id": 35,
+   "nom": "Cartofriches (Cerema)",
+   "colonne": "documentation_url",
+   "avant": "https://www.data.gouv.fr/datasets/sites-references-dans-cartofriches",
+   "apres": "https://schema.data.gouv.fr/cnigfr/schema-friches"
+  },
+  {
+   "id": 36,
+   "nom": "Géorisques — mouvements de terrain",
+   "colonne": "documentation_url",
+   "avant": "https://www.georisques.gouv.fr/risques/mouvements-de-terrain/donnees",
+   "apres": "https://www.georisques.gouv.fr/doc-api"
+  },
+  {
+   "id": 39,
+   "nom": "Inventaire SRU (DHUP)",
+   "colonne": "source_millesime",
+   "avant": null,
+   "apres": "Inventaire SRU DHUP chargé 08/07/2026 (parution 2026 : 11/08)"
+  },
+  {
+   "id": 40,
+   "nom": "NPNRU (DEAL Réunion / ANCT)",
+   "colonne": "source_horizon_at",
+   "avant": null,
+   "apres": "2022-11-25"
+  },
+  {
+   "id": 40,
+   "nom": "NPNRU (DEAL Réunion / ANCT)",
+   "colonne": "source_millesime",
+   "avant": null,
+   "apres": "NPNRU (ANCT) — liste du 25/11/2022, chargée le 08/07/2026"
+  },
+  {
+   "id": 41,
+   "nom": "INSEE RP Logement 2023",
+   "colonne": "source_millesime",
+   "avant": null,
+   "apres": "INSEE RP Logement — chargé le 08/07/2026"
+  },
+  {
+   "id": 42,
+   "nom": "PLH des 5 EPCI (extraction documentaire)",
+   "colonne": "source_millesime",
+   "avant": null,
+   "apres": "PLH des 5 EPCI — extraction documentaire du 08/07/2026"
+  },
+  {
+   "id": 43,
+   "nom": "RTAA DOM (textes réglementaires)",
+   "colonne": "source_horizon_at",
+   "avant": null,
+   "apres": "2016-01-14"
+  },
+  {
+   "id": 43,
+   "nom": "RTAA DOM (textes réglementaires)",
+   "colonne": "source_millesime",
+   "avant": null,
+   "apres": "RTAA DOM — arrêté du 14/01/2016 consolidé, chargé le 08/07/2026"
+  },
+  {
+   "id": 44,
+   "nom": "SUP — assiettes GPU (API Carto)",
+   "colonne": "documentation_url",
+   "avant": "https://www.geoportail-urbanisme.gouv.fr/",
+   "apres": "https://apicarto.ign.fr/api/doc/gpu"
+  },
+  {
+   "id": 44,
+   "nom": "SUP — assiettes GPU (API Carto)",
+   "colonne": "mode_remplissage",
+   "avant": "cron_mensuel",
+   "apres": "one_shot"
+  },
+  {
+   "id": 51,
+   "nom": "Parkings OSM (loi APER)",
+   "colonne": "source_horizon_at",
+   "avant": null,
+   "apres": "2026-07-11"
+  },
+  {
+   "id": 51,
+   "nom": "Parkings OSM (loi APER)",
+   "colonne": "source_millesime",
+   "avant": null,
+   "apres": "OpenStreetMap — parkings, extraction du 11/07/2026"
+  },
+  {
+   "id": 69,
+   "nom": "BD ORTHO IRC (IGN)",
+   "colonne": "source_millesime",
+   "avant": null,
+   "apres": "BD ORTHO IRC IGN D974 2025 — service WMS (lu en direct)"
+  },
+  {
+   "id": 97,
+   "nom": "CatNat (arrêtés GASPAR / Géorisques)",
+   "colonne": "cadence_attendue_jours",
+   "avant": "190",
+   "apres": "7"
+  },
+  {
+   "id": 97,
+   "nom": "CatNat (arrêtés GASPAR / Géorisques)",
+   "colonne": "cadence_statut",
+   "avant": "proposee",
+   "apres": "declaree"
+  },
+  {
+   "id": 97,
+   "nom": "CatNat (arrêtés GASPAR / Géorisques)",
+   "colonne": "mode_remplissage",
+   "avant": "job_sur_clic",
+   "apres": "cron_hebdo"
+  },
+  {
+   "id": 99,
+   "nom": "Annuaire de l'administration (service-public.fr / DILA)",
+   "colonne": "cadence_attendue_jours",
+   "avant": "35",
+   "apres": "365"
+  },
+  {
+   "id": 99,
+   "nom": "Annuaire de l'administration (service-public.fr / DILA)",
+   "colonne": "mode_remplissage",
+   "avant": "cron_mensuel",
+   "apres": "one_shot"
+  },
+  {
+   "id": 100,
+   "nom": "RNIC — registre national des copropriétés (Anah)",
+   "colonne": "cadence_attendue_jours",
+   "avant": "365",
+   "apres": "7"
+  },
+  {
+   "id": 100,
+   "nom": "RNIC — registre national des copropriétés (Anah)",
+   "colonne": "cadence_statut",
+   "avant": "proposee",
+   "apres": "declaree"
+  },
+  {
+   "id": 100,
+   "nom": "RNIC — registre national des copropriétés (Anah)",
+   "colonne": "mode_remplissage",
+   "avant": "one_shot",
+   "apres": "cron_hebdo"
+  },
+  {
+   "id": 102,
+   "nom": "Consommation d'espaces NAF (Cerema — portail de l'artificialisation)",
+   "colonne": "source_horizon_at",
+   "avant": null,
+   "apres": "2025-01-01"
+  },
+  {
+   "id": 102,
+   "nom": "Consommation d'espaces NAF (Cerema — portail de l'artificialisation)",
+   "colonne": "source_millesime",
+   "avant": "conso ENAF 2021-2024 (portail artificialisation, Cerema)",
+   "apres": "Cerema ENAF au 01/01/2025 — fichier 974 révisé le 24/07/2026"
+  },
+  {
+   "id": 126,
+   "nom": "Fibre Arcep — Ma connexion internet (immeuble)",
+   "colonne": "source_horizon_at",
+   "avant": null,
+   "apres": "2026-06-30"
+  },
+  {
+   "id": 126,
+   "nom": "Fibre Arcep — Ma connexion internet (immeuble)",
+   "colonne": "source_millesime",
+   "avant": "2026_T1 — 330 051 immeubles 974 (découpage départemental)",
+   "apres": "2026_T2 — données au 30/06/2026 (fichier Arcep du 14/09/2026)"
+  },
+  {
+   "id": 132,
+   "nom": "DFI — documents de filiation informatisés (DGFiP)",
+   "colonne": "documentation_url",
+   "avant": "https://www.data.gouv.fr/datasets/agregation-des-fichiers-de-documents-de-filiation-informatises-dfi-des-parcelles/",
+   "apres": "https://www.data.gouv.fr/datasets/agregation-des-fichiers-de-documents-de-filiation-informatises-dfi-des-parcelles"
+  },
+  {
+   "id": 133,
+   "nom": "INSEE RP2022 — bases IRIS (logement, population)",
+   "colonne": "source_horizon_at",
+   "avant": null,
+   "apres": "2023-01-01"
+  },
+  {
+   "id": 133,
+   "nom": "INSEE RP2022 — bases IRIS (logement, population)",
+   "colonne": "source_millesime",
+   "avant": "RP2022 — parution 16/10/2025 (géographie 01/01/2024)",
+   "apres": "RP2023 — parution 15/10/2026, géographie du 01/01/2025"
+  },
+  {
+   "id": 141,
+   "nom": "LOVAC (logements vacants)",
+   "colonne": "source_millesime",
+   "avant": "convention non instruite (millésime 2025 publié)",
+   "apres": "convention non instruite (LOVAC 2026 publié le 18/05/2026)"
+  },
+  {
+   "id": 142,
+   "nom": "DV3F (Cerema)",
+   "colonne": "source_millesime",
+   "avant": "convention non instruite (DV3F 2024-2 disponible)",
+   "apres": "convention non instruite (DV3F 2026-1 disponible : 2010-2025)"
+  },
+  {
+   "id": 143,
+   "nom": "RNB — Référentiel National des Bâtiments",
+   "colonne": "cadence_attendue_jours",
+   "avant": "30",
+   "apres": "7"
+  },
+  {
+   "id": 143,
+   "nom": "RNB — Référentiel National des Bâtiments",
+   "colonne": "cadence_statut",
+   "avant": "proposee",
+   "apres": "declaree"
+  },
+  {
+   "id": 143,
+   "nom": "RNB — Référentiel National des Bâtiments",
+   "colonne": "mode_remplissage",
+   "avant": "cron_mensuel",
+   "apres": "cron_hebdo"
+  },
+  {
+   "id": 146,
+   "nom": "Carte hypsométrique du littoral (DEAL Lizmap)",
+   "colonne": "mode_remplissage",
+   "avant": "one_shot",
+   "apres": "absente"
+  },
+  {
+   "id": 147,
+   "nom": "BAN PLUS — lien adresse ↔ bâtiment (IGN)",
+   "colonne": "cadence_attendue_jours",
+   "avant": "30",
+   "apres": "90"
+  },
+  {
+   "id": 147,
+   "nom": "BAN PLUS — lien adresse ↔ bâtiment (IGN)",
+   "colonne": "mode_remplissage",
+   "avant": "cron_mensuel",
+   "apres": "one_shot"
+  },
+  {
+   "id": 147,
+   "nom": "BAN PLUS — lien adresse ↔ bâtiment (IGN)",
+   "colonne": "source_horizon_at",
+   "avant": null,
+   "apres": "2026-09-15"
+  },
+  {
+   "id": 147,
+   "nom": "BAN PLUS — lien adresse ↔ bâtiment (IGN)",
+   "colonne": "source_millesime",
+   "avant": "BAN PLUS — édition non datée du service IGN",
+   "apres": "BAN PLUS IGN D974 — édition du 15/09/2026, chargée le 05/12/2026"
+  },
+  {
+   "id": 148,
+   "nom": "Communes La Réunion — contours (IGN ADMIN EXPRESS via geo.api.gouv, seed)",
+   "colonne": "cadence_attendue_jours",
+   "avant": null,
+   "apres": "365"
+  },
+  {
+   "id": 148,
+   "nom": "Communes La Réunion — contours (IGN ADMIN EXPRESS via geo.api.gouv, seed)",
+   "colonne": "cadence_statut",
+   "avant": null,
+   "apres": "proposee"
+  },
+  {
+   "id": 148,
+   "nom": "Communes La Réunion — contours (IGN ADMIN EXPRESS via geo.api.gouv, seed)",
+   "colonne": "mode_remplissage",
+   "avant": null,
+   "apres": "one_shot"
+  },
+  {
+   "id": 148,
+   "nom": "Communes La Réunion — contours (IGN ADMIN EXPRESS via geo.api.gouv, seed)",
+   "colonne": "source_millesime",
+   "avant": "ADMIN EXPRESS — contours communaux",
+   "apres": "ADMIN EXPRESS 2026 — contours communaux (geo.api.gouv)"
+  },
+  {
+   "id": 157,
+   "nom": "Population légale (INSEE via geo.api.gouv)",
+   "colonne": "cadence_attendue_jours",
+   "avant": null,
+   "apres": "365"
+  },
+  {
+   "id": 157,
+   "nom": "Population légale (INSEE via geo.api.gouv)",
+   "colonne": "cadence_statut",
+   "avant": null,
+   "apres": "declaree"
+  },
+  {
+   "id": 157,
+   "nom": "Population légale (INSEE via geo.api.gouv)",
+   "colonne": "mode_remplissage",
+   "avant": null,
+   "apres": "one_shot"
+  },
+  {
+   "id": 158,
+   "nom": "Conservatoire du littoral — périmètres d'intervention",
+   "colonne": "*",
+   "avant": "absente",
+   "apres": "présente"
+  },
+  {
+   "id": 159,
+   "nom": "GPU — ZAD et préemption ENS (info-surf)",
+   "colonne": "*",
+   "avant": "absente",
+   "apres": "présente"
+  },
+  {
+   "id": 160,
+   "nom": "Préemption SAFER — zones A et N du PLU (règle LABUSE)",
+   "colonne": "*",
+   "avant": "absente",
+   "apres": "présente"
+  }
+ ]
+}

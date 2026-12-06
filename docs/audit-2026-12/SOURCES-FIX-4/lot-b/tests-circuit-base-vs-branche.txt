@@ -1,0 +1,17 @@
+E       assert {386, 387} == {247, 386, 387}
+E       AssertionError: incohérences Résumé ↔ Circuit :
+E       assert not ['réservoirs : actionnables [16, 36, 41, 44, 45, 73, 84, 99, 117, 148] ≠ À faire [16, 36, 73, 84, 117, 148]']
+E       AssertionError: assert ('q_v20' and 15 == 10)
+E       AssertionError: nombres imprimés SANS donnée du registre :
+E       assert not [{'contexte': ', 1 054 ménages 18,8 % de 65 ans et plus', 'document': '97415000BO0852/dossier', 'nombre': 65.0, 'raiso...t plus', 'document': '97415000BO0852/flash', 'nombre': 65.0
+E       AssertionError: nombres imprimés SANS donnée du registre :
+E       assert not [{'contexte': 'ts, 789 ménages 14,0 % de 65 ans et plus', 'document': '97401000AD0554/dossier', 'nombre': 65.0, 'raiso...t plus', 'document': '97401000AD0554/flash', 'nombre': 65.0
+E       AssertionError: nombres imprimés SANS donnée du registre :
+E       assert not [{'contexte': 'uis au moins 2019. À côté : 41 parcelles v', 'document': '97416000DY0106/dossier', 'nombre': 41.0, 'rai...2017 (', 'document': '97416000DY0106/flash', 'nombre': 30
+FAILED tests/test_circuit_p3_lot2.py::test_reservoirs_a_regarder_sans_doublon
+FAILED tests/test_circuit_p3_lot3.py::test_coherence_globale_base_reelle - As...
+FAILED tests/test_circuit_p_lot1.py::test_detail_reservoir_robinet_pompe_rapides
+FAILED tests/test_circuit_provenance.py::test_aucun_nombre_hors_registre_dans_les_documents[97415000BO0852]
+FAILED tests/test_circuit_provenance.py::test_aucun_nombre_hors_registre_dans_les_documents[97401000AD0554]
+FAILED tests/test_circuit_provenance.py::test_aucun_nombre_hors_registre_dans_les_documents[97416000DY0106]
+6 failed, 17 passed, 89 warnings in 898.23s (0:14:58)
