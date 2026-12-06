@@ -139,12 +139,10 @@ def taux_secteur(db, idu: str | None, *, today: date | None = None) -> dict | No
     forme que taux_communal_public, avec `secteur_majore=True` et un millésime qui le dit."""
     if not idu:
         return None
-    try:
+    with db.begin_nested():
         row = db.execute(text(
             "SELECT part_communale_pct, source, delib_date, maj_at FROM taxe_amenagement_secteur "
             "WHERE idu = :i"), {"i": str(idu)[:14]}).first()
-    except Exception:  # table absente en environnement partiel
-        return None
     if not row or float(row[0]) == TAUX_SECTEUR_NON_PUBLIE:   # C6-D2 : le marqueur 99 n'est pas un taux
         return None
     delib, maj = row[2], row[3]
@@ -161,6 +159,9 @@ def taux_secteur(db, idu: str | None, *, today: date | None = None) -> dict | No
             "millesime": millesime, "perime": perime, "secteur_majore": True}
 
 
+_TAUX_A_VERIFIER = "Taux à vérifier : lecture du secteur indisponible."
+
+
 def taux_parcelle(db, idu: str | None, *, today: date | None = None) -> dict | None:
     """TAXE-FIX-1 point 3 — LE taux communal applicable à une PARCELLE : le secteur à taux majoré
     s'il en existe un pour cette parcelle, SINON le taux communal général. `secteur_majore` dit
@@ -168,11 +169,16 @@ def taux_parcelle(db, idu: str | None, *, today: date | None = None) -> dict | N
     Dossier) — `taux_communal_public(insee)` reste le taux GÉNÉRAL de la commune."""
     if not idu or len(str(idu)) < 5:
         return None
-    sec = taux_secteur(db, idu, today=today)
-    if sec:
-        return sec
+    try:
+        sec = taux_secteur(db, idu, today=today)
+        if sec:
+            return sec
+        non_publie = _secteur_non_publie(db, idu)
+    except Exception:
+        return {"part_communale_pct": None, "source": None, "delib_date": None, "maj_at": None,
+                "millesime": _TAUX_A_VERIFIER, "perime": None, "secteur_majore": None}
     gen = taux_communal_public(db, str(idu)[:5], today=today)
-    if gen and _secteur_non_publie(db, idu):
+    if gen and non_publie:
         # C6-D2 — même taux, même montant ; la phrase dit que le taux du secteur n'est pas publié.
         return {**gen, "secteur_non_publie": True,
                 "millesime": f"{gen['millesime']} · {MENTION_SECTEUR_NON_PUBLIE}"}
@@ -180,14 +186,11 @@ def taux_parcelle(db, idu: str | None, *, today: date | None = None) -> dict | N
 
 
 def _secteur_non_publie(db, idu: str) -> bool:
-    """Vrai si la parcelle porte le marqueur code 99 (C6-D2). Table absente → False."""
-    try:
-        with db.begin_nested():
-            return bool(db.execute(text(
-                "SELECT 1 FROM taxe_amenagement_secteur WHERE idu = :i AND part_communale_pct = :t"),
-                {"i": str(idu)[:14], "t": TAUX_SECTEUR_NON_PUBLIE}).first())
-    except Exception:  # noqa: BLE001 — environnement partiel
-        return False
+    """Vrai si la parcelle porte le marqueur code 99 (C6-D2)."""
+    with db.begin_nested():
+        return bool(db.execute(text(
+            "SELECT 1 FROM taxe_amenagement_secteur WHERE idu = :i AND part_communale_pct = :t"),
+            {"i": str(idu)[:14], "t": TAUX_SECTEUR_NON_PUBLIE}).first())
 
 
 def config(idu: str | None = None) -> dict:
@@ -540,6 +543,7 @@ def calculer(
                                          if taux_source == "public" else None),
         "ecart_saisi_public_pct": ecart_saisi_public,    # contrôle de qualité (lot 6.2)
         "message_taux_communal": (None if not taux_manquant else
+            _TAUX_A_VERIFIER if taux_communal_public_millesime == _TAUX_A_VERIFIER else
             "Taux communal non renseigné pour cette commune — saisissez-le "
             "(il figure dans la délibération de la commune ; l'outil n'invente aucun taux)."),
     }

@@ -89,6 +89,26 @@ def _fetch_csv(rid: str, since: str | None = None, timeout: float = 300.0,
         return r.text
 
 
+def dernier_millesime_publie(http_get=None) -> str | None:
+    """PROD-URGENT-1206 — millésime (« AAAA-MM ») DIFFUSÉ par le SDES : le plus ancien des derniers
+    millésimes des 4 datafiles ingérés (un millésime n'est « publié » que quand tous l'ont). None si Dido
+    est illisible. `http_get(url) -> dict` injectable (tests)."""
+    def _get(url):
+        with httpx.Client(timeout=30.0, headers={"User-Agent": constants.USER_AGENT},
+                          follow_redirects=True) as c:
+            r = c.get(url)
+            r.raise_for_status()
+            return r.json()
+    try:
+        d = (http_get or _get)(f"{DIDO}/datasets/{DATASET_ID}")
+        rids = {df["rid"] for df in DATAFILES.values()}
+        derniers = [max(m["millesime"] for m in f.get("millesimes") or [])
+                    for f in d.get("datafiles") or [] if f.get("rid") in rids and f.get("millesimes")]
+    except Exception:  # noqa: BLE001 — Dido injoignable : on ne conclut pas
+        return None
+    return min(derniers) if len(derniers) == len(rids) else None
+
+
 def _commune_map(session: Session) -> dict[str, str]:
     """INSEE → nom de commune, dérivé du référentiel parcelles (les 24 communes)."""
     rows = session.execute(text(

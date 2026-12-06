@@ -248,3 +248,4 @@ def test_etudier_complet_refuse_sans_hauteur_validee(monkeypatch):
     with pytest.raises(M.EtudeHorsPerimetre) as e:
         M.etudier_complet(None, idus=["X"], type_projet=None)
     assert e.value.code == "regles_non_validees" and "hauteur maximale" in str(e.value)
+    assert "(e)s" not in str(e.value)

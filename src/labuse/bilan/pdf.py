@@ -15,6 +15,7 @@ objet), jamais « À renseigner ». Les nombres sont CEUX du moteur : écran = P
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
 
 from ..exports import numeros
 from ..exports.rendu import FOOT_LIGNE, Cartouche, entete_marque, esc, page_html, render_pdf
@@ -71,7 +72,7 @@ _COLGROUP = (
 def _eur(x: float | None) -> str:
     if x is None:
         return "—"
-    return f"{round(x):,}".replace(",", " ") + " €"
+    return f"{int(Decimal(str(x)).to_integral_value(rounding=ROUND_HALF_UP)):,}".replace(",", " ") + " €"
 
 
 def _eur_nz(x: float | None) -> str:

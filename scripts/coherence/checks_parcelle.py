@@ -10,6 +10,8 @@ donnée » affiché ; ABSENT = le lecteur ne porte pas la notion ici (pas compar
 """
 from __future__ import annotations
 
+from labuse.dvf_secteur import seuil_section
+
 from .lib import ABSENT, RUN, chemin
 
 
@@ -78,6 +80,14 @@ def _prix_maison_fiche(ctx, idu):
         return sect if sect is None or sect is ABSENT else ABSENT
     return next((s.get("mediane_prix_m2") for s in sect
                  if isinstance(s, dict) and s.get("type_bien") == "maison"), ABSENT)
+
+
+def _meres_fiche(ctx, idu):
+    fiche = ctx.fiche(idu)
+    if not isinstance(fiche, dict):
+        return fiche
+    meres = (fiche.get("filiation") or {}).get("meres") or []
+    return sorted([[m["idu"], m.get("date")] for m in meres], key=lambda m: (m[0], m[1] or ""))
 
 
 def _copro_fiche(ctx, idu):
@@ -271,16 +281,18 @@ CHECKS: list[tuple] = [
     ("prix_maison_secteur_section_cadastrale", "0", [
         ("fiche:dvf_parcelle.secteur[maison].mediane_prix_m2", _prix_maison_fiche),
         ("sql:dvf_secteur_medianes[maison] (section cadastrale)",
-         _sql("SELECT mediane_prix_m2 FROM dvf_secteur_medianes "
+         _sql(f"SELECT CASE WHEN n_ventes >= {seuil_section()} THEN mediane_prix_m2 END FROM dvf_secteur_medianes "
               "WHERE secteur=substring(%(idu)s FROM 1 FOR 10) AND type_bien='maison' "
               "ORDER BY n_ventes DESC NULLS LAST LIMIT 1")),
     ], "source_differente"),
 
     ("filiation_mere", "0", [
-        ("fiche:filiation.meres.0.idu", _f("filiation.meres.0.idu")),
-        ("sql:dfi_filiation.idu_mere",
-         _sql("SELECT idu_mere FROM dfi_filiation WHERE idu_fille=%(idu)s "
-              "ORDER BY date_validation DESC NULLS LAST, id DESC LIMIT 1")),
+        ("fiche:filiation.meres (identifiants et dates)", _meres_fiche),
+        ("sql:dfi_filiation (mêmes liens maternels)",
+         _sql("SELECT COALESCE(jsonb_agg(jsonb_build_array(idu_mere, date_validation) "
+              "ORDER BY idu_mere, date_validation NULLS FIRST), '[]'::jsonb) "
+              "FROM (SELECT idu_mere, date_validation FROM dfi_filiation WHERE idu_fille=%(idu)s "
+              "ORDER BY date_validation DESC NULLS LAST LIMIT 24) meres")),
     ], "source_differente"),
 
     ("proprietaire_moral_denomination", "0", [
