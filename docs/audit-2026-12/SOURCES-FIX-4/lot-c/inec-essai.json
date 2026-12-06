@@ -1,0 +1,80 @@
+{
+ "annee": "2026",
+ "profils_archive": 4461,
+ "communes": {
+  "Bras-Panon": 62,
+  "L'Étang-Salé": 205,
+  "La Possession": 129,
+  "Le Port": 183,
+  "Les Avirons": 11,
+  "Les Trois-Bassins": 81,
+  "Petite-Île": 129,
+  "Saint-André": 239,
+  "Saint-Benoît": 289,
+  "Saint-Denis": 308,
+  "Saint-Joseph": 309,
+  "Saint-Leu": 342,
+  "Saint-Louis": 39,
+  "Saint-Paul": 482,
+  "Saint-Philippe": 500,
+  "Saint-Pierre": 366,
+  "Sainte-Marie": 172,
+  "Sainte-Rose": 487,
+  "Sainte-Suzanne": 129
+ },
+ "avant": {
+  "total": 1007,
+  "par_commune": {
+   "Sainte-Suzanne": 31,
+   "La Possession": 30,
+   "Saint-Louis": 9,
+   "Sainte-Rose": 110,
+   "Saint-Denis": 73,
+   "Saint-André": 55,
+   "Saint-Benoît": 68,
+   "Saint-Joseph": 69,
+   "Saint-Paul": 110,
+   "Les Avirons": 2,
+   "Le Port": 43,
+   "Sainte-Marie": 41,
+   "Saint-Philippe": 112,
+   "Saint-Pierre": 74,
+   "Les Trois-Bassins": 17,
+   "Petite-Île": 28,
+   "L'Étang-Salé": 46,
+   "Bras-Panon": 15,
+   "Saint-Leu": 74
+  }
+ },
+ "restes_2018": 0,
+ "apres": {
+  "total": 4461,
+  "par_commune": {
+   "Sainte-Suzanne": 129,
+   "La Possession": 129,
+   "Sainte-Rose": 487,
+   "Saint-Louis": 39,
+   "Saint-Denis": 308,
+   "Saint-André": 239,
+   "Saint-Benoît": 289,
+   "Saint-Paul": 482,
+   "Saint-Joseph": 309,
+   "Les Avirons": 12,
+   "Le Port": 183,
+   "Sainte-Marie": 172,
+   "Saint-Pierre": 366,
+   "Saint-Philippe": 500,
+   "Les Trois-Bassins": 80,
+   "Petite-Île": 129,
+   "L'Étang-Salé": 205,
+   "Bras-Panon": 62,
+   "Saint-Leu": 341
+  },
+  "sous_types": {
+   "bande_courte": 2,
+   "bande_longue": 808,
+   "indetermine": 1430,
+   "stable": 2221
+  }
+ }
+}

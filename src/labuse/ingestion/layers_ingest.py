@@ -1225,9 +1225,9 @@ def ingest_trait_de_cote(session, commune, run_id, sids, insee=None, bbox=None) 
                 FROM jsonb_to_recordset(CAST(:rows AS jsonb))
                      AS v(sous_type text,nom text,attr jsonb,geom jsonb))
             INSERT INTO spatial_layers (kind,subtype,name,geom,attrs,data_source_id,commune,ingestion_run_id)
-            SELECT 'trait_de_cote',sous_type,nom,g,attr,:sid,:c,:run FROM formes f
+            SELECT 'trait_de_cote',sous_type,nom,g,attr,:sid,CAST(:c AS text),:run FROM formes f
              WHERE attr->>'code_insee'=:insee OR EXISTS
-                (SELECT 1 FROM parcels p WHERE p.commune=:c AND ST_Intersects(p.geom,f.g))"""),
+                (SELECT 1 FROM parcels p WHERE p.commune=CAST(:c AS text) AND ST_Intersects(p.geom,f.g))"""),
                             {"rows": json.dumps(rows), "sid": sid, "c": commune,
                              "run": run_id, "insee": insee}).rowcount
     return n

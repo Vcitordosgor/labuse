@@ -27,6 +27,28 @@ variante « corrigé » retire le filtre à l'exécution (aucune modification du
 | 97410000AP0102 | 255 m² | à vérifier |
 | 97415000BP0916 | 233 m² | à vérifier |
 
+## Vérification des deux couches (06/12/2026, lecture seule)
+
+**Marchepied DPF.** `config/cascade_rules.yaml` règle `dpf` : `marchepied_m: 3.25`, avec la référence
+L2131-2 CGPPP (servitude de marchepied de 3,25 m le long du domaine public fluvial). La fiche le lit par
+`_layer_params("dpf")`. La bande de 10 m le long de toutes les ravines (R.174-2 code forestier) est
+portée à part par la couche `ravine` : pas de double compte. **La largeur est la largeur légale.**
+La couche : 275 cours d'eau (MultiLineString, 1 846 km) + 6 plans d'eau (MultiPolygon, 0,88 km²),
+source DEAL Réunion (Lizmap). Chaque objet porte la commune du producteur dans ses attributs
+(`attrs.commune`, ex. « SAINT-BENOIT ») alors que la colonne `commune` est vide.
+
+**Cinquante pas.** 163 polygones, sous-type `corridor_limite_haute`, attribut `corridor_m: 90`, 37,10 km²,
+généalogie « cadastre 1877, géoréf. orthos 2012/1950 ». Ce n'est pas la zone délimitée par l'État :
+c'est un **corridor de 90 m** tracé autour d'une ligne historique, que la cascade traite déjà comme une
+approximation (« LOT 6 data-gap : corridor limite haute des 50 pas (approximation documentée) »,
+sévérité `faible`). Il est plus large que la bande légale (81,20 m à La Réunion), et la zone des 50 pas
+n'est pas inconstructible en tant que telle dans les secteurs urbanisés. Le soustraire comme une
+contrainte certaine fausserait la capacité dans l'autre sens.
+
+**Lecture des premiers chiffres.** Sur la paire d'assemblage 97418000AC1610 + AC0581 (UC, 1 013 m²
+servis), l'union est à 100 % dans le corridor des 50 pas : la variante « 50 pas » la passe à 0 m²
+(« capacité non calculée »), la variante « DPF » ne la change pas.
+
 ## Mesure complète (à lancer après ton signal, environ 4 h en lecture)
 ```
 PYTHONPATH=src python scripts/sources_fix4_mesure_dpf_50pas.py --variante actuel  --sortie actuel.json
