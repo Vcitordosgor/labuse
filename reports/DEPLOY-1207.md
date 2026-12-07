@@ -214,3 +214,33 @@ ALTER TEXT SEARCH CONFIGURATION fr_unaccent ALTER MAPPING FOR asciiword, asciihw
 Les deux répondent 200 avec des résultats → configuration **conservée** (pas de suppression).
 Reste à décider : appeler `ensure_fts_config` au démarrage (heal de schéma) pour qu'une base servie
 sans ingestion ne retombe pas dans ce cas.
+
+## Déploiement PDF (07/12, 12:44–12:46 Réunion)
+
+Quatrième déploiement, même méthode. **Code : `411801802`** (merge `fix/pdf-retouches-1` = `95a772d76` :
+retouches d'affichage, oiseau de chargement, bouton « Vue 3D du terrain réel », garde sur le relief 3D),
+à la place de `a84845cec`.
+
+- main = origin/main = `411801802`, dernier commit = « Merge fix/pdf-retouches-1 : retouches et bugs du
+  PDF (lots A et B) ».
+- **Fichier de relief (vérifié AVANT déploiement, lecture seule)** : `/opt/labuse/app/data/mnt5m/reunion.tif`
+  **existe en prod** — 229 102 663 octets, daté du 26/11 19:25 (identique au fichier du Mac : même taille,
+  même date). Le service le résout : `get_settings().mnt5m_file` = ce chemin, `exists() = True` ; aucune
+  surcharge `MNT5M` dans `labuse.env`. `data/mnt5m` n'est pas exclu du rsync et le fichier est présent en
+  local → intact après déploiement (vérifié).
+- Filet en liens durs : `sudo cp -al /opt/labuse/app /opt/labuse/app-avant-pdf-1207`.
+- `LABUSE_FILETS_KEEP=4 deploy/scripts/deploy_app.sh labuse-vps` : **1 min 29**, exit 0 ; selftest 42/42 ;
+  front reconstruit ; crontab identique ; `fiche_cache` vidé ; readyz vert **31 s** après le restart.
+  Filets conservés : `app-avant-pdf-1207`, `app-avant-retouches-1207`, `app-avant-fiche-1207`,
+  `app-avant-1207`. Non touchés : `served_manifest.json`, `served_run.txt`, `labuse.env` (run `q_v20`).
+
+| Fumée | Résultat | Temps |
+|---|---|---|
+| `/readyz` public | 200, `code_rev=deploy:411801802308` | 1,12 s |
+| `/healthz` public | 200 | 0,57 s |
+| `labuse demo-healthcheck` | ✅ PRÊT POUR LA DÉMO | 9 s |
+| Préemption 97404000AM0392 | `safer_preemption` + `zad`, 13 contraintes | 0,23 s |
+| Recherche PLU Saint-Denis « hauteur » | **200**, 25 servis / 60 au total | 0,42 s |
+
+(Recherche PLU mesurée côté serveur, processus à part, authentification désactivée dans ce seul
+processus — même montage que plus haut.) Toutes vertes → **aucun retour arrière**.
