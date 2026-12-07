@@ -1256,21 +1256,21 @@ def _marche_commune(db, commune, type_bien, prix, surface_hab, surface_terrain) 
             "periode": ref.get("periode"), "meme_type": bool(ref.get("meme_type"))}
 
 
-def _annonce_depuis_radar(db, list_id: int, url: str) -> dict | None:
+def _annonce_depuis_radar(db, list_id: int | None, url: str) -> dict | None:
     """ANNONCE-2 (lookup Radar D'ABORD) — le bien correspondant à cet identifiant a-t-il DÉJÀ été relevé
     par le Radar ? Si oui, le rapport est construit depuis les tables EXISTANTES (pige_annonces → bien →
     faits), SANS aucun appel à Leboncoin, et `relevé le` = date de CAPTURE Radar (fuseau Réunion). None si
     l'identifiant est inconnu du Radar → l'appelant bascule sur le fetch one-shot (repli ANNONCE-1)."""
     from ..tz import REUNION_TZ
     row = db.execute(text(
-        "SELECT b.commune, b.type_bien, b.lat, b.lng, "
+        "SELECT b.commune, b.type_bien, b.lat, b.lng, b.idu, b.rattachement_humain, b.rattachement_etat, a.portail, a.url_sortante, "
         "       b.date_premiere_saisie, b.date_derniere_confirmation, "
-        "       f.prix, f.pieces, f.surface_hab, f.surface_terrain, f.prix_m2 "
+        "       f.prix, f.pieces, f.surface_hab, f.surface_terrain, f.prix_m2,f.etat_bien,f.annee_construction,f.declaratif,f.description "
         "FROM pige_annonces a "
         "JOIN pige_biens b ON b.bien_id = a.bien_id "
         "JOIN pige_faits f ON f.bien_id = b.bien_id "
-        "WHERE a.list_id = :lid ORDER BY a.date_saisie DESC LIMIT 1"),
-        {"lid": list_id}).mappings().first()
+        "WHERE (a.portail='leboncoin' AND a.list_id = :lid) OR a.url_sortante = :url ORDER BY a.date_saisie DESC LIMIT 1"),
+        {"lid": list_id, "url":url}).mappings().first()
     if not row:
         return None
     commune = row["commune"]
@@ -1290,7 +1290,12 @@ def _annonce_depuis_radar(db, list_id: int, url: str) -> dict | None:
         "pieces": row["pieces"],
         "prix_m2": row["prix_m2"],
         "commune": commune,
-        "url": url,
+        "url": row.get("url_sortante") or url, "portail": row.get("portail"),
+        "idu_confirme": (row.get("idu") if row.get("rattachement_humain") and
+                          row.get("rattachement_etat")=="rattachee" else None),
+        "etat":row.get("etat_bien"), "annee":row.get("annee_construction"),
+        "description":row.get("description"),
+
         "releve_le": cap.astimezone(REUNION_TZ).date().isoformat() if cap else None,
         # Position portail (centroïde de quartier/commune) — centre la carte sur la commune, jamais un
         # rattachement parcelle (pont V2 écarté par le mandat, idu=None pour le repère de prix).
@@ -1359,12 +1364,8 @@ def rapport_lien(db, annonce: dict) -> dict:
     if isinstance(tn, (int, float)) and isinstance(st, (int, float)) and st > 0 and isinstance(prix, (int, float)) and prix > 0:
         val = _arrondi_mille(st * tn)          # ANNONCE-5-FIX-2 — arrondi au millier comme partout ailleurs
         pct = round(st * tn / prix * 100)      # % sur le produit exact (l'arrondi d'affichage ne biaise pas la part)
-        if pct >= 75:
-            concl = f"Le terrain seul vaut {pct} % du prix demandé : bien à valeur surtout foncière."
-        elif pct >= 40:
-            concl = f"Le terrain représente {pct} % du prix demandé : la valeur est partagée bâti / foncier."
-        else:
-            concl = f"Le terrain représente {pct} % du prix demandé : la valeur tient surtout au bâti."
+        concl = (f"Au prix médian communal, cette surface représente {pct} % du prix affiché. "
+                 "Usage, accès et emplacement exact restent à confirmer.")
         fonciere = {"terrain_m2": round(st), "terrain_eur_m2": tn, "valeur_eur": val,
                     "pct_du_prix": pct, "conclusion": concl}
     # PLU / aléas / parc national : contexte commune (servi). Best-effort — jamais un bloqueur.
@@ -1414,17 +1415,21 @@ def radar_annonce_analyser(body: AnnonceAnalyseIn) -> dict:
     un lien fourni par le client (fermeture de l'oracle de ports internes). Entrer l'adresse reste la voie
     pour un bien non relevé."""
     url = (body.url or "").strip()
-    if not _URL_RE.match(url) or "leboncoin." not in url.lower():
-        return {"ok": False, "erreur": "url_invalide",
-                "motif": "Collez un lien d'annonce Leboncoin (https://www.leboncoin.fr/…)."}
-    # 1 — LOOKUP RADAR D'ABORD : si le bien a déjà été relevé, rapport servi sans aucun appel Leboncoin.
-    list_id = _list_id_from_url(url)
-    if list_id is not None:
-        with session_scope() as db:
-            radar = _annonce_depuis_radar(db, list_id, url)
-            if radar is not None:
-                rep = rapport_lien(db, radar["annonce"])
-                return {"ok": True, **rep, "marche": radar.get("marche")}
+    from urllib.parse import urlsplit, urlunsplit
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        host = ""
+    if host not in ("leboncoin.fr","www.leboncoin.fr","bienici.com","www.bienici.com") or parts.scheme != "https":
+        return {"ok":False,"erreur":"url_invalide","motif":"Lien Leboncoin ou Bien’ici attendu."}
+    url = urlunsplit(("https",host,parts.path,"",""))
+    list_id = _list_id_from_url(url) if host.endswith("leboncoin.fr") else None
+    with session_scope() as db:
+        radar = _annonce_depuis_radar(db, list_id, url)
+        if radar is not None:
+            rep = rapport_lien(db, radar["annonce"])
+            return {"ok": True, **rep, "marche": radar.get("marche")}
     # 2 — bien ABSENT du Radar : AUCUN fetch (SSRF fermé). On rend le message existant `url_bloquee`.
     log.info("radar/annonce/analyser — bien absent du Radar, aucun fetch (SSRF fermé) : %s", url)
     return {"ok": False, "erreur": "url_bloquee"}
@@ -2119,6 +2124,13 @@ class Estimation3In(BaseModel):
     ecartees: list[str] = []
 
 
+@router.get("/radar/annonce/miroir-implantation/{idu}")
+def miroir_implantation(idu: str) -> dict:
+    from .miroir import implantation
+    with session_scope() as db:
+        return implantation(db, idu)
+
+
 @router.post("/radar/annonce/estimation3/{idu}")
 def radar_annonce_estimation3(idu: str, body: Estimation3In | None = None) -> dict:
     """ESTIMER-3 — l'estimation « une estimation qui se resserre, et qui le prouve » (maquette
@@ -2614,6 +2626,8 @@ def _est_bloc_depuis_estimer3(db, idu: str, fiche: dict, surface_hab: float | No
     note = ("Ordre de grandeur issu des ventes de biens semblables — un repère de marché, pas une expertise."
             if methode == "semblable"
             else "Ordre de grandeur au prix du secteur — un repère de marché, pas une expertise.")
+    if methode == "maison-quartier-2025-v1":
+        note = "Modèle du prix total de la maison avec correction de quartier, version maison-quartier-2025-v1."
     masque = bool(e.get("total_masque"))
     return {
         "type_comparateur": "terrain_nu" if terrain else "bati",
@@ -2634,7 +2648,8 @@ def _est_bloc_depuis_estimer3(db, idu: str, fiche: dict, surface_hab: float | No
             "valeur_basse": e.get("valeur_basse"), "valeur_haute": e.get("valeur_haute"),
             "ligne": ligne, "note": note,
         } if (e.get("valeur_eur") is not None and not masque) else None),
-        "comparables": comps,
+        "comparables": comps, "miroir": r3.get("miroir"), "methode_prix": methode,
+        "explication": e.get("explication") or [],
         # OUTILS-P0-2 (P2) — terrain sans total (hors gamme / non constructible) : la raison imprimée.
         "terrain_sans_total_raison": e.get("terrain_sans_total_raison"),
         # OUTILS-P0-2 (recette) — terrain NON CONSTRUCTIBLE : pas de prix du tout, la raison tient lieu de

@@ -14,3 +14,6 @@
 scikit-learn>=1.4
 joblib>=1.3
 pandas>=2.0
+# ESTIMATEUR-FIX-1 — modèle maison servi par l'API (derrière LABUSE_MODELE_MAISON) : sklearn ci-dessus +
+# threadpoolctl importé DIRECTEMENT (limite les threads de calcul par requête). scipy est déjà au lock.
+threadpoolctl>=3.1

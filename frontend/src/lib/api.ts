@@ -535,6 +535,7 @@ export const getContexteCommune = (commune: string) =>
 // + un motif honnête (jamais un rapport partiel). `marche` = sortie du moteur de prix Radar (`_badge`),
 // fiabilité « limitée » car l'annonce ne porte pas d'adresse précise (aucun rattachement parcelle).
 export interface AnnonceLue {
+  portail?: string; idu_confirme?: string | null; etat?: string | null; annee?: number | null; description?: string | null
   titre: string | null; type: string | null; prix: number | null
   surface_hab: number | null; surface_terrain: number | null
   pieces: number | null; prix_m2: number | null; commune: string | null
@@ -638,6 +639,7 @@ export interface Estimer3Mesures {
   zone: string | null
 }
 export interface Estimer3Estimation {
+  explication?: string[]
   valeur_eur: number | null
   valeur_basse: number | null; valeur_haute: number | null              // « 1 fois sur 2 » (écart médian)
   valeur_basse_q3: number | null; valeur_haute_q3: number | null        // « 3 fois sur 4 » (Q3 prudent)
@@ -655,8 +657,9 @@ export interface Estimer3Estimation {
   surface_utilisee_m2?: number | null; surface_source?: string
   n_comparables?: number | null; comparables_desc?: string | null
   radius_m?: number | null; commune_fallback?: boolean; periode?: number[] | null
-  methode_prix: 'semblable' | 'secteur' | 'repli_secteur'
+  methode_prix: 'semblable' | 'secteur' | 'repli_secteur' | 'maison-quartier-2025-v1'
   repli_secteur?: boolean; repli_note?: string | null
+  modele_note?: string | null   // ESTIMATEUR-FIX-1 — repli sur la méthode actuelle si le modèle maison échoue
   // OUTILS-P0-2 (P2) — terrain nu sans total à bâtir : hors gamme (surface > p90 des ventes de
   // référence) ou non constructible. La raison est servie ; le repère au m² et les ventes restent.
   terrain_sans_total_raison?: string | null
@@ -683,17 +686,34 @@ export interface Estimer3Question {
 export interface Estimer3Radar {
   biens: { type: string | null; pieces: number | null; surface_m2: number | null;
            terrain_m2: number | null; prix_affiche_eur: number | null;
-           commune?: string | null; distance_m?: number | null }[]
+           commune?: string | null; distance_m?: number | null; url?: string | null; observation?: string | null }[]
   ecart_affiche_vendu_pct: number | null; ecart_note: string | null; ecart_n: number
 }
 export interface Estimer3DerniereVente {
   date: string | null; surface_m2: number | null; terrain_m2: number | null
   prix_eur: number | null; nature?: string | null
 }
+export interface VenteMiroir {
+  mid: string; idu: string; jour: string; prix: number; score: number; documente: number
+  difference?: string | null; lieu?: string | null; distance: number; maille?: number | null
+  criteres: { cle: string; nom: string; poids: number; points: number | null
+    sujet: string | number | null; vente: string | number | null }[]
+}
+export interface Miroir {
+  top: VenteMiroir[]; total: number; actives: number; proches?: number; incomplets?: number
+  debut?: string; fin?: string; prix_scenario?: number | null; references_scenario?: string[]
+}
+export const getImplantationMiroir = (idu: string) => j<{
+  ppr_date?: string | null; ppr_interdit_pct?: number; ppr_bleu_pct?: number; bruit?: string | null
+  filiation?: { meres: { idu: string; date: string | null }[] | null; filles: { idu: string; date: string | null }[] | null } | null
+  motif?: string; tenant?: number; replat?: number | null; distance?: number | null
+  bord?: number | null; maille?: number | null; passage_3m?: boolean | null; passage_5m?: boolean | null
+}>(`/radar/annonce/miroir-implantation/${encodeURIComponent(idu)}`)
 export interface Estimer3Rapport {
   idu: string; commune: string | null; type_bien: 'maison' | 'appartement' | 'terrain'
   mesures: Estimer3Mesures
   estimation: Estimer3Estimation
+  miroir?: Miroir
   ventes_retenues: Estimer3Vente[]
   derniere_vente?: Estimer3DerniereVente | null
   niveau_info?: string
@@ -1318,8 +1338,8 @@ export interface SuggestReponse {
   q: string; groupes: { type: SuggestType; items: Omit<SuggestItem, 'type'>[] }[]
   total: number; ms: number; formats: string
 }
-export const rechercheSuggest = (q: string, types: SuggestType[], signal?: AbortSignal) =>
-  j<SuggestReponse>(`/api/recherche/suggest?q=${encodeURIComponent(q)}&types=${types.join(',')}`, { signal })
+export const rechercheSuggest = (q: string, types: SuggestType[], signal?: AbortSignal, adresseExacte = false) =>
+  j<SuggestReponse>(`/api/recherche/suggest?q=${encodeURIComponent(q)}&types=${types.join(',')}${adresseExacte ? '&parcelle_exacte=true' : ''}`, { signal })
 
 // O3 · anti-fiche « pourquoi pas » : motifs d'écartement hiérarchisés, sourcés (cascade servie).
 export interface AntiFicheMotif { couche: string; motif: string; source: string }
@@ -1752,11 +1772,12 @@ export const docEtudeZoneUrl = (idu: string, rayonKm: number, sousDestination?: 
 // OUTILS-P0-2 (P1) — le PDF reprend le scénario EXACT de l'écran : surface + pièces saisies, ventes
 // décochées (ecartees). Avant, seule la surface voyageait → le document divergeait de l'écran.
 export const docAnalyseAnnonceUrl = (idu: string, surfaceHab?: number | null,
-                                     opts?: { pieces?: number | null; ecartees?: string[] }) => {
+                                     opts?: { pieces?: number | null; ecartees?: string[]; constat?: string }) => {
   const qs = new URLSearchParams()
   if (surfaceHab != null && surfaceHab > 0) qs.set('surface_hab', String(surfaceHab))
   if (opts?.pieces != null && opts.pieces > 0) qs.set('pieces', String(opts.pieces))
   for (const id of opts?.ecartees ?? []) qs.append('ecartees', id)
+  if (opts?.constat?.trim()) qs.set('constat', opts.constat.trim())
   const s = qs.toString()
   return `/analyse-annonce/${encodeURIComponent(idu)}.pdf` + (s ? `?${s}` : '')
 }
@@ -3496,6 +3517,7 @@ export interface RadarBienVsMarche {
   anciennete_j: number | null; anciennete_mediane_j: number | null; anciennete_n: number; anciennete_sous_seuil: boolean
   historique_prix: { date: string | null; ancien: number | null; nouveau: number | null }[]
   url_sortante: string; portail: string; seuil_n: number; introuvable?: boolean
+  idu?: string | null   // parcelle rattachée (null = non rattachée)
 }
 export const getRadarBienVsMarche = (bienId: number) => j<RadarBienVsMarche>(`/radar/biens/${bienId}/vs-marche`)
 
