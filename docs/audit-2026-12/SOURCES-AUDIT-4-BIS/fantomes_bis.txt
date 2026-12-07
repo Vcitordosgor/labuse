@@ -1,0 +1,71 @@
+KCNT|cdl_intervention|27|0|27|25|2026-12-01 09:22:08.478389+04|2026-12-01 09:22:08.478389+04
+KCNT|ens_preemption|3|0|0|107|2026-12-01 09:21:29.709267+04|2026-12-01 09:21:29.709267+04
+KCNT|plu_gpu_zone__archive_m40|3|0|0|3|2026-06-29 04:49:38.43444+04|2026-06-29 04:49:38.43444+04
+KCNT|poste_transformation|20|0|20|17|2026-12-06 16:51:11.176723+04|2026-12-06 16:51:11.176723+04
+KCNT|ppr_etat|24|0|0|30|2026-10-27 21:34:50.38199+04|2026-10-27 21:34:50.38199+04
+KCNT|pylone|1165|0|1165|17|2026-12-06 16:51:04.692828+04|2026-12-06 16:51:04.692828+04
+KCNT|safer_preemption|3146|0|0|3|2026-12-01 09:24:59.653351+04|2026-12-01 09:24:59.653351+04
+KCNT|zad|5|0|0|107|2026-12-01 09:21:29.709267+04|2026-12-01 09:21:29.709267+04
+KCOMATTR|cdl_intervention|∅|27
+KCOMATTR|ens_preemption|L'Étang-Salé|1
+KCOMATTR|ens_preemption|Saint-Denis|2
+KCOMATTR|poste_transformation|∅|20
+KCOMATTR|ppr_etat|BRAS-PANON|1
+KCOMATTR|ppr_etat|CILAOS|1
+KCOMATTR|ppr_etat|ENTRE-DEUX|1
+KCOMATTR|ppr_etat|L'ETANG-SALE|1
+KCOMATTR|ppr_etat|LA PLAINE DES PALMISTES|1
+KCOMATTR|ppr_etat|LA POSSESSION|1
+KCOMATTR|ppr_etat|LE PORT|1
+KCOMATTR|ppr_etat|LE TAMPON|1
+KCOMATTR|ppr_etat|LES AVIRONS|1
+KCOMATTR|ppr_etat|LES TROIS BASSINS|1
+KCOMATTR|ppr_etat|PETITE-ILE|1
+KCOMATTR|ppr_etat|SAINT-ANDRE|1
+KCOMATTR|ppr_etat|SAINT-BENOIT|1
+KCOMATTR|ppr_etat|SAINT-DENIS|1
+KCOMATTR|ppr_etat|SAINT-JOSEPH|1
+KCOMATTR|ppr_etat|SAINT-LEU|1
+KCOMATTR|ppr_etat|SAINT-LOUIS|1
+KCOMATTR|ppr_etat|SAINT-PAUL|1
+KCOMATTR|ppr_etat|SAINT-PHILIPPE|1
+KCOMATTR|ppr_etat|SAINT-PIERRE|1
+KCOMATTR|ppr_etat|SAINTE MARIE|1
+KCOMATTR|ppr_etat|SAINTE-ROSE|1
+KCOMATTR|ppr_etat|SAINTE-SUZANNE|1
+KCOMATTR|ppr_etat|SALAZIE|1
+KCOMATTR|pylone|∅|1165
+KCOMATTR|safer_preemption|Bras-Panon|74
+KCOMATTR|safer_preemption|Cilaos|103
+KCOMATTR|safer_preemption|Entre-Deux|137
+KCOMATTR|safer_preemption|L'Étang-Salé|40
+KCOMATTR|safer_preemption|La Plaine-des-Palmistes|154
+KCOMATTR|safer_preemption|La Possession|165
+KCOMATTR|safer_preemption|Le Port|9
+KCOMATTR|safer_preemption|Le Tampon|147
+KCOMATTR|safer_preemption|Les Avirons|66
+KCOMATTR|safer_preemption|Les Trois-Bassins|79
+KCOMATTR|safer_preemption|Petite-Île|185
+KCOMATTR|safer_preemption|Saint-André|61
+KCOMATTR|safer_preemption|Saint-Benoît|230
+KCOMATTR|safer_preemption|Saint-Denis|95
+KCOMATTR|safer_preemption|Saint-Joseph|171
+KCOMATTR|safer_preemption|Saint-Leu|168
+KCOMATTR|safer_preemption|Saint-Louis|113
+KCOMATTR|safer_preemption|Saint-Paul|468
+KCOMATTR|safer_preemption|Saint-Pierre|123
+KCOMATTR|safer_preemption|Sainte-Marie|146
+KCOMATTR|safer_preemption|Sainte-Rose|81
+KCOMATTR|safer_preemption|Sainte-Suzanne|100
+KCOMATTR|safer_preemption|Salazie|231
+KCOMATTR|zad|L'Étang-Salé|1
+KCOMATTR|zad|Saint-Denis|1
+KCOMATTR|zad|Saint-Paul|2
+KCOMATTR|zad|Sainte-Marie|1
+KDUP|cdl_intervention|0
+KDUP|ens_preemption|0
+KDUP|poste_transformation|0
+KDUP|ppr_etat|0
+KDUP|pylone|0
+KDUP|safer_preemption|0
+KDUP|zad|0

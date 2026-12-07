@@ -1,0 +1,94 @@
+n;objet;mesure;avant_audit;apres_fix;statut_registre
+1;batiment;doublons stricts;275020;0;CORRIGÉ Mac — prod au lot E
+18;plu_gpu_zone;commune ≠ géométrie;4;4;CORRIGÉ Mac (règle producteur) — prod au lot E
+19;plu_gpu_prescription;doublons stricts;7;0;CORRIGÉ Mac — prod au lot E
+20;plu_gpu_prescription;commune ≠ géométrie;26;26;CORRIGÉ Mac (règle producteur) — prod au lot E
+22;dvf_mutations;commune ≠ géométrie;13;13;CORRIGÉ Mac (commune_geometrie) — prod au lot E
+23;dvf_mutations_parcelle;doublons stricts;24289;24289;ZÉRO PROUVÉ
+24;dvf_mutations_histo;doublons stricts;22715;22715;ZÉRO PROUVÉ
+26;pente;commune ≠ géométrie;66325;3396;CORRIGÉ Mac — prod au lot E
+28;foret_publique;doublons stricts;11;0;CORRIGÉ Mac — prod au lot E
+29;foret_publique;commune ≠ géométrie;4;0;CORRIGÉ Mac — prod au lot E
+30;foret_publique;communes à 0;1;voir lot-d (ZÉRO PROUVÉ);ZÉRO PROUVÉ
+31;potentiel_foncier;commune ≠ géométrie;34;0;CORRIGÉ Mac — prod au lot E
+32;sar;commune ≠ géométrie;34;0;CORRIGÉ Mac — prod au lot E
+33;safer;doublons stricts;16004;0;CORRIGÉ Mac — prod au lot E
+34;safer;commune ≠ géométrie;15842;3;CORRIGÉ Mac — prod au lot E
+37;potentiel_foncier;commune ≠ géométrie;34;0;CORRIGÉ Mac — prod au lot E
+39;sitadel_permits;commune ≠ géométrie;20;20;CORRIGÉ Mac (commune_geometrie) — prod au lot E
+41;batiment;commune ≠ géométrie;304615;450;CORRIGÉ Mac — prod au lot E
+42;voirie;doublons stricts;54288;0;CORRIGÉ Mac — prod au lot E
+43;voirie;commune ≠ géométrie;85602;195;CORRIGÉ Mac — prod au lot E
+44;water;doublons stricts;2843;0;CORRIGÉ Mac — prod au lot E
+45;water;commune ≠ géométrie;2554;33;CORRIGÉ Mac — prod au lot E
+46;ravine;doublons stricts;6364;0;CORRIGÉ Mac — prod au lot E
+47;ravine;commune ≠ géométrie;5977;229;CORRIGÉ Mac — prod au lot E
+48;cimetiere;doublons stricts;56;0;CORRIGÉ Mac — prod au lot E
+49;cimetiere;commune ≠ géométrie;54;0;CORRIGÉ Mac — prod au lot E
+50;construction_lineaire;doublons stricts;2602;0;CORRIGÉ Mac — prod au lot E
+51;construction_lineaire;commune ≠ géométrie;2582;57;CORRIGÉ Mac — prod au lot E
+52;construction_surfacique;doublons stricts;80;0;CORRIGÉ Mac — prod au lot E
+53;construction_surfacique;commune ≠ géométrie;70;2;CORRIGÉ Mac — prod au lot E
+54;zone_activite;doublons stricts;3360;0;CORRIGÉ Mac — prod au lot E
+55;zone_activite;commune ≠ géométrie;3365;47;CORRIGÉ Mac — prod au lot E
+56;bassin_versant;doublons stricts;126;0;CORRIGÉ Mac — prod au lot E
+57;bassin_versant;commune ≠ géométrie;48;0;CORRIGÉ Mac — prod au lot E
+58;adresses;commune ≠ géométrie;120;120;CORRIGÉ Mac (commune_geometrie) — prod au lot E
+60;amenite;doublons stricts;5200;0;CORRIGÉ Mac — prod au lot E
+61;amenite;commune ≠ géométrie;5398;26;CORRIGÉ Mac — prod au lot E
+62;osm_faux_positif;doublons stricts;1893;0;CORRIGÉ Mac — prod au lot E
+63;osm_faux_positif;commune ≠ géométrie;1883;3;CORRIGÉ Mac — prod au lot E
+64;amenite_bpe;doublons stricts;2179;0;CORRIGÉ Mac — prod au lot E
+65;amenite_bpe;commune ≠ géométrie;58;50;CORRIGÉ Mac — prod au lot E
+67;ocs_ge;commune ≠ géométrie;594;0;CORRIGÉ Mac — prod au lot E
+68;abf;communes à 0;3;voir lot-d (ZÉRO PROUVÉ);ZÉRO PROUVÉ
+70;ens;doublons stricts;34;0;CORRIGÉ Mac — prod au lot E
+71;ens;commune ≠ géométrie;17;0;CORRIGÉ Mac — prod au lot E
+72;ens;communes à 0;2;voir lot-d (ZÉRO PROUVÉ);CONFORME — client dit « non vérifié »
+74;trait_de_cote;doublons stricts;23161;0;CORRIGÉ Mac — prod au lot E
+75;trait_de_cote;commune ≠ géométrie;23140;1;CORRIGÉ Mac — prod au lot E
+78;sol_pollue;commune ≠ géométrie;36;36;CORRIGÉ Mac (règle producteur) — prod au lot E
+79;sol_pollue;communes à 0;1;voir lot-d (ZÉRO PROUVÉ);CONFORME — client dit « non vérifié »
+81;cavite;commune ≠ géométrie;65;65;CORRIGÉ Mac (règle producteur) — prod au lot E
+82;cavite;communes à 0;10;voir lot-d (ZÉRO PROUVÉ);ZÉRO PROUVÉ
+83;icpe;commune ≠ géométrie;3;3;CORRIGÉ Mac (règle producteur) — prod au lot E
+84;icpe;communes à 0;1;voir lot-d (ZÉRO PROUVÉ);ZÉRO PROUVÉ
+85;friche;communes à 0;2;voir lot-d (ZÉRO PROUVÉ);CONFORME — client dit « non vérifié »
+86;mvt;commune ≠ géométrie;55;55;CORRIGÉ Mac (règle producteur) — prod au lot E
+87;qpv;commune ≠ géométrie;2;0;CORRIGÉ Mac — prod au lot E
+88;tva_primo;commune ≠ géométrie;1;0;CORRIGÉ Mac — prod au lot E
+89;qpv;communes à 0;11;voir lot-d (ZÉRO PROUVÉ);ZÉRO PROUVÉ
+90;tva_primo;communes à 0;8;voir lot-d (ZÉRO PROUVÉ);ZÉRO PROUVÉ
+97;sup;doublons stricts;289;289;DÉCIDÉ — conservé (réglementaire)
+98;sup;commune ≠ géométrie;124;124;DÉCIDÉ — conservé (réglementaire)
+99;bruit_route;communes à 0;1;voir lot-d (ZÉRO PROUVÉ);ZÉRO PROUVÉ
+103;ortho_detections;commune ≠ géométrie;33;33;ZÉRO PROUVÉ
+104;zonage_assainissement;communes à 0;16;voir lot-d (ZÉRO PROUVÉ);CONFORME — client dit « non vérifié »
+106;ortho_detections;commune ≠ géométrie;33;33;ZÉRO PROUVÉ
+109;pige_prix_historique;doublons stricts;62;62;CODE FAIT — dédoublonnage prod en PAUSE lot E
+110;sirene_etablissements;commune ≠ géométrie;98;98;CORRIGÉ Mac (commune_geometrie) — prod au lot E
+111;trafic_rn;doublons stricts;24;0;CORRIGÉ Mac — prod au lot E
+114;plu_gpu_prescription;doublons stricts;7;0;CORRIGÉ Mac — prod au lot E
+115;plu_gpu_prescription;commune ≠ géométrie;26;26;CORRIGÉ Mac (règle producteur) — prod au lot E
+116;plu_gpu_prescription;doublons stricts;7;0;CORRIGÉ Mac — prod au lot E
+117;plu_gpu_prescription;commune ≠ géométrie;26;26;CORRIGÉ Mac (règle producteur) — prod au lot E
+118;dpu;commune ≠ géométrie;1;1;CORRIGÉ Mac (règle producteur) — prod au lot E
+119;dpu;communes à 0;16;voir lot-d (ZÉRO PROUVÉ);CONFORME — client dit « non vérifié »
+120;peb;communes à 0;20;voir lot-d (ZÉRO PROUVÉ);ZÉRO PROUVÉ
+121;zone_humide;doublons stricts;3;0;CORRIGÉ Mac — prod au lot E
+122;zone_humide;communes à 0;1;voir lot-d (ZÉRO PROUVÉ);CONFORME — client dit « non vérifié »
+123;ens;doublons stricts;34;0;CORRIGÉ Mac — prod au lot E
+124;ens;commune ≠ géométrie;17;0;CORRIGÉ Mac — prod au lot E
+125;tri_zone;communes à 0;14;voir lot-d (ZÉRO PROUVÉ);ZÉRO PROUVÉ
+126;sol_pollue;commune ≠ géométrie;36;36;CORRIGÉ Mac (règle producteur) — prod au lot E
+127;sol_pollue;communes à 0;1;voir lot-d (ZÉRO PROUVÉ);ZÉRO PROUVÉ
+128;sol_pollue;commune ≠ géométrie;36;36;CORRIGÉ Mac (règle producteur) — prod au lot E
+129;sol_pollue;communes à 0;1;voir lot-d (ZÉRO PROUVÉ);CONFORME — client dit « non vérifié »
+130;bruit_carte;communes à 0;5;voir lot-d (ZÉRO PROUVÉ);4 ZÉRO PROUVÉ · 1 TROU PROBABLE (Entre-Deux) — à décider
+131;sar;commune ≠ géométrie;34;0;CORRIGÉ Mac — prod au lot E
+132;arcep_immeubles;commune ≠ géométrie;145;145;CORRIGÉ Mac (commune_geometrie) — prod au lot E
+137;endiguement;commune ≠ géométrie;1;1;CORRIGÉ Mac — prod au lot E
+138;endiguement;communes à 0;14;voir lot-d (ZÉRO PROUVÉ);ZÉRO PROUVÉ
+143;mesures_compensatoires;communes à 0;9;voir lot-d (ZÉRO PROUVÉ);ZÉRO PROUVÉ (Saint-Philippe : écart producteur documenté)
+145;scot;communes à 0;1;voir lot-d (ZÉRO PROUVÉ);ZÉRO PROUVÉ
+147;lieux_dits;commune ≠ géométrie;1;1;CORRIGÉ Mac — prod au lot E
