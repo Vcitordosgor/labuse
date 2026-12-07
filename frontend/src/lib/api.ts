@@ -1644,8 +1644,16 @@ export interface SuccessionsResp {
   source: string; avertissement: string
 }
 export const SUCCESSIONS_PAGE = 200
+// PDF-RETOUCHES-1 (n° 30, suite prod) — délai maximal : après un redémarrage, le classement de l'île se
+// calcule une fois côté serveur (≈ 1 min). Au-delà de ce délai, l'écran dit ce qui se passe au lieu
+// d'un squelette sans fin (voir `estDelaiDepasse`).
+export const SUCCESSIONS_TIMEOUT_MS = 90_000
 export const getSuccessions = (communeNom?: string | null, sdpMin = 0, offset = 0, radiees = false) =>
-  j<SuccessionsResp>(`/modules/successions?limit=${SUCCESSIONS_PAGE}${communeNom ? `&commune=${encodeURIComponent(communeNom)}` : ''}${sdpMin ? `&sdp_min=${sdpMin}` : ''}${offset ? `&offset=${offset}` : ''}${radiees ? '&radiees=true' : ''}`)
+  j<SuccessionsResp>(`/modules/successions?limit=${SUCCESSIONS_PAGE}${communeNom ? `&commune=${encodeURIComponent(communeNom)}` : ''}${sdpMin ? `&sdp_min=${sdpMin}` : ''}${offset ? `&offset=${offset}` : ''}${radiees ? '&radiees=true' : ''}`,
+    { signal: AbortSignal.timeout(SUCCESSIONS_TIMEOUT_MS) })
+/** Requête abandonnée par `AbortSignal.timeout` (délai maximal dépassé). */
+export const estDelaiDepasse = (e: unknown): boolean =>
+  e instanceof DOMException && (e.name === 'TimeoutError' || e.name === 'AbortError')
 
 // OUTILS-MUSCLER-1 Lot B (B2) — voisines contiguës (1ᵉʳ anneau cadastral) proposées par l'Assemblage.
 export interface VoisineItem {

@@ -37,3 +37,23 @@ it('distingue les dates, le motif SCI, le lien entreprise et la fiche parcelle',
   fireEvent.click(screen.getByRole('button', { name: 'Réinitialiser les filtres' }))
   expect(await screen.findByText(/SCI ancienne/)).toBeTruthy()
 })
+
+// PDF-RETOUCHES-1 (n° 30, suite prod) — délai maximal dépassé : message clair + réessayer, pas de squelette sans fin.
+it('dit que le classement se calcule quand le délai maximal est dépassé, puis réessaie', async () => {
+  let appels = 0
+  const meta = { maj: '06/10/2026', rne_sync: '05/07/2026', n_age_ecarte: 0, avertissement: 'Veille patrimoniale.' }
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+    const path = String(url)
+    if (!path.includes('/successions')) return new Response(JSON.stringify([{ commune: 'Saint-Denis' }]))
+    expect(init?.signal).toBeInstanceOf(AbortSignal)          // délai maximal posé sur la requête
+    appels += 1
+    if (appels === 1) throw new DOMException('signal timed out', 'TimeoutError')
+    return new Response(JSON.stringify({ ...meta, total: 0, items: [] }))
+  })
+  render(<QueryClientProvider client={new QueryClient()}><Successions /></QueryClientProvider>)
+  expect(await screen.findByText(/en cours de calcul côté serveur/)).toBeTruthy()
+  expect(appels).toBe(1)                                     // pas de relance automatique sur délai dépassé
+  fireEvent.click(screen.getByRole('button', { name: /Réessayer/i }))
+  expect(await screen.findByText(/Aucune parcelle correspondant/)).toBeTruthy()
+  expect(appels).toBe(2)
+})
