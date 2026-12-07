@@ -1,6 +1,11 @@
 # SOURCES-FIX-4 — PAUSE PROD FINALE (une seule, groupée)
 
 Rien n'a été écrit en prod. Tout ce qui suit attend ton go, ligne par ligne si tu veux.
+
+**Préalable (décision Vic 07/12/2026) : aucune écriture prod tant que Vic n'a pas confirmé une sauvegarde
+FRAÎCHE de la prod (la dernière date du 22/11/2026).** — **REMPLI** : Vic a confirmé le 07/12/2026 un dump prod
+du 07/12 à 20:41 (6,99 Go, vérifié) et la réparation de la sauvegarde quotidienne. La PAUSE part **le 08/12, sur
+son go, après relecture de la branche poussée** — rien en prod le 07/12.
 Règles appliquées à chaque étape : sauvegarde de la table avant tout remplacement
 (`CREATE TABLE <table>_bak_sourcesfix4_prod__AAAAMMJJ_HHMMSS AS …`), copies Mac → prod en
 `pg_dump --no-owner --no-acl`, `statement_timeout` sur chaque requête, jamais `deploy.sh`.
@@ -81,7 +86,15 @@ Diff prod ↔ catalogue (après lot B sur le Mac) : `prod/data_sources-prod-vs-c
   l'id sera celui de la séquence prod — 162 sur le Mac) ; puis `sentinelle.ensemencer` (sonde `ortho` de cette ligne) ;
 - **dates des lignes 158-160** (G5 : sinon « aucune date ni mention jamais » en vitrine) : même `UPDATE` que le Mac,
   `last_sync_at = max(created_at)` de leurs couches (`cdl_intervention` ; `zad`+`ens_preemption` ; `safer_preemption`)
-  — **ces kinds sont tenus par PROD-URGENT-1206 en prod : à faire seulement avec son accord** ; leurs écrivains les datent désormais ;
+  — **accord de Vic donné le 07/12/2026 (PROD-URGENT-1206 terminée)** ; leurs écrivains les datent désormais ;
+- **Saint-André F-06 (décision Vic 07/12 : a + b + c)** : le seed crée la ligne « Ville de Saint-André — pièces
+  graphiques du PLU (numérisation LABUSE) » (id = séquence prod ; 164 sur le Mac), puis
+  `UPDATE spatial_layers SET data_source_id = <id> WHERE kind IN ('plu_lineaire_commercial','plu_repere_er')`
+  (103 lignes, aujourd'hui sous les sources 3 et 105 = GPU, fausse provenance) — sauvegarde avant ; géométries
+  et `attrs` inchangés (le Mac porte la copie conforme, chargée depuis le fichier figé versionné) ;
+- **RPG (source 10)** : la prod sert DÉJÀ la campagne 2025 (chargée le 11/10 par `RPG.LATEST`, qui pointait
+  déjà sur 2025 ; 38 897 lignes = 22 893 + 16 004 doublons stricts traités en E3) ; seul le libellé est faux :
+  `source_millesime` « … campagne 2024 » → « RPG campagne 2025 — IGN LANDUSE.AGRICULTURE2025 » ;
 - **ligne 80** « ZNIEFF (INPN / Région) », présente en prod seulement, statut `retiree` : ancien nom
   purgé côté Mac par `znieff-build` → `DELETE` après contrôle qu'aucune FK ne la référence ;
 - **millésime vide en prod** de la source 15 (Région ODS — potentiel foncier) : posé par le seed ;
@@ -117,8 +130,29 @@ v1 retiré, plus aucun lecteur) → purger ; `conso_baseline_commune` (24 lignes
 `plu_layer_archive` appartient en prod à un autre rôle que le service (`count` refusé au rôle `labuse`) :
 à réattribuer (`ALTER TABLE … OWNER TO labuse`) seulement si tu le veux — rien de servi n'en dépend.
 
+## E9. DPF rattaché par la géométrie (décision Vic 07/12, point 1)
+
+Prod : 281 objets `dpf`, commune NULL partout (lu READ ONLY le 07/12). Après E1 (fonction `labuse_commune_geo`
+absente en prod aujourd'hui) : sauvegarde `id, commune` puis
+`UPDATE spatial_layers SET commune = labuse_commune_geo(geom_2975) WHERE kind='dpf' AND commune IS NULL`
+(Mac : 281 → 23 communes, Le Port sans objet). **L'effet sur les fiches** (marchepied 3,25 m soustrait, lu par
+la géométrie sur les deux rives ; 50 pas en alerte seule, texte imposé) **arrive avec le code** : fusion + déploiement,
+ton geste. Mesuré sur le Mac : voir vic-0712/RAPPORT.md.
+
+## E10. Carte de bruit de type A Lden (décision Vic 07/12, point 3)
+
+Prod : CBS 2022 type C déjà servie (route_lden 542, route_ln 526). Le type A Lden (2 963 courbes 55→75 dB) n'y est
+pas. Commande (code de la branche, après déploiement) : `python scripts/sources_fix4_bruit_type_a.py --essai` puis
+sans `--essai` (sauvegarde `spatial_layers_bak_sourcesfix4_bruit__…`, refus si une commune est perdue). Le type A
+n'alerte pas « dépassement » : il informe de la classe d'exposition (seul le type C lève l'alerte).
+
+## E11. Rien à pousser
+
+- **INEC 2026** : la prod le sert déjà (4 464 profils) ; la garde corrigée (contour réel pour les couches littorales)
+  arrive avec le code.
+- **DPE** : cadence inchangée (décision) ; compte du 07/12 : Mac 1 126 (917 existants + 179 neufs + 30 tertiaires) ; ADEME en direct 1 125 (916 + 179 + 30) (filtre géocodage BAN 974) — le +1 en base est un des 4 « orphelins » ADEME au code postal brut 974 sans géocodage BAN, gardé car corroboré par une adresse locale (union voulue du chargeur).
+- **sync-gpu** : détection seule + alerte à Vic = déjà le comportement de `plu-veille-nuit` ; libellés corrigés (code).
+
 ## Hors PAUSE — décisions (aucune écriture prod)
 
-- **DPF / 50 pas** (`mesure-dpf-50pas/MESURE.md`) : DPF à appliquer (30 fiches / 11 assemblages sur 1 500,
-  1 312 m² et 509 m²) ; 50 pas à NE PAS soustraire tel quel (7 816 fiches perdent 4,2 M m², 6 498 en « à vérifier »).
-  Changement de code → nouvelles fiches : ton accord avant tout.
+- **DPF / 50 pas** — TRANCHÉ le 07/12 (DPF appliqué, 50 pas en alerte seule) : voir E9.

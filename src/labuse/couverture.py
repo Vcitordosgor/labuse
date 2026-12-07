@@ -813,14 +813,26 @@ class CouvertureEnBaisse(RuntimeError):
 _RE_DELETE = None
 
 
+#: SOURCES-FIX-4 (décision Vic 07/12/2026, INEC option B) — couches posées SUR le rivage : le contour
+#: rétréci de 100 m les manque presque toutes (profils INEC de ~34 m : 132/4 461 le touchent, 3 134 le
+#: contour réel). Pour elles la garde compte contre le contour RÉEL et au niveau du kind entier (une
+#: classe d'évolution — stable/indéterminé/bande — change légitimement de commune d'un millésime à l'autre).
+KINDS_LITTORAUX: frozenset[str] = frozenset({"trait_de_cote", "cinquante_pas", "dpm"})
+_POLY_REEL = ("WITH c AS (SELECT commune, ST_Transform(ST_BuildArea(geom_3857), 2975) AS g "
+              "FROM mvt_communes)")
+
+
 def _communes_kind_raw(cur, kind: str, subtype: str | None) -> set[str]:
     """Communes couvertes par un couple (``kind``, ``subtype``) — curseur DBAPI brut, dans la
     transaction en cours. Le sous-type compte : recharger les aléas d'une commune ne doit pas lui faire
-    perdre l'INONDATION parce que le mouvement de terrain, lui, est revenu."""
-    st = "s.subtype IS NOT DISTINCT FROM %(st)s"
+    perdre l'INONDATION parce que le mouvement de terrain, lui, est revenu. Couches littorales
+    (``KINDS_LITTORAUX``) : contour réel, kind entier."""
+    littoral = kind in KINDS_LITTORAUX
+    st = "TRUE" if littoral else "s.subtype IS NOT DISTINCT FROM %(st)s"
     cur.execute("SELECT to_regclass('mvt_communes') IS NOT NULL")
     if cur.fetchone()[0]:
-        cur.execute(_POLY + " SELECT c.commune FROM c WHERE EXISTS (SELECT 1 FROM spatial_layers s "
+        cur.execute((_POLY_REEL if littoral else _POLY)
+                    + " SELECT c.commune FROM c WHERE EXISTS (SELECT 1 FROM spatial_layers s "
                     f"WHERE s.kind = %(k)s AND {st} AND ST_Intersects(s.geom_2975, c.g))",
                     {"k": kind, "st": subtype})
     else:

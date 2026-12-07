@@ -114,7 +114,7 @@ def _cause_limite(f, zone: str) -> tuple[str, str, bool]:
             "ppr_rouge": "Parcelle en PPR zone rouge (inconstructible).",
             "emplacement_reserve": "Emplacement réservé couvrant la parcelle.",
             "ebc": "Espace boisé classé couvrant la parcelle.",
-            "contraintes": "Contraintes géométriques certaines (PPR/PEB/ravine/50 pas).",
+            "contraintes": "Contraintes géométriques certaines (PPR/PEB/DPF/ravine).",
             "portion_reduite": "Portion constructible U/AU réduite (parcelle à cheval).",
         }.get(getattr(f, "exigu_raison", None) or "",
               "Terrain trop exigu compte tenu des reculs.")

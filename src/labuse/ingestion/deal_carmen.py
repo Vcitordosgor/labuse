@@ -177,7 +177,22 @@ def ingest_deal_carmen(session: Session, source_ids: dict[str, int | None] | Non
         if own:
             c.close()
     session.flush()
+    rattacher_dpf(session)
     return out
+
+
+def rattacher_dpf(session: Session) -> int:
+    """SOURCES-FIX-4 (décision Vic 07/12/2026) — le DPF est publié sans commune (281 objets à NULL).
+    Rattachement par la GÉOMÉTRIE (`labuse_commune_geo`, contours IGN, objet à cheval → sa plus grande
+    part). Les lecteurs de la fiche et de l'assemblage lisent le DPF par la géométrie (une ravine
+    frontière s'applique aux deux rives) ; la commune sert au compte et à la couverture. Sans
+    référentiel (base neuve), rien n'est écrit — jamais bloquant."""
+    if not session.execute(text(
+            "SELECT to_regprocedure('labuse_commune_geo(geometry)') IS NOT NULL")).scalar():
+        return 0
+    return session.execute(text(
+        "UPDATE spatial_layers SET commune = labuse_commune_geo(geom_2975) "
+        "WHERE kind = 'dpf' AND commune IS NULL AND geom_2975 IS NOT NULL")).rowcount
 
 
 # ─────────────── état des PPR / PAC par commune (SOURCES-2 lot 1 — la fraîcheur) ───────────────

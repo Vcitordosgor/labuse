@@ -314,7 +314,7 @@ _ASSIETTE_VIDE_LIB = {
     "ebc": ("Espace boisé classé couvrant la parcelle — inconstructible (Art. L113-1 CU).",
             "0 m² (espace boisé classé)"),
     "contraintes": ("Contraintes géométriques certaines (PPR rouge, PEB A/B, marchepied DPF, "
-                    "ravine, 50 pas géométriques) couvrant la parcelle — aucune emprise résiduelle.",
+                    "ravine) couvrant la parcelle — aucune emprise résiduelle.",
                     "0 m² (contraintes certaines)"),
     "portion_reduite": ("Portion constructible U/AU trop réduite sur cette parcelle à cheval — "
                         "l'assiette constructible se vide une fois les reculs appliqués.",
@@ -746,7 +746,7 @@ def estimate_capacity(rules: ZoneRules, surface_m2: float,
                               (" · ".join(_parts) + " retirés de l'assiette avant plafonds") if _parts
                               else "retirés de l'assiette avant plafonds",
                               f"−{_dedu:.0f} m²",
-                              ("Emplacements réservés / EBC (L113-1 CU) / PEB-DPF-ravine-50 pas — "
+                              ("Emplacements réservés / EBC (L113-1 CU) / PEB-DPF-ravine — "
                                "PPR rouge déjà découpé de l'assiette (moteur gabarit)")
                               if _asrc == "gabarit" else
                               "Emplacements réservés / EBC (L113-1 CU) / PPR-PEB — sourcés PLU",

@@ -1,4 +1,7 @@
-"""Cartes de bruit stratégiques des routes non concédées, deux contours de type C."""
+"""Cartes de bruit stratégiques des routes non concédées : deux contours de type C (dépassements) et,
+depuis SOURCES-FIX-4 (décision Vic 07/12/2026), la carte de type A Lden (exposition par classe de 5 dB,
+55 à 75+). Le type A est la seule couche CBS qui atteint l'Entre-Deux (La Pointe, RD au Bras de la
+Plaine) : sans elle la commune lisait « rien à signaler » là où la carte publiée montre du bruit."""
 from __future__ import annotations
 
 import io
@@ -17,6 +20,12 @@ from .archives_littoral import shapefile_2975
 BASE = ("https://www.data.gouv.fr/api/1/datasets/cartes-de-bruit-strategiques-des-reseaux-"
         "routiers-et-ferroviaires-non-concedes-directive-europeenne-2002-49-ce/")
 SOURCE_NAME = "DEAL — cartes de bruit stratégiques (CBS)"
+#: sous-types de DÉPASSEMENT (type C) — seuls à lever l'alerte « dépassement » de la cascade
+SUBTYPES_DEPASSEMENT = ("route_lden", "route_ln", "rn_lden", "rn_ln", "rd_lden", "rd_ln", "vc_lden", "vc_ln")
+#: carte de type A, indicateur Lden : exposition par classe (légende Cerema = borne basse en dB(A))
+SUBTYPE_TYPE_A = "route_lden_type_a"
+TYPE_A_CLASSES = {"55": "55 à 60 dB(A)", "60": "60 à 65 dB(A)", "65": "65 à 70 dB(A)",
+                  "70": "70 à 75 dB(A)", "75": "75 dB(A) et plus"}
 
 
 def _contours(client):
@@ -51,6 +60,24 @@ def _contours(client):
                                  source=f"Cerema / DEAL Réunion — CBS {year}, routes non concédées")
                     yield (name, "route_" + code, f"CBS routières — dépassement {code} {threshold} dB(A)",
                            attrs, rec.shape.__geo_interface__)
+        # type A Lden : courbes d'exposition (classes 55/60/65/70/75 dB(A)) — un CONSTAT, pas un dépassement
+        name = "N_BRUIT_ZBR_INFRA_R_A_LD_S_974"
+        with shapefile_2975(archive, name) as reader:
+            if not len(reader):
+                raise ValueError(f"Couche CBS vide : {name}")
+            for rec in reader.iterShapeRecords():
+                attrs = {k.lower(): v for k, v in rec.record.as_dict().items() if v is not None}
+                key = attrs["idzonbruit"]
+                if (key in seen or attrs["annee"] != str(year) or attrs["codedept"] != "974"
+                        or attrs["cbstype"] != "A" or attrs["indicetype"] != "LD"
+                        or str(attrs["legende"]) not in TYPE_A_CLASSES):
+                    raise ValueError(f"Zone CBS incohérente : {key}")
+                seen.add(key)
+                attrs.update(typename=name, indicateur="lden",
+                             source=f"Cerema / DEAL Réunion — CBS {year}, routes non concédées, type A")
+                yield (name, SUBTYPE_TYPE_A,
+                       f"CBS routières — exposition Lden {TYPE_A_CLASSES[str(attrs['legende'])]}",
+                       attrs, rec.shape.__geo_interface__)
 
 
 def ingest_bruit_cartes(session: Session, source_id: int | None = None,

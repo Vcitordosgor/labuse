@@ -58,6 +58,17 @@ def main():
                                 "GROUP BY 1")).all())}
         s.execute(text("UPDATE data_sources SET source_millesime = :m, last_sync_at = now() WHERE name = :n"),
                   {"m": ETIQUETTE.format(annee=annee)[:64], "n": layers_ingest.KIND_SOURCE["trait_de_cote"]})
+        # verdict de la garde de couverture, calculé AVANT la fin de transaction (l'essai l'annule :
+        # sans ceci la garde, qui ne joue qu'au COMMIT, n'est jamais exercée par --essai)
+        from labuse import couverture
+        conn = s.connection()
+        cur = conn.connection.dbapi_connection.cursor()
+        rapport["garde_pertes"] = {
+            f"{k}/{st}" if st else k: sorted(av - couverture._communes_kind_raw(cur, k, st))
+            for (k, st), av in conn.info.get("couverture_avant", {}).items()
+            if av - couverture._communes_kind_raw(cur, k, st)}
+        cur.close()
+        print("garde :", rapport["garde_pertes"] or "aucune perte")
         if a.essai:
             s.rollback()
         else:

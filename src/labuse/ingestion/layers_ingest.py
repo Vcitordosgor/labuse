@@ -1107,18 +1107,33 @@ def ingest_foret_publique(session, bbox, commune, run_id, sids) -> int:
     return n
 
 
+#: SOURCES-FIX-4 (décision Vic 07/12/2026, point 7) — campagne ÉPINGLÉE. Depuis la campagne 2025 l'IGN
+#: publie le RPG sous `LANDUSE.AGRICULTURE<année>` (plus `RPG.<année>`) ; `RPG.LATEST` pointe dessus
+#: (identiques au 07/12/2026 : 22 893 parcelles au 974, 2024 = 22 722) mais glissera sans prévenir à la
+#: campagne suivante. Le changement d'année est un geste (sentinelle data.gouv « RPG »).
+RPG_CAMPAGNE = 2025
+RPG_TYPENAME = f"LANDUSE.AGRICULTURE{RPG_CAMPAGNE}:parcelles_graphiques"
+RPG_MAX_PAR_COMMUNE = 12000
+
+
 def ingest_rpg_agricole(session, bbox, commune, run_id, sids) -> int:
     """Parcelles agricoles déclarées (RPG, IGN/ASP via WFS) → proxy zonage agricole/SAFER."""
     wfs = WfsConnector("geoplateforme_wfs")
-    fc = wfs.fetch_layer("geoplateforme_wfs", "RPG.LATEST:parcelles_graphiques", bbox=bbox, max_features=12000)
+    fc = wfs.fetch_layer("geoplateforme_wfs", RPG_TYPENAME, bbox=bbox, max_features=RPG_MAX_PAR_COMMUNE)
+    feats = fc.get("features", []) or []
+    if len(feats) >= RPG_MAX_PAR_COMMUNE:     # plafond atteint = couche tronquée : jamais en silence
+        raise RuntimeError(f"RPG {RPG_CAMPAGNE} : {commune} atteint le plafond de {RPG_MAX_PAR_COMMUNE} objets")
     n = 0
-    for f in fc.get("features", []) or []:
+    for f in feats:
         if not f.get("geometry"):
             continue
         p = f.get("properties") or {}
+        attrs = {k: p.get(k) for k in ("code_cultu", "code_group", "cat_cult_p", "num_parcel", "num_ilot",
+                                       "surf_parc", "bio", "pp", "gcp") if p.get(k) is not None}
+        attrs["src"] = RPG_TYPENAME
+        attrs["campagne"] = RPG_CAMPAGNE
         _insert_layer(session, "safer", "rpg", f"Parcelle agricole RPG ({p.get('code_cultu') or '?'})",
-                      f["geometry"], sids.get("RPG — déclarations agricoles (IGN/ASP)"), commune, run_id,
-                      {"code_cultu": p.get("code_cultu"), "code_group": p.get("code_group"), "src": "RPG.LATEST"})
+                      f["geometry"], sids.get("RPG — déclarations agricoles (IGN/ASP)"), commune, run_id, attrs)
         n += 1
     return n
 

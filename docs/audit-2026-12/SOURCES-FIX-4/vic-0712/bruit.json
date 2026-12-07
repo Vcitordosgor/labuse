@@ -1,0 +1,72 @@
+{
+ "avant": {
+  "sous_types": {
+   "rd_lden": 1,
+   "rd_ln": 1,
+   "rn_lden": 1,
+   "rn_ln": 1,
+   "vc_lden": 1,
+   "vc_ln": 1
+  },
+  "communes": [
+   "Bras-Panon",
+   "L'Étang-Salé",
+   "La Plaine-des-Palmistes",
+   "La Possession",
+   "Le Port",
+   "Le Tampon",
+   "Les Avirons",
+   "Les Trois-Bassins",
+   "Petite-Île",
+   "Saint-André",
+   "Saint-Benoît",
+   "Saint-Denis",
+   "Saint-Joseph",
+   "Saint-Leu",
+   "Saint-Louis",
+   "Saint-Paul",
+   "Saint-Pierre",
+   "Sainte-Marie",
+   "Sainte-Suzanne"
+  ]
+ },
+ "sauvegarde": "spatial_layers_bak_sourcesfix4_bruit__20261207_221134",
+ "charge": {
+  "N_BRUIT_ZBR_INFRA_R_C_LD_S_974": 542,
+  "N_BRUIT_ZBR_INFRA_R_C_LN_S_974": 526,
+  "N_BRUIT_ZBR_INFRA_R_A_LD_S_974": 2963
+ },
+ "apres": {
+  "sous_types": {
+   "route_lden": 542,
+   "route_lden_type_a": 2963,
+   "route_ln": 526
+  },
+  "communes": [
+   "Bras-Panon",
+   "Entre-Deux",
+   "L'Étang-Salé",
+   "La Plaine-des-Palmistes",
+   "La Possession",
+   "Le Port",
+   "Le Tampon",
+   "Les Avirons",
+   "Les Trois-Bassins",
+   "Petite-Île",
+   "Saint-André",
+   "Saint-Benoît",
+   "Saint-Denis",
+   "Saint-Joseph",
+   "Saint-Leu",
+   "Saint-Louis",
+   "Saint-Paul",
+   "Saint-Pierre",
+   "Sainte-Marie",
+   "Sainte-Suzanne"
+  ]
+ },
+ "communes_perdues": [],
+ "communes_gagnees": [
+  "Entre-Deux"
+ ]
+}

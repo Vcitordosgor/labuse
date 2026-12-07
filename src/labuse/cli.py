@@ -915,7 +915,7 @@ def reevaluer_cascade_cmd(
 
 @app.command("refresh-rpg")
 def refresh_rpg_cmd() -> None:
-    """SOURCES-MAJ-1 — rafraîchit la couche RPG agricole (WFS `RPG.LATEST` = campagne courante)
+    """SOURCES-MAJ-1 — rafraîchit la couche RPG agricole (WFS, campagne épinglée `layers_ingest.RPG_TYPENAME`)
     EN DATA-ONLY : purge `spatial_layers` kind='safer'/subtype='rpg' + ré-insertion par commune,
     SANS toucher parcels. Prise en compte au score au prochain `reevaluer-cascade` + run."""
     from .ingestion import run_all
@@ -931,7 +931,8 @@ def refresh_rpg_cmd() -> None:
                 continue
             tot += ingest_rpg_agricole(s, bbox, name, None, sids)
         s.commit()
-    typer.echo(f"✓ RPG rafraîchi (data-only, WFS RPG.LATEST) : {tot} parcelles agricoles safer/rpg.")
+    from .ingestion.layers_ingest import RPG_TYPENAME
+    typer.echo(f"✓ RPG rafraîchi (data-only, WFS {RPG_TYPENAME}) : {tot} parcelles agricoles safer/rpg.")
 
 
 @app.command("backfill-contenance")
@@ -3955,6 +3956,17 @@ def ingest_bruit_route_cmd() -> None:
         s.execute(text("UPDATE data_sources SET last_sync_at = now() WHERE name = :n"),
                   {"n": SOURCE_NAME})
     typer.echo(f"✓ Classement sonore : {res}")
+
+
+@app.command("ingest-saint-andre-pieces")
+def ingest_saint_andre_pieces_cmd() -> None:
+    """SOURCES-FIX-4 F-06 : pièces graphiques du PLU de Saint-André (numérisation LABUSE, fichier figé)
+    → kinds plu_lineaire_commercial / plu_repere_er."""
+    from .ingestion.saint_andre_pieces import ingest_saint_andre_pieces
+
+    with session_scope() as s:
+        res = ingest_saint_andre_pieces(s, log=typer.echo)
+    typer.echo(f"✓ Saint-André pièces PLU : {res}")
 
 
 @app.command("ingest-cinquante-pas")

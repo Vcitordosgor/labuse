@@ -184,6 +184,10 @@ class SupLayer(Layer):
 
 SRC_BRUIT = "Classement sonore ITT (Cerema)"
 SRC_50PAS = "50 pas géométriques — limite haute (DEAL)"
+#: SOURCES-FIX-4 (décision Vic 07/12/2026) — les 50 pas sont une ALERTE D'INFORMATION, jamais une
+#: soustraction de capacité : le corridor diffusé (±90 m autour de la limite haute 1877) est plus large
+#: que la bande légale de 81,20 m et la zone reste constructible en secteur urbanisé. Texte imposé.
+TEXTE_50PAS = "Dans la zone des 50 pas géométriques — statut foncier à vérifier auprès de l'État"
 
 
 @register
@@ -204,9 +208,7 @@ class CinquantePasLayer(Layer):
         i = max(inter, key=lambda x: x.coverage)
         return _trace(soft_flag(
             self.name,
-            "Parcelle au contact de la bande des 50 pas géométriques (corridor ±90 m de la "
-            "limite haute 1877) — régime foncier SPÉCIFIQUE à vérifier : domaine public "
-            "littoral, cession encadrée (agence des 50 pas).",
+            TEXTE_50PAS,
             Severity(params.get("severity", "faible")), source=SRC_50PAS),
             "spatial_layers", i.id)
 

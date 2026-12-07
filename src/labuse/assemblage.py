@@ -261,13 +261,10 @@ greve AS (
       WHERE g.kind = 'peb' AND lower(g.subtype) = ANY(:peb_ab) AND ST_Intersects(g.geom_2975, ass.a)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g.geom_2975), :dpf_m) FROM spatial_layers g, ass
-      WHERE g.kind = 'dpf' AND g.commune = :commune AND ST_DWithin(g.geom_2975, ass.a, :dpf_m)
+      WHERE g.kind = 'dpf' AND ST_DWithin(g.geom_2975, ass.a, :dpf_m)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g.geom_2975), :rav_m) FROM spatial_layers g, ass
       WHERE g.kind = 'ravine' AND ST_DWithin(g.geom_2975, ass.a, :rav_m)
-  UNION ALL
-    SELECT ST_MakeValid(ST_ClipByBox2D(g.geom_2975, ass.a)) FROM spatial_layers g, ass
-      WHERE g.kind = 'cinquante_pas' AND g.commune = :commune AND ST_Intersects(g.geom_2975, ass.a)
 )
 SELECT GREATEST(0.0, ST_Area(ass.a) - COALESCE(
          (SELECT ST_Area(ST_Intersection(ass.a, ST_Union(geom))) FROM greve), 0.0)) AS emprise_z,

@@ -248,7 +248,7 @@ SOURCES: list[dict] = [
                          "431 663 parcelles (couche cascade 'sar' = proxy indicatif, jamais une interdiction). "
                          "M74 A : requalifiée connecte (mesurée, intégrée) — l'ancienne note « UNKNOWN » était périmée."),
     dict(name="RPG — déclarations agricoles (IGN/ASP)", category="agricole", provider="DAAF (propre non public) · proxy RPG/IGN",
-         source_millesime="proxy RPG.LATEST (IGN) — campagne 2024 (data.gouv RPG-R)",   # SOURCES-3b lot 6 (4) : année pinnée (DAAF officiel introuvable → proxy ; RPG.LATEST = pointeur suivi par la sentinelle data.gouv)
+         source_millesime="RPG campagne 2025 — IGN LANDUSE.AGRICULTURE2025",   # SOURCES-FIX-4 (07/12/2026) : campagne épinglée (layers_ingest.RPG_TYPENAME) ; RPG.LATEST pointait déjà 2025, le libellé « 2024 » était faux
          access_type="WFS", status=S.CONNECTE, reliability_level=R.A_CONFIRMER,
          documentation_url="https://geoservices.ign.fr/services-geoplateforme-diffusion", endpoint_url="https://data.geopf.fr/wfs/ows",
          legal_notes="Licence à confirmer (proxy RPG servi par la Géoplateforme — non tranché à l'audit M6 §1.11). Parcelle DÉCLARÉE agricole au RPG (déclarations PAC) — usage indicatif, aucune portée réglementaire.",
@@ -563,6 +563,21 @@ SOURCES: list[dict] = [
                          "api/ortho_proxy.py), sans ingestion. Couches : " + " · ".join(FONDS_IGN_COUCHES)
                          + ". Titres IGN = libellés servis. Bascule de l'« Actuelle » : env "
                          "LABUSE_ORTHO_EXPRESS (décision humaine)."),
+    # SOURCES-FIX-4 F-06 (décision Vic 07/12/2026, a+b+c) — numérisation LABUSE de pièces graphiques
+    # publiées par la commune (linéaire commercial annexe 6, repères des ER planches 4a–4d). Écrites en
+    # prod le 26/11/2026 sous les sources 3/105 (GPU) : fausse provenance, la source est la Ville.
+    dict(name="Ville de Saint-André — pièces graphiques du PLU (numérisation LABUSE)", category="urbanisme",
+         provider="Ville de Saint-André (saint-andre.re) — numérisation LABUSE",
+         access_type="fichier figé", status=S.LIVE, reliability_level=R.VERIFIE,
+         source_millesime="PLU Saint-André — annexe 6 (22/09/2023), planches 4a–4d",
+         documentation_url="https://www.saint-andre.re/wp-content/uploads/2023/10/Affaire12-Annexe-6.pdf",
+         endpoint_url=None,
+         legal_notes="Pièces du PLU publiées par la commune ; numérisation LABUSE (positions et tracés relevés "
+                     "sur les PDF), la délimitation opposable reste celle du plan communal.",
+         technical_notes="SOURCES-FIX-4 F-06 : kinds plu_lineaire_commercial (15 lignes) et plu_repere_er "
+                         "(88 points, indicatif_2019 / indicatif_2023). Chargeur ingestion/saint_andre_pieces.py, "
+                         "fichier figé donnees/saint_andre_pieces_plu.jsonl.gz (export READ ONLY de la prod du "
+                         "07/12/2026). CLI : labuse ingest-saint-andre-pieces."),
     # ── Spécifiques / accès restreint ──
     dict(name="ABF / Monuments historiques", category="patrimoine", provider="Base Mérimée (Ministère Culture)",
          access_type="REST/GeoJSON", status=S.CONNECTE, reliability_level=R.VERIFIE,
@@ -1799,6 +1814,8 @@ MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
     "EduGéo Réunion 1980 (IGN)": ("sans_millesime", None, "sans_objet"),
     # SOURCES-FIX-4 F-10 — flux WMTS servi en direct (aucune copie locale), comme l'API Carto GPU.
     FONDS_IGN_EN_DIRECT: ("en_direct", None, "sans_objet"),
+    # SOURCES-FIX-4 F-06 — fichier figé versionné : rechargé seulement par une nouvelle numérisation
+    "Ville de Saint-André — pièces graphiques du PLU (numérisation LABUSE)": ("one_shot", 365, "proposee"),
     "ZNIEFF (INPN / Région)": ("absente", None, "sans_objet"),
     "CoSIA (couverture du sol IA, IGN)": ("one_shot", 800, "declaree"),
     "Radar (pige d'annonces)": ("depot_manuel", 3, "declaree"),

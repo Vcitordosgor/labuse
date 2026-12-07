@@ -187,13 +187,10 @@ _CERT_UNION_SQL = """
       WHERE g.kind = 'peb' AND lower(g.subtype) = ANY(:peb_ab) AND ST_Intersects(g.geom_2975, {clip})
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g.geom_2975), :dpf_m) FROM spatial_layers g, p
-      WHERE g.kind = 'dpf' AND g.commune = p.commune AND ST_DWithin(g.geom_2975, {clip}, :dpf_m)
+      WHERE g.kind = 'dpf' AND ST_DWithin(g.geom_2975, {clip}, :dpf_m)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g.geom_2975), :rav_m) FROM spatial_layers g, p
       WHERE g.kind = 'ravine' AND ST_DWithin(g.geom_2975, {clip}, :rav_m)
-  UNION ALL
-    SELECT ST_MakeValid(ST_ClipByBox2D(g.geom_2975, {clip})) FROM spatial_layers g, p
-      WHERE g.kind = 'cinquante_pas' AND g.commune = p.commune AND ST_Intersects(g.geom_2975, {clip})
 """
 
 # MOTEUR-VERITE-FIX-9 LOT 1 — on découpe l'ASSIETTE NETTE (après TOUTES les contraintes : ER, EBC,
@@ -398,13 +395,10 @@ greves AS (
         AND ST_Intersects(g.geom_2975, p.b)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g.geom_2975), :dpf_m) FROM spatial_layers g, p
-      WHERE g.kind = 'dpf' AND g.commune = p.commune AND ST_DWithin(g.geom_2975, p.b, :dpf_m)
+      WHERE g.kind = 'dpf' AND ST_DWithin(g.geom_2975, p.b, :dpf_m)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g.geom_2975), :rav_m) FROM spatial_layers g, p
       WHERE g.kind = 'ravine' AND ST_DWithin(g.geom_2975, p.b, :rav_m)
-  UNION ALL
-    SELECT ST_MakeValid(ST_ClipByBox2D(g.geom_2975, p.b)) FROM spatial_layers g, p
-      WHERE g.kind = 'cinquante_pas' AND g.commune = p.commune AND ST_Intersects(g.geom_2975, p.b)
 )
 SELECT COALESCE(ST_Area(ST_Intersection(a.a, gg.u)), 0.0) AS greve_m2
 FROM assiette a LEFT JOIN (SELECT ST_Union(geom) AS u FROM greves) gg ON TRUE
@@ -466,13 +460,10 @@ cert AS (SELECT ST_Union(geom) AS u FROM (
       WHERE g.kind = 'peb' AND lower(g.subtype) = ANY(:peb_ab) AND ST_Intersects(g.geom_2975, p.b)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g.geom_2975), :dpf_m) FROM spatial_layers g, p
-      WHERE g.kind = 'dpf' AND g.commune = p.commune AND ST_DWithin(g.geom_2975, p.b, :dpf_m)
+      WHERE g.kind = 'dpf' AND ST_DWithin(g.geom_2975, p.b, :dpf_m)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g.geom_2975), :rav_m) FROM spatial_layers g, p
       WHERE g.kind = 'ravine' AND ST_DWithin(g.geom_2975, p.b, :rav_m)
-  UNION ALL
-    SELECT ST_MakeValid(ST_ClipByBox2D(g.geom_2975, p.b)) FROM spatial_layers g, p
-      WHERE g.kind = 'cinquante_pas' AND g.commune = p.commune AND ST_Intersects(g.geom_2975, p.b)
 ) s)
 SELECT COALESCE(ST_Area(ST_Intersection(a.a, er.u)), 0.0)   AS er_area,
        COALESCE(ST_Area(ST_Intersection(a.a, ebc.u)), 0.0)  AS ebc_area,
@@ -523,13 +514,10 @@ cert AS (SELECT ST_Union(geom) AS u FROM (
       WHERE g.kind = 'peb' AND lower(g.subtype) = ANY(:peb_ab) AND ST_Intersects(g.geom_2975, p.b)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g.geom_2975), :dpf_m) FROM spatial_layers g, p
-      WHERE g.kind = 'dpf' AND g.commune = p.commune AND ST_DWithin(g.geom_2975, p.b, :dpf_m)
+      WHERE g.kind = 'dpf' AND ST_DWithin(g.geom_2975, p.b, :dpf_m)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g.geom_2975), :rav_m) FROM spatial_layers g, p
       WHERE g.kind = 'ravine' AND ST_DWithin(g.geom_2975, p.b, :rav_m)
-  UNION ALL
-    SELECT ST_MakeValid(ST_ClipByBox2D(g.geom_2975, p.b)) FROM spatial_layers g, p
-      WHERE g.kind = 'cinquante_pas' AND g.commune = p.commune AND ST_Intersects(g.geom_2975, p.b)
 ) s),
 net AS (SELECT ST_Difference((SELECT a FROM pre),
                              COALESCE((SELECT u FROM cert), ST_GeomFromText('POLYGON EMPTY', 2975))) AS n),
@@ -622,14 +610,10 @@ cert AS (SELECT ST_Union(geom) AS u FROM (
         AND ST_Intersects(g2.geom_2975, a.g)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g2.geom_2975), :dpf_m) FROM spatial_layers g2, p, a
-      WHERE g2.kind = 'dpf' AND g2.commune = p.commune AND ST_DWithin(g2.geom_2975, a.g, :dpf_m)
+      WHERE g2.kind = 'dpf' AND ST_DWithin(g2.geom_2975, a.g, :dpf_m)
   UNION ALL
     SELECT ST_Buffer(ST_MakeValid(g2.geom_2975), :rav_m) FROM spatial_layers g2, p, a
       WHERE g2.kind = 'ravine' AND ST_DWithin(g2.geom_2975, a.g, :rav_m)
-  UNION ALL
-    SELECT ST_MakeValid(ST_ClipByBox2D(g2.geom_2975, a.g)) FROM spatial_layers g2, p, a
-      WHERE g2.kind = 'cinquante_pas' AND g2.commune = p.commune
-        AND ST_Intersects(g2.geom_2975, a.g)
 ) s)
 SELECT COALESCE(ST_Area(ST_Intersection(a.g, er.u)), 0.0)   AS er_area,
        COALESCE(ST_Area(ST_Intersection(a.g, ebc.u)), 0.0)  AS ebc_area,
@@ -1339,7 +1323,7 @@ def parcel_faisabilite(session: Session, parcel_id: int,
         if greve_cert > 0.5:
             ctx.contraintes.libelles.append(
                 f"Contraintes géométriques certaines — {greve_cert:.0f} m² (PEB A/B, marchepied "
-                "DPF, ravine, 50 pas) soustraits de l'assiette. Le PPR rouge est déjà découpé "
+                "DPF, ravine) soustraits de l'assiette. Le PPR rouge est déjà découpé "
                 "de l'assiette (jamais compté deux fois).")
         greve_a = greve_tot          # déduction NETTE réellement retranchée (extras)
         # MOTEUR-VERITE-FIX-1 (LOT 2) — mentions d'implantation en limite (conditions non modélisées).
@@ -1488,7 +1472,7 @@ def parcel_faisabilite(session: Session, parcel_id: int,
         if greve_cert > 0.5:
             ctx.contraintes.libelles.append(
                 f"Assiette clippée : {greve_cert:.0f} m² de contraintes géométriques certaines "
-                "(PPR rouge, PEB A/B, marchepied DPF, ravine, 50 pas) soustraits de l'emprise — "
+                "(PPR rouge, PEB A/B, marchepied DPF, ravine) soustraits de l'emprise — "
                 "union globale avec ER/EBC, aucun chevauchement compté deux fois.")
         # MOTEUR-VERITE-FIX-6 LOT 2 — TEST CONJOINT ZONE ROUGE ET PLU, aussi au REPLI : la partie
         # hors rouge doit être exploitable (≥ 200 m² d'un seul tenant, ∩ U/AU, accès voie) — sinon

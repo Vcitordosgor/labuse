@@ -1,0 +1,14 @@
+{
+ "mode": "appliquer",
+ "sauvegarde": "data_sources_bak_sourcesfix4_lotb__20261207_221350",
+ "sources": 134,
+ "changements": [
+  {
+   "id": 164,
+   "nom": "Ville de Saint-André — pièces graphiques du PLU (numérisation LABUSE)",
+   "colonne": "*",
+   "avant": "absente",
+   "apres": "présente"
+  }
+ ]
+}

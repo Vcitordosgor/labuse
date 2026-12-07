@@ -521,7 +521,7 @@ JOBS: dict[str, Job] = {j.nom: j for j in [
               "est rouge tant qu'elle l'est. Les lacunes amont (communes qui n'ont pas publié) sont "
               "comptées sans alerte. N'ingère rien.",
        test="tests/test_couverture24_lot2.py::test_couverture_nuit_signale_les_echecs"),
-    _j("plu-veille-nuit", "Veille PLU/GPU — un document remplacé est vu, appliqué en entier, le client prévenu",
+    _j("plu-veille-nuit", "Veille PLU/GPU — un document remplacé est détecté, Vic est alerté (aucun rechargement automatique)",
        "quotidien", "10 4 * * *", "08:10", touche="eau", timeout_s=1800,
        raison="PLU-VEILLE-FIX-1 — chaque nuit, APRÈS la sonde, on compare pour les 24 communes "
               "l'IDENTIFIANT (idurba) du document d'urbanisme servi par le Géoportail à celui "
@@ -583,10 +583,11 @@ JOBS: dict[str, Job] = {j.nom: j for j in [
        raison="SIRENE (établissements géolocalisés) rafraîchit les concurrents de l'étude de zone. "
               "Mensuel le 7 — cadence du producteur.",
        test="tests/test_cron1_registre.py::test_job_a_une_raison"),
-    _j("sync-gpu", "Diff PLU des 24 communes → événements de veille foncière + bandeau PLU",
+    _j("sync-gpu", "Veilles foncières des clients → notifications (ne recharge pas le PLU)",
        "mensuel (15)", "0 0 15 * *", "04:00 le 15", touche="eau", timeout_s=1800, envoie_mail=True,
-       raison="Le diff des 24 documents PLU (GPU) fait remonter une révision opposable en événement de "
-              "veille + bandeau. Mensuel le 15.",
+       raison="Évalue les veilles foncières actives des clients et crée leurs notifications. La révision "
+              "d'un PLU est DÉTECTÉE par plu-veille-nuit (alerte à Vic) ; aucun job ne recharge les zones "
+              "(décision Vic 07/12/2026). Mensuel le 15.",
        test="tests/test_cron1_registre.py::test_job_a_une_raison"),
     # flux-13-10 — DVF (hebdo) reste au registre : flux QUOTIDIEN-DE-NUIT côté prod (prod fait foi,
     # le Mac récupère ensuite — cf. docs/EXPLOITATION.md). `ingest-ban` a été RETIRÉ du registre le
@@ -956,8 +957,10 @@ _FAMILLE_LIBELLE_ROLE: dict[str, tuple[int, str, str, bool]] = {
     "ingest-rnb": (2, "Livreur RNB", "Référentiel national des bâtiments, chaque semaine.", True),
     "ingest-rnic": (2, "Livreur RNIC", "Copropriétés, contrôle chaque semaine (téléchargé s'il a changé).", True),
     "ingest-sirene": (2, "Livreur SIRENE", "Entreprises géolocalisées, une fois par mois.", True),
-    # SOURCES-FIX-4 lot B (défaut 17) : ce job DÉTECTE les révisions, il ne recharge pas le stock des zones.
-    "sync-gpu": (2, "Veilleur GPU", "Détecte les révisions de PLU (ne recharge pas les zones), une fois par mois.", True),
+    # SOURCES-FIX-4 (défaut 17, décision Vic 07/12/2026) : détection seule + alerte à Vic, AUCUN rechargement
+    # automatique du stock des zones. La détection est `plu-veille-nuit` ; ce job n'évalue que les veilles clients.
+    "sync-gpu": (2, "Veilleur GPU", "Évalue les veilles foncières des clients, une fois par mois. Ne recharge "
+                 "jamais les zones PLU : un nouveau document est détecté par la veille PLU, qui alerte Vic.", True),
     "injection-nuit": (2, "L'injection de nuit",
                        "Injecte seule, chaque nuit, les sources de référence à faible risque (classe A), "
                        "avec contrôles et retour arrière ; les structurantes attendent ton clic.", True),

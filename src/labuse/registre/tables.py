@@ -92,6 +92,11 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
                                 millesime="GPU — prescriptions typepsc 01 (idurba par commune)",
                                 note="réservoir LOGIQUE sur les EBC (typepsc 01) du kind "
                                      "plu_gpu_prescription — même canal que gpu_plu_api_carto"),
+    # SOURCES-FIX-4 F-06 — numérisation LABUSE des pièces graphiques du PLU de Saint-André (fichier figé).
+    "saint_andre_pieces_plu": Rt(("spatial_layers",), couches=("plu_lineaire_commercial", "plu_repere_er"),
+                                 millesime="PLU Saint-André — annexe 6 (22/09/2023), planches 4a–4d",
+                                 note="écrivain ingestion/saint_andre_pieces.py (fichier figé "
+                                      "donnees/saint_andre_pieces_plu.jsonl.gz, export prod du 07/12/2026)"),
     # SOURCES-FIX-4 lot B — les trois ex-fantômes (F-01 à F-03), chacun son réservoir et sa ligne.
     "cdl_intervention": Rt(("spatial_layers",), couches=("cdl_intervention",),
                            millesime="périmètres d'intervention du Conservatoire du littoral (Géoplateforme)"),

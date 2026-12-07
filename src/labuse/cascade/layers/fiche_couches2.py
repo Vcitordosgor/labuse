@@ -103,8 +103,18 @@ class BruitCarteLayer(Layer):
         kind = params["spatial_kind"]
         if not ctx.kind_present(kind):
             return unknown(self.name, "Cartes de bruit non ingérées.", source=SRC_BRUIT_CARTE)
-        inter = [i for i in ctx.intersections(parcel.id, kind) if i.coverage > 0]
+        from ...ingestion.bruit_cartes import SUBTYPE_TYPE_A, TYPE_A_CLASSES
+        tout = [i for i in ctx.intersections(parcel.id, kind) if i.coverage > 0]
+        # SOURCES-FIX-4 — la carte de type A (exposition Lden par classe) n'est PAS un dépassement :
+        # elle informe (classe la plus forte touchée), seuls les contours de type C lèvent l'alerte.
+        inter = [i for i in tout if (i.subtype or "") != SUBTYPE_TYPE_A]
         if not inter:
+            expo = [i for i in tout if (i.subtype or "") == SUBTYPE_TYPE_A]
+            if expo:
+                pire = max(str((i.attrs or {}).get("legende") or "") for i in expo)
+                return passed(self.name, "Hors zone de dépassement de bruit — exposition au bruit routier "
+                              f"(carte stratégique de type A) : Lden {TYPE_A_CLASSES.get(pire, pire)}.",
+                              source=SRC_BRUIT_CARTE)
             return passed(self.name, "Hors zone de dépassement de bruit.", source=SRC_BRUIT_CARTE)
         i = max(inter, key=lambda x: x.coverage)
         return _trace(soft_flag(

@@ -71,6 +71,12 @@ def served_cascade_lines(db: Session, idu: str, run: str | None = None) -> list[
     # EXPORTS-1 lot 5 — trois gardes de lecture supplémentaires (mêmes principes : le dryrun
     # n'est jamais réécrit, la ligne servie est corrigée au point de service unique).
     out = _gardes_lot5(db, idu, out)
+    # SOURCES-FIX-4 (décision Vic 07/12/2026) — 50 pas = alerte d'information au texte imposé. Le run
+    # servi porte l'ancien libellé (« corridor ±90 m… cession encadrée ») : corrigé ICI, au point de
+    # service unique, sans réécrire le dryrun ni relancer de classement.
+    from ..cascade.layers.etage1 import TEXTE_50PAS
+    out = [dict(l, detail=TEXTE_50PAS) if l["layer_name"] == "cinquante_pas"
+           and l["result"] == "SOFT_FLAG" else l for l in out]
     return out
 
 

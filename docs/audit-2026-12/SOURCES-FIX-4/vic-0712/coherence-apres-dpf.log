@@ -1,0 +1,212 @@
+[32m✓ base locale OK (run résiduel servi = 18) — suite de cohérence lancée…[0m
+........................................................................ [ 80%]
+................E.                                                       [100%]
+==================================== ERRORS ====================================
+_____________ ERROR at teardown of test_nombre_aleas_source_unique _____________
+
+self = <sqlalchemy.engine.base.Connection object at 0x1412d1d90>
+
+    def _rollback_impl(self) -> None:
+        if self._has_events or self.engine._has_events:
+            self.dispatch.rollback(self)
+    
+        if self._still_open_and_dbapi_connection_is_valid:
+            if self._echo:
+                if self._is_autocommit_isolation():
+                    if self.dialect.skip_autocommit_rollback:
+                        self._log_info(
+                            "ROLLBACK will be skipped by "
+                            "skip_autocommit_rollback"
+                        )
+                    else:
+                        self._log_info(
+                            "ROLLBACK using DBAPI connection.rollback(); "
+                            "set skip_autocommit_rollback to prevent fully"
+                        )
+                else:
+                    self._log_info("ROLLBACK")
+            try:
+>               self.engine.dialect.do_rollback(self.connection)
+
+../labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1130: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py:712: in do_rollback
+    dbapi_connection.rollback()
+../labuse/.venv/lib/python3.12/site-packages/psycopg/connection.py:310: in rollback
+    self.wait(self._rollback_gen())
+../labuse/.venv/lib/python3.12/site-packages/psycopg/connection.py:484: in wait
+    return waiting.wait(gen, self.pgconn.socket, interval=interval)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+psycopg_binary/_psycopg/waiting.pyx:241: in psycopg_binary._psycopg.wait_c
+    ???
+../labuse/.venv/lib/python3.12/site-packages/psycopg/_connection_base.py:610: in _rollback_gen
+    yield from self._exec_command(b"ROLLBACK")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <psycopg.Connection [BAD] at 0x137e5b5f0>, command = b'ROLLBACK'
+result_format = <Format.TEXT: 0>
+
+    def _exec_command(
+        self, command: QueryNoTemplate, result_format: pq.Format = TEXT
+    ) -> PQGen[PGresult | None]:
+        """
+        Generator to send a command and receive the result to the backend.
+    
+        Only used to implement internal commands such as "commit", with eventual
+        arguments bound client-side. The cursor can do more complex stuff.
+        """
+        self._check_connection_ok()
+    
+        if isinstance(command, str):
+            command = command.encode(self.pgconn._encoding)
+        elif isinstance(command, Composable):
+            command = command.as_bytes(self)
+    
+        if self._pipeline:
+            cmd = partial(
+                self.pgconn.send_query_params,
+                command,
+                None,
+                result_format=result_format,
+            )
+            self._pipeline.command_queue.append(cmd)
+            self._pipeline.result_queue.append(None)
+            return None
+    
+        # Unless needed, use the simple query protocol, e.g. to interact with
+        # pgbouncer. In pipeline mode we always use the advanced query protocol
+        # instead, see #350
+        if result_format == TEXT:
+            self.pgconn.send_query(command)
+        else:
+            self.pgconn.send_query_params(command, None, result_format=result_format)
+    
+        result: PGresult = (yield from generators.execute(self.pgconn))[-1]
+        if result.status != COMMAND_OK and result.status != TUPLES_OK:
+            if result.status == FATAL_ERROR:
+>               raise e.error_from_result(result, encoding=self.pgconn._encoding)
+E               psycopg.errors.IdleInTransactionSessionTimeout: terminating connection due to idle-in-transaction timeout
+
+../labuse/.venv/lib/python3.12/site-packages/psycopg/_connection_base.py:483: IdleInTransactionSessionTimeout
+
+The above exception was the direct cause of the following exception:
+
+app_engine = Engine(postgresql+psycopg://openclaw@localhost:5432/labuse)
+
+    @pytest.fixture
+    def app_session(app_engine):
+        """Session LECTURE SEULE sur la base réelle (aucune écriture possible)."""
+        s = sessionmaker(bind=app_engine, future=True)()
+        s.execute(text("SET default_transaction_read_only = on"))
+        try:
+            yield s
+        finally:
+>           s.rollback()
+
+tests/coherence_ecrans/conftest.py:97: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../labuse/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1996: in rollback
+    self._transaction.rollback(_to_root=True)
+../labuse/.venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+../labuse/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1397: in rollback
+    raise rollback_err[1].with_traceback(rollback_err[2])
+../labuse/.venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1362: in rollback
+    t[1].rollback()
+../labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py:2621: in rollback
+    self._do_rollback()
+../labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py:2740: in _do_rollback
+    self._close_impl(try_deactivate=True)
+../labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py:2723: in _close_impl
+    self._connection_rollback_impl()
+../labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py:2715: in _connection_rollback_impl
+    self.connection._rollback_impl()
+../labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1132: in _rollback_impl
+    self._handle_dbapi_exception(e, None, None, None, None)
+../labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py:2365: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+../labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1130: in _rollback_impl
+    self.engine.dialect.do_rollback(self.connection)
+../labuse/.venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py:712: in do_rollback
+    dbapi_connection.rollback()
+../labuse/.venv/lib/python3.12/site-packages/psycopg/connection.py:310: in rollback
+    self.wait(self._rollback_gen())
+../labuse/.venv/lib/python3.12/site-packages/psycopg/connection.py:484: in wait
+    return waiting.wait(gen, self.pgconn.socket, interval=interval)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+psycopg_binary/_psycopg/waiting.pyx:241: in psycopg_binary._psycopg.wait_c
+    ???
+../labuse/.venv/lib/python3.12/site-packages/psycopg/_connection_base.py:610: in _rollback_gen
+    yield from self._exec_command(b"ROLLBACK")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <psycopg.Connection [BAD] at 0x137e5b5f0>, command = b'ROLLBACK'
+result_format = <Format.TEXT: 0>
+
+    def _exec_command(
+        self, command: QueryNoTemplate, result_format: pq.Format = TEXT
+    ) -> PQGen[PGresult | None]:
+        """
+        Generator to send a command and receive the result to the backend.
+    
+        Only used to implement internal commands such as "commit", with eventual
+        arguments bound client-side. The cursor can do more complex stuff.
+        """
+        self._check_connection_ok()
+    
+        if isinstance(command, str):
+            command = command.encode(self.pgconn._encoding)
+        elif isinstance(command, Composable):
+            command = command.as_bytes(self)
+    
+        if self._pipeline:
+            cmd = partial(
+                self.pgconn.send_query_params,
+                command,
+                None,
+                result_format=result_format,
+            )
+            self._pipeline.command_queue.append(cmd)
+            self._pipeline.result_queue.append(None)
+            return None
+    
+        # Unless needed, use the simple query protocol, e.g. to interact with
+        # pgbouncer. In pipeline mode we always use the advanced query protocol
+        # instead, see #350
+        if result_format == TEXT:
+            self.pgconn.send_query(command)
+        else:
+            self.pgconn.send_query_params(command, None, result_format=result_format)
+    
+        result: PGresult = (yield from generators.execute(self.pgconn))[-1]
+        if result.status != COMMAND_OK and result.status != TUPLES_OK:
+            if result.status == FATAL_ERROR:
+>               raise e.error_from_result(result, encoding=self.pgconn._encoding)
+E               sqlalchemy.exc.InternalError: (psycopg.errors.IdleInTransactionSessionTimeout) terminating connection due to idle-in-transaction timeout
+E               (Background on this error at: https://sqlalche.me/e/20/2j85)
+
+../labuse/.venv/lib/python3.12/site-packages/psycopg/_connection_base.py:483: InternalError
+=============================== warnings summary ===============================
+tests/coherence_ecrans/test_dossier_prix_par_type.py: 4 warnings
+tests/coherence_ecrans/test_temoins.py: 11 warnings
+  /Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/faisabilite/exposition.py:71: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    aspect = a.read(1).astype("float64")
+
+tests/coherence_ecrans/test_dossier_prix_par_type.py: 4 warnings
+tests/coherence_ecrans/test_temoins.py: 11 warnings
+  /Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/faisabilite/exposition.py:73: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    slope = s.read(1).astype("float64")
+
+tests/coherence_ecrans/test_dossier_prix_par_type.py::test_dossier_suit_la_mediane_de_la_fiche[97419000AS0260-appartement-3-False]
+tests/coherence_ecrans/test_dossier_prix_par_type.py::test_dossier_suit_la_mediane_de_la_fiche[97406000AM0978-maison-22-True]
+  /Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/api/plan_situation.py:115: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+    _sample = [p for p in img.resize((48, 32)).getdata() if p != _bg]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+ERROR tests/coherence_ecrans/test_temoins.py::test_nombre_aleas_source_unique
+89 passed, 32 warnings, 1 error in 2644.79s (0:44:04)
+[31m✗ COHÉRENCE ROUGE — un fait est servi à plusieurs valeurs (détail ci-dessus).[0m

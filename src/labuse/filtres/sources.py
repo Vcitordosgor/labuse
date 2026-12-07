@@ -776,8 +776,9 @@ _ajout(_f(
     source_motif="DEAL — cartes de bruit%", portee_run=False,
     propres=[
         c.domaine("d_cbs_subtypes", "subtype",
-                  ("route_lden", "route_ln", "rn_lden", "rn_ln", "rd_lden", "rd_ln", "vc_lden", "vc_ln"),
-                  "bloquant", "Couches de type C (dépassements routiers Lden/Ln)",
+                  ("route_lden", "route_ln", "rn_lden", "rn_ln", "rd_lden", "rd_ln", "vc_lden", "vc_ln",
+                   "route_lden_type_a"),
+                  "bloquant", "Couches de type C (dépassements routiers Lden/Ln) et de type A Lden (exposition)",
                   "Deux indicateurs sur le réseau routier, gestionnaires distincts dans les éditions antérieures"),
     ]))
 
