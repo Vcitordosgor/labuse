@@ -120,3 +120,70 @@ affichage seul — diff 22 fichiers, tous front), à la place de `eb1ad7a9d`.
 
 Toutes vertes → **aucun retour arrière**. Retour arrière possible :
 `sudo systemctl stop labuse && sudo rm -rf /opt/labuse/app && sudo mv /opt/labuse/app-avant-fiche-1207 /opt/labuse/app && sudo systemctl start labuse`.
+
+## Déploiement retouches (07/12, 08:44–08:45 Réunion)
+
+Troisième déploiement, même méthode. **Code : `a84845cec`** (merge « retouches fiche » = `9e20bd1b9`, et
+contient le correctif 422 `/parcels/at` `16ea00152` via le merge `dcd51f294`), à la place de `8b2646797`.
+
+- main = origin/main = `a84845cec`, dernier commit = « Merge fix/fiche-visuel-1 : retouches fiche ».
+- Filet en liens durs : `sudo cp -al /opt/labuse/app /opt/labuse/app-avant-retouches-1207`.
+- **`app-avant-1207` gardé** : la rotation automatique ne garde que 2 filets et aurait supprimé
+  `app-avant-1207` (le plus ancien). Déploiement lancé avec `LABUSE_FILETS_KEEP=3` (variable prévue par
+  le script) → filets conservés : `app-avant-retouches-1207`, `app-avant-fiche-1207`, `app-avant-1207`.
+- `LABUSE_FILETS_KEEP=3 deploy/scripts/deploy_app.sh labuse-vps` : **1 min 27**, exit 0 ; selftest 42/42 ;
+  crontab identique ; `fiche_cache` vidé ; readyz vert **31 s** après le restart.
+  Non touchés : `served_manifest.json`, `served_run.txt`, `labuse.env` (run servi `q_v20`).
+
+| Fumée | Résultat | Temps |
+|---|---|---|
+| `/readyz` public | 200, `code_rev=deploy:a84845cec883` | 1,08 s |
+| `/healthz` public | 200 | 0,56 s |
+| `labuse demo-healthcheck` | ✅ PRÊT POUR LA DÉMO | 12 s |
+| Préemption 97404000AM0392 | `safer_preemption` + `zad`, 13 contraintes | 0,45 s |
+| `/parcels/at` Saint-Denis (55.4481, −20.8789) | **200** `97411000AH0171`, distance 0 m | 0,06 s |
+| `/parcels/at` Saint-Denis (55.4510, −20.8930) | **200** `97411000DK0344` | 0,01 s |
+| Garde IDU mal formé `/parcels/9741100` | 422 `reference_mal_formee` (toujours active) | — |
+
+`/parcels/at` sans session répond 401 (public et local) — plus 422. Le 200 est mesuré **côté serveur**,
+dans un processus Python à part (pas le service) : application complète + base prod, authentification
+désactivée dans ce seul processus (`auth.enabled = lambda: False`), sans mot de passe ni jeton. La garde
+corrigée est un middleware exécuté APRÈS l'authentification : ce montage l'exerce réellement.
+
+Toutes vertes → **aucun retour arrière**.
+
+## Diagnostic outil PLU — « Erreur interne » (lecture seule, rien corrigé)
+
+**Symptôme** : outil PLU, La Possession (97408), recherche « stationnement » → « Erreur interne. »
+(`GET /modules/plu-annuaire/search` → 500).
+
+**Trace exacte (journal du service, 07/12 08:16:12, même trace à chaque 500)** :
+```
+psycopg.errors.UndefinedObject: text search configuration "fr_unaccent" does not exist
+[SQL: SELECT count(*) FROM plu_reglement_extrait WHERE tsv @@ websearch_to_tsquery('fr_unaccent', %(q)s)
+      AND article_ref IS DISTINCT FROM %(explication)s AND insee = %(insee)s ...]
+```
+(levée dans `count_reglement` → `plu_ingest._where…`, `src/labuse/ingestion/plu_ingest.py:1718`).
+
+**Reproduction** (même montage côté serveur que ci-dessus, base prod en lecture) :
+
+| Code | La Possession « stationnement » | Saint-Denis « hauteur » |
+|---|---|---|
+| actuel `a84845cec` | 500 (0,29 s) | 500 (0,04 s) |
+| `app-avant-1207` (`849fad137`) | 500 (0,28 s) | 500 (0,03 s) |
+
+**L'erreur existait déjà avec le code d'app-avant-1207** — ce n'est pas une régression des déploiements
+du jour. Journaux : 15 réponses 500 sur cette route depuis le 01/12 (1ʳᵉ le 03/12 08:19, `cloture` à
+Saint-André 97401), communes 97401/97402/97407/97408…, **aucune recherche PLU en 200 sur la période**.
+
+**Cause** : la recherche (depuis OUTIL-PLU-FIX-1 `978b3bee7`, 22/11) interroge la configuration plein texte
+`fr_unaccent`. Cette configuration est un objet de BASE créé par `ensure_fts_config()`, appelée seulement
+par l'ingestion des règlements (`ensure_ddl` → `ingest_reglement`). En prod, l'ingestion n'a jamais tourné :
+la table `plu_reglement_extrait` (3 378 lignes, `tsv` déjà calculé) y a été copiée depuis le Mac, sans la
+configuration. Base prod : extension `unaccent` 1.1 présente, configs `french`, `simple`… mais **pas
+`fr_unaccent`**.
+
+**Piste de correction (non appliquée, à décider)** : créer la configuration en prod (le contenu exact de
+`ensure_fts_config` : `CREATE TEXT SEARCH CONFIGURATION fr_unaccent (COPY = french)` + `ALTER MAPPING …
+WITH unaccent, french_stem`) — écriture de schéma, aucune donnée touchée ; et/ou l'appeler au démarrage
+(heal de schéma) pour que toute base servie l'ait.
