@@ -111,7 +111,7 @@ function mkHauteurEl(texte: string, couleur: string): HTMLDivElement {
 }
 
 /** Dessine (ou retire) les couches réglementaires sur la carte, seulement après validation réussie. */
-function useMapLayers(res: GabaritResult | undefined, terrain3d: boolean, batiVisible: boolean, fond?: string, projet?: ProjetDessine | null) {
+function useMapLayers(res: GabaritResult | undefined, terrain3d: boolean, batiVisible: boolean, fond?: string, projet?: ProjetDessine | null, reliefIndispo = false) {
   // RETOURS-26 (pt 4) — étiquettes de hauteur (Marker) posées sur la vue 3D ; retirées à chaque passe.
   const labels = useRef<maplibregl.Marker[]>([])
   const [map, setMap] = useState(getMap)
@@ -257,12 +257,14 @@ function useMapLayers(res: GabaritResult | undefined, terrain3d: boolean, batiVi
     const bb = bboxOf(contourCadastral(res) ?? res.zoneImplantationGeoJSON ?? null)
     if (bb) {
       const opts = terrain3d
-        ? { padding: window.matchMedia('(max-width: 767px)').matches ? 42 : 70, bearing: 0, pitch: m.getTerrain() ? m.getPitch() : 0, duration: 0, maxZoom: 18 }
+        // PDF-RETOUCHES-1 (n° 24) — relief indisponible : la vue 3D reste INCLINÉE (45°) sur un sol plat,
+        // au lieu de retomber à plat vue du dessus (l'inclinaison n'était posée qu'à l'arrivée des tuiles).
+        ? { padding: window.matchMedia('(max-width: 767px)').matches ? 42 : 70, bearing: 0, pitch: m.getTerrain() ? m.getPitch() : (reliefIndispo ? 45 : 0), duration: 0, maxZoom: 18 }
         : { padding: 80, duration: 600, maxZoom: 19 }
       try { m.fitBounds(bb, opts) } catch { /* noop */ }
     }
     return clear
-  }, [map, res, terrain3d, batiVisible, projet])
+  }, [map, res, terrain3d, batiVisible, projet, reliefIndispo])
   return etatRelief
 }
 
@@ -333,7 +335,7 @@ export function Gabarit() {
   })
   const [dessin, setDessin] = useState<ProjetDessine | null>(null)
   const projet = dessin?.idu === target ? dessin : null
-  const etatRelief = useMapLayers(res, terrain3d, batiVisible, relief.data?.source, projet)
+  const etatRelief = useMapLayers(res, terrain3d, batiVisible, relief.data?.source, projet, relief.isError)
   // RECETTE-OUTILS-1 (point 34 / T6) — export PDF = le document « Gabarit » de Docs (même générateur).
   const { ouvrir, enCours, erreur } = useOuvrirDocument()
   // RECETTE-OUTILS-1 (point 33) — « Vue par défaut » : recentre sur la parcelle, orientation initiale
@@ -593,11 +595,14 @@ export function Gabarit() {
       })()}
       {erreur && <p role="alert" className="text-xs text-coral">{erreur}</p>}
       {/* GABARIT-3D-1 (pilote) — bouton ADMIN du terrain réel, quel que soit le statut du gabarit
-          (la scène dégrade proprement : terrain + contours restent utiles sur un calcul incomplet). */}
-      {admin && target && res && res.status !== 'inconstructible' && (
+          (la scène dégrade proprement : terrain + contours restent utiles sur un calcul incomplet).
+          PDF-RETOUCHES-1 (n° 22, Vic) — disponible AUSSI sur une parcelle inconstructible : on veut pouvoir
+          regarder le terrain quand même (la scène sert terrain + contour cadastral, sans zone d'implantation ;
+          vérifié sur 97415000DS0407). Libellé : « Vue 3D du terrain réel ». */}
+      {admin && target && res && (
         <Bouton niveau="secondaire" ton="vert" data-gabarit-viewer-3d
           onClick={() => setViewer3dOpen(true)} className="w-full justify-center">
-          Vue 3D pilote (terrain réel · admin)
+          Vue 3D du terrain réel
         </Bouton>
       )}
       {/* Visionneuse 3D chargée à la demande (Three.js hors bundle principal). */}

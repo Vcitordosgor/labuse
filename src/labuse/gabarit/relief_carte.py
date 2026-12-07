@@ -26,7 +26,11 @@ def sources(titre):
         raise ValueError("Source de relief inconnue")
     if not choisi.is_file():
         raise FileNotFoundError(choisi)
-    chemins = [cfg.mnt5m_file, choisi] if choisi != cfg.mnt5m_file and cfg.mnt5m_file.is_file() else [choisi]
+    # PDF-RETOUCHES-1 (n° 24) — une fenêtre fine SANS fond régional dessous donnerait 0 m tout autour
+    # (falaise de plusieurs centaines de mètres au bord de la fenêtre) : on refuse la tuile plutôt.
+    if not cfg.mnt5m_file.is_file():
+        raise FileNotFoundError(cfg.mnt5m_file)
+    chemins = [cfg.mnt5m_file, choisi] if choisi != cfg.mnt5m_file else [choisi]
     return tuple((p, p.stat().st_mtime_ns) for p in chemins)
 
 
