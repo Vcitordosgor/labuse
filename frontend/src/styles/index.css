@@ -719,32 +719,12 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
    s'ouvre (coins bas carrés) et son corps (.t-open) prolonge la carte. */
 .fiche-v6 .tiroir { width:100%; text-align:left; background:var(--f-card); border:0.5px solid var(--f-linecard); border-radius:6px; padding:12px 13px; display:flex; align-items:center; gap:12px; margin-bottom:9px; cursor:pointer; transition:background var(--dur-fast) var(--ease); }
 .fiche-v6 .tiroir.is-open { margin-bottom:0; border-bottom:none; border-bottom-left-radius:0; border-bottom-right-radius:0; }
-/* RETOURS-4 S3 — survol PLEIN sur les cartes de SECTION cliquables (Urbanisme, Constructibilité, Risques…) :
-   aplat mint, contenu inversé en encre sombre, tuile d'icône en fond transparent + contour sombre (jamais
-   sur un tiroir ouvert, ni sur un tiroir non cliquable). !important bat les couleurs inline (valueColor/accent). */
+/* VERIF-CORREC n°1 — survol DISCRET des cartes de section cliquables : léger voile vert et liseré mint,
+   texte et pastille gardent leurs couleurs (l'ancien aplat vif + encre sombre `!important` rendait la
+   pastille du résumé — dans `.t-sub` depuis FICHE-V8, hors de la règle `.t-right > span` — illisible). */
 @media (hover:hover) and (pointer:fine) {
-  .fiche-v6 .tiroir.is-lien:not(.is-open):hover { background:var(--fill-mint); border-color:#2FBE66; }
-  /* RETOURS-21 Z4 — au survol, la tuile d'icône suit EXACTEMENT les 4 icônes d'accueil (`.acc-entry`
-     Y2) : fond TRANSPARENT, contour et glyphe en encre sombre. Annule RETOURS-11 T2 (fond `--ink`
-     sombre + glyphe vert), le « carré sombre sur la barre verte » que Vic pointait. Ce traitement
-     est celui du bloc « en-tête » (Z1) → il vaut pour les neuf accordéons de la fiche. */
-  .fiche-v6 .tiroir.is-lien:not(.is-open):hover .t-ico { background:transparent; border:1px solid rgba(7,16,9,.30); color:var(--ink); }
-  /* RETOURS-18 (pt 11) — au survol d'une CARTE de section, TOUT le texte passe en encre sombre, JAMAIS
-     blanc ni clair : on vise TOUS les descendants (`*`), pas seulement .t-title/.t-sub/.t-val — une
-     valeur ReactNode (ex. « N m max », hors `.t-val`) restait claire sur le vert. */
-  .fiche-v6 .tiroir.is-lien:not(.is-open):hover,
-  .fiche-v6 .tiroir.is-lien:not(.is-open):hover * { color:var(--ink) !important; }
-  /* MINI-CORRECTIONS-2 (pt 1, 2ᵉ passe — décision Vic) — au survol d'une rangée, la PUCE de droite
-     passe en FOND NOIR (encre) avec le TEXTE EN VERT (le vert de la rangée, `--mint`), au lieu d'un
-     contour sombre sur vert. Haute lisibilité, sur la charte. On neutralise aussi la règle `*` qui
-     forçait le texte de la puce en encre sombre. Vaut pour TOUTES les rangées / variantes de puce. */
-  .fiche-v6 .tiroir.is-lien:not(.is-open):hover .t-right > span[class*="rounded-full"] {
-    background:var(--ink) !important; border-color:var(--ink) !important;
-  }
-  .fiche-v6 .tiroir.is-lien:not(.is-open):hover .t-right > span[class*="rounded-full"],
-  .fiche-v6 .tiroir.is-lien:not(.is-open):hover .t-right > span[class*="rounded-full"] * {
-    color:var(--mint) !important;
-  }
+  .fiche-v6 .tiroir.is-lien:not(.is-open):hover { background:color-mix(in srgb, var(--mint) 7%, var(--f-card)); border-color:color-mix(in srgb, var(--mint) 45%, transparent); }
+  .fiche-v6 .tiroir.is-lien:not(.is-open):hover .t-ico { color:var(--mint); }
 }
 .fiche-v6 .t-open { background:var(--f-card); border:0.5px solid var(--f-linecard); border-top:none; border-bottom-left-radius:12px; border-bottom-right-radius:12px; margin-bottom:9px; padding:2px 13px 13px; animation:apparition 150ms ease-out both; }
 .fiche-v6 .t-ico { width:32px; height:32px; border-radius:6px; background:var(--line); display:flex; align-items:center; justify-content:center; flex-shrink:0; color:var(--f-icotxt); }
@@ -868,47 +848,45 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
   --f-card:#131816; --f-linecard:#222A26; --txt-hi:#E8ECEA;
   --txt-mut:#9BA7A1; --txt-dim:#9BA7A1; --txt-off:#9BA7A1; --txt-faint:#9BA7A1;
 }
-.fiche-v6 .ref { font-size:24px; }
 .fiche-v6 .stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
-.fiche-v6 .stat-l { font-size:11px; white-space:normal; flex-wrap:wrap; overflow-wrap:anywhere; }
-.fiche-v6 .stat-v, .fiche-v6 .stat-s { display:block; overflow:visible; overflow-wrap:anywhere; -webkit-line-clamp:unset; }
-.fiche-v6 .stat-s { font-size:12px; }
+/* Grille de synthèse : tailles de main, remplissage réduit ; sous-texte limité à 2 lignes (règle de main). */
+.fiche-v6 .stat { padding:6px 8px; }
 .fiche-v6 .tiroir { min-height:60px; padding:10px 14px; border-radius:10px; }
 .fiche-v6 .tiroir.is-open { border-radius:10px 10px 0 0; }
 .fiche-v6 .t-open { border-radius:0 0 10px 10px; padding:2px 12px 14px; }
-.fiche-v6 .t-title { font-size:16px; font-weight:500; }
-.fiche-v6 .t-sub { font-size:13px; }
 .fiche-v6 .t-ico { width:36px; height:36px; border-radius:8px; background:#1B211E; }
 .fiche-v6 .t-chev { width:26px; height:26px; border:1px solid #2C3531; border-radius:6px; }
-.fiche-v6 .vb { background:#0F2318; border:1px solid #1F4A31; font-size:14px; }
+.fiche-v6 .vb { background:#0F2318; border:1px solid #1F4A31; }
 .fiche-v6 .vb.a { background:#261D0C; border-color:#5A4417; }
 .fiche-v6 .cs { background:#0D1210; border:1px solid #1F2623; }
 .fiche-v6 .cs + .cs, .fiche-v6 .vb + .vb { margin-top:10px; }
 .fiche-v6 .case-hachuree { border:1px solid #3B321A; border-radius:8px; background:repeating-linear-gradient(135deg,#0D1210 0 8px,#14180F 8px 16px); }
-.fiche-v6 .apl-h { font-size:11px; }
-.fiche-v6 .apl-t { font-size:14px; }
-.fiche-v6 .apl-s { font-size:12px; }
 .fiche-v6 .f-ref { white-space:normal; overflow-wrap:anywhere; }
 .fiche-v6 .sec-r { min-width:0; }
 .fiche-v6 .t-open details > summary { display:flex; align-items:baseline; gap:5px; }
 .fiche-v6 .t-open details > summary::after { content:'Déplier'; margin-left:auto; color:var(--mint); }
 .fiche-v6 .t-open details[open] > summary::after { content:'Replier'; }
 .fiche-v6 :is(button,a,summary,[tabindex]):focus-visible { outline:2px solid #4ADE80; outline-offset:2px; }
-.fiche-v6 .addr.addr-row { font-size:15px; }
-.fiche-v6 .stat-v { font-size:20px; }
 .fiche-v6 .act.act-cmp:disabled { opacity:1; }
 .fiche-v6 .act > .truncate { white-space:normal; overflow-wrap:anywhere; }
 .fiche-v6 .drawer-closing { interpolate-size:allow-keywords; overflow:clip; animation:fiche-fermeture 150ms ease-in both; pointer-events:none; }
 @keyframes fiche-fermeture { from { height:auto; } to { opacity:0; height:0; margin-bottom:0; padding-block:0; } }
-.fiche-v6 .ia > button { min-height:46px; font-size:16px; }
 .fiche-v6 [data-outil-case] { min-height:64px; }
-.fiche-v6 [data-outil-case] b { font-size:13px; font-weight:600; }
-.fiche-v6 .actions .act { min-height:48px; font-size:15px; }
 .fiche-v6 [data-forme="pastilles"] [aria-disabled="true"] { opacity:1; }
 .fiche-v6 .t-open .ct { color:#9BA7A1; font-size:11px; font-weight:600; text-transform:uppercase; }
 .fiche-v6 .t-open h4.ct { margin-top:8px; }
 .fiche-v6 { --amber:#E5B567; --f-icotxt:#9BA7A1; --txt:#C3CBC7; --line:#222A26; --line-2:#2C3531; }
 .fiche-v6 .addr > span { white-space:normal; overflow-wrap:anywhere; }
-.fiche-v6 .sect-line { font-size:14px; }
 .fiche-v6 .head-actions .hbtn { width:clamp(28px, 8.8cqw, 40px); height:clamp(28px, 8.8cqw, 40px); }
 .fiche-v6 .head-actions { container-type:inline-size; }
+
+/* VERIF-CORREC n°2 — chaque ligne de section tient sur UNE ligne : titre puis résumé côte à côte.
+   Le résumé se fond dans la rangée (display:contents) : le contexte se raccourcit d'abord (« … »),
+   puis une valeur texte, le titre en dernier recours ; une pastille reste entière. */
+.fiche-v6 .t-body { display:flex; align-items:center; white-space:nowrap; }
+.fiche-v6 .t-title { flex:0 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-right:8px; }
+.fiche-v6 .t-sub { display:contents; }
+.fiche-v6 .t-sub > .t-ctx { flex:0 100000000 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:11px; color:var(--txt-mut); }
+.fiche-v6 .t-sub > :not(.t-ctx) { flex:0 1000000 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:11px; }
+.fiche-v6 .t-sub > [class*="rounded-full"], .fiche-v6 .t-sub > .t-val-sep { flex:none; overflow:visible; }
+.fiche-v6 .t-sub > .t-val-sep { white-space:pre; }

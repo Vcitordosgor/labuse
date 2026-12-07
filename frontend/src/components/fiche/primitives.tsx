@@ -142,7 +142,7 @@ function RefDrawer({ id, name, context, value, valueColor, accent, icon, micro, 
           <div className="t-title" style={accent ? { color: 'var(--iris-2)' } : undefined}>{name}</div>
           {(context != null || (value != null && !absent)) && (
             <div className="t-sub">
-              {context}
+              {context != null && <span className="t-ctx">{context}</span>}
               {context != null && value != null && !absent && <span className="t-val-sep"> · </span>}
               {value != null && !absent && (isValidElement(value)
                 ? value

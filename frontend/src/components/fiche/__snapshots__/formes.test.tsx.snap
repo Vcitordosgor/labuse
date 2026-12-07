@@ -42,12 +42,12 @@ exports[`formes de la fiche (maquette v3) — 12 composants > CasesEtat 1`] = `
     style="border: 1px solid var(--line); border-radius: 6px; background: var(--bg-3); padding: 9px 10px; text-align: left;"
   >
     <div
-      style="font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; color: var(--mint);"
+      style="font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; color: var(--mint);"
     >
       ≤ 10 m
     </div>
     <div
-      style="font-size: 12px; color: var(--txt-dim); margin-top: 3px;"
+      style="font-size: 10.5px; color: var(--txt-dim); margin-top: 3px;"
     >
       Voirie
       <span
@@ -62,12 +62,12 @@ exports[`formes de la fiche (maquette v3) — 12 composants > CasesEtat 1`] = `
     style="border: 1px solid var(--line); border-radius: 6px; background: var(--bg-3); padding: 9px 10px; text-align: left;"
   >
     <div
-      style="font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; color: var(--mint);"
+      style="font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; color: var(--mint);"
     >
       FttH
     </div>
     <div
-      style="font-size: 12px; color: var(--txt-dim); margin-top: 3px;"
+      style="font-size: 10.5px; color: var(--txt-dim); margin-top: 3px;"
     >
       Fibre
       <span
@@ -82,12 +82,12 @@ exports[`formes de la fiche (maquette v3) — 12 composants > CasesEtat 1`] = `
     style="border: 1px solid var(--line); border-radius: 6px; background: var(--bg-3); padding: 9px 10px; text-align: left;"
   >
     <div
-      style="font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; color: var(--mint);"
+      style="font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; color: var(--mint);"
     >
       135 m
     </div>
     <div
-      style="font-size: 12px; color: var(--txt-dim); margin-top: 3px;"
+      style="font-size: 10.5px; color: var(--txt-dim); margin-top: 3px;"
     >
       Bus
       <span
@@ -102,12 +102,12 @@ exports[`formes de la fiche (maquette v3) — 12 composants > CasesEtat 1`] = `
     style="border: 1px solid var(--line); border-radius: 6px; background: var(--bg-3); padding: 9px 10px; text-align: left;"
   >
     <div
-      style="font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; color: var(--amber);"
+      style="font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; color: var(--amber);"
     >
       19 %
     </div>
     <div
-      style="font-size: 12px; color: var(--txt-dim); margin-top: 3px;"
+      style="font-size: 10.5px; color: var(--txt-dim); margin-top: 3px;"
     >
       Assainis.
       <span
@@ -498,12 +498,12 @@ exports[`formes de la fiche (maquette v3) — 12 composants > Tuiles 1`] = `
     style="border: 1px solid var(--line); border-radius: 6px; background: var(--bg-3); padding: 7px 8px 6px; min-width: 0px;"
   >
     <div
-      style="font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; color: var(--txt-hi);"
+      style="font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; color: var(--txt-hi);"
     >
       4 m
     </div>
     <div
-      style="color: var(--txt-dim); font-size: 12px; display: flex; align-items: center; gap: 3px; min-width: 0px;"
+      style="color: var(--txt-dim); font-size: 10.5px; display: flex; align-items: center; gap: 3px; min-width: 0px;"
     >
       <span
         style="overflow-wrap: anywhere; min-width: 0px;"
@@ -513,7 +513,7 @@ exports[`formes de la fiche (maquette v3) — 12 composants > Tuiles 1`] = `
       </span>
     </div>
     <div
-      style="font-size: 12px; color: var(--txt-dim); margin-top: 1px; overflow-wrap: anywhere;"
+      style="font-size: 10.5px; color: var(--txt-dim); margin-top: 1px; overflow-wrap: anywhere;"
       title="art. 10 · p. 59"
     >
       art. 10 · p. 59
@@ -523,12 +523,12 @@ exports[`formes de la fiche (maquette v3) — 12 composants > Tuiles 1`] = `
     style="border: 1px solid var(--line); border-radius: 6px; background: var(--bg-3); padding: 7px 8px 6px; min-width: 0px;"
   >
     <div
-      style="font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; color: var(--txt-dim);"
+      style="font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; color: var(--txt-dim);"
     >
       —
     </div>
     <div
-      style="color: var(--txt-dim); font-size: 12px; display: flex; align-items: center; gap: 3px; min-width: 0px;"
+      style="color: var(--txt-dim); font-size: 10.5px; display: flex; align-items: center; gap: 3px; min-width: 0px;"
     >
       <span
         style="overflow-wrap: anywhere; min-width: 0px;"
@@ -538,7 +538,7 @@ exports[`formes de la fiche (maquette v3) — 12 composants > Tuiles 1`] = `
       </span>
     </div>
     <div
-      style="font-size: 12px; color: var(--txt-dim); margin-top: 1px; overflow-wrap: anywhere;"
+      style="font-size: 10.5px; color: var(--txt-dim); margin-top: 1px; overflow-wrap: anywhere;"
       title="non réglementée"
     >
       non réglementée
@@ -548,12 +548,12 @@ exports[`formes de la fiche (maquette v3) — 12 composants > Tuiles 1`] = `
     style="border: 1px solid var(--line); border-radius: 6px; background: var(--bg-3); padding: 7px 8px 6px; min-width: 0px;"
   >
     <div
-      style="font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; color: var(--amber);"
+      style="font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; color: var(--amber);"
     >
       1
     </div>
     <div
-      style="color: var(--txt-dim); font-size: 12px; display: flex; align-items: center; gap: 3px; min-width: 0px;"
+      style="color: var(--txt-dim); font-size: 10.5px; display: flex; align-items: center; gap: 3px; min-width: 0px;"
     >
       <span
         style="overflow-wrap: anywhere; min-width: 0px;"
@@ -563,7 +563,7 @@ exports[`formes de la fiche (maquette v3) — 12 composants > Tuiles 1`] = `
       </span>
     </div>
     <div
-      style="font-size: 12px; color: var(--txt-dim); margin-top: 1px; overflow-wrap: anywhere;"
+      style="font-size: 10.5px; color: var(--txt-dim); margin-top: 1px; overflow-wrap: anywhere;"
       title="22 interdites"
     >
       22 interdites
