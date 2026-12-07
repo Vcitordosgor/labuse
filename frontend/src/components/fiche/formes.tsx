@@ -8,9 +8,10 @@
  * hors mapping de la maquette. Styles INLINE (pas d'ajout à index.css) pour rester self-contained et
  * ne collisionner avec aucune classe existante (`.tiles`, `.row`, `.frise`… vivent peut-être déjà).
  */
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useContext, useState, type CSSProperties, type ReactNode } from 'react'
 import { Bouton } from '../ui/Bouton'
 import { Chip } from '../ui/Chip'
+import { FicheAccordionCtx } from './primitives'
 import { Tip } from '../Tip'
 
 // ── « i » PARTAGÉ (FICHE-FIX-4) ─────────────────────────────────────────────
@@ -31,7 +32,7 @@ export type FormeTon = 'vert' | 'ambre' | 'rouge' | 'gris'
 const VAL_COLOR: Partial<Record<FormeTon, string>> = {
   ambre: 'var(--amber)', rouge: 'var(--st-ecartee)', gris: 'var(--txt-dim)', vert: 'var(--mint)',
 }
-const mono: CSSProperties = { fontFamily: 'var(--mono, ui-monospace, Menlo, monospace)', fontVariantNumeric: 'tabular-nums' }
+const mono: CSSProperties = { fontVariantNumeric: 'tabular-nums' }
 
 // ── 1 · VERDICT ─────────────────────────────────────────────────────────────
 // FICHE-V8 point 2 — BANDEAU plein (maquette .vb) : fond vert par défaut, AMBRE (.vb.a) s'il y a un
@@ -43,7 +44,7 @@ export function Verdict({ ton = 'vert', reponse, contexte }: {
   const attention = ton === 'ambre' || ton === 'rouge'
   return (
     <p data-forme="verdict" className={`vb${attention ? ' a' : ''}`}>
-      <b>{reponse}</b>{contexte != null && <> <span className="vb-c">{contexte}</span></>}
+      <b>{reponse}</b>{contexte != null && <span className="vb-c">{contexte}</span>}
     </p>
   )
 }
@@ -55,18 +56,18 @@ export function Verdict({ ton = 'vert', reponse, contexte }: {
 export type Tuile = { label: ReactNode; valeur: ReactNode; sous?: ReactNode; ton?: FormeTon; info?: ReactNode; marque?: boolean }
 export function Tuiles({ cols = 2, items }: { cols?: 2 | 3; items: Tuile[] }) {
   return (
-    <div data-forme="tuiles" style={{ display: 'grid', gridTemplateColumns: `repeat(${cols},1fr)`, gap: 6 }}>
+    <div data-forme="tuiles" style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 6 }}>
       {items.map((t, i) => (
         // RECETTE-2 (T4) — plus de troncature « … » : libellé, valeur et sous-ligne passent sur 2+ lignes
         // (overflow-wrap). Le `title` reste en repli d'accessibilité.
         <div key={i} data-exception={t.marque ? '1' : undefined} style={{ border: '1px solid var(--line)', borderRadius: 6, background: 'var(--bg-3)', padding: '7px 8px 6px', minWidth: 0 }}>
-          <div style={{ color: 'var(--txt-dim)', fontSize: 10.5, display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
+          <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: typeof t.valeur === 'string' && t.valeur.length > 16 ? 14 : 18, fontWeight: 600, marginTop: 2, overflowWrap: 'anywhere', color: (t.ton && VAL_COLOR[t.ton]) || 'var(--txt-hi)' }}>{t.valeur}</div>
+          <div style={{ color: 'var(--txt-dim)', fontSize: 12, display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
             <span title={typeof t.label === 'string' ? t.label : undefined} style={{ overflowWrap: 'anywhere', minWidth: 0 }}>{t.label}</span>
             {t.marque && <span aria-hidden style={{ color: 'var(--amber)', fontWeight: 700, flex: 'none' }}>*</span>}
             {t.info}
           </div>
-          <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: 14, fontWeight: 600, marginTop: 2, overflowWrap: 'anywhere', color: (t.ton && VAL_COLOR[t.ton]) || 'var(--txt-hi)' }}>{t.valeur}</div>
-          {t.sous != null && <div title={typeof t.sous === 'string' ? t.sous : undefined} style={{ fontSize: 10.5, color: 'var(--txt-off)', marginTop: 1, overflowWrap: 'anywhere' }}>{t.sous}</div>}
+          {t.sous != null && <div title={typeof t.sous === 'string' ? t.sous : undefined} style={{ fontSize: 12, color: 'var(--txt-dim)', marginTop: 1, overflowWrap: 'anywhere' }}>{t.sous}</div>}
         </div>
       ))}
     </div>
@@ -144,12 +145,11 @@ const CASE_MARK = { ok: '✓', q: '?', ko: '✕' } as const
 const CASE_COLOR = { ok: 'var(--mint)', q: 'var(--amber)', ko: 'var(--st-ecartee)' } as const
 export function CasesEtat({ cases }: { cases: CaseEtat[] }) {
   return (
-    <div data-forme="cases-etat" style={{ display: 'grid', gridTemplateColumns: `repeat(${cases.length || 1},1fr)`, gap: 6 }}>
+    <div data-forme="cases-etat" style={{ display: 'grid', gridTemplateColumns: `repeat(2, minmax(0, 1fr))`, gap: 6 }}>
       {cases.map((c, i) => (
-        <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 6, background: 'var(--bg-3)', padding: '6px 4px', textAlign: 'center' }}>
-          <div style={{ fontSize: 14, lineHeight: 1, color: CASE_COLOR[c.etat] }}>{CASE_MARK[c.etat]}</div>
-          <div style={{ fontSize: 10.5, color: 'var(--txt-dim)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.label}</div>
-          {c.valeur != null && <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: 12, marginTop: 1, color: 'var(--txt-hi)' }}>{c.valeur}</div>}
+        <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 6, background: 'var(--bg-3)', padding: '9px 10px', textAlign: 'left' }}>
+          {c.valeur != null && <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere', color: CASE_COLOR[c.etat] }}>{c.valeur}</div>}
+          <div style={{ fontSize: 12, color: 'var(--txt-dim)', marginTop: 3 }}>{c.label}<span aria-hidden style={{ marginInlineStart: 3 }}>{CASE_MARK[c.etat]}</span></div>
         </div>
       ))}
     </div>
@@ -161,14 +161,14 @@ export function CasesEtat({ cases }: { cases: CaseEtat[] }) {
 export type Segment = { annee?: ReactNode; label: ReactNode; ton?: 'ancien' | 'actuel'; poids?: number }
 export function Frise({ segments }: { segments: Segment[] }) {
   return (
-    <div data-forme="frise" style={{ display: 'flex', height: 22, borderRadius: 6, overflow: 'hidden', border: '1px solid var(--line-2)', marginTop: 6, fontSize: 10.5 }}>
+    <div data-forme="frise" style={{ display: 'flex', flexWrap: 'wrap', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--line-2)', marginTop: 6, fontSize: 10.5 }}>
       {segments.map((s, i) => {
         const actuel = s.ton === 'actuel'
         return (
-          <div key={i} style={{ display: 'flex', alignItems: 'center', padding: '0 8px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+          <div key={i} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', padding: '6px 8px', minWidth: 'min(100%, 140px)', overflowWrap: 'anywhere',
             flex: s.poids ?? (actuel ? 4 : 3), borderLeft: i ? '1px solid var(--line-2)' : undefined,
             background: actuel ? 'var(--mint-bg)' : 'var(--bg-3)', color: actuel ? 'var(--mint)' : 'var(--txt-dim)' }}>
-            {s.annee != null && <span style={{ ...mono, marginRight: 6, color: 'var(--txt-off)' }}>{s.annee}</span>}{s.label}
+            {s.annee != null && <span style={{ marginRight: 6, color: 'var(--txt-dim)' }}>{s.annee}</span>}{s.label}
           </div>
         )
       })}
@@ -185,8 +185,8 @@ export function Pastilles({ items }: { items: Pastille[] }) {
       {items.map((p, i) => (
         // allumée → Chip `on` (aplat vert) avec date ; éteinte → Chip neutre pointillé, non actif.
         <Chip key={i} ton="vert" on={p.on} aria-disabled={!p.on} tabIndex={-1}
-          style={p.on ? undefined : { borderStyle: 'dashed', opacity: 0.7, cursor: 'default' }}>
-          {p.label}{p.on && p.date != null && <small style={{ marginLeft: 5, opacity: 0.75, fontSize: 10 }}>{p.date}</small>}
+          style={p.on ? undefined : { borderStyle: 'dashed', cursor: 'default' }}>
+          {p.label}{p.on && p.date != null && <small style={{ marginLeft: 5, fontSize: 10 }}>{p.date}</small>}
         </Chip>
       ))}
     </div>
@@ -245,7 +245,8 @@ function Frag({ children }: { children: ReactNode }) { return <>{children}</> }
 export function Repli({ compteur, label, children, defaultOpen = false }: {
   compteur?: ReactNode; label: ReactNode; children: ReactNode; defaultOpen?: boolean
 }) {
-  const [open, setOpen] = useState(defaultOpen)
+  const [expanded, setOpen] = useState(defaultOpen)
+  const open = useContext(FicheAccordionCtx).forceOpen || expanded
   return (
     <div data-forme="repli">
       <button type="button" data-repli-toggle className="fd" aria-expanded={open} onClick={() => setOpen((o) => !o)}>

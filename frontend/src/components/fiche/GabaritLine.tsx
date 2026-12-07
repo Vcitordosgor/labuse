@@ -77,6 +77,8 @@ export function GabaritLine({ idu }: { idu: string }) {
   // ratio portion/cadastre (le panneau Gabarit le faisait aussi → source unique, plus de divergence).
   const pctChev = r?.pctPortionZone ?? null
 
+  if (!q.isLoading && !q.isError && r?.status !== 'ok' && r?.status !== 'incomplete') return null
+
   return (
     <div data-gabarit-fiche className="flex flex-col gap-2 rounded-lg border border-line-2 bg-surface-2/60 p-2.5">
       <p className="label-caps text-[9.5px] text-txt-dim">Gabarit réglementaire</p>
