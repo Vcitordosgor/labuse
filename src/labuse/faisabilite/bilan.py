@@ -536,7 +536,8 @@ def resolve_prix_sortie_servi(session: Session, parcel_id: int, secteur: str | N
             "label": None if motif is not None else niveau_prix_label(niveau, n)}
 
 
-def contexte_bilan_servi(session: Session, parcel_id: int, fz=None) -> dict | None:
+def contexte_bilan_servi(session: Session, parcel_id: int, fz=None,
+                         programme_saisi: bool = False) -> dict | None:
     """OUT-COMPARER-009 — le CONTEXTE calibré du bilan SERVI de Comparer (secteur, prix de sortie neuf,
     hypothèses calibrées `base_params`, contexte éco mixité/pluvial/VRD, `hyp` commune). Centralise ICI
     (lecteur autorisé des champs `logements_au_sol`/`logements_sous_sol`) la construction du contexte,
@@ -547,10 +548,17 @@ def contexte_bilan_servi(session: Session, parcel_id: int, fz=None) -> dict | No
     from .engine import Hypotheses
     from . import bilan_params as bpmod
     fz = fz or parcel_faisabilite(session, parcel_id)
-    if not fz or not fz[1].constructible:
+    if not fz:
         return None
+    if not fz[1].constructible:
+        # PLU-FIX-1 (décision Vic 07/12) — PROGRAMME SAISI sur une zone dont SEULE la hauteur n'est pas
+        # résolue (capacité automatique non calculée, cause `hauteur_indispo`) : le contexte reste servi
+        # SANS capacité (fourchette vide) pour que l'obligation de mixité soit évaluée sur les logements
+        # et la SDP ENTRÉS (Saint-Denis Uavap.2 : 15 % dès 30 logements). Jamais pour le scénario auto.
+        if not (programme_saisi and fz[1].cause == "hauteur_indispo"):
+            return None
     ctx, f = fz
-    fr = f.fourchette or {}
+    fr = (f.fourchette or {}) if f.constructible else {}
     rules = resolve_zone(ctx.zone, ctx.commune) if ctx.zone else None
     secteur = (rules.bassin if rules else None) or "Saint-Paul"
     hyp = Hypotheses.charger(ctx.commune)
@@ -964,7 +972,7 @@ def mixite_pour_programme(session: Session, parcel_id: int, logements: float,
     automatique de la parcelle. C'est ce qui corrige le Bilan PDF/Excel (audit bloquant 1) : un Bilan de
     24 logts sur une zone à 30 n'hérite plus du « 15 % » du scénario auto à 39. Renvoie le dict `mixite`
     (même forme que `Bilan.mixite`) ou None (zone sans obligation / parcelle non constructible)."""
-    ctx = contexte_bilan_servi(session, parcel_id)
+    ctx = contexte_bilan_servi(session, parcel_id, programme_saisi=True)
     if not ctx:
         return None
     hyp = ctx["hyp"]

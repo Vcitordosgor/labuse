@@ -106,8 +106,11 @@ def test_lot2_avert_zac_voyage_dans_la_note_bilan(db):
 
 
 def test_lot2_saint_denis_jamais_accession_sociale(db):
+    # PLU-FIX-1 (07/12) — ce test lit le bilan AUTOMATIQUE : AB0006 (Uavap, hauteur à vérifier) n'en a
+    # plus (capacité non calculée ; sa mixité reste évaluée sur programme saisi, cf. lot 1). Témoin
+    # Saint-Denis en zone calibrée à clause déclenchée au scénario servi : AN0627 (Ui.2, 15 %).
     from labuse.faisabilite.bilan import compute_bilan_servi
-    b, _ = compute_bilan_servi(db, _pid(db, AB0006_SD))
+    b, _ = compute_bilan_servi(db, _pid(db, "97411000AN0627"))
     joined = " ".join(getattr(b, "avertissements", None) or [])
     assert "accession sociale" not in joined
     # et la part visée est bien nommée

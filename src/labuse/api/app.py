@@ -10222,6 +10222,8 @@ def _compare_row(qv2: dict, faisab: dict | None) -> dict:
         # LUE À LA MÊME SOURCE que l'écran (`fa["bilan"]["mixite"]`, issu de `compute_bilan_servi`), pour
         # que le Comparatif/PDF/Excel portent la mention — plus un chiffre de charge sans sa réserve.
         "mixite": _bilan.get("mixite"),
+        # PLU-FIX-1 — capacité non calculée (hauteur à vérifier) : l'obligation de ZONE seule, citée telle.
+        "mixite_regle": fa.get("mixite_regle"),
         # EXPORTS-FIX-3 LOT 2 (#7) — un bilan n'est affiché QUE s'il peut dire ses hypothèses et la
         # surface à laquelle il se rapporte : on sert les hypothèses du bilan (fa.bilan.hypotheses) +
         # la base (par m² de terrain). Sans elles, le rendu n'affiche pas la charge foncière.

@@ -32,12 +32,18 @@ def _res(app_session, idu: str):
 @pytest.mark.reel
 def test_lot1_littoral_decoupe_assiette_nette(app_session):
     """La bande découpe l'assiette NETTE (après ER/EBC/PPR rouge/PEB/DPF/ravine/50 pas), pas en
-    prorata de l'assiette brute. AO0648 (Saint-Benoît, ravine dans la bande) sortait à 4 475 m² en
-    prorata ; la découpe réelle de l'assiette nette donne 5 857 m² (la contrainte est DANS la bande,
-    le net est donc plus hors bande). C'est le cas « bande ∩ autre contrainte »."""
-    _ctx, f = _res(app_session, "97410000AO0648")
+    prorata de l'assiette brute. C'est le cas « bande ∩ autre contrainte ».
+    PLU-FIX-1 (accord Vic 07/12) : le témoin historique AO0648 (Saint-Benoît Ua, 5 857 m²) n'a plus de
+    capacité (hauteur fixée par secteur graphique, à vérifier au règlement) → remplacé par HK0110
+    (Saint-Paul U2h, zone calibrée), même structure : zonage mixte clippé, 2 797 m² de contraintes
+    certaines soustraites, puis découpe de l'assiette NETTE hors bande (~12 240 m² sur 19 882 m²) →
+    16 524 m² (valeur identique sur origin/main et sur la branche)."""
+    _ctx, f = _res(app_session, "97415000HK0110")
     sdp = (f.fourchette or {}).get("surface_plancher_m2")
-    assert sdp is not None and abs(sdp - 5857) <= 3, f"AO0648 : {sdp} m² ≠ 5 857 (découpe nette)"
+    _lib = " ".join(_ctx.contraintes.libelles or [])
+    assert "contraintes géométriques certaines" in _lib and "hors bande" in _lib, \
+        f"HK0110 : le cas « bande ∩ autre contrainte » n'est plus tracé — {_lib[:200]}"
+    assert sdp is not None and abs(sdp - 16524) <= 3, f"HK0110 : {sdp} m² ≠ 16 524 (découpe nette)"
     # BL0045 n'est PAS préservée intégralement : son assiette nette hors bande ≈ 642 m² (sur ~1 750).
     _ctx2, _f2 = _res(app_session, "97408000BL0045")
     _lib = " ".join(_ctx2.contraintes.libelles or [])
