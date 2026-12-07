@@ -288,3 +288,84 @@ seul, `_potentiel_par_paquets` est lui-même parallèle) → charge ≈ 17 sur 6
 clé porte `current_date` : la veille de fond (toutes les 600 s par worker) refera ce calcul **chaque nuit
 entre 00:00 et ≈ 00:10**, les 5 workers dans la même fenêtre. Piste (non appliquée) : un seul worker
 calcule (verrou), les autres attendent / lisent un cache partagé.
+
+## Sauvegarde de la prod (07/12, 19:55–20:45 Réunion)
+
+Lecture seule sur les données de la base : aucune ligne modifiée, aucun objet supprimé en base.
+
+### Cause de la panne (aucun dump du 22/11 09:30 au 07/12)
+
+Le cron lançait bien `backup-postgres` chaque jour à 13:30, mais le job échouait en 0 s
+(`pg_dump: error: query failed: ERROR: permission denied for table plu_layer_archive`, puis
+`LOCK TABLE … IN ACCESS SHARE MODE` dans le journal tronqué). Dernier dump réussi : 22/11 05:27.
+1. La requête du « filet par table » de `backup_postgres.sh`
+   (`has_table_privilege(format('public.%I', tablename))`) était évaluée par le planificateur sur des
+   tables d'AUTRES schémas avant le filtre `schemaname='public'` → `relation "public.bati_initial" does
+   not exist` → requête en erreur, erreur masquée par `2>/dev/null` → AUCUNE table exclue.
+2. pg_dump tentait alors de verrouiller les 133 relations propriété de `postgres` que le rôle `labuse` ne
+   lit pas (`plu_layer_archive`, 61 `*_bak_1127*`, schémas de maintenance `labuse_*_20261126`, `maj_*`).
+
+### Espace avant dump et suppressions (sur accord)
+
+Dernier dump 22/11 : 6,57 Go ; libre 10,6 Go (90 %) → un dump ne tenait pas avec 10 Go de marge → arrêt.
+Sur accord : **supprimé** `labuse-labuse-20261121-133003.dump` (6,56 Go) → 16,9 Go libres. Après le
+nouveau dump, **supprimé** le nom `hebdo-labuse-labuse-20261122-092713.dump` (lien dur du 22/11 : ne
+libère rien aujourd'hui, mais sans lui la rotation de demain n'aurait rien libéré avant le dimanche 13/12).
+L'archive captures Radar du 21/11 (16 Mo) n'a pas été touchée.
+
+### Nouveau dump
+
+**`/var/backups/labuse/labuse-labuse-20261207-202041.dump` — 6 985 342 279 octets (6,99 Go), 20:20:41 →
+20:41:25.** Méthode du script (`pg_dump -Fc --no-owner --lock-wait-timeout=120s`, `--exclude-schema=sauvegarde_*`,
+mêmes données reconstructibles exclues, même nommage) + exclusions des relations illisibles par `labuse` :
+- 3 schémas entiers (pas d'USAGE) : `labuse_bati_20261126`, `maj_ban_liens_20261126`, `maj_deal_res19_comparaison` ;
+- 96 relations : 61 `public.*_bak_1127*`, `public.plu_layer_archive` + `public.plu_layer_archive_id_seq`,
+  33 tables de `maj_deal_risques_2611` (26), `labuse_maj_20261126` (4), `maj_residuel_sources_2611` (2),
+  `labuse_amenites_20261126` (1).
+
+Vérification : `pg_restore --list` OK (2 082 lignes) ; 380 TABLE DATA (22/11 : 308 — l'écart = schémas
+de maintenance lisibles inclus) ; parcels, utilisateurs, comptes, plu_reglement_extrait, sitadel_permits,
+score_labuse, spatial_layers, pige_biens présents. Seule absente vs 22/11 : `via_permits_geo`, devenue une
+VUE (pas de données à sauvegarder). Taille +6 % vs 22/11 : cohérente.
+
+Dumps restants : 22/11 (6,57 Go, désormais le second) + 07/12 (6,99 Go). **Disque : 10 Go libres (90 %).**
+
+### Réparation de la sauvegarde quotidienne
+
+- `deploy/scripts/backup_postgres.sh` (commit `1a325922f`) : requête du filet par OID limitée à `public`,
+  droit testé sous `CASE` (jamais évalué hors périmètre), tables ET séquences ; un échec de la requête
+  arrête le script en le disant ; schémas de maintenance `labuse_*` et `maj_*` exclus en bloc (comme
+  `sauvegarde_*`). Validé en prod en lecture seule : filet = 63 relations public, `pg_dump -s` verrouille
+  toutes les tables sans erreur. Installé dans `/opt/labuse/app/deploy/scripts/` (ancienne version :
+  `/opt/labuse/backup_postgres.sh.avant-sauvegarde-1207`) — pas de redémarrage nécessaire.
+- Rétention : le job gardait déjà 2 dumps (constante `BACKUP_ROTATION_N = 2` du code) ; `labuse.env`
+  aligné (`LABUSE_BACKUP_KEEP` 7 → 2, `BACKUP_ROTATION_N` 4 → 2 — ce dernier n'était lu par rien) ;
+  copie `labuse.env.bak-sauvegarde-1207`, droits `root:labuse 640` inchangés.
+- Attendu demain 08/12 13:30 : garde-disque OK (besoin 1,3 × 6,99 = 9,1 Go < 10 Go libres, rien supprimé
+  avant), dump ≈ 7 Go (libre ≈ 3 Go pendant quelques minutes), puis rotation à 2 → suppression du 22/11 →
+  ≈ 9,6 Go libres. **À vérifier demain après 13:30.**
+
+### Place prise dans Postgres (mesure, rien supprimé)
+
+| Schéma de maintenance | Tables | Taille |
+|---|---|---|
+| labuse_bati_20261126 | 23 | 1 991 Mo |
+| maj_deal_risques_2611 | 31 | 1 361 Mo |
+| labuse_cache17_avant | 6 | 733 Mo |
+| maj_ban_20261126 | 2 | 425 Mo |
+| labuse_irc_final_20261126 | 6 | 220 Mo |
+| labuse_irc_w0_20261126 / _w1_ | 2 + 2 | 85 + 82 Mo |
+| labuse_cache19_prive | 7 | 65 Mo |
+| maj_ban_liens_20261126 | 8 | 56 Mo |
+| labuse_amenites_20261126 | 3 | 44 Mo |
+| labuse_maj_20261126 | 39 | 32 Mo |
+| maj_deal_res19_comparaison | 7 | 13 Mo |
+| maj_residuel_sources_2611 | 3 | 0,5 Mo |
+| **Total schémas de maintenance** | **141** | **≈ 5,0 Go** |
+| `public.*_bak_1127*` | 61 | 97 Mo |
+| `public.plu_layer_archive` | 1 | 15 Mo |
+
+Base `labuse` entière : 47 Go.
+
+**Autre constat** : le rapatriement vers le Mac (`pull_backups.sh`) refuse de télécharger (moins de 15 Go
+libres sur le Mac) ; dernière copie sur disque externe le 28/10. La seule copie récente est sur le VPS.
