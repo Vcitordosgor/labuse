@@ -1,35 +1,11 @@
-/**
- * ESTIMER-ECRAN-1 — l'outil « Estimer un bien » sur la maquette validée (nov-2026/12-estimer-un-ecran).
- *
- * UN SEUL ÉCRAN, bâti autour de la BOÎTE PARCELLE (option A : adresse en gras + « IDU · zone · surface »
- * + ✕ pour changer). Une fois la parcelle choisie (adresse, clic carte, ou pont « Estimer » de la fiche),
- * tout se construit DESSOUS, sur le point unique ESTIMER-3 (`POST /radar/annonce/estimation3/{idu}`) :
- *   · « Ce que LABUSE a mesuré » — en puces, UNIQUEMENT ce qui est connu (type, terrain, bâti au sol,
- *     niveaux, piscine, pente) ;
- *   · UNE SEULE question — la surface habitable, pré-remplie par l'estimation de LABUSE (badge « estimée »,
- *     hypothèse écrite dessous), saisie au clavier (badge « saisie » dès qu'on la change). Pour un
- *     APPARTEMENT s'ajoute le nombre de pièces ; pour un TERRAIN nu, aucune question ;
- *   · la VALEUR estimée — le montant, le badge de fiabilité, et une jauge à DEUX bandes servies telles
- *     quelles par l'API (« 1 fois sur 2 » = écart médian ; « 3 fois sur 4 » = Q3), chacune avec ses deux
- *     bornes en euros ; dessous la méthode servie (« Prix du secteur » / « Biens semblables ») ;
- *   · les VENTES RETENUES — chaque ligne se décoche (l'API recalcule) ;
- *   · « En vente en ce moment · Radar » — les biens similaires s'il y en a ;
- *   · le repère de marché (pas une expertise) et l'export PDF.
- *
- * L'entrée par LIEN d'annonce (Leboncoin) reste atteignable DEPUIS le Radar (« Estimer ce bien → ») et
- * rend son rapport commune inchangé ; la maquette validée, elle, est l'écran PARCELLE ci-dessus.
- *
- * DA : panneau gauche + carte, en-tête maison (le MÊME bandeau que ModulePanel) porté ici. La boîte
- * parcelle est le composant COMMUN des outils `EntreeParcelle` (option A, affichage instantané via
- * `getParcelApercu` : adresse + zone + surface d'un coup). Changer d'outil vide tout (T1).
- */
-import { useEffect, useRef, useState } from 'react'
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 
+import { MiroirsVentes } from './MiroirsVentes'
 import { EntreeParcelle, type SourceParcelle } from './EntreeParcelle'
 import {
-  analyserAnnonce, docAnalyseAnnonceLienUrl, docAnalyseAnnonceUrl, getEstimation3,
-  type AnnonceAnalyse, type Estimer3Mesures, type Estimer3Rapport, type Estimer3Vente,
+  docAnalyseAnnonceUrl, getEstimation3,
+  type Estimer3Mesures, type Estimer3Rapport, type Estimer3Vente,
 } from '../../lib/api'
 import { fmtInt, fmtM2, aCommune } from '../../lib/format'
 import { useApp } from '../../store/useApp'
@@ -55,18 +31,14 @@ function ExportPdf({ url }: { url: string }) {
   )
 }
 
-type Etape = 'entree' | 'parcelle' | 'annonce'
 
 // Fiabilité : le MOT vient du backend (`fiabilite_mot`), le front l'affiche tel quel ; seule la couleur
 // est dérivée (Élevée → vert, sinon ambre) — même règle qu'ESTIMER-2.
 function fiab(mot?: string | null): { mot: string; ton: 'vert' | 'ambre' } {
   return { mot: mot || 'Moyenne', ton: mot === 'Élevée' ? 'vert' : 'ambre' }
 }
-const cap = (s: string | null | undefined) => (s ? s[0].toUpperCase() + s.slice(1) : null)
 const dePl = (pl: string) => (/^[aeiouyàâäéèêëîïôöùûü]/i.test(pl) ? `d’${pl}` : `de ${pl}`)
 
-const LBL = 'text-[10.5px] leading-tight text-txt-dim'
-const VAL = 'mt-0.5 text-[13px] font-medium leading-tight text-txt-hi'
 const SECTION = 'rounded-md border border-line-2 bg-surface-2 p-3'
 const SECTION_TITRE = 'text-[10px] font-semibold uppercase tracking-wide text-txt-dim'
 
@@ -165,7 +137,7 @@ function Jauge({ valeur, basse, haute, basseQ3, hauteQ3 }: {
 function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimation']; typeBien: string; commune: string | null }) {
   const fi = fiab(e.fiabilite_mot)
   const typePl = typeBien === 'maison' ? 'maisons' : typeBien === 'appartement' ? 'appartements' : 'terrains'
-  const methode = e.methode_prix === 'semblable' ? 'Biens semblables' : 'Prix du secteur'
+  const methode = e.methode_prix === 'maison-quartier-2025-v1' ? 'Modèle maison · correction de quartier' : e.methode_prix === 'semblable' ? 'Biens semblables' : 'Prix du secteur'
   const ligneMethode = (
     <p className="mt-2 text-[11px] leading-snug text-txt-mut">
       <strong className="font-medium text-txt-dim">{methode}</strong> · mesuré sur les ventes réelles {dePl(typePl)}{commune ? ` ${aCommune(commune)}` : ''}.
@@ -233,7 +205,7 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
     const surfaceManque = e.eur_m2 != null
     return (
       <section className={SECTION} role="status" aria-live="polite">
-        <p className={SECTION_TITRE}>Valeur estimée</p>
+        <p className={SECTION_TITRE}>{typeBien === 'terrain' ? 'Repère de secteur · ventes de terrains nus' : 'Valeur estimée'}</p>
         <p className="mt-1 text-[12px] leading-snug text-txt-dim">
           {surfaceManque
             ? 'Saisissez la surface habitable pour obtenir l’estimation.'
@@ -254,34 +226,40 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
         : [])
   return (
     <section className={SECTION} role="status" aria-live="polite">
-      <p className={SECTION_TITRE}>Valeur estimée</p>
+      <p className={SECTION_TITRE}>{typeBien === 'terrain' ? 'Repère de secteur · ventes de terrains nus' : 'Valeur estimée'}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <span className="text-[26px] font-semibold leading-none text-txt-hi">{fmtInt(e.valeur_eur)} €</span>
         <Badge ton={fi.ton} point>Fiabilité {fi.mot.toLowerCase()}</Badge>
       </div>
       {bandes.length > 0 && (
         <>
-          {bm != null && hm != null && (
+          {typeBien !== 'terrain' && bm != null && hm != null && (
             <Jauge valeur={e.valeur_eur} basse={bm} haute={hm} basseQ3={bq ?? bm} hauteQ3={hq ?? hm} />
           )}
           <div className="mt-2 space-y-1">
             {bandes.map((b, i) => (
               <div key={b.nom} className="flex items-center justify-between gap-2 text-[12px]">
-                <span className="text-txt-dim">{b.nom}</span>
-                <span className={`tabular-nums ${i === 0 ? 'font-medium text-txt-hi' : 'text-txt-dim'}`}>{fmtInt(b.basse)} – {fmtInt(b.haute)} €</span>
+                <span className="text-txt-dim">{typeBien === 'terrain' ? 'Moitié centrale des ventes, à votre surface' : b.nom}</span>
+                <span className={`whitespace-nowrap tabular-nums ${i === 0 ? 'font-medium text-txt-hi' : 'text-txt-dim'}`}>{fmtInt(b.basse)} – {fmtInt(b.haute)} €</span>
               </div>
             ))}
           </div>
-          {/* OUTILS-P0-2 (P4 + recette L2 point 6) — d'où viennent les fourchettes ; SINGULIER quand une
-              seule bande est affichée. */}
-          <p className="mt-1.5 text-[11px] leading-snug text-txt-mut">
-            {bandes.length > 1
-              ? 'Fourchettes mesurées sur des ventes passées de biens comparables.'
-              : 'Fourchette mesurée sur des ventes passées de biens comparables.'}
-          </p>
         </>
       )}
-      {ligneMethode}
+      {/* ESTIMATEUR-FIX-1 — modèle maison en panne : la méthode actuelle a servi le prix, on le dit. */}
+      {e.modele_note && (
+        <p data-estimer-modele-note className="mt-2 rounded-md border border-cp-amber/30 bg-cp-amber/[0.07] px-2.5 py-2 text-[11px] leading-snug text-txt-dim">
+          {e.modele_note}
+        </p>
+      )}
+      {e.explication?.length ? <div className="mt-3 border-t border-line-2 pt-2 text-[12px] leading-relaxed text-txt-dim">
+        <p className="font-medium text-txt-hi">Pourquoi ce prix ?</p>
+        <p className="mt-1">{e.explication[0]}</p>
+        {e.explication.length > 1 && <details className="mt-2">
+          <summary className="cursor-pointer text-mint">{typeBien === 'terrain' ? 'Pourquoi cet écart entre les ventes ?' : 'Comment lire la fourchette ?'}</summary>
+          {e.explication.slice(1).map(phrase => <p className="mt-1" key={phrase}>{phrase}</p>)}
+        </details>}
+      </div> : ligneMethode}
     </section>
   )
 }
@@ -290,6 +268,7 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
 function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
   ventes: Estimer3Vente[]; ecartees: Set<string>; onToggle: (id: string) => void; typeBien: string
 }) {
+  const [tout, montrerTout] = useState(false)
   if (!ventes.length) return null
   // Une mutation peut arriver deux fois (plusieurs lots d'un même acte) : on ne garde qu'une ligne par
   // identifiant pour l'affichage (clé stable, pas de doublon à l'écran).
@@ -297,7 +276,7 @@ function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
   const dedup = ventes.filter((v) => (vues.has(v.id) ? false : (vues.add(v.id), true)))
   // OUTILS-P0-2 (recette L2, point 6) — les ventes à distance INCONNUE (« — » : distance 0/absente) passent
   // EN FIN de liste (une distance manquante ne doit pas se présenter comme « la plus proche »). Tri stable.
-  const dist = (v: Estimer3Vente) => (v.distance_m != null && v.distance_m > 0 ? v.distance_m : Infinity)
+  const dist = (v: Estimer3Vente) => (v.distance_m != null ? v.distance_m : Infinity)
   const uniques = dedup.map((v, i) => [v, i] as const).sort((a, b) => (dist(a[0]) - dist(b[0])) || (a[1] - b[1])).map(([v]) => v)
   return (
     <section>
@@ -311,7 +290,7 @@ function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
           · MAISON → habitable + terrain (si renseigné, sinon rien — plus de « terrain non renseigné ») ;
           · distance = la VRAIE (ST_Distance), « — » si inconnue, jamais « 0 m » par défaut. */}
       <ul className="mt-1.5 flex flex-col gap-1">
-        {uniques.map((v) => {
+        {(tout ? uniques : uniques.slice(0, 8)).map((v) => {
           const off = ecartees.has(v.id)
           const terrain = typeBien === 'terrain'
           const appart = typeBien === 'appartement'
@@ -319,7 +298,7 @@ function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
             ? (terrain ? `${fmtM2(v.surface_m2)} de terrain` : `${fmtM2(v.surface_m2)} habitable`)
             : null
           const terrTxt = (!terrain && !appart && v.terrain_m2) ? `${fmtM2(v.terrain_m2)} de terrain` : null
-          const distTxt = v.distance_m != null && v.distance_m > 0 ? `${fmtInt(v.distance_m)} m` : '—'
+          const distTxt = v.distance_m != null ? `${fmtInt(v.distance_m)} m` : '—'
           return (
             <li key={v.id}>
               <label className={`flex cursor-pointer items-start gap-2 rounded-md border px-2 py-1.5 text-[11px] ${off ? 'border-line-2 bg-surface-2 opacity-50' : 'border-line-2 bg-surface-3'}`}>
@@ -333,7 +312,7 @@ function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
                   <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 tabular-nums text-txt-dim">
                     {surfTxt && <span>{surfTxt}</span>}
                     {terrTxt && <span>{terrTxt}</span>}
-                    <span>· {distTxt}</span>
+                    <span>· {distTxt}</span><span>· Acte {v.id}</span>
                   </div>
                 </div>
               </label>
@@ -341,6 +320,9 @@ function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
           )
         })}
       </ul>
+      {uniques.length > 8 && <button className="mt-2 text-xs text-mint underline" onClick={()=>montrerTout(!tout)}>
+        {tout ? 'Réduire la liste' : 'Voir les '+uniques.length+' actes'}
+      </button>}
     </section>
   )
 }
@@ -445,6 +427,8 @@ function Question({ rapport, surfaceStr, onSurfaceChange, onSurfaceCommit, surfa
 function Estimer3({ idu }: { idu: string }) {
   // Saisie locale : la surface est COMMISE au blur/Entrée (pas à chaque frappe) ; pièces & décochages
   // s'appliquent tout de suite. La requête se re-joue sur (surface commise, pièces, ventes écartées).
+  const [constat, setConstat] = useState('')
+  const [honoraires, setHonoraires] = useState('')
   const [surfaceStr, setSurfaceStr] = useState('')
   const [surfaceCommit, setSurfaceCommit] = useState<number | null>(null)
   const [surfaceTouchee, setSurfaceTouchee] = useState(false)
@@ -452,7 +436,7 @@ function Estimer3({ idu }: { idu: string }) {
   const [ecartees, setEcartees] = useState<Set<string>>(new Set())
   // la parcelle change → on repart de zéro (nouvelle estimation).
   useEffect(() => {
-    setSurfaceStr(''); setSurfaceCommit(null); setSurfaceTouchee(false); setPieces(null); setEcartees(new Set())
+    setHonoraires(''); setConstat(''); setSurfaceStr(''); setSurfaceCommit(null); setSurfaceTouchee(false); setPieces(null); setEcartees(new Set())
   }, [idu])
 
   const ecartList = Array.from(ecartees).sort()
@@ -493,7 +477,7 @@ function Estimer3({ idu }: { idu: string }) {
   const terrain = r.type_bien === 'terrain'
   // Le PDF (route /analyse-annonce) partage le MÊME point : mêmes chiffres écran == document. OUTILS-P0-2
   // (P1) — on transmet le scénario EXACT affiché : surface + pièces saisies, ventes décochées (ecartees).
-  const pdfUrl = docAnalyseAnnonceUrl(idu, surfaceCommit, { pieces, ecartees: ecartList })
+  const pdfUrl = docAnalyseAnnonceUrl(idu, surfaceCommit, { pieces, ecartees: ecartList, constat })
 
   return (
     <>
@@ -505,7 +489,43 @@ function Estimer3({ idu }: { idu: string }) {
           onSurfaceCommit={commitSurface} surfaceTouchee={surfaceTouchee}
           pieces={pieces} onPieces={(n) => setPieces(n)} />
       )}
-      <ValeurEstimee e={r.estimation} typeBien={r.type_bien} commune={r.commune} />
+      <details className={SECTION}>
+        <summary className="cursor-pointer text-sm text-txt-hi">Documenter les caractéristiques du bien</summary>
+        <label className="mt-2 block text-xs text-txt-dim">
+          {terrain ? 'Accès depuis la rue, servitude, viabilisation ou document de division'
+            : r.type_bien === 'maison' ? 'État, travaux datés, garage, stationnement, piscine, vue ou surface de varangue ouverte'
+            : 'Étage, ascenseur, état, vue, vis-à-vis, stationnement privatif, balcon ou varangue'}
+          <textarea className="mt-2 block w-full rounded border border-line-2 bg-surface-3 p-2 text-txt-hi"
+            rows={3} maxLength={600} value={constat} onChange={(e)=>setConstat(e.target.value)}
+            placeholder="Précisez la source et la date de votre constat." />
+        </label>
+        <p className="mt-1 text-[11px] text-txt-mut">Votre déclaration figurera dans le PDF. Son effet sur le prix reste à mesurer sur des ventes documentées.</p>
+      </details>
+      <div className="@container">
+        <div className="grid items-start gap-3 @min-[760px]:grid-cols-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))' }}>
+          <div className="space-y-3">
+            <ValeurEstimee e={r.estimation} typeBien={r.type_bien} commune={r.commune} />
+            {!r.estimation.total_masque && r.estimation.valeur_eur != null && (
+              <section className={SECTION}>
+                <label className="block text-xs text-txt-dim">
+                  Honoraires à la charge du vendeur (€)
+                  <input type="number" min="0" max={r.estimation.valeur_eur} step="0.01"
+                    value={honoraires} onChange={event => setHonoraires(event.target.value)}
+                    className="mt-2 block w-full rounded-md border border-line-2 bg-surface-3 p-2 text-txt-hi"
+                    placeholder="Renseigner le montant du mandat" />
+                </label>
+                {honoraires !== '' && (Number.isFinite(Number(honoraires)) && Number(honoraires) >= 0 && Number(honoraires) <= r.estimation.valeur_eur
+                  ? <p role="status" className="mt-3 flex flex-wrap justify-between gap-2 rounded-md border border-mint/30 bg-mint/10 p-3 text-mint">
+                    <span>Net vendeur estimé</span><strong>{fmtInt(r.estimation.valeur_eur - Number(honoraires))} €</strong>
+                  </p>
+                  : <p role="alert" className="mt-2 text-xs text-txt-dim">Saisissez des honoraires entre 0 € et le prix estimé.</p>)}
+                <p className="mt-2 text-[11px] text-txt-mut">Prix estimé moins les honoraires renseignés. Les autres frais et le capital restant dû restent à déduire le cas échéant.</p>
+              </section>
+            )}
+          </div>
+          {r.miroir && <MiroirsVentes m={r.miroir} idu={idu} type={r.type_bien} ecartees={ecartees} toggle={toggle} />}
+        </div>
+      </div>
       <VentesRetenues ventes={r.ventes_retenues} ecartees={ecartees} onToggle={toggle} typeBien={r.type_bien} />
       <RadarEnVente radar={r.radar} />
       {/* OUTILS-P0-2 (recette L2, point 4) — « ce prix est un repère… » n'a de sens QUE si un prix est
@@ -521,248 +541,34 @@ function Estimer3({ idu }: { idu: string }) {
   )
 }
 
-// ════════════════════════════════════════ RAPPORT ANNONCE (lien) ════════════════════════════════════════
-function pairs(entries: { k: string; v: string }[]) {
-  return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-      {entries.map((e) => (
-        <div key={e.k}>
-          <p className={LBL}>{e.k}</p>
-          <p className={VAL}>{e.v}</p>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function RapportAnnonce({ res }: { res: AnnonceAnalyse }) {
-  const setContexteCommune = useApp((s) => s.setContexteCommune)
-  const a = res.annonce!
-  const commune = a.commune ?? ''
-  const lb = res.lectures?.bati
-  const lf = res.lectures?.fonciere
-  const cm = res.commune
-
-  const NP = 'non précisé dans l’annonce'
-  const prixM2 = a.prix_m2 != null ? ` · ${fmtInt(a.prix_m2)} €/m²` : ''
-  const rows: { k: string; v: string }[] = [
-    { k: 'Prix demandé', v: a.prix != null ? `${fmtInt(a.prix)} €` : NP },
-    { k: 'Type', v: cap(a.type) ?? NP },
-  ]
-  if (a.type === 'terrain') {
-    rows.push({ k: 'Surface du terrain', v: a.surface_terrain != null ? `${fmtM2(a.surface_terrain)}${prixM2}` : NP })
-  } else if (a.type === 'maison' || a.type === 'appartement') {
-    rows.push({ k: 'Surface', v: a.surface_hab != null ? `${fmtM2(a.surface_hab)}${prixM2}` : NP })
-    rows.push({ k: 'Pièces', v: a.pieces != null ? String(a.pieces) : NP })
-    if (a.type === 'maison') rows.push({ k: 'Terrain', v: a.surface_terrain != null ? fmtM2(a.surface_terrain) : NP })
-  } else {
-    if (a.surface_hab != null) rows.push({ k: 'Surface', v: `${fmtM2(a.surface_hab)}${prixM2}` })
-    if (a.pieces != null) rows.push({ k: 'Pièces', v: String(a.pieces) })
-    if (a.surface_terrain != null) rows.push({ k: 'Terrain', v: fmtM2(a.surface_terrain) })
-  }
-
-  const pctSigne = (n: number) => {
-    const s = n.toFixed(1).replace('.', ',').replace(/,0$/, '')
-    return n > 0 ? `+${s} %` : `${s} %`
-  }
-  const desc = (a as { description?: string | null }).description
-  const descCourt = typeof desc === 'string' && desc.trim()
-    ? (desc.trim().replace(/\s+/g, ' ').length > 150 ? desc.trim().replace(/\s+/g, ' ').slice(0, 148) + '…' : desc.trim().replace(/\s+/g, ' '))
-    : null
-
-  return (
-    <Corps>
-      <section className={SECTION}>
-        <h3 className="text-sm font-medium text-txt-hi">Ce que dit l’annonce</h3>
-        <div className="mt-2">{pairs(rows)}</div>
-        {descCourt && (
-          <p className="mt-2 border-l-2 border-line-2 pl-2 text-[11px] italic leading-snug text-txt-dim">« {descCourt} » <span className="not-italic text-txt-mut">— extrait, texte complet sur l’annonce</span></p>
-        )}
-        <p className="mt-2 text-[11px] leading-snug text-txt-mut">Seules les informations présentes dans l’annonce sont affichées.</p>
-      </section>
-
-      <section className={SECTION}>
-        <h3 className="text-sm font-medium text-txt-hi">Prix face au marché</h3>
-        {(lb || lf) ? (
-          <>
-            <div className="mt-2 flex flex-col gap-2">
-              {lb && (
-                <div className="rounded-md border border-line-2 bg-surface-3 p-2.5">
-                  <p className="text-[10px] uppercase tracking-wide text-txt-dim">Lecture bâti · au m² habitable</p>
-                  <p className="mt-1 text-xl font-semibold leading-none text-txt-hi">{lb.ecart_pct > 0 ? '+' : ''}{lb.ecart_pct} %</p>
-                  <p className="mt-0.5 text-[12px] text-txt-dim">face aux {lb.type_label_pluriel} de la commune{lb.referentiel_eur_m2 != null ? ` : ${fmtInt(lb.referentiel_eur_m2)} €/m²` : ''}</p>
-                  {lb.n != null && <p className="mt-0.5 text-[11px] text-txt-mut">{fmtInt(lb.n)} ventes · {lb.type_label_pluriel}</p>}
-                </div>
-              )}
-              {lf && (
-                <div className="rounded-md border border-line-2 bg-surface-3 p-2.5">
-                  <p className="text-[10px] uppercase tracking-wide text-txt-dim">Lecture foncière · valeur du terrain</p>
-                  <p className="mt-1 text-xl font-semibold leading-none text-mint">{fmtInt(lf.valeur_eur)} €</p>
-                  <p className="mt-0.5 text-[12px] text-txt-dim">{fmtM2(lf.terrain_m2)} × {fmtInt(lf.terrain_eur_m2)} €/m² de terrain nu</p>
-                  <p className="mt-1 text-[11px] leading-snug text-txt-mut">{lf.conclusion}</p>
-                </div>
-              )}
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="text-[11px] text-txt-dim">Fiabilité</span>
-              <Badge ton="ambre" point>Limitée</Badge>
-              <span className="text-[11px] text-txt-dim">repère communal, sans adresse précise · les deux lectures sont indicatives</span>
-            </div>
-          </>
-        ) : (
-          <p className="mt-1 text-[12px] text-txt-dim">
-            Comparaison au marché indisponible : le prix, la surface ou le repère communal manquent pour cette annonce.
-          </p>
-        )}
-      </section>
-
-      <section className={SECTION}>
-        <h3 className="text-sm font-medium text-txt-hi">La commune{commune ? ` · ${commune}` : ''}</h3>
-        <div className="mt-2">
-          {pairs([
-            { k: 'Ventes de maisons, 12 mois', v: cm?.ventes_maison_12m != null ? fmtInt(cm.ventes_maison_12m) : '—' },
-            { k: 'Prix médian maison', v: cm?.median_maison_eur_m2 != null ? `${fmtInt(cm.median_maison_eur_m2)} €/m²` : '—' },
-            { k: 'Terrain nu, médiane', v: cm?.median_terrain_eur_m2 != null ? `${fmtInt(cm.median_terrain_eur_m2)} €/m²` : '—' },
-            { k: 'Évolution maisons, 12 mois', v: cm?.evolution_maison_12m_pct != null ? pctSigne(cm.evolution_maison_12m_pct) : '—' },
-            { k: 'PLU', v: cm?.plu_statut ?? '—' },
-            { k: 'Aléas principaux', v: cm?.aleas?.length ? cm.aleas.join(', ') : '—' },
-            { /* OUTIL-PERMIS-FIX-2 (Défaut D) — `permis_12m` compte par date d'AUTORISATION (fiche_commune.permis_bloc,
-                  fenêtre 12 mois sur max(date)) : même indicateur que la fiche commune (« Permis autorisés (12 mois) »).
-                  « déposés » était faux. */
-              k: 'Permis autorisés, 12 mois', v: cm?.permis_12m != null ? fmtInt(cm.permis_12m) : '—' },
-          ])}
-        </div>
-        {commune && (
-          <Bouton niveau="lien" ton="vert" className="mt-2" onClick={() => setContexteCommune(commune)}>Fiche commune →</Bouton>
-        )}
-      </section>
-
-      <ExportPdf url={docAnalyseAnnonceLienUrl(a.url)} />
-    </Corps>
-  )
-}
-
-// ══════════════════════════════════════════ ÉCRAN ESTIMER ══════════════════════════════════════════
 export function AnalyserAnnonce() {
-  const toggleOutils = useApp((s) => s.toggleOutils)
-  const focusParcelle = useApp((s) => s.focusParcelle)
-  const setModuleMap = useApp((s) => s.setModuleMap)
-  const setFlyTo = useApp((s) => s.setFlyTo)
-  const selectedIdu = useApp((s) => s.selectedIdu)
-
-  const [etape, setEtape] = useState<Etape>('entree')
-  const [parcelle, setParcelle] = useState<string | null>(null)
+  const toggleOutils = useApp(s => s.toggleOutils)
+  const focusParcelle = useApp(s => s.focusParcelle)
+  const selectedIdu = useApp(s => s.selectedIdu)
+  const prefill = useApp(s => s.annonceParcellePrefill)
+  const setPrefill = useApp(s => s.setAnnonceParcellePrefill)
   const [source, setSource] = useState<SourceParcelle>(null)
-  const [res, setRes] = useState<AnnonceAnalyse | null>(null)
-  const [erreur, setErreur] = useState<string | null>(null)
 
-  // `source` (adresse | carte) grise l'autre entrée dans EntreeParcelle ; l'écran reste identique
-  // quelle que soit la provenance (la boîte option A s'affiche dans les deux cas).
-  const choisir = (idu: string, src: 'adresse' | 'carte') => { setParcelle(idu); setSource(src); setEtape('parcelle') }
-
-  // Clic carte : la parcelle sélectionnée est ADOPTÉE (source carte) tant qu'on est sur l'écran d'entrée
-  // ou déjà en mode parcelle — même idiome que les autres outils (selectedIdu suivi en continu).
-  const lastSelected = useRef<string | null>(null)
   useEffect(() => {
-    if (selectedIdu && selectedIdu !== lastSelected.current && etape !== 'annonce' && !parcelle) {
-      choisir(selectedIdu, 'carte')
+    if (prefill) {
+      focusParcelle(prefill, { fiche: true })
+      setSource('adresse')
+      setPrefill(null)
     }
-    lastSelected.current = selectedIdu
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedIdu])
+  }, [prefill, focusParcelle, setPrefill])
 
-  const messageErreur = (erreur?: string): string => {
-    switch (erreur) {
-      case 'url_bloquee':
-        return 'Cette annonce n’a pas encore été relevée par LABUSE et Leboncoin bloque sa lecture automatique. Entrez l’adresse du bien pour l’analyser.'
-      case 'url_illisible':
-        return 'Cette page n’est pas une annonce exploitable. Entrez l’adresse du bien pour l’analyser.'
-      case 'url_invalide':
-        return 'Collez un lien d’annonce Leboncoin, ou entrez l’adresse du bien pour l’analyser.'
-      default:
-        return 'La lecture de l’annonce a échoué. Entrez l’adresse du bien pour l’analyser.'
-    }
-  }
-  const analyse = useMutation({
-    mutationFn: (url: string) => analyserAnnonce(url),
-    onSuccess: (data) => {
-      if (!data.ok || !data.annonce) { setErreur(messageErreur(data.erreur)); return }
-      setErreur(null); setRes(data); setEtape('annonce')
-    },
-    onError: () => setErreur(messageErreur()),
-  })
-
-  // Pont Radar « Ce bien » → rapport COMMUNE (lien) ; pont fiche « Estimer » → écran PARCELLE.
-  const annonceLienPrefill = useApp((s) => s.annonceLienPrefill)
-  const setAnnonceLienPrefill = useApp((s) => s.setAnnonceLienPrefill)
-  const annonceParcellePrefill = useApp((s) => s.annonceParcellePrefill)
-  const setAnnonceParcellePrefill = useApp((s) => s.setAnnonceParcellePrefill)
-  useEffect(() => {
-    if (annonceParcellePrefill) {
-      choisir(annonceParcellePrefill, 'adresse')
-      setAnnonceParcellePrefill(null)
-      return
-    }
-    if (!annonceLienPrefill) return
-    analyse.mutate(annonceLienPrefill)
-    setAnnonceLienPrefill(null)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // Carte : parcelle zoomée+surlignée (parcelle) · commune centrée (lien) · rien (entrée).
-  const lastCommune = useRef<string | null>(null)
-  useEffect(() => {
-    if (etape === 'parcelle' && parcelle) {
-      // MINI-CORRECTIONS-2 (pt 30) — choisir une parcelle OUVRE sa fiche (`fiche: true`) en même temps,
-      // l'outil restant ouvert à gauche : plus besoin d'un lien « Ouvrir la fiche parcelle → ».
-      focusParcelle(parcelle, { fiche: true })
-    } else if (etape === 'annonce' && res?.annonce) {
-      focusParcelle(null)
-      setModuleMap({ idus: [], extra: null })
-      const { lat, lng } = res.annonce
-      if (lat != null && lng != null && res.annonce.commune !== lastCommune.current) {
-        setFlyTo({ center: [lng, lat], zoom: 12 })
-        lastCommune.current = res.annonce.commune
-      }
-    } else {
-      focusParcelle(null)
-      setModuleMap({ idus: [], extra: null })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [etape, parcelle, res])
-
-  const changerParcelle = () => { setParcelle(null); setSource(null); setEtape('entree') }
-
-  // ── Rapport annonce (lien, depuis le Radar) — inchangé ──
-  if (etape === 'annonce' && res?.annonce) {
-    const a = res.annonce
-    const titre = `${a.type ? a.type[0].toUpperCase() + a.type.slice(1) : 'Annonce'}${a.pieces != null ? ` ${a.pieces} pièces` : ''}${a.commune ? ` · ${a.commune}` : ''}`
-    const d = a.releve_le ? a.releve_le.split('-').reverse().join('/') : null
-    return (
-      <>
-        <Entete retour={{ label: 'Retour', onClick: () => { setRes(null); setEtape('entree') } }}
-          titre={titre} sous={`Annonce Leboncoin${d ? ` · relevée le ${d}` : ''}`} />
-        <RapportAnnonce res={res} />
-      </>
-    )
-  }
-
-  // ── Écran ESTIMER (maquette validée) : un seul écran, la boîte parcelle puis tout dessous ──
+  const parcelle = prefill || selectedIdu
   return (
     <>
-      <Entete retour={{ label: 'Retour', onClick: toggleOutils }}
-        titre="Estimer un bien"
-        sous="Une adresse ou une parcelle : LABUSE part des ventes réelles de biens semblables." />
+      <Entete retour={{ label: 'Retour', onClick: toggleOutils }} titre="Estimer un bien"
+        sous="Choisissez la parcelle à estimer par son adresse exacte ou sa référence cadastrale." />
       <Corps>
-        {/* Boîte parcelle COMMUNE (EntreeParcelle, option A) : champ de recherche tant qu'aucune parcelle,
-            puis boîte remplie (adresse + IDU · zone · surface + ✕) à l'affichage instantané. Pas de libellé
-            au-dessus : le sous-titre de l'en-tête le dit déjà. */}
-        <EntreeParcelle source={source} picked={parcelle} onPick={choisir} onChanger={changerParcelle} />
-        {parcelle ? (
-          <Estimer3 idu={parcelle} />
-        ) : (
-          erreur && <p role="alert" className="rounded-md border border-coral/40 bg-surface-3 px-3 py-2 text-[12px] leading-snug text-coral">{erreur}</p>
-        )}
+        <EntreeParcelle adresseExacte placeholder="Adresse exacte ou référence cadastrale"
+          source={source} picked={parcelle} onPick={(idu, src) => {
+            setSource(src)
+            focusParcelle(idu, { fiche: true })
+          }} onChanger={() => { setSource(null); focusParcelle(null) }} />
+        {parcelle && <Estimer3 key={parcelle} idu={parcelle} />}
       </Corps>
     </>
   )

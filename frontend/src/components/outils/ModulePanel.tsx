@@ -2091,7 +2091,7 @@ export function ModulePanel() {
   // figé) : il remplit l'`aside` et rend lui-même le bandeau DA (mêmes classes que ci-dessous).
   if (def.key === 'analyser-annonce') {
     return (
-      <aside data-outil-panel className="apparition flex h-full w-[320px] shrink-0 flex-col border-r border-line bg-surface-1">
+      <aside data-outil-panel className="apparition relative z-20 flex h-full w-[min(960px,calc(100vw-70px))] max-w-full shrink-0 flex-col border-r border-line bg-surface-1">
         <Body key={def.key} />
       </aside>
     )

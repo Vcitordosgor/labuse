@@ -111,12 +111,9 @@ export const MODULES: ModuleDef[] = [
   { key: 'etude-zone', num: 'M27', group: 'marche',
     label: 'Étude de zone', desc: 'Habitants, emplois, marché autour d\'une adresse.' },
 
-  // ANNONCE-1 — « Analyser une annonce » : une adresse OU un lien d'annonce Leboncoin. Adresse →
-  // parcelle (fiche + estimation DVF débloquée par l'idu + foncier) ; lien → ce que dit l'annonce +
-  // écart au repère commune (fiabilité limitée, aucun rattachement parcelle). Carte à droite.
   { key: 'analyser-annonce', num: 'N1', group: 'marche',
     // RECETTE-4 — libellé renommé « Estimer un bien » (clé interne `analyser-annonce`/num N1 inchangés).
-    label: 'Estimer un bien', desc: 'Le prix d\'un bien, par adresse ou annonce.' },
+    label: 'Estimer un bien', desc: 'Le prix d\'un bien, par adresse exacte ou référence cadastrale.' },
 
   // 10. Remonter le temps — la frise des faits datés + le comparateur d'orthos.
   { key: 'temps', num: 'M08', group: 'temps',

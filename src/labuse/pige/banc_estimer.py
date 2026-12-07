@@ -473,7 +473,9 @@ def _print(rapport):
 #  Écrit `estimer3_precision` (type, insee, niveau) : la précision servie à chaque temps de l'outil.
 #  No-leak : comparables strictement antérieurs, mutation jugée exclue (comme le banc estimer-2).
 _POOL3_SQL = """
-WITH mut AS (SELECT id_mutation, count(DISTINCT id_parcelle) np FROM dvf_mutations_parcelle GROUP BY 1),
+WITH mut AS (SELECT id_mutation, count(DISTINCT id_parcelle) np FROM dvf_mutations_parcelle GROUP BY 1
+ HAVING count(*) FILTER(WHERE type_local IN ('Maison','Appartement'))=1
+ AND count(*) FILTER(WHERE type_local IS NOT NULL AND type_local NOT IN ('Maison','Appartement','Dépendance'))=0),
 base AS (
   SELECT dm.id_mutation mid, dm.id_parcelle idu, dm.type_local, dm.surface_reelle_bati bati,
          COALESCE(dm.surface_terrain,0) terr, dm.valeur_fonciere val, dm.date_mutation::date d,
@@ -483,12 +485,12 @@ base AS (
     AND dm.type_local IN ('Maison','Appartement') AND dm.surface_reelle_bati>=20 AND dm.valeur_fonciere>0)
 SELECT b.mid, b.idu, b.type_local, b.bati, b.terr, b.val, b.d, b.insee,
        (b.val / b.bati) AS eurm2,
-       ST_X(ST_Transform(p.centroid,2975)) x, ST_Y(ST_Transform(p.centroid,2975)) y,
+       ST_AsBinary(p.geom_2975) geom, coalesce(p.contenance_m2,p.surface_m2) terrain_cadastre,
        dd.nombre_pieces pieces
 FROM base b
 JOIN parcels p ON p.idu=b.idu
 LEFT JOIN dvf_mutation_detail dd ON dd.id_mutation=b.mid AND dd.id_parcelle=b.idu
-WHERE (b.val / b.bati) BETWEEN 1000 AND 12000
+WHERE p.geom_2975 IS NOT NULL ORDER BY b.mid
 """
 
 
@@ -503,7 +505,9 @@ def charger3(engine):
     out = {}
     with engine.connect() as c:
         rows = [dict(r) for r in c.execute(sa.text(_POOL3_SQL)).mappings().all()]
+        from shapely import from_wkb
         for r in rows:
+            r["geom"] = from_wkb(bytes(r["geom"]))
             r["ydec"] = _annee_dec3(r["d"])
         out["pool"] = rows
         idus = sorted({r["idu"] for r in rows})
@@ -523,7 +527,7 @@ def charger3(engine):
         for r in c.execute(sa.text(
             "WITH v AS (SELECT dm.code_commune insee, dm.id_parcelle, dm.id_mutation, "
             "  sum(dm.surface_reelle_bati) surf FROM dvf_mutations_parcelle dm "
-            "  WHERE dm.type_local='Maison' AND dm.nature_mutation='Vente' AND dm.surface_reelle_bati>0 "
+            "  WHERE dm.type_local='Maison' AND dm.nature_mutation='Vente' AND dm.surface_reelle_bati>0 AND dm.date_mutation < DATE '2024-01-01' "
             "  GROUP BY 1,2,3) "
             "SELECT v.insee, count(*) n, percentile_cont(0.5) WITHIN GROUP "
             "  (ORDER BY v.surf/b.emprise_bati_m2) ratio FROM v "
@@ -560,18 +564,18 @@ def calcule_niveaux(engine, n_sample: int = N_SAMPLE3, seed: int = SEED) -> dict
     """Rejoue le banc « comparables semblables » no-leak aux trois niveaux d'information et renvoie
     {par_type_niveau, calibration3}. `calibration3` : lignes {type_bien, insee, niveau, n, ecart_median,
     ecart_q3, pct_20} + repli « * » par (type, niveau). Réutilise le point de calcul SERVI (`estimer3`)."""
-    import math as _math
+    import shapely
     from collections import defaultdict as _dd
     from . import estimer3 as E3
     D = charger3(engine)
     rng = random.Random(seed)
     # sujets 2025 par type
+    apprentissage = {"Maison": [], "Appartement": []}
     maisons, apparts = [], []
     for r in D["pool"]:
+        if r["d"].year == ANNEE_VENTES-1:
+            apprentissage[r["type_local"]].append(r)
         if r["d"].year != ANNEE_VENTES:
-            continue
-        reel = float(r["eurm2"])
-        if not (GARDE_BATI[0] <= reel <= GARDE_BATI[1]):
             continue
         (maisons if r["type_local"] == "Maison" else apparts).append(r)
     rng.shuffle(maisons); rng.shuffle(apparts)
@@ -585,18 +589,14 @@ def calcule_niveaux(engine, n_sample: int = N_SAMPLE3, seed: int = SEED) -> dict
     err_t = _dd(lambda: _dd(lambda: {"semblable": [], "secteur": []}))   # [(type)][niveau] (repli île)
 
     def _un(k, type_bien):
-        sx, sy = float(k["x"]), float(k["y"])
-        dv = k["ydec"]
         surf_vraie = float(k["bati"])
         surf_auto = _surface_auto3(k["idu"], D)
-        # comparables de la commune, no-leak (antérieurs, sujet exclu), avec distance au sujet
-        comps = []
-        for c in D["by_com"].get(k["insee"], ()):
-            if c["mid"] == k["mid"] or c["ydec"] >= dv:
-                continue
-            comps.append({**c, "distance_m": _math.hypot(float(c["x"]) - sx, float(c["y"]) - sy),
-                          "prix_m2_f": float(c["eurm2"]), "surface_m2": float(c["bati"]),
-                          "terrain_m2": float(c["terr"]), "annee": c["d"].year})
+        precedentes = [c for c in D["by_com"].get(k["insee"], ())
+                       if c["idu"] != k["idu"] and c["d"] < k["d"] and c["type_local"] == k["type_local"]
+                       and E3.BORNES_BATI[0] <= c["eurm2"] <= E3.BORNES_BATI[1]]
+        distances = shapely.distance([c["geom"] for c in precedentes],k["geom"])
+        comps = [dict(c,distance_m=round(d),prix_m2_f=c["eurm2"],surface_m2=c["bati"],
+                      terrain_m2=c["terr"],annee=c["d"].year) for c,d in zip(precedentes,distances)]
         sel, _radius, _cf = E3._selection_rayon(comps, type_bien)
         for niveau in NIV:
             vraie_surf = (niveau != "sans_saisie")
@@ -611,7 +611,7 @@ def calcule_niveaux(engine, n_sample: int = N_SAMPLE3, seed: int = SEED) -> dict
             surf_tot = surf_vraie if vraie_surf else surf_auto
             if not surf_tot or len(sel) < E3.SEUIL:
                 continue
-            subj = {"surf_poids": surf_poids, "terrain": float(k["terr"]) or None,
+            subj = {"surf_poids": surf_poids, "terrain": k["terrain_cadastre"],
                     "pieces": (float(k["pieces"]) if (use_pieces and k["pieces"]) else None)}
             _q1, med, _q3 = E3.eur_m2_semblable([dict(c) for c in sel], subj, type_bien,
                                                 use_pieces=use_pieces)
@@ -627,12 +627,19 @@ def calcule_niveaux(engine, n_sample: int = N_SAMPLE3, seed: int = SEED) -> dict
                 err[type_bien][(k["insee"], niveau)]["secteur"].append(es)
                 err_t[type_bien][niveau]["secteur"].append(es)
 
+    for type_local, groupe in apprentissage.items():
+        rng.shuffle(groupe)
+        for k in groupe[:n_sample]:
+            _un(k,type_local.lower())
+    historique, historique_ile = err, err_t
+    err = _dd(lambda: _dd(lambda: {"semblable": [], "secteur": []}))
+    err_t = _dd(lambda: _dd(lambda: {"semblable": [], "secteur": []}))
     for k in maisons:
         _un(k, "maison")
     for k in apparts:
         _un(k, "appartement")
 
-    def _meilleure(d: dict) -> dict:
+    def _meilleure(d: dict, choix: dict) -> dict:
         """Choisit la MEILLEURE méthode (écart médian le plus bas) entre secteur et semblable, et renvoie
         {methode, n, ecart_median, ecart_q3, pct_20, secteur, semblable} (les deux mesures pour le rapport)."""
         qs = {m: _quart(d[m]) for m in ("secteur", "semblable")}
@@ -640,7 +647,7 @@ def calcule_niveaux(engine, n_sample: int = N_SAMPLE3, seed: int = SEED) -> dict
         if not cand:
             return {"methode": None, "n": 0, "ecart_median": None, "ecart_q3": None, "pct_20": None,
                     "secteur": qs["secteur"], "semblable": qs["semblable"]}
-        best = min(cand, key=lambda m: cand[m]["mediane"])
+        best = min(cand, key=lambda m: statistics.median(choix[m]) if choix[m] else float("inf"))
         q = cand[best]
         return {"methode": best, "n": q["n"], "ecart_median": q["mediane"], "ecart_q3": q["q3"],
                 "pct_20": q["pct_20"], "secteur": qs["secteur"], "semblable": qs["semblable"]}
@@ -648,7 +655,7 @@ def calcule_niveaux(engine, n_sample: int = N_SAMPLE3, seed: int = SEED) -> dict
     calibration3 = []
     par_type_niveau = {}
     for t in ("maison", "appartement"):
-        par_type_niveau[t] = {niv: _meilleure(err_t[t][niv]) for niv in NIV}
+        par_type_niveau[t] = {niv: _meilleure(err_t[t][niv], historique_ile[t][niv]) for niv in NIV}
         for niv in NIV:
             b = par_type_niveau[t][niv]
             if b["methode"] is not None:
@@ -656,7 +663,8 @@ def calcule_niveaux(engine, n_sample: int = N_SAMPLE3, seed: int = SEED) -> dict
                                      "methode": b["methode"], "ecart_median": b["ecart_median"],
                                      "ecart_q3": b["ecart_q3"], "pct_20": b["pct_20"]})
         for (insee, niv), d in err[t].items():
-            b = _meilleure(d)
+            choix = historique[t][(insee,niv)]
+            b = _meilleure(d, choix if len(choix["secteur"]) >= MIN_CELL3 else historique_ile[t][niv])
             if b["methode"] is not None and b["n"] >= MIN_CELL3:
                 calibration3.append({"type_bien": t, "insee": insee, "niveau": niv, "n": b["n"],
                                      "methode": b["methode"], "ecart_median": b["ecart_median"],
@@ -667,6 +675,7 @@ def calcule_niveaux(engine, n_sample: int = N_SAMPLE3, seed: int = SEED) -> dict
 
 _DDL3 = """
 CREATE TABLE IF NOT EXISTS estimer3_precision (
+  version_moteur varchar(20) NOT NULL DEFAULT 'miroir_1',
   type_bien    varchar(16) NOT NULL,
   insee        varchar(8)  NOT NULL,          -- '*' = repli île du type
   niveau       varchar(20) NOT NULL,          -- sans_saisie | surface | surface_pieces

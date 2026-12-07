@@ -38,6 +38,7 @@ interface Props {
   /** Entrée sur le champ SANS suggestion active (l'appelant décide : ex. géocoder la 1re) */
   onEnterRaw?: (text: string) => void
   /** V5 — grammaires que cette barre sait consommer (défaut : adresse + cadastre). */
+  adresseExacte?: boolean
   grammaires?: SuggestType[]
   /** V5 — sélection d'un type ÉTENDU (commune / propriétaire / SIREN / projet). Sans lui,
    *  commune retombe sur onSelect (recadrage lon/lat) ; les autres types ne devraient pas être
@@ -69,7 +70,7 @@ const DEFAUT: SuggestType[] = ['adresse', 'cadastre']
 
 export function AddressAutocomplete({
   onSelect, placeholder = 'Saisissez une adresse…', autoFocus, className,
-  onClear, onEnterRaw, grammaires = DEFAUT, onPick, onTextChange, seed, resetSignal, ...rest
+  onClear, onEnterRaw, grammaires = DEFAUT, adresseExacte = false, onPick, onTextChange, seed, resetSignal, ...rest
 }: Props) {
   const [text, setText] = useState('')
   const [items, setItems] = useState<SuggestItem[]>([])
@@ -116,7 +117,7 @@ export function AddressAutocomplete({
     setLoading(true)
     const t = setTimeout(() => {
       if (ctrl.signal.aborted) return
-      rechercheSuggest(needle, grammaires, ctrl.signal)
+      rechercheSuggest(needle, grammaires, ctrl.signal, adresseExacte)
         .then((r) => {
           if (ctrl.signal.aborted) return
           const flat = r.groupes.flatMap((g) => g.items.map((i) => ({ ...i, type: g.type })))

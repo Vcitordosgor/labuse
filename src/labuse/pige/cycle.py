@@ -65,25 +65,49 @@ def marquer_a_reverifier(db: Session) -> int:
     return len(rows)
 
 
+# ESTIMATEUR-FIX-1 — surface annoncée vs surface de l'acte : tolérance relative (±10 %), plus d'égalité stricte.
+TOLERANCE_SURFACE = 0.10
+
+
 def matcher_dvf(db: Session) -> int:
     """`vendue` : rattachement SOURCÉ + mutation DVF « Vente » dans [3 ; 18] mois après publication.
     Enregistre le délai et l'écart prix affiché/acté (servi seulement sur Sourcé, garanti par le WHERE)."""
     cands = db.execute(text(
-        "SELECT b.bien_id, b.idu, b.commune, b.date_publication, f.prix "
+        "SELECT b.bien_id, b.idu, b.commune, b.date_publication, f.prix, b.type_bien, f.surface_hab, f.surface_terrain "
         "FROM pige_biens b JOIN pige_faits f ON f.bien_id = b.bien_id "
         # RATTACHÉE seulement (jamais une PISTE) : etat='rattachee' (chemin HTML) OU niveau='source'
         # (chemin vision historique — mêmes biens, colonne rattachement_etat non rétro-remplie).
         "WHERE (b.rattachement_etat = 'rattachee' OR b.rattachement_niveau = 'source') "
-        "AND b.idu IS NOT NULL AND b.statut <> 'vendue' "
+        "AND b.rattachement_humain IS TRUE AND b.idu IS NOT NULL AND b.statut <> 'vendue' "
         "AND b.date_publication IS NOT NULL AND f.valide_at IS NOT NULL")).mappings().all()
     n = 0
     for c in cands:
-        m = db.execute(text(
-            "SELECT date_mutation, valeur_fonciere FROM dvf_mutations_parcelle "
-            "WHERE id_parcelle = :idu AND nature_mutation ILIKE 'Vente%' "
-            "AND date_mutation BETWEEN :pub + interval '3 months' AND :pub + interval '18 months' "
-            "ORDER BY date_mutation LIMIT 1"),
-            {"idu": c["idu"], "pub": c["date_publication"]}).mappings().first()
+        # Une adresse d'immeuble ne désigne aucun lot. Une annonce doit désigner le même usage et la
+        # même surface (à ±10 % : surface annoncée ≠ surface déclarée à l'acte) sur un acte univoque.
+        typ = c.get("type_bien")
+        surface = c.get("surface_hab") if typ == "maison" else c.get("surface_terrain")
+        if typ not in ("maison","terrain") or not surface:
+            continue
+        actes = db.execute(text("""
+            WITH candidats AS (
+              SELECT DISTINCT id_mutation FROM dvf_mutations_parcelle
+              WHERE id_parcelle=:idu AND date_mutation BETWEEN :pub + interval '3 months'
+                                                       AND :pub + interval '18 months'
+            )
+            SELECT id_mutation, min(date_mutation) date_mutation,max(valeur_fonciere) valeur_fonciere
+            FROM dvf_mutations_parcelle JOIN candidats USING (id_mutation)
+            GROUP BY id_mutation
+            HAVING count(DISTINCT id_parcelle)=1 AND min(valeur_fonciere)>0
+              AND bool_and(nature_mutation IN ('Vente','Vente terrain à bâtir'))
+              AND ((:typ='maison' AND count(*) FILTER(WHERE type_local='Maison')=1
+                    AND count(*) FILTER(WHERE type_local NOT IN ('Maison','Dépendance'))=0
+                    AND abs(max(surface_reelle_bati) FILTER(WHERE type_local='Maison') - CAST(:surface AS float))
+                        <= :tol * CAST(:surface AS float))
+                OR (:typ='terrain' AND count(*)=1 AND count(type_local)=0
+                    AND abs(max(surface_terrain) - CAST(:surface AS float)) <= :tol * CAST(:surface AS float))) LIMIT 2
+        """),dict(idu=c["idu"],pub=c["date_publication"],typ=typ,surface=surface,
+                  tol=TOLERANCE_SURFACE)).mappings().all()
+        m = actes[0] if len(actes)==1 else None
         if not m:
             continue
         delai = (m["date_mutation"] - c["date_publication"]).days
@@ -93,7 +117,7 @@ def matcher_dvf(db: Session) -> int:
             "UPDATE pige_biens SET statut = 'vendue', vendue_le = :d, vendue_valeur = :v, "
             "vendue_delai_j = :del, vendue_ecart_prix = :e WHERE bien_id = :b"),
             {"d": m["date_mutation"], "v": valeur, "del": delai, "e": ecart, "b": c["bien_id"]})
-        detail = f"vendue {delai} j après publication" + (
+        detail = f"acte DVF {m['id_mutation']} · vendue {delai} j après publication" + (
             f" · écart affiché/acté {ecart:+d} €" if ecart is not None else "")
         journaliser(db, EV_STATUT_CHANGE, f"Statut → vendue — bien #{c['bien_id']} ({c['commune']})",
                     detail=detail, idu=c["idu"], dedup=f"pige:statut:{c['bien_id']}:vendue")

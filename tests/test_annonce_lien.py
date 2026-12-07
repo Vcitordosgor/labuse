@@ -59,14 +59,10 @@ def test_annonce_lien_ne_fetch_jamais():
     assert '"url_bloquee"' in corps, "le message existant url_bloquee doit être rendu pour un bien absent"
 
 
-def test_message_echec_front_est_la_phrase_du_mandat():
-    """Bien absent du Radar ET fetch bloqué → le front affiche la phrase EXACTE du mandat (pt 4),
-    sans aucun code HTTP. La phrase est portée par le code d'erreur `url_bloquee` (seul cas restant :
-    le lookup Radar est tenté d'abord, donc `url_bloquee` ⇒ absent du Radar)."""
-    tsx = (_ROOT / "frontend" / "src" / "components" / "outils" / "AnalyserAnnonce.tsx").read_text(encoding="utf-8")
-    phrase = ("Cette annonce n’a pas encore été relevée par LABUSE et Leboncoin bloque sa lecture "
-              "automatique. Entrez l’adresse du bien pour l’analyser.")
-    assert phrase in tsx, "la phrase d'échec imposée par le mandat ANNONCE-2 est absente du front"
+def test_estimation_demarre_sur_une_parcelle_identifiee():
+    tsx = (_ROOT / "frontend/src/components/outils/AnalyserAnnonce.tsx").read_text(encoding="utf-8")
+    assert "analyserAnnonce(" not in tsx and 'type="url"' not in tsx
+    assert "<EntreeParcelle adresseExacte" in tsx and "<Estimer3 key={parcelle} idu={parcelle}" in tsx
 
 
 # ──────────────────────────── 3 · rapport construit depuis le Radar (base) ────────────────────────────

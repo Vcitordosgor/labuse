@@ -1,0 +1,466 @@
+{
+  "2021": {
+    "cibles": 582,
+    "sans_parcelle_archivee": 290,
+    "couverture": {
+      "secteur": 253,
+      "usage_distance": 183,
+      "usage_distance_date": 183,
+      "usage_distance_surface": 204,
+      "miroir": 205,
+      "miroir_forme": 204,
+      "usage_surface_date": 203,
+      "miroir_altitude": 202,
+      "miroir_pente": 202,
+      "miroir_versant": 203,
+      "miroir_largeur": 204,
+      "miroir_relief": 198,
+      "miroir_lieu_dit": 203,
+      "miroir_voisinage": 205,
+      "miroir_sans_usage": 256,
+      "moyenne_deux": 267,
+      "miroir_dispersion": 263
+    },
+    "memes_ventes": {
+      "secteur": {
+        "n": 191,
+        "erreur_mediane_pct": 27.69,
+        "erreur_mediane_eur": 29000.0,
+        "biais_median_pct": -16.43,
+        "a_20_pct": 78,
+        "q90_erreur_pct": 68.75
+      },
+      "miroir": {
+        "n": 191,
+        "erreur_mediane_pct": 20.24,
+        "erreur_mediane_eur": 25000.0,
+        "biais_median_pct": -6.67,
+        "a_20_pct": 95,
+        "q90_erreur_pct": 86.0
+      },
+      "moyenne_deux": {
+        "n": 191,
+        "erreur_mediane_pct": 22.22,
+        "erreur_mediane_eur": 25489.56,
+        "biais_median_pct": -10.33,
+        "a_20_pct": 91,
+        "q90_erreur_pct": 72.73
+      },
+      "miroir_dispersion": {
+        "n": 191,
+        "erreur_mediane_pct": 20.24,
+        "erreur_mediane_eur": 23901.99,
+        "biais_median_pct": -7.5,
+        "a_20_pct": 95,
+        "q90_erreur_pct": 76.25
+      }
+    },
+    "incertitude": {
+      "communes": 22,
+      "gain_points_intervalle_95": [
+        1.67,
+        12.88
+      ]
+    },
+    "tous_criteres_memes_ventes": {
+      "secteur": {
+        "n": 157,
+        "erreur_mediane_pct": 27.18,
+        "erreur_mediane_eur": 28916.0,
+        "biais_median_pct": -16.43,
+        "a_20_pct": 66,
+        "q90_erreur_pct": 66.0
+      },
+      "usage_distance": {
+        "n": 157,
+        "erreur_mediane_pct": 20.71,
+        "erreur_mediane_eur": 27000.0,
+        "biais_median_pct": -6.74,
+        "a_20_pct": 76,
+        "q90_erreur_pct": 72.89
+      },
+      "usage_distance_date": {
+        "n": 157,
+        "erreur_mediane_pct": 21.78,
+        "erreur_mediane_eur": 24600.0,
+        "biais_median_pct": -6.74,
+        "a_20_pct": 75,
+        "q90_erreur_pct": 71.06
+      },
+      "usage_distance_surface": {
+        "n": 157,
+        "erreur_mediane_pct": 17.44,
+        "erreur_mediane_eur": 22000.0,
+        "biais_median_pct": -7.77,
+        "a_20_pct": 83,
+        "q90_erreur_pct": 70.27
+      },
+      "miroir": {
+        "n": 157,
+        "erreur_mediane_pct": 18.9,
+        "erreur_mediane_eur": 23000.0,
+        "biais_median_pct": -7.69,
+        "a_20_pct": 81,
+        "q90_erreur_pct": 68.7
+      },
+      "miroir_forme": {
+        "n": 157,
+        "erreur_mediane_pct": 19.62,
+        "erreur_mediane_eur": 24000.0,
+        "biais_median_pct": -7.5,
+        "a_20_pct": 79,
+        "q90_erreur_pct": 68.25
+      },
+      "usage_surface_date": {
+        "n": 157,
+        "erreur_mediane_pct": 16.99,
+        "erreur_mediane_eur": 23000.0,
+        "biais_median_pct": -6.46,
+        "a_20_pct": 84,
+        "q90_erreur_pct": 72.26
+      },
+      "miroir_altitude": {
+        "n": 157,
+        "erreur_mediane_pct": 18.9,
+        "erreur_mediane_eur": 22000.0,
+        "biais_median_pct": -7.77,
+        "a_20_pct": 83,
+        "q90_erreur_pct": 67.32
+      },
+      "miroir_pente": {
+        "n": 157,
+        "erreur_mediane_pct": 17.86,
+        "erreur_mediane_eur": 21840.19,
+        "biais_median_pct": -6.93,
+        "a_20_pct": 85,
+        "q90_erreur_pct": 69.02
+      },
+      "miroir_versant": {
+        "n": 157,
+        "erreur_mediane_pct": 18.67,
+        "erreur_mediane_eur": 25000.0,
+        "biais_median_pct": -7.2,
+        "a_20_pct": 82,
+        "q90_erreur_pct": 67.94
+      },
+      "miroir_largeur": {
+        "n": 157,
+        "erreur_mediane_pct": 18.9,
+        "erreur_mediane_eur": 24419.0,
+        "biais_median_pct": -6.93,
+        "a_20_pct": 81,
+        "q90_erreur_pct": 71.6
+      },
+      "miroir_relief": {
+        "n": 157,
+        "erreur_mediane_pct": 19.0,
+        "erreur_mediane_eur": 21607.0,
+        "biais_median_pct": -7.14,
+        "a_20_pct": 83,
+        "q90_erreur_pct": 70.27
+      },
+      "miroir_lieu_dit": {
+        "n": 157,
+        "erreur_mediane_pct": 19.13,
+        "erreur_mediane_eur": 24000.0,
+        "biais_median_pct": -6.85,
+        "a_20_pct": 80,
+        "q90_erreur_pct": 68.7
+      },
+      "miroir_voisinage": {
+        "n": 157,
+        "erreur_mediane_pct": 19.13,
+        "erreur_mediane_eur": 23000.0,
+        "biais_median_pct": -7.59,
+        "a_20_pct": 81,
+        "q90_erreur_pct": 68.7
+      },
+      "miroir_sans_usage": {
+        "n": 157,
+        "erreur_mediane_pct": 17.28,
+        "erreur_mediane_eur": 18000.0,
+        "biais_median_pct": -9.9,
+        "a_20_pct": 84,
+        "q90_erreur_pct": 68.55
+      },
+      "moyenne_deux": {
+        "n": 157,
+        "erreur_mediane_pct": 22.22,
+        "erreur_mediane_eur": 25400.0,
+        "biais_median_pct": -11.92,
+        "a_20_pct": 74,
+        "q90_erreur_pct": 70.38
+      },
+      "miroir_dispersion": {
+        "n": 157,
+        "erreur_mediane_pct": 18.18,
+        "erreur_mediane_eur": 22000.0,
+        "biais_median_pct": -8.04,
+        "a_20_pct": 83,
+        "q90_erreur_pct": 66.53
+      }
+    },
+    "periodes": {
+      "2021-01-24": {
+        "secteur": {
+          "n": 191,
+          "mediane_pct": 27.7,
+          "biais_pct": -16.4,
+          "dans_20_pct": 40.8
+        },
+        "miroir": {
+          "n": 191,
+          "mediane_pct": 20.2,
+          "biais_pct": -6.7,
+          "dans_20_pct": 49.7
+        }
+      }
+    }
+  },
+  "2026": {
+    "cibles": 66,
+    "sans_parcelle_archivee": 13,
+    "couverture": {
+      "secteur": 44,
+      "usage_distance": 33,
+      "usage_distance_date": 34,
+      "usage_distance_surface": 41,
+      "miroir": 41,
+      "miroir_forme": 41,
+      "usage_surface_date": 42,
+      "miroir_altitude": 41,
+      "miroir_pente": 41,
+      "miroir_versant": 41,
+      "miroir_largeur": 41,
+      "miroir_relief": 41,
+      "miroir_lieu_dit": 41,
+      "miroir_voisinage": 41,
+      "miroir_sans_usage": 47,
+      "moyenne_deux": 50,
+      "miroir_dispersion": 45
+    },
+    "memes_ventes": {
+      "secteur": {
+        "n": 35,
+        "erreur_mediane_pct": 20.07,
+        "erreur_mediane_eur": 25000.0,
+        "biais_median_pct": -5.07,
+        "a_20_pct": 17,
+        "q90_erreur_pct": 70.11
+      },
+      "miroir": {
+        "n": 35,
+        "erreur_mediane_pct": 15.65,
+        "erreur_mediane_eur": 15062.0,
+        "biais_median_pct": 1.45,
+        "a_20_pct": 19,
+        "q90_erreur_pct": 98.69
+      },
+      "moyenne_deux": {
+        "n": 35,
+        "erreur_mediane_pct": 17.32,
+        "erreur_mediane_eur": 20154.0,
+        "biais_median_pct": -0.42,
+        "a_20_pct": 20,
+        "q90_erreur_pct": 83.5
+      },
+      "miroir_dispersion": {
+        "n": 35,
+        "erreur_mediane_pct": 20.07,
+        "erreur_mediane_eur": 19000.0,
+        "biais_median_pct": 1.45,
+        "a_20_pct": 17,
+        "q90_erreur_pct": 98.69
+      }
+    },
+    "incertitude": {
+      "communes": 10,
+      "gain_points_intervalle_95": [
+        -9.16,
+        15.65
+      ]
+    },
+    "tous_criteres_memes_ventes": {
+      "secteur": {
+        "n": 29,
+        "erreur_mediane_pct": 20.07,
+        "erreur_mediane_eur": 23000.0,
+        "biais_median_pct": -7.83,
+        "a_20_pct": 14,
+        "q90_erreur_pct": 62.0
+      },
+      "usage_distance": {
+        "n": 29,
+        "erreur_mediane_pct": 21.01,
+        "erreur_mediane_eur": 20000.0,
+        "biais_median_pct": -3.62,
+        "a_20_pct": 14,
+        "q90_erreur_pct": 79.71
+      },
+      "usage_distance_date": {
+        "n": 29,
+        "erreur_mediane_pct": 16.74,
+        "erreur_mediane_eur": 19356.75,
+        "biais_median_pct": -1.78,
+        "a_20_pct": 16,
+        "q90_erreur_pct": 90.0
+      },
+      "usage_distance_surface": {
+        "n": 29,
+        "erreur_mediane_pct": 17.59,
+        "erreur_mediane_eur": 18000.0,
+        "biais_median_pct": 1.21,
+        "a_20_pct": 15,
+        "q90_erreur_pct": 50.5
+      },
+      "miroir": {
+        "n": 29,
+        "erreur_mediane_pct": 11.58,
+        "erreur_mediane_eur": 11000.0,
+        "biais_median_pct": 1.05,
+        "a_20_pct": 18,
+        "q90_erreur_pct": 76.87
+      },
+      "miroir_forme": {
+        "n": 29,
+        "erreur_mediane_pct": 13.13,
+        "erreur_mediane_eur": 14000.0,
+        "biais_median_pct": 1.05,
+        "a_20_pct": 17,
+        "q90_erreur_pct": 63.06
+      },
+      "usage_surface_date": {
+        "n": 29,
+        "erreur_mediane_pct": 14.0,
+        "erreur_mediane_eur": 14000.0,
+        "biais_median_pct": 0.91,
+        "a_20_pct": 19,
+        "q90_erreur_pct": 76.3
+      },
+      "miroir_altitude": {
+        "n": 29,
+        "erreur_mediane_pct": 15.65,
+        "erreur_mediane_eur": 15062.0,
+        "biais_median_pct": 1.21,
+        "a_20_pct": 16,
+        "q90_erreur_pct": 50.5
+      },
+      "miroir_pente": {
+        "n": 29,
+        "erreur_mediane_pct": 14.0,
+        "erreur_mediane_eur": 14000.0,
+        "biais_median_pct": -0.72,
+        "a_20_pct": 18,
+        "q90_erreur_pct": 76.87
+      },
+      "miroir_versant": {
+        "n": 29,
+        "erreur_mediane_pct": 14.0,
+        "erreur_mediane_eur": 14000.0,
+        "biais_median_pct": 1.05,
+        "a_20_pct": 17,
+        "q90_erreur_pct": 50.5
+      },
+      "miroir_largeur": {
+        "n": 29,
+        "erreur_mediane_pct": 11.58,
+        "erreur_mediane_eur": 11000.0,
+        "biais_median_pct": -0.42,
+        "a_20_pct": 18,
+        "q90_erreur_pct": 63.06
+      },
+      "miroir_relief": {
+        "n": 29,
+        "erreur_mediane_pct": 15.65,
+        "erreur_mediane_eur": 16000.0,
+        "biais_median_pct": -0.72,
+        "a_20_pct": 17,
+        "q90_erreur_pct": 50.5
+      },
+      "miroir_lieu_dit": {
+        "n": 29,
+        "erreur_mediane_pct": 11.58,
+        "erreur_mediane_eur": 11000.0,
+        "biais_median_pct": 1.05,
+        "a_20_pct": 18,
+        "q90_erreur_pct": 76.87
+      },
+      "miroir_voisinage": {
+        "n": 29,
+        "erreur_mediane_pct": 11.58,
+        "erreur_mediane_eur": 17728.0,
+        "biais_median_pct": 1.21,
+        "a_20_pct": 18,
+        "q90_erreur_pct": 76.87
+      },
+      "miroir_sans_usage": {
+        "n": 29,
+        "erreur_mediane_pct": 15.79,
+        "erreur_mediane_eur": 18900.0,
+        "biais_median_pct": -0.42,
+        "a_20_pct": 18,
+        "q90_erreur_pct": 53.01
+      },
+      "moyenne_deux": {
+        "n": 29,
+        "erreur_mediane_pct": 12.07,
+        "erreur_mediane_eur": 16900.0,
+        "biais_median_pct": -8.41,
+        "a_20_pct": 18,
+        "q90_erreur_pct": 48.98
+      },
+      "miroir_dispersion": {
+        "n": 29,
+        "erreur_mediane_pct": 17.46,
+        "erreur_mediane_eur": 18000.0,
+        "biais_median_pct": -0.42,
+        "a_20_pct": 16,
+        "q90_erreur_pct": 76.87
+      }
+    },
+    "periodes": {
+      "2026-01-21": {
+        "secteur": {
+          "n": 12,
+          "mediane_pct": 27.7,
+          "biais_pct": 2.4,
+          "dans_20_pct": 33.3
+        },
+        "miroir": {
+          "n": 12,
+          "mediane_pct": 23.0,
+          "biais_pct": 12.1,
+          "dans_20_pct": 50.0
+        }
+      },
+      "2026-03-01": {
+        "secteur": {
+          "n": 16,
+          "mediane_pct": 19.1,
+          "biais_pct": -12.4,
+          "dans_20_pct": 50.0
+        },
+        "miroir": {
+          "n": 16,
+          "mediane_pct": 19.2,
+          "biais_pct": -0.9,
+          "dans_20_pct": 50.0
+        }
+      },
+      "2026-05-19": {
+        "secteur": {
+          "n": 7,
+          "mediane_pct": 6.1,
+          "biais_pct": -3.5,
+          "dans_20_pct": 71.4
+        },
+        "miroir": {
+          "n": 7,
+          "mediane_pct": 8.1,
+          "biais_pct": 3.2,
+          "dans_20_pct": 71.4
+        }
+      }
+    }
+  }
+}

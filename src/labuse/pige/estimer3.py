@@ -32,8 +32,16 @@ dans `banc_estimer.py` (niveaux d'information) et calibre la précision servie p
 """
 from __future__ import annotations
 
+import json
+import logging
 import math
+from functools import lru_cache
+from importlib.resources import files
 import re
+import statistics
+from ..tz import today_reunion
+
+from . import miroir
 import time
 
 from sqlalchemy import text
@@ -49,11 +57,11 @@ POIDS = {
 }
 _POIDS_DEFAUT = {"h_dist": 900.0, "h_surf": 120.0, "halflife": 4.0, "h_terr": None}
 H_PIECES = 0.8                 # échelle d'écart de pièces (mesurée ESTIMER-3)
+log = logging.getLogger(__name__)
 RAYONS = (500.0, 1000.0, 1500.0)
 AN_RECENTE = 2022
 SEUIL = 8                      # effectif minimal d'un échantillon « semblable » (sinon repli secteur)
 BORNES_BATI = (1000.0, 12000.0)
-N_RETENUES = 12                # ventes retenues servies (la plus pesante d'abord)
 # DÉFAUT A (Vic, ESTIMER-ECRAN-1) — surface habitable INCONNUE + bande « 3 fois sur 4 » au-delà de ce
 # seuil % : on n'affiche PAS de valeur totale (trop incertaine), on sert le prix au m² et sa fourchette.
 SEUIL_Q3_MASQUE = 50
@@ -122,8 +130,12 @@ def _wquantiles(vw: list[tuple[float, float]]):
 # ════════════════════════════════════════════════════════════════════════════════════════════════
 _POOL_SQL = """
 WITH subj AS (SELECT geom_2975 g FROM parcels WHERE idu = :idu),
-muc AS (SELECT id_mutation, count(DISTINCT id_parcelle) np FROM dvf_mutations_parcelle
-        WHERE code_commune = :insee GROUP BY 1)
+candidats AS (SELECT DISTINCT id_mutation FROM dvf_mutations_parcelle WHERE code_commune = :insee),
+muc AS (SELECT d.id_mutation FROM dvf_mutations_parcelle d JOIN candidats USING(id_mutation)
+        GROUP BY d.id_mutation HAVING count(DISTINCT id_parcelle)=1
+        AND count(*) FILTER (WHERE type_local IN ('Maison','Appartement'))=1
+        AND count(*) FILTER (WHERE type_local IS NOT NULL AND type_local NOT IN
+                                  ('Maison','Appartement','Dépendance'))=0)
 -- CHIRURGICAL-FIX-1 (LOT I 3d) — UNE ligne par (mutation, parcelle) : le LEFT JOIN sur
 -- dvf_mutation_detail multiplie sinon la vente par son nombre de lignes de détail (jusqu'à 162×
 -- pour CH0360) → doublons de comparables. DISTINCT ON dédoublonne par l'identifiant de mutation
@@ -141,7 +153,7 @@ SELECT DISTINCT ON (dm.id_mutation, dm.id_parcelle)
        EXISTS(SELECT 1 FROM piscines ps WHERE ps.idu = dm.id_parcelle) AS pool
 FROM dvf_mutations_parcelle dm
 CROSS JOIN subj
-JOIN muc ON muc.id_mutation = dm.id_mutation AND muc.np = 1
+JOIN muc ON muc.id_mutation = dm.id_mutation
 JOIN parcels pp ON pp.idu = dm.id_parcelle
 LEFT JOIN dvf_mutation_detail dd ON dd.id_mutation = dm.id_mutation AND dd.id_parcelle = dm.id_parcelle
 WHERE dm.code_commune = :insee
@@ -153,20 +165,36 @@ WHERE dm.code_commune = :insee
 ORDER BY dm.id_mutation, dm.id_parcelle, dd.nombre_pieces DESC NULLS LAST
 """
 
+# ESTIMATEUR-FIX-1 — univers d'actes de `main` (mutations mono-parcelle, sans filtre de type) : celui
+# des MAISONS tant que le modèle maison est désactivé, pour un calcul identique à main.
+_POOL_SQL_MAIN = _POOL_SQL.replace(
+    """candidats AS (SELECT DISTINCT id_mutation FROM dvf_mutations_parcelle WHERE code_commune = :insee),
+muc AS (SELECT d.id_mutation FROM dvf_mutations_parcelle d JOIN candidats USING(id_mutation)
+        GROUP BY d.id_mutation HAVING count(DISTINCT id_parcelle)=1
+        AND count(*) FILTER (WHERE type_local IN ('Maison','Appartement'))=1
+        AND count(*) FILTER (WHERE type_local IS NOT NULL AND type_local NOT IN
+                                  ('Maison','Appartement','Dépendance'))=0)""",
+    """muc AS (SELECT id_mutation, count(DISTINCT id_parcelle) np FROM dvf_mutations_parcelle
+        WHERE code_commune = :insee GROUP BY 1)""").replace(
+    "JOIN muc ON muc.id_mutation = dm.id_mutation\n",
+    "JOIN muc ON muc.id_mutation = dm.id_mutation AND muc.np = 1\n")
+assert _POOL_SQL_MAIN != _POOL_SQL and "muc.np = 1" in _POOL_SQL_MAIN
+N_RETENUES_MAIN = 12           # ventes retenues servies par le calcul de main (la plus pesante d'abord)
+
 _POOL_CACHE: dict[str, tuple[float, list[dict]]] = {}
 _POOL_TTL = 30.0
 
 
-def _pool_comparables(db, idu: str, insee: str) -> list[dict]:
+def _pool_comparables(db, idu: str, insee: str, *, moteur_main: bool = False) -> list[dict]:
     """Toutes les ventes bâties mono-parcelle de la commune (maison + appartement), avec distance au
     sujet et caractéristiques (surface, terrain, pièces, piscine, date). Cache 30 s par (idu).
     SURFAÇAGE : chaque ligne est une vente réelle, jamais un agrégat recalculé."""
-    key = f"{idu}"
+    key = f"{idu}|{'main' if moteur_main else 'miroir'}"
     now = time.monotonic()
     hit = _POOL_CACHE.get(key)
     if hit and (now - hit[0]) < _POOL_TTL:
         return hit[1]
-    rows = [dict(r) for r in db.execute(text(_POOL_SQL),
+    rows = [dict(r) for r in db.execute(text(_POOL_SQL_MAIN if moteur_main else _POOL_SQL),
             {"idu": idu, "insee": insee, "lo": BORNES_BATI[0], "hi": BORNES_BATI[1]}).mappings().all()]
     for r in rows:
         r["ydec"] = _annee_dec(r["d"])
@@ -282,16 +310,28 @@ _BANDE_REPLI = {"maison": {"sans_saisie": 40, "surface": 34, "surface_pieces": 3
                 "terrain": {"sans_saisie": 35, "surface": 35, "surface_pieces": 35}}
 
 
-def charge_precision(db, type_bien: str, insee: str, niveau: str) -> dict:
+@lru_cache(maxsize=1)
+def _calibration_livree():
+    fichier = files(__package__).joinpath("calibration_2025.json")
+    return {(r["type_bien"], r["insee"], r["niveau"]): r
+            for r in json.loads(fichier.read_text(encoding="utf-8"))}
+
+
+def charge_precision(db, type_bien: str, insee: str, niveau: str, *, moteur_main: bool = False) -> dict:
     """Précision MESURÉE pour ce (type, commune, niveau) : écart médian + Q3 + part à ±20 %, lue de la
     table `estimer3_precision` (banc permanent). Repli commune→île→bande prudente. Jamais de 500."""
     t = type_bien if type_bien in ("maison", "appartement", "terrain") else "maison"
     try:
         for ins, peri in ((insee, "commune"), ("*", "ile")):
             r = db.execute(text(
-                "SELECT n_ventes, ecart_median, ecart_q3, pct_20, methode FROM estimer3_precision "
-                "WHERE type_bien = :t AND insee = :i AND niveau = :n"),
+                "SELECT n_ventes, ecart_median, ecart_q3, pct_20, methode FROM estimer3_precision e "
+                "WHERE type_bien = :t AND insee = :i AND niveau = :n "
+                + ("" if moteur_main else "AND to_jsonb(e)->>'version_moteur' = 'miroir_1'")),
                 {"t": t, "i": ins, "n": niveau}).mappings().first()
+            if not r and not moteur_main:
+                photo = _calibration_livree().get((t, ins, niveau))
+                if photo:
+                    r = {**photo, "n_ventes": photo["n"]}
             if r and r["ecart_q3"] is not None:
                 return {"ecart_median": round(float(r["ecart_median"])), "ecart_q3": round(float(r["ecart_q3"])),
                         "pct_20": (round(float(r["pct_20"])) if r["pct_20"] is not None else None),
@@ -316,10 +356,11 @@ def _fiabilite_mot(ecart_median: float, n: int) -> tuple[str, str]:
     return "limitee", "Limitée"
 
 
-def precision_par_niveau(db, type_bien: str, insee: str) -> dict:
+def precision_par_niveau(db, type_bien: str, insee: str, *, moteur_main: bool = False) -> dict:
     """La JAUGE qui se resserre : ±% TYPIQUE (écart médian mesuré) à chaque niveau d'information, pour ce
     bien. (Le Q3 prudent est servi au niveau courant via `precision_q3_pct`.)"""
-    return {niv: charge_precision(db, type_bien, insee, niv)["ecart_median"] for niv in NIVEAUX}
+    return {niv: charge_precision(db, type_bien, insee, niv, moteur_main=moteur_main)["ecart_median"]
+            for niv in NIVEAUX}
 
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -426,7 +467,8 @@ def _fourchettes(basse, haute, basse_q3, haute_q3, ecart_median, ecart_q3) -> li
 
 
 def estimation_semblable(db, idu: str, fiche: dict, *, surface_hab: float | None = None,
-                         pieces: int | None = None, ecartees: set | None = None) -> dict:
+                         pieces: int | None = None, ecartees: set | None = None,
+                         maison_main: bool = False) -> dict:
     """ESTIMER-3 — l'estimation « comparables semblables » d'un bien BÂTI (maison / appartement), avec
     repli sur le prix de SECTEUR d'ESTIMER-2 quand il y a trop peu de ventes semblables. Renvoie
     l'estimation (valeur, fourchette, précision, fiabilité), la LISTE DES VENTES RETENUES (écartables),
@@ -449,6 +491,10 @@ def estimation_semblable(db, idu: str, fiche: dict, *, surface_hab: float | None
         cb0 = _msvc.comparateur_bien(db, idu, type_bien=None)
         type_bien = (cb0 or {}).get("type_bien")
         type_bien = type_bien if type_bien in ("maison", "appartement") else "maison"
+    # ESTIMATEUR-FIX-1 — maison et modèle maison désactivé : le calcul de `main` à l'identique (univers
+    # d'actes, précision, fourchettes, repli secteur, 12 ventes retenues). Les appartements gardent le
+    # calcul miroir de la branche.
+    mm = bool(maison_main and type_bien == "maison")
 
     surface_parc = ((fiche or {}).get("surface_terrain_m2")
                     or (fiche or {}).get("contenance_m2") or (fiche or {}).get("surface_m2"))
@@ -463,7 +509,7 @@ def estimation_semblable(db, idu: str, fiche: dict, *, surface_hab: float | None
     # surface ne décrit pas le bien → on ne la prend NI comme surface servie NI comme préremplissage (le
     # champ reste vide, badge « connue » réservé au mono-logement) ; on sert juste l'indication « dernière
     # vente dans l'immeuble : N m² (AAAA) ». Son prix au m² reste servi (invite à saisir la surface).
-    multi_logement = _multi_logement(db, idu)
+    multi_logement = type_bien == "appartement" or _multi_logement(db, idu)
     surf_dvf = None if multi_logement else surf_dvf_brut
     an_dvf = ((mut.get("date") or "")[:4] if mut else "") or None
     immeuble_derniere_vente = (f"dernière vente dans l’immeuble : {surf_dvf_brut} m² ({an_dvf})"
@@ -488,12 +534,18 @@ def estimation_semblable(db, idu: str, fiche: dict, *, surface_hab: float | None
     surface_connue = bool(surf_saisie or surf_dvf)
     niveau = ("surface_pieces" if (surface_connue and pieces_actif and pieces_connu)
               else ("surface" if surface_connue else "sans_saisie"))
-    prec = charge_precision(db, type_bien, insee, niveau)
+    prec = charge_precision(db, type_bien, insee, niveau, moteur_main=mm)
 
     # ── échantillon SEMBLABLE : ventes du même type, rayon adaptatif, commune en repli ──
-    pool = _pool_comparables(db, idu, insee)
-    sel, radius, commune_fallback = _selection_rayon(pool, type_bien)
-    active = [c for c in sel if c["mid"] not in ecartees]
+    pool = _pool_comparables(db, idu, insee, moteur_main=mm)
+    if mm:   # main : rayon choisi AVANT les exclusions, les écartées sortent ensuite de l'échantillon
+        sel, radius, commune_fallback = _selection_rayon(pool, type_bien)
+        active = [c for c in sel if c["mid"] not in ecartees]
+        retirees = [c for c in sel if c["mid"] in ecartees]
+    else:
+        active, radius, commune_fallback = _selection_rayon(
+            [c.copy() for c in pool if c["mid"] not in ecartees], type_bien)
+        retirees = [c for c in pool if c["mid"] in ecartees and c["type_local"].lower() == type_bien]
     # On ne PONDÈRE par la surface que si elle est CONNUE (saisie / vente DVF) : pondérer par une surface
     # ESTIMÉE (emprise×ratio) ajoute du bruit (la surface du total reste l'estimée, elle). Mesuré au banc.
     surf_poids_pond = (surf_saisie or surf_dvf) if surface_connue else None
@@ -507,11 +559,11 @@ def estimation_semblable(db, idu: str, fiche: dict, *, surface_hab: float | None
         # (commune, type, niveau) — « la meilleure des deux à chaque niveau » (mandat).
         q1, med_sembl, q3 = eur_m2_semblable(active, subj, type_bien, use_pieces=bool(pieces_use))
         prix = sorted(float(c["prix_m2_f"]) for c in active)
-        med_sect = prix[len(prix) // 2] if prix else None
+        med_sect = ((prix[len(prix) // 2] if mm else statistics.median(prix)) if prix else None)
         med = med_sect if (methode == "secteur" and med_sect) else med_sembl
         n_sembl = len(active)
-    else:
-        # trop peu de ventes semblables → repli sur le prix de SECTEUR d'ESTIMER-2 (et on le DIT).
+    elif mm:
+        # main : trop peu de ventes semblables → repli sur le prix de SECTEUR d'ESTIMER-2 (et on le DIT).
         repli = True
         cb = _msvc.comparateur_bien(db, idu, type_bien=type_bien,
                                     surface_sujet=surf_poids, terrain_sujet=surface_parc)
@@ -520,11 +572,17 @@ def estimation_semblable(db, idu: str, fiche: dict, *, surface_hab: float | None
         n_sembl = (cb or {}).get("n") or len(active)
         radius = (cb or {}).get("radius_m", radius)
         commune_fallback = (cb or {}).get("commune_fallback", commune_fallback)
-        # poids pour l'ordre des ventes retenues (même si l'estimation vient du secteur)
         if active:
             eur_m2_semblable(active, subj, type_bien, use_pieces=bool(pieces_use))
+    else:
+        # Garder le même univers d’actes, même quand les exclusions épuisent la commune.
+        repli = True
+        n_sembl = len(active)
+        q1 = med = q3 = None
 
     niv_interne, mot = _fiabilite_mot(prec["ecart_median"], prec.get("n") or n_sembl)
+    if med is None and not mm:
+        niv_interne, mot = "limitee", "Limitée"
     # Fourchette = ± l'écart TYPIQUE mesuré (médian : une estimation sur deux y tombe) ; elle SE RESSERRE
     # à chaque niveau d'information. Le Q3 mesuré (≈75 % des ventes) est servi à part (bande prudente).
     # DEUX fourchettes servies TELLES QUELLES (mandat ESTIMER-ECRAN-1, jamais une seule donnée pour sûre) :
@@ -540,10 +598,16 @@ def estimation_semblable(db, idu: str, fiche: dict, *, surface_hab: float | None
     if med and surface_tot:
         central = float(surface_tot) * float(med)
         valeur = _arrondi_mille(central)
-        basse = _arrondi_mille(central * (1 - demi / 100.0))
-        haute = _arrondi_mille(central * (1 + demi / 100.0))
-        basse_q3 = _arrondi_mille(central * (1 - demi_q3 / 100.0))
-        haute_q3 = _arrondi_mille(central * (1 + demi_q3 / 100.0))
+        if mm:   # main : ± l'écart mesuré, appliqué au total
+            basse = _arrondi_mille(central * (1 - demi / 100.0))
+            haute = _arrondi_mille(central * (1 + demi / 100.0))
+            basse_q3 = _arrondi_mille(central * (1 - demi_q3 / 100.0))
+            haute_q3 = _arrondi_mille(central * (1 + demi_q3 / 100.0))
+        else:
+            basse = _arrondi_mille(central / (1 + demi / 100.0))
+            haute = _arrondi_mille(central / (1 - demi / 100.0)) if demi < 100 else None
+            basse_q3 = _arrondi_mille(central / (1 + demi_q3 / 100.0))
+            haute_q3 = _arrondi_mille(central / (1 - demi_q3 / 100.0)) if demi_q3 < 100 else None
 
     # DÉFAUT A (Vic) — surface habitable INCONNUE (ni saisie ni vente DVF : estimée au LiDAR) ET bande
     # « 3 fois sur 4 » au-delà de ± SEUIL_Q3_MASQUE % : une valeur totale serait trompeuse (elle repose sur
@@ -564,12 +628,10 @@ def estimation_semblable(db, idu: str, fiche: dict, *, surface_hab: float | None
 
     # ── ventes retenues : les plus PESANTES d'abord (actives), puis les écartées (décochées) ──
     active_tri = sorted(active, key=lambda c: c.get("_poids", 0.0), reverse=True)
-    retenues = [_vente_retenue(c, False) for c in active_tri[:N_RETENUES]]
-    for c in sel:
-        if c["mid"] in ecartees:
-            retenues.append(_vente_retenue(c, True))
+    retenues = [_vente_retenue(c, False) for c in (active_tri[:N_RETENUES_MAIN] if mm else active_tri)]
+    retenues.extend(_vente_retenue(c, True) for c in retirees)
     # périmètre / période / description
-    annees = [c["annee"] for c in (active or sel) if c.get("annee")]
+    annees = [c["annee"] for c in ((active or sel) if mm else active) if c.get("annee")]
     periode = [min(annees), max(annees)] if annees else None
     peri_txt = ("commune entière" if commune_fallback
                 else (f"moins de {int(radius)} m" if radius else "secteur"))
@@ -578,7 +640,13 @@ def estimation_semblable(db, idu: str, fiche: dict, *, surface_hab: float | None
             f"(surface, terrain) à {peri_txt}"
             + (f" · {periode[0]}–{periode[1]}" if periode and periode[0] != periode[1] else ""))
 
+    sujet_m = dict(surface=surf_poids_pond,terrain=surface_parc,pieces=pieces_use)
+    offres_m = [dict(mid=c["mid"],idu=c["idu"],surface=c["surface_m2"],terrain=c.get("terrain_m2") or None,
+                     pieces=c.get("pieces"),distance=c["distance_m"],jour=c["d"],prix=c["prix_eur"])
+                for c in active]
+    classes_m = miroir.ordonner(sujet_m,offres_m,type_bien,today_reunion())
     return {
+        "miroir":{"top":classes_m[:3],"total":len(active)+len(retirees),"actives":len(active)},
         "idu": idu, "type_bien": type_bien,
         "estimation": {
             "valeur_eur": valeur, "valeur_basse": basse, "valeur_haute": haute,
@@ -601,15 +669,17 @@ def estimation_semblable(db, idu: str, fiche: dict, *, surface_hab: float | None
             # (médiane simple ESTIMER-2) ; « repli_secteur » = trop peu de semblables.
             "methode_prix": ("repli_secteur" if repli else methode),
             "repli_secteur": repli,
-            "repli_note": ("Trop peu de ventes semblables dans le secteur — repli sur le prix de "
-                           "secteur (ESTIMER-2)." if repli else None),
+            "repli_note": (None if not repli else
+                           ("Trop peu de ventes semblables dans le secteur — repli sur le prix de "
+                            "secteur (ESTIMER-2)." if mm else
+                            "Moins de huit ventes utilisables après sélection. Le prix reste à confirmer.")),
             # OUTILS-P0-2 (recette) — immeuble à plusieurs logements : champ surface vide + indication.
             "multi_logement": multi_logement,
             "immeuble_derniere_vente": immeuble_derniere_vente,
         },
         "ventes_retenues": retenues,
         "niveau_info": niveau,
-        "precision_par_niveau": precision_par_niveau(db, type_bien, insee),
+        "precision_par_niveau": precision_par_niveau(db, type_bien, insee, moteur_main=mm),
         # immeuble multi-logements : aucun préremplissage de surface (la dernière vente est un autre lot).
         "surface_hab_prerempli": (None if multi_logement else surf_est),
         "pieces_prerempli": (int(pieces_pref) if pieces_pref else None),
@@ -637,10 +707,12 @@ def radar_semblables(db, idu: str | None, commune: str | None, type_bien: str | 
         # dans le rayon, toutes communes confondues (une annonce voisine peut être dans une autre commune).
         rows = db.execute(text(
             "WITH subj AS (SELECT ST_Centroid(geom_2975) g FROM parcels WHERE idu = :idu) "
-            "SELECT b.type_bien, f.pieces, f.surface_hab, f.surface_terrain, f.prix, b.commune, "
+            "SELECT b.type_bien, f.pieces, f.surface_hab, f.surface_terrain, f.prix, b.commune, an.url_sortante, an.date_saisie::date observation, "
             "       round(ST_Distance("
             "         ST_Transform(ST_SetSRID(ST_MakePoint(b.lng, b.lat), 4326), 2975), subj.g))::int AS distance_m "
             "FROM pige_biens b JOIN pige_faits f ON f.bien_id = b.bien_id CROSS JOIN subj "
+            "LEFT JOIN LATERAL (SELECT url_sortante,date_saisie FROM pige_annonces WHERE bien_id=b.bien_id "
+            "ORDER BY date_saisie DESC,annonce_id DESC LIMIT 1) an ON true "
             "WHERE b.statut IN ('active', 'en_vente_longue') AND f.prix > 0 "
             "  AND b.lat IS NOT NULL AND b.lng IS NOT NULL "
             "  AND (CAST(:tb AS text) IS NULL OR b.type_bien = :tb) "
@@ -650,6 +722,7 @@ def radar_semblables(db, idu: str | None, commune: str | None, type_bien: str | 
     else:
         rows = []
     out["biens"] = [{
+        "url": r.get("url_sortante"), "observation": str(r["observation"]) if r.get("observation") else None,
         "type": (r["type_bien"] or "").capitalize() or None,
         "pieces": (int(r["pieces"]) if r["pieces"] else None),
         "surface_m2": (round(float(r["surface_hab"])) if r["surface_hab"] else None),
@@ -660,8 +733,8 @@ def radar_semblables(db, idu: str | None, commune: str | None, type_bien: str | 
     } for r in rows]
     # écart affiché / vendu : moyenne sur les biens VENDUS rattachés à une vente DVF (vendue_ecart_prix).
     g = db.execute(text(
-        "SELECT count(*) n, avg(vendue_ecart_prix) m FROM pige_biens "
-        "WHERE vendue_ecart_prix IS NOT NULL AND (CAST(:tb AS text) IS NULL OR type_bien = :tb) "
+        "SELECT count(*) n, avg(vendue_ecart_prix::float / (vendue_valeur::float + vendue_ecart_prix)) m FROM pige_biens "
+        "WHERE vendue_valeur > 0 AND vendue_valeur::float + vendue_ecart_prix > 0 AND (CAST(:tb AS text) IS NULL OR type_bien = :tb) "
         "  AND (commune = :c OR CAST(:c AS text) IS NULL)"), {"tb": tb, "c": commune}).mappings().first()
     n_gap = int((g or {}).get("n") or 0)
     out["ecart_n"] = n_gap
@@ -673,8 +746,8 @@ def radar_semblables(db, idu: str | None, commune: str | None, type_bien: str | 
     else:
         # repli : écart à l'échelle de l'île si la commune est trop mince, sinon non servi.
         gi = db.execute(text(
-            "SELECT count(*) n, avg(vendue_ecart_prix) m FROM pige_biens "
-            "WHERE vendue_ecart_prix IS NOT NULL AND (CAST(:tb AS text) IS NULL OR type_bien = :tb)"),
+            "SELECT count(*) n, avg(vendue_ecart_prix::float / (vendue_valeur::float + vendue_ecart_prix)) m FROM pige_biens "
+            "WHERE vendue_valeur > 0 AND vendue_valeur::float + vendue_ecart_prix > 0 AND (CAST(:tb AS text) IS NULL OR type_bien = :tb)"),
             {"tb": tb}).mappings().first()
         ni = int((gi or {}).get("n") or 0)
         if ni >= _GAP_MIN_SAMPLE and gi["m"] is not None:
@@ -746,13 +819,52 @@ def _surface_hab_detail(src: str | None, mut: dict | None, mesures: dict, surfac
             "texte": (mesures.get("surface_hab_estimee_ligne") or "Surface habitable estimée depuis le bâti (LiDAR).")}
 
 
+def modele_maison_actif() -> bool:
+    """ESTIMATEUR-FIX-1 — réglage LABUSE_MODELE_MAISON (absent = désactivé)."""
+    from ..config import get_settings
+    return bool(get_settings().modele_maison)
+
+
+NOTE_REPLI_MODELE = ("Modèle maison indisponible : estimation par les ventes comparables du secteur.")
+
+
+def _appliquer_modele_maison(rapport: dict, idu: str, ecartees: set) -> dict:
+    """Superpose le modèle maison au rapport déjà calculé. Toute panne (fichier absent, scikit-learn
+    absent, erreur de calcul) rend le rapport de la méthode actuelle INTACT, avec une note : jamais de 500."""
+    import copy
+    essai = copy.deepcopy(rapport)
+    try:
+        from .modele_maison import appliquer
+        return appliquer(essai, idu, set(ecartees))
+    except Exception as exc:  # noqa: BLE001 — le repli couvre toute panne du modèle
+        log.warning("modèle maison en échec pour %s, repli méthode actuelle : %r", idu, exc)
+        rapport["estimation"]["modele_note"] = NOTE_REPLI_MODELE
+        return rapport
+
+
 def rapport3(db, idu: str, fiche: dict, *, surface_hab: float | None = None,
              pieces: int | None = None, ecartees=None) -> dict:
+    from .explication_prix import expliquer
+
+    # Les maisons passent par la méthode de main ; le modèle, s'il est activé, s'y superpose.
+    # Terrains et appartements ne touchent jamais au modèle (ni import ni calcul).
+    actif = modele_maison_actif()
+    rapport = _calcul_rapport3(db, idu, fiche, surface_hab=surface_hab, pieces=pieces, ecartees=ecartees,
+                               maison_main=True)
+    if actif and rapport.get("type_bien") == "maison" and rapport.get("estimation"):
+        rapport = _appliquer_modele_maison(rapport, idu, set(ecartees or ()))
+    if rapport.get("estimation") is not None:
+        rapport["estimation"]["explication"] = expliquer(rapport)
+    return rapport
+
+
+def _calcul_rapport3(db, idu: str, fiche: dict, *, surface_hab=None, pieces=None, ecartees=None,
+                     maison_main: bool = False) -> dict:
     """ESTIMER-3 — le rapport COMPLET de l'outil « Estimer un bien » en trois temps, POINT UNIQUE lu par
     l'écran (endpoint), l'API et le PDF. Pour un bien BÂTI : mesures LABUSE + estimation semblable +
     questions + ventes retenues + précision par niveau + Radar. Pour un TERRAIN : repère de secteur
     (ESTIMER-2) + mesures, sans question (la viabilisation n'est pas mesurable)."""
-    from .api import _derniere_mutation_dvf, _nature_parcelle, estimation_annonce
+    from .api import _derniere_mutation_dvf, _nature_parcelle
     insee = idu[:5]
     commune = db.execute(text("SELECT commune FROM parcels WHERE idu = :idu"), {"idu": idu}).scalar()
     mut = _derniere_mutation_dvf(db, idu)
@@ -760,6 +872,7 @@ def rapport3(db, idu: str, fiche: dict, *, surface_hab: float | None = None,
     nature_mut = mut.get("nature") if mut else None
     nature_parc = _nature_parcelle(db, idu)
     # zone en clair (même lecteur que la fiche).
+    pot = None
     zone_lib = None
     try:
         from ..faisabilite.potentiel_batir import potentiel_batir
@@ -773,22 +886,13 @@ def rapport3(db, idu: str, fiche: dict, *, surface_hab: float | None = None,
     # constructible (verdict unique `potentiel_batir`), on bascule sur la sortie terrain « pas
     # d'estimation : zone non constructible » — jamais un prix d'appartement sur une zone N (faute A1
     # de l'audit, 97408000BI0351). Les parcelles non mesurées MAIS constructibles gardent leur lecture.
-    _non_constr = False
-    if nature_mut is None and nature_parc == "non_mesure":
-        try:
-            from ..faisabilite.potentiel_batir import potentiel_batir
-            _non_constr = (fiche or {}).get("potentiel_a_batir", {}).get("constructible") is False \
-                or potentiel_batir(db, idu).get("constructible") is False
-        except Exception:  # noqa: BLE001 — verdict en échec : on garde la lecture d'origine
-            _non_constr = False
+    _non_constr = (nature_mut is None and nature_parc == "non_mesure"
+                   and (pot or {}).get("constructible") is False)
     est_terrain = (nature_mut == "terrain") or (nature_mut is None and nature_parc == "nu") or _non_constr
     if est_terrain:
-        base = estimation_annonce(db, idu, fiche)      # ESTIMER-2 (repère terrain nu + mesurée)
         mesures = mesures_labuse(db, idu, fiche, nature="terrain", zone_lib=zone_lib, mut=mut, insee=insee)
-        prec = charge_precision(db, "terrain", insee, "sans_saisie")
-        constr = base.get("constructibilite") or {}
+        constr = pot or {}
         non_constructible = constr.get("constructible") is False
-        hors_gamme = bool(base.get("terrain_hors_gamme"))
 
         # OUTILS-P0-2 (recette, point 4) — TERRAIN NON CONSTRUCTIBLE : AUCUNE estimation. Pas de prix au
         # m² en tête, aucune vente de terrain à bâtir listée (elles induiraient en erreur sur une parcelle
@@ -822,62 +926,70 @@ def rapport3(db, idu: str, fiche: dict, *, surface_hab: float | None = None,
                     "precision_par_niveau": {}, "radar": [],
                     "note_terrain": raison}
 
-        # Terrain nu CONSTRUCTIBLE : repère de secteur + deux fourchettes (ou une seule si le banc n'en
-        # donne qu'une). HORS GAMME (surface > p90 des ventes de référence) → pas de total, mais le repère
-        # au m² et les ventes de référence restent (la raison est dite).
-        central_t = (base.get("valeur_indicative") or {}).get("valeur_eur")
-        sans_total_raison = None
-        if hors_gamme:
-            central_t = None
-            g = base.get("surface_gamme") or {}
-            sp = base.get("surface_parcelle_m2")
-            detail = (f" (parcelle {_arr_m2(sp)} m², ventes de référence jusqu'à ~{_arr_m2(g.get('p90_m2'))} m²)"
-                      if (sp and g.get("p90_m2")) else "")
-            sans_total_raison = ("Terrain hors gamme des ventes de référence" + detail
-                                 + " — surface trop grande pour un total fiable. Le repère au m² et "
-                                 "les ventes de référence restent affichés.")
-        _bt = (lambda p: _arrondi_mille(float(central_t) * (1 - p / 100.0))) if central_t else (lambda p: None)
-        _ht = (lambda p: _arrondi_mille(float(central_t) * (1 + p / 100.0))) if central_t else (lambda p: None)
-        v_basse, v_haute = _bt(prec["ecart_median"]), _ht(prec["ecart_median"])
-        v_basse_q3, v_haute_q3 = _bt(prec["ecart_q3"]), _ht(prec["ecart_q3"])
-        return {"idu": idu, "commune": commune, "type_bien": "terrain",
-                "mesures": mesures,
-                "estimation": {"valeur_eur": central_t,
-                               "valeur_basse": v_basse, "valeur_haute": v_haute,
-                               "valeur_basse_q3": v_basse_q3, "valeur_haute_q3": v_haute_q3,
-                               "fourchettes": _fourchettes(v_basse, v_haute, v_basse_q3, v_haute_q3,
-                                                           prec["ecart_median"], prec["ecart_q3"]),
-                               "surface_utilisee_m2": (base.get("valeur_indicative") or {}).get("surface_m2"),
-                               "eur_m2": base.get("median"), "precision_pct": prec["ecart_median"],
-                               "precision_q3_pct": prec["ecart_q3"], "ecart_median_pct": prec["ecart_median"],
-                               "fiabilite_mot": base.get("fiabilite_mot"),
-                               "n_comparables": base.get("n"), "repli_secteur": False,
-                               "methode_prix": "secteur",
-                               # OUTILS-P0-2 (P2) — total non servi (hors gamme) : la raison voyage écran+PDF.
-                               "terrain_sans_total_raison": sans_total_raison,
-                               "terrain_hors_gamme": hors_gamme,
-                               "terrain_non_constructible": False,
-                               "surface_gamme": base.get("surface_gamme"),
-                               "comparables_desc": None, "repli_note": None},
-                "ventes_retenues": [_vente_retenue({**c, "mid": c.get("date")}, False)
-                                    for c in (base.get("comparables") or [])],
-                "derniere_vente": derniere_vente,
-                "questions": [], "questions_abandonnees": QUESTIONS_ABANDONNEES,
-                "precision_par_niveau": {"sans_saisie": prec["ecart_median"]},
-                "radar": radar_semblables(db, idu, commune, "terrain"),
-                "note_terrain": "Terrain nu : repère de secteur ESTIMER-2 ; la viabilisation n'est pas "
-                                "une donnée mesurable, elle n'est pas demandée."}
+        from ..marche_service import comparateur_terrain
+        secteur = comparateur_terrain(db, idu, n_table=None, ecartees=ecartees or ())
+        m = miroir.miroir_terrain(db, idu, set(ecartees or []))
+        refs = m.pop("refs")
+        m.pop("retirees")
+        surf = m["sujet"].get("surface")
+        miroir_med = m.pop("median")
+        m["prix_scenario"] = None
+        if (miroir_med and surf and constr.get("constructible") is True
+                and min(v["surface"] for v in refs) <= surf <= max(v["surface"] for v in refs)):
+            m["prix_scenario"] = _arrondi_mille(surf * miroir_med)
+        m["references_scenario"] = [v["mid"] for v in refs]
+        # Le prix principal reste le repère historique. Rejouer le même calcul avec les
+        # exclusions AVANT le choix du rayon, sans réintroduire d'acte via une autre source.
+        med, q1, q3 = (secteur.get(k) for k in ("median","q1","q3"))
+        gamme = secteur.get("surface_gamme") or {}
+        hors_gamme = bool(surf and gamme.get("p90_m2") and surf > gamme["p90_m2"])
+        raison = None
+        if not med:
+            raison = "Aucun acte foncier utilisable après sélection."
+        elif (secteur.get("n") or 0) < 3:
+            raison = "Moins de trois ventes de terrain utilisables."
+        if constr.get("constructible") is not True:
+            raison = "Usage à bâtir de la parcelle à confirmer."
+        elif hors_gamme:
+            raison = "Terrain hors gamme des ventes de référence."
+        elif not surf:
+            raison = "Surface de la parcelle à confirmer."
+        total = _arrondi_mille(surf*med) if raison is None and med else None
+        bas = _arrondi_mille(surf*q1) if total and q1 is not None else None
+        haut = _arrondi_mille(surf*q3) if total and q3 is not None else None
+        def ligne(v, off):
+            return _vente_retenue({**v, "date":v.get("date_iso") or v["date"]}, off)
+        return {"idu": idu, "commune": commune, "type_bien":"terrain", "mesures":mesures, "miroir":m,
+                "estimation":{"valeur_eur":total,"valeur_basse":bas,"valeur_haute":haut,
+                              "valeur_basse_q3":None,"valeur_haute_q3":None,
+                              "fourchettes":[{"nom":"Quartiles des prix retenus","basse":bas,"haute":haut}]
+                                             if bas is not None else [],
+                              "surface_utilisee_m2":surf,"eur_m2":med, "eur_m2_bas":q1,"eur_m2_haut":q3,
+                              "fiabilite_mot":"Limitée","n_comparables":secteur.get("n"),"repli_secteur":False,
+                              "methode_prix":"secteur","terrain_sans_total_raison":raison,
+                              "terrain_hors_gamme":hors_gamme, "surface_gamme":gamme,
+                              "terrain_non_constructible":False,"radius_m":secteur.get("radius_m"),
+                              "periode":secteur.get("periode"),"commune_fallback":secteur.get("commune_fallback"),
+                              "comparables_desc":None,"repli_note":None},
+                "ventes_retenues":[ligne(v,False) for v in secteur["comparables"]]+
+                                  [ligne(v,True) for v in secteur.get("ecartees",[])],
+                "derniere_vente":derniere_vente,"questions":[],"questions_abandonnees":QUESTIONS_ABANDONNEES,
+                "precision_par_niveau":{},"radar":radar_semblables(db,idu,commune,"terrain"),"note_terrain":raison}
 
-    est = estimation_semblable(db, idu, fiche, surface_hab=surface_hab, pieces=pieces, ecartees=ecartees)
+    est = estimation_semblable(db, idu, fiche, surface_hab=surface_hab, pieces=pieces, ecartees=ecartees,
+                               maison_main=maison_main)
     type_bien = est["type_bien"]
     mesures = mesures_labuse(db, idu, fiche, nature=type_bien, zone_lib=zone_lib, mut=mut, insee=insee)
+    if est["estimation"]["multi_logement"]:
+        mesures["surface_hab_estimee_m2"] = None
+        mesures["surface_hab_estimee_ligne"] = None
     # comment la surface habitable servie est connue (badge connue/estimée/saisie + texte DVF / formule LiDAR).
     est["estimation"]["surface_hab_detail"] = _surface_hab_detail(
         est["estimation"].get("surface_source"), mut, mesures,
         est["estimation"].get("surface_utilisee_m2"))
     return {
         "idu": idu, "commune": commune, "type_bien": type_bien,
-        "mesures": mesures,
+        "mesures": mesures, "miroir": est.get("miroir"),
         "estimation": est["estimation"],
         "ventes_retenues": est["ventes_retenues"],
         "derniere_vente": derniere_vente,

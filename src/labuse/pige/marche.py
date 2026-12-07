@@ -329,7 +329,7 @@ def bien_vs_marche(db: Session, bien_id: int) -> dict | None:
     from ..pige.signaux import SEUIL_REF_TYPE as SEUIL_ECART
     r = db.execute(text("""
         SELECT b.bien_id, b.commune, b.type_bien, f.prix, f.surface_hab, f.surface_terrain,
-               a.url_sortante, a.portail,
+               a.url_sortante, a.portail, b.idu,
                -- RADAR-4 (F-014 + durée de repli) — ancienneté « en vente depuis N j » calculée en heure
                -- de La Réunion, UNIQUEMENT sur une VRAIE date de publication (> 2005). Pas de vraie date
                -- → NULL → aucune durée affichée. Plus de repli sur la date de 1re saisie (qui donnait
@@ -403,6 +403,9 @@ def bien_vs_marche(db: Session, bien_id: int) -> dict | None:
         "anciennete_mediane_j": round(float(anc["med"])) if anc.get("med") is not None and anc_n >= SEUIL_ECART else None,
         "anciennete_n": anc_n, "anciennete_sous_seuil": anc_n < SEUIL_ECART,
         "historique_prix": hist, "url_sortante": r["url_sortante"], "portail": r["portail"],
+        # ESTIMATEUR-FIX-1 — parcelle RATTACHÉE (NULL = non rattachée) : le bouton « Estimer ce bien → »
+        # ouvre « Estimer un bien » sur cette parcelle, et n'apparaît pas sans rattachement.
+        "idu": r["idu"],
         "seuil_n": SEUIL_ECART,
     }
 

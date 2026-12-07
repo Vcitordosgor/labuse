@@ -577,7 +577,7 @@ _TERR_BORNES = (50.0, 20000.0)             # domaine €/m² terrain (comme dvf_
 _TERR_MIN_N = 8                            # seuil d'effectif visé par le rayon adaptatif (= bâti)
 
 
-def comparateur_terrain(db: Session, idu: str, *, n_table: int = 8) -> dict:
+def comparateur_terrain(db: Session, idu: str, *, n_table: int | None = 8, ecartees=()) -> dict:
     """ANNONCE-5-FIX + ESTIMER-2 (D-3) — le repère €/m² de TERRAIN NU du secteur ET les ventes les plus
     proches, par rayon ADAPTATIF 500→1000→1500 m puis repli COMMUNE (comme le bâti). Agrège par mutation
     (une mutation = une vente ; terrain total = somme des parcelles dédoublonnées, distance = la plus
@@ -618,12 +618,14 @@ def comparateur_terrain(db: Session, idu: str, *, n_table: int = 8) -> dict:
         "        a.terr_tot AS surf, a.val AS vf, dist.dist AS dist "
         "      FROM acte_nu a JOIN dist USING (id_mutation) "
         "      WHERE a.id_mutation NOT IN (SELECT id_mutation FROM sujet)) "
-        "SELECT date, annee, round(surf)::int AS surface_m2, round(vf)::int AS prix_eur, "
+        "SELECT id_mutation AS mid, date, annee, round(surf)::int AS surface_m2, round(vf)::int AS prix_eur, "
         "       round(vf / NULLIF(surf,0))::int AS prix_m2, (vf / NULLIF(surf,0)) AS prix_m2_f, "
         "       dist AS distance_m "
         "FROM t WHERE vf / NULLIF(surf,0) BETWEEN :lo AND :hi ORDER BY dist ASC"),
         {"idu": idu, "lo": _TERR_BORNES[0], "hi": _TERR_BORNES[1]}).mappings().all()
-    pool = [dict(x) for x in rows]
+    exclusions = set(ecartees)
+    pool = [dict(x) for x in rows if x["mid"] not in exclusions]
+    retirees = [dict(x) for x in rows if x["mid"] in exclusions]
 
     # Rayon adaptatif : premier rayon qui réunit ≥ _TERR_MIN_N ventes ; sinon repli COMMUNE (tout le pool).
     kept: list[dict] = []
@@ -651,7 +653,7 @@ def comparateur_terrain(db: Session, idu: str, *, n_table: int = 8) -> dict:
         q1, q3 = round(_q1), round(_q3)
     annees = [k["annee"] for k in kept if k.get("annee")]
     proches = sorted(kept, key=lambda v: (v.get("distance_m") is None, v.get("distance_m")))[:n_table]
-    comparables = [{"date": f"{k['date'][5:7]}/{k['date'][0:4]}" if isinstance(k.get("date"), str) and len(k["date"]) >= 7 else None,
+    comparables = [{"mid":k["mid"], "date_iso":k["date"], "date": f"{k['date'][5:7]}/{k['date'][0:4]}" if isinstance(k.get("date"), str) and len(k["date"]) >= 7 else None,
                     "type": "Terrain", "surface_m2": k.get("surface_m2"), "prix_eur": k.get("prix_eur"),
                     "prix_m2": k.get("prix_m2"), "distance_m": k.get("distance_m")} for k in proches]
     perimetre = ("commune" if commune_fallback else (f"{radius} m autour de la parcelle" if radius else None))
@@ -668,7 +670,7 @@ def comparateur_terrain(db: Session, idu: str, *, n_table: int = 8) -> dict:
             "min_m2": round(surfs[0]), "max_m2": round(surfs[-1]),
             "mediane_m2": round(statistics.median(surfs)),
             "p90_m2": round(p90), "n": len(surfs)}
-    return {"comparables": comparables, "n_total": len(kept), "radius_m": radius,
+    return {"comparables": comparables, "ecartees": retirees, "n_total": len(kept), "radius_m": radius,
             "periode": [min(annees), max(annees)] if annees else None,
             "median": median, "q1": q1, "q3": q3, "n": len(prix_trim),
             "commune_fallback": commune_fallback, "perimetre": perimetre,

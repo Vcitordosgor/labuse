@@ -144,6 +144,10 @@ class Settings(BaseSettings):
     # pas le parcours ; rien ne s'ouvre aux clients. Ne PAS activer sans la réponse de l'avocat.
     # LABUSE_RADAR_DEPOT_AGENCE_ACTIF=1 pour ouvrir (admin uniquement).
     radar_depot_agence_actif: bool = False
+    # ESTIMATEUR-FIX-1 — modèle maison (data/estimateur_maison/, scikit-learn). Absent/false = DÉSACTIVÉ :
+    # les maisons s'estiment par la méthode des ventes comparables, à l'identique de main. Toute panne du
+    # modèle retombe sur cette méthode avec une note (jamais de 500). LABUSE_MODELE_MAISON=1 pour l'activer.
+    modele_maison: bool = False
     # RADAR-AUTO-1 (Lot A) — jeton DÉDIÉ de l'extension de capture (en-tête X-Radar-Token). JAMAIS le
     # mot de passe admin : l'extension tourne sur le Mac de Vic et ne doit porter qu'un secret révocable,
     # sans pouvoir ouvrir de session. Vide = les endpoints /admin/radar/capture|etat|confirmation
