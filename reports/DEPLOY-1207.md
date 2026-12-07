@@ -369,3 +369,52 @@ Base `labuse` entière : 47 Go.
 
 **Autre constat** : le rapatriement vers le Mac (`pull_backups.sh`) refuse de télécharger (moins de 15 Go
 libres sur le Mac) ; dernière copie sur disque externe le 28/10. La seule copie récente est sur le VPS.
+
+## Déploiement verrou Successions (07/12, 21:21–21:25 Réunion)
+
+Septième déploiement, même méthode. **Code : `a11b3e51a`** (merge `fix/pdf-retouches-1` : « Successions, un
+seul worker calcule + délai front », contient `f7d187326`), à la place de `37d66973c`.
+
+- main = origin/main = `a11b3e51a`, dernier commit = ce merge.
+- Filet en liens durs : `sudo cp -al /opt/labuse/app /opt/labuse/app-avant-verrou-1207` (21:21:15).
+- `LABUSE_FILETS_KEEP=6 deploy/scripts/deploy_app.sh labuse-vps` : exit 0 ; selftest 42/42 ; crontab
+  reposée et vérifiée ; `fiche_cache` vidé ; restart 21:22:34, readyz vert **31 s** après. KEEP=6 : aucun
+  filet supprimé (`app-avant-1207` est le plus ancien par date, toute rotation plus courte l'aurait
+  emporté). 6 filets : `app-avant-1207`, `-fiche-`, `-retouches-`, `-pdf-`, `-successions-`, `-verrou-1207`.
+  Non touchés : `served_manifest.json`, `served_run.txt`, `labuse.env`.
+
+| Fumée | Résultat | Temps |
+|---|---|---|
+| `/readyz` public | 200, `code_rev=deploy:a11b3e51adf8` | 0,72 s |
+| `/healthz` public | 200 | 0,09 s |
+| `labuse demo-healthcheck` | ✅ PRÊT POUR LA DÉMO | 6 s |
+| Recherche PLU Saint-Denis « hauteur » | 200, 25 servis / 60 | 0,45 s |
+| Journal Successions | **1 worker « calculé par ce worker », 4 « relu du calcul partagé »** (21:24:34) | chaud en **42,9 s** sur les 5 |
+| Successions page 1 île (`/modules/successions?limit=200`) | 200, 200 lignes / 5 470 | **0,98 s puis 0,07 / 0,07 s** |
+
+Successions page 1 : mesurée dans un processus à part sur le serveur (même code, base prod, auth désactivée
+dans ce seul processus), SANS chauffe préalable : il a relu le fichier partagé (`calculs_executes = 0`, aucun
+calcul), d'où 0,98 s au premier appel au lieu de ≈ 45 s.
+
+**Chauffe et charge** (relevé toutes les 5 s) :
+
+| | Avant (37d66973c, 19:52) | Maintenant (a11b3e51a) |
+|---|---|---|
+| Calculs du classement au démarrage | 5 en parallèle | **1** (+ 4 relectures) |
+| Successions chaud en | 108,7 – 112,5 s | **42,9 – 43,3 s** |
+| Charge max (1 min, 6 vCPU) | ≈ 17 | **5,56** (21:23:58, pendant la chauffe des fiches) puis 2,5 |
+| Mémoire service (MemoryMax 6 Go) | 1 115 Mo | ≤ 940 Mo |
+
+Aucune réponse 5xx ni erreur au journal depuis le restart, swap 61 Mo inchangé. Pas de retour arrière.
+
+**Dossier partagé `/opt/labuse/app/.local/cache/partage/`** : créé par le service au démarrage
+(`labuse:labuse`, 755), inscriptible par `labuse` (vérifié), contient le verrou et le résultat (1,1 Mo).
+**Il ne survit PAS au déploiement suivant** : `.local/` n'est pas exclu du rsync `--delete` et le Mac n'a pas
+de `.local/cache` → un rsync à blanc liste `*deleting .local/cache/partage/…`. **Il se recrée seul** : le code
+fait `mkdir(parents=True)` au premier calcul, en `labuse` (`.local/` reste à `labuse` après le `chown -R`
+du déploiement). Conséquence : après chaque déploiement, un worker recalcule une fois (≈ 43 s) — ce qui
+arrive de toute façon au redémarrage, la clé portant l'empreinte des données. Si le dépôt doit garder le
+résultat d'un déploiement à l'autre : ajouter `--exclude /.local/cache` au rsync (non fait).
+
+En passant : le rsync à blanc montre aussi que `.claude/settings.local.json` (réglages locaux de Claude
+Code) part en prod à chaque déploiement — sans effet sur l'application, non corrigé.
