@@ -419,7 +419,7 @@ export const CLIENT = {
   // ── M19 · fiche parcelle (refonte) — LOT C + explications de scores (P1.2) ──
   // Tout le texte client de la refonte fiche vit ici (R3) : Vic réécrit sans toucher au JSX.
   fiche: {
-    adresseAbsente: 'adresse non rattachée (Absent)',   // M30 item 4 — jamais un champ vide, étiquette boussole
+    adresseAbsente: 'Adresse non rattachée',   // M30 item 4 — jamais un champ vide, étiquette boussole
     // M55-L point 2 — le « i » qui dit POURQUOI l'adresse manque : une absence RÉELLE dans la
     // source, pas un défaut de l'outil. Chiffres = mesure interne M55-G (rattachement BAN, portée
     // les parcelles), cités avec leur provenance (jamais un count live).

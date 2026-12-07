@@ -19,7 +19,7 @@ import { iduCourt, fmtM2, adresseInsecable } from '../../lib/format'
 
 export type SourceParcelle = 'adresse' | 'carte' | null
 
-export function EntreeParcelle({ source, onPick, placeholder, titre, picked, adresse, onChanger, viderApresPick }: {
+export function EntreeParcelle({ source, onPick, placeholder, titre, picked, adresse, adresseExacte, onChanger, viderApresPick }: {
   source: SourceParcelle
   onPick: (idu: string, src: 'adresse' | 'carte') => void
   placeholder?: string
@@ -30,6 +30,7 @@ export function EntreeParcelle({ source, onPick, placeholder, titre, picked, adr
    *  (adresse + IDU · zone · surface + croix ✕) au lieu du bloc de recherche. */
   picked?: string | null
   /** adresse complète déjà connue de l'outil (sinon résolue ici via l'IDU). */
+  adresseExacte?: boolean
   adresse?: string | null
   /** la croix (✕) de la boîte vide le champ et réaffiche la recherche. */
   onChanger?: () => void
@@ -92,7 +93,7 @@ export function EntreeParcelle({ source, onPick, placeholder, titre, picked, adr
       {titre && <p className="text-[10.5px] text-txt-mut">{titre}</p>}
       <div className={champGrise ? 'pointer-events-none select-none opacity-40' : ''}
         aria-disabled={champGrise || undefined}>
-        <ParcelInput dataAttr="entree-parcelle" withCarte={false} viderApresPick={viderApresPick} onPick={(idu) => { if (!champGrise) onPick(idu, 'adresse') }}
+        <ParcelInput adresseExacte={adresseExacte} dataAttr="entree-parcelle" withCarte={false} viderApresPick={viderApresPick} onPick={(idu) => { if (!champGrise) onPick(idu, 'adresse') }}
           placeholder={placeholder ?? 'Adresse, IDU ou réf. BW0917'} />
       </div>
       <div data-entree-carte

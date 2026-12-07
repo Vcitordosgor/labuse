@@ -24,7 +24,8 @@ MODULES_TIERS_SERVIS: tuple[str, ...] = (
     "fastapi", "fitz", "fpdf", "geoalchemy2", "httpx", "jinja2", "joblib", "jsonschema",
     "markupsafe", "numpy", "openpyxl", "pandas", "psycopg", "pydantic", "pydantic_settings",
     "pypdf", "pyproj", "qrcode", "rasterio", "requests", "scipy", "shapefile", "shapely",
-    "sklearn", "sqlalchemy", "starlette", "stripe", "typer", "uvicorn", "weasyprint", "yaml",
+    "sklearn", "sqlalchemy", "starlette", "stripe", "threadpoolctl", "typer", "uvicorn", "weasyprint",
+    "yaml",
 )
 
 #: imports PRÉSENTS dans src/labuse mais délibérément hors du serveur — motif obligatoire.

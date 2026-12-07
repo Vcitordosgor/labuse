@@ -616,10 +616,6 @@ interface AppState {
   // RC : les 5 autres tuiles réutilisent un prefill existant, seule Solaire en manquait).
   solairePrefill: string | null
   setSolairePrefill: (s: string | null) => void
-  // RECETTE-4 — Radar (panneau « Ce bien ») → « Estimer un bien » : le lien de l'annonce préremplit
-  // l'entrée LIEN de l'outil (consommé-puis-reset au montage, comme les autres prefills).
-  annonceLienPrefill: string | null
-  setAnnonceLienPrefill: (s: string | null) => void
   // RETOURS-16 (point 4) — fiche → bouton « Estimer » : ouvre « Estimer un bien » directement sur la
   // PARCELLE courante (écran rapport parcelle), consommé-puis-reset au montage comme les autres prefills.
   annonceParcellePrefill: string | null
@@ -1157,8 +1153,6 @@ export const useApp = create<AppState>((set, get) => ({
   setCalcPrefill: (calcPrefill) => set({ calcPrefill }),
   solairePrefill: null,
   setSolairePrefill: (solairePrefill) => set({ solairePrefill }),
-  annonceLienPrefill: null,
-  setAnnonceLienPrefill: (annonceLienPrefill) => set({ annonceLienPrefill }),
   annonceParcellePrefill: null,
   setAnnonceParcellePrefill: (annonceParcellePrefill) => set({ annonceParcellePrefill }),
   courrierPrefill: null,

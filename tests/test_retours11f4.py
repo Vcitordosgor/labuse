@@ -85,10 +85,19 @@ def test_f5_prix_de_sortie_renvoie_vers_marche():
 
 # ── F6 Risques : vigilances d'abord + « sans objet » repliés ─────────────────────────────────────
 def test_f6_vigilances_dabord_sans_objet_replies():
+    import re
+
+    # Le job Python de CI n’installe pas le front. Il garde le contrat du repli
+    # natif, son contenu, la priorité des vigilances et le libellé de la commande.
     r = _read("risques.tsx")
-    assert "sans objet — déplier" in r
-    assert "Vigilances" in r
     assert "l.onglet === 'risques'" in r
+    assert "l.result === 'PASS'" in r
+    summary = re.search(r"<details data-risques-sans-objet>\s*<summary\b[^>]*>(.*?)</summary>(.*?)</details>", r, re.S)
+    assert summary and "sans objet" in summary[1] and "sansObjet.map" in summary[2]
+    assert r.index("autresVig.map") < summary.start()
+    frontend = ROOT / "frontend"
+    css = (frontend / "src/styles/index.css").read_text()
+    assert re.search(r"""details\s*>\s*summary::after\s*\{[^}]*content:\s*['"]Déplier['"]""", css)
 
 
 # ── F7 Marché : socio-éco parti (plus de MarcheSecteurBlock ici) ─────────────────────────────────

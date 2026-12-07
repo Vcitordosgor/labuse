@@ -1401,6 +1401,19 @@ def prospection_solaire_parcelle(idu: str, db: Session = Depends(get_db)):
 # seq-scan de `parcelle_personne_morale`. La table veille est un SNAPSHOT mono-run : la réponse ne
 # bouge qu'au recalcul Score V / à la bascule. On MÉMOÏSE par clé de fraîcheur + paramètres.
 _SUCCESSIONS_MEMO = _MemoLRU(maxsize=64)
+# PDF-RETOUCHES-1 (n° 30, « Successions à venir ne charge pas ») — mesure du 07/12 sur la base locale :
+# 45 s à froid pour la 1re page de l'île, dont 41 s dans `potentiel_batir_batch` sur les ~5 550 parcelles
+# éligibles (requêtes géométriques PAR parcelle : AU fermée, portion U/AU, PPR partiel). Et chaque autre
+# page / commune / filtre « résiduel minimum » / « radiées » refaisait TOUT ce calcul (la mémoire était
+# indexée par page). Deux corrections, AUCUN résultat changé :
+#   1. le CLASSEMENT (éligibles, plancher servi, état des sociétés) est mémorisé par fraîcheur + commune,
+#      indépendamment de la page et des filtres appliqués ensuite → pages suivantes / filtres immédiats ;
+#   2. `potentiel_batir_batch` est calculé EN PARALLÈLE par paquets, chacun dans SA session (même patron
+#      que le comparatif VITESSE-3) : le potentiel d'une parcelle ne dépend que de sa propre ligne, donc
+#      l'union des paquets est STRICTEMENT le résultat du calcul série (parité vérifiée sur 6 requêtes).
+_SUCCESSIONS_CLASSEMENT_MEMO = _MemoLRU(maxsize=32)
+_SUCCESSIONS_PAQUETS = 6          # sessions simultanées (pool : 5 + 10 de débordement par worker)
+_SUCCESSIONS_SEUIL_PARALLELE = 400  # en dessous, calcul série dans la session de la requête
 
 
 def _cle_successions(db: Session, commune, sdp_min, limit, offset) -> str:
@@ -1427,8 +1440,76 @@ def successions_liste(commune: str | None = None,
             cle = _cle_successions(db, commune, sdp_min, limit, offset) + f"|rad={bool(radiees)}"
     except Exception:  # noqa: BLE001 — clé indisponible → calcul direct (jamais un cache menteur)
         return _calcul_successions(db, commune, sdp_min, limit, offset, radiees=radiees)
+    try:
+        with db.begin_nested():
+            cle_cl = _cle_successions(db, commune, None, None, None)
+    except Exception:  # noqa: BLE001 — clé indisponible → calcul direct (jamais un cache menteur)
+        return _calcul_successions(db, commune, sdp_min, limit, offset, radiees=radiees)
     return _SUCCESSIONS_MEMO.get_or_compute(
-        cle, lambda: _calcul_successions(db, commune, sdp_min, limit, offset, radiees=radiees))
+        cle, lambda: _calcul_successions(
+            db, commune, sdp_min, limit, offset, radiees=radiees,
+            classement=_SUCCESSIONS_CLASSEMENT_MEMO.get_or_compute(
+                cle_cl, lambda: _successions_classement(db, commune))))
+
+
+def rechauffer_successions(db: Session) -> bool:
+    """PDF-RETOUCHES-1 (n° 30, décision Vic : chauffe mémoire) — garde le classement de l'ÎLE et sa
+    1re page (la requête par défaut de l'écran) au chaud. Ne calcule que si la clé de fraîcheur a changé
+    (démarrage, changement de jour — la clé porte `current_date` —, nouveau calcul Score V, ingestion
+    RNE). Même fonction que la route : résultat identique. Rend True si un calcul a eu lieu."""
+    from ..perf_cache import manque
+    with db.begin_nested():
+        cle_cl = _cle_successions(db, None, None, None, None)
+    if not manque(_SUCCESSIONS_CLASSEMENT_MEMO.peek(cle_cl)):
+        return False
+    # valeurs EXPLICITES (les défauts de la route sont des objets fastapi.Query hors FastAPI) ;
+    # limit=200 = SUCCESSIONS_PAGE du front.
+    successions_liste(commune=None, sdp_min=0, limit=200, offset=0, radiees=False, db=db)
+    return True
+
+
+def veille_successions(log, intervalle_s: float) -> None:
+    """Boucle de fond (thread démon lancé par le réchauffage du worker) : toutes les `intervalle_s`
+    secondes, recalcule le classement île SI sa clé a changé. Jamais bloquante, jamais fatale."""
+    import time as _time
+    from ..db import session_scope
+    while True:
+        _time.sleep(intervalle_s)
+        try:
+            t0 = _time.monotonic()
+            with session_scope() as s:
+                if rechauffer_successions(s):
+                    log.info("veille Successions : classement île recalculé en %.1fs", _time.monotonic() - t0)
+        except Exception as e:  # noqa: BLE001 — une passe ratée est retentée à la suivante
+            log.warning("veille Successions impossible : %s", e)
+
+
+def _potentiel_par_paquets(db: Session, idus: list[str]) -> dict:
+    """PDF-RETOUCHES-1 (n° 30) — `potentiel_batir_batch` en parallèle par paquets (une session chacun).
+    Petit volume (tests, une commune) : série dans la session courante. Un paquet en échec est
+    recalculé en série dans la session courante (jamais un trou, jamais une valeur différente)."""
+    from ..faisabilite import potentiel_batir as _pb
+    if len(idus) < _SUCCESSIONS_SEUIL_PARALLELE:
+        return _pb.potentiel_batir_batch(db, idus)
+    from concurrent.futures import ThreadPoolExecutor
+    from ..db import session_scope
+    n = _SUCCESSIONS_PAQUETS
+    # paquets ENTRELACÉS (1 IDU sur n) : les parcelles coûteuses (PPR partiel, AU fermée) se suivent par
+    # commune dans l'ordre des IDU ; des tranches contiguës laissaient un paquet porter tout le coût.
+    paquets = [idus[k::n] for k in range(n) if idus[k::n]]
+
+    def _un(paquet):
+        with session_scope() as s2:
+            return _pb.potentiel_batir_batch(s2, paquet)
+    out: dict = {}
+    with ThreadPoolExecutor(max_workers=len(paquets)) as ex:
+        futs = [(paquet, ex.submit(_un, paquet)) for paquet in paquets]
+        for paquet, f in futs:
+            try:
+                out.update(f.result())
+            except Exception:  # noqa: BLE001 — repli série, même fonction, même résultat
+                out.update(_pb.potentiel_batir_batch(db, paquet))
+    return out
 
 
 def _successions_zones_a_cheval(db: Session, idus: list[str]) -> dict[str, str]:
@@ -1453,7 +1534,37 @@ def _successions_zones_a_cheval(db: Session, idus: list[str]) -> dict[str, str]:
     return out
 
 
-def _calcul_successions(db: Session, commune, sdp_min, limit, offset, *, radiees: bool = False) -> dict:
+def _calcul_successions(db: Session, commune, sdp_min, limit, offset, *, radiees: bool = False,
+                        classement: dict | None = None) -> dict:
+    """Une page de la liste. `classement` (mémorisé par la route) = `_successions_classement` de la
+    même commune ; absent → calculé ici (appel direct, tests)."""
+    cl = classement if classement is not None else _successions_classement(db, commune)
+    base, where, eligible, age_affiche, params = (cl["base"], cl["where"], cl["eligible"],
+                                                  cl["age_affiche"], dict(cl["params"]))
+    n_age_ecarte, _etats, _radiee, pots = cl["n_age_ecarte"], cl["etats"], cl["radiee"], cl["pots"]
+    servi = cl["servi"]
+    n_radiees = len(_radiee)
+    eligibles = list(cl["eligibles"])
+    if radiees:
+        eligibles = [i for i in eligibles if i in _radiee]
+    if sdp_min:
+        # une capacité inconnue ne peut pas prouver le seuil → exclue (règle d'avant, valeur servie)
+        eligibles = [i for i in eligibles if servi[i] is not None and servi[i] >= sdp_min]
+
+    def _rang(i):
+        v = servi[i]
+        return (0, -v, i) if v else ((1, 0, i) if v is None else (2, 0, i))
+    eligibles.sort(key=_rang)
+    total = len(eligibles)
+    page = eligibles[offset:offset + limit]
+    params["page"] = page
+    return _successions_page(db, base, where, eligible, age_affiche, params, page, pots, servi, _etats,
+                             total=total, n_age_ecarte=n_age_ecarte, n_radiees=n_radiees, radiees=radiees)
+
+
+def _successions_classement(db: Session, commune) -> dict:
+    """Le classement d'une commune (ou de l'île) : tout ce qui ne dépend NI de la page NI des filtres
+    « résiduel minimum » / « radiées » (appliqués ensuite, dans le même ordre qu'avant)."""
     if not db.execute(text("SELECT to_regclass('parcel_veille_succession') IS NOT NULL")).scalar():
         raise HTTPException(503, "signal succession non calculé (table absente).")
     if not db.execute(text("SELECT to_regclass('pm_dirigeants') IS NOT NULL")).scalar():
@@ -1517,7 +1628,7 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset, *, radiees
     age_affiche = "(CASE WHEN dir.present THEN dir.age ELSE v.dirigeant_age END)"
     ecart_age = f"((NOT v.sci_dormante) AND {age_affiche} >= 100)"
     eligible = f"(v.sci_dormante OR {age_affiche} BETWEEN :age_min AND 99)"
-    params = {"c": commune, "smin": sdp_min, "annee": annee,
+    params = {"c": commune, "annee": annee,
               "formes": sorted(score_v_constants.VEILLE_SUCCESSION_FORMES),
               "age_min": score_v_constants.VEILLE_SUCCESSION_AGE_MIN}
     n_age_ecarte = db.execute(text(f"""
@@ -1525,7 +1636,6 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset, *, radiees
         {base} {where}"""), params).scalar()
     # CORRECTION-3 — toutes les parcelles éligibles, plancher SERVI, tri, filtre, PUIS pagination.
     from ..blocs import sdp_servie
-    from ..faisabilite.potentiel_batir import potentiel_batir_batch
     _el = db.execute(text(
         f"SELECT DISTINCT v.parcelle_id, pm.siren {base} {where} AND {eligible}"), params).all()
     eligibles = sorted({r[0] for r in _el})
@@ -1537,22 +1647,16 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset, *, radiees
         _sir.setdefault(idu_, siren_)
     _etats = societe_etat.etat_societe_batch(db, set(_sir.values()))
     _radiee = {i for i, sr in _sir.items() if (_etats.get(sr) or {}).get("etat") == "cessee"}
-    n_radiees = len(_radiee)
-    if radiees:
-        eligibles = [i for i in eligibles if i in _radiee]
-    pots = potentiel_batir_batch(db, eligibles)
+    pots = _potentiel_par_paquets(db, eligibles)
     servi = {i: sdp_servie(pots.get(i)) for i in eligibles}
-    if sdp_min:
-        # une capacité inconnue ne peut pas prouver le seuil → exclue (règle d'avant, valeur servie)
-        eligibles = [i for i in eligibles if servi[i] is not None and servi[i] >= sdp_min]
+    return {"base": base, "where": where, "eligible": eligible, "age_affiche": age_affiche,
+            "params": params, "n_age_ecarte": n_age_ecarte, "eligibles": tuple(eligibles),
+            "etats": _etats, "radiee": frozenset(_radiee), "pots": pots, "servi": servi}
 
-    def _rang(i):
-        v = servi[i]
-        return (0, -v, i) if v else ((1, 0, i) if v is None else (2, 0, i))
-    eligibles.sort(key=_rang)
-    total = len(eligibles)
-    page = eligibles[offset:offset + limit]
-    params["page"] = page
+
+def _successions_page(db: Session, base, where, eligible, age_affiche, params, page, pots, servi, _etats,
+                      *, total: int, n_age_ecarte, n_radiees: int, radiees: bool) -> dict:
+    from .. import societe_etat
     rows = db.execute(text(f"""
         SELECT v.parcelle_id AS idu, p.commune AS commune,
                round(p.surface_m2)::int AS surface_m2,

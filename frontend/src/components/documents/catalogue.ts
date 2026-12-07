@@ -6,7 +6,7 @@
 // « Comparables DVF » est HORS mandat DOCS-1 (le tiroir de la fiche et sa règle de sélection n'existent
 // pas encore) : sa carte est présente, grisée, « bientôt », non cliquable (`bientot: true`).
 
-// ANNONCE-3 — `annonce` : deux entrées (une adresse OU un lien d'annonce), comme l'outil Analyser une annonce.
+// L’estimation utilise une parcelle identifiée et une surface habitable facultative.
 // ECRANS-NOV-1 §4 — `courrier` : la lettre au propriétaire, servie par l'outil Courrier (pont prérempli).
 export type DocKind = 'parcelle' | 'multi' | 'zone' | 'annonce' | 'courrier'
 

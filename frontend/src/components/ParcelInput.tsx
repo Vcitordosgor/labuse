@@ -40,7 +40,9 @@ type Candidate = { idu: string; commune: string; surface_m2: number | null
 // GEOPF-3 — 5ᵉ grammaire « lieu_dit » (BD NYME) active par défaut dans toutes les barres.
 const GRAMMAIRES_DEFAUT: SuggestType[] = ['adresse', 'cadastre', 'proprietaire', 'siren', 'lieu_dit']
 
-export function ParcelInput({ onPick, onAddress, onProprietaire, placeholder, autoFocus, withCarte = true, inviteCarte, cadre, dataAttr, grammaires = GRAMMAIRES_DEFAUT, viderApresPick }: {
+const GRAMMAIRES_ESTIMATION: SuggestType[] = ['adresse', 'cadastre']
+
+export function ParcelInput({ onPick, onAddress, onProprietaire, placeholder, autoFocus, withCarte = true, inviteCarte, cadre, dataAttr, adresseExacte = false, grammaires = GRAMMAIRES_DEFAUT, viderApresPick }: {
   onPick: (idu: string) => void
   onAddress?: (label: string) => void
   // RECHERCHE-2 Lot 1 — remonte un pick PROPRIÉTAIRE (SIREN) au niveau propriétaire (Scan patrimoine).
@@ -58,6 +60,7 @@ export function ParcelInput({ onPick, onAddress, onProprietaire, placeholder, au
   // déjà lui-même un bloc multi-parcelles, ex. Diligence « barre + coller une liste »).
   cadre?: boolean
   dataAttr?: string                 // hook QA : pose data-<dataAttr> sur le champ (ex. « courrier-idu »)
+  adresseExacte?: boolean
   grammaires?: SuggestType[]        // défaut = les 4 familles ; un appelant peut restreindre/étendre.
   // RETOURS-17 — outils MULTI-parcelles (Comparer) : après chaque parcelle désignée, le champ se VIDE
   // « pour la suivante » (et ne passe pas en état « résolu »). Défaut = false (outils mono-parcelle).
@@ -145,7 +148,8 @@ export function ParcelInput({ onPick, onAddress, onProprietaire, placeholder, au
       {...attr}
       autoFocus={autoFocus}
       placeholder={placeholder ?? 'Propriétaire, adresse, IDU ou référence (BW0917)'}
-      grammaires={grammaires}
+      adresseExacte={adresseExacte}
+      grammaires={adresseExacte ? GRAMMAIRES_ESTIMATION : grammaires}
       seed={seed}
       resetSignal={viderApresPick ? resetTick : undefined}
       onClear={oublier}

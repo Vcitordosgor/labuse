@@ -617,7 +617,7 @@ function MarqueForm() {
         </div>
         <div className="flex flex-col gap-1">
           <label className="cursor-pointer text-[11px] text-mint hover:underline">
-            {upLogo.isPending ? 'Envoi…' : d?.has_logo ? 'Remplacer le logo' : 'Ajouter un logo'}
+            {upLogo.isPending ? <Chargement variant="inline" label="Envoi…" delai={0} /> : d?.has_logo ? 'Remplacer le logo' : 'Ajouter un logo'}
             <input type="file" accept="image/png,image/jpeg,image/svg+xml" className="hidden"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) upLogo.mutate(f) }} />
           </label>
@@ -629,8 +629,8 @@ function MarqueForm() {
       <input className={field} aria-label="Raison sociale" placeholder="Raison sociale" value={vRs} onChange={(e) => setRs(e.target.value)} />
       <input className={field} aria-label="Coordonnées (tél, email…)" placeholder="Coordonnées (tél, email…)" value={vCo} onChange={(e) => setCo(e.target.value)} />
       <input className={field} aria-label="Mention libre (bas de page)" placeholder="Mention libre (bas de page)" value={vMe} onChange={(e) => setMe(e.target.value)} />
-      <Bouton niveau="primaire" ton="vert" data-marque-save className="mt-0.5 w-full" disabled={save.isPending} onClick={() => save.mutate()}>
-        {save.isSuccess && rs === null ? '✓ Enregistré' : save.isPending ? 'Enregistrement…' : 'Enregistrer'}
+      <Bouton niveau="primaire" ton="vert" data-marque-save className="mt-0.5 w-full" loading={save.isPending} loadingLabel="Enregistrement…" onClick={() => { if (!save.isPending) save.mutate() }}>
+        {save.isSuccess && rs === null ? '✓ Enregistré' : 'Enregistrer'}
       </Bouton>
       <p className="text-[10px] leading-snug text-txt-dim">Apparaît sur vos documents brandés (Dossier, briques PDF). Champs vides = rien ne s’imprime.</p>
     </div>
@@ -828,7 +828,7 @@ function SignalerButton() {
               <span className="text-[10px] text-txt-mut">Transmis avec votre licence — jamais anonyme.</span>
               <button data-retour-envoyer onClick={envoyer} disabled={msg.trim().length < 3 || busy}
                 className="rounded-md border border-mint/40 bg-mint/10 px-3 py-1.5 text-xs text-mint transition-colors duration-quick">
-                {busy ? 'Envoi…' : 'Envoyer'}
+                {busy ? <Chargement variant="inline" accent="courant" label="Envoi…" delai={0} /> : 'Envoyer'}
               </button>
             </div>
           </div>

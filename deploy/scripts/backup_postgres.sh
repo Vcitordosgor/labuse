@@ -47,7 +47,13 @@ done
 # le rôle de dump (labuse) n'a pas les droits dessus → pg_dump casse sur « permission denied for schema »
 # (incident 07→12/10 : plus aucun dump produit). On les EXCLUT du dump — on NE les supprime PAS.
 # Motif quoté (le `*` ne doit PAS être globé par le shell) ; passé en argument explicite à pg_dump.
-EXCLUDE_SCHEMAS='--exclude-schema=sauvegarde_*'
+# SAUVEGARDE-1207 — les schémas de MAINTENANCE posés par les mandats (labuse_bati_20261126,
+# labuse_cache17_avant, maj_deal_risques_2611, maj_ban_liens_20261126…) sont des instantanés de travail,
+# souvent propriété de postgres et illisibles par le rôle de dump : depuis le 22/11 ils (avec les tables
+# *_bak_1127* de public) faisaient échouer le LOCK de pg_dump → AUCUN dump du 22/11 au 07/12. L'application
+# ne vit QUE dans `public` : on exclut ces schémas en bloc (on NE les supprime PAS). Tableau : un argument
+# pg_dump par motif.
+EXCLUDE_SCHEMAS=('--exclude-schema=sauvegarde_*' '--exclude-schema=labuse_*' '--exclude-schema=maj_*')
 
 # FIX-NU3-3 (K-SAV-01/05) — FILET PAR TABLE. Le 30/10→01/11, plus AUCUN dump pendant 3 jours : pg_dump
 # pose un SEUL `LOCK TABLE` sur TOUTES les tables au démarrage et butait sur `pige_restauration_radarfix3`
@@ -62,15 +68,36 @@ EXCLUDE_TABLES=""
 TABLES_EXCLUES=""
 MARQUEUR_EXCLUES="$BACKUP_DIR/.dump-tables-exclues.json"
 if command -v "$PSQL_BIN" >/dev/null 2>&1; then
-    # tables `public` NON lisibles par le rôle de dump (current_user) : candidates à casser le LOCK.
+    # Relations `public` NON lisibles par le rôle de dump (current_user) : candidates à casser le LOCK.
+    # SAUVEGARDE-1207 — trois défauts corrigés :
+    #  (1) l'ancienne requête `has_table_privilege(format('public.%I', tablename))` était évaluée AVANT le
+    #      filtre schemaname='public' (ordre libre du planificateur) sur des tables d'AUTRES schémas →
+    #      « relation public.bati_initial does not exist » → requête en erreur ;
+    #  (2) cette erreur était MASQUÉE (2>/dev/null) : liste vide, aucune exclusion, pg_dump échouait ensuite
+    #      sur plu_layer_archive / *_bak_1127* (propriétaire postgres) ;
+    #  (3) les SÉQUENCES illisibles (plu_layer_archive_id_seq) cassaient aussi le dump.
+    # Désormais : pg_class par OID, limité à `public` (jointure, pas de résolution par nom), test de droit
+    # protégé par CASE (jamais évalué hors périmètre), tables ET séquences ; un échec de la requête
+    # ARRÊTE le script en le disant (plus de liste vide silencieuse).
+    FILET_SQL="SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relkind IN ('r','p','m','f','S')
+                  AND (CASE WHEN c.relkind = 'S' THEN NOT has_sequence_privilege(current_user, c.oid, 'SELECT')
+                            ELSE NOT has_table_privilege(current_user, c.oid, 'SELECT') END)
+                ORDER BY c.relname"
+    FILET_ERR="$(mktemp)"
+    if ! FILET_OUT="$("$PSQL_BIN" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB" -At -v ON_ERROR_STOP=1 \
+            -c "$FILET_SQL" 2>"$FILET_ERR")"; then
+        echo "✗ FILET PAR TABLE : la requête de contrôle des droits a ÉCHOUÉ — dump NON lancé :" >&2
+        cat "$FILET_ERR" >&2
+        rm -f -- "$FILET_ERR"
+        exit 1
+    fi
+    rm -f -- "$FILET_ERR"
     while IFS= read -r t; do
         [ -z "$t" ] && continue
         EXCLUDE_TABLES="$EXCLUDE_TABLES --exclude-table=public.$t"
         TABLES_EXCLUES="$TABLES_EXCLUES $t"
-    done < <("$PSQL_BIN" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB" -At -c \
-        "SELECT tablename FROM pg_tables WHERE schemaname='public'
-           AND NOT has_table_privilege(current_user, format('public.%I', tablename), 'SELECT')
-         ORDER BY tablename" 2>/dev/null)
+    done <<< "$FILET_OUT"
     if [ -n "$TABLES_EXCLUES" ]; then
         echo "⚠ FILET PAR TABLE : table(s) public illisible(s) par le rôle de dump → exclue(s) pour ne" >&2
         echo "  pas faire échouer tout le dump :$TABLES_EXCLUES" >&2
@@ -126,7 +153,7 @@ RETRIES="${LABUSE_BACKUP_RETRIES:-3}"
 BACKOFF_S="${LABUSE_BACKUP_BACKOFF_S:-180}"
 dump_once() {
     # shellcheck disable=SC2086 — $EXCLUDES / $EXCLUDE_TABLES sont des listes d'options construites ci-dessus.
-    pg_dump -Fc --no-owner --lock-wait-timeout="$LOCK_WAIT" "$EXCLUDE_SCHEMAS" $EXCLUDES $EXCLUDE_TABLES \
+    pg_dump -Fc --no-owner --lock-wait-timeout="$LOCK_WAIT" "${EXCLUDE_SCHEMAS[@]}" $EXCLUDES $EXCLUDE_TABLES \
         -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB" -f "$OUT"
 }
 attempt=1

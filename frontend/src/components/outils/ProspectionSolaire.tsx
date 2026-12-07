@@ -163,8 +163,11 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
   // CORRECTION-3 (mandat du 29/11/2026, revient sur RECETTE-PROD-1 #9) — DEUX nombres distincts :
   // « confirmées » (précision mesurée ≥ 85 %) et « à confirmer » (30–60 %), jamais fondus en un seul.
   const CompteBadge = ({ c, a }: { c: number; a: number }) => (
-    <span className="tnum shrink-0 text-[11px]" data-piscines-badge>
-      <b style={{ color: TOKENS.mint }}>{fmtInt(c)}</b><span className="text-txt-mut"> confirmées · {fmtInt(a)} détections à confirmer</span>
+    // PDF-RETOUCHES-1 (n° 27) — plus de shrink-0 : la phrase n'est plus coupée à droite ; elle passe à la
+    // ligne entre ses deux moitiés (chacune insécable) quand la carte est étroite.
+    <span className="tnum min-w-0 text-right text-[11px] leading-snug" data-piscines-badge>
+      <span className="whitespace-nowrap"><b style={{ color: TOKENS.mint }}>{fmtInt(c)}</b><span className="text-txt-mut"> confirmées ·</span></span>{' '}
+      <span className="whitespace-nowrap text-txt-mut">{fmtInt(a)} détections à confirmer</span>
     </span>
   )
 
@@ -184,14 +187,14 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
                 illisible. Fond neutre + bord mint en classes → survol = vert opaque, contenu sombre. */}
             <button data-piscines-perim="ile" onClick={() => { setCommune(null); setStep('resultat') }}
               className="hover-fill flex items-center justify-between gap-2 rounded-lg border border-mint/40 bg-surface-3 px-3 py-2.5 text-left transition-colors duration-quick">
-              <b className="text-[12px] text-txt-hi">Toute l’île</b>
+              <b className="shrink-0 text-[12px] text-txt-hi">Toute l’île</b>
               <CompteBadge c={ileConf} a={ileAConf} />
             </button>
             {/* RECETTE-1 H13.1 — les 24 communes, chacune avec son compte unique de piscines (plus de top-8 tronqué). */}
             {agg.data.communes.map((c) => (
               <button key={c.commune} data-piscines-perim={c.commune} onClick={() => { setCommune(c.commune); setStep('resultat') }}
                 className="hover-fill flex items-center justify-between gap-2 rounded-lg border border-line-2 bg-surface-3 px-3 py-1.5 text-left transition-colors duration-quick">
-                <span className="text-[11px] text-txt">{c.commune}</span>
+                <span className="shrink-0 text-[11px] text-txt">{c.commune}</span>
                 <CompteBadge c={c.confirmees ?? c.n ?? 0} a={c.a_confirmer ?? 0} />
               </button>
             ))}

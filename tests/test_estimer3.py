@@ -369,17 +369,14 @@ def test_terrain_hors_gamme_pas_de_total_mais_repere(db):
     assert e.get("eur_m2")                                   # mais le repère au m² reste
     assert r.get("ventes_retenues")                          # et les ventes de référence restent
     assert "hors gamme des ventes de référence" in (e.get("terrain_sans_total_raison") or "")
-    # une surface dans la gamme, elle, garde un total.
-    it = db.execute(text(
-        "SELECT dm.id_parcelle FROM dvf_mutations_parcelle dm "
-        "JOIN (SELECT id_mutation FROM dvf_mutations_parcelle GROUP BY 1 HAVING count(DISTINCT id_parcelle)=1) m "
-        "  USING(id_mutation) WHERE dm.nature_mutation IN ('Vente','Vente terrain à bâtir') "
-        "  AND COALESCE(dm.surface_reelle_bati,0)=0 AND dm.surface_terrain BETWEEN 300 AND 700 "
-        "ORDER BY dm.date_mutation DESC LIMIT 1")).scalar()
-    if it:
-        et = E3.rapport3(db, it, _fiche(db, it))["estimation"]
-        if et.get("eur_m2") and not et.get("terrain_non_constructible"):
-            assert et.get("terrain_hors_gamme") is False and et.get("valeur_eur")
+    # Témoin à bâtir de 440 m². Une ligne DVF sans bâti pouvait correspondre
+    # à un jardin vendu dans le même acte qu'une maison.
+    it = "97411000EL0665"
+    if db.execute(text("SELECT 1 FROM parcels WHERE idu=:i"), {"i": it}).scalar():
+        rapport = E3.rapport3(db, it, _fiche(db, it))
+        assert rapport["type_bien"] == "terrain"
+        et = rapport["estimation"]
+        assert et["terrain_hors_gamme"] is False and et["valeur_eur"] > 0
 
 
 @pytest.mark.reel
@@ -387,26 +384,16 @@ def test_terrain_non_constructible_pas_de_valeur_a_batir(db):
     """OUTILS-P0-2 (recette, point 4) — un terrain NON CONSTRUCTIBLE n'a AUCUNE estimation : pas de prix
     au m² en tête, aucune vente de terrain à bâtir listée. L'écran dit « Pas d'estimation : zone non
     constructible (A) » et la dernière vente de la parcelle reste montrée (servie à part)."""
-    cands = db.execute(text(
-        "SELECT dm.id_parcelle FROM dvf_mutations_parcelle dm "
-        "JOIN (SELECT id_mutation FROM dvf_mutations_parcelle GROUP BY 1 HAVING count(DISTINCT id_parcelle)=1) m "
-        "  USING(id_mutation) WHERE dm.nature_mutation IN ('Vente','Vente terrain à bâtir') "
-        "  AND COALESCE(dm.surface_reelle_bati,0)=0 AND dm.surface_terrain BETWEEN 200 AND 800 "
-        "ORDER BY dm.date_mutation DESC LIMIT 300")).scalars().all()
-    for idu in cands:
-        try:
-            rep = E3.rapport3(db, idu, _fiche(db, idu))
-        except Exception:  # noqa: BLE001 — parcelle sans fiche : on passe
-            continue
-        e = rep["estimation"]
-        if e.get("terrain_non_constructible"):
-            assert e.get("valeur_eur") is None
-            assert e.get("eur_m2") is None                    # AUCUN prix au m² en tête
-            assert rep.get("ventes_retenues") == []           # aucune vente de terrain à bâtir listée
-            assert (e.get("terrain_sans_total_raison") or "").startswith("Pas d’estimation : ")
-            assert "non constructible" in (e.get("terrain_sans_total_raison") or "")
-            return
-    pytest.skip("aucun terrain nu non constructible trouvé dans l'échantillon")
+    idu = "97408000BI0351"  # témoin en zone naturelle, documenté dans rapport3
+    if not db.execute(text("SELECT 1 FROM parcels WHERE idu=:i"), {"i": idu}).scalar():
+        pytest.skip("témoin BI0351 absent")
+    rep = E3.rapport3(db, idu, _fiche(db, idu))
+    e = rep["estimation"]
+    assert e["terrain_non_constructible"]
+    assert e["valeur_eur"] is None and e["eur_m2"] is None
+    assert rep["ventes_retenues"] == []
+    assert (e.get("terrain_sans_total_raison") or "").startswith("Pas d’estimation : ")
+    assert "non constructible" in e["terrain_sans_total_raison"]
 
 
 @pytest.mark.reel

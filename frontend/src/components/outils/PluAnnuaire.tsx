@@ -13,7 +13,7 @@ function approbationLabel(d: string): { phrase: string; sansJour: boolean } {
   return { phrase: `le ${fmtDateNum(d) ?? d}`, sansJour: false }
 }
 import { useApp } from '../../store/useApp'
-import { Squelette } from '../Loading'
+import { Chargement, Squelette } from '../Loading'
 import { ErrorState } from '../States'
 import { Bouton } from '../ui/Bouton'
 import { InfoI } from '../fiche/formes'
@@ -155,9 +155,11 @@ export function PluAnnuaire() {
                   existants (24 − RNU), les procédures, et NOMME les trous de source (règlement en
                   vigueur mais non servi par le GPU) au lieu d'un « 21 disponibles » faux. */}
               <p className="mb-0.5 px-0.5 font-mono text-[9px] uppercase tracking-[.14em] text-txt-dim">
-                {communes.data.n_plu_vigueur ?? communes.data.servables} PLU en vigueur ({communes.data.n_communes} communes{communes.data.n_rnu > 0 && <>, {communes.data.n_rnu} au RNU</>})
+                {communes.data.n_plu_vigueur ?? communes.data.servables} PLU en vigueur ({communes.data.n_communes}{' '}
+                {/* PDF-RETOUCHES-1 (n° 5) — le « i » ne passe plus seul à la ligne : il est soudé au dernier mot. */}
+                <span data-plu-titre-fin className="whitespace-nowrap">communes{communes.data.n_rnu > 0 && <>, {communes.data.n_rnu} au RNU</>})
                 {/* RETOUCHES-1129 (F, n° 13) — « pas de badge ≠ pas de procédure » : dans le « i ». */}
-                <span className="normal-case tracking-normal"><InfoI aria="Ce que disent les badges" tip="Un badge signale une procédure connue de LABUSE (révision, modification). Sans badge, aucune procédure n’est connue — ce n’est pas une garantie : vérifiez en mairie." /></span>
+                <span className="normal-case tracking-normal"><InfoI aria="Ce que disent les badges" tip="Un badge signale une procédure connue de LABUSE (révision, modification). Sans badge, aucune procédure n’est connue — ce n’est pas une garantie : vérifiez en mairie." /></span></span>
                 {/* RECETTE-1 R26 — « · N procédures en cours » RETIRÉ de ce bandeau (demande Vic). */}
               </p>
               {/* RETOURS-23 (pt 5) — bandeau « N PLU en révision … N règlements non servis … texte à
@@ -319,9 +321,9 @@ export function PluAnnuaire() {
                 onKeyDown={(e) => { if (e.key === 'Enter') run() }}
                 placeholder="ex. hauteur clôture / Ua"
                 className="min-w-0 flex-1 rounded-md border border-line-2 bg-surface-3 px-2.5 py-1.5 text-[12px] text-txt focus:outline-none" />
-              <Bouton niveau="secondaire" ton="vert" onClick={run} disabled={q.trim().length < 2 || m.isPending}
-                className="shrink-0 whitespace-nowrap">
-                {m.isPending ? '…' : 'Chercher'}
+              <Bouton niveau="secondaire" ton="vert" onClick={() => { if (!m.isPending) run() }} disabled={q.trim().length < 2}
+                loading={m.isPending} loadingLabel="Recherche…" className="shrink-0 whitespace-nowrap">
+                Chercher
               </Bouton>
             </div>
             {/* RETOUCHES-1129 (n° 10) — exemples cliquables (comme Scan patrimoine) : un clic lance la
@@ -585,7 +587,7 @@ function PackIntegral({ insee, fallback }: { insee: string; fallback?: string })
             de fichier interne (« contient 97404_reglement_….pdf ») est retiré ; « lien vérifié » reste
             (le lien est résolu en direct sur le Géoportail, pas figé). */}
         Le dossier complet tel que publié au Géoportail de l’Urbanisme : règlement écrit, plans de zonage et annexes.
-        {live ? ' Lien vérifié à l’instant.' : (pack.isLoading ? ' Vérification du lien…' : '')}
+        {live ? ' Lien vérifié à l’instant.' : (pack.isLoading ? <> <Chargement variant="inline" label="Vérification du lien…" /></> : '')}
       </span>
     </a>
   )

@@ -1,0 +1,28 @@
+{
+  "eligibles": {
+    "Appartement_eligibles": 659,
+    "Maison_eligibles": 684
+  },
+  "resultats": {
+    "Appartement": {
+      "n": 659,
+      "erreur_mediane_pct": 16.0,
+      "erreur_mediane_eur": 22000,
+      "biais_median_pct": -9.3,
+      "dans_10_pct": 30.2,
+      "dans_20_pct": 61.6,
+      "couverture_50": 51.7,
+      "couverture_75": 75.7
+    },
+    "Maison": {
+      "n": 684,
+      "erreur_mediane_pct": 23.5,
+      "erreur_mediane_eur": 62365,
+      "biais_median_pct": 0.0,
+      "dans_10_pct": 21.1,
+      "dans_20_pct": 43.3,
+      "couverture_50": 50.3,
+      "couverture_75": 77.2
+    }
+  }
+}
