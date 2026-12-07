@@ -78,16 +78,15 @@ lundi 14/12.
 
 ### Fumées connectées
 
-**NON faites par l'agent — déléguées à l'utilisateur (navigateur connecté)** : connexion, fiche
-Saint-Denis, carte et filtres, outils PLU et Permis, « Estimer un bien » maison + terrain, PDF Dossier.
-Elles exigent une session de prod ; l'agent ne saisit pas de mot de passe (navigateur intégré sans
-session, Claude in Chrome non connecté). Si l'une est rouge : appliquer le retour arrière ci-dessous.
+**Fait par Vic, à la main, dans son navigateur connecté — tout vert** : connexion, fiche Saint-Denis,
+carte et filtres, PLU, Permis, « Estimer un bien » (maison et terrain), PDF Dossier.
+(Non exécutées par l'agent : session de prod requise, l'agent ne saisit pas de mot de passe ;
+temps non mesurés par l'agent.)
 
 ## Verdict
 
-Côté agent : code en ligne, readyz stable, crontab/index/millésime/préemption conformes, aucun
-retour arrière. **« Prod prête pour les démos » sous réserve des fumées connectées** faites par
-l'utilisateur. Points ouverts hors mandat : sauvegarde quotidienne sans dump depuis le 22/11 ;
+Code en ligne, readyz stable, crontab/index/millésime/préemption conformes, fumées connectées vertes
+(fait par Vic), aucun retour arrière. **Prod prête pour les démos.** Points ouverts hors mandat : sauvegarde quotidienne sans dump depuis le 22/11 ;
 5/8 parcelles de démo Saint-Paul non conformes au tier servi (préexistant).
 
 ## Retour arrière (si besoin)
