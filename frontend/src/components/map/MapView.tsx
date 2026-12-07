@@ -1926,8 +1926,11 @@ export function MapView() {
       }
       m.stop()
       if (camera) {
-        // Un saut direct évite de charger les tuiles des communes traversées.
-        m.jumpTo({ center: camera.center, zoom }, { volParcelle: cible })
+        // VERIF-CORREC n°4 — recadrage en douceur (pas de saut) : easeTo suit une trajectoire droite,
+        // sans le dézoom/rezoom d'un flyTo, donc sans traverser les tuiles des communes voisines.
+        volEnCours = true
+        m.on('moveend', finVol)
+        m.easeTo({ center: camera.center, zoom, duration: 650, essential: true }, { volParcelle: cible })
         return
       }
       volEnCours = true

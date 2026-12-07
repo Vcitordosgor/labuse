@@ -885,9 +885,7 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 .fiche-v6 .cs { background:#0D1210; border:1px solid #1F2623; }
 .fiche-v6 .cs + .cs, .fiche-v6 .vb + .vb { margin-top:10px; }
 .fiche-v6 .case-hachuree { border:1px solid #3B321A; border-radius:8px; background:repeating-linear-gradient(135deg,#0D1210 0 8px,#14180F 8px 16px); }
-.fiche-v6 .apl { background:#0C1A13; border:1px solid #1F4A31; border-radius:8px; }
-.fiche-v6 .apl-h { color:#6FCF97; font-size:11px; }
-.fiche-v6 .apl-row { border-color:#173224; }
+.fiche-v6 .apl-h { font-size:11px; }
 .fiche-v6 .apl-t { font-size:14px; }
 .fiche-v6 .apl-s { font-size:12px; }
 .fiche-v6 .f-ref { white-space:normal; overflow-wrap:anywhere; }
