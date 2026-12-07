@@ -274,7 +274,8 @@ function Porte({ dataAttr, titre, sous, onClick }: { dataAttr: string; titre: st
       className="door hover-fill mb-0 w-full text-left transition-colors duration-quick">
       {/* RETOURS-23 (pt 8) — titre et description sur UNE ligne chacun (truncate = garde-fou). */}
       <div className="truncate text-xs font-medium text-txt">{titre}</div>
-      <div className="mt-0.5 truncate text-[10.5px] leading-snug text-txt-dim">{sous}</div>
+      {/* PDF-RETOUCHES-1 (n° 13) — le sous-titre n'est plus coupé : il s'affiche en entier, quitte à passer à la ligne. */}
+      <div className="mt-0.5 text-[10.5px] leading-snug text-txt-dim">{sous}</div>
     </button>
   )
 }

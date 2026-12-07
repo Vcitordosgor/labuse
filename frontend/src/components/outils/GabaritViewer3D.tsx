@@ -779,7 +779,7 @@ export function GabaritViewer3D({ idu, onClose, projet = null }: { projet?: Proj
       {/* en-tête (B6) : adresse · commune · référence cadastrale + sélecteur */}
       <div className="flex items-center justify-between border-b border-line px-4 py-2">
         <div>
-          <div className="text-[9px] uppercase tracking-wide text-txt-ghost">LABUSE · Gabarit réglementaire — Vue 3D pilote (admin)</div>
+          <div className="text-[9px] uppercase tracking-wide text-txt-ghost">LABUSE · Gabarit réglementaire — Vue 3D du terrain réel</div>
           <div className="text-[15px] font-semibold text-txt">{scene?.adresse ?? refCadastrale}</div>
           <div className="text-[10px] text-txt-dim">{scene?.meta?.commune ? `${String(scene.meta.commune)} · ` : ''}{idu}</div>
         </div>

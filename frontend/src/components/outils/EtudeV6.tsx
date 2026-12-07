@@ -170,8 +170,9 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
     <div className="flex flex-col gap-1">
       {/* ETUDE-FIABLE-1 (LOT B2) — étude ROUVERTE : « Relancer l'analyse » crée une NOUVELLE révision. */}
       {rouvrirActif && !analyse.data && (
-        <Bouton niveau="secondaire" data-etude-relancer onClick={relancerDepuisRevision} disabled={analyse.isPending}>
-          {analyse.isPending ? 'Analyse…' : '↻ Relancer l\'analyse'}
+        <Bouton niveau="secondaire" data-etude-relancer onClick={() => { if (!analyse.isPending) relancerDepuisRevision() }}
+          loading={analyse.isPending} loadingLabel="Analyse…">
+          {'↻ Relancer l\'analyse'}
         </Bouton>
       )}
       {/* le PDF part de la config qui a produit le résultat AFFICHÉ (révision rouverte ou formulaire). */}
@@ -942,7 +943,7 @@ function LotissementHypotheses({ hyp, setHyp, onRecalculer, enCours, onModifie }
         <label className="flex items-center gap-2">Taille de lot visée {champ(hyp.lotCible, '450', (v) => setHyp((h) => ({ ...h, lotCible: v })))} m²</label>
         <label className="flex items-center gap-2">Largeur de voirie {champ(hyp.voirie, '5', (v) => setHyp((h) => ({ ...h, voirie: v })))} m</label>
         <div className="mt-1 flex items-center gap-2">
-          <Bouton niveau="primaire" onClick={onRecalculer} disabled={enCours} className="whitespace-nowrap">{enCours ? 'Recalcul…' : 'Recalculer ↻'}</Bouton>
+          <Bouton niveau="primaire" onClick={() => { if (!enCours) onRecalculer() }} loading={!!enCours} loadingLabel="Recalcul…" className="whitespace-nowrap">Recalculer ↻</Bouton>
           <span className="text-[9.5px] text-txt-dim">Le recalcul met à jour la division ET le PDF (même study_id).</span>
         </div>
       </div>

@@ -172,6 +172,15 @@ def gabarit_relief(idu: str, db: Session = Depends(get_db)) -> dict:
     parcelle = _cadastre_2975(db, idu)
     if parcelle is None:
         raise HTTPException(404, "Parcelle sans contour.")
+    # PDF-RETOUCHES-1 (n° 24, « Voir en 3D » affiche un rendu faux) — les tuiles du relief carte
+    # (relief_carte.tuile) posent la fenêtre fine (LiDAR 0,5 m / fond 1 m, ~120 m autour de la parcelle)
+    # SUR le fond régional 5 m, et mettent 0 m partout où aucune source ne couvre. Sans le fond régional,
+    # tout l'alentour tombait à 0 m : la parcelle (484 m pour CP0637) devenait une tour aux parois de
+    # texture étirée (capture de Vic, p. 15). Sans fond régional, le relief n'est donc PAS servi : la vue
+    # 3D reste à plat avec « Relief indisponible pour cette vue. » (rendu juste, jamais une falaise inventée).
+    from ..config import get_settings
+    if not get_settings().mnt5m_file.is_file():
+        raise HTTPException(404, "Relief général indisponible : la vue 3D reste à plat.")
     surf, meta = charger_surface_sol(db, *parcelle.bounds, marge=_MARGE_FACES_1M + 10)
     if surf is None:
         raise HTTPException(404, "Relief indisponible sur cette parcelle.")

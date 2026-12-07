@@ -294,10 +294,10 @@ export function ComparePanel() {
             {/* RECETTE-OUTILS-1 (point 21 / T6) — « Exporter en PDF » = le document « Comparatif » de Docs
                 (même générateur back `/comparatif.pdf`). Requiert ≥ 2 parcelles. */}
             <Bouton niveau="secondaire" ton="vert" data-compare-export
-              disabled={enCours != null || !q.isSuccess || count < 2}
-              onClick={() => ouvrir(docComparatifUrl(parcels.map((r) => r.idu)), 'comparatif', undefined,
+              disabled={!q.isSuccess || count < 2} loading={enCours != null} loadingLabel="Génération du PDF…"
+              onClick={() => enCours == null && ouvrir(docComparatifUrl(parcels.map((r) => r.idu)), 'comparatif', undefined,
                 `Comparatif - ${parcels.map((r) => r.idu).join(' - ')}.pdf`)}>
-              {enCours ? 'Génération du PDF…' : 'Exporter en PDF'}
+              Exporter en PDF
             </Bouton>
             {/* RECETTE-OUTILS-1 (point 19) — « Retour à la carte » et « Tout vider » retirés : seule la
                 croix ferme le tableau (et ramène à la carte). */}

@@ -326,7 +326,7 @@ export function Blocs() {
                 (millésime DGFiP, date de calcul) reste visible. (n° 64) la règle de regroupement est dans le « i ». */}
             <b data-blocs-total className="tnum text-txt">{fmtInt(total)}</b> bloc{total > 1 ? 's' : ''}{commune ? ` — ${commune}` : ''}
             {!inclurePublics && meta.n_publics > 0 && (
-              <span data-blocs-ecartes className="text-txt-dim"> · {fmtInt(meta.n_publics)} masqué{meta.n_publics > 1 ? 's' : ''}</span>
+              <span data-blocs-ecartes className="text-txt-dim"> · {fmtInt(meta.n_publics)} propriétaire{meta.n_publics > 1 ? 's' : ''} public{meta.n_publics > 1 ? 's' : ''} masqué{meta.n_publics > 1 ? 's' : ''}</span>
             )}
             {/* OUTILS-P1-1 (pt 4) — millésime de la donnée de propriété (fichiers PM DGFiP) affiché. */}
             {meta.millesime && <span data-blocs-millesime className="text-txt-dim"> · DGFiP {meta.millesime}</span>}
