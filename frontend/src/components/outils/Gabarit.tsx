@@ -14,7 +14,7 @@ import { fmtInt } from '../../lib/format'
 import { EmpriseProjet, mesure } from './EmpriseProjet'
 import { useApp } from '../../store/useApp'
 import { EntreeParcelle, type SourceParcelle } from './EntreeParcelle'   // RECETTE-1 F2
-import { Squelette } from '../Loading'
+import { Chargement, Squelette } from '../Loading'
 import { ErrorState } from '../States'
 import { Bouton } from '../ui/Bouton'
 import { Tip } from '../Tip'   // OUTILS-REFONTE-1 (9b) — « i » des puces « Non intégrées »
@@ -562,7 +562,7 @@ export function Gabarit() {
             {relief.isError || etatRelief === 'erreur' ? 'Relief indisponible pour cette vue.'
               : etatRelief === 'pret' && relief.data
                 ? `Relief IGN · maille source ${relief.data.maille_m.toLocaleString('fr-FR')} m · échelle verticale réelle.`
-                : 'Chargement du relief IGN…'}
+                : <Chargement variant="inline" label="Chargement du relief IGN…" />}
           </p>}
           {res.terrainNote && (terrain3d || res.zoneImplantationM2 === 0) && <p className="text-xs text-txt-mut">{res.terrainNote}</p>}
           {terrain3d && !projet && res.exempleEmpriseM2 != null && <p className="text-xs text-txt-mut">Volume indicatif · {mesure(res.exempleEmpriseM2)} m² au sol. Le vert clair délimite toute la zone disponible.</p>}

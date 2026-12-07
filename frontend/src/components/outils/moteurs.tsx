@@ -237,9 +237,10 @@ export function M16() {
           il ne reste plus affiché sous le résultat. Il réapparaît dès que la sélection change (run.reset
           dans l'effet [msel] ci-dessus) pour permettre une nouvelle vérification. */}
       {!d && (
-        <Bouton niveau="primaire" ton="vert" data-asm-verifier onClick={() => msel.length >= 2 && run.mutate()} disabled={msel.length < 2 || run.isPending}
-          className="w-full">
-          {run.isPending ? 'Vérification…' : `Vérifier l'assemblage (${msel.length})`}
+        // PDF-RETOUCHES-1 (n° 16) — l'oiseau de chargement pendant la vérification (Bouton `loading`).
+        <Bouton niveau="primaire" ton="vert" data-asm-verifier onClick={() => msel.length >= 2 && !run.isPending && run.mutate()} disabled={msel.length < 2}
+          loading={run.isPending} loadingLabel="Vérification…" className="w-full">
+          {`Vérifier l'assemblage (${msel.length})`}
         </Bouton>
       )}
       {/* OUTIL-ASSEMBLAGE-FIX-3 (LOT 4) — erreur « moins de 2 valides » : on NOMME les introuvables (lues

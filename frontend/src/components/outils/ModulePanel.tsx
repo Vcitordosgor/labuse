@@ -231,6 +231,8 @@ export function M02({ embedded, sirenProp }: { embedded?: boolean; sirenProp?: s
           4 familles) et elle était MORTE en production (le menu « patrimoine » rend ScanPatrimoine, qui
           embarque M02 SANS cette barre). M02 ne se pilote plus que par SIREN (fusion embarquée, ou pont
           m02Prefill). Sans SIREN → le message d'invite ci-dessous (la recherche vit dans la barre du haut). */}
+      {/* PDF-RETOUCHES-1 (n° 14) — l'oiseau pendant la lecture du patrimoine (13 s d'écran vide sur CBO). */}
+      {siren && pat.isLoading && <Chargement variant="bloc" label="Lecture du patrimoine…" />}
       {!siren && <p className="text-[11px] leading-snug text-txt-dim">Cherchez un propriétaire (nom, SIREN/SIRET, IDU ou adresse) dans la barre du haut pour voir ce qu'il possède.</p>}
       {/* OUTILS-FIX-3 B2 — donnée réellement vide : on le DIT, au lieu d'aligner trois zéros (0 parcelle ·
           0 actionnable · 0 m² SDP) doublés d'un encart d'interprétation. Le SIREN est bien résolu (le
@@ -601,12 +603,16 @@ export function PermitDrawer({ permitId, nature, onClose }: { permitId: string; 
 function CommunePermisSelect({ value, onChange }: { value: string | null; onChange: (c: string | null) => void }) {
   const communes = useQuery({ queryKey: ['permis-communes'], queryFn: modPermisCommunes, staleTime: 300_000 })
   return (
+    <>
     <Select data-permis-commune value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}
       wrapClassName="w-full"
       className="w-full rounded-lg border border-line-2 bg-surface-3 pl-2 py-1 text-[11px] text-txt focus:outline-none">
       <option value="">{communes.isLoading ? 'Chargement des communes…' : 'Toute l\'île'}</option>
       {(communes.data ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
     </Select>
+    {/* PDF-RETOUCHES-1 (n° 16) — une <option> ne peut pas porter l'oiseau : il s'affiche sous la liste. */}
+    {communes.isLoading && <Chargement variant="inline" label="Chargement des communes…" className="mt-1" />}
+    </>
   )
 }
 
@@ -1764,8 +1770,9 @@ export function M09() {
           {!demande ? (
             // OUTILS-P1-1 (pt 10) — le bouton dit ce qui se passe VRAIMENT : on DÉPOSE une demande d'envoi
             // (LABUSE la traite à la main), on n'envoie pas le courrier d'un clic.
-            <Bouton niveau="primaire" ton="vert" data-courrier-demander onClick={() => envoyer.mutate()} disabled={envoyer.isPending || !depotPossible}>
-              {envoyer.isPending ? 'Dépôt de la demande…' : depotBloque ? 'Dépôt bloqué — voir les motifs' : "Déposer une demande d'envoi"}</Bouton>
+            <Bouton niveau="primaire" ton="vert" data-courrier-demander onClick={() => { if (!envoyer.isPending) envoyer.mutate() }} disabled={!depotPossible}
+              loading={envoyer.isPending} loadingLabel="Dépôt de la demande…">
+              {depotBloque ? 'Dépôt bloqué — voir les motifs' : "Déposer une demande d'envoi"}</Bouton>
           ) : (
             // OUTILS-1 A4/B6 — la confirmation porte la RÉFÉRENCE de la demande et renvoie vers le suivi.
             // RECETTE-4 — plus de numéro séquentiel « Demande n° 2 » : une référence NON séquentielle
@@ -1884,8 +1891,9 @@ export function M10() {
       )}
       <p className="text-[10px] text-txt-dim">{lot.length} référence{lot.length > 1 ? 's' : ''} dans le lot.</p>
 
-      <Bouton niveau="primaire" ton="vert" data-diligence-analyser onClick={() => lot.length && run.mutate()} disabled={lot.length === 0 || run.isPending}>
-        {run.isPending ? 'Analyse…' : `Analyser le lot (${lot.length})`}
+      <Bouton niveau="primaire" ton="vert" data-diligence-analyser onClick={() => lot.length && !run.isPending && run.mutate()} disabled={lot.length === 0}
+        loading={run.isPending} loadingLabel="Analyse…">
+        {`Analyser le lot (${lot.length})`}
       </Bouton>
       {d && (
         <>
