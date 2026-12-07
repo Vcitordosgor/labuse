@@ -244,3 +244,47 @@ retouches d'affichage, oiseau de chargement, bouton « Vue 3D du terrain réel �
 
 (Recherche PLU mesurée côté serveur, processus à part, authentification désactivée dans ce seul
 processus — même montage que plus haut.) Toutes vertes → **aucun retour arrière**.
+
+## Déploiement Successions (07/12, 19:48–19:50 Réunion)
+
+Cinquième déploiement, même méthode. **Code : `37d66973c`** (merge `fix/pdf-retouches-1` : « Successions à
+venir (chauffe mémoire) et garde relief » — contient `f2ff7096a` n° 30 chauffe mémoire et `6d32ec8e8` n° 24
+revérification), à la place de `411801802`.
+
+- main = origin/main = `37d66973c`, dernier commit = ce merge.
+- Filet en liens durs : `sudo cp -al /opt/labuse/app /opt/labuse/app-avant-successions-1207`.
+- `LABUSE_FILETS_KEEP=5 deploy/scripts/deploy_app.sh labuse-vps` : **1 min 29** (19:48:26 → 19:49:55),
+  exit 0 ; selftest 42/42 ; crontab identique ; `fiche_cache` vidé ; readyz vert **31 s** après le restart.
+  5 filets conservés (dont `app-avant-1207`). Non touchés : `served_manifest.json`, `served_run.txt`,
+  `labuse.env` (run `q_v20`).
+
+| Fumée | Résultat | Temps |
+|---|---|---|
+| `/readyz` public | 200, `code_rev=deploy:37d66973c70b` | 1,29 s |
+| `/healthz` public | 200 | 0,59 s |
+| `labuse demo-healthcheck` | ✅ PRÊT POUR LA DÉMO | 7 s |
+| Recherche PLU Saint-Denis « hauteur » | 200, 25 servis / 60 | 0,60 s |
+| Journal « Successions chaud en … s » | **présent sur les 5 workers** : 108,7 / 109,4 / 111,4 / 112,3 / 112,5 s (19:52:44–47) | — |
+| Successions à venir, page 1 île (`/modules/successions?limit=200`) | 200, 200 lignes / 5 470 | **0,16 s puis 0,10 s** |
+
+Successions page 1 : mesurée côté serveur dans un processus à part (même code, base prod, auth désactivée
+dans ce seul processus) — la chauffe mémoire n'existe que dans la RAM des workers, on la rejoue donc :
+chauffe seule **45,8 s**, puis 3 appels page 1 en 0,16 / 0,10 / 0,10 s (< 2 s).
+
+**Mémoire et charge pendant la chauffe** (relevé toutes les 5 s, avant → pendant → après) :
+
+| | Avant (19:48) | Pic chauffe (19:51–19:52) | Après (19:54) |
+|---|---|---|---|
+| Mémoire service (MemoryMax 6 Go) | 2 030 Mo | 1 115 Mo (workers neufs) | 1 118 Mo |
+| Mémoire disponible serveur | 5,7 Go | ≥ 4,3 Go | 5,3 Go |
+| Swap | 55 Mo | 55 Mo | 55 Mo |
+| Charge (1 min, 6 vCPU) | 0,00 | **≈ 17** (19:51:42 → 19:52:42) | 3,1 ; CPU 99–100 % inactif |
+
+Aucune réponse 5xx pendant ni après la chauffe, aucun OOM, readyz 0,74 s juste après. Jugé **non bloquant**
+(pas de retour arrière) : la mémoire reste large ; la charge est un pic de ≈ 2 min au démarrage.
+
+**À surveiller** : les 5 workers calculent le MÊME classement île en parallèle (≈ 110 s chacun contre 46 s
+seul, `_potentiel_par_paquets` est lui-même parallèle) → charge ≈ 17 sur 6 vCPU à chaque redémarrage. La
+clé porte `current_date` : la veille de fond (toutes les 600 s par worker) refera ce calcul **chaque nuit
+entre 00:00 et ≈ 00:10**, les 5 workers dans la même fenêtre. Piste (non appliquée) : un seul worker
+calcule (verrou), les autres attendent / lisent un cache partagé.
