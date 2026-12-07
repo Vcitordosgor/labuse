@@ -265,10 +265,12 @@ def _rechauffer_worker() -> None:
             try:
                 # PDF-RETOUCHES-1 (n° 30) — classement île + 1re page chauds, puis VEILLE de fond : la clé
                 # porte le jour, donc sans veille tout redevenait froid après minuit (≈ 45 s au 1er client).
+                from ..cache_partage import calculs_executes as _cx
                 from .modules import rechauffer_successions, veille_successions
-                t_s = time.monotonic()
+                t_s, n_avant = time.monotonic(), _cx["n"]
                 rechauffer_successions(db)
-                log.info("réchauffage : Successions chaud en %.1fs (NU-D-018)", time.monotonic() - t_s)
+                log.info("réchauffage : Successions chaud en %.1fs (%s) (NU-D-018)", time.monotonic() - t_s,
+                         "calculé par ce worker" if _cx["n"] > n_avant else "relu du calcul partagé")
                 _veille_s = float(os.environ.get("LABUSE_SUCCESSIONS_VEILLE_S", "600") or 0)
                 if _veille_s > 0:
                     import threading as _th_s

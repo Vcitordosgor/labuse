@@ -1451,7 +1451,19 @@ def successions_liste(commune: str | None = None,
         cle, lambda: _calcul_successions(
             db, commune, sdp_min, limit, offset, radiees=radiees,
             classement=_SUCCESSIONS_CLASSEMENT_MEMO.get_or_compute(
-                cle_cl, lambda: _successions_classement(db, commune))))
+                cle_cl, lambda: _successions_classement_partage(db, commune, cle_cl))))
+
+
+def _successions_classement_partage(db: Session, commune, cle_cl: str) -> dict:
+    """PDF-RETOUCHES-1 (n° 30, suite prod) — le classement d'une clé n'est calculé que par UN worker de
+    la machine ; les autres attendent et relisent son résultat (`cache_partage`, verrou `flock` libéré
+    si le worker meurt). Avant : 5 workers × le même calcul au démarrage et vers 00:00 (109-112 s chacun,
+    charge 17/6 cœurs). Le résultat relu est l'objet calculé à l'identique (pickle)."""
+    import os as _os
+    if _os.environ.get("PYTEST_CURRENT_TEST"):   # tests : données en transaction annulée, jamais de fichier
+        return _successions_classement(db, commune)
+    from ..cache_partage import calcul_partage
+    return calcul_partage("successions", cle_cl, lambda: _successions_classement(db, commune))
 
 
 def rechauffer_successions(db: Session) -> bool:
@@ -1478,10 +1490,12 @@ def veille_successions(log, intervalle_s: float) -> None:
     while True:
         _time.sleep(intervalle_s)
         try:
-            t0 = _time.monotonic()
+            from ..cache_partage import calculs_executes as _cx
+            t0, n_avant = _time.monotonic(), _cx["n"]
             with session_scope() as s:
                 if rechauffer_successions(s):
-                    log.info("veille Successions : classement île recalculé en %.1fs", _time.monotonic() - t0)
+                    log.info("veille Successions : classement île rechargé en %.1fs (%s)", _time.monotonic() - t0,
+                             "calculé par ce worker" if _cx["n"] > n_avant else "relu du calcul partagé")
         except Exception as e:  # noqa: BLE001 — une passe ratée est retentée à la suivante
             log.warning("veille Successions impossible : %s", e)
 

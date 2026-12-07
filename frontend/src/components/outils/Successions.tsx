@@ -1,7 +1,7 @@
 /** Veille patrimoniale sur les sociétés propriétaires. Critères et dates servis par l’API. */
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { getSuccessions, SUCCESSIONS_PAGE, type SuccessionItem } from '../../lib/api'
+import { getSuccessions, estDelaiDepasse, SUCCESSIONS_PAGE, type SuccessionItem } from '../../lib/api'
 import { fmtInt } from '../../lib/format'
 import { useApp } from '../../store/useApp'
 import { ListPaginationFooter } from '../ListPagination'
@@ -31,7 +31,11 @@ export function Successions() {
     queryFn: ({ pageParam }) => getSuccessions(commune, 0, pageParam, radiees),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => { const n = pages.reduce((s, p) => s + p.items.length, 0); return n < last.total ? n : undefined },
+    // PDF-RETOUCHES-1 (n° 30) — délai dépassé : pas de relance automatique (elle doublerait l'attente),
+    // le message ci-dessous le dit et propose de réessayer.
+    retry: (n, e) => !estDelaiDepasse(e) && n < 1,
   })
+  const delaiDepasse = q.isError && estDelaiDepasse(q.error)
   const items = q.data?.pages.flatMap((p) => p.items) ?? []
   const meta = q.data?.pages[0]
   const total = meta?.total ?? 0
@@ -64,7 +68,9 @@ export function Successions() {
       </div>
 
       {q.isLoading && <Squelette lignes={6} />}
-      {q.isError && <ErrorState message="Signal momentanément indisponible — réessayez." retry={() => q.refetch()} />}
+      {q.isError && (delaiDepasse
+        ? <div data-successions-delai><ErrorState message="Le classement est en cours de calcul côté serveur (environ une minute après une mise à jour ou un redémarrage). Réessayez dans un instant." retry={() => q.refetch()} /></div>
+        : <ErrorState message="Signal momentanément indisponible — réessayez." retry={() => q.refetch()} />)}
       {meta && total === 0 && (
         // ÉTAT VIDE HONNÊTE — jamais trois zéros : le périmètre, le signal et son millésime sont dits.
         <p data-successions-vide className="rounded-lg bg-surface-2 px-3 py-2 text-[11px] leading-snug text-txt-mut">

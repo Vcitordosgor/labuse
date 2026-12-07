@@ -61,3 +61,26 @@ Ma première cause (« fond régional absent ») était juste **pour les worktre
 - **Rejeu avec relief** (worktree pointé sur le fichier de labuse-main) : `captures/n24-relief.png`. Le rendu est **correct** : relief continu, la fenêtre LiDAR 0,5 m se raccorde au 5 m sans marche (tuiles z14 à z18 : 0 % de pixels à 0 m, altitudes 466-506 m autour de CP0637), le volume de 12 m est posé sur le terrain, aucune tour.
 - **Ce qui produisait la tour chez Vic** : sa capture vient de la branche `fix/fiche-visuel-1` (établi au n° 3 de VERIF-CORREC-1 : fond `#0C1A12`, propre à cette branche). Cette branche tourne localement depuis `~/Desktop/labuse-fiche-visuel-1` (fv-front, port 5825), et ce worktree **n'a pas** `data/mnt5m/reunion.tif`. Les tuiles y posaient donc la fenêtre LiDAR (≈ 120 m) sur 0 m : la parcelle, à ≈ 480 m, devenait une tour. Même cause pour la capture d'audit r24 (`labuse-verif`, fichier absent aussi). La prod, qui a le fichier, ne produit pas ce rendu ; je ne l'ai pas regardée, consigne.
 - **Conséquence** : la garde reste (sans fond régional, pas de relief, vue 3D inclinée à plat avec message). Un worktree sans le fichier n'affiche plus une tour. Pour avoir le relief dans un worktree : `ln -s ~/Desktop/labuse-main/data/mnt5m data/mnt5m` (non commité, `data/*` ignoré).
+
+### N° 30 — suite prod : un seul worker calcule (07/12)
+
+Constat prod (DEPLOY-1207) : les 5 workers uvicorn chauffaient le même classement en même temps, 109-112 s chacun au lieu de 46 s, avec une charge de 17 sur 6 cœurs au démarrage et vers 00:00.
+
+1. **Un seul calcul par machine** (`src/labuse/cache_partage.py`, branché dans `modules._successions_classement_partage`). Fonctionnement :
+   - Verrou exclusif `flock` par clé de fraîcheur : le premier worker calcule, les autres attendent puis relisent son résultat, un fichier pickle écrit de façon atomique dans `.local/cache/partage/` (`LABUSE_CACHE_PARTAGE_DIR`). **Rien n'est écrit en base.**
+   - Si le worker qui calcule meurt, le système libère le verrou et le suivant reprend.
+   - L'attente est bornée à 240 s : au-delà, ou si le disque est indisponible, le worker calcule lui-même.
+   - Un verrou consultatif Postgres a été écarté : il aurait tenu une session ouverte, et le résultat devait de toute façon être partagé hors base.
+2. **Délai maximal côté front** : 90 s (`SUCCESSIONS_TIMEOUT_MS`). Une fois dépassé, l'écran affiche « Le classement est en cours de calcul côté serveur (environ une minute après une mise à jour ou un redémarrage). Réessayez dans un instant. » avec un bouton Réessayer. Pas de relance automatique sur ce cas.
+3. **Preuves** :
+   - `tests/test_cache_partage.py`, sans base, joué dans le hook : 5 processus réels lancés ensemble font 1 seul calcul et rendent 5 résultats identiques ; la mort du worker qui calcule (`os._exit`) est suivie d'une reprise en moins de 5 s.
+   - `Successions.test.tsx` : délai dépassé, message, puis Réessayer.
+   - Parité : les 6 requêtes de référence sont identiques dans deux processus. Le 1ᵉʳ calcule (36 s), le 2ᵉ relit le fichier (0,7 s, 0 calcul).
+4. **Mesure locale, 5 workers uvicorn** (`--workers 5`, réchauffage actif, base en lecture seule) :
+
+| | Successions chaud | Calculs | Charge 1 min |
+|---|---|---|---|
+| Avant (partage rendu indisponible, ancien comportement) | 99,3-99,4 s × 5 | 5 | 26 |
+| Après | 35,0-35,3 s × 5 | **1** (4 « relu du calcul partagé ») | 11 |
+
+Après chauffe, l'île répond en HTTP en 0,05-0,16 s sur six appels répartis entre les workers. La charge mesurée inclut d'autres sessions actives sur le Mac.
