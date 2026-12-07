@@ -263,11 +263,19 @@ def _rechauffer_worker() -> None:
             except Exception as e:  # noqa: BLE001
                 log.warning("réchauffage Sources impossible : %s", e)
             try:
-                from .modules import successions_liste
-                # valeurs EXPLICITES (les défauts de la route sont des objets fastapi.Query hors FastAPI)
-                successions_liste(commune=None, sdp_min=0, limit=200, offset=0, db=db)  # défaut île entière
-                log.info("réchauffage : mémo Successions chaud (NU-D-018)")
+                # PDF-RETOUCHES-1 (n° 30) — classement île + 1re page chauds, puis VEILLE de fond : la clé
+                # porte le jour, donc sans veille tout redevenait froid après minuit (≈ 45 s au 1er client).
+                from .modules import rechauffer_successions, veille_successions
+                t_s = time.monotonic()
+                rechauffer_successions(db)
+                log.info("réchauffage : Successions chaud en %.1fs (NU-D-018)", time.monotonic() - t_s)
+                _veille_s = float(os.environ.get("LABUSE_SUCCESSIONS_VEILLE_S", "600") or 0)
+                if _veille_s > 0:
+                    import threading as _th_s
+                    _th_s.Thread(target=veille_successions, args=(log, _veille_s),
+                                 name="veille-successions", daemon=True).start()
             except Exception as e:  # noqa: BLE001
+                db.rollback()
                 log.warning("réchauffage Successions impossible : %s", e)
     except Exception as e:  # noqa: BLE001 — le réchauffage ne doit jamais faire tomber le worker
         log.warning("réchauffage worker impossible : %s", e)
