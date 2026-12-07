@@ -75,6 +75,8 @@ LECTURES: tuple[Lecture, ...] = (
       "Journal de sondage BODACC (M70 déc.3) chargé pour que la couche cascade dise « sondé le X → rien » au lieu d'affirmer l'absence à nu — état interne de sondage, pas la liste d'événements."),
     L("catnat_arretes", "api/fiche_commune.py", "catnat_n", "fiche_commune_risques",
       "RETOUCHES-1 (lot A) — la lecture a migré de api/modules.py (qui ne la lit plus) vers la fiche commune : `risques()` sert le nombre d'arrêtés CatNat + le détail des plus récents (date, péril) au grain commune — même donnée que la fiche commune risques."),
+    L("communes_rattachement", "cascade/context.py", None, None,
+      "SOURCES-FIX-4 lot A — kind_present_for_commune : présence d'une couche dans une commune = étiquette OU géométrie dans le découpage indexé des contours IGN (objet à cheval rattaché à sa plus grande part) ; machinerie de présence/couverture, ne sert aucun chiffre."),
     L("commune_conso_enaf", "api/app.py", "zan_reste_ha", "fiche_commune_zan",
       "_zan_horizon_ans : reste = conso_2011_2021×0,5 − conso_2021_2024 et rythme → années avant épuisement de l'enveloppe, signal ZAN de la fiche commune (FICHE-COMMUNE-2 C2)."),
     L("commune_conso_enaf", "api/carnet.py", "pression_zan_ha", "outil_comparer_parcelles",
