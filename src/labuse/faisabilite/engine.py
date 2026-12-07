@@ -829,7 +829,10 @@ def estimate_capacity(rules: ZoneRules, surface_m2: float,
     # ---- Niveaux (hé prioritaire) ----
     he_src = rules.sources.get("hauteur", "Art. 10")
     _n_retenu = extras.get("niveaux_retenus")
-    if getattr(rules, "hauteur_a_verifier", False) and not rules.calibree:
+    if (getattr(rules, "hauteur_a_verifier", False) and not rules.calibree
+            and not rules.hauteur_plage and rules.niveaux_max is None
+            and not _is_num(rules.he_m) and not _is_num(rules.hf_m)):
+        # (une PLAGE validée par secteur — Saint-Denis Up 11–16 m — reste affichée par sa branche dédiée.)
         # PLU-FIX-1 (D1) — hauteur réglementaire NON RÉSOLUE pour la parcelle : aucun nombre de niveaux,
         # même SUPPOSÉ par le scénario de recul séparatif (« repli R+0 » de faisabilite.db servait ~5 m²
         # en La Possession UAv, 97408000BO0312). Capacité non calculée, jamais un chiffre.
