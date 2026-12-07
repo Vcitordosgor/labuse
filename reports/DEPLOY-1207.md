@@ -97,3 +97,26 @@ sudo rm -rf /opt/labuse/app && sudo mv /opt/labuse/app-avant-1207 /opt/labuse/ap
 sudo systemctl start labuse && curl -fsS http://127.0.0.1:8000/readyz
 ```
 (venv : pas de filet propre à 1207, voir Phase 1 ; dépendances installées depuis `requirements.lock`.)
+
+## Déploiement fiche (07/12, 08:18–08:20 Réunion)
+
+Second déploiement, même méthode. **Code : `8b2646797`** (merge `fix/fiche-visuel-1`, fiche visuelle,
+affichage seul — diff 22 fichiers, tous front), à la place de `eb1ad7a9d`.
+
+- main = origin/main = `8b2646797`, dernier commit = « Merge fix/fiche-visuel-1 : fiche visuelle ».
+- Filet en liens durs : `sudo cp -al /opt/labuse/app /opt/labuse/app-avant-fiche-1207`. Disque 89 %.
+  La rotation (2 filets) a gardé `app-avant-fiche-1207` + `app-avant-1207`, supprimé `app-avant-1203a`.
+- `deploy/scripts/deploy_app.sh labuse-vps` : **1 min 29**, exit 0 ; jobs selftest 42/42 ; front
+  reconstruit (`dist/index.html` 08:19) ; crontab identique au registre (aucun diff avec la sauvegarde) ;
+  `fiche_cache` vidé ; readyz vert **32 s** après le restart ; réchauffage relancé.
+  Non touchés : `served_manifest.json`, `served_run.txt`, `labuse.env` (run servi `q_v20`).
+
+| Fumée | Résultat | Temps |
+|---|---|---|
+| `/readyz` public | 200, ready=true, `code_rev=deploy:8b2646797a13` | 1,31 s |
+| `/healthz` public | 200 `{"status":"ok"}` | 0,56 s |
+| `labuse demo-healthcheck` | ✅ PRÊT POUR LA DÉMO | 8 s |
+| Préemption 97404000AM0392 | `safer_preemption` + `zad`, 13 contraintes | 0,30 s |
+
+Toutes vertes → **aucun retour arrière**. Retour arrière possible :
+`sudo systemctl stop labuse && sudo rm -rf /opt/labuse/app && sudo mv /opt/labuse/app-avant-fiche-1207 /opt/labuse/app && sudo systemctl start labuse`.
