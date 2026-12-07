@@ -607,17 +607,21 @@ async def _garde_parcelle_introuvable(request, call_next):
     `reference_mal_formee`, AVANT tout calcul (plus de « 0 permis », de PDF Gabarit ou de lettre pour
     97411000ZZ9999). Une parcelle réelle passe sans aucun changement ; une parcelle DISPARUE passe aussi
     (chaque route la refuse déjà à sa façon, B-F1)."""
+    # FIX-422 — la garde juge la route que le routeur SERT vraiment (la 1re qui correspond en entier,
+    # dans l'ordre de déclaration), pas la 1re route à IDU dont le motif colle : sinon `/parcels/at`
+    # (route fixe, déclarée avant) était pris pour `/parcels/{idu}` avec idu="at" → 422.
+    from starlette.routing import Match
     idu = None
-    chemin = request.url.path
-    for r, path, query in routes_a_idu():
-        if request.method not in r.methods:
+    a_idu = {id(r): (path, query) for r, path, query in routes_a_idu()}
+    for r in app.router.routes:
+        match, child = r.matches(request.scope)
+        if match != Match.FULL:
             continue
-        m = r.path_regex.match(chemin)
-        if not m:
-            continue
-        idu = m.groupdict().get("idu") if path else None
-        if idu is None and query:
-            idu = request.query_params.get("idu")
+        if id(r) in a_idu:
+            path, query = a_idu[id(r)]
+            idu = child.get("path_params", {}).get("idu") if path else None
+            if idu is None and query:
+                idu = request.query_params.get("idu")
         break
     if idu:
         etat = await run_in_threadpool(_etat_parcelle_requete, idu)
