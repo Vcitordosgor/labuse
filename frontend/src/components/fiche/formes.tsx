@@ -61,13 +61,13 @@ export function Tuiles({ cols = 2, items }: { cols?: 2 | 3; items: Tuile[] }) {
         // RECETTE-2 (T4) — plus de troncature « … » : libellé, valeur et sous-ligne passent sur 2+ lignes
         // (overflow-wrap). Le `title` reste en repli d'accessibilité.
         <div key={i} data-exception={t.marque ? '1' : undefined} style={{ border: '1px solid var(--line)', borderRadius: 6, background: 'var(--bg-3)', padding: '7px 8px 6px', minWidth: 0 }}>
-          <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: typeof t.valeur === 'string' && t.valeur.length > 16 ? 14 : 18, fontWeight: 600, marginTop: 2, overflowWrap: 'anywhere', color: (t.ton && VAL_COLOR[t.ton]) || 'var(--txt-hi)' }}>{t.valeur}</div>
-          <div style={{ color: 'var(--txt-dim)', fontSize: 12, display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
+          <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: 14, fontWeight: 600, marginTop: 2, overflowWrap: 'anywhere', color: (t.ton && VAL_COLOR[t.ton]) || 'var(--txt-hi)' }}>{t.valeur}</div>
+          <div style={{ color: 'var(--txt-dim)', fontSize: 10.5, display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
             <span title={typeof t.label === 'string' ? t.label : undefined} style={{ overflowWrap: 'anywhere', minWidth: 0 }}>{t.label}</span>
             {t.marque && <span aria-hidden style={{ color: 'var(--amber)', fontWeight: 700, flex: 'none' }}>*</span>}
             {t.info}
           </div>
-          {t.sous != null && <div title={typeof t.sous === 'string' ? t.sous : undefined} style={{ fontSize: 12, color: 'var(--txt-dim)', marginTop: 1, overflowWrap: 'anywhere' }}>{t.sous}</div>}
+          {t.sous != null && <div title={typeof t.sous === 'string' ? t.sous : undefined} style={{ fontSize: 10.5, color: 'var(--txt-dim)', marginTop: 1, overflowWrap: 'anywhere' }}>{t.sous}</div>}
         </div>
       ))}
     </div>
@@ -148,8 +148,8 @@ export function CasesEtat({ cases }: { cases: CaseEtat[] }) {
     <div data-forme="cases-etat" style={{ display: 'grid', gridTemplateColumns: `repeat(2, minmax(0, 1fr))`, gap: 6 }}>
       {cases.map((c, i) => (
         <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 6, background: 'var(--bg-3)', padding: '9px 10px', textAlign: 'left' }}>
-          {c.valeur != null && <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere', color: CASE_COLOR[c.etat] }}>{c.valeur}</div>}
-          <div style={{ fontSize: 12, color: 'var(--txt-dim)', marginTop: 3 }}>{c.label}<span aria-hidden style={{ marginInlineStart: 3 }}>{CASE_MARK[c.etat]}</span></div>
+          {c.valeur != null && <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: 14, fontWeight: 600, overflowWrap: 'anywhere', color: CASE_COLOR[c.etat] }}>{c.valeur}</div>}
+          <div style={{ fontSize: 10.5, color: 'var(--txt-dim)', marginTop: 3 }}>{c.label}<span aria-hidden style={{ marginInlineStart: 3 }}>{CASE_MARK[c.etat]}</span></div>
         </div>
       ))}
     </div>
