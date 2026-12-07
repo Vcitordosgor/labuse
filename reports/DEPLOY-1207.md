@@ -187,3 +187,30 @@ configuration. Base prod : extension `unaccent` 1.1 présente, configs `french`,
 `ensure_fts_config` : `CREATE TEXT SEARCH CONFIGURATION fr_unaccent (COPY = french)` + `ALTER MAPPING …
 WITH unaccent, french_stem`) — écriture de schéma, aucune donnée touchée ; et/ou l'appeler au démarrage
 (heal de schéma) pour que toute base servie l'ait.
+
+## Correction PLU — configuration `fr_unaccent` créée en prod (07/12, sur accord)
+
+Sur accord explicite (« Oui, crée-la »), création de la configuration **à l'identique de
+`ensure_fts_config()`** (`src/labuse/ingestion/plu_ingest.py:1212`), en une transaction, rôle `labuse`
+(CLI avec `set -a; . /etc/labuse/labuse.env; set +a`), `lock_timeout 5s` :
+```sql
+CREATE TEXT SEARCH CONFIGURATION fr_unaccent ( COPY = french );
+ALTER TEXT SEARCH CONFIGURATION fr_unaccent ALTER MAPPING FOR asciiword, asciihword, hword_asciipart,
+  word, hword, hword_part, numword, numhword, hword_numpart WITH unaccent, french_stem;
+```
+- Extension `unaccent` : **déjà présente** (1.1) → le `CREATE EXTENSION IF NOT EXISTS unaccent` du code
+  aurait été un no-op ; non rejoué.
+- Propriétaire : `labuse`. Aucune donnée touchée (la colonne `tsv` copiée du Mac a été calculée avec
+  cette même définition). Pas de redémarrage du service.
+- Contrôle : `to_tsvector('fr_unaccent','CLÔTURE clôture cloture stationnement')` → `'clotur':1,2,3 'station':4`.
+
+**Rejeu** (même montage côté serveur que le diagnostic, code `a84845cec`, base prod) :
+
+| Recherche | Avant | Après |
+|---|---|---|
+| La Possession (97408) « stationnement » | 500 | **200** en 0,41 s — 19 résultats (UA 12 p.20, UB 12 p.34, AUBM 12 p.78…) |
+| Saint-Denis (97411) « hauteur » | 500 | **200** en 0,33 s — 25 servis / 60 au total (Uj.10 p.62, Ud.10 p.44…) |
+
+Les deux répondent 200 avec des résultats → configuration **conservée** (pas de suppression).
+Reste à décider : appeler `ensure_fts_config` au démarrage (heal de schéma) pour qu'une base servie
+sans ingestion ne retombe pas dans ce cas.
