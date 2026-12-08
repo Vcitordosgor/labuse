@@ -238,9 +238,9 @@ function EcartInline({ label, cmp }: { label: string; cmp: RadarBienCmp }) {
 function CeBienBloc({ loading, error, bien, onClose }: {
   loading: boolean; error: boolean; bien: RadarBienVsMarche | null; onClose?: () => void
 }) {
-  // RECETTE-4 — pont « Estimer ce bien → » : préremplit l'entrée LIEN de l'outil « Estimer un bien »
-  // avec le lien de l'annonce, puis l'ouvre (clé interne analyser-annonce inchangée).
-  const setAnnonceLienPrefill = useApp((s) => s.setAnnonceLienPrefill)
+  // ESTIMATEUR-FIX-1 — pont « Estimer ce bien → » : ouvre « Estimer un bien » sur la PARCELLE rattachée
+  // à l'annonce (même prefill que le bouton « Estimer » de la fiche). Sans parcelle rattachée : pas de bouton.
+  const setAnnonceParcellePrefill = useApp((s) => s.setAnnonceParcellePrefill)
   const setModule = useApp((s) => s.setModule)
   const baisses = (bien?.historique_prix ?? []).filter((h) => (h.nouveau ?? 0) < (h.ancien ?? 0))
   const der = baisses[baisses.length - 1]
@@ -281,10 +281,9 @@ function CeBienBloc({ loading, error, bien, onClose }: {
               data-ce-bien-portail className="inline-flex text-[12px] font-medium text-amber underline decoration-amber/40 underline-offset-2 hover:decoration-amber">
               Voir l’annonce ↗
             </a>
-            {/* RECETTE-4 — ouvre « Estimer un bien » sur CE lien (mêmes chiffres : €/m², écart au repère). */}
-            {bien.url_sortante && (
+            {bien.idu && (
               <button data-ce-bien-estimer
-                onClick={() => { setAnnonceLienPrefill(bien.url_sortante); setModule('analyser-annonce') }}
+                onClick={() => { setAnnonceParcellePrefill(bien.idu ?? null); setModule('analyser-annonce') }}
                 className="inline-flex text-[12px] font-medium text-mint underline decoration-mint/40 underline-offset-2 hover:decoration-mint">
                 Estimer ce bien →
               </button>

@@ -865,7 +865,7 @@ def _run_sous_process_borne(cmd: list[str], budget_s: float) -> subprocess.Compl
     import signal as _signal
 
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                            cwd=os.getcwd(), start_new_session=True)
+                            start_new_session=True)
 
     def _tuer_groupe() -> None:
         try:
@@ -1606,7 +1606,7 @@ def _run_sous_process_nice(cmd, budget_s, preexec):
     import signal as _signal
 
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                            cwd=os.getcwd(), start_new_session=True, preexec_fn=preexec)
+                            start_new_session=True, preexec_fn=preexec)
 
     def _tuer_groupe():
         try:
@@ -1769,7 +1769,19 @@ def ingest_sitadel(ctx: JobContext) -> None:
     complet 2013+ à chaque passage : le passage mensuel reste léger et ne risque plus le timeout
     (une des raisons pour lesquelles le poste restait sans trace d'exécution utile — FRAICHEUR-1 §3.1).
     La CAUSE première du « jamais exécuté » (unique créneau du 10 mangé par le déploiement du matin)
-    est corrigée par le rattrapage post-déploiement (point 8, `labuse jobs rattraper`)."""
+    est corrigée par le rattrapage post-déploiement (point 8, `labuse jobs rattraper`).
+
+    PROD-URGENT-1206 — job HEBDOMADAIRE : il lit d'abord le millésime DIFFUSÉ par le SDES (Dido) et
+    s'arrête là s'il est déjà ingéré (aucune ingestion, aucun mail candidat). Millésime illisible
+    (Dido injoignable) → on ingère quand même (jamais de retard silencieux)."""
+    from .ingestion import fraicheur as _fr
+    from .ingestion.permits_sdes import dernier_millesime_publie
+    publie = dernier_millesime_publie()
+    deja = _fr._etat_get(ctx.db, _CLE_SITADEL_MILLESIME)
+    ctx.db.commit()
+    if publie and publie == deja:
+        ctx.compte(millesime_sdes=publie, rien_de_neuf=True)
+        return
     _ingest_via_cli(ctx, "ingest-permits", "--refresh")
     from .copilote_v2 import veilles as veilles_mod
     r = veilles_mod.evaluer_toutes(ctx.db)
@@ -1779,6 +1791,14 @@ def ingest_sitadel(ctx: JobContext) -> None:
     from . import golden_ops
     ctx.compte(candidat=golden_ops.rapport_candidat(dry_run=ctx.dry_run))
     _persist_millesime(ctx, "sitadel")   # E3
+    if publie and not ctx.dry_run:
+        _fr._etat_set(ctx.db, _CLE_SITADEL_MILLESIME, publie)
+        ctx.db.commit()
+    ctx.compte(millesime_sdes=publie)
+
+
+#: PROD-URGENT-1206 — dernier millésime SDES (« AAAA-MM ») ingéré par `ingest-sitadel` (fraicheur_etat).
+_CLE_SITADEL_MILLESIME = "sitadel:millesime_sdes"
 
 
 def ingest_inpi_rne(ctx: JobContext) -> None:

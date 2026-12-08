@@ -16,6 +16,8 @@ LIMIT=$((2 * 1024 * 1024))   # 2 Mio
 # (Aujourd'hui vide : aucun ajout de gros binaire n'est légitime. Les 395 fichiers >2 Mio
 #  déjà suivis restent suivis — ce hook ne vise que les NOUVEAUX ajouts/modifs.)
 WHITELIST=(
+  # Données figées indispensables au moteur maison et à la reproduction du banc de validation.
+  "data/estimateur_maison/donnees.npz"
   # "data/obsimmo_vente_reunion.json"
   # "chemin/vers/un/gros/fichier/justifie.ext"
 )

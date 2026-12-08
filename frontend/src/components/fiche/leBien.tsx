@@ -98,9 +98,7 @@ export function BatiBlock({ f }: { f: Fiche }) {
            BD TOPO et RNB s'accordent (N = M ≥ 1, ou RNB absent) → « N bâtiments » ; ils DIVERGENT → on le
            DIT (« Sources discordantes : N BD TOPO · M RNB »), c'est un fait, pas un doute ; emprise sans
            compte clair → « Bâti présent ». Le faîtage mesuré est celui du bâtiment principal (le plus grand). */
-        <Verdict ton="vert" reponse={(nb != null && nb >= 1 && nbRnb > 0 && nb !== nbRnb)
-          ? `Sources discordantes : ${nb} BD TOPO · ${nbRnb} RNB`
-          : (nb != null && nb >= 1)
+        <Verdict ton="vert" reponse={(nb != null && nb >= 1)
           ? `${nb} bâtiment${nb > 1 ? 's' : ''}`
           : 'Bâti présent'}
           contexte={[emprise > 0 ? `emprise ${fmtInt(emprise)} m²` : null,
@@ -112,7 +110,11 @@ export function BatiBlock({ f }: { f: Fiche }) {
           contexte={`aucun bâtiment BD TOPO, aucune hauteur LiDAR${etabList.length ? '' : ', aucun établissement rattaché'}`} />
       )}
 
-      {bati && <Tuiles items={tuiles} />}
+      {bati && nb != null && nb >= 1 && nbRnb > 0 && nb !== nbRnb && (
+        <Verdict ton="ambre" reponse="Les sources comptent des bâtiments différents"
+          contexte={`${nb} selon l’IGN · ${nbRnb} au Référentiel national des bâtiments`} />
+      )}
+      {bati && <Tuiles cols={3} items={tuiles} />}
       {/* FICHE-ORFEVRERIE-1 (reprise, pt 4) — permis autorisé APRÈS le survol LiDAR : la hauteur mesurée
           peut être dépassée (bâti modifié depuis). On le DIT, sans recalculer. */}
       {bati && faitageSourced && permisPost && (
@@ -126,8 +128,9 @@ export function BatiBlock({ f }: { f: Fiche }) {
           (les identifiants RNB liés vivent dans le repli « détail du bâti » ci-dessous). */}
       {bati && (
         <Case titre="Bâtiments recensés"><Lignes>
-          <Ligne label="Bâtiments"
-            valeur={<>{nb ?? '—'} <small>BD&nbsp;TOPO</small> · {nbRnb} <small>RNB</small> · {nbBan} <small>adr.&nbsp;BAN</small></>} />
+          <Ligne label="Bâtiments selon l’IGN" valeur={nb ?? 'Non comptés'} />
+          <Ligne label="Référentiel national des bâtiments" valeur={nbRnb} />
+          <Ligne label="Adresses recensées" valeur={nbBan} />
         </Lignes></Case>
       )}
 
@@ -192,7 +195,7 @@ export function BatiBlock({ f }: { f: Fiche }) {
           <FactNote>{etab.note}</FactNote>
         </Case></div>
       ) : (!bati && (
-        <Lignes><Ligne label="Établissements sur la parcelle" valeur={<>aucun <small>SIRENE, adresse exacte</small></>} ton="gris" /></Lignes>
+        <Lignes><Ligne label="Établissements sur la parcelle" valeur={<>aucun <small>Répertoire des entreprises, adresse exacte</small></>} ton="gris" /></Lignes>
       ))}
 
       <FactNote>Bâti existant — {b.source_bati}.</FactNote>

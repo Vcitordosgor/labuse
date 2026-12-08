@@ -313,9 +313,9 @@ export function M22({ embedded = false, initialIdus, onBilan, onClose }: {
             options={[{ key: 'libere', label: 'Terrain libéré' }, { key: 'bati', label: 'En gardant le bâti', bientot: true }]} />
 
           <Bouton niveau="primaire" ton="vert" data-etude-generer className="mt-3 w-full"
-            disabled={sel.length === 0 || run.isPending}
-            onClick={() => { setTab(0); run.mutate(corpsBody()) }}>
-            {run.isPending ? 'Génération…' : 'Générer les scénarios'}
+            disabled={sel.length === 0} loading={run.isPending} loadingLabel="Génération…"
+            onClick={() => { if (run.isPending) return; setTab(0); run.mutate(corpsBody()) }}>
+            Générer les scénarios
           </Bouton>
           {run.isError && <ErrorState message={erreurMsg} retry={peutRelancer ? () => run.mutate(corpsBody()) : undefined} />}
         </>
@@ -599,9 +599,9 @@ export function M22({ embedded = false, initialIdus, onBilan, onClose }: {
           </div>
 
           <Bouton niveau="primaire" ton="vert" data-etude-generer className="w-full"
-            disabled={sel.length === 0 || run.isPending}
-            onClick={() => { setTab(0); setEditing(false); run.mutate(corpsBody()) }}>
-            {run.isPending ? 'Génération…' : 'Générer les scénarios'}
+            disabled={sel.length === 0} loading={run.isPending} loadingLabel="Génération…"
+            onClick={() => { if (run.isPending) return; setTab(0); setEditing(false); run.mutate(corpsBody()) }}>
+            Générer les scénarios
           </Bouton>
           {run.isError && <div className="mt-2"><ErrorState message={erreurMsg} retry={peutRelancer ? () => run.mutate(corpsBody()) : undefined} /></div>}
         </div>

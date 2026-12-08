@@ -5,7 +5,7 @@
  * seulement un point d'import unique (RefDrawer, Line, Micro*, PorteOutil, jetons REF/IC…).
  * Ne dépend d'AUCUN module de section → pas de cycle d'import.
  */
-import { createContext, isValidElement, useContext, useEffect, useRef, type ReactNode } from 'react'
+import { createContext, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Tip } from '../Tip'
 import { Badge, type BadgeTon } from '../ui/Badge'
 import { Chevron } from '../ui/Chevron'
@@ -94,6 +94,17 @@ function RefDrawer({ id, name, context, value, valueColor, accent, icon, micro, 
 }) {
   const acc = useContext(FicheAccordionCtx)
   const open = !!acc.forceOpen || (!!id && acc.openId === id)
+  const [closing, setClosing] = useState(false)
+  const wasOpen = useRef(open)
+  useLayoutEffect(() => {
+    const animate = wasOpen.current && !open && !acc.openId && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    wasOpen.current = open
+    setClosing(animate)
+    if (animate) {
+      const timer = window.setTimeout(() => setClosing(false), 150)
+      return () => clearTimeout(timer)
+    }
+  }, [open, acc.openId])
   const absent = valueColor === 'var(--txt-faint)'
   // M57-P1 (a) : à l'ouverture, l'en-tête du tiroir remonte en HAUT de la zone visible — après
   // l'animation d'ouverture (~200ms), en 'smooth' ; 'auto' (immédiat) si l'OS demande moins de
@@ -109,7 +120,7 @@ function RefDrawer({ id, name, context, value, valueColor, accent, icon, micro, 
     // conteneur et on la pose en `scroll-margin-top` : scrollIntoView s'arrête alors sous l'en-tête,
     // plus derrière lui (le titre n'était plus visible → « la vue ne bouge pas » ressenti).
     const tete = document.querySelector('[data-fiche-tete-collee],[data-ctx-tete]') as HTMLElement | null
-    if (ref.current) ref.current.style.scrollMarginTop = `${(tete?.offsetHeight ?? 0) + 8}px`
+    if (ref.current) ref.current.style.scrollMarginTop = `${(tete && getComputedStyle(tete).position === 'sticky' ? tete.offsetHeight : 0) + 8}px`
     const t = setTimeout(() => ref.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }), reduced ? 0 : 220)
     return () => clearTimeout(t)
   }, [open])
@@ -131,7 +142,7 @@ function RefDrawer({ id, name, context, value, valueColor, accent, icon, micro, 
           <div className="t-title" style={accent ? { color: 'var(--iris-2)' } : undefined}>{name}</div>
           {(context != null || (value != null && !absent)) && (
             <div className="t-sub">
-              {context}
+              {context != null && <span className="t-ctx">{context}</span>}
               {context != null && value != null && !absent && <span className="t-val-sep"> · </span>}
               {value != null && !absent && (isValidElement(value)
                 ? value
@@ -147,8 +158,8 @@ function RefDrawer({ id, name, context, value, valueColor, accent, icon, micro, 
       </button>
       {/* L'intérieur reste plat : paires libellé-valeur (children). Le micro riche (jauge/
           sparkline/segments) descend EN TÊTE du tiroir ouvert, jamais sur la carte fermée. */}
-      {open && (children || micro) && (
-        <div className="t-open">
+      {(open || closing) && (children || micro) && (
+        <div className={closing ? "t-open drawer-closing" : "t-open"} aria-hidden={closing || undefined} ref={node => { if (node) node.inert = closing }}>
           {micro && <div style={{ marginBottom: children ? 12 : 0, paddingTop: 12 }}>{micro}</div>}
           {children && <div style={micro ? undefined : { paddingTop: 12 }}>{children}</div>}
         </div>
@@ -226,12 +237,6 @@ const MicroSegments = ({ n, label }: { n: number; label: string }) => (
     ))}
   </div>
 )
-const MicroSpark = ({ label }: { label: string }) => (
-  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-    <svg width="72" height="20" viewBox="0 0 72 20" style={{ flexShrink: 0 }}><polyline points="2,17 14,14 26,15 38,10 50,7 70,3" fill="none" stroke={REF.barFill} strokeWidth="1.6" /></svg>
-    <span style={{ fontSize: 11, color: REF.dim }}>{label}</span>
-  </div>
-)
 // M56-B2 · DA §3 — les signaux propriétaire sont des PASTILLES standard p-amber (attention),
 // jamais des puces violettes locales.
 const MicroPastilles = ({ items }: { items: string[] }) => (
@@ -304,7 +309,7 @@ function SourceRef({ line, hideDate }: { line: FicheLine; hideDate?: boolean }) 
 // ce score ». La donnée en base et le calcul sont intacts.
 function Line({ line, hideWeight, hideDate }: { line: FicheLine; hideWeight?: boolean; hideDate?: boolean }) {
   return (
-    <div className="flex gap-3 border-b border-line/60 py-2 last:border-0">
+    <div className={`flex gap-3 border-b border-line/60 py-2 last:border-0${line.result === 'UNKNOWN' || /non vérifié/i.test(line.detail) ? ' case-hachuree' : ''}`}>
       {!hideWeight && <Weight w={line.weight} result={line.result} />}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
@@ -319,7 +324,9 @@ function Line({ line, hideWeight, hideDate }: { line: FicheLine; hideWeight?: bo
           )}
           {line.result === 'UNKNOWN' && <span className="text-[9px] text-txt-dim">inconnu</span>}
         </div>
-        <div className="text-[11px] leading-snug text-txt-mut">{fmtLibelleBrut(line.detail)}</div>
+        <div className="text-[11px] leading-snug text-txt-mut">{fmtLibelleBrut(line.detail)
+          .replace(' ; accès non identifié', '. Accès non identifié')
+          .replace(' : destination économique à considérer', '. Destination économique à considérer')}</div>
         <SourceRef line={line} hideDate={hideDate} />
       </div>
     </div>
@@ -411,4 +418,4 @@ function PorteOutil({ ico, titre, sous, onClick, data, compacte }: {
   )
 }
 
-export { SEV_COLOR, REF, RENOUV, RENOUV_CODE_LABEL, drSvg, IC, FicheAccordionCtx, RefDrawer, GroupLabel, MicroJauge, MicroSegments, MicroSpark, MicroPastilles, MicroTriple, RateLimit429, Weight, SourceRef, Line, EligibiliteReplie, ICD_COLORS, icdColor, HypInput, StepProv, PorteOutil, FactRow, RefLink, StatusLine, Vigilance, Rappel, FactNote }
+export { SEV_COLOR, REF, RENOUV, RENOUV_CODE_LABEL, drSvg, IC, FicheAccordionCtx, RefDrawer, GroupLabel, MicroJauge, MicroSegments, MicroPastilles, MicroTriple, RateLimit429, Weight, SourceRef, Line, EligibiliteReplie, ICD_COLORS, icdColor, HypInput, StepProv, PorteOutil, FactRow, RefLink, StatusLine, Vigilance, Rappel, FactNote }

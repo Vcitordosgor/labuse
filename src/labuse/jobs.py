@@ -559,10 +559,12 @@ JOBS: dict[str, Job] = {j.nom: j for j in [
               "07:00 (l'heure du wrapper l'emporte : elle place l'ingestion avant les notifications).",
        test="tests/test_cron1_registre.py::test_recoupements_arbitres"),
     _j("ingest-sitadel", "Permis SITADEL → événements de veille foncière + golden candidat",
-       "mensuel (10)", "30 0 10 * *", "04:30 le 10", touche="eau", timeout_s=3600, envoie_mail=True,
-       raison="Les permis SDES/Sitadel nourrissent la veille foncière. RECOUPEMENT tranché : MENSUEL le 10 "
-              "(cadence du wrapper) — le producteur SDES publie une fois par mois ; le QUOTIDIEN legacy "
-              "re-téléchargeait chaque jour le même jeu (gâchis + faux « frais »).",
+       "hebdo (lun)", "30 1 * * 1", "05:30 lundi", touche="eau", timeout_s=3600, envoie_mail=True,
+       raison="Les permis SDES/Sitadel nourrissent la veille foncière. RECOUPEMENT tranché : HEBDOMADAIRE "
+              "(PROD-URGENT-1206, avant : mensuel le 10) — le SDES publie une fois par mois à date variable "
+              "(27/11/2026) ; un créneau fixe le 10 laissait jusqu'à 6 semaines de retard. Chaque lundi le "
+              "job lit le millésime diffusé (Dido) et NE FAIT RIEN s'il est déjà ingéré (ni ingestion, ni "
+              "mail candidat) ; le QUOTIDIEN legacy re-téléchargeait chaque jour le même jeu (gâchis).",
        test="tests/test_cron1_registre.py::test_recoupements_arbitres"),
     _j("ingest-inpi-rne", "INPI RNE — dirigeants des personnes morales foncières (outil Successions)",
        "mensuel (6)", "0 1 6 * *", "05:00 le 6", touche="eau", timeout_s=10800, envoie_mail=True,
@@ -948,7 +950,7 @@ _FAMILLE_LIBELLE_ROLE: dict[str, tuple[int, str, str, bool]] = {
     # ── 2 · Livraisons quotidiennes ──
     "ingest-bodacc": (2, "Livreur BODACC", "Procédures collectives, chaque matin.", True),
     "ingest-dvf": (2, "Livreur DVF", "Ventes immobilières, à chaque nouvelle livraison.", True),
-    "ingest-sitadel": (2, "Livreur Sitadel", "Permis de construire, une fois par mois.", True),
+    "ingest-sitadel": (2, "Livreur Sitadel", "Permis de construire, chaque lundi s'il y a un nouveau mois.", True),
     "ingest-inpi-rne": (2, "Livreur INPI RNE",
                         "Dirigeants des sociétés foncières (outil Successions), une fois par mois.", True),
     "ingest-dpe": (2, "Livreur DPE", "Diagnostics énergie, une fois par mois.", True),

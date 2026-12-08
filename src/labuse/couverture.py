@@ -281,6 +281,11 @@ CONTROLE_FAMILLE: dict[str, str | tuple[str, ...]] = {
     "Anciens sites industriels (CASIAS)": "casias",
     "Secteurs d’information sur les sols (SIS)": "sis",
     "Sites pollués en instruction": "ssp_instruction",
+    # PROD-URGENT-1206 — les quatre autres préemptions passent par le contrôle (servitudes.py).
+    "Zone d'aménagement différé (ZAD)": "zad",
+    "Zone de préemption ENS (Département)": "ens_preemption",
+    "Périmètre d'intervention du Conservatoire du littoral": "cdl_intervention",
+    "Préemption SAFER": "safer_preemption",
 }
 
 #: flag de la carte / du Copilote utilisable en EXCLUSION → famille(s) qui le prouvent.

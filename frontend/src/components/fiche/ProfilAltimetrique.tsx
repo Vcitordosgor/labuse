@@ -84,7 +84,7 @@ function Corps({ p }: { p: Profil }) {
           ? `${nf(p.altitude_min_m)}–${nf(p.altitude_max_m)} m` : '—'} />
       </div>
       <p className="text-[9px] leading-snug text-txt-dim">
-        {p.axe === 'trace' ? 'Profil le long de la ligne tracée. ' : 'Profil le long du plus grand axe de la parcelle — une seule ligne, distincte de la pente moyenne du terrain (tuile « Pente », calculée sur toute l’emprise) : la pente de cet axe peut être plus douce que la pente d’ensemble. '}
+        {p.axe === 'trace' ? 'Profil le long de la ligne tracée. ' : 'Le profil suit le plus grand axe de la parcelle. La tuile « Pente » mesure la moyenne sur toute la surface. '}
         Source {p.source}. Pente moyenne = dénivelé rapporté à la distance.
       </p>
     </div>

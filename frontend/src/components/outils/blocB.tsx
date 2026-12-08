@@ -208,8 +208,20 @@ export function O5Servitudes() {
               </div>
             </div>
           )}
+          {/* PROD-URGENT-1206 — « DONNÉE INDISPONIBLE » : couche vide en base (jamais « hors périmètre »). */}
+          {(d.donnee_indisponible?.length ?? 0) > 0 && (
+            <div data-o5-donnee-indisponible className="flex flex-col gap-1.5">
+              <p className="label-caps text-[9.5px] text-st-creuser">Donnée indisponible</p>
+              <div className="flex flex-wrap gap-1.5">
+                {(d.donnee_indisponible ?? []).map((f) => (
+                  <span key={f} className="rounded-full border border-st-creuser/40 bg-st-creuser/10 px-2.5 py-0.5 text-[10.5px] text-st-creuser">{f}</span>
+                ))}
+              </div>
+            </div>
+          )}
           {d.servitudes.length === 0 && (d.verifie?.length ?? 0) === 0
-            && (d.couverture_inconnue?.length ?? 0) === 0 && (d.lecture_indisponible?.length ?? 0) === 0 && (
+            && (d.couverture_inconnue?.length ?? 0) === 0 && (d.lecture_indisponible?.length ?? 0) === 0
+            && (d.donnee_indisponible?.length ?? 0) === 0 && (
             <EmptyState title="Aucune servitude détectée dans les couches ingérées à cette parcelle." />
           )}
           {/* MINI-CORRECTIONS-2 (pt 26 + pt 27) — le TEXTE « Non couvert : oléoducs… certificat

@@ -263,11 +263,21 @@ def _rechauffer_worker() -> None:
             except Exception as e:  # noqa: BLE001
                 log.warning("réchauffage Sources impossible : %s", e)
             try:
-                from .modules import successions_liste
-                # valeurs EXPLICITES (les défauts de la route sont des objets fastapi.Query hors FastAPI)
-                successions_liste(commune=None, sdp_min=0, limit=200, offset=0, db=db)  # défaut île entière
-                log.info("réchauffage : mémo Successions chaud (NU-D-018)")
+                # PDF-RETOUCHES-1 (n° 30) — classement île + 1re page chauds, puis VEILLE de fond : la clé
+                # porte le jour, donc sans veille tout redevenait froid après minuit (≈ 45 s au 1er client).
+                from ..cache_partage import calculs_executes as _cx
+                from .modules import rechauffer_successions, veille_successions
+                t_s, n_avant = time.monotonic(), _cx["n"]
+                rechauffer_successions(db)
+                log.info("réchauffage : Successions chaud en %.1fs (%s) (NU-D-018)", time.monotonic() - t_s,
+                         "calculé par ce worker" if _cx["n"] > n_avant else "relu du calcul partagé")
+                _veille_s = float(os.environ.get("LABUSE_SUCCESSIONS_VEILLE_S", "600") or 0)
+                if _veille_s > 0:
+                    import threading as _th_s
+                    _th_s.Thread(target=veille_successions, args=(log, _veille_s),
+                                 name="veille-successions", daemon=True).start()
             except Exception as e:  # noqa: BLE001
+                db.rollback()
                 log.warning("réchauffage Successions impossible : %s", e)
     except Exception as e:  # noqa: BLE001 — le réchauffage ne doit jamais faire tomber le worker
         log.warning("réchauffage worker impossible : %s", e)
@@ -607,17 +617,21 @@ async def _garde_parcelle_introuvable(request, call_next):
     `reference_mal_formee`, AVANT tout calcul (plus de « 0 permis », de PDF Gabarit ou de lettre pour
     97411000ZZ9999). Une parcelle réelle passe sans aucun changement ; une parcelle DISPARUE passe aussi
     (chaque route la refuse déjà à sa façon, B-F1)."""
+    # FIX-422 — la garde juge la route que le routeur SERT vraiment (la 1re qui correspond en entier,
+    # dans l'ordre de déclaration), pas la 1re route à IDU dont le motif colle : sinon `/parcels/at`
+    # (route fixe, déclarée avant) était pris pour `/parcels/{idu}` avec idu="at" → 422.
+    from starlette.routing import Match
     idu = None
-    chemin = request.url.path
-    for r, path, query in routes_a_idu():
-        if request.method not in r.methods:
+    a_idu = {id(r): (path, query) for r, path, query in routes_a_idu()}
+    for r in app.router.routes:
+        match, child = r.matches(request.scope)
+        if match != Match.FULL:
             continue
-        m = r.path_regex.match(chemin)
-        if not m:
-            continue
-        idu = m.groupdict().get("idu") if path else None
-        if idu is None and query:
-            idu = request.query_params.get("idu")
+        if id(r) in a_idu:
+            path, query = a_idu[id(r)]
+            idu = child.get("path_params", {}).get("idu") if path else None
+            if idu is None and query:
+                idu = request.query_params.get("idu")
         break
     if idu:
         etat = await run_in_threadpool(_etat_parcelle_requete, idu)
@@ -2088,7 +2102,7 @@ def _q_v2_where(run_label: str,
         params["f_sdp"] = sdp_min
     if evenement:
         conds.append("EXISTS (SELECT 1 FROM dryrun_cascade_results c0 WHERE c0.parcel_id = p.id"
-                     " AND c0.run_label = :runf AND c0.evenement = 'rouge')")
+                     " AND c0.run_label = :run AND c0.evenement = 'rouge')")
     # M45 (P2) : les filtres de vigilance PROBENT `parcel_flags` (dénormalisée au geste de bascule,
     # non-francs déjà résolus, indexée) — le seq-scan de dryrun_cascade_results (4-7 s île entière)
     # devient un probe indexé. Table run-scopée cohérente-par-construction (garde au build).
@@ -2875,6 +2889,11 @@ def commune_contexte(commune: str, db: Session = Depends(get_db),
     par le job `fiche-commune-cache`) : ouverture < 500 ms. `cache_calcule_le` = date du calcul (pied
     de fiche). Cache absent (base neuve, avant 1er job) → calcul EN DIRECT, lent mais jamais un faux
     zéro (`cache_calcule_le` = null → le front dit « calcul en direct »)."""
+    from ..communes import insee_officiel, nom_officiel
+    insee = insee_officiel(commune)
+    if not insee:
+        raise HTTPException(404, f"Commune inconnue : {commune}")
+    commune = nom_officiel(insee)
     _ensure_contexte_cache(db)
     hit = db.execute(text(
         "SELECT payload, computed_at, cle_fraicheur FROM commune_contexte_cache WHERE commune = :c"),
@@ -6207,6 +6226,20 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
                 "type": "safer_preemption", "libelle": _safer.LIBELLE_COURT, "nom": None, "part_pct": None,
                 "detail": _cv2.phrase("safer_preemption"), "reserve": None, "etat": "non_verifie",
                 "date": None})
+    except Exception:  # noqa: BLE001
+        pass
+    # PROD-URGENT-1206 — couche VIDE en base (jamais chargée sur ce serveur) : « donnée indisponible »,
+    # jamais un silence qui vaudrait « hors périmètre » (cas prod 06/12/2026 : 0 ligne pour les 4 kinds).
+    try:
+        with db.begin_nested():
+            _vides = [k for k in ("zad", "ens_preemption", "cdl_intervention")
+                      if not db.execute(text("SELECT 1 FROM spatial_layers WHERE kind = :k LIMIT 1"),
+                                        {"k": k}).first()]
+        for _k in _vides:
+            preemption_autres.append({
+                "type": _k, "libelle": _pre_lib[_k], "nom": None, "part_pct": None,
+                "detail": f"{_pre_lib[_k]} : donnée indisponible", "reserve": None, "etat": "non_verifie",
+                "indisponible": True, "date": None})
     except Exception:  # noqa: BLE001
         pass
     return {

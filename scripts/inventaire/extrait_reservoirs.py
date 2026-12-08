@@ -88,7 +88,7 @@ O = {
  15: dict(slug="potentiel_foncier_ods", tables="spatial_layers(potentiel_foncier)", mode="one_shot",
         job="layers_ingest.py via ingest-real", cron="aucun", preuve="même jeu que id 9 (endpoint_url identique)"),
  16: dict(slug="sitadel", tables="sitadel_permits, via_permits_geo, ingestion_runs", mode="cron_mensuel",
-        job="labuse ingest-permits (permits_sdes.py, delta 3 mois + upsert)", cron="ingest-sitadel · 30 0 10 * * UTC (04:30 Réunion le 10)",
+        job="labuse ingest-permits (permits_sdes.py, delta 3 mois + upsert)", cron="ingest-sitadel · 30 1 * * 1 UTC (05:30 Réunion le lundi, no-op sans nouveau millésime SDES)",
         preuve="src/labuse/cli.py:930 ; src/labuse/ingestion/permits_sdes.py:177-236 ; deploy/cron.d-labuse"),
  17: dict(slug="bd_topo", tables="spatial_layers(batiment,voirie,water,ravine)", mode="one_shot",
         job="layers_ingest.py via ingest-real", cron="aucun", preuve="kind batiment=817506, voirie=235643"),

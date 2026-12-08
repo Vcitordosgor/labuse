@@ -29,6 +29,8 @@ def test_taxe_sans_taux_communal_jamais_de_total_invente(monkeypatch):
     from labuse.api import app as _app
 
     # TAXE-FIX-1 point 3 — le bloc passe par taux_parcelle → taux_communal_public(db, insee, today=…).
+    monkeypatch.setattr("labuse.taxe_amenagement.taux_secteur", lambda *a, **kw: None)
+    monkeypatch.setattr("labuse.taxe_amenagement._secteur_non_publie", lambda *a: False)
     monkeypatch.setattr("labuse.taxe_amenagement.taux_communal_public", lambda db, insee, today=None: None)
     b = _app._taxe_amenagement_block(object(), "97411000AA0001", 1)
     assert b is not None
@@ -45,6 +47,8 @@ def test_taxe_ne_porte_jamais_de_montant_sans_projet(monkeypatch):
     montant : il ne dépend plus du potentiel (table rase) et ne porte que le taux + la référence."""
     from labuse.api import app as _app
 
+    monkeypatch.setattr("labuse.taxe_amenagement.taux_secteur", lambda *a, **kw: None)
+    monkeypatch.setattr("labuse.taxe_amenagement._secteur_non_publie", lambda *a: False)
     monkeypatch.setattr("labuse.taxe_amenagement.taux_communal_public",
                         lambda db, insee, today=None: {"part_communale_pct": 3.0, "source": "DGFiP",
                                            "millesime": "Taux communal", "delib_date": None,

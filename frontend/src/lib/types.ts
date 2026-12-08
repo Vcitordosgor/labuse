@@ -591,7 +591,7 @@ export interface Fiche {
     // COUVERTURE-24 lot 3 — ZAD, préemption ENS, Conservatoire du littoral, SAFER (chacun avec sa base)
     preemption_autres?: { type: string; libelle: string; nom: string | null; part_pct: number | null
                           detail: string | null; date: string | null
-                          reserve?: string | null; etat?: 'servi' | 'non_verifie' }[] | null
+                          reserve?: string | null; etat?: 'servi' | 'non_verifie'; indisponible?: boolean }[] | null
     // SOURCES-2 lot 2 — procédure d'évolution du PLU en cours (Saint-Leu : révision,
     // enquête publique 01/09–09/10/2026), servie sur toutes les parcelles de la commune.
     plu_procedure?: { etat: string; detail: string; lien: string } | null

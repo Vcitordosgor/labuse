@@ -12,11 +12,12 @@ côté client. La cloison par compte suit api/tenant (bilan_ratios ∈ SCOPED_TA
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -131,8 +132,8 @@ def oublier_ratio(
 # ===========================================================================
 class ProduitIn(BaseModel):
     libelle: str = "Produit"
-    lots: float | None = None
-    suv: float | None = None
+    lots: float | None = Field(default=None, ge=0)
+    suv: float | None = Field(default=None, ge=0)
     prix_ttc_m2_suv: float | None = None
     tva: float | None = None
 
@@ -333,10 +334,7 @@ def calculer_bilan(idu: str, corps: CalculIn, db: Session = Depends(get_db)) -> 
     entrees, _ = _entrees_servies(db, idu, corps)
     r = Moteur().calculer(entrees)
     out = _resultat_dict(r)
-    try:
-        out["mixite"] = _mixite_structuree(db, idu, corps)
-    except Exception:  # noqa: BLE001 — jamais un bloqueur de calcul écran
-        out["mixite"] = None
+    out["mixite"] = _mixite_structuree(db, idu, corps)
     return out
 
 
@@ -571,6 +569,16 @@ def _denominateur_saint_paul(m: dict, logements: float) -> str | None:
 
 
 def _mixite_structuree(db: Session, idu: str, corps: "CalculIn | None" = None) -> dict | None:
+    try:
+        with db.begin_nested():
+            return _lire_mixite_structuree(db, idu, corps)
+    except Exception:
+        logging.getLogger(__name__).exception("Vérification de mixité indisponible pour %s", idu)
+        return {"note": "Vérification indisponible.", "charge_reserve": None,
+                "borne_haute": False, "avertissements": [], "mixite": None}
+
+
+def _lire_mixite_structuree(db: Session, idu: str, corps: "CalculIn | None" = None) -> dict | None:
     """OUTIL-ASSEMBLAGE-FIX-8 (LOT 1/2) — SOURCE UNIQUE de la mention de mixité du Bilan, structurée pour
     que l'ÉCRAN et les EXPORTS portent la même chose : `note` (obligation + dénominateur Saint-Paul),
     `charge_reserve` (réserve rattachée au MONTANT de charge foncière : borne haute si la part aidée n'est
@@ -582,16 +590,13 @@ def _mixite_structuree(db: Session, idu: str, corps: "CalculIn | None" = None) -
         return None
     m = None
     logements = 0.0
-    try:
-        if corps is not None and (corps.produits or corps.programme.sdp):
-            logements, sdp = _logements_sdp_saisis(corps)
-            m = mixite_pour_programme(db, row["id"], logements, sdp)
-        else:
-            b, _ = compute_bilan_servi(db, row["id"])
-            m = b.mixite if (b and getattr(b, "mixite", None)) else None
-            logements = float((m or {}).get("logements") or 0.0)
-    except Exception:  # noqa: BLE001 — jamais un bloqueur d'export
-        return None
+    if corps is not None and (corps.produits or corps.programme.sdp):
+        logements, sdp = _logements_sdp_saisis(corps)
+        m = mixite_pour_programme(db, row["id"], logements, sdp)
+    else:
+        b, _ = compute_bilan_servi(db, row["id"])
+        m = b.mixite if (b and getattr(b, "mixite", None)) else None
+        logements = float((m or {}).get("logements") or 0.0)
     if not isinstance(m, dict) or not m.get("servitude"):
         return None
     cite = " · ".join(x for x in (m.get("article"), m.get("page")) if x)
