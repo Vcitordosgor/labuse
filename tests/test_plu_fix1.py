@@ -172,6 +172,7 @@ LECTEURS_AUTORISES = {
     "ingestion/agorah_plu.py": "ingestion",
     "ingestion/layers_ingest.py": "ingestion",
     "ingestion/anc.py": "proximité d'une zone U (bonus ANC), pas de zone de parcelle",
+    "preemption_safer.py": "copie GÉOMÉTRIQUE des zones A/N entières (couche de préemption SAFER), pas de zone de parcelle",
     "ingestion/division_or.py": "zone d'un LOT détaché (sous-partie), même commune",
     "ingestion/signals.py": "veille « changement de zone » (état comparé dans le temps) — à basculer "
                             "sur parcel_zone_plu avec un recalage de l'état (sinon faux signaux)",
