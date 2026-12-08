@@ -118,8 +118,13 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
   const [chercherMax, setChercherMax] = useState(false)
   const [parts, setParts] = useState({ T1: 0, T2: 100, T3: 0, T4: 0 })
   const [fixes, setFixes] = useState({ T1: 0, T2: 0, T3: 0, T4: 0 })
+  // ETUDE-PRO-1 (phase 2) — part de Studio (type distinct du T1) et nombre total visé (vide = le maximum).
+  const [partStudio, setPartStudio] = useState(0)
+  const [totalRep, setTotalRep] = useState('')
   const maximum = chercherMax && projet !== 'lotissement'
-  const sommeParts = TYPES.reduce((s, t) => s + parts[t], 0)
+  const sommeParts = TYPES.reduce((s, t) => s + parts[t], 0) + partStudio
+  const totalVise = /^\d+$/.test(totalRep.trim()) && parseInt(totalRep, 10) > 0 ? parseInt(totalRep, 10) : null
+  const sommeFixes = TYPES.reduce((s, t) => s + fixes[t], 0)
   const [nb, setNb] = useState<Record<TypeKey, number>>({ T1: 0, T2: 0, T3: 0, T4: 0 })
   // ETUDE-REPRISE-4 (étape 10) — programme réel : lignes ajoutées par le client (Studio, T1–T5, autre taille,
   // logements aidés, duplex) + rez-de-chaussée réservé. Vides par défaut : rien n'est ajouté sans choix.
@@ -156,7 +161,11 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
     // ETUDE-V6-5 — en sous-sol, le NOMBRE DE NIVEAUX (1 ou 2) est explicite et borne la capacité.
     stationnement: hyp.stationnement,
     niveaux_sous_sol: hyp.stationnement === 'sous_sol' ? hyp.niveauxSousSol : undefined,
-    programme: maximum ? { mode: 'maximum', parts, fixes,
+    programme: maximum && totalVise == null && !partStudio ? { mode: 'maximum', parts, fixes,
+      lignes: TYPES.filter(t => parts[t] || fixes[t]).map(t => ({ type: t, nombre: 0, surface_m2: surfOf(t) })) }
+      : maximum ? { mode: 'repartition', total: totalVise,
+      parts: { ...Object.fromEntries(TYPES.filter(t => parts[t]).map(t => [t, parts[t]])), ...(partStudio ? { Studio: partStudio } : {}) },
+      fixes: Object.fromEntries(TYPES.filter(t => fixes[t]).map(t => [t, fixes[t]])),
       lignes: TYPES.filter(t => parts[t] || fixes[t]).map(t => ({ type: t, nombre: 0, surface_m2: surfOf(t) })) }
       : { mode: 'saisi', lignes: [...TYPES.filter((t) => nb[t] > 0).map((t) => ({ type: t, nombre: nb[t], surface_m2: surfOf(t) })),
           ...lignesExtras(extras)],
@@ -267,7 +276,7 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
   const peutContinuer1 = contiguOk && !valide.isFetching
   // ETUDE-AUDIT-FIX-1 LOT 3 (défaut 9) — un LOTISSEMENT s'analyse avec T1–T4 à zéro : les logements futurs
   // y sont INFORMATIFS (la faisabilité dépend de la division en lots), on n'exige donc pas de programme.
-  const peutAnalyser = contiguOk && !!projet && ((maximum ? sommeParts === 100 : totalLogts > 0) || projet === 'lotissement')
+  const peutAnalyser = contiguOk && !!projet && ((maximum ? sommeParts === 100 && (totalVise == null || totalVise >= sommeFixes) : totalLogts > 0) || projet === 'lotissement')
 
   function changerQuantiteImposee(t: TypeKey, valeur: string) {
     const nombre = Math.max(0, Math.min(200, parseInt(valeur, 10) || 0))
@@ -326,7 +335,13 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
   // ── RÉSULTAT (Lot B) — le résultat qui explique : Votre demande → Ce que le terrain accueille →
   //    L'écart → Ce qui limite → Alternative ; 4 grandeurs séparées ; 3 variantes ; 5 états ; verdict.
   if (resultat) {
+    // ETUDE-PRO-1 (phase 2a) — pourcentages + total : programme saisi en nombres entiers (affichés). Pourcentages
+    // sans total : recherche du maximum (descriptionMax).
+    const repSaisie = resultat.entrees?.programme_repartition
     const descriptionMax = resultat.entrees?.programme_maximum
+    const conversionRep = repSaisie?.nombres
+      ? `Répartition ${Object.entries(repSaisie.parts).map(([t, p]) => `${p} % ${t}`).join(' · ')} sur ${repSaisie.total} logements → ${Object.entries(repSaisie.nombres).filter(([, n]) => n > 0).map(([t, n]) => `${n} ${t}`).join(' · ')} (arrondi au plus fort reste)`
+      : null
     const variantes = resultat.variantes ?? []
     // ETUDE-V6-3 (item 6) — un SEUL scénario affiché : « votre programme » (plus d'onglets, plus d'alternative).
     const active = variantes.find((v) => v.role === 'votre_programme' && !v.absente) ?? variantes.find((v) => !v.absente) ?? variantes[0]
@@ -476,6 +491,7 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
               <Recit titre="Votre programme" ton={confr ? (confr.tient ? 'vert' : 'ambre') : verdictTon(active.verdict)}>
                 {/* ETUDE-FIABLE-1 (LOT C1) — « meilleure capacité trouvée avec ces hypothèses », jamais un
                     « maximum réglementaire » (c'est le meilleur candidat de la recherche déterministe). */}
+                {conversionRep && <p className="text-[11px] text-txt-mut">{conversionRep}</p>}
                 <p className="text-[12px] text-txt-hi">{descriptionMax ? descriptionMax : <>{fmtInt(nDem)} demandés · <b className={confr?.tient !== false ? 'text-mint' : 'text-amber'}>{fmtInt(mTiennent)} tiennent</b> · meilleure capacité trouvée : <b>{fmtInt(kMax)}</b></>}</p>
                 {/* ETUDE-V6-7 (item 2) — on DÉCRIT le plan dessiné (la typologie tenue) + la surface tenue : une
                     seule vérité, jamais la surface de la demande. */}
@@ -592,7 +608,11 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
             <label><input type="radio" name="objectif-programme" checked={maximum} onChange={() => setChercherMax(true)} /> Chercher le maximum de logements</label>
           </fieldset>}
           {step === 3 && maximum && <div className="grid gap-2">
-            <p className="text-xs">Imposez une quantité si besoin, puis répartissez le reste en pourcentage. Pour maximiser uniquement les T2, indiquez 100 % de T2.</p>
+            <p className="text-xs">Imposez une quantité si besoin, puis répartissez le reste en pourcentage. Indiquez un nombre total de logements, ou laissez vide pour chercher le maximum qui respecte la répartition.</p>
+            <label className="text-sm">Nombre total de logements{' '}
+              <input aria-label="Nombre total de logements" type="number" min={1} max={500} value={totalRep} placeholder="maximum"
+                onChange={e => setTotalRep(e.target.value)} className="w-24 rounded bg-surface-2 p-1" />
+              <span className="ml-2 text-xs text-txt-mut">{totalVise == null ? 'vide : le maximum' : 'les pourcentages sont convertis en nombres entiers'}</span></label>
             <table className="text-center text-sm"><thead><tr><th>Type</th><th>Quantité imposée</th><th>Part du complément</th></tr></thead>
               <tbody>{TYPES.map(t => <tr key={t}><th>{t} <span className="text-xs font-normal text-txt-mut">({SURF[t].area} m²)</span></th>
                 <td><input aria-label={`Quantité imposée de ${t}`} type="number" min={0} max={200} value={fixes[t]}
@@ -600,7 +620,11 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
                   className="w-16 rounded bg-surface-2 p-1" /></td>
                 <td><input aria-label={`Pourcentage de ${t}`} type="number" min={0} max={100} disabled={fixes[t] > 0} value={parts[t]}
                   onChange={e => setParts({ ...parts, [t]: Math.max(0, Math.min(100, parseInt(e.target.value) || 0)) })}
-                  className="w-16 rounded bg-surface-2 p-1 disabled:opacity-40" /> %</td></tr>)}</tbody>
+                  className="w-16 rounded bg-surface-2 p-1 disabled:opacity-40" /> %</td></tr>)}
+                <tr><th>Studio <span className="text-xs font-normal text-txt-mut">(20 m², hypothèse)</span></th><td>—</td>
+                  <td><input aria-label="Pourcentage de Studio" type="number" min={0} max={100} value={partStudio}
+                    onChange={e => setPartStudio(Math.max(0, Math.min(100, parseInt(e.target.value) || 0)))}
+                    className="w-16 rounded bg-surface-2 p-1" /> %</td></tr></tbody>
             </table><p aria-live="polite" className="text-xs">{sommeParts === 100 ? 'Répartition complète. Le calcul arrondit aux logements entiers.' : `Total : ${sommeParts} %. Répartissez 100 % pour lancer le calcul.`}</p>
           </div>}
           {step === 3 && <EtapeProgramme maximum={maximum} nb={nb} setNb={setNb} totalLogts={totalLogts} surfaceProg={surfaceProg} surfaceVar={surfaceVar} surfaceInt={surfaceInt} lotissement={projet === 'lotissement'}

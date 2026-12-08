@@ -3,6 +3,17 @@ from collections import Counter
 from dataclasses import dataclass
 
 
+# ETUDE-PRO-1 (phase 2) — types acceptés dans une répartition en pourcentages : le Studio (type distinct du T1,
+# surface par défaut au catalogue `modules_optionnels`, question ouverte D0 dans DECISIONS.md) et T1 à T4.
+TYPES_REPARTITION = ("Studio", "T1", "T2", "T3", "T4")
+
+
+def repartir_total(parts: dict[str, int], total: int) -> dict[str, int]:
+    """ETUDE-PRO-1 (phase 2a) — pourcentages (somme 100) → nombres ENTIERS dont la somme vaut exactement `total`,
+    au plus fort reste (départage : plus grande part, puis le type le plus grand, T4 avant T2). Déterministe."""
+    return ProgrammeMaximum(fixes={}, parts={t: n for t, n in parts.items() if n}).cible(int(total))
+
+
 @dataclass
 class ProgrammeMaximum:
     fixes: dict[str, int]
@@ -13,7 +24,7 @@ class ProgrammeMaximum:
         def lire_table(champ, borne):
             valeurs = programme.get(champ, {})
             if not isinstance(valeurs, dict) or any(
-                t not in ("T1", "T2", "T3", "T4") or type(n) is not int or not 0 <= n <= borne
+                t not in TYPES_REPARTITION or type(n) is not int or not 0 <= n <= borne
                 for t, n in valeurs.items()
             ):
                 raise ValueError(f"Valeurs incorrectes pour {champ}.")

@@ -30,7 +30,7 @@ from .conventions import avec_surcharges, charger as charger_conventions
 from .controles import (A_CONFIRMER, ECHOUE, NON_APPLICABLE, NON_EFFECTUE, REUSSI,
                         verdict_global)
 from .ppr_diagnostic import diagnostic as diagnostic_ppr
-from .programme_maximum import ProgrammeMaximum
+from .programme_maximum import ProgrammeMaximum, repartir_total
 from .regles import quantifier_surface_m2
 from .verdict_etude import annoter as annoter_verdicts_affiches
 
@@ -1482,6 +1482,35 @@ def libelle_recherche(*, etat: str, candidats_examines: int, candidats_prevus: i
     return base + " — aucune implantation trouvée à ce stade."
 
 
+def programme_depuis_repartition(programme: dict) -> tuple[dict, dict]:
+    """ETUDE-PRO-1 (phase 2a) — saisie EN POURCENTAGES : `{"mode": "repartition", "parts": {"T2": 40, …} (somme 100),
+    "total": N | None, "lignes": [{type, surface_m2, varangue_m2}…] (surfaces facultatives), "rdc": …}`.
+    * `total` = N > 0 → programme SAISI en nombres entiers (plus fort reste, somme exacte = N) ;
+    * `total` absent ou None → recherche du MAXIMUM qui respecte la répartition.
+    Renvoie (programme converti, écho {parts, total, nombres}) ; ValueError sur une saisie invalide."""
+    lu = ProgrammeMaximum.lire({"parts": programme.get("parts") or {}, "fixes": programme.get("fixes") or {}})
+    total = programme.get("total")
+    if total is not None and (type(total) is not int or not 1 <= total <= 500):
+        raise ValueError("Nombre total de logements : un entier entre 1 et 500, ou vide pour le maximum.")
+    if total is not None and total < sum(lu.fixes.values()):
+        raise ValueError("Le nombre total est inférieur aux quantités imposées.")
+    surfaces = {}
+    for ligne in programme.get("lignes") or []:
+        base = _BASES_PROGRAMME.get(str(ligne.get("type", "")).strip().upper())
+        if base:
+            surfaces[base] = {k: ligne[k] for k in ("surface_m2", "varangue_m2") if ligne.get(k) is not None}
+    extra = {k: programme[k] for k in ("rdc",) if programme.get(k) is not None}
+    if total is None:
+        converti = {"mode": "maximum", "parts": lu.parts, "fixes": lu.fixes,
+                    "lignes": [{"type": t, "nombre": 0, **surfaces.get(t, {})} for t in {**lu.fixes, **lu.parts}],
+                    **extra}
+        return converti, {"parts": lu.parts, "fixes": lu.fixes, "total": None, "nombres": None}
+    nombres = lu.cible(total) if lu.fixes else repartir_total(lu.parts, total)
+    converti = {"mode": "saisi", **extra,
+                "lignes": [{"type": t, "nombre": n, **surfaces.get(t, {})} for t, n in nombres.items() if n > 0]}
+    return converti, {"parts": lu.parts, "fixes": lu.fixes, "total": total, "nombres": nombres}
+
+
 def valider_entree_etude(entree: dict) -> None:
     """ETUDE-AUDIT-FIX-1 LOT 2 — validations BON MARCHÉ (sans base) de l'entrée d'une étude, pour un refus
     IMMÉDIAT (400) au lancement async comme à la route sync : nombre de parcelles, objectif, type. Mêmes
@@ -1498,6 +1527,10 @@ def valider_entree_etude(entree: dict) -> None:
     if type_projet not in _TYPES_PROJET:
         raise ValueError(f"type de projet inconnu : {type_projet}")
     programme = entree.get("programme") or {}
+    if programme.get("mode") == "repartition":
+        if type_projet == "lotissement":
+            raise ValueError("La répartition en pourcentages concerne les projets de logements collectifs.")
+        programme, _ = programme_depuis_repartition(programme)
     if programme.get("mode") == "saisi":
         specs_programme(programme)   # ETUDE-REPRISE-4 (étape 10) — duplex hors T4/T5 → 400 immédiat
     if programme.get("mode") == "maximum":
@@ -1574,6 +1607,10 @@ def etudier_payload(session, entree: dict) -> dict:
 
     # programme : LABUSE propose (None) ou saisi
     programme = entree.get("programme")
+    # ETUDE-PRO-1 (phase 2a) — pourcentages + total (→ nombres entiers affichés) ou pourcentages + maximum.
+    repartition_saisie = None
+    if isinstance(programme, dict) and programme.get("mode") == "repartition":
+        programme, repartition_saisie = programme_depuis_repartition(programme)
     demande: dict[str, int] = {}
     repartition = None
     maximum = None
@@ -1585,7 +1622,10 @@ def etudier_payload(session, entree: dict) -> dict:
         if surfaces:
             conv = avec_surcharges(conv, surfaces=surfaces)
         # ETUDE-REPRISE-4 (étape 10) — rez-de-chaussée réservé (commerce / local commun) si le client l'a saisi.
-        conv = conventions_programme(conv, {}, programme)
+        # ETUDE-PRO-1 (phase 2b) — un Studio dans la répartition entre au catalogue des modules (surface saisie ou
+        # défaut `modules_optionnels`) ; un programme T1–T4 ordinaire laisse les conventions inchangées.
+        _specs_max = {k: v for k, v in specs_programme(programme).items() if v["base"] == "Studio"}
+        conv = conventions_programme(conv, _specs_max, programme)
     if isinstance(programme, dict) and programme.get("mode") == "saisi":
         demande, repartition, surfaces = _programme_vers_demande(programme)
         if surfaces:                      # les surfaces saisies surchargent aussi les modules
@@ -1900,6 +1940,9 @@ def etudier_payload(session, entree: dict) -> dict:
             "type_projet": type_projet, "objectif": objectif,
             "programme_mode": "maximum" if maximum else "saisi" if demande else "propose",
             "programme_maximum": maximum.description() if maximum else None,
+            # ETUDE-PRO-1 (phase 2a) — écho de la saisie en pourcentages : parts, total (None = maximum) et nombres
+            # entiers retenus (plus fort reste), affichés tels quels à l'écran et au PDF.
+            "programme_repartition": repartition_saisie,
             "stationnement": stationnement, "terrain": terrain_mode,
             # ETUDE-V6-5 — niveau(x) de sous-sol CHOISI (1 par défaut ; sans objet en aérien).
             "niveaux_sous_sol": (niveaux_sous_sol if stationnement == "sous_sol" else None),

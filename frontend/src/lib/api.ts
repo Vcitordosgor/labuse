@@ -2797,7 +2797,10 @@ export interface EtudePayload {
   moteur: { livrable: string; version_conventions: string; etiquette: string; crs_dessin: string; crs_carte: string }
   entrees: {
     idus: string[]; commune: string; insee: string; zone: string; type_projet: string
-    objectif: string; programme_mode: 'propose' | 'saisi' | 'maximum'; programme_maximum?: string | null; stationnement: string; terrain: string
+    objectif: string; programme_mode: 'propose' | 'saisi' | 'maximum'; programme_maximum?: string | null
+    // ETUDE-PRO-1 (phase 2a) — écho de la saisie en pourcentages (nombres entiers retenus, plus fort reste).
+    programme_repartition?: { parts: Record<string, number>; fixes?: Record<string, number>; total: number | null; nombres: Record<string, number> | null } | null
+    stationnement: string; terrain: string
   }
   regles: { zone: string; insee: string; commune?: string | null; millesime?: string | null; source_url?: string | null; lignes: EtudeRegle[] }
   terrain: {
@@ -2991,7 +2994,9 @@ export interface EtudeIn {
   idus: string[]; type_projet?: string; objectif?: string; stationnement?: string; terrain?: string
   // ETUDE-V6-5 — nombre de niveaux de sous-sol (1 par défaut, 2 au choix) ; sans objet en aérien.
   niveaux_sous_sol?: number
-  programme?: { mode: 'propose' | 'saisi' | 'maximum'; parts?: Record<string, number>; fixes?: Record<string, number>;
+  programme?: { mode: 'propose' | 'saisi' | 'maximum' | 'repartition'; parts?: Record<string, number>; fixes?: Record<string, number>;
+    // ETUDE-PRO-1 (phase 2a) — répartition en pourcentages : nombre total, ou null = le maximum.
+    total?: number | null
     // ETUDE-REPRISE-4 (étape 10) — programme réel : Studio/T5, deux tailles d'un type, ligne aidée, duplex ;
     // rez-de-chaussée réservé (commerce / local commun). Rien n'est ajouté sans saisie du client.
     lignes?: Array<{ type: string; nombre: number; surface_m2?: number; social?: boolean; duplex?: boolean }>
