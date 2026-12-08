@@ -276,6 +276,25 @@ def _tile_seq(conv: Conventions, x0: float, x1: float, seq: list[str], *, cycle:
             if not pose_noyau():
                 break
         if cur + w > x1 + 1e-9:
+            # ETUDE-PRO-1 (essai 2) — FIN DE BANDE : en mesure de capacité (`cycle`), le type suivant de la séquence
+            # ne tient plus, mais un type plus étroit DU MÊME PROGRAMME peut encore tenir dans le reliquat (jusqu'à
+            # une largeur de module perdue au bout de chaque barre et de chaque aile). On essaie les types de la
+            # séquence du plus étroit au plus large, sans dépasser les bornes du noyau.
+            if not cycle:
+                break
+            repli = None
+            for t2 in sorted(set(seq), key=conv.largeur_module):
+                w2 = conv.largeur_module(t2)
+                if cur + w2 <= x1 + 1e-9 and depuis < kmax and coursive_depuis + w2 <= lmax + 1e-9:
+                    repli = (t2, w2)
+                    break
+            if repli is None:
+                break
+            t, w = repli
+            modules.append((cur, cur + w, t))
+            cur += w
+            depuis += 1
+            coursive_depuis += w
             break
         modules.append((cur, cur + w, t))
         cur += w
@@ -296,13 +315,17 @@ def _tiler_modules(conv: Conventions, x0: float, x1: float, repartition: list[st
     from collections import Counter
     if not repartition:
         return [], []
-    mods1, _ = _tile_seq(conv, x0, x1, repartition, cycle=True)    # passe 1 : capacité de la bande
+    mods1, noy1 = _tile_seq(conv, x0, x1, repartition, cycle=True)    # passe 1 : capacité de la bande
     n = len(mods1)
     if n == 0:
         return [], []
     alloc = _repartir_prorata(dict(Counter(repartition)), n)       # passe 2 : prorata sur la capacité
     mods2, noy2 = _tile_seq(conv, x0, x1, _entrelacer_counts(alloc), cycle=False)
-    return (mods2, noy2) if mods2 else (mods1, [])
+    # ETUDE-PRO-1 (essai 2) — le prorata exact peut ne plus tenir quand la passe 1 a fini la bande avec un type
+    # plus étroit : on garde alors la passe 1 (même programme, même nombre de modules mesuré), AVEC ses noyaux.
+    if len(mods2) < n:
+        return mods1, noy1
+    return mods2, noy2
 
 
 def poser_barre(scene: Scene, conv: Conventions, *, x_start: float, x_end: float,
