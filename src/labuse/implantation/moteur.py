@@ -1165,8 +1165,12 @@ def _roles(base: list, programme: Optional[dict[str, int]]) -> list[tuple[str, o
     by_max = sorted(base, key=lambda it: (_logts_it(it), -_n_batiments(it[1][0]), -it[3]), reverse=True)
     if programme:
         couvr = [it for it in base if _contient(it[1][1], programme)]
+        # ETUDE-PRO-1 (essai 3) — aucune implantation ne tient toute la demande : « votre programme » est celle
+        # qui en TIENT le plus (type par type, min(demandé, dessiné)), puis le plus de logements — et non plus
+        # le plus grand total, qui pouvait remplacer les T4 demandés par des T2 (le banc mesure les « tenus »).
         votre = (sorted(couvr, key=lambda it: (_logts_it(it), _n_batiments(it[1][0]), it[3]))[0]
-                 if couvr else by_max[0])
+                 if couvr else max(base, key=lambda it: (_tenus(it[1][1], programme), _logts_it(it),
+                                                         -_n_batiments(it[1][0]), -it[3])))
     else:
         votre = base[0]
     out: list[tuple[str, object, Optional[str]]] = [("votre_programme", votre, None)]
@@ -1705,6 +1709,11 @@ def _pareto(faisables: list) -> list:
         vus.add(cle)
         survivants.append(it)
     return survivants
+
+
+def _tenus(cap: cap_mod.Capacite, programme: dict[str, int]) -> int:
+    """Logements de la demande que le candidat tient : somme, par type demandé, de min(demandé, dessiné)."""
+    return sum(min(n, cap.par_type.get(t, 0)) for t, n in programme.items() if n > 0)
 
 
 def _contient(cap: cap_mod.Capacite, programme: dict[str, int]) -> bool:

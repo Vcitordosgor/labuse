@@ -11,6 +11,7 @@
 | 1 lotissement | 08/12 21:35 | 0 h 21 |
 | 2 fin de bande | 08/12 21:40 | 0 h 26 |
 | (programmes réels 13 terrains) | 08/12 22:31 | 1 h 17 |
+| 3 votre programme = le plus de tenus | 08/12 22:48 | 1 h 34 |
 
 Une entrée par essai : hypothèse, changement, avant/après (banc complet), décision. Chiffres des architectes hors dépôt (banc complet dans `~/Desktop/etude-reprise/pro/`) ; ici seulement les écarts.
 
@@ -38,3 +39,20 @@ Hypothèse (T02) : en pavage cyclique, quand le type suivant ne tient plus en bo
 
 Banc complet `banc-E2-finbande` (durée 14 min, aucun plafond de temps atteint) contre P0 : T02 programme 41 → **43**, maximum 42 → 43 ; T07 maximum 23 → 28 ; tous les autres identiques. Aucune régression → gardé.
 Tests : 137 verts ; `test_implantation2::test_limite_capacite_servie` échoue AUSSI sur main 62743d9b7 (préexistant, hors essai).
+
+### Essai 2 — revu avec les programmes réels (08/12 22:45)
+
+Les lignes « programme réel » (ajoutées après P0) mesurées sur le code de départ (`banc-P0-reel`, `banc-P0-reel2`) : T01 29, T02 41, T03 22, T05 30, T06 18, T07 20, T08 24, T09 28 / 25, T10 20, T11b 67. Avec l'essai 2 seul (`banc-E2-reel`, 11 min) : **T06 18 → 15, T07 20 → 19** (reculs), T08 24 → 26. Cause : quand aucun plan ne tient la demande, « votre programme » prenait le plus grand TOTAL ; le repli de fin de bande produit des plans plus gros en T2 qui remplaçaient les T4 demandés. Essai 2 seul = à annuler, sauf si l'essai 3 rattrape.
+
+## Essai 3 — « votre programme » = le plan qui tient le plus de la demande (08/12 22:48, GARDÉ avec l'essai 2)
+
+Changement général (`moteur._roles`, `_tenus`) : sans plan qui couvre toute la demande, « votre programme » est celui qui tient le plus de logements demandés, type par type (min(demandé, dessiné)), puis le plus de logements ; le plus grand total reste offert en « optimisation ». Banc complet `banc-E3-tenus` (12 min, aucun plafond) contre le départ, toutes lignes : T02 programme 41 → **43**, maximum 42 → 43, réel 41 → **42** ; T07 maximum 23 → 28 ; T08 réel 24 → **26** ; tout le reste identique (T06 réel 18, T07 réel 20). Aucune régression → essais 2 + 3 gardés ensemble.
+
+## Palier 1 (08/12 23:50) — essais 1 à 3
+
+- **30 parcelles U** tirées à graine fixe (`md5(idu‖'etude-pro-1')`, U, 600-8 000 m², liste `~/Desktop/etude-reprise/pro/tirage30.txt`), collectif « maximum » + programme 6 T2 / 4 T3 : **0 plantage** au départ comme après ; 4 études gagnent 1 à 2 logements (CI0094, HV0689 ×2, IM0690), **aucune ne recule**, aucun résultat absurde relevé (statuts : 22 ne tient pas, 21 à compléter, 9 exploitables, 8 refus).
+- T07 maximum 28 vérifié sur le plan : 2 barres parallèles R+1 + combles sur parking enterré, tous contrôles passés.
+- **Trois reproches d'architecte** au résultat de ce palier :
+  1. T02 : « vous mettez le parking le long de la limite nord et le bâti au milieu ; moi je mets le bâti en périphérie, le jardin au centre, et le parking en deux poches près de l'entrée ». → À traiter : variante « bâti en limite, parking en poche » (phase 1 suite / phase 4 « position du parking »).
+  2. T06 / T05 : « mes T4 sont en tête de barre, plus profonds ; votre barre a une profondeur unique, donc vos grands logements mangent de la façade ». → À traiter : module de tête plus profond au pignon (convention à afficher « Estimé »).
+  3. T07 maximum : « 28 logements en deux barres R+1 + combles, c'est loin de mon U en gradins sur la rue ; la planche ne dit pas pourquoi vous ne suivez pas la forme du site ». → Phase 3 (planches comparées) : dire la forme choisie et la forme de l'architecte côte à côte.

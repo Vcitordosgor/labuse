@@ -33,3 +33,29 @@ Note proposée par moi ; **c'est Vic qui valide**. Les chiffres des architectes 
 **Moyenne de départ (14 lignes : T04a et T04b séparés, T11 non comparable) : 16,4 / 20.**
 
 Le plan est noté 3/4 partout : la planche est lisible et dessine ce qui est compté, mais elle ne ressemble pas encore à celle d'un architecte (phase 3). L'honnêteté est notée 3/4 : les hypothèses sont étiquetées, mais le rapport ne dit pas encore, terrain par terrain, pourquoi l'architecte trouve plus ou moins (c'est l'objet du compte rendu de palier).
+
+## Ancienne et nouvelle référence (Vic, 08/12 22:00 — banc E2-reel, code 121a8b442)
+
+« Ancienne » = saisie historique du banc (nombres de l'architecte, surfaces par défaut LABUSE 56/70/80). « Nouvelle » = **programme réel lu dans l'étude** (types, nombres, surfaces varangue comprise ; sources page par page dans `FICHES-ARCHI.md`). Ce qui bouge entre les deux colonnes vient **du banc** ; l'écart qui reste dans la colonne « nouvelle » vient **du moteur**.
+
+| Clé | Archi | Ancienne réf. (LABUSE) | Nouvelle réf. (LABUSE) | Écart moteur | Saisie réelle (résumé) |
+|---|---|---|---|---|---|
+| T01 | 29 | 29 | 29 | 0 | 10 T2 45, 13 T2 60, 6 T3 77 |
+| T02 | 48 | 43 | 41 | −7 | 17 T2 60 (V12), 22 T3 69 (V15), 9 T4 78 (V15) |
+| T03 | 22 | 22 | 22 | 0 | 22 T2+V 55,34 |
+| T04a | 16 lots | 15 | (lot 450 = déjà la lecture) | −1 | lots 13 × 450 + 3 × 400 |
+| T04b | 14 lots | 14 | idem | 0 | lots 11 × 450 + 3 × 400 |
+| T05 | 32 | 28 | 30 | −2 | 24 T2 46,6 + 8 T3 58,2 (prorata SHAB, Estimé) |
+| T06 | 19 | 18 | **15** | −4 | 12 T2 53, 4 T3 78, 3 T4 102 (varangue 8/8/14, Estimé) |
+| T07 | 21 | 21 | **19** | −2 | 3 T1 29,8, 5 T2 57,7, 6 T3 71,5, 6 T4 82,5, 1 T5 duplex 95 |
+| T08 | 26 | 26 | 26 | 0 | 14 T2 52,85, 7 T3 70,95, 5 T4 duplex 86 |
+| T09 (Empreinte) | 28 | 28 | 28 | 0 | 8 T2 50, 14 T3 61, 6 T4 82,5 |
+| T09 bis (Endemik) | 25 | 25 | 25 | 0 | 3 ST 39,6, 14 T2 58-66, 8 T3 80-89 (T3 duplex saisi T3 : duplex réservé T4/T5) |
+| T10 | 20 | 20 | 20 | 0 | 4 T2 50, 12 T3 62,5, 4 T4 83 |
+| T11b | 67 | 57 | **67** | 0 | 67 studios 23,44 (V3) |
+| T12 | 63 | refus | refus | — | zone AUs fermée |
+| T13 | 20 lots | 18 | (lot 400 = déjà la lecture) | −2 | lots moy. 398,5 m² |
+
+Lecture : la nouvelle référence **efface** l'écart de T11b (banc) et réduit T05 ; elle **révèle** des écarts du moteur cachés par les surfaces par défaut sur T06 (−4) et T07 (−2), et T02 reste à −7. Désormais la note « capacité » se calcule sur la colonne « nouvelle ».
+
+Mise à jour après l'essai 3 (banc E3-tenus) — nouvelle référence, code de départ → essais 2 + 3 : T02 41 → 42 ; T06 18 → 18 ; T07 20 → 20 ; T08 24 → 26 ; autres inchangés. (La colonne « Nouvelle réf. » ci-dessus, prise à l'essai 2 seul, portait T06 15 et T07 19 : c'étaient des reculs de l'essai 2, rattrapés par l'essai 3. Écarts moteur actuels sur la nouvelle référence : T02 −6, T05 −2, T06 −1, T07 −1, T08 0, T04a −1, T13 −2, les autres 0.)
