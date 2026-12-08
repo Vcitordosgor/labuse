@@ -216,6 +216,12 @@ def creer_notification(db: Session, *, kind: str, titre: str, detail: str | None
         log.error("NOTIF REFUSÉE — kind/type « %s » non déclaré au registre (M85-B).", kind)
         raise ValueError(f"type de notification non déclaré au registre : {kind!r}")
     _ensure_cols(db)
+    # ETUDE-PRO-1 (hook) — `event_log.dedup` est un varchar(96) : une clé plus longue (ex. escalade d'un incident
+    # au long libellé) faisait échouer l'INSERT et avortait la transaction de l'appelant. Clé trop longue →
+    # préfixe + empreinte stable (même clé longue = même clé courte, la dédup est conservée).
+    if dedup and len(dedup) > 96:
+        import hashlib
+        dedup = dedup[:79] + ":" + hashlib.sha1(dedup.encode("utf-8")).hexdigest()[:16]
     _fenetre = "" if permanent else "AND ts::date = now()::date "   # #3 : permanent = toutes dates
     if dedup and db.execute(text(
             "SELECT 1 FROM event_log WHERE dedup = :d AND compte_id IS NOT DISTINCT FROM :c "
