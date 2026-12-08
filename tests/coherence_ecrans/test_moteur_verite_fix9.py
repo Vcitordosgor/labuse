@@ -33,7 +33,7 @@ def _res(app_session, idu: str):
 def test_lot1_littoral_decoupe_assiette_nette(app_session):
     """La bande découpe l'assiette NETTE (après ER/EBC/PPR rouge/PEB/DPF/ravine/50 pas), pas en
     prorata de l'assiette brute. C'est le cas « bande ∩ autre contrainte ».
-    PLU-FIX-1 (accord Vic 07/12) : le témoin historique AO0648 (Saint-Benoît Ua, 5 857 m²) n'a plus de
+    PLU-FIX-1 (accord Vic 08/12) : le témoin historique AO0648 (Saint-Benoît Ua, 5 857 m²) n'a plus de
     capacité (hauteur fixée par secteur graphique, à vérifier au règlement) → remplacé par HK0110
     (Saint-Paul U2h, zone calibrée), même structure : zonage mixte clippé, 2 797 m² de contraintes
     certaines soustraites, puis découpe de l'assiette NETTE hors bande (~12 240 m² sur 19 882 m²) →

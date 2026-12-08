@@ -89,7 +89,7 @@ def test_lot2b_contact_rouge_negligeable_garde_le_chiffre(app_session):
 @pytest.mark.reel
 def test_lot2c_libelle_emplacement_reserve(app_session):
     """Le libellé dit que l'emplacement réservé ÉPUISE l'assiette APRÈS RECULS, pas qu'il « couvre la
-    parcelle ». PLU-FIX-1 (accord Vic 07/12) : le témoin historique BO0312 (La Possession UAv) n'a plus
+    parcelle ». PLU-FIX-1 (accord Vic 08/12) : le témoin historique BO0312 (La Possession UAv) n'a plus
     de capacité (hauteur à vérifier au règlement) → remplacé par AP1165 (La Possession UAm, zone
     calibrée, ER 44 « mails secondaires » qui épuise l'emprise après reculs)."""
     _ctx, f = _res(app_session, "97408000AP1165")
