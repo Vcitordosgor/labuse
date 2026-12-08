@@ -56,3 +56,11 @@ Changement général (`moteur._roles`, `_tenus`) : sans plan qui couvre toute la
   1. T02 : « vous mettez le parking le long de la limite nord et le bâti au milieu ; moi je mets le bâti en périphérie, le jardin au centre, et le parking en deux poches près de l'entrée ». → À traiter : variante « bâti en limite, parking en poche » (phase 1 suite / phase 4 « position du parking »).
   2. T06 / T05 : « mes T4 sont en tête de barre, plus profonds ; votre barre a une profondeur unique, donc vos grands logements mangent de la façade ». → À traiter : module de tête plus profond au pignon (convention à afficher « Estimé »).
   3. T07 maximum : « 28 logements en deux barres R+1 + combles, c'est loin de mon U en gradins sur la rue ; la planche ne dit pas pourquoi vous ne suivez pas la forme du site ». → Phase 3 (planches comparées) : dire la forme choisie et la forme de l'architecte côte à côte.
+
+**Palier 1 poussé** le 09/12 à 01:49 (`origin/feat/etude-pro-1`), hook complet vert, sans --no-verify : Python 5 905 passés, front 107 fichiers / 477 tests, cohérence des témoins 0 écart. Deux refus avant, sans rapport avec l'Étude : (1) `test_ops_nuit_2` rouge aussi sur main — incident vieux de 11 j dans labuse_test dont l'escalade produit une clé de dédup > 96 caractères → corrigé dans `events.creer_notification` (préfixe + empreinte sha1 stable), rien effacé en base ; (2) front non vérifiable : `node_modules` absent du worktree ; un lien symbolique est refusé par Vite (« Denied ID ») → copie en clones APFS (`cp -c`, 0 octet consommé), supprimée après le push.
+
+## Bilan de la session du 08/12 (arrêt 09/12 ~02:00, plage de 6 h jusqu'à 04:00)
+
+- Essais : **3** (1 lotissement mis de côté sur `feat/etude-pro-1-lotissement`, D1 ; 2 fin de bande ; 3 « votre programme » = le plus de tenus). Temps écoulé : 4 h 45 depuis 21:14.
+- Arrêt avant 04:00 : un essai complet (banc 12 min + tests ≈ 45 min + push ≈ 40 min) ne tient plus dans la plage.
+- Prochains essais prévus : (a) T02 bâti en périphérie / parking en poches ; (b) module de tête plus profond (T4 au pignon, T05/T06) ; (c) phase 3 planches comparées. D0, D1 attendent Vic.
