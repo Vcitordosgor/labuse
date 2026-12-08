@@ -971,6 +971,9 @@ export interface ReglementZone {
     conditions?: { texte: string }[] }[]
   annuaire?: { insee: string | null; zone: string | null } | null   // M51 — deep-link outil O13
   note: string | null
+  // PLU-FIX-1 (D1) — hauteur non déterminée pour la parcelle (secteur non cartographié) : la note dit la
+  // fourchette du règlement (ou « hauteur à vérifier au règlement ») et « capacité non calculée ».
+  hauteur_a_verifier?: boolean | null
   // DESTINATIONS-1 (X4.2) — ligne « Destinations » de la zone : résumé + dépliable 23 sous-destinations
   // sourcées. Commune non calibrée / zone non lue → `phrase` seule (jamais un vide).
   destinations?: FicheZoneDestinations | null
