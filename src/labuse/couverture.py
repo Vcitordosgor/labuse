@@ -841,6 +841,51 @@ def _communes_kind_raw(cur, kind: str, subtype: str | None) -> set[str]:
     return {r[0] for r in cur.fetchall()}
 
 
+#: Décision Vic 08/12/2026 — la bande littorale (lue par la fiche : `trait_de_cote`, sous-types
+#: ci-dessous) ne doit plus pouvoir fondre sans bruit : l'INEC 2026 (petits profils de ~700 m²) l'avait
+#: réduite à presque rien dans les classes de la bande. Après un chargement, si la surface de bande d'UNE
+#: commune chute de plus de 30 %, le chargement est refusé (aucune dérogation par
+#: `couverture_baisse_autorisee` : il faut un geste propre, `bande_baisse_autorisee`).
+BANDE_LITTORALE_SUBTYPES: tuple[str, ...] = ("bande_courte", "bande_longue")
+BANDE_BAISSE_MAX = 0.30
+
+
+class BandeLittoraleEnBaisse(CouvertureEnBaisse):
+    """Un chargement allait réduire de plus de 30 % la surface de bande littorale d'une commune."""
+
+
+def surfaces_bande_par_commune(cur) -> dict[str, float]:
+    """Surface (m², EPSG:2975) de la bande littorale par commune — curseur DBAPI brut, transaction en
+    cours. Union des polygones de bande ∩ contour communal réel ; sans contours : colonne commune."""
+    st = ", ".join(f"'{x}'" for x in BANDE_LITTORALE_SUBTYPES)
+    cur.execute("SELECT to_regclass('mvt_communes') IS NOT NULL")
+    if cur.fetchone()[0]:
+        cur.execute(_POLY_REEL + ", b AS (SELECT ST_Union(ST_MakeValid(geom_2975)) AS g FROM spatial_layers "
+                    f"WHERE kind = 'trait_de_cote' AND subtype IN ({st})) "
+                    "SELECT c.commune, ST_Area(ST_Intersection(c.g, b.g)) FROM c, b "
+                    "WHERE b.g IS NOT NULL AND ST_Intersects(c.g, b.g)")
+    else:
+        cur.execute("SELECT commune, sum(ST_Area(geom_2975)) FROM spatial_layers "
+                    f"WHERE kind = 'trait_de_cote' AND subtype IN ({st}) AND commune IS NOT NULL GROUP BY 1")
+    return {r[0]: float(r[1] or 0) for r in cur.fetchall()}
+
+
+def chutes_bande(avant: dict[str, float], apres: dict[str, float],
+                 seuil: float = BANDE_BAISSE_MAX) -> dict[str, tuple[float, float]]:
+    """Communes dont la bande perd plus de ``seuil`` (fraction) : {commune: (avant, après)}."""
+    return {c: (a, apres.get(c, 0.0)) for c, a in sorted(avant.items())
+            if a > 0 and apres.get(c, 0.0) < a * (1 - seuil)}
+
+
+def _garde_bande_active(conn) -> bool:
+    import os
+    if conn.info.get("bande_baisse_autorisee"):
+        return False
+    if os.environ.get("PYTEST_CURRENT_TEST") and not conn.info.get("couverture_garde_forcee"):
+        return False
+    return True
+
+
 def _garde_active(conn) -> bool:
     import os
     if conn.info.get("couverture_baisse_autorisee") or os.environ.get("LABUSE_COUVERTURE_BAISSE_AUTORISEE") == "1":
@@ -867,20 +912,41 @@ def installer_garde_spatial(engine) -> None:
     @event.listens_for(engine, "before_cursor_execute")
     def _avant_purge(conn, cursor, statement, parameters, context, executemany):
         m = _RE_DELETE.match(statement or "")
-        if not m or executemany or not _garde_active(conn):
+        if not m or executemany:
             return
-        snap = conn.info.setdefault("couverture_avant", {})
+        communes_on, bande_on = _garde_active(conn), _garde_bande_active(conn)
+        if not (communes_on or bande_on):
+            return
         cur = conn.connection.dbapi_connection.cursor()
         try:
             cur.execute("SELECT DISTINCT kind, subtype FROM spatial_layers " + m.group(1), parameters)
-            for k, st in cur.fetchall():
-                if (k, st) not in snap:
-                    snap[(k, st)] = _communes_kind_raw(cur, k, st)
+            couples = cur.fetchall()
+            if communes_on:
+                snap = conn.info.setdefault("couverture_avant", {})
+                for k, st in couples:
+                    if (k, st) not in snap:
+                        snap[(k, st)] = _communes_kind_raw(cur, k, st)
+            if (bande_on and "bande_avant" not in conn.info
+                    and any(k == "trait_de_cote" for k, _ in couples)):
+                conn.info["bande_avant"] = surfaces_bande_par_commune(cur)
         finally:
             cur.close()
 
     @event.listens_for(engine, "commit")
     def _au_commit(conn):
+        bande = conn.info.pop("bande_avant", None)
+        if bande and _garde_bande_active(conn):
+            cur = conn.connection.dbapi_connection.cursor()
+            try:
+                chutes = chutes_bande(bande, surfaces_bande_par_commune(cur))
+            finally:
+                cur.close()
+            if chutes:
+                conn.info.pop("couverture_avant", None)
+                raise BandeLittoraleEnBaisse(
+                    "chargement refusé : la bande littorale perdrait plus de 30 % de sa surface — "
+                    + " ; ".join(f"{c} {a:,.0f} → {b:,.0f} m²".replace(",", " ")
+                                 for c, (a, b) in chutes.items()))
         snap = conn.info.pop("couverture_avant", None)
         if not snap or not _garde_active(conn):
             return
@@ -900,4 +966,11 @@ def installer_garde_spatial(engine) -> None:
 
     @event.listens_for(engine, "rollback")
     def _au_rollback(conn):
-        conn.info.pop("couverture_avant", None)
+        # connexion invalidée (coupure réseau, serveur redémarré) : `conn.info` lève PendingRollbackError ;
+        # le hook de rollback ne doit jamais masquer l'erreur d'origine (vu en prod le 08/12 en mesure).
+        try:
+            info = conn.info
+        except Exception:  # noqa: BLE001
+            return
+        info.pop("couverture_avant", None)
+        info.pop("bande_avant", None)

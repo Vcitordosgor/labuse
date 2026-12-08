@@ -1,0 +1,6 @@
+{"applique": "2026-12-08 18:52:24 (+04)",
+ "essai_18_51": "trait_de_cote 4461 → 1007 · bande 424 024 → 4 387 620 m² · chutes {'Les Avirons': 519.19 → 0, 'Petite-Île': 193.90 → 0} (seules admises)",
+ "sauvegarde_inec": "spatial_layers_bak_sourcesfix4_inec2026__20261208_185224 (4 461 lignes, toutes INEC)",
+ "apres": {"bande_courte": 2, "bande_longue": 200, "indetermine": 140, "stable": 665},
+ "millesime_source_28": "millésime 2018 (last_sync_at remis à NULL, valeur d'avant INEC)",
+ "incident": "le script a levé ResourceClosedError APRÈS le commit (nettoyage du drapeau sur une connexion fermée) ; rejoué une 2e fois par erreur à 18:54 : 2018 → 2018 à l'identique, sa sauvegarde (2018) renommée spatial_layers_bak_sourcesfix4_2018_rejeu__20261208_185430. Script corrigé."}

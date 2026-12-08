@@ -1202,8 +1202,16 @@ def _taux_subtype(taux) -> str:
     return "stable"                    # stable / accrétion → PASS
 
 
+#: Décision Vic 08/12/2026 — les profils INEC (~700 m², petits transects) servent à AFFICHER l'érosion, plus
+#: à construire la bande littorale. Ils portent le sous-type préfixé (`inec_bande_longue`, `inec_stable`…) :
+#: la fiche (faisabilite/db.py) et la cascade lisent `bande_courte`/`bande_longue`, qui restent les
+#: polygones de l'indicateur 2018 (`donnees/trait_de_cote_bande_2018.jsonl.gz`). Moteur inchangé.
+INEC_PREFIXE = "inec_"
+
+
 def ingest_trait_de_cote(session, commune, run_id, sids, insee=None, bbox=None) -> int:
-    """Charge les profils Cerema de longue durée P0 pour la commune et ses parcelles frontalières."""
+    """Charge les profils Cerema de longue durée P0 pour la commune et ses parcelles frontalières, sous
+    des sous-types `inec_*` (affichage) ; ne touche jamais la bande 2018 (`bande_courte`/`bande_longue`)."""
     from pyproj import Transformer
     from .archives_littoral import profils_inec
 
@@ -1227,12 +1235,13 @@ def ingest_trait_de_cote(session, commune, run_id, sids, insee=None, bbox=None) 
                     continue
             taux = attrs["taux"]
             titre = attrs["legende2"] if taux is None else f"{taux} m/an"
-            rows.append({"sous_type": _taux_subtype(taux), "nom": f"Évolution du trait de côte ({titre})",
+            rows.append({"sous_type": INEC_PREFIXE + _taux_subtype(taux), "nom": f"Évolution du trait de côte ({titre})",
                          "attr": attrs, "geom": geom})
     sid = sids[KIND_SOURCE["trait_de_cote"]]
     with session.begin_nested():
         session.execute(text("""DELETE FROM spatial_layers
-                               WHERE kind='trait_de_cote' AND data_source_id=:sid AND commune=:c"""),
+                               WHERE kind='trait_de_cote' AND data_source_id=:sid AND commune=:c
+                                 AND subtype LIKE 'inec\\_%'"""),
                         {"sid": sid, "c": commune})
         n = session.execute(text("""WITH formes AS (
                 SELECT v.*,ST_Transform(ST_Multi(ST_CollectionExtract(ST_MakeValid(
