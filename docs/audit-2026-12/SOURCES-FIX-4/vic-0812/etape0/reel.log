@@ -1,0 +1,69 @@
+BEGIN
+SET
+SET
+== bande par commune AVANT (m², union par commune)
+      commune      | round  
+-------------------+--------
+ Bras-Panon        |  43276
+ L'Étang-Salé      |   8450
+ La Possession     |   4531
+ Le Port           |   8778
+ Les Avirons       |    519
+ Les Trois-Bassins |   4985
+ Petite-Île        |    337
+ Saint-André       |  70298
+ Saint-Benoît      | 163120
+ Saint-Denis       |  37306
+ Saint-Joseph      |   1216
+ Saint-Leu         |   3426
+ Saint-Paul        |  50441
+ Saint-Philippe    |   7744
+ Saint-Pierre      |   5541
+ Sainte-Marie      |  64185
+ Sainte-Rose       |  46449
+ Sainte-Suzanne    |  58522
+
+SELECT 4464
+ sauvegarde 
+------------
+       4464
+
+UPDATE 4464
+INSERT 0 202
+UPDATE 1
+== sous-types APRÈS
+      subtype      | count | count 
+-------------------+-------+-------
+ bande_courte      |     2 |     2
+ bande_longue      |   200 |   200
+ inec_bande_courte |     2 |     2
+ inec_bande_longue |   809 |   809
+ inec_indetermine  |  1431 |  1431
+ inec_stable       |  2222 |  2222
+
+== bande par commune APRÈS
+      commune      |  round  
+-------------------+---------
+ Bras-Panon        |  360661
+ L'Étang-Salé      |  838094
+ La Possession     |  119791
+ Le Port           |  318822
+ Les Trois-Bassins |   38990
+ Saint-André       |  517225
+ Saint-Benoît      | 1269173
+ Saint-Denis       |  118956
+ Saint-Joseph      |   79469
+ Saint-Leu         |  553599
+ Saint-Louis       |  317964
+ Saint-Paul        | 2022875
+ Saint-Philippe    |  158150
+ Saint-Pierre      |  476775
+ Sainte-Marie      |  318232
+ Sainte-Rose       |  393680
+ Sainte-Suzanne    |  118391
+
+ bande_totale_m2 
+-----------------
+         8020850
+
+COMMIT

@@ -16,6 +16,26 @@ Comptes prod relevés en lecture seule le 06/12/2026 vers 22:40 (`SET TRANSACTIO
 
 ## ⓪ EN TÊTE — Bande littorale : retour des polygones 2018 (décision Vic 08/12/2026)
 
+> **FAIT EN PROD le 08/12/2026 à 20:58 (+04), sur le go de Vic (étape ⓪ seule).**
+> - **Préalable.** Aucun `ingest-commune` n'est planifié : crontabs root, ubuntu, labuse et postgres vides ;
+>   `/etc/cron.d/labuse` lance 38 jobs, dont aucun n'appelle le chargeur de couches ; les `.bak-deploy-*` sont
+>   ignorés par cron (point dans le nom) ; le timer systemd est celui des exonérations.
+> - **Essai.** Transaction terminée par ROLLBACK : UPDATE 4 464, INSERT 202, sous-types attendus.
+> - **Exécution.** Sauvegarde **`spatial_layers_bak_sourcesfix4_prod_tdc__20261208_205835`** (4 464 lignes),
+>   puis UPDATE 4 464 (`inec_*`), INSERT 202 (`bande_*`), `last_sync_at` de la source 28, COMMIT. La table de transit
+>   est supprimée en prod et sur le Mac.
+> - **Contrôle (lecture seule, code et données de la prod).** Les 10 parcelles du tableau donnent exactement la
+>   valeur « avec la bande 2018 » ; 97408000AP0762, à 3,7 km de la bande, reste à 1 411 m² ; readyz 200.
+>   La parcelle `97411000AP0762` demandée n'existe pas en prod (Saint-Denis n'a pas d'AP0762) : le témoin des PAUSE
+>   est `97408000AP0762`. Preuves : `vic-0812/etape0/`.
+> - **Tables pré-calculées.** Aucune ne porte l'erreur INEC : elles ont toutes été calculées avant le 26/11.
+>   - La cascade `q_v19_sources` (couche trait_de_cote) date des 17-18/10.
+>   - Le résiduel servi (run 19) et le classement `q_v20` (scores) datent du 21/10. Pour les 294 parcelles, ils valent
+>     0 m² de SDP restante et un score de 0, y compris les 4 scores recalculés le 27/11.
+>   - L'écart restant est **antérieur à l'INEC et sans lien avec la bande** : la liste et le classement servent 0
+>     pour ces 294 parcelles, alors que la fiche (code actuel) sert un chiffre (par exemple HK0110 : 16 524 m²).
+>     Seul un recalcul du résiduel et du classement le comblerait, et c'est ta décision.
+
 **Pourquoi.** Depuis le chargement INEC 2026 du 26/11, la prod construit la bande littorale de la fiche
 (`faisabilite/db.py` : `trait_de_cote`, sous-types `bande_courte`/`bande_longue`) avec les **profils INEC**,
 petits transects d'environ 700 m², au lieu des polygones de l'indicateur 2018 (environ 39 700 m² chacun).
