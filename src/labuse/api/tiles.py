@@ -61,7 +61,9 @@ def _parcel_zone_plu_signature(db: Session) -> str:
                (SELECT COALESCE(round(sum(ST_Area(geom_2975)))::bigint, 0)
                   FROM spatial_layers WHERE kind = 'plu_gpu_zone')
     """)).first()
-    return "|".join(str(x) for x in row)
+    # PLU-FIX-1 — la RÈGLE de calcul fait partie des entrées : la changer rend la table périmée.
+    from ..faisabilite.zone_servie import REGLE_ZONE_VERSION
+    return "|".join(str(x) for x in row) + "|" + REGLE_ZONE_VERSION
 
 
 def parcel_zone_plu_perimee(db: Session) -> bool:
@@ -92,52 +94,20 @@ def build_parcel_zone_plu(db: Session) -> int:
     db.execute(text("DROP TABLE IF EXISTS parcel_zone_plu"))
     # ST_MakeValid sur les 5 848 zones (une géométrie GPU invalide ferait échouer
     # ST_Intersection) ; la jointure s'appuie sur idx_parcels_geom_2975 (nested loop côté zones).
-    db.execute(text("""
+    # PLU-FIX-1 (D2/D3) — LA règle unique (faisabilite.zone_servie.sql_zone_servie) : surfaces SOMMÉES
+    # par code de zone, zones de LA commune de la parcelle seulement (idurba), part ≥ 5 % et (≥ 10 m² ou ≥ 50 %).
+    # Avant : « le plus grand polygone », toutes communes confondues (148 divergences fiche/carte,
+    # zones de Saint-Joseph servies à Saint-Philippe). Colonnes servies inchangées.
+    from ..faisabilite.zone_servie import sql_zone_servie
+    _src = ("SELECT idu, commune, geom_2975 AS g, ST_Area(geom_2975) AS a FROM parcels")
+    db.execute(text(f"""
         CREATE TABLE parcel_zone_plu AS
-        WITH z0 AS (
-            SELECT name, subtype, ST_MakeValid(geom_2975) AS g,
-                   rtrim(split_part(btrim(name), ' ', 1), ':') AS tok,
-                   -- SOURCE FIABLE du code fin (arbitrage RE-RUN pt2.4/ingestion) : le GPU met le
-                   -- code court dans attrs.libelle (Ud, 1AUb, Uf…), alors que `name` est hétérogène
-                   -- (parfois le libelong « Zone urbaine mixte… », parfois un ID numérique Cilaos).
-                   -- On prend le 1er token du libelle (strip des suffixes OAP/secteur « 1AUa oap3 »
-                   -- → « 1AUa », « Nto 1 » → « Nto »). MÊME source que la faisabilité (faisabilite/db.py
-                   -- _CTX : COALESCE(attrs->>'libelle',…)) → parcel_zone_plu cesse de diverger d'elle.
-                   rtrim(split_part(btrim(attrs->>'libelle'), ' ', 1), ':') AS lib_tok,
-                   -- libellé COMPLET conservé (pt3 Vic) : le suffixe OAP (« 1AUa oap3 ») n'est PAS du
-                   -- bruit — l'OAP prévaut sur le règlement ; on garde l'info pour le branchement OAP.
-                   NULLIF(btrim(attrs->>'libelle'), '') AS lib_full,
-                   CASE WHEN subtype ILIKE 'AU%' THEN 'AU'
-                        WHEN subtype ILIKE 'U%'  THEN 'U'
-                        WHEN subtype = 'A'       THEN 'A'
-                        WHEN subtype = 'N'       THEN 'N'
-                        ELSE 'autre' END AS fam
-            FROM spatial_layers WHERE kind = 'plu_gpu_zone'
-        ), z AS (
-            SELECT g, CAST(fam AS varchar) AS fam, lib_full,
-                   -- libelle (1er token) PRIORITAIRE ; repli sur l'ancienne heuristique name/tok/fam
-                   -- (inchangée) quand libelle est absent → aucune régression là où name suffisait.
-                   CAST(COALESCE(NULLIF(lib_tok, ''),
-                        CASE WHEN name NOT LIKE '% %' THEN name
-                             WHEN length(tok) BETWEEN 1 AND 10 AND (
-                                  (fam = 'AU' AND tok ~* '^[0-9]{0,2}AU')
-                               OR (fam = 'U'  AND tok ~* '^[0-9]{0,2}U')
-                               OR (fam = 'A'  AND tok ~* '^A')
-                               OR (fam = 'N'  AND tok ~* '^N'))
-                             THEN tok ELSE fam END) AS varchar) AS lib
-            FROM z0
-        )
-        SELECT DISTINCT ON (p.idu)
-               p.idu, z.lib AS zone_lib, z.fam AS zone_fam, z.lib_full AS zone_libelle,
-               -- M99 (arbitrage Vic) : clé NORMALISÉE du filtre, graphie réglementaire MAJUSCULE.
-               -- La casse mixte est une graphie de canal d'ingestion (coexistence intra-commune
-               -- nulle, règlement toujours en majuscules — AUDIT_M99_ZONAGE.md). zone_lib
-               -- d'origine est CONSERVÉ (la fiche affiche la graphie officielle de sa commune) ;
-               -- zone_filtre est LE critère servi au filtre — un critère, un endroit (ici).
-               upper(z.lib) AS zone_filtre
-        FROM parcels p
-        JOIN z ON p.geom_2975 && z.g AND ST_Intersects(p.geom_2975, z.g)
-        ORDER BY p.idu, ST_Area(ST_Intersection(p.geom_2975, z.g)) DESC
+        SELECT q.idu, q.zone AS zone_lib, CAST(q.fam AS varchar) AS zone_fam,
+               q.libelle AS zone_libelle,
+               -- M99 (arbitrage Vic) : clé NORMALISÉE du filtre, graphie réglementaire MAJUSCULE ;
+               -- zone_lib d'origine CONSERVÉ (la fiche affiche la graphie officielle de sa commune).
+               upper(q.zone) AS zone_filtre
+        FROM ({sql_zone_servie(_src)}) q
     """))
     db.execute(text("ALTER TABLE parcel_zone_plu ADD PRIMARY KEY (idu)"))
     db.execute(text("ANALYZE parcel_zone_plu"))

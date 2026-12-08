@@ -2100,6 +2100,26 @@ def fiche_payload(session: Session, parcel_id: int) -> dict | None:
     except Exception:  # noqa: BLE001 - le bilan ne casse jamais la fiche
         bilan = None
 
+    # PLU-FIX-1 (décision Vic 07/12) — capacité non calculée PARCE QUE la hauteur n'est pas résolue : pas
+    # de bilan, mais l'obligation de mixité de la ZONE reste une règle connue (Saint-Denis Uavap.2 : 15 %
+    # dès 30 logements). Servie seule (sans évaluation : aucun nombre de logements automatique) pour que
+    # le comparatif la cite au lieu d'un tiret ; le Bilan sur programme saisi l'évalue (mixite_pour_programme).
+    mixite_regle = None
+    _rz = resolve_zone(ctx.zone, ctx.commune) if ctx.zone else None
+    if (_rz is not None and getattr(_rz, "hauteur_a_verifier", False)
+            and not (bilan or {}).get("mixite")):
+        # zone à hauteur non résolue (Uavap : capacité non calculée ; Udo : « capacité à vérifier », hauteur
+        # par rue nommée) et aucun bilan chiffré pour porter la mixité.
+        try:
+            from .bilan import _zone_mixite_regle
+            _reg = _zone_mixite_regle(ctx.commune, ctx.zone, _rz)
+            if _reg and _reg.get("quota_pct") is not None and (_reg.get("seuil_logements")
+                                                               or _reg.get("seuil_m2")):
+                mixite_regle = {k: _reg.get(k) for k in ("article", "page", "seuil_logements",
+                                                         "seuil_m2", "quota_pct", "produits")}
+        except Exception:  # noqa: BLE001 - la mention de mixité ne casse jamais la fiche
+            mixite_regle = None
+
     # 3.D — gabarit 3D (extrusion emprise × hauteur) ; isolé/défensif, jamais bloquant.
     volume3d = None
     try:
@@ -2129,6 +2149,7 @@ def fiche_payload(session: Session, parcel_id: int) -> dict | None:
         "modulation": f.modulation,
         "bandeau": f.bandeau,
         "bilan": bilan,
+        "mixite_regle": mixite_regle,   # PLU-FIX-1 — obligation de zone quand la capacité n'est pas calculée
         "residuel": residuel,   # Lot B — potentiel résiduel (bâti existant × capacité max)
         "volume3d": volume3d,   # 3.D — gabarit constructible 3D (extrusion emprise × hauteur)
         # Badges fiche (Décisions 2/3) : mixité sociale, eaux pluviales, ER déduits.
@@ -2340,6 +2361,7 @@ _HORS_ROUGE_FRAGMENT = text(
     "uau AS ("
     "  SELECT ST_Union(ST_MakeValid(ST_ClipByBox2D(z.geom_2975, p.geom_2975))) AS g "
     "  FROM spatial_layers z, parcels p WHERE p.id = :pid AND z.kind = 'plu_gpu_zone' "
+    "  AND z.commune = p.commune "   # PLU-FIX-1 (D3) — zones de LA commune, comme les autres requêtes du module
     "  AND labuse_zone_famille(z.subtype) IN ('U','AU') AND ST_Intersects(z.geom_2975, p.geom_2975)), "
     "hr AS (SELECT ST_Intersection("
     "       ST_Difference(p.geom_2975, COALESCE((SELECT g FROM rouge), "

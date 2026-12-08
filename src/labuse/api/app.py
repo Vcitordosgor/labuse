@@ -7674,28 +7674,20 @@ def _reglement_plu_block(db: Session, idu: str, commune: str) -> dict | None:
     # On calcule la PART de recouvrement (aire d'intersection / aire parcelle), on TRIE décroissant
     # (zone principale d'abord) et on écarte les zones sous le SEUIL (2 %) — en gardant TOUJOURS au moins
     # la dominante (une parcelle 100 % UD garde UD ; une 60/40 U/N garde les deux ; le contact de bord tombe).
-    _SEUIL_PART = 0.02
-    # EXPORTS-REBRANCHEMENT-1 lot 0 — grouper par CODE de zone réel (même token que
-    # zone_servie._TOK : premier mot du libellé GPU), plus jamais par `subtype` (famille) : deux
-    # zones d'une même famille (N à 99,8 % + Nerl à 0,2 %) fusionnaient et `max(libelle)` faisait
-    # gagner le libellé du LISERÉ — le Dossier disait « Zone Nerl » et servait ses règles pour une
-    # parcelle à 99,8 % en N, quand le Pré-dossier (zone_servie) disait N. Une seule vérité : le token.
-    zr = [dict(r) for r in db.execute(text(
-        """SELECT COALESCE(NULLIF(rtrim(split_part(btrim(sl.attrs->>'libelle'), ' ', 1), ':'), ''),
-                           rtrim(split_part(btrim(sl.name), ' ', 1), ':')) AS zone,
-                  max(sl.attrs->>'libelle') AS libelle,
-                  max(sl.attrs->>'idurba') AS idurba,
-                  sum(ST_Area(ST_Intersection(sl.geom_2975, p.geom_2975)))
-                    / NULLIF(max(ST_Area(p.geom_2975)), 0) AS part
-             FROM spatial_layers sl JOIN parcels p ON p.idu = :idu
-            WHERE sl.kind = 'plu_gpu_zone'
-              AND ST_Intersects(sl.geom_2975, p.geom_2975)
-            GROUP BY 1
-            ORDER BY part DESC NULLS LAST"""), {"idu": idu}).mappings().all()]
+    # PLU-FIX-1 (D2/D3) — les parts viennent de LA règle unique (`zone_servie.parts_zones`) : surfaces
+    # sommées par code, zones de LA commune seulement, part ≥ 5 % ET (≥ 10 m² OU ≥ 50 %). La 1re zone est la zone
+    # SERVIE (`zone_dominante`, la même que la carte/le Gabarit/le Copilote) — plus jamais un second
+    # calcul ici (148 parcelles où la fiche et la carte se contredisaient ; zone d'une commune voisine
+    # servie à une commune au RNU). Commune sans zone qualifiée → aucune zone (zones = []).
+    from ..faisabilite.zone_servie import parts_zones, zone_dominante as _zdom
+    _parts = parts_zones(db, [idu]).get(idu, [])
     zones = [{"zone": z["zone"], "libelle": z["libelle"], "idurba": z["idurba"],
-              "part": round(float(z["part"]), 4) if z["part"] is not None else None}
-             for i, z in enumerate(zr)
-             if i == 0 or (z["part"] is not None and z["part"] >= _SEUIL_PART)]
+              "part": round(z["pct"] / 100.0, 4)} for z in _parts]
+    _pid0 = db.execute(text("SELECT id FROM parcels WHERE idu = :idu"), {"idu": idu}).scalar()
+    _servie = _zdom(db, _pid0).zone if _pid0 else None
+    if _servie and zones and zones[0]["zone"] != _servie:
+        # la zone servie (matérialisée) passe en tête : une seule vérité entre fiche et carte
+        zones.sort(key=lambda z: z["zone"] != _servie)
     try:
         block = reglement_block(zones, commune)
         # DESTINATIONS-1 (X4.2) — ligne « Destinations » par zone : principales autorisées,
@@ -10244,6 +10236,8 @@ def _compare_row(qv2: dict, faisab: dict | None) -> dict:
         # LUE À LA MÊME SOURCE que l'écran (`fa["bilan"]["mixite"]`, issu de `compute_bilan_servi`), pour
         # que le Comparatif/PDF/Excel portent la mention — plus un chiffre de charge sans sa réserve.
         "mixite": _bilan.get("mixite"),
+        # PLU-FIX-1 — capacité non calculée (hauteur à vérifier) : l'obligation de ZONE seule, citée telle.
+        "mixite_regle": fa.get("mixite_regle"),
         # EXPORTS-FIX-3 LOT 2 (#7) — un bilan n'est affiché QUE s'il peut dire ses hypothèses et la
         # surface à laquelle il se rapporte : on sert les hypothèses du bilan (fa.bilan.hypotheses) +
         # la base (par m² de terrain). Sans elles, le rendu n'affiche pas la charge foncière.

@@ -121,7 +121,22 @@ def _mixite_txt(r):
     l'écran (`r["mixite"]`, issu de `compute_bilan_servi`). N'apparaît que si la charge est présentable
     (bilan avec hypothèses). Dit le quota, l'article/la page, et la réserve « borne haute » le cas échéant."""
     if not (r.get("charge_fonciere_m2") is not None and r.get("bilan_hypotheses")):
-        return None
+        # PLU-FIX-1 (décision Vic 07/12) — capacité non calculée (hauteur à vérifier au règlement) : pas de
+        # charge, mais l'obligation de mixité de la ZONE est citée (jamais un tiret muet) — sans
+        # l'évaluer, faute de nombre de logements automatique.
+        rg = r.get("mixite_regle")
+        if not isinstance(rg, dict) or rg.get("quota_pct") is None:
+            return None
+        q = float(rg["quota_pct"])
+        q = str(int(q)) if q.is_integer() else str(q).replace(".", ",")
+        seuil = (f" dès {int(rg['seuil_logements'])} logements" if rg.get("seuil_logements")
+                 else f" dès {int(rg['seuil_m2'])} m² de SDP" if rg.get("seuil_m2") else "")
+        prod = rg.get("produits")
+        prod = ", ".join(prod) if isinstance(prod, list) else (prod or "logements aidés")
+        cite = " · ".join(x for x in (rg.get("article"), rg.get("page")) if x)
+        return esc(f"Obligation de mixité du règlement de zone : {q} % {prod}{seuil}"
+                   + (f" ({cite})" if cite else "")
+                   + " — capacité non calculée (hauteur à vérifier au règlement), clause non évaluée")
     m = r.get("mixite")
     if not isinstance(m, dict) or not m.get("servitude"):
         return None

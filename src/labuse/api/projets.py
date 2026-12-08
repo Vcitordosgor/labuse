@@ -1622,21 +1622,14 @@ def _shortlist_pdf(db: Session, p: models.Projet) -> dict:
     # « Uav ~13 % · Uav ~7 % » → « Uav ~20 % »). GROUP BY libellé, somme des parts.
     zones_par_idu: dict[str, list] = {}
     if idus:
-        for zr_row in db.execute(text(
-                """SELECT par.idu, sl.attrs->>'libelle' AS lib, max(sl.attrs->>'idurba') AS idurba,
-                          round((100 * sum(ST_Area(ST_Intersection(sl.geom_2975, par.geom_2975)))
-                                 / NULLIF(ST_Area(par.geom_2975), 0))::numeric) AS pct
-                   FROM projet_parcelles pp
-                   JOIN parcels par ON par.id = pp.parcel_id
-                   JOIN spatial_layers sl ON sl.kind = 'plu_gpu_zone'
-                        AND ST_Intersects(sl.geom_2975, par.geom_2975)
-                   WHERE pp.projet_id = :pid AND pp.statut <> 'ecartee'
-                   GROUP BY par.idu, sl.attrs->>'libelle', par.geom_2975
-                   ORDER BY par.idu, pct DESC"""), {"pid": p.id}).mappings():
-            if zr_row["lib"]:
-                zones_par_idu.setdefault(zr_row["idu"], []).append(
-                    (zr_row["lib"], _zone_famille(zr_row["lib"]),
-                     int(zr_row["pct"]) if zr_row["pct"] is not None else None, zr_row["idurba"]))
+        # PLU-FIX-1 (D2/D3) — parts de LA règle unique (zone_servie.parts_zones : somme par code, même
+        # commune, ≥ 5 % et (≥ 10 m² ou ≥ 50 %)) ; la 1re est la zone SERVIE, la même que la fiche et la carte.
+        from ..faisabilite.zone_servie import parts_zones
+        for _idu, _ps in parts_zones(db, idus).items():
+            for _p in _ps:
+                _lib = _p["libelle"] or _p["zone"]
+                zones_par_idu.setdefault(_idu, []).append(
+                    (_lib, _zone_famille(_lib), int(round(_p["pct"])), _p["idurba"]))
     parcelles = []
     for r in rows:
         zs = zones_par_idu.get(r["idu"], [])

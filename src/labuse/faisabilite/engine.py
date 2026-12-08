@@ -574,7 +574,11 @@ def estimate_capacity(rules: ZoneRules, surface_m2: float,
     avert: list[str] = []
     modul: list[str] = []
 
-    if not rules.calibree:
+    if not rules.calibree and getattr(rules, "hauteur_a_verifier", False):
+        # PLU-FIX-1 (D1) — hauteur réglementaire non résolue : AUCUNE hauteur par défaut, capacité non calculée.
+        avert.append("Zone non calibrée : hauteur réglementaire à vérifier au règlement — "
+                     "capacité non calculée (aucune hauteur par défaut).")
+    elif not rules.calibree:
         # M73 C2 : ne plus affirmer « commune non outillée » (la calibration couvre 23/24 communes) —
         # ici c'est la ZONE qui n'est pas calibrée finement. Aucun chemin de config côté client.
         avert.append("Capacité ESTIMÉE — zone non calibrée finement : hypothèses génériques "
@@ -825,6 +829,16 @@ def estimate_capacity(rules: ZoneRules, surface_m2: float,
     # ---- Niveaux (hé prioritaire) ----
     he_src = rules.sources.get("hauteur", "Art. 10")
     _n_retenu = extras.get("niveaux_retenus")
+    if (getattr(rules, "hauteur_a_verifier", False) and not rules.calibree
+            and not rules.hauteur_plage and rules.niveaux_max is None
+            and not _is_num(rules.he_m) and not _is_num(rules.hf_m)):
+        # (une PLAGE validée par secteur — Saint-Denis Up 11–16 m — reste affichée par sa branche dédiée.)
+        # PLU-FIX-1 (D1) — hauteur réglementaire NON RÉSOLUE pour la parcelle : aucun nombre de niveaux,
+        # même SUPPOSÉ par le scénario de recul séparatif (« repli R+0 » de faisabilite.db servait ~5 m²
+        # en La Possession UAv, 97408000BO0312). Capacité non calculée, jamais un chiffre.
+        return fini(False, "Hauteur réglementaire à vérifier au règlement — capacité non calculée.",
+                    {"logements_au_sol": (0, 0), "logements_sous_sol": (0, 0)},
+                    cause="hauteur_indispo")
     if _n_retenu:
         # MOTEUR-VERITE-FIX-1 (LOT 1) — recul séparatif en formule H/n : le moteur gabarit a évalué
         # chaque nombre de niveaux admis (H = égout du bâtiment envisagé) et retenu le scénario au

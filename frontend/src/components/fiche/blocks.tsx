@@ -208,6 +208,12 @@ export function ReglementPluBlock({ rp, tcsp }: { rp: ReglementPlu; tcsp?: { sta
               )}
             </>
           )}
+          {/* PLU-FIX-1 (D1) — hauteur non déterminée pour la parcelle : la tuile ne montre que la fourchette
+              abrégée (« 4 à 15 m ») ; la note servie dit la phrase entière (« selon le secteur — plan des
+              hauteurs à consulter », article et page) et que la capacité n'est pas calculée. */}
+          {z.hauteur_a_verifier && z.note && z.regles_valeurs && z.regles_valeurs.length > 0 && (
+            <p data-hauteur-a-verifier className="mt-1 text-[12px] leading-snug text-amber">{z.note}</p>
+          )}
           {/* DESTINATIONS-1 (X4.2) — la ligne « Destinations » de la zone (résumé + dépliable). */}
           {z.destinations && <ZoneDestinationsLigne d={z.destinations} />}
           {/* RECETTE-2 (A5b) — z.note (phrase zone A/N non indexée) est désormais rendu DANS la branche

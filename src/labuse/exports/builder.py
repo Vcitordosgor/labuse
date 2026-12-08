@@ -1165,11 +1165,11 @@ def _carte_zonage_html(db, idu: str, *, zone_label: str | None = None, alea_labe
             nb = [r[0] for r in db.execute(text(
                 "SELECT ST_AsGeoJSON(n.geom) FROM parcels n JOIN parcels p ON p.idu=:i "
                 "WHERE n.idu<>:i AND ST_DWithin(n.geom_2975,p.geom_2975,80) LIMIT 80"), {"i": idu})]
-            dom = db.execute(text(
-                "SELECT split_part(btrim(COALESCE(sl.attrs->>'libelle',sl.name)),' ',1) "
-                "FROM spatial_layers sl JOIN parcels p ON p.idu=:i "
-                "WHERE sl.kind='plu_gpu_zone' AND ST_Intersects(sl.geom_2975,p.geom_2975) "
-                "ORDER BY ST_Area(ST_Intersection(sl.geom_2975,p.geom_2975)) DESC LIMIT 1"), {"i": idu}).scalar()
+            # PLU-FIX-1 (D2) — zone dominante = zone SERVIE (règle unique zone_servie), pas le plus
+            # grand polygone recalculé ici.
+            from ..faisabilite.zone_servie import parts_zones
+            _pz = parts_zones(db, [idu]).get(idu) or []
+            dom = _pz[0]["zone"] if _pz else None
             zones = [{"gj": r[0], "dominant": (r[1] == dom)} for r in db.execute(text(
                 "SELECT ST_AsGeoJSON(ST_Intersection(sl.geom, ST_Expand(p.geom,0.004))), "
                 "       split_part(btrim(COALESCE(sl.attrs->>'libelle',sl.name)),' ',1) "

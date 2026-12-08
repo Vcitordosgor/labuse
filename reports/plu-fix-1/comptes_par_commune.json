@@ -1,0 +1,219 @@
+{
+ "Les Avirons": {
+  "parcelles": 8655
+ },
+ "Bras-Panon": {
+  "parcelles": 6066,
+  "change": 31,
+  "hauteur": 30,
+  "capacite": 30,
+  "chiffre_retire": 30,
+  "zone": 1,
+  "zone_autre": 1,
+  "famille": 1
+ },
+ "Entre-Deux": {
+  "parcelles": 6361,
+  "change": 19,
+  "zone": 3,
+  "zone_autre": 3,
+  "famille": 2,
+  "hauteur": 17,
+  "calibre": 1,
+  "capacite": 16,
+  "chiffre_retire": 16
+ },
+ "L'Étang-Salé": {
+  "parcelles": 9167
+ },
+ "Petite-Île": {
+  "parcelles": 13246,
+  "change": 24,
+  "zone": 24,
+  "zone_autre": 24,
+  "famille": 19,
+  "hauteur": 1,
+  "calibre": 1,
+  "capacite": 1
+ },
+ "La Plaine-des-Palmistes": {
+  "parcelles": 6475,
+  "change": 100,
+  "hauteur": 94,
+  "capacite": 91,
+  "chiffre_retire": 91,
+  "zone": 9,
+  "zone_autre": 9,
+  "famille": 8,
+  "calibre": 3
+ },
+ "Le Port": {
+  "parcelles": 10277,
+  "change": 117,
+  "hauteur": 117,
+  "capacite": 91,
+  "chiffre_retire": 116,
+  "zone": 1,
+  "zone_autre": 1
+ },
+ "La Possession": {
+  "parcelles": 13450,
+  "change": 513,
+  "hauteur": 513,
+  "calibre": 513,
+  "chiffre_retire": 512,
+  "capacite": 471,
+  "zone": 2,
+  "zone_autre": 2,
+  "famille": 1
+ },
+ "Saint-André": {
+  "parcelles": 22759,
+  "change": 144,
+  "hauteur": 140,
+  "capacite": 140,
+  "chiffre_retire": 140,
+  "zone": 4,
+  "zone_autre": 4,
+  "famille": 1
+ },
+ "Saint-Benoît": {
+  "parcelles": 21804,
+  "change": 14898,
+  "hauteur": 14898,
+  "calibre": 14346,
+  "chiffre_retire": 14898,
+  "capacite": 14370
+ },
+ "Saint-Denis": {
+  "parcelles": 38557,
+  "change": 3776,
+  "hauteur": 3771,
+  "capacite": 3490,
+  "chiffre_retire": 3771,
+  "calibre": 48,
+  "zone": 6,
+  "zone_autre": 6,
+  "famille": 1
+ },
+ "Saint-Joseph": {
+  "parcelles": 29081,
+  "change": 12,
+  "hauteur": 9,
+  "capacite": 9,
+  "chiffre_retire": 9,
+  "zone": 3,
+  "zone_autre": 3,
+  "famille": 3
+ },
+ "Saint-Leu": {
+  "parcelles": 23114,
+  "change": 189,
+  "zone": 48,
+  "hauteur": 165,
+  "calibre": 29,
+  "capacite": 154,
+  "zone_perdue": 25,
+  "famille": 45,
+  "chiffre_retire": 161,
+  "zone_autre": 23
+ },
+ "Saint-Louis": {
+  "parcelles": 29342,
+  "change": 5,
+  "zone": 5,
+  "zone_autre": 5,
+  "famille": 3
+ },
+ "Saint-Paul": {
+  "parcelles": 51597,
+  "change": 36,
+  "zone": 36,
+  "zone_autre": 36,
+  "famille": 32,
+  "hauteur": 1,
+  "calibre": 1,
+  "capacite": 1,
+  "chiffre_retire": 1
+ },
+ "Saint-Pierre": {
+  "parcelles": 42654,
+  "change": 65,
+  "zone": 5,
+  "hauteur": 62,
+  "calibre": 2,
+  "capacite": 61,
+  "zone_autre": 5,
+  "famille": 5,
+  "chiffre_retire": 60
+ },
+ "Saint-Philippe": {
+  "parcelles": 4180,
+  "change": 9,
+  "zone": 9,
+  "calibre": 9,
+  "capacite": 9,
+  "zone_perdue": 9,
+  "famille": 9
+ },
+ "Sainte-Marie": {
+  "parcelles": 16832,
+  "change": 2,
+  "zone": 2,
+  "zone_autre": 2,
+  "famille": 1
+ },
+ "Sainte-Rose": {
+  "parcelles": 6302,
+  "change": 2,
+  "zone": 2,
+  "zone_autre": 2,
+  "famille": 2,
+  "hauteur": 1,
+  "calibre": 1,
+  "capacite": 1,
+  "chiffre_retire": 1
+ },
+ "Sainte-Suzanne": {
+  "parcelles": 12677
+ },
+ "Salazie": {
+  "parcelles": 7063,
+  "change": 12,
+  "zone": 12,
+  "zone_autre": 8,
+  "famille": 12,
+  "calibre": 5,
+  "capacite": 5,
+  "zone_perdue": 4,
+  "hauteur": 1,
+  "chiffre_retire": 1
+ },
+ "Le Tampon": {
+  "parcelles": 42974,
+  "change": 16,
+  "zone": 16,
+  "zone_autre": 16,
+  "famille": 15,
+  "hauteur": 11,
+  "calibre": 10,
+  "capacite": 10,
+  "chiffre_retire": 1
+ },
+ "Les Trois-Bassins": {
+  "parcelles": 5358,
+  "change": 17,
+  "hauteur": 16,
+  "capacite": 15,
+  "chiffre_retire": 16,
+  "zone": 1,
+  "zone_autre": 1,
+  "famille": 1
+ },
+ "Cilaos": {
+  "parcelles": 6591,
+  "change": 1,
+  "zone": 1,
+  "zone_autre": 1
+ }
+}
