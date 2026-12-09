@@ -177,3 +177,21 @@ Aucun autre changement. 30 parcelles : 60 études identiques, 0 plantage. Tests 
 T06 maximum 26 vérifié : L R+3 + combles, 31 places en sous-sol (778 m²), contrôles géométriques OK,
 aucun échec ; à confirmer : implantation en 3 gradins (relief 4,6 m), pleine terre. Avant : bridé à 18
 par un sous-sol de 21 places.
+
+### Palier 4 — poussé c085ef85b (22:40), hook complet vert
+Python 5905, front 477, réel 89, cohérence 0 écart. origin/main déjà intégrée.
+Maxima vérifiés sur plan (aucun duplex, aucun contrôle échoué, gain = sous-sol mieux pavé) :
+T01 44 barre R+3+combles 48 pl. ; T08 32 barre R+2 71 pl. ; T09 39 barres parallèles R+2 86 pl. ;
+T06 26 L R+3+combles 31 pl. (gradins + pleine terre à confirmer).
+
+### Plage prolongée par l'utilisateur (22:12) : arrêt au plus tard 06:30 le 10/12.
+
+### Essai 10 (22:15) — prorata sur un module de moins pour garder le T5 duplex de T07 — ABANDONNÉ
+Le duplex est posé mais il manque alors un T4 : 20/21 tenus comme avant. Aucun gain, pas de banc.
+
+### T02 — mesures sur le plan de l'architecte (pro/T02-MESURES.md, échelle 1:500 tirée du contour 4 181 m²)
+Non tenu par l'architecte : 8 m entre bâtiments (Sud–Est 3,3 m, Sud–Sud-Ouest 3,9 m, sauf pignons
+aveugles) ; 3 m aux limites (Sud-Ouest à 0 m, Sud à 1,5 m) ; 4 m à la voie (Est 3,65 m, Nord 3,95 m).
+Tenu : 40 % d'espaces libres (≈ 42 %), aucun bâtiment en zone rouge PPR.
+→ L'écart −5/−6 de T02 vient de règles que l'architecte ne tient pas ; LABUSE ne le suit pas (règle :
+ne pas suivre l'architecte au-delà des règles). Écart expliqué, pas de correction.
