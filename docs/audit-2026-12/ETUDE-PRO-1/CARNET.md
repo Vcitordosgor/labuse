@@ -113,3 +113,14 @@ fixe s'oriente sur lui et ne retrouve plus le R+3 à 28 (vérifié : code E5 →
 combiné aux deux pavages, rangée simple réservée au nouveau → toujours 26). Trois corrections sans
 succès : essai annulé, code remis à e7df6c20a (diff gardé : ~/Desktop/etude-reprise/pro/essai6-final.patch).
 Piste : rendre la recherche en mode maximum indépendante de l'ordre de découverte (rejouer chaque hauteur).
+
+### ARRÊT (18:54) — intégration du lotissement : un 4ᵉ changement de témoin, hors accord
+feat/etude-pro-1-lotissement fusionnée en local (49b3ac351, sans conflit). Test des témoins
+(test_etude_v6_lotissement.py, lecture seule) : les 3 valeurs accordées sont exactement obtenues
+(EP 865 19 → 20 lots ; AI 1002 1 → 2 lots, 362 et 334 m² ; CX 2347 « Desserte à étudier », 0 lot, raison :
+« Aucun lot de 450 m² n'est dessinable : après la voirie de desserte (206 m²), il reste 418 m² sur 624 m²
+nets… »). MAIS sur EP 865 la forme de voirie change aussi : « voie courbe avec placette » → « voie sur
+l'axe du terrain avec placette ». Non couvert par l'accord → arrêt, question à Vic. Test modifié pour les
+3 valeurs (non commité) ; banc et 30 parcelles non rejoués ; rien poussé.
+Reprise : Vic accepte la nouvelle voirie d'EP 865 (« voie sur l'axe du terrain avec placette »). Test mis à
+jour (accord Vic 09/12/2026, ancienne valeur notée). Banc + 30 parcelles rejoués ensuite.

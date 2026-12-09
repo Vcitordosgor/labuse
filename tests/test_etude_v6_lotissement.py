@@ -144,9 +144,9 @@ def test_lotissement_via_payload_type_projet(session_reelle):
 
 @pytest.mark.reel
 @pytest.mark.parametrize("idu,zones,surface,nombre", [
-    ("97415000EP0865", {"AU5b", "U5b"}, 18586.6, 19),
-    ("97420000AI1002", {"UA"}, 1128.3, 1),
-    ("97413000CX2347", {"UD"}, 624.1, 0),
+    ("97415000EP0865", {"AU5b", "U5b"}, 18586.6, 20),   # accord Vic 09/12/2026 (D1) — ancienne valeur : 19
+    ("97420000AI1002", {"UA"}, 1128.3, 2),              # accord Vic 09/12/2026 (D1) — ancienne valeur : 1
+    ("97413000CX2347", {"UD"}, 624.1, 0),               # accord Vic 09/12/2026 (D1) — 0 lot, verdict changé
 ])
 def test_perimetre_residentiel_lotissement(session_reelle, idu, zones, surface, nombre):
     from labuse.implantation.service import etudier_payload
@@ -161,13 +161,16 @@ def test_perimetre_residentiel_lotissement(session_reelle, idu, zones, surface, 
         features = lot["geojson"]["features"]
         voie = next(shape(f["geometry"]) for f in features if f["properties"]["kind"] == "allee")
         lots = [shape(f["geometry"]) for f in features if f["properties"]["kind"] == "lot"]
-        assert lot["voirie_config"] == "voie courbe avec placette"
+        # accord Vic 09/12/2026 (D1, confirmé) — ancienne valeur : « voie courbe avec placette »
+        assert lot["voirie_config"] == "voie sur l'axe du terrain avec placette"
         assert voie.geom_type == "Polygon"
         for i, g in enumerate(lots):
             assert g.intersection(voie).area < 1e-14
             assert all(g.intersection(h).area < 1e-14 for h in lots[:i])
     elif nombre:
-        assert lot["tableau_lots"]["surfaces_m2"] == [440.6]
-        assert lot["tableau_lots"]["nombre_atteignant_cible"] == 0
+        # accord Vic 09/12/2026 (D1) — ancienne valeur : [440.6] (1 lot)
+        assert [round(x) for x in lot["tableau_lots"]["surfaces_m2"]] == [362, 334]
     else:
-        assert p["verdict"] == "Surface disponible insuffisante"
+        # accord Vic 09/12/2026 (D1) — ancienne valeur : « Surface disponible insuffisante »
+        assert p["verdict"] == "Desserte à étudier"
+        assert lot.get("raison")                       # raison chiffrée
