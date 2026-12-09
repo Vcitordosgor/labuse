@@ -133,3 +133,14 @@ bougent, toutes en hausse — T04a programme 15 → 16 (= architecte), T04a maxi
 À vérifier sur planche : T13 programme 24 lots pour 20 chez l'architecte (lots plus petits ? visiteurs ?).
 Reproches d'architecte : (1) T02 L sur les limites + parking en poches ; (2) T13 dépasse l'architecte de
 4 lots, à expliquer ; (3) la planche ne dit pas pourquoi la forme diffère.
+
+Push palier 3 (20:15) : 43f0b6e50, hook complet vert (Python 5905, front 477, réel 89, cohérence 0 écart).
+T13 : écart de +4 lots expliqué — LABUSE divise toute EP 865 (18 587 m²) ; l'opération de l'architecte
+couvre 13 246 m² (aire de jeux 286 m², lot 8 de 2 491 m²) ; les lots LABUSE font ≈ 400 m² comme les siens.
+
+### Essai 7 (19:40–20:10, copie à part) — rendre l'essai 6 sans recul — ANNULÉ
+(a) rejouer les 3 meilleurs faisables un niveau plus bas, à la profondeur de leur scène : T05 maximum reste
+26. (b) vérifié que l'essai 5 n'est pas un artefact d'objets partagés (copies indépendantes : T05 max 28,
+T06 réel 19, T11 max 28, inchangés). (c) pavage décalé désactivé → 28 : l'ajout des versions décalées change
+le sort d'un autre plan par un chemin non trouvé (cache ou filtre aval en mode maximum). Troisième essai sans
+succès sur ce point : piste close pour cette plage.
