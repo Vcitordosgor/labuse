@@ -979,8 +979,12 @@ def _geojson(terrain, net, voirie, lots, ebc_geom, emprises=()) -> dict:
         g = _feature(voirie, {"kind": "allee"})
         if g:
             feats.append(g)
+    # ETUDE-PRO-1 (D1) — le tracé exporté d'un lot s'arrête à 1 mm de la voie : la reprojection 2975→4326
+    # laissait un recouvrement résiduel (≈ 1e-4 m²) entre lot et voie. La surface affichée reste celle du lot.
+    _voie_mm = voirie.buffer(0.001) if voirie is not None and not voirie.is_empty else None
     for i, lot in enumerate(lots, 1):
-        g = _feature(lot, {"kind": "lot", "numero": i, "surface_m2": round(lot.area, 1)})
+        trace = lot.difference(_voie_mm) if _voie_mm is not None else lot
+        g = _feature(trace, {"kind": "lot", "numero": i, "surface_m2": round(lot.area, 1)})
         if g:
             feats.append(g)
     for i, e in enumerate(emprises or (), 1):
