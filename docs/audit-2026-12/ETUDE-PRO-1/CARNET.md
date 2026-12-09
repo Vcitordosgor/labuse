@@ -94,3 +94,7 @@ Banc E5-complement : T06 réel 18 → 19 (= architecte, 27 places dont 6 au sol)
 27 → 28. Aucune ligne ne recule, aucun plafond de temps touché.
 Tests : 7 rouges lancés sur labuse_test (base de test sans les terrains réels) ; les 3 premiers repassés sur
 labuse en lecture seule : verts. Le hook complet tranchera au push.
+
+### Palier 2 (07:40) — 30 parcelles U : 60 études identiques à E3, 0 plantage. Push avec hook complet.
+Reproches d'architecte restants : (1) T02 bâti en L sur les limites du fond + parking en poches (refonte de
+la composition, essai 4 annulé) ; (2) T05 −2 ; (3) la planche ne dit pas pourquoi la forme diffère.
