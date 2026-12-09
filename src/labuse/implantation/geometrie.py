@@ -637,6 +637,10 @@ def poser_stationnement(scene: Scene, conv: Conventions, *, cible: int, premiere
     batis = [o.geom_local for o in scene.of("batiment_emprise")]
     bati = unary_union(batis) if batis else None
     free = scene.assiette_local.difference(bati) if bati is not None else scene.assiette_local
+    # ETUDE-PRO-1 (essai 5) — complément aérien d'un sous-sol : jamais sur la rampe dessinée
+    _rampes = [o.geom_local for o in scene.of("rampe")]
+    if _rampes:
+        free = free.difference(unary_union(_rampes).buffer(0.05))
     # aucune allée ni place en PPR rouge (interdiction) : hypothèse prudente
     if scene.ppr_rouge_local is not None and not scene.ppr_rouge_local.is_empty:
         free = free.difference(scene.ppr_rouge_local)

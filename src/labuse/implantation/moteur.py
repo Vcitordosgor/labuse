@@ -409,7 +409,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     if n_mod <= 0:
         motif = "configuration sans bâtiment complet" if forme != "barre" else "aucun module implantable"
         return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, motif)
-    def _finir(scene):
+    def _finir(scene, complement=True):
         # ETUDE-REPRISE-4 (étape 10) — commerce / local commun en rez-de-chaussée, sur choix du client.
         if getattr(conv, "rdc_activite", None):
             reserver_rdc(scene, conv)
@@ -437,7 +437,14 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         # ETUDE-V6-2 (Lot 3) — sous-sol : places au niveau −1 (le sol reste libre → plus de logements) ;
         # aérien par défaut (places + allée + accès au sol).
         if stationnement_mode == "sous_sol":
-            poser_sous_sol(scene, conv, cible=cible, niveaux=niveaux_sous_sol)
+            _ss = poser_sous_sol(scene, conv, cible=cible, niveaux=niveaux_sous_sol)
+            # ETUDE-PRO-1 (essai 5) — le sous-sol choisi ne loge pas toutes les places imposées : le reste est
+            # DESSINÉ au sol (allée, accès, places), hors bâti et hors rampe, comme les architectes du banc
+            # (T06 14 + 8, T07 21 + 3, T09/T10 + 6). Rien n'est compté sans être posé ; tout est recontrôlé.
+            if complement and cible > _ss:
+                poser_stationnement(scene, conv, cible=cible - _ss)
+                if scene.of("place"):
+                    raccorder_acces_voie(scene, conv)
         else:
             if not getattr(scene, "stationnement_reserve", False):
                 poser_stationnement(scene, conv, cible=cible)
@@ -450,7 +457,8 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         # logements au dernier niveau (combles d'abord, depuis le bout de la barre) jusqu'à ce que les places
         # dessinées les servent. Le nombre retiré est dit (réserve). Mesuré sur L'Étang-Salé : la barre R+3 passait
         # de 32 à 36 logements par palier de 4 et 36 demandait 40 places pour 39 → plan jeté, retombée à 32.
-        _places_ok = (scene.sous_sol or {}).get("places") if stationnement_mode == "sous_sol" else len(scene.of("place"))
+        _places_ok = (((scene.sous_sol or {}).get("places") or 0) + len(scene.of("place"))
+                      if stationnement_mode == "sous_sol" else len(scene.of("place")))
         scene.logements_retires_stationnement = retirer_pour_stationnement(scene, conv, regles, type_projet,
                                                                           _places_ok or 0, repartition)
         poser_espaces_libres(scene)
@@ -499,6 +507,19 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         paquet = (scene, cap, controles, checks, geo_ok, statut) if faisable else None
         return paquet, candidat
 
+    def _finir_meilleur(scene):
+        # ETUDE-PRO-1 (essai 5) — en sous-sol, le plan est essayé AVEC le complément aérien et SANS (places au sol
+        # qui consomment la pleine terre, par exemple) ; on garde le faisable qui loge le plus de logements.
+        if stationnement_mode != "sous_sol":
+            return _finir(scene)
+        from copy import copy as _cp
+        sans = _cp(scene)            # copie superficielle : garde les attributs posés (terrain_etude…)
+        sans.objets = list(scene.objets)
+        b = _finir(sans, complement=False)
+        a = _finir(scene, complement=True)
+        cle = lambda r: (r[0] is not None, r[1].logements if r[1] is not None else 0)
+        return a if cle(a) >= cle(b) else b
+
     if maximum:
         if maximum.fixes:
             total = sum(o.kind == "module" for o in scene.objets)
@@ -518,7 +539,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
             if o.kind == "module":
                 par_type[o.type_logement] = par_type.get(o.type_logement, 0) + 1
         if maximum.couvre_fixes(par_type):
-            souple = _finir(scene)
+            souple = _finir_meilleur(scene)
             if souple[0] is not None:
                 return souple
         scene = scene_depuis(terrain, frame)
@@ -528,7 +549,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         if not n_mod or not maximum.ajuster(scene):
             return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
                                   "composition demandée non implantée")
-    return _finir(scene)
+    return _finir_meilleur(scene)
 
 
 def _regle_connue(r) -> bool:

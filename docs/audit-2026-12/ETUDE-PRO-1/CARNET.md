@@ -64,3 +64,33 @@ Changement général (`moteur._roles`, `_tenus`) : sans plan qui couvre toute la
 - Essais : **3** (1 lotissement mis de côté sur `feat/etude-pro-1-lotissement`, D1 ; 2 fin de bande ; 3 « votre programme » = le plus de tenus). Temps écoulé : 4 h 45 depuis 21:14.
 - Arrêt avant 04:00 : un essai complet (banc 12 min + tests ≈ 45 min + push ≈ 40 min) ne tient plus dans la plage.
 - Prochains essais prévus : (a) T02 bâti en périphérie / parking en poches ; (b) module de tête plus profond (T4 au pignon, T05/T06) ; (c) phase 3 planches comparées. D0, D1 attendent Vic.
+
+## Plage 2 — ouverte le 09/12 06:30 (+04), arrêt au plus tard 12:30
+
+merge origin/main : déjà à jour. Disque libre 7,4 Gio.
+
+### Essai 4 (06:31–06:48) — T02 : parking en poches côté rue — ANNULÉ (sondes, pas de banc)
+
+Constat d'avant : le parking de T02 traverse le terrain (bande nord + bande centrale), le bâti est au milieu.
+Le contrefactuel du moteur dit que le stationnement n'est pas ce qui limite (43 sans places comme avec).
+- 4a : poches de parking dans une fenêtre de 25/35/45 m le long de la voie (enveloppes_parking). Les poches
+  portent bien les 48 places, mais le bâti composé dans le reste plafonne à 12 logements/niveau (13 avant).
+  T02 réel 42 → 42, maximum 43 → 43.
+- 4b : en plus, volumes collés aux bords des morceaux (« périmètre ») : 4 à 6 logements/niveau, pire.
+Cause : la composition par fragments est gloutonne (la plus longue bande d'abord) ; elle ne sait pas tenir un
+L le long de deux limites autour d'un jardin. Il faudrait une vraie composition en L/U sur les limites du
+fond avec parking ramassé : c'est une refonte (10 lignes à écrire avant, consigne Vic). Code remis à l'état
+de ae42c0e2c. Rien de commité.
+
+### Essai 5 (06:50–07:17, banc 13 min, plus long calcul 88 s) — sous-sol complété au sol — GARDÉ
+
+Constat : T06 (sous-sol choisi) perdait 2 logements « retirés faute de places » : le moteur ne dessinait que
+le sous-sol (21 places). L'architecte loge 14 places en sous-sol + 8 au sol (T07 21 + 3, T09/T10 + 6 aussi).
+Ce n'était pas la profondeur du T4 de tête (reproche 2 du palier 1 corrigé par la mesure).
+Changement : en sous-sol, si les places imposées dépassent ce que le sous-sol loge, le reste est DESSINÉ au
+sol (allée, accès, places ; hors bâti et hors rampe) ; le plan est essayé avec et sans ce complément, le
+faisable qui loge le plus est gardé ; capacité et contrôle « nb annoncé = nb dessiné » comptent sous-sol + sol.
+Banc E5-complement : T06 réel 18 → 19 (= architecte, 27 places dont 6 au sol), T11 programme et maximum
+27 → 28. Aucune ligne ne recule, aucun plafond de temps touché.
+Tests : 7 rouges lancés sur labuse_test (base de test sans les terrains réels) ; les 3 premiers repassés sur
+labuse en lecture seule : verts. Le hook complet tranchera au push.

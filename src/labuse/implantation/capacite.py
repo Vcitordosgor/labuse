@@ -196,7 +196,9 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
     # leur nombre et l'emprise enterrée dans scene.sous_sol. Le sol n'est PAS entamé par le parking.
     ss = scene.sous_sol
     mode_ss = bool(ss)
-    places = ss["places"] if mode_ss else len(scene.of("place"))
+    # ETUDE-PRO-1 (essai 5) — en sous-sol, le complément AÉRIEN dessiné (places au sol) s'ajoute aux places
+    # enterrées (T06 : l'architecte loge 14 places en sous-sol et 8 au sol).
+    places = (ss["places"] + len(scene.of("place"))) if mode_ss else len(scene.of("place"))
     # ETUDE-V6-2 (Lot 3, correction) — la surface AU-DESSUS du sous-sol n'est JAMAIS de la pleine terre
     # (dalle sous le sol → non perméable). On RETRANCHE de la pleine terre la part de l'emprise enterrée
     # qui DÉBORDE le bâti (le reste est déjà sous le bâtiment, donc déjà non perméable). Le contrôle des

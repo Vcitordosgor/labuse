@@ -831,7 +831,8 @@ def verifier_geometrie(scene: Scene, terrain, conv: Conventions, cap: Capacite,
 
     # ETUDE-V6-2 (Lot 3) — en sous-sol, les places sont au niveau −1 (aucun objet « place » au sol) :
     # on confronte alors le nombre annoncé au nombre logé au sous-sol, pas aux places dessinées.
-    places_dessinees = (getattr(cap, "places_sous_sol", 0)
+    # ETUDE-PRO-1 (essai 5) — en sous-sol, les places dessinées = niveau(x) enterré(s) + complément au sol.
+    places_dessinees = ((getattr(cap, "places_sous_sol", 0) + len(places))
                         if getattr(cap, "stationnement_mode", "aerien") == "sous_sol" else len(places))
     # ETUDE-REPRISE-4 (étape 10) — un demi-module de duplex compte pour ½ logement (deux superposés = un duplex).
     from .capacite import _logements_par_type
