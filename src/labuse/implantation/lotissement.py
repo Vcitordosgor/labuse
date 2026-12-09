@@ -28,6 +28,23 @@ LOT_PROFONDEUR_MIN_M = 12.0 # en deçà, un lot n'est pas bâtissable (profondeu
 LOT_FACADE_MIN_M = 12.0     # façade minimale d'un lot sur voirie
 GARDE_INTERIEUR = 0.55      # un lot n'est retenu que si ≥ 55 % de sa surface tombe dans l'assiette nette
 TOURNE_FACTEUR = 2.2        # côté de l'aire de retournement (palette) = 2,2 × largeur de voirie
+# ETUDE-PRO-1 (essai 1) — un lot n'est retenu que s'il garde une EMPRISE CONSTRUCTIBLE après les reculs du PLU
+# (séparatif sur ses limites, voie le long de la desserte, reculs de l'opération) d'au moins cette surface, et
+# d'un seul tenant. Estimé · convention (une maison de plain-pied d'environ 8 × 7,5 m), jamais une règle du PLU.
+EMPRISE_MIN_LOT_M2 = 60.0
+
+
+def _emprise_constructible(lot, voirie, zone_bati, recul_lat: float, recul_voie: float):
+    """Partie du lot où une construction peut se poser : lot − recul séparatif sur son pourtour − recul de voie
+    le long de la desserte créée, dans la zone d'implantation de l'opération (reculs sur ses limites, PPR)."""
+    core = lot.buffer(-recul_lat, join_style=2) if recul_lat > 0 else lot
+    if voirie is not None and not voirie.is_empty and recul_voie > 0:
+        core = core.difference(voirie.buffer(recul_voie))
+    if zone_bati is not None and not zone_bati.is_empty:
+        core = core.intersection(zone_bati)
+    if core.is_empty:
+        return core
+    return max(getattr(core, "geoms", [core]), key=lambda g: g.area)
 
 
 def nombre_atteignant_cible(lots, cible_m2):
@@ -278,20 +295,40 @@ def _regles_division(insee, zone):
 
 
 def _lots_sur_axe(axe, route, net, largeur, profondeur, facade, cible):
+    """Lots des deux côtés d'un axe de voie. ETUDE-PRO-1 (essai 1) — la façade de chaque lot S'ALLONGE le long de la
+    voie (pas de 1 m, jusqu'à 2,5 façades types) tant que le lot n'atteint pas la taille visée : là où la limite
+    rogne la profondeur, le lot s'élargit au lieu de rester sous la cible. Chaque côté est découpé séparément."""
     libre = net.difference(route)
+    # ETUDE-PRO-1 (essai 1) — la façade sur la voie se mesure avec une tolérance de 10 cm : lot et chaussée
+    # partagent un bord au flottant près, et l'intersection exacte de leurs contours valait souvent 0 m.
+    bord_voie = route.boundary.buffer(0.10)
     lots = []
-    for j in range(int(axe.length // facade)):
-        debut = axe.interpolate(j*facade)
-        bout = axe.interpolate((j+1)*facade)
-        segment = LineString([debut, bout])
-        for cote in (-1, 1):
-            bande = segment.buffer(cote*(largeur/2+profondeur), single_sided=True)
-            morceau = libre.intersection(bande)
-            for g in getattr(morceau, "geoms", [morceau]):
-                if (g.geom_type == "Polygon" and g.area >= max(120, cible*GARDE_INTERIEUR)
-                        and g.boundary.intersection(route.boundary).length >= LOT_FACADE_MIN_M):
-                    lots.append(g)
-                    libre = libre.difference(g)
+    L = axe.length
+    for cote in (-1, 1):
+        pos = 0.0
+        while pos + facade * 0.5 <= L:
+            fin = min(L, pos + facade)
+            meilleur = None
+            while True:
+                seg = LineString([axe.interpolate(pos), axe.interpolate(fin)]) if fin - pos > 0.5 else None
+                if seg is not None:
+                    bande = seg.buffer(cote * (largeur / 2 + profondeur), single_sided=True)
+                    morceau = libre.intersection(bande)
+                    parts = [g for g in getattr(morceau, "geoms", [morceau]) if g.geom_type == "Polygon"]
+                    g = max(parts, key=lambda x: x.area) if parts else None
+                    if g is not None and g.boundary.intersection(bord_voie).length >= LOT_FACADE_MIN_M:
+                        meilleur = g
+                        if g.area + 1e-6 >= cible:
+                            break
+                if fin >= L or fin - pos >= 2.5 * facade:
+                    break
+                fin = min(L, fin + 1.0)
+            if meilleur is not None and meilleur.area >= max(120, cible * GARDE_INTERIEUR):
+                lots.append(meilleur)
+                libre = libre.difference(meilleur)
+                pos = fin
+            else:
+                pos += facade / 2
     return lots
 
 
@@ -369,6 +406,206 @@ def _voie_courbe(terrain, net, ebc, cible, largeur):
     return meilleur, voie
 
 
+def _voie_boucle(terrain, net, cible, largeur):
+    """ETUDE-PRO-1 (essai 1) — VOIE EN BOUCLE : la chaussée suit le contour du terrain divisible à UNE PROFONDEUR DE
+    LOT de la limite (contour intérieur décalé de profondeur + demi-chaussée). Les lots se rangent entre la voie et
+    la limite, et au cœur de la boucle quand il reste la place. La boucle est raccordée à la voie publique par le
+    plus court tronçon qui reste dans le terrain. Recherche géométrique déterministe (Estimé), plusieurs
+    profondeurs de lot essayées ; renvoie (lots, voirie) du tracé qui dessine le plus de lots, ou ([], None)."""
+    if not terrain.voie_edges:
+        return [], None
+    acces = unary_union(terrain.voie_edges)
+    profondeur0, facade = _dims(cible)
+    meilleur, voie = [], None
+    for k in (1.0, 0.85, 1.15):
+        prof = max(LOT_PROFONDEUR_MIN_M, min(LOT_PROFONDEUR_MAX_M + 6.0, profondeur0 * k))
+        fac = max(LOT_FACADE_MIN_M, cible / prof)
+        coeur = net.buffer(-(prof + largeur / 2), join_style=2)
+        coeur = coeur.buffer(-largeur, join_style=1).buffer(largeur, join_style=1)   # ouverture : ôte les isthmes
+        if coeur.is_empty:
+            continue
+        coeur = max(getattr(coeur, "geoms", [coeur]), key=lambda g: g.area)
+        if coeur.area < 50.0:
+            continue
+        anneau = LineString(coeur.exterior.simplify(1.0).coords)
+        # raccord : du point de l'anneau le plus proche de la voie publique, droit vers elle.
+        from shapely.ops import nearest_points
+        pa, pv = nearest_points(anneau, acces)
+        if pa.distance(pv) < 0.5:
+            continue
+        dx, dy = pv.x - pa.x, pv.y - pa.y
+        n = math.hypot(dx, dy)
+        bout = Point(pv.x + dx / n * largeur, pv.y + dy / n * largeur)   # déborde d'une chaussée sur la voie
+        raccord = LineString([pa, bout]).buffer(largeur / 2, cap_style=2)
+        route = anneau.buffer(largeur / 2, cap_style=2, join_style=2).union(raccord).intersection(net)
+        if route.is_empty or route.geom_type != "Polygon":
+            continue
+        if route.intersection(acces.buffer(0.5)).is_empty:
+            continue
+        lots = _lots_sur_axe(anneau, route, net, largeur, prof, fac, cible)
+        if len(lots) > len(meilleur):
+            meilleur, voie = lots, route
+    return meilleur, voie
+
+
+def _squelette(net, degagement):
+    """Axe médian approché du terrain : arêtes du diagramme de Voronoï des points du contour (pas de 2 m) qui
+    restent à au moins `degagement` de la limite. Renvoie (sommets, voisins) d'un graphe non orienté."""
+    import shapely
+    from shapely.geometry import MultiPoint
+    bords = [net.exterior] + list(net.interiors)
+    pts = []
+    for b in bords:
+        n = max(8, int(b.length // 2.0))
+        pts += [b.interpolate(i / n, normalized=True) for i in range(n)]
+    vor = shapely.voronoi_polygons(MultiPoint(pts), only_edges=True)
+    dedans = net.buffer(-degagement)
+    if dedans.is_empty:
+        return [], {}
+    shapely.prepare(dedans)
+    som, idx, vois = [], {}, {}
+
+    def cle(c):
+        k = (round(c[0], 2), round(c[1], 2))
+        if k not in idx:
+            idx[k] = len(som)
+            som.append(k)
+            vois[idx[k]] = []
+        return idx[k]
+    for e in getattr(vor, "geoms", [vor]):
+        c = list(e.coords)
+        if len(c) != 2 or not dedans.contains(e):
+            continue
+        a, b = cle(c[0]), cle(c[1])
+        d = math.dist(c[0], c[1])
+        vois[a].append((b, d))
+        vois[b].append((a, d))
+    return som, vois
+
+
+def _plus_long_chemin(som, vois, depart):
+    """Dijkstra depuis `depart` ; renvoie le chemin (liste d'indices) vers le sommet le plus éloigné."""
+    import heapq
+    dist, prev = {depart: 0.0}, {}
+    tas = [(0.0, depart)]
+    while tas:
+        d, u = heapq.heappop(tas)
+        if d > dist.get(u, 1e18):
+            continue
+        for v, w in vois.get(u, ()):
+            if d + w < dist.get(v, 1e18):
+                dist[v], prev[v] = d + w, u
+                heapq.heappush(tas, (d + w, v))
+    fin = max(dist, key=dist.get)
+    chemin = [fin]
+    while chemin[-1] != depart:
+        chemin.append(prev[chemin[-1]])
+    return chemin[::-1], dist
+
+
+def _voie_mediane(terrain, net, cible, largeur):
+    """ETUDE-PRO-1 (essai 1) — VOIE SUR L'AXE MÉDIAN du terrain divisible : depuis la voie publique, la chaussée suit
+    le plus long chemin de l'axe médian (terrain en bande, coudé ou en U), avec une placette au bout ; puis une
+    seconde branche vers la partie la plus éloignée encore non desservie. Lots des deux côtés, découpés à la limite.
+    Recherche géométrique déterministe (Estimé) ; renvoie (lots, voirie) ou ([], None)."""
+    if not terrain.voie_edges:
+        return [], None
+    from shapely.geometry import Polygon as _P
+    acces = unary_union(terrain.voie_edges)
+    profondeur, facade = _dims(cible)
+    meilleur, voie = [], None
+    for piece in sorted(getattr(net, "geoms", [net]), key=lambda g: -g.area)[:1]:
+        if not isinstance(piece, _P):
+            continue
+        som, vois = _squelette(piece, LOT_PROFONDEUR_MIN_M * 0.75 + largeur / 2)
+        if len(som) < 2:
+            continue
+        # plus grande composante connexe du squelette (le filtre de dégagement le fragmente aux étranglements)
+        vus, comp = set(), []
+        for i0 in range(len(som)):
+            if i0 in vus:
+                continue
+            pile, c = [i0], []
+            vus.add(i0)
+            while pile:
+                u = pile.pop()
+                c.append(u)
+                for v, _w in vois.get(u, ()):
+                    if v not in vus:
+                        vus.add(v)
+                        pile.append(v)
+            comp.append(c)
+        grande = max(comp, key=lambda c: sum(w for u in c for _v, w in vois.get(u, ())))
+        depart = min(grande, key=lambda i: Point(som[i]).distance(acces))
+        chemin, dist = _plus_long_chemin(som, vois, depart)
+        if len(chemin) < 2:
+            continue
+        axe = LineString([som[i] for i in chemin]).simplify(2.0)
+        # raccord à la voie publique (prolongé d'une chaussée sur elle)
+        from shapely.ops import nearest_points
+        p0 = Point(axe.coords[0])
+        _pa, pv = nearest_points(p0, acces)
+        segs = [axe]
+        if p0.distance(pv) > 0.3:
+            dx, dy = pv.x - p0.x, pv.y - p0.y
+            n = math.hypot(dx, dy)
+            segs.insert(0, LineString([(pv.x + dx / n * largeur, pv.y + dy / n * largeur), p0.coords[0]]))
+        palette = Point(axe.coords[-1]).buffer(largeur * TOURNE_FACTEUR / 2, cap_style=3)
+        route = unary_union([g.buffer(largeur / 2, cap_style=2, join_style=1) for g in segs] + [palette])
+        route = route.intersection(piece.union(acces.buffer(largeur)))
+        if route.is_empty:
+            continue
+        route = max(getattr(route, "geoms", [route]), key=lambda g: g.area)
+        if route.intersection(acces.buffer(0.5)).is_empty:
+            continue
+        lots = _lots_sur_axe(axe, route, piece, largeur, profondeur, facade, cible)
+        if len(lots) > len(meilleur):
+            meilleur, voie = lots, route
+        # seconde branche : du chemin vers le sommet du squelette le plus éloigné de la première voie
+        sur_axe = set(chemin)
+        loin = max((i for i in range(len(som)) if i not in sur_axe),
+                   key=lambda i: Point(som[i]).distance(route), default=None)
+        if loin is None or Point(som[loin]).distance(route) < 2 * profondeur:
+            continue
+        ch2, _d = _plus_long_chemin(som, vois, loin)
+        ch2 = ch2[::-1]   # de l'extrémité lointaine vers… on coupe au premier sommet sur le premier chemin
+        _ch, _ = _plus_long_chemin(som, vois, loin)
+        # chemin de `loin` jusqu'au premier chemin (Dijkstra multi-source simple)
+        import heapq
+        dist2, prev2 = {loin: 0.0}, {}
+        tas, cible_atteinte = [(0.0, loin)], None
+        while tas:
+            d, u = heapq.heappop(tas)
+            if u in sur_axe:
+                cible_atteinte = u
+                break
+            if d > dist2.get(u, 1e18):
+                continue
+            for v, w in vois.get(u, ()):
+                if d + w < dist2.get(v, 1e18):
+                    dist2[v], prev2[v] = d + w, u
+                    heapq.heappush(tas, (d + w, v))
+        if cible_atteinte is None:
+            continue
+        br = [cible_atteinte]
+        while br[-1] != loin:
+            br.append(prev2[br[-1]])
+        bras = LineString([som[i] for i in br]).simplify(2.0)
+        if bras.length < 2 * facade:
+            continue
+        palette2 = Point(bras.coords[-1]).buffer(largeur * TOURNE_FACTEUR / 2, cap_style=3)
+        reseau = unary_union([route, bras.buffer(largeur / 2, cap_style=2, join_style=1), palette2]).intersection(
+            piece.union(acces.buffer(largeur)))
+        if reseau.geom_type != "Polygon":
+            continue
+        lots2 = _lots_sur_axe(axe, reseau, piece, largeur, profondeur, facade, cible)
+        reste = piece.difference(unary_union(lots2)) if lots2 else piece
+        lots2 += _lots_sur_axe(bras, reseau, reste, largeur, profondeur, facade, cible)
+        if len(lots2) > len(meilleur):
+            meilleur, voie = lots2, reseau
+    return meilleur, voie
+
+
 def _perimetre_residentiel(session, idus):
     """Sélectionner sur toute l'assiette les portions relevant du même règlement résidentiel."""
     from sqlalchemy import text
@@ -437,7 +674,17 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
     terrain, regles, zone = moteur_mod._charger(session, idus, zone, charger_conv(), avec_pente=False,
                                                perimetre_projet=perimetre)
     assiette = terrain.assiette
-    net = terrain.zone_implantation if terrain.zone_implantation is not None else assiette
+    # ETUDE-PRO-1 (essai 1) — on DIVISE LE TERRAIN, pas la zone d'implantation des bâtiments. Les reculs des
+    # articles 6 et 7 s'appliquent aux CONSTRUCTIONS posées dans chaque lot, jamais aux limites des lots : un lot
+    # peut aller jusqu'à la limite de l'opération. Terrain divisible = assiette (portion résidentielle) − PPR rouge
+    # − prescriptions du PLU (EBC, ER). La zone après reculs sert ensuite au CONTRÔLE « chaque lot garde une
+    # emprise constructible » (`_emprise_constructible`), lot par lot, dessinée et chiffrée.
+    net = assiette
+    for _obst in (terrain.ppr_rouge, getattr(terrain, "prescriptions_geom", None)):
+        if _obst is not None and not _obst.is_empty:
+            net = net.difference(_obst)
+    net = unary_union([g for g in getattr(net, "geoms", [net]) if g.geom_type == "Polygon" and g.area >= 120.0]) \
+        if not net.is_empty else net
     # ETUDE-REPRISE-1 — prescriptions du PLU (EBC, ER) lues en base par le terrain (déjà retirées de la zone).
     ebc_geom = getattr(terrain, "prescriptions_geom", None)
     ebc_m2 = round(float(getattr(terrain, "prescriptions_retirees_m2", 0.0) or 0.0), 1)
@@ -482,6 +729,9 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
 
     # ETUDE-V6-6 (item 2) — on ne lève JAMAIS : si l'assiette est trop petite, ou si aucun lot n'est
     # dessinable après la voirie, on renvoie un résultat qui DIT pourquoi et ce qui le permettrait.
+    _recul_voie = float(regles.recul_voie.valeur or 0.0) if regles.recul_voie.validee else 0.0
+    _zone_bati = unary_union([g for g in (terrain.zone_implantation, *(terrain.zone_morceaux or ()))
+                              if g is not None and not g.is_empty])
     trop_petit = net.is_empty or net.area < 400
     prof_laterale = None
     if voirie_sous_minimum:
@@ -491,11 +741,42 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
     else:
         lots, voirie, voie_label, impasse, prof_laterale = _pave_reseau(
             net, lot_cible_m2, voirie_largeur_m, recul=recul_lat)
-        if not lots and terrain.voie_edges and not terrain.voie_hypothese:
+        # ETUDE-PRO-1 (essai 1) — la voie courbe et la voie en boucle sont essayées AUSSI quand le réseau droit
+        # trouve des lots : on garde le tracé qui dessine le plus de lots VALIDES (emprise constructible après
+        # reculs). Avant, la voie courbe n'était tentée qu'en l'absence de tout lot.
+        if terrain.voie_edges and not terrain.voie_hypothese:
+            def _n_valides(ls, vo):
+                return sum(1 for g in ls if _emprise_constructible(g, vo, _zone_bati, recul_lat, _recul_voie).area
+                           >= EMPRISE_MIN_LOT_M2)
+            n_ref = _n_valides(lots, voirie)
             variantes, courbe = _voie_courbe(terrain, net, ebc_geom, lot_cible_m2, voirie_largeur_m)
-            if variantes:
+            if variantes and _n_valides(variantes, courbe) > n_ref:
                 lots, voirie, voie_label, impasse = variantes, courbe, "voie courbe avec placette", True
+                n_ref = _n_valides(lots, voirie)
+            med, route_m = _voie_mediane(terrain, net, lot_cible_m2, voirie_largeur_m)
+            if med and _n_valides(med, route_m) > n_ref:
+                lots, voirie, voie_label, impasse = med, route_m, "voie sur l'axe du terrain avec placette", True
+                n_ref = _n_valides(lots, voirie)
+            boucle, route_b = _voie_boucle(terrain, net, lot_cible_m2, voirie_largeur_m)
+            if boucle and _n_valides(boucle, route_b) > n_ref:
+                lots, voirie, voie_label, impasse = boucle, route_b, "voie en boucle raccordée à la voie publique", False
+            if voie_label.startswith(("voie courbe", "voie en boucle", "voie sur l'axe")):
                 mentions.append("Accès, pente et giration des véhicules à confirmer sur le tracé proposé.")
+    # ETUDE-PRO-1 (essai 1) — contrôle lot par lot : emprise constructible après reculs (le lot est divisé dans
+    # le terrain, les reculs s'appliquent aux constructions). Un lot sans emprise suffisante n'est pas un lot à bâtir.
+    emprises, _ecartes = [], 0
+    _gardes = []
+    for g in lots:
+        e = _emprise_constructible(g, voirie, _zone_bati, recul_lat, _recul_voie)
+        if e.is_empty or e.area < EMPRISE_MIN_LOT_M2:
+            _ecartes += 1
+            continue
+        _gardes.append(g)
+        emprises.append(e)
+    lots = _gardes
+    if _ecartes:
+        mentions.append(f"{_ecartes} découpe(s) écartée(s) : emprise constructible après reculs inférieure à "
+                        f"{EMPRISE_MIN_LOT_M2:.0f} m² (Estimé · convention).")
     # ETUDE-AUDIT-FIX-1 LOT 3 (défaut 6) — les surfaces RESTENT dans l'ordre des polygones (= numéro du
     # plan), elles ne sont PLUS triées : le tableau n'affecte plus la surface d'un lot au numéro d'un autre.
     aires = [round(g.area, 1) for g in lots]
@@ -610,7 +891,8 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
             "surfaces_m2": aires,
             # ETUDE-AUDIT-FIX-1 LOT 3 (défaut 6) — tableau PORTE le numéro du polygone du plan (écran+PDF+GeoJSON
             # lisent le MÊME couple numéro↔surface) ; le numéro est celui du GeoJSON (enumerate(lots, 1)).
-            "lots": [{"numero": i, "surface_m2": a} for i, a in enumerate(aires, 1)],
+            "lots": [{"numero": i, "surface_m2": a, "emprise_constructible_m2": round(e.area, 1)}
+                     for i, (a, e) in enumerate(zip(aires, emprises), 1)],
             "acces": "sur voirie de desserte créée" if voirie is not None else "accès à préciser",
         },
         "voirie_m2": voirie_m2,
@@ -628,7 +910,14 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
         "pleine_terre": {"exigee_pct": pt_pct, "exigee_m2": pt_requis, "estimee_m2": pt_totale,
                          "jardins_privatifs_m2": jardins_privatifs, "communs_m2": communs,
                          "ces_pct": ces_pct, "resultat": "Réussi" if pt_ok else "Échoué", "article": pt_article},
-        "controles": [controle_pt] + [
+        "controles": [controle_pt] + ([{
+            "nom": "Emprise constructible de chaque lot (après reculs)",
+            "regle": (f"≥ {EMPRISE_MIN_LOT_M2:.0f} m² par lot (Estimé · convention) ; reculs : séparatif "
+                      f"{recul_lat:g} m" + (f", voie {_recul_voie:g} m" if _recul_voie else "")),
+            "mesure": f"de {min(e.area for e in emprises):.0f} à {max(e.area for e in emprises):.0f} m²",
+            "resultat": "Réussi", "citation": None,
+            "detail": "Les reculs s'appliquent aux constructions dans chaque lot ; l'emprise est dessinée sur le plan.",
+        }] if emprises else []) + [
             {"nom": "PPR — instruction par zone", "regle": f"{d['plan']} {d['code']} ({d['approbation']})",
              "mesure": f"lots : {d['intersections_m2']['lots']:.2f} m² ; desserte : {d['intersections_m2']['desserte']:.2f} m²",
              "resultat": "À confirmer", "citation": None,
@@ -665,13 +954,13 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
                         "note": f"Zone {zone} de {commune} : aucune superficie minimale de lot n'est servie "
                                 "au PLU (article 5 supprimé par la loi ALUR, 2014). Le découpage est géométrique "
                                 "(Estimé), pas une règle opposable."},
-        "geojson": _geojson(terrain, net, voirie, lots, ebc_geom),
+        "geojson": _geojson(terrain, net, voirie, lots, ebc_geom, emprises),
         "note": "Pré-lotissement indicatif (pavage déterministe le long d'une voirie). Ni plan de géomètre, "
                 "ni droit à diviser : le découpage réel dépend du projet, des accès et de l'instruction.",
     }
 
 
-def _geojson(terrain, net, voirie, lots, ebc_geom) -> dict:
+def _geojson(terrain, net, voirie, lots, ebc_geom, emprises=()) -> dict:
     """GeoJSON WGS84 pour le plan (assiette, voirie, lots, PPR rouge, EBC) — rendu par PlanMasseSvg."""
     from .service import _feature  # réutilise la projection 2975→4326 du service
     feats = []
@@ -692,6 +981,10 @@ def _geojson(terrain, net, voirie, lots, ebc_geom) -> dict:
             feats.append(g)
     for i, lot in enumerate(lots, 1):
         g = _feature(lot, {"kind": "lot", "numero": i, "surface_m2": round(lot.area, 1)})
+        if g:
+            feats.append(g)
+    for i, e in enumerate(emprises or (), 1):
+        g = _feature(e, {"kind": "emprise_constructible", "numero": i, "surface_m2": round(e.area, 1)})
         if g:
             feats.append(g)
     return {"type": "FeatureCollection", "features": feats}
