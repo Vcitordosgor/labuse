@@ -124,3 +124,12 @@ l'axe du terrain avec placette ». Non couvert par l'accord → arrêt, question
 3 valeurs (non commité) ; banc et 30 parcelles non rejoués ; rien poussé.
 Reprise : Vic accepte la nouvelle voirie d'EP 865 (« voie sur l'axe du terrain avec placette »). Test mis à
 jour (accord Vic 09/12/2026, ancienne valeur notée). Banc + 30 parcelles rejoués ensuite.
+
+### Palier 3 (19:25) — D1 lotissement intégré
+Banc D1-lotissement (plus long calcul 76 s, aucun plafond) comparé à E5 : seules les lignes lotissement
+bougent, toutes en hausse — T04a programme 15 → 16 (= architecte), T04a maximum 21 → 25, T04b maximum
+19 → 23, T13 programme 18 → 24 (architecte 20), T13 maximum 21 → 28. Aucune ligne ne recule.
+30 parcelles U : 60 études identiques à E5, 0 plantage. Témoins : seuls les 4 changements accordés par Vic.
+À vérifier sur planche : T13 programme 24 lots pour 20 chez l'architecte (lots plus petits ? visiteurs ?).
+Reproches d'architecte : (1) T02 L sur les limites + parking en poches ; (2) T13 dépasse l'architecte de
+4 lots, à expliquer ; (3) la planche ne dit pas pourquoi la forme diffère.
