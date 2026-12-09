@@ -96,10 +96,28 @@ def _sdp_objet(o, conv: Conventions) -> float:
 def _logements_par_type(modules, conv: Conventions) -> dict[str, int]:
     """ETUDE-REPRISE-4 (étape 10) — logements par type : un module = un logement, un DEMI-module de duplex = ½
     (deux demi-modules superposés font un duplex ; un demi-module orphelin ne compte pas)."""
+    # ETUDE-PRO-1 (essai 9) — un duplex = DEUX demi-modules SUPERPOSÉS (même bâtiment, même emprise, niveaux
+    # consécutifs). Avant, deux demi-modules n'importe où comptaient pour un duplex (T08 : 5 « T4 duplex »
+    # comptés pour 2 réellement superposés). Les demi-modules orphelins ne comptent pas.
     parts: dict[str, float] = {}
+    piles: dict[tuple, list] = {}
     for o in modules:
         m = conv.modules.get(o.type_logement)
+        if m is not None and m.duplex:
+            cle = (o.type_logement, o.ref, tuple(round(v, 2) for v in o.geom_local.bounds))
+            piles.setdefault(cle, []).append(o.niveau if o.niveau is not None else 0)
+            parts.setdefault(o.type_logement, 0.0)
+            continue
         parts[o.type_logement] = parts.get(o.type_logement, 0.0) + (m.part if m else 1.0)
+    for (t, _ref, _b), niveaux in piles.items():
+        niveaux = sorted(niveaux)
+        i = 0
+        while i + 1 < len(niveaux):
+            if niveaux[i + 1] - niveaux[i] == 1:
+                parts[t] += 1.0
+                i += 2
+            else:
+                i += 1
     return {t: int(p + 1e-9) for t, p in parts.items()}
 
 

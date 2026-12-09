@@ -409,7 +409,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     if n_mod <= 0:
         motif = "configuration sans bâtiment complet" if forme != "barre" else "aucun module implantable"
         return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, motif)
-    def _finir(scene, complement=True):
+    def _finir(scene, complement=True, decaler=True):
         # ETUDE-REPRISE-4 (étape 10) — commerce / local commun en rez-de-chaussée, sur choix du client.
         if getattr(conv, "rdc_activite", None):
             reserver_rdc(scene, conv)
@@ -437,7 +437,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         # ETUDE-V6-2 (Lot 3) — sous-sol : places au niveau −1 (le sol reste libre → plus de logements) ;
         # aérien par défaut (places + allée + accès au sol).
         if stationnement_mode == "sous_sol":
-            _ss = poser_sous_sol(scene, conv, cible=cible, niveaux=niveaux_sous_sol)
+            _ss = poser_sous_sol(scene, conv, cible=cible, niveaux=niveaux_sous_sol, decaler=decaler)
             # ETUDE-PRO-1 (essai 5) — le sous-sol choisi ne loge pas toutes les places imposées : le reste est
             # DESSINÉ au sol (allée, accès, places), hors bâti et hors rampe, comme les architectes du banc
             # (T06 14 + 8, T07 21 + 3, T09/T10 + 6). Rien n'est compté sans être posé ; tout est recontrôlé.
@@ -512,13 +512,17 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         # qui consomment la pleine terre, par exemple) ; on garde le faisable qui loge le plus de logements.
         if stationnement_mode != "sous_sol":
             return _finir(scene)
+        # ETUDE-PRO-1 (essai 6) — et le sous-sol pavé avec ou sans décalage de grille : plus de places n'est pas
+        # toujours un meilleur plan (T05 maximum : sans retrait de logements faute de places, le plan R+4 échoue).
         from copy import copy as _cp
-        sans = _cp(scene)            # copie superficielle : garde les attributs posés (terrain_etude…)
-        sans.objets = list(scene.objets)
-        b = _finir(sans, complement=False)
-        a = _finir(scene, complement=True)
+        res = []
+        for decaler in (False, True):
+            for complement in (True, False):   # même ordre que l essai 5 à égalité
+                sc = _cp(scene)            # copie superficielle : garde les attributs posés (terrain_etude…)
+                sc.objets = [_cp(o) for o in scene.objets]   # objets propres à chaque version
+                res.append(_finir(sc, complement=complement, decaler=decaler))
         cle = lambda r: (r[0] is not None, r[1].logements if r[1] is not None else 0)
-        return a if cle(a) >= cle(b) else b
+        return max(res, key=cle)        # à égalité, le premier : sans décalage (l existant)
 
     if maximum:
         if maximum.fixes:
@@ -963,8 +967,20 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
         _profs = [d for d in (getattr(conv, "profondeurs_essai", ()) or ()) if abs(d - conv.profondeur_m) > 1e-6]
         if _profs and not garde_fou:
             _tete2 = sorted(faisables, key=lambda it: it[0], reverse=True)
+            # ETUDE-PRO-1 (essai 9) — en plus des 3 meilleurs toutes hauteurs confondues, le MEILLEUR de chacune
+            # des deux meilleures hauteurs : un plan plus haut devenu faisable (même un peu moins dense) ne doit
+            # pas priver la hauteur inférieure de son essai de profondeur (T05 : R+4 à 26 masquait R+3 à 28).
+            _sel = list(_tete2[:_REJEU_PROFONDEUR])
+            _hauteurs = []
+            for it in _tete2:
+                if it[3] not in _hauteurs:
+                    _hauteurs.append(it[3])
+                    if it not in _sel:
+                        _sel.append(it)
+                if len(_hauteurs) >= 2:
+                    break
             _base = [(it[2].replace("_et_combles", ""), it[1][0].frame, it[3], it[4], "_et_morceaux" in it[2],
-                      it[2].endswith("_et_combles")) for it in _tete2[:_REJEU_PROFONDEUR]]
+                      it[2].endswith("_et_combles")) for it in _sel]
             _n_best = _tete2[0][3] if _tete2 else (etages[0] if etages else 1)
             _base += [(f, replace(frame, angle_deg=frame.angle_deg + a), _n_best, 1.0, a_morceaux, False)
                       for f, a in _COMPOSITIONS]

@@ -848,7 +848,7 @@ def raccorder_acces_voie(scene: Scene, conv: Conventions) -> None:
 
 
 # ---------------------------------------------------------------- stationnement en SOUS-SOL (Lot 3)
-def poser_sous_sol(scene: Scene, conv: Conventions, *, cible: int, niveaux: int = 1) -> int:
+def poser_sous_sol(scene: Scene, conv: Conventions, *, cible: int, niveaux: int = 1, decaler: bool = True) -> int:
     """ETUDE-V6-2 (Lot 3) / V6-5 — parking ENTERRÉ sur un nombre de niveaux CHOISI (`niveaux` ∈ {1, 2}).
     Chaque niveau tient `per_niveau` places RÉELLES sur son emprise (packées sur la géométrie) ; la capacité
     du sous-sol est donc BORNÉE à `niveaux × per_niveau` — jamais on ne suppose un 2ᵉ niveau non choisi. On
@@ -886,15 +886,15 @@ def poser_sous_sol(scene: Scene, conv: Conventions, *, cible: int, niveaux: int 
     # ETUDE-V6-5 — empreinte du sous-sol (il PEUT passer sous le bâti ; on exclut le PPR rouge). Capacité
     # d'UN niveau = places packées sur cette empreinte. La capacité totale est bornée à niveaux × per_niveau.
     footprint = _footprint_sous_sol(scene)
-    per_niveau = _capacite_niveau(footprint, conv)
+    per_niveau = _capacite_niveau(footprint, conv, decaler)
     per_niveau = max(per_niveau, 1)
     total_cap = niveaux * per_niveau
     places = min(cible, total_cap)                       # jamais plus que ce que les niveaux CHOISIS tiennent
     # répartition fill-first : niveau −1 rempli d'abord, le reste au −2 (seulement si 2 niveaux choisis).
     n1 = min(places, per_niveau)
     n2 = max(0, places - n1) if niveaux >= 2 else 0
-    e1 = _dessiner_niveau(scene, footprint, conv, n_cible=n1, niveau=-1)
-    e2 = _dessiner_niveau(scene, footprint, conv, n_cible=n2, niveau=-2) if n2 > 0 else 0.0
+    e1 = _dessiner_niveau(scene, footprint, conv, n_cible=n1, niveau=-1, decaler=decaler)
+    e2 = _dessiner_niveau(scene, footprint, conv, n_cible=n2, niveau=-2, decaler=decaler) if n2 > 0 else 0.0
     # ETUDE-V6-7 (item 3) — EMPRISE AFFICHÉE = EMPRISE DESSINÉE (le contour réellement tracé), jamais une
     # formule abstraite places × m²/place. Repli sur la formule si rien n'a pu être dessiné.
     dessinee = round(e1 + e2, 1)
@@ -922,12 +922,31 @@ def _footprint_sous_sol(scene: Scene) -> Polygon:
     return _valide(zone.difference(interdit)) if interdit is not None else zone
 
 
-def _pack_dir(footprint: Polygon, conv: Conventions, n_cible: int):
+def _pack_dir(footprint: Polygon, conv: Conventions, n_cible: int, decaler: bool = True):
+    """ETUDE-PRO-1 (essai 6) — meilleur pavage parmi quelques DÉCALAGES de la grille (en profondeur et le long des
+    rangées) : la grille partait toujours du coin de la boîte englobante (T05 : 30 places où l'architecte en
+    dessine 32 sous la même barre). Chaque place reste un rectangle réel contenu dans l'empreinte."""
+    pw, pl, aw = conv.place_largeur_m, conv.place_longueur_m, conv.allee_largeur_m
+    bande = 2 * pl + aw
+    best = None
+    for dy in ((0.0, bande / 4, bande / 2, 3 * bande / 4) if decaler else (0.0,)):
+        for dx in ((0.0, pw / 2) if decaler else (0.0,)):
+            r = _pack_dir_grille(footprint, conv, n_cible, dx, dy, rangee_simple=decaler)
+            if best is None or len(r[0]) > len(best[0]):
+                best = r
+            if len(best[0]) >= n_cible:
+                return best
+    return best
+
+
+def _pack_dir_grille(footprint: Polygon, conv: Conventions, n_cible: int, dx: float = 0.0, dy: float = 0.0,
+                     rangee_simple: bool = True):
     """Pave UN niveau de parking dans UNE orientation : bandes « deux rangées + allée centrale » empilées
     en profondeur (selon y), places des deux côtés, toutes CLIPPÉES à l'empreinte. Déterministe."""
     pw, pl, aw = conv.place_largeur_m, conv.place_longueur_m, conv.allee_largeur_m
     bande = 2 * pl + aw
     fx0, fy0, fx1, fy1 = footprint.bounds
+    fx0, fy0 = fx0 + dx, fy0 + dy
     places: list = []
     allees: list = []
 
@@ -937,8 +956,9 @@ def _pack_dir(footprint: Polygon, conv: Conventions, n_cible: int):
     b = 0
     while len(places) < n_cible:
         base = fy0 + b * bande
-        if base + bande > fy1 + 1e-9:
+        if base + (pl + aw if rangee_simple else bande) > fy1 + 1e-9:
             break
+        # dernière bande : si la profondeur ne porte qu'une rangée + l'allée, la rangée basse seule est essayée
         yc = base + pl + aw / 2.0
         allee = _plus_grand(_valide(footprint.intersection(rect(fx0, yc - aw / 2.0, fx1, yc + aw / 2.0))))
         pose_ici = False
@@ -956,32 +976,33 @@ def _pack_dir(footprint: Polygon, conv: Conventions, n_cible: int):
     return places, allees
 
 
-def _pack_niveau(footprint: Polygon, conv: Conventions, n_cible: int):
+def _pack_niveau(footprint: Polygon, conv: Conventions, n_cible: int, decaler: bool = True):
     """Pave UN niveau de parking en gardant la MEILLEURE des DEUX orientations de bandes (ETUDE-V6-8 item 4 :
     le sous-sol DÉBORDE du bâtiment et occupe au mieux l'empreinte autorisée — bandes alignées sur le grand
     côté quand c'est plus efficace). Déterministe. Renvoie (places, allees) jusqu'à `n_cible` places."""
-    a = _pack_dir(footprint, conv, n_cible)
+    a = _pack_dir(footprint, conv, n_cible, decaler)
     # orientation à 90° : on tourne l'empreinte, on pave, puis on ramène places/allées dans le repère réel.
     cx, cy = footprint.centroid.x, footprint.centroid.y
     fr = rotate(footprint, 90, origin=(cx, cy))
-    pr, ar = _pack_dir(fr, conv, n_cible)
+    pr, ar = _pack_dir(fr, conv, n_cible, decaler)
     b = ([rotate(p, -90, origin=(cx, cy)) for p in pr],
          [rotate(al, -90, origin=(cx, cy)) for al in ar])
     return b if len(b[0]) > len(a[0]) else a
 
 
-def _capacite_niveau(footprint: Polygon, conv: Conventions) -> int:
+def _capacite_niveau(footprint: Polygon, conv: Conventions, decaler: bool = True) -> int:
     """Nombre MAX de places qu'un niveau de sous-sol tient sur l'empreinte (packing géométrique réel)."""
-    places, _ = _pack_niveau(footprint, conv, 10_000)
+    places, _ = _pack_niveau(footprint, conv, 10_000, decaler)
     return len(places)
 
 
-def _dessiner_niveau(scene: Scene, footprint: Polygon, conv: Conventions, *, n_cible: int, niveau: int) -> float:
+def _dessiner_niveau(scene: Scene, footprint: Polygon, conv: Conventions, *, n_cible: int, niveau: int,
+                     decaler: bool = True) -> float:
     """Dessine UN niveau (contour d'emprise, allées, places numérotées) tagué `niveau` (−1 / −2). Renvoie
     l'aire de l'emprise dessinée (m²). Les places/allées/emprise portent des kinds dédiés pour la couche."""
     if n_cible <= 0:
         return 0.0
-    places, allees = _pack_niveau(footprint, conv, n_cible)
+    places, allees = _pack_niveau(footprint, conv, n_cible, decaler)
     if not places:
         return 0.0
     emprise = _valide(unary_union(places + allees))

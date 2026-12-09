@@ -159,3 +159,21 @@ orphelin, niveaux amputés). Cause non trouvée → annulé, pas de banc. Diff :
 - T02 −5/−6 : règles appliquées par LABUSE et non citées par l'architecte : 8 m entre façades à ouvertures,
   3 m aux limites, 40 % d'espaces libres, PPR rouge retiré de la zone (399 m²). L'architecte compose 5
   volumes (dont 2 à un logement par niveau) ; à vérifier sur son plan si ces distances sont tenues.
+
+### Essai 9 (20:25–21:55) — sous-sol pavé avec décalages + rejeu de profondeur par hauteur — GARDÉ
+Cause du recul de l'essai 6 trouvée (trace candidat par candidat, copie à part) : le R+3 à 28 de T05
+maximum naît du rejeu des 3 meilleurs plans à d'autres profondeurs (barre R+3 en 14 m). Avec le pavage
+décalé, un R+4 à 26 devient le meilleur : seul du R+4 était rejoué en 14 m. Correction : le rejeu de
+profondeur prend aussi le meilleur plan de chacune des 2 meilleures hauteurs. + pavage du sous-sol de
+l'essai 6 (essayé avec et sans décalage, avec et sans complément au sol ; le faisable qui loge le plus).
+Correction de vérité trouvée en route : un duplex n'est compté que si ses deux demi-modules sont
+SUPERPOSÉS (même bâtiment, même emprise, niveaux consécutifs). Avant, deux demi-modules n'importe où
+faisaient un duplex : T08 réel « 26 » du palier 3 comptait des duplex non dessinés ; mesuré sur le code du
+palier 3 avec le seul comptage corrigé : 25.
+Banc E9b-duplex (plus long calcul 107 s, recalcul sources en parallèle, aucun plafond) contre D1 :
+T05 réel 30 → 32 (= architecte), T06 programme 18 → 19 (= architecte), T06 maximum 18 → 26, T01 maximum
+36 → 44, T08 maximum 28 → 32, T09 maximum 34 → 39 ; T08 réel 26 → 25 = valeur honnête (voir ci-dessus).
+Aucun autre changement. 30 parcelles : 60 études identiques, 0 plantage. Tests duplex (6) verts.
+T06 maximum 26 vérifié : L R+3 + combles, 31 places en sous-sol (778 m²), contrôles géométriques OK,
+aucun échec ; à confirmer : implantation en 3 gradins (relief 4,6 m), pleine terre. Avant : bridé à 18
+par un sous-sol de 21 places.
