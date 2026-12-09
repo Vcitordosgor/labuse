@@ -120,6 +120,10 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
   const [fixes, setFixes] = useState({ T1: 0, T2: 0, T3: 0, T4: 0 })
   // ETUDE-PRO-1 (phase 2) — part de Studio (type distinct du T1) et nombre total visé (vide = le maximum).
   const [partStudio, setPartStudio] = useState(0)
+  // D0 (Vic, 09/12/2026) — surface du Studio : 20 m² + 3 m² de varangue par défaut, HYPOTHÈSE modifiable.
+  const [surfStudio, setSurfStudio] = useState('')
+  const studioLigne = () => { const x = parseFloat(surfStudio.replace(',', '.'))
+    return { type: 'Studio' as const, nombre: 0, surface_m2: !isNaN(x) && x > 0 ? x : 20, varangue_m2: 3 } }
   const [totalRep, setTotalRep] = useState('')
   const maximum = chercherMax && projet !== 'lotissement'
   const sommeParts = TYPES.reduce((s, t) => s + parts[t], 0) + partStudio
@@ -166,7 +170,8 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
       : maximum ? { mode: 'repartition', total: totalVise,
       parts: { ...Object.fromEntries(TYPES.filter(t => parts[t]).map(t => [t, parts[t]])), ...(partStudio ? { Studio: partStudio } : {}) },
       fixes: Object.fromEntries(TYPES.filter(t => fixes[t]).map(t => [t, fixes[t]])),
-      lignes: TYPES.filter(t => parts[t] || fixes[t]).map(t => ({ type: t, nombre: 0, surface_m2: surfOf(t) })) }
+      lignes: [...TYPES.filter(t => parts[t] || fixes[t]).map(t => ({ type: t, nombre: 0, surface_m2: surfOf(t) })),
+        ...(partStudio ? [studioLigne()] : [])] }
       : { mode: 'saisi', lignes: [...TYPES.filter((t) => nb[t] > 0).map((t) => ({ type: t, nombre: nb[t], surface_m2: surfOf(t) })),
           ...lignesExtras(extras)],
           ...(rdcBody(rdc) ? { rdc: rdcBody(rdc)! } : {}) },
@@ -621,7 +626,8 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
                 <td><input aria-label={`Pourcentage de ${t}`} type="number" min={0} max={100} disabled={fixes[t] > 0} value={parts[t]}
                   onChange={e => setParts({ ...parts, [t]: Math.max(0, Math.min(100, parseInt(e.target.value) || 0)) })}
                   className="w-16 rounded bg-surface-2 p-1 disabled:opacity-40" /> %</td></tr>)}
-                <tr><th>Studio <span className="text-xs font-normal text-txt-mut">(20 m², hypothèse)</span></th><td>—</td>
+                <tr><th>Studio <span className="text-xs font-normal text-txt-mut">(hypothèse : <input aria-label="Surface du Studio (m²)" type="text" inputMode="decimal" placeholder="20" value={surfStudio}
+                  onChange={e => setSurfStudio(e.target.value)} className="w-10 rounded bg-surface-2 p-0.5 text-center" /> m² + 3 m² de varangue, modifiable)</span></th><td>—</td>
                   <td><input aria-label="Pourcentage de Studio" type="number" min={0} max={100} value={partStudio}
                     onChange={e => setPartStudio(Math.max(0, Math.min(100, parseInt(e.target.value) || 0)))}
                     className="w-16 rounded bg-surface-2 p-1" /> %</td></tr></tbody>

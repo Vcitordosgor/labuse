@@ -98,3 +98,18 @@ labuse en lecture seule : verts. Le hook complet tranchera au push.
 ### Palier 2 (07:40) — 30 parcelles U : 60 études identiques à E3, 0 plantage. Push avec hook complet.
 Reproches d'architecte restants : (1) T02 bâti en L sur les limites du fond + parking en poches (refonte de
 la composition, essai 4 annulé) ; (2) T05 −2 ; (3) la planche ne dit pas pourquoi la forme diffère.
+
+### PAUSE demandée (08:25)
+Essai 6 (pavage du sous-sol avec décalages de grille) appliqué NON commité ; sonde T05 réel 30 → 32. Banc
+E6-sous-sol interrompu avant la fin : rien n'est jugé. Copie du diff : ~/Desktop/etude-reprise/pro/essai6.patch.
+Reprise : relancer le banc E6-sous-sol, comparer à E5-complement, puis 30 parcelles.
+
+## Plage 3 — ouverte le 09/12 18:29, arrêt au plus tard 00:30 (recalcul sources en cours : plafond de temps surveillé)
+
+### Essai 6 (08:10 et 18:29–18:52) — pavage du sous-sol avec décalages de grille — ANNULÉ
+Sonde : T05 programme réel 30 → 32 (= architecte). Banc E6 (arrêté à T06) : T05 maximum 28 → 26, pas le
+plafond (55 s). Cause : avec plus de places, un plan R+4 devient faisable (26) ; la recherche à budget
+fixe s'oriente sur lui et ne retrouve plus le R+3 à 28 (vérifié : code E5 → 28 ; pavage nouveau seul ou
+combiné aux deux pavages, rangée simple réservée au nouveau → toujours 26). Trois corrections sans
+succès : essai annulé, code remis à e7df6c20a (diff gardé : ~/Desktop/etude-reprise/pro/essai6-final.patch).
+Piste : rendre la recherche en mode maximum indépendante de l'ordre de découverte (rejouer chaque hauteur).

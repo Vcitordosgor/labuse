@@ -26,3 +26,17 @@ Branche locale `feat/etude-pro-1-lotissement` (commit `5bb522f79`), non fusionn�
 Options : **A** accepter l'essai et mettre à jour ces 3 témoins ; **B** le refuser (les lots restent dans la zone après reculs) ; **C** l'accepter sans le point 1 (garder la zone après reculs, ne prendre que les nouveaux tracés et la façade adaptée).
 **Recommandation : A.** Le recul est une règle de construction, pas de division ; chaque lot garde une emprise constructible dessinée et contrôlée.
 
+
+## Décisions de Vic du 09/12/2026
+
+- **D0, Studio : option A.** Surface par défaut 20 m² + 3 m² de varangue, étiquetée comme hypothèse et
+  modifiable à la saisie.
+- **D1, Lotissement : option A.** On divise le terrain et non la zone après reculs ; chaque lot garde une
+  emprise constructible dessinée et contrôlée. Accord pour ces 3 témoins, avec ces valeurs et rien d'autre :
+  - Saint-Paul EP 865 (cible 450 m²) : 19 lots → 20 lots ;
+  - Saint-Benoît AI 1002 : 1 lot → 2 lots (362 et 334 m²) ;
+  - Saint-Leu CX 2347 : « Surface disponible insuffisante » → « Desserte à étudier », 0 lot, raison chiffrée.
+  Chaque test modifié porte « accord Vic 09/12/2026 » et l'ancienne valeur.
+- **Marche à suivre** : finir l'essai 6 ; intégrer feat/etude-pro-1-lotissement dans feat/etude-pro-1 ;
+  rejouer tout le banc et les 30 parcelles (aucune ligne ne recule) ; si un autre témoin que ces trois bouge,
+  arrêt et le dire. Hook complet au prochain palier.
