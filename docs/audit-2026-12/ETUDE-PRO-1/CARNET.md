@@ -144,3 +144,18 @@ couvre 13 246 m² (aire de jeux 286 m², lot 8 de 2 491 m²) ; les lots LABUSE f
 T06 réel 19, T11 max 28, inchangés). (c) pavage décalé désactivé → 28 : l'ajout des versions décalées change
 le sort d'un autre plan par un chemin non trouvé (cache ou filtre aval en mode maximum). Troisième essai sans
 succès sur ce point : piste close pour cette plage.
+
+### Essai 8 (20:16–20:22) — réaffecter les cases en surplus vers les types manquants — ANNULÉ
+T07 réel : aucun plan ne tient le mélange (le meilleur à 27 a 3 T2 pour 5 ; le retenu tient tout sauf le
+T5 duplex). Essai : sur les plans dont le total suffit, colonnes d'un type en surplus plus large → type
+manquant plus étroit, reliquat en circulation, plan recontrôlé. Un plan à 27 devient faisable, mais le
+scénario affiché pour « votre programme » ne correspond pas au plan contrôlé (20 logements, demi-duplex
+orphelin, niveaux amputés). Cause non trouvée → annulé, pas de banc. Diff : pro/essai8.patch.
+
+### Écarts restants expliqués (pour la GRILLE)
+- T09 réel bis −3 : la saisie compte 25 logements (dont 3 studios) et LABUSE les tient tous ; les 28 de la
+  référence ajoutent 3 studios « en sus » non saisis. Écart de référence, pas du moteur.
+- T13 +4 : terrain divisé entier (18 587 m²) contre 13 246 m² pour l'opération de l'architecte.
+- T02 −5/−6 : règles appliquées par LABUSE et non citées par l'architecte : 8 m entre façades à ouvertures,
+  3 m aux limites, 40 % d'espaces libres, PPR rouge retiré de la zone (399 m²). L'architecte compose 5
+  volumes (dont 2 à un logement par niveau) ; à vérifier sur son plan si ces distances sont tenues.
