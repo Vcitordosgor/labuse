@@ -11,7 +11,7 @@ import {
   ETUDE_PDF_URL, etudePdfInit, messageEtudeErreur,
 } from '../../../lib/api'
 import type {
-  EtudeIn, EtudePayload, EtudeVariante, EtudeParcellesOut, EtudeJaugeOut, EtudeRegle,
+  EtudeIn, EtudePayload, EtudeVariante, EtudeParcellesOut, EtudeJaugeOut,
 } from '../../../lib/api'
 import { fmtInt, fmtDec } from '../../../lib/format'
 import { Bouton } from '../../ui/Bouton'
@@ -88,6 +88,41 @@ function refArticle(c: { citation?: string | null; regle?: string }): string | n
   return p ? p[0].trim().replace(/\s*«.*$/, '') : null
 }
 
+// Nettoyage de la mesure d'un contrôle pour l'AFFICHAGE : format français des nombres (20 m², pas
+// 20.03 m²), suppression des dumps techniques (lots/batiment/sous_sol/ebc/sup) et des « — » seuls. Ne
+// réécrit jamais une phrase : soit on formate, soit on masque (le nom du contrôle porte alors le sens).
+function nettoyerMesure(s?: string | null): string | null {
+  if (!s) return null
+  const t = s.trim()
+  if (t === '' || t === '—' || t === '-') return null
+  // dump de champs techniques → masqué (le nom du contrôle suffit)
+  if (/\b(lots|batiment|sous_sol|ebc|sup)\b\s*[:,]/i.test(t)) return null
+  if (/^(ebc|sup|lots|batiment|sous_sol)(\s*,\s*(ebc|sup|lots|batiment|sous_sol))*$/i.test(t)) return null
+  // m² → entier au format français ; autres décimaux → virgule française
+  let out = t.replace(/(\d+)\.(\d+)\s*m²/g, (_m, a, b) => `${fmtInt(Math.round(parseFloat(`${a}.${b}`)))} m²`)
+  out = out.replace(/(\d+)\.(\d+)/g, (_m, a, b) => `${a},${b}`)
+  return out
+}
+
+// Règles du PLU affichées : valeur + unité sur une ligne (« 3 m », « 30 % »). Une règle sans valeur (le
+// barème de stationnement) montre le BARÈME SERVI (`stationnement_regimes.general.regle_courte`) sur sa
+// propre ligne, jamais un tiret seul ; à défaut de barème, la ligne est retirée.
+function reglesAffichees(payload: EtudePayload): Array<{ nom: string; ref: string; val: string | null; bareme: string | null }> {
+  const reg = payload.stationnement_regimes?.general
+  const out: Array<{ nom: string; ref: string; val: string | null; bareme: string | null }> = []
+  for (const l of payload.regles?.lignes ?? []) {
+    const ref = l.article ? `${l.article}${l.page_pdf ? ` · p. ${l.page_pdf}` : ''}` : ''
+    if (l.valeur != null) {
+      out.push({ nom: l.nom, ref, val: `${fmtDec(l.valeur, l.valeur % 1 ? 1 : 0)} ${l.unite ?? ''}`.trim(), bareme: null })
+    } else if (/stationnement/i.test(l.nom) && reg?.regle_courte) {
+      const sref = reg.article ? `${reg.article}${reg.page_pdf ? ` · p. ${reg.page_pdf}` : ''}` : ref
+      out.push({ nom: 'Stationnement', ref: sref, val: null, bareme: reg.regle_courte })
+    }
+    // sinon (valeur nulle, pas de barème) : ligne retirée
+  }
+  return out
+}
+
 export function EtudeFaisabilite({ initialIdus, onClose }: {
   initialIdus?: string[]; rouvrir?: EtudeIn; onClose?: () => void; onBilan?: (prog: EtudeProgramme) => void
 }) {
@@ -148,12 +183,12 @@ export function EtudeFaisabilite({ initialIdus, onClose }: {
   const titre = useMemo(() => {
     if (!v?.parcelles?.length) return 'Nouvelle étude'
     const p0 = v.parcelles[0]
-    const ref = `${p0.section} ${Number(p0.numero)}`
-    const base = `${sel[0]}${sel.length > 1 ? ` +${sel.length - 1}` : ''} · ${p0.commune}`
+    // Une parcelle : l'IDU (comme la maquette). Plusieurs : toutes les références citées « AX 255 + AX 256 ».
+    const refs = v.parcelles.length === 1 ? sel[0] : v.parcelles.map((p) => `${p.section} ${Number(p.numero)}`).join(' + ')
     const zone = p0.zone_plu ? ` · zone ${p0.zone_plu}` : ''
-    // Surface = contenance cadastrale (cf. fiche « terrain.contenance_totale_m2 »), pas l'aire géométrique.
+    // Surface = contenance cadastrale totale de l'assiette (cf. fiche « terrain.contenance_totale_m2 »).
     const surf = v.union.aire_cadastrale_m2 ? ` · ${fmtInt(v.union.aire_cadastrale_m2)} m²` : ''
-    return `${ref !== base ? `${sel[0]} · ${p0.commune}` : base}${zone}${surf}`
+    return `${refs} · ${p0.commune}${zone}${surf}`
   }, [v, sel])
 
   const Entete = (
@@ -186,7 +221,7 @@ export function EtudeFaisabilite({ initialIdus, onClose }: {
   // récapitulatif (colonne droite, étapes 1 à 3)
   const dash = '—'
   const recap: { k: string; v: string }[] = [
-    { k: 'Parcelles', v: v?.parcelles?.length ? `${v.parcelles[0].section} ${Number(v.parcelles[0].numero)}${sel.length > 1 ? ` +${sel.length - 1}` : ''} · ${v.parcelles[0].commune}` : dash },
+    { k: 'Parcelles', v: v?.parcelles?.length ? `${v.parcelles.map((p: any) => `${p.section} ${Number(p.numero)}`).join(' + ')} · ${v.parcelles[0].commune}` : dash },
     { k: 'Surface', v: v?.union.aire_cadastrale_m2 ? `${fmtInt(v.union.aire_cadastrale_m2)} m²` : dash },
     { k: 'Zone du PLU', v: v?.parcelles?.[0]?.zone_plu ?? dash },
     { k: 'Type de projet', v: projet ? PROJETS.find((p) => p.k === projet)!.label : dash },
@@ -271,9 +306,9 @@ function EtapeParcelles({ setSel, v, valide, geo1, RecapCol }: any) {
               {v.parcelles[0].regles_plu.map((r: any, i: number) => (
                 <li key={i} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                   <span className="text-txt">{r.nom}</span>
-                  <span className="flex items-center gap-3">
+                  <span className="flex shrink-0 items-center gap-3 whitespace-nowrap">
                     <span className="text-[11px] text-txt-mut">{r.article ? `${r.article}${r.page_pdf ? ` · p. ${r.page_pdf}` : ''}` : ''}</span>
-                    <span className="font-mono text-txt-hi">{r.valeur != null ? `${fmtDec(r.valeur, r.valeur % 1 ? 1 : 0)} ${r.unite ?? ''}` : '—'}</span>
+                    {r.valeur != null && <span className="font-mono text-txt-hi">{`${fmtDec(r.valeur, r.valeur % 1 ? 1 : 0)} ${r.unite ?? ''}`}</span>}
                   </span>
                 </li>
               ))}
@@ -502,13 +537,16 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
         <div className="rounded-md border border-line bg-surface-2 p-4">
           <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Règles du PLU · {payload.regles?.commune} · zone {payload.regles?.zone}{payload.regles?.millesime ? ` · ${payload.regles.millesime}` : ''}</div>
           <ul className="divide-y divide-line">
-            {(payload.regles?.lignes ?? []).map((l: EtudeRegle, i: number) => (
-              <li key={i} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="text-txt">{l.nom}</span>
-                <span className="flex items-center gap-2">
-                  <span className="text-[11px] text-txt-mut">{l.article ? `${l.article}${l.page_pdf ? ` · p. ${l.page_pdf}` : ''}` : ''}</span>
-                  <span className="font-mono text-txt-hi">{l.valeur != null ? `${fmtDec(l.valeur, l.valeur % 1 ? 1 : 0)} ${l.unite ?? ''}` : '—'}</span>
-                </span>
+            {reglesAffichees(payload).map((r, i) => (
+              <li key={i} className="py-2 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-txt">{r.nom}</span>
+                  <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+                    {r.ref && <span className="text-[11px] text-txt-mut">{r.ref}</span>}
+                    {r.val && <span className="font-mono text-txt-hi">{r.val}</span>}
+                  </span>
+                </div>
+                {r.bareme && <div className="mt-0.5 text-[12px] text-txt">{r.bareme}</div>}
               </li>
             ))}
           </ul>
@@ -588,6 +626,7 @@ function ControleLigne({ c }: { c: { nom: string; mesure: string; resultat: stri
   const ton = c.resultat === 'Échoué' ? 'text-coral' : c.resultat === 'À confirmer' ? 'text-amber' : c.resultat === 'Réussi' ? 'text-mint' : 'text-txt-mut'
   const dot = c.resultat === 'Échoué' ? 'bg-coral' : c.resultat === 'À confirmer' ? 'border border-txt-mut' : c.resultat === 'Réussi' ? 'bg-mint' : 'bg-txt-ghost'
   const ref = refArticle(c)
+  const mesure = nettoyerMesure(c.mesure)
   return (
     <div className="text-sm">
       <div className="flex items-start gap-2">
@@ -597,8 +636,8 @@ function ControleLigne({ c }: { c: { nom: string; mesure: string; resultat: stri
             <span className="font-medium text-txt-hi">{c.nom}</span>
             <span className={`shrink-0 text-[11px] ${ton}`}>{c.resultat}</span>
           </div>
-          {c.mesure && <p className="text-[12px] text-txt-mut">{c.mesure}</p>}
-          {ref && <p className="text-[11px] text-txt-dim">{ref}</p>}
+          {mesure && <p className="text-[12px] text-txt-mut">{mesure}</p>}
+          {ref && <p className="text-[11px] text-txt-dim whitespace-nowrap">{ref}</p>}
         </div>
       </div>
     </div>

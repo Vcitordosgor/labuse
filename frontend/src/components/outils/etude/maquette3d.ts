@@ -172,12 +172,6 @@ export function creerMaquette3D(e: Entree): Maquette3D {
     place: byKind('place_ss').map(anneau).filter(Boolean).map((r) => enM(r as Pt[])),
     rampe: byKind('rampe').map(anneau).filter(Boolean).map((r) => enM(r as Pt[])),
   }
-  // contexte terrain
-  const terrain: Array<{ ring: Pt[]; kind: string; fill: string }> = []
-  for (const kind of ['parcelle', 'zone', 'ppr_bleue'] as const) {
-    for (const f of byKind(kind)) { const r = anneau(f); if (r) terrain.push({ ring: enM(r), kind, fill: 'none' }) }
-  }
-
   // modules à dessiner au niveau L : on affecte les types annoncés aux emplacements physiques, dans
   // l'ordre. Le compte par type == distribution_niveaux[L] (compté = dessiné). Si un niveau annonce plus
   // de logements que d'emplacements (cas non rencontré), on borne au nombre d'emplacements.
@@ -227,8 +221,9 @@ export function creerMaquette3D(e: Entree): Maquette3D {
   // construit la scène d'une face/état.
   function construire(k: number, eclate: boolean): Polygone[] {
     const out: Polygone[] = []
-    // terrain (tout au fond, à plat au niveau 0)
-    for (const t of terrain) out.push(plat(t.ring, 0, t.fill, k, t.kind, -99))
+    // La maquette 3D porte sur l'EMPRISE DU PROJET (bâtiment + sous-sol + places + allées), pas sur le
+    // contour de la parcelle (qui, sur une grande assiette, rapetisserait le bâtiment). Le contour reste
+    // sur le plan masse. On dessine le sol du projet (allées, places), puis le sous-sol, puis les niveaux.
     for (const r of sol.allee) out.push(plat(r, 0, COUL_SOL_ALLEE, k, 'allee', -99))
     for (const r of sol.place) out.push(plat(r, 0, COUL_SOL_PLACE, k, 'place', -99))
     // sous-sol
@@ -258,19 +253,21 @@ export function creerMaquette3D(e: Entree): Maquette3D {
     return out
   }
 
-  // 3) échelle commune : bbox sur les 4 faces × 2 états → pas de saut de taille ni de rognage.
-  const W = 900, H = 560, PAD = 46
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
-  for (let k = 0; k < 4; k++) for (const eclate of [false, true]) {
-    for (const pg of construire(k, eclate)) for (const [x, y] of pg.pts) {
+  // 3) cadrage PAR VUE : chaque face (quart de tour) et chaque état (assemblé/éclaté) est mis à l'échelle
+  // pour REMPLIR le cadre avec une marge de 8 % — jamais écrasé ni rogné. (Un cadrage commun aux 4 faces ×
+  // 2 états rapetissait les vues assemblées à cause de la hauteur de l'éclaté.)
+  const W = 900, H = 560, MARGE = 0.08
+  function cadrer(scene: Polygone[]): Polygone[] {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+    for (const pg of scene) for (const [x, y] of pg.pts) {
       if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y
     }
+    const dx = (maxX - minX) || 1, dy = (maxY - minY) || 1
+    const s = Math.min((W * (1 - 2 * MARGE)) / dx, (H * (1 - 2 * MARGE)) / dy)
+    const ox = (W - s * dx) / 2 - s * minX
+    const oy = (H - s * dy) / 2 - s * minY
+    return scene.map((pg) => ({ ...pg, pts: pg.pts.map(([x, y]) => [ox + s * x, oy + s * y]) }))
   }
-  const dx = (maxX - minX) || 1, dy = (maxY - minY) || 1
-  const s = Math.min((W - 2 * PAD) / dx, (H - 2 * PAD) / dy)
-  const ox = (W - s * dx) / 2 - s * minX
-  const oy = (H - s * dy) / 2 - s * minY
-  const miseEchelle = (pg: Polygone): Polygone => ({ ...pg, pts: pg.pts.map(([x, y]) => [ox + s * x, oy + s * y]) })
 
   // résumé (compté = dessiné) — compte réellement les modules affectés aux emplacements, par niveau/type.
   const modulesParNiveau = dist.map((_d, L) => {
@@ -288,7 +285,7 @@ export function creerMaquette3D(e: Entree): Maquette3D {
 
   return {
     viewBox: `0 0 ${W} ${H}`,
-    polygones: (k: number, eclate: boolean) => construire(k, eclate).map(miseEchelle),
+    polygones: (k: number, eclate: boolean) => cadrer(construire(k, eclate)),
     summary: { niveauxAeriens: nAerien, sousSol, modulesParNiveau, logementsDessines, placesDessinees },
     niveaux,
   }

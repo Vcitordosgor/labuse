@@ -184,6 +184,39 @@ Vrai navigateur, viewport 1440×1180, API live sur :8870 (données réelles de l
 1 824 m² (millésime de cadastre plus récent). L'écran montre le **réel** (règle « rien de faux »), d'où
 les écarts numériques avec les captures de la maquette — attendus, pas des bugs.
 
+## Corrections demandées avant push (2ᵉ passe)
+
+1. **Cadrage de la maquette 3D** — le cadrage était COMMUN aux 4 faces × 2 états (une seule échelle),
+   ce qui rapetissait les vues ; de plus le contour de parcelle (dessiné en `fill:none`, quasi invisible)
+   gonflait la bbox → sur une grande assiette (Saint-André 4 163 m²) le bâtiment était écrasé. Corrigé :
+   cadrage **par vue** (chaque face et chaque état remplit le cadre, marge 8 %) + retrait du contour de
+   parcelle du volume 3D (il reste sur le plan masse). Vérifié : AW0008 et Saint‑André remplissent 84 % en
+   largeur ET hauteur (= marge 8 %), sur les 4 faces et en éclaté ; compté = dessiné intact (19 / 18).
+2. **Cohérence des gradins (AW0008)** — d'où vient chaque chiffre :
+   - « R+3 » = `variantes[0].niveaux_label` (4 niveaux).
+   - « R+3 en 3 gradins » = contrôle `Implantation étagée à vérifier` (`.mesure`/`.detail`) : une
+     HYPOTHÈSE du moteur tirée du relief LiDAR (4,8 m sous le bâti, pente 12,5 %) — « à confirmer par
+     l'architecte », pas une géométrie.
+   - La **coupe** (`coupe_svg`) dessine le bâtiment suivant le terrain (gradins) : SVG produit par le
+     moteur, servi tel quel.
+   - La **3D dessine un volume droit** parce que la géométrie par niveau NE PORTE PAS les décrochements :
+     `batiment_emprise` est **global** (`niveau: null`, une seule emprise), seuls les modules portent un
+     `niveau`. La 3D rejoue donc le même plan à chaque étage (avec le retrait d'un module au dernier
+     niveau, lui réel). **C'est une limite du moteur** (pas d'emprise par niveau) — conformément au
+     mandat, je NE touche PAS au moteur et je le signale ici. Si un jour le moteur sert une emprise par
+     niveau (avec décrochements), la 3D les dessinera sans autre changement.
+3. **Contrôles** — nettoyage d'AFFICHAGE (`nettoyerMesure`) : nombres au format français (« 4,8 m »,
+   « 20 m² » pas « 20.03 m² »), dumps techniques masqués (`lots/batiment/sous_sol/ebc/sup`), « — » seul
+   jamais affiché (le nom du contrôle porte alors le sens). Jamais de réécriture de phrase.
+4. **Colonne « Règles du PLU »** — valeur + unité sur une ligne (`whitespace-nowrap`), référence d'article
+   sur une ligne ; la ligne stationnement affiche le **barème servi** (`stationnement_regimes.general.
+   regle_courte`, « 1 pl. T1–T2 ; 1,5 pl. T3–T4 ; 2 pl. T5+ ») au lieu d'un tiret ; une règle sans valeur
+   ni barème est retirée.
+5. **En-tête multi-parcelles** — cite toutes les parcelles (« AX 255 + AX 256 »), commune et **surface
+   totale** (contenance cumulée de l'assiette). Récap « Parcelles » idem.
+
+Captures refaites après corrections : `apres-05*`, `apres-08*` (AW0008) et `apres-sta-*` (Saint‑André).
+
 ## Tests
 
 - Front : `npx vitest run` → **108 fichiers, 484 tests, tous verts** (dont `maquette3d.test.ts`, 7 cas).
