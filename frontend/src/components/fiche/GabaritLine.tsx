@@ -5,7 +5,7 @@ import { Vigilance } from './primitives'
 import { Chargement } from '../Loading'
 // FICHE-FIX-5 (Lot J) — le gabarit = vignette pleine largeur + 3 Lignes (valeurs nowrap) ; un seul
 // « Ouvrir le Gabarit » (celui du haut, dans les outils du Potentiel).
-import { Lignes, Ligne, InfoI } from './formes'
+import { Lignes, Ligne } from './formes'
 
 // Tiroir §10 Potentiel — ligne « Gabarit réglementaire » (GABARIT-2). Réutilise les primitives
 // .fiche-v6 (FactRow/PorteOutil/Vigilance), aucun redesign. La hauteur PLU vit en §4 Urbanisme :
@@ -15,9 +15,6 @@ import { Lignes, Ligne, InfoI } from './formes'
 const C_ZONE = '#36c99a'
 const C_RETRAIT = '#e0a44a'
 const C_EXCL = '#e8491d'
-
-// GABARIT-6 — hauteur décimale sûre (l'égout vaut souvent 4,5 m : fmtInt l'arrondirait à tort).
-const fmtH = (m?: number | null) => (m == null ? '' : m.toLocaleString('fr-FR'))
 
 function* rings(geom: GabGeom): Generator<number[][]> {
   if (!geom) return
@@ -69,13 +66,6 @@ function MiniPlan({ contour, zone, retrait, excl }: {
 export function GabaritLine({ idu }: { idu: string }) {
   const q = useQuery({ queryKey: ['gabarit', idu], queryFn: () => getGabarit(idu), retry: false })
   const r = q.data
-  // GABARIT-6 P2 — parcelle à cheval : cadastre entier (= la fiche) puis portion servie en sous-ligne.
-  const rc = (r?.raccordement ?? null) as { parcelle?: { surface_m2?: number | null }; zone?: { code?: string; a_cheval?: boolean } } | null
-  const cadM2 = rc?.parcelle?.surface_m2 ?? null
-  const chev = !!rc?.zone?.a_cheval && cadM2 != null && r?.surfaceParcelleM2 != null
-  // FRONT-CHIFFRES-2 (F57) — % « à cheval » SERVI (pctPortionZone) : le front ne recompute plus le
-  // ratio portion/cadastre (le panneau Gabarit le faisait aussi → source unique, plus de divergence).
-  const pctChev = r?.pctPortionZone ?? null
 
   if (!q.isLoading && !q.isError && r?.status !== 'ok' && r?.status !== 'incomplete') return null
 
@@ -98,20 +88,11 @@ export function GabaritLine({ idu }: { idu: string }) {
             <MiniPlan contour={r.contourGeoJSON} zone={r.zoneImplantationGeoJSON}
               retrait={r.retraitsGeoJSON} excl={r.exclusionsGeoJSON} />
           </div>
+          {/* FICHES-V9 (Lot B) — le Gabarit ne porte PLUS la hauteur max ni le plafond d'emprise :
+              ces deux règles vivent UNIQUEMENT en §4 Urbanisme (maquette). Ici, seule la zone
+              d'implantation (la surface où bâtir après reculs), avec la vignette et sa légende. */}
           <Lignes>
-            <Ligne label={<>Surface parcelle{chev ? <InfoI aria="Portion en zone" tip={`dont ${fmtInt(r.surfaceParcelleM2)} m² en ${rc?.zone?.code} (${pctChev} %)`} /> : null}</>}
-              valeur={`${fmtInt(chev ? cadM2 : r.surfaceParcelleM2)} m²`} />
             <Ligne label="Zone d'implantation" valeur={`${fmtInt(r.zoneImplantationM2)} m²`} />
-            <Ligne label="Plafond d'emprise" ton={r.plafondEmpriseStatus === 'absent' ? 'gris' : undefined}
-              valeur={r.plafondEmpriseStatus === 'absent' ? 'Non réglementé' : `${fmtInt(r.plafondEmpriseM2)} m²`} />
-            <Ligne label={<>Hauteur réglementaire<InfoI aria="Sur la hauteur" tip={`Source : §4 Urbanisme.${r.hauteurEstimee ? ' Hauteur estimée (table graphique par secteur) — étiquetée « Estimé ».' : ''}${r.hauteurEgoutM != null ? ` Égout ${fmtH(r.hauteurEgoutM)} m.` : ''}`} /></>}
-              ton={r.hauteurStatus === 'not_integrated' ? 'gris' : r.hauteurEstimee ? 'ambre' : undefined}
-              valeur={r.hauteurStatus === 'not_integrated'
-                ? 'Non chiffrée (prospect)'
-                /* RECETTE-PROD-1 (A7) — hauteur issue de la table graphique par secteur : valeur SERVIE + étiquette « Estimé ». */
-                : r.hauteurEstimee ? `${fmtH(r.hauteurReglementaireM)} m à l'égout · Estimé`
-                : r.hauteurBase === 'egout' ? `${fmtH(r.hauteurReglementaireM)} m à l'égout`
-                : `${fmtH(r.hauteurReglementaireM)} m max`} />
           </Lignes>
         </>
       )}

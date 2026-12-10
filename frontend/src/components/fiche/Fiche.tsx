@@ -34,7 +34,7 @@ import { CoproprietesBlock } from './CoproprietesBlock'
 import { ProprietaireHistorique } from './ProprietaireHistorique'
 import type { NoteClassement, Onglet } from '../../lib/types'
 import { useApp } from '../../store/useApp'
-import { GrilleOutils, OutilCase } from '../shared/GrilleOutils'   // PROJETS-V5 (E9) — grille d'outils partagée
+import { OutilCase } from '../shared/GrilleOutils'   // PROJETS-V5 (E9) — case d'outil partagée (tuile Dossier du pied)
 import { IC, FicheAccordionCtx, RefDrawer, MicroPastilles, RateLimit429, Line, EligibiliteReplie, PorteOutil, FactRow, FactNote, Vigilance } from './primitives'
 // FICHE-RANGEMENT-2 Lot 1 — LE BASCULEMENT : la fiche est recomposée en 11 sections PAR NATURE,
 // chacune un RefDrawer inline qui COMPOSE les blocs feuilles (extraits aux étapes 3a-3c). Les
@@ -72,10 +72,18 @@ const FICHE_SECTIONS: { id: string; titre: string }[] = (() => {
   try { return JSON.parse(import.meta.env.VITE_FICHE_SECTIONS ?? '[]') as { id: string; titre: string }[] }
   catch { return [] }
 })()
-const SECTION_ORDER: Record<string, number> = Object.fromEntries(FICHE_SECTIONS.map((s, i) => [s.id, i]))
 const SECTION_LABELS: Record<string, string> = Object.fromEntries(FICHE_SECTIONS.map((s) => [s.id, s.titre]))
-// l'ordre d'une section par son id (sections absentes du YAML → poussées en fin, avant le pied).
-const ordreSection = (id: string): number => SECTION_ORDER[id] ?? FICHE_SECTIONS.length
+// FICHES-V9 (Lot B) — l'ORDRE DE LA FICHE est désormais celui de la maquette v9, piloté UNIQUEMENT
+// côté front (le YAML sections.yaml reste la source du Dossier PDF côté serveur et n'est pas touché).
+// Cible : 1 Identité · 2 Terrain et bâti (fusion terrain+bâti) · 3 Réseaux · 4 Urbanisme · 5 Risques ·
+// 6 Fiscalité · 7 Marché · 8 Quartier · 9 Potentiel. Le pied reste à order 99 (après tout).
+// La section « bati » est fondue dans « terrain » (même order) ; elle n'est plus rendue à part.
+const SECTION_ORDER_V9: Record<string, number> = {
+  identite: 1, terrain: 2, bati: 2, reseaux: 3, urbanisme: 4, risques: 5,
+  fiscalite: 6, marche: 7, quartier: 8, potentiel: 9,
+}
+// l'ordre d'une section par son id (sections absentes de la cible → poussées en fin, avant le pied).
+const ordreSection = (id: string): number => SECTION_ORDER_V9[id] ?? 50
 
 // ── M9 lot 3 — Signaler une erreur (file de QA humaine, aucune action automatique) ──
 const SIGNALEMENT_TYPES: [string, string][] = [
@@ -482,10 +490,9 @@ export function Fiche({ idu }: { idu: string }) {
   const setM02Prefill = useApp((s) => s.setM02Prefill)     // M60 P1c — porte Scan patrimoine (SIREN)
   const setCourrierPrefill = useApp((s) => s.setCourrierPrefill)  // CONNEXIONS-2 Lot 3 (KO-5) — Courrier pré-rempli sur la parcelle
   const setParcelPrefill = useApp((s) => s.setParcelPrefill)  // RECETTE-6 (D2) — porte « Remonter le temps »
-  // RETOURS-16 (point 4) — portes des nouveaux boutons de la fiche : Étude de zone (sur la parcelle)
-  // et Estimer un bien (rapport parcelle). Gabarit lit la parcelle sélectionnée (selectedIdu).
-  const setEtudeZonePrefill = useApp((s) => s.setEtudeZonePrefill)
-  const setAnnonceParcellePrefill = useApp((s) => s.setAnnonceParcellePrefill)
+  // FICHES-V9 (Lot B) — Étude de zone et Estimer ont quitté le pied (→ sections Quartier / Marché) :
+  // leurs prefills ne sont plus posés depuis la fiche parcelle. Gabarit/Remonter le temps utilisent
+  // setParcelPrefill + setFlyToF (conservés).
   const setFlyToF = useApp((s) => s.setFlyTo)
   const setPluPrefillF = useApp((s) => s.setPluPrefill)    // M60 P1c — porte Annuaire PLU (insee+zone)
   const setPluVueF = useApp((s) => s.setPluVue)            // M137-P — porte directe vers une vue de l'outil PLU
@@ -503,6 +510,12 @@ export function Fiche({ idu }: { idu: string }) {
   // (null = tout fermé). La valeur du contexte est mémoïsée (identité stable tant que rien ne bouge).
   const tiroirOuvert = useApp((s) => s.ficheTiroir[idu] ?? null)
   const setFicheTiroir = useApp((s) => s.setFicheTiroir)
+  // FICHES-V9 (Lot A) — bouton « 3D » de l'en-tête : le MÊME menu que le bouton 3D de la carte
+  // (MapToolbar). Mode courant lu de terrain3d/batiVisible, bascule par les mêmes setters du store.
+  const terrain3d = useApp((s) => s.terrain3d)
+  const batiVisible = useApp((s) => s.batiVisible)
+  const setTerrain3d = useApp((s) => s.setTerrain3d)
+  const setBatiVisible = useApp((s) => s.setBatiVisible)
   const accValue = useMemo(
     () => ({ openId: tiroirOuvert, toggle: (id: string) => setFicheTiroir(idu, tiroirOuvert === id ? null : id) }),
     [tiroirOuvert, idu, setFicheTiroir],
@@ -514,6 +527,7 @@ export function Fiche({ idu }: { idu: string }) {
   // CONTENU de la fiche (toutes les lignes tracées, tous onglets), pas le dashboard.
   const [ficheSearchOpen, setFicheSearchOpen] = useState(false)
   const [ficheQuery, setFicheQuery] = useState('')
+  const [menu3dOuvert, setMenu3dOuvert] = useState(false)   // FICHES-V9 (Lot A) — menu du bouton 3D de l'en-tête
   // RETOURS-8 (R7) — la fiche en ONGLETS : Analyse (la fiche détaillée), Autour (le voisinage isochrone),
   // Actions (CRM · Projet · Courrier · exports) — accès direct aux actions sans faire défiler l'analyse.
   // RETOURS-9 (Q8.1) — onglets de fiche retirés : plus d'état d'onglet, la fiche défile d'un tenant.
@@ -1086,28 +1100,21 @@ export function Fiche({ idu }: { idu: string }) {
                 : 'Contenance cadastrale indisponible : surface mesurée sur le contour du plan cadastral (géométrie).'
               return { l: 'Surface', v: st != null ? fmtM2(st) : '—', s: sous, vide: st == null, i: info } as Tuile
             })(),
-            { l: 'Zone', v: reglesZone ?? 'Non publié au GPU', s: zoneSous ? `PLU · ${zoneSous}` : 'PLU', vide: reglesZone == null,
-              i: 'Zone du PLU au point de la parcelle (règlement communal, archive GPU). « Non publié au GPU » : la commune n’a pas déposé de document opposable.' },
-            { l: 'Pente', v: pente != null ? `${nf(pente)}°` : '—', s: penteSous, vide: pente == null,
-              i: 'Pente moyenne du terrain, calculée sur le modèle de relief RGE ALTI (IGN). À La Réunion elle commande le coût de terrassement autant que la constructibilité. « — » : relief non disponible sur la parcelle.' },
+            { l: 'Zone', v: reglesZone ?? 'Non publié au GPU', s: zoneSous ? `PLU · ${zoneSous}` : 'PLU', vide: reglesZone == null },
+            // FICHES-V9 (Lot A) — BÂTI en 3e position (remplace l'Exposition, qui redescend dans Terrain) :
+            // emprise bâtie au sol + « N bâtiment(s) ». le_bien absent ou nb_batiments==0 → « Nu ».
             (() => {
-              const e = expo.data
-              const orient = e?.orientation
-              const v = expo.isLoading ? '…' : (orient && orient !== 'plat' ? orient : orient === 'plat' ? 'Plat' : '—')
-              // FICHE-FIX-2 P6 — la PENTE vit UNE fois (tuile « Pente », emprise de la parcelle,
-              // 13,8°). L'Exposition ne montre PLUS sa propre pente (fenêtre versant 200 m = 17,4°, un
-              // autre périmètre) : elle ne garde que l'orientation (l'azimut, qui a besoin du contexte
-              // du versant, reste au tiroir Terrain). Fin des deux pentes côte à côte dans l'en-tête (§1.2).
-              const s = orient === 'plat' ? 'terrain quasi plat'
-                : expo.isLoading ? 'calcul en cours'
-                : !orient ? 'relief non disponible' : 'versant (RGE ALTI)'
-              return { l: 'Exposition', v, s, vide: !orient,
-                i: 'Orientation du versant de la parcelle (Nord, Sud-Est…), calculée sur le modèle d’altitude RGE ALTI (IGN) dans une fenêtre autour du centroïde. La PENTE affichée est celle de l’emprise (tuile « Pente ») — l’exposition n’en montre pas une seconde. Remplace la « vue mer » (abandonnée). « — » : relief non disponible sur la parcelle.' } as Tuile
+              const lb = f.le_bien
+              const nb = lb?.nb_batiments ?? 0
+              const emprise = lb?.emprise_batie_m2
+              if (!lb || nb === 0) return { l: 'Bâti', v: 'Nu', s: 'terrain nu', vide: true } as Tuile
+              return { l: 'Bâti', v: emprise != null ? fmtM2(emprise) : '—', s: `${nf(nb)} bâtiment${nb > 1 ? 's' : ''}`, vide: emprise == null } as Tuile
             })(),
+            { l: 'Pente', v: pente != null ? `${nf(pente)}°` : '—', s: penteSous, vide: pente == null },
             { l: 'Pièges et risques', v: nbContraintes == null ? '—' : nf(nbContraintes),
               s: nbContraintes == null ? etatContraintes : libellePlusGrave(pieges?.plus_grave),
-              vide: nbContraintes == null, i: 'Risques naturels, installations classées et servitudes qui limitent la construction relevés sur la parcelle (ni le droit de préemption ni la clause de logements sociaux). Sous le nombre : le plus grave. Même compte que le Dossier.' },
-            { l: libTuileSdp, ...tuileSdp },
+              vide: nbContraintes == null },
+            { l: libTuileSdp, ...tuileSdp, i: undefined },
           ]
           return (
             <div className="stats" data-bandeau-chiffres>
@@ -1116,14 +1123,10 @@ export function Fiche({ idu }: { idu: string }) {
                   {/* ECRANS-NOV-1 §1 — style fiche commune : la VALEUR (mono, en grand) d'abord, puis le
                       LIBELLÉ, puis la SOURCE. (Avant : libellé en tête, valeur dessous.) */}
                   <div className={`stat-v${c.vide ? ' vide' : ''}`}>{c.v}</div>
+                  {/* FICHES-V9 (Lot A) — plus de « i » de source ni de nom de source dans les cases :
+                      valeur + libellé + note courte seulement (maquette En-tete). */}
                   <div className="stat-l">
                     {c.l.toUpperCase()}
-                    {c.i && (
-                      <Tip tip={c.i} garder side="bottom">
-                        <span role="button" tabIndex={0} aria-label={`Source : ${c.l}`}
-                          className="flex h-[12px] w-[12px] shrink-0 items-center justify-center rounded-full border border-line-2 text-[7px] font-bold leading-none text-txt-dim hover:border-mint hover:text-mint">i</span>
-                      </Tip>
-                    )}
                   </div>
                   {c.s && <div className="stat-s">{c.s}</div>}
                   {/* PPR-PARTIEL-FIX-1 (étape B) — sous la tuile SDP restante : la parcelle touche une
@@ -1200,9 +1203,50 @@ export function Fiche({ idu }: { idu: string }) {
                   </Bouton>
                 )}
                 {/* MINI-CORRECTIONS-2 (pt 2) — icône retirée, texte « Copilote » seul (demande Vic). */}
-                <Bouton onClick={() => setIaOuvert('question')} data-askbar-open niveau="secondaire" ton="ia" className="flex-1">
+                {/* FICHES-V9 (Lot A) — Copilote reprend sa largeur de mot (plus de flex-1) : « Analyse
+                    LABUSE » prend la place restante, Copilote et 3D restent compacts (maquette En-tete). */}
+                <Bouton onClick={() => setIaOuvert('question')} data-askbar-open niveau="secondaire" ton="ia">
                   Copilote
                 </Bouton>
+                {/* FICHES-V9 (Lot A) — bouton « 3D » (bord vert) : ouvre le MÊME menu de relief que la
+                    carte (MapToolbar RELIEFS) — Aucun (2D) / Relief seul / Relief + bâtiments —, câblé sur
+                    terrain3d + batiVisible du store useApp. Mode courant lu des mêmes champs. */}
+                {(() => {
+                  const mode = !terrain3d ? 'flat' : batiVisible ? 'bati' : 'relief'
+                  const reliefs = [
+                    { key: 'flat', label: 'Aucun (2D)', apply: () => setTerrain3d(false) },
+                    { key: 'relief', label: 'Relief seul', apply: () => { setTerrain3d(true); setBatiVisible(false) } },
+                    { key: 'bati', label: 'Relief + bâtiments', apply: () => { setTerrain3d(true); setBatiVisible(true) } },
+                  ]
+                  return (
+                    <div className="relative shrink-0">
+                      <button data-fiche-3d aria-expanded={menu3dOuvert} aria-haspopup="menu"
+                        onClick={() => setMenu3dOuvert((o) => !o)} aria-label="Voir la parcelle en 3D"
+                        className={`flex h-8 items-center rounded-md border px-3 text-[13px] font-bold transition-colors duration-quick ${
+                          menu3dOuvert || terrain3d ? 'border-mint bg-mint text-mint-ink' : 'border-mint bg-transparent text-mint hover-fill'}`}>
+                        3D
+                      </button>
+                      {menu3dOuvert && (
+                        <>
+                          <div className="fixed inset-0 z-10" onClick={() => setMenu3dOuvert(false)} />
+                          <div role="menu" className="floating absolute right-0 top-9 z-20 w-56 p-2">
+                            <p className="label-caps px-1">Relief</p>
+                            <div className="mt-1 flex flex-col gap-0.5">
+                              {reliefs.map((r) => (
+                                <button key={r.key} role="menuitemradio" data-relief={r.key} aria-checked={mode === r.key}
+                                  onClick={() => { r.apply(); setMenu3dOuvert(false) }}
+                                  className={`rounded-md px-2 py-1.5 text-left text-[13px] transition-colors duration-quick ${
+                                    mode === r.key ? 'bg-mint font-semibold text-mint-ink' : 'text-txt hover-fill'}`}>
+                                  {r.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )
+                })()}
               </div>
             )}
             {iaOuvert === 'question' && <AskBar idu={idu} zone={null} startOpen onClose={() => setIaOuvert('aucun')} />}
@@ -1589,13 +1633,16 @@ export function Fiche({ idu }: { idu: string }) {
                   <div data-titulaire-non-proprietaire>
                     <Verdict ton="ambre" reponse={f.proprietaire_moral.role_titulaire ?? 'Propriétaire non identifié'}
                       contexte={f.proprietaire_moral.mention ?? "n'est pas le propriétaire — propriétaire non identifié"} />
-                    <NoteClassementLigne note={f.proprietaire_moral.note_classement} />
+                    {/* FICHES-V9 (Lot B) — phrase orange sur le classement RETIRÉE de l'Identité (maquette). */}
                   </div>
                 ) : f.proprietaire_moral ? (() => {
                   const pm = f.proprietaire_moral
                   const id = pm.identite
                   const anc = f.anciennete_detention
                   const proc = pm.etat_societe
+                  // FICHES-V9 (§5 pt1) — Détention et Création sont DEUX faits distincts, étiquetés
+                  // clairement (ce n'est pas une contradiction) : Détention « depuis AAAA (1re année du
+                  // fichier PM) » (anciennete_detention.depuis_annee) ; Création « AAAA » (identite.date_creation).
                   const tuiles: Tuile[] = [
                     { label: 'SIREN',
                       valeur: pm.siren
@@ -1603,19 +1650,24 @@ export function Fiche({ idu }: { idu: string }) {
                             target="_blank" rel="noreferrer noopener" className="font-mono text-mint hover:underline">{pm.siren}</a>
                         : '—',
                       sous: pm.siren ? 'annuaire des entreprises ↗' : undefined, ton: pm.siren ? undefined : 'gris' },
-                    { label: 'Créée · état',
+                    { label: 'Détention',
+                      valeur: anc?.disponible && anc.depuis_annee ? <>depuis {anc.depuis_annee}</> : '—',
+                      sous: anc?.disponible && anc.depuis_annee ? '1re année du fichier PM' : undefined,
+                      ton: anc?.disponible && anc.depuis_annee ? undefined : 'gris' },
+                    { label: 'Création',
                       valeur: <>{id?.date_creation ? id.date_creation.slice(0, 4) : '—'}{id?.actif != null ? <small style={{ marginLeft: 4, color: id.actif ? 'var(--mint)' : 'var(--st-ecartee)' }}>{id.actif ? 'active' : 'cessée'}</small> : null}</>,
-                      sous: id?.source ? 'Répertoire des entreprises' : undefined, ton: id?.date_creation ? undefined : 'gris' },
+                      sous: id?.source ? 'société (répertoire des entreprises)' : undefined, ton: id?.date_creation ? undefined : 'gris' },
                     { label: 'Activité', valeur: <span style={{ fontSize: 12 }}>{id?.activite ?? '—'}</span>,
                       sous: id?.ape ?? undefined, ton: id?.activite ? undefined : 'gris' },
-                    { label: 'BODACC', valeur: <span style={{ fontSize: 12 }}>{proc ? proc.libelle : 'aucune procédure'}</span>,
+                    { label: 'Procédure', valeur: <span style={{ fontSize: 12 }}>{proc ? proc.libelle : 'Aucune'}</span>,
                       sous: proc ? 'procédure collective' : 'DGFiP / BODACC', ton: proc ? 'ambre' : 'vert' },
                   ]
                   return (
                     <div>
+                      {/* Carte propriétaire (Identite-connu B1) — pas un bandeau de résumé : le nom et
+                          l'identité de la société. La détention/création vivent dans les tuiles ci-dessous. */}
                       <Verdict ton="vert" reponse={pm.denomination ?? 'Propriétaire (personne morale)'}
                         contexte={[pm.proprietaire_public ? 'propriétaire public' : null,
-                          anc?.disponible && anc.depuis_annee ? `propriétaire depuis ${anc.depuis_annee}` : null,
                           proc ? proc.libelle : 'aucune procédure collective'].filter(Boolean).join(' — ') || undefined} />
                       {/* CHASSE-FIX-2 (C35) — badge « Propriétaire public » sur la fiche (État/collectivité/
                           commune/EPCI/établissement public). Même règle DGFiP que la liste et le filtre ;
@@ -1627,8 +1679,14 @@ export function Fiche({ idu }: { idu: string }) {
                           </span>
                         </div>
                       )}
-                      <Tuiles items={tuiles.filter(t => (t.label !== 'SIREN' || pm.siren) && (t.label !== 'Activité' || id?.activite) && (t.label !== 'Créée · état' || id?.date_creation || id?.actif != null))} />
-                      {(id?.siege || pm.groupe_label || pm.dirigeant) && (
+                      <Tuiles items={tuiles.filter(t => (t.label !== 'SIREN' || pm.siren) && (t.label !== 'Activité' || id?.activite) && (t.label !== 'Création' || id?.date_creation || id?.actif != null) && (t.label !== 'Détention' || (anc?.disponible && anc.depuis_annee)))} />
+                      {/* FICHES-V9 (Lot B) — « Groupe : … » SEULEMENT avec un VRAI nom de groupe : la
+                          mention générique « Personne morale — fichier DGFiP » (groupe=0, cas CP1578) n'est
+                          pas un groupe → ligne masquée. */}
+                      {(() => {
+                        const groupeReel = pm.groupe_label && !/personne morale\s*[—-]\s*fichier dgfip/i.test(pm.groupe_label)
+                          ? pm.groupe_label : null
+                        return (id?.siege || groupeReel || pm.dirigeant) ? (
                         <Lignes>
                           {/* CHASSE-FIX-3 (C3-08) — « Établissement » et non « Siège » : SIRENE géolocalisé
                               ne couvre que La Réunion et ne porte pas le drapeau établissement-siège ; on sert
@@ -1638,15 +1696,16 @@ export function Fiche({ idu }: { idu: string }) {
                               un de connu (pas seulement les cibles Successions) ; âge inconnu → rien (pas de tiret). */}
                           {/* CHASSE-INVARIANTS-FIX-1 Lot 6 (E-05) — âge hors [18;110] (date INPI aberrante) → « âge inconnu », jamais 117 ans. */}
                           {pm.dirigeant && <Ligne label="Dirigeant" valeur={<>{pm.dirigeant.nom}<small> · {pm.dirigeant.age != null ? `${pm.dirigeant.age} ans` : 'âge inconnu'}{pm.dirigeant.fonction ? ` · ${pm.dirigeant.fonction}` : ''}</small></>} />}
-                          {pm.groupe_label && <Ligne label="Groupe" valeur={pm.groupe_label} />}
+                          {groupeReel && <Ligne label="Groupe" valeur={groupeReel} />}
                         </Lignes>
-                      )}
+                        ) : null
+                      })()}
                       {/* SCAN-FIX-1 (bloquant 1, fiche) — ligne DISCRÈTE « + N autres titulaires » (le fichier
                           DGFiP porte souvent plusieurs titulaires par parcelle : gestionnaire, bailleur à
                           construction, usufruitier… que le titulaire principal affiché ci-dessus masque). Le
                           détail (nom · droit) est derrière le « i ». Écran seulement (endpoint dédié). */}
                       <AutresTitulaires idu={idu} />
-                      <NoteClassementLigne note={pm.note_classement} />
+                      {/* FICHES-V9 (Lot B) — phrase orange sur le classement RETIRÉE de l'Identité (maquette). */}
                       {proc && (
                         <FactNote>{proc.libelle} (Sourcé {proc.etats.map((e) => e.source).filter((s, i, a) => a.indexOf(s) === i).join(' / ')}) — {proc.note}</FactNote>
                       )}
@@ -1657,7 +1716,13 @@ export function Fiche({ idu }: { idu: string }) {
                      derrière le « i » (plus de paragraphe gris dans le flux). Le bouton « Courrier SPF »
                      reste en pied (OutilsSection, plus bas). */
                   <>
-                    <Verdict ton="vert" reponse="Propriétaire non identifié" />
+                    {/* FICHES-V9 (Lot B, règle 1) — « Non identifié » n'est PAS un bandeau vert de résumé
+                        (le vert = positif, trompeur ici) : bloc NEUTRE « Propriétaire / Non identifié »
+                        comme la planche Main (le statut est déjà dans la pastille du titre de section). */}
+                    <div style={{ border: '1px solid var(--line)', borderRadius: 6, background: 'var(--bg-3)', padding: '10px 12px' }}>
+                      <div style={{ fontSize: 10.5, letterSpacing: '.04em', textTransform: 'uppercase', color: 'var(--txt-dim)' }}>Propriétaire</div>
+                      <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--txt-hi)', marginTop: 2 }}>Non identifié</div>
+                    </div>
                     <Case titre="Pourquoi">Le fichier recense les personnes morales. Le service de la publicité foncière peut identifier le propriétaire sur demande.</Case>
                   </>
                 )}
@@ -1671,8 +1736,10 @@ export function Fiche({ idu }: { idu: string }) {
                 <ProprietaireHistorique h={f.proprietaire_historique} pm={!!f.proprietaire_moral} />
                 {/* FICHE-FIX-4 (Lot C) — ancienneté de détention en une Ligne « Détention ≥ N ans
                     (depuis AAAA) », source derrière le « i ». RETOUCHES-1 C.14 : PM = millésimes DGFiP
-                    (1ʳᵉ apparition du SIREN) ; PP = dernière mutation DVF (jamais nommée). */}
-                {f.anciennete_detention?.disponible && (
+                    (1ʳᵉ apparition du SIREN) ; PP = dernière mutation DVF (jamais nommée).
+                    FICHES-V9 (Lot B) — pour une SOCIÉTÉ, la détention vit désormais dans la tuile
+                    « Détention » de la carte propriétaire (§5 pt1) : on ne la répète pas ici. */}
+                {f.anciennete_detention?.disponible && !f.proprietaire_moral && (
                   <div data-anciennete><Lignes>
                     {/* FICHE-V8 point C — le millésime de la source (date de mise à jour de la donnée)
                         est retiré de l'infobulle ; l'année « depuis AAAA » reste dans la valeur. */}
@@ -1684,12 +1751,21 @@ export function Fiche({ idu }: { idu: string }) {
                 {f.coproprietes && f.coproprietes.length > 0 && <CoproprietesBlock copros={f.coproprietes} />}
                 {/* FICHE-FIX-4 (Lot C) — outil en pied : Scan patrimoine (PM) OU Courrier SPF (PP), en
                     bouton OutilsSection au lieu d'une grande carte PorteOutil. */}
+                {/* FICHES-V9 (Lot B) — Aller plus loin : propriétaire connu → Scan patrimoine + Courrier ;
+                    non identifié → Demander le nom du propriétaire + Courrier au service de la publicité
+                    foncière. */}
                 {f.proprietaire_moral?.siren ? (
-                  <AllerPlusLoin outils={[{ titre: 'Scan patrimoine du propriétaire', sous: 'Toutes les parcelles détenues par la société', data: 'patrimoine',
-                    onClick: () => { setM02Prefill(f.proprietaire_moral!.siren!); setModule('patrimoine') } }]} />
+                  <AllerPlusLoin outils={[
+                    { titre: 'Scan patrimoine du propriétaire', sous: 'Toutes les parcelles détenues par la société', data: 'patrimoine',
+                      onClick: () => { setM02Prefill(f.proprietaire_moral!.siren!); setModule('patrimoine') } },
+                    { titre: 'Courrier', sous: 'Écrire au propriétaire', data: 'courrier-proprio',
+                      onClick: () => { setCourrierPrefill(idu); setModule('courriers') } },
+                  ]} />
                 ) : !f.proprietaire_moral ? (
-                  <AllerPlusLoin outils={[{ titre: 'Courrier au SPF', sous: 'Demander le nom du propriétaire', data: 'spf-letter',
-                    onClick: () => { setCourrierPrefill(idu); setModule('courriers') } }]} />
+                  <AllerPlusLoin outils={[
+                    { titre: 'Demander le nom du propriétaire', sous: 'Courrier au service de la publicité foncière', data: 'spf-letter',
+                      onClick: () => { setCourrierPrefill(idu); setModule('courriers') } },
+                  ]} />
                 ) : null}
                 </div>
                 {/* DERNIÈRE VENTE (DVF) — fait d'identité, relocalisé de Marché (§8→§1). */}
@@ -1714,15 +1790,53 @@ export function Fiche({ idu }: { idu: string }) {
               </div>
             </RefDrawer>
 
-            {/* ② TERRAIN — ce qui touche le sol : pente + exposition (ex-tuiles), surface au sol libre
-                + artificialisation OCS GE (TerrainDuBienBlock §2), piscine (EquipementsBadges, ex-Réseaux). */}
-            <RefDrawer id="terrain" order={ordreSection('terrain')} icon={IC.terrain} name="Terrain"
-              context={[penteSous ? `pente ${penteSous}` : null, expoOrient && expoOrient !== 'plat' ? String(expoOrient) : null].filter(Boolean).join(' · ') || undefined}
+            {/* ② TERRAIN ET BÂTI (FICHES-V9 Lot B) — FUSION des ex-sections Terrain et Bâti : surface
+                (cadastre + sol libre + mesurée/écart), relief (pente + exposition, descendue de l'en-tête),
+                couverture du sol, profil altimétrique, PUIS le bâtiment existant (BatiBlock). */}
+            <RefDrawer id="terrain" order={ordreSection('terrain')} icon={IC.terrain} name="Terrain et bâti"
+              context={[
+                (f.le_bien?.nb_batiments ?? 0) > 0 ? `${nf(f.le_bien!.nb_batiments!)} bâtiment${f.le_bien!.nb_batiments! > 1 ? 's' : ''}` : (f.le_bien ? 'terrain nu' : null),
+                penteSous ? `pente ${penteSous}` : null,
+                expoOrient && expoOrient !== 'plat' ? String(expoOrient) : null,
+              ].filter(Boolean).join(' · ') || undefined}
               value={penteDeg != null ? `${nf(penteDeg)}°` : (expoOrient && expoOrient !== 'plat' ? String(expoOrient) : undefined)}>
               <div className="flex flex-col gap-3">
-                {/* KELFONCIER-FIX-2 (Lot F) — maquette v3 : Verdict + Tuiles (pente·expo·surface
-                    libre·sol artificialisé) + BarreEmpilée CoSIA. Toutes les valeurs sont servies
-                    (aucun recalcul) ; le verdict réagence des faits déjà servis. */}
+                {/* FICHES-V9 (Lot B) — SURFACE : contenance cadastrale (grand) + sol libre hors bâti ;
+                    sous, la surface mesurée sur le plan avec l'écart (ambre si > 5 %) ; disclaimer bornage.
+                    La surface ne vit QU'ICI dans le corps (retirée d'Urbanisme et de Potentiel). */}
+                {(() => {
+                  const cad = f.contenance_m2
+                  const dessin = surfaceDessin(f)
+                  const src = surfaceSource(f)
+                  const libre = f.le_bien?.surface_libre_m2
+                  const grand = src === 'cadastre' && cad != null ? cad : dessin
+                  const ecartPct = (cad != null && dessin != null && cad > 0) ? Math.round(Math.abs(dessin - cad) / cad * 100) : null
+                  if (grand == null) return null
+                  return (
+                    <Case titre="Surface">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="font-mono text-[20px] font-medium text-txt-hi">{fmtM2(grand)}</div>
+                          <div className="text-[12px] text-txt-dim">{src === 'cadastre' ? 'au cadastre (contenance)' : 'mesurée sur le plan'}</div>
+                        </div>
+                        {libre != null && (
+                          <div className="text-right">
+                            <div className="font-mono text-[20px] font-medium text-mint">{fmtM2(libre)}</div>
+                            <div className="text-[12px] text-txt-dim">de sol libre, hors bâti</div>
+                          </div>
+                        )}
+                      </div>
+                      {src === 'cadastre' && dessin != null && ecartPct != null && (
+                        <FactRow label="Mesurée sur le plan"
+                          value={<>{fmtM2(dessin)}{ecartPct > 0 ? <small className={ecartPct > 5 ? 'text-amber' : 'text-txt-dim'}> · écart de {ecartPct} %</small> : null}</>}
+                          tone={ecartPct > 5 ? 'warn' : undefined} />
+                      )}
+                      <FactNote>Les études partent de la surface du cadastre. Seul un bornage fait foi.</FactNote>
+                    </Case>
+                  )
+                })()}
+                {/* RELIEF (pente + exposition descendue de l'en-tête) + couverture du sol. Valeurs
+                    servies (RGE ALTI, CoSIA, OCS GE), aucun recalcul ; le verdict réagence. */}
                 {(() => {
                   const lb = f.le_bien
                   const cos = lb?.cosia_couverture
@@ -1732,26 +1846,29 @@ export function Fiche({ idu }: { idu: string }) {
                     : (penteSous ? `Terrain ${penteSous}` : 'Terrain')
                   const vCtx = [
                     penteDeg != null ? `${nf(penteDeg)}° (≈ ${pentePct} %)` : null,
-                    lb?.surface_libre_m2 != null ? `sol libre ${fmtInt(lb.surface_libre_m2)} m²` : null,
                     artif != null ? `${artif.toLocaleString('fr-FR')} % artificialisé (OCS GE, îlot)` : null,   // FICHE-V8 point C — millésime OCS GE retiré
                   ].filter(Boolean).join(' · ')
+                  // FICHES-V9 (Lot B) — « Relief » : pente + exposition seulement (le sol libre vit dans
+                  // le bloc Surface au-dessus — une valeur, une place).
                   const tuiles: Tuile[] = [
                     { label: 'Pente', valeur: <>{tuilePente.v}{tuilePente.s ? <small> {tuilePente.s}</small> : null}</>, ton: tuilePente.vide ? 'gris' : undefined },
                     { label: 'Exposition', valeur: tuileExpo.v,
                       /* FICHE-V8 point 3 — l'azimut précis rejoint la sous-ligne de la tuile Exposition (maquette), plus une ligne orpheline. */
                       sous: expoData?.aspect_deg != null ? `azimut ${nf(expoData.aspect_deg)}° (0 = Nord)` : tuileExpo.s, ton: tuileExpo.vide ? 'gris' : undefined },
                   ]
-                  if (lb?.surface_libre_m2 != null) tuiles.push({ label: 'Sol libre', valeur: <>{fmtInt(lb.surface_libre_m2)} <small>m²</small></> })
                   if (artif != null) tuiles.push({ label: 'Sol artificialisé', valeur: <>{artif.toLocaleString('fr-FR')} <small>%</small></>, sous: 'OCS GE · îlot' })
                   const parts = ([
                     cos?.part_impermeabilisee_pct != null ? { pct: cos.part_impermeabilisee_pct, color: '#6b7280', label: `Imperméabilisé ${cos.part_impermeabilisee_pct.toLocaleString('fr-FR')} %` } : null,
                     cos?.part_vegetalisee_boisee_pct != null ? { pct: cos.part_vegetalisee_boisee_pct, color: 'var(--mint)', label: `Végétalisé ${cos.part_vegetalisee_boisee_pct.toLocaleString('fr-FR')} %` } : null,
                     cos?.part_sol_nu_pct != null ? { pct: cos.part_sol_nu_pct, color: 'var(--line-2)', label: `Sol nu ${cos.part_sol_nu_pct.toLocaleString('fr-FR')} %` } : null,
                   ].filter(Boolean) as Part[])
+                  // FICHES-V9 (Lot B) — plus de bandeau vert de résumé en tête de section (règle
+                  // maquette) : le sous-titre du tiroir porte déjà pente/exposition. On rend « Relief »
+                  // (pente + exposition) dans sa case, puis la couverture du sol.
+                  void vRep; void vCtx
                   return (
                     <>
-                      <Verdict ton="vert" reponse={vRep} contexte={vCtx || undefined} />
-                      <Tuiles items={tuiles} />
+                      <Case titre="Relief"><Tuiles items={tuiles} /></Case>
                       {parts.length > 0 && (
                         /* FICHE-V8 point 3 — couverture du sol dans sa case titrée (millésime CoSIA retiré, point C). */
                         <div data-le-bien-terrain>
@@ -1769,34 +1886,15 @@ export function Fiche({ idu }: { idu: string }) {
                 {/* RETOURS-13 P6 — coupe altimétrique (repliable) le long du plus grand axe, ou d'une
                     ligne dessinée. Lue LIVE dans le RGE ALTI (le même relief que la pente ci-dessus). */}
                 <ProfilAltimetrique idu={idu} />
-                <FactNote>OCS GE (IGN, donnée d’îlot, décret 2023-1096) · CoSIA (IGN, détection IA, mesure de la parcelle) · pente et exposition RGE ALTI (IGN).</FactNote>
+                {/* FICHES-V9 (Lot B) — le BÂTIMENT EXISTANT (ex-section « Bâti ») est FONDU ici :
+                    emprise bâtie, hauteurs faîtage/égout (LiDAR), recensement RNB, détail du bâti. */}
+                {f.le_bien?.disponible && <BatiBlock f={f} />}
+                {/* FICHES-V9 (Lot B) — Aller plus loin : Remonter le temps (photos aériennes anciennes). */}
+                <AllerPlusLoin outils={[{ titre: 'Remonter le temps', sous: 'Photos aériennes anciennes', data: 'temps-terrain',
+                  onClick: () => { setParcelPrefill(idu); if (f.coords) setFlyToF({ center: f.coords, zoom: 18 }); setModule('temps') } }]} />
+                <FactNote>IGN — BD TOPO V3 et LiDAR HD (bâti) · RGE ALTI (pente, exposition, profil) · CoSIA (couverture de la parcelle, détection par IA) · OCS GE (îlot, décret 2023-1096).</FactNote>
               </div>
             </RefDrawer>
-
-            {/* ③ BÂTI — le bâtiment existant (emprise, CoSIA, hauteur, DPE, toit, RNB → BatiBlock §3).
-                S'omet si rien d'évaluable (couche bâtiments non ingérée → le_bien absent). */}
-            {f.le_bien?.disponible && (
-              <RefDrawer id="bati" order={ordreSection('bati')} icon={IC.faisa} name="Bâti"
-                /* RECETTE-2 (A4) — quand BD TOPO et RNB s'accordent sur N bâtiments, le sous-titre dit
-                   « N bâtiments » (cohérent avec le badge) plutôt qu'un « Présence de bâti à vérifier » vague. */
-                context={(() => {
-                  // FICHE-ORFEVRERIE-1 (Lot A, pt 6) — sous-titre ALIGNÉ sur le verdict interne : accord
-                  // BD TOPO = RNB → « N bâtiments » ; divergence → « sources discordantes : N / M » ; sinon
-                  // « bâti présent ».
-                  // RECETTE-PROD-1 (A1) — AUCUN bâti (lecture unique `bati`, = badge « terrain nu ») → le
-                  // sous-titre dit « terrain nu » (il disait « bâti présent » sur une parcelle nue).
-                  const nb = f.le_bien.nb_batiments
-                  const nbRnb = Array.isArray(f.le_bien.rnb) ? f.le_bien.rnb.length : 0
-                  return bati && nb != null && nb >= 1 && nbRnb > 0 && nb !== nbRnb
-                    ? `sources discordantes : ${nb} BD TOPO · ${nbRnb} RNB`
-                    : undefined
-                })()}
-                value={bati
-                  ? <Badge ton="vert">{f.le_bien.nb_batiments != null && f.le_bien.nb_batiments > 0 ? `${f.le_bien.nb_batiments} bâtiment${f.le_bien.nb_batiments > 1 ? 's' : ''}` : 'bâti présent'}</Badge>
-                  : <Badge ton="vert">terrain nu</Badge>}>
-                <BatiBlock f={f} />
-              </RefDrawer>
-            )}
 
 
             {/* ④ URBANISME — droit du sol : zone (ex-tuile) + PLU/procédure/traducteur/règlement/
@@ -1816,21 +1914,17 @@ export function Fiche({ idu }: { idu: string }) {
                 {/* FICHE-FIX-4 (Lot F) — VERDICT COMPLET pour TOUTES les zones (calibrées ou non) :
                     zone + nature + « N destinations interdites · N sous condition » (comptes servis
                     reglement_plu.zones[].destinations). Aucun nombre recalculé. */}
-                {(reglesZone || f.au_ouverture) && (() => {
-                  const dst = (f.reglement_plu?.zones ?? []).reduce((a, z) => ({
-                    int: a.int + (z.destinations?.interdites?.length ?? 0),
-                    sc: a.sc + (z.destinations?.sous_conditions?.length ?? 0),
-                  }), { int: 0, sc: 0 })
-                  const destTxt = [dst.int > 0 ? `${dst.int} destination${dst.int > 1 ? 's' : ''} interdite${dst.int > 1 ? 's' : ''}` : null,
-                    dst.sc > 0 ? `${dst.sc} sous condition` : null].filter(Boolean).join(' · ') || null
-                  return (
-                    <Verdict ton={f.au_ouverture?.bloquant ? 'ambre' : 'vert'}
-                      reponse={reglesZone
-                        ? <>{reglesZone}{zoneSous ? `, ${zoneSous}` : ''}{f.au_ouverture ? ` : ${f.au_ouverture.statut}` : ''}</>
-                        : 'Zone non publiée au GPU'}
-                      contexte={destTxt || undefined} />
-                  )
-                })()}
+                {/* FICHES-V9 (Lot B, règle 1) — plus de bandeau VERT de résumé en tête de section : la zone
+                    (U3c · constructible) vit déjà dans la case « Le document » (carte verte Zone/PLU/SCoT),
+                    au bandeau de tête et au sous-titre ; les comptes de destinations vivent dans la barre
+                    « Destinations ». On ne garde ici que l'AMBRE d'une VRAIE contrainte (zone AU fermée),
+                    comme l'aléa en Risques — jamais un résumé vert. */}
+                {f.au_ouverture?.bloquant && (
+                  <Verdict ton="ambre"
+                    reponse={reglesZone
+                      ? <>{reglesZone}{zoneSous ? `, ${zoneSous}` : ''} : {f.au_ouverture.statut}</>
+                      : 'Zone non publiée au GPU'} />
+                )}
                 {!reglesZone && !f.au_ouverture && <Verdict ton="ambre" reponse={f.rnu?.libelle ?? "Zonage non publié"} contexte={f.rnu ? undefined : "Vérifier le document applicable auprès de la mairie."} />}
                 {/* M41 — Radar procédures PLU : stade + conséquences parcellaires servables. */}
                 {f.radar_procedure?.indisponible && <BlocIndisponible titre="Radar procédures PLU" />}
@@ -1880,17 +1974,8 @@ export function Fiche({ idu }: { idu: string }) {
                     </Lignes></div>
                   )
                 })()}
-                {/* FICHE-FIX-5 (Lot E) — SDP consommée en Ligne (plus flottante), méthode en « i ». */}
-                {/* COHERENCE-FIX-1 (lot B) — au-delà de 300 : « > 300 % » (jamais un 999 servi tel quel). */}
-                {/* RECETTE-PROD-1 (A1) — « SDP consommée » implique du bâti déduit : on ne l'affiche pas
-                    sur une parcelle sans bâti (lecture unique `bati`), où elle contredisait « terrain nu ». */}
-                {pctConsomme != null && bati && (
-                  <Lignes>
-                    <Ligne label={<>SDP consommée<InfoI aria="Sur la SDP consommée" tip={CLIENT.fiche.sdpConsommeeTip(reglesSdp ?? null)} /></>}
-                      ton={pctConsomme >= 100 ? 'ambre' : undefined}
-                      valeur={`${fmtPctConsomme(pctConsomme)} %`} />
-                  </Lignes>
-                )}
+                {/* FICHES-V9 (Lot B) — « SDP consommée » (pct_consomme) DÉMÉNAGE en Potentiel (près de la
+                    SDP restante), conformément à la maquette : elle ne vit plus en Urbanisme. */}
                 {/* SOURCES-FIX-1 A3 — SCOT (document supra-communal opposable au PLU). FICHE-FIX-4
                     (Lot F) : en Ligne comme les autres, source derrière le « i ». */}
                 {f.scot && (() => {
@@ -2006,7 +2091,10 @@ export function Fiche({ idu }: { idu: string }) {
                   // (OCS GE part_artif_pct, CoSIA part_impermeabilisée). Quand une mesure fine existe, on
                   // retire la ligne grossière (elle ne sert que de repli en l'absence de donnée fine).
                   const hasFinArtif = f.le_bien?.ocsge?.part_artif_pct != null || f.le_bien?.cosia_couverture?.part_impermeabilisee_pct != null
-                  const rl = reglesLines.filter((l) => l.result !== 'PASS' && !['zonage_plu_gpu', 'bati', 'dpu', 'peb', 'residuel_socle'].includes(l.layer) && !(l.layer === 'ocs_ge' && hasFinArtif) && !estLigneErCascade(l))
+                  // FICHES-V9 (Lot B) — « surface » DÉMÉNAGE en Terrain et bâti (règle : une seule place) ;
+                  // « zone_humide » DÉMÉNAGE en Risques (« Non vérifié »). On les retire ici pour ne pas
+                  // répéter la surface (378/426) ni la zone humide dans deux sections.
+                  const rl = reglesLines.filter((l) => l.result !== 'PASS' && !['zonage_plu_gpu', 'bati', 'dpu', 'peb', 'residuel_socle', 'surface', 'zone_humide'].includes(l.layer) && !(l.layer === 'ocs_ge' && hasFinArtif) && !estLigneErCascade(l))
                   if (!rl.length) return null
                   const details = rl.slice(2)
                   return <Case titre="Situation de la parcelle">
@@ -2081,10 +2169,12 @@ export function Fiche({ idu }: { idu: string }) {
                     sur §5 Risques (même libellé, même style, replié par défaut). Les lignes PASS de
                     l'onglet `regles` (« Hors forêt publique », « Hors zone humide », « Hors parc
                     national », « Non concerné SAFER »…) y sont ramassées au lieu de disparaître en
-                    silence. EXCLUES car déjà re-servies ailleurs (jamais deux fois) : `bati` (→ §3
-                    Bâti), `dpu` & `peb` (→ Dispositifs et périmètres), `zonage_plu_gpu` (→ tuile Zone). */}
+                    silence. EXCLUES car déjà re-servies ailleurs (jamais deux fois) : `bati` (→ §2
+                    Terrain et bâti), `dpu` & `peb` (→ Dispositifs et périmètres), `zonage_plu_gpu`
+                    (→ tuile Zone). FICHES-V9 (Lot B) — `zone_humide` quitte Urbanisme (→ Risques, bloc
+                    « Non vérifié »). */}
                 {(() => {
-                  const so = reglesLines.filter((l) => l.result === 'PASS' && !['bati', 'dpu', 'peb', 'zonage_plu_gpu'].includes(l.layer))
+                  const so = reglesLines.filter((l) => l.result === 'PASS' && !['bati', 'dpu', 'peb', 'zonage_plu_gpu', 'zone_humide'].includes(l.layer))
                   return so.length > 0 ? (
                     <details data-urbanisme-sans-objet>
                       <summary className="cursor-pointer text-[12px] font-semibold text-txt-mut" style={{ listStyle: 'none' }}>
@@ -2149,13 +2239,11 @@ export function Fiche({ idu }: { idu: string }) {
                     tuiles.push({ label: "Taxe d'aménagement", valeur: <>{ta.taux_communal_pct != null ? ta.taux_communal_pct.toLocaleString('fr-FR') : '—'} + {ta.taux_departemental_pct != null ? ta.taux_departemental_pct.toLocaleString('fr-FR') : '—'} <small>%</small></>, sous: 'commune · dépt' })
                   if (zonageVal) tuiles.push({ label: 'Zonage A/B/C', valeur: zonageVal, sous: 'PTZ · loyers' })
                   if (tvaM) tuiles.push({ label: 'TVA', valeur: `${tvaM[1]} %`, sous: 'DOM · 2,1 % LLS' })
+                  void frrVerdict
                   return (
                     <>
-                      {(terf?.zfang || frrClasse(terf?.frr) || zonageVal) && (
-                        <Verdict ton="vert"
-                          reponse={[terf?.zfang ? 'Zone franche (ZFANG)' : null, frrVerdict(terf?.frr), disp[2].on ? 'ORT signée' : null].filter(Boolean).join(', ') || 'Dispositifs fiscaux'}
-                          contexte={[zonageVal ? `zone ${zonageVal} (PTZ/loyers)` : null, tvaM ? `TVA ${tvaM[1]} %` : null].filter(Boolean).join(' · ') || undefined} />
-                      )}
+                      {/* FICHES-V9 (Lot B) — plus de bandeau vert de résumé en tête (règle maquette) : le
+                          sous-titre du tiroir + les pastilles de dispositifs portent déjà la synthèse. */}
                       <Case titre="Dispositifs de la commune"><Pastilles items={disp} /></Case>
                       {tuiles.length > 0 && <Tuiles items={tuiles} />}
                       {/* RETOUCHES-1 point 2 — la ligne CANONIQUE de la taxe foncière, servie par le
@@ -2266,6 +2354,10 @@ export function Fiche({ idu }: { idu: string }) {
                   // seul « Étude de faisabilité » + « Densifier », « Calculette foncière » et « Assemblage ».
                   outils.push({ titre: 'Étude de faisabilité', sous: 'Plan masse et nombre de logements', data: 'etude-outil',
                     onClick: () => useApp.getState().ouvrirEtude([idu]) })
+                  // FICHES-V9 (Lot B) — « Gabarit réglementaire » rejoint la liste (2e, maquette Potentiel) :
+                  // il ouvre l'outil Gabarit sur la parcelle (zone d'implantation et volume en 3D).
+                  outils.push({ titre: 'Gabarit réglementaire', sous: "Zone d'implantation et volume en 3D", data: 'gabarit-outil',
+                    onClick: () => { setParcelPrefill(idu); if (f.coords) setFlyToF({ center: f.coords, zoom: 18 }); setModule('gabarit') } })
                   // FICHE-20-FIX-1 D15 — le bouton ouvre le filtre « Densifier l'existant » sur la COMMUNE de la fiche : le libellé le dit.
                   if (f.commune) outils.push({ titre: `Densifier l'existant — ${f.commune}`, sous: 'Surélever ou étendre le bâti', data: 'densifier-filtre',
                     onClick: () => { const st = useApp.getState(); st.setCommunesFilter([f.commune!]); st.setFilter('renouvellement', true); st.setFilter('sdpMin', 200); st.openFiltres() } })
@@ -2282,26 +2374,46 @@ export function Fiche({ idu }: { idu: string }) {
                       {/* RECETTE-PROD-1 (A1) — le « Potentiel de transformation » (SDP consommée/autorisée +
                           surélévation) porte sur le bâti EXISTANT (× bâti BD TOPO) : sans bâti (lecture unique
                           `bati`), il affichait « SDP consommée 25 % » sur une parcelle terrain nu → masqué. */}
-                      {f.potentiel_transformation && bati && <TransformationBlock pt={f.potentiel_transformation} />}
+                      {/* FICHES-V9 (Lot B) — « SDP déjà consommée » + barre vit désormais sous la SDP restante
+                          (bloc data-sdp-consommee ci-dessous) : on la masque ici pour ne pas la répéter. */}
+                      {f.potentiel_transformation && bati && <TransformationBlock pt={f.potentiel_transformation} hidePctConsomme />}
                       <GabaritLine idu={idu} />
                     </div>
                   )
                   return (
                     <>
-                      <Verdict ton={inconstructible ? 'rouge' : (reglesSdp != null && reglesSdp > 0 ? 'vert' : 'ambre')}
-                        reponse={libelleNonChiffre ?? (inconstructible
-                          ? `Construction neuve non autorisée${reglesZone ? ` en ${reglesZone}` : ''}`
-                          : (plancherNu ? `${fmtInt(plancherNu.valeur_m2)} m² de plancher possible (terrain nu)` : reglesSdp != null && reglesSdp > 0 ? `${fmtInt(reglesSdp)} m² de SDP constructible restante${bati ? ' · bâti conservé' : ''}` : sdpNulle ? 'Pas de SDP restante exploitable' : f.surface_incertaine ? motifSdpAbsente : (f.rnu ? 'Surface constructible à vérifier auprès de la mairie' : f.potentiel_transformation?.libelle) ?? 'Capacité non chiffrée'))}
-                        contexte={!inconstructible && !libelleNonChiffre && fo?.niveaux ? `capacité ${fo.niveaux}` : undefined} />
+                      {/* FICHES-V9 (Lot B) — plus de bandeau VERT de résumé en tête (règle maquette) : le
+                          sous-titre du tiroir porte déjà la capacité (R+N / m² SDP). Seule subsiste la
+                          mention ROUGE quand la construction neuve n'est pas autorisée (contrainte réelle,
+                          comme l'aléa en Risques), jamais un résumé vert. */}
+                      {(inconstructible || libelleNonChiffre) && (
+                        <Verdict ton="rouge"
+                          reponse={libelleNonChiffre ?? `Construction neuve non autorisée${reglesZone ? ` en ${reglesZone}` : ''}`} />
+                      )}
                       {/* FICHE-V8 point 3 — SDP restante + prix de sortie retenu dans une case titrée. */}
                       <Tuiles items={[
                         { label: libTuileSdp, valeur: tuileSdp.v, sous: tuileSdp.s, info: <InfoI aria={libTuileSdp} tip={tuileSdp.i} /> },
                         ...(prixSortie != null ? [{ label: 'Prix de sortie retenu', valeur: `${fmtInt(Number(prixSortie))} €/m²`, sous: 'Neuf' }] : []),
                       ]} />
+                      {/* FICHES-V9 (Lot B) — « Surface de plancher déjà consommée » (pct_consomme) VENUE
+                          d'Urbanisme, sous la SDP restante + barre. Sur du bâti déduit seulement. */}
+                      {pctConsomme != null && bati && (
+                        <div data-sdp-consommee>
+                          <FactRow label={<>Surface de plancher déjà consommée<InfoI aria="Sur la SDP consommée" tip={CLIENT.fiche.sdpConsommeeTip(reglesSdp ?? null)} /></>}
+                            tone={pctConsomme >= 100 ? 'warn' : undefined}
+                            value={`${fmtPctConsomme(pctConsomme)} %`} />
+                          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+                            <div className="h-full rounded-full bg-mint" style={{ width: `${Math.min(100, Math.max(0, pctConsomme))}%` }} />
+                          </div>
+                        </div>
+                      )}
                       {fo?.reserve_alignement && (
                         <FactNote>{fo.reserve_alignement}</FactNote>
                       )}
-                      {prixSortie != null && <Case titre="Prix de sortie retenu">{ps?.label && <p>{ps.label}.</p>}Ce prix du neuf sert de base au bilan.</Case>}
+                      {/* FICHES-V9 (§5 pt3) — périmètre NOMMÉ : le prix de sortie du Potentiel est le prix
+                          de sortie estimé du NEUF, médiane locale des ventes autour de la parcelle (base du
+                          bilan) — à distinguer du « logement neuf VEFA de la commune » du Marché. */}
+                      {prixSortie != null && <Case titre="Prix de sortie · neuf">{ps?.label && <p>{ps.label}.</p>}Prix de sortie estimé (médiane locale des ventes autour de la parcelle). Sert de base au bilan.</Case>}
                       {/* PPR-PARTIEL-FIX-1 (étape B) — tiroir Potentiel : la parcelle touche une zone
                           rouge PPR (servie 0 par prudence) mais garde du foncier HORS rouge (≥ 200 m²).
                           On le RÉVÈLE « à étudier » (jamais « constructible »). Même chiffre que la tuile
@@ -2323,6 +2435,18 @@ export function Fiche({ idu }: { idu: string }) {
                         ? <BlocIndisponible titre="Réhabilitation (Mode B)" />
                         : f.mode_b?.disponible && <ModeBBody idu={idu} initial={f.mode_b} />}
                       <AllerPlusLoin outils={outils} />
+                      {/* FICHES-V9 (§5 pt4) — « Comment c'est calculé » : d'où vient la largeur de la
+                          fourchette de valeur du terrain (méthode à fourchette, pas contenance × €/m²). */}
+                      <Repli label="Comment c'est calculé">
+                        <FactNote>
+                          La surface de plancher restante est le plancher encore mobilisable après application
+                          des règles de la zone (reculs, emprise, hauteur) et déduction du bâti conservé.
+                          La valeur du terrain n'est pas la contenance multipliée par un prix au m² : c'est une
+                          fourchette obtenue en appliquant le prix médian du terrain nu du secteur à une surface
+                          valorisable encadrée (haute et basse), puis en passant par le bilan de charge foncière
+                          (prix de sortie du neuf retenu ci-dessus). D'où une borne basse et une borne haute.
+                        </FactNote>
+                      </Repli>
                     </>
                   )
                 })()}
@@ -2362,32 +2486,15 @@ export function Fiche({ idu }: { idu: string }) {
                   (PDF, Dossier, Financier, Pré-dossier…) sont conservées. */}
               {/* RECETTE-6 (D1, décision Vic) — le titre « EXPORTS » est RETIRÉ : ce ne sont pas que des
                   exports (Courrier, Remonter le temps sont des OUTILS). La grille reste, sans en-tête. */}
-              {/* RETOURS-16 (point 4, décision Vic) — SIX boutons, dans cet ordre : Dossier · Étude
-                  (de zone) · Gabarit · Estimer · Remonter le temps · Courrier. Bilan (Financier),
-                  Apporteur et Pré-dossier PC QUITTENT la fiche : ils restent accessibles depuis la page
-                  Docs (filtres Bilan/Apporteur/Pré-dossier PC) et, pour le Financier, l'onglet Outils.
-                  Étude ouvre l'outil SUR LA PARCELLE (même pont que la §Quartier) ; Gabarit lit la
-                  parcelle sélectionnée (selectedIdu) ; Estimer ouvre le rapport parcelle. */}
-              <GrilleOutils cols={3}>
+              {/* FICHES-V9 (Lot B — PIED) — seul « Dossier de la parcelle » (PDF) reste au pied, en case
+                  pleine largeur (maquette Pied). Les 5 autres outils (Étude de zone, Gabarit, Estimer,
+                  Remonter le temps, Courrier) ont rejoint leurs sections : Étude de zone → Quartier ;
+                  Gabarit → Potentiel ; Estimer → Marché ; Remonter le temps → Terrain et bâti ;
+                  Courrier → Identité. */}
+              <p className="label-caps mb-1.5">Document</p>
+              <div data-outils-grille className="grid grid-cols-1 gap-1.5">
                 <DossierTile idu={idu} />
-                <OutilCase nom="Étude de zone" data-etude-tile
-                  onClick={() => { setEtudeZonePrefill({ idu, commune: f?.commune ?? null, zone: null, sous_destination: '' }); setModule('etude-zone') }}
-                  ic={<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><circle cx="12" cy="12" r="8.5" /><path d="M12 1v2M12 21v2M1 12h2M21 12h2" /></svg>} />
-                <OutilCase nom="Gabarit" data-gabarit-tile
-                  onClick={() => { setParcelPrefill(idu); if (f?.coords) setFlyToF({ center: f.coords, zoom: 18 }); setModule('gabarit') }}
-                  ic={<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18M6 21V9l6-4 6 4v12M10 21v-5h4v5" /></svg>} />
-                <OutilCase nom="Estimer" data-estimer-tile
-                  onClick={() => { setAnnonceParcellePrefill(idu); setModule('analyser-annonce') }}
-                  /* RETOURS-17 — icône € (Euro) au lieu de $ (Dollar) : LABUSE est en euros. */
-                  ic={<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10h12" /><path d="M4 14h9" /><path d="M19 6a7.7 7.7 0 0 0-5.2-2A8 8 0 0 0 6 12a8 8 0 0 0 7.8 8 7.7 7.7 0 0 0 5.2-2" /></svg>} />
-                {/* RECETTE-6 (D2) — « Remonter le temps » : ouvre l'outil PRÉ-REMPLI sur la parcelle
-                    (setParcelPrefill + recentrage) ; fermer l'outil ramène la fiche (selectedIdu préservé). */}
-                <OutilCase nom="Remonter le temps" data-temps-tile
-                  onClick={() => { setParcelPrefill(idu); if (f?.coords) setFlyToF({ center: f.coords, zoom: 18 }); setModule('temps') }}
-                  ic={<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.3V12l3.1 1.9" /></svg>} />
-                <OutilCase nom={CLIENT.fiche.export.courrier} data-courrier-tile onClick={() => { setCourrierPrefill(idu); setModule('courriers') }}
-                  ic={<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>} />
-              </GrilleOutils>
+              </div>
               {/* M70 déc. 12 — la grille terminale « OUTILS SUR CETTE PARCELLE » est SUPPRIMÉE
                   (elle recréait une page Outils bis). Chaque outil est désormais une PORTE
                   contextuelle en pied du tiroir où il a un rapport étroit avec les données :

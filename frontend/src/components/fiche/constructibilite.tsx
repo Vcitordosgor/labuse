@@ -64,7 +64,7 @@ export function PotentielABatirBlock({ pab }: { pab: PotentielABatir }) {
   )
 }
 
-export function TransformationBlock({ pt }: { pt: PotentielTransformation }) {
+export function TransformationBlock({ pt, hidePctConsomme }: { pt: PotentielTransformation; hidePctConsomme?: boolean }) {
   if (pt.indisponible) return <BlocIndisponible titre="Potentiel de transformation" />   // M125 — panne ≠ absence
   const color = PT_COLORS[pt.niveau] ?? '#9AA6A0'
   // RETOURS-20 Z3 — plus de card-elev : kicker (titre + badge d'état à droite), les lignes
@@ -83,7 +83,7 @@ export function TransformationBlock({ pt }: { pt: PotentielTransformation }) {
       <Lignes>
         {/* COHERENCE-FIX-1 (lot B) — plus jamais « 999 % » : au-delà de 300, « > 300 % » (l'« i »
             porte le libellé moteur qui explique) ; une valeur absente est « — », jamais 0. */}
-        {pt.pct_consomme != null && (
+        {pt.pct_consomme != null && !hidePctConsomme && (
           <Ligne label={<>SDP consommée / autorisée{pt.libelle ? <InfoI aria="Sur le potentiel de transformation" tip={pt.libelle} /> : null}</>}
             valeur={<>{fmtPctConsomme(pt.pct_consomme)} <small>%</small></>} />
         )}
