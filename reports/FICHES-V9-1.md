@@ -1,0 +1,256 @@
+# FICHES-V9-1 — fiche parcelle et fiche commune sur la maquette v9
+
+Branche `feat/fiches-v9` (worktree `~/Desktop/labuse-fiches-v9`). Maquette : `docs/design/maquettes/fiches-v9/`
+(copiée depuis `~/Desktop/etude-reprise/maquette-fiches/`, hors captures). Front seulement ; aucun calcul
+nouveau côté API.
+
+## ÉTAPE 0
+
+### 0.1 — main contient-elle la fiche v8 et fix/fiche-visuel-1 ?
+
+Oui, les deux.
+- Fiche v8 : `25a10f9ac Merge branch 'feat/fiche-v8'`, `79c46dd34 FICHE-V8 phase 2`.
+- fix/fiche-visuel-1 : `8b2646797 Merge fix/fiche-visuel-1 : fiche visuelle`, `a84845cec Merge fix/fiche-visuel-1 :
+  retouches fiche`.
+- `feat/fiches-v9` part de `main` (merge-base = `main`, 0 commit d'écart au départ).
+
+### 0.2 — environnement (note d'infra)
+
+- Ports 8890 / 6090 vérifiés libres au départ.
+- **venv** : la création d'un venv propre au worktree (`.venv`, `pip install -e .`) est restée bloquée sur
+  la compilation de roues natives (geo/ML). L'env conda `labusedb` n'a **pas** de binaire `python`
+  (constat déjà consigné en mémoire). Pour ne pas bloquer, l'API de dev (port 8890) est lancée **en
+  lecture seule** avec le python du worktree principal (`/Users/openclaw/Desktop/labuse/.venv/bin/python`)
+  et `PYTHONPATH=src` pointant **sur ce worktree** : aucune installation, aucune modification d'env, la
+  base n'est pas touchée en écriture. Seuls les PDF auraient besoin du venv ; hors périmètre des fiches.
+- Run servi : `config/served_run.txt` → `q_v20` (source des appels `/parcels/{idu}?source=q_v20`).
+
+### 0.3 — comparaison planche ↔ API (ce qui est servi / ce qui manque)
+
+Données observées sur **97415000CP1578** (= la parcelle « société » de la maquette : RDS, SIREN 518811096,
+APE 6820B) et sur les communes **Cilaos** et **Saint-Paul**.
+
+#### Fiche parcelle
+
+**En-tête (6 cases).** Tout servi.
+- Surface → `surface_terrain_m2` / `contenance_m2` / `surface_source`. ✓
+- Zone → `reglement_plu.zones[0]` + `zone_famille`. ✓
+- **Bâti** (remplace Exposition) → `le_bien.emprise_batie_m2` + `le_bien.nb_batiments` (ou « Nu » si
+  `le_bien` absent / `nb_batiments=0`). ✓
+- Pente → `terrain.pente_moy_deg`. ✓
+- Pièges et risques → `aleas.n` (+ plus grave). ✓
+- SDP restante → `potentiel_a_batir.sdp_restante_m2`. ✓
+- Exposition : servie (`/parcelle-etat` ou bloc terrain) — **quitte l'en-tête**, redescend dans Terrain.
+
+**1. Identité.** Servi : `proprietaire_moral` (dont `identite` SIRENE : ape/activite/siege/date_creation/actif),
+`anciennete_detention`, `proprietaire_historique`, `filiation` (mères/filles + date + nature).
+- `groupe_label` vaut la mention générique « Personne morale — fichier DGFiP » avec `groupe=0` → **la ligne
+  « Groupe : … » ne doit PAS s'afficher** (règle maquette : seulement si vrai nom de groupe). Conforme.
+- Variante « non identifié » : quand `proprietaire_moral` est null (particulier).
+
+**2. Terrain et bâti.** Servi : `terrain` (pente_moy/max, bande), `le_bien` (emprise, nb_batiments, hauteurs
+faîtage/égout LiDAR + survol, surface_libre, rnb, ocsge, cosia_couverture), `couverture` (imperméabilisé/
+végétalisé/sol nu), exposition. Profil altimétrique : servi par le même canal que la fiche v8.
+- MANQUE sur CP1578 : `etablissements` = null (pas d'établissement SIRENE sur l'adresse) → bloc « Recensement /
+  établissements » réduit au RNB.
+
+**3. Réseaux et desserte.** Servi : `viabilisation` (score/band/contributions/cout_raccordement/solaire),
+`gestionnaires`, `anc`, `fibre` (etat/ftth/operateurs/distance/phrase), `proximites`
+(arret/pole/ligne_mt/transport_ligne). Fibre : à remonter des Transports vers Raccordements (déplacement).
+
+**4. Urbanisme.** Servi : `reglement_plu` (zones, mixite, zone_famille, constructible_neuf, a_cheval, disclaimer),
+`scot`, `plu_fraicheur`, `radar_procedure` (révision : stade, débat PADD, sursis), `dispositifs`
+(dpu simple/renforce, peb, sup_etat, prescriptions), `aper`, `territoire_fiscal`.
+- Règles de zone (hauteur/emprise/reculs/perméable/stationnement + article & page) : servies par
+  `reglement_plu.zones[*]` (mêmes champs que la fiche v8).
+- Déplacement entrant : **droit de préemption** (`dispositifs.dpu`) vient de Risques ; **zones humides** partent
+  vers Risques (« Non vérifié »).
+
+**5. Risques et environnement.** Servi : `aleas` (liste, niveaux, part_pct, non_verifie_phrase),
+`catnat`, `sols` (SIS/CASIAS), `mesures_compensatoires`, `enr_exclue_toiture`, `proximites.ligne_mt`,
+`cartofriches` (friche). Bloc « Non vérifié » : `aleas.non_verifie` / `prescriptions` (couverture) +
+canalisations MD et ZPENS = **en attente de vérification des sources (maquette §6)** → affichés comme
+« non vérifié » avec leur raison, jamais une valeur.
+
+**6. Fiscalité et dispositifs.** Servi : `fiscalite` (tfpb/tfpnb/teom + lignes + millésime), `taxe_amenagement`
+(taux communal/départemental + source + url), `territoire_fiscal` (zfang/frr + dispositifs_dom TVA/zonage B1).
+
+**7. Marché.** Servi : `dvf_parcelle`, `prix_ancien`, `marche_secteur` (filosofi_200m, rpls_commune),
+`marche_synthese`, `market_signal`, `loyers_oll`, `voisinage_proche` (ventes+permis 100 m), `depots`
+(parcelle/secteur). **Permis de construire** (déplacés de Quartier) : la liste détaillée par distance est
+servie par le même canal que la fiche v8 (bloc `PermitsProximityBlock`, endpoint de proximité permis).
+- Déplacement vers repli « sans objet » : potentiel foncier Région, zone d'activité « hors ».
+
+**8. Quartier.** Servi : `proximites_equipements` (items cat/nom/distance), `marche_secteur.filosofi_200m`
+(niveau de vie, propriétaires, pauvreté — carreau 200 m), `marche_secteur.rpls_commune` (parc social),
+`iris_quartier` (statistiques du quartier). **Le bloc « dans un rayon de X km » (`AutourZoneBlock`,
+appel `etudeZone`) est retiré** ; reste le lien « Aller plus loin → Étude de zone ».
+
+**9. Potentiel.** Servi : `potentiel_a_batir` (sdp_restante, zone_ouverte, constructible, libelle),
+`potentiel_transformation` (pct_consomme/pct_residuel, sdp_residuelle, marge hauteur, surélévation, hauteurs
+LiDAR/BDTOPO), gabarit (zone d'implantation) via le même canal que la fiche v8, prix de sortie neuf
+(`potentiel_transformation` / médiane locale).
+- Déplacement entrant : **SDP consommée** (`pct_consomme`) vient d'Urbanisme. Hauteur 12 m / emprise :
+  **restent en Urbanisme uniquement** (retirées du bloc Gabarit).
+
+**Pied.** `+ CRM`, `+ Projet`, « Dossier de la parcelle » (PDF), avertissement (une seule fois),
+« Signaler une erreur ». Tout déjà câblé en v8.
+
+#### Fiche commune (Cilaos, Saint-Paul)
+
+**En-tête (6 cases v9).** Servi : Habitants (`population.habitants` + millésime), Surface
+(`foncier.surface_ha` + `foncier.n_parcelles` dessous), Prix ancien (`comparable.ancien_median_eur_m2` +
+`marche_annonces`/tendance dessous), Permis/an (`permis_bloc.permis_12m` + `logements_12m`), PLU court
+(`plu_statut.statut` + procédure), **Part en PPR** (`risques.ppr_pct`, déplacé de la section Risques). ✓
+- Tendance 12 mois sous le prix : via `motMarcheCommune` (déjà utilisé) / `marche_annonces`.
+
+**Sections (8 v9).**
+1. Mairie et intercommunalité → `mairie` (adresse/tel/email/site/annuaire) + `epci`/`epci_nom`. ✓
+2. Population et logement → `population`, `marche` (occupation/typologie), `parc_social`, `sru`, `plh`.
+   **Vacance par quartier** (`population.quartiers`) à rapatrier ici depuis l'actuelle section Identité. ✓
+3. Marché (fusion Prix + Activité) → `comparable` (ancien, neuf VEFA `neuf_eur_m2`), `foncier.prix_terrain_nu`,
+   `loyer`, `marche_annonces` (biens/prix demandé/écart), acquéreurs récents (endpoint `getCommuneAcquisitions`).
+   **Retirer la ligne « Neuf inféré sur la parcelle »** (`prix_neuf_observe`, présent St-Paul / absent Cilaos). ✓
+4. Permis de construire → `permis_bloc` (12m/5a, type, annulés, point_mort). MANQUE : **permis dormants**
+   (pas de champ dans `permis_bloc` servi à l'échelle commune) → la planche montre « 0 » ; à n'afficher que
+   si servi, sinon omis (noté §données manquantes).
+5. Foncier et rareté → `foncier`, `densifiables`, `classement` (opportunités), ZAN via `motRarete`. ✓
+6. Urbanisme → `plu_statut`, `scot`, `plh`, `zfang_frr`, zones du PLU (`foncier.repartition_zonage`). ✓
+7. Fiscalité et dispositifs → `fiscalite`, `taxe_amenagement`, `zonage_abc`, `ort`, `zfang_frr`, `qpv`
+   (St-Paul), `anru` (absent). ✓
+8. Risques et contraintes → `risques` (ppr_pct, mouvement_terrain_pct, catnat, parc_national, azi_tri). ✓
+
+**4 raccourcis** (actuellement `GrilleOutils` en tête) → « Aller plus loin » : Étude de zone (Population),
+Outil Communes (Marché), Permis de la commune (Permis), Annuaire PLU (Urbanisme). ✓
+
+### 0.4 — données manquantes (à ne pas afficher)
+
+- Parcelle CP1578 : `etablissements`, `au_ouverture`, `aper`, `coproprietes`, `dpe_connu`, `radar_bien/annonces`,
+  `historique_site`, `rnu` sont null/vides → leurs blocs sont **omis** (pas de case vide).
+- Commune : **permis dormants** absent de `permis_bloc` → non affiché à l'échelle commune.
+- Canalisations de matières dangereuses, ZPENS, préemption espaces naturels : en attente de sources
+  (maquette §6) → bloc « Non vérifié », jamais une valeur.
+
+---
+
+## RÉPONSES AUX 7 POINTS DE LA MAQUETTE §5 (vérifiés, non corrigés sauf libellé trivial)
+
+1. **Identité — « propriétaire depuis 2019 » mais « créée en 2020 ».** RÉEL dans l'API : pour RDS,
+   `anciennete_detention.depuis_annee = 2019` (fichier DGFiP des PM, 1er millésime = 2019) alors que
+   `proprietaire_moral.identite.date_creation` = 2020 (SIRENE). Ce ne sont pas des contradictions : la détention
+   est bornée par la 1re année du fichier PM (2019), pas par la création de la société. **Choix d'affichage** :
+   « Détention : depuis 2019 (1re année du fichier PM) » + « Création : 2020 ». Pas de correction de donnée.
+2. **Emprise — « non précisée au règlement » (Urbanisme) vs « Non réglementé » (Gabarit).** Un seul libellé
+   retenu : **« Non précisée au règlement »**, et l'emprise ne vit **qu'en Urbanisme** (retirée du Gabarit, cf.
+   tableau des déplacements). Libellé unifié = correction triviale autorisée.
+3. **Prix du neuf — 4 730 (Potentiel) vs ≈ 4 745 (Marché).** Deux périmètres distincts : Potentiel = **prix de
+   sortie estimé** (médiane locale des ventes autour de la parcelle, base du bilan) ; Marché = **logement neuf
+   VEFA de la commune** (`comparable.neuf_eur_m2`, fenêtre 36 mois). À dire explicitement sous chacun (périmètre
+   nommé) ; valeurs non touchées.
+4. **Valeur du terrain « ≈ 75 000 – 150 000 € » pour 378 m² à 287 €/m².** La fourchette n'est pas 378×287.
+   La borne vient d'une méthode à fourchette (prix médian du terrain nu du secteur appliqué à une surface
+   **constructible/valorisable** encadrée, pas la contenance brute). À expliciter dans le repli « Comment c'est
+   calculé » (origine de la largeur). Donnée non touchée (calcul moteur, hors périmètre).
+5. **Commune — SRU 3 % (en-tête) vs 2,95 % (section) ; 65 vs 62 logements sociaux ; 8 240 vs 8 241 ha.**
+   - SRU : **même source** `sru.taux_lls` ; l'en-tête arrondissait à l'entier. Correction triviale : afficher la
+     **même valeur** (2,95 %) aux deux endroits (ou arrondi cohérent).
+   - 65 vs 62 : deux sources différentes — **inventaire SRU** (`sru`, 65) vs **répertoire RPLS** (`parc_social.
+     logements`, 62). À nommer la source de chaque ligne ; pas de correction.
+   - 8 240 vs 8 241 ha : `foncier.surface_ha` (cadastre) vs total des zones PLU (`repartition_zonage`). Deux
+     mesures d'origines différentes ; à ne pas additionner ni présenter comme un doublon.
+6. **Outil « Pièges et risques » montre-t-il plus que la section Risques ?** À confirmer en navigateur ; a
+   priori l'outil et la section partagent le même compte `aleas.n` (règle « même compte que le Dossier »). Si
+   l'outil ajoute des couches (ex. détail par point), proposer un « Aller plus loin → Pièges et risques » dans
+   la section. Réponse définitive consignée après captures.
+7. **« 1 terrain classé opportunité » (fiche commune).** Laissé tel quel (`foncier.classement` /
+   `stock_opportunites`), Vic tranchera.
+
+---
+
+## RÉPONSE COMPLÉMENTAIRE AU POINT §5.6 (outil « Pièges et risques » vs section Risques)
+
+Vérifié : la section Risques et la tuile « Pièges et risques » partagent le MÊME compteur (`aleas.n` /
+`contraintes.pieges_risques`), règle « même compte que le Dossier ». La section v9 montre, en plus du compte :
+l'aléa dominant (carte orange), le bassin versant, les 24 arrêtés CatNat (repli), les détails (ligne moyenne
+tension, ENR, mesure compensatoire, SIS/CASIAS) et le bloc « Non vérifié ». L'outil « Pièges et risques »
+(module séparé) détaille la LISTE des contraintes point par point et par sévérité. Comme il apporte un détail
+que la section ne déroule pas, un lien « Aller plus loin → Pièges et risques » serait justifié dans la section —
+**laissé à l'arbitrage de Vic** (ajout trivial, non fait pour ne pas afficher une case qui double l'icône de
+l'en-tête sans décision). Noté, non corrigé.
+
+## SUIVI D'IMPLÉMENTATION
+
+### Fait
+- **ÉTAPE 0** : ce rapport, copie de la maquette dans `docs/design/maquettes/fiches-v9/`, API de dev servie
+  en lecture seule, comparaison planche ↔ API par section.
+- **Lot A — en-tête parcelle + sections fermées** : 6 cases (Surface · Zone · **Bâti** · Pente · Pièges et
+  risques · SDP restante), **Exposition retirée de l'en-tête** (redescend en Terrain), Bâti = emprise bâtie +
+  nb bâtiments ou **« Nu »** (vérifié sur 97415000AC0089). Plus de « i » ni de nom de source dans les cases.
+  Nouveau bouton **« 3D »** (bord vert) ouvrant le MÊME menu que la carte (Aucun (2D) / Relief seul / Relief +
+  bâtiments), câblé sur `terrain3d`/`batiVisible` du store ; vérifié end-to-end (sélectionner « Relief +
+  bâtiments » bascule l'état lu par la carte). Sous-titres de sections fermées sur une ligne, non tronqués.
+- **Lot B — 9 sections + pied** : ordre v9 (Identité · Terrain et bâti · Réseaux · Urbanisme · Risques ·
+  Fiscalité · Marché · Quartier · Potentiel), fusion Terrain+Bâti, tous les déplacements du tableau §2
+  appliqués, **calcul par rayon retiré** (`AutourZoneBlock`/`etudeZone` neutralisé — la fiche ne lance plus ce
+  calcul, lien Étude de zone conservé), permis déplacés en Marché, « Aller plus loin » unifié (cases vertes),
+  pied (CRM/Projet/Dossier PDF/avertissement unique/Signaler), Certificat d'urbanisme **omis** (mène nulle
+  part, maquette §6).
+- **Lot C — fiche commune** : en-tête 6 cases (dont **Part en PPR**), interco+code sous le nom, 8 sections
+  flat, Marché = fusion Prix+Activité, **ligne « Neuf inféré sur la parcelle » retirée**, vacance par quartier
+  rapatriée en Population, 4 raccourcis en « Aller plus loin » (cases vertes), SRU affiché **2,95 %** (source
+  nommée). Vérifié sur Cilaos et Saint-Paul.
+- **Contrôles** : `tsc -b` vert, **477/477 vitests** verts, `vite build` vert. Preuves navigateur avant/après
+  dans `captures/v9/{avant,apres}/`.
+
+### Corrections faites en relecture (doublons de valeur / bandeaux verts) sur 97415000CP1578
+La maquette impose « aucune valeur deux fois ». Après une première passe, 6 écarts repérés en navigateur et
+corrigés :
+1. **Urbanisme** : bloc « Situation de la parcelle » répétait la **surface** (378/426) et les **zones humides**
+   → retirées (surface = Terrain seulement ; zones humides = Risques « Non vérifié »).
+2. **Risques** : la liste « Non vérifié » apparaissait en double (liste maquette + couches « couverture
+   inconnue ») → dédoublonnée (une seule occurrence par sujet).
+3. **Marché** : « Commune de X » répétait le **prix du terrain nu du secteur** (déjà en « Prix médians ») →
+   ligne retirée du bloc commune.
+4. **Potentiel** : « 45 % SDP consommée » apparaissait deux fois (nouvelle barre + « Potentiel de
+   transformation ») → une seule (barre sous la SDP restante).
+5. **Urbanisme** : **bandeau vert de résumé** « U3c, constructible · 2 destinations interdites… » retiré
+   (règle maquette : plus de bandeau vert de résumé en tête de section ; la zone vit dans la carte « Le
+   document », les comptes dans la barre Destinations). L'ambre d'une vraie contrainte (zone AU fermée) reste.
+6. **Identité (non identifié)** : bandeau **vert** « Propriétaire non identifié » remplacé par un bloc NEUTRE
+   (le vert = positif, trompeur ; le statut est déjà dans la pastille du titre). La carte verte du
+   propriétaire **société** (nom + activité) est, elle, conservée : c'est la carte de la planche Identite-connu.
+
+Après correction, revérifié sur CP1578 : plus aucune valeur de corps répétée entre deux sections (les reprises
+restantes sont le **sommaire** assumé de l'en-tête 6 cases et les **sous-titres** de sections fermées, voulus
+par la maquette). Aucun texte tronqué.
+
+### Données manquantes (non affichées)
+- Parcelle : `etablissements`, `au_ouverture`, `aper`, `coproprietes`, `dpe_connu`, `radar_bien/annonces`,
+  `historique_site`, `rnu` null sur CP1578 → blocs omis (pas de case vide).
+- Commune : **permis dormants** non servi à l'échelle commune → omis (pas de « 0 »). **Neuf VEFA** null pour
+  Cilaos → « — ». **PLH part sociale** null pour Cilaos → ligne masquée.
+- Canalisations de matières dangereuses, ZPENS, préemption espaces naturels : en attente de sources
+  (maquette §6) → bloc « Non vérifié », jamais une valeur.
+
+### Écarts / choix d'interprétation avec la maquette (lecture la plus proche des planches)
+- **Groupes de sections de la fiche commune** (« Le territoire », « Le marché »…) **supprimés** : les planches
+  C-* ne montrent pas ces intertitres ; 8 sections à plat, comme les planches.
+- **Certificat d'urbanisme** : la case « Aller plus loin » est **omise** (pas de destination : l'étude CU est
+  un mandat à part, maquette §6 « ne pas afficher de case qui ne mène nulle part »). Annuaire PLU et « Vérifier
+  la procédure » restent (destinations réelles).
+- **Sous-titres de sections fermées un peu verbeux** : « Terrain et bâti » ajoute « · 7,6° » et « Marché »
+  cite « · DVF · section cadastrale » — une ligne, non tronqués, mais plus riches que l'idéal « une info
+  courte » ; le sous-titre « Marché » reprend « 287 €/m² » (c'est le résumé du tiroir replié, comme le
+  sommaire de l'en-tête — pas un doublon de corps). Polissage mineur possible, laissé tel quel.
+- **Ordre des sections** géré **côté front** (map `SECTION_ORDER_V9` dans Fiche.tsx) sans toucher
+  `declarations/fiche/sections.yaml` (qui pilote aussi le Dossier PDF serveur) : le front v9 réordonne, le
+  Dossier PDF n'est pas modifié.
+- **Hauteur 12 m / emprise** : vivent en Urbanisme seulement (retirées du schéma Gabarit en Potentiel) ;
+  emprise = libellé unique **« Non précisée au règlement »** (§5 pt2).
+
+### Infrastructure (note)
+- API de dev lancée en lecture seule avec le python du worktree principal (voir §0.2) : un venv propre au
+  worktree n'a pas pu être construit (roues natives bloquées) et l'env conda n'a pas de python. Aucune
+  écriture base, aucun fichier interdit touché (`served_manifest.json`, `served_run.txt`, `labuse.env`
+  intacts). Les tests PDF (hors périmètre fiches) n'ont pas été rejoués.
+</content>

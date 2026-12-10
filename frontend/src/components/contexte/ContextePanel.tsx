@@ -10,7 +10,11 @@ import { useApp } from '../../store/useApp'
 import { Squelette } from '../Loading'
 import { ErrorState } from '../States'
 import { Chevron } from '../ui/Chevron'
-import { GrilleOutils, OutilCase } from '../shared/GrilleOutils'   // COMMUNE-FIX-1 (C9) — grille d'outils PARTAGÉE (même rendu que la fiche parcelle)
+// FICHES-V9 (Lot C) — « Aller plus loin » : LE composant partagé de la fiche parcelle (carte entourée de
+// vert, nom + une ligne + flèche). Remplace l'ancienne GrilleOutils grise en tête de fiche. Ses styles
+// `.apl*` sont scopés `.fiche-v6` : on enveloppe chaque usage dans un `<div className="fiche-v6">` dont
+// on neutralise la largeur/fond (sinon .fiche-v6 imposerait la largeur de la fiche parcelle à la case).
+import { AllerPlusLoin } from '../fiche/formes'
 
 const fmt = (n: number | null | undefined) => (n == null ? '—' : Math.round(Number(n)).toLocaleString('fr-FR'))
 const fmtV = (v: unknown, s = '') => (v == null ? '—' : `${Number(v).toLocaleString('fr-FR')}${s}`)
@@ -246,13 +250,17 @@ function LigneCarte({ id, ic, titre, sous, val, ton, badge, defaultOpen, chiffre
   )
 }
 
-// PROJETS-V5 (E11) — aligné sur le libellé de groupe de la FICHE PARCELLE (`.sec` DA-FICHE-v6) :
-// mono 10px UPPERCASE tracking .13em + filet horizontal — pour que les deux fiches sentent la même main.
-function GroupeLabel({ children }: { children: React.ReactNode }) {
+// FICHES-V9 (Lot C) — les libellés de GROUPE (« Le territoire », « Le marché »…) sont RETIRÉS : les
+// planches commune ne montrent AUCUN label de groupe, les 8 sections sont à plat. (choix noté au rapport.)
+
+// FICHES-V9 (Lot C) — enveloppe d'un `AllerPlusLoin` partagé : il faut un ancêtre `.fiche-v6` pour que
+// ses styles `.apl*` s'appliquent, mais `.fiche-v6 { width: largeur-fiche-parcelle; background: bg-0 }`
+// imposerait sa propre largeur/fond — on les neutralise sur l'enveloppe (la carte reste pleine largeur
+// dans la fiche commune). Aucune couleur ni style de carte nouveau : on réemploie le composant tel quel.
+function APL({ outils }: { outils: { titre: React.ReactNode; sous: React.ReactNode; onClick: () => void; data?: string }[] }) {
   return (
-    <div className="mb-2 mt-5 flex items-center gap-2 px-1">
-      <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.13em] text-txt-dim">{children}</span>
-      <span className="h-px flex-1 bg-line-2" />
+    <div className="fiche-v6" style={{ width: 'auto', background: 'transparent' }}>
+      <AllerPlusLoin outils={outils} />
     </div>
   )
 }
@@ -302,9 +310,14 @@ export function ContextePanel() {
                 lisible, market_signal score<40). Les signaux nommés (règle en constante) le remplacent, en puces plus bas. */}
             <h2 className="font-display text-lg font-bold text-txt-hi">{commune}</h2>
           </div>
-          {/* RETOURS-18 (pt 9) — les deux lignes de résumé de l'en-tête (« CIVIS — … » et
-              « N ha · N parcelles ») sont RETIRÉES : l'intercommunalité (sigle), la surface (ha) et les
-              parcelles vivent déjà dans le bandeau 9 chiffres ci-dessous — plus de doublon dans l'en-tête. */}
+          {/* FICHES-V9 (Lot C, planche C-En-tête) — sous le nom : « INTERCO · code INSEE ». L'ancienne
+              case « Intercommunalité » du bandeau est retirée ; son sigle vit ici (le nom long est dans la
+              section « Mairie et intercommunalité »). */}
+          {(d?.epci || insee) && (
+            <p data-ctx-sous-titre className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.06em] text-txt-mut">
+              {[d?.epci, insee].filter(Boolean).join(' · ')}
+            </p>
+          )}
         </div>
         <button onClick={() => setContexteCommune(null)} className="shrink-0 text-txt-dim hover:text-txt-hi" aria-label="Fermer">✕</button>
       </div>
@@ -316,49 +329,39 @@ export function ContextePanel() {
         {q.isError && <ErrorState className="p-5" message={messageChargement(q.error, "Erreur de chargement — réessayez.")} retry={() => q.refetch()} />}
         {d && (
           <>
-            {/* ── EN-TÊTE (maquette v1) — bandeau 9 chiffres en 3×3 + 3 raccourcis. Pas de rang comparatif.
-                COMMUNE-FIX-2 — 3 chiffres ajoutés (dernière rangée) au même gabarit que les six : surface
-                de la commune (ha), intercommunalité (sigle), SRU (part LLS / objectif). Tout vient déjà du
-                payload (d.foncier.surface_ha, d.epci, d.sru) — aucun chiffre en dur, aucun appel en plus. ── */}
+            {/* ── EN-TÊTE (planche C-En-tête v9) — EXACTEMENT 6 cases, 3×2 :
+                Habitants (+millésime) · Surface (ha, N parcelles dessous) · Prix ancien €/m²
+                (tendance 12 m dessous si servie) · Permis/an (+N logts) · PLU (statut · procédure) ·
+                Part en PPR (gold). Les anciennes cases « Parcelles », « Tendance 12 m »,
+                « Intercommunalité », « SRU » sont RETIRÉES : parcelles → sous Surface ; tendance → sous
+                Prix ; interco → sous le nom de la commune ; SRU → section Population. Aucune case vide. ── */}
             <div className="border-b border-line bg-surface-2/40 px-5 py-3">
               <div data-bandeau-chiffres className="grid grid-cols-3 gap-2">
                 {[
-                  { v: `${fmt(d.foncier?.n_parcelles)}`, n: 'Parcelles', s: 'Cadastre' },
-                  // COHERENCE-FIX-1 (lot E) — l'année de la population légale au client, partout.
+                  // COHERENCE-FIX-1 (lot E) — l'année de la population légale au client.
                   { v: d.population?.habitants != null ? `${fmt(d.population.habitants)}` : '—', n: 'Habitants',
-                    s: d.population?.habitants_millesime ? `INSEE ${d.population.habitants_millesime}` : 'INSEE' },
-                  { v: `${fmt(d.permis_bloc?.permis_12m)}`, n: 'Permis / an', s: 'SITADEL' },
-                  { v: d.comparable?.ancien_median_eur_m2 != null ? `${fmt(d.comparable.ancien_median_eur_m2)} €/m²` : '—', n: 'Prix ancien', s: 'DVF' },
-                  { v: tendPct != null ? `${Number(tendPct) > 0 ? '+' : ''}${fmtDec(tendPct)} %` : '—', n: 'Tendance 12 m', s: 'DVF' },
-                  // OUTIL-COMMUNES-FIX-7 LOT 3 — la case « État du PLU » porte la DATE de la dernière pièce.
-                  { v: d.plu_statut?.statut ?? 'indisponible', n: 'État du PLU', s: bandeauEtatPluSous(d.plu_statut?.etat_au) },
-                  // COMMUNE-FIX-2 — surface cadastrale de la commune (même grandeur que l'en-tête).
-                  { v: d.foncier?.surface_ha != null ? `${fmt(d.foncier.surface_ha)} ha` : '—', n: 'Surface', s: 'Cadastre' },
-                  // COMMUNE-FIX-2 — sigle de l'intercommunalité (CINOR, TCO…) ; le nom long est déjà sous le titre.
-                  { v: d.epci ?? '—', n: 'Intercommunalité', s: 'INSEE' },
-                  // COMMUNE-FIX-2 — SRU : part de logements sociaux (taux LLS) et objectif légal.
-                  { v: d.sru ? `${fmtDec(d.sru.taux_lls)} / ${Number(d.sru.objectif_pct).toLocaleString('fr-FR')} %` : '—', n: 'SRU (LLS / obj.)', s: 'DHUP' },
+                    s: d.population?.habitants_millesime ? `INSEE ${d.population.habitants_millesime}` : 'INSEE',
+                    ton: undefined as string | undefined },
+                  // Surface cadastrale + nombre de parcelles en sous-ligne (l'ancienne case « Parcelles » fond ici).
+                  { v: d.foncier?.surface_ha != null ? `${fmt(d.foncier.surface_ha)} ha` : '—', n: 'Surface',
+                    s: d.foncier?.n_parcelles != null ? `${fmt(d.foncier.n_parcelles)} parcelles` : 'Cadastre', ton: undefined },
+                  // Prix ancien €/m² + tendance 12 mois en sous-ligne (uniquement si servie — pas de case « Tendance » vide).
+                  { v: d.comparable?.ancien_median_eur_m2 != null ? `${fmt(d.comparable.ancien_median_eur_m2)} €/m²` : '—', n: 'Prix ancien',
+                    s: tendPct != null ? `${Number(tendPct) > 0 ? '+' : ''}${fmtDec(tendPct)} % sur 12 mois` : 'DVF', ton: undefined },
+                  { v: `${fmt(d.permis_bloc?.permis_12m)}`, n: 'Permis / an',
+                    s: d.permis_bloc?.logements_12m != null ? `${fmt(d.permis_bloc.logements_12m)} logements` : 'SITADEL', ton: undefined },
+                  // OUTIL-COMMUNES-FIX-7 LOT 3 — « État du PLU » porte la DATE de la dernière pièce.
+                  { v: d.plu_statut?.statut ?? 'indisponible', n: 'PLU', s: bandeauEtatPluSous(d.plu_statut?.etat_au), ton: undefined },
+                  // Part des parcelles en PPR — gold (même ton d'alerte que la section Risques).
+                  { v: d.risques?.ppr_pct != null ? `${fmtDec(d.risques.ppr_pct)} %` : '—', n: 'Part en PPR', s: 'risque naturel',
+                    ton: TOKENS.stCreuser },
                 ].map((c) => (
                   <div key={c.n} className="rounded-lg bg-surface-3 px-2.5 py-1.5">
-                    <p className="tnum font-mono text-[14px] font-bold leading-tight text-txt-hi">{c.v}</p>
+                    <p className="tnum font-mono text-[14px] font-bold leading-tight" style={{ color: c.ton ?? 'var(--txt-hi)' }}>{c.v}</p>
                     <p className="mt-0.5 text-[10px] uppercase tracking-[0.04em] text-txt-mut">{c.n}</p>
                     <p className="text-[9px] text-txt-dim">{c.s}</p>
                   </div>
                 ))}
-              </div>
-              {/* RETOURS-15 C10 — le bouton « Voir ses parcelles → » est RETIRÉ de la fiche commune. */}
-              {/* COMMUNE-FIX-1 (C9) — « Étudier cette commune » : le MÊME composant partagé que la section
-                  « Étudier ce bien » de la fiche parcelle (GrilleOutils/OutilCase, tuiles icône+nom, survol
-                  vert plein). Tuiles pré-remplies sur la commune (ouvrirOutil pose commune + module).
-                  RETOURS-15 C10 — la tuile « Densifier » est RETIRÉE de « Étudier cette commune ». */}
-              <div data-etudier-commune className="mt-3">
-                <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.13em] text-txt-dim">Étudier cette commune</p>
-                <GrilleOutils>
-                  <OutilCase ic="§" nom="PLU" data-tuile-plu onClick={() => ouvrirOutil(commune, insee, 'plu')} />
-                  <OutilCase ic="▤" nom="Permis" data-tuile-permis onClick={() => ouvrirOutil(commune, insee, 'permis')} />
-                  <OutilCase ic="◎" nom="Étude de zone" data-tuile-etude-zone onClick={() => ouvrirOutil(commune, insee, 'etude-zone')} />
-                  <OutilCase ic="▦" nom="Communes" data-tuile-communes onClick={() => ouvrirOutil(commune, insee, 'communes')} />
-                </GrilleOutils>
               </div>
               {signauxNommes.length > 0 && (
                 <div data-fiche-signaux className="mt-3">
@@ -386,33 +389,20 @@ export function ContextePanel() {
               </div>
             )}
 
-            {/* ── 5 GROUPES · 10 CARTES (maquette v1). Les 70 lignes des 19 cartes d'avant, redistribuées
-                par NATURE d'information. La grammaire LigneCarte (accordéon mémorisé) reste. ── */}
+            {/* ── 8 SECTIONS À PLAT (planches v9) — plus de labels de groupe. Ordre : Mairie et
+                intercommunalité · Population et logement · Marché · Permis de construire · Foncier et
+                rareté · Urbanisme · Fiscalité et dispositifs · Risques et contraintes. La grammaire
+                LigneCarte (accordéon mémorisé) reste. ── */}
             <div className="px-5 pt-3">
 
-              {/* ═══ LE TERRITOIRE ═══ */}
-              <GroupeLabel>Le territoire</GroupeLabel>
-
-              {/* RECETTE-PROD-1 (F) — vraie icône (glyphe) au lieu de la lettre « I ». */}
-              <LigneCarte id="identite" ic="◈" titre="Identité"
-                sous={`${d.epci ?? ''}${d.population?.quartiers ? ` · ${d.population.quartiers.n_iris} IRIS` : ''}`}
-                val={insee ?? undefined}>
+              {/* ── 1 · MAIRIE ET INTERCOMMUNALITÉ (planche C-Mairie) — coordonnées officielles de la
+                  mairie + nom complet de l'intercommunalité. Fermée : « INTERCO · N quartiers ». ── */}
+              <LigneCarte id="mairie" ic="◈" titre="Mairie et intercommunalité"
+                sous={`${d.epci ?? ''}${d.population?.quartiers ? ` · ${d.population.quartiers.n_iris} quartiers (IRIS)` : ''}`}
+                val={d.epci ?? undefined}>
                 <div className="flex flex-col gap-0.5 text-[12px]">
                   <RowT lbl="Intercommunalité" val={d.epci ?? '—'} />
                   {d.epci_nom && <p className="-mt-0.5 mb-0.5 text-[10px] text-txt-dim">{d.epci_nom}</p>}
-                  {/* RECETTE-PROD-1 (F) — médiane EN PREMIER : l'étendue brute 0→100 % vient de petits IRIS
-                      (parc minuscule) et était trompeuse présentée comme LA lecture. */}
-                  {/* COMMUNE-FIX-2 — ligne longue : libellé + chiffre-clé sur la 1ʳᵉ ligne, la précision
-                      (étendue) en pleine largeur dessous, pour ne jamais déborder la colonne de droite. */}
-                  {d.population?.quartiers && (
-                    <div className="py-0.5">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 text-txt-mut">Par quartier ({d.population.quartiers.n_iris} IRIS)</span>
-                        <span className="tnum shrink-0 text-right text-txt">vacance méd. {fmtDec(d.population.quartiers.vacance_mediane_pct)} %</span>
-                      </div>
-                      <p className="mt-0.5 text-[10px] leading-snug text-txt-dim">étendue {fmtDec(d.population.quartiers.vacance_min_pct)}–{fmtDec(d.population.quartiers.vacance_max_pct)} % selon l'IRIS (petits IRIS inclus)</p>
-                    </div>
-                  )}
                 </div>
                 {d.mairie && (
                   <div className="mt-2 border-t border-line pt-2">
@@ -426,10 +416,10 @@ export function ContextePanel() {
                     <p className="mt-2 text-[10px] leading-snug text-txt-dim">{d.mairie.source}{d.mairie.date_import ? ` · relevé le ${fmtDateFr(d.mairie.date_import)}` : ''}</p>
                   </div>
                 )}
-                <Source nom="INSEE · IGN contours IRIS · Annuaire de l'administration" />
+                <Source nom="INSEE · Annuaire de l'administration" />
               </LigneCarte>
 
-              {/* RETOURS-15 C10 — toutes les sections FERMÉES par défaut (plus de defaultOpen). */}
+              {/* ── 2 · POPULATION ET LOGEMENT (planche C-Population) — toutes sections FERMÉES par défaut. ── */}
               {/* RECETTE-PROD-1 (F) — vraie icône (glyphe maison) au lieu de la lettre « P ». */}
               <LigneCarte id="population" chiffre="habitants_n" ic="⌂" titre="Population et logement"
                 sous={`${d.population.logements != null ? `${fmt(d.population.logements)} logts` : ''}${d.population.vacance_pct != null ? ` · ${fmtDec(d.population.vacance_pct)} % vacants` : ''} · INSEE`}
@@ -496,28 +486,37 @@ export function ContextePanel() {
                     </div>
                   )
                 })()}
-                <Source nom={`${d.population.source}${d.parc_social ? ` · ${d.parc_social.source}` : ''} · Inventaire SRU (DHUP)`} />
+                {/* FICHES-V9 (Lot C) — « vacance par quartier » (IRIS) déplacée ici depuis l'ancienne
+                    section Identité : la planche Population montre la ventilation du logement par quartier.
+                    Médiane EN PREMIER (l'étendue brute 0→100 % vient de petits IRIS, trompeuse comme lecture). */}
+                {d.population?.quartiers && (
+                  <div className="mt-2 border-t border-line pt-2 text-[12px]">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="min-w-0 text-txt-mut">Vacance par quartier ({d.population.quartiers.n_iris} IRIS)</span>
+                      <span className="tnum shrink-0 text-right text-txt">médiane {fmtDec(d.population.quartiers.vacance_mediane_pct)} %</span>
+                    </div>
+                    <p className="mt-0.5 text-[10px] leading-snug text-txt-dim">étendue {fmtDec(d.population.quartiers.vacance_min_pct)}–{fmtDec(d.population.quartiers.vacance_max_pct)} % selon l'IRIS (petits IRIS inclus)</p>
+                  </div>
+                )}
+                <Source nom={`${d.population.source}${d.parc_social ? ` · ${d.parc_social.source}` : ''} · Inventaire SRU (DHUP) · Insee RP par IRIS`} />
+                {/* FICHES-V9 (Lot C) — ALLER PLUS LOIN → Étude de zone (planche C-Population). */}
+                <APL outils={[{ titre: 'Étude de zone', sous: 'Étudier le potentiel autour d\'un point de la commune', data: 'etude-zone', onClick: () => ouvrirOutil(commune, insee, 'etude-zone') }]} />
               </LigneCarte>
 
-              {/* ═══ LE MARCHÉ ═══ */}
-              <GroupeLabel>Le marché</GroupeLabel>
-
-              <LigneCarte id="marche" chiffre="prix_ancien_median_eur_m2" ic="↗" titre="Prix"
-                sous={`ancien ${fmt(d.comparable?.ancien_median_eur_m2)} · VEFA déclarée ${fmt(d.comparable?.neuf_eur_m2)} €/m²`}
+              {/* ── 3 · MARCHÉ (planche C-Marché) — FUSION des anciennes sections « Prix » + « Activité ».
+                  Prix médians · activité (annonces Radar) · acquéreurs récents. ── */}
+              <LigneCarte id="marche" chiffre="prix_ancien_median_eur_m2" ic="↗" titre="Marché"
+                sous={`ancien ${fmt(d.comparable?.ancien_median_eur_m2)} €/m²${d.foncier?.mutations_12m != null ? ` · ${fmt(d.foncier.mutations_12m)} ventes / 12 mois` : ''}`}
                 val={tendPct != null ? `${Number(tendPct) > 0 ? '+' : ''}${fmtDec(tendPct)} %` : null}
                 ton={tendPct != null && Number(tendPct) < 0 ? 'rouge' : 'vert'}>
+                {/* Bloc Prix médians */}
+                <p className="mb-1 text-[11px] font-medium text-txt-mut">Prix médians</p>
                 <div className="flex flex-col gap-0.5 text-[12px]">
                   <RowT lbl="Ancien médian (commune entière)" val={`${fmt(d.comparable?.ancien_median_eur_m2)} €/m²${d.comparable?.ancien_n != null ? ` · n ${fmt(d.comparable.ancien_n)}` : ''}`} strong />
-                  {/* OUTIL-COMMUNES-FIX-1 (à corriger 4) — DEUX prix neuf distincts, nommés sans ambiguïté et
-                      avec leur effectif : « VEFA déclarée » = ce que l'acte DÉCLARE (vente en l'état futur
-                      d'achèvement) ; « neuf inféré sur la parcelle » = rapprochement ventes↔achèvements de
-                      permis sur la parcelle, méthode indicative (jamais présenté comme une preuve). */}
-                  <RowT lbl="VEFA déclarée (prix à l'acte)" val={`${fmt(d.comparable?.neuf_eur_m2)} €/m²${d.comparable?.neuf_n != null ? ` · n ${fmt(d.comparable.neuf_n)}` : ''}`} />
-                  <RowT lbl="Neuf inféré sur la parcelle" val={d.prix_neuf_observe?.eur_m2 != null ? `${fmt(d.prix_neuf_observe.eur_m2)} €/m²${d.prix_neuf_observe?.n != null ? ` · n ${fmt(d.prix_neuf_observe.n)}` : ''}` : '—'} />
-                  {d.prix_neuf_observe?.eur_m2 != null && (
-                    <p className="text-[10px] leading-snug text-txt-dim">Rapprochement ventes ≤ 3 ans après l'achèvement d'un permis sur la parcelle — méthode indicative, pas une preuve que le logement vendu appartient au bâtiment achevé.</p>
-                  )}
-                  {tendPct != null && <RowT lbl="Tendance 12 mois" val={`${Number(tendPct) > 0 ? '+' : ''}${fmtDec(tendPct)} %`} />}
+                  {/* Neuf VEFA déclarée (prix à l'acte) — peut être absent (Cilaos : neuf_eur_m2 = null) → « — ».
+                      FICHES-V9 (Lot C) — la ligne « Neuf inféré sur la parcelle » (prix_neuf_observe) est RETIRÉE. */}
+                  <RowT lbl="Neuf (VEFA déclarée, prix à l'acte)" val={d.comparable?.neuf_eur_m2 != null ? `${fmt(d.comparable.neuf_eur_m2)} €/m²${d.comparable?.neuf_n != null ? ` · n ${fmt(d.comparable.neuf_n)}` : ''}` : '—'} />
+                  {tendPct != null && <RowT lbl="Tendance sur 12 mois" val={`${Number(tendPct) > 0 ? '+' : ''}${fmtDec(tendPct)} %`} />}
                 </div>
                 {d.foncier?.prix_terrain_nu.par_zone && (
                   <div className="mt-2 flex gap-5 border-t border-line pt-2">
@@ -536,43 +535,29 @@ export function ContextePanel() {
                     <RowT lbl={`Loyer médian${d.loyer.type ? ` (${d.loyer.type})` : ''}`} val={`${fmtDec(d.loyer.median_eur_m2)} €/m²`} strong />
                   </div>
                 )}
-                <Source nom={`DVF — médiane commune entière · terrain nu par zone PLU${d.loyer ? ` · ${d.loyer.source}` : ''}`} />
-              </LigneCarte>
-
-              {/* Activité — TOUJOURS présente ; sans annonce Radar, elle le dit. */}
-              {(() => {
-                const ma = d.marche_annonces
-                const vide = !ma || ma.sous_seuil
-                return (
-                <LigneCarte id="annonces" chiffre="annonces_actives_n" ic="◉" titre="Activité"
-                  sous={`${fmt(d.foncier?.mutations_12m)} mutations/12m${ma ? ` · ${fmt(ma.biens)} biens en vente` : ''}`}
-                  val={ma && !ma.sous_seuil && ma.ecart_demande_acte_pct != null ? `${ma.ecart_demande_acte_pct > 0 ? '+' : ''}${fmtDec(ma.ecart_demande_acte_pct)} %` : null}
-                  ton={ma?.ecart_demande_acte_pct != null && ma.ecart_demande_acte_pct < 0 ? 'vert' : undefined}>
-                  <div className="flex flex-col gap-0.5 text-[12px]">
-                    <RowT lbl="Mutations (12 mois, DVF)" val={fmt(d.foncier?.mutations_12m)} />
-                  </div>
-                  {vide ? (
-                    <p data-annonces-sans-objet className="mt-1 text-[12px] text-txt-mut">Pas d'annonce repérée sur cette commune{ma ? ` (${ma.biens} bien(s), seuil ${ma.seuil_n})` : ''}. Le Radar affine la couverture au fil des relevés.</p>
-                  ) : (
-                    <>
-                      {(() => {
-                        // RECETTE-PROD-1 (F) — seuil UNIQUE 5 biens (= Radar) : sous 5, on n'affiche NI
-                        // médian NI pourcentage ; « sous le seuil (N biens) ».
+                {/* Bloc Activité (fusion de l'ancienne section « Activité ») — ventes DVF + annonces Radar. */}
+                {(() => {
+                  const ma = d.marche_annonces
+                  const vide = !ma || ma.sous_seuil
+                  return (
+                  <div className="mt-2 border-t border-line pt-2">
+                    <p className="mb-1 text-[11px] font-medium text-txt-mut">Activité</p>
+                    <div className="flex flex-col gap-0.5 text-[12px]">
+                      <RowT lbl="Ventes (12 mois, DVF)" val={fmt(d.foncier?.mutations_12m)} />
+                    </div>
+                    {vide ? (
+                      <p data-annonces-sans-objet className="mt-1 text-[12px] text-txt-mut">Pas d'annonce repérée sur cette commune{ma ? ` (${ma.biens} bien(s), seuil ${ma.seuil_n})` : ''}. Le Radar affine la couverture au fil des relevés.</p>
+                    ) : (
+                      (() => {
+                        // RECETTE-PROD-1 (F) — seuil UNIQUE 5 biens (= Radar) : sous 5, on n'affiche NI médian NI %.
                         const n = ma!.prix_demande_n ?? 0
                         const sous = ma!.demande_sous_seuil
                         const libSeuil = `sous le seuil (${fmt(n)} bien${n > 1 ? 's' : ''})`
                         return (
                           <div className="flex flex-col gap-0.5 text-[12px]">
                             <RowT lbl="Biens en vente" val={fmt(ma!.biens)} />
-                            {/* OUTIL-COMMUNES-FIX-1 (à corriger 6) — les DEUX médianes sont montrées
-                                SÉPARÉMENT avec leur nature/effectif : demandé = annonces Radar (tous types,
-                                statuts mêlés, relevé en continu) ; acté = ancien DVF commune entière. */}
+                            {/* OUTIL-COMMUNES-FIX-1 (à corriger 6) — demandé (annonces Radar, tous types, relevé continu). */}
                             <RowT lbl="Prix demandé médian (annonces, Radar)" val={sous ? libSeuil : (ma!.prix_demande_median_eur_m2 != null ? `${fmt(ma!.prix_demande_median_eur_m2)} €/m²${ma!.prix_demande_n != null ? ` · n ${fmt(ma!.prix_demande_n)}` : ''}` : '—')} />
-                            {/* OUTIL-COMMUNES-FIX-2 #5 — le prix acté porte SON effectif et SA période, à
-                                côté du prix demandé (deux populations différentes, l'écart reste indicatif).
-                                FIX-4 LOT 5 — la PÉRIODE est désormais des DATES RÉELLES (du … au …), plus la
-                                seule maille « DVF commune entière » sans aucune date. */}
-                            <RowT lbl="Prix acté médian (ancien, DVF commune)" val={ma!.prix_acte_eur_m2 != null ? `${fmt(ma!.prix_acte_eur_m2)} €/m²${ma!.prix_acte_n != null ? ` · n ${fmt(ma!.prix_acte_n)}` : ''}${ma!.prix_acte_periode_dates ? ` · du ${ma!.prix_acte_periode_dates[0]} au ${ma!.prix_acte_periode_dates[1]}` : ''}${ma!.prix_acte_periode ? ` · ${ma!.prix_acte_periode}` : ''}` : '—'} />
                             <RowT lbl="Écart demandé / acté (indicatif)" strong={!sous && ma!.ecart_demande_acte_pct != null}
                               val={sous ? libSeuil : (ma!.ecart_demande_acte_pct != null ? `${ma!.ecart_demande_acte_pct > 0 ? '+' : ''}${fmtDec(ma!.ecart_demande_acte_pct)} %` : '—')} />
                             {!sous && ma!.ecart_demande_acte_pct != null && (
@@ -581,25 +566,24 @@ export function ContextePanel() {
                             {sous && <p className="text-[10px] text-txt-dim">Prix demandé et écart servis à partir de {ma!.demande_seuil_n} biens relevés (robustesse Radar).</p>}
                           </div>
                         )
-                      })()}
-                    </>
-                  )}
-                  {/* RECETTE-PROD-1 (F) — date du dernier relevé Radar (la pige est en pause depuis le 06/10). */}
-                  {ma?.derniere_collecte && <p data-radar-collecte className="mt-1.5 text-[10px] text-txt-dim">Radar — dernier relevé le {fmtDateNum(ma.derniere_collecte)}.</p>}
-                  {/* COMMUNE-FIX-1 (D13) — acquéreurs récents (PM) : endpoint dédié, 5 premiers + Scan patrimoine. */}
-                  <AcquereursPmCommune commune={commune} />
-                  <Source nom={`DVF (mutations)${ma ? ` · ${ma.source}` : ' · Radar LABUSE'}`} />
-                </LigneCarte>
-                )
-              })()}
+                      })()
+                    )}
+                    {/* RECETTE-PROD-1 (F) — date du dernier relevé Radar. */}
+                    {ma?.derniere_collecte && <p data-radar-collecte className="mt-1.5 text-[10px] text-txt-dim">Radar — dernier relevé le {fmtDateNum(ma.derniere_collecte)}.</p>}
+                  </div>
+                  )
+                })()}
+                {/* COMMUNE-FIX-1 (D13) — acquéreurs récents (PM) : endpoint dédié, 5 premiers + Scan patrimoine. */}
+                <AcquereursPmCommune commune={commune} />
+                <Source nom={`DVF — médiane commune entière · terrain nu par zone PLU · mutations${d.loyer ? ` · ${d.loyer.source}` : ''}${d.marche_annonces ? ` · ${d.marche_annonces.source}` : ' · Radar LABUSE'}`} />
+                {/* FICHES-V9 (Lot C) — ALLER PLUS LOIN → Outil Communes (planche C-Marché). */}
+                <APL outils={[{ titre: 'Outil Communes', sous: 'Comparer prix, rythme et foncier des 24 communes', data: 'communes', onClick: () => ouvrirOutil(commune, insee, 'communes') }]} />
+              </LigneCarte>
 
-              {/* ═══ LA CONSTRUCTION ═══ */}
-              <GroupeLabel>La construction</GroupeLabel>
-
-              {/* OUTIL-PERMIS-FIX-5 (Point 2) — le délai médian d'instruction ne s'affiche plus (ni en
-                  valeur de tête de carte, ni en ligne détail) : jamais mesuré (dépôt connu à l'année →
-                  gonflé). « On ne montre pas un délai faux » (Vic). */}
-              <LigneCarte id="construire" chiffre="permis_12m_n" ic="▤" titre="Permis et rythme"
+              {/* ── 4 · PERMIS DE CONSTRUIRE (planche C-Permis) — rythme d'autorisation.
+                  OUTIL-PERMIS-FIX-5 (Point 2) — le délai médian d'instruction ne s'affiche pas (jamais
+                  mesuré, dépôt connu à l'année → gonflé). ── */}
+              <LigneCarte id="construire" chiffre="permis_12m_n" ic="▤" titre="Permis de construire"
                 sous={`${fmt(d.permis_bloc.permis_12m)} permis / 12 mois${d.permis_bloc.logements_12m != null ? ` · ${fmt(d.permis_bloc.logements_12m)} logts` : ''}`}
                 val={null}>
                 <div className="flex flex-col gap-0.5 text-[12px]">
@@ -621,14 +605,16 @@ export function ContextePanel() {
                     <RowT lbl="Annulés (12 mois)" val={fmt(d.permis_bloc.permis_annules_12m!)} />
                   )}
                   {d.permis_bloc.logements_12m != null && <RowT lbl="Offre engagée" val={`${fmt(d.permis_bloc.logements_12m)} logts / 12 mois`} />}
-                  {/* OUTILS-FIX-5 L5 — « Permis dormants » : d.permis_bloc.point_mort sert désormais
-                      le MÊME id que l'outil Permis (point_mort_n / permis_point_mort, unifié dans
-                      fiche_commune.permis_bloc) — un seul mot, un seul chiffre, fiche commune == outil. */}
-                  <RowT lbl="Permis dormants" val={fmt(d.permis_bloc.point_mort)} />
+                  {/* FICHES-V9 (Lot C) — « Permis dormants » RETIRÉ : non servi à l'échelle commune
+                      (permis_bloc.point_mort = « point mort », pas un décompte de dormants). On ne montre
+                      pas un 0 trompeur ; le point mort reste dans l'outil Permis. */}
                 </div>
                 <Source nom={d.permis_bloc.source} />
+                {/* FICHES-V9 (Lot C) — ALLER PLUS LOIN → Permis de la commune (planche C-Permis). */}
+                <APL outils={[{ titre: 'Permis de la commune', sous: 'Lister et filtrer les autorisations d\'urbanisme', data: 'permis', onClick: () => ouvrirOutil(commune, insee, 'permis') }]} />
               </LigneCarte>
 
+              {/* ── 5 · FONCIER ET RARETÉ (planche C-Foncier). ── */}
               <LigneCarte id="foncier" chiffre="n_parcelles_commune" ic="◫" titre="Foncier et rareté"
                 // OUTILS-P1-1 (pt 6) — l'horizon ZAN n'est PLUS mis en avant dans le sous-titre (il se
                 // lisait comme une échéance ferme « ZAN 1,1 an ») : le sous-titre dit le compte FACTUEL de
@@ -678,9 +664,7 @@ export function ContextePanel() {
                 <Source nom={`Cadastre DGFiP · ${d.densifiables?.source ?? 'analyse LABUSE'} · Consommation ENAF Cerema (estimé)`} />
               </LigneCarte>
 
-              {/* ═══ LES RÈGLES ═══ */}
-              <GroupeLabel>Les règles</GroupeLabel>
-
+              {/* ── 6 · URBANISME (planche C-Urbanisme). ── */}
               {/* OUTIL-COMMUNES-FIX-6 LOT 2 — pour une commune EN RÉVISION, le bandeau (et le détail) portent
                   la date de la DERNIÈRE PIÈCE de procédure (etat_au), pas celle de la PRESCRIPTION
                   (date_reglement, souvent ancienne). La Plaine-des-Palmistes : 27/11/2025, pas 24/09/2015. */}
@@ -693,6 +677,7 @@ export function ContextePanel() {
                   <p className="text-[12px] leading-relaxed text-txt-mut">
                     Vérification du document d’urbanisme momentanément indisponible — réessayez.
                   </p>
+                  <APL outils={[{ titre: 'Annuaire PLU', sous: 'Consulter le règlement et le zonage de la commune', data: 'plu', onClick: () => ouvrirOutil(commune, insee, 'plu') }]} />
                 </LigneCarte>
               ) : (() => {
                 const _revision = d.plu_statut.statut!.startsWith('en ')
@@ -809,11 +794,13 @@ export function ContextePanel() {
                     DATE de la pièce et le LIEN (source_citation + source_url servis), plus jamais la note
                     interne « OUTIL-COMMUNES-FIX-… » du registre. */}
                 <Source nom={`${d.plu_statut.source_citation || 'GPU'} · Zonage PLU (GPU) · PLH (EPCI)`} url={d.plu_statut.source_url} />
+                {/* FICHES-V9 (Lot C) — ALLER PLUS LOIN → Annuaire PLU (planche C-Urbanisme). */}
+                <APL outils={[{ titre: 'Annuaire PLU', sous: 'Consulter le règlement et le zonage de la commune', data: 'plu', onClick: () => ouvrirOutil(commune, insee, 'plu') }]} />
               </LigneCarte>
                 )
               })()}
 
-              {/* Fiscalité et dispositifs — taxes + zonages + QPV/ORT (creux dits). */}
+              {/* ── 7 · FISCALITÉ ET DISPOSITIFS (planche C-Fiscalite) — taxes + zonages + QPV/ORT (creux dits). ── */}
               {(() => {
                 const o = d.ort
                 const horsOrt = !o || o.statut === 'hors'
@@ -844,21 +831,22 @@ export function ContextePanel() {
                     {/* RECETTE-PROD-1 (F) — « Classe ABC : A / B1 » (sans le mot « zone » qui prête à confusion
                         avec le zonage PLU A/U/AU/N de la même fiche) ; même valeur brute que la source DHUP. */}
                     <RowT lbl="Classe ABC (zonage A/B/C)" val={d.zonage_abc ? d.zonage_abc.zone : 'non déterminée'} />
-                    {d.zfang_frr && <RowT lbl="ZFANG" val={d.zfang_frr.zfang.regime === 'renforce' ? 'Régime renforcé' : 'Régime standard'} />}
-                    {d.zfang_frr && <RowT lbl="FRR" val={d.zfang_frr.frr.classement === 'totalite' ? 'Classée en totalité' : d.zfang_frr.frr.classement === 'partie' ? 'Classée en partie (les Hauts)' : 'Hors dispositif'} />}
+                    {/* FICHES-V9 (Lot C, règle commune §6) — sigles écrits en entier suivis du sigle. */}
+                    {d.zfang_frr && <RowT lbl="Zone franche d'activité (ZFANG)" val={d.zfang_frr.zfang.regime === 'renforce' ? 'Régime renforcé' : 'Régime standard'} />}
+                    {d.zfang_frr && <RowT lbl="France Ruralités Revitalisation (FRR)" val={d.zfang_frr.frr.classement === 'totalite' ? 'Classée en totalité' : d.zfang_frr.frr.classement === 'partie' ? 'Classée en partie (les Hauts)' : 'Hors dispositif'} />}
                     {/* COMMUNE-FIX-1 (B8) — le libellé distingue les 3 états réels : la commune SIGNATAIRE
                         d'une ORT (ort_signee), une commune de l'EPCI où existe une ORT mais NON signataire,
                         ou aucune. Avant : « ORT (autre commune signataire) » — faux pour Saint-Paul, qui
                         signe l'ORT du TCO. */}
                     {/* RECETTE-2 (B3) — « Dispositif — Aucune ORT » → « ORT — aucune ». */}
-                    <RowT lbl={horsOrt ? 'ORT' : 'Dispositif'} val={
+                    <RowT lbl={horsOrt ? "Opération de revitalisation de territoire (ORT)" : 'Dispositif'} val={
                       horsOrt ? 'aucune'
                         : o!.statut === 'acv' ? 'Action Cœur de Ville (signataire)'
-                          : o!.statut === 'pvd' ? 'Petites Villes de Demain (signataire)'
+                          : o!.statut === 'pvd' ? 'Petites Villes de Demain (PVD, signataire)'
                             : o!.ort_signee ? 'ORT — commune signataire'
                               : "ORT dans l'EPCI — commune non signataire"} />
-                    <RowT lbl="QPV" val={aucunQpv ? 'aucun' : `${d.qpv.length} quartier(s)`} />
-                    <RowT lbl="NPNRU" val={d.anru.length > 0 ? `${d.anru.length} périmètre(s)` : 'aucun'} />
+                    <RowT lbl="Quartier prioritaire de la ville (QPV)" val={aucunQpv ? 'aucun' : `${d.qpv.length} quartier(s)`} />
+                    <RowT lbl="Rénovation urbaine (NPNRU)" val={d.anru.length > 0 ? `${d.anru.length} périmètre(s)` : 'aucun'} />
                   </div>
                   {/* RECETTE-2 (B3) — phrase interne « hors ORT — dit, jamais une carte absente. » retirée
                       (l'état ORT/QPV est déjà dit dans les lignes ci-dessus). */}
@@ -867,9 +855,7 @@ export function ContextePanel() {
                 )
               })()}
 
-              {/* ═══ LE CADRE DE VIE ═══ */}
-              <GroupeLabel>Le cadre de vie</GroupeLabel>
-
+              {/* ── 8 · RISQUES ET CONTRAINTES (planche C-Risques). ── */}
               <LigneCarte id="risques" chiffre="ppr_pct" ic="⚠" titre="Risques et contraintes"
                 sous="PPR · mouvement de terrain · CatNat"
                 val={d.risques.ppr_pct != null ? `${fmtDec(d.risques.ppr_pct)} % en PPR` : (d.risques.parc_national ? 'Parc National' : null)}
