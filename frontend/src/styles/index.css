@@ -880,13 +880,13 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 .fiche-v6 .head-actions .hbtn { width:clamp(28px, 8.8cqw, 40px); height:clamp(28px, 8.8cqw, 40px); }
 .fiche-v6 .head-actions { container-type:inline-size; }
 
-/* VERIF-CORREC n°2 — chaque ligne de section tient sur UNE ligne : titre puis résumé côte à côte.
-   Le résumé se fond dans la rangée (display:contents) : le contexte se raccourcit d'abord (« … »),
-   puis une valeur texte, le titre en dernier recours ; une pastille reste entière. */
-.fiche-v6 .t-body { display:flex; align-items:center; white-space:nowrap; }
-.fiche-v6 .t-title { flex:0 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-right:8px; }
-.fiche-v6 .t-sub { display:contents; }
-.fiche-v6 .t-sub > .t-ctx { flex:0 100000000 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:11px; color:var(--txt-mut); }
-.fiche-v6 .t-sub > :not(.t-ctx) { flex:0 1000000 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:11px; }
-.fiche-v6 .t-sub > [class*="rounded-full"], .fiche-v6 .t-sub > .t-val-sep { flex:none; overflow:visible; }
+/* FICHES-V9 (planche Sections-fermees) — rangée de section fermée : le TITRE COMPLET sur sa ligne
+   (jamais tronqué, « Risques et environnement » en entier), puis UNE info courte dessous. Plus de
+   mise sur une seule ligne ni de « … » : si l'info ne tient pas, elle est raccourcie à la source
+   (contexte/valeur courts), jamais coupée par du CSS. */
+.fiche-v6 .t-body { display:block; min-width:0; white-space:normal; }
+.fiche-v6 .t-title { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; margin-right:0; }
+.fiche-v6 .t-sub { display:block; white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
+.fiche-v6 .t-sub > .t-ctx { font-size:11px; color:var(--txt-mut); white-space:normal; overflow:visible; text-overflow:clip; }
+.fiche-v6 .t-sub > :not(.t-ctx) { font-size:11px; white-space:normal; overflow:visible; text-overflow:clip; }
 .fiche-v6 .t-sub > .t-val-sep { white-space:pre; }

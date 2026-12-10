@@ -91,7 +91,9 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
 
   return (
     <RefDrawer id="marche" icon={IC.marche} name="Marché"
-      context={enteteContexte}
+      /* FICHES-V9 — sous-titre de section fermée COURT : « terrain nu · N ventes » (on retire le
+         périmètre « section cadastrale » et la source « DVF », qui vivent dans la section ouverte). */
+      context={enteteContexte.split(' · ').slice(0, 2).join(' · ')}
       value={enteteValeur}
     >
       {/* B1 — PRIX MÉDIANS AUTOUR DE LA PARCELLE : Terrain nu / Maison / Appartement. */}

@@ -1,6 +1,6 @@
 import { motifTuileSdp } from '../../lib/tuileSdp'
 import { useContraintesParcelle } from '../../lib/contraintesParcelle'
-import { estLigneErCascade, frrClasse, frrVerdict, libellePlusGrave } from '../../lib/dispositifs'
+import { estLigneErCascade, frrClasse, frrVerdict } from '../../lib/dispositifs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Tip } from '../Tip'
 import { Bouton } from '../ui/Bouton'
@@ -843,15 +843,9 @@ export function Fiche({ idu }: { idu: string }) {
       ? (gd.hauteurBase === 'egout'
           /* RECETTE-PROD-1 (A7) — hauteur table-graphique : valeur servie + étiquette « Estimé ». */
           ? `${fmtH(gd.hauteurReglementaireM)} m à l'égout${gd.hauteurEstimee ? ' · Estimé' : ''}`
-          : gd.hauteurEgoutM != null
-            /* RETOURS-18 (pt 11) — « N m max » à la MÊME taille que les autres valeurs de tiroir (12,5 px,
-               comme `.t-val`) : une valeur ReactNode saute le wrapper `.t-val` et héritait du 16 px de
-               `.t-right` → on fixe la taille ici. L'égout reste en sous-ligne discrète. */
-            ? <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1.15, fontSize: 12.5 }}>
-                <span>{fmtH(gd.hauteurReglementaireM)} m max</span>
-                <span style={{ fontSize: 10, color: 'var(--txt-dim)' }}>égout {fmtH(gd.hauteurEgoutM)} m</span>
-              </span>
-            : `${fmtH(gd.hauteurReglementaireM)} m max`)
+          /* FICHES-V9 — sous-titre de section fermée = UNE info courte : « N m max » seul (l'égout
+             descend dans la grille des règles ouverte, plus de sous-ligne « égout N m » ici). */
+          : `${fmtH(gd.hauteurReglementaireM)} m max`)
       : gd && gd.hauteurStatus === 'not_integrated'
         /* not_integrated = hauteur en prospect (L≥H) ; la table graphique est désormais servie « Estimé » (branche ci-dessus). */
         ? <span className="t-val absent" style={{ maxWidth: 'none' }}>Non chiffrée (prospect)</span>
@@ -1112,7 +1106,17 @@ export function Fiche({ idu }: { idu: string }) {
             })(),
             { l: 'Pente', v: pente != null ? `${nf(pente)}°` : '—', s: penteSous, vide: pente == null },
             { l: 'Pièges et risques', v: nbContraintes == null ? '—' : nf(nbContraintes),
-              s: nbContraintes == null ? etatContraintes : libellePlusGrave(pieges?.plus_grave),
+              // FICHES-V9 (correction) — sous-titre COURT du piège le plus grave, sur une ligne (sans le
+              // préfixe « le plus grave : » qui débordait de la case) : « aléa faible », « zone rouge »…
+              s: nbContraintes == null ? etatContraintes : (() => {
+                const pg = pieges?.plus_grave
+                if (!pg) return 'aucun relevé'
+                const niv = pg.libelle.match(/niveau (fort|moyen|faible)/i)?.[1]
+                if (/^al[ée]a/i.test(pg.libelle) && niv) return `aléa ${niv}`
+                if (/zone rouge/i.test(pg.libelle)) return 'zone rouge'
+                if (/zone bleue/i.test(pg.libelle)) return 'zone bleue'
+                return pg.libelle.split(' — ')[0].split(' (')[0]
+              })(),
               vide: nbContraintes == null },
             { l: libTuileSdp, ...tuileSdp, i: undefined },
           ]
@@ -1799,7 +1803,9 @@ export function Fiche({ idu }: { idu: string }) {
                 penteSous ? `pente ${penteSous}` : null,
                 expoOrient && expoOrient !== 'plat' ? String(expoOrient) : null,
               ].filter(Boolean).join(' · ') || undefined}
-              value={penteDeg != null ? `${nf(penteDeg)}°` : (expoOrient && expoOrient !== 'plat' ? String(expoOrient) : undefined)}>
+              /* FICHES-V9 — pas de valeur en plus : la pente (°) vit dans la case d'en-tête et dans le
+                 contexte « pente modérée » ; sous-titre = « N bâtiment · pente modérée · Ouest » (court). */
+              value={undefined}>
               <div className="flex flex-col gap-3">
                 {/* FICHES-V9 (Lot B) — SURFACE : contenance cadastrale (grand) + sol libre hors bâti ;
                     sous, la surface mesurée sur le plan avec l'écart (ambre si > 5 %) ; disclaimer bornage.
@@ -2552,14 +2558,14 @@ function DossierTile({ idu }: { idu: string }) {
   const icon = <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
   const d = st.data
   if (d && !d.disponible) return (
-    <OutilCase nom="Dossier" ic={icon} disabled data-dossier-indispo title={d.raison ?? 'Générateur de dossier indisponible'} />
+    <OutilCase nom="Dossier de la parcelle (PDF)" ic={icon} disabled data-dossier-indispo title={d.raison ?? 'Générateur de dossier indisponible'} />
   )
   const compteur = d && !d.illimite && d.restants != null
   const tip = d ? (d.illimite ? 'Dossier parcelle PDF brandé (illimité — Intégral)' : `Dossier parcelle PDF brandé — ${d.restants}/${d.quota_mois} restants ce mois`) : 'Dossier parcelle PDF brandé'
   // DOCS-FIX-1 (P3/P4/P11) — onClick (fetch+blob) + URL par le builder encodé ; pendant la génération
   // la tuile montre « … » et se désactive (l'app ne fige pas) ; l'erreur part au toast, jamais un onglet blanc.
   return (
-    <OutilCase nom="Dossier" ic={icon} onClick={() => void ouvrir(docDossierUrl(idu), 'dossier')} disabled={busy}
+    <OutilCase nom="Dossier de la parcelle (PDF)" ic={icon} onClick={() => void ouvrir(docDossierUrl(idu), 'dossier')} disabled={busy}
       title={tip} data-dossier-tile chiffre={busy ? '…' : (compteur ? `· ${d!.restants}` : undefined)} />
   )
 }

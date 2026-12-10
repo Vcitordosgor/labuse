@@ -248,6 +248,29 @@ par la maquette). Aucun texte tronqué.
 - **Hauteur 12 m / emprise** : vivent en Urbanisme seulement (retirées du schéma Gabarit en Potentiel) ;
   emprise = libellé unique **« Non précisée au règlement »** (§5 pt2).
 
+### Corrections demandées par Vic avant push (10/12, 2ᵉ passe)
+1. **Sections fermées (fiche parcelle) — aucun texte coupé.** La CSS forçait titre + résumé sur UNE ligne
+   avec `text-overflow:ellipsis` (le « … »). Remplacée (index.css) : **titre complet** sur sa ligne (jamais
+   tronqué — « Risques et environnement », « Fiscalité et dispositifs » en entier), **une info courte**
+   dessous, plus aucun « … ». Les sous-titres verbeux ont été raccourcis à la source : Terrain
+   « 1 bâtiment · pente modérée · Ouest » (sans « · 7,6° »), Urbanisme « U3c · 12 m max » (sans « égout 9 m »),
+   Réseaux « viabilisation probable » (sans la parenthèse), Marché « terrain nu · 17 ventes · 287 €/m² »
+   (sans « section cadastrale · DVF »), Risques = pastille « 1 contrainte relevée » seule.
+2. **Case « Pièges et risques » de l'en-tête — non coupée.** Libellé court du piège le plus grave sur une
+   ligne : « aléa faible » (au lieu de « le plus grave : Aléa mouvement de terrain · faible »), « zone rouge »
+   pour un PPR, etc.
+3. **Fiche commune, cas sans procédure (Cilaos).** Case PLU : **« sans procédure »** (court) avec la **date
+   en dessous** (« au 31/12/2024 »), comme la planche C-En-tete. Ligne Urbanisme : la pastille affiche le
+   **même texte court « sans procédure »** (ne chevauche plus le titre ; le sous-titre porte la date). Bonus :
+   sous-titre Risques commune raccourci « PPR · mouvement de terrain » (plus de « … » sur « CatNat »).
+4. **Pied.** Le bouton s'appelle désormais **« Dossier de la parcelle (PDF) »**.
+5. **Captures.** Bandeau cookies fermé avant capture. Sur 97415000CP1578 : `cp1578-sections-fermees.png`,
+   une capture par section ouverte (`cp1578-{reseaux,risques,fiscalite,marche,quartier,potentiel}.png`,
+   plus identite/terrain/urbanisme/entete) et le pied en entier (`cp1578-pied.png`). Communes rafraîchies
+   (`commune-cilaos.png`, `commune-stpaul.png`). Dans `captures/v9/apres/`.
+
+Contrôles rejoués après ces corrections : `tsc -b` + **477/477 vitest** + `vite build` VERTS.
+
 ### Infrastructure (note)
 - API de dev lancée en lecture seule avec le python du worktree principal (voir §0.2) : un venv propre au
   worktree n'a pas pu être construit (roues natives bloquées) et l'env conda n'a pas de python. Aucune

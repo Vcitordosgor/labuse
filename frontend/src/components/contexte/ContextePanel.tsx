@@ -351,7 +351,11 @@ export function ContextePanel() {
                   { v: `${fmt(d.permis_bloc?.permis_12m)}`, n: 'Permis / an',
                     s: d.permis_bloc?.logements_12m != null ? `${fmt(d.permis_bloc.logements_12m)} logements` : 'SITADEL', ton: undefined },
                   // OUTIL-COMMUNES-FIX-7 LOT 3 — « État du PLU » porte la DATE de la dernière pièce.
-                  { v: d.plu_statut?.statut ?? 'indisponible', n: 'PLU', s: bandeauEtatPluSous(d.plu_statut?.etat_au), ton: undefined },
+                  // FICHES-V9 (planche C-En-tete) — cas sans procédure (ex. Cilaos) : la case affiche
+                  // « sans procédure » (court) et la date en dessous, plus la phrase longue « aucune
+                  // procédure connue au … » qui débordait.
+                  { v: d.plu_statut?.statut?.startsWith('aucune') ? 'sans procédure' : (d.plu_statut?.statut ?? 'indisponible'),
+                    n: 'PLU', s: bandeauEtatPluSous(d.plu_statut?.etat_au), ton: undefined },
                   // Part des parcelles en PPR — gold (même ton d'alerte que la section Risques).
                   { v: d.risques?.ppr_pct != null ? `${fmtDec(d.risques.ppr_pct)} %` : '—', n: 'Part en PPR', s: 'risque naturel',
                     ton: TOKENS.stCreuser },
@@ -684,8 +688,11 @@ export function ContextePanel() {
                 const _bandeauDate = _revision ? d.plu_statut.etat_au : d.plu_statut.date_reglement
                 return (
               <LigneCarte id="regle-plu" chiffre="statut_plu" ic="§" titre="Urbanisme"
-                sous={d.plu_statut.statut!.startsWith('aucune') ? d.plu_statut.statut! : `PLU ${d.plu_statut.statut}${_bandeauDate ? ` · ${fmtDateNum(_bandeauDate)}` : ''}`}
-                val={d.plu_statut.statut} badge ton={d.plu_statut.statut === 'RNU' ? 'orange' : 'vert'}>
+                /* FICHES-V9 (planche C-Urbanisme) — cas sans procédure : pastille COURTE « sans procédure »
+                   (plus la phrase longue « aucune procédure connue au … » qui chevauchait le titre) ;
+                   le sous-titre porte la date. */
+                sous={d.plu_statut.statut!.startsWith('aucune') ? `PLU${d.plu_statut.etat_au ? ` · ${fmtDateNum(d.plu_statut.etat_au)}` : ''}` : `PLU ${d.plu_statut.statut}${_bandeauDate ? ` · ${fmtDateNum(_bandeauDate)}` : ''}`}
+                val={d.plu_statut.statut!.startsWith('aucune') ? 'sans procédure' : d.plu_statut.statut} badge ton={d.plu_statut.statut === 'RNU' ? 'orange' : 'vert'}>
                 <p className="text-[12px] leading-relaxed text-txt">
                   {d.plu_statut.statut === 'RNU' ? "Pas de PLU opposable : c'est le Règlement National d'Urbanisme qui s'applique."
                     : d.plu_statut.statut === 'à jour' ? `Le PLU est opposable${d.plu_statut.date_reglement ? ` (approuvé le ${fmtDateNum(d.plu_statut.date_reglement)})` : ''}.`
@@ -857,7 +864,9 @@ export function ContextePanel() {
 
               {/* ── 8 · RISQUES ET CONTRAINTES (planche C-Risques). ── */}
               <LigneCarte id="risques" chiffre="ppr_pct" ic="⚠" titre="Risques et contraintes"
-                sous="PPR · mouvement de terrain · CatNat"
+                /* FICHES-V9 — sous-titre COURT (tient sur une ligne, pas de « … ») ; les arrêtés CatNat
+                   vivent dans la section ouverte. */
+                sous="PPR · mouvement de terrain"
                 val={d.risques.ppr_pct != null ? `${fmtDec(d.risques.ppr_pct)} % en PPR` : (d.risques.parc_national ? 'Parc National' : null)}
                 badge={d.risques.ppr_pct != null} ton="orange">
                 <div className="flex flex-col gap-0.5 text-[12px]">

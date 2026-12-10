@@ -86,7 +86,9 @@ const Kicker = ({ children }: { children: React.ReactNode }) => (
 export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
   // Le sous-titre de section fermée reste UNE ligne courte, servie : « viabilisation <mot> ».
   const viabMot = f.viabilisation ? { mot: f.viabilisation.mot ?? 'à confirmer', ton: f.viabilisation.ton ?? 'neutre' } : null
-  const viabContext = viabMot ? `viabilisation ${viabMot.mot}` : null
+  // FICHES-V9 — sous-titre COURT : on retire la parenthèse explicative (« (indices forts au
+  // voisinage) »), qui vit dans le bloc Raccordements ouvert.
+  const viabContext = viabMot ? `viabilisation ${String(viabMot.mot).replace(/\s*\(.*\)\s*$/, '')}` : null
 
   // B1 — raccordements. Chaque ligne n'est posée que si sa donnée est servie.
   type Racc = { ton: EtatTon; nom: React.ReactNode; resultat: React.ReactNode; desc: React.ReactNode }

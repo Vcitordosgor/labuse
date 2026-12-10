@@ -67,7 +67,8 @@ export function RisquesSection({ f, contraintes, etat }: {
 
   return (
     <RefDrawer id="risques" icon={IC.risques} name="Risques et environnement"
-      context="Pièges et risques"
+      /* FICHES-V9 — sous-titre = la seule pastille « N contrainte(s) relevée(s) » (planche
+         Sections-fermees) ; « Pièges et risques » retiré (redondant avec le titre). */
       value={<Badge ton={n ? 'ambre' : 'neutre'}>{resume}</Badge>}>
       <div className="flex flex-col gap-3">
         {/* Lecture / donnée indisponible (transitoire ou couche absente) — dit, jamais tu. */}
