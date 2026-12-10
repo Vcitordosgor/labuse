@@ -7,7 +7,9 @@
 // tuile fiche, pont Assemblage, et les anciens liens #m=programme (redirigés ici par App.tsx).
 import { useEffect, useState } from 'react'
 import { useApp } from '../../store/useApp'
-import { EtudeV6 } from './EtudeV6'
+// ETUDE-ECRAN-1 — l'overlay Docs monte désormais le NOUVEL écran (maquette validée Vic, 5 écrans) à la
+// place d'EtudeV6. EtudeV6 est conservé (tests témoins front) mais n'est plus monté dans l'app.
+import { EtudeFaisabilite } from './etude/EtudeFaisabilite'
 import type { EtudeIn } from '../../lib/api'
 import type { EtudeProgramme } from './M22Programme'
 import { BilanEcran } from '../fiche/BilanEcran'
@@ -36,7 +38,7 @@ export function EtudeEcran() {
       <div className="mx-auto my-6 flex min-h-[calc(100vh-3rem)] max-w-[1400px] flex-col overflow-hidden rounded-lg border border-line bg-surface-1"
         onClick={(e) => e.stopPropagation()}>
         {/* clé = l'assiette : rouvrir sur une autre parcelle REMONTE le wizard (état neuf). */}
-        <EtudeV6 key={etudeIdus.join(',')} initialIdus={etudeIdus} rouvrir={(etudeRouvrir ?? undefined) as EtudeIn | undefined} onClose={fermerEtude} onBilan={setBilanProg} />
+        <EtudeFaisabilite key={etudeIdus.join(',')} initialIdus={etudeIdus} rouvrir={(etudeRouvrir ?? undefined) as EtudeIn | undefined} onClose={fermerEtude} onBilan={setBilanProg} />
       </div>
 
       {/* Bilan de ce scénario — par-dessus l'Étude (son propre overlay). Le Bilan porte sur la 1ʳᵉ parcelle.

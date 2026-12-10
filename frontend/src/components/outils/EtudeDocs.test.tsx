@@ -68,7 +68,8 @@ describe('LOT A — overlay Étude dans Docs', () => {
     rerender(<QueryClientProvider client={qc()}><EtudeEcran /></QueryClientProvider>)
     await waitFor(() => expect(container.querySelector('[data-etude-ecran]')).toBeTruthy())
     expect(container.textContent).toContain('Étude de faisabilité')
-    expect(container.textContent).toContain('Choisissez votre terrain')          // étape 1
+    // ETUDE-ECRAN-1 — nouvel écran (maquette Vic) : l'étape 1 s'intitule « Sur quelles parcelles… ».
+    expect(container.textContent).toContain('Sur quelles parcelles porte l\'étude ?')   // étape 1
     // l'assiette (initialIdus) amorce la validation → la référence de la parcelle apparaît
     await waitFor(() => expect(container.textContent).toContain('AW 99'))
   })

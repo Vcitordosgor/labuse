@@ -1,0 +1,608 @@
+// ETUDE-ECRAN-1 — LE nouvel écran de l'Étude de faisabilité (maquette validée par Vic le 10/12/2026).
+// Remplace EtudeV6 dans l'overlay Docs (monté par EtudeEcran). Cinq écrans : ① Parcelles · ② Projet ·
+// ③ Programme · ④ Calcul (l'oiseau) · ⑤ Étude (trois colonnes). L'écran n'affiche QUE ce que le moteur
+// calcule déjà ; aucun calcul nouveau, aucun chiffre/voisin/voie/libellé de la maquette en dur. Une donnée
+// que le moteur ne renvoie pas n'est pas affichée. Hors lot (non construits) : vue aérienne, vue dans la
+// ville, mode Retoucher, bouton de partage.
+import { useEffect, useMemo, useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import {
+  postEtude, postEtudeParcelles, postEtudeStationnement, postEtudeJauge, getParcelGeojson,
+  ETUDE_PDF_URL, etudePdfInit, messageEtudeErreur,
+} from '../../../lib/api'
+import type {
+  EtudeIn, EtudePayload, EtudeVariante, EtudeParcellesOut, EtudeJaugeOut, EtudeRegle,
+} from '../../../lib/api'
+import { fmtInt, fmtDec } from '../../../lib/format'
+import { Bouton } from '../../ui/Bouton'
+import { Chargement } from '../../Loading'
+import { ParcelInput } from '../../ParcelInput'
+import { PlanMasseSvg } from '../PlanMasseSvg'
+import { PlanParcelle } from './PlanParcelle'
+import { Maquette3D } from './Maquette3DVue'
+import { useOuvrirDocument } from '../../../lib/ouvrirDocument'
+import type { EtudeProgramme } from '../M22Programme'
+
+// ── Types & constantes de saisie ────────────────────────────────────────────────────────────────────
+type TypeK = 'Studio' | 'T1' | 'T2' | 'T3' | 'T4' | 'T5'
+// Surfaces par défaut de la SAISIE = décision Vic (varangue comprise, sauf Studio « plus »). Ce sont des
+// valeurs produit (déjà dans le repo pour T1–T4), pas des chiffres de la maquette. Le RÉSULTAT affiche,
+// lui, les surfaces réellement retenues (hypotheses.surfaces du payload). Toutes modifiables.
+const PROG: { k: TypeK; surf: number; varangue: number; sep: 'dont' | 'plus' }[] = [
+  { k: 'Studio', surf: 20, varangue: 3, sep: 'plus' },
+  { k: 'T1', surf: 30, varangue: 6, sep: 'dont' },
+  { k: 'T2', surf: 56, varangue: 9, sep: 'dont' },
+  { k: 'T3', surf: 70, varangue: 12, sep: 'dont' },
+  { k: 'T4', surf: 80, varangue: 14, sep: 'dont' },
+  { k: 'T5', surf: 95, varangue: 11, sep: 'dont' },
+]
+const LOI_L151 = 'Stationnement : au plus 1 place par logement (Code de l\'urbanisme, L151-35).'
+type ProjetK = 'collectif' | 'etudiante' | 'senior' | 'social' | 'lotissement'
+const PROJETS: { k: ProjetK; label: string; desc: string; park: string; horsMaquette?: boolean }[] = [
+  { k: 'collectif', label: 'Logement collectif', desc: 'Immeuble de logements, en accession ou en location.', park: 'Stationnement : règle du PLU, selon le type de logement.' },
+  { k: 'etudiante', label: 'Résidence étudiante', desc: 'Studios et T1 avec services communs.', park: LOI_L151 },
+  { k: 'senior', label: 'Résidence senior', desc: 'Logements adaptés avec services communs.', park: LOI_L151 },
+  { k: 'social', label: 'Logement social', desc: 'Logements locatifs aidés.', park: LOI_L151 },
+  { k: 'lotissement', label: 'Lotissement', desc: 'Division du terrain en lots à bâtir, avec une voie de desserte.', park: 'Ce parcours n\'est pas montré dans cette maquette.', horsMaquette: true },
+]
+const ETAPES = ['Parcelles', 'Projet', 'Programme', 'Étude'] as const
+
+// Places EXIGÉES en direct (étape 3) — barème PLU cité (collectif : 1 / 1,5 / 2 par pièce ; autres
+// destinations : ≤ 1 par logement, L151-35). Estimation d'aide à la saisie, CONFIRMÉE par le calcul
+// (le moteur sert places_imposees dans le résultat). Mirroir de la formule déjà en place dans EtudeV6.
+function placesExigees(cnt: Record<TypeK, number>, projet: ProjetK | null): number {
+  const total = (Object.values(cnt) as number[]).reduce((a, b) => a + b, 0)
+  if (!projet || projet === 'collectif' || projet === 'lotissement') {
+    return Math.ceil(cnt.Studio + cnt.T1 + cnt.T2 + 1.5 * (cnt.T3 + cnt.T4) + 2 * cnt.T5)
+  }
+  return total  // étudiante / senior / social : au plus 1 par logement
+}
+// Enveloppe estimée (jauge serveur) — même méthode que EtudeV6 (server-fed, pas un calcul moteur local).
+function enveloppeJauge(jd: EtudeJaugeOut | undefined, cnt: Record<TypeK, number>, surfaceDe: (t: string) => number,
+                        mode: 'aerien' | 'sous_sol'): number | null {
+  if (!jd || !jd.estimable) return null
+  const demande = Object.fromEntries((Object.keys(cnt) as TypeK[]).filter((t) => cnt[t] > 0).map((t) => [t, cnt[t]]))
+  const total = Object.values(demande).reduce((s, n) => s + n, 0)
+  if (!total) return null
+  const bande = jd.bande_batiment_m2 ?? jd.zone_implantation_m2 ?? 0
+  const niveaux = jd.niveaux ?? 0, coef = jd.coef_plancher ?? 0
+  const surfEq = (t: string) => surfaceDe(t) - (jd.varangues?.[t] ?? 0) * (1 - coef)
+  const surfMoy = total > 0 ? Object.entries(demande).reduce((s, [t, n]) => s + n * surfEq(t), 0) / total : 0
+  const placesMoy = total > 0 ? Object.entries(demande).reduce((s, [t, n]) => s + n * (jd.places_par_type?.[t] ?? 1), 0) / total : 0
+  const num = bande * niveaux * coef
+  if (mode === 'sous_sol') {
+    const bati = surfMoy > 0 ? num / surfMoy : 0
+    const parking = placesMoy > 0 ? (jd.sous_sol_places_par_niveau ?? 0) / placesMoy : bati
+    return Math.round(Math.min(bati, parking))
+  }
+  const denom = surfMoy + placesMoy * 25 * niveaux * coef
+  return denom > 0 ? Math.round(num / denom) : 0
+}
+
+// Référence courte d'un contrôle/règle : « UA 2.4 · p. 18 » extraite de la citation serveur (sinon null).
+function refArticle(c: { citation?: string | null; regle?: string }): string | null {
+  const src = c.citation || c.regle || ''
+  const m = src.match(/art\.?\s*([^·—]+?)\s*(?:·\s*p\.?\s*(\d+))?\s*(?:—|$|«)/i)
+  if (m) return `${m[1].trim()}${m[2] ? ` · p. ${m[2]}` : ''}`
+  const p = src.match(/approuvé[^»]*|PPR[^»]*|Document graphique[^»]*|Code de l'urbanisme[^»]*/i)
+  return p ? p[0].trim().replace(/\s*«.*$/, '') : null
+}
+
+export function EtudeFaisabilite({ initialIdus, onClose }: {
+  initialIdus?: string[]; rouvrir?: EtudeIn; onClose?: () => void; onBilan?: (prog: EtudeProgramme) => void
+}) {
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
+  const [sel, setSel] = useState<string[]>(initialIdus ?? [])
+  const [projet, setProjet] = useState<ProjetK | null>(null)
+  const [cnt, setCnt] = useState<Record<TypeK, number>>({ Studio: 0, T1: 0, T2: 0, T3: 0, T4: 0, T5: 0 })
+  const [srf, setSrf] = useState<Partial<Record<TypeK, number>>>({})
+  const [park, setPark] = useState<'air' | 'ss'>('ss')
+  const [pctAffiche, setPctAffiche] = useState(false)
+  const pdf = useOuvrirDocument()
+
+  const surfOf = (t: TypeK) => srf[t] ?? PROG.find((p) => p.k === t)!.surf
+  const varOf = (t: TypeK) => PROG.find((p) => p.k === t)!.varangue
+  const modifiee = PROG.some((p) => srf[p.k] != null && srf[p.k] !== p.surf)
+  const total = (Object.values(cnt) as number[]).reduce((a, b) => a + b, 0)
+  const shabVarangues = PROG.reduce((s, p) => s + (cnt[p.k] || 0) * surfOf(p.k), 0)
+  const places = placesExigees(cnt, projet)
+
+  // ── requêtes amont (validées par le moteur, pas de calcul local) ──
+  const valide = useQuery({
+    queryKey: ['ecran-parcelles', sel.join(',')], queryFn: () => postEtudeParcelles(sel),
+    enabled: sel.length > 0, staleTime: 60_000,
+  })
+  const v: EtudeParcellesOut | undefined = valide.data
+  const geo1 = useQuery({
+    queryKey: ['ecran-geo', sel.join(',')], enabled: sel.length > 0, staleTime: 300_000,
+    queryFn: async () => Promise.all(sel.map((idu) => getParcelGeojson(idu))),
+  })
+  const statio = useQuery({
+    queryKey: ['ecran-statio', sel.join(','), projet], queryFn: () => postEtudeStationnement(sel, projet!),
+    enabled: step >= 2 && !!projet && sel.length > 0, staleTime: 60_000,
+  })
+  const jaugeQ = useQuery({
+    queryKey: ['ecran-jauge', sel.join(','), projet], queryFn: () => postEtudeJauge(sel, projet!, undefined),
+    enabled: step === 3 && !!projet && projet !== 'lotissement' && !!v?.contiguite.ok, staleTime: 60_000,
+  })
+  const jauge = enveloppeJauge(jaugeQ.data, cnt, (t) => surfOf(t as TypeK), park === 'ss' ? 'sous_sol' : 'aerien')
+
+  // ── analyse (le SEUL appel moteur lourd) ──
+  const analyse = useMutation({ mutationFn: (body: EtudeIn) => postEtude(body) })
+  const corps = (): EtudeIn => ({
+    idus: sel, type_projet: projet ?? 'collectif',
+    stationnement: park === 'ss' ? 'sous_sol' : 'aerien',
+    niveaux_sous_sol: park === 'ss' ? 1 : undefined,
+    programme: { mode: 'saisi', lignes: PROG.filter((p) => cnt[p.k] > 0).map((p) => ({ type: p.k, nombre: cnt[p.k], surface_m2: surfOf(p.k), varangue_m2: varOf(p.k) })) },
+  })
+  const lancer = () => { setStep(4); analyse.mutate(corps()) }
+  const resultat: EtudePayload | undefined = analyse.data
+
+  // quand l'analyse aboutit (ou échoue), l'écran de calcul laisse place à l'étude (ou au message).
+  useEffect(() => { if (analyse.isSuccess && step === 4) setStep(5) }, [analyse.isSuccess, step])
+
+  const contiguOk = sel.length > 0 && !!v?.contiguite.ok
+  const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet : total > 0
+
+  // ── en-tête commun ──
+  const titre = useMemo(() => {
+    if (!v?.parcelles?.length) return 'Nouvelle étude'
+    const p0 = v.parcelles[0]
+    const ref = `${p0.section} ${Number(p0.numero)}`
+    const base = `${sel[0]}${sel.length > 1 ? ` +${sel.length - 1}` : ''} · ${p0.commune}`
+    const zone = p0.zone_plu ? ` · zone ${p0.zone_plu}` : ''
+    // Surface = contenance cadastrale (cf. fiche « terrain.contenance_totale_m2 »), pas l'aire géométrique.
+    const surf = v.union.aire_cadastrale_m2 ? ` · ${fmtInt(v.union.aire_cadastrale_m2)} m²` : ''
+    return `${ref !== base ? `${sel[0]} · ${p0.commune}` : base}${zone}${surf}`
+  }, [v, sel])
+
+  const Entete = (
+    <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
+      {onClose && <Bouton niveau="secondaire" onClick={onClose}>← Fermer</Bouton>}
+      <span className="font-display text-base font-semibold tracking-tight text-txt-hi">LA<span className="text-mint">BUSE</span></span>
+      <span className="text-[11px] uppercase tracking-wide text-txt-mut">Docs · Étude de faisabilité</span>
+      <span className="truncate text-sm font-medium text-txt-hi">{titre}</span>
+      <nav className="ml-auto flex items-center gap-1.5">
+        {ETAPES.map((nm, i) => {
+          const k = (i + 1) as 1 | 2 | 3 | 4
+          const cur = Math.min(step, 4)
+          const act = k === cur, done = k < cur
+          return (
+            <button key={nm} type="button" disabled={!done}
+              onClick={() => { if (done) setStep(k) }}
+              className={`h-8 rounded-pill border px-3 text-[13px] ${act ? 'border-mint bg-mint text-mint-on' : done ? 'border-mint text-mint hover:bg-surface-3' : 'border-line-2 text-txt-mut'}`}>
+              {k} · {nm}
+            </button>
+          )
+        })}
+        {step === 5 && (
+          <Bouton niveau="secondaire" onClick={() => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit(corps()))}
+            loading={!!pdf.enCours} loadingLabel="Préparation du PDF…">Exporter le PDF ↓</Bouton>
+        )}
+      </nav>
+    </header>
+  )
+
+  // récapitulatif (colonne droite, étapes 1 à 3)
+  const dash = '—'
+  const recap: { k: string; v: string }[] = [
+    { k: 'Parcelles', v: v?.parcelles?.length ? `${v.parcelles[0].section} ${Number(v.parcelles[0].numero)}${sel.length > 1 ? ` +${sel.length - 1}` : ''} · ${v.parcelles[0].commune}` : dash },
+    { k: 'Surface', v: v?.union.aire_cadastrale_m2 ? `${fmtInt(v.union.aire_cadastrale_m2)} m²` : dash },
+    { k: 'Zone du PLU', v: v?.parcelles?.[0]?.zone_plu ?? dash },
+    { k: 'Type de projet', v: projet ? PROJETS.find((p) => p.k === projet)!.label : dash },
+    { k: 'Programme', v: total ? `${total} logement${total > 1 ? 's' : ''}` : dash },
+    { k: 'Détail', v: total ? PROG.filter((p) => cnt[p.k] > 0).map((p) => `${cnt[p.k]} ${p.k}`).join(' · ') : dash },
+    { k: 'Stationnement', v: step >= 3 ? (park === 'ss' ? 'Sous-sol, 1 niveau' : 'Aérien') : dash },
+    { k: 'Places exigées', v: total ? String(places) : dash },
+  ]
+
+  const RecapCol = (
+    <aside className="flex w-[300px] shrink-0 flex-col gap-3">
+      <div className="rounded-md border border-line bg-surface-2 p-4">
+        <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Récapitulatif</div>
+        <dl className="divide-y divide-line">
+          {recap.map((r) => (
+            <div key={r.k} className="flex items-center justify-between gap-3 py-2">
+              <dt className="text-sm text-txt-mut">{r.k}</dt>
+              <dd className={`text-right text-sm ${r.v === dash ? 'text-txt-mut' : 'font-medium text-txt-hi'}`}>{r.v}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div className="flex gap-2">
+        <Bouton niveau="secondaire" onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3) : s))} disabled={step === 1}>Retour</Bouton>
+        <Bouton niveau="primaire" className="flex-1" disabled={!peutContinuer}
+          onClick={() => { if (!peutContinuer) return; step === 3 ? lancer() : setStep((s) => ((s + 1) as 2 | 3)) }}>
+          {step === 3 ? 'Analyser' : 'Continuer'}
+        </Bouton>
+      </div>
+      {analyse.isError && <p className="text-sm text-coral">{messageEtudeErreur(analyse.error)}</p>}
+    </aside>
+  )
+
+  // ── rendu ──
+  return (
+    <div className="flex min-h-full flex-col bg-bg text-txt">
+      {Entete}
+      {step === 1 && <EtapeParcelles {...{ sel, setSel, v, valide, geo1, RecapCol }} />}
+      {step === 2 && <EtapeProjet {...{ projet, setProjet, RecapCol }} />}
+      {step === 3 && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: statio.data, RecapCol }} />}
+      {step === 4 && <EcranCalcul commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={total} onAnnuler={() => { analyse.reset(); setStep(3) }} />}
+      {step === 5 && resultat && <EcranEtude payload={resultat} onModifier={() => setStep(3)} />}
+    </div>
+  )
+}
+
+// ── Étape 1 — Parcelles ─────────────────────────────────────────────────────────────────────────────
+function EtapeParcelles({ setSel, v, valide, geo1, RecapCol }: any) {
+  const ajouter = (idu: string) => setSel((xs: string[]) => (xs.includes(idu) || xs.length >= 8 ? xs : [...xs, idu]))
+  const retirer = (idu: string) => setSel((xs: string[]) => xs.filter((x: string) => x !== idu))
+  const features = (geo1.data ?? []).filter(Boolean)
+  return (
+    <div className="flex flex-1 gap-6 p-6">
+      <div className="flex-1">
+        <h1 className="text-2xl font-semibold text-txt-hi">Sur quelles parcelles porte l'étude ?</h1>
+        <p className="mt-1 text-sm text-txt-mut">Jusqu'à 8 parcelles qui se touchent. L'étude se fait toujours sur terrain nu.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface-2 p-2">
+          {(v?.parcelles ?? []).map((p: any) => (
+            <span key={p.idu} className="inline-flex items-center gap-1.5 rounded-pill border border-mint bg-mint-bg px-3 py-1 text-sm text-txt-hi">
+              {p.section} {Number(p.numero)} · {p.commune}
+              <button type="button" onClick={() => retirer(p.idu)} className="text-txt-mut hover:text-coral" aria-label="Retirer">×</button>
+            </span>
+          ))}
+          <div className="min-w-[240px] flex-1">
+            <ParcelInput onPick={ajouter} placeholder="Ajouter une référence cadastrale ou une adresse" viderApresPick withCarte={false} />
+          </div>
+        </div>
+        {valide.isFetching && <div className="mt-4"><Chargement variant="bloc" label="Vérification de l'assiette" /></div>}
+        {v && !v.contiguite.ok && v.contiguite.message && (
+          <p className="mt-3 rounded-md border border-coral-bg bg-coral-bg px-3 py-2 text-sm text-coral">{v.contiguite.message}</p>
+        )}
+        {features.length > 0 && (
+          <div className="mt-4 rounded-md border border-line bg-surface-1 p-3">
+            <PlanParcelle features={features} />
+            <p className="mt-2 text-[11px] text-txt-mut">Contour et longueur des côtés d'après la géométrie cadastrale. La zone constructible, le PPR et l'espace boisé apparaissent sur l'étude, une fois le calcul fait.</p>
+          </div>
+        )}
+        {v?.parcelles?.[0]?.regles_plu?.length > 0 && (
+          <div className="mt-4">
+            <div className="mb-1 text-[11px] uppercase tracking-wide text-txt-mut">Règles clés du PLU · {v.parcelles[0].commune} · zone {v.parcelles[0].zone_plu}</div>
+            <ul className="divide-y divide-line rounded-md border border-line bg-surface-2">
+              {v.parcelles[0].regles_plu.map((r: any, i: number) => (
+                <li key={i} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                  <span className="text-txt">{r.nom}</span>
+                  <span className="flex items-center gap-3">
+                    <span className="text-[11px] text-txt-mut">{r.article ? `${r.article}${r.page_pdf ? ` · p. ${r.page_pdf}` : ''}` : ''}</span>
+                    <span className="font-mono text-txt-hi">{r.valeur != null ? `${fmtDec(r.valeur, r.valeur % 1 ? 1 : 0)} ${r.unite ?? ''}` : '—'}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      {RecapCol}
+    </div>
+  )
+}
+
+// ── Étape 2 — Projet ────────────────────────────────────────────────────────────────────────────────
+function EtapeProjet({ projet, setProjet, RecapCol }: any) {
+  return (
+    <div className="flex flex-1 gap-6 p-6">
+      <div className="flex-1">
+        <h1 className="text-2xl font-semibold text-txt-hi">Quel type de projet ?</h1>
+        <p className="mt-1 text-sm text-txt-mut">Le type change les règles appliquées, en particulier le stationnement.</p>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          {PROJETS.map((p) => {
+            const on = projet === p.k
+            return (
+              <button key={p.k} type="button" disabled={p.horsMaquette}
+                onClick={() => !p.horsMaquette && setProjet(p.k)}
+                className={`rounded-md border p-4 text-left ${on ? 'border-mint bg-mint text-mint-on' : 'border-line-2 bg-surface-2 hover:bg-surface-3'} ${p.horsMaquette ? 'opacity-50' : ''} ${p.k === 'lotissement' ? 'col-span-2' : ''}`}>
+                <div className="flex items-center justify-between">
+                  <span className={`font-medium ${on ? 'text-mint-on' : 'text-txt-hi'}`}>{p.label}</span>
+                  {p.horsMaquette && <span className="text-[11px] text-txt-mut">hors maquette</span>}
+                </div>
+                <p className={`mt-1 text-sm ${on ? 'text-mint-on/80' : 'text-txt-mut'}`}>{p.desc}</p>
+                <p className={`mt-1 text-[12px] ${on ? 'text-mint-on/70' : 'text-txt-mut'}`}>{p.park}</p>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      {RecapCol}
+    </div>
+  )
+}
+
+// ── Étape 3 — Programme ─────────────────────────────────────────────────────────────────────────────
+function EtapeProgramme({ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, total, shabVarangues, places, park, setPark, pctAffiche, setPctAffiche, jauge, statioData, RecapCol }: any) {
+  const setC = (t: TypeK, d: number) => setCnt((c: any) => ({ ...c, [t]: Math.max(0, (c[t] || 0) + d) }))
+  const setCval = (t: TypeK, s: string) => { const n = parseInt(s, 10); setCnt((c: any) => ({ ...c, [t]: isNaN(n) ? 0 : Math.max(0, n) })) }
+  const setS = (t: TypeK, d: number) => setSrf((o: any) => ({ ...o, [t]: Math.max(15, surfOf(t) + d) }))
+  const est = jauge
+  const over = est != null && total > est
+  // Règle de stationnement = ce que le moteur sert (règle générale PLU + plafond L151-35), pas un libellé
+  // en dur. Repli sur le texte L151-35 si le régime n'est pas encore chargé.
+  const gen = statioData?.regimes?.general
+  const parkRule = gen?.regle_courte
+    ? `${gen.regle_courte}${gen.article ? ` (${gen.article}${gen.page_pdf ? ` · p. ${gen.page_pdf}` : ''})` : ''}`
+    : LOI_L151
+  return (
+    <div className="flex flex-1 gap-6 p-6">
+      <div className="flex-1">
+        <h1 className="text-2xl font-semibold text-txt-hi">Quel programme souhaitez-vous ?</h1>
+        <p className="mt-1 text-sm text-txt-mut">Chaque type a une surface par défaut, que vous pouvez modifier.</p>
+        <div className="mt-4 rounded-md border border-line bg-surface-2">
+          <div className="flex items-center justify-between border-b border-line px-4 py-2">
+            <span className="text-[11px] uppercase tracking-wide text-txt-mut">Logements</span>
+            <div className="inline-flex overflow-hidden rounded-md border border-line-2">
+              <button type="button" onClick={() => setPctAffiche(false)} className={`h-8 px-3 text-[13px] ${!pctAffiche ? 'bg-mint text-mint-on' : 'text-txt'}`}>En nombre</button>
+              <button type="button" onClick={() => setPctAffiche(true)} className={`h-8 px-3 text-[13px] ${pctAffiche ? 'bg-mint text-mint-on' : 'text-txt'}`}>En pourcentage</button>
+            </div>
+          </div>
+          <table className="w-full text-sm">
+            <thead><tr className="text-[11px] uppercase tracking-wide text-txt-mut">
+              <th className="px-4 py-2 text-left font-normal">Type</th>
+              <th className="px-4 py-2 text-left font-normal">Surface</th>
+              <th className="px-4 py-2 text-left font-normal">Varangue</th>
+              <th className="px-4 py-2 text-center font-normal">Logements</th>
+              <th className="px-4 py-2 text-right font-normal">Sous-total</th>
+            </tr></thead>
+            <tbody className="divide-y divide-line">
+              {PROG.map((p) => {
+                const s = surfOf(p.k), modif = srf[p.k] != null && srf[p.k] !== p.surf
+                const n = cnt[p.k] || 0
+                return (
+                  <tr key={p.k}>
+                    <td className="px-4 py-2 font-medium text-txt-hi">{p.k}</td>
+                    <td className="px-4 py-2">
+                      <span className="inline-flex items-center gap-1">
+                        <StepBtn onClick={() => setS(p.k, -1)}>−</StepBtn>
+                        <span className={`w-14 text-center font-mono ${modif ? 'text-mint' : 'text-txt-hi'}`}>{s} m²</span>
+                        <StepBtn onClick={() => setS(p.k, 1)}>+</StepBtn>
+                      </span>
+                    </td>
+                    <td className="px-4 py-2 text-txt-mut">{p.sep === 'plus' ? `plus ${varOf(p.k)} m² de varangue` : `dont ${varOf(p.k)} m² de varangue`}</td>
+                    <td className="px-4 py-2">
+                      <span className="flex items-center justify-center gap-1">
+                        <StepBtn onClick={() => setC(p.k, -1)}>−</StepBtn>
+                        {pctAffiche
+                          ? <span className="w-14 text-center font-mono text-txt-hi">{total ? Math.round((n / total) * 100) : 0} %</span>
+                          : <input value={n} onChange={(e) => setCval(p.k, e.target.value)} inputMode="numeric"
+                              className="h-8 w-14 rounded-md border border-line-2 bg-surface-1 text-center font-mono text-txt-hi" />}
+                        <StepBtn onClick={() => setC(p.k, 1)}>+</StepBtn>
+                      </span>
+                    </td>
+                    <td className="px-4 py-2 text-right font-mono text-txt-hi">{fmtInt(n * s)} m²</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+            <tfoot><tr className="border-t border-line">
+              <td className="px-4 py-2 font-medium text-txt-hi">Total</td><td /><td /><td />
+              <td className="px-4 py-2 text-right font-mono text-mint">{total} logement{total > 1 ? 's' : ''} · {fmtInt(shabVarangues)} m² avec varangues</td>
+            </tr></tfoot>
+          </table>
+        </div>
+        {modifiee && <button type="button" onClick={() => setSrf({})} className="mt-2 text-sm text-mint underline underline-offset-2">Rétablir les surfaces par défaut</button>}
+
+        <div className="mt-4 grid grid-cols-2 gap-4">
+          <div className="rounded-md border border-line bg-surface-2 p-4">
+            <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Stationnement</div>
+            <div className="inline-flex overflow-hidden rounded-md border border-line-2">
+              <button type="button" onClick={() => setPark('air')} className={`h-8 px-3 text-[13px] ${park === 'air' ? 'bg-mint text-mint-on' : 'text-txt'}`}>Aérien</button>
+              <button type="button" onClick={() => setPark('ss')} className={`h-8 px-3 text-[13px] ${park === 'ss' ? 'bg-mint text-mint-on' : 'text-txt'}`}>Sous-sol, 1 niveau</button>
+            </div>
+            <div className="mt-3 font-mono text-lg text-txt-hi">{places} places exigées</div>
+            <p className="mt-1 text-[12px] text-txt-mut">{parkRule}</p>
+          </div>
+          <div className="rounded-md border border-line bg-surface-2 p-4">
+            <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Estimation avant calcul</div>
+            {park === 'air' ? (
+              <p className="text-sm text-txt-mut">L'estimation n'est chiffrée qu'avec un sous-sol. Le calcul complet reste disponible.</p>
+            ) : est == null ? (
+              <p className="text-sm text-txt-mut">Estimation indisponible pour cette assiette.</p>
+            ) : (
+              <>
+                <div className="font-mono text-txt-hi"><b>{total} demandés</b> · environ {est} possibles</div>
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-pill bg-surface-1">
+                  <div className="h-full rounded-pill" style={{ width: `${Math.min(100, Math.round((total / Math.max(est, 1)) * 100))}%`, background: over ? '#E2726A' : '#4ADE80' }} />
+                </div>
+                <p className="mt-2 text-[12px] text-txt-mut">{over
+                  ? `Votre demande dépasse l'estimation de ${total - est} logement${total - est > 1 ? 's' : ''}. L'étude sera quand même générée : elle montrera ce qui tient et ce qui bloque.`
+                  : 'Votre demande tient dans l\'estimation. Le calcul complet le confirmera.'}</p>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+      {RecapCol}
+    </div>
+  )
+}
+function StepBtn({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return <button type="button" onClick={onClick} className="grid h-8 w-8 place-items-center rounded-md border border-mint text-mint hover:bg-mint hover:text-mint-on">{children}</button>
+}
+
+// ── Étape 4 — Calcul (l'oiseau) ─────────────────────────────────────────────────────────────────────
+function EcranCalcul({ commune, zone, total, onAnnuler }: { commune?: string | null; zone?: string | null; total: number; onAnnuler: () => void }) {
+  // Les 5 phases sont un repère indicatif cadencé (le moteur ne rapporte pas d'avancement) — noté au rapport.
+  const PH = [
+    `Lecture du PLU${commune ? ` de ${commune}` : ''}${zone ? `, zone ${zone}` : ''}`,
+    'Zone constructible après reculs, risques et espace boisé',
+    'Recherche des implantations',
+    'Stationnement et sous-sol',
+    'Contrôles et dessin des plans',
+  ]
+  const [phase, setPhase] = useState(0)
+  useEffect(() => { const t = window.setInterval(() => setPhase((p) => Math.min(p + 1, PH.length - 1)), 2200); return () => window.clearInterval(t) }, [])
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-6 p-10">
+      <Chargement variant="bloc" />
+      <div className="w-full max-w-md">
+        <ol className="space-y-2">
+          {PH.map((p, i) => (
+            <li key={i} className="flex items-center gap-2 text-sm">
+              <span className={`inline-block h-2.5 w-2.5 rounded-pill border ${i < phase ? 'border-mint bg-mint' : i === phase ? 'border-mint' : 'border-line-2'}`} />
+              <span className={i <= phase ? 'text-txt-hi' : 'text-txt-mut'}>{p}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <p className="text-sm text-txt-mut">{total} logement{total > 1 ? 's' : ''} demandés. Le calcul peut prendre jusqu'à 2 minutes.</p>
+      <Bouton niveau="secondaire" onClick={onAnnuler}>Annuler</Bouton>
+    </div>
+  )
+}
+
+// ── Étape 5 — Étude (trois colonnes) ────────────────────────────────────────────────────────────────
+function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier: () => void }) {
+  const variante: EtudeVariante | undefined = (payload.variantes ?? []).find((x) => !x.absente) ?? payload.variantes?.[0]
+  const [vue, setVue] = useState<'3d' | 'plan' | 'coupe'>('3d')
+  const [voirReussis, setVoirReussis] = useState(false)
+  if (!variante) return <div className="p-6 text-txt-mut">Aucun scénario à afficher.</div>
+
+  const r = variante.resume
+  const t = payload.terrain
+  const cap = payload.capacite_maximale
+  const controles = variante.controles ?? []
+  const echoues = controles.filter((c) => c.resultat === 'Échoué')
+  const aConf = controles.filter((c) => c.resultat === 'À confirmer')
+  const reussis = controles.filter((c) => c.resultat === 'Réussi')
+  const sansObjet = controles.filter((c) => c.resultat === 'Non applicable' || c.resultat === 'Non effectué')
+
+  const kpis = [
+    { l: 'Logements', v: String(r.logements), sub: Object.entries(variante.programme?.par_type ?? {}).map(([k, n]) => `${n} ${k}`).join(' · ') },
+    { l: 'Niveaux', v: variante.niveaux_label, sub: 'Surface au sol constante par étage' },
+    { l: 'Plancher', v: `${fmtInt(r.sdp_m2)} m²`, sub: 'Surface de plancher' },
+    { l: 'Places', v: String(variante.stationnement?.places ?? r.places), sub: variante.stationnement?.places_imposees != null ? `${variante.stationnement.places_imposees} exigées par le PLU` : 'Stationnement dessiné' },
+    { l: 'Emprise', v: `${fmtInt(variante.emprise_sol_m2)} m²`, sub: t?.gabarit_emprise_plafond_m2 ? `Plafond : ${fmtInt(t.gabarit_emprise_plafond_m2)} m²` : '' },
+    { l: 'Pleine terre', v: `${fmtInt(variante.pleine_terre_m2)} m²`, sub: '' },
+  ]
+
+  return (
+    <div className="flex flex-1 gap-4 p-4">
+      {/* Gauche : votre programme + règles PLU */}
+      <aside className="flex w-[300px] shrink-0 flex-col gap-3">
+        <div className="rounded-md border border-line bg-surface-2 p-4">
+          <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Votre programme</div>
+          <div className="text-sm text-txt">{payload.entrees?.type_projet === 'collectif' ? 'Logement collectif' : payload.entrees?.type_projet}</div>
+          <div className="mt-1 font-mono text-lg text-txt-hi">{r.logements} logements</div>
+          <ul className="mt-2 space-y-0.5 text-sm text-txt-mut">
+            {Object.keys(variante.programme?.par_type ?? {}).map((k) => (
+              <li key={k}><span className="text-txt-hi">{variante.programme!.par_type[k]} {k}</span> · {fmtInt(payload.hypotheses?.surfaces?.[k] ?? 0)} m²</li>
+            ))}
+          </ul>
+          <div className="mt-2 text-[12px] text-txt-mut">Stationnement : {payload.entrees?.stationnement === 'sous_sol' ? 'sous-sol, 1 niveau' : 'aérien'}</div>
+          {payload.terrain_suppose_libere && <div className="mt-1 text-[11px] text-txt-mut">Étude sur terrain nu (bâti supposé démoli).</div>}
+          <button type="button" onClick={onModifier} className="mt-3 text-sm text-mint underline underline-offset-2">← Modifier le programme</button>
+        </div>
+        <div className="rounded-md border border-line bg-surface-2 p-4">
+          <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Règles du PLU · {payload.regles?.commune} · zone {payload.regles?.zone}{payload.regles?.millesime ? ` · ${payload.regles.millesime}` : ''}</div>
+          <ul className="divide-y divide-line">
+            {(payload.regles?.lignes ?? []).map((l: EtudeRegle, i: number) => (
+              <li key={i} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <span className="text-txt">{l.nom}</span>
+                <span className="flex items-center gap-2">
+                  <span className="text-[11px] text-txt-mut">{l.article ? `${l.article}${l.page_pdf ? ` · p. ${l.page_pdf}` : ''}` : ''}</span>
+                  <span className="font-mono text-txt-hi">{l.valeur != null ? `${fmtDec(l.valeur, l.valeur % 1 ? 1 : 0)} ${l.unite ?? ''}` : '—'}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
+
+      {/* Centre : vues + 6 chiffres */}
+      <section className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex gap-1.5">
+          {([['3d', 'Maquette 3D'], ['plan', 'Plan masse'], ['coupe', 'Coupe']] as const).map(([k, lab]) => (
+            <button key={k} type="button" onClick={() => setVue(k)}
+              className={`h-8 rounded-md border px-3 text-[13px] ${vue === k ? 'border-mint bg-mint text-mint-on' : 'border-line-2 text-txt hover:bg-surface-3'}`}>{lab}</button>
+          ))}
+        </div>
+        <div className="rounded-md border border-line bg-surface-1 p-3">
+          {vue === '3d' && variante.geojson && (
+            <Maquette3D geojson={variante.geojson} hauteurEtageM={payload.hypotheses?.hauteur_etage_m ?? 2.8}
+              distribution={variante.distribution_niveaux} stationnement={variante.stationnement} resume={r} />
+          )}
+          {vue === 'plan' && (variante.planche_svg
+            ? <><PlanMasseSvg svg={variante.planche_svg} /><p className="mt-2 text-[11px] text-txt-mut">Plan masse produit par le moteur LABUSE pour cette parcelle.</p></>
+            : <PlanMasseSvg fc={variante.geojson} />)}
+          {vue === 'coupe' && (variante.coupe_svg
+            ? <><PlanMasseSvg svg={variante.coupe_svg} /><p className="mt-2 text-[11px] text-txt-mut">Coupe de principe produite par le moteur LABUSE pour cette parcelle.</p></>
+            : <p className="text-sm text-txt-mut">Coupe non disponible pour cette étude.</p>)}
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          {kpis.map((k) => (
+            <div key={k.l} className="rounded-md border border-line bg-surface-2 p-3">
+              <div className="text-[11px] uppercase tracking-wide text-txt-mut">{k.l}</div>
+              <div className="font-mono text-xl text-txt-hi">{k.v}</div>
+              {k.sub && <div className="mt-0.5 text-[11px] text-txt-mut">{k.sub}</div>}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Droite : verdict + capacité max + contrôles */}
+      <aside className="flex w-[320px] shrink-0 flex-col gap-3">
+        <div className="rounded-md border border-line bg-surface-2 p-4">
+          <div className="text-[11px] uppercase tracking-wide text-txt-mut">Verdict</div>
+          <div className={`mt-1 text-lg font-semibold ${/compl[ée]ter|v[ée]rifier/i.test(variante.verdict_affiche || variante.verdict || payload.verdict || '') ? 'text-amber' : /exploitable/i.test(payload.verdict || '') ? 'text-mint' : 'text-coral'}`}>
+            {variante.verdict_affiche || variante.verdict || payload.verdict}
+          </div>
+          {payload.potentiel && <p className="mt-1 text-sm text-txt-mut">{payload.potentiel}</p>}
+        </div>
+        {cap && (
+          <div className="rounded-md border border-line bg-surface-2 p-4">
+            <div className="text-[11px] uppercase tracking-wide text-txt-mut">LABUSE voit plus grand</div>
+            <div className="mt-1 font-mono text-lg text-txt-hi">{cap.logements} logements</div>
+            <p className="mt-1 text-sm text-txt-mut">Capacité maximale trouvée : {cap.niveaux_label}, {Object.entries(cap.par_type).map(([k, n]) => `${n} ${k}`).join(' · ')} — {fmtInt(cap.sdp_m2)} m², {cap.places} places.</p>
+          </div>
+        )}
+        <div className="rounded-md border border-line bg-surface-2 p-4">
+          <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Contrôles</div>
+          <div className="space-y-2">
+            {[...echoues, ...aConf].map((c, i) => <ControleLigne key={`b${i}`} c={c} />)}
+          </div>
+          {reussis.length > 0 && (
+            <>
+              <button type="button" onClick={() => setVoirReussis((x) => !x)} className="mt-3 text-sm text-mint underline underline-offset-2">
+                {voirReussis ? 'Masquer' : `Voir les ${reussis.length} contrôles réussis`}
+              </button>
+              {voirReussis && <div className="mt-2 space-y-2">{reussis.map((c, i) => <ControleLigne key={`g${i}`} c={c} />)}</div>}
+            </>
+          )}
+          {sansObjet.length > 0 && (
+            <p className="mt-3 text-[12px] text-txt-mut">Sans objet : {sansObjet.map((c) => c.nom).join(', ')}.</p>
+          )}
+        </div>
+      </aside>
+    </div>
+  )
+}
+
+function ControleLigne({ c }: { c: { nom: string; mesure: string; resultat: string; citation?: string | null; regle?: string } }) {
+  const ton = c.resultat === 'Échoué' ? 'text-coral' : c.resultat === 'À confirmer' ? 'text-amber' : c.resultat === 'Réussi' ? 'text-mint' : 'text-txt-mut'
+  const dot = c.resultat === 'Échoué' ? 'bg-coral' : c.resultat === 'À confirmer' ? 'border border-txt-mut' : c.resultat === 'Réussi' ? 'bg-mint' : 'bg-txt-ghost'
+  const ref = refArticle(c)
+  return (
+    <div className="text-sm">
+      <div className="flex items-start gap-2">
+        <span className={`mt-1 inline-block h-2 w-2 shrink-0 rounded-pill ${dot}`} />
+        <div className="min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-txt-hi">{c.nom}</span>
+            <span className={`shrink-0 text-[11px] ${ton}`}>{c.resultat}</span>
+          </div>
+          {c.mesure && <p className="text-[12px] text-txt-mut">{c.mesure}</p>}
+          {ref && <p className="text-[11px] text-txt-dim">{ref}</p>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default EtudeFaisabilite
