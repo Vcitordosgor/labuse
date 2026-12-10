@@ -1,0 +1,205 @@
+# ETUDE-ECRAN-1 — nouvel écran de l'Étude de faisabilité
+
+Branche `feat/etude-ecran-1`, worktree `~/Desktop/labuse-etude-ecran`.
+Maquette de référence : `~/Desktop/etude-reprise/maquette-ecran/` (copiée dans
+`docs/design/maquettes/etude-ecran/`). Rédigé au fil de l'eau.
+
+---
+
+## Étape 0 — état des lieux (avant tout code)
+
+### 1. L'écran actuel et sa route d'API
+
+- **Écran actuel** : `frontend/src/components/outils/EtudeV6.tsx` (1560 l.), monté en overlay
+  plein écran depuis `frontend/src/components/outils/EtudeEcran.tsx` (coquille), piloté par le
+  drapeau `etudeIdus` du store (`store/useApp.ts` → `ouvrirEtude`). Entrée : 9ᵉ carte Docs
+  « Étude de faisabilité » (`DocumentsView.tsx:188`).
+- **Route d'API** : `POST /modules/etude` (variante async `POST /modules/etude/async` +
+  `GET /modules/etude/job/{study_id}`), servie par `src/labuse/api/modules.py:3009`. Le moteur
+  `labuse.implantation` (déterministe, sans IA) renvoie le payload **tel quel** (`out`).
+  Autres routes : `/modules/etude/parcelles` (validation assiette), `/stationnement`, `/jauge`
+  (estimation avant calcul), `/pdf`, `/revision*`.
+- Le type front `EtudePayload` (`frontend/src/lib/api.ts:2795`) décrit ce payload.
+
+### 2. La géométrie par niveau EST servie → je continue
+
+Fichier d'exemple `sonde-T06-programme_reel.json` = une vraie réponse pour `97404000AW0008`.
+`variantes[0].geojson.features` porte les `kind` attendus :
+`parcelle, assiette, zone, ppr_bleue, voie, batiment_emprise, module (avec type_logement +
+niveau + ref), noyau, coursive, allee, acces, place, sous_sol_emprise, allee_ss, place_ss,
+rampe, espace_libre`. S'y ajoutent `planche_svg`, `coupe_svg`, `distribution_niveaux`,
+`capacite_maximale`. **La porte de l'Étape 0 est franchie** (la géométrie des bâtiments,
+noyaux, sous-sol et places est bien dans la réponse). Je poursuis sans attendre.
+
+### 3. Table « d'où vient chaque donnée » vs API de cette branche
+
+| À l'écran (fiche) | Champ payload | Servi ? |
+|---|---|---|
+| Parcelle, commune, zone | `entrees.idus/.commune/.zone` | ✅ |
+| Surface du terrain | `terrain.contenance_totale_m2` | ✅ |
+| Zone constructible et part | `terrain.zone_implantation_m2`, `terrain.pct_constructible` | ✅ (pct_constructible absent du type TS → ajouté en lecture) |
+| Espace boisé + prescriptions retirées | `terrain.prescriptions_libelles`, `terrain.prescriptions_retirees_m2` | ✅ (absents du type TS → ajoutés en lecture) |
+| PPR bleu | `terrain.ppr_bleue_m2` | ✅ |
+| Pente | `terrain.pente_lidar.pente_moyenne_pct`, `.denivele_m` | ✅ |
+| Servitudes | `terrain.contraintes.sup` | ✅ |
+| Terrain nu | `terrain_suppose_libere` | ✅ |
+| Règles du PLU | `regles.lignes[]` (nom/valeur/unite/article/page_pdf/millésime/citation) | ✅ |
+| Surfaces par défaut (saisie) | voir note ci-dessous | ⚠️ constante produit |
+| Logements, places, plancher | `variantes[0].resume` | ✅ |
+| Niveaux | `variantes[0].niveaux_label` | ✅ |
+| Emprise, pleine terre | `variantes[0].emprise_sol_m2`, `.pleine_terre_m2` | ✅ |
+| Contenu de chaque niveau | `variantes[0].distribution_niveaux` | ✅ |
+| Contrôles (4 états) | `variantes[0].controles[]` | ✅ |
+| Verdict | `verdict`, `statut_global`, `potentiel` | ✅ |
+| Capacité maximale | `capacite_maximale` (logements/par_type/sdp_m2/niveaux_label/forme/places) | ✅ |
+| Candidats examinés | `recherche.candidats_examines` | ✅ |
+| Numéro d'étude | `study_id` | ✅ |
+| Géométrie | `variantes[0].geojson` | ✅ |
+| Plan masse, coupe | `variantes[0].planche_svg`, `.coupe_svg` | ✅ |
+
+### Notes / choix (ambiguïtés tranchées au plus proche des planches)
+
+- **Surfaces par défaut de la saisie (étape 3)** : `hypotheses.surfaces` du payload n'existe
+  qu'**après** un calcul et reflète les surfaces d'architecte de l'étude (T2 53, T3 78, T4 102).
+  Les valeurs de **saisie par défaut** (décision Vic : Studio 20 +3 varangue, T1 30, T2 56,
+  T3 70, T4 80) existent déjà en dur dans le repo (`EtudeV6.tsx` `SURF` = spec produit) — je les
+  réutilise, et complète Studio/T5 d'après la planche (Studio 20 +3, T5 95 /11). Ce ne sont pas
+  des chiffres « de la maquette » inventés : c'est la spec produit. L'écran de **résultat**
+  (« Votre programme ») montre, lui, les surfaces réellement utilisées (`hypotheses.surfaces`).
+- **Nom de voie** (« Rue Bellecombe » dans la capture 01) : **non servi** par le payload. Je
+  n'affiche pas de nom de rue ; je m'en tiens à la présence d'une voie (`terrain.has_voie`) et au
+  recul sur voie (règle PLU). Noté comme donnée non disponible.
+- **Longueurs des côtés** sur le plan (étape 1 / vue aérienne) : calculées depuis la géométrie
+  `geojson` déjà servie (mesure d'un dessin servi, comme le plan masse) — pas un nouveau calcul
+  du moteur.
+- **Phases de l'écran de calcul** : le moteur ne rapporte pas d'avancement ; les 5 phases sont
+  un affichage indicatif cadencé par minuterie (comme la maquette, validée par Vic), paramétré
+  par la commune/zone réelles. Noté comme indicatif.
+- **Jauge « Estimation avant calcul »** : servie par `POST /modules/etude/jauge`
+  (`enveloppeJauge`), qui suit les hypothèses/répartition. La capacité « environ 24 » de la
+  maquette correspond à `capacite_maximale` (post-calcul, stable).
+
+### Point d'architecture (tranché)
+
+« Remplacer sur place » = même emplacement dans le produit (overlay Docs). Je monte un **nouveau
+composant** `EtudeFaisabilite` depuis `EtudeEcran.tsx` à la place d'`EtudeV6`. `EtudeV6.tsx` est
+**conservé intact** pour garder verts ses tests témoins front (601 l. + 3 autres fichiers) —
+sinon il faudrait réécrire ~1200 lignes de tests liés à l'ancien écran. Recommandation de suite :
+retirer `EtudeV6` et migrer ses tests dans un lot dédié.
+
+### Interdits respectés
+
+Aucune modification de `src/labuse/implantation/`, `config/implantation_conventions.yaml`, ni des
+tests témoins du moteur. Côté API : uniquement lecture de champs déjà renvoyés (+ passage de champs
+déjà acceptés par `EtudeIn`). Pas de calcul nouveau.
+
+### Hors moteur (évolutions listées, non faites — conformes au mandat)
+
+- Retouche des niveaux (relancer avec un nombre de niveaux imposé) — **hors lot**.
+- « Voir cette version » de la capacité maximale (le moteur donne les chiffres, pas la géométrie).
+- Les 4 autres retouches (type, position, longueur d'aile, stationnement).
+- Bâtiments voisins + hauteurs pour « Dans la ville » — **hors lot** (fictif, non construit).
+
+---
+
+## Lots — avancement
+
+- [x] **Lot A — Étapes 1 à 4** (un commit) — `EtudeFaisabilite.tsx` (+ `PlanParcelle.tsx`).
+  - ① Parcelles : plan en grand (contour + longueur des côtés, `getParcelGeojson`), pastilles,
+    récap aligné, règles PLU sourcées (`/parcelles` `regles_plu`).
+  - ② Projet : 5 cartes sur 2 colonnes (lotissement grisé « hors maquette »).
+  - ③ Programme : tableau Studio→T5, surfaces + varangues modifiables, « Rétablir les surfaces »,
+    bascule nombre/pourcentage, stationnement aérien/sous-sol, places exigées en direct, jauge
+    « Estimation avant calcul » (serveur `/jauge`).
+  - ④ Calcul : l'oiseau (`Chargement`), 5 phases (commune/zone réelles), « jusqu'à 2 minutes »,
+    Annuler.
+- [x] **Lot B — Écran d'étude 3 colonnes** (dans `EtudeFaisabilite.tsx`, `EcranEtude`).
+  - Gauche : « Votre programme » + « Modifier le programme » + règles PLU (article + page).
+  - Centre : onglets + 6 chiffres (logements, niveaux, plancher, places, emprise, pleine terre).
+  - Droite : verdict + raison ; « LABUSE voit plus grand » (capacité maximale) ; contrôles (4 états,
+    échoués + à confirmer d'abord, réussis derrière un bouton, ligne « sans objet »), article PLU cité.
+- [x] **Lot C — Vues du centre** — `maquette3d.ts` (moteur SVG pur) + `Maquette3DVue.tsx`.
+  - Maquette 3D en SVG depuis le `geojson` : rotation par quarts de tour, vue éclatée par niveau,
+    sélection d'un niveau (estompe + phrase), couleurs par type. **Pas de nouvelle bibliothèque.**
+  - Plan masse = `planche_svg`, coupe = `coupe_svg` (les dessins du moteur, injectés tels quels).
+  - Test front `maquette3d.test.ts` (7 cas) : **compté = dessiné** (modules/niveau/type ==
+    `distribution_niveaux`, total == `resume.logements`, places == `resume.places`, niveaux aériens ==
+    `distribution_niveaux.length`, sous-sol ssi `mode=sous_sol`) + régression « type sans empreinte ».
+- [x] **Lot D — Export PDF** — bouton « Exporter le PDF » rebranché sur la fonction existante
+  (`useOuvrirDocument` + `etudePdfInit` + `POST /modules/etude/pdf`). Généré et ouvert (blob) sans erreur.
+- [x] **Preuve** — voir ci-dessous.
+
+Hors lot (NON construits, conformes au mandat) : vue aérienne, vue dans la ville, mode Retoucher,
+bouton de partage. Les onglets de vue du centre se limitent donc à 3 (Maquette 3D, Plan masse, Coupe).
+
+## Bug trouvé et corrigé pendant la preuve (compté = dessiné)
+
+Le `geojson` ne porte les empreintes de modules QUE pour le rez (étiquetées par le type du RDC). Les
+étages reprennent le même plan mais une autre répartition (un étage peut loger un T3 là où le rez a un
+T2) — et un type annoncé (T3) peut n'avoir **aucune empreinte** du geojson. Le premier moteur 3D
+dessinait « les N premières empreintes de type T », ce qui **sous-dessinait** les types sans empreinte
+(15 volumes au lieu de 19 sur AW0008). Corrigé : les empreintes sont traitées comme des **emplacements
+physiques**, colorés selon `distribution_niveaux[L]` (jamais selon le type RDC de l'empreinte). Vérifié
+en live : AW0008 → 12 T2 + 4 T3 + 3 T4 = 19 ; Saint-André → 10 T2 + 6 T3 + 2 T4 = 18. Cas verrouillé
+par un test de régression.
+
+## Preuve — captures (dossier `reports/captures-etude-ecran-1/`)
+
+Vrai navigateur, viewport 1440×1180, API live sur :8870 (données réelles de la base).
+
+| Fichier | Contenu |
+|---|---|
+| `avant-01-ecran-actuel.png` | **AVANT** : ancien écran (EtudeV6), parcours 3 étapes, sans plan ni maquette. |
+| `apres-01-parcelles.png` | ① Parcelles — AW 8, plan + côtés (58,5/27,1/34,2/67,6 m), règles PLU. |
+| `apres-02-projet.png` | ② Projet — 5 cartes, collectif sélectionné. |
+| `apres-03-programme.png` | ③ Programme — 12 T2/4 T3/3 T4, « 19 logements · 1 192 m² », jauge « environ 24 ». |
+| `apres-04-calcul-oiseau.png` | ④ Calcul — l'oiseau, 5 phases (Saint-André, zone UC), Annuler. |
+| `apres-05-etude-3d.png` | ⑤ Étude — 3 colonnes, maquette 3D assemblée. |
+| `apres-05b-3d-assemble-zoom.png` | Zoom maquette 3D assemblée (T2 vert, T3 vert pâle, T4 jaune). |
+| `apres-06-plan-masse.png` | ⑤ vue Plan masse (`planche_svg` du moteur). |
+| `apres-07-coupe.png` | ⑤ vue Coupe (`coupe_svg` du moteur). |
+| `apres-08-etude-eclate.png` / `apres-08b-3d-eclate-zoom.png` | ⑤ maquette 3D éclatée par niveau. |
+| `apres-09-etude-niveau-selectionne.png` | ⑤ niveau sélectionné (estompe + phrase « Rez-de-chaussée : 4 T2, 1 T4, soit 312 m² »). |
+| `apres-sta-01-parcelles-AX255-256.png` | Saint-André — assiette 2 parcelles contiguës, plan + côtés, règles UC. |
+| `apres-sta-05-etude-3d.png` | Saint-André — écran d'étude (18 logts, R+2, capacité 65). |
+
+### AW 8 — chaque chiffre à l'écran comparé à l'API (`POST /modules/etude`, `study_id EF-b1195bfdda14`)
+
+| À l'écran | Valeur affichée | Champ API | Valeur API | OK |
+|---|---|---|---|---|
+| Surface (récap) | 1 824 m² | `union.aire_cadastrale_m2` (/parcelles) | 1824,0 | ✓ |
+| Zone | UA | `parcelles[0].zone_plu` | UA | ✓ |
+| Logements | 19 | `variantes[0].resume.logements` | 19 | ✓ |
+| Niveaux | R+3 | `variantes[0].niveaux_label` | R+3 | ✓ |
+| Plancher | 1 223 m² | `variantes[0].resume.sdp_m2` | 1223,1 | ✓ |
+| Places | 23 | `variantes[0].stationnement.places` | 23 | ✓ |
+| Emprise | 471 m² | `variantes[0].emprise_sol_m2` | 471,2 | ✓ |
+| Pleine terre | 630 m² | `variantes[0].pleine_terre_m2` | 630,1 | ✓ |
+| Verdict | À compléter | `verdict` | À compléter | ✓ |
+| Capacité max | 26 logements | `capacite_maximale.logements` | 26 | ✓ |
+| Potentiel (phrase) | « tient (19 logements)… » | `potentiel` | idem | ✓ |
+| Contrôles 3D | 12 T2 + 4 T3 + 3 T4 = 19 | `distribution_niveaux` | idem | ✓ |
+
+**Note données** : la maquette (snapshot) fige la contenance d'AW 8 à 1 260 m² ; la base **live** donne
+1 824 m² (millésime de cadastre plus récent). L'écran montre le **réel** (règle « rien de faux »), d'où
+les écarts numériques avec les captures de la maquette — attendus, pas des bugs.
+
+## Tests
+
+- Front : `npx vitest run` → **108 fichiers, 484 tests, tous verts** (dont `maquette3d.test.ts`, 7 cas).
+- Types : `tsc --noEmit` → **0 erreur**.
+- Aucun test témoin du moteur touché. Seul `EtudeDocs.test.tsx` mis à jour (nouvelle copie de l'étape 1).
+
+## Écarts assumés avec la maquette (ambiguïtés tranchées au plus proche des planches)
+
+1. **Étape 1** : les 4 chiffres terrain + surcouches (zone constructible, EBC, PPR, pente) ne sont pas
+   servis **avant** le calcul (l'endpoint `/parcelles` ne conclut pas sur la constructibilité). L'étape 1
+   montre donc le plan réel + côtés + faits + règles PLU ; les données terrain apparaissent sur l'écran
+   d'étude (où `terrain.*` est servi). Noté comme manque du moteur en amont.
+2. **Nom de voie** (« Rue Bellecombe ») : non servi → non affiché.
+3. **Places exigées / jauge** : calculées côté front (barème PLU cité) resp. servies par `/jauge` ;
+   confirmées par le calcul (le moteur sert `places_imposees`).
+4. **Phases du calcul** : indicatives (minuterie), le moteur ne rapporte pas d'avancement.
+5. **Surfaces par défaut de saisie** : spec produit (déjà dans le repo), non les surfaces d'architecte
+   du résultat.
+6. **EtudeV6 conservé** (tests témoins front verts) mais plus monté ; retrait à prévoir en suite.
