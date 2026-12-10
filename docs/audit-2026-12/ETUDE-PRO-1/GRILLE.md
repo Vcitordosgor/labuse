@@ -59,3 +59,27 @@ Le plan est noté 3/4 partout : la planche est lisible et dessine ce qui est com
 Lecture : la nouvelle référence **efface** l'écart de T11b (banc) et réduit T05 ; elle **révèle** des écarts du moteur cachés par les surfaces par défaut sur T06 (−4) et T07 (−2), et T02 reste à −7. Désormais la note « capacité » se calcule sur la colonne « nouvelle ».
 
 Mise à jour après l'essai 3 (banc E3-tenus) — nouvelle référence, code de départ → essais 2 + 3 : T02 41 → 42 ; T06 18 → 18 ; T07 20 → 20 ; T08 24 → 26 ; autres inchangés. (La colonne « Nouvelle réf. » ci-dessus, prise à l'essai 2 seul, portait T06 15 et T07 19 : c'étaient des reculs de l'essai 2, rattrapés par l'essai 3. Écarts moteur actuels sur la nouvelle référence : T02 −6, T05 −2, T06 −1, T07 −1, T08 0, T04a −1, T13 −2, les autres 0.)
+
+## Notes après le palier 4 (banc E9b-duplex, code c085ef85b, 10/12 07:15) — proposées, Vic valide
+
+Seule la colonne « capacité » est renotée (nouvelle référence) ; règles, plan et honnêteté gardent la note P0
+(non renotés, aucune planche relue depuis).
+
+| Clé | Écart (nouvelle réf.) | Capacité /8 | Total | Pourquoi |
+|---|---|---|---|---|
+| T01 | 0 | 8 | 18 | |
+| T02 | −6 | 8 | 18 | expliqué : plan archi hors 8 m entre bâtiments, 3 m limites, 4 m voie (pro/T02-MESURES.md) |
+| T03 | 0 | 8 | 17 | |
+| T04a | 0 | 8 | 17 | 16 lots (D1) |
+| T04b | 0 | 8 | 17 | |
+| T05 | 0 | 8 | 18 | réel 32 |
+| T06 | 0 | 8 | 18 | programme 19 |
+| T07 | −1 | 8 | 18 | T5 duplex non posé |
+| T08 | −1 | 8 | 18 | réel 25 (duplex comptés seulement superposés) |
+| T09 | 0 | 8 | 18 | bis : référence + 3 studios non saisis |
+| T10 | 0 | 8 | 18 | |
+| T11b | 0 | 8 | 18 | |
+| T12 | refus | 8 | 20 | |
+| T13 | +4 | 8 | 16 | expliqué : terrain entier divisé (18 587 m² contre 13 246 m²) |
+
+**Moyenne palier 4 : 17,8 / 20** (départ 16,4). Le plafond restant est le plan (3/4) et l'honnêteté (3/4).
