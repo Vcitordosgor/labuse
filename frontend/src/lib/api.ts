@@ -2809,6 +2809,11 @@ export interface EtudePayload {
     // ETUDE-REPRISE-4 (étape 11) — aucune limite classée « voie » : ce que cela ferme (phrase serveur).
     voie_hypothese?: boolean; voie_non_classee?: string | null
     ppr_rouge_m2: number; ppr_bleue_m2: number; pente_lidar: Record<string, any> | null
+    // ETUDE-ECRAN-1 — champs terrain DÉJÀ servis par le moteur (lecture seule, cf. sonde) : part
+    // constructible, prescriptions retirées (EBC…) et leurs libellés, surface hors zone, plafond d'emprise.
+    pct_constructible?: number; aire_hors_zone_m2?: number
+    prescriptions_retirees_m2?: number; prescriptions_libelles?: string[]
+    gabarit_emprise_plafond_m2?: number; bati_existant_emprise_m2?: number; bati_existant_nombre?: number
     parcelles: Array<{ idu: string; numero: string; contenance_m2: number; aire_dessin_m2: number }>
   }
   hypotheses: {
