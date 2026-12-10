@@ -271,6 +271,24 @@ par la maquette). Aucun texte tronqué.
 
 Contrôles rejoués après ces corrections : `tsc -b` + **477/477 vitest** + `vite build` VERTS.
 
+### Retouches de texte (10/12, 3ᵉ passe Vic) — mise en forme seule, aucun chiffre changé
+1. **Marché, « Ce terrain, au prix du secteur ».** Une seule ligne visible : « Ce terrain, au prix du
+   secteur ≈ 75 000 – 150 000 € · estimation indicative ». La fourchette ±30 % et le backtest descendent dans
+   un repli **« Fiabilité de l'estimation »** (fermé par défaut, même texte qu'avant).
+2. **Potentiel.**
+   - « Prix de sortie · neuf » : une seule phrase « Médiane locale de 54 ventes autour de la parcelle. Sert de
+     base au bilan. » (le nombre 54 est lu du libellé servi, non modifié). Le mot **« Estimé » devient une
+     pastille** à côté du titre.
+   - Sous « Marge en hauteur » : la phrase de jargon (« Ratio de densité… moteur commun… MESURÉE », servie par
+     `pt.source`) est **retirée** (prop `hideSource` sur `TransformationBlock`, uniquement dans le tiroir
+     Potentiel). Son contenu est réécrit en phrases simples, sans capitales, dans le repli **« Comment c'est
+     calculé »**.
+3. **Fiche commune, case PLU.** « sans procédure » sur **une seule ligne** (corps réduit à 12 px sans serif
+   pour tenir dans la case, sans coupure ; la date reste dessous).
+
+Contrôles rejoués : `tsc -b` + **477/477 vitest** + `vite build` VERTS. Captures `cp1578-marche`,
+`cp1578-potentiel`, `commune-cilaos` refaites.
+
 ### Infrastructure (note)
 - API de dev lancée en lecture seule avec le python du worktree principal (voir §0.2) : un venv propre au
   worktree n'a pas pu être construit (roues natives bloquées) et l'env conda n'a pas de python. Aucune

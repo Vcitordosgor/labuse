@@ -354,7 +354,11 @@ export function ContextePanel() {
                   // FICHES-V9 (planche C-En-tete) — cas sans procédure (ex. Cilaos) : la case affiche
                   // « sans procédure » (court) et la date en dessous, plus la phrase longue « aucune
                   // procédure connue au … » qui débordait.
-                  { v: d.plu_statut?.statut?.startsWith('aucune') ? 'sans procédure' : (d.plu_statut?.statut ?? 'indisponible'),
+                  // FICHES-V9 (retouche) — « sans procédure » sur UNE seule ligne : corps réduit (12 px, sans
+                  // serif) pour tenir dans la case sans coupure (la valeur 14 px mono passait à la ligne).
+                  { v: d.plu_statut?.statut?.startsWith('aucune')
+                      ? <span className="whitespace-nowrap font-sans text-[12px] font-semibold">sans procédure</span>
+                      : (d.plu_statut?.statut ?? 'indisponible'),
                     n: 'PLU', s: bandeauEtatPluSous(d.plu_statut?.etat_au), ton: undefined },
                   // Part des parcelles en PPR — gold (même ton d'alerte que la section Risques).
                   { v: d.risques?.ppr_pct != null ? `${fmtDec(d.risques.ppr_pct)} %` : '—', n: 'Part en PPR', s: 'risque naturel',

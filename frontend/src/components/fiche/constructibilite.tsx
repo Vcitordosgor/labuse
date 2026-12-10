@@ -64,7 +64,7 @@ export function PotentielABatirBlock({ pab }: { pab: PotentielABatir }) {
   )
 }
 
-export function TransformationBlock({ pt, hidePctConsomme }: { pt: PotentielTransformation; hidePctConsomme?: boolean }) {
+export function TransformationBlock({ pt, hidePctConsomme, hideSource }: { pt: PotentielTransformation; hidePctConsomme?: boolean; hideSource?: boolean }) {
   if (pt.indisponible) return <BlocIndisponible titre="Potentiel de transformation" />   // M125 — panne ≠ absence
   const color = PT_COLORS[pt.niveau] ?? '#9AA6A0'
   // RETOURS-20 Z3 — plus de card-elev : kicker (titre + badge d'état à droite), les lignes
@@ -189,7 +189,9 @@ export function TransformationBlock({ pt, hidePctConsomme }: { pt: PotentielTran
           </p>
         </div>
       )}
-      <FactNote>{pt.source}</FactNote>
+      {/* FICHES-V9 (retouche) — la phrase technique de méthode (pt.source) est masquée sous « Marge en
+          hauteur » quand le tiroir Potentiel la reporte, réécrite simplement, dans « Comment c'est calculé ». */}
+      {!hideSource && <FactNote>{pt.source}</FactNote>}
     </div>
   )
 }

@@ -122,9 +122,15 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
       {f.dvf_parcelle?.valeur_terrain_secteur_eur != null && (() => {
         const fr = fourchette(f.dvf_parcelle.valeur_terrain_secteur_eur)!
         return (
-          <Verdict ton="vert"
-            reponse={<>Ce terrain, au prix du secteur ≈ {fmtInt(fr.bas)} – {fmtInt(fr.haut)} €<InfoI aria="Méthode de la valeur" tip={`Contenance × prix médian du terrain nu au m² du secteur. ${FOURCHETTE_MENTION}`} /></>}
-            contexte={FOURCHETTE_MENTION} />
+          <>
+            {/* FICHES-V9 (retouche) — UNE seule ligne visible ; la fourchette ±30 % et le backtest
+                descendent dans un repli « Fiabilité de l'estimation » (fermé par défaut), même texte. */}
+            <Verdict ton="vert"
+              reponse={<>Ce terrain, au prix du secteur ≈ {fmtInt(fr.bas)} – {fmtInt(fr.haut)} € · estimation indicative</>} />
+            <Repli label="Fiabilité de l'estimation">
+              <FactNote>Contenance × prix médian du terrain nu au m² du secteur. {FOURCHETTE_MENTION}</FactNote>
+            </Repli>
+          </>
         )
       })()}
 

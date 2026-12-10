@@ -2382,7 +2382,7 @@ export function Fiche({ idu }: { idu: string }) {
                           `bati`), il affichait « SDP consommée 25 % » sur une parcelle terrain nu → masqué. */}
                       {/* FICHES-V9 (Lot B) — « SDP déjà consommée » + barre vit désormais sous la SDP restante
                           (bloc data-sdp-consommee ci-dessous) : on la masque ici pour ne pas la répéter. */}
-                      {f.potentiel_transformation && bati && <TransformationBlock pt={f.potentiel_transformation} hidePctConsomme />}
+                      {f.potentiel_transformation && bati && <TransformationBlock pt={f.potentiel_transformation} hidePctConsomme hideSource />}
                       <GabaritLine idu={idu} />
                     </div>
                   )
@@ -2419,7 +2419,18 @@ export function Fiche({ idu }: { idu: string }) {
                       {/* FICHES-V9 (§5 pt3) — périmètre NOMMÉ : le prix de sortie du Potentiel est le prix
                           de sortie estimé du NEUF, médiane locale des ventes autour de la parcelle (base du
                           bilan) — à distinguer du « logement neuf VEFA de la commune » du Marché. */}
-                      {prixSortie != null && <Case titre="Prix de sortie · neuf">{ps?.label && <p>{ps.label}.</p>}Prix de sortie estimé (médiane locale des ventes autour de la parcelle). Sert de base au bilan.</Case>}
+                      {/* FICHES-V9 (retouche) — « Estimé » devient une pastille à côté du titre ; une seule
+                          phrase simple, le nombre de ventes vient du libellé servi (aucun chiffre changé). */}
+                      {prixSortie != null && (() => {
+                        const lbl = String(ps?.label ?? '')
+                        const etiq = lbl.split('—')[0].trim() || 'Estimé'
+                        const ventes = lbl.match(/(\d[\d   ]*)\s*ventes?/i)?.[1]?.replace(/[  ]/g, ' ').trim()
+                        return (
+                          <Case titre="Prix de sortie · neuf" right={<Badge ton="neutre">{etiq}</Badge>}>
+                            {ventes ? `Médiane locale de ${ventes} ventes autour de la parcelle. ` : 'Médiane locale des ventes autour de la parcelle. '}Sert de base au bilan.
+                          </Case>
+                        )
+                      })()}
                       {/* PPR-PARTIEL-FIX-1 (étape B) — tiroir Potentiel : la parcelle touche une zone
                           rouge PPR (servie 0 par prudence) mais garde du foncier HORS rouge (≥ 200 m²).
                           On le RÉVÈLE « à étudier » (jamais « constructible »). Même chiffre que la tuile
@@ -2451,6 +2462,13 @@ export function Fiche({ idu }: { idu: string }) {
                           fourchette obtenue en appliquant le prix médian du terrain nu du secteur à une surface
                           valorisable encadrée (haute et basse), puis en passant par le bilan de charge foncière
                           (prix de sortie du neuf retenu ci-dessus). D'où une borne basse et une borne haute.
+                        </FactNote>
+                        {/* FICHES-V9 (retouche) — la méthode « marge en hauteur / surélévation » (ex-phrase
+                            technique sous Marge en hauteur) réécrite simplement, sans capitales. */}
+                        <FactNote>
+                          la marge en hauteur compare la hauteur du bâti existant, mesurée au lidar, à la hauteur
+                          autorisée par la zone : l'écart indique ce qui peut encore être surélevé. le taux de
+                          densité rapporte la surface de plancher déjà construite à celle que la zone autorise.
                         </FactNote>
                       </Repli>
                     </>
