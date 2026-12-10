@@ -950,8 +950,11 @@ def _pack_dir_grille(footprint: Polygon, conv: Conventions, n_cible: int, dx: fl
     places: list = []
     allees: list = []
 
+    from shapely.prepared import prep as _prep
+    _fp = _prep(footprint)      # ETUDE-PRO-1 (essai 13) — même test, géométrie préparée (rapide)
+
     def dans(p: Polygon) -> bool:
-        return footprint.covers(p.buffer(-1e-9))
+        return _fp.covers(p.buffer(-1e-9))
 
     b = 0
     while len(places) < n_cible:
@@ -976,7 +979,25 @@ def _pack_dir_grille(footprint: Polygon, conv: Conventions, n_cible: int, dx: fl
     return places, allees
 
 
+_PACK_CACHE: dict = {}
+
+
 def _pack_niveau(footprint: Polygon, conv: Conventions, n_cible: int, decaler: bool = True):
+    """ETUDE-PRO-1 (essai 13) — mémoïsé : la même empreinte était pavée à l'identique pour compter puis pour
+    dessiner, et pour chaque version du plan (avec/sans complément, avec/sans décalage). Pavage déterministe :
+    le résultat mis en cache est exactement celui qui serait recalculé."""
+    cle = (footprint.wkb, int(n_cible), bool(decaler), conv.place_largeur_m, conv.place_longueur_m,
+           conv.allee_largeur_m)
+    r = _PACK_CACHE.get(cle)
+    if r is None:
+        if len(_PACK_CACHE) > 2000:
+            _PACK_CACHE.clear()
+        r = _pack_niveau_calc(footprint, conv, n_cible, decaler)
+        _PACK_CACHE[cle] = r
+    return list(r[0]), list(r[1])
+
+
+def _pack_niveau_calc(footprint: Polygon, conv: Conventions, n_cible: int, decaler: bool = True):
     """Pave UN niveau de parking en gardant la MEILLEURE des DEUX orientations de bandes (ETUDE-V6-8 item 4 :
     le sous-sol DÉBORDE du bâtiment et occupe au mieux l'empreinte autorisée — bandes alignées sur le grand
     côté quand c'est plus efficace). Déterministe. Renvoie (places, allees) jusqu'à `n_cible` places."""

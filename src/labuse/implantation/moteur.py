@@ -1572,11 +1572,16 @@ def limite_capacite(scenario, regles) -> Optional[str]:
     plus_haut = [best[n] for n in best if n > niv0]
     monte = any(v > logts0 for v in plus_haut)
 
+    # ETUDE-PRO-1 (essai 11) — dire le BON stationnement : en sous-sol, ce n'est pas « aérien » (T05 :
+    # 27 places en sous-sol étaient annoncées « stationnement aérien »).
+    _ss = getattr(getattr(scenario, "scene", None), "sous_sol", None) or {}
+    _np = _ss.get("places") if isinstance(_ss, dict) else None
+    _stat = (f"le stationnement (sous-sol de {_np} places)" if _np else "le stationnement aérien")
     raisons: list[str] = []
     if getattr(regles, "hauteur_non_chiffrable", False):
         raisons.append("le prospect (hauteur relative non chiffrée) borne la hauteur par prudence")
     if plus_haut and not monte:
-        raisons.append("le stationnement aérien et la taille de la parcelle "
+        raisons.append(f"{_stat} et la taille de la parcelle "
                        "(monter plus haut n'ajoute pas de logements)")
     else:
         sup = [c for c in cand if c.niveaux > niv0 and not c.faisable and c.motif]
@@ -1584,7 +1589,7 @@ def limite_capacite(scenario, regles) -> Optional[str]:
         if motifs:
             top = motifs.most_common(1)[0][0].lower()
             if "stationnement" in top:
-                raisons.append("le stationnement aérien")
+                raisons.append(_stat)
             elif "module" in top or "largeur" in top or "zone" in top or " l " in f" {top} ":
                 raisons.append("la largeur de la zone d'implantation après reculs")
             elif "distance" in top:

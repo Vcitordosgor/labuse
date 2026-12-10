@@ -195,3 +195,37 @@ aveugles) ; 3 m aux limites (Sud-Ouest à 0 m, Sud à 1,5 m) ; 4 m à la voie (E
 Tenu : 40 % d'espaces libres (≈ 42 %), aucun bâtiment en zone rouge PPR.
 → L'écart −5/−6 de T02 vient de règles que l'architecte ne tient pas ; LABUSE ne le suit pas (règle :
 ne pas suivre l'architecte au-delà des règles). Écart expliqué, pas de correction.
+
+## Plage 4 — 10/12 07:13 → 13:13 (Vic : « Nouvelle plage de 6 heures »)
+Surfaces par défaut vérifiées = hypothèses de Vic (T1 30 / T2 56 / T3 70 / T4 80 m², varangue comprise
+6 / 9 / 12 / 14) : rien à trancher. Note palier 4 inscrite dans la GRILLE : 17,8 / 20 proposé.
+
+### T05 « 30 places contre 32 » — pas un écart du moteur
+Programme réel (24 T2 46,6 + 8 T3 58,2) : 32 logements, 32 places, = architecte. Les 28 de la ligne
+« programme » viennent des surfaces par défaut (56/70), plus grandes que celles de l'architecte : sous-sol
+de 27 places + 1 au sol pour 28 logements. Aucun essai moteur utile ici.
+Défaut trouvé en route : la phrase « ce qui plafonne » disait « le stationnement aérien » alors que le
+parking est en sous-sol → essai 11.
+
+### Essai 11 (07:25) — « ce qui plafonne » nomme le bon stationnement
+Avant (T05 programme) : « le stationnement aérien et la taille de la parcelle (monter plus haut n'ajoute
+pas de logements) ». Après : « le stationnement (sous-sol de 27 places) et la taille de la parcelle (monter
+plus haut n'ajoute pas de logements) ». Texte seul, aucun nombre ne bouge. Banc + 30 parcelles : voir suite.
+
+### Essai 12 (07:35) — budget de duplex par scène (T07) — ANNULÉ (copie à part)
+Constat : le pavage est recopié à l'identique sur chaque niveau et chaque bande arrondit sa part de duplex
+pour elle-même (T07 : 2 colonnes de T5 duplex pour 1 demandé, un T4 perdu). Essai : budget de colonnes de
+duplex pour toute la scène. Résultat : le duplex disparaît des plans retenus, T07 réel reste à 20 / 21.
+Annulé. Avec les essais 8 et 10, troisième essai sans gain sur T07 → T07 arrêté (écart −1, capacité
+notée 8 / 8 car ±1).
+Banc E11-libelle : 43 lignes identiques à E9b ; 30 parcelles identiques, 0 plantage. GARDÉ.
+
+### Essai 13 (08:20–09:05) — pavage du sous-sol mis en cache — GARDÉ
+Trouvé : `test_sous_sol_etude_rapide` (borne 30 s, hors hook) : 32,4 s au palier 3 (déjà rouge), 84,7 s au
+palier 4 — l'essai 9 (4 versions par plan en sous-sol) a multiplié le temps par 2,6. Profil : 84 s sur 125
+dans `_pack_dir_grille` (même empreinte pavée à l'identique pour compter, dessiner, et chaque version).
+1er essai (sauter le pavage décalé quand il ne loge pas plus) : 117 s, pire, annulé. Retenu : cache
+du pavage (déterministe, résultat identique) + géométrie préparée pour le même test d'inclusion.
+Test : 31,7 s (plus rapide qu'au palier 3, toujours > 30 s comme au palier 3 ; borne non touchée).
+Banc E13-cache : 43 lignes identiques ; total 1 031 s (E9b 1 822 s, E11 2 595 s sous charge), plus long
+84 s (E9b 107 s). 30 parcelles identiques, 0 plantage.
