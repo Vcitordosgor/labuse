@@ -1,0 +1,300 @@
+// ETUDE-ECRAN-1 (Lot C) — LA MAQUETTE 3D en SVG, tirée du `geojson` du moteur (aucune bibliothèque,
+// aucun nouveau calcul). Portage de la méthode de `reference-maquette-3d.py` : le geojson ne décrit
+// QUE le rez-de-chaussée ; les étages reprennent le même plan, les logements de chaque niveau se
+// lisent dans `distribution_niveaux`. Chaque emprise est extrudée en prisme ; vue de dessus inclinée,
+// sans perspective ; faces visibles ombrées ; quatre faces par quarts de tour ; éclaté = chaque niveau
+// glisse verticalement, le sous-sol vers le bas.
+//
+// INVARIANT « ce qui est compté est dessiné » (vérifié par maquette3d.test.ts) : le nombre de modules
+// dessinés par niveau et par type == `distribution_niveaux[L].par_type` ; le total == `resume.logements` ;
+// les places dessinées (sol + sous-sol) == `resume.places` ; les niveaux aériens == `distribution_niveaux.length` ;
+// le sous-sol n'est dessiné que si `stationnement.mode === 'sous_sol'`.
+import type { FeatureCollection, Feature, Geometry } from 'geojson'
+
+// Couleurs des VOLUMES (data-viz des logements, reprises des captures) — hors chrome de l'app.
+export const COULEUR_TYPE: Record<string, string> = {
+  S: '#15803D', Studio: '#15803D', T1: '#22C55E', T2: '#4ADE80',
+  T3: '#D1FAE5', T4: '#FBBF24', T5: '#B45309',
+}
+const COUL_DALLE = '#2D3833'
+const COUL_NOYAU = '#55615B'
+const COUL_COURSIVE = '#3F4A44'
+const COUL_SOL_ALLEE = '#2A332E'
+const COUL_SOL_PLACE = '#3A4640'
+const COUL_SS_DALLE = '#1C2420'
+const COUL_SS_ALLEE = '#262E2A'
+const COUL_SS_PLACE = '#3A4640'
+const COUL_SS_RAMPE = '#566259'
+
+type Pt = [number, number]
+interface Distribution { niveau: number; par_type: Record<string, number>; sdp_m2: number }
+
+export interface Polygone {
+  pts: Pt[]            // coordonnées écran (avant mise à l'échelle commune)
+  fill: string
+  kind: string         // module | noyau | coursive | dalle | place | allee | sol | ...
+  niveau: number       // -1 = sous-sol, 0..n = aérien, -99 = terrain/contexte
+  type?: string        // type de logement pour les modules
+  z: number            // profondeur de tri (grand = au fond)
+}
+
+export interface Maquette3D {
+  viewBox: string
+  // renvoie les polygones d'une face (k = quart de tour) et d'un état (éclaté ou non), prêts à peindre
+  // dans l'ordre (du fond vers l'avant, du bas vers le haut).
+  polygones(k: number, eclate: boolean): Polygone[]
+  summary: {
+    niveauxAeriens: number
+    sousSol: boolean
+    modulesParNiveau: Array<Record<string, number>>
+    logementsDessines: number
+    placesDessinees: number
+  }
+  // phrase décrivant un niveau (pour la légende de sélection), source = distribution_niveaux + stationnement.
+  niveaux: Array<{ idx: number; label: string }>
+}
+
+interface Entree {
+  geojson: FeatureCollection
+  hauteurEtageM: number
+  distribution: Distribution[]
+  stationnement: { mode?: string | null; places_sous_sol?: number | null; niveaux_sous_sol?: number | null } | null
+  resume: { logements: number; places: number }
+}
+
+const A = (25 * Math.PI) / 180
+const COS_A = Math.cos(A)
+const SIN_A = Math.sin(A)
+const KK = 0.5          // écrasement vertical de la vue de dessus inclinée
+const Z_FACTOR = 0.92   // mètre vertical ≈ 0,92 mètre horizontal à l'écran (cf. référence zs/s)
+const GAP_ECLATE = 3.4  // séparation verticale ajoutée entre niveaux en vue éclatée (m)
+
+function kindOf(f: Feature): string {
+  return ((f.properties as { kind?: string } | null)?.kind ?? '')
+}
+function ringsOf(g: Geometry): number[][][] {
+  if (g.type === 'Polygon') return g.coordinates as number[][][]
+  if (g.type === 'MultiPolygon') return (g.coordinates as number[][][][]).flat()
+  if (g.type === 'LineString') return [g.coordinates as number[][]]
+  return []
+}
+// anneau extérieur d'un polygone, sans le point de fermeture dupliqué.
+function anneau(f: Feature): Pt[] | null {
+  const g = f.geometry as Geometry | null
+  if (!g) return null
+  const rs = ringsOf(g)
+  if (!rs.length) return null
+  const r = rs[0]
+  const closed = r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1]
+  return (closed ? r.slice(0, -1) : r) as Pt[]
+}
+
+function aireSignee(p: Pt[]): number {
+  let s = 0
+  for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1] }
+  return s / 2
+}
+function centroide(p: Pt[]): Pt {
+  let x = 0, y = 0
+  for (const q of p) { x += q[0]; y += q[1] }
+  return [x / p.length, y / p.length]
+}
+function rot(p: Pt, k: number): Pt {
+  let [x, y] = p
+  for (let i = 0; i < ((k % 4) + 4) % 4; i++) { const nx = -y, ny = x; x = nx; y = ny }
+  return [x, y]
+}
+// projection isométrique UNITAIRE (échelle 1) — la mise à l'échelle commune est appliquée ensuite.
+function projU(p: Pt, z: number, k: number): Pt {
+  const [x, y] = rot(p, k)
+  const ux = x * COS_A - y * SIN_A
+  const uy = -(KK * (x * SIN_A + y * COS_A)) - z * Z_FACTOR
+  return [ux, uy]
+}
+function profondeur(p: Pt[], k: number): number {
+  const c = rot(centroide(p), k)
+  return c[0] * SIN_A + c[1] * COS_A
+}
+function assombrir(hex: string, f: number): string {
+  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16)
+  const h = (n: number) => Math.max(0, Math.min(255, Math.round(n * f))).toString(16).padStart(2, '0')
+  return `#${h(r)}${h(g)}${h(b)}`
+}
+
+export function creerMaquette3D(e: Entree): Maquette3D {
+  const feats = e.geojson?.features ?? []
+  const byKind = (k: string) => feats.filter((f) => kindOf(f) === k)
+
+  // 1) lon/lat → mètres locaux centrés sur le centroïde de la parcelle (équirectangulaire).
+  const lons: number[] = [], lats: number[] = []
+  for (const f of feats) for (const r of ringsOf(f.geometry as Geometry)) for (const [x, y] of r) { lons.push(x); lats.push(y) }
+  const lat0 = lats.length ? (Math.min(...lats) + Math.max(...lats)) / 2 : 0
+  const lon0 = lons.length ? (Math.min(...lons) + Math.max(...lons)) / 2 : 0
+  const KX = Math.cos((lat0 * Math.PI) / 180) * 111320
+  const KY = 110540
+  const enM = (ring: Pt[]): Pt[] => ring.map(([lon, lat]) => [(lon - lon0) * KX, (lat - lat0) * KY])
+
+  const dist = [...e.distribution].sort((a, b) => a.niveau - b.niveau)
+  const nAerien = dist.length
+  const hEtage = e.hauteurEtageM || 2.8
+  const sousSol = (e.stationnement?.mode === 'sous_sol') && (e.stationnement?.niveaux_sous_sol ?? 1) > 0
+
+  // 2) emprises, noyaux, coursives (rez), modules groupés par type (dans l'ordre du geojson).
+  const emprises = byKind('batiment_emprise').map(anneau).filter(Boolean).map((r) => enM(r as Pt[]))
+  const noyaux = byKind('noyau').map(anneau).filter(Boolean).map((r) => enM(r as Pt[]))
+  const coursives = byKind('coursive').map(anneau).filter(Boolean).map((r) => enM(r as Pt[]))
+  // Les empreintes de modules du geojson sont des EMPLACEMENTS physiques (le plan du rez), étiquetés par
+  // le type du RDC. Les étages reprennent le MÊME plan mais une autre répartition de types (un étage peut
+  // loger un T3 là où le rez a un T2). On traite donc les empreintes comme des emplacements et on les
+  // colore selon `distribution_niveaux[L]` — JAMAIS selon le type RDC de l'empreinte — pour garantir
+  // « compté = dessiné » même quand un type annoncé n'a pas d'empreinte dédiée.
+  const slots: Pt[][] = []
+  for (const f of byKind('module')) { const r = anneau(f); if (r) slots.push(enM(r)) }
+  const ORDRE_TYPE = ['Studio', 'S', 'T1', 'T2', 'T3', 'T4', 'T5']
+  function typesDuNiveau(L: number): string[] {
+    const d = dist[L]?.par_type ?? {}
+    const types = Object.keys(d).sort((a, b) => {
+      const ia = ORDRE_TYPE.indexOf(a), ib = ORDRE_TYPE.indexOf(b)
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)
+    })
+    const out: string[] = []
+    for (const t of types) for (let i = 0; i < (d[t] ?? 0); i++) out.push(t)
+    return out
+  }
+  // sol & sous-sol
+  const sol = {
+    allee: byKind('allee').concat(byKind('acces')).map(anneau).filter(Boolean).map((r) => enM(r as Pt[])),
+    place: byKind('place').map(anneau).filter(Boolean).map((r) => enM(r as Pt[])),
+  }
+  const ss = {
+    emprise: byKind('sous_sol_emprise').map(anneau).filter(Boolean).map((r) => enM(r as Pt[])),
+    allee: byKind('allee_ss').map(anneau).filter(Boolean).map((r) => enM(r as Pt[])),
+    place: byKind('place_ss').map(anneau).filter(Boolean).map((r) => enM(r as Pt[])),
+    rampe: byKind('rampe').map(anneau).filter(Boolean).map((r) => enM(r as Pt[])),
+  }
+  // contexte terrain
+  const terrain: Array<{ ring: Pt[]; kind: string; fill: string }> = []
+  for (const kind of ['parcelle', 'zone', 'ppr_bleue'] as const) {
+    for (const f of byKind(kind)) { const r = anneau(f); if (r) terrain.push({ ring: enM(r), kind, fill: 'none' }) }
+  }
+
+  // modules à dessiner au niveau L : on affecte les types annoncés aux emplacements physiques, dans
+  // l'ordre. Le compte par type == distribution_niveaux[L] (compté = dessiné). Si un niveau annonce plus
+  // de logements que d'emplacements (cas non rencontré), on borne au nombre d'emplacements.
+  function modulesDuNiveau(L: number): Array<{ ring: Pt[]; type: string }> {
+    const types = typesDuNiveau(L)
+    const out: Array<{ ring: Pt[]; type: string }> = []
+    for (let i = 0; i < Math.min(types.length, slots.length); i++) out.push({ ring: slots[i], type: types[i] })
+    return out
+  }
+
+  // profondeur enterrée du sous-sol (m) — sous le rez.
+  const Z_SS = -3.4
+  const H_DALLE = 0.25, H_MODULE = 2.3, H_COURSIVE = 0.12, H_SS = 0.2
+
+  // base z (m) d'un niveau selon l'état.
+  function zBase(L: number, eclate: boolean): number {
+    return L * (hEtage + (eclate ? GAP_ECLATE : 0))
+  }
+  function zBaseSS(eclate: boolean): number {
+    return Z_SS - (eclate ? GAP_ECLATE : 0)
+  }
+
+  // un prisme : faces latérales visibles (ombrées) + face du dessus, trié par profondeur.
+  function prisme(ring: Pt[], z0: number, h: number, col: string, k: number, kind: string, niveau: number, type?: string): Polygone[] {
+    let p = ring.map((q) => q)
+    if (aireSignee(p.map((q) => rot(q, k))) < 0) p = [...p].reverse()
+    const out: Polygone[] = []
+    const z = profondeur(p, k)
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length]
+      const ra = rot(a, k), rb = rot(b, k)
+      const dx = rb[0] - ra[0], dy = rb[1] - ra[1]
+      const nx = dy, ny = -dx
+      const ln = Math.hypot(nx, ny) || 1
+      if (nx * SIN_A + ny * COS_A < -1e-9) {
+        const f = Math.min(0.8, Math.max(0.5, 0.55 + 0.2 * (-ny / ln)))
+        out.push({ pts: [projU(a, z0, k), projU(b, z0, k), projU(b, z0 + h, k), projU(a, z0 + h, k)], fill: assombrir(col, f), kind, niveau, z })
+      }
+    }
+    out.push({ pts: p.map((q) => projU(q, z0 + h, k)), fill: col, kind, niveau, type, z: z - 0.01 })
+    return out
+  }
+  function plat(ring: Pt[], z: number, col: string, k: number, kind: string, niveau: number): Polygone {
+    return { pts: ring.map((q) => projU(q, z, k)), fill: col, kind, niveau, z: profondeur(ring, k) }
+  }
+
+  // construit la scène d'une face/état.
+  function construire(k: number, eclate: boolean): Polygone[] {
+    const out: Polygone[] = []
+    // terrain (tout au fond, à plat au niveau 0)
+    for (const t of terrain) out.push(plat(t.ring, 0, t.fill, k, t.kind, -99))
+    for (const r of sol.allee) out.push(plat(r, 0, COUL_SOL_ALLEE, k, 'allee', -99))
+    for (const r of sol.place) out.push(plat(r, 0, COUL_SOL_PLACE, k, 'place', -99))
+    // sous-sol
+    if (sousSol) {
+      const zs = zBaseSS(eclate)
+      for (const r of ss.emprise) out.push(...prisme(r, zs, H_SS, COUL_SS_DALLE, k, 'ss_dalle', -1))
+      for (const r of ss.allee) out.push(plat(r, zs + H_SS, COUL_SS_ALLEE, k, 'allee_ss', -1))
+      for (const r of ss.place) out.push(plat(r, zs + H_SS, COUL_SS_PLACE, k, 'place_ss', -1))
+      for (const r of ss.rampe) out.push(plat(r, zs + H_SS, COUL_SS_RAMPE, k, 'rampe', -1))
+    }
+    // niveaux aériens, du bas vers le haut
+    for (let L = 0; L < nAerien; L++) {
+      const z0 = zBase(L, eclate)
+      // dalle (emprise) — triée au fond de son niveau
+      const dalles: Polygone[] = []
+      for (const r of emprises) dalles.push(...prisme(r, z0, H_DALLE, COUL_DALLE, k, 'dalle', L))
+      // volumes du niveau : modules + noyaux + coursives
+      const items: Array<{ ring: Pt[]; col: string; h: number; kind: string; type?: string }> = []
+      for (const m of modulesDuNiveau(L)) items.push({ ring: m.ring, col: COULEUR_TYPE[m.type] ?? '#4ADE80', h: H_MODULE, kind: 'module', type: m.type })
+      for (const r of noyaux) items.push({ ring: r, col: COUL_NOYAU, h: H_MODULE, kind: 'noyau' })
+      for (const r of coursives) items.push({ ring: r, col: COUL_COURSIVE, h: H_COURSIVE, kind: 'coursive' })
+      const vols: Polygone[] = []
+      for (const it of items) vols.push(...prisme(it.ring, z0 + H_DALLE, it.h, it.col, k, it.kind, L, it.type))
+      // tri du niveau : du fond vers l'avant
+      ;[...dalles, ...vols].sort((a, b) => b.z - a.z).forEach((pg) => out.push(pg))
+    }
+    return out
+  }
+
+  // 3) échelle commune : bbox sur les 4 faces × 2 états → pas de saut de taille ni de rognage.
+  const W = 900, H = 560, PAD = 46
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+  for (let k = 0; k < 4; k++) for (const eclate of [false, true]) {
+    for (const pg of construire(k, eclate)) for (const [x, y] of pg.pts) {
+      if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y
+    }
+  }
+  const dx = (maxX - minX) || 1, dy = (maxY - minY) || 1
+  const s = Math.min((W - 2 * PAD) / dx, (H - 2 * PAD) / dy)
+  const ox = (W - s * dx) / 2 - s * minX
+  const oy = (H - s * dy) / 2 - s * minY
+  const miseEchelle = (pg: Polygone): Polygone => ({ ...pg, pts: pg.pts.map(([x, y]) => [ox + s * x, oy + s * y]) })
+
+  // résumé (compté = dessiné) — compte réellement les modules affectés aux emplacements, par niveau/type.
+  const modulesParNiveau = dist.map((_d, L) => {
+    const r: Record<string, number> = {}
+    for (const m of modulesDuNiveau(L)) r[m.type] = (r[m.type] ?? 0) + 1
+    return r
+  })
+  const logementsDessines = modulesParNiveau.reduce((acc, r) => acc + Object.values(r).reduce((a, b) => a + b, 0), 0)
+  const placesDessinees = sol.place.length + (sousSol ? ss.place.length : 0)
+
+  // libellés des niveaux (bas → haut) + sous-sol — source : distribution_niveaux / stationnement.
+  const niveaux: Array<{ idx: number; label: string }> = []
+  if (sousSol) niveaux.push({ idx: -1, label: 'Sous-sol' })
+  for (let L = 0; L < nAerien; L++) niveaux.push({ idx: L, label: L === 0 ? 'Rez-de-chaussée' : `Étage ${L}` })
+
+  return {
+    viewBox: `0 0 ${W} ${H}`,
+    polygones: (k: number, eclate: boolean) => construire(k, eclate).map(miseEchelle),
+    summary: { niveauxAeriens: nAerien, sousSol, modulesParNiveau, logementsDessines, placesDessinees },
+    niveaux,
+  }
+}
+
+// util partagé : "x,y x,y …" pour l'attribut points d'un <polygon>.
+export function pointsAttr(pts: Pt[]): string {
+  return pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+}
