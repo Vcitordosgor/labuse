@@ -135,6 +135,12 @@ function fmtDateFr(iso: string): string {
 // n'avait plus de carte sur la fiche. On montre les 5 premiers acquéreurs (par volume), chacun ouvre
 // Scan patrimoine (m02Prefill + module 'patrimoine'). Constat sourcé (changement de millésime PM,
 // n'affirme pas une vente), hors scoring.
+// FICHES-V9 (LOT D) — les noms d'acquéreurs (DGFiP) sont servis en CAPITALES : on les remet en casse
+// normale (aucun mot en capitales dans les phrases). Les particules courantes restent en minuscules.
+const _PART = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'et', 'd', 'l', 'à', 'au', 'aux', 'en', 'sur'])
+const casseNom = (s: string): string =>
+  s.toLowerCase().replace(/(^|[\s\-'’])(\p{L}[\p{L}]*)/gu, (_m, sep: string, mot: string) =>
+    sep + (sep && /\s/.test(sep) && _PART.has(mot) ? mot : mot.charAt(0).toUpperCase() + mot.slice(1)))
 function AcquereursPmCommune({ commune }: { commune: string }) {
   const q = useQuery({ queryKey: ['commune-acq', commune], queryFn: () => getCommuneAcquisitions(commune, 200), enabled: !!commune })
   const d = q.data
@@ -157,7 +163,7 @@ function AcquereursPmCommune({ commune }: { commune: string }) {
           g.siren
             ? <button key={g.siren} data-acquereur-pm onClick={() => ouvrirScan(g.siren!)}
                 className="flex items-baseline justify-between gap-2 py-0.5 text-left hover:text-mint">
-                <span className="min-w-0 break-words">{g.nom ?? g.siren}</span>
+                <span className="min-w-0 break-words">{g.nom ? casseNom(g.nom) : g.siren}</span>
                 <span className="tnum shrink-0 text-txt-mut">{g.n} parc. · {g.dernier}</span>
               </button>
             : <div key="anon" className="flex items-baseline justify-between gap-2 py-0.5 text-txt-mut">
@@ -569,7 +575,7 @@ export function ContextePanel() {
                             <RowT lbl="Écart demandé / acté (indicatif)" strong={!sous && ma!.ecart_demande_acte_pct != null}
                               val={sous ? libSeuil : (ma!.ecart_demande_acte_pct != null ? `${ma!.ecart_demande_acte_pct > 0 ? '+' : ''}${fmtDec(ma!.ecart_demande_acte_pct)} %` : '—')} />
                             {!sous && ma!.ecart_demande_acte_pct != null && (
-                              <p className="text-[10px] leading-snug text-txt-dim">Deux populations NON comparables (annonces tous types / statuts mêlés / relevé continu vs ventes « ancien » DVF, fenêtre et composition différentes) : écart INDICATIF, pas une marge de négociation.</p>
+                              <p className="text-[10px] leading-snug text-txt-dim">Deux populations non comparables (annonces tous types et statuts mêlés, relevé continu face aux ventes « ancien » DVF, fenêtre et composition différentes) : écart indicatif, pas une marge de négociation.</p>
                             )}
                             {sous && <p className="text-[10px] text-txt-dim">Prix demandé et écart servis à partir de {ma!.demande_seuil_n} biens relevés (robustesse Radar).</p>}
                           </div>
