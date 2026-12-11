@@ -755,7 +755,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
     { l: 'Logements', v: String(r.logements), sub: Object.entries(variante.programme?.par_type ?? {}).map(([k, n]) => `${n} ${k}`).join(' · ') },
     { l: 'Niveaux', v: variante.niveaux_label, sub: variante.combles?.logements ? `dont combles (${variante.combles.logements} logement${variante.combles.logements > 1 ? 's' : ''})` : 'Niveaux du projet' },
     { l: 'Clos estimé', v: `${fmtInt(r.sdp_m2)} m²`, sub: 'Noyaux inclus, avant déductions' },
-    { l: 'Places', v: String(variante.stationnement?.places ?? r.places), sub: variante.stationnement?.places_imposees != null ? `${variante.stationnement.places_imposees} exigées par le PLU` : 'Stationnement dessiné' },
+    { l: 'Places', v: String(variante.stationnement?.places ?? r.places), sub: variante.stationnement?.places_imposees != null ? `${variante.stationnement.places_imposees} calculées selon les hypothèses` : 'Stationnement dessiné' },
     { l: 'Emprise', v: `${fmtInt(variante.emprise_sol_m2)} m²`, sub: 'Projection au sol du plan' },
     { l: 'Sol disponible', v: variante.pleine_terre_m2 == null ? '—' : `${fmtInt(variante.pleine_terre_m2)} m²`, sub: 'Pleine terre à vérifier' },
   ]

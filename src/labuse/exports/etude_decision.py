@@ -119,7 +119,8 @@ def rendu_decision(payload, ref, genere_le):
     mode = {"sous_sol": "En sous-sol", "aerien": "En surface"}.get(st.get("mode"), "Mode à confirmer")
     stat = (payload.get("stationnement_regimes") or {}).get("general") or {}
     plan = f'<p>{texte(site)} · {texte(titre)}</p><div class="dessin">{dessin("planche_svg")}</div>'
-    plan += '<h2>Stationnement</h2><div class="chiffres">' + bloc(nombre(st.get("places_imposees")), "besoin calculé pour le plan")
+    libelle = "hypothèse à confirmer" if e.get("type_projet") in ("senior", "etudiante") else "besoin calculé pour le plan"
+    plan += '<h2>Stationnement</h2><div class="chiffres">' + bloc(nombre(st.get("places_imposees")), libelle)
     plan += bloc(nombre(st.get("places")), "places au plan") + bloc(mode, "implantation") + "</div>"
     plan += f'<p>{texte(stat.get("regle_courte"))} · art. {texte(stat.get("article"))} · p. {nombre(stat.get("page_pdf"))}</p>'
     if st.get("residents") is not None:

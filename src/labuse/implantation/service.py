@@ -276,7 +276,7 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
             "residents": cap.places_imposees_residents,
             "visiteurs": cap.places_imposees_visiteurs,
             "publiques": cap.places_publiques_imposees,
-            "conditions": list(cap.stationnement_conditions),
+            "conditions": list(cap.stationnement_conditions) + _reserve_hebergement(cap.type_projet),
             "page_arrondi": getattr(scenario.regles.stationnement, "page_arrondi", None),
             "details_places": cap.details_places,
             "m2_par_place": cap.m2_par_place,
@@ -898,17 +898,20 @@ _TYPES_PROJET = {"collectif", "etudiante", "senior", "social", "lotissement"}
 
 # Destinations ouvrant une catégorie L151-34 (donc un plafond national L151-35 « sous condition
 # d'éligibilité ») : le NOM commercial ne prouve pas la catégorie juridique → toujours « À confirmer ».
-_L15134 = {
-    "social": "logement locatif aidé (L151-34, 1°)",
-    "senior": "résidence pour personnes âgées (L151-34, 3°)",
-    "etudiante": "résidence universitaire (L151-34)",
-}
-# REMISE-1 (décision Vic) — SOURCE UNIQUE avec moteur._plafond_l151 (règle APPLIQUÉE) :
-#   · L151-35 (logement aidé / RPA / résidence universitaire, 1°-3° de L151-34) : au plus 1 place/logement,
-#     et au plus 0,5 À MOINS DE 800 m d'un transport collectif en site propre bien desservi.
-#   · L151-36 (AUTRES logements) : au plus 1 place/logement, SEULEMENT à moins de 800 m d'un tel transport.
-# FAISA-REGLES-1 (E-056) — rayon porté de 500 à 800 m par la loi n° 2025-1129 du 26/11/2025 ; l'AFFICHAGE
-# dit exactement ce que le moteur APPLIQUE (même seuil, mêmes citations).
+_L15134 = moteur_mod._CAT_L15134
+
+
+def _reserve_hebergement(type_projet):
+    if type_projet not in ("senior", "etudiante"):
+        return []
+    return [
+        f"Hypothèse à confirmer pour la catégorie {_L15134[type_projet]}. "
+        "L151-35 plafonne à 0,5 place par logement indépendamment de la desserte. "
+        "En EHPAD ou résidence universitaire, R151-46 compte un logement par groupe entier de trois "
+        "places d’hébergement. Effectif non renseigné, plafond total non établi."
+    ]
+
+
 _RAYON_TCSP_M = 800
 
 
@@ -1091,7 +1094,7 @@ def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, i
     cat = _L15134.get(type_projet)
     plafond = None
     if cat:
-        # L151-35 — logement aidé / senior / résidence universitaire : au plus 1 place/logt, 0,5 si < 800 m.
+        hebergement = _reserve_hebergement(type_projet)
         ratio = _ratio_l15135(sous_rayon, type_projet)
         # ETUDE-STATIONNEMENT-FIX-4 (LOT 2) — plafond CONDITIONNEL de 0,5 : pour un logement aidé à moins de
         # 800 m, le 0,5 n'est possible QUE si la qualité de la desserte est établie → affiché « possible »,
@@ -1103,8 +1106,8 @@ def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, i
             # clé historique (lue par l'écran) conservée ; le seuil est désormais 800 m (loi 2025-1129).
             "condition_tcsp_sous_500m": sous_rayon, "rayon_tcsp_m": _RAYON_TCSP_M, "distance_tcsp_m": dist,
             "eligibilite_categorie": "À confirmer", "statut": "À confirmer",
-            "applicable_si_eligible": sous_rayon,
-            "reduction_sous_500m": sous_rayon,
+            "applicable_si_eligible": bool(hebergement) or sous_rayon,
+            "reduction_sous_500m": bool(ratio_cond),
             "citation": (
                 f"Code de l'urbanisme L151-35 : pour un(e) {cat}, il ne peut être exigé plus de {ratio:g} "
                 f"aire de stationnement par logement"
@@ -1112,9 +1115,10 @@ def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, i
                    "en site propre bien desservi, < 800 m, loi 2025-1129) est ÉTABLIE — non imposé d'office"
                    if ratio_cond else "")
                 + " — le PLU ne s'applique que s'il est plus favorable."),
-            "note": ("Le nom « " + type_projet + " » ne prouve pas l'éligibilité juridique à la catégorie "
-                     "L151-34 ; à confirmer. Le 0,5 place/logement dépend en outre de la QUALITÉ de la desserte, "
-                     "non établie par LABUSE : il reste possible, pas imposé."),
+            "note": hebergement[0] if hebergement else (
+                "Plafond légal distinct du barème local. Éligibilité du logement aidé à confirmer. "
+                "La réduction à 0,5 nécessite une distance inférieure à 800 m et une qualité de desserte établie."),
+
         }
     elif type_projet == "collectif" and sous_rayon:
         # L151-36 — autres logements : au plus 1 place/logt, SEULEMENT à moins de 800 m d'un TCSP.
@@ -1163,7 +1167,7 @@ def _besoin_saisi(bareme, conv, programme, type_projet):
         return None
     return {"places": ex.places if ex.couvert else None, "residents": None if ex.details.get("arrondi_incertain") else ex.places_residents,
             "visiteurs": None if ex.details.get("arrondi_incertain") else ex.places_visiteurs,
-            "publiques": None if ex.details.get("publiques_incertaines") else ex.places_publiques, "conditions": list(ex.conditions),
+            "publiques": None if ex.details.get("publiques_incertaines") else ex.places_publiques, "conditions": list(ex.conditions) + _reserve_hebergement(type_projet),
             "arrondi": bareme.arrondi if bareme.page_arrondi else None, "page_arrondi": bareme.page_arrondi}
 
 
@@ -2015,8 +2019,9 @@ def etudier_payload(session, entree: dict) -> dict:
     # ETUDE-V6-2 (Lot 2) — « le stationnement limite » n'est affirmé que PROUVÉ (contrefactuel sans places).
     stat_limitante = any(f.get("facteur", "").startswith("stationnement") and f.get("limitant")
                          for f in facteurs_limitants)
-    # ETUDE-V6-2 (Lot 3) — le plafond L151-35 est un régime AÉRIEN ; en sous-sol, il est sans objet.
-    if stationnement == "sous_sol":
+    # Pas de seconde simulation fondée sur la distance pour les hébergements.
+    # Leur plafond par logement ne dépend pas du transport. Aucun lit n’est déduit des modules.
+    if stationnement == "sous_sol" or type_projet in ("senior", "etudiante"):
         pf = None
     if pf and pf["applicable_si_eligible"] and _pf_ratio is not None and demande and not stat_limitante:
         capacite_reduite = {"logements": None, "places": None, "ratio_par_logement": _pf_ratio,

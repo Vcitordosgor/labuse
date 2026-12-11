@@ -1246,8 +1246,8 @@ def _roles(base: list, programme: Optional[dict[str, int]]) -> list[tuple[str, o
 # DOCS-COHERENCE-1 (F6) — destinations ouvrant le plafond L151-35 (1° à 3° de L151-34).
 _L15134_F6 = {"social", "senior", "etudiante"}
 _CAT_L15134 = {"social": "logement locatif aidé (L151-34, 1°)",
-               "senior": "résidence pour personnes âgées (L151-34, 3°)",
-               "etudiante": "résidence universitaire (L151-34, 2°)"}
+               "senior": "établissement pour personnes âgées (L151-34, 2°)",
+               "etudiante": "résidence universitaire (L151-34, 3°)"}
 
 
 def _tcsp_dist_m(session, idus) -> Optional[int]:

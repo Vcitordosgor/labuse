@@ -1248,9 +1248,10 @@ function StationnementRegle({ regimes, lotissement, commune, zone }: { regimes: 
           </div>
           <p className="mt-1 text-[11px] text-txt">
             Au plus <b>{fmtDec(pf.ratio_plafond)} place / logement</b> pour {pf.categorie}.
-            {' '}Condition « à moins de 800 m d'un transport collectif » (loi 2025-1129) : {pf.condition_tcsp_sous_500m
-              ? <span className="text-mint">vérifiée{pf.distance_tcsp_m != null ? ` (${fmtInt(pf.distance_tcsp_m)} m)` : ''}</span>
-              : <span className="text-coral">non remplie</span>}. Éligibilité de catégorie : <b className="text-amber">{pf.eligibilite_categorie}</b>.
+            {pf.reference === 'L151-35' && pf.ratio_plafond === 0.5
+              ? ' Ce plafond est indépendant de la distance à une station.'
+              : <> Distance à une station de transport en site propre · {pf.distance_tcsp_m == null
+                ? 'inconnue' : `${fmtInt(pf.distance_tcsp_m)} m`}. Vérifier la qualité de desserte.</>} Éligibilité de catégorie : <b className="text-amber">{pf.eligibilite_categorie}</b>.
           </p>
           <p className="mt-0.5 text-[9.5px] text-txt-dim">{pf.note}</p>
         </div>
