@@ -95,6 +95,32 @@ export function bearingVoieVersProjet(fc: FeatureCollection): number | null {
   return ((Math.atan2(dLon, dLat) * 180) / Math.PI + 360) % 360
 }
 
+// Sépare les bâtiments IGN en deux : ceux dont le centre tombe DANS une parcelle de l'étude (= bâti
+// existant de la parcelle, que l'Étude suppose démoli → PAS un voisin) et les vrais voisins. Test simple
+// centre-dans-polygone (rayon) sur les anneaux des parcelles ; suffisant à l'échelle d'une parcelle.
+function centroideAnneaux(rings: LL[][]): LL | null {
+  let sx = 0, sy = 0, n = 0
+  for (const r of rings) for (const [lo, la] of r) { sx += lo; sy += la; n++ }
+  return n ? [sx / n, sy / n] : null
+}
+function pointDansAnneau(ring: LL[], pt: LL): boolean {
+  let dedans = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j]
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / ((yj - yi) || 1e-12) + xi) dedans = !dedans
+  }
+  return dedans
+}
+export function separerBati(bat: FeatureCollection, parcelleFc: FeatureCollection): { surParcelle: FeatureCollection; voisins: FeatureCollection } {
+  const anneaux = featuresOf(parcelleFc, 'parcelle').flatMap((f) => ringsOf(f.geometry as Geometry))
+  const sur: Feature[] = [], vois: Feature[] = []
+  for (const b of bat?.features ?? []) {
+    const c = centroideAnneaux(ringsOf(b.geometry as Geometry))
+    ;(c && anneaux.some((r) => pointDansAnneau(r, c)) ? sur : vois).push(b)
+  }
+  return { surParcelle: { type: 'FeatureCollection', features: sur }, voisins: { type: 'FeatureCollection', features: vois } }
+}
+
 // FeatureCollection filtré sur un ou plusieurs kinds (pour les sources maplibre par couche).
 export function fcDeKinds(fc: FeatureCollection, kinds: string[]): FeatureCollection {
   const set = new Set(kinds)

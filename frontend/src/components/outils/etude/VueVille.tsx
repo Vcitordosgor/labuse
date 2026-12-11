@@ -1,19 +1,20 @@
-// ETUDE-ECRAN-2 — onglet « Dans la ville » : vue 3D (bâtiments). Les bâtiments voisins viennent de la MÊME
+// ETUDE-ECRAN-2 — onglet « Dans la ville » : vue 3D (bâtiments). Les bâtiments VOISINS viennent de la MÊME
 // source que le mode « Relief + bâtiments » de la carte (`/map/batiments.geojson`, IGN BD TOPO), en volumes
-// GRIS à leur hauteur réelle ; un voisin sans hauteur connue reste à plat (height 0). Le PROJET est extrudé
-// niveau par niveau (hauteur du moteur) en volume vert, posé sur sa parcelle. On tourne et on zoome ; la vue
-// de départ regarde le projet depuis la RUE (côté le moins masqué) et cadre large (rue + une rangée de
-// voisins tout autour). TERRAIN REPRÉSENTÉ À PLAT : maplibre ne peut pas poser des volumes extrudés sur un
-// sol en pente sans les enterrer/faire onduler leur base, donc on garde le sol plat (dit sous la vue).
-// RIEN D'INVENTÉ : pas d'arbres, de façades, de textures. Carte montée seulement à l'ouverture de l'onglet.
-import { useEffect, useRef } from 'react'
+// GRIS à leur hauteur réelle. Le BÂTI EXISTANT des parcelles de l'étude (que l'Étude suppose démoli) n'est
+// PAS dessiné en volume : il est tracé en simple contour pointillé au sol, et dit sous la vue. Le PROJET est
+// extrudé niveau par niveau (hauteur du moteur) en volume vert, posé sur sa parcelle. La vue de départ
+// regarde le projet depuis la RUE (côté le moins masqué) et cadre large (rue + une rangée de voisins).
+// Fond = ortho IGN (photo, SANS texte → pas de numéros à l'envers quand on tourne). TERRAIN REPRÉSENTÉ À
+// PLAT (maplibre n'empile pas proprement des volumes sur une pente). RIEN D'INVENTÉ : pas d'arbres, de
+// façades, de textures. Carte montée seulement à l'ouverture de l'onglet.
+import { useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { reglerWorkerMaplibre } from '../../map/maplibreWorker'
-import { WMTS } from '../../map/basemaps'
+import { ORTHO_PROXY, ORTHO_MONDE } from '../../map/basemaps'
 import { getBatiments } from '../../../lib/api'
 import type { FeatureCollection, Feature } from 'geojson'
-import { bornes, bearingVoieVersProjet, featuresOf } from './mapEtudeUtils'
+import { bornes, bearingVoieVersProjet, featuresOf, separerBati } from './mapEtudeUtils'
 
 // Projet extrudé NIVEAU PAR NIVEAU : une copie de l'emprise par niveau, base = L×h, sommet = (L+1)×h.
 // Teintes alternées de vert de marque pour détacher les étages. Hauteur = niveaux × hauteur d'étage (moteur).
@@ -32,6 +33,7 @@ function projetParNiveau(geojson: FeatureCollection, niveaux: number, h: number)
 export function VueVille({ geojson, niveaux, hauteurEtageM }: { geojson: FeatureCollection; niveaux: number; hauteurEtageM: number }) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
+  const [batiDemoli, setBatiDemoli] = useState(false)
 
   useEffect(() => {
     if (!hostRef.current) return
@@ -46,8 +48,7 @@ export function VueVille({ geojson, niveaux, hauteurEtageM }: { geojson: Feature
     const Wpx = hostRef.current.clientWidth || 700
     // La hauteur bâtie élargit la silhouette à l'écran : un R+3 paraît ~2× plus large qu'un R+1 à emprise
     // égale. On vise donc une EMPRISE AU SOL d'autant plus petite que le projet est haut (≈ 0,58 / niveaux),
-    // pour que le VOLUME occupe ~1/4 à 1/3 de la largeur dans tous les cas, en gardant la rue et une rangée
-    // de voisins autour. Bornée pour un bâtiment très bas (R+0) ou très haut.
+    // pour que le VOLUME occupe ~1/4 à 1/3 de la largeur dans tous les cas. Bornée (R+0 très bas / très haut).
     const CIBLE = Math.max(0.1, Math.min(0.5, 0.58 / Math.max(1, niveaux)))
     const zBrut = Math.log2((CIBLE * Wpx * 156543.03 * cosf) / largeurM)
     const zoom = Math.max(15.5, Math.min(20, zBrut))
@@ -64,17 +65,23 @@ export function VueVille({ geojson, niveaux, hauteurEtageM }: { geojson: Feature
     mapRef.current = m
 
     m.on('load', () => {
-      // fond Plan IGN v2 (porte les noms de voies quand ils existent). SOL PLAT (pas de relief) : voir l'en-tête.
-      m.addSource('plan', { type: 'raster', tiles: [WMTS('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'image/png')], tileSize: 256, maxzoom: 18, attribution: '© IGN Plan IGN v2' })
-      m.addLayer({ id: 'plan', type: 'raster', source: 'plan', paint: { 'raster-opacity': 0.9 } })
+      // FOND = ortho IGN (photo, aucun texte → pas de numéros de rue à l'envers quand on tourne). SOL PLAT.
+      m.addSource('ortho-monde', { type: 'raster', tiles: ORTHO_MONDE.tiles, tileSize: 256, maxzoom: 12 })
+      m.addLayer({ id: 'ortho-monde', type: 'raster', source: 'ortho-monde' })
+      m.addSource('ortho', { type: 'raster', tiles: [ORTHO_PROXY('express')], tileSize: 256, maxzoom: 19, attribution: '© IGN Ortho Express 2025' })
+      m.addLayer({ id: 'ortho', type: 'raster', source: 'ortho' })
 
-      // BÂTIMENTS VOISINS (IGN BD TOPO) — GRIS NEUTRE (aucune teinte verte, pour que le projet vert
-      // ressorte nettement) ; hauteur réelle `h` ; sans hauteur → height 0 (à plat).
+      // BÂTIMENTS VOISINS (IGN BD TOPO) — GRIS NEUTRE (aucune teinte verte) ; hauteur réelle `h` ; sans
+      // hauteur → height 0 (à plat). Le bâti existant DES parcelles de l'étude est retiré de cette couche.
       m.addSource('voisins', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } as never })
       m.addLayer({ id: 'voisins', type: 'fill-extrusion', source: 'voisins',
         paint: { 'fill-extrusion-color': '#A6A9AC', 'fill-extrusion-height': ['coalesce', ['get', 'h'], 0], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.9 } })
-      m.addLayer({ id: 'voisins-plat', type: 'line', source: 'voisins',
-        paint: { 'line-color': '#7B7F83', 'line-width': 1, 'line-opacity': 0.8 } })
+
+      // BÂTI EXISTANT de la parcelle (supposé démoli) — simple empreinte au sol : aplat discret + contour
+      // pointillé. PAS de volume (il n'existera plus).
+      m.addSource('demoli', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } as never })
+      m.addLayer({ id: 'demoli-fill', type: 'fill', source: 'demoli', paint: { 'fill-color': '#0A0C0B', 'fill-opacity': 0.14 } })
+      m.addLayer({ id: 'demoli-l', type: 'line', source: 'demoli', paint: { 'line-color': '#F4F7F5', 'line-width': 1.4, 'line-dasharray': [2, 2] } })
 
       // parcelle + voies du moteur (au sol)
       m.addSource('proj2d', { type: 'geojson', data: geojson as never })
@@ -88,14 +95,19 @@ export function VueVille({ geojson, niveaux, hauteurEtageM }: { geojson: Feature
       m.addLayer({ id: 'projet', type: 'fill-extrusion', source: 'projet',
         paint: { 'fill-extrusion-color': ['get', 'col'], 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-opacity': 0.96 } })
 
-      // voisins chargés par BBOX (élargie autour du terrain), à l'ouverture.
+      // bâtiments chargés par BBOX, à l'ouverture, puis séparés voisins / bâti de la parcelle.
       const marge = 0.0016
       getBatiments([pb[0] - marge, pb[1] - marge, pb[2] + marge, pb[3] + marge])
-        .then((fc) => { const s = m.getSource('voisins') as maplibregl.GeoJSONSource | undefined; s?.setData(fc as never) })
+        .then((fc) => {
+          if (mapRef.current !== m) return
+          const { surParcelle, voisins } = separerBati(fc as FeatureCollection, geojson)
+          ;(m.getSource('voisins') as maplibregl.GeoJSONSource | undefined)?.setData(voisins as never)
+          ;(m.getSource('demoli') as maplibregl.GeoJSONSource | undefined)?.setData(surParcelle as never)
+          setBatiDemoli(surParcelle.features.length > 0)
+        })
         .catch(() => {})
     })
 
-    // zoom/boussole en BAS À DROITE
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true, showZoom: true, showCompass: true }), 'bottom-right')
     return () => { m.remove(); mapRef.current = null }
   }, [geojson, niveaux, hauteurEtageM])
@@ -110,6 +122,11 @@ export function VueVille({ geojson, niveaux, hauteurEtageM }: { geojson: Feature
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-txt">
         <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#4ADE80' }} />Le projet</span>
         <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#A6A9AC' }} />Bâtiments voisins</span>
+        {batiDemoli && (
+          <span className="inline-flex items-center gap-1.5">
+            <svg width="16" height="8" aria-hidden><rect x="0.5" y="0.5" width="15" height="7" fill="#0A0C0B" fillOpacity="0.14" stroke="#F4F7F5" strokeWidth="1" strokeDasharray="2 2" /></svg>Bâti existant supposé démoli
+          </span>
+        )}
       </div>
     </div>
   )

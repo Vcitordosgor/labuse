@@ -481,6 +481,24 @@ Preuve régénérée : `sxs-v3-aerienne.png`, `sxs-v3-ville.png` (4 terrains × 
    plat) et c'est **dit sous la vue** : « Terrain représenté à plat. » Les volumes (projet et voisins)
    reposent net sur un plan commun. Le relief reste servi par ailleurs (diagnostic ci-dessus conservé).
 
+### ETUDE-ECRAN-2 — passe « bâti existant / numéros » (3 points)
+
+Preuve régénérée : `sxs-v3-aerienne.png`, `sxs-v3-ville.png`. Saint-Denis AV0206 relu en premier.
+
+1. **Bâti existant des parcelles de l'étude ≠ voisin** (les deux vues) : les bâtiments IGN dont le centre
+   tombe DANS une parcelle de l'étude (`separerBati`, test centre-dans-polygone) sont **retirés des voisins
+   gris** et tracés en **simple contour pointillé au sol** (aplat léger + pointillé), avec la mention SOUS la
+   vue « **Bâti existant supposé démoli** » — **seulement s'il y en a**. Vérifié : AV0206 (le volume gris qui
+   recouvrait le projet était le bâti existant de la parcelle → il disparaît, le projet est **dégagé**) ;
+   AW0008 (1 bâtiment IGN sur la parcelle, h = 4,8 m ≈ 88 m² — empreinte pointillée visible, cf. aérienne).
+   En aérienne le contour est dessiné AU-DESSUS du projet pour rester visible même si le neuf prend la place.
+2. **Saint-Denis AV0206 dégagé** : ce n'était pas l'angle mais le bâti existant (point 1). Le projet est
+   désormais entièrement visible, entouré de ses voisins.
+3. **Plus de numéros de rue à l'envers** (AW0008) : le fond « Dans la ville » passe du **Plan IGN v2**
+   (raster dont le texte tourne avec la vue → numéros à l'envers) à l'**ortho IGN** (photo, **aucun texte**).
+   Les libellés ne peuvent plus être illisibles quel que soit l'angle (option « masque les numéros » du
+   mandat) ; le fond reste la vraie photo IGN, cohérent avec la vue aérienne.
+
 ## Tests
 
 - Front : `npx vitest run` → **109 fichiers, 500 tests, tous verts** (dont `maquette3d-axono.test.ts`
