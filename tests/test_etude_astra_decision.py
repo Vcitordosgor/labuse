@@ -110,3 +110,21 @@ def test_derniere_page_controles_et_revision_ensemble(nb):
     # Quatre priorités sont également reprises en page de synthèse.
     assert html.rsplit("<section", 1)[-1].count("Point de contrôle géométrique ") == nb
     assert len(HTML(string=html).render().pages) == 4
+
+
+def test_uc_saint_andre_ne_presume_pas_une_majoration_de_hauteur():
+    from labuse.implantation.decision import decision
+    p = {"regles": {"insee": "97409", "zone": "UC",
+                     "lignes": [{"article": "UC 10", "valeur": 9,
+                                 "source_url": "https://www.saint-andre.re/wp-content/uploads/2019/03/3-RSglement.pdf#page=40"}]},
+         "terrain": {"aire_dessin_m2": 4145},
+         "programme_saisi": {"demande": {"T4": 9}}}
+    v = {"programme": {"par_type": {"T4": 4}}, "resume": {"logements": 4}}
+    d = decision(p, v)
+    assert d["statut"] == "À compléter"
+    assert "5 T4" in d["lecture"]["objectif"]
+    assert "Éligibilité non établie" in d["lecture"]["objectif"]
+    p["terrain"]["aire_dessin_m2"] = 3999
+    assert "12 m" not in decision(p, v)["lecture"]["objectif"]
+    p["regles"]["insee"] = "97415"
+    assert "objectif" not in decision(p, v)["lecture"]

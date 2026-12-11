@@ -2983,7 +2983,7 @@ export interface EtudeGrandeur { valeur_m2: number | null; statut: string; detai
 export interface EtudeVariante extends EtudeScenario {
   surfaces_plan?: { clos_estime: number | null; varangues: number | null; coursives: number | null; avec_ouverts: number | null; socle_enterre: number | null }
   decision?: {
-    lecture?: { implantation: number | null; morceaux: number[]; acces_isole: string | null }
+    lecture?: { implantation: number | null; morceaux: number[]; acces_isole: string | null; objectif?: string }
     lignes: Array<{ type: string; demande: number | null; plan: number | null; manque: number | null }>
     demande: number | null; plan: number | null; manque: number | null; coherent: boolean
     verdict: string; statut: string | null; controles: Record<string, number>

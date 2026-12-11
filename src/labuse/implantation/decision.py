@@ -66,10 +66,23 @@ def decision(payload, variante):
     else:
         verdict = "Programme proposé"
     lecture = lecture_du_plan(variante)
+    regles = payload.get("regles") or {}
+    texte_uc = any(l.get("article") == "UC 10" and l.get("valeur") == 9
+                   and (l.get("source_url") or "").endswith("/2019/03/3-RSglement.pdf#page=40")
+                   for l in regles.get("lignes") or [])
+    if manque and texte_uc and regles.get("insee") == "97409" and regles.get("zone") == "UC":
+        ecart = " · ".join(f"{l['manque']} {l['type']}" for l in lignes if l["manque"])
+        aire = (payload.get("terrain") or {}).get("aire_dessin_m2")
+        lecture["objectif"] = (f"{sum(demande.values())} logements non démontrés. Il manque {ecart}. "
+                               "Tester des ailes courtes à 9 m à l’égout. Justifier les retraits et les baies "
+                               "principales en vis-à-vis (8 m entre ouvertures, UC 7 et 8 p. 39).")
+        if aire is not None and aire >= 4000:
+            lecture["objectif"] += (" UC 10.2 p. 40 · 12 m à l’égout sur 40 % des constructions au plus "
+                                     "si projet d’aménagement sur au moins 4 000 m². Éligibilité non établie.")
     statut = variante.get("verdict_affiche") or variante.get("verdict")
     if not coherence or controles["Échoué"]:
         statut = "À revoir"
-    elif lecture["acces_isole"] or controles["Non effectué"] or controles["À confirmer"] or (payload.get("recherche") or {}).get("etat") == "partielle":
+    elif manque or (variante.get("stationnement") or {}).get("liaison") or lecture["acces_isole"] or controles["Non effectué"] or controles["À confirmer"] or (payload.get("recherche") or {}).get("etat") == "partielle":
         statut = "À compléter"
     return {"lecture": lecture, "lignes": lignes, "demande": sum(demande.values()) if demande else None,
             "plan": n, "manque": manque, "coherent": coherence, "verdict": verdict,

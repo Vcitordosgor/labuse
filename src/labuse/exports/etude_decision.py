@@ -101,6 +101,8 @@ def rendu_decision(payload, ref, genere_le):
         ["Zone d’implantation après retraits" + (f" · {len(zones)} secteurs" if len(zones) > 1 else ""),
          surface(lecture["implantation"] if zones else s["implantation"])],
         ["Emprise du bâtiment sur ce plan", surface(v.get("emprise_sol_m2"))]]))
+    if lecture.get("objectif"):
+        synthese += f'<p class="note">{texte(lecture["objectif"])}</p>'
     if lecture.get("acces_isole"):
         synthese += f'<p class="note">{texte(lecture["acces_isole"])}</p>'
     if payload.get("terrain_suppose_libere"):

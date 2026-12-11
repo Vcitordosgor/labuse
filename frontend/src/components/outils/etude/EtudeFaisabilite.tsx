@@ -825,6 +825,10 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
               className={`h-8 rounded-md border px-3 text-[13px] ${vue === k ? 'border-mint bg-mint text-mint-on' : 'border-line-2 text-txt hover:bg-surface-3'}`}>{lab}</button>
           ))}
         </div>
+        {lecture?.objectif && <details className="rounded-md border border-amber/40 px-3 py-2 text-xs leading-5 text-amber">
+          <summary className="cursor-pointer">{d?.demande} logements non démontrés · Conditions à vérifier</summary>
+          <p className="mt-1">{lecture.objectif}</p>
+        </details>}
         {lecture?.acces_isole && <div className="rounded-md border border-amber/40 px-3 py-2 text-xs leading-5 text-amber">
           {lecture.acces_isole}
           <button type="button" className="ml-2 text-mint underline" onClick={() => montrer('Accès en zone rouge (PPR)')}>Voir la coupure</button>
