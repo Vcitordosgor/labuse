@@ -50,6 +50,9 @@ td:first-child,th:first-child{text-align:left}tr{break-inside:avoid}
 .sources .dense td:nth-child(odd),.sources .dense th:nth-child(odd){text-align:left;width:32%}
 .sources .dense td:nth-child(even),.sources .dense th:nth-child(even){width:18%}
 .sources .dense td:nth-child(3),.sources .dense th:nth-child(3){border-left:2mm solid #fff}
+section:nth-of-type(2) h2{margin:3mm 0 1mm}
+section:nth-of-type(2) .chiffres{margin:2mm 0}
+section:nth-of-type(2) p{margin:1mm 0 2mm}
 section:nth-of-type(3) td,section:nth-of-type(3) th{padding:1mm 1.5mm}
 section:nth-of-type(3) h2{margin-top:4mm}
 section:nth-of-type(3) p{margin:1mm 0 2mm}
@@ -136,7 +139,7 @@ def rendu_decision(payload, ref, genere_le):
                   if liaison.get("reliees") is not None else "")
         plan += f'<p class="note">{cumul}{texte(liaison["motif"])}</p>'
     plan += '<p class="note">Les places au plan ne prouvent pas la continuité de la desserte, les girations ni la faisabilité des rampes. Les activités hors logement doivent être instruites séparément.</p>'
-    plan += f'<h2>Sol disponible</h2><p>{surface(v.get("pleine_terre_m2"))} avant aménagements complémentaires, dont toute rampe restant à placer. Vérifier les dalles, les cheminements et les prescriptions de risque.</p>'
+    plan += f'<p class="note"><b>Sol disponible · {surface(v.get("pleine_terre_m2"))}</b> avant aménagements complémentaires, dont toute rampe restant à placer. Vérifier les dalles, les cheminements et les prescriptions de risque.</p>'
     html += page("Plan masse", plan)
     coupe = f'<p>{texte(site)} · {texte(v.get("niveaux_label"))}</p><div class="dessin coupe">{dessin("coupe_svg")}</div>'
     coupe += '<p class="note">Coupe de principe. Les altitudes et les décrochements sont à contrôler sur un relevé de géomètre.</p>'
