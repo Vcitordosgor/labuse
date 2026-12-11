@@ -1082,7 +1082,37 @@ def _stationnement_regimes(session, idus: list[str], type_projet: str, regles, i
     return {"general": general, "plafond_national": plafond}
 
 
-def stationnement_payload(session, idus: list[str], type_projet: str) -> dict:
+def _besoin_saisi(bareme, conv, programme, type_projet):
+    """Même barème que le dessin. Ne pas inventer la SDP des noyaux avant l'implantation."""
+    from .regles import DESTINATION_PAR_PROJET
+    if not programme or not bareme.validee or programme.get("mode") != "saisi":
+        return None
+    lignes = programme.get("lignes") or []
+    if not isinstance(lignes, list) or not lignes or any(
+        not isinstance(l, dict) or not isinstance(l.get("nombre"), int) or l["nombre"] < 1
+        or not isinstance(l.get("surface_m2"), (int, float)) or not 0 < l["surface_m2"] < 10000
+        or l.get("social") or str(l.get("type", "")).upper() not in _BASES_PROGRAMME for l in lignes
+    ) or sum(l["nombre"] for l in lignes) > 5000 or programme.get("rdc"):
+        return None
+    dest = DESTINATION_PAR_PROJET.get(type_projet)
+    if not dest or bareme.m2_par_place or (bareme.visiteurs and bareme.visiteurs.par_m2_sdp):
+        return None
+    if any((l.par_m2 or l.m2_tranche) and l.destination in (dest, "collectif") for l in bareme.lignes):
+        return None
+    specs = specs_programme(programme)
+    modules = conventions_programme(conv, specs, programme).modules
+    demande, _, _ = _programme_vers_demande(programme)
+    if sum(demande.values()) != sum(l["nombre"] for l in lignes) or not demande.keys() <= modules.keys():
+        return None
+    ex = bareme.exiger([modules[k] for k, n in demande.items() for _ in range(n)], destination=dest)
+    if not ex or not ex.couvert:
+        return None
+    return {"places": ex.places, "residents": ex.places_residents, "visiteurs": ex.places_visiteurs,
+            "publiques": ex.places_publiques, "conditions": list(ex.conditions),
+            "arrondi": bareme.arrondi if bareme.page_arrondi else None, "page_arrondi": bareme.page_arrondi}
+
+
+def stationnement_payload(session, idus: list[str], type_projet: str, programme: dict | None = None) -> dict:
     """ETUDE-V6 (Lot C, étape 2) — la règle de stationnement applicable, SANS lancer le moteur : règle
     générale du PLU (commune/zone/destination : unité, article, millésime, état) + plafond L151-35
     « sous condition d'éligibilité » pour les destinations L151-34. Rapide (pas de recherche)."""
@@ -1093,8 +1123,12 @@ def stationnement_payload(session, idus: list[str], type_projet: str) -> dict:
         raise ValueError(f"type de projet inconnu : {type_projet}")
     conv = charger_conventions()
     terrain, regles, _zone = moteur_mod._charger(session, idus, None, conv, avec_pente=False)
+    besoin = None
+    if programme:
+        regles_s = moteur_mod.attacher_plafond_national(session, idus, type_projet, regles)
+        besoin = _besoin_saisi(regles_s.stationnement, conv, programme, type_projet)
     mx = regles.mixite
-    return {"commune": terrain.commune, "insee": terrain.insee, "zone": regles.zone,
+    return {"besoin": besoin, "commune": terrain.commune, "insee": terrain.insee, "zone": regles.zone,
             "type_projet": type_projet,
             "regimes": _stationnement_regimes(session, idus, type_projet, regles, terrain.insee),
             # ETUDE-V6-4 (item 5) — mixité sociale servie dès l'étape 2 (comme dans le résultat et le PDF).

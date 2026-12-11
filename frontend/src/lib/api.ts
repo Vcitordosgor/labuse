@@ -2938,14 +2938,15 @@ export interface EtudeStationnementRegimes {
   } | null
 }
 export interface EtudeStationnementOut {
+  besoin?: { places: number; residents: number; visiteurs: number; publiques: number; conditions: string[]; arrondi: string | null; page_arrondi: number | null } | null
   commune: string; insee: string; zone: string; type_projet: string
   regimes: EtudeStationnementRegimes
   // ETUDE-V6-4 (item 5) — mixité sociale servie dès l'étape 2. (item 3) — lien doc + millésime.
   mixite?: { quota_pct: number | null; seuil_m2: number | null; article: string | null; page_pdf: number | null; citation: string | null; source_url?: string | null; millesime?: string | null } | null
 }
-export const postEtudeStationnement = (idus: string[], type_projet: string) =>
+export const postEtudeStationnement = (idus: string[], type_projet: string, programme?: EtudeIn['programme']) =>
   j<EtudeStationnementOut>('/modules/etude/stationnement', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idus, type_projet }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idus, type_projet, programme }),
   })
 // ETUDE-V6-2 (Lot 4) — enveloppe ESTIMÉE à l'étape 3, avant le calcul complet (rapide, sans moteur).
 export interface EtudeJaugeOut {

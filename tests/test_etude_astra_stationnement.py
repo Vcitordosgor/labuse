@@ -1,0 +1,63 @@
+"""Confrontation au règlement. Un témoin par commune, sans accès à la base."""
+from types import SimpleNamespace
+
+import pytest
+
+from labuse.implantation.conventions import charger as conventions
+from labuse.implantation.regles import charger
+from labuse.implantation.service import _besoin_saisi
+
+
+def logements(n, pieces=2, surface=56):
+    return [SimpleNamespace(pieces=pieces, surface_m2=surface)] * n
+
+
+# Dix T2 de 56 m², SDP d'opération imposée à 560 m² pour tester les tranches.
+# Nombre sur le terrain, hors places sur voie publique. Pages physiques du PDF GPU.
+@pytest.mark.parametrize("commune,zone,page,attendu", [
+    (1, "Ua", 17, 16), (2, "Ua", 22, 10), (3, "Ua", 27, 22),
+    (4, "UA", 22, 10), (5, "UB", 31, 10), (6, "Ua", 103, 15),
+    (7, "Ua", 30, 9), (8, "UA", 21, 22), (9, "UC", 42, 15),
+    (10, "Ua", 17, 12), (11, "Ui", 19, 10), (12, "U1", 25, 10),
+    (13, "UA", 13, 10), (14, "UC", 52, 20), (15, "U3c", 120, 22),
+    (16, "Ucv", 72, 7), (17, "U", None, None), (18, "UA", 26, 10),
+    (19, "Ua", 17, 15), (20, "UA", 17, 20), (21, "UA", 18, 20),
+    (22, "Ua", 22, 15), (23, "Ua", 22, 16), (24, "Ua", 28, 15),
+])
+def test_bareme_commune(commune, zone, page, attendu):
+    b = charger(f"974{commune:02}", zone).stationnement
+    assert b.page_pdf == page
+    ex = b.exiger(logements(10), sdp_total=560)
+    if attendu is None:
+        assert ex is None
+    else:
+        assert ex.couvert and ex.places == attendu and b.article and b.citation
+
+
+@pytest.mark.parametrize("n,visiteurs", [(5, 0), (6, 1), (10, 2), (26, 5), (32, 6)])
+def test_u3c_visiteurs_arrondis_en_fin_de_calcul(n, visiteurs):
+    b = charger("97415", "U3c").stationnement
+    ex = b.exiger(logements(n))
+    assert ex.places_visiteurs == visiteurs
+    assert ex.places == 2 * n + visiteurs
+    assert b.page_arrondi == 122
+    assert b.exiger(logements(n), destination="etudiant").places_visiteurs == 0
+
+
+def test_trois_bassins_plafond_du_collectif():
+    b = charger("97423", "Ua").stationnement
+    assert b.exiger(logements(10, surface=115), sdp_total=1150).places == 20
+
+
+def test_saisie_et_dessin_etang_sale():
+    b = charger("97404", "UA").stationnement
+    programme = {"mode": "saisi", "lignes": [
+        {"type": "T2", "nombre": 12, "surface_m2": 56},
+        {"type": "T3", "nombre": 4, "surface_m2": 70},
+        {"type": "T4", "nombre": 3, "surface_m2": 80},
+    ]}
+    besoin = _besoin_saisi(b, conventions(), programme, "collectif")
+    assert besoin["places"] == 22 and besoin["page_arrondi"] == 22
+    assert b.exiger(logements(12) + logements(4, 3) + logements(3, 4)).places == 22
+    assert _besoin_saisi(charger("97416", "Ucv").stationnement, conventions(),
+                         programme, "collectif") is None

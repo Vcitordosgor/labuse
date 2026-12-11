@@ -42,23 +42,13 @@ const LOI_L151 = 'Stationnement : au plus 1 place par logement (Code de l\'urban
 type ProjetK = 'collectif' | 'etudiante' | 'senior' | 'social' | 'lotissement'
 const PROJETS: { k: ProjetK; label: string; desc: string; park: string; horsMaquette?: boolean }[] = [
   { k: 'collectif', label: 'Logement collectif', desc: 'Immeuble de logements, en accession ou en location.', park: 'Stationnement : règle du PLU, selon le type de logement.' },
-  { k: 'etudiante', label: 'Résidence étudiante', desc: 'Studios et T1 avec services communs.', park: LOI_L151 },
-  { k: 'senior', label: 'Résidence senior', desc: 'Logements adaptés avec services communs.', park: LOI_L151 },
+  { k: 'etudiante', label: 'Résidence étudiante', desc: 'Studios et T1 avec services communs.', park: "Plafond sous conditions d’éligibilité à l’article L. 151-35. Vérifier la catégorie de résidence."  },
+  { k: 'senior', label: 'Résidence senior', desc: 'Logements adaptés avec services communs.', park: "Plafond sous conditions d’éligibilité à l’article L. 151-35. Vérifier la catégorie de résidence."  },
   { k: 'social', label: 'Logement social', desc: 'Logements locatifs aidés.', park: LOI_L151 },
   { k: 'lotissement', label: 'Lotissement', desc: 'Division du terrain en lots à bâtir, avec une voie de desserte.', park: 'Ce parcours n\'est pas montré dans cette maquette.', horsMaquette: true },
 ]
 const ETAPES = ['Parcelles', 'Projet', 'Programme', 'Étude'] as const
 
-// Places EXIGÉES en direct (étape 3) — barème PLU cité (collectif : 1 / 1,5 / 2 par pièce ; autres
-// destinations : ≤ 1 par logement, L151-35). Estimation d'aide à la saisie, CONFIRMÉE par le calcul
-// (le moteur sert places_imposees dans le résultat). Mirroir de la formule déjà en place dans EtudeV6.
-function placesExigees(cnt: Record<TypeK, number>, projet: ProjetK | null): number {
-  const total = (Object.values(cnt) as number[]).reduce((a, b) => a + b, 0)
-  if (!projet || projet === 'collectif' || projet === 'lotissement') {
-    return Math.ceil(cnt.Studio + cnt.T1 + cnt.T2 + 1.5 * (cnt.T3 + cnt.T4) + 2 * cnt.T5)
-  }
-  return total  // étudiante / senior / social : au plus 1 par logement
-}
 // Enveloppe estimée (jauge serveur) — même méthode que EtudeV6 (server-fed, pas un calcul moteur local).
 function enveloppeJauge(jd: EtudeJaugeOut | undefined, cnt: Record<TypeK, number>, surfaceDe: (t: string) => number,
                         mode: 'aerien' | 'sous_sol'): number | null {
@@ -182,7 +172,16 @@ export function EtudeFaisabilite({ initialIdus, onClose }: {
   const modifiee = PROG.some((p) => srf[p.k] != null && srf[p.k] !== p.surf)
   const total = (Object.values(cnt) as number[]).reduce((a, b) => a + b, 0)
   const shabVarangues = PROG.reduce((s, p) => s + (cnt[p.k] || 0) * surfOf(p.k), 0)
-  const places = placesExigees(cnt, projet)
+  const programme: EtudeIn['programme'] = useMemo(() => ({
+    mode: 'saisi', lignes: PROG.filter((p) => cnt[p.k] > 0).map((p) => ({
+      type: p.k, nombre: cnt[p.k], surface_m2: srf[p.k] ?? p.surf, varangue_m2: p.varangue,
+    })),
+  }), [cnt, srf])
+  const [saisie, setSaisie] = useState(programme)
+  useEffect(() => {
+    const timer = setTimeout(() => setSaisie(programme), 250)
+    return () => clearTimeout(timer)
+  }, [programme])
 
   // ── requêtes amont (validées par le moteur, pas de calcul local) ──
   const valide = useQuery({
@@ -195,9 +194,10 @@ export function EtudeFaisabilite({ initialIdus, onClose }: {
     queryFn: async () => Promise.all(sel.map((idu) => getParcelGeojson(idu))),
   })
   const statio = useQuery({
-    queryKey: ['ecran-statio', sel.join(','), projet], queryFn: () => postEtudeStationnement(sel, projet!),
+    queryKey: ['ecran-statio', sel.join(','), projet, saisie], queryFn: () => postEtudeStationnement(sel, projet!, saisie),
     enabled: step >= 2 && !!projet && sel.length > 0, staleTime: 60_000,
   })
+  const places = programme === saisie ? statio.data?.besoin?.places : undefined
   const jaugeQ = useQuery({
     queryKey: ['ecran-jauge', sel.join(','), projet], queryFn: () => postEtudeJauge(sel, projet!, undefined),
     enabled: step === 3 && !!projet && projet !== 'lotissement' && !!v?.contiguite.ok, staleTime: 60_000,
@@ -210,7 +210,7 @@ export function EtudeFaisabilite({ initialIdus, onClose }: {
     idus: sel, type_projet: projet ?? 'collectif',
     stationnement: park === 'ss' ? 'sous_sol' : 'aerien',
     niveaux_sous_sol: park === 'ss' ? 1 : undefined,
-    programme: { mode: 'saisi', lignes: PROG.filter((p) => cnt[p.k] > 0).map((p) => ({ type: p.k, nombre: cnt[p.k], surface_m2: surfOf(p.k), varangue_m2: varOf(p.k) })) },
+    programme,
   })
   const lancer = () => { setStep(4); analyse.mutate(corps()) }
   const resultat: EtudePayload | undefined = analyse.data
@@ -270,7 +270,7 @@ export function EtudeFaisabilite({ initialIdus, onClose }: {
     { k: 'Programme', v: total ? `${total} logement${total > 1 ? 's' : ''}` : dash },
     { k: 'Détail', v: total ? PROG.filter((p) => cnt[p.k] > 0).map((p) => `${cnt[p.k]} ${p.k}`).join(' · ') : dash },
     { k: 'Stationnement', v: step >= 3 ? (park === 'ss' ? 'Sous-sol, 1 niveau' : 'Aérien') : dash },
-    { k: 'Places exigées', v: total ? String(places) : dash },
+    { k: 'Places exigées', v: total && places != null ? String(places) : 'À vérifier' },
   ]
 
   const RecapCol = (
@@ -465,7 +465,7 @@ function EtapeProgramme({ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, tot
   const gen = statioData?.regimes?.general
   const parkRule = gen?.regle_courte
     ? `${gen.regle_courte}${gen.article ? ` (${gen.article}${gen.page_pdf ? ` · p. ${gen.page_pdf}` : ''})` : ''}`
-    : LOI_L151
+    : 'Barème local à vérifier.'
   return (
     <div className="flex flex-1 gap-6 p-6">
       <div className="flex-1">
@@ -532,8 +532,14 @@ function EtapeProgramme({ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, tot
               <button type="button" onClick={() => setPark('air')} className={`h-8 px-3 text-[13px] ${park === 'air' ? 'bg-mint text-mint-on' : 'text-txt'}`}>Aérien</button>
               <button type="button" onClick={() => setPark('ss')} className={`h-8 px-3 text-[13px] ${park === 'ss' ? 'bg-mint text-mint-on' : 'text-txt'}`}>Sous-sol, 1 niveau</button>
             </div>
-            <div className="mt-3 font-mono text-lg text-txt-hi">{places} places exigées</div>
+            <div className="mt-3 font-mono text-lg text-txt-hi">{places == null ? 'Besoin à vérifier' : `${places} places selon la saisie`}</div>
+            {places != null && statioData?.besoin && <p className="mt-1 text-sm text-txt">
+              {statioData.besoin.residents} résidents · {statioData.besoin.visiteurs} visiteurs
+              {statioData.besoin.publiques > 0 && ` · ${statioData.besoin.publiques} publiques en plus`}
+              {statioData.besoin.page_arrondi && ` · arrondi inférieur p. ${statioData.besoin.page_arrondi}`}
+            </p>}
             <p className="mt-1 text-[12px] text-txt-mut">{parkRule}</p>
+            {places != null && statioData?.besoin?.conditions.map((c: string) => <p key={c} className="text-xs text-txt-mut">{c}</p>)}
           </div>
           <div className="rounded-md border border-line bg-surface-2 p-4">
             <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Estimation avant calcul</div>

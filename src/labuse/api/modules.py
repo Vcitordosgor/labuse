@@ -2970,6 +2970,7 @@ def etude_parcelles(body: EtudeParcellesIn, db: Session = Depends(get_db)) -> di
 
 
 class EtudeStationnementIn(BaseModel):
+    programme: dict | None = None
     # ETUDE-V6 (Lot C, étape 2) — la règle de stationnement applicable à l'assiette et à la destination.
     idus: list[str] = Field(default_factory=list)
     type_projet: str = Field("collectif")
@@ -2987,7 +2988,7 @@ def etude_stationnement(body: EtudeStationnementIn, db: Session = Depends(get_db
     for idu in (body.idus or []):
         idu = _check_idu(idu)
     try:
-        return stationnement_payload(db, body.idus, body.type_projet)
+        return stationnement_payload(db, body.idus, body.type_projet, body.programme)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
 

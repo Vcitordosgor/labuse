@@ -12,7 +12,7 @@ hauteur à l'égout sinon au faîtage.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Optional
 
 
@@ -166,6 +166,8 @@ class BaremeStationnement:
     # ETUDE-STATIONNEMENT-FIX-2 (reliquat #5) — norme de stationnement VÉLO, CHIFFRÉE quand le PLU la fixe.
     # {unite: 'm2_par_logement'|'pct_sdp'|'emplacements_par_logements', valeur, seuil_sdp_m2?, citation}.
     velo: Optional[dict] = None
+    plafond_collectif: Optional[float] = None
+    page_arrondi: Optional[int] = None
 
     def velo_requis(self, logements: int, sdp_m2: float,
                     par_pieces: "Optional[list[int]]" = None) -> Optional[tuple[str, str]]:
@@ -274,9 +276,9 @@ class BaremeStationnement:
             return 0, 0
         v = 0.0
         if vz.par_logements:
-            v = math.ceil(n / vz.par_logements - 1e-9) * vz.places
+            v = n / vz.par_logements * vz.places
         elif vz.par_m2_sdp:
-            v = math.ceil(sdp_tot / vz.par_m2_sdp - 1e-9) * vz.places
+            v = sdp_tot / vz.par_m2_sdp * vz.places
         v = int(math.floor(v + 1e-9) if vz.arrondi == "inferieur" else math.ceil(v - 1e-9))
         return (0, v) if vz.publique else (v, 0)
 
@@ -514,6 +516,11 @@ class BaremeStationnement:
             details["publiques"] = pub
 
         residents = int(residents)
+        if destination == "collectif" and self.plafond_collectif is not None:
+            limite = math.floor(n * self.plafond_collectif)
+            if residents > limite:
+                ecartees += (f"{formule} = {residents}",)
+                residents, formule = limite, f"plafond local de {self.plafond_collectif:g} places par logement"
         residents, formule, ecartees = self._cap_plafond(residents, n, formule, ecartees)
         return ExigenceStationnement(
             places=residents + vis, places_residents=residents, places_visiteurs=vis,
@@ -977,6 +984,32 @@ def _prospect_chiffre(reg: dict) -> Optional[dict]:
     return out if ("voie" in out or "separatives" in out) else None
 
 
+# Pages physiques du PDF du GPU. Le tableau et la règle finale sont souvent séparés.
+# On limite ces corrections au lecteur de l’Étude, sans modifier les règles des autres outils.
+_ARRONDI_SAINT_PAUL = {30: 32, 81: 82, 120: 122, 139: 140, 182: 183, 228: 229, 288: 289}
+
+
+def _stationnement_etude(insee: str, zone: str, stat: dict) -> BaremeStationnement:
+    b = _bareme(stat)
+    if not b.validee:
+        return b
+    if insee == "97415" and b.page_pdf in _ARRONDI_SAINT_PAUL:
+        # Art. 12.2, dernière phrase après le tableau. La division doit rester
+        # fractionnaire jusqu’à l’arrondi, y compris pour la part des visiteurs.
+        def visiteurs(v):
+            return replace(v, arrondi="inferieur", logements_min=6) if v else None
+        return replace(b, arrondi="inferieur", page_arrondi=_ARRONDI_SAINT_PAUL[b.page_pdf],
+                       visiteurs=visiteurs(b.visiteurs), visiteurs_social=visiteurs(b.visiteurs_social))
+    if insee == "97404" and b.page_pdf in (22, 33, 42, 51, 60, 69, 83, 95, 105):
+        return replace(b, arrondi="inferieur", page_arrondi=b.page_pdf)
+    if insee == "97409" and b.article == "UC 12.2":
+        return replace(b, page_pdf=42, page_arrondi=42)
+    if insee == "97423" and b.page_pdf in (22, 36, 50):
+        return replace(b, plafond_collectif=2, page_arrondi=b.page_pdf,
+                       conditions=tuple(c for c in b.conditions if "plafonnée à 2 places" not in c))
+    return b
+
+
 def charger(insee: str, zone: str) -> ReglesZone:
     from labuse.plu.destinations import regles_zone
 
@@ -1043,7 +1076,7 @@ def charger(insee: str, zone: str) -> ReglesZone:
         voie_creation=(reg.get("voie_creation") if isinstance(reg.get("voie_creation"), dict) else None),
         espaces_libres=(reg.get("espaces_libres") if isinstance(reg.get("espaces_libres"), dict) else None),
         mixite=mixite,
-        stationnement=_bareme(reg.get("stationnement") or {}),
+        stationnement=_stationnement_etude(insee, zone, reg.get("stationnement") or {}),
         distance_constructions=_distance_constructions(retraits),
         prospect=_detect_prospect(reg),
         implantation_limite=_implantation_limite(retraits),
