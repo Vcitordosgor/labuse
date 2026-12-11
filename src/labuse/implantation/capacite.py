@@ -65,13 +65,13 @@ class Capacite:
     # la formule retenue (la plus exigeante), la part visiteur, les conditions non modélisables à
     # vérifier, et si la règle COUVRE bien le programme (sinon « Non vérifié », jamais « Réussi »).
     places_imposees_residents: Optional[int] = None
-    places_imposees_visiteurs: int = 0
+    places_imposees_visiteurs: Optional[int] = None
     stationnement_formule: Optional[str] = None
     stationnement_formules_ecartees: tuple = ()
     stationnement_conditions: tuple = ()
     stationnement_couvert: bool = True
     type_projet: str = "collectif"
-    places_publiques_imposees: int = 0   # places PUBLIQUES exigées (hors parcelle, non dessinées)
+    places_publiques_imposees: Optional[int] = None   # places PUBLIQUES exigées (hors parcelle, non dessinées)
     # ETUDE-REPRISE-4 (étape 10) — programme réel : logements aidés saisis, surface réservée en RDC.
     logements_sociaux: int = 0
     logements_retires_stationnement: int = 0   # étape 9 : retirés au dernier niveau, faute de places dessinées
@@ -167,11 +167,12 @@ def _places_imposees(scene: Scene, conv: Conventions, regles: ReglesZone,
     exs = []
     for dest, mods in groupes.items():
         ex = bareme.exiger(mods, destination=dest, sdp_total=sdp_total * len(mods) / n_tot)
-        if ex is None or not ex.couvert:
+        if ex is None or (not ex.couvert and not (bareme.verifier_cumul_aide and ex.details.get("reserve"))):
             return None, detail, ex
         exs.append((dest, ex))
     base = exs[0][1]
-    tot = _rep(base, places=sum(e.places for _d, e in exs),
+    tot = _rep(base, conditions=tuple(dict.fromkeys(c for _, e in exs for c in e.conditions)),
+               places=sum(e.places for _d, e in exs),
                places_residents=sum(e.places_residents for _d, e in exs),
                places_visiteurs=sum(e.places_visiteurs for _d, e in exs),
                formule=" + ".join(f"{e.formule}" for _d, e in exs),
@@ -311,14 +312,14 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
         niveaux_sous_sol=(ss.get("niveaux_sous_sol", 0) if mode_ss else 0),
         places_niveau_moins1=(ss.get("places_niveau_moins1", 0) if mode_ss else 0),
         places_niveau_moins2=(ss.get("places_niveau_moins2", 0) if mode_ss else 0),
-        places_imposees_residents=(exig.places_residents if exig is not None else None),
-        places_imposees_visiteurs=(exig.places_visiteurs if exig is not None else 0),
+        places_imposees_residents=(exig.places_residents if exig and not exig.details.get("arrondi_incertain") else None),
+        places_imposees_visiteurs=(exig.places_visiteurs if exig and not exig.details.get("arrondi_incertain") else None),
         stationnement_formule=(exig.formule if exig is not None else None),
         stationnement_formules_ecartees=(exig.formules_ecartees if exig is not None else ()),
         stationnement_conditions=(exig.conditions if exig is not None else ()),
         stationnement_couvert=(exig.couvert if exig is not None else True),
         type_projet=type_projet,
-        places_publiques_imposees=(exig.places_publiques if exig is not None else 0),
+        places_publiques_imposees=(exig.places_publiques if exig and not exig.details.get("publiques_incertaines") else None),
         logements_retires_stationnement=int(getattr(scene, "logements_retires_stationnement", 0) or 0),
         logements_sociaux=sum(n for t, n in par_type.items() if getattr(conv.modules.get(t), "social", False)),
         rdc_activite_m2=round(sum(o.geom_local.area for o in _rdc), 1),

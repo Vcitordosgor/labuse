@@ -1112,8 +1112,9 @@ def _besoin_saisi(bareme, conv, programme, type_projet):
     ex = bareme.exiger([modules[k] for k, n in demande.items() for _ in range(n)], destination=dest)
     if not ex or (not ex.couvert and not ex.details.get("reserve")):
         return None
-    return {"places": ex.places if ex.couvert else None, "residents": ex.places_residents, "visiteurs": ex.places_visiteurs,
-            "publiques": ex.places_publiques, "conditions": list(ex.conditions),
+    return {"places": ex.places if ex.couvert else None, "residents": None if ex.details.get("arrondi_incertain") else ex.places_residents,
+            "visiteurs": None if ex.details.get("arrondi_incertain") else ex.places_visiteurs,
+            "publiques": None if ex.details.get("publiques_incertaines") else ex.places_publiques, "conditions": list(ex.conditions),
             "arrondi": bareme.arrondi if bareme.page_arrondi else None, "page_arrondi": bareme.page_arrondi}
 
 

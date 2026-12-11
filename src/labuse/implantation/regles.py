@@ -170,6 +170,7 @@ class BaremeStationnement:
     page_arrondi: Optional[int] = None
     verifier_cumul_aide: bool = False
     isole_grand_logement: bool = False
+    arrondi_non_documente: bool = False
 
     def velo_requis(self, logements: int, sdp_m2: float,
                     par_pieces: "Optional[list[int]]" = None) -> Optional[tuple[str, str]]:
@@ -315,6 +316,31 @@ class BaremeStationnement:
 
     def exiger(self, modules, *, destination: str = "collectif",
                sdp_total: Optional[float] = None) -> Optional[ExigenceStationnement]:
+        exigence = self._chiffrer(modules, destination=destination, sdp_total=sdp_total)
+        if not exigence or not exigence.couvert or not self.arrondi_non_documente:
+            return exigence
+        # Le texte consulté ne tranche pas. Tester les deux sens et ne publier
+        # une exigence sur l'assiette que si le résultat est invariant.
+        def bas(v):
+            return replace(v, arrondi="inferieur") if v else None
+        autre = replace(self, arrondi="inferieur", lignes=tuple(map(bas, self.lignes)),
+                        visiteurs=bas(self.visiteurs), visiteurs_social=bas(self.visiteurs_social))
+        minimum = autre._chiffrer(modules, destination=destination, sdp_total=sdp_total)
+        if not minimum:
+            return None
+        if minimum.places != exigence.places:
+            motif = (f"Selon l’arrondi, {minimum.places} ou {exigence.places} places sur le terrain. "
+                     "Sens d’arrondi à confirmer au règlement.")
+            return replace(exigence, couvert=False, conditions=exigence.conditions + (motif,),
+                           details={**exigence.details, "reserve": motif, "arrondi_incertain": True})
+        if minimum.places_publiques != exigence.places_publiques:
+            motif = (f"En complément sur voie publique, {minimum.places_publiques} ou "
+                     f"{exigence.places_publiques} places selon l’arrondi à confirmer.")
+            return replace(exigence, conditions=exigence.conditions + (motif,),
+                           details={**exigence.details, "publiques_incertaines": True})
+        return exigence
+
+    def _chiffrer(self, modules, *, destination: str, sdp_total: Optional[float]):
         """Places exigées par le barème pour le PROGRAMME `modules` (chacun porte `.pieces` et
         `.surface_m2`). Applique la règle du type de projet (`destination`), retient la formule la PLUS
         EXIGEANTE entre lectures concurrentes, ajoute les visiteurs, et remonte les conditions non
@@ -1004,6 +1030,8 @@ def _stationnement_etude(insee: str, zone: str, stat: dict) -> BaremeStationneme
     b = _bareme(stat)
     if not b.validee:
         return b
+    if (insee, b.page_pdf) in {("97402", 22), ("97410", 17), ("97412", 25), ("97414", 52), ("97424", 28)}:
+        return replace(b, arrondi_non_documente=True)
     if insee == "97415" and b.page_pdf in _ARRONDI_SAINT_PAUL:
         # Art. 12.2, dernière phrase après le tableau. La division doit rester
         # fractionnaire jusqu’à l’arrondi, y compris pour la part des visiteurs.

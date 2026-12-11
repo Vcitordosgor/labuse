@@ -77,3 +77,14 @@ def test_sainte_marie_operation_d_un_seul_logement():
     assert b.exiger(logements(1, surface=100)).places == 2
     assert b.exiger(logements(1, surface=99)).places == 1
     assert b.exiger(logements(2, surface=100)).places == 3
+
+
+def test_arrondi_introuvable_pas_de_total_presente_comme_certain():
+    b = charger("97424", "Ua").stationnement
+    ex = b.exiger(logements(3))
+    assert not ex.couvert and "4 ou 5" in ex.details["reserve"]
+    assert b.exiger(logements(4)).couvert
+    b = charger("97414", "UC").stationnement
+    ex = b.exiger(logements(21), destination="social")
+    assert ex.couvert and ex.places == 21
+    assert "10 ou 11" in ex.conditions[-1]
