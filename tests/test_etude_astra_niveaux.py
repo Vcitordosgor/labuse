@@ -55,3 +55,27 @@ def test_le_controle_aval_utilise_le_calage_de_la_coupe_sans_inventer_de_gradins
     sc.scene.plateformes = {}
     controler_calage(sc)
     assert "incomplet" in sc.controles[0].mesure and len(sc.controles) == 1
+
+
+def test_coupe_dans_la_cour_releve_un_nouvel_axe_sans_modifier_les_autres_variantes(monkeypatch):
+    from labuse.implantation import contexte
+    from labuse.implantation.niveaux import _axe
+
+    ancien = contexte.Contexte(axe=dict(ox=0, oy=5, ux=1, uy=0, L=20),
+                               tn_section=[dict(d_m=0, alt_m=999)])
+    rdc = [box(2, 1, 6, 3), box(12, 7, 18, 9)]
+    scn = NS(scene=NS(objets=[NS(kind="module", niveau=0, geom_world=g) for g in rdc]),
+             terrain=NS(assiette=box(0, 0, 20, 10)))
+    mesures = []
+
+    def terrain(session, axe, *, avec_ign):
+        mesures.append(axe)
+        return []  # lacune sur le nouvel axe, aucune reprise de la cote 999
+
+    monkeypatch.setattr(contexte, "_tn_section", terrain)
+    nouveau = contexte.coupe_sur_bati(None, ancien, scn)
+    assert all(_axe(nouveau).intersection(g).length > 1 for g in rdc)
+    assert mesures == [nouveau.axe] and nouveau.tn_section == []
+    assert ancien.axe["oy"] == 5 and ancien.tn_section[0]["alt_m"] == 999
+    assert contexte.coupe_sur_bati(None, nouveau, scn) is nouveau
+    assert len(mesures) == 1

@@ -198,6 +198,64 @@ def _axe_coupe(assiette: BaseGeometry, voie_edges) -> Optional[dict]:
     return {"ox": ox, "oy": oy, "ux": ux, "uy": uy, "L": dmax - dmin}
 
 
+def coupe_sur_bati(session, contexte, scenario):
+    """Si la coupe centrale passe dans un vide, viser les RDC de cette variante.
+
+    Le plan, la coupe et le modèle reçoivent ensemble le nouvel axe et ses propres cotes.
+    Le contexte commun aux autres variantes reste intact.
+    """
+    from dataclasses import replace
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+    from .niveaux import ETAGE, _axe
+
+    axe = _axe(contexte)
+    if axe is None:
+        return contexte
+    objets = [o.geom_world for o in scenario.scene.objets
+              if o.kind in ETAGE and o.niveau == 0 and o.geom_world is not None]
+    if not objets or any(g.intersection(axe).length > 0.01 for g in objets):
+        return contexte
+
+    emprise = unary_union(objets)
+    corps = sorted((g for g in getattr(emprise, "geoms", [emprise]) if g.area > 0),
+                   key=lambda g: -g.area)
+    if not corps:
+        return contexte
+    centres = [g.representative_point() for g in corps[:8]]
+    origine = contexte.axe
+    ux, uy = origine["ux"], origine["uy"]
+    assiette = scenario.terrain.assiette
+    rayon = 2 * assiette.envelope.length
+    meilleur = None
+    score = (0, 0)
+    for i, p in enumerate(centres):
+        directions = [(ux, uy)] + [(q.x-p.x, q.y-p.y) for q in centres[i+1:]]
+        for x, y in directions:
+            norme = math.hypot(x, y)
+            if norme < 1e-6:
+                continue
+            if x*ux + y*uy < 0:
+                norme = -norme
+            x, y = x/norme, y/norme
+            ligne = LineString([(p.x-rayon*x, p.y-rayon*y), (p.x+rayon*x, p.y+rayon*y)])
+            longueurs = [g.intersection(ligne).length for g in corps]
+            qualite = (sum(l > 0.01 for l in longueurs), sum(longueurs))
+            if qualite <= score:
+                continue
+            bord = ligne.intersection(assiette)
+            if bord.is_empty or bord.length < 0.01:
+                continue
+            pts = [pt for part in getattr(bord, "geoms", [bord]) for pt in part.coords]
+            ds = [(a-p.x)*x + (b-p.y)*y for a, b in pts]
+            score = qualite
+            meilleur = dict(ox=p.x+min(ds)*x, oy=p.y+min(ds)*y,
+                            ux=x, uy=y, L=max(ds)-min(ds))
+    if meilleur is None:
+        return contexte
+    return replace(contexte, axe=meilleur, tn_section=_tn_section(session, meilleur, avec_ign=True))
+
+
 def _tn_section(session, axe: dict, *, avec_ign: bool, n: int = 16) -> list[dict]:
     """Profil TN (LiDAR) le long de l'axe de coupe : n points [{d_m, alt_m|None}]."""
     if not axe:

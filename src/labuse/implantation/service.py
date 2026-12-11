@@ -1891,9 +1891,14 @@ def etudier_payload(session, entree: dict) -> dict:
         # existant est supposé démoli). Si du bâti touche l'assiette (BD TOPO), on le DIT à côté du résultat.
         if terrain_mode == "libere" and len(getattr(ctx, "batis_assiette", []) or []) > 0:
             terrain_suppose_libere = True
+        contexte_commun = ctx
         for pub, scn in paires:
-            # ETUDE-V6-3 (item 10) — jamais de nom technique de rôle (« votre_programme ») sur la planche :
-            # un scénario Pareto garde A/B/C, une variante de rôle devient « retenu ».
+            ctx = contexte_commun
+            if pub.get("role"):
+                try:
+                    ctx = contexte_mod.coupe_sur_bati(session, contexte_commun, scn)
+                except Exception:
+                    logging.getLogger(__name__).exception("Axe central conservé pour %s", pub["ref"])
             ref_aff = pub["ref"] if pub["ref"] in _REFS else "retenu"
             try:
                 pub["planche_svg"] = planche_mod.planche_svg(
