@@ -119,4 +119,3 @@ def charger(session, assiette):
     except (OSError,ValueError):
         logging.getLogger(__name__).info("Fond régional indisponible")
         return None
-

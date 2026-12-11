@@ -55,4 +55,3 @@ def test_sans_lidar_lire_seulement_un_fond_regional_identifie(tmp_path, monkeypa
     if attendu:
         assert fond.pas == 5 and fond.lire([Point(50,50)]) == [125.]
         assert "D974_TEST" in fond.libelle()
-
