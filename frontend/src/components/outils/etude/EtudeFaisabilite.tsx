@@ -847,7 +847,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
             </details>
           </details>}
           {vue === 'coupe' && cotes.length > 0 && <div className="space-y-1 px-2 pb-3 text-xs leading-5 text-txt-mut">
-            <b className="text-txt">Calage proposé par bâtiment · IGN RGE ALTI 5 m</b>
+            <b className="text-txt">Calage proposé par bâtiment · IGN RGE ALTI</b>
             {cotes.map(([ref, c]) => <p key={ref}><b>{ref}</b> · terrain de {coteMetres(c.min_m)} à {coteMetres(c.max_m)} m ·
               RDC à {coteMetres(c.rdc_m)} m · écarts au sol de {coteMetres(c.rdc_m - c.max_m)} à +{coteMetres(c.rdc_m - c.min_m)} m</p>)}
             <p>Médiane des points sous chaque emprise. Soutènements, terrassements et hauteurs à vérifier au relevé.</p>
