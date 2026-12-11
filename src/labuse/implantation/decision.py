@@ -4,6 +4,7 @@ from collections import Counter
 
 def lecture_du_plan(variante):
     """Mesurer le contour effectivement transmis. Une voie proche ne vaut pas accès dessiné."""
+    from shapely import set_precision
     from shapely.geometry import shape
     from shapely.ops import unary_union
     from labuse.gabarit._geom import to_metric
@@ -22,7 +23,9 @@ def lecture_du_plan(variante):
     rouge = contours("ppr_rouge")
     if rouge.is_empty:
         return resultat
-    sol = contours("assiette").difference(rouge)
+    # La reprojection aller-retour peut ouvrir une fente de quelques nanomètres
+    # au bord de l’assiette. Recaler les deux limites sur la même grille millimétrique.
+    sol = set_precision(contours("assiette"), 0.001).difference(set_precision(rouge, 0.001))
     bati, reseau = contours("batiment_emprise"), contours("acces", "allee", "rampe")
     if sol.geom_type != "MultiPolygon" or bati.is_empty or reseau.is_empty:
         return resultat
