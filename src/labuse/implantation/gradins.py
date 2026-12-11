@@ -38,6 +38,45 @@ def _tranches(objets):
             for a, b in zip(bornes, bornes[1:])]
 
 
+def reserver_hauteur(plateformes, hauteur_etage, egout, faitage):
+    """Essayer 10 cm de réserve sans perdre les raccordements entre dalles ni dépasser le déblai admis."""
+    cible = 0.10
+    groupes = defaultdict(list)
+    pas = round(hauteur_etage * 1_000_000)
+    if pas <= 0 or abs(pas / 1_000_000 - hauteur_etage) > 1e-10:
+        return None
+
+    def marge(p):
+        libre = egout - p["egout_aval_m"]
+        if faitage is not None:
+            libre = min(libre, faitage - p["sommet_aval_m"])
+        return libre
+
+    for ref, plateforme in plateformes.items():
+        # Si deux étages étaient de plain-pied, la translation doit leur être commune.
+        groupes[round(plateforme["rdc_m"] * 1_000_000) % pas].append(ref)
+    avant = min(marge(p) for p in plateformes.values())
+    abaissements = {}
+    for refs in groupes.values():
+        libre = min(marge(plateformes[r]) for r in refs)
+        deblai_restant = min(hauteur_etage/2 - plateformes[r]["max_m"] + plateformes[r]["rdc_m"] for r in refs)
+        delta = max(0, floor(min(deblai_restant, cible-libre) * 100 + 1e-7)) / 100
+        abaissements.update(dict.fromkeys(refs, delta))
+    # Deux piles séparées ne doivent pas soudain partager une altitude sans
+    # réexaminer les accès correspondants. Conserver alors le calage déjà testé.
+    nouveaux_groupes = {round((p["rdc_m"] - abaissements[r]) * 1_000_000) % pas
+                        for r, p in plateformes.items()}
+    if len(nouveaux_groupes) != len(groupes):
+        abaissements = dict.fromkeys(plateformes, 0)
+    for ref, delta in abaissements.items():
+        p = plateformes[ref]
+        for cle in ("rdc_m", "egout_aval_m", "sommet_aval_m"):
+            p[cle] = round(p[cle] - delta, 2)
+    return {"cible_m": cible, "marge_initiale_m": round(avant, 2),
+            "marge_finale_m": round(min(marge(p) for p in plateformes.values()), 2),
+            "abaissement_max_m": max(abaissements.values())}
+
+
 def proposer(cotes, scenario, feature):
     """Volumes de principe. Les accès entre plateformes devront être dessinés séparément."""
     scene, conv, regles = scenario.scene, scenario.conventions, scenario.regles
@@ -161,6 +200,8 @@ def proposer(cotes, scenario, feature):
         return None
     from .paliers import ajuster
     circulation = ajuster(dalles, plateformes, conv, egout.valeur, sommet.valeur if sommet.validee else None)
+    reserve = (reserver_hauteur(plateformes, conv.hauteur_etage_m, egout.valeur,
+                                sommet.valeur if sommet.validee else None) if fond is not None else None)
     from .contexte import Contexte
     debut, fin = points_coupe[0], points_coupe[-1]
     ctx = Contexte(axe=dict(ox=debut.x, oy=debut.y, ux=(fin.x-debut.x)/longueur,
@@ -171,7 +212,7 @@ def proposer(cotes, scenario, feature):
     if not m['profil_complet'] or len({s['ref'] for s in m['sections']}) < 2:
         return None
     repartition = _logements_par_type([o for o in dalles if o.kind == "module"], conv)
-    return dict(terre_plein=volumes(fond, dalles, plateformes),
+    return dict(reserve_hauteur=reserve, terre_plein=volumes(fond, dalles, plateformes),
                 circulation=circulation, plateformes=plateformes, par_type=repartition, logements=sum(repartition.values()),
                 egout_aval_m=max(p["egout_aval_m"] for p in plateformes.values()),
                 ecart_rdc_aval_m=round(max(p["rdc_m"]-p["min_m"] for p in plateformes.values()), 2),
