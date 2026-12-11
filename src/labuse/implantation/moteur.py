@@ -436,8 +436,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
                                                      float(_pente.get("pente_moyenne_pct") or 0.0) / 100.0
                                                      * max(_x1 - _x0, _y1 - _y0)), 1)
         objets_batiment = [o for o in scene.objets if o.kind not in ("place", "allee", "acces")]
-        cap0 = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
-        cible = cap0.places_imposees or 0
+        cible = cap_mod._places_imposees(scene, conv, regles, type_projet)[0] or 0
         # ETUDE-V6-2 (Lot 3) — sous-sol : places au niveau −1 (le sol reste libre → plus de logements) ;
         # aérien par défaut (places + allée + accès au sol).
         if stationnement_mode == "sous_sol":

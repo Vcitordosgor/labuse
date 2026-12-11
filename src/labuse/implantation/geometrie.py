@@ -649,6 +649,24 @@ def poser_stationnement(scene: Scene, conv: Conventions, *, cible: int, premiere
     Renvoie le nb de places dessinées (≤ cible)."""
     if cible <= 0:
         return 0
+    # Le programme et les étages n'agissent ici que par la cible. Rejouer le même
+    # pavage dans un même repère si l'assiette, la voie, les exclusions, les objets
+    # déjà posés et toutes les dimensions sont rigoureusement identiques.
+    cache = scene.frame.__dict__.setdefault("_pavages_sol", {})
+    obstacles = tuple((o.kind,o.geom_local) for o in scene.objets
+                      if o.kind in {"batiment_emprise","rampe","place","allee","acces"})
+    cle = (scene.assiette_local, tuple(scene.voie_local), scene.ppr_rouge_local, obstacles,
+           conv.place_largeur_m, conv.place_longueur_m, conv.allee_largeur_m,
+           conv.acces_largeur_m, cible, premiere_bande_y)
+    if cle in cache:
+        total, dessin, note = cache[cle]
+        scene.objets.extend(Objet(kind,g) for kind,g in dessin)
+        if note is not None:
+            scene.stationnement_note = {**note, "cotes": list(note["cotes"])}
+        return total
+    if len(cache)>=128:
+        cache.clear()
+    debut = len(scene.objets)
     batis = [o.geom_local for o in scene.of("batiment_emprise")]
     bati = unary_union(batis) if batis else None
     free = scene.assiette_local.difference(bati) if bati is not None else scene.assiette_local
@@ -686,6 +704,7 @@ def poser_stationnement(scene: Scene, conv: Conventions, *, cible: int, premiere
         if free.is_empty:
             break
     if total == 0:
+        cache[cle] = (0, (), None)
         return 0
     deux = len(cotes_all) == 2
     scene.stationnement_note = {
@@ -695,6 +714,8 @@ def poser_stationnement(scene: Scene, conv: Conventions, *, cible: int, premiere
                     "places d'un seul côté : la largeur libre perpendiculaire à l'allée n'autorise pas "
                     "une seconde rangée (il faut allée 5 m + 2 × 5 m de places = 15 m)")),
     }
+    dessin = tuple((o.kind,o.geom_local) for o in scene.objets[debut:])
+    cache[cle] = (total,dessin,{**scene.stationnement_note, "cotes": tuple(scene.stationnement_note["cotes"])})
     return total
 
 
