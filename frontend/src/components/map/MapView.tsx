@@ -1633,7 +1633,7 @@ export function MapView() {
     const exprPalette: maplibregl.FilterSpecification = layers.couleurs_verdict
       ? (['all'] as unknown as maplibregl.FilterSpecification)
       : coloriageDecharge
-        ? (['==', ['get', 'idu'], ' '] as unknown as maplibregl.FilterSpecification)   // déchargé : ne peint rien
+        ? (['==', ['get', 'idu'], ''] as unknown as maplibregl.FilterSpecification)   // déchargé : ne peint rien
         : resultIdus
           ? (['all', expr, ['in', ['get', 'idu'], ['literal', resultIdus]]] as unknown as maplibregl.FilterSpecification)
           : expr
