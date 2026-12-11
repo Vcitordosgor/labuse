@@ -342,6 +342,38 @@ bloc par bloc, écarts restants :
 Cas **27 logements** (4 parcelles L'Étang-Salé, le cas du bug) : `bug3d-etang-*` (4 faces + éclaté +
 sous-sol) — la 3D est un vrai volume lisible sur toutes les faces.
 
+## 5ᵉ passe — combles, contrôles lisibles, diagnostic push
+
+**1 — Capacité max « R+3 » vs bouton « Étage 4 »** : d'après l'API, `niveaux_label = "R+3"`, `niveaux = 4`,
+`forme = "en_L_et_combles"`, et `distribution_niveaux` a **5 entrées** dont la dernière (niveau 4) est le
+**volume des combles** (`variante.combles`, 2 logements). **« R+3 » est juste** ; le 5ᵉ niveau n'est pas un
+étage. Corrigé à l'affichage (pas de niveau moteur en trop) : le dernier niveau aérien est labellisé
+**« Combles »** (bouton + phrase du niveau), et le chiffre « Niveaux » dit **« R+3 + combles (2 logements) »**.
+Boutons, nombre de niveaux et 3D disent désormais la même chose.
+
+**2 — Contrôles lisibles** : chaque détail tient en **une phrase** ; le texte complet passe dans un repli
+**« Voir le détail »**. « touche : bâtiment, sous-sol » → **« Le bâtiment et le sous-sol sont concernés. »**
+(reformulation générique « touche : X, Y » → « le X et le Y sont concernés »). « PPR — instruction par
+zone » affiche sa 1ʳᵉ phrase + repli pour le reste. Toujours sans sigle, nombres au format français.
+
+**3 — Les 5 échecs de `test_exigu_fix_1.py` (lecture seule, non corrigés)**
+- **Cause** : ces 5 tests sont `@pytest.mark.reel`. Ils lisent la table DB `parcel_residuel`
+  (marquée `terrain_exigu`, dépendante des tables **bâti/zones**), re-exécutent le moteur et exigent que la
+  **trace de ré-examen** corresponde. Elle ne correspond plus (`pid=51 … None`) : les tables ont été
+  **reconstruites cette nuit** (recalcul des sources) et sont désynchronisées du ré-examen vivant du moteur.
+  **→ dépendance à la BASE LOCALE, pas au code.**
+- **Indépendant de mon travail** : échouent à l'identique sur le `planche.py` d'ORIGINE (mon seul changement
+  moteur = la coupe, sans rapport avec exigu/residuel). Le fichier de test est **identique octet pour octet à
+  `origin/main`** → **échouent de la même façon sur `origin/main` et `origin/feat/etude-pro-1`** (même test,
+  même base partagée).
+- **Hook pre-push** (`scripts/git-hooks/pre-push`) : lance `pytest -m "not db and not local and not reel and
+  not network"` → **exclut les `reel`** : ces 5 tests **ne sont PAS lancés** par le hook.
+- **Le push sera-t-il bloqué ?** **NON par ces 5.** Le hook bloque sur : scan de secrets · front `tsc -b`
+  (**✓ exit 0**) · `vitest run` (**✓ 500**) · pytest non-reel · cohérence (base locale, simple
+  avertissement si injoignable). Caveat : le hook exige un venv `.[dev,ci]` (sinon erreurs de collection
+  d'ENVIRONNEMENT — ex. `pandas`, tests `scoring*` — vues dans mon venv minimal, absentes d'un venv de push
+  provisionné) et `frontend/node_modules` présent, sinon il refuse faute de pouvoir vérifier (ou `--no-verify`).
+
 ## Tests
 
 - Front : `npx vitest run` → **109 fichiers, 500 tests, tous verts** (dont `maquette3d-axono.test.ts`

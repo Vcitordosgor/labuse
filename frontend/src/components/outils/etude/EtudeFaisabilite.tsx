@@ -108,20 +108,40 @@ function nomControle(nom: string): string {
   if (/ER \/ EBC \/ SUP/i.test(nom)) return 'Espace boisé et servitudes'
   return nom
 }
-// LA phrase d'un contrôle, en français, SANS sigle : la mesure si elle est utilisable, sinon le détail
-// (raison, URL retirée), sinon la règle (raison courte). Jamais un tiret seul.
-function phraseControle(c: { mesure?: string | null; detail?: string | null; regle?: string }): string | null {
+const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+// Reformule « touche : X, Y[, Z] » en phrase simple « Le X et le Y sont concernés. »
+function reformuler(s: string): string {
+  const m = /^touche\s*:\s*(.+)$/i.exec(s.trim())
+  if (m) {
+    const items = m[1].split(',').map((x) => x.trim()).filter(Boolean)
+    const art = (x: string) => (/^[aeiouéèêh]/i.test(x) ? `l'${x}` : `le ${x}`)
+    const liste = items.map(art)
+    const phrase = liste.length > 1 ? `${liste.slice(0, -1).join(', ')} et ${liste[liste.length - 1]}` : liste[0]
+    return cap1(`${phrase} ${items.length > 1 ? 'sont' : 'est'} concerné${items.length > 1 ? 's' : ''}.`)
+  }
+  return s
+}
+// Découpe : le COURT = la 1ʳᵉ phrase (ou le tout s'il est bref) ; le reste va dans le repli « détail ».
+function decouper(s: string): { court: string; complet: string } {
+  const t = s.trim()
+  // segmente sur « . ! ? » suivis d'une majuscule (sans couper « 3,5 m » : la virgule n'est pas un séparateur).
+  const phrases = t.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý])/).filter(Boolean)
+  // une seule phrase mais longue (> 140 caractères) → on garde tout en court (pas de coupe artificielle).
+  const court = phrases.length > 1 ? phrases[0] : t
+  return { court: court || t, complet: t }
+}
+// LA phrase d'un contrôle, en français, SANS sigle : la mesure si utilisable, sinon le détail (URL retirée),
+// sinon la règle. Renvoie le COURT (1–2 phrases, reformulé) et le COMPLET (pour le repli). Jamais un tiret seul.
+function phraseControle(c: { mesure?: string | null; detail?: string | null; regle?: string }): { court: string; complet: string } | null {
   const net = (s?: string | null) => {
     if (!s) return null
     const t = s.trim()
     if (t === '' || t === '—' || t === '-') return null
     if (estDumpTechnique(t)) return null
-    return sansSigles(nombresFr(t)).replace(/\s*Source\s*:\s*https?:\/\/\S+/i, '').trim()   // on retire l'URL
+    return reformuler(sansSigles(nombresFr(t)).replace(/\s*Source\s*:\s*https?:\/\/\S+/i, '').trim())
   }
-  const m = net(c.mesure); if (m) return m
-  const d = net(c.detail); if (d) return d
-  if (c.regle) { const t = c.regle.trim(); if (t && t !== '—') return sansSigles(nombresFr(t.charAt(0).toUpperCase() + t.slice(1))) }
-  return null
+  const src = net(c.mesure) ?? net(c.detail) ?? (c.regle && c.regle.trim() && c.regle.trim() !== '—' ? reformuler(sansSigles(nombresFr(cap1(c.regle.trim())))) : null)
+  return src ? decouper(src) : null
 }
 
 // Règles du PLU affichées : valeur + unité sur une ligne (« 3 m », « 30 % »). Une règle sans valeur (le
@@ -585,7 +605,7 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
 
   const kpis = [
     { l: 'Logements', v: String(r.logements), sub: Object.entries(variante.programme?.par_type ?? {}).map(([k, n]) => `${n} ${k}`).join(' · ') },
-    { l: 'Niveaux', v: variante.niveaux_label, sub: 'Surface au sol constante par étage' },
+    { l: 'Niveaux', v: variante.niveaux_label, sub: variante.combles?.logements ? `+ combles (${variante.combles.logements} logement${variante.combles.logements > 1 ? 's' : ''})` : 'Surface au sol constante par étage' },
     { l: 'Plancher', v: `${fmtInt(r.sdp_m2)} m²`, sub: 'Surface de plancher' },
     { l: 'Places', v: String(variante.stationnement?.places ?? r.places), sub: variante.stationnement?.places_imposees != null ? `${variante.stationnement.places_imposees} exigées par le PLU` : 'Stationnement dessiné' },
     { l: 'Emprise', v: `${fmtInt(variante.emprise_sol_m2)} m²`, sub: t?.gabarit_emprise_plafond_m2 ? `Plafond : ${fmtInt(t.gabarit_emprise_plafond_m2)} m²` : '' },
@@ -646,7 +666,8 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
           {vue === '3d' && variante.geojson && (
             <>
               <Maquette3D geojson={variante.geojson} hauteurEtageM={payload.hypotheses?.hauteur_etage_m ?? 2.8}
-                distribution={variante.distribution_niveaux} stationnement={variante.stationnement} resume={r} />
+                distribution={variante.distribution_niveaux} stationnement={variante.stationnement} resume={r}
+                comblesAuSommet={!!variante.combles?.logements} />
               {/* Gradins : la géométrie par niveau servie ne porte pas les décrochements (emprise globale) ;
                   on ne les invente pas en 3D — on renvoie à la coupe (schéma du moteur). */}
               {controles.some((c) => /étag/i.test(c.nom) && c.resultat === 'À confirmer') && (
@@ -725,10 +746,12 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
 }
 
 function ControleLigne({ c }: { c: { nom: string; mesure?: string | null; resultat: string; citation?: string | null; regle?: string; detail?: string | null } }) {
+  const [ouvert, setOuvert] = useState(false)
   const ton = c.resultat === 'Échoué' ? 'text-coral' : c.resultat === 'À confirmer' ? 'text-amber' : c.resultat === 'Réussi' ? 'text-mint' : 'text-txt-mut'
   const dot = c.resultat === 'Échoué' ? 'bg-coral' : c.resultat === 'À confirmer' ? 'border border-txt-mut' : c.resultat === 'Réussi' ? 'bg-mint' : 'bg-txt-ghost'
   const ref = refArticle(c)
-  const phrase = phraseControle(c)
+  const ph = phraseControle(c)
+  const aDetail = !!ph && ph.complet !== ph.court
   return (
     <div className="text-sm">
       <div className="flex items-start gap-2">
@@ -738,7 +761,12 @@ function ControleLigne({ c }: { c: { nom: string; mesure?: string | null; result
             <span className="font-medium text-txt-hi">{nomControle(c.nom)}</span>
             <span className={`shrink-0 text-[11px] ${ton}`}>{c.resultat}</span>
           </div>
-          {phrase && <p className="text-[12px] text-txt-mut">{phrase}</p>}
+          {ph && <p className="text-[12px] text-txt-mut">{ouvert ? ph.complet : ph.court}</p>}
+          {aDetail && (
+            <button type="button" onClick={() => setOuvert((x) => !x)} className="text-[11px] text-mint underline underline-offset-2">
+              {ouvert ? 'Réduire' : 'Voir le détail'}
+            </button>
+          )}
           {ref && <p className="text-[11px] text-txt-dim whitespace-nowrap">{ref}</p>}
         </div>
       </div>

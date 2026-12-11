@@ -16,11 +16,13 @@ export interface Maquette3DProps {
   resume: { logements: number; places: number }
   // phrases serveur décrivant chaque niveau (facultatif) : on retombe sur une phrase générée sinon.
   phrasesNiveaux?: Record<number, string>
+  // le dernier niveau aérien est le volume des combles (labellisé « Combles », pas « Étage n »).
+  comblesAuSommet?: boolean
 }
 
-export function Maquette3D({ geojson, hauteurEtageM, distribution, stationnement, resume, phrasesNiveaux }: Maquette3DProps) {
-  const m = useMemo(() => creerMaquette3D({ geojson, hauteurEtageM, distribution, stationnement, resume }),
-    [geojson, hauteurEtageM, distribution, stationnement, resume])
+export function Maquette3D({ geojson, hauteurEtageM, distribution, stationnement, resume, phrasesNiveaux, comblesAuSommet }: Maquette3DProps) {
+  const m = useMemo(() => creerMaquette3D({ geojson, hauteurEtageM, distribution, stationnement, resume, comblesAuSommet }),
+    [geojson, hauteurEtageM, distribution, stationnement, resume, comblesAuSommet])
   const [face, setFace] = useState(m.faceDefaut)   // 0..3 quarts de tour (défaut = plus de logements)
   const [eclate, setEclate] = useState(false)
   const [sel, setSel] = useState<number | null>(null)   // niveau sélectionné (idx), null = aucun
@@ -40,9 +42,10 @@ export function Maquette3D({ geojson, hauteurEtageM, distribution, stationnement
     return logt ? 0.07 : 0.04                         // autres niveaux : très estompés
   }
 
+  const labelSel = sel == null ? '' : (m.niveaux.find((n) => n.idx === sel)?.label ?? '')
   const phrase = sel == null
     ? 'Choisissez un niveau pour voir ce qu\'il contient. « Tourner » montre le projet sous ses quatre faces.'
-    : (phrasesNiveaux?.[sel] ?? phraseNiveau(sel, distribution, stationnement))
+    : (phrasesNiveaux?.[sel] ?? phraseNiveau(sel, labelSel, distribution, stationnement))
 
   // types présents (pour la légende) — dans l'ordre d'apparition.
   const typesPresents = useMemo(() => {
@@ -132,7 +135,7 @@ export function Maquette3D({ geojson, hauteurEtageM, distribution, stationnement
 
 // phrase décrivant un niveau à partir de distribution_niveaux / stationnement (repli si le serveur n'en
 // fournit pas) — n'invente aucun chiffre : ne lit que ce qui est compté.
-function phraseNiveau(idx: number, dist: Distribution[], st: Maquette3DProps['stationnement']): string {
+function phraseNiveau(idx: number, label: string, dist: Distribution[], st: Maquette3DProps['stationnement']): string {
   if (idx === -1) {
     const n = st?.places_sous_sol ?? 0
     return `Sous-sol : ${n} place${n > 1 ? 's' : ''} de stationnement.`
@@ -140,7 +143,7 @@ function phraseNiveau(idx: number, dist: Distribution[], st: Maquette3DProps['st
   const d = dist.find((x) => x.niveau === idx)
   if (!d) return ''
   const détail = Object.entries(d.par_type).filter(([, n]) => n > 0).map(([t, n]) => `${n} ${t}`).join(', ')
-  const nom = idx === 0 ? 'Rez-de-chaussée' : `Étage ${idx}`
+  const nom = label || (idx === 0 ? 'Rez-de-chaussée' : `Étage ${idx}`)   // « Combles » pour le dernier niveau si c'est le volume de toit
   const sdp = d.sdp_m2 ? `, soit ${Math.round(d.sdp_m2).toLocaleString('fr-FR')} m² de plancher` : ''
   return `${nom} : ${détail}${sdp}.`
 }

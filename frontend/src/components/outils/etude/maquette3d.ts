@@ -63,6 +63,9 @@ interface Entree {
   distribution: Distribution[]
   stationnement: { mode?: string | null; places_sous_sol?: number | null; niveaux_sous_sol?: number | null } | null
   resume: { logements: number; places: number }
+  // Le dernier niveau aérien est le volume des COMBLES (toit), pas un étage : il est labellisé « Combles »
+  // (cohérent avec « R+3 » qui ne compte pas les combles). Source : variante.combles du moteur.
+  comblesAuSommet?: boolean
 }
 
 // ISOMÉTRIE ÉQUILIBRÉE (axonométrie à 30°) : ux = (x−y)·C, uy = −(x+y)·S − z·ZS. Les DEUX axes du plan
@@ -301,7 +304,10 @@ export function creerMaquette3D(e: Entree): Maquette3D {
   // libellés des niveaux (bas → haut) + sous-sol — source : distribution_niveaux / stationnement.
   const niveaux: Array<{ idx: number; label: string }> = []
   if (sousSol) niveaux.push({ idx: -1, label: 'Sous-sol' })
-  for (let L = 0; L < nAerien; L++) niveaux.push({ idx: L, label: L === 0 ? 'Rez-de-chaussée' : `Étage ${L}` })
+  for (let L = 0; L < nAerien; L++) {
+    const combles = e.comblesAuSommet && L === nAerien - 1 && nAerien > 1
+    niveaux.push({ idx: L, label: combles ? 'Combles' : L === 0 ? 'Rez-de-chaussée' : `Étage ${L}` })
+  }
 
   // face par défaut : celle où les LOGEMENTS sont le plus étalés (vue la plus large de leurs toits) —
   // sur un terrain profond, on évite la face où ils se chevauchent derrière les dalles/parking.
