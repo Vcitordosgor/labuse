@@ -150,3 +150,48 @@ def profil_rampe(session, scene, rampe):
     if len(zs) != len(pts) or None in zs:
         return []
     return [[round(i*axe.length/n, 2), round(z, 2)] for i, z in enumerate(zs)]
+
+
+def controler_calage(scenario):
+    """Remplacer l'estimation de recherche par les cotes du plan retenu avant publication."""
+    from .controles import A_CONFIRMER, ControleReg, egout_m
+
+    cotes = scenario.scene.plateformes
+    plafond = scenario.regles.hauteur_egout
+    if not plafond.validee or plafond.valeur is None:
+        return
+    refs = {o.ref for o in scenario.scene.of("batiment_emprise")}
+    if not refs:
+        return
+    mesure = "Relief sous le bâti incomplet. Hauteur aval non démontrée."
+    nom = "Hauteur sur terrain en pente"
+    detail = "Relevé de géomètre et vérification de la référence de hauteur nécessaires."
+    if refs <= cotes.keys():
+        # Enveloppe conservatrice pour des plateaux horizontaux, hors combles.
+        hauteurs = {}
+        for ref in sorted(refs):
+            niveaux = [o.niveau for o in scenario.scene.objets if o.ref == ref and o.kind in
+                       {"module", "rdc_activite", "noyau"} and o.niveau is not None and not o.comble]
+            if not niveaux:
+                break
+            c = cotes[ref]
+            hauteurs[ref] = egout_m(scenario.conventions, max(niveaux)+1) + c["rdc_m"] - c["min_m"]
+        if len(hauteurs) == len(refs):
+            ref = max(hauteurs, key=hauteurs.get)
+            hauteur = hauteurs[ref]
+            mesure = f"{ref} · hauteur aval estimée {hauteur:.2f} m sur plateforme horizontale".replace(".", ",")
+            detail = "Égout estimé depuis le point le plus bas échantillonné sous le corps, avec le RDC de la coupe. " + detail
+            if hauteur > plafond.valeur + 1e-6:
+                nom = "Implantation étagée à vérifier"
+                ecart = f"{hauteur-plafond.valeur:.2f}".replace(".", ",")
+                mesure += f" · dépassement potentiel {ecart} m. Aucun gradin dessiné."
+    nouveau = ControleReg(nom, f"Plafond à l’égout {plafond.valeur:g} m", mesure,
+                          A_CONFIRMER, plafond.citation, detail=detail)
+    for i, controle in enumerate(scenario.controles):
+        if controle.nom in {"Implantation étagée à vérifier", "Hauteur sur terrain en pente"}:
+            scenario.controles[i] = nouveau
+            break
+    else:
+        scenario.controles.append(nouveau)
+    if scenario.statut == "exploitable en pré-faisabilité":
+        scenario.statut = "à compléter"

@@ -1756,7 +1756,7 @@ def etudier_payload(session, entree: dict) -> dict:
                 _appliquer_programme_au_scenario(s, demande, conv, regles)
 
     retenus = [*scenarios, *(s for _, s, _ in variantes if s is not None)]
-    from .plateformes import CotesEtude, caler
+    from .plateformes import CotesEtude, caler, controler_calage
     cotes = CotesEtude(session)
     calages = {}
     for scn in {id(s): s for s in retenus}.values():
@@ -1766,7 +1766,7 @@ def etudier_payload(session, entree: dict) -> dict:
             calages[cle] = caler(cotes, scn.scene)
         scn.scene.plateformes = calages[cle]
         _raccorder_sous_sol(scn, regles, session=cotes)
-
+        controler_calage(scn)
     scenarios_pub = [_scenario_public(s, _REFS[i], conv) for i, s in enumerate(scenarios)]
     variantes_pub = [(_variante_public(role, s, terrain, conv, regles, demande) if s is not None
                       else _variante_absente(role, raison))

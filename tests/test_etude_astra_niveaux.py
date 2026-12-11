@@ -39,3 +39,19 @@ def test_dxf_fige_par_niveau():
     assert data.count(b"POLYLINE") == 4 and data.endswith(b"EOF\r\n")
     with pytest.raises(ValueError):
         dxf(p, "optimisation")
+
+
+def test_le_controle_aval_utilise_le_calage_de_la_coupe_sans_inventer_de_gradins():
+    from labuse.implantation.plateformes import controler_calage
+    scene = NS(plateformes={"B": {"min_m": 100, "max_m": 108, "rdc_m": 104}},
+               objets=[NS(ref="B", kind="module", niveau=2, comble=False)],
+               of=lambda _: [NS(ref="B")])
+    sc = NS(scene=scene, regles=NS(hauteur_egout=NS(validee=True, valeur=9, citation=None)),
+            conventions=NS(hauteur_etage_m=3), statut="exploitable en pré-faisabilité",
+            controles=[NS(nom="Hauteur sur terrain en pente")])
+    controler_calage(sc)
+    assert sc.statut == "à compléter" and len(sc.controles) == 1
+    assert "13,00 m" in sc.controles[0].mesure and "Aucun gradin dessiné" in sc.controles[0].mesure
+    sc.scene.plateformes = {}
+    controler_calage(sc)
+    assert "incomplet" in sc.controles[0].mesure and len(sc.controles) == 1

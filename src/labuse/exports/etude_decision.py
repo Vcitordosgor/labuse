@@ -145,6 +145,9 @@ def rendu_decision(payload, ref, genere_le):
                          f'RDC supposé à {nombre(c["rdc_m"], 2)} m' for ref, c in sorted(cotes.items()))
         coupe += f'<p class="note">IGN RGE ALTI 5 m · {lib}. Calage médian sous chaque corps. Terrassements à chiffrer.</p>'
     niveaux = v.get("distribution_niveaux") or []
+    for controle in v.get("controles") or []:
+        if controle.get("nom") == "Implantation étagée à vérifier" and cotes:
+            coupe += f'<p class="note">{texte(controle.get("mesure"))}</p>'
     if any(l.get("combles") for l in niveaux):
         coupe += '<p class="note">Combles représentés par leur enveloppe. Rampants et surfaces utiles à vérifier.</p>'
     if niveaux:
