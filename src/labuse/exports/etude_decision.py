@@ -9,8 +9,9 @@ def texte(x):
     return escape(str(x)) if x is not None and x != "" else "Non renseigné"
 
 
-def nombre(x):
-    return f"{x:,.0f}".replace(",", " ") if isinstance(x, (int, float)) else "—"
+def nombre(x, decimales=0):
+    return (f"{x:,.{decimales}f}".replace(",", " ").replace(".", ",")
+            if isinstance(x, (int, float)) else "—")
 
 
 def surface(x):
@@ -130,12 +131,19 @@ def rendu_decision(payload, ref, genere_le):
         plan += f'<p class="note">{texte(condition)}</p>'
     liaison = st.get("liaison")
     if liaison:
-        plan += f'<p class="note">{texte(liaison["motif"])}</p>'
+        cumul = (f'{liaison["reliees"]} sur {liaison["total"]} reliées au −1 en plan. '
+                  if liaison.get("reliees") is not None else "")
+        plan += f'<p class="note">{cumul}{texte(liaison["motif"])}</p>'
     plan += '<p class="note">Les places au plan ne prouvent pas la continuité de la desserte, les girations ni la faisabilité des rampes. Les activités hors logement doivent être instruites séparément.</p>'
     plan += f'<h2>Sol disponible</h2><p>{surface(v.get("pleine_terre_m2"))} avant aménagements complémentaires, dont toute rampe restant à placer. Vérifier les dalles, les cheminements et les prescriptions de risque.</p>'
     html += page("Plan masse", plan)
     coupe = f'<p>{texte(site)} · {texte(v.get("niveaux_label"))}</p><div class="dessin coupe">{dessin("coupe_svg")}</div>'
     coupe += '<p class="note">Coupe de principe. Les altitudes et les décrochements sont à contrôler sur un relevé de géomètre.</p>'
+    cotes = (v.get("modele_niveaux") or {}).get("plateformes") or {}
+    if cotes:
+        lib = " · ".join(f'{texte(ref)} de {nombre(c["min_m"], 2)} à {nombre(c["max_m"], 2)} m, '
+                         f'RDC supposé à {nombre(c["rdc_m"], 2)} m' for ref, c in sorted(cotes.items()))
+        coupe += f'<p class="note">IGN RGE ALTI 5 m · {lib}. Calage médian sous chaque corps. Terrassements à chiffrer.</p>'
     niveaux = v.get("distribution_niveaux") or []
     if any(l.get("combles") for l in niveaux):
         coupe += '<p class="note">Combles représentés par leur enveloppe. Rampants et surfaces utiles à vérifier.</p>'

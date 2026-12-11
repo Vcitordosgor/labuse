@@ -57,7 +57,7 @@ interface Entree {
   hauteurEtageM: number
   relief?: { profil_m: [number, number][]; profil_complet: boolean; niveau_zero_estime_m: number | null }
   distribution: Distribution[]
-  stationnement: { rampe_detail?: { rampe_profondeur_m: number } | null; mode?: string | null; places_sous_sol?: number | null; niveaux_sous_sol?: number | null } | null
+  stationnement: { liaison?: { seuil_m?: number; longueur_m?: number; plancher_m?: number } | null; rampe_detail?: { rampe_profondeur_m: number } | null; mode?: string | null; places_sous_sol?: number | null; niveaux_sous_sol?: number | null } | null
   resume: { logements: number; places: number }
   // Le dernier niveau aérien est le volume des COMBLES (toit), pas un étage : il est labellisé « Combles »
   // (cohérent avec « R+3 » qui ne compte pas les combles). Source : variante.combles du moteur.
@@ -157,9 +157,15 @@ export function creerMaquette3D(e: Entree): Maquette3D {
   // Les anciennes maquettes sans géométrie d’étages conservaient une hauteur exagérée.
   const projeter = (p: Pt, z: number, k: number) => projU(p, mesure ? z : z * 2.1, k)
   const auNiveau = (kind: string, niveau: number) => byKind(kind).filter(f => f.properties?.niveau === niveau)
+  const decalages = new WeakMap<Pt[], number>()
+  const localiser = (r: Pt[], f: Feature) => {
+    const ring = enM(r)
+    if (Number.isFinite(f.properties?.decalage_m)) decalages.set(ring, f.properties!.decalage_m)
+    return ring
+  }
   const contours = (kind: string, niveau: number) => auNiveau(kind, niveau).flatMap(f => {
     const ring = anneau(f)
-    return ring ? [enM(ring)] : []
+    return ring ? [localiser(ring, f)] : []
   })
   const nAerien = dist.length
   const hEtage = e.hauteurEtageM || 2.8
@@ -210,7 +216,7 @@ export function creerMaquette3D(e: Entree): Maquette3D {
   function modulesDuNiveau(L: number): Array<{ ring: Pt[]; type: string }> {
     if (mesure) return auNiveau('module', dist[L].niveau).flatMap(f => {
       const r = anneau(f)
-      return r ? [{ring: enM(r), type: f.properties?.type_logement || 'Indéterminé'}] : []
+      return r ? [{ring: localiser(r, f), type: f.properties?.type_logement || 'Indéterminé'}] : []
     })
     const types = typesDuNiveau(L)
     const out: Array<{ ring: Pt[]; type: string }> = []
@@ -234,6 +240,7 @@ export function creerMaquette3D(e: Entree): Maquette3D {
 
   // un prisme : faces latérales visibles (ombrées) + face du dessus, trié par profondeur.
   function prisme(ring: Pt[], z0: number, h: number, col: string, k: number, kind: string, niveau: number, type?: string): Polygone[] {
+    z0 += decalages.get(ring) ?? 0
     let p = ring.map((q) => q)
     if (aireSignee(p.map((q) => rot(q, k))) < 0) p = [...p].reverse()
     const out: Polygone[] = []
@@ -280,8 +287,21 @@ export function creerMaquette3D(e: Entree): Maquette3D {
         }
         // Les deux premiers sommets sont sur la voie, les deux derniers au pied de la rampe.
         for (const r of ss.rampe) if (r.length === 4) {
-          out.push({ pts: r.map((q, i) => projeter(q, i < 2 ? 0 : zs + H_SS, k)), fill: COUL_SS_RAMPE,
-            kind: 'rampe', niveau: -1, z: profondeur(r, k) })
+          const lien = e.stationnement?.liaison
+          const origine = e.relief?.niveau_zero_estime_m
+          const tete = lien?.seuil_m != null && origine != null ? lien.seuil_m - origine : 0
+          const pente = lien?.plancher_m != null ? lien.longueur_m : undefined
+          const proj = (q: Pt) => projeter(q, tete, k)
+          const debut = (q: Pt, pied: Pt): Pt => {
+            const d = Math.hypot(q[0]-pied[0], q[1]-pied[1])
+            const t = pente && d ? Math.min(1, pente/d) : 1
+            return [pied[0]+t*(q[0]-pied[0]), pied[1]+t*(q[1]-pied[1])]
+          }
+          const a = debut(r[0], r[3]), b = debut(r[1], r[2])
+          if (pente) out.push({ pts: [proj(r[0]), proj(r[1]), proj(b), proj(a)], fill: '#82998B',
+            kind: 'seuil', niveau: -1, z: profondeur(r, k) })
+          out.push({ pts: [proj(a), proj(b), projeter(r[2], zs+H_SS, k), projeter(r[3], zs+H_SS, k)],
+            fill: COUL_SS_RAMPE, kind: 'rampe', niveau: -1, z: profondeur(r, k) })
         }
       } else {
         for (const r of ss.emprise) out.push(...prisme(r, zs, H_SS, COUL_SS_DALLE, k, 'ss_dalle', -1))

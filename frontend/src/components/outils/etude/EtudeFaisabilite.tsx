@@ -706,6 +706,8 @@ function EcranCalcul({ commune, zone, total, onAnnuler }: { commune?: string | n
 }
 
 // ── Étape 5 — Étude (trois colonnes) ────────────────────────────────────────────────────────────────
+const coteMetres = (x: number) => x.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+
 function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, bilan }: { comparaison: React.ReactNode; bilan: React.ReactNode; payload: EtudePayload; variante: EtudeVariante; selectionner: (ref: string) => void; onModifier: () => void }) {
   const vs = payload.variantes ?? []
   const varVotre: EtudeVariante | undefined = vs.find((x) => x.role === 'votre_programme' && !x.absente) ?? vs.find((x) => !x.absente) ?? vs[0]
@@ -716,6 +718,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
   const [contrainte, cibler] = useState<string>()
   const [niveau, changerNiveau] = useState('')
   const modele = variante.modele_niveaux
+  const cotes = Object.entries(modele?.plateformes ?? {})
   const dessin = useMemo<GeoJSON.FeatureCollection>(() => modele ? {
     type: 'FeatureCollection',
     features: [...variante.geojson.features.filter(f =>
@@ -836,6 +839,10 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
         {liaison && <div className="rounded-md border border-amber/40 px-3 py-2 text-xs leading-5 text-amber">
           <b>Accès au sous-sol · </b>{liaison.reliees != null && `${liaison.reliees} places sur ${liaison.total} reliées au premier sous-sol. `}{liaison.motif}
           {liaison.reliees == null && ' Le sol disponible ne déduit pas de rampe.'}
+          {liaison.profil_m && liaison.plancher_m != null && liaison.longueur_m != null &&
+            <details className="mt-1"><summary className="cursor-pointer text-mint">Profil de la rampe</summary>
+              <ProfilRampe points={liaison.profil_m} fond={liaison.plancher_m} longueur={liaison.longueur_m} />
+            </details>}
         </div>}
         <div id="etude-dessin" key={payload.revision_id + variante.ref}
           data-revision={payload.revision_id} data-variante={variante.ref} data-vue={vue} className="rounded-md border border-line bg-surface-1 p-3">
@@ -847,7 +854,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
                 distribution={variante.distribution_niveaux} stationnement={variante.stationnement} resume={r}
                 comblesAuSommet={!!variante.combles?.logements} />
               <p className="mt-2 text-xs text-txt-mut">Contours par niveau · trois axes à la même échelle · dalles et profondeurs schématiques.
-                {modele.niveau_zero_estime_m != null ? ` Niveau zéro supposé à ${modele.niveau_zero_estime_m.toLocaleString('fr-FR')} m sur la coupe.` : ' Altitude de projet inconnue.'}
+                {cotes.length ? ' Cotes des plateformes dans la coupe.' : modele.niveau_zero_estime_m != null ? ` Niveau zéro supposé à ${modele.niveau_zero_estime_m.toLocaleString('fr-FR')} m sur la coupe.` : ' Altitude de projet inconnue.'}
                 {noteEtagee && ' Décrochements à étudier.'}</p>
             </>
           )}
@@ -895,6 +902,12 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
           {vue === 'plan' && !filtre.length && (etage === '' || !modele) && (variante.planche_svg
             ? <><PlanMasseSvg svg={variante.planche_svg} /><p className="mt-2 text-[11px] text-txt-mut">Plan masse produit par le moteur LABUSE pour cette parcelle.</p></>
             : <PlanMasseSvg fc={variante.geojson} />)}
+          {vue === 'coupe' && cotes.length > 0 && <div className="space-y-1 px-2 pb-3 text-xs leading-5 text-txt-mut">
+            <b className="text-txt">Calage proposé par bâtiment · IGN RGE ALTI 5 m</b>
+            {cotes.map(([ref, c]) => <p key={ref}><b>{ref}</b> · terrain de {coteMetres(c.min_m)} à {coteMetres(c.max_m)} m ·
+              RDC à {coteMetres(c.rdc_m)} m · écarts au sol de {coteMetres(c.rdc_m - c.max_m)} à +{coteMetres(c.rdc_m - c.min_m)} m</p>)}
+            <p>Médiane des points sous chaque emprise. Soutènements, terrassements et hauteurs à vérifier au relevé.</p>
+          </div>}
           {vue === 'coupe' && (variante.coupe_svg
             ? <><PlanMasseSvg svg={variante.coupe_svg} /><p className="mt-2 text-[11px] text-txt-mut">Coupe de principe produite par le moteur LABUSE pour cette parcelle.</p></>
             : <p className="text-sm text-txt-mut">Coupe non disponible pour cette étude.</p>)}
@@ -1000,3 +1013,20 @@ function ControleLigne({ c, voir }: { voir?: () => void; c: { nom: string; mesur
 }
 
 export default EtudeFaisabilite
+
+function ProfilRampe({ points, fond, longueur }: { points: [number, number][]; fond: number; longueur: number }) {
+  if (points.length < 2) return null
+  const distance = points[points.length - 1][0], voie = points[0][1]
+  const bas = Math.min(fond, ...points.map(p => p[1]))
+  const haut = Math.max(fond, ...points.map(p => p[1]))
+  if (distance <= 0 || haut <= bas) return null
+  const pt = (d: number, z: number) => `${20 + 480 * d/distance},${112 - 91 * (z-bas)/(haut-bas)}`
+  return <div className="pt-2 text-txt-mut">
+    <svg role="img" aria-label="Profil de la rampe et du terrain depuis la voie" viewBox="0 0 520 132" className="w-full">
+      <polyline points={points.map(([d,z]) => pt(d,z)).join(' ')} stroke="#ff876e" fill="none" strokeWidth="2" />
+      <polyline points={[pt(0,voie), pt(distance-longueur,voie), pt(distance,fond)].join(' ')}
+        fill="none" stroke="#52e795" strokeWidth="3" />
+    </svg>
+    <p>Voie à gauche · <span className="text-coral">terrain IGN</span> · <span className="text-mint">seuil et pente projetés</span> · axe de {coteMetres(distance)} m. Échelles distinctes.</p>
+  </div>
+}

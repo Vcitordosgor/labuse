@@ -133,8 +133,9 @@ export function projetParNiveau(geojson: FeatureCollection, h: number): FeatureC
   for (const dalle of featuresOf(geojson, 'dalle')) {
     const n = dalle.properties?.niveau
     if (!Number.isInteger(n) || n < 0 || !(h > 0)) continue
+    const dz = dalle.properties?.decalage_m ?? 0
     features.push({ type: 'Feature', geometry: dalle.geometry,
-      properties: { base: n * h, top: (n + 1) * h, col: n % 2 === 0 ? '#4ADE80' : '#38C06B' } })
+      properties: { base: n * h + dz, top: (n + 1) * h + dz, col: n % 2 === 0 ? '#4ADE80' : '#38C06B' } })
   }
   return { type: 'FeatureCollection', features }
 }

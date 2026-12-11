@@ -2769,7 +2769,8 @@ export interface EtudeScenario {
     // ETUDE-V6-2 (Lot 3) — parking enterré : mode, places au −1, emprise du sous-sol, rampe au sol.
     mode?: 'aerien' | 'sous_sol'; places_sous_sol?: number; emprise_sous_sol_m2?: number; rampe_m2?: number
     sur_dalle_m2?: number   // surface au-dessus du sous-sol retranchée de la pleine terre
-    liaison?: { motif: string; reliees: number | null; total: number; longueur_m?: number } | null
+    liaison?: { motif: string; reliees: number | null; total: number; longueur_m?: number
+      profil_m?: [number, number][]; seuil_m?: number; plancher_m?: number; pente_pct?: number } | null
     rampe_detail?: { rampe_profondeur_m: number; rampe_pente_pct: number; rampe_longueur_m: number; rampe_largeur_m: number } | null
     // ETUDE-V6-4/5 — plan du niveau −1 (et −2) : capacité d'un niveau, niveaux CHOISIS, répartition dessinée.
     places_sous_sol_par_niveau?: number; niveaux_sous_sol?: number
@@ -2788,6 +2789,7 @@ export interface EtudeScenario {
   // en coupe + niveaux nommés, hauteurs égout/faîtage, cotes). Le MÊME à l'écran et dans le PDF.
   coupe_svg?: string
   modele_niveaux?: {
+    plateformes?: Record<string, { min_m: number; max_m: number; rdc_m: number; points: number }>
     objets: GeoJSON.Feature[]
     profil_m: [number, number][]
     profil_complet: boolean
