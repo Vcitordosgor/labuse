@@ -1,0 +1,6 @@
+2026-12-10 19:12:31 === CONTRÔLES 1 : témoins
+20 témoins, 45496 valeurs → docs/audit-2026-12/SOURCES-FIX-4/recalcul-0912/temoins-apres-recalcul.json
+2026-12-10 19:13:20 témoins : comparaison rc=1 ,       81 lignes d'écart (réf. 07/12 22:21)
+2026-12-10 19:13:20 === CONTRÔLES 2 : suite de cohérence complète
+2026-12-10 19:48:01 cohérence rc=1 : 89 passed, 32 warnings, 1 error in 2079.09s (0:34:39)
+2026-12-10 19:48:02 FIN CONTRÔLES 1-2

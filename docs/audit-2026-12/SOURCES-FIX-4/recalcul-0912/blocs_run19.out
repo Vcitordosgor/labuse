@@ -1,0 +1,8 @@
+2026-12-10 18:00:18 [disque] avant blocs run 19 : 8.91 Gio libres
+2026-12-10 18:00:18   sauvegarde parcel_blocs_bak_blocs18__20261210_180018
+2026-12-10 18:00:18   sauvegarde parcel_bloc_membres_bak_blocs18__20261210_180018
+2026-12-10 18:00:18 === blocs sur résiduel run 19 (LABUSE_RESIDUEL_RUN_SEQ=19)
+✓ BLOCS-BUILD : 11181 blocs, 60640 parcelles (résiduel run_seq 18, 299s).
+2026-12-10 18:05:18 manifeste servi inchangé
+2026-12-10 18:05:19 résiduel servi inchangé (18)
+2026-12-10 18:05:19 FIN blocs run 19

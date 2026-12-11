@@ -1,0 +1,11 @@
+== labuse-fix-422 avant: 10045684 KiB
+fatal : '/Users/openclaw/Desktop/labuse-fix-422' contient des fichiers modifiés ou non-suivis, utilisez --force pour le supprimer
+   après: 10045664 KiB ; existe encore: oui
+== labuse-pdf-retouches avant: 10045664 KiB
+erreur : échec de la suppression de '/Users/openclaw/Desktop/labuse-pdf-retouches': Directory not empty
+   après: 13350756 KiB ; existe encore: oui
+== labuse-fiche-visuel-1 avant: 13350756 KiB
+   après: 17027404 KiB ; existe encore: non
+== labuse-estimateur avant: 17027404 KiB
+fatal : '/Users/openclaw/Desktop/labuse-estimateur' contient des fichiers modifiés ou non-suivis, utilisez --force pour le supprimer
+   après: 17027404 KiB ; existe encore: oui

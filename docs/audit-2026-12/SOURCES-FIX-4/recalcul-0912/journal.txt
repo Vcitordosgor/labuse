@@ -1,0 +1,205 @@
+2026-12-09 06:40:59 DÉBUT recalcul (TS 20261209_064059) — HEAD 28cab41b1
+résiduel servi|18
+2026-12-09 06:40:59 [disque] avant 1 parcel_zone_plu : 16.22 Gio libres
+2026-12-09 06:41:59 === 1 parcel_zone_plu
+2026-12-09 06:41:59   sauvegarde parcel_zone_plu_bak_recalc__20261209_064059
+2026-12-09 06:41:59   sauvegarde parcel_zone_plu_version_bak_recalc__20261209_064059
+parcel_zone_plu : 430282
+2026-12-09 06:46:27 [disque] avant 2 viabilisation : 16.20 Gio libres
+2026-12-09 06:47:27 === 2 viabilisation
+2026-12-09 06:47:27   sauvegarde parcel_viabilisation_bak_recalc__20261209_064059
+✓ parcel_viabilisation : 434582 parcelles, 24 commune(s), 1651.4s
+2026-12-09 07:15:00 [disque] avant 3 PAU, AU, V-score, bâti révélé : 16.12 Gio libres
+2026-12-09 07:15:00 hook en cours — attente
+2026-12-09 07:18:00 === 3 PAU, AU, V-score, bâti révélé
+2026-12-09 07:18:00   sauvegarde commune_pau_bak_recalc__20261209_064059
+2026-12-09 07:18:00   sauvegarde parcel_pau_bak_recalc__20261209_064059
+2026-12-09 07:18:00   sauvegarde parcel_au_statut_bak_recalc__20261209_064059
+2026-12-09 07:18:01   sauvegarde parcel_v_score_bak_recalc__20261209_064059
+2026-12-09 07:18:01   sauvegarde parcel_bati_revele_bak_recalc__20261209_064059
+rnu-pau Saint-Philippe (97417) : 42 noyaux · 333 ha · 2674 parcelles dans la PAU (critère centre)
+✓ rnu-pau : 1 commune(s) traitée(s) · params {'eps_m': 50.0, 'min_batiments': 10, 'buffer_m': 40.0, 'critere': 'centre'}
+✓ Ouverture AU affinée : 10086 parcelles marquées sur 21 communes calibrées.
+    conditionnelle_operation         7362
+    au_sous_plancher                 1279
+    declasse_au_statut_inconnu       790
+    declasse_au_fermee               655
+  → péremption : 2053 déclassées en attente, 8643 servies+mention (plus ancienne 131 j, statut warn).
+Score V — précalculs…
+  liens PM 84045, fiches 10513, âges 8269, bodacc sirens 569, friches 2240, dvf 39613, dpe 31
+  terrain nu : 6951 candidates (PM hors NAF immo/construction)…
+  terrain nu : 1017 parcelles nues
+Score V — assemblage 434582 parcelles…
+Score V — écriture parcel_v_score (COPY)…
+Score V — tag veille_succession : 6328 parcelles…
+✓ Score V : {'full': 29318, 'partial': 356667, 'na': 48597, 'review': 180, 'direct': 29077, 'fallback': 241, 'parcelles': 434582, 'veille_succession': 6328}
+bati_revele : {'regle': 4409, 'adjudication': 7679}
+2026-12-09 07:23:09 [disque] avant 4 résiduel (nouveau run, NON servi) : 15.98 Gio libres
+2026-12-09 07:24:09 === 4 résiduel (nouveau run, NON servi)
+    80500/433229 parcelles…
+    81000/433229 parcelles…
+    81500/433229 parcelles…
+    82000/433229 parcelles…
+    82500/433229 parcelles…
+    83000/433229 parcelles…
+    83500/433229 parcelles…
+    84000/433229 parcelles…
+    84500/433229 parcelles…
+    85000/433229 parcelles…
+    85500/433229 parcelles…
+    86000/433229 parcelles…
+    86500/433229 parcelles…
+    87000/433229 parcelles…
+    87500/433229 parcelles…
+2026-12-09 18:29:55 étape 4 interrompue volontairement à 87500 lignes : passage à 5 workers --into-run 19
+2026-12-09 18:30:18 SUITE recalcul — attente des workers résiduel
+2026-12-09 18:30:19 résiduel run 19 : SET
+87500 lignes / SET
+433229 parcelles attendues
+2026-12-09 18:30:19 ARRÊT : résiduel incomplet (SET
+87500/SET
+433229)
+2026-12-09 18:30:36 SUITE recalcul — attente des workers résiduel
+2026-12-09 18:31:15 5 workers résiduel lancés (HEAD 28cab41b1)
+2026-12-09 21:05:40 résiduel run 19 : 156646 lignes, 276583 parcelle(s) en vigueur manquante(s)
+2026-12-09 21:05:40 ARRÊT : résiduel incomplet (276583 manquantes)
+2026-12-09 22:22:25 SUITE recalcul — attente des workers résiduel
+2026-12-09 22:39:22 relance 5 workers résiduel décalés de 120 s (DDL concurrente) (HEAD 28cab41b1)
+2026-12-10 06:34:43 résiduel run 19 : 433229 lignes, 0 parcelle(s) en vigueur manquante(s)
+✓ run 19 : 29266 calculées · 26050 avec cause · 0 erreur(s) · 28066s (None)
+✓ run 19 : 29205 calculées · 26112 avec cause · 0 erreur(s) · 28096s (None)
+✓ run 19 : 29166 calculées · 26151 avec cause · 0 erreur(s) · 28008s (None)
+✓ run 19 : 29188 calculées · 26129 avec cause · 0 erreur(s) · 27950s (None)
+✓ run 19 : 29302 calculées · 26014 avec cause · 0 erreur(s) · 28034s (None)
+2026-12-10 06:34:43 [disque] avant 5 filtre bâti + p_model (résiduel servi) : 23.45 Gio libres
+2026-12-10 06:35:43 === 5 filtre bâti + p_model (résiduel servi)
+2026-12-10 06:35:43   sauvegarde parcel_filtre_bati_bak_recalc__20261209_064059
+2026-12-10 06:35:44   sauvegarde p_model_frame_bak_recalc__20261209_064059
+2026-12-10 06:35:44   sauvegarde p_model_mut_all_bak_recalc__20261209_064059
+2026-12-10 06:35:44   sauvegarde p_model_mut_l2_bak_recalc__20261209_064059
+2026-12-10 06:35:44   sauvegarde p_model_permits_bak_recalc__20261209_064059
+2026-12-10 06:35:44   sauvegarde p_model_bati_bak_recalc__20261209_064059
+2026-12-10 06:35:44   sauvegarde p_model_static_bak_recalc__20261209_064059
+2026-12-10 06:35:47   sauvegarde p_model_dataset_bak_recalc__20261209_064059
+filtre_bati : {'servie': 52166, 'divisible': 25629, 'saturee': 214802, 'communes_calibrees': 21}
+p_model build_all ok
+2026-12-10 06:38:45 [disque] avant 6 blocs, renouvellement : 21.72 Gio libres
+2026-12-10 06:39:45 === 6 blocs, renouvellement
+2026-12-10 06:39:45   sauvegarde parcel_blocs_bak_recalc__20261209_064059
+2026-12-10 06:39:45   sauvegarde parcel_bloc_membres_bak_recalc__20261209_064059
+2026-12-10 06:39:45   sauvegarde parcel_renouvellement_bak_recalc__20261209_064059
+✓ BLOCS-BUILD : 11181 blocs, 60640 parcelles (résiduel run_seq 18, 661s).
+  #13    97411000AT0710  99.5 (47+29+24)  U   sdp= 4263 surf= 13031  deja_bati_probable
+  #14    97416000DN0312  99.5 (47+29+24)  U   sdp= 4951 surf= 13035  ensemble_bati
+  #15    97407000AS0101  99.4 (47+29+23)  U   sdp=18204 surf= 14477  ensemble_bati
+  #16    97407000AS0125  99.4 (47+29+23)  U   sdp=25164 surf= 15091  ensemble_bati
+  #17    97407000BE0200  99.4 (47+29+24)  U   sdp= 8777 surf= 10294  deja_bati_probable
+  #18    97411000DP0501  99.4 (47+29+24)  U   sdp= 7204 surf= 10520  ensemble_bati
+  #19    97411000HT0176  99.4 (47+29+24)  U   sdp= 3260 surf= 15240  ensemble_bati
+  #20    97407000AS0113  99.3 (47+29+23)  U   sdp=10259 surf= 11004  ensemble_bati
+2026-12-10 06:51:36 [disque] avant 7 classement en dernier : q_v22_recalc (NON servi), résiduel run 19 : 21.70 Gio libres
+2026-12-10 06:52:36 === 7 classement en dernier : q_v22_recalc (NON servi), résiduel run 19
+2026-12-10 06:52:42   sauvegarde p_model_ext_dataset_bak_recalc__20261209_064059
+2026-12-10 06:52:43   sauvegarde p_model_ext_dvf_bak_recalc__20261209_064059
+2026-12-10 06:52:43   sauvegarde p_model_ext_mut_all_bak_recalc__20261209_064059
+2026-12-10 06:52:43   sauvegarde p_model_ext_mut_l2_bak_recalc__20261209_064059
+2026-12-10 06:52:43   sauvegarde p_model_ext_copro_bak_recalc__20261209_064059
+  cache spatial_layers_sub vérifié : 1449531 pièces
+  ✓ Les Avirons : 8636 évaluées (461s)
+  ✓ Bras-Panon : 6056 évaluées (728s)
+  ✓ Entre-Deux : 6341 évaluées (998s)
+  ✓ L'Étang-Salé : 9133 évaluées (1370s)
+  ✓ Petite-Île : 13196 évaluées (1849s)
+  ✓ La Plaine-des-Palmistes : 6465 évaluées (2146s)
+  ✓ Le Port : 10242 évaluées (2612s)
+  ✓ La Possession : 13407 évaluées (3280s)
+  ✓ Saint-André : 22695 évaluées (4398s)
+  ✓ Saint-Benoît : 21748 évaluées (5391s)
+  ✓ Saint-Denis : 38295 évaluées (7158s)
+  ✓ Saint-Joseph : 29027 évaluées (8538s)
+  ✓ Saint-Leu : 23046 évaluées (9704s)
+  ✓ Saint-Louis : 29304 évaluées (11415s)
+  ✓ Saint-Paul : 51359 évaluées (14027s)
+  ✓ Saint-Pierre : 42558 évaluées (16272s)
+  ✓ Saint-Philippe : 4173 évaluées (16492s)
+  ✓ Sainte-Marie : 16784 évaluées (17402s)
+  ✓ Sainte-Rose : 6295 évaluées (17700s)
+  ✓ Sainte-Suzanne : 12615 évaluées (18394s)
+  ✓ Salazie : 7053 évaluées (18775s)
+  ✓ Le Tampon : 42877 évaluées (20914s)
+  ✓ Les Trois-Bassins : 5341 évaluées (21173s)
+  ✓ Cilaos : 6583 évaluées (21499s)
+  ⚠ signaux constants EXEMPTÉS (arbitrage en cours) : pv_candidat
+✓ FLUX-RUN [q_v22_recalc] : 433229 parcelles scorées, tiers {'sans_signal': 432688, 'a_suivre': 474, 'priorite': 67} (22115s total). Manifeste candidat écrit (cascade q_v22_recalc). NON servi — bascule manuelle.
+2026-12-10 13:01:21 [disque] après flux-run : 7.82 Gio libres
+    410000/433229 parcelles…
+    412000/433229 parcelles…
+    414000/433229 parcelles…
+    416000/433229 parcelles…
+    418000/433229 parcelles…
+    420000/433229 parcelles…
+    422000/433229 parcelles…
+    424000/433229 parcelles…
+    426000/433229 parcelles…
+    428000/433229 parcelles…
+    430000/433229 parcelles…
+    432000/433229 parcelles…
+    433229/433229 parcelles…
+✓ run « q_v22_recalc » : 433229 parcelles scorées · 70s (écrit)
+    bande 0: 176293
+    bande A: 5644
+    bande B: 30944
+    bande C: 42025
+    bande D: 88462
+    bande NC: 89861
+2026-12-10 13:02:38 [disque] avant 8 tuiles (label servi q_v20) + caches : 8.49 Gio libres
+2026-12-10 13:03:38 === 8 tuiles (label servi q_v20) + caches
+2026-12-10 13:03:40   sauvegarde mvt_parcels_bak_recalc__20261209_064059
+  parcel_couche_intersection: 4766 couches, 4471 géométries distinctes
+  parcel_couche_intersection: parcelles 1..4001 (+32294, cumul 32294)
+  parcel_couche_intersection: parcelles 100001..104001 (+6900, cumul 315979)
+  parcel_couche_intersection: parcelles 200001..204001 (+25793, cumul 612667)
+  parcel_couche_intersection: parcelles 300001..304001 (+27016, cumul 930377)
+  parcel_couche_intersection: parcelles 400001..404001 (+19402, cumul 1390110)
+parcel_couche_intersection : 1620014 intersections matérialisées (servitudes seulement, serv_version c=20261205095928731:11220|p=434582:437616).
+✓ parcel_couche_intersection : 1620014 intersections (servitudes).
+SET
+DELETE 1978
+DELETE 179
+DELETE 24
+2026-12-10 17:58:38 manifeste servi inchangé
+résiduel servi|18
+2026-12-10 17:58:38 [disque] fin : 8.78 Gio libres
+2026-12-10 17:58:38 FIN recalcul
+2026-12-10 18:00:18 [disque] avant blocs run 19 : 8.91 Gio libres
+2026-12-10 18:00:18   sauvegarde parcel_blocs_bak_blocs18__20261210_180018
+2026-12-10 18:00:18   sauvegarde parcel_bloc_membres_bak_blocs18__20261210_180018
+2026-12-10 18:00:18 === blocs sur résiduel run 19 (LABUSE_RESIDUEL_RUN_SEQ=19)
+✓ BLOCS-BUILD : 11181 blocs, 60640 parcelles (résiduel run_seq 18, 299s).
+2026-12-10 18:05:18 manifeste servi inchangé
+2026-12-10 18:05:19 résiduel servi inchangé (18)
+2026-12-10 18:05:19 FIN blocs run 19
+2026-12-10 19:12:31 === CONTRÔLES 1 : témoins
+20 témoins, 45496 valeurs → docs/audit-2026-12/SOURCES-FIX-4/recalcul-0912/temoins-apres-recalcul.json
+2026-12-10 19:13:20 témoins : comparaison rc=1 ,       81 lignes d'écart (réf. 07/12 22:21)
+2026-12-10 19:13:20 === CONTRÔLES 2 : suite de cohérence complète
+2026-12-10 19:15:38 === correction : score-labuse q_v22_recalc relancé avec --cascade-label q_v22_recalc --signal-run q_v22_recalc --residuel-run-seq 19 (1er passage sans ces options = défaut q_v13_sources1, 0 exclusion cascade)
+    428000/433229 parcelles…
+    430000/433229 parcelles…
+    432000/433229 parcelles…
+    433229/433229 parcelles…
+✓ run « q_v22_recalc » : 433229 parcelles scorées · 326s (écrit)
+    bande 0: 176293
+    bande A: 4849
+    bande B: 28794
+    bande C: 41041
+    bande D: 87439
+    bande HC: 4952
+    bande NC: 89861
+2026-12-10 19:48:01 cohérence rc=1 : 89 passed, 32 warnings, 1 error in 2079.09s (0:34:39)
+2026-12-10 19:48:02 FIN CONTRÔLES 1-2
+2026-12-10 22:15:55 === correction (accord Vic) : recompute-paliers q_v22_recalc --cascade q_v22_recalc (étage 0 lu sur le run servi au flux-run)
+  étage 0 : 148553 parcelles · zones 100 % rouges : 26667
+  avant : {'sans_signal': 432688, 'a_suivre': 474, 'priorite': 67}
+  après : {'sans_signal': 284200, 'ecartee': 148553, 'a_suivre': 413, 'priorite': 63}  (148553 changements)
+✓ RECOMPUTE-PALIERS [q_v22_recalc] : 148553 statuts recomposés, manifeste candidat écrit (cascade q_v22_recalc).
