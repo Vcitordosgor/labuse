@@ -1,0 +1,1864 @@
+;
+; Archive created at 2026-12-09 13:30:04 +04
+;     dbname: labuse
+;     TOC Entries: 1854
+;     Compression: gzip
+;     Dump Version: 1.16-0
+;     Format: CUSTOM
+;     Integer: 4 bytes
+;     Offset: 8 bytes
+;     Dumped from database version: 18.4 (Ubuntu 18.4-1.pgdg24.04+1)
+;     Dumped by pg_dump version: 18.4 (Ubuntu 18.4-1.pgdg24.04+1)
+;
+;
+; Selected TOC Entries:
+;
+4; 3079 956742 EXTENSION - pg_freespacemap 
+9220; 0 0 COMMENT - EXTENSION pg_freespacemap 
+6; 3079 3208089 EXTENSION - pg_stat_statements 
+9221; 0 0 COMMENT - EXTENSION pg_stat_statements 
+5; 3079 2318550 EXTENSION - pg_trgm 
+9222; 0 0 COMMENT - EXTENSION pg_trgm 
+2; 3079 955099 EXTENSION - postgis 
+9223; 0 0 COMMENT - EXTENSION postgis 
+3; 3079 956181 EXTENSION - postgis_raster 
+9224; 0 0 COMMENT - EXTENSION postgis_raster 
+7; 3079 3525655 EXTENSION - unaccent 
+9225; 0 0 COMMENT - EXTENSION unaccent 
+2271; 1255 956745 FUNCTION public agent_events_append_only() labuse
+2272; 1255 956746 FUNCTION public cause(text) labuse
+2315; 1255 5656577 FUNCTION public labuse_hauteur_lidar_m(real) labuse
+2316; 1255 5673618 FUNCTION public labuse_ppr_couleur(text, jsonb) labuse
+2273; 1255 956747 FUNCTION public labuse_set_geom_2975() labuse
+2276; 1255 1489639 FUNCTION public labuse_zone_famille(text) labuse
+2274; 1255 956748 FUNCTION public socle(integer) labuse
+2275; 1255 956749 FUNCTION public socle_bonus(integer) labuse
+5801; 3602 13373192 TEXT SEARCH CONFIGURATION public fr_unaccent labuse
+497; 1259 957855 TABLE public parcel_p_score_v2 labuse
+619; 1259 1489524 TABLE public score_labuse labuse
+500; 1259 957894 TABLE public parcel_residuel_runs labuse
+501; 1259 957903 TABLE public residuel_runs labuse
+731; 1259 3527921 TABLE public _cad_sm1_disparues labuse
+730; 1259 3527918 TABLE public _cad_sm1_geommodif labuse
+729; 1259 3527915 TABLE public _cad_sm1_nouvelles labuse
+357; 1259 956750 TABLE public abuse_scores labuse
+358; 1259 956763 SEQUENCE public abuse_scores_id_seq labuse
+9226; 0 0 SEQUENCE OWNED BY public abuse_scores_id_seq labuse
+359; 1259 956764 TABLE public acces_gels labuse
+360; 1259 956774 TABLE public admin_alertes labuse
+361; 1259 956784 SEQUENCE public admin_alertes_id_seq labuse
+9227; 0 0 SEQUENCE OWNED BY public admin_alertes_id_seq labuse
+733; 1259 3528605 TABLE public adresse_parcelles labuse
+734; 1259 3528619 TABLE public adresses labuse
+362; 1259 956799 TABLE public agent_events labuse
+363; 1259 956812 SEQUENCE public agent_events_id_seq labuse
+9228; 0 0 SEQUENCE OWNED BY public agent_events_id_seq labuse
+364; 1259 956813 TABLE public agent_run_parcels labuse
+365; 1259 956821 TABLE public agent_runs labuse
+366; 1259 956838 TABLE public alertes labuse
+367; 1259 956851 SEQUENCE public alertes_id_seq labuse
+9229; 0 0 SEQUENCE OWNED BY public alertes_id_seq labuse
+368; 1259 956852 TABLE public algo2_prop_features labuse
+369; 1259 956857 TABLE public anc_maille_taux labuse
+370; 1259 956864 TABLE public anc_office_eau_commune labuse
+371; 1259 956871 TABLE public annonces labuse
+372; 1259 956878 SEQUENCE public annonces_id_seq labuse
+9230; 0 0 SEQUENCE OWNED BY public annonces_id_seq labuse
+655; 1259 2334147 TABLE public annuaire_services labuse
+373; 1259 956879 TABLE public anru_quartiers labuse
+374; 1259 956886 SEQUENCE public anru_quartiers_id_seq labuse
+9231; 0 0 SEQUENCE OWNED BY public anru_quartiers_id_seq labuse
+375; 1259 956887 TABLE public api_keys labuse
+631; 1259 1489706 TABLE public app_reglages labuse
+738; 1259 3623576 TABLE public arcep_immeubles labuse
+656; 1259 2334173 TABLE public azi_communes labuse
+657; 1259 2334183 TABLE public ban_plus_liens labuse
+658; 1259 2334190 TABLE public batiment_hauteur_lidar labuse
+376; 1259 956905 TABLE public bilan_params labuse
+728; 1259 3526029 TABLE public bilan_ratios labuse
+727; 1259 3526028 SEQUENCE public bilan_ratios_id_seq labuse
+9232; 0 0 SEQUENCE OWNED BY public bilan_ratios_id_seq labuse
+377; 1259 956915 TABLE public bodacc_annonces_owner labuse
+659; 1259 2334198 TABLE public bodacc_depots labuse
+378; 1259 956925 TABLE public bodacc_procedures labuse
+379; 1259 956935 SEQUENCE public bodacc_procedures_id_seq labuse
+9233; 0 0 SEQUENCE OWNED BY public bodacc_procedures_id_seq labuse
+380; 1259 956936 TABLE public bodacc_sondages labuse
+660; 1259 2334208 TABLE public cadastre_historique labuse
+381; 1259 956947 TABLE public cascade_results labuse
+382; 1259 956959 SEQUENCE public cascade_results_id_seq labuse
+9234; 0 0 SEQUENCE OWNED BY public cascade_results_id_seq labuse
+383; 1259 956960 TABLE public catnat_arretes labuse
+384; 1259 956968 SEQUENCE public catnat_arretes_id_seq labuse
+9235; 0 0 SEQUENCE OWNED BY public catnat_arretes_id_seq labuse
+747; 1259 4713530 TABLE public chasse_runs labuse
+746; 1259 4713529 SEQUENCE public chasse_runs_id_seq labuse
+9236; 0 0 SEQUENCE OWNED BY public chasse_runs_id_seq labuse
+661; 1259 2334216 TABLE public circuit_candidat_assume labuse
+662; 1259 2334225 SEQUENCE public circuit_candidat_assume_id_seq labuse
+9237; 0 0 SEQUENCE OWNED BY public circuit_candidat_assume_id_seq labuse
+663; 1259 2334226 TABLE public circuit_controles labuse
+664; 1259 2334238 SEQUENCE public circuit_controles_id_seq labuse
+9238; 0 0 SEQUENCE OWNED BY public circuit_controles_id_seq labuse
+665; 1259 2334239 TABLE public circuit_eau_ancienne labuse
+666; 1259 2334251 SEQUENCE public circuit_eau_ancienne_id_seq labuse
+9239; 0 0 SEQUENCE OWNED BY public circuit_eau_ancienne_id_seq labuse
+667; 1259 2334252 TABLE public circuit_ecarts labuse
+668; 1259 2334268 SEQUENCE public circuit_ecarts_id_seq labuse
+9240; 0 0 SEQUENCE OWNED BY public circuit_ecarts_id_seq labuse
+669; 1259 2334269 TABLE public circuit_journal labuse
+670; 1259 2334280 SEQUENCE public circuit_journal_id_seq labuse
+9241; 0 0 SEQUENCE OWNED BY public circuit_journal_id_seq labuse
+671; 1259 2334281 TABLE public coherence_runs labuse
+672; 1259 2334298 SEQUENCE public coherence_runs_id_seq labuse
+9242; 0 0 SEQUENCE OWNED BY public coherence_runs_id_seq labuse
+385; 1259 956969 TABLE public commune_conso_enaf labuse
+630; 1259 1489692 TABLE public commune_contacts labuse
+629; 1259 1489691 SEQUENCE public commune_contacts_id_seq labuse
+9243; 0 0 SEQUENCE OWNED BY public commune_contacts_id_seq labuse
+909; 1259 13287553 TABLE public commune_contexte_cache labuse
+386; 1259 956981 TABLE public commune_contexte_sru labuse
+978; 1259 13349814 TABLE public commune_exposition_cache labuse
+387; 1259 956990 TABLE public commune_insee_logement labuse
+673; 1259 2334299 TABLE public commune_ort labuse
+388; 1259 956998 TABLE public commune_pau labuse
+674; 1259 2334309 TABLE public commune_rei labuse
+675; 1259 2334317 TABLE public commune_zonage_abc labuse
+676; 1259 2334326 TABLE public communes_referentiel labuse
+758; 1259 5670479 TABLE public comparateur_raw_cache labuse
+389; 1259 957011 TABLE public comptes labuse
+390; 1259 957030 SEQUENCE public comptes_id_seq labuse
+9244; 0 0 SEQUENCE OWNED BY public comptes_id_seq labuse
+391; 1259 957031 TABLE public conso_baseline_commune labuse
+392; 1259 957038 TABLE public consultation_log labuse
+393; 1259 957045 SEQUENCE public consultation_log_id_seq labuse
+9245; 0 0 SEQUENCE OWNED BY public consultation_log_id_seq labuse
+628; 1259 1489664 TABLE public contact_etiquette_log labuse
+627; 1259 1489663 SEQUENCE public contact_etiquette_log_id_seq labuse
+9246; 0 0 SEQUENCE OWNED BY public contact_etiquette_log_id_seq labuse
+394; 1259 957046 TABLE public copilote_conversations labuse
+395; 1259 957055 SEQUENCE public copilote_conversations_id_seq labuse
+9247; 0 0 SEQUENCE OWNED BY public copilote_conversations_id_seq labuse
+396; 1259 957056 TABLE public copilote_faits labuse
+397; 1259 957066 SEQUENCE public copilote_faits_id_seq labuse
+9248; 0 0 SEQUENCE OWNED BY public copilote_faits_id_seq labuse
+398; 1259 957067 TABLE public copilote_messages labuse
+399; 1259 957074 SEQUENCE public copilote_messages_id_seq labuse
+9249; 0 0 SEQUENCE OWNED BY public copilote_messages_id_seq labuse
+400; 1259 957075 TABLE public copilote_telemetrie labuse
+401; 1259 957082 SEQUENCE public copilote_telemetrie_id_seq labuse
+9250; 0 0 SEQUENCE OWNED BY public copilote_telemetrie_id_seq labuse
+642; 1259 2318382 TABLE public courrier_config labuse
+402; 1259 957083 TABLE public courrier_demandes labuse
+403; 1259 957094 SEQUENCE public courrier_demandes_id_seq labuse
+9251; 0 0 SEQUENCE OWNED BY public courrier_demandes_id_seq labuse
+404; 1259 957095 TABLE public courrier_envois labuse
+405; 1259 957108 SEQUENCE public courrier_envois_id_seq labuse
+9252; 0 0 SEQUENCE OWNED BY public courrier_envois_id_seq labuse
+641; 1259 2318366 TABLE public courrier_opposition labuse
+640; 1259 2318365 SEQUENCE public courrier_opposition_id_seq labuse
+9253; 0 0 SEQUENCE OWNED BY public courrier_opposition_id_seq labuse
+677; 1259 2334333 TABLE public cout_construction_ref labuse
+406; 1259 957109 TABLE public crm_columns labuse
+407; 1259 957120 SEQUENCE public crm_columns_id_seq labuse
+9254; 0 0 SEQUENCE OWNED BY public crm_columns_id_seq labuse
+408; 1259 957121 TABLE public data_sources labuse
+1016; 1259 13372082 TABLE public data_sources_bak_prod1206_sitadel labuse
+409; 1259 957133 SEQUENCE public data_sources_id_seq labuse
+9255; 0 0 SEQUENCE OWNED BY public data_sources_id_seq labuse
+1019; 1259 13377509 TABLE public defisc_fenetres labuse
+678; 1259 2334347 TABLE public dfi_filiation labuse
+679; 1259 2334355 SEQUENCE public dfi_filiation_id_seq labuse
+410; 1259 957152 TABLE public division_or_candidates labuse
+411; 1259 957159 TABLE public division_or_revue_snapshot labuse
+626; 1259 1489646 TABLE public documents_generes labuse
+625; 1259 1489645 SEQUENCE public documents_generes_id_seq labuse
+9256; 0 0 SEQUENCE OWNED BY public documents_generes_id_seq labuse
+412; 1259 957166 TABLE public dpe_records labuse
+413; 1259 957175 SEQUENCE public dpe_records_id_seq labuse
+9257; 0 0 SEQUENCE OWNED BY public dpe_records_id_seq labuse
+414; 1259 957176 TABLE public dryrun_cascade_results labuse
+415; 1259 957188 SEQUENCE public dryrun_cascade_results_id_seq labuse
+9258; 0 0 SEQUENCE OWNED BY public dryrun_cascade_results_id_seq labuse
+416; 1259 957189 TABLE public dryrun_parcel_evaluations labuse
+417; 1259 957199 SEQUENCE public dryrun_parcel_evaluations_id_seq labuse
+9259; 0 0 SEQUENCE OWNED BY public dryrun_parcel_evaluations_id_seq labuse
+680; 1259 2334356 TABLE public dvf_mutation_detail labuse
+418; 1259 957200 TABLE public dvf_mutations labuse
+419; 1259 957207 TABLE public dvf_mutations_histo labuse
+420; 1259 957218 SEQUENCE public dvf_mutations_histo_id_seq labuse
+9260; 0 0 SEQUENCE OWNED BY public dvf_mutations_histo_id_seq labuse
+421; 1259 957219 SEQUENCE public dvf_mutations_id_seq labuse
+9261; 0 0 SEQUENCE OWNED BY public dvf_mutations_id_seq labuse
+422; 1259 957220 TABLE public dvf_mutations_parcelle labuse
+423; 1259 957229 SEQUENCE public dvf_mutations_parcelle_id_seq labuse
+9262; 0 0 SEQUENCE OWNED BY public dvf_mutations_parcelle_id_seq labuse
+751; 1259 4721684 TABLE public dvf_prix_sortie_neuf labuse
+424; 1259 957240 TABLE public dvf_secteur_medianes labuse
+425; 1259 957251 TABLE public entite_acronyme labuse
+426; 1259 957258 TABLE public entonnoir_motifs labuse
+949; 1259 13348284 TABLE public estimer3_precision labuse
+797; 1259 12280182 TABLE public estimer_precision_calibration labuse
+681; 1259 2334365 TABLE public etablissement_parcelle labuse
+805; 1259 12804103 TABLE public etude_revisions labuse
+427; 1259 957266 TABLE public evenements_compte labuse
+428; 1259 957275 SEQUENCE public evenements_compte_id_seq labuse
+9263; 0 0 SEQUENCE OWNED BY public evenements_compte_id_seq labuse
+429; 1259 957276 TABLE public event_log labuse
+430; 1259 957288 SEQUENCE public event_log_id_seq labuse
+9264; 0 0 SEQUENCE OWNED BY public event_log_id_seq labuse
+431; 1259 957289 TABLE public event_seen labuse
+432; 1259 957295 TABLE public export_fingerprints labuse
+433; 1259 957307 SEQUENCE public export_fingerprints_id_seq labuse
+9265; 0 0 SEQUENCE OWNED BY public export_fingerprints_id_seq labuse
+759; 1259 5670622 TABLE public fiche_cache labuse
+434; 1259 957308 TABLE public filosofi_carreaux_200m labuse
+435; 1259 957314 SEQUENCE public filosofi_carreaux_200m_fid_seq labuse
+9266; 0 0 SEQUENCE OWNED BY public filosofi_carreaux_200m_fid_seq labuse
+633; 1259 1489717 TABLE public filtre_resultats labuse
+632; 1259 1489716 SEQUENCE public filtre_resultats_id_seq labuse
+9267; 0 0 SEQUENCE OWNED BY public filtre_resultats_id_seq labuse
+635; 1259 1489736 TABLE public filtre_versions labuse
+634; 1259 1489735 SEQUENCE public filtre_versions_id_seq labuse
+9268; 0 0 SEQUENCE OWNED BY public filtre_versions_id_seq labuse
+436; 1259 957315 TABLE public flash_commandes labuse
+437; 1259 957330 SEQUENCE public flash_commandes_id_seq labuse
+9269; 0 0 SEQUENCE OWNED BY public flash_commandes_id_seq labuse
+798; 1259 12280392 TABLE public fraicheur_controle_nuit labuse
+601; 1259 1479928 TABLE public fraicheur_etat labuse
+438; 1259 957331 TABLE public grid_capacity labuse
+439; 1259 957339 SEQUENCE public grid_capacity_id_seq labuse
+9270; 0 0 SEQUENCE OWNED BY public grid_capacity_id_seq labuse
+440; 1259 957340 TABLE public ia_ask_quota labuse
+441; 1259 957348 TABLE public ia_cache labuse
+442; 1259 957358 TABLE public ia_log labuse
+443; 1259 957365 SEQUENCE public ia_log_id_seq labuse
+9271; 0 0 SEQUENCE OWNED BY public ia_log_id_seq labuse
+682; 1259 2334373 TABLE public ingestion_delta labuse
+683; 1259 2334384 SEQUENCE public ingestion_delta_id_seq labuse
+9272; 0 0 SEQUENCE OWNED BY public ingestion_delta_id_seq labuse
+444; 1259 957366 TABLE public ingestion_runs labuse
+445; 1259 957372 SEQUENCE public ingestion_runs_id_seq labuse
+9273; 0 0 SEQUENCE OWNED BY public ingestion_runs_id_seq labuse
+684; 1259 2334385 TABLE public iris_rp labuse
+761; 1259 6551739 TABLE public job_premiere_vue labuse
+743; 1259 4713179 TABLE public job_runs labuse
+742; 1259 4713178 SEQUENCE public job_runs_id_seq labuse
+9274; 0 0 SEQUENCE OWNED BY public job_runs_id_seq labuse
+765; 1259 6991556 TABLE public john_carnet labuse
+764; 1259 6991555 SEQUENCE public john_carnet_id_seq labuse
+9275; 0 0 SEQUENCE OWNED BY public john_carnet_id_seq labuse
+773; 1259 6991625 TABLE public john_conversations labuse
+772; 1259 6991624 SEQUENCE public john_conversations_id_seq labuse
+9276; 0 0 SEQUENCE OWNED BY public john_conversations_id_seq labuse
+771; 1259 6991611 TABLE public john_ecarts_acceptes labuse
+770; 1259 6991610 SEQUENCE public john_ecarts_acceptes_id_seq labuse
+9277; 0 0 SEQUENCE OWNED BY public john_ecarts_acceptes_id_seq labuse
+763; 1259 6991538 TABLE public john_journal labuse
+762; 1259 6991537 SEQUENCE public john_journal_id_seq labuse
+9278; 0 0 SEQUENCE OWNED BY public john_journal_id_seq labuse
+775; 1259 6991639 TABLE public john_messages labuse
+774; 1259 6991638 SEQUENCE public john_messages_id_seq labuse
+9279; 0 0 SEQUENCE OWNED BY public john_messages_id_seq labuse
+767; 1259 6991575 TABLE public john_resume labuse
+766; 1259 6991574 SEQUENCE public john_resume_id_seq labuse
+9280; 0 0 SEQUENCE OWNED BY public john_resume_id_seq labuse
+769; 1259 6991595 TABLE public john_veille labuse
+768; 1259 6991594 SEQUENCE public john_veille_id_seq labuse
+9281; 0 0 SEQUENCE OWNED BY public john_veille_id_seq labuse
+446; 1259 957373 SEQUENCE public lettre_zonage_ref_seq labuse
+447; 1259 957374 TABLE public lettre_zonage_refs labuse
+448; 1259 957384 SEQUENCE public lettre_zonage_refs_id_seq labuse
+9282; 0 0 SEQUENCE OWNED BY public lettre_zonage_refs_id_seq labuse
+449; 1259 957385 TABLE public licence_mails labuse
+685; 1259 2334393 TABLE public lidar_dalle_grille labuse
+686; 1259 2334399 TABLE public lieux_dits labuse
+687; 1259 2334409 SEQUENCE public lieux_dits_id_seq labuse
+9283; 0 0 SEQUENCE OWNED BY public lieux_dits_id_seq labuse
+450; 1259 957393 TABLE public m10_permit_delais labuse
+451; 1259 957401 TABLE public m50_marker labuse
+647; 1259 2318435 TABLE public mail_queue labuse
+646; 1259 2318434 SEQUENCE public mail_queue_id_seq labuse
+9284; 0 0 SEQUENCE OWNED BY public mail_queue_id_seq labuse
+688; 1259 2334410 TABLE public mairies labuse
+452; 1259 957425 TABLE public match_profiles labuse
+453; 1259 957432 SEQUENCE public match_profiles_id_seq labuse
+9285; 0 0 SEQUENCE OWNED BY public match_profiles_id_seq labuse
+454; 1259 957433 TABLE public matching_review_queue labuse
+455; 1259 957441 SEQUENCE public matching_review_queue_id_seq labuse
+9286; 0 0 SEQUENCE OWNED BY public matching_review_queue_id_seq labuse
+689; 1259 2334420 TABLE public mnt_tiles labuse
+690; 1259 2334434 SEQUENCE public mnt_tiles_id_seq labuse
+9287; 0 0 SEQUENCE OWNED BY public mnt_tiles_id_seq labuse
+614; 1259 1480745 TABLE public mobpro_commune labuse
+456; 1259 957442 TABLE public module_division labuse
+457; 1259 957450 TABLE public owner_enrichment labuse
+458; 1259 957459 TABLE public parcel_solar labuse
+459; 1259 957466 TABLE public parcelle_personne_morale labuse
+460; 1259 957474 TABLE public parcels labuse
+461; 1259 957487 TABLE public spatial_layers labuse
+462; 1259 957497 MATERIALIZED VIEW public mv_toitures_tertiaires labuse
+691; 1259 2334435 TABLE public mvt_communes labuse
+463; 1259 957504 TABLE public mvt_meta labuse
+464; 1259 957508 TABLE public mvt_overlays labuse
+942; 1259 13339336 TABLE public mvt_parcels labuse
+638; 1259 2318189 TABLE public mvt_tile_cache labuse
+465; 1259 957518 TABLE public nl_query_log labuse
+466; 1259 957525 SEQUENCE public nl_query_log_id_seq labuse
+9288; 0 0 SEQUENCE OWNED BY public nl_query_log_id_seq labuse
+467; 1259 957526 TABLE public notif_canaux labuse
+468; 1259 957535 TABLE public notif_prefs labuse
+692; 1259 2334440 TABLE public ocsge_evolution labuse
+693; 1259 2334447 SEQUENCE public ocsge_evolution_id_seq labuse
+9289; 0 0 SEQUENCE OWNED BY public ocsge_evolution_id_seq labuse
+694; 1259 2334448 TABLE public ocsge_sol labuse
+695; 1259 2334461 SEQUENCE public ocsge_sol_id_seq labuse
+9290; 0 0 SEQUENCE OWNED BY public ocsge_sol_id_seq labuse
+696; 1259 2334462 TABLE public oll_loyers labuse
+697; 1259 2334469 TABLE public oll_zonage labuse
+745; 1259 4713197 TABLE public ops_incidents labuse
+744; 1259 4713196 SEQUENCE public ops_incidents_id_seq labuse
+9291; 0 0 SEQUENCE OWNED BY public ops_incidents_id_seq labuse
+469; 1259 957541 TABLE public ortho_detections labuse
+470; 1259 957550 SEQUENCE public ortho_detections_id_seq labuse
+9292; 0 0 SEQUENCE OWNED BY public ortho_detections_id_seq labuse
+471; 1259 957551 TABLE public ortho_tiles labuse
+472; 1259 957558 TABLE public ortho_verdicts_quarantaine labuse
+473; 1259 957564 TABLE public owner_denom_lookup labuse
+784; 1259 10969626 TABLE public p_model_bati labuse
+474; 1259 957577 TABLE public p_model_bati_cosia labuse
+475; 1259 957586 TABLE public p_model_bati_features labuse
+476; 1259 957592 TABLE public p_model_candidates labuse
+789; 1259 10969662 TABLE public p_model_dataset labuse
+477; 1259 957604 TABLE public p_model_dataset_v2 labuse
+478; 1259 957609 TABLE public p_model_dataset_v2bis labuse
+795; 1259 11407069 TABLE public p_model_ext_copro labuse
+794; 1259 11407062 TABLE public p_model_ext_dataset labuse
+791; 1259 11407044 TABLE public p_model_ext_dvf labuse
+793; 1259 11407058 TABLE public p_model_ext_mut_all labuse
+792; 1259 11407051 TABLE public p_model_ext_mut_l2 labuse
+787; 1259 10969652 TABLE public p_model_filo labuse
+781; 1259 10969601 TABLE public p_model_frame labuse
+786; 1259 10969646 TABLE public p_model_geo labuse
+785; 1259 10969637 TABLE public p_model_layers_sub labuse
+783; 1259 10969615 TABLE public p_model_mut_all labuse
+782; 1259 10969608 TABLE public p_model_mut_l2 labuse
+790; 1259 11407037 TABLE public p_model_permits labuse
+479; 1259 957667 TABLE public p_model_scores_2026 labuse
+788; 1259 10969656 TABLE public p_model_static labuse
+480; 1259 957682 TABLE public p_model_static_pre_v8 labuse
+481; 1259 957687 TABLE public p_score_v2_runs labuse
+482; 1259 957697 TABLE public parcel_acquerabilite labuse
+483; 1259 957713 TABLE public parcel_adjacence labuse
+778; 1259 10074403 TABLE public parcel_adresse labuse
+484; 1259 957722 TABLE public parcel_amenites labuse
+485; 1259 957729 SEQUENCE public parcel_amenites_id_seq labuse
+9293; 0 0 SEQUENCE OWNED BY public parcel_amenites_id_seq labuse
+486; 1259 957730 TABLE public parcel_anc labuse
+487; 1259 957737 TABLE public parcel_au_statut labuse
+488; 1259 957756 TABLE public parcel_bati_revele labuse
+624; 1259 1489593 TABLE public parcel_bloc_membres labuse
+623; 1259 1489569 TABLE public parcel_blocs labuse
+622; 1259 1489568 SEQUENCE public parcel_blocs_id_seq labuse
+9294; 0 0 SEQUENCE OWNED BY public parcel_blocs_id_seq labuse
+732; 1259 3528576 TABLE public parcel_cadastre_remplacement labuse
+489; 1259 957769 TABLE public parcel_constructibilite labuse
+800; 1259 12790125 TABLE public parcel_constructibilite_sauv_20261112 labuse
+698; 1259 2334476 TABLE public parcel_cosia_couverture labuse
+740; 1259 4245427 TABLE public parcel_couche_intersection labuse
+741; 1259 4245435 TABLE public parcel_couche_intersection_meta labuse
+490; 1259 957777 TABLE public parcel_enrichment labuse
+491; 1259 957786 TABLE public parcel_entree_tete labuse
+492; 1259 957797 TABLE public parcel_equipements labuse
+752; 1259 4721694 TABLE public parcel_evaluations labuse
+753; 1259 4721707 SEQUENCE public parcel_evaluations_id_seq labuse
+9295; 0 0 SEQUENCE OWNED BY public parcel_evaluations_id_seq labuse
+493; 1259 957816 TABLE public parcel_feedback labuse
+494; 1259 957826 SEQUENCE public parcel_feedback_id_seq labuse
+9296; 0 0 SEQUENCE OWNED BY public parcel_feedback_id_seq labuse
+495; 1259 957827 TABLE public parcel_filtre_bati labuse
+912; 1259 13333742 TABLE public parcel_flags labuse
+496; 1259 957849 TABLE public parcel_geometrie labuse
+699; 1259 2334500 TABLE public parcel_ocsge labuse
+498; 1259 957871 SEQUENCE public parcel_p_score_v2_id_seq labuse
+9297; 0 0 SEQUENCE OWNED BY public parcel_p_score_v2_id_seq labuse
+499; 1259 957872 TABLE public parcel_pau labuse
+913; 1259 13333751 TABLE public parcel_renouvellement labuse
+502; 1259 957916 VIEW public parcel_residuel labuse
+503; 1259 957920 TABLE public parcel_residuel_base_legacy labuse
+504; 1259 957928 TABLE public parcel_residuel_bati labuse
+505; 1259 957933 TABLE public parcel_residuel_pre_v8 labuse
+506; 1259 957936 TABLE public parcel_residuel_rerun labuse
+796; 1259 12278485 TABLE public parcel_scenario_v2_runs labuse
+507; 1259 957940 TABLE public parcel_signals labuse
+508; 1259 957950 SEQUENCE public parcel_signals_id_seq labuse
+9298; 0 0 SEQUENCE OWNED BY public parcel_signals_id_seq labuse
+509; 1259 957951 TABLE public parcel_signaux_vie labuse
+510; 1259 957958 TABLE public parcel_source_results labuse
+511; 1259 957969 SEQUENCE public parcel_source_results_id_seq labuse
+9299; 0 0 SEQUENCE OWNED BY public parcel_source_results_id_seq labuse
+512; 1259 957970 TABLE public parcel_terrain labuse
+513; 1259 957980 TABLE public parcel_v_score labuse
+514; 1259 957990 TABLE public parcel_vegetation labuse
+515; 1259 957997 TABLE public parcel_veille_succession labuse
+516; 1259 958005 TABLE public parcel_viabilisation labuse
+517; 1259 958011 TABLE public parcel_vue_mer labuse
+757; 1259 5593053 TABLE public parcel_zone_plu labuse
+750; 1259 4721659 TABLE public parcel_zone_plu_version labuse
+518; 1259 958028 SEQUENCE public parcels_id_seq labuse
+9300; 0 0 SEQUENCE OWNED BY public parcels_id_seq labuse
+519; 1259 958029 TABLE public parkings_aper labuse
+520; 1259 958039 SEQUENCE public parkings_aper_id_seq labuse
+9301; 0 0 SEQUENCE OWNED BY public parkings_aper_id_seq labuse
+1018; 1259 13377484 TABLE public pc_caducs labuse
+605; 1259 1480039 TABLE public pige_annonces labuse
+604; 1259 1480038 SEQUENCE public pige_annonces_annonce_id_seq labuse
+9302; 0 0 SEQUENCE OWNED BY public pige_annonces_annonce_id_seq labuse
+603; 1259 1480013 TABLE public pige_biens labuse
+602; 1259 1480012 SEQUENCE public pige_biens_bien_id_seq labuse
+9303; 0 0 SEQUENCE OWNED BY public pige_biens_bien_id_seq labuse
+610; 1259 1480099 TABLE public pige_captures labuse
+609; 1259 1480098 SEQUENCE public pige_captures_id_seq labuse
+9304; 0 0 SEQUENCE OWNED BY public pige_captures_id_seq labuse
+612; 1259 1480125 TABLE public pige_clics labuse
+611; 1259 1480124 SEQUENCE public pige_clics_id_seq labuse
+9305; 0 0 SEQUENCE OWNED BY public pige_clics_id_seq labuse
+617; 1259 1480997 TABLE public pige_depots labuse
+616; 1259 1480996 SEQUENCE public pige_depots_id_seq labuse
+9306; 0 0 SEQUENCE OWNED BY public pige_depots_id_seq labuse
+606; 1259 1480062 TABLE public pige_faits labuse
+649; 1259 2318466 TABLE public pige_interets_agence labuse
+648; 1259 2318465 SEQUENCE public pige_interets_agence_id_seq labuse
+9307; 0 0 SEQUENCE OWNED BY public pige_interets_agence_id_seq labuse
+652; 1259 2318502 TABLE public pige_passes labuse
+651; 1259 2318501 SEQUENCE public pige_passes_id_seq labuse
+9308; 0 0 SEQUENCE OWNED BY public pige_passes_id_seq labuse
+608; 1259 1480080 TABLE public pige_prix_historique labuse
+607; 1259 1480079 SEQUENCE public pige_prix_historique_id_seq labuse
+9309; 0 0 SEQUENCE OWNED BY public pige_prix_historique_id_seq labuse
+700; 1259 2334506 TABLE public pige_watermark labuse
+521; 1259 958056 TABLE public pipeline_entries labuse
+522; 1259 958073 SEQUENCE public pipeline_entries_id_seq labuse
+9310; 0 0 SEQUENCE OWNED BY public pipeline_entries_id_seq labuse
+701; 1259 2334513 TABLE public piscine_corrections labuse
+702; 1259 2334520 TABLE public piscines labuse
+703; 1259 2334531 SEQUENCE public piscines_id_seq labuse
+9311; 0 0 SEQUENCE OWNED BY public piscines_id_seq labuse
+523; 1259 958074 TABLE public plh_epci labuse
+802; 1259 12797719 TABLE public plu_recalibrage labuse
+1013; 1259 13353488 TABLE public plu_reglement_extrait labuse
+1014; 1259 13353505 SEQUENCE public plu_reglement_extrait_id_seq labuse
+9312; 0 0 SEQUENCE OWNED BY public plu_reglement_extrait_id_seq labuse
+801; 1259 12796666 TABLE public plu_veille_etat labuse
+524; 1259 958099 TABLE public pm_dirigeant_gigogne labuse
+525; 1259 958109 SEQUENCE public pm_dirigeant_gigogne_id_seq labuse
+9313; 0 0 SEQUENCE OWNED BY public pm_dirigeant_gigogne_id_seq labuse
+526; 1259 958110 TABLE public pm_dirigeants labuse
+527; 1259 958119 SEQUENCE public pm_dirigeants_id_seq labuse
+9314; 0 0 SEQUENCE OWNED BY public pm_dirigeants_id_seq labuse
+528; 1259 958120 TABLE public pm_proprietaires_millesimes labuse
+529; 1259 958130 SEQUENCE public pm_proprietaires_millesimes_id_seq labuse
+9315; 0 0 SEQUENCE OWNED BY public pm_proprietaires_millesimes_id_seq labuse
+704; 1259 2334532 TABLE public population_legale labuse
+643; 1259 2318393 TABLE public prefs_carte labuse
+654; 1259 2318529 TABLE public programmes labuse
+653; 1259 2318528 SEQUENCE public programmes_id_seq labuse
+9316; 0 0 SEQUENCE OWNED BY public programmes_id_seq labuse
+530; 1259 958131 TABLE public projet_parcelles labuse
+531; 1259 958144 SEQUENCE public projet_parcelles_id_seq labuse
+9317; 0 0 SEQUENCE OWNED BY public projet_parcelles_id_seq labuse
+532; 1259 958145 TABLE public projets labuse
+533; 1259 958166 SEQUENCE public projets_id_seq labuse
+9318; 0 0 SEQUENCE OWNED BY public projets_id_seq labuse
+534; 1259 958167 TABLE public pv_registry labuse
+535; 1259 958174 SEQUENCE public pv_registry_id_seq labuse
+9319; 0 0 SEQUENCE OWNED BY public pv_registry_id_seq labuse
+536; 1259 958175 TABLE public qa_cadastre_bati labuse
+537; 1259 958181 SEQUENCE public qa_cadastre_bati_id_seq labuse
+9320; 0 0 SEQUENCE OWNED BY public qa_cadastre_bati_id_seq labuse
+538; 1259 958182 TABLE public qa_cosia_bati labuse
+539; 1259 958188 SEQUENCE public qa_cosia_bati_id_seq labuse
+9321; 0 0 SEQUENCE OWNED BY public qa_cosia_bati_id_seq labuse
+705; 1259 2334545 TABLE public questionnaire_financier labuse
+706; 1259 2334558 SEQUENCE public questionnaire_financier_id_seq labuse
+9322; 0 0 SEQUENCE OWNED BY public questionnaire_financier_id_seq labuse
+650; 1259 2318482 TABLE public radar_releves labuse
+707; 1259 2334559 TABLE public registre_aretes labuse
+708; 1259 2334565 TABLE public registre_chiffres labuse
+709; 1259 2334583 TABLE public registre_robinets labuse
+540; 1259 958189 TABLE public repli_pcov labuse
+541; 1259 958192 TABLE public repli_sp_residuel labuse
+542; 1259 958197 TABLE public retours labuse
+543; 1259 958209 SEQUENCE public retours_id_seq labuse
+9323; 0 0 SEQUENCE OWNED BY public retours_id_seq labuse
+710; 1259 2334597 TABLE public rgealti_mnt_5m labuse
+711; 1259 2334603 SEQUENCE public rgealti_mnt_5m_rid_seq labuse
+9324; 0 0 SEQUENCE OWNED BY public rgealti_mnt_5m_rid_seq labuse
+544; 1259 958210 TABLE public rgealti_pente_5m labuse
+545; 1259 958226 SEQUENCE public rgealti_pente_5m_rid_seq labuse
+9325; 0 0 SEQUENCE OWNED BY public rgealti_pente_5m_rid_seq labuse
+712; 1259 2334604 TABLE public rnb_batiments labuse
+713; 1259 2334613 TABLE public rnb_rattachement_bdtopo labuse
+739; 1259 3623596 TABLE public rnic_coproprietes labuse
+714; 1259 2334619 TABLE public rp_logement_commune labuse
+546; 1259 958237 TABLE public rpls_commune labuse
+645; 1259 2318417 TABLE public run_bascule_journal labuse
+644; 1259 2318416 SEQUENCE public run_bascule_journal_id_seq labuse
+9326; 0 0 SEQUENCE OWNED BY public run_bascule_journal_id_seq labuse
+547; 1259 958245 TABLE public saved_filters labuse
+548; 1259 958255 SEQUENCE public saved_filters_id_seq labuse
+9327; 0 0 SEQUENCE OWNED BY public saved_filters_id_seq labuse
+549; 1259 958256 TABLE public saved_searches labuse
+550; 1259 958265 SEQUENCE public saved_searches_id_seq labuse
+9328; 0 0 SEQUENCE OWNED BY public saved_searches_id_seq labuse
+922; 1259 13336083 TABLE public score_e labuse
+618; 1259 1489514 TABLE public score_labuse_runs labuse
+551; 1259 958277 TABLE public score_snapshot_parcelles labuse
+552; 1259 958285 SEQUENCE public score_snapshot_parcelles_id_seq labuse
+9329; 0 0 SEQUENCE OWNED BY public score_snapshot_parcelles_id_seq labuse
+553; 1259 958286 TABLE public score_snapshots labuse
+554; 1259 958297 SEQUENCE public score_snapshots_id_seq labuse
+9330; 0 0 SEQUENCE OWNED BY public score_snapshots_id_seq labuse
+555; 1259 958298 TABLE public segment_preset_counts labuse
+556; 1259 958303 TABLE public segment_presets labuse
+557; 1259 958324 SEQUENCE public segment_presets_id_seq labuse
+9331; 0 0 SEQUENCE OWNED BY public segment_presets_id_seq labuse
+558; 1259 958325 TABLE public served_run_exceptions labuse
+559; 1259 958333 TABLE public sessions_auth labuse
+560; 1259 958343 TABLE public share_links labuse
+760; 1259 5673282 TABLE public signal_instantanes labuse
+561; 1259 958351 TABLE public signalements labuse
+562; 1259 958363 SEQUENCE public signalements_id_seq labuse
+9332; 0 0 SEQUENCE OWNED BY public signalements_id_seq labuse
+613; 1259 1480727 TABLE public sirene_etablissements labuse
+735; 1259 3529425 TABLE public sitadel_permits labuse
+736; 1259 3529432 SEQUENCE public sitadel_permits_id_seq labuse
+9333; 0 0 SEQUENCE OWNED BY public sitadel_permits_id_seq labuse
+563; 1259 958372 TABLE public solar_api_cache labuse
+564; 1259 958379 TABLE public solar_grid labuse
+565; 1259 958388 SEQUENCE public solar_grid_id_seq labuse
+9334; 0 0 SEQUENCE OWNED BY public solar_grid_id_seq labuse
+715; 1259 2334629 TABLE public source_agent_rapports labuse
+716; 1259 2334640 SEQUENCE public source_agent_rapports_id_seq labuse
+9335; 0 0 SEQUENCE OWNED BY public source_agent_rapports_id_seq labuse
+566; 1259 958389 TABLE public source_checks labuse
+567; 1259 958397 SEQUENCE public source_checks_id_seq labuse
+9336; 0 0 SEQUENCE OWNED BY public source_checks_id_seq labuse
+568; 1259 958398 TABLE public source_radar labuse
+621; 1259 1489542 TABLE public source_veille labuse
+620; 1259 1489541 SEQUENCE public source_veille_id_seq labuse
+9337; 0 0 SEQUENCE OWNED BY public source_veille_id_seq labuse
+1015; 1259 13367025 TABLE public spatial_layers_bak_prod1206_preemptions labuse
+1017; 1259 13374346 TABLE public spatial_layers_bak_sourcesfix4_prod_tdc__20261208_205835 labuse
+737; 1259 3529455 SEQUENCE public spatial_layers_id_seq labuse
+9338; 0 0 SEQUENCE OWNED BY public spatial_layers_id_seq labuse
+799; 1259 12352724 TABLE public spatial_layers_sub labuse
+569; 1259 958413 TABLE public stripe_events labuse
+570; 1259 958421 TABLE public sudocuh_procedures labuse
+571; 1259 958428 TABLE public suggestions labuse
+572; 1259 958441 SEQUENCE public suggestions_id_seq labuse
+9339; 0 0 SEQUENCE OWNED BY public suggestions_id_seq labuse
+754; 1259 4721735 TABLE public surface_d_events labuse
+755; 1259 4721746 SEQUENCE public surface_d_events_id_seq labuse
+9340; 0 0 SEQUENCE OWNED BY public surface_d_events_id_seq labuse
+637; 1259 1489768 TABLE public taxe_amenagement_secteur labuse
+636; 1259 1489757 TABLE public taxe_amenagement_taux labuse
+573; 1259 958454 TABLE public tdl_faisa labuse
+574; 1259 958459 TABLE public territoire_fiscal_commune labuse
+717; 1259 2334641 TABLE public toiture_lidar labuse
+598; 1259 1477894 TABLE public totp_2fa labuse
+600; 1259 1477911 TABLE public totp_secours labuse
+599; 1259 1477910 SEQUENCE public totp_secours_id_seq labuse
+9341; 0 0 SEQUENCE OWNED BY public totp_secours_id_seq labuse
+718; 1259 2334650 TABLE public trafic_rn labuse
+719; 1259 2334656 SEQUENCE public trafic_rn_id_seq labuse
+9342; 0 0 SEQUENCE OWNED BY public trafic_rn_id_seq labuse
+720; 1259 2334657 TABLE public tuyau_icpe labuse
+721; 1259 2334662 TABLE public tuyau_piscines labuse
+726; 1259 3208351 TABLE public tuyau_subdivise labuse
+722; 1259 2334672 TABLE public tuyau_sup labuse
+723; 1259 2334677 TABLE public tuyau_telepherique labuse
+575; 1259 958471 TABLE public usage_compteurs labuse
+576; 1259 958479 TABLE public usage_events labuse
+577; 1259 958485 SEQUENCE public usage_events_id_seq labuse
+9343; 0 0 SEQUENCE OWNED BY public usage_events_id_seq labuse
+578; 1259 958486 TABLE public utilisateurs labuse
+579; 1259 958506 SEQUENCE public utilisateurs_id_seq labuse
+9344; 0 0 SEQUENCE OWNED BY public utilisateurs_id_seq labuse
+580; 1259 958507 VIEW public v_pm_propension_vendre labuse
+581; 1259 958512 VIEW public v_foncier_propension_vendre labuse
+582; 1259 958517 VIEW public v_foncier_sous_pression labuse
+583; 1259 958522 VIEW public v_parcel_dvf_last labuse
+756; 1259 5155697 VIEW public v_parcelle_contact_compte labuse
+584; 1259 958527 VIEW public v_passoire_thermique labuse
+585; 1259 958532 TABLE public vegetation_zonal_acc labuse
+586; 1259 958543 TABLE public veille_reprise labuse
+587; 1259 958551 SEQUENCE public veille_reprise_id_seq labuse
+9345; 0 0 SEQUENCE OWNED BY public veille_reprise_id_seq labuse
+588; 1259 958552 TABLE public veilles labuse
+589; 1259 958562 SEQUENCE public veilles_id_seq labuse
+9346; 0 0 SEQUENCE OWNED BY public veilles_id_seq labuse
+749; 1259 4714882 TABLE public verite_sources_runs labuse
+748; 1259 4714881 SEQUENCE public verite_sources_runs_id_seq labuse
+9347; 0 0 SEQUENCE OWNED BY public verite_sources_runs_id_seq labuse
+998; 1259 13350692 VIEW public via_permits_geo labuse
+590; 1259 958563 TABLE public via_permits_geo_avant_types labuse
+591; 1259 958568 TABLE public watch_snapshots labuse
+592; 1259 958575 SEQUENCE public watch_snapshots_id_seq labuse
+9348; 0 0 SEQUENCE OWNED BY public watch_snapshots_id_seq labuse
+593; 1259 958576 TABLE public watch_zone_zonage_snap labuse
+594; 1259 958583 TABLE public watch_zones labuse
+595; 1259 958594 SEQUENCE public watch_zones_id_seq labuse
+9349; 0 0 SEQUENCE OWNED BY public watch_zones_id_seq labuse
+596; 1259 958595 TABLE public watched_parcels labuse
+597; 1259 958600 TABLE public zone_cat_p labuse
+615; 1259 1480753 TABLE public zone_isochrone_cache labuse
+7051; 2604 958605 DEFAULT public abuse_scores id labuse
+7056; 2604 958606 DEFAULT public admin_alertes id labuse
+7059; 2604 958607 DEFAULT public agent_events id labuse
+7067; 2604 958608 DEFAULT public alertes id labuse
+7071; 2604 958609 DEFAULT public annonces id labuse
+7073; 2604 958610 DEFAULT public anru_quartiers id labuse
+7511; 2604 3526032 DEFAULT public bilan_ratios id labuse
+7082; 2604 958611 DEFAULT public bodacc_procedures id labuse
+7085; 2604 958612 DEFAULT public cascade_results id labuse
+7087; 2604 958613 DEFAULT public catnat_arretes id labuse
+7530; 2604 4713533 DEFAULT public chasse_runs id labuse
+7450; 2604 2334682 DEFAULT public circuit_candidat_assume id labuse
+7452; 2604 2334683 DEFAULT public circuit_controles id labuse
+7454; 2604 2334684 DEFAULT public circuit_eau_ancienne id labuse
+7457; 2604 2334685 DEFAULT public circuit_ecarts id labuse
+7461; 2604 2334686 DEFAULT public circuit_journal id labuse
+7463; 2604 2334687 DEFAULT public coherence_runs id labuse
+7393; 2604 1489695 DEFAULT public commune_contacts id labuse
+7093; 2604 958614 DEFAULT public comptes id labuse
+7100; 2604 958615 DEFAULT public consultation_log id labuse
+7391; 2604 1489667 DEFAULT public contact_etiquette_log id labuse
+7102; 2604 958616 DEFAULT public copilote_conversations id labuse
+7106; 2604 958617 DEFAULT public copilote_faits id labuse
+7108; 2604 958618 DEFAULT public copilote_messages id labuse
+7110; 2604 958619 DEFAULT public copilote_telemetrie id labuse
+7112; 2604 958620 DEFAULT public courrier_demandes id labuse
+7116; 2604 958621 DEFAULT public courrier_envois id labuse
+7407; 2604 2318369 DEFAULT public courrier_opposition id labuse
+7118; 2604 958622 DEFAULT public crm_columns id labuse
+7121; 2604 958623 DEFAULT public data_sources id labuse
+7387; 2604 1489649 DEFAULT public documents_generes id labuse
+7127; 2604 958624 DEFAULT public dpe_records id labuse
+7130; 2604 958625 DEFAULT public dryrun_cascade_results id labuse
+7132; 2604 958626 DEFAULT public dryrun_parcel_evaluations id labuse
+7134; 2604 958627 DEFAULT public dvf_mutations id labuse
+7135; 2604 958628 DEFAULT public dvf_mutations_histo id labuse
+7136; 2604 958629 DEFAULT public dvf_mutations_parcelle id labuse
+7138; 2604 958630 DEFAULT public evenements_compte id labuse
+7140; 2604 958631 DEFAULT public event_log id labuse
+7146; 2604 958632 DEFAULT public export_fingerprints id labuse
+7149; 2604 958633 DEFAULT public filosofi_carreaux_200m fid labuse
+7396; 2604 1489720 DEFAULT public filtre_resultats id labuse
+7398; 2604 1489739 DEFAULT public filtre_versions id labuse
+7150; 2604 958634 DEFAULT public flash_commandes id labuse
+7154; 2604 958635 DEFAULT public grid_capacity id labuse
+7159; 2604 958636 DEFAULT public ia_log id labuse
+7475; 2604 2334688 DEFAULT public ingestion_delta id labuse
+7163; 2604 958637 DEFAULT public ingestion_runs id labuse
+7524; 2604 4713182 DEFAULT public job_runs id labuse
+7552; 2604 6991559 DEFAULT public john_carnet id labuse
+7564; 2604 6991628 DEFAULT public john_conversations id labuse
+7562; 2604 6991614 DEFAULT public john_ecarts_acceptes id labuse
+7548; 2604 6991541 DEFAULT public john_journal id labuse
+7567; 2604 6991642 DEFAULT public john_messages id labuse
+7555; 2604 6991578 DEFAULT public john_resume id labuse
+7560; 2604 6991598 DEFAULT public john_veille id labuse
+7165; 2604 958638 DEFAULT public lettre_zonage_refs id labuse
+7479; 2604 2334689 DEFAULT public lieux_dits id labuse
+7417; 2604 2318438 DEFAULT public mail_queue id labuse
+7172; 2604 958639 DEFAULT public match_profiles id labuse
+7175; 2604 958640 DEFAULT public matching_review_queue id labuse
+7482; 2604 2334690 DEFAULT public mnt_tiles id labuse
+7186; 2604 958641 DEFAULT public nl_query_log id labuse
+7485; 2604 2334691 DEFAULT public ocsge_evolution id labuse
+7486; 2604 2334692 DEFAULT public ocsge_sol id labuse
+7527; 2604 4713200 DEFAULT public ops_incidents id labuse
+7193; 2604 958642 DEFAULT public ortho_detections id labuse
+7204; 2604 958643 DEFAULT public parcel_amenites id labuse
+7384; 2604 1489572 DEFAULT public parcel_blocs id labuse
+7540; 2604 4721747 DEFAULT public parcel_evaluations id labuse
+7213; 2604 958645 DEFAULT public parcel_feedback id labuse
+7217; 2604 958646 DEFAULT public parcel_p_score_v2 id labuse
+7225; 2604 958647 DEFAULT public parcel_signals id labuse
+7228; 2604 958648 DEFAULT public parcel_source_results id labuse
+7181; 2604 958649 DEFAULT public parcels id labuse
+7237; 2604 958650 DEFAULT public parkings_aper id labuse
+7353; 2604 1480042 DEFAULT public pige_annonces annonce_id labuse
+7340; 2604 1480016 DEFAULT public pige_biens bien_id labuse
+7363; 2604 1480102 DEFAULT public pige_captures id labuse
+7366; 2604 1480128 DEFAULT public pige_clics id labuse
+7373; 2604 1481000 DEFAULT public pige_depots id labuse
+7423; 2604 2318469 DEFAULT public pige_interets_agence id labuse
+7431; 2604 2318505 DEFAULT public pige_passes id labuse
+7360; 2604 1480083 DEFAULT public pige_prix_historique id labuse
+7239; 2604 958651 DEFAULT public pipeline_entries id labuse
+7491; 2604 2334693 DEFAULT public piscines id labuse
+7588; 2604 13353506 DEFAULT public plu_reglement_extrait id labuse
+7245; 2604 958653 DEFAULT public pm_dirigeant_gigogne id labuse
+7247; 2604 958654 DEFAULT public pm_dirigeants id labuse
+7249; 2604 958655 DEFAULT public pm_proprietaires_millesimes id labuse
+7442; 2604 2318532 DEFAULT public programmes id labuse
+7251; 2604 958656 DEFAULT public projet_parcelles id labuse
+7255; 2604 958657 DEFAULT public projets id labuse
+7264; 2604 958658 DEFAULT public pv_registry id labuse
+7266; 2604 958659 DEFAULT public qa_cadastre_bati id labuse
+7267; 2604 958660 DEFAULT public qa_cosia_bati id labuse
+7495; 2604 2334694 DEFAULT public questionnaire_financier id labuse
+7268; 2604 958661 DEFAULT public retours id labuse
+7503; 2604 2334695 DEFAULT public rgealti_mnt_5m rid labuse
+7272; 2604 958662 DEFAULT public rgealti_pente_5m rid labuse
+7413; 2604 2318420 DEFAULT public run_bascule_journal id labuse
+7274; 2604 958663 DEFAULT public saved_filters id labuse
+7276; 2604 958664 DEFAULT public saved_searches id labuse
+7278; 2604 958665 DEFAULT public score_snapshot_parcelles id labuse
+7279; 2604 958666 DEFAULT public score_snapshots id labuse
+7282; 2604 958667 DEFAULT public segment_presets id labuse
+7295; 2604 958668 DEFAULT public signalements id labuse
+7516; 2604 3529433 DEFAULT public sitadel_permits id labuse
+7300; 2604 958670 DEFAULT public solar_grid id labuse
+7507; 2604 2334696 DEFAULT public source_agent_rapports id labuse
+7302; 2604 958671 DEFAULT public source_checks id labuse
+7377; 2604 1489545 DEFAULT public source_veille id labuse
+7184; 2604 3529456 DEFAULT public spatial_layers id labuse
+7305; 2604 958673 DEFAULT public suggestions id labuse
+7542; 2604 4721748 DEFAULT public surface_d_events id labuse
+7338; 2604 1477914 DEFAULT public totp_secours id labuse
+7510; 2604 2334697 DEFAULT public trafic_rn id labuse
+7311; 2604 958675 DEFAULT public usage_events id labuse
+7313; 2604 958676 DEFAULT public utilisateurs id labuse
+7322; 2604 958677 DEFAULT public veille_reprise id labuse
+7324; 2604 958678 DEFAULT public veilles id labuse
+7534; 2604 4714885 DEFAULT public verite_sources_runs id labuse
+7331; 2604 958679 DEFAULT public watch_snapshots id labuse
+7333; 2604 958680 DEFAULT public watch_zones id labuse
+9133; 0 3527921 TABLE DATA public _cad_sm1_disparues labuse
+9132; 0 3527918 TABLE DATA public _cad_sm1_geommodif labuse
+9131; 0 3527915 TABLE DATA public _cad_sm1_nouvelles labuse
+8774; 0 956750 TABLE DATA public abuse_scores labuse
+8776; 0 956764 TABLE DATA public acces_gels labuse
+8777; 0 956774 TABLE DATA public admin_alertes labuse
+9135; 0 3528605 TABLE DATA public adresse_parcelles labuse
+9136; 0 3528619 TABLE DATA public adresses labuse
+8779; 0 956799 TABLE DATA public agent_events labuse
+8781; 0 956813 TABLE DATA public agent_run_parcels labuse
+8782; 0 956821 TABLE DATA public agent_runs labuse
+8783; 0 956838 TABLE DATA public alertes labuse
+8785; 0 956852 TABLE DATA public algo2_prop_features labuse
+8786; 0 956857 TABLE DATA public anc_maille_taux labuse
+8787; 0 956864 TABLE DATA public anc_office_eau_commune labuse
+8788; 0 956871 TABLE DATA public annonces labuse
+9059; 0 2334147 TABLE DATA public annuaire_services labuse
+8790; 0 956879 TABLE DATA public anru_quartiers labuse
+8792; 0 956887 TABLE DATA public api_keys labuse
+9036; 0 1489706 TABLE DATA public app_reglages labuse
+9140; 0 3623576 TABLE DATA public arcep_immeubles labuse
+9060; 0 2334173 TABLE DATA public azi_communes labuse
+9061; 0 2334183 TABLE DATA public ban_plus_liens labuse
+9062; 0 2334190 TABLE DATA public batiment_hauteur_lidar labuse
+8793; 0 956905 TABLE DATA public bilan_params labuse
+9130; 0 3526029 TABLE DATA public bilan_ratios labuse
+8794; 0 956915 TABLE DATA public bodacc_annonces_owner labuse
+9063; 0 2334198 TABLE DATA public bodacc_depots labuse
+8795; 0 956925 TABLE DATA public bodacc_procedures labuse
+8797; 0 956936 TABLE DATA public bodacc_sondages labuse
+9064; 0 2334208 TABLE DATA public cadastre_historique labuse
+8799; 0 956960 TABLE DATA public catnat_arretes labuse
+9149; 0 4713530 TABLE DATA public chasse_runs labuse
+9065; 0 2334216 TABLE DATA public circuit_candidat_assume labuse
+9067; 0 2334226 TABLE DATA public circuit_controles labuse
+9069; 0 2334239 TABLE DATA public circuit_eau_ancienne labuse
+9071; 0 2334252 TABLE DATA public circuit_ecarts labuse
+9073; 0 2334269 TABLE DATA public circuit_journal labuse
+9075; 0 2334281 TABLE DATA public coherence_runs labuse
+8801; 0 956969 TABLE DATA public commune_conso_enaf labuse
+9035; 0 1489692 TABLE DATA public commune_contacts labuse
+9199; 0 13287553 TABLE DATA public commune_contexte_cache labuse
+8802; 0 956981 TABLE DATA public commune_contexte_sru labuse
+9205; 0 13349814 TABLE DATA public commune_exposition_cache labuse
+8803; 0 956990 TABLE DATA public commune_insee_logement labuse
+9077; 0 2334299 TABLE DATA public commune_ort labuse
+8804; 0 956998 TABLE DATA public commune_pau labuse
+9078; 0 2334309 TABLE DATA public commune_rei labuse
+9079; 0 2334317 TABLE DATA public commune_zonage_abc labuse
+9080; 0 2334326 TABLE DATA public communes_referentiel labuse
+9159; 0 5670479 TABLE DATA public comparateur_raw_cache labuse
+8805; 0 957011 TABLE DATA public comptes labuse
+8807; 0 957031 TABLE DATA public conso_baseline_commune labuse
+8808; 0 957038 TABLE DATA public consultation_log labuse
+9033; 0 1489664 TABLE DATA public contact_etiquette_log labuse
+8810; 0 957046 TABLE DATA public copilote_conversations labuse
+8812; 0 957056 TABLE DATA public copilote_faits labuse
+8814; 0 957067 TABLE DATA public copilote_messages labuse
+8816; 0 957075 TABLE DATA public copilote_telemetrie labuse
+9046; 0 2318382 TABLE DATA public courrier_config labuse
+8818; 0 957083 TABLE DATA public courrier_demandes labuse
+8820; 0 957095 TABLE DATA public courrier_envois labuse
+9045; 0 2318366 TABLE DATA public courrier_opposition labuse
+9081; 0 2334333 TABLE DATA public cout_construction_ref labuse
+8822; 0 957109 TABLE DATA public crm_columns labuse
+8824; 0 957121 TABLE DATA public data_sources labuse
+9209; 0 13372082 TABLE DATA public data_sources_bak_prod1206_sitadel labuse
+9212; 0 13377509 TABLE DATA public defisc_fenetres labuse
+9082; 0 2334347 TABLE DATA public dfi_filiation labuse
+8826; 0 957152 TABLE DATA public division_or_candidates labuse
+8827; 0 957159 TABLE DATA public division_or_revue_snapshot labuse
+9031; 0 1489646 TABLE DATA public documents_generes labuse
+8828; 0 957166 TABLE DATA public dpe_records labuse
+8831; 0 957189 TABLE DATA public dryrun_parcel_evaluations labuse
+9084; 0 2334356 TABLE DATA public dvf_mutation_detail labuse
+8833; 0 957200 TABLE DATA public dvf_mutations labuse
+8834; 0 957207 TABLE DATA public dvf_mutations_histo labuse
+8837; 0 957220 TABLE DATA public dvf_mutations_parcelle labuse
+9153; 0 4721684 TABLE DATA public dvf_prix_sortie_neuf labuse
+8839; 0 957240 TABLE DATA public dvf_secteur_medianes labuse
+8840; 0 957251 TABLE DATA public entite_acronyme labuse
+8841; 0 957258 TABLE DATA public entonnoir_motifs labuse
+9204; 0 13348284 TABLE DATA public estimer3_precision labuse
+9192; 0 12280182 TABLE DATA public estimer_precision_calibration labuse
+9085; 0 2334365 TABLE DATA public etablissement_parcelle labuse
+9198; 0 12804103 TABLE DATA public etude_revisions labuse
+8842; 0 957266 TABLE DATA public evenements_compte labuse
+8844; 0 957276 TABLE DATA public event_log labuse
+8846; 0 957289 TABLE DATA public event_seen labuse
+8847; 0 957295 TABLE DATA public export_fingerprints labuse
+9160; 0 5670622 TABLE DATA public fiche_cache labuse
+8849; 0 957308 TABLE DATA public filosofi_carreaux_200m labuse
+9038; 0 1489717 TABLE DATA public filtre_resultats labuse
+9040; 0 1489736 TABLE DATA public filtre_versions labuse
+8851; 0 957315 TABLE DATA public flash_commandes labuse
+9193; 0 12280392 TABLE DATA public fraicheur_controle_nuit labuse
+9006; 0 1479928 TABLE DATA public fraicheur_etat labuse
+8853; 0 957331 TABLE DATA public grid_capacity labuse
+8855; 0 957340 TABLE DATA public ia_ask_quota labuse
+8856; 0 957348 TABLE DATA public ia_cache labuse
+8857; 0 957358 TABLE DATA public ia_log labuse
+9086; 0 2334373 TABLE DATA public ingestion_delta labuse
+8859; 0 957366 TABLE DATA public ingestion_runs labuse
+9088; 0 2334385 TABLE DATA public iris_rp labuse
+9162; 0 6551739 TABLE DATA public job_premiere_vue labuse
+9145; 0 4713179 TABLE DATA public job_runs labuse
+9166; 0 6991556 TABLE DATA public john_carnet labuse
+9174; 0 6991625 TABLE DATA public john_conversations labuse
+9172; 0 6991611 TABLE DATA public john_ecarts_acceptes labuse
+9164; 0 6991538 TABLE DATA public john_journal labuse
+9176; 0 6991639 TABLE DATA public john_messages labuse
+9168; 0 6991575 TABLE DATA public john_resume labuse
+9170; 0 6991595 TABLE DATA public john_veille labuse
+8862; 0 957374 TABLE DATA public lettre_zonage_refs labuse
+8864; 0 957385 TABLE DATA public licence_mails labuse
+9089; 0 2334393 TABLE DATA public lidar_dalle_grille labuse
+9090; 0 2334399 TABLE DATA public lieux_dits labuse
+8865; 0 957393 TABLE DATA public m10_permit_delais labuse
+8866; 0 957401 TABLE DATA public m50_marker labuse
+9051; 0 2318435 TABLE DATA public mail_queue labuse
+9092; 0 2334410 TABLE DATA public mairies labuse
+8867; 0 957425 TABLE DATA public match_profiles labuse
+8869; 0 957433 TABLE DATA public matching_review_queue labuse
+9093; 0 2334420 TABLE DATA public mnt_tiles labuse
+9019; 0 1480745 TABLE DATA public mobpro_commune labuse
+8871; 0 957442 TABLE DATA public module_division labuse
+9095; 0 2334435 TABLE DATA public mvt_communes labuse
+8878; 0 957504 TABLE DATA public mvt_meta labuse
+8879; 0 957508 TABLE DATA public mvt_overlays labuse
+9203; 0 13339336 TABLE DATA public mvt_parcels labuse
+9043; 0 2318189 TABLE DATA public mvt_tile_cache labuse
+8880; 0 957518 TABLE DATA public nl_query_log labuse
+8882; 0 957526 TABLE DATA public notif_canaux labuse
+8883; 0 957535 TABLE DATA public notif_prefs labuse
+9096; 0 2334440 TABLE DATA public ocsge_evolution labuse
+9098; 0 2334448 TABLE DATA public ocsge_sol labuse
+9100; 0 2334462 TABLE DATA public oll_loyers labuse
+9101; 0 2334469 TABLE DATA public oll_zonage labuse
+9147; 0 4713197 TABLE DATA public ops_incidents labuse
+8884; 0 957541 TABLE DATA public ortho_detections labuse
+8886; 0 957551 TABLE DATA public ortho_tiles labuse
+8887; 0 957558 TABLE DATA public ortho_verdicts_quarantaine labuse
+8888; 0 957564 TABLE DATA public owner_denom_lookup labuse
+8872; 0 957450 TABLE DATA public owner_enrichment labuse
+9181; 0 10969626 TABLE DATA public p_model_bati labuse
+8889; 0 957577 TABLE DATA public p_model_bati_cosia labuse
+8890; 0 957586 TABLE DATA public p_model_bati_features labuse
+9190; 0 11407069 TABLE DATA public p_model_ext_copro labuse
+9187; 0 11407044 TABLE DATA public p_model_ext_dvf labuse
+9189; 0 11407058 TABLE DATA public p_model_ext_mut_all labuse
+9188; 0 11407051 TABLE DATA public p_model_ext_mut_l2 labuse
+9184; 0 10969652 TABLE DATA public p_model_filo labuse
+9178; 0 10969601 TABLE DATA public p_model_frame labuse
+9183; 0 10969646 TABLE DATA public p_model_geo labuse
+9182; 0 10969637 TABLE DATA public p_model_layers_sub labuse
+9180; 0 10969615 TABLE DATA public p_model_mut_all labuse
+9179; 0 10969608 TABLE DATA public p_model_mut_l2 labuse
+9186; 0 11407037 TABLE DATA public p_model_permits labuse
+8891; 0 957667 TABLE DATA public p_model_scores_2026 labuse
+9185; 0 10969656 TABLE DATA public p_model_static labuse
+8892; 0 957682 TABLE DATA public p_model_static_pre_v8 labuse
+8893; 0 957687 TABLE DATA public p_score_v2_runs labuse
+8894; 0 957697 TABLE DATA public parcel_acquerabilite labuse
+8895; 0 957713 TABLE DATA public parcel_adjacence labuse
+9177; 0 10074403 TABLE DATA public parcel_adresse labuse
+8896; 0 957722 TABLE DATA public parcel_amenites labuse
+8898; 0 957730 TABLE DATA public parcel_anc labuse
+8899; 0 957737 TABLE DATA public parcel_au_statut labuse
+8900; 0 957756 TABLE DATA public parcel_bati_revele labuse
+9029; 0 1489593 TABLE DATA public parcel_bloc_membres labuse
+9028; 0 1489569 TABLE DATA public parcel_blocs labuse
+9134; 0 3528576 TABLE DATA public parcel_cadastre_remplacement labuse
+8901; 0 957769 TABLE DATA public parcel_constructibilite labuse
+9195; 0 12790125 TABLE DATA public parcel_constructibilite_sauv_20261112 labuse
+9102; 0 2334476 TABLE DATA public parcel_cosia_couverture labuse
+9142; 0 4245427 TABLE DATA public parcel_couche_intersection labuse
+9143; 0 4245435 TABLE DATA public parcel_couche_intersection_meta labuse
+8902; 0 957777 TABLE DATA public parcel_enrichment labuse
+8903; 0 957786 TABLE DATA public parcel_entree_tete labuse
+8904; 0 957797 TABLE DATA public parcel_equipements labuse
+9154; 0 4721694 TABLE DATA public parcel_evaluations labuse
+8905; 0 957816 TABLE DATA public parcel_feedback labuse
+8907; 0 957827 TABLE DATA public parcel_filtre_bati labuse
+9200; 0 13333742 TABLE DATA public parcel_flags labuse
+8908; 0 957849 TABLE DATA public parcel_geometrie labuse
+9103; 0 2334500 TABLE DATA public parcel_ocsge labuse
+8909; 0 957855 TABLE DATA public parcel_p_score_v2 labuse
+8911; 0 957872 TABLE DATA public parcel_pau labuse
+9201; 0 13333751 TABLE DATA public parcel_renouvellement labuse
+8914; 0 957920 TABLE DATA public parcel_residuel_base_legacy labuse
+8915; 0 957928 TABLE DATA public parcel_residuel_bati labuse
+8916; 0 957933 TABLE DATA public parcel_residuel_pre_v8 labuse
+8917; 0 957936 TABLE DATA public parcel_residuel_rerun labuse
+8912; 0 957894 TABLE DATA public parcel_residuel_runs labuse
+9191; 0 12278485 TABLE DATA public parcel_scenario_v2_runs labuse
+8918; 0 957940 TABLE DATA public parcel_signals labuse
+8920; 0 957951 TABLE DATA public parcel_signaux_vie labuse
+8873; 0 957459 TABLE DATA public parcel_solar labuse
+8921; 0 957958 TABLE DATA public parcel_source_results labuse
+8923; 0 957970 TABLE DATA public parcel_terrain labuse
+8924; 0 957980 TABLE DATA public parcel_v_score labuse
+8925; 0 957990 TABLE DATA public parcel_vegetation labuse
+8926; 0 957997 TABLE DATA public parcel_veille_succession labuse
+8927; 0 958005 TABLE DATA public parcel_viabilisation labuse
+8928; 0 958011 TABLE DATA public parcel_vue_mer labuse
+9158; 0 5593053 TABLE DATA public parcel_zone_plu labuse
+9152; 0 4721659 TABLE DATA public parcel_zone_plu_version labuse
+8874; 0 957466 TABLE DATA public parcelle_personne_morale labuse
+8875; 0 957474 TABLE DATA public parcels labuse
+8930; 0 958029 TABLE DATA public parkings_aper labuse
+9211; 0 13377484 TABLE DATA public pc_caducs labuse
+9010; 0 1480039 TABLE DATA public pige_annonces labuse
+9008; 0 1480013 TABLE DATA public pige_biens labuse
+9015; 0 1480099 TABLE DATA public pige_captures labuse
+9017; 0 1480125 TABLE DATA public pige_clics labuse
+9022; 0 1480997 TABLE DATA public pige_depots labuse
+9011; 0 1480062 TABLE DATA public pige_faits labuse
+9053; 0 2318466 TABLE DATA public pige_interets_agence labuse
+9056; 0 2318502 TABLE DATA public pige_passes labuse
+9013; 0 1480080 TABLE DATA public pige_prix_historique labuse
+9104; 0 2334506 TABLE DATA public pige_watermark labuse
+8932; 0 958056 TABLE DATA public pipeline_entries labuse
+9105; 0 2334513 TABLE DATA public piscine_corrections labuse
+9106; 0 2334520 TABLE DATA public piscines labuse
+8934; 0 958074 TABLE DATA public plh_epci labuse
+9197; 0 12797719 TABLE DATA public plu_recalibrage labuse
+9206; 0 13353488 TABLE DATA public plu_reglement_extrait labuse
+9196; 0 12796666 TABLE DATA public plu_veille_etat labuse
+8935; 0 958099 TABLE DATA public pm_dirigeant_gigogne labuse
+8937; 0 958110 TABLE DATA public pm_dirigeants labuse
+8939; 0 958120 TABLE DATA public pm_proprietaires_millesimes labuse
+9108; 0 2334532 TABLE DATA public population_legale labuse
+9047; 0 2318393 TABLE DATA public prefs_carte labuse
+9058; 0 2318529 TABLE DATA public programmes labuse
+8941; 0 958131 TABLE DATA public projet_parcelles labuse
+8943; 0 958145 TABLE DATA public projets labuse
+8945; 0 958167 TABLE DATA public pv_registry labuse
+8947; 0 958175 TABLE DATA public qa_cadastre_bati labuse
+8949; 0 958182 TABLE DATA public qa_cosia_bati labuse
+9109; 0 2334545 TABLE DATA public questionnaire_financier labuse
+9054; 0 2318482 TABLE DATA public radar_releves labuse
+9111; 0 2334559 TABLE DATA public registre_aretes labuse
+9112; 0 2334565 TABLE DATA public registre_chiffres labuse
+9113; 0 2334583 TABLE DATA public registre_robinets labuse
+8951; 0 958189 TABLE DATA public repli_pcov labuse
+8952; 0 958192 TABLE DATA public repli_sp_residuel labuse
+8913; 0 957903 TABLE DATA public residuel_runs labuse
+8953; 0 958197 TABLE DATA public retours labuse
+9114; 0 2334597 TABLE DATA public rgealti_mnt_5m labuse
+8955; 0 958210 TABLE DATA public rgealti_pente_5m labuse
+9116; 0 2334604 TABLE DATA public rnb_batiments labuse
+9117; 0 2334613 TABLE DATA public rnb_rattachement_bdtopo labuse
+9141; 0 3623596 TABLE DATA public rnic_coproprietes labuse
+9118; 0 2334619 TABLE DATA public rp_logement_commune labuse
+8957; 0 958237 TABLE DATA public rpls_commune labuse
+9049; 0 2318417 TABLE DATA public run_bascule_journal labuse
+8958; 0 958245 TABLE DATA public saved_filters labuse
+8960; 0 958256 TABLE DATA public saved_searches labuse
+9202; 0 13336083 TABLE DATA public score_e labuse
+9024; 0 1489524 TABLE DATA public score_labuse labuse
+9023; 0 1489514 TABLE DATA public score_labuse_runs labuse
+8963; 0 958286 TABLE DATA public score_snapshots labuse
+8965; 0 958298 TABLE DATA public segment_preset_counts labuse
+8966; 0 958303 TABLE DATA public segment_presets labuse
+8968; 0 958325 TABLE DATA public served_run_exceptions labuse
+8969; 0 958333 TABLE DATA public sessions_auth labuse
+8970; 0 958343 TABLE DATA public share_links labuse
+9161; 0 5673282 TABLE DATA public signal_instantanes labuse
+8971; 0 958351 TABLE DATA public signalements labuse
+9018; 0 1480727 TABLE DATA public sirene_etablissements labuse
+9137; 0 3529425 TABLE DATA public sitadel_permits labuse
+8973; 0 958372 TABLE DATA public solar_api_cache labuse
+8974; 0 958379 TABLE DATA public solar_grid labuse
+9119; 0 2334629 TABLE DATA public source_agent_rapports labuse
+8976; 0 958389 TABLE DATA public source_checks labuse
+8978; 0 958398 TABLE DATA public source_radar labuse
+9026; 0 1489542 TABLE DATA public source_veille labuse
+8876; 0 957487 TABLE DATA public spatial_layers labuse
+9208; 0 13367025 TABLE DATA public spatial_layers_bak_prod1206_preemptions labuse
+9210; 0 13374346 TABLE DATA public spatial_layers_bak_sourcesfix4_prod_tdc__20261208_205835 labuse
+9194; 0 12352724 TABLE DATA public spatial_layers_sub labuse
+7050; 0 955418 TABLE DATA public spatial_ref_sys postgres
+8979; 0 958413 TABLE DATA public stripe_events labuse
+8980; 0 958421 TABLE DATA public sudocuh_procedures labuse
+8981; 0 958428 TABLE DATA public suggestions labuse
+9156; 0 4721735 TABLE DATA public surface_d_events labuse
+9042; 0 1489768 TABLE DATA public taxe_amenagement_secteur labuse
+9041; 0 1489757 TABLE DATA public taxe_amenagement_taux labuse
+8983; 0 958454 TABLE DATA public tdl_faisa labuse
+8984; 0 958459 TABLE DATA public territoire_fiscal_commune labuse
+9121; 0 2334641 TABLE DATA public toiture_lidar labuse
+9003; 0 1477894 TABLE DATA public totp_2fa labuse
+9005; 0 1477911 TABLE DATA public totp_secours labuse
+9122; 0 2334650 TABLE DATA public trafic_rn labuse
+9124; 0 2334657 TABLE DATA public tuyau_icpe labuse
+9125; 0 2334662 TABLE DATA public tuyau_piscines labuse
+9128; 0 3208351 TABLE DATA public tuyau_subdivise labuse
+9126; 0 2334672 TABLE DATA public tuyau_sup labuse
+9127; 0 2334677 TABLE DATA public tuyau_telepherique labuse
+8985; 0 958471 TABLE DATA public usage_compteurs labuse
+8986; 0 958479 TABLE DATA public usage_events labuse
+8988; 0 958486 TABLE DATA public utilisateurs labuse
+8990; 0 958532 TABLE DATA public vegetation_zonal_acc labuse
+8991; 0 958543 TABLE DATA public veille_reprise labuse
+8993; 0 958552 TABLE DATA public veilles labuse
+9151; 0 4714882 TABLE DATA public verite_sources_runs labuse
+8995; 0 958563 TABLE DATA public via_permits_geo_avant_types labuse
+8996; 0 958568 TABLE DATA public watch_snapshots labuse
+8998; 0 958576 TABLE DATA public watch_zone_zonage_snap labuse
+8999; 0 958583 TABLE DATA public watch_zones labuse
+9001; 0 958595 TABLE DATA public watched_parcels labuse
+9002; 0 958600 TABLE DATA public zone_cat_p labuse
+9020; 0 1480753 TABLE DATA public zone_isochrone_cache labuse
+9350; 0 0 SEQUENCE SET public abuse_scores_id_seq labuse
+9351; 0 0 SEQUENCE SET public admin_alertes_id_seq labuse
+9352; 0 0 SEQUENCE SET public agent_events_id_seq labuse
+9353; 0 0 SEQUENCE SET public alertes_id_seq labuse
+9354; 0 0 SEQUENCE SET public annonces_id_seq labuse
+9355; 0 0 SEQUENCE SET public anru_quartiers_id_seq labuse
+9356; 0 0 SEQUENCE SET public bilan_ratios_id_seq labuse
+9357; 0 0 SEQUENCE SET public bodacc_procedures_id_seq labuse
+9358; 0 0 SEQUENCE SET public cascade_results_id_seq labuse
+9359; 0 0 SEQUENCE SET public catnat_arretes_id_seq labuse
+9360; 0 0 SEQUENCE SET public chasse_runs_id_seq labuse
+9361; 0 0 SEQUENCE SET public circuit_candidat_assume_id_seq labuse
+9362; 0 0 SEQUENCE SET public circuit_controles_id_seq labuse
+9363; 0 0 SEQUENCE SET public circuit_eau_ancienne_id_seq labuse
+9364; 0 0 SEQUENCE SET public circuit_ecarts_id_seq labuse
+9365; 0 0 SEQUENCE SET public circuit_journal_id_seq labuse
+9366; 0 0 SEQUENCE SET public coherence_runs_id_seq labuse
+9367; 0 0 SEQUENCE SET public commune_contacts_id_seq labuse
+9368; 0 0 SEQUENCE SET public comptes_id_seq labuse
+9369; 0 0 SEQUENCE SET public consultation_log_id_seq labuse
+9370; 0 0 SEQUENCE SET public contact_etiquette_log_id_seq labuse
+9371; 0 0 SEQUENCE SET public copilote_conversations_id_seq labuse
+9372; 0 0 SEQUENCE SET public copilote_faits_id_seq labuse
+9373; 0 0 SEQUENCE SET public copilote_messages_id_seq labuse
+9374; 0 0 SEQUENCE SET public copilote_telemetrie_id_seq labuse
+9375; 0 0 SEQUENCE SET public courrier_demandes_id_seq labuse
+9376; 0 0 SEQUENCE SET public courrier_envois_id_seq labuse
+9377; 0 0 SEQUENCE SET public courrier_opposition_id_seq labuse
+9378; 0 0 SEQUENCE SET public crm_columns_id_seq labuse
+9379; 0 0 SEQUENCE SET public data_sources_id_seq labuse
+9380; 0 0 SEQUENCE SET public dfi_filiation_id_seq labuse
+9381; 0 0 SEQUENCE SET public documents_generes_id_seq labuse
+9382; 0 0 SEQUENCE SET public dpe_records_id_seq labuse
+9383; 0 0 SEQUENCE SET public dryrun_cascade_results_id_seq labuse
+9384; 0 0 SEQUENCE SET public dryrun_parcel_evaluations_id_seq labuse
+9385; 0 0 SEQUENCE SET public dvf_mutations_histo_id_seq labuse
+9386; 0 0 SEQUENCE SET public dvf_mutations_id_seq labuse
+9387; 0 0 SEQUENCE SET public dvf_mutations_parcelle_id_seq labuse
+9388; 0 0 SEQUENCE SET public evenements_compte_id_seq labuse
+9389; 0 0 SEQUENCE SET public event_log_id_seq labuse
+9390; 0 0 SEQUENCE SET public export_fingerprints_id_seq labuse
+9391; 0 0 SEQUENCE SET public filosofi_carreaux_200m_fid_seq labuse
+9392; 0 0 SEQUENCE SET public filtre_resultats_id_seq labuse
+9393; 0 0 SEQUENCE SET public filtre_versions_id_seq labuse
+9394; 0 0 SEQUENCE SET public flash_commandes_id_seq labuse
+9395; 0 0 SEQUENCE SET public grid_capacity_id_seq labuse
+9396; 0 0 SEQUENCE SET public ia_log_id_seq labuse
+9397; 0 0 SEQUENCE SET public ingestion_delta_id_seq labuse
+9398; 0 0 SEQUENCE SET public ingestion_runs_id_seq labuse
+9399; 0 0 SEQUENCE SET public job_runs_id_seq labuse
+9400; 0 0 SEQUENCE SET public john_carnet_id_seq labuse
+9401; 0 0 SEQUENCE SET public john_conversations_id_seq labuse
+9402; 0 0 SEQUENCE SET public john_ecarts_acceptes_id_seq labuse
+9403; 0 0 SEQUENCE SET public john_journal_id_seq labuse
+9404; 0 0 SEQUENCE SET public john_messages_id_seq labuse
+9405; 0 0 SEQUENCE SET public john_resume_id_seq labuse
+9406; 0 0 SEQUENCE SET public john_veille_id_seq labuse
+9407; 0 0 SEQUENCE SET public lettre_zonage_ref_seq labuse
+9408; 0 0 SEQUENCE SET public lettre_zonage_refs_id_seq labuse
+9409; 0 0 SEQUENCE SET public lieux_dits_id_seq labuse
+9410; 0 0 SEQUENCE SET public mail_queue_id_seq labuse
+9411; 0 0 SEQUENCE SET public match_profiles_id_seq labuse
+9412; 0 0 SEQUENCE SET public matching_review_queue_id_seq labuse
+9413; 0 0 SEQUENCE SET public mnt_tiles_id_seq labuse
+9414; 0 0 SEQUENCE SET public nl_query_log_id_seq labuse
+9415; 0 0 SEQUENCE SET public ocsge_evolution_id_seq labuse
+9416; 0 0 SEQUENCE SET public ocsge_sol_id_seq labuse
+9417; 0 0 SEQUENCE SET public ops_incidents_id_seq labuse
+9418; 0 0 SEQUENCE SET public ortho_detections_id_seq labuse
+9419; 0 0 SEQUENCE SET public parcel_amenites_id_seq labuse
+9420; 0 0 SEQUENCE SET public parcel_blocs_id_seq labuse
+9421; 0 0 SEQUENCE SET public parcel_evaluations_id_seq labuse
+9422; 0 0 SEQUENCE SET public parcel_feedback_id_seq labuse
+9423; 0 0 SEQUENCE SET public parcel_p_score_v2_id_seq labuse
+9424; 0 0 SEQUENCE SET public parcel_signals_id_seq labuse
+9425; 0 0 SEQUENCE SET public parcel_source_results_id_seq labuse
+9426; 0 0 SEQUENCE SET public parcels_id_seq labuse
+9427; 0 0 SEQUENCE SET public parkings_aper_id_seq labuse
+9428; 0 0 SEQUENCE SET public pige_annonces_annonce_id_seq labuse
+9429; 0 0 SEQUENCE SET public pige_biens_bien_id_seq labuse
+9430; 0 0 SEQUENCE SET public pige_captures_id_seq labuse
+9431; 0 0 SEQUENCE SET public pige_clics_id_seq labuse
+9432; 0 0 SEQUENCE SET public pige_depots_id_seq labuse
+9433; 0 0 SEQUENCE SET public pige_interets_agence_id_seq labuse
+9434; 0 0 SEQUENCE SET public pige_passes_id_seq labuse
+9435; 0 0 SEQUENCE SET public pige_prix_historique_id_seq labuse
+9436; 0 0 SEQUENCE SET public pipeline_entries_id_seq labuse
+9437; 0 0 SEQUENCE SET public piscines_id_seq labuse
+9438; 0 0 SEQUENCE SET public plu_reglement_extrait_id_seq labuse
+9439; 0 0 SEQUENCE SET public pm_dirigeant_gigogne_id_seq labuse
+9440; 0 0 SEQUENCE SET public pm_dirigeants_id_seq labuse
+9441; 0 0 SEQUENCE SET public pm_proprietaires_millesimes_id_seq labuse
+9442; 0 0 SEQUENCE SET public programmes_id_seq labuse
+9443; 0 0 SEQUENCE SET public projet_parcelles_id_seq labuse
+9444; 0 0 SEQUENCE SET public projets_id_seq labuse
+9445; 0 0 SEQUENCE SET public pv_registry_id_seq labuse
+9446; 0 0 SEQUENCE SET public qa_cadastre_bati_id_seq labuse
+9447; 0 0 SEQUENCE SET public qa_cosia_bati_id_seq labuse
+9448; 0 0 SEQUENCE SET public questionnaire_financier_id_seq labuse
+9449; 0 0 SEQUENCE SET public retours_id_seq labuse
+9450; 0 0 SEQUENCE SET public rgealti_mnt_5m_rid_seq labuse
+9451; 0 0 SEQUENCE SET public rgealti_pente_5m_rid_seq labuse
+9452; 0 0 SEQUENCE SET public run_bascule_journal_id_seq labuse
+9453; 0 0 SEQUENCE SET public saved_filters_id_seq labuse
+9454; 0 0 SEQUENCE SET public saved_searches_id_seq labuse
+9455; 0 0 SEQUENCE SET public score_snapshot_parcelles_id_seq labuse
+9456; 0 0 SEQUENCE SET public score_snapshots_id_seq labuse
+9457; 0 0 SEQUENCE SET public segment_presets_id_seq labuse
+9458; 0 0 SEQUENCE SET public signalements_id_seq labuse
+9459; 0 0 SEQUENCE SET public sitadel_permits_id_seq labuse
+9460; 0 0 SEQUENCE SET public solar_grid_id_seq labuse
+9461; 0 0 SEQUENCE SET public source_agent_rapports_id_seq labuse
+9462; 0 0 SEQUENCE SET public source_checks_id_seq labuse
+9463; 0 0 SEQUENCE SET public source_veille_id_seq labuse
+9464; 0 0 SEQUENCE SET public spatial_layers_id_seq labuse
+9465; 0 0 SEQUENCE SET public suggestions_id_seq labuse
+9466; 0 0 SEQUENCE SET public surface_d_events_id_seq labuse
+9467; 0 0 SEQUENCE SET public totp_secours_id_seq labuse
+9468; 0 0 SEQUENCE SET public trafic_rn_id_seq labuse
+9469; 0 0 SEQUENCE SET public usage_events_id_seq labuse
+9470; 0 0 SEQUENCE SET public utilisateurs_id_seq labuse
+9471; 0 0 SEQUENCE SET public veille_reprise_id_seq labuse
+9472; 0 0 SEQUENCE SET public veilles_id_seq labuse
+9473; 0 0 SEQUENCE SET public verite_sources_runs_id_seq labuse
+9474; 0 0 SEQUENCE SET public watch_snapshots_id_seq labuse
+9475; 0 0 SEQUENCE SET public watch_zones_id_seq labuse
+7624; 2606 1474413 CONSTRAINT public abuse_scores abuse_scores_jour_sujet_key labuse
+7626; 2606 1474423 CONSTRAINT public abuse_scores abuse_scores_pkey labuse
+7628; 2606 1474365 CONSTRAINT public acces_gels acces_gels_pkey labuse
+7630; 2606 1474456 CONSTRAINT public admin_alertes admin_alertes_pkey labuse
+8342; 2606 3528612 CONSTRAINT public adresse_parcelles adresse_parcelles_pkey labuse
+8347; 2606 3528628 CONSTRAINT public adresses adresses_pkey labuse
+7632; 2606 1474077 CONSTRAINT public agent_events agent_events_pkey labuse
+7634; 2606 1474082 CONSTRAINT public agent_events agent_events_run_id_seq_key labuse
+7637; 2606 1472082 CONSTRAINT public agent_run_parcels agent_run_parcels_pkey labuse
+7640; 2606 1474518 CONSTRAINT public agent_runs agent_runs_pkey labuse
+7642; 2606 1474631 CONSTRAINT public alertes alertes_pkey labuse
+7649; 2606 1474116 CONSTRAINT public anc_maille_taux anc_maille_taux_pkey labuse
+7651; 2606 1474342 CONSTRAINT public anc_office_eau_commune anc_office_eau_commune_pkey labuse
+7653; 2606 1474438 CONSTRAINT public annonces annonces_pkey labuse
+8198; 2606 2358430 CONSTRAINT public annuaire_services annuaire_services_pkey labuse
+7655; 2606 1475119 CONSTRAINT public anru_quartiers anru_quartiers_pkey labuse
+7657; 2606 1474372 CONSTRAINT public api_keys api_keys_pkey labuse
+8154; 2606 1489715 CONSTRAINT public app_reglages app_reglages_pkey labuse
+8362; 2606 3623593 CONSTRAINT public arcep_immeubles arcep_immeubles_pkey labuse
+8202; 2606 2334928 CONSTRAINT public azi_communes azi_communes_pkey labuse
+8204; 2606 2336627 CONSTRAINT public ban_plus_liens ban_plus_liens_pkey labuse
+8208; 2606 2335309 CONSTRAINT public batiment_hauteur_lidar batiment_hauteur_lidar_pkey labuse
+7659; 2606 1474544 CONSTRAINT public bilan_params bilan_params_pkey labuse
+8335; 2606 3526039 CONSTRAINT public bilan_ratios bilan_ratios_pkey labuse
+7661; 2606 1475012 CONSTRAINT public bodacc_annonces_owner bodacc_annonces_owner_pkey labuse
+8210; 2606 2335765 CONSTRAINT public bodacc_depots bodacc_depots_pkey labuse
+7664; 2606 1473901 CONSTRAINT public bodacc_procedures bodacc_procedures_pkey labuse
+7669; 2606 1474062 CONSTRAINT public bodacc_sondages bodacc_sondages_pkey labuse
+8213; 2606 2334749 CONSTRAINT public cadastre_historique cadastre_historique_pkey labuse
+7671; 2606 1471918 CONSTRAINT public cascade_results cascade_results_pkey labuse
+7674; 2606 1474254 CONSTRAINT public catnat_arretes catnat_arretes_insee_type_peril_date_arrete_date_debut_key labuse
+7676; 2606 1474261 CONSTRAINT public catnat_arretes catnat_arretes_pkey labuse
+8381; 2606 4713548 CONSTRAINT public chasse_runs chasse_runs_pkey labuse
+8216; 2606 2335024 CONSTRAINT public circuit_candidat_assume circuit_candidat_assume_pkey labuse
+8218; 2606 2334897 CONSTRAINT public circuit_controles circuit_controles_pkey labuse
+8220; 2606 2334851 CONSTRAINT public circuit_eau_ancienne circuit_eau_ancienne_pkey labuse
+8222; 2606 13377583 CONSTRAINT public circuit_ecarts circuit_ecarts_chiffre_id_cle_robinet_a_robinet_b_key labuse
+8224; 2606 2334835 CONSTRAINT public circuit_ecarts circuit_ecarts_pkey labuse
+8226; 2606 2334907 CONSTRAINT public circuit_journal circuit_journal_pkey labuse
+8228; 2606 2359341 CONSTRAINT public coherence_runs coherence_runs_pkey labuse
+7679; 2606 1474314 CONSTRAINT public commune_conso_enaf commune_conso_enaf_pkey labuse
+8151; 2606 1489704 CONSTRAINT public commune_contacts commune_contacts_pkey labuse
+8465; 2606 13287563 CONSTRAINT public commune_contexte_cache commune_contexte_cache_pkey labuse
+7681; 2606 1475112 CONSTRAINT public commune_contexte_sru commune_contexte_sru_pkey labuse
+8477; 2606 13349824 CONSTRAINT public commune_exposition_cache commune_exposition_cache_pkey labuse
+7683; 2606 1474280 CONSTRAINT public commune_insee_logement commune_insee_logement_pkey labuse
+8230; 2606 2334939 CONSTRAINT public commune_ort commune_ort_pkey labuse
+7685; 2606 1472160 CONSTRAINT public commune_pau commune_pau_pkey labuse
+8232; 2606 2334933 CONSTRAINT public commune_rei commune_rei_pkey labuse
+8234; 2606 2334923 CONSTRAINT public commune_zonage_abc commune_zonage_abc_pkey labuse
+8236; 2606 2334909 CONSTRAINT public communes_referentiel communes_referentiel_nom_key labuse
+8238; 2606 2334912 CONSTRAINT public communes_referentiel communes_referentiel_pkey labuse
+8399; 2606 5670489 CONSTRAINT public comparateur_raw_cache comparateur_raw_cache_pkey labuse
+7687; 2606 1474165 CONSTRAINT public comptes comptes_pkey labuse
+7689; 2606 1474711 CONSTRAINT public conso_baseline_commune conso_baseline_commune_pkey labuse
+7691; 2606 1472176 CONSTRAINT public consultation_log consultation_log_pkey labuse
+8147; 2606 1489672 CONSTRAINT public contact_etiquette_log contact_etiquette_log_pkey labuse
+7694; 2606 1474099 CONSTRAINT public copilote_conversations copilote_conversations_pkey labuse
+7698; 2606 1474248 CONSTRAINT public copilote_faits copilote_faits_pkey labuse
+7701; 2606 1474662 CONSTRAINT public copilote_messages copilote_messages_pkey labuse
+7705; 2606 1474271 CONSTRAINT public copilote_telemetrie copilote_telemetrie_pkey labuse
+8173; 2606 2318392 CONSTRAINT public courrier_config courrier_config_pkey labuse
+7710; 2606 1474573 CONSTRAINT public courrier_demandes courrier_demandes_pkey labuse
+7713; 2606 1474537 CONSTRAINT public courrier_envois courrier_envois_pkey labuse
+8171; 2606 2318379 CONSTRAINT public courrier_opposition courrier_opposition_pkey labuse
+8240; 2606 2334941 CONSTRAINT public cout_construction_ref cout_construction_ref_pkey labuse
+7716; 2606 1474512 CONSTRAINT public crm_columns crm_columns_pkey labuse
+7721; 2606 1474500 CONSTRAINT public data_sources data_sources_name_key labuse
+7723; 2606 1474727 CONSTRAINT public data_sources data_sources_pkey labuse
+8486; 2606 13377528 CONSTRAINT public defisc_fenetres defisc_fenetres_pkey labuse
+8242; 2606 2335059 CONSTRAINT public dfi_filiation dfi_filiation_pkey labuse
+7725; 2606 1474089 CONSTRAINT public division_or_candidates division_or_candidates_pkey labuse
+7727; 2606 1474234 CONSTRAINT public division_or_revue_snapshot division_or_revue_snapshot_pkey labuse
+8143; 2606 1489661 CONSTRAINT public documents_generes documents_generes_pkey labuse
+7729; 2606 1474142 CONSTRAINT public dpe_records dpe_records_pkey labuse
+7735; 2606 1471939 CONSTRAINT public dryrun_cascade_results dryrun_cascade_results_pkey labuse
+7741; 2606 1473763 CONSTRAINT public dryrun_parcel_evaluations dryrun_parcel_evaluations_pkey labuse
+8247; 2606 2358115 CONSTRAINT public dvf_mutation_detail dvf_mutation_detail_pkey labuse
+7751; 2606 1473802 CONSTRAINT public dvf_mutations_histo dvf_mutations_histo_pkey labuse
+7756; 2606 1472046 CONSTRAINT public dvf_mutations_parcelle dvf_mutations_parcelle_pkey labuse
+7745; 2606 1473813 CONSTRAINT public dvf_mutations dvf_mutations_pkey labuse
+8385; 2606 4721795 CONSTRAINT public dvf_prix_sortie_neuf dvf_prix_sortie_neuf_pkey labuse
+7760; 2606 1474075 CONSTRAINT public dvf_secteur_medianes dvf_secteur_medianes_pkey labuse
+7601; 2606 1396092 CHECK CONSTRAINT public rgealti_pente_5m enforce_max_extent_rast labuse
+7762; 2606 1474361 CONSTRAINT public entite_acronyme entite_acronyme_pkey labuse
+7764; 2606 1474288 CONSTRAINT public entonnoir_motifs entonnoir_motifs_pkey labuse
+8475; 2606 13348297 CONSTRAINT public estimer3_precision estimer3_precision_pkey labuse
+8454; 2606 12280192 CONSTRAINT public estimer_precision_calibration estimer_precision_calibration_pkey labuse
+8250; 2606 2358909 CONSTRAINT public etablissement_parcelle etablissement_parcelle_pkey labuse
+8463; 2606 12804115 CONSTRAINT public etude_revisions etude_revisions_pkey labuse
+7766; 2606 1474203 CONSTRAINT public evenements_compte evenements_compte_pkey labuse
+7768; 2606 1473861 CONSTRAINT public event_log event_log_pkey labuse
+7773; 2606 1474428 CONSTRAINT public event_seen event_seen_pkey labuse
+7775; 2606 1474303 CONSTRAINT public export_fingerprints export_fingerprints_pkey labuse
+8401; 2606 5670633 CONSTRAINT public fiche_cache fiche_cache_pkey labuse
+7779; 2606 1472115 CONSTRAINT public filosofi_carreaux_200m filosofi_carreaux_200m_pk labuse
+8156; 2606 1489733 CONSTRAINT public filtre_resultats filtre_resultats_pkey labuse
+8159; 2606 1489755 CONSTRAINT public filtre_versions filtre_versions_pkey labuse
+7781; 2606 1474167 CONSTRAINT public flash_commandes flash_commandes_pkey labuse
+7783; 2606 1474163 CONSTRAINT public flash_commandes flash_commandes_stripe_session_id_key labuse
+8456; 2606 12280402 CONSTRAINT public fraicheur_controle_nuit fraicheur_controle_nuit_pkey labuse
+8085; 2606 1479936 CONSTRAINT public fraicheur_etat fraicheur_etat_pkey labuse
+7785; 2606 1475110 CONSTRAINT public grid_capacity grid_capacity_pkey labuse
+7787; 2606 1474340 CONSTRAINT public ia_ask_quota ia_ask_quota_pkey labuse
+7789; 2606 1474236 CONSTRAINT public ia_cache ia_cache_pkey labuse
+7791; 2606 1472180 CONSTRAINT public ia_log ia_log_pkey labuse
+8252; 2606 2358742 CONSTRAINT public ingestion_delta ingestion_delta_pkey labuse
+7794; 2606 1477630 CONSTRAINT public ingestion_runs ingestion_runs_pkey labuse
+8255; 2606 2334947 CONSTRAINT public iris_rp iris_rp_pkey labuse
+8406; 2606 6551746 CONSTRAINT public job_premiere_vue job_premiere_vue_pkey labuse
+8376; 2606 4713194 CONSTRAINT public job_runs job_runs_pkey labuse
+8410; 2606 6991573 CONSTRAINT public john_carnet john_carnet_cle_key labuse
+8412; 2606 6991571 CONSTRAINT public john_carnet john_carnet_pkey labuse
+8420; 2606 6991637 CONSTRAINT public john_conversations john_conversations_pkey labuse
+8418; 2606 6991623 CONSTRAINT public john_ecarts_acceptes john_ecarts_acceptes_pkey labuse
+8408; 2606 6991554 CONSTRAINT public john_journal john_journal_pkey labuse
+8422; 2606 6991654 CONSTRAINT public john_messages john_messages_pkey labuse
+8414; 2606 6991593 CONSTRAINT public john_resume john_resume_pkey labuse
+8416; 2606 6991609 CONSTRAINT public john_veille john_veille_pkey labuse
+7796; 2606 1475117 CONSTRAINT public lettre_zonage_refs lettre_zonage_refs_pkey labuse
+7798; 2606 1474368 CONSTRAINT public lettre_zonage_refs lettre_zonage_refs_ref_key labuse
+7800; 2606 1474447 CONSTRAINT public licence_mails licence_mails_pkey labuse
+8258; 2606 2335019 CONSTRAINT public lidar_dalle_grille lidar_dalle_grille_pkey labuse
+8262; 2606 2358878 CONSTRAINT public lieux_dits lieux_dits_pkey labuse
+7805; 2606 1472130 CONSTRAINT public m10_permit_delais m10_permit_delais_pkey labuse
+8183; 2606 2318456 CONSTRAINT public mail_queue mail_queue_pkey labuse
+8265; 2606 2334711 CONSTRAINT public mairies mairies_pkey labuse
+7807; 2606 1474576 CONSTRAINT public match_profiles match_profiles_pkey labuse
+7809; 2606 1474677 CONSTRAINT public matching_review_queue matching_review_queue_pkey labuse
+8267; 2606 2335005 CONSTRAINT public mnt_tiles mnt_tiles_pkey labuse
+8269; 2606 2335007 CONSTRAINT public mnt_tiles mnt_tiles_x0_y0_key labuse
+8116; 2606 1480752 CONSTRAINT public mobpro_commune mobpro_commune_pkey labuse
+7811; 2606 1475050 CONSTRAINT public module_division module_division_pkey labuse
+7836; 2606 1474529 CONSTRAINT public mvt_meta mvt_meta_pkey labuse
+8167; 2606 2318205 CONSTRAINT public mvt_tile_cache mvt_tile_cache_pkey labuse
+7840; 2606 1474488 CONSTRAINT public nl_query_log nl_query_log_pkey labuse
+7842; 2606 1474516 CONSTRAINT public notif_canaux notif_canaux_pkey labuse
+7844; 2606 1474458 CONSTRAINT public notif_prefs notif_prefs_pkey labuse
+8273; 2606 2335759 CONSTRAINT public ocsge_evolution ocsge_evolution_pkey labuse
+8277; 2606 2365858 CONSTRAINT public ocsge_sol ocsge_sol_pkey labuse
+8279; 2606 2334931 CONSTRAINT public oll_loyers oll_loyers_pkey labuse
+8281; 2606 2334916 CONSTRAINT public oll_zonage oll_zonage_pkey labuse
+8378; 2606 4713211 CONSTRAINT public ops_incidents ops_incidents_pkey labuse
+7848; 2606 1472103 CONSTRAINT public ortho_detections ortho_detections_pkey labuse
+7852; 2606 1474032 CONSTRAINT public ortho_tiles ortho_tiles_pkey labuse
+7854; 2606 1474073 CONSTRAINT public owner_denom_lookup owner_denom_lookup_pkey labuse
+7813; 2606 1473745 CONSTRAINT public owner_enrichment owner_enrichment_pkey labuse
+7856; 2606 1473775 CONSTRAINT public p_model_bati_cosia p_model_bati_cosia_pkey labuse
+7858; 2606 1473773 CONSTRAINT public p_model_bati_features p_model_bati_features_pkey labuse
+8431; 2606 10969636 CONSTRAINT public p_model_bati p_model_bati_pkey labuse
+7861; 2606 1474638 CONSTRAINT public p_model_candidates p_model_candidates_pkey labuse
+8449; 2606 11407074 CONSTRAINT public p_model_ext_copro p_model_ext_copro_pkey labuse
+7867; 2606 1471963 CONSTRAINT public p_model_scores_2026 p_model_scores_2026_pkey labuse
+7869; 2606 1474316 CONSTRAINT public p_score_v2_runs p_score_v2_runs_pkey labuse
+7871; 2606 1474229 CONSTRAINT public parcel_acquerabilite parcel_acquerabilite_pkey labuse
+8424; 2606 10074410 CONSTRAINT public parcel_adresse parcel_adresse_pkey labuse
+7875; 2606 1471961 CONSTRAINT public parcel_amenites parcel_amenites_pkey labuse
+7879; 2606 1472107 CONSTRAINT public parcel_anc parcel_anc_pkey labuse
+7881; 2606 1472153 CONSTRAINT public parcel_au_statut parcel_au_statut_pkey labuse
+7884; 2606 1473818 CONSTRAINT public parcel_bati_revele parcel_bati_revele_pkey labuse
+8141; 2606 1489602 CONSTRAINT public parcel_bloc_membres parcel_bloc_membres_pkey labuse
+8138; 2606 1489589 CONSTRAINT public parcel_blocs parcel_blocs_pkey labuse
+8339; 2606 3528586 CONSTRAINT public parcel_cadastre_remplacement parcel_cadastre_remplacement_pkey labuse
+7886; 2606 1474043 CONSTRAINT public parcel_constructibilite parcel_constructibilite_pkey labuse
+8283; 2606 2358642 CONSTRAINT public parcel_cosia_couverture parcel_cosia_couverture_pkey labuse
+8373; 2606 4254722 CONSTRAINT public parcel_couche_intersection_meta parcel_couche_intersection_meta_pkey labuse
+7888; 2606 1474034 CONSTRAINT public parcel_enrichment parcel_enrichment_pkey labuse
+7890; 2606 1474194 CONSTRAINT public parcel_entree_tete parcel_entree_tete_pkey labuse
+7892; 2606 1472173 CONSTRAINT public parcel_equipements parcel_equipements_pkey labuse
+8388; 2606 4721798 CONSTRAINT public parcel_evaluations parcel_evaluations_pkey labuse
+7894; 2606 1474709 CONSTRAINT public parcel_feedback parcel_feedback_pkey labuse
+7896; 2606 1471965 CONSTRAINT public parcel_filtre_bati parcel_filtre_bati_pkey labuse
+7898; 2606 1472015 CONSTRAINT public parcel_geometrie parcel_geometrie_pkey labuse
+8285; 2606 2336173 CONSTRAINT public parcel_ocsge parcel_ocsge_pkey labuse
+7905; 2606 1474668 CONSTRAINT public parcel_p_score_v2 parcel_p_score_v2_pkey labuse
+7910; 2606 1474039 CONSTRAINT public parcel_pau parcel_pau_pkey labuse
+8470; 2606 13333769 CONSTRAINT public parcel_renouvellement parcel_renouvellement_pkey labuse
+7922; 2606 1472012 CONSTRAINT public parcel_residuel_bati parcel_residuel_bati_pkey labuse
+7918; 2606 1472035 CONSTRAINT public parcel_residuel_base_legacy parcel_residuel_pkey labuse
+7924; 2606 1472056 CONSTRAINT public parcel_residuel_rerun parcel_residuel_rerun_pkey labuse
+7913; 2606 1474684 CONSTRAINT public parcel_residuel_runs parcel_residuel_runs_pkey labuse
+8452; 2606 12278500 CONSTRAINT public parcel_scenario_v2_runs parcel_scenario_v2_runs_pkey labuse
+7926; 2606 1472109 CONSTRAINT public parcel_signals parcel_signals_pkey labuse
+7929; 2606 1474657 CONSTRAINT public parcel_signaux_vie parcel_signaux_vie_pkey labuse
+7815; 2606 1474687 CONSTRAINT public parcel_solar parcel_solar_pkey labuse
+7932; 2606 1474633 CONSTRAINT public parcel_source_results parcel_source_results_pkey labuse
+7934; 2606 1474650 CONSTRAINT public parcel_terrain parcel_terrain_pkey labuse
+7938; 2606 1475075 CONSTRAINT public parcel_v_score parcel_v_score_pkey labuse
+7940; 2606 1475094 CONSTRAINT public parcel_vegetation parcel_vegetation_pkey labuse
+7942; 2606 1474585 CONSTRAINT public parcel_veille_succession parcel_veille_succession_pkey labuse
+7946; 2606 1475057 CONSTRAINT public parcel_viabilisation parcel_viabilisation_pkey labuse
+7948; 2606 1474659 CONSTRAINT public parcel_vue_mer parcel_vue_mer_pkey labuse
+8397; 2606 5593333 CONSTRAINT public parcel_zone_plu parcel_zone_plu_pkey labuse
+7819; 2606 1475031 CONSTRAINT public parcelle_personne_morale parcelle_personne_morale_pkey labuse
+7827; 2606 1448125 CONSTRAINT public parcels parcels_pkey labuse
+7951; 2606 1475034 CONSTRAINT public parkings_aper parkings_aper_pkey labuse
+8484; 2606 13377501 CONSTRAINT public pc_caducs pc_caducs_pkey labuse
+8095; 2606 1480054 CONSTRAINT public pige_annonces pige_annonces_pkey labuse
+8092; 2606 1480034 CONSTRAINT public pige_biens pige_biens_pkey labuse
+8105; 2606 1480112 CONSTRAINT public pige_captures pige_captures_pkey labuse
+8108; 2606 1480133 CONSTRAINT public pige_clics pige_clics_pkey labuse
+8122; 2606 1481009 CONSTRAINT public pige_depots pige_depots_pkey labuse
+8099; 2606 1480073 CONSTRAINT public pige_faits pige_faits_pkey labuse
+8186; 2606 2318475 CONSTRAINT public pige_interets_agence pige_interets_agence_pkey labuse
+8190; 2606 2318526 CONSTRAINT public pige_passes pige_passes_pkey labuse
+8102; 2606 1480091 CONSTRAINT public pige_prix_historique pige_prix_historique_pkey labuse
+8287; 2606 2358922 CONSTRAINT public pige_watermark pige_watermark_pkey labuse
+7956; 2606 1474571 CONSTRAINT public pipeline_entries pipeline_entries_pkey labuse
+8289; 2606 2334756 CONSTRAINT public piscine_corrections piscine_corrections_pkey labuse
+8294; 2606 2358869 CONSTRAINT public piscines piscines_pkey labuse
+7960; 2606 1474496 CONSTRAINT public plh_epci plh_epci_pkey labuse
+8461; 2606 12797729 CONSTRAINT public plu_recalibrage plu_recalibrage_pkey labuse
+8482; 2606 13356418 CONSTRAINT public plu_reglement_extrait plu_reglement_extrait_pkey labuse
+8459; 2606 12796693 CONSTRAINT public plu_veille_etat plu_veille_etat_pkey labuse
+7963; 2606 1475016 CONSTRAINT public pm_dirigeant_gigogne pm_dirigeant_gigogne_pkey labuse
+7968; 2606 1477638 CONSTRAINT public pm_dirigeants pm_dirigeants_pkey labuse
+7975; 2606 1477686 CONSTRAINT public pm_proprietaires_millesimes pm_proprietaires_millesimes_pkey labuse
+8296; 2606 2358927 CONSTRAINT public population_legale population_legale_pkey labuse
+8175; 2606 2318402 CONSTRAINT public prefs_carte prefs_carte_pkey labuse
+8195; 2606 2318545 CONSTRAINT public programmes programmes_pkey labuse
+7980; 2606 1474760 CONSTRAINT public projet_parcelles projet_parcelles_pkey labuse
+7985; 2606 1474469 CONSTRAINT public projets projets_pkey labuse
+7988; 2606 1474751 CONSTRAINT public pv_registry pv_registry_pkey labuse
+8298; 2606 2334973 CONSTRAINT public questionnaire_financier questionnaire_financier_compte_id_idu_key labuse
+8300; 2606 2334978 CONSTRAINT public questionnaire_financier questionnaire_financier_pkey labuse
+8188; 2606 2318499 CONSTRAINT public radar_releves radar_releves_pkey labuse
+8302; 2606 2334769 CONSTRAINT public registre_aretes registre_aretes_pkey labuse
+8304; 2606 2334758 CONSTRAINT public registre_chiffres registre_chiffres_pkey labuse
+8306; 2606 2334764 CONSTRAINT public registre_robinets registre_robinets_pkey labuse
+7916; 2606 1474717 CONSTRAINT public residuel_runs residuel_runs_pkey labuse
+7992; 2606 1474453 CONSTRAINT public retours retours_pkey labuse
+8308; 2606 2335014 CONSTRAINT public rgealti_mnt_5m rgealti_mnt_5m_pkey labuse
+7994; 2606 1396094 CONSTRAINT public rgealti_pente_5m rgealti_pente_5m_pkey labuse
+8312; 2606 2336625 CONSTRAINT public rnb_batiments rnb_batiments_pkey labuse
+8314; 2606 2336367 CONSTRAINT public rnb_rattachement_bdtopo rnb_rattachement_bdtopo_pkey labuse
+8368; 2606 3623607 CONSTRAINT public rnic_coproprietes rnic_coproprietes_pkey labuse
+8316; 2606 2335780 CONSTRAINT public rp_logement_commune rp_logement_commune_pkey labuse
+7997; 2606 1474246 CONSTRAINT public rpls_commune rpls_commune_pkey labuse
+8178; 2606 2318432 CONSTRAINT public run_bascule_journal run_bascule_journal_pkey labuse
+8000; 2606 1474707 CONSTRAINT public saved_filters saved_filters_pkey labuse
+8003; 2606 1474396 CONSTRAINT public saved_searches saved_searches_pkey labuse
+8472; 2606 13336095 CONSTRAINT public score_e score_e_pkey labuse
+8127; 2606 1489534 CONSTRAINT public score_labuse score_labuse_pkey labuse
+8125; 2606 1489523 CONSTRAINT public score_labuse_runs score_labuse_runs_pkey labuse
+8007; 2606 1475087 CONSTRAINT public score_snapshot_parcelles score_snapshot_parcelles_pkey labuse
+8009; 2606 1474407 CONSTRAINT public score_snapshots score_snapshots_label_key labuse
+8011; 2606 1474404 CONSTRAINT public score_snapshots score_snapshots_pkey labuse
+8013; 2606 1474703 CONSTRAINT public segment_preset_counts segment_preset_counts_pkey labuse
+8015; 2606 1474120 CONSTRAINT public segment_presets segment_presets_pkey labuse
+8017; 2606 1474114 CONSTRAINT public segment_presets segment_presets_slug_key labuse
+8019; 2606 1474205 CONSTRAINT public served_run_exceptions served_run_exceptions_pkey labuse
+8021; 2606 1474427 CONSTRAINT public sessions_auth sessions_auth_pkey labuse
+8023; 2606 1474207 CONSTRAINT public share_links share_links_pkey labuse
+8404; 2606 5673293 CONSTRAINT public signal_instantanes signal_instantanes_pkey labuse
+8028; 2606 1474290 CONSTRAINT public signalements signalements_pkey labuse
+8114; 2606 1480741 CONSTRAINT public sirene_etablissements sirene_etablissements_pkey labuse
+8359; 2606 3529435 CONSTRAINT public sitadel_permits sitadel_permits_pkey labuse
+8031; 2606 1474705 CONSTRAINT public solar_api_cache solar_api_cache_pkey labuse
+8034; 2606 1473823 CONSTRAINT public solar_grid solar_grid_pkey labuse
+8318; 2606 2358750 CONSTRAINT public source_agent_rapports source_agent_rapports_pkey labuse
+8037; 2606 1475115 CONSTRAINT public source_checks source_checks_pkey labuse
+8039; 2606 1474118 CONSTRAINT public source_radar source_radar_pkey labuse
+8133; 2606 1489561 CONSTRAINT public source_veille source_veille_pkey labuse
+8041; 2606 1474201 CONSTRAINT public stripe_events stripe_events_pkey labuse
+8043; 2606 1474220 CONSTRAINT public sudocuh_procedures sudocuh_procedures_pkey labuse
+8046; 2606 1475102 CONSTRAINT public suggestions suggestions_pkey labuse
+8392; 2606 4721768 CONSTRAINT public surface_d_events surface_d_events_idu_type_date_evenement_key labuse
+8394; 2606 4721770 CONSTRAINT public surface_d_events surface_d_events_pkey labuse
+8165; 2606 1489779 CONSTRAINT public taxe_amenagement_secteur taxe_amenagement_secteur_pkey labuse
+8162; 2606 1489767 CONSTRAINT public taxe_amenagement_taux taxe_amenagement_taux_pkey labuse
+8048; 2606 1474338 CONSTRAINT public territoire_fiscal_commune territoire_fiscal_commune_pkey labuse
+8320; 2606 2334959 CONSTRAINT public toiture_lidar toiture_lidar_pkey labuse
+8081; 2606 1477904 CONSTRAINT public totp_2fa totp_2fa_pkey labuse
+8083; 2606 1477921 CONSTRAINT public totp_secours totp_secours_pkey labuse
+8323; 2606 2335000 CONSTRAINT public trafic_rn trafic_rn_pkey labuse
+7667; 2606 1473907 CONSTRAINT public bodacc_procedures uq_bodacc_annonce labuse
+7719; 2606 1474503 CONSTRAINT public crm_columns uq_crm_columns_compte_key labuse
+7733; 2606 1474139 CONSTRAINT public dpe_records uq_dpe_numero labuse
+7743; 2606 1473769 CONSTRAINT public dryrun_parcel_evaluations uq_dryrun_eval labuse
+7907; 2606 1475060 CONSTRAINT public parcel_p_score_v2 uq_p_v2_run_parcelle labuse
+7877; 2606 1471955 CONSTRAINT public parcel_amenites uq_parcel_amenite labuse
+7958; 2606 1474569 CONSTRAINT public pipeline_entries uq_pipeline_compte_parcel labuse
+7970; 2606 1477641 CONSTRAINT public pm_dirigeants uq_pm_dirigeant labuse
+7965; 2606 1475014 CONSTRAINT public pm_dirigeant_gigogne uq_pm_dirigeant_gigogne labuse
+7977; 2606 1477684 CONSTRAINT public pm_proprietaires_millesimes uq_pm_millesime_idu labuse
+7982; 2606 1474758 CONSTRAINT public projet_parcelles uq_projet_parcelle labuse
+8079; 2606 1475105 CONSTRAINT public watched_parcels uq_watched_compte_idu labuse
+8050; 2606 1474347 CONSTRAINT public usage_compteurs usage_compteurs_pkey labuse
+8054; 2606 1474149 CONSTRAINT public usage_events usage_events_pkey labuse
+8056; 2606 1474268 CONSTRAINT public utilisateurs utilisateurs_email_key labuse
+8058; 2606 1474273 CONSTRAINT public utilisateurs utilisateurs_pkey labuse
+8060; 2606 1471946 CONSTRAINT public vegetation_zonal_acc vegetation_zonal_acc_pkey labuse
+8062; 2606 1474696 CONSTRAINT public veille_reprise veille_reprise_pkey labuse
+8065; 2606 1474380 CONSTRAINT public veilles veilles_pkey labuse
+8383; 2606 4714900 CONSTRAINT public verite_sources_runs verite_sources_runs_pkey labuse
+8069; 2606 1474437 CONSTRAINT public watch_snapshots watch_snapshots_pkey labuse
+8071; 2606 1472165 CONSTRAINT public watch_zone_zonage_snap watch_zone_zonage_snap_pkey labuse
+8076; 2606 1474256 CONSTRAINT public watch_zones watch_zones_pkey labuse
+8119; 2606 1480762 CONSTRAINT public zone_isochrone_cache zone_isochrone_cache_pkey labuse
+8340; 1259 3528613 INDEX public adresse_parcelles_idu_idx labuse
+8343; 1259 3528629 INDEX public adresses_geom_2975_gix labuse
+8344; 1259 3528630 INDEX public adresses_idu_idx labuse
+8345; 1259 3528631 INDEX public adresses_insee_voie_idx labuse
+7635; 1259 1474084 INDEX public agent_events_run_idx labuse
+7638; 1259 1474514 INDEX public agent_runs_compte_idx labuse
+7647; 1259 1471908 INDEX public algo2_prop_features_idu_annee_idx labuse
+7692; 1259 1472177 INDEX public consultation_log_ts_idx labuse
+7707; 1259 1474552 INDEX public courrier_demandes_compte_idx labuse
+7708; 1259 2318364 INDEX public courrier_demandes_pe_idx labuse
+7714; 1259 1474530 INDEX public courrier_envois_sujet_idx labuse
+8168; 1259 2318381 INDEX public courrier_opposition_adr_idx labuse
+8169; 1259 2318380 INDEX public courrier_opposition_idu_idx labuse
+8248; 1259 2358907 INDEX public etablissement_parcelle_idu_idx labuse
+7776; 1259 1474370 INDEX public export_fingerprints_ref_idx labuse
+7777; 1259 1472110 INDEX public filosofi_carreaux_200m_geom_geom_idx labuse
+7746; 1259 1473814 INDEX public idx_dvf_geom_2975 labuse
+7747; 1259 1473815 INDEX public idx_dvf_mutations_geom labuse
+7820; 1259 1436671 INDEX public idx_parcels_geom labuse
+7821; 1259 1441686 INDEX public idx_parcels_geom_2975 labuse
+8192; 1259 2318546 INDEX public idx_programmes_promoteur labuse
+8193; 1259 2318547 INDEX public idx_programmes_rattach labuse
+8395; 1259 5624897 INDEX public idx_pzp_zone_filtre labuse
+8351; 1259 3529436 INDEX public idx_sitadel_permits_geom labuse
+8457; 1259 12790075 INDEX public idx_sls_geom labuse
+7828; 1259 3623559 INDEX public idx_spatial_layers_geom labuse
+7829; 1259 3623560 INDEX public idx_spatial_layers_geom_2975 labuse
+7830; 1259 3623561 INDEX public idx_spatial_layers_voirie_geom2975 labuse
+8072; 1259 1474323 INDEX public idx_watch_zones_geom labuse
+8253; 1259 2358744 INDEX public ingestion_delta_source_date labuse
+8348; 1259 3528632 INDEX public ix_adresses_suggest_full_trgm labuse
+8349; 1259 5673631 INDEX public ix_adresses_suggest_norm_trgm labuse
+8350; 1259 3528633 INDEX public ix_adresses_suggest_trgm labuse
+7643; 1259 1474629 INDEX public ix_alertes_compte labuse
+8199; 1259 2358435 INDEX public ix_annuaire_services_insee labuse
+8200; 1259 2358436 INDEX public ix_annuaire_services_pivot labuse
+8363; 1259 3623594 INDEX public ix_arcep_imb_geom2975 labuse
+8364; 1259 3623595 INDEX public ix_arcep_imb_insee labuse
+8205; 1259 2340905 INDEX public ix_ban_plus_idu labuse
+8206; 1259 2350762 INDEX public ix_ban_plus_rnb labuse
+8176; 1259 2318433 INDEX public ix_bascule_journal_ts labuse
+7882; 1259 1473806 INDEX public ix_bati_revele_idu labuse
+8336; 1259 3526042 INDEX public ix_bilan_ratios_compte labuse
+8211; 1259 2335775 INDEX public ix_bodacc_depots_siren labuse
+7662; 1259 1475010 INDEX public ix_bodacc_owner_siren labuse
+7665; 1259 1473902 INDEX public ix_bodacc_siren labuse
+8214; 1259 2334750 INDEX public ix_cad_histo_geom labuse
+7672; 1259 1471920 INDEX public ix_cascade_parcel labuse
+7677; 1259 1474269 INDEX public ix_catnat_commune_date labuse
+8152; 1259 1489705 INDEX public ix_commune_contacts_insee labuse
+8148; 1259 1489679 INDEX public ix_contact_etiq_compte labuse
+8149; 1259 1489678 INDEX public ix_contact_etiq_ts labuse
+7695; 1259 1474137 INDEX public ix_copilote_conv_compte labuse
+7696; 1259 2318415 INDEX public ix_copilote_conv_sujet labuse
+7699; 1259 1474252 INDEX public ix_copilote_faits_conv labuse
+7702; 1259 1474660 INDEX public ix_copilote_msg_conv labuse
+7703; 1259 12804498 INDEX public ix_copilote_msg_request labuse
+7706; 1259 1474274 INDEX public ix_copilote_telem_genre labuse
+7711; 1259 1474551 INDEX public ix_courrier_demandes_compte labuse
+7717; 1259 1474501 INDEX public ix_crm_columns_compte labuse
+8243; 1259 2335132 INDEX public ix_dfi_fille labuse
+8244; 1259 2335240 INDEX public ix_dfi_insee labuse
+8245; 1259 2335253 INDEX public ix_dfi_mere labuse
+8144; 1259 2318408 INDEX public ix_documents_generes_compte labuse
+8145; 1259 1489662 INDEX public ix_documents_generes_compte_cree labuse
+7730; 1259 1474276 INDEX public ix_dpe_insee labuse
+7731; 1259 1474136 INDEX public ix_dpe_parcelle labuse
+7736; 1259 1477711 INDEX public ix_dryrun_cascade labuse
+7737; 1259 1477577 INDEX public ix_dryrun_cascade_bati_exclude labuse
+7738; 1259 1477578 INDEX public ix_dryrun_cascade_evenement labuse
+7739; 1259 1477730 INDEX public ix_dryrun_cascade_flag_probe labuse
+7748; 1259 1473803 INDEX public ix_dvf_commune labuse
+7749; 1259 5155486 INDEX public ix_dvf_date_mutation labuse
+7752; 1259 1473807 INDEX public ix_dvfh_date labuse
+7753; 1259 1473808 INDEX public ix_dvfh_millesime labuse
+7754; 1259 1473809 INDEX public ix_dvfh_parcelle labuse
+7757; 1259 1472044 INDEX public ix_dvfp_date labuse
+7758; 1259 1472043 INDEX public ix_dvfp_parcelle labuse
+8386; 1259 4721796 INDEX public ix_eval_parcel_time labuse
+7769; 1259 1473867 INDEX public ix_event_log_compte labuse
+7770; 1259 1473872 INDEX public ix_event_log_dedup labuse
+8157; 1259 1489734 INDEX public ix_filtre_resultats_sv labuse
+8160; 1259 1489756 INDEX public ix_filtre_versions_sv labuse
+7792; 1259 1472181 INDEX public ix_ia_log_compte_ts labuse
+8256; 1259 2334948 INDEX public ix_iris_rp_insee labuse
+8374; 1259 4713195 INDEX public ix_job_runs_nom_debut labuse
+7801; 1259 1472126 INDEX public ix_m10_delais_commune labuse
+7802; 1259 1472127 INDEX public ix_m10_delais_nature labuse
+7803; 1259 1472128 INDEX public ix_m10_delais_valide labuse
+8179; 1259 2318458 INDEX public ix_mail_queue_compte labuse
+8180; 1259 2318459 INDEX public ix_mail_queue_dedup labuse
+8181; 1259 2318457 INDEX public ix_mail_queue_etat_cree labuse
+8271; 1259 2335738 INDEX public ix_ocsge_evol_geom labuse
+8274; 1259 2364093 INDEX public ix_ocsge_sol_geom labuse
+8275; 1259 2364094 INDEX public ix_ocsge_sol_mil labuse
+7899; 1259 1471921 INDEX public ix_p_v2_run_computed labuse
+7900; 1259 1471925 INDEX public ix_p_v2_run_rang labuse
+7901; 1259 1488363 INDEX public ix_p_v2_run_tier labuse
+8139; 1259 1489608 INDEX public ix_parcel_bloc_membres_parcel_id labuse
+8134; 1259 1489591 INDEX public ix_parcel_blocs_bloc_key labuse
+8135; 1259 1489590 INDEX public ix_parcel_blocs_is_public labuse
+8136; 1259 1489592 INDEX public ix_parcel_blocs_siren labuse
+7902; 1259 1471930 INDEX public ix_parcel_p_score_v2_parcelle_id labuse
+7903; 1259 1471931 INDEX public ix_parcel_p_score_v2_run_id labuse
+7908; 1259 1474036 INDEX public ix_parcel_pau_insee labuse
+7935; 1259 1475072 INDEX public ix_parcel_v_score_band labuse
+7936; 1259 1475071 INDEX public ix_parcel_v_score_siren labuse
+7943; 1259 1474655 INDEX public ix_parcel_viab_band labuse
+7944; 1259 1474648 INDEX public ix_parcel_viab_commune labuse
+7816; 1259 5670581 INDEX public ix_parcelle_pm_idu14 labuse
+7817; 1259 5155488 INDEX public ix_parcelle_pm_siren labuse
+7822; 1259 1445428 INDEX public ix_parcels_commune labuse
+7823; 1259 1446650 INDEX public ix_parcels_idu labuse
+7824; 1259 1489688 INDEX public ix_parcels_idu_commune labuse
+7825; 1259 2318549 INDEX public ix_parcels_section_numero labuse
+8093; 1259 1480061 INDEX public ix_pige_annonces_bien labuse
+8086; 1259 1480995 INDEX public ix_pige_biens_a_qualifier labuse
+8087; 1259 1480035 INDEX public ix_pige_biens_commune labuse
+8088; 1259 1480036 INDEX public ix_pige_biens_idu labuse
+8089; 1259 2318500 INDEX public ix_pige_biens_last_seen labuse
+8090; 1259 1480037 INDEX public ix_pige_biens_statut labuse
+8103; 1259 1480123 INDEX public ix_pige_captures_bien labuse
+8106; 1259 1480144 INDEX public ix_pige_clics_bien labuse
+8120; 1259 1481010 INDEX public ix_pige_depots_date labuse
+8184; 1259 2318481 INDEX public ix_pige_interets_bien labuse
+8100; 1259 1480097 INDEX public ix_pige_prix_hist_bien labuse
+7953; 1259 1474567 INDEX public ix_pipeline_archived labuse
+7954; 1259 1474566 INDEX public ix_pipeline_entries_compte labuse
+8290; 1259 2358821 INDEX public ix_piscines_geom2975 labuse
+8291; 1259 2358842 INDEX public ix_piscines_idu labuse
+8292; 1259 2358863 INDEX public ix_piscines_statut labuse
+8478; 1259 13356419 INDEX public ix_plu_extrait_doc labuse
+8479; 1259 13356420 INDEX public ix_plu_extrait_insee labuse
+8480; 1259 13356421 INDEX public ix_plu_extrait_tsv labuse
+7966; 1259 1477631 INDEX public ix_pm_dirigeant_siren labuse
+7961; 1259 1475009 INDEX public ix_pm_gigogne_siren labuse
+7971; 1259 5670580 INDEX public ix_pm_millesimes_idu14 labuse
+7972; 1259 1477672 INDEX public ix_pm_proprietaires_millesimes_idu labuse
+7973; 1259 1477671 INDEX public ix_pm_proprietaires_millesimes_millesime labuse
+7859; 1259 1471919 INDEX public ix_pmc_annee labuse
+8445; 1259 12278454 INDEX public ix_pmed_label_annee labuse
+7919; 1259 1472007 INDEX public ix_prb_residuel labuse
+7920; 1259 1472000 INDEX public ix_prb_surelevation labuse
+7978; 1259 1477594 INDEX public ix_projet_parcelles_projet_id labuse
+7983; 1259 1474463 INDEX public ix_projets_compte labuse
+7930; 1259 1474608 INDEX public ix_psr_parcel_source labuse
+8467; 1259 13333770 INDEX public ix_renouv_commune labuse
+8468; 1259 13333771 INDEX public ix_renouv_rang labuse
+8309; 1259 2336445 INDEX public ix_rnb_batiments_insee labuse
+8310; 1259 2336462 INDEX public ix_rnb_batiments_shape_2975 labuse
+8365; 1259 3623608 INDEX public ix_rnic_insee labuse
+8366; 1259 3623609 INDEX public ix_rnic_parcelle labuse
+7998; 1259 1474424 INDEX public ix_saved_filters_compte labuse
+8001; 1259 1474388 INDEX public ix_saved_searches_compte labuse
+8004; 1259 1474685 INDEX public ix_score_snapshot_parcelles_parcelle_id labuse
+8005; 1259 1477710 INDEX public ix_score_snapshot_parcelles_snapshot_id labuse
+8024; 1259 1474281 INDEX public ix_signalements_compte labuse
+8025; 1259 1474171 INDEX public ix_signalements_parcelle labuse
+8026; 1259 1474161 INDEX public ix_signalements_statut labuse
+7927; 1259 1474651 INDEX public ix_signaux_vie_signal labuse
+8109; 1259 1480742 INDEX public ix_sirene_etab_geom labuse
+8110; 1259 1480744 INDEX public ix_sirene_etab_insee labuse
+8111; 1259 1480743 INDEX public ix_sirene_etab_naf labuse
+8112; 1259 5155487 INDEX public ix_sirene_etab_siren labuse
+8352; 1259 13348991 INDEX public ix_sitadel_acte_position labuse
+8353; 1259 3529437 INDEX public ix_sitadel_commune labuse
+8354; 1259 3529438 INDEX public ix_sitadel_geom_2975 labuse
+8355; 1259 3529439 INDEX public ix_sitadel_idu_codes_gin labuse
+8356; 1259 10064403 INDEX public ix_sitadel_permits_date labuse
+8357; 1259 3529440 INDEX public ix_sitadel_petitioner_siret labuse
+8035; 1259 1475113 INDEX public ix_source_checks_data_source_id labuse
+8130; 1259 1489684 INDEX public ix_source_veille_source labuse
+8131; 1259 1489567 INDEX public ix_source_veille_source_id labuse
+7831; 1259 3623562 INDEX public ix_spatial_kind labuse
+7832; 1259 3623563 INDEX public ix_spatial_kind_subtype labuse
+7833; 1259 3623564 INDEX public ix_spatial_layers_created_at labuse
+8044; 1259 1474694 INDEX public ix_suggestions_statut labuse
+8389; 1259 4721765 INDEX public ix_surface_d_idu labuse
+8390; 1259 4721766 INDEX public ix_surface_d_type labuse
+8163; 1259 1489780 INDEX public ix_ta_secteur_insee labuse
+8321; 1259 12826493 INDEX public ix_trafic_rn_geom labuse
+8051; 1259 1474147 INDEX public ix_usage_events_compte_ts labuse
+8052; 1259 1474146 INDEX public ix_usage_events_ts labuse
+8063; 1259 1474371 INDEX public ix_veilles_compte labuse
+8067; 1259 1474429 INDEX public ix_watch_snapshots_parcel_id labuse
+8073; 1259 1474324 INDEX public ix_watch_zones_commune labuse
+8074; 1259 1474325 INDEX public ix_watch_zones_compte labuse
+8077; 1259 1475103 INDEX public ix_watched_parcels_compte labuse
+8117; 1259 1480763 INDEX public ix_zone_iso_geom labuse
+8259; 1259 2358875 INDEX public lieux_dits_geom2975_gix labuse
+8260; 1259 2358876 INDEX public lieux_dits_geom_gix labuse
+8263; 1259 2358879 INDEX public lieux_dits_topo_idx labuse
+7834; 1259 1474690 INDEX public mv_toitures_tertiaires_bat_uix labuse
+8270; 1259 2358070 INDEX public mvt_communes_gix labuse
+7837; 1259 1471863 INDEX public mvt_overlays_gix labuse
+7838; 1259 1471864 INDEX public mvt_overlays_kind labuse
+8473; 1259 13339341 INDEX public mvt_parcels_gix labuse
+7845; 1259 1472101 INDEX public ortho_detections_geom_2975_gix labuse
+7846; 1259 1474688 INDEX public ortho_detections_idu_idx labuse
+7849; 1259 1472104 INDEX public ortho_detections_type_idx labuse
+7850; 1259 1474027 INDEX public ortho_tiles_geom_gix labuse
+8436; 1259 10969673 INDEX public p_model_dataset_annee_idx labuse
+8437; 1259 10969672 INDEX public p_model_dataset_idu_annee_idx labuse
+7862; 1259 1390432 INDEX public p_model_dataset_v2_annee_idx labuse
+7863; 1259 1390925 INDEX public p_model_dataset_v2_idu_annee_idx labuse
+7864; 1259 1391824 INDEX public p_model_dataset_v2bis_annee_idx labuse
+7865; 1259 1392241 INDEX public p_model_dataset_v2bis_idu_annee_idx labuse
+8446; 1259 11407068 INDEX public p_model_ext_dataset_annee_idx labuse
+8447; 1259 11407067 INDEX public p_model_ext_dataset_idu_annee_idx labuse
+8440; 1259 11407050 INDEX public p_model_ext_dvf_date_mutation_idx labuse
+8441; 1259 11407049 INDEX public p_model_ext_dvf_id_parcelle_date_mutation_idx labuse
+8444; 1259 11407061 INDEX public p_model_ext_mut_all_idu_date_mutation_idx labuse
+8442; 1259 11407057 INDEX public p_model_ext_mut_l2_date_mutation_idx labuse
+8443; 1259 11407056 INDEX public p_model_ext_mut_l2_idu_date_mutation_idx labuse
+8434; 1259 10969655 INDEX public p_model_filo_idu_idx labuse
+8425; 1259 10969606 INDEX public p_model_frame_idu_idx labuse
+8426; 1259 10969607 INDEX public p_model_frame_secteur_idx labuse
+8433; 1259 10969651 INDEX public p_model_geo_idu_idx labuse
+8432; 1259 10969642 INDEX public p_model_layers_sub_geom_idx labuse
+8429; 1259 10969618 INDEX public p_model_mut_all_idu_date_mutation_idx labuse
+8427; 1259 10969614 INDEX public p_model_mut_l2_date_mutation_idx labuse
+8428; 1259 10969613 INDEX public p_model_mut_l2_idu_date_mutation_idx labuse
+8438; 1259 11407043 INDEX public p_model_permits_date_autorisation_idx labuse
+8439; 1259 11407042 INDEX public p_model_permits_idu_date_autorisation_idx labuse
+8435; 1259 10969661 INDEX public p_model_static_idu_idx labuse
+7872; 1259 1472211 INDEX public parcel_adjacence_pa_idx labuse
+7873; 1259 1471987 INDEX public parcel_adjacence_pb_idx labuse
+8369; 1259 4254723 INDEX public parcel_couche_intersection_build_geom_2975_idx labuse
+8370; 1259 4254724 INDEX public parcel_couche_intersection_build_kind_subtype_idx labuse
+8371; 1259 4254725 INDEX public parcel_couche_intersection_build_parcel_id_idx labuse
+8466; 1259 13333747 INDEX public parcel_flags_probe labuse
+7911; 1259 1472047 INDEX public parcel_residuel_runs_pid labuse
+8450; 1259 12278501 INDEX public parcel_scenario_v2_commune labuse
+7949; 1259 12841013 INDEX public parkings_aper_geom_2975_gix labuse
+7952; 1259 1475029 INDEX public parkings_aper_source_ref_uix labuse
+7986; 1259 1474733 INDEX public pv_registry_insee_idx labuse
+7989; 1259 1471888 INDEX public qa_cadastre_bati_geom_idx labuse
+7990; 1259 1471874 INDEX public qa_cosia_bati_geom_idx labuse
+7914; 1259 1474715 INDEX public residuel_runs_one_served labuse
+7995; 1259 1396095 INDEX public rgealti_pente_5m_st_convexhull_idx labuse
+8128; 1259 1489540 INDEX public score_labuse_run_bande labuse
+8129; 1259 3525909 INDEX public score_labuse_run_idu labuse
+8402; 1259 5673294 INDEX public signal_instantanes_date labuse
+8029; 1259 1474701 INDEX public solar_api_cache_idu_idx labuse
+8032; 1259 1473816 INDEX public solar_grid_geom_gix labuse
+8324; 1259 2359330 INDEX public tuyau_icpe_gix labuse
+8325; 1259 2359332 INDEX public tuyau_icpe_kind labuse
+8326; 1259 2358481 INDEX public tuyau_piscines_gix labuse
+8327; 1259 2358501 INDEX public tuyau_piscines_kind labuse
+8332; 1259 3524107 INDEX public tuyau_subdivise_gix labuse
+8333; 1259 3524108 INDEX public tuyau_subdivise_kind labuse
+8328; 1259 2358728 INDEX public tuyau_sup_gix labuse
+8329; 1259 2358732 INDEX public tuyau_sup_kind labuse
+8330; 1259 2358593 INDEX public tuyau_telepherique_gix labuse
+8331; 1259 2358595 INDEX public tuyau_telepherique_kind labuse
+7644; 1259 1474628 INDEX public uq_alertes_compte_parcel_permit labuse
+7645; 1259 1474627 INDEX public uq_alertes_zone_dvf labuse
+7646; 1259 1474626 INDEX public uq_alertes_zone_kind_ref labuse
+8337; 1259 3526040 INDEX public uq_bilan_ratios_compte_poste labuse
+7771; 1259 5155531 INDEX public uq_event_log_pige_jour labuse
+8096; 1259 1480984 INDEX public uq_pige_annonces_list_id labuse
+8097; 1259 1480060 INDEX public uq_pige_annonces_url labuse
+8123; 1259 5155530 INDEX public uq_pige_depots_hash labuse
+8191; 1259 2318527 INDEX public uq_pige_passes labuse
+8196; 1259 2318548 INDEX public uq_programmes_url labuse
+8360; 1259 13372064 INDEX public uq_sitadel_permit_type labuse
+8379; 1259 4713212 INDEX public ux_ops_incidents_cle_ouvert labuse
+8066; 1259 1472119 INDEX public via_permits_geo_g_idx labuse
+8602; 2620 1488370 TRIGGER public agent_events agent_events_no_rewrite labuse
+8604; 2620 3623565 TRIGGER public spatial_layers trg_layers_geom_2975 labuse
+8603; 2620 1448126 TRIGGER public parcels trg_parcels_geom_2975 labuse
+8593; 2606 3528639 FK CONSTRAINT public adresse_parcelles adresse_parcelles_id_ban_fkey labuse
+8487; 2606 1474523 FK CONSTRAINT public agent_events agent_events_run_id_fkey labuse
+8488; 2606 1475017 FK CONSTRAINT public agent_run_parcels agent_run_parcels_run_id_fkey labuse
+8490; 2606 1477603 FK CONSTRAINT public alertes alertes_parcel_id_fkey labuse
+8491; 2606 1474618 FK CONSTRAINT public alertes alertes_zone_id_fkey labuse
+8496; 2606 1477666 FK CONSTRAINT public cascade_results cascade_results_data_source_id_fkey labuse
+8497; 2606 1471912 FK CONSTRAINT public cascade_results cascade_results_parcel_id_fkey labuse
+8586; 2606 1489673 FK CONSTRAINT public contact_etiquette_log contact_etiquette_log_parcel_id_fkey labuse
+8504; 2606 1474240 FK CONSTRAINT public copilote_faits copilote_faits_conversation_id_fkey labuse
+8505; 2606 1474639 FK CONSTRAINT public copilote_messages copilote_messages_conversation_id_fkey labuse
+8507; 2606 1474489 FK CONSTRAINT public crm_columns crm_columns_compte_id_fkey labuse
+8601; 2606 13377529 FK CONSTRAINT public defisc_fenetres defisc_fenetres__rebuild_idu_fkey1 labuse
+8509; 2606 1477691 FK CONSTRAINT public dryrun_cascade_results dryrun_cascade_results_data_source_id_fkey labuse
+8510; 2606 1477699 FK CONSTRAINT public dryrun_cascade_results dryrun_cascade_results_parcel_id_fkey labuse
+8511; 2606 1472543 FK CONSTRAINT public dryrun_parcel_evaluations dryrun_parcel_evaluations_parcel_id_fkey labuse
+8515; 2606 1474430 FK CONSTRAINT public event_seen event_seen_event_id_fkey labuse
+8594; 2606 3528634 FK CONSTRAINT public adresses fk_adresses_commune labuse
+8489; 2606 1474531 FK CONSTRAINT public agent_runs fk_agent_runs_compte labuse
+8492; 2606 1474609 FK CONSTRAINT public alertes fk_alertes_compte labuse
+8493; 2606 6112422 FK CONSTRAINT public anc_maille_taux fk_anc_maille_taux_commune labuse
+8494; 2606 6112427 FK CONSTRAINT public anc_office_eau_commune fk_anc_office_eau_commune_commune labuse
+8495; 2606 6112432 FK CONSTRAINT public anru_quartiers fk_anru_quartiers_commune labuse
+8592; 2606 3526043 FK CONSTRAINT public bilan_ratios fk_bilan_ratios_compte labuse
+8498; 2606 6112437 FK CONSTRAINT public catnat_arretes fk_catnat_arretes_commune labuse
+8499; 2606 6112442 FK CONSTRAINT public commune_conso_enaf fk_commune_conso_enaf_commune labuse
+8587; 2606 6112447 FK CONSTRAINT public commune_contacts fk_commune_contacts_commune labuse
+8598; 2606 13348544 FK CONSTRAINT public commune_contexte_cache fk_commune_contexte_cache_commune labuse
+8500; 2606 6112457 FK CONSTRAINT public commune_contexte_sru fk_commune_contexte_sru_commune labuse
+8501; 2606 6112462 FK CONSTRAINT public commune_insee_logement fk_commune_insee_logement_commune labuse
+8502; 2606 6112467 FK CONSTRAINT public commune_pau fk_commune_pau_commune labuse
+8503; 2606 1474221 FK CONSTRAINT public copilote_conversations fk_copilote_conversations_compte labuse
+8506; 2606 1474545 FK CONSTRAINT public courrier_demandes fk_courrier_demandes_compte labuse
+8585; 2606 2318409 FK CONSTRAINT public documents_generes fk_documents_generes_compte labuse
+8508; 2606 6112472 FK CONSTRAINT public dpe_records fk_dpe_records_commune labuse
+8512; 2606 6112477 FK CONSTRAINT public dvf_mutations_histo fk_dvf_mutations_histo_commune labuse
+8513; 2606 6112482 FK CONSTRAINT public dvf_mutations_parcelle fk_dvf_mutations_parcelle_commune labuse
+8514; 2606 1474180 FK CONSTRAINT public event_log fk_event_log_compte labuse
+8516; 2606 1477619 FK CONSTRAINT public event_seen fk_event_seen_compte labuse
+8517; 2606 1474168 FK CONSTRAINT public ia_log fk_ia_log_compte labuse
+8519; 2606 1474373 FK CONSTRAINT public lettre_zonage_refs fk_lettre_zonage_refs_compte labuse
+8520; 2606 1474454 FK CONSTRAINT public licence_mails fk_licence_mails_compte labuse
+8591; 2606 2334913 FK CONSTRAINT public mairies fk_mairies_commune labuse
+8581; 2606 6112487 FK CONSTRAINT public mobpro_commune fk_mobpro_commune_commune labuse
+8526; 2606 1474475 FK CONSTRAINT public notif_canaux fk_notif_canaux_compte labuse
+8527; 2606 1474464 FK CONSTRAINT public notif_prefs fk_notif_prefs_compte labuse
+8538; 2606 6112492 FK CONSTRAINT public parcel_pau fk_parcel_pau_commune labuse
+8546; 2606 1474561 FK CONSTRAINT public pipeline_entries fk_pipeline_entries_compte labuse
+8599; 2606 13356422 FK CONSTRAINT public plu_reglement_extrait fk_plu_reglement_extrait_commune labuse
+8551; 2606 1474504 FK CONSTRAINT public projets fk_projets_compte labuse
+8552; 2606 1474718 FK CONSTRAINT public retours fk_retours_compte labuse
+8595; 2606 3623610 FK CONSTRAINT public rnic_coproprietes fk_rnic_coproprietes_commune labuse
+8553; 2606 6112502 FK CONSTRAINT public rpls_commune fk_rpls_commune_commune labuse
+8554; 2606 1474739 FK CONSTRAINT public saved_filters fk_saved_filters_compte labuse
+8555; 2606 1474744 FK CONSTRAINT public saved_searches fk_saved_searches_compte labuse
+8558; 2606 1474294 FK CONSTRAINT public share_links fk_share_links_compte labuse
+8559; 2606 1474188 FK CONSTRAINT public signalements fk_signalements_compte labuse
+8580; 2606 6112507 FK CONSTRAINT public sirene_etablissements fk_sirene_etablissements_commune labuse
+8568; 2606 1474262 FK CONSTRAINT public watch_zone_zonage_snap fk_snap_zone labuse
+8561; 2606 6112512 FK CONSTRAINT public sudocuh_procedures fk_sudocuh_procedures_commune labuse
+8588; 2606 6112517 FK CONSTRAINT public taxe_amenagement_taux fk_taxe_amenagement_taux_commune labuse
+8562; 2606 6112522 FK CONSTRAINT public territoire_fiscal_commune fk_territoire_fiscal_commune_commune labuse
+8563; 2606 1474195 FK CONSTRAINT public usage_events fk_usage_events_compte labuse
+8565; 2606 1477624 FK CONSTRAINT public veille_reprise fk_veille_reprise_compte labuse
+8566; 2606 1474734 FK CONSTRAINT public veilles fk_veilles_compte labuse
+8569; 2606 1474304 FK CONSTRAINT public watch_zones fk_watch_zones_compte labuse
+8570; 2606 1475096 FK CONSTRAINT public watched_parcels fk_watched_parcels_compte labuse
+8518; 2606 1475081 FK CONSTRAINT public ingestion_runs ingestion_runs_data_source_id_fkey labuse
+8597; 2606 6991655 FK CONSTRAINT public john_messages john_messages_conv_id_fkey labuse
+8521; 2606 1475044 FK CONSTRAINT public module_division module_division_parcel_id_fkey labuse
+8528; 2606 1473752 FK CONSTRAINT public p_model_bati_cosia p_model_bati_cosia_idu_fkey labuse
+8529; 2606 1471933 FK CONSTRAINT public parcel_amenites parcel_amenites_parcel_id_fkey labuse
+8530; 2606 1472096 FK CONSTRAINT public parcel_anc parcel_anc_idu_fkey labuse
+8531; 2606 1472147 FK CONSTRAINT public parcel_au_statut parcel_au_statut_parcel_id_fkey labuse
+8532; 2606 1473796 FK CONSTRAINT public parcel_bati_revele parcel_bati_revele_parcel_id_fkey labuse
+8584; 2606 1489603 FK CONSTRAINT public parcel_bloc_membres parcel_bloc_membres_bloc_id_fkey labuse
+8533; 2606 1472185 FK CONSTRAINT public parcel_constructibilite parcel_constructibilite_parcel_id_fkey labuse
+8534; 2606 1474022 FK CONSTRAINT public parcel_enrichment parcel_enrichment_parcel_id_fkey labuse
+8535; 2606 1472167 FK CONSTRAINT public parcel_equipements parcel_equipements_idu_fkey labuse
+8596; 2606 4721799 FK CONSTRAINT public parcel_evaluations parcel_evaluations_parcel_id_fkey labuse
+8536; 2606 1474405 FK CONSTRAINT public parcel_feedback parcel_feedback_parcel_id_fkey labuse
+8537; 2606 1475061 FK CONSTRAINT public parcel_filtre_bati parcel_filtre_bati_parcel_id_fkey labuse
+8540; 2606 1477661 FK CONSTRAINT public parcel_residuel_base_legacy parcel_residuel_parcel_id_fkey labuse
+8539; 2606 1474671 FK CONSTRAINT public parcel_residuel_runs parcel_residuel_runs_parcel_id_fkey labuse
+8541; 2606 1472086 FK CONSTRAINT public parcel_signals parcel_signals_parcel_id_fkey labuse
+8522; 2606 1475088 FK CONSTRAINT public parcel_solar parcel_solar_idu_fkey labuse
+8542; 2606 1475066 FK CONSTRAINT public parcel_source_results parcel_source_results_data_source_id_fkey labuse
+8543; 2606 1477608 FK CONSTRAINT public parcel_source_results parcel_source_results_parcel_id_fkey labuse
+8544; 2606 1475076 FK CONSTRAINT public parcel_vegetation parcel_vegetation_idu_fkey labuse
+8545; 2606 1477645 FK CONSTRAINT public parcel_vue_mer parcel_vue_mer_parcel_id_fkey labuse
+8523; 2606 1477678 FK CONSTRAINT public parcels parcels_ingestion_run_id_fkey labuse
+8600; 2606 13377502 FK CONSTRAINT public pc_caducs pc_caducs__rebuild_idu_fkey1 labuse
+8573; 2606 1480055 FK CONSTRAINT public pige_annonces pige_annonces_bien_id_fkey labuse
+8576; 2606 1480118 FK CONSTRAINT public pige_captures pige_captures_annonce_id_fkey labuse
+8577; 2606 1480113 FK CONSTRAINT public pige_captures pige_captures_bien_id_fkey labuse
+8578; 2606 1480139 FK CONSTRAINT public pige_clics pige_clics_annonce_id_fkey labuse
+8579; 2606 1480134 FK CONSTRAINT public pige_clics pige_clics_bien_id_fkey labuse
+8574; 2606 1480074 FK CONSTRAINT public pige_faits pige_faits_bien_id_fkey labuse
+8590; 2606 2318476 FK CONSTRAINT public pige_interets_agence pige_interets_agence_bien_id_fkey labuse
+8575; 2606 1480092 FK CONSTRAINT public pige_prix_historique pige_prix_historique_bien_id_fkey labuse
+8547; 2606 1477673 FK CONSTRAINT public pipeline_entries pipeline_entries_parcel_id_fkey labuse
+8548; 2606 1474553 FK CONSTRAINT public pipeline_entries pipeline_entries_projet_id_fkey labuse
+8589; 2606 2318403 FK CONSTRAINT public prefs_carte prefs_carte_compte_id_fkey labuse
+8549; 2606 1477656 FK CONSTRAINT public projet_parcelles projet_parcelles_parcel_id_fkey labuse
+8550; 2606 1475120 FK CONSTRAINT public projet_parcelles projet_parcelles_projet_id_fkey labuse
+8582; 2606 1489535 FK CONSTRAINT public score_labuse score_labuse_parcel_id_fkey labuse
+8556; 2606 1474678 FK CONSTRAINT public score_snapshot_parcelles score_snapshot_parcelles_snapshot_id_fkey labuse
+8557; 2606 1474752 FK CONSTRAINT public sessions_auth sessions_auth_utilisateur_id_fkey labuse
+8560; 2606 1477651 FK CONSTRAINT public source_checks source_checks_data_source_id_fkey labuse
+8583; 2606 1489562 FK CONSTRAINT public source_veille source_veille_source_id_fkey labuse
+8524; 2606 3623566 FK CONSTRAINT public spatial_layers spatial_layers_data_source_id_fkey labuse
+8525; 2606 3623571 FK CONSTRAINT public spatial_layers spatial_layers_ingestion_run_id_fkey labuse
+8571; 2606 1477905 FK CONSTRAINT public totp_2fa totp_2fa_utilisateur_id_fkey labuse
+8572; 2606 1477922 FK CONSTRAINT public totp_secours totp_secours_utilisateur_id_fkey labuse
+8564; 2606 1474282 FK CONSTRAINT public utilisateurs utilisateurs_compte_id_fkey labuse
+8567; 2606 1474417 FK CONSTRAINT public watch_snapshots watch_snapshots_parcel_id_fkey labuse
+8877; 0 957497 MATERIALIZED VIEW DATA public mv_toitures_tertiaires labuse

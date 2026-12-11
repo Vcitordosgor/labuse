@@ -65,7 +65,15 @@ _KINDS = {
     "ens_preemption": "Zone de préemption ENS (Département)",
     "cdl_intervention": "Périmètre d'intervention du Conservatoire du littoral",
     "safer_preemption": "Préemption SAFER",
+    # SOURCES-FIX-4 (décision Vic 11/12/2026) — tampons de 500 m autour des monuments Mérimée (couche
+    # `abf`) : SIGNALEMENT, jamais une exclusion. Le tampon part du POINT du monument (pas de son emprise) :
+    # le libellé dit « probables » et renvoie à l'ABF. Masqué quand un vrai périmètre délimité des abords
+    # (SUP AC1) contient le monument : c'est alors la ligne AC1 qui s'affiche (cf. contraintes_parcelle).
+    "abf": "Abords probables d'un monument historique",
 }
+#: Libellé client des abords probables (texte arrêté par Vic le 11/12/2026).
+ABF_ABORDS_PROBABLES = ("Abords probables d'un monument historique (500 m autour du monument, périmètre "
+                        "exact à confirmer auprès de l'architecte des Bâtiments de France)")
 #: COUVERTURE-24 — familles listées SANS contrôle d'absence. PROD-URGENT-1206 : VIDE. Les quatre
 #: préemptions (zad, ens_preemption, cdl_intervention, safer_preemption) y figuraient : en prod, couches à
 #: 0 ligne, la fiche ne signalait rien — un silence lu « hors périmètre ». Elles passent par le contrôle.
@@ -290,6 +298,33 @@ def get_db():
     yield from _g()
 
 
+def _nom_monument(name: str | None, attrs: dict | None) -> str:
+    """Nom du monument tel que la base Mérimée le donne (dénomination de l'édifice), avec sa commune, sa
+    protection et sa référence : « église (Sainte-Marie, inscrit MH, réf. Mérimée PA97400117) ». La
+    dénomination seule (« maison ») ne suffit pas à distinguer deux monuments d'une même commune."""
+    a = attrs or {}
+    nom = (a.get("denomination") or name or "monument historique").strip()
+    precisions = [x for x in (a.get("commune_source"), a.get("protection"),
+                              f"réf. Mérimée {a['reference']}" if a.get("reference") else None) if x]
+    return f"{nom} ({', '.join(precisions)})" if precisions else nom
+
+
+#: Au-delà de ce nombre, les monuments suivants sont comptés (« et 9 autres ») et non nommés.
+ABF_MONUMENTS_NOMMES = 3
+
+
+def effet_abords_probables(monuments: list[tuple[str | None, dict | None]]) -> str:
+    """UNE ligne pour tous les tampons de 500 m qui touchent la parcelle, monuments du plus proche au plus
+    loin (l'appelant trie). PUR — testable sans base. `monuments` : [(name, attrs)] de la couche `abf`."""
+    noms = [_nom_monument(n, a) for n, a in monuments]
+    if len(noms) == 1:
+        return f"{ABF_ABORDS_PROBABLES} — {noms[0]}"
+    cites = " ; ".join(noms[:ABF_MONUMENTS_NOMMES])
+    reste = len(noms) - ABF_MONUMENTS_NOMMES
+    suite = f" et {reste} autre{'s' if reste > 1 else ''}" if reste > 0 else ""
+    return f"{ABF_ABORDS_PROBABLES} — {len(noms)} monuments : {cites}{suite}"
+
+
 def _detail(kind: str, subtype: str | None, name: str | None, attrs: dict | None) -> str:
     st = (subtype or "").lower()
     if kind == "sup":
@@ -298,6 +333,8 @@ def _detail(kind: str, subtype: str | None, name: str | None, attrs: dict | None
         return f"{base}" + (f" — {typeass}" if typeass else "")
     if kind == "sol_pollue":
         return _SOL_POLLUE.get(st, name or "site répertorié")
+    if kind == "abf":
+        return f"{ABF_ABORDS_PROBABLES} — {_nom_monument(name, attrs)}"
     if kind == "zonage_assainissement":   # (déjà filtré au non-collectif en amont)
         return "Dispositif individuel à prévoir (coût à anticiper au budget)"
     if kind == "bruit_route":
@@ -664,6 +701,18 @@ def contraintes_parcelle(db: Session, idu: str, *, carte: bool = False,
                   CASE WHEN sl.kind = 'plu_gpu_prescription' THEN
                        ST_Area(ST_Intersection(sl.geom_2975, p.geom_2975)) / NULLIF(ST_Area(p.geom_2975), 0)
                   END AS part_parcelle,
+                  CASE WHEN sl.kind = 'abf' THEN EXISTS (
+                       SELECT 1 FROM spatial_layers pda
+                       WHERE pda.kind = 'sup' AND lower(pda.subtype) = 'ac1' AND pda.geom_2975 IS NOT NULL
+                         AND ST_Intersects(pda.geom_2975, ST_Centroid(sl.geom_2975)))
+                  END AS abf_pda,
+                  CASE WHEN sl.kind = 'abf' THEN EXISTS (
+                       SELECT 1 FROM spatial_layers spr
+                       WHERE spr.kind = 'sup' AND lower(spr.subtype) = 'ac4' AND spr.geom_2975 IS NOT NULL
+                         AND ST_Intersects(spr.geom_2975, ST_PointOnSurface(p.geom_2975)))
+                  END AS abf_spr,
+                  CASE WHEN sl.kind = 'abf' THEN ST_Distance(ST_Centroid(sl.geom_2975), p.geom_2975)
+                  END AS abf_distance_m,
                   ds.name AS source, ds.source_millesime, ds.source_horizon_at,
                   COALESCE(ds.last_sync_at, ds.updated_at)::date AS date_source
            FROM spatial_layers sl LEFT JOIN data_sources ds ON ds.id = sl.data_source_id, p
@@ -711,9 +760,19 @@ def contraintes_parcelle(db: Session, idu: str, *, carte: bool = False,
         return cache_plu[idurba]
 
     seen, items = {}, []
+    abf_rows: list = []   # abords probables : UNE ligne par parcelle, regroupée après la boucle
     informations = informations if informations is not None else []   # C6-D3 : rempli pour l'appelant
     for r in rows:
         if r["kind"] == "sup" and (r["subtype"] or "").lower() == "pm1" and ppr_zonal:
+            continue
+        # SOURCES-FIX-4 (11/12/2026) — un monument dont le vrai périmètre délimité des abords (SUP AC1)
+        # est publié n'a plus d'abords « à 500 m » : le tampon approximatif cède la place à l'AC1 (servie
+        # par le kind `sup` quand elle touche la parcelle ; hors PDA, la parcelle n'est pas aux abords).
+        # Dans un site patrimonial remarquable (SUP AC4), le régime des abords ne s'applique pas (C. patr.
+        # L621-30) : la ligne SPR suffit, le tampon serait un doublon trompeur.
+        if r["kind"] == "abf":
+            if not (r.get("abf_pda") or r.get("abf_spr")):
+                abf_rows.append(r)
             continue
         # audit-risques — zonage d'assainissement : SEUL le non-collectif (ANC) est une vigilance ; le
         # collectif (raccordé) est le cas FAVORABLE et n'est JAMAIS une servitude (faux positif sur
@@ -756,6 +815,17 @@ def contraintes_parcelle(db: Session, idu: str, *, carte: bool = False,
                       "kind": r["kind"], "code": r["subtype"],   # FICHE-20-FIX-1 B8 — tri des pièges
                       **({"geometries": [r["geometry"]], "reglements": urls} if carte else {})})
         seen[key] = items[-1]
+
+    if abf_rows:
+        abf_rows.sort(key=lambda x: float(x.get("abf_distance_m") or 0.0))
+        r0 = abf_rows[0]
+        items.append({"categorie": _KINDS["abf"],
+                      "effet": effet_abords_probables([(x["name"], x["attrs"]) for x in abf_rows]),
+                      "source": r0["source"] or "spatial_layers",
+                      "date": _date_source(r0["source_millesime"], source_horizon_at=r0["source_horizon_at"],
+                                           ingere_le=r0["date_source"]),
+                      "controle": "abf", "kind": "abf", "code": None,
+                      **({"geometries": [x["geometry"] for x in abf_rows], "reglements": []} if carte else {})})
 
     # PIEGES-RISQUES-2 (Lot B) — RISQUE GRADUÉ (PPR zoné rouge/bleu + aléas par niveau) ajouté aux DEUX
     # modes : la même donnée que la couche carte et que la fiche §Pièges & risques (le mode parcelle ne
@@ -997,6 +1067,10 @@ def pieges_risques(db: Session, idu: str) -> dict:
             fam, g = "Installation classée ou sol pollué", 2
         elif k in _PIEGE_SERVITUDE_KINDS:
             fam, g = "Servitude qui limite la construction", 3
+        elif k == "abf":
+            # SOURCES-FIX-4 (11/12/2026) — abords PROBABLES (tampon 500 m) : signalement, gravité la plus
+            # basse (« autre ») ; le vrai périmètre AC1, quand il existe, compte comme servitude (3).
+            fam, g = "Monument historique (abords probables)", 2
         elif k == "plu_gpu_prescription" and code in _PIEGE_PRESCRIPTIONS:
             fam, g = "Servitude qui limite la construction", 3
         else:

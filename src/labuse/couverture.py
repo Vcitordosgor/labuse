@@ -286,6 +286,8 @@ CONTROLE_FAMILLE: dict[str, str | tuple[str, ...]] = {
     "Zone de préemption ENS (Département)": "ens_preemption",
     "Périmètre d'intervention du Conservatoire du littoral": "cdl_intervention",
     "Préemption SAFER": "safer_preemption",
+    # SOURCES-FIX-4 (11/12/2026) — abords probables des monuments historiques (tampons Mérimée).
+    "Abords probables d'un monument historique": "abf",
 }
 
 #: flag de la carte / du Copilote utilisable en EXCLUSION → famille(s) qui le prouvent.

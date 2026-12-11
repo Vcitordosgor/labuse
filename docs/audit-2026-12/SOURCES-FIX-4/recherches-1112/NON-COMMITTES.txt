@@ -1,0 +1,61 @@
+# Fichiers de recherche NON committés (> 2 Mio, hook pre-commit) — restés sur disque dans ce dossier
+# taille_octets chemin (les .gz ≤ 2 Mio des fichiers texte marqués * sont committés à côté)
+2301721 ./1112-assainissement-patrimoine/pdfs/97423_liste_annexes_20220602.pdf
+2398343 ./1012-hauteurs-plu-cu/plu/new.s *
+2398343 ./1012-hauteurs-plu-cu/plu/orig.s *
+2398343 ./1012-hauteurs-plu-cu/plu/parcelles_qui_changent.csv *
+3237971 ./1112-assainissement-patrimoine/pdfs/casud_anc.pdf
+3773561 ./1112-assainissement-patrimoine/pdfs/97415_annexes_1liste_20251217.pdf
+4161507 ./1112-assainissement-patrimoine/pdfs/casud_ac.pdf
+4888543 ./1112-assainissement-patrimoine/pdfs/97401_annexes_4_20241206.pdf.pdf
+5013040 ./1012-hauteurs-plu-cu/plu/entree.csv *
+5506554 ./1012-hauteurs-plu-cu/geopf_caps.xml *
+5608070 ./1012-hauteurs-plu-cu/dl_dc/dc35.pdf
+7683594 ./1012-hauteurs-plu-cu/dido.json *
+8150370 ./1112-assainissement-patrimoine/pdfs/97407_annexes_2sanitaires_20241209.pdf
+13464574 ./1112-assainissement-patrimoine/pdfs/97401_annexes_2_20241206.pdf.pdf
+19398537 ./1112-assainissement-patrimoine/pdfs/97406_plan_info_20230527.pdf
+21455112 ./1112-assainissement-patrimoine/pdfs/97419_annexes_20190504.pdf
+23178311 ./1112-assainissement-patrimoine/pdfs/97402_liste_annexes_20220928.pdf
+24540066 ./1012-hauteurs-plu-cu/plu/zone_avant_apres.csv
+24544561 ./1112-assainissement-patrimoine/pdfs/97403_liste_sup_20240924.pdf
+25350998 ./1112-assainissement-patrimoine/pdfs/sa_annexes.pdf
+29377186 ./1112-assainissement-patrimoine/pdfs/97410_reseau_assainissement_20200206.pdf
+29648881 ./1112-assainissement-patrimoine/pdfs/97412_Annexes_20251210.pdf
+31394884 ./1112-assainissement-patrimoine/pdfs/97404_liste_annexes_20250917.pdf
+39827022 ./1012-hauteurs-plu-cu/plu/ancien.jsonl *
+40173603 ./1012-hauteurs-plu-cu/plu/nouveau.jsonl *
+41248034 ./1112-assainissement-patrimoine/pdfs/97418_liste_annexes_20251126.pdf
+43009783 ./1112-assainissement-patrimoine/pdfs/97405_annexes_20170901.pdf
+43043790 ./1112-assainissement-patrimoine/pdfs/97415_annexes_3planperimparticulier_20251217.pdf
+48427131 ./1112-assainissement-patrimoine/pdfs/97422_annexes_20230811.pdf
+60329047 ./1112-assainissement-patrimoine/pdfs/97401_annexes_1_20241206.pdf
+73997374 ./1112-assainissement-patrimoine/pdfs/97421_liste_annexes_20220524.pdf
+82323695 ./1112-assainissement-patrimoine/generateur_sup_s.json
+82590176 ./1112-assainissement-patrimoine/assiette_sup_s.json
+88344625 ./1112-assainissement-patrimoine/pdfs/97408_liste_annexes_20260625.pdf
+90954305 ./1112-assainissement-patrimoine/pdfs/97416_info_lin_19_01_annexes_sanitaire_20240625.pdf
+98371759 ./1112-assainissement-patrimoine/pdfs/97420_liste_sup_20250929.pdf
+
+# Fichiers ≤ 2 Mio NON committés car ignorés par .gitignore (pdf/png) — restés sur disque
+13192 ./1112-assainissement-patrimoine/pdfs/bp-065.png
+19156 ./1112-assainissement-patrimoine/pdfs/sr-32.png
+24735 ./1112-assainissement-patrimoine/pdfs/bp-064.png
+32533 ./1112-assainissement-patrimoine/pdfs/sr-33.png
+38186 ./1112-assainissement-patrimoine/pdfs/sp-6.png
+47385 ./1112-assainissement-patrimoine/pdfs/spz-1.png
+54985 ./1112-assainissement-patrimoine/pdfs/sm-140.png
+58349 ./1112-assainissement-patrimoine/pdfs/sm-139.png
+69097 ./1112-assainissement-patrimoine/pdfs/srb-32.png
+85771 ./1112-assainissement-patrimoine/pdfs/sp-5.png
+86458 ./1112-assainissement-patrimoine/pdfs/sp-2.png
+95469 ./1112-assainissement-patrimoine/pdfs/sp-1.png
+121786 ./1112-assainissement-patrimoine/pdfs/sp-4.png
+131948 ./1112-assainissement-patrimoine/pdfs/sp-3.png
+206275 ./1112-assainissement-patrimoine/pdfs/smb-140.png
+265481 ./1112-assainissement-patrimoine/pdfs/97414_liste_annexes_20251218.pdf
+809545 ./1112-assainissement-patrimoine/pdfs/97406_liste_annexes_20230527.pdf
+925622 ./1112-assainissement-patrimoine/pdfs/97401_annexes_3_20241206.pdf.pdf
+1052423 ./1012-hauteurs-plu-cu/dl_cerfa/cerfa13410.pdf
+1519075 ./1112-assainissement-patrimoine/pdfs/chron143.pdf
+1781377 ./1112-assainissement-patrimoine/pdfs/97424_liste_annexes_20240213.pdf
