@@ -15,6 +15,7 @@ const MAISON: PageAcq = {
   idu: '97415000CP1578', commune: 'Saint-Paul', insee: '97415', zone_lib: 'U3c', zone_fam: 'U',
   variante: 'maison', surface_cadastre_m2: 378, surface_mesuree_m2: 426,
   sdp_residuelle_m2: 141, sdp_note: null, pct_potentiel: 45, sdp_existante_m2: 115, sous_densite: false, marge_hauteur_m: 6.7,
+  niveaux: 'rez-de-chaussée et deux étages', note_sol: null, etude_teaser: false, reglement_url: null,
   gabarit: {
     status: 'ok', zoneImplantationM2: 113,
     contourGeoJSON: { type: 'Polygon', coordinates: [carre(55.29, -21.01, 20)] },
@@ -49,7 +50,7 @@ const MAISON: PageAcq = {
   taxe_meta: { annee: 2026, valeur_forfaitaire_m2: 892, taux_communal_pct: 5, taux_departemental_pct: 2.5, url: 'x' },
   plu_revision: { prescrit_le: '2021-12-16', procedure: 'révision générale du PLU' },
   marche: { lignes: [{ cle: 'prix_terrain_nu_par_zone', calculable: true, valeurs: { par_zone: { U: { median_eur_m2: 287, n: 17, calculable: true } } } }] },
-  compte: { configure: true, raison_sociale: 'Agence Horizon', coordonnees: '0262 00 00 00 · contact@horizon.re', mention: '', email: 'contact@horizon.re', nom: 'Horizon', has_logo: false, logo_data_uri: null },
+  compte: { configure: true, raison_sociale: 'Agence Horizon', coordonnees: '0262 00 00 00 · contact@horizon.re', mention: '', email: 'contact@horizon.re', nom: 'Horizon', telephone: '0262 00 00 00', courriel: 'contact@horizon.re', has_logo: false, logo_data_uri: null },
   avert_zone_non_calibree: null,
 }
 
@@ -96,6 +97,40 @@ describe('PageAcquereur', () => {
     expect(t).toContain('141 m² de surface de plancher encore constructibles')
     expect(t).toContain('Le marché autour')
     expect(t).toContain('287 €/m²')
+  })
+
+  it('aucun jargon moteur ni acronyme en capitales sur la page (mandat retour §3)', async () => {
+    // page terrain avec des risques TELS QUE servis par le backend (déjà traduits en clair).
+    const terrain: PageAcq = { ...MAISON, variante: 'terrain', idu: '97404000AW0008', commune: "L'Étang-Salé", zone_lib: 'UA',
+      cartes: [{ cle: 'ou', titre: 'Où construire', valeur: '716', unite: 'm²', sous_titre: 'de zone constructible.' }],
+      scenarios: [], etude_teaser: true,
+      a_verifier: [
+        { titre: 'Plan de prévention des risques', detail: 'Ce terrain est concerné par un risque naturel (inondation). À confirmer au règlement du plan de prévention des risques.' },
+        { titre: 'Espace boisé classé', detail: 'Une partie du terrain (environ 31 %) est classée espace boisé : on ne peut pas y construire.' },
+        { titre: 'Servitude d’utilité publique', detail: 'Une servitude s’applique sur le terrain : à vérifier avant de construire.' },
+      ] }
+    mockFetch(terrain)
+    const { container } = render(<PageAcquereur />)
+    await waitFor(() => expect(container.textContent).toContain('Plan de prévention des risques'))
+    const txt = container.textContent || ''
+    for (const mot of ['anti-double-compte', 'clippée', 'pré-faisabilité', 'bloc potentiel', 'M73', 'SOFT_FLAG', 'HARD_EXCLUDE', 'recouvrement', '~']) {
+      expect(txt).not.toContain(mot)
+    }
+    for (const acr of ['PPR', 'EBC', 'ICPE', 'SUP', 'ZNIEFF']) {
+      expect(txt).not.toContain(acr)
+    }
+  })
+
+  it('téléphone : boutons Appeler / Écrire quand le compte a tél + courriel', async () => {
+    mockFetch(MAISON)
+    useApp.setState({ parcelPrefill: '97415000CP1578' })
+    const { container, getByText } = render(<PageAcquereur />)
+    await waitFor(() => expect(container.textContent).toContain('Ce que vous pouvez faire de cette maison'))
+    fireEvent.click(getByText('Téléphone'))
+    await waitFor(() => expect(getByText('Appeler')).toBeTruthy())
+    const appeler = getByText('Appeler') as HTMLAnchorElement
+    expect(appeler.getAttribute('href')).toBe('tel:0262000000')
+    expect((getByText('Écrire') as HTMLAnchorElement).getAttribute('href')).toBe('mailto:contact@horizon.re')
   })
 
   it('zone non calibrée : affiche l’avertissement, pas de chiffre inventé', async () => {

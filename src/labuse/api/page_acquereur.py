@@ -17,6 +17,7 @@ Toute donnée absente est DITE, jamais remplacée par un chiffre inventé.
 from __future__ import annotations
 
 import base64
+import json
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -115,24 +116,15 @@ def _parcelle(db: Session, idu: str) -> dict | None:
     return out
 
 
-# ── règles PLU : petits lecteurs des appliedRules du gabarit ──────────────────────────────
-def _regle_valeur(gab: dict, labels) -> tuple | None:
-    """(valeur, unité) de la 1re règle du gabarit dont le label figure dans `labels`, ou None."""
-    for r in gab.get("appliedRules") or []:
-        if (r.get("label") or "") in labels and r.get("value") is not None:
-            return (r.get("value"), r.get("unit"))
-    return None
-
-
-def _phrase_reculs(gab: dict) -> str:
-    """« à 4 m de la rue et 3 m des voisins » à partir des reculs réellement appliqués."""
-    rue = _regle_valeur(gab, ("Recul voie", "Recul de voie", "Distance à la rue"))
-    vois = _regle_valeur(gab, ("Limites séparatives", "Distance aux voisins"))
+def _phrase_reculs(regles: list[dict]) -> str:
+    """« à 4 m de la rue et 3 m des voisins » à partir des reculs CALIBRÉS (règles affichées)."""
+    rue = _regle_de(regles, "Distance à la rue")
+    vois = _regle_de(regles, "Distance aux voisins")
     bouts = []
     if rue is not None:
-        bouts.append(f"à {logique._m(rue[0])} m de la rue")
+        bouts.append(f"à {logique._m(rue)} m de la rue")
     if vois is not None:
-        bouts.append(f"{logique._m(vois[0])} m des voisins")
+        bouts.append(f"{logique._m(vois)} m des voisins")
     if not bouts:
         return "zone où l'on peut implanter la construction."
     return "de zone d'implantation, " + " et ".join(bouts) + "."
@@ -184,10 +176,11 @@ def _taxe_scenario(db: Session, surface_m2: float, *, variante: str,
 
 
 # ── cartes du haut (maison / terrain) ─────────────────────────────────────────────────────
-def _cartes(variante: str, gab: dict, resid: dict | None, marge_hauteur) -> list[dict]:
+def _cartes(variante: str, gab: dict, resid: dict | None, marge_hauteur, regles: list[dict]) -> list[dict]:
     zone_impl = gab.get("zoneImplantationM2")
     he = gab.get("hauteurEgoutM")
     hf = gab.get("hauteurReglementaireM")
+    niv = logique.niveaux(he)
     cartes: list[dict] = []
     if variante == "maison":
         r = (resid or {}).get("sdp_residuelle_m2")
@@ -199,29 +192,40 @@ def _cartes(variante: str, gab: dict, resid: dict | None, marge_hauteur) -> list
                            "unite": "m²", "sous_titre": sous})
         if marge_hauteur is not None and hf is not None:
             cartes.append({"cle": "monter", "titre": "Monter", "valeur": "+ " + logique._m(marge_hauteur),
-                           "unite": "m", "sous_titre": f"de marge en hauteur, sous les {logique._m(hf)} m au faîtage autorisés."})
+                           "unite": "m", "sous_titre": f"de marge sous les {logique._m(hf)} m au faîtage autorisés"
+                           + (f", soit {niv}." if niv else ".")})
         if zone_impl:
             cartes.append({"cle": "ou", "titre": "Où construire", "valeur": logique._m(zone_impl),
-                           "unite": "m²", "sous_titre": _phrase_reculs(gab)})
+                           "unite": "m²", "sous_titre": _phrase_reculs(regles)})
     else:  # terrain
         if zone_impl:
             cartes.append({"cle": "ou", "titre": "Où construire", "valeur": logique._m(zone_impl),
                            "unite": "m²", "sous_titre": "de zone constructible, une fois les distances à la rue et aux voisins retirées."})
-        if hf is not None or he is not None:
+        if he is not None or hf is not None:
             val = logique._m(he if he is not None else hf)
-            sous = ("à l'égout du toit" + (f", {logique._m(hf)} m au faîtage" if hf is not None else "") + ".")
-            cartes.append({"cle": "monter", "titre": "Jusqu'où monter", "valeur": val,
-                           "unite": "m", "sous_titre": sous})
-        pleine = _regle_valeur(gab, ("Pleine terre", "Surface à laisser perméable", "Perméable"))
+            sous = "à l'égout du toit" + (f", {logique._m(hf)} m au faîtage" if hf is not None else "")
+            sous += f" : {niv}." if niv else "."
+            cartes.append({"cle": "monter", "titre": "Jusqu'où monter", "valeur": val, "unite": "m", "sous_titre": sous})
+        # 3e carte : pleine terre si calibrée, sinon emprise au sol (depuis les règles calibrées).
+        pleine = _regle_de(regles, "Surface à laisser perméable")
+        emprise = _regle_de(regles, "Emprise au sol maximale")
         if pleine is not None:
-            cartes.append({"cle": "jardin", "titre": "À laisser en jardin", "valeur": logique._m(pleine[0]),
-                           "unite": pleine[1] or "%", "sous_titre": "du terrain en pleine terre."})
-        else:
-            emprise = _regle_valeur(gab, ("Emprise maximale", "Emprise au sol", "Emprise"))
-            if emprise is not None:
-                cartes.append({"cle": "emprise", "titre": "Emprise au sol", "valeur": logique._m(emprise[0]),
-                               "unite": emprise[1] or "%", "sous_titre": "maximum du terrain bâti au sol."})
+            cartes.append({"cle": "jardin", "titre": "À laisser en jardin", "valeur": logique._m(pleine),
+                           "unite": "%", "sous_titre": "du terrain en pleine terre."})
+        elif emprise is not None:
+            cartes.append({"cle": "emprise", "titre": "Emprise au sol", "valeur": logique._m(emprise),
+                           "unite": "%", "sous_titre": "maximum du terrain bâti au sol."})
     return cartes
+
+
+def _regle_de(regles: list[dict], label: str) -> float | None:
+    """La valeur numérique d'une règle calibrée déjà formatée (par label), pour les cartes du haut."""
+    import re
+    for r in regles:
+        if r["label"] == label:
+            m = re.search(r"(\d+(?:[.,]\d+)?)", r["valeur"])
+            return float(m.group(1).replace(",", ".")) if m else None
+    return None
 
 
 # ── radar PLU (procédure en cours) ────────────────────────────────────────────────────────
@@ -265,7 +269,7 @@ def _risques(db: Session, idu: str) -> list[dict]:
         if not d or d in vus:
             continue
         vus.add(d)
-        out.append({"detail": d, "source": l.get("source")})
+        out.append({"layer_name": l["layer_name"], "detail": d, "source": l.get("source")})
     for l in lignes:
         if l["layer_name"] not in _RISQUE_EXTRA_LAYERS or l.get("result") not in garde:
             continue
@@ -273,8 +277,73 @@ def _risques(db: Session, idu: str) -> list[dict]:
         if not d or d in vus or d.startswith("Prescription PLU : Aléa"):
             continue
         vus.add(d)
-        out.append({"detail": d, "source": l.get("source")})
+        out.append({"layer_name": l["layer_name"], "detail": d, "source": l.get("source")})
     return out
+
+
+# ── voisins, voie, cotes du terrain (pour le dessin « comme la planche ») ───────────────────
+def _voisins(db: Session, idu: str, buffer_m: int = 45) -> dict | None:
+    """Bâtiments VOISINS (BD TOPO) dans un rayon autour de la parcelle, HORS bâti de la parcelle,
+    avec leur hauteur BD TOPO. Sert à poser la construction dans son contexte (vue du ciel + volume).
+    Fait contextuel : aucun calcul réglementaire n'en dépend."""
+    rows = db.execute(text(
+        "SELECT ST_AsGeoJSON(ST_Transform(s.geom_2975, 4326)) AS gj, (s.attrs->>'hauteur')::float AS h "
+        "FROM spatial_layers s, parcels p "
+        "WHERE p.idu = :i AND s.kind = 'batiment' "
+        "AND ST_DWithin(s.geom_2975, p.geom_2975, :b) "
+        "AND NOT ST_Intersects(s.geom_2975, p.geom_2975) "
+        "LIMIT 60"), {"i": idu, "b": buffer_m}).mappings().all()
+    feats = []
+    for r in rows:
+        if not r["gj"]:
+            continue
+        h = r["h"]
+        feats.append({"type": "Feature",
+                      "properties": {"hauteur_m": round(float(h), 1) if h is not None else None},
+                      "geometry": json.loads(r["gj"])})
+    return {"type": "FeatureCollection", "features": feats} if feats else None
+
+
+def _voie(db: Session, idu: str) -> dict | None:
+    """L'axe de la VOIE carrossable la plus proche (BD TOPO), pour dessiner la rue. None si aucune."""
+    row = db.execute(text(
+        "SELECT ST_AsGeoJSON(ST_Transform(v.geom_2975, 4326)) AS gj, (v.attrs->>'largeur')::float AS largeur "
+        "FROM spatial_layers v, parcels p "
+        "WHERE p.idu = :i AND v.kind = 'voirie' AND COALESCE(v.subtype,'') NOT IN ('Sentier','Escalier') "
+        "AND ST_DWithin(v.geom_2975, p.geom_2975, 18) "
+        "ORDER BY ST_Distance(v.geom_2975, p.geom_2975) LIMIT 1"), {"i": idu}).mappings().first()
+    if not row or not row["gj"]:
+        return None
+    return {"geometry": json.loads(row["gj"]), "largeur_m": row["largeur"]}
+
+
+def _cotes(db: Session, idu: str) -> dict | None:
+    """Dimensions (largeur × longueur, m) du terrain via l'enveloppe ORIENTÉE — les « cotes » de
+    la planche. On résout L et l depuis le périmètre et l'aire du rectangle orienté."""
+    row = db.execute(text(
+        "SELECT ST_Perimeter(e) p, ST_Area(e) a FROM "
+        "(SELECT ST_OrientedEnvelope(geom_2975) e FROM parcels WHERE idu = :i) q"),
+        {"i": idu}).first()
+    if not row or not row[0] or not row[1] or row[1] <= 0:
+        return None
+    s = float(row[0]) / 2.0
+    disc = s * s - 4.0 * float(row[1])
+    root = disc ** 0.5 if disc > 0 else 0.0
+    L = (s + root) / 2.0
+    w = (s - root) / 2.0
+    if w <= 0:
+        return None
+    return {"largeur_m": round(w, 1), "longueur_m": round(L, 1)}
+
+
+def _reglement_url(commune: str, zone: str | None) -> str | None:
+    """L'URL du règlement PLU (Géoportail de l'urbanisme), pour le lien « voir le règlement »."""
+    try:
+        from ..plu.destinations import reglement_meta
+        meta = reglement_meta(commune, zone)
+        return (meta or {}).get("url")
+    except Exception:  # pragma: no cover
+        return None
 
 
 # ── marché (pour la page vendeur) ─────────────────────────────────────────────────────────
@@ -288,6 +357,21 @@ def _marche(db: Session, commune: str) -> dict | None:
 
 
 # ── identité du compte (pied de page) ─────────────────────────────────────────────────────
+def _extraire_tel(texte: str) -> str | None:
+    """Un numéro de téléphone lisible dans la marque (coordonnées libres), pour le bouton Appeler."""
+    import re
+    m = re.search(r"(?:\+?\d[\d .]{7,}\d)", texte or "")
+    if not m:
+        return None
+    return re.sub(r"\s+", " ", m.group(0)).strip()
+
+
+def _extraire_courriel(texte: str) -> str | None:
+    import re
+    m = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", texte or "")
+    return m.group(0) if m else None
+
+
 def _compte(request: Request, db: Session) -> dict:
     """Marque (raison sociale / coordonnées / mention) + logo + e-mail du compte CONNECTÉ, pour
     le pied de page. Mode local (pas de session) → bloc vide signalé : la page invite à configurer
@@ -295,7 +379,8 @@ def _compte(request: Request, db: Session) -> dict:
     from .auth import COOKIE
     tok = request.cookies.get(COOKIE) or ""
     vide = {"configure": False, "raison_sociale": "", "coordonnees": "", "mention": "",
-            "email": None, "nom": None, "has_logo": False, "logo_data_uri": None}
+            "email": None, "nom": None, "telephone": None, "courriel": None,
+            "has_logo": False, "logo_data_uri": None}
     if not tok.startswith("u."):
         return vide
     try:
@@ -310,11 +395,13 @@ def _compte(request: Request, db: Session) -> dict:
         if not row:
             return vide
         m = row["marque"] or {}
+        coord = m.get("coordonnees") or ""
         out = {"configure": True,
                "raison_sociale": m.get("raison_sociale") or "",
-               "coordonnees": m.get("coordonnees") or "",
+               "coordonnees": coord,
                "mention": m.get("mention") or "",
                "email": row["email"], "nom": row["nom"],
+               "telephone": _extraire_tel(coord), "courriel": _extraire_courriel(coord) or row["email"],
                "has_logo": bool(row["logo"]), "logo_data_uri": None}
         if row["logo"]:
             out["logo_data_uri"] = (f"data:{row['logo_mime']};base64,"
@@ -322,6 +409,45 @@ def _compte(request: Request, db: Session) -> dict:
         return out
     except Exception:  # pragma: no cover — jamais faire échouer la page sur l'identité
         return vide
+
+
+def _fond_bbox(db: Session, idu: str) -> list[float] | None:
+    """La bbox CARRÉE (EPSG:3857) du « vu du ciel » : extent de la parcelle + marge de contexte.
+    POINT UNIQUE partagé par l'image ortho ET la projection du dessin (sinon ils ne s'alignent pas)."""
+    row = db.execute(text(
+        "SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e) FROM "
+        "(SELECT ST_Extent(ST_Transform(geom, 3857)) e FROM parcels WHERE idu = :i) q"),
+        {"i": idu}).first()
+    if not row or row[0] is None:
+        return None
+    minx, miny, maxx, maxy = (float(v) for v in row)
+    cx, cy = (minx + maxx) / 2, (miny + maxy) / 2
+    demi = max(maxx - minx, maxy - miny) * 0.7 + 25  # marge de contexte, cadrage carré
+    return [cx - demi, cy - demi, cx + demi, cy + demi]
+
+
+@router.get("/{idu}/fond.jpg", include_in_schema=False)
+def page_acquereur_fond(idu: str, db: Session = Depends(get_db)):
+    """Photo aérienne IGN (ortho) cadrée sur la parcelle, proxifiée côté serveur (pas de CORS).
+    Fond du « vu du ciel ». Toute défaillance → 404 : le front retombe sur un fond neutre."""
+    from fastapi.responses import Response
+    idu = idu.strip().upper()
+    bb = _fond_bbox(db, idu)
+    if bb is None:
+        raise HTTPException(404, "Parcelle inconnue")
+    bbox = f"{bb[0]},{bb[1]},{bb[2]},{bb[3]}"
+    url = ("https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
+           "&LAYERS=HR.ORTHOIMAGERY.ORTHOPHOTOS&STYLES=&FORMAT=image/jpeg&CRS=EPSG:3857"
+           f"&WIDTH=760&HEIGHT=760&BBOX={bbox}")
+    try:
+        import requests as _rq  # même client que `ortho_proxy` (gère l'environnement/CA)
+        r = _rq.get(url, headers={"User-Agent": "labuse/1.0"}, timeout=12)
+        if r.status_code != 200 or not r.headers.get("content-type", "").startswith("image/") or len(r.content) < 500:
+            raise ValueError("ortho indisponible")
+        return Response(content=r.content, media_type="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=86400"})
+    except Exception:
+        raise HTTPException(404, "Ortho indisponible")
 
 
 @router.get("/{idu}", include_in_schema=False)
@@ -359,39 +485,51 @@ def page_acquereur(idu: str, request: Request, db: Session = Depends(get_db)) ->
 
     sdp_existante, sdp_max = logique.sdp_existante_et_max(resid_sure, (resid or {}).get("pct_potentiel"))
 
-    cartes = _cartes(var, gab, resid, marge)
+    # règles PLU CALIBRÉES (lues de regles_zone : hauteur, reculs, emprise, pleine terre,
+    # stationnement, logements sociaux — valeur sous clé propre à chaque rubrique).
+    try:
+        from ..plu.destinations import regles_zone
+        reg = regles_zone(par["commune"], par.get("zone_lib") or "") or {}
+    except Exception:  # pragma: no cover
+        reg = {}
+    regles = logique.regles_depuis_calibrage(reg)
+
+    cartes = _cartes(var, gab, resid, marge, regles)
 
     # scénarios (maison seulement) + taxe par scénario.
     ctx = _taxe_contexte(db, idu, insee)
-    scenarios = []
+    scenarios: list[dict] = []
+    note_sol = None
     if var == "maison" and resid_sure is not None:
-        bruts = logique.scenarios_maison(
+        res_sc = logique.scenarios_maison(
             residuelle_m2=resid_sure, emprise_bati_m2=bati["emprise_m2"],
             zone_implantation_m2=gab.get("zoneImplantationM2"), marge_hauteur_m=marge,
             sdp_existante_m2=sdp_existante)
-        for s in bruts:
+        note_sol = res_sc["note_sol"]
+        for s in res_sc["scenarios"]:
             if s["visible"]:
                 s["taxe"] = _taxe_scenario(db, s["surface_m2"], variante=var,
                                            sdp_existante_m2=sdp_existante, ctx=ctx)
             scenarios.append(s)
 
-    regles = logique.regles_depuis_gabarit(gab)
     revision = _plu_revision(insee)
-    av = logique.a_verifier(risques=_risques(db, idu), plu_en_revision=bool(revision),
-                            surface_cadastre_m2=par.get("contenance_m2"),
-                            surface_mesuree_m2=par.get("surface_m2"))
-    # message « PLU en révision » enrichi de la date de prescription réelle.
-    if revision and av and av[0]["titre"] == "Le PLU est en révision":
-        d = revision.get("prescrit_le")
-        if d:
-            av[0]["detail"] = (f"Une {revision.get('procedure') or 'révision'} est en cours "
-                               f"(prescrite le {logique._m_date(d)}). " + av[0]["detail"])
+    av = logique.a_verifier(
+        risques_raw=_risques(db, idu), plu_en_revision=bool(revision),
+        plu_procedure=(revision or {}).get("procedure"), plu_prescrit_le=(revision or {}).get("prescrit_le"),
+        surface_cadastre_m2=par.get("contenance_m2"), surface_mesuree_m2=par.get("surface_m2"))
 
-    zone_calibree = bool(regles) and gab.get("status") == "ok"
+    # Deux cas DISTINCTS d'absence de dessin : (a) zone non calibrée (aucune règle chiffrée dans
+    # LABUSE) ; (b) zone calibrée mais plan d'implantation non calculable sur CETTE parcelle. Dans
+    # les deux cas : pas de page vide — on sert zone, règles connues, risques, marché, lien règlement.
+    gabarit_ok = gab.get("status") == "ok"
     avert_zone = None
-    if not zone_calibree:
-        avert_zone = (gab.get("message")
-                      or "Zone sans règle calibrée : les chiffres du gabarit ne sont pas affichés ici.")
+    if not regles:
+        avert_zone = ("Les règles chiffrées de cette zone ne sont pas encore dans LABUSE. "
+                      "Voici tout de même ce que l'on sait : la zone, les risques, le marché et le "
+                      "lien vers le règlement.")
+    elif not gabarit_ok:
+        avert_zone = ("Le plan d'implantation n'a pas pu être dessiné sur cette parcelle. "
+                      "Les règles du PLU, les risques et le marché restent affichés ci-dessous.")
 
     return {
         "idu": idu, "commune": par["commune"], "insee": insee,
@@ -414,13 +552,22 @@ def page_acquereur(idu: str, request: Request, db: Session = Depends(get_db)) ->
             "retraitsGeoJSON": gab.get("retraitsGeoJSON"),
             "exclusionsGeoJSON": gab.get("exclusionsGeoJSON"),
             "batiExistantGeoJSON": gab.get("batiExistantGeoJSON"),
+            "voisinsGeoJSON": _voisins(db, idu),
+            "voie": _voie(db, idu),
+            "cotes": _cotes(db, idu),
+            "fondBbox3857": _fond_bbox(db, idu),
         },
         "bati": bati,
         "marge_hauteur_m": marge,
+        "niveaux": logique.niveaux(gab.get("hauteurEgoutM")),
         "cartes": cartes,
         "scenarios": scenarios,
+        "note_sol": note_sol,
         "regles_plu": regles,
         "a_verifier": av,
+        # terrain : renvoi SANS chiffre vers l'étude de faisabilité (décision Vic §8).
+        "etude_teaser": (var == "terrain"),
+        "reglement_url": _reglement_url(par["commune"], par.get("zone_lib")),
         "taxe_meta": {k: ctx[k] for k in ("annee", "source", "url", "valeur_forfaitaire_m2",
                                           "taux_communal_pct", "taux_departemental_pct",
                                           "taux_communal_millesime")},

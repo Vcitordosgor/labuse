@@ -14,6 +14,9 @@ const gab: GabaritGeo = {
   zoneImplantationGeoJSON: { type: 'Polygon', coordinates: [square(55.29, -21.01, 12)] },
   retraitsGeoJSON: { type: 'FeatureCollection', features: [{ geometry: { type: 'Polygon', coordinates: [square(55.29, -21.01, 16)] }, properties: {} }] },
   batiExistantGeoJSON: { type: 'FeatureCollection', features: [{ geometry: { type: 'Polygon', coordinates: [square(55.29, -21.01, 8)] }, properties: { hauteur_m: 5.3 } }] },
+  voisinsGeoJSON: { type: 'FeatureCollection', features: [{ geometry: { type: 'Polygon', coordinates: [square(55.2904, -21.0104, 8)] }, properties: { hauteur_m: 6 } }] },
+  voie: { geometry: { type: 'LineString', coordinates: [[55.2894, -21.0106], [55.2906, -21.0106]] }, largeur_m: 5 },
+  cotes: { largeur_m: 19.4, longueur_m: 25.6 },
   hauteurReglementaireM: 12,
   hauteurEgoutM: 9,
   bati: { hauteur_faitage_m: 5.3 },
@@ -28,17 +31,27 @@ describe('ringsOf', () => {
 })
 
 describe('vuDuCiel', () => {
-  it('projette parcelle + zone + retraits + bâti, tout borné dans le cadre', () => {
-    const { shapes, w, h } = vuDuCiel(gab, 760, 330)
+  it('projette parcelle + zone + retraits + bâti + voisins + rue, tout borné dans le cadre', () => {
+    const { shapes, labels, w, h } = vuDuCiel(gab, 760, 760)
     const kinds = shapes.map((s) => s.kind)
     expect(kinds).toContain('parcelle')
     expect(kinds).toContain('zone')
     expect(kinds).toContain('retrait')
     expect(kinds).toContain('bati')
+    expect(kinds).toContain('voisin')   // bâtiments voisins BD TOPO
+    expect(kinds).toContain('rue')      // la voie la plus proche
     for (const s of shapes) for (const [x, y] of s.points) {
       expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(w)
       expect(y).toBeGreaterThanOrEqual(0); expect(y).toBeLessThanOrEqual(h)
     }
+    // les cotes du terrain apparaissent en labels
+    const txt = labels.map((l) => l.text)
+    expect(txt).toContain('25,6 m'); expect(txt).toContain('19,4 m')
+  })
+
+  it('la rue est une POLYLIGNE, pas un polygone', () => {
+    const rue = vuDuCiel(gab).shapes.find((s) => s.kind === 'rue')
+    expect(rue?.line).toBe(true)
   })
 
   it('le contour de parcelle est dessiné PAR-DESSUS (dernier)', () => {
@@ -47,7 +60,19 @@ describe('vuDuCiel', () => {
   })
 
   it('ne dessine RIEN sans contour (jamais de forme inventée)', () => {
-    expect(vuDuCiel({}, 760, 330).shapes).toEqual([])
+    expect(vuDuCiel({}, 760, 760).shapes).toEqual([])
+  })
+
+  it('s’aligne sur la bbox de l’ortho quand elle est fournie (projection mercator)', () => {
+    const merc = (lon: number, lat: number) => [6378137 * (lon * Math.PI) / 180, 6378137 * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))]
+    const [cx, cy] = merc(55.29, -21.01)
+    const bb = [cx - 40, cy - 40, cx + 40, cy + 40]
+    const { shapes } = vuDuCiel({ ...gab, fondBbox3857: bb }, 760, 760)
+    const parcelle = shapes.find((s) => s.kind === 'parcelle')!
+    // le centre de la parcelle doit tomber au centre du cadre (±quelques px)
+    const cxs = parcelle.points.map((p) => p[0])
+    expect((Math.min(...cxs) + Math.max(...cxs)) / 2).toBeGreaterThan(360)
+    expect((Math.min(...cxs) + Math.max(...cxs)) / 2).toBeLessThan(400)
   })
 })
 

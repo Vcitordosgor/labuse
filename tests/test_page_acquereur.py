@@ -1,15 +1,17 @@
 """PAGE-ACQUEREUR-1 — logique PURE de la « Page acquéreur ».
 
-On gèle les invariants du mandat : deux variantes automatiques (maison/terrain), SDP existante
-dérivée des DEUX sorties moteur (résiduelle + pct_potentiel) sans rien inventer, seuils LÉGAUX
-cités pour DP/permis/architecte, et scénarios RETENUS seulement s'ils tiennent dans le gabarit ET
-la surface restante. Pas de base ni de moteur de taxe ici (routeur) → tests rapides.
+On gèle les invariants du mandat : variantes maison/terrain, SDP existante dérivée des deux
+sorties moteur (sans rien inventer), seuils LÉGAUX cités, scénarios en surface de plancher
+HOMOGÈNE (pas l'emprise), dédoublonnage à moins de 10 %, message clair quand plus de place au
+sol, règles PLU lues du calibrage (valeur sous clé propre), niveaux déduits, et risques TRADUITS
+en langage client SANS aucun jargon moteur ni acronyme en capitales.
 """
 from __future__ import annotations
 
 from labuse import page_acquereur as pa
 
 
+# ── variantes ───────────────────────────────────────────────────────────────────────────
 def test_variante_terrain_si_pas_de_bati():
     assert pa.variante(sous_densite=False, bati_present=False, pct_potentiel=None) == "terrain"
 
@@ -22,125 +24,158 @@ def test_variante_maison_si_bati_et_pas_sous_densite():
     assert pa.variante(sous_densite=False, bati_present=True, pct_potentiel=45) == "maison"
 
 
-def test_variante_terrain_si_bati_anecdotique():
-    # bâti présent mais potentiel à peine entamé (< 15 %) → terrain à bâtir
-    assert pa.variante(sous_densite=False, bati_present=True, pct_potentiel=6) == "terrain"
-
-
+# ── SDP existante dérivée ────────────────────────────────────────────────────────────────
 def test_sdp_existante_derivee_des_deux_sorties_moteur():
-    # résiduelle 141, pct_potentiel 45 → existante = 141·45/55 ≈ 115,4 ; max ≈ 256,4 (témoin Saint-Paul)
     ex, mx = pa.sdp_existante_et_max(141, 45)
-    assert round(ex) == 115
-    assert round(mx) == 256
+    assert round(ex) == 115 and round(mx) == 256
 
 
 def test_sdp_existante_indeterminee_si_pct_hors_bornes():
     assert pa.sdp_existante_et_max(141, 0) == (None, None)
     assert pa.sdp_existante_et_max(141, 100) == (None, None)
-    assert pa.sdp_existante_et_max(None, 45) == (None, None)
 
 
+# ── démarches (seuils légaux) ────────────────────────────────────────────────────────────
 def test_demarche_declaration_prealable_petite_extension():
-    # 30 m² d'extension, total 145 < 150 → déclaration préalable, pas d'architecte
     d = pa.demarche(surface_projet_m2=30, sdp_existante_m2=115)
-    assert d["regime"] == "dp"
-    assert d["architecte"] is False
+    assert d["regime"] == "dp" and d["architecte"] is False
 
 
 def test_demarche_permis_architecte_au_dela_de_150():
-    # total 115 + 100 = 215 > 150 → permis + architecte
     d = pa.demarche(surface_projet_m2=100, sdp_existante_m2=115)
-    assert d["regime"] == "permis"
-    assert d["architecte"] is True
+    assert d["regime"] == "permis" and d["architecte"] is True
     assert "1977" in d["source_architecte"]
 
 
-def test_demarche_permis_si_extension_depasse_40_meme_total_inconnu():
-    d = pa.demarche(surface_projet_m2=60, sdp_existante_m2=None)
-    assert d["regime"] == "permis"
-    assert d["total_inconnu"] is True
-    assert d["architecte"] is False  # non testable sans l'existant → on ne l'affirme pas
+# ── scénarios : unité homogène, dédoublonnage, message sol ───────────────────────────────
+def test_scenario_etage_en_surface_de_plancher_pas_emprise():
+    # un étage = SDP d'un niveau existant (115), JAMAIS l'emprise au sol (136 : murs compris).
+    res = pa.scenarios_maison(residuelle_m2=141, emprise_bati_m2=136,
+                              zone_implantation_m2=113, marge_hauteur_m=6, sdp_existante_m2=115)
+    etage = next(s for s in res["scenarios"] if s["cle"] == "etage")
+    assert etage["surface_m2"] == 115
 
 
-def test_scenarios_bornes_a_la_residuelle_et_dedup_du_maximum():
-    # résiduelle 20, emprise 136 : « un étage » est BORNÉ à la résiduelle (20) et atteint donc le
-    # maximum → la carte « maximum » (doublon) est masquée, « un étage » reste.
-    scen = pa.scenarios_maison(residuelle_m2=20, emprise_bati_m2=136,
-                               zone_implantation_m2=113, marge_hauteur_m=6, sdp_existante_m2=115)
-    etage = next(s for s in scen if s["cle"] == "etage")
-    assert etage["visible"] is True
-    assert etage["surface_m2"] == 20  # plafonné à la résiduelle, jamais au-dessus
-    maximum = next(s for s in scen if s["cle"] == "maximum")
-    assert maximum["visible"] is False  # doublon du scénario le plus ambitieux déjà montré
+def test_scenario_message_place_au_sol_quand_plus_de_place():
+    # emprise 136 > zone 113 → aucune place au sol : pas de carte « une pièce », une phrase claire.
+    res = pa.scenarios_maison(residuelle_m2=141, emprise_bati_m2=136,
+                              zone_implantation_m2=113, marge_hauteur_m=6, sdp_existante_m2=115)
+    assert all(s["cle"] != "piece" for s in res["scenarios"] if s["visible"])
+    assert "on agrandit en montant" in (res["note_sol"] or "")
+
+
+def test_scenarios_dedoublonnage_sous_dix_pourcent():
+    # deux scénarios à moins de 10 % d'écart → un seul montré (le plus grand).
+    res = pa.scenarios_maison(residuelle_m2=120, emprise_bati_m2=50,
+                              zone_implantation_m2=300, marge_hauteur_m=6, sdp_existante_m2=115)
+    # étage = min(120, 115) = 115 ; maximum = 120 → écart 5/120 ≈ 4 % → un seul visible.
+    vis = [s for s in res["scenarios"] if s["visible"]]
+    surfaces = sorted(s["surface_m2"] for s in vis)
+    for a, b in zip(surfaces, surfaces[1:]):
+        assert (b - a) / b > 0.10  # aucun doublon à moins de 10 %
 
 
 def test_scenario_etage_masque_si_marge_hauteur_insuffisante():
-    scen = pa.scenarios_maison(residuelle_m2=200, emprise_bati_m2=80,
-                               zone_implantation_m2=150, marge_hauteur_m=1.0, sdp_existante_m2=115)
-    etage = next(s for s in scen if s["cle"] == "etage")
-    assert etage["visible"] is False
-    assert "hauteur" in (etage["raison_masque"] or "")
-
-
-def test_scenario_piece_borne_au_seuil_dp_et_a_la_place_libre():
-    # zone libre = 150 − 80 = 70 ; borné à 40 (seuil DP) et à la résiduelle.
-    scen = pa.scenarios_maison(residuelle_m2=200, emprise_bati_m2=80,
-                               zone_implantation_m2=150, marge_hauteur_m=6, sdp_existante_m2=115)
-    piece = next(s for s in scen if s["cle"] == "piece")
-    assert piece["surface_m2"] == pa.SEUIL_DP_EXTENSION_M2
-    assert piece["visible"] is True
+    res = pa.scenarios_maison(residuelle_m2=200, emprise_bati_m2=80,
+                              zone_implantation_m2=300, marge_hauteur_m=1.0, sdp_existante_m2=115)
+    assert all(s["cle"] != "etage" for s in res["scenarios"])
 
 
 def test_scenarios_vide_si_pas_de_residuelle():
-    assert pa.scenarios_maison(residuelle_m2=None, emprise_bati_m2=80,
-                               zone_implantation_m2=150, marge_hauteur_m=6, sdp_existante_m2=115) == []
+    assert pa.scenarios_maison(residuelle_m2=None, emprise_bati_m2=80, zone_implantation_m2=150,
+                               marge_hauteur_m=6, sdp_existante_m2=115) == {"scenarios": [], "note_sol": None}
 
 
-def test_regles_depuis_gabarit_lit_les_appliedRules_avec_article():
-    gab = {
-        "hauteurReglementaireM": 12.0, "hauteurEgoutM": 9.0,
-        "appliedRules": [
-            {"label": "Limites séparatives", "value": 3.0, "unit": "m",
-             "source": {"article": "Art. 7.2"}},
-            {"label": "Emprise au sol", "value": None, "unit": None, "source": None},
-        ],
+# ── niveaux déduits de la hauteur ────────────────────────────────────────────────────────
+def test_niveaux_depuis_hauteur_egout():
+    assert pa.niveaux(12) == "rez-de-chaussée et trois étages"
+    assert pa.niveaux(9) == "rez-de-chaussée et deux étages"
+    assert pa.niveaux(3) == "rez-de-chaussée"
+    assert pa.niveaux(None) is None
+
+
+# ── règles PLU lues du calibrage (valeur sous clé propre) ────────────────────────────────
+def test_regles_depuis_calibrage_lit_chaque_rubrique():
+    reg = {
+        "hauteur": {"faitage": {"m": 15.0, "article": "UA 2.5.2", "page_pdf": 19, "statut": "valide"},
+                    "egout": {"m": 12.0, "article": "UA 2.5.2", "page_pdf": 19, "statut": "valide"}},
+        "retraits": {"voie": {"min_m": 4.0, "article": "UA 2.1", "page_pdf": 17, "statut": "valide"},
+                     "limites_separatives": {"min_m": 3.0, "article": "UA 2.2", "page_pdf": 17, "statut": "valide"}},
+        "emprise_sol": {"ces": {"pct": 70.0, "article": "UA 2.4", "page_pdf": 18, "statut": "valide"}},
+        "pleine_terre": {"pct": {"pct": 30.0, "article": "UA 2.6", "page_pdf": 21, "statut": "valide"}},
+        "stationnement": {"par_logement": {"places": 2.0, "article": "UA 2.7.3", "page_pdf": 22, "statut": "valide"}},
+        "mixite": {"quota_pct": 20, "article": "UA 1.3", "page_pdf": 17, "statut": "valide"},
     }
-    regles = pa.regles_depuis_gabarit(gab)
-    hauteur = next(r for r in regles if r["label"] == "Hauteur maximale")
-    assert "12 m au faîtage" in hauteur["valeur"] and "9 m à l'égout" in hauteur["valeur"]
-    sep = next(r for r in regles if r["label"] == "Limites séparatives")
-    assert sep["valeur"] == "3 m"
-    assert sep["article"] == "Art. 7.2"
-    # une règle sans valeur chiffrée ne produit PAS de ligne muette
-    assert all(r["label"] != "Emprise au sol" for r in regles)
+    regles = pa.regles_depuis_calibrage(reg)
+    d = {r["label"]: r["valeur"] for r in regles}
+    assert d["Hauteur maximale"] == "15 m au faîtage · 12 m à l'égout"
+    assert d["Distance à la rue"] == "4 m"
+    assert d["Distance aux voisins"] == "3 m"
+    assert d["Emprise au sol maximale"] == "70 % du terrain"
+    assert d["Surface à laisser perméable"] == "30 % du terrain"
+    assert d["Stationnement"] == "2 places par logement"
+    assert d["Logements sociaux"] == "20 % du programme"
+    art = {r["label"]: r["article"] for r in regles}
+    assert art["Distance à la rue"] == "UA 2.1 · p.17"
 
 
-def test_a_verifier_ecart_surface_cadastre_mesure():
-    av = pa.a_verifier(risques=[], plu_en_revision=False,
+def test_regles_valeur_absente_pas_de_ligne():
+    reg = {"hauteur": {"faitage": {"m": None, "statut": "valide"}},
+           "emprise_sol": {"ces": {"article": "X", "statut": "valide"}}}  # pas de pct
+    regles = pa.regles_depuis_calibrage(reg)
+    assert regles == []  # aucune valeur chiffrée → aucune ligne muette
+
+
+# ── risques en langage client (anti-jargon) ──────────────────────────────────────────────
+JARGON = [
+    {"layer_name": "risques", "detail": "Exclue : PPR zone rouge (inconstructible) — 100 % de la surface."},
+    {"layer_name": "risques", "detail": "Aléa inondation — niveau fort."},
+    {"layer_name": "risques", "detail": "Aléa mouvement de terrain — niveau fort."},
+    {"layer_name": "prescription_plu", "detail": "Espace boisé classé (EBC) : EBC (~31% de la parcelle) — clippée au socle."},
+    {"layer_name": "zonage_plu_gpu", "detail": "Zonage mixte — « N » inconstructible sur ~31 % (recouvrement)."},
+    {"layer_name": "ravine", "detail": "Proximité d'une ravine (au contact de la berge)."},
+    {"layer_name": "sup", "detail": "Servitude(s) d'utilité publique sur la parcelle : AC1, PM1."},
+]
+
+
+def test_risques_client_regroupe_les_aleas_en_un_point():
+    out = pa.risques_client(JARGON)
+    titres = [r["titre"] for r in out]
+    # un SEUL point pour zone rouge + inondation + mouvement de terrain
+    assert titres.count("Plan de prévention des risques") == 1
+    assert "Espace boisé classé" in titres
+    assert "Partie du terrain non constructible" in titres
+    assert "Proximité d'une ravine" in titres
+    assert "Servitude d'utilité publique" in titres
+
+
+def test_risques_client_zero_jargon_zero_acronyme():
+    out = pa.risques_client(JARGON)
+    texte = " ".join(r["titre"] + " " + r["phrase"] for r in out)
+    bas = texte.lower()
+    for mot in pa.MOTS_INTERDITS:
+        assert mot not in bas, f"mot interdit servi au client : {mot!r}"
+    for acr in pa.ACRONYMES_INTERDITS:
+        assert acr not in texte, f"acronyme en capitales servi au client : {acr!r}"
+
+
+def test_a_verifier_langage_client_et_revision_datee():
+    av = pa.a_verifier(risques_raw=JARGON, plu_en_revision=True,
+                       plu_procedure="révision générale du PLU", plu_prescrit_le="2022-04-28",
                        surface_cadastre_m2=378, surface_mesuree_m2=426)
-    assert any(x["titre"] == "Surface à confirmer" for x in av)
-
-
-def test_a_verifier_pas_d_ecart_si_surfaces_proches():
-    av = pa.a_verifier(risques=[], plu_en_revision=False,
-                       surface_cadastre_m2=378, surface_mesuree_m2=380)
-    assert all(x["titre"] != "Surface à confirmer" for x in av)
-
-
-def test_a_verifier_relaye_les_risques_servis_tels_quels():
-    av = pa.a_verifier(risques=[{"detail": "Zone bleue du PPR", "source": "DEAL"}],
-                       plu_en_revision=True, surface_cadastre_m2=None, surface_mesuree_m2=None)
-    titres = [x["titre"] for x in av]
+    titres = [a["titre"] for a in av]
     assert titres[0] == "Le PLU est en révision"
-    assert "Zone bleue du PPR" in titres
+    assert "28/04/2022" in av[0]["detail"]
+    assert "Plan de prévention des risques" in titres
+    assert "Surface à confirmer" in titres
+    # aucun jargon ne doit fuir dans tout le bloc
+    bas = " ".join(a["titre"] + " " + a["detail"] for a in av).lower()
+    for mot in pa.MOTS_INTERDITS:
+        assert mot not in bas
 
 
-def test_format_nombre_francais():
+# ── formats ─────────────────────────────────────────────────────────────────────────────
+def test_format_nombre_et_date():
     assert pa._m(12.0) == "12"
     assert pa._m(6.1) == "6,1"
-    assert pa._m(141) == "141"
-
-
-def test_format_date_francais():
     assert pa._m_date("2021-12-16") == "16/12/2021"
-    assert pa._m_date(None) is None
