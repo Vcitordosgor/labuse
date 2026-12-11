@@ -145,6 +145,17 @@ def rendu_decision(payload, ref, genere_le):
         plan += f'<p class="note">{cumul}{texte(liaison["motif"])}</p>'
     plan += '<p class="note">Les places au plan ne prouvent pas la continuité de la desserte, les girations ni la faisabilité des rampes. Les activités hors logement doivent être instruites séparément.</p>'
     plan += f'<p class="note"><b>Sol disponible · {surface(v.get("pleine_terre_m2"))}</b> avant aménagements complémentaires, dont toute rampe restant à placer. Vérifier les dalles, les cheminements et les prescriptions de risque.</p>'
+    for zone in v.get("diagnostic_ppr") or []:
+        emprise = (zone.get("intersections_m2") or {}).get("desserte")
+        if zone.get("couleur") != "rouge" or not emprise or emprise <= 0:
+            continue
+        plan += f'<h2>Desserte en zone {texte(zone.get("code"))}</h2>'
+        plan += f'<p class="note">{nombre(emprise, 2)} m² de desserte recoupent cette zone sur le dessin.</p>'
+        for piece in zone.get("a_obtenir") or []:
+            plan += f'<p class="note">{texte(piece)}</p>'
+        source = zone.get("source_url") or ""
+        if source.startswith("https://"):
+            plan += f'<p class="note"><a href="{texte(source)}">Règlement du {texte(zone.get("approbation"))}</a></p>'
     html += page("Plan masse", plan)
     coupe = f'<p>{texte(site)} · {texte(v.get("niveaux_label"))}</p><div class="dessin coupe">{dessin("coupe_svg")}</div>'
     coupe += '<p class="note">Coupe de principe. Les altitudes et les décrochements sont à contrôler sur un relevé de géomètre.</p>'
@@ -152,7 +163,7 @@ def rendu_decision(payload, ref, genere_le):
     if cotes:
         lib = " · ".join(f'{texte(ref)} de {nombre(c["min_m"], 2)} à {nombre(c["max_m"], 2)} m, '
                          f'RDC supposé à {nombre(c["rdc_m"], 2)} m' for ref, c in sorted(cotes.items()))
-        relief = texte((v.get("source_relief") or {}).get("libelle") or "IGN RGE ALTI")
+        relief = texte((v.get("source_relief") or {}).get("libelle") or "Source altimétrique non renseignée")
         coupe += f'<p class="note">{relief} · {lib}. Calage médian sous chaque corps. Terrassements à chiffrer.</p>'
     niveaux = v.get("distribution_niveaux") or []
     for controle in v.get("controles") or []:

@@ -165,3 +165,17 @@ def test_le_dossier_court_conserve_les_signalements_et_ne_presume_pas_une_non_pu
     html = rendu_decision(p, p["variantes"][0]["ref"], "12/12/2026")["html"]
     assert "Clause de logements aidés" in html and "périmètre absent des données consultées (non vérifié)" in html
     assert "non publié par la commune" not in html and p == archive
+
+
+def test_pdf_attache_le_reglement_a_la_desserte_mesuree_de_la_variante():
+    p = dossier()
+    zone = dict(couleur='rouge', code='R1', intersections_m2={'desserte': 2.39},
+                a_obtenir=['Étude technique requise.'], source_url='https://example.org/reglement#page=127',
+                approbation='2026-04-16')
+    p['variantes'][0]['diagnostic_ppr'] = [zone]
+    p['variantes'][0]['modele_niveaux'] = {'plateformes': {'A': dict(min_m=2, max_m=3, rdc_m=2.5)}}
+    p['revision_id'] = cle_revision(p)
+    html = rendu_decision(p, 'votre_programme', '')['html']
+    assert '2,39 m² de desserte' in html and zone['source_url'] in html and 'Étude technique requise.' in html
+    assert 'Source altimétrique non renseignée' in html and 'IGN RGE ALTI' not in html
+    assert 'Desserte en zone R1' not in rendu_decision(p, 'optimisation', '')['html']
