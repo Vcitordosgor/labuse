@@ -87,6 +87,13 @@ class _Vue:
 
 def _poly(geom, vue, **attr) -> str:
     a = " ".join(f'{k.replace("_","-")}="{v}"' for k, v in attr.items())
+    if geom is None or geom.is_empty:
+        return ""
+    if isinstance(geom, MultiPolygon):
+        return "".join(_poly(part, vue, **attr) for part in geom.geoms)
+    if isinstance(geom, Polygon) and geom.interiors:
+        d = " ".join(f"M {vue.pts(r.coords)} Z" for r in [geom.exterior, *geom.interiors])
+        return f'<path d="{d}" fill-rule="evenodd" {a}/>'
     return "".join(f'<polygon points="{vue.pts(r)}" {a}/>' for r in _rings(geom))
 
 
@@ -134,14 +141,7 @@ def _g_bati_assiette(ctx: Contexte, vue, *, libere: bool) -> str:
     b = ['<g id="g-bati-assiette" clip-path="url(#plan)">']
     for g in ctx.batis_assiette:
         b.append(_poly(g, vue, fill="none", stroke="#6B7280", stroke_width="1.1", stroke_dasharray="5 3"))
-    try:
-        from shapely.ops import unary_union
-        c = unary_union(ctx.batis_assiette).representative_point()
-        X, Y = vue.px(c.x, c.y)
-        lab = "existant · supposé démoli" if libere else "existant"
-        b.append(_txt(X, Y, lab, size=8, anchor="middle", fill="#6B7280"))
-    except Exception:
-        pass
+    # Le sens du pointillé figure dans la légende. Un texte au centroïde masquerait les places.
     b.append("</g>")
     return "".join(b)
 
@@ -162,13 +162,16 @@ def _g_voies(ctx: Contexte, vue) -> str:
             if g0 is not None:
                 mid = g0.interpolate(0.5, normalized=True)
                 X, Y = vue.px(mid.x, mid.y)
-                b.append(_txt(X, Y, v.nom, size=10, anchor="middle", fill="#7A5A5A", weight="600"))
+                # Un nom de voie coupé par le cadre est trompeur.
+                marge = 3.5 * len(v.nom)
+                if PX0 + marge < X < PX1 - marge and PY0 + 12 < Y < PY1 - 4:
+                    b.append(_txt(X, Y, v.nom, size=10, anchor="middle", fill="#7A5A5A", weight="600"))
     b.append("</g>")
     return "".join(b)
 
 
 def _g_ppr(terrain, vue) -> str:
-    b = ['<g id="g-ppr" clip-path="url(#plan)">']
+    b = ['<g id="g-ppr" opacity="0.62" clip-path="url(#plan)">']
     if getattr(terrain, "ppr_rouge", None) is not None and not terrain.ppr_rouge.is_empty:
         b.append(_poly(terrain.ppr_rouge, vue, fill="url(#ppr)", stroke="#DC2626", stroke_width="1"))
     if getattr(terrain, "ppr_bleue", None) is not None and not terrain.ppr_bleue.is_empty:
@@ -342,19 +345,31 @@ def _nord_echelle(vue) -> str:
     return "".join(b)
 
 
-def _legende() -> str:
+def _legende(scene, terrain, contexte, libere) -> str:
     items = [
-        ("none", "#DC2626", "6 3", "Limite des parcelles étudiées"),
+        ("none", "#DC2626", "6 3", "Limites des parcelles et du contour étudié"),
         ("none", "#15803D", "4 3", "Zone d’implantation étudiée"),
-        ("#F5C6B8", "#111", "", "Bâtiment proposé"),
-        ("#fff", "#111", "", "Place de stationnement 2,50 × 5,00"),
-        ("#E5E7EB", "#111", "", "Allée, accès"),
-        ("#CDE8C6", "#CDE8C6", "", "Surface disponible (pleine terre à confirmer)"),
-        ("#D9D9D9", "#111", "", "Bâti voisin (BD TOPO)"),
-        ("none", "#6B7280", "5 3", "Bâti existant (supposé démoli)"),
-        ("url(#ppr)", "#DC2626", "", "PPR zone rouge (retirée)"),
-        ("url(#pprb)", "#2563EB", "", "PPR zone bleue (signalée)"),
     ]
+    if scene.of("batiment_emprise"):
+        items.append(("#F5C6B8", "#111", "", "Bâtiment proposé · typologies du RDC"))
+    if scene.of("place"):
+        items.append(("#fff", "#111", "", "Place au sol"))
+    if scene.of("allee") or scene.of("acces"):
+        items.append(("#E5E7EB", "#111", "", "Allée ou accès"))
+    if scene.of("rampe"):
+        items.append(("#c6d6ee", "#345692", "", "Rampe de principe"))
+    if scene.of("espace_libre"):
+        items.append(("#CDE8C6", "#CDE8C6", "", "Sol libre · y compris les espaces sur dalle"))
+    if contexte.batis_voisins:
+        items.append(("#D9D9D9", "#111", "", "Bâti voisin (BD TOPO)"))
+    if contexte.batis_assiette:
+        items.append(("none", "#6B7280", "5 3", "Bâti existant supposé démoli" if libere else "Bâti existant"))
+    if terrain.ppr_rouge is not None and not terrain.ppr_rouge.is_empty:
+        items.append(("url(#ppr)", "#DC2626", "", "PPR rouge · exclu de l’implantation"))
+    if terrain.ppr_bleue is not None and not terrain.ppr_bleue.is_empty:
+        items.append(("url(#pprb)", "#2563EB", "", "PPR bleu · prescriptions à vérifier"))
+    if contexte.axe:
+        items.append(("none", "#62349b", "5 3", "A–A′ · axe de coupe"))
     b = [_txt(COL_X, PY0 + 10, "LÉGENDE", size=10, weight="700")]
     y = PY0 + 26
     for fill, stroke, dash, label in items:
@@ -380,7 +395,7 @@ def _tableau(terrain, cap, scene=None) -> str:
         ("Stationnement au sol et allées", m2_fr(cap.surface_stationnement_m2)),
         ("Surface disponible (pleine terre à confirmer)", m2_fr(pt)),
         ("Places dessinées / imposées", f"{cap.places} / {cap.places_imposees if cap.places_imposees is not None else '—'}"),
-        ("Logements", f"{cap.logements} · " + " · ".join(f"{t} ×{n}" for t, n in cap.par_type.items()) if cap.par_type else str(cap.logements)),
+        ("Logements", f"{cap.logements} · " + " · ".join(f"{t} ×{n}" for t, n in sorted(cap.par_type.items())) if cap.par_type else str(cap.logements)),
     ]
     # ETUDE-V6-8 (item 4) — en sous-sol, l'emprise enterrée ET la RAMPE d'accès sont COMPTÉES dans le tableau
     # des surfaces (la rampe n'est jamais 0 m² : il faut bien descendre au −1).
@@ -471,11 +486,11 @@ def planche_svg(scenario, contexte: Contexte, *, ref: str, genere_le: str, numer
         # hachures (bug recette Vic). Dessinée au-dessus du sol, sous les limites rouges et les cotes.
         _g_ppr(terrain, vue),
         _g_zone_limites(terrain, vue),
-        _g_tn(contexte, vue),
+        # Les altitudes de référence restent sur la coupe, avec leurs distances le long de l’axe.
         _g_cotes(terrain, scene, vue),
         _g_axe(contexte, vue),
         _nord_echelle(vue),
-        _legende(),
+        _legende(scene, terrain, contexte, (ent.get("terrain") or "libere") == "libere"),
         _tableau(terrain, cap, scene),
         _cartouche(ent, cap, scenario.forme, scenario.niveaux, ref,
                    genere_le=genere_le, numero=numero, millesime_plu=millesime_plu),
