@@ -372,7 +372,7 @@ def _tableau(terrain, cap) -> str:
     # la PART CONSTRUCTIBLE de la contenance : on le dit (plus « contenance 1 260 m² » pour 1 824 au cadastre).
     _hz = float(getattr(terrain, "aire_hors_zone_m2", 0.0) or 0.0)
     lignes = [
-        (("Terrain constructible (U/AU)" if _hz > 0.5 else "Terrain (contenance)"), m2_fr(cont)),
+        (("Part étudiée (U/AU)" if _hz > 0.5 else "Terrain (contenance)"), m2_fr(cont)),
         ("Emprise bâtie", f"{m2_fr(emp)}{pct}"),
         (f"SDP du scénario (R+{max(0, getattr(cap, 'niveaux', 1) - 1)})", m2_fr(cap.sdp_m2)),
         ("Stationnement + allée", m2_fr(cap.surface_stationnement_m2)),
@@ -416,7 +416,7 @@ def _cartouche(entrees: dict, cap, forme: str, niveaux: int, ref: str, *, genere
     b.append(_txt(x + 12, y0 + 53, f"{commune} · zone {zone}", size=9.5))
     b.append(_txt(x + 12, y0 + 68, f"Parcelles {parcelles}", size=9.5))
     b.append(_txt(x + 12, y0 + 84, f"{forme.replace('_', ' ').capitalize()} R+{max(0, niveaux-1)} · stationnement {_mode_statio(cap)}", size=9))
-    b.append(_txt(x + 12, y0 + 100, f"PLU {millesime_plu or 'millésime en vigueur'} · LiDAR HD IGN · BD TOPO", size=8.5, fill="#555"))
+    b.append(_txt(x + 12, y0 + 100, f"PLU {millesime_plu or 'millésime en vigueur'} · BD TOPO", size=8.5, fill="#555"))
     b.append(_txt(x + 12, y0 + 115, f"Généré le {genere_le} · {numero}", size=8.5, fill="#555"))
     b.append(_txt(x + 12, y0 + 134, "Esquisse indicative — pas une étude d’architecte", size=9, fill="#B45309", weight="600"))
     return "".join(b)
@@ -535,7 +535,7 @@ def coupe_svg(scenario, contexte: Contexte, *, ref: str, genere_le: str, numero:
         if dp:
             park = (min(park[0], dp[0]), max(park[1], dp[1])) if park else dp
 
-    # profil TN le long de l'axe (relatif au point bas) ; plat si pas de LiDAR
+    # Ne pas représenter un terrain plat lorsque le profil est inconnu.
     tnpts = [(p["d_m"], p["alt_m"]) for p in (contexte.tn_section or []) if p.get("alt_m") is not None]
     tnpts = [(max(0.0, min(span, d)), a) for d, a in tnpts]
     if len(tnpts) >= 2:
@@ -543,8 +543,8 @@ def coupe_svg(scenario, contexte: Contexte, *, ref: str, genere_le: str, numero:
         tn = sorted((d, a - amin) for d, a in tnpts)
         tn_abs0 = amin
     else:
-        tn = [(0.0, 0.0), (span, 0.0)]
-        tn_abs0 = None
+        return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 140">'
+                '<text x="20" y="65" font-size="16">Coupe indisponible · profil altimétrique insuffisant.</text></svg>')
 
     def tn_at(d):
         if d <= tn[0][0]:
@@ -584,7 +584,7 @@ def coupe_svg(scenario, contexte: Contexte, *, ref: str, genere_le: str, numero:
     b.append('<g id="g-tn">')
     pts = " ".join(f"{X(d):.1f},{Y(a):.1f}" for d, a in tn)
     b.append(f'<polyline points="{pts}" fill="none" stroke="#DC2626" stroke-width="1.6"/>')
-    b.append(_txt(X(span * 0.6), Y(tn_at(span * 0.6)) + 14, "Terrain naturel (LiDAR)", size=10, fill="#B91C1C"))
+    b.append(_txt(X(span * 0.6), Y(tn_at(span * 0.6)) + 14, "Terrain naturel échantillonné", size=10, fill="#B91C1C"))
     if tn_abs0 is not None:
         b.append(_txt(X(0) - 6, Y(tn[0][1]), dec_fr(tn_abs0 + tn[0][1], 1), size=9, anchor="end", fill="#B91C1C"))
         b.append(_txt(X(span) + 6, Y(tn[-1][1]), dec_fr(tn_abs0 + tn[-1][1], 1), size=9, anchor="start", fill="#B91C1C"))
@@ -684,7 +684,7 @@ def coupe_svg(scenario, contexte: Contexte, *, ref: str, genere_le: str, numero:
     # ETUDE-V6-7 (item 5) — la légende dit le MODE RÉEL (jamais « aérien » sur une étude en sous-sol).
     _stat_lab = ("Stationnement sous-sol (−1)" if getattr(scene, "sous_sol", None)
                  else "Stationnement aérien")
-    leg = [("#DC2626", "Terrain naturel (LiDAR)"), ("#2563EB", "Hauteur égout / faîtage (règle)"),
+    leg = [("#DC2626", "Terrain naturel échantillonné"), ("#2563EB", "Hauteur égout / faîtage (règle)"),
            ("#F5C6B8", "Bâtiment en coupe"), ("#E5E7EB", _stat_lab)]
     b.append(_txt(CCOL, CPY0 + 6, "LÉGENDE", size=10, weight="700"))
     ly = CPY0 + 22
@@ -702,7 +702,7 @@ def coupe_svg(scenario, contexte: Contexte, *, ref: str, genere_le: str, numero:
     b.append(_txt(CCOL + 12, cy + 53, f"{commune} · zone {ent.get('zone') or ''}", size=9.5))
     b.append(_txt(CCOL + 12, cy + 68, f"Parcelles {parcelles}", size=9.5))
     b.append(_txt(CCOL + 12, cy + 84, f"Scénario {ref} · R+{max(0, niveaux - 1)} · {niveaux} niveaux × {dec_souple(h_et)} m", size=9))
-    b.append(_txt(CCOL + 12, cy + 100, "TN LiDAR HD IGN · règles PLU servies", size=8.5, fill="#555"))
+    b.append(_txt(CCOL + 12, cy + 100, "Profil échantillonné · règles PLU", size=8.5, fill="#555"))
     b.append(_txt(CCOL + 12, cy + 115, f"Généré le {genere_le} · {numero}", size=8.5, fill="#555"))
     b.append(_txt(CCOL + 12, cy + 134, "Esquisse indicative — pas une étude d’architecte", size=9, fill="#B45309", weight="600"))
 
