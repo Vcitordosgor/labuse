@@ -1,5 +1,6 @@
 """Dossier de décision de la variante enregistrée. Aucun appel réseau ni recalcul de projet."""
 from html import escape
+from math import floor
 
 from .etude_faisabilite import _refs_parcelles, _type_projet_label
 from .rendu import _FONT_FACE
@@ -198,8 +199,8 @@ def rendu_decision(payload, ref, genere_le):
         terre = gradins.get("terre_plein")
         if terre:
             option += (f'<p>Hypothèse de terre-plein sur {nombre(terre["emprise_m2"], 1)} m². '
-                       f'Pour niveler le sol jusqu’aux planchers, enlever environ {nombre(terre["au_dessus_m3"], 0)} m³ '
-                       f'et combler environ {nombre(terre["au_dessous_m3"], 0)} m³. '
+                       f'Pour niveler le sol jusqu’aux planchers, enlever environ {nombre(floor(terre["au_dessus_m3"] + 0.5))} m³ '
+                       f'et combler environ {nombre(floor(terre["au_dessous_m3"] + 0.5))} m³. '
                        f'Maille de {nombre(terre["maille_m"], 2)} m. Hors sous-sol, fondations, talus et soutènements.</p>')
         html += page("Implantation en gradins", option)
     controles = v.get("controles") or []
