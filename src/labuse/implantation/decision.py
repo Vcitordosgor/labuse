@@ -81,7 +81,13 @@ def decision(payload, variante):
             n = essais["examines"]
             resultat = (f"{n} plans à cage partagée examinés" if n else
                         "aucune paire d’ailes complète aux positions examinées")
+            avant, apres = essais.get("maximum_avant_parking"), essais.get("maximum_apres_controles")
+            if avant is not None:
+                resultat += f", jusqu’à {avant} logements du programme avant stationnement"
+            if apres is not None:
+                resultat += f", {apres} après contrôle complet de ces essais"
             lecture["objectif_court"] = f"Il manque {ecart} sur ce plan pour atteindre {sum(demande.values())} logements."
+
             lecture["objectif"] = (f"Recherche à 9 m à l’égout · {resultat}. "
                                    "Justifier les retraits et les baies principales en vis-à-vis "
                                    "(8 m entre ouvertures, UC 7 et 8 p. 39).")

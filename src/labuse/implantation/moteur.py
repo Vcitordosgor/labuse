@@ -69,6 +69,10 @@ class Candidat:
     # contrôles durs + géométrie passent). Sert à prouver, SANS 2ᵉ recherche, l'impact du stationnement
     # sur la capacité (contrefactuel « sans places »).
     faisable_sans_stationnement: bool = False
+    # Quantités du programme retrouvé par type dans les essais à noyau partagé.
+    programme_avant_parking: Optional[int] = None
+    programme_apres_controles: Optional[int] = None
+
 
 
 @dataclass
@@ -515,14 +519,14 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         # ETUDE-PRO-1 (essai 6) — et le sous-sol pavé avec ou sans décalage de grille : plus de places n'est pas
         # toujours un meilleur plan (T05 maximum : sans retrait de logements faute de places, le plan R+4 échoue).
         from copy import copy as _cp
-        res = []
-        for decaler in (False, True):
-            for complement in (True, False):   # même ordre que l essai 5 à égalité
-                sc = _cp(scene)            # copie superficielle : garde les attributs posés (terrain_etude…)
         def score(resultat):
             paquet, candidat = resultat
             return paquet is not None, candidat.logements
 
+        res = []
+        for decaler in (False, True):
+            for complement in (True, False):   # même ordre que l essai 5 à égalité
+                sc = _cp(scene)            # copie superficielle : garde les attributs posés (terrain_etude…)
                 sc.objets = [_cp(o) for o in scene.objets]   # objets propres à chaque version
                 essai = _finir(sc, complement=complement, decaler=decaler)
                 res.append(essai)
@@ -1435,12 +1439,16 @@ def _optimiser_collectif(faisables, programme, conv, objectif, regles_courantes,
                         if dc.est_chiffrable else 0)
             forme = "ailes_cage_partagee"
             for essai in essais_ailes(sc, cv, programme, niv, ecart):
+                modules = cap_mod._logements_par_type(essai.of("module"), cv)
+                avant = sum(min(n, modules.get(t,0)) for t,n in programme.items())
                 paquet, cand = _evaluer(sc.terrain_etude, sc.frame, cv, regles_courantes, forme, niv, 1.,
                                         repartition=repartition, stationnement_mode=stationnement_mode,
                                         type_projet=type_projet, scene_preparee=essai)
+                cand.programme_avant_parking = avant
                 candidats.append(cand)
                 if paquet is not None and not any(c.resultat == ctrl_mod.ECHOUE for c in paquet[2]):
                     paquet[0].conv_etude = cv
+                    cand.programme_apres_controles = sum(min(n,paquet[1].par_type.get(t,0)) for t,n in programme.items())
                     nouveaux.append((_clef(objectif, paquet[-1], paquet[1], niv, forme, 1.), paquet, forme, niv, 1.))
             # Conserver même une recherche sans rectangle admissible.
             sc.terrain_etude.essais_ailes = sum(c.forme == forme for c in candidats)

@@ -1910,7 +1910,9 @@ def etudier_payload(session, entree: dict) -> dict:
             ailes = [c for c in scn.candidats if c.forme == "ailes_cage_partagee"]
             if ailes or hasattr(scn.terrain, "essais_ailes"):
                 pub["essais_ailes"] = {"examines": len(ailes),
-                                      "avec_controles": sum(c.faisable for c in ailes)}
+                                      "maximum_avant_parking": max((c.programme_avant_parking for c in ailes), default=None),
+                                      "maximum_apres_controles": max((c.programme_apres_controles for c in ailes
+                                                                     if c.programme_apres_controles is not None), default=None)}
             ctx = contexte_commun
             if pub.get("role"):
                 try:
