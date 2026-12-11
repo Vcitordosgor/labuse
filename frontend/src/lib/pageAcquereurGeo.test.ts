@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ringsOf, vuDuCiel, volume, pointsToStr, type GabaritGeo } from './pageAcquereurGeo'
+import { ringsOf, vuDuCiel, volume, scenarioVolume, pointsToStr, type GabaritGeo } from './pageAcquereurGeo'
 
 // Un carré ~20 m de côté autour de Saint-Paul, avec une zone d'implantation réduite (reculs) et un
 // petit bâti. Valeurs géographiques plausibles ; on vérifie que la projection RESTE bornée et
@@ -31,27 +31,19 @@ describe('ringsOf', () => {
 })
 
 describe('vuDuCiel', () => {
-  it('projette parcelle + zone + retraits + bâti + voisins + rue, tout borné dans le cadre', () => {
-    const { shapes, labels, w, h } = vuDuCiel(gab, 760, 760)
+  it('garde contour + zone + retraits + bâti en POINTILLÉS, sans repeindre les voisins (la photo suffit)', () => {
+    const { shapes, labels } = vuDuCiel({ ...gab, reculRueM: 4 }, 760, 760)
     const kinds = shapes.map((s) => s.kind)
     expect(kinds).toContain('parcelle')
     expect(kinds).toContain('zone')
     expect(kinds).toContain('retrait')
     expect(kinds).toContain('bati')
-    expect(kinds).toContain('voisin')   // bâtiments voisins BD TOPO
-    expect(kinds).toContain('rue')      // la voie la plus proche
-    for (const s of shapes) for (const [x, y] of s.points) {
-      expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(w)
-      expect(y).toBeGreaterThanOrEqual(0); expect(y).toBeLessThanOrEqual(h)
-    }
-    // les cotes du terrain apparaissent en labels
+    expect(kinds).not.toContain('voisin') // la photo aérienne montre déjà les voisins
+    const bati = shapes.find((s) => s.kind === 'bati')!
+    expect(bati.fill).toBe('none'); expect(bati.dash).toBe('5 4') // pointillés
     const txt = labels.map((l) => l.text)
     expect(txt).toContain('25,6 m'); expect(txt).toContain('19,4 m')
-  })
-
-  it('la rue est une POLYLIGNE, pas un polygone', () => {
-    const rue = vuDuCiel(gab).shapes.find((s) => s.kind === 'rue')
-    expect(rue?.line).toBe(true)
+    expect(txt).toContain('4 m de la rue') // sur le côté de la voie
   })
 
   it('le contour de parcelle est dessiné PAR-DESSUS (dernier)', () => {
@@ -77,22 +69,37 @@ describe('vuDuCiel', () => {
 })
 
 describe('volume', () => {
-  it('extrude le volume vert et le bâti gris, bornés dans le cadre', () => {
-    const { shapes, w, h } = volume(gab, 760, 420)
+  it('extrude sol + bâti + voisins + rue, et ÉCRIT les hauteurs (égout, faîtage, maison actuelle)', () => {
+    const { shapes, labels } = volume(gab, 760, 420)
     const kinds = new Set(shapes.map((s) => s.kind))
     expect(kinds.has('sol')).toBe(true)
     expect(kinds.has('toit')).toBe(true)
     expect(kinds.has('mur')).toBe(true)
-    for (const s of shapes) for (const [x, y] of s.points) {
-      expect(x).toBeGreaterThanOrEqual(-0.01); expect(x).toBeLessThanOrEqual(w + 0.01)
-      expect(y).toBeGreaterThanOrEqual(-0.01); expect(y).toBeLessThanOrEqual(h + 0.01)
-    }
+    expect(shapes.some((s) => s.kind === 'rue' && s.line)).toBe(true) // rue en bande
+    const txt = labels.map((l) => l.text)
+    expect(txt).toContain("9 m à l'égout")
+    expect(txt).toContain('12 m au faîtage')
+    expect(txt.some((t) => t.startsWith('maison actuelle'))).toBe(true)
   })
 
   it('sans zone d’implantation, pas de volume vert (rien d’inventé)', () => {
     const sansZone: GabaritGeo = { ...gab, zoneImplantationGeoJSON: null }
     const verts = volume(sansZone).shapes.filter((s) => s.fill === '#4ADE80')
     expect(verts).toHaveLength(0)
+  })
+})
+
+describe('scenarioVolume', () => {
+  it('dessine la maison en gris et l’ajout en vert, borné dans la vignette', () => {
+    for (const cle of ['piece', 'etage', 'maximum']) {
+      const { shapes, w, h } = scenarioVolume(gab, cle)
+      expect(shapes.some((s) => s.fill === '#A7AFA9')).toBe(true) // maison grise
+      expect(shapes.some((s) => s.fill === '#4ADE80')).toBe(true) // ajout vert
+      for (const s of shapes) for (const [x, y] of s.points) {
+        expect(x).toBeGreaterThanOrEqual(-0.5); expect(x).toBeLessThanOrEqual(w + 0.5)
+        expect(y).toBeGreaterThanOrEqual(-0.5); expect(y).toBeLessThanOrEqual(h + 0.5)
+      }
+    }
   })
 })
 

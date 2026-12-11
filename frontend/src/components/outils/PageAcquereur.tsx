@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../../store/useApp'
 import { j, ApiError } from '../../lib/api'
-import { vuDuCiel, volume, pointsToStr, type GabaritGeo, type Shape, type Label } from '../../lib/pageAcquereurGeo'
+import { vuDuCiel, volume, scenarioVolume, pointsToStr, type GabaritGeo, type Shape, type Label } from '../../lib/pageAcquereurGeo'
 
 const C = {
   ink: '#14201A', dim: '#5B6B62', line: '#DCE3DD', paper: '#FFFFFF', wash: '#F4F6F3',
@@ -37,6 +37,7 @@ export interface PageAcq {
   bati: { emprise_m2: number | null; hauteur_faitage_m: number | null }
   cartes: Carte[]; scenarios: Scenario[]; note_sol: string | null; regles_plu: Regle[]; a_verifier: AVerif[]
   etude_teaser: boolean; reglement_url: string | null
+  marche_local: { type_bien: string; label: string; prix_m2: number; n: number; fenetre: string | null }[]
   taxe_meta: { annee: number; valeur_forfaitaire_m2: number; taux_communal_pct: number | null; taux_departemental_pct: number | null; url: string }
   plu_revision: { prescrit_le?: string; procedure?: string } | null
   marche: any; compte: Compte; avert_zone_non_calibree: string | null
@@ -44,6 +45,8 @@ export interface PageAcq {
 
 const num = (n: number) => (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : String(n).replace('.', ','))
 const eur = (n: number) => Math.round(n).toLocaleString('fr-FR')
+// surface « à la française » : séparateur de milliers ; en hectares au-delà de 10 000 m².
+const fmtSurf = (m2: number): string => (m2 >= 10_000 ? `${(m2 / 10_000).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ha` : `${Math.round(m2).toLocaleString('fr-FR')} m²`)
 const fr = (iso?: string | null): string => {
   if (!iso) return ''
   const p = String(iso).slice(0, 10).split('-')
@@ -161,7 +164,7 @@ function EnTete({ d, titre }: { d: PageAcq; titre: string }) {
   )
 }
 function SousTitreZone({ d }: { d: PageAcq }) {
-  const surf = d.surface_cadastre_m2 != null ? `${d.surface_cadastre_m2} m² au cadastre` : ''
+  const surf = d.surface_cadastre_m2 != null ? `${fmtSurf(d.surface_cadastre_m2)} au cadastre` : ''
   const zone = d.zone_lib ? `zone ${d.zone_lib}` : ''
   return <div style={{ fontSize: 13, color: C.dim }}>{[d.commune, surf, zone].filter(Boolean).join(' · ')}</div>
 }
@@ -204,18 +207,24 @@ function Formes({ shapes, labels }: { shapes: Shape[]; labels?: Label[] }) {
     <>
       {shapes.map((s, i) => s.line
         ? <polyline key={i} points={pointsToStr(s.points)} fill="none" stroke={s.stroke} strokeWidth={s.width ?? 2} strokeOpacity={s.opacity ?? 1} strokeLinejoin="round" strokeLinecap="round" />
-        : <polygon key={i} points={pointsToStr(s.points)} fill={s.fill} fillOpacity={s.opacity ?? 1} stroke={s.stroke} strokeWidth={s.kind === 'parcelle' ? 2.5 : 1} strokeLinejoin="round" />)}
+        : <polygon key={i} points={pointsToStr(s.points)} fill={s.fill} fillOpacity={s.opacity ?? 1} stroke={s.stroke} strokeWidth={s.kind === 'parcelle' ? 2.5 : (s.kind === 'bati' ? 1.6 : 1)} strokeDasharray={s.dash} strokeLinejoin="round" />)}
       {(labels || []).map((l, i) => (
-        <text key={'l' + i} x={l.x} y={l.y} fontSize={11} fill="#14201A" fontFamily={MONO} textAnchor={(l.anchor as any) || 'middle'}
+        <text key={'l' + i} x={l.x} y={l.y} fontSize={11} fontWeight={600} fill={l.color || '#14201A'} fontFamily={MONO} textAnchor={(l.anchor as any) || 'middle'}
           transform={l.rotate ? `rotate(${l.rotate} ${l.x} ${l.y})` : undefined}
-          style={{ paintOrder: 'stroke', stroke: '#FFFFFF', strokeWidth: 3 }}>{l.text}</text>
+          style={{ paintOrder: 'stroke', stroke: l.color === '#FFFFFF' ? '#0B0F0D' : '#FFFFFF', strokeWidth: 3 }}>{l.text}</text>
       ))}
     </>
   )
 }
+function reculRue(d: PageAcq): number | null {
+  const r = d.regles_plu.find((x) => x.label === 'Distance à la rue')
+  if (!r) return null
+  const m = /(\d+(?:[.,]\d+)?)/.exec(r.valeur)
+  return m ? parseFloat(m[1].replace(',', '.')) : null
+}
 function VuDuCiel({ d }: { d: PageAcq }) {
   const [sansPhoto, setSansPhoto] = useState(false)
-  const { shapes, labels, w, h } = useMemo(() => vuDuCiel(d.gabarit as GabaritGeo), [d])
+  const { shapes, labels, w, h } = useMemo(() => vuDuCiel({ ...(d.gabarit as GabaritGeo), reculRueM: reculRue(d) }), [d])
   if (!shapes.length) return null
   const fond = `/outils/page-acquereur/${encodeURIComponent(d.idu)}/fond.jpg`
   return (
@@ -232,20 +241,20 @@ function VuDuCiel({ d }: { d: PageAcq }) {
     </Section>
   )
 }
-function Volume({ d, note }: { d: PageAcq; note: string }) {
-  const { shapes, w, h } = useMemo(() => volume(d.gabarit as GabaritGeo), [d])
+function Volume({ d, note, sur = 'Dans la rue, en volume' }: { d: PageAcq; note: string; sur?: string }) {
+  const { shapes, labels, w, h } = useMemo(() => volume(d.gabarit as GabaritGeo), [d])
   if (!shapes.length) return null
   return (
-    <Section sur="Dans la rue, en volume">
+    <Section sur={sur}>
       <div style={{ border: `1px solid ${C.line}`, borderRadius: 6, overflow: 'hidden', background: C.wash }}>
-        <svg viewBox={`0 0 ${w} ${h}`} width="100%" style={{ display: 'block' }} role="img"><Formes shapes={shapes} /></svg>
+        <svg viewBox={`0 0 ${w} ${h}`} width="100%" style={{ display: 'block' }} role="img"><Formes shapes={shapes} labels={labels} /></svg>
       </div>
-      <Legende items={[['#4ADE80', 'Volume autorisé par le PLU'], ['#E6E6E0', 'Bâti actuel'], ['#C6CDC8', 'Bâtiments voisins'], ['#FDF3B4', 'Le terrain']]} />
+      <Legende items={[['#4ADE80', 'Volume autorisé par le PLU'], ['#A7AFA9', 'Maison actuelle'], ['#CDD3CE', 'Bâtiments voisins'], ['#FDF3B4', 'Le terrain']]} />
       <div style={{ fontSize: 12, color: C.dim }}>{note}</div>
     </Section>
   )
 }
-function ReglesPlu({ d }: { d: PageAcq }) {
+function ReglesPlu({ d, compact = false }: { d: PageAcq; compact?: boolean }) {
   if (!d.regles_plu.length) return null
   return (
     <div>
@@ -253,10 +262,11 @@ function ReglesPlu({ d }: { d: PageAcq }) {
         Les règles du PLU de {d.commune}{d.zone_lib ? `, zone ${d.zone_lib}` : ''}
       </div>
       {d.regles_plu.map((r, i) => (
-        <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: '10px 0', borderTop: `1px solid ${C.line}` }}>
+        // compact (téléphone) : l'article passe À LA LIGNE pour ne jamais être coupé à droite.
+        <div key={i} style={{ display: 'flex', flexWrap: compact ? 'wrap' : 'nowrap', alignItems: 'baseline', gap: compact ? '2px 10px' : 12, padding: '10px 0', borderTop: `1px solid ${C.line}` }}>
           <div style={{ flex: '1 1 auto', fontSize: 14, color: C.ink }}>{r.label}</div>
           <div style={{ fontFamily: MONO, fontSize: 14, color: C.ink, whiteSpace: 'nowrap' }}>{r.valeur}</div>
-          <div style={{ flex: '0 0 140px', fontSize: 12, color: C.dim, textAlign: 'right' }}>{r.article || ''}</div>
+          {r.article && <div style={{ flex: compact ? '1 1 100%' : '0 0 140px', fontSize: 12, color: C.dim, textAlign: 'right' }}>{r.article}</div>}
         </div>
       ))}
       <div style={{ borderTop: `1px solid ${C.line}` }} />
@@ -298,20 +308,15 @@ function MarcheBloc({ d }: { d: PageAcq }) {
   )
 }
 function marcheLignes(d: PageAcq): { label: string; sous: string; valeur: string }[] {
-  const out: { label: string; sous: string; valeur: string }[] = []
-  const arr = Array.isArray(d.marche?.lignes) ? d.marche.lignes : []
-  for (const l of arr) {
-    const v = l?.valeurs?.par_zone
-    if (l?.cle === 'prix_terrain_nu_par_zone' && v) {
-      for (const k of Object.keys(v)) {
-        const z = v[k]
-        if (z?.calculable && z?.median_eur_m2) out.push({ label: `Terrains nus en zone ${k}`, sous: `prix médian · ${z.n} ventes · DVF`, valeur: `${eur(z.median_eur_m2)} €/m²` })
-      }
-    } else if (typeof l?.phrase === 'string' && l?.calculable !== false && /€/.test(l.phrase)) {
-      out.push({ label: l.phrase, sous: '', valeur: '' })
-    }
-  }
-  return out
+  // Prix médians DVF AUTOUR de la parcelle (secteur cadastral), par type de bien. Pour une maison,
+  // la maison vient d'abord ; pour un terrain, le terrain d'abord. Rien si la donnée manque.
+  const ordre = d.variante === 'maison' ? ['maison', 'appartement', 'terrain'] : ['terrain', 'maison', 'appartement']
+  const rows = [...(d.marche_local || [])].sort((a, b) => ordre.indexOf(a.type_bien) - ordre.indexOf(b.type_bien))
+  return rows.map((r) => ({
+    label: r.label,
+    sous: `prix médian · ${r.n} vente${r.n > 1 ? 's' : ''}${r.fenetre ? ` · ${r.fenetre}` : ''}`,
+    valeur: `${eur(r.prix_m2)} €/m²`,
+  }))
 }
 function TeaserEtude({ d }: { d: PageAcq }) {
   if (!d.etude_teaser) return null
@@ -350,6 +355,15 @@ const MENTION_VEND = `Document d’information établi le ${AUJOURD()} à partir
 function badge(txt: string, fort: boolean) {
   return <span style={{ display: 'inline-flex', alignItems: 'center', height: 24, padding: '0 10px', borderRadius: 999, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', background: fort ? C.amberBg : C.greenBg, color: fort ? C.amber : C.green }}>{txt}</span>
 }
+function Vignette({ d, cle }: { d: PageAcq; cle: string }) {
+  const { shapes, w, h } = useMemo(() => scenarioVolume(d.gabarit as GabaritGeo, cle), [d, cle])
+  if (!shapes.length) return null
+  return (
+    <div style={{ background: C.wash, borderBottom: `1px solid ${C.line}`, borderRadius: '6px 6px 0 0', padding: 8 }}>
+      <svg viewBox={`0 0 ${w} ${h}`} width="100%" style={{ display: 'block', maxWidth: 230, margin: '0 auto' }} role="img"><Formes shapes={shapes} /></svg>
+    </div>
+  )
+}
 function Scenarios({ d }: { d: PageAcq }) {
   const vis = d.scenarios.filter((s) => s.visible)
   const vf = d.taxe_meta.valeur_forfaitaire_m2, tc = d.taxe_meta.taux_communal_pct, td = d.taxe_meta.taux_departemental_pct
@@ -362,7 +376,9 @@ function Scenarios({ d }: { d: PageAcq }) {
         {vis.map((s) => {
           const permis = s.demarche.regime === 'permis'
           return (
-            <div key={s.cle} style={{ flex: '1 1 220px', minWidth: 0, border: `1px solid ${C.line}`, borderRadius: 6, background: C.paper, display: 'flex', flexDirection: 'column', padding: '14px 16px 16px', gap: 8 }}>
+            <div key={s.cle} style={{ flex: '1 1 220px', minWidth: 0, border: `1px solid ${C.line}`, borderRadius: 6, background: C.paper, display: 'flex', flexDirection: 'column' }}>
+              <Vignette d={d} cle={s.cle} />
+              <div style={{ display: 'flex', flexDirection: 'column', padding: '14px 16px 16px', gap: 8 }}>
               <div style={{ fontSize: 15, fontWeight: 600, color: C.ink }}>{s.titre}</div>
               <div style={{ fontFamily: MONO, fontSize: 24, fontWeight: 500, color: C.ink, lineHeight: 1.1 }}>+ {Math.round(s.surface_m2)}<span style={{ fontSize: 14, color: C.dim }}> m²</span></div>
               <div style={{ fontSize: 13, color: C.dim }}>{s.sous_titre}</div>
@@ -375,6 +391,7 @@ function Scenarios({ d }: { d: PageAcq }) {
                 <div style={{ fontFamily: MONO, fontSize: 15, color: C.ink, whiteSpace: 'nowrap' }}>{s.taxe?.eur != null ? `≈ ${eur(s.taxe.eur)} €` : '—'}</div>
               </div>
               {s.taxe?.eur == null && s.taxe?.message && <div style={{ fontSize: 12, color: C.amber }}>{s.taxe.message}</div>}
+              </div>
             </div>
           )
         })}
@@ -392,7 +409,8 @@ function Acquereur({ d, tel }: { d: PageAcq; tel: boolean }) {
   if (tel) return <Mobile d={d} />
   const maison = d.variante === 'maison'
   const dessinable = d.cartes.length > 0 && (d.gabarit.status === 'ok')
-  const h1 = maison ? 'Ce que vous pouvez faire de cette maison' : 'Ce que vous pouvez construire sur ce terrain'
+  const h1 = d.avert_zone_non_calibree ? 'Cette parcelle en bref'
+    : (maison ? 'Ce que vous pouvez faire de cette maison' : 'Ce que vous pouvez construire sur ce terrain')
   const sub = maison
     ? 'La maison actuelle n’utilise pas tout ce que le plan local d’urbanisme autorise. Voici ce qui reste possible, sur ce terrain précis.'
     : 'Ce que le plan local d’urbanisme autorise ici, dessiné sur le terrain réel et au milieu des bâtiments voisins.'
@@ -404,7 +422,7 @@ function Acquereur({ d, tel }: { d: PageAcq; tel: boolean }) {
         <div>
           <SousTitreZone d={d} />
           <h1 style={{ margin: '4px 0 0', fontSize: 30, lineHeight: 1.15, fontWeight: 700, letterSpacing: '-0.01em' }}>{h1}</h1>
-          <div style={{ fontSize: 15, color: C.dim, paddingTop: 6, maxWidth: 640 }}>{sub}</div>
+          {!d.avert_zone_non_calibree && <div style={{ fontSize: 15, color: C.dim, paddingTop: 6, maxWidth: 640 }}>{sub}</div>}
         </div>
         {d.avert_zone_non_calibree && (
           <div style={{ background: C.amberBg, border: `1px solid ${C.warnLine}`, borderRadius: 6, padding: '12px 16px', fontSize: 14, color: C.ink }}>{d.avert_zone_non_calibree}</div>
@@ -446,7 +464,7 @@ function Mobile({ d }: { d: PageAcq }) {
           <h1 style={{ margin: '4px 0 0', fontSize: 23, lineHeight: 1.15, fontWeight: 700 }}>{maison ? 'Ce que vous pouvez faire de cette maison' : 'Ce que vous pouvez construire sur ce terrain'}</h1>
         </div>
         {d.avert_zone_non_calibree && <div style={{ background: C.amberBg, border: `1px solid ${C.warnLine}`, borderRadius: 6, padding: '10px 12px', fontSize: 13 }}>{d.avert_zone_non_calibree}</div>}
-        {dessinable && <VuDuCiel d={d} />}
+        {dessinable && <Volume d={d} note="Faites tourner la vue au doigt. En vert : le volume autorisé par le PLU." />}
         {dessinable && <div>
           {d.cartes.map((ca, i) => (
             <div key={ca.cle} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderTop: i === 0 ? 'none' : `1px solid ${C.line}` }}>
@@ -468,7 +486,7 @@ function Mobile({ d }: { d: PageAcq }) {
         </div>}
         <AVerifier items={d.a_verifier} />
         {!dessinable && <MarcheBloc d={d} />}
-        <ReglesPlu d={d} />
+        <ReglesPlu d={d} compact />
         <div style={{ borderTop: `1px solid ${C.line}`, paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
             {c.logo_data_uri ? <img src={c.logo_data_uri} alt="" style={{ width: 40, height: 40, borderRadius: 999, objectFit: 'cover' }} /> : <div style={{ width: 40, height: 40, borderRadius: 999, border: '1px dashed #AEB7B0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: C.dim }}>logo</div>}
@@ -493,12 +511,32 @@ function phrasesVendeur(d: PageAcq): string[] {
   const zone = d.zone_lib ? `, zone ${d.zone_lib}` : ''
   if (d.sdp_residuelle_m2 != null)
     out.push(`Possibilité d’extension : ${d.sdp_residuelle_m2} m² de surface de plancher encore constructibles (PLU de ${d.commune}${zone}).`)
-  const he = d.gabarit.hauteurEgoutM, hb = d.bati.hauteur_faitage_m
-  if (he != null && hb != null)
-    out.push(`Surélévation possible : hauteur autorisée de ${num(he)} m à l’égout, la construction actuelle en fait ${num(hb)} au faîtage.`)
+  const hf = d.gabarit.hauteurReglementaireM, hb = d.bati.hauteur_faitage_m
+  if (hf != null && hb != null)
+    out.push(`Surélévation possible : hauteur autorisée de ${num(hf)} m au faîtage, la construction actuelle en fait ${num(hb)}.`)
   const piece = d.scenarios.find((s) => s.cle === 'piece' && s.visible)
   if (piece) out.push(`Extension jusqu’à ${Math.round(piece.surface_m2)} m² réalisable sur simple déclaration préalable.`)
   return out
+}
+function QuiCelaInteresse() {
+  const items = [
+    ['Une famille qui s’agrandit', 'Elle achète la maison d’aujourd’hui et sait qu’elle pourra ajouter une chambre ou un étage.'],
+    ['Un investisseur', 'Il regarde les mètres carrés qu’il peut créer, pas seulement ceux qui existent.'],
+    ['Un acheteur hésitant', 'Le potentiel écrit noir sur blanc répond à « est-ce que je pourrai agrandir ? ».'],
+  ]
+  return (
+    <div>
+      <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: C.dim, paddingBottom: 8 }}>Qui cela intéresse</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+        {items.map(([t, p]) => (
+          <div key={t} style={{ flex: '1 1 200px', boxSizing: 'border-box', border: `1px solid ${C.line}`, borderRadius: 6, padding: 14, background: C.paper }}>
+            <div style={{ fontSize: 15, fontWeight: 600, color: C.ink }}>{t}</div>
+            <div style={{ fontSize: 13, color: C.dim, paddingTop: 4 }}>{p}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }
 function Vendeur({ d }: { d: PageAcq }) {
   const [copie, setCopie] = useState<number | null>(null)
@@ -521,10 +559,9 @@ function Vendeur({ d }: { d: PageAcq }) {
           <div style={{ fontSize: 15, color: C.dim, paddingTop: 6, maxWidth: 640 }}>C’est un argument de vente que peu d’annonces donnent. Voici d’où il vient et comment le présenter.</div>
         </div>
         <Cartes cartes={cartes} />
-        {d.cartes.length > 0 && d.gabarit.status === 'ok' && <>
-          <Section sur="Ce que l’acheteur verra"><div /></Section>
-          <Volume d={d} note="La même vue que sur la page acquéreur : le volume autorisé au-dessus et autour de la construction actuelle." />
-        </>}
+        {d.cartes.length > 0 && d.gabarit.status === 'ok' &&
+          <Volume d={d} sur="Ce que l’acheteur verra" note="La même vue que sur la page acquéreur : le volume autorisé au-dessus et autour de la construction actuelle." />}
+        <QuiCelaInteresse />
         {phrases.length > 0 && (
           <div>
             <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: C.dim, paddingBottom: 8 }}>Phrases prêtes pour l’annonce</div>

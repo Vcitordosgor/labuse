@@ -282,10 +282,10 @@ def _risques(db: Session, idu: str) -> list[dict]:
 
 
 # ── voisins, voie, cotes du terrain (pour le dessin « comme la planche ») ───────────────────
-def _voisins(db: Session, idu: str, buffer_m: int = 45) -> dict | None:
-    """Bâtiments VOISINS (BD TOPO) dans un rayon autour de la parcelle, HORS bâti de la parcelle,
-    avec leur hauteur BD TOPO. Sert à poser la construction dans son contexte (vue du ciel + volume).
-    Fait contextuel : aucun calcul réglementaire n'en dépend."""
+def _voisins(db: Session, idu: str, buffer_m: int = 30) -> dict | None:
+    """Bâtiments VOISINS (BD TOPO) à moins de 30 m de la parcelle, HORS bâti de la parcelle, avec
+    leur hauteur BD TOPO. Sert à poser la construction dans son contexte (vue en volume). Fait
+    contextuel : aucun calcul réglementaire n'en dépend."""
     rows = db.execute(text(
         "SELECT ST_AsGeoJSON(ST_Transform(s.geom_2975, 4326)) AS gj, (s.attrs->>'hauteur')::float AS h "
         "FROM spatial_layers s, parcels p "
@@ -346,7 +346,30 @@ def _reglement_url(commune: str, zone: str | None) -> str | None:
         return None
 
 
-# ── marché (pour la page vendeur) ─────────────────────────────────────────────────────────
+# ── marché (local à la parcelle, pour la page vendeur) ─────────────────────────────────────
+_TYPE_LABEL_BIEN = {"maison": "Maisons vendues dans le secteur",
+                    "appartement": "Appartements vendus dans le secteur",
+                    "terrain": "Terrains vendus dans le secteur"}
+
+
+def _marche_local(db: Session, idu: str) -> list[dict]:
+    """Les prix médians DVF AUTOUR de la parcelle (secteur cadastral = idu[:10]), par type de bien,
+    seulement quand l'effectif est suffisant (`dvf_secteur.prix_sections`, gate d'honnêteté). Rien
+    si la donnée manque — on n'affiche jamais un prix non fiable."""
+    try:
+        from ..dvf_secteur import prix_sections
+        rows = prix_sections(db, idu[:10])
+    except Exception:  # pragma: no cover
+        return []
+    out = []
+    for r in rows:
+        if r.get("assez") and r.get("mediane_prix_m2"):
+            out.append({"type_bien": r["type_bien"], "label": _TYPE_LABEL_BIEN.get(r["type_bien"], r["type_bien"]),
+                        "prix_m2": int(r["mediane_prix_m2"]), "n": r.get("n_ventes") or r.get("n"),
+                        "fenetre": r.get("fenetre")})
+    return out
+
+
 def _marche(db: Session, commune: str) -> dict | None:
     from ..faisabilite.marche_commune import build_marche_commune
     try:
@@ -518,18 +541,30 @@ def page_acquereur(idu: str, request: Request, db: Session = Depends(get_db)) ->
         plu_procedure=(revision or {}).get("procedure"), plu_prescrit_le=(revision or {}).get("prescrit_le"),
         surface_cadastre_m2=par.get("contenance_m2"), surface_mesuree_m2=par.get("surface_m2"))
 
-    # Deux cas DISTINCTS d'absence de dessin : (a) zone non calibrée (aucune règle chiffrée dans
-    # LABUSE) ; (b) zone calibrée mais plan d'implantation non calculable sur CETTE parcelle. Dans
-    # les deux cas : pas de page vide — on sert zone, règles connues, risques, marché, lien règlement.
+    # Absence de dessin : (a) zone agricole/naturelle (A/N) → en principe non constructible ;
+    # (b) zone non calibrée (aucune règle chiffrée dans LABUSE) ; (c) zone calibrée mais plan non
+    # calculable sur CETTE parcelle. Jamais de page vide : on sert zone, risques, marché, règlement.
+    # La phrase NE PROMET QUE ce qui est réellement affiché dessous.
     gabarit_ok = gab.get("status") == "ok"
+    marche_local = _marche_local(db, idu)
+    reglement_url = _reglement_url(par["commune"], par.get("zone_lib"))
+    zf = par.get("zone_fam")
+    dispo = ["les risques"]
+    if marche_local:
+        dispo.append("le marché autour")
+    if reglement_url:
+        dispo.append("le lien vers le règlement")
+    suite = " Voici ce que l'on sait tout de même : " + ", ".join(dispo) + "." if (not gabarit_ok or not regles) else ""
     avert_zone = None
-    if not regles:
-        avert_zone = ("Les règles chiffrées de cette zone ne sont pas encore dans LABUSE. "
-                      "Voici tout de même ce que l'on sait : la zone, les risques, le marché et le "
-                      "lien vers le règlement.")
+    if not regles and zf in ("A", "N"):
+        nat = "agricole" if zf == "A" else "naturelle"
+        avert_zone = (f"D'après le plan local d'urbanisme, ce terrain est en zone {nat} : "
+                      "en principe non constructible." + suite)
+    elif not regles:
+        avert_zone = ("Les règles chiffrées de cette zone ne sont pas encore dans LABUSE." + suite)
     elif not gabarit_ok:
-        avert_zone = ("Le plan d'implantation n'a pas pu être dessiné sur cette parcelle. "
-                      "Les règles du PLU, les risques et le marché restent affichés ci-dessous.")
+        avert_zone = ("Le plan d'implantation n'a pas pu être dessiné sur cette parcelle ; "
+                      "les règles du PLU restent affichées ci-dessous." + suite)
 
     return {
         "idu": idu, "commune": par["commune"], "insee": insee,
@@ -567,7 +602,8 @@ def page_acquereur(idu: str, request: Request, db: Session = Depends(get_db)) ->
         "a_verifier": av,
         # terrain : renvoi SANS chiffre vers l'étude de faisabilité (décision Vic §8).
         "etude_teaser": (var == "terrain"),
-        "reglement_url": _reglement_url(par["commune"], par.get("zone_lib")),
+        "reglement_url": reglement_url,
+        "marche_local": marche_local,
         "taxe_meta": {k: ctx[k] for k in ("annee", "source", "url", "valeur_forfaitaire_m2",
                                           "taux_communal_pct", "taux_departemental_pct",
                                           "taux_communal_millesime")},

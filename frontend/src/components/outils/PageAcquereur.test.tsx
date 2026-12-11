@@ -49,7 +49,8 @@ const MAISON: PageAcq = {
   ],
   taxe_meta: { annee: 2026, valeur_forfaitaire_m2: 892, taux_communal_pct: 5, taux_departemental_pct: 2.5, url: 'x' },
   plu_revision: { prescrit_le: '2021-12-16', procedure: 'révision générale du PLU' },
-  marche: { lignes: [{ cle: 'prix_terrain_nu_par_zone', calculable: true, valeurs: { par_zone: { U: { median_eur_m2: 287, n: 17, calculable: true } } } }] },
+  marche: null,
+  marche_local: [{ type_bien: 'maison', label: 'Maisons vendues dans le secteur', prix_m2: 3611, n: 44, fenetre: '2021-2025' }, { type_bien: 'terrain', label: 'Terrains vendus dans le secteur', prix_m2: 287, n: 17, fenetre: '2021-2025' }],
   compte: { configure: true, raison_sociale: 'Agence Horizon', coordonnees: '0262 00 00 00 · contact@horizon.re', mention: '', email: 'contact@horizon.re', nom: 'Horizon', telephone: '0262 00 00 00', courriel: 'contact@horizon.re', has_logo: false, logo_data_uri: null },
   avert_zone_non_calibree: null,
 }

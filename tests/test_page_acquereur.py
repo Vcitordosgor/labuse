@@ -64,6 +64,19 @@ def test_scenario_message_place_au_sol_quand_plus_de_place():
     assert "on agrandit en montant" in (res["note_sol"] or "")
 
 
+def test_maximum_phrase_accordee_a_la_place_au_sol():
+    # plus de place au sol → « en montant » sans « en s'étendant » (accord avec la note sol).
+    sans_sol = pa.scenarios_maison(residuelle_m2=141, emprise_bati_m2=136,
+                                   zone_implantation_m2=113, marge_hauteur_m=6, sdp_existante_m2=115)
+    maxi = next(s for s in sans_sol["scenarios"] if s["cle"] == "maximum")
+    assert "en s'étendant" not in maxi["sous_titre"] and "en montant" in maxi["sous_titre"]
+    # place au sol disponible → « en montant et en s'étendant »
+    avec_sol = pa.scenarios_maison(residuelle_m2=300, emprise_bati_m2=50,
+                                   zone_implantation_m2=250, marge_hauteur_m=6, sdp_existante_m2=115)
+    maxi2 = next(s for s in avec_sol["scenarios"] if s["cle"] == "maximum")
+    assert "en s'étendant" in maxi2["sous_titre"]
+
+
 def test_scenarios_dedoublonnage_sous_dix_pourcent():
     # deux scénarios à moins de 10 % d'écart → un seul montré (le plus grand).
     res = pa.scenarios_maison(residuelle_m2=120, emprise_bati_m2=50,

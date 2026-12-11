@@ -156,11 +156,12 @@ def scenarios_maison(*, residuelle_m2: Optional[float], emprise_bati_m2: Optiona
                 sous_titre="Une surélévation d'un niveau sur la maison actuelle.",
                 surface=min(R, float(niveau)), residuelle=R, sdp_existante=sdp_existante_m2))
 
-    # 3) le maximum — toute la surface restante
-    out.append(_scenario(
-        cle="maximum", titre="Le maximum",
-        sous_titre="Tout ce que le règlement autorise encore, en montant et en s'étendant.",
-        surface=R, residuelle=R, sdp_existante=sdp_existante_m2))
+    # 3) le maximum — toute la surface restante. La phrase s'ACCORDE à la place au sol : si l'on ne
+    #    peut plus s'étendre (note_sol), on ne dit pas « en s'étendant ».
+    maxi_sous = ("Tout ce que le règlement autorise encore, en montant."
+                 if note_sol else "Tout ce que le règlement autorise encore, en montant et en s'étendant.")
+    out.append(_scenario(cle="maximum", titre="Le maximum", sous_titre=maxi_sous,
+                         surface=R, residuelle=R, sdp_existante=sdp_existante_m2))
 
     _dedoublonner(out)
     return {"scenarios": out, "note_sol": note_sol}
