@@ -399,6 +399,8 @@ LECTURES: tuple[Lecture, ...] = (
       "surface d'intersection parcelle × zones PLU pour choisir la zone DOMINANTE servie — résolution de zone, pas un des chiffres candidats"),
     L("parcels", "flash/data.py", "prix_terrain_secteur_eur_m2", "pdf_flash",
       "collecte du rapport Flash : lit surface/geom de parcels et ancre les requêtes DVF secteur (profil secteur_dossier) du bloc marché — terrain nu secteur imprimé au Flash"),
+    L("parcels", "implantation/raccord_voirie.py", None, None,
+      "Étude de faisabilité. Identifie les autres parcelles que traverse le segment entre la rampe et l’axe routier, avec la longueur dans leur intérieur."),
     L("parcels", "implantation/terrain.py", None, None,
       "charger() [IMPLANTATION-1] : lit id/idu/numero/commune/contenance_m2 + ST_Area/ST_Union(geom_2975) des parcelles d'un terrain pour bâtir l'ASSIETTE fusionnée du moteur d'implantation (pré-faisabilité collectif : poser bâtiments/stationnement/allées) — ancre géométrique d'entrée de simulation, aucun chiffre du registre servi"),
     L("parcels", "implantation/contexte.py", None, None,
