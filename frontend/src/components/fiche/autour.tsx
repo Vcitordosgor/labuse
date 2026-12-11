@@ -63,8 +63,11 @@ export function HistoriqueSiteBlock({ f }: { f: Fiche }) {
 
 export function AutourSection({ f, idu }: { f: Fiche; idu: string }) {
   const eq = f.proximites_equipements
-  // Bus vit dans Réseaux ; ici on garde les équipements du quotidien (santé, commerces, école…).
-  const eqItems0 = (eq?.items ?? []).filter((e) => !/^bus$|transport/i.test(e.cat))
+  // Bus vit dans Réseaux ; ici les équipements du quotidien, les plus proches d'abord (planche).
+  const eqItems0 = (eq?.items ?? [])
+    .filter((e) => !/^bus$|transport/i.test(e.cat))
+    .slice()
+    .sort((a, b) => a.distance_m - b.distance_m)
   const fmtDist = (m: number) => m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${fmtInt(m)} m`
   const filo = f.marche_secteur?.filosofi_200m
   const rpls = f.marche_secteur?.rpls_commune

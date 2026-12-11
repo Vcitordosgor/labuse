@@ -47,7 +47,12 @@ export function hauteurBienMesuree(b: NonNullable<Fiche['le_bien']>): string | n
  *  KELFONCIER-FIX-2 (Lot F) — mis en formes maquette v3 : Verdict + Tuiles d'en-tête, puis Lignes de
  *  détail (aucune donnée perdue), Repli au-delà de 3 établissements. Terrain nu = Verdict + ligne
  *  « aucun établissement ». Les valeurs et le verdict « terrain nu » sont servis par le back. */
-export function BatiBlock({ f }: { f: Fiche }) {
+export function BatiBlock({ f, variant }: { f: Fiche; variant?: 'detail' }) {
+  // FICHES-V9 (LOT D) — variant 'detail' : la fiche v9 rend elle-même la COUPE du bâti (faîtage/
+  // égout + emprise, planche Terrain) et le RECENSEMENT en une phrase. On n'émet donc PAS le bandeau
+  // vert de synthèse, les trois tuiles d'en-tête, ni la Case « Bâtiments recensés » (doublons) — on
+  // ne garde que le DÉTAIL (hauteur BD TOPO, toit, DPE, RNB, établissements, discordances).
+  const detailOnly = variant === 'detail'
   const b = f.le_bien
   if (!b || !b.disponible) return null
   const dpe = f.dpe_connu
@@ -93,7 +98,7 @@ export function BatiBlock({ f }: { f: Fiche }) {
   return (
     <div className="flex flex-col gap-3" data-le-bien>
       {/* Verdict — restitution de faits servis (occupation, emprise, hauteur), aucun recalcul. */}
-      {bati ? (
+      {!detailOnly && (bati ? (
         /* FICHE-ORFEVRERIE-1 (Lot A, pt 6) — plus de « Présence de bâti à vérifier » vague : on tranche.
            BD TOPO et RNB s'accordent (N = M ≥ 1, ou RNB absent) → « N bâtiments » ; ils DIVERGENT → on le
            DIT (« Sources discordantes : N BD TOPO · M RNB »), c'est un fait, pas un doute ; emprise sans
@@ -108,13 +113,13 @@ export function BatiBlock({ f }: { f: Fiche }) {
       ) : (
         <Verdict ton="vert" reponse="Terrain nu"
           contexte={`aucun bâtiment BD TOPO, aucune hauteur LiDAR${etabList.length ? '' : ', aucun établissement rattaché'}`} />
-      )}
+      ))}
 
-      {bati && nb != null && nb >= 1 && nbRnb > 0 && nb !== nbRnb && (
+      {!detailOnly && bati && nb != null && nb >= 1 && nbRnb > 0 && nb !== nbRnb && (
         <Verdict ton="ambre" reponse="Les sources comptent des bâtiments différents"
           contexte={`${nb} selon l’IGN · ${nbRnb} au Référentiel national des bâtiments`} />
       )}
-      {bati && <Tuiles cols={3} items={tuiles} />}
+      {!detailOnly && bati && <Tuiles cols={3} items={tuiles} />}
       {/* FICHE-ORFEVRERIE-1 (reprise, pt 4) — permis autorisé APRÈS le survol LiDAR : la hauteur mesurée
           peut être dépassée (bâti modifié depuis). On le DIT, sans recalculer. */}
       {bati && faitageSourced && permisPost && (
@@ -126,7 +131,7 @@ export function BatiBlock({ f }: { f: Fiche }) {
 
       {/* FICHE-FIX-4 (Lot E) — UNE ligne de comptes cohérente : bâtiments BD TOPO · RNB · adresses BAN
           (les identifiants RNB liés vivent dans le repli « détail du bâti » ci-dessous). */}
-      {bati && (
+      {!detailOnly && bati && (
         <Case titre="Bâtiments recensés"><Lignes>
           <Ligne label="Bâtiments selon l’IGN" valeur={nb ?? 'Non comptés'} />
           <Ligne label="Référentiel national des bâtiments" valeur={nbRnb} />

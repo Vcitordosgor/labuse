@@ -83,6 +83,18 @@ const Kicker = ({ children }: { children: React.ReactNode }) => (
   <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--txt-dim)' }}>{children}</div>
 )
 
+// Règle v9 : aucun mot crié dans les phrases. Les libellés amont mettent certains mots français en
+// capitales pour insister (« SIMPLE », « À ÉTUDIER », « SECTEUR », « SANS »…). On les remet en
+// minuscules — SANS toucher aux sigles légitimes (INSEE, SPANC, EDF, TCO, DAACT, HTA, SARAH3, ANC…),
+// qui sont conservés tels quels.
+const MOTS_CRIES: Record<string, string> = {
+  SIMPLE: 'simple', MODÉRÉ: 'modéré', MODERE: 'modéré', LOURD: 'lourd', LOURDE: 'lourde',
+  ÉTUDIER: 'étudier', ETUDIER: 'étudier', SECTEUR: 'secteur', SANS: 'sans', AVEC: 'avec',
+  PROBABLE: 'probable', CONFIRMÉ: 'confirmé', CONFIRME: 'confirmé',
+}
+const decrier = (s: string): string =>
+  s.replace(/\p{Lu}[\p{Lu}'’]+/gu, (m) => MOTS_CRIES[m] ?? m)
+
 export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
   // Le sous-titre de section fermée reste UNE ligne courte, servie : « viabilisation <mot> ».
   const viabMot = f.viabilisation ? { mot: f.viabilisation.mot ?? 'à confirmer', ton: f.viabilisation.ton ?? 'neutre' } : null
@@ -100,8 +112,11 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
     racc.push({
       ton: vert ? 'vert' : 'ambre',
       nom: 'Eau et électricité',
-      resultat: viabMot.mot,
-      desc: <>{f.viabilisation!.cout_raccordement?.niveau}</>,
+      // le mot de synthèse peut traîner une parenthèse explicative : on garde le mot nu.
+      resultat: String(viabMot.mot).replace(/\s*\(.*\)\s*$/, ''),
+      desc: f.viabilisation!.cout_raccordement?.niveau
+        ? decrier(f.viabilisation!.cout_raccordement.niveau)
+        : null,
     })
   }
 
@@ -112,29 +127,35 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
       ton: assain.ton === 'vert' ? 'vert' : 'ambre',
       nom: 'Assainissement',
       resultat: assain.court,
-      desc: f.anc.phrase,
+      desc: decrier(f.anc.phrase),
     })
   } else if (f.anc) {
-    // taux de SECTEUR indicatif (source_secteur) : pas un verdict parcellaire → ligne ambre « à confirmer ».
+    // taux de secteur indicatif (source_secteur) : pas un verdict parcellaire → ligne ambre « à confirmer ».
     racc.push({
       ton: 'ambre',
       nom: 'Assainissement',
       resultat: 'à confirmer',
-      desc: f.anc.phrase,
+      desc: decrier(f.anc.phrase),
     })
   }
 
-  // (3) Fibre — Arcep (DÉPLACÉE depuis les Transports). Vert si raccordable jusqu'au bâtiment.
+  // (3) Fibre — Arcep (déplacée depuis les Transports). Vert si raccordable jusqu'au bâtiment.
+  // Description = localisation de l'immeuble · nombre d'opérateurs · Arcep (planche). Le résultat
+  // coloré porte déjà « jusqu'au bâtiment » — on ne le répète pas dans la description.
   if (f.fibre?.etat === 'servi') {
     const ftth = !!f.fibre.ftth
     const dist = f.fibre.distance_m
+    const nbOp = f.fibre.operateurs?.length ?? 0
+    const descParts = [
+      dist === 0 ? 'immeuble sur la parcelle' : dist != null ? `immeuble à ${dist} m` : null,
+      nbOp > 0 ? `${nbOp} opérateur${nbOp > 1 ? 's' : ''}` : null,
+      'Arcep',
+    ].filter(Boolean)
     racc.push({
       ton: ftth ? 'vert' : 'ambre',
       nom: 'Fibre',
       resultat: ftth ? (dist === 0 ? 'Sur la parcelle' : 'Jusqu’au bâtiment') : 'Non raccordé',
-      desc: f.fibre.phrase
-        ? f.fibre.phrase.courte.replace(/FttH/gi, 'Fibre jusqu’au bâtiment')
-        : <>{ftth ? 'Fibre jusqu’au bâtiment' : 'Bâtiment non raccordé'}{dist != null ? ` · ${dist === 0 ? 'sur la parcelle' : `${dist} m`}` : ''}{f.fibre.operateurs?.length ? ` · ${f.fibre.operateurs.length} opérateur${f.fibre.operateurs.length > 1 ? 's' : ''}` : ''} · Arcep</>,
+      desc: descParts.join(' · '),
     })
   }
 
@@ -169,10 +190,10 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
 
   // ligne de source UNIQUE (discrète, bas de section). On agrège les producteurs servis.
   const sources: string[] = []
-  if (f.viabilisation) sources.push('viabilisation LABUSE (faisceau de preuves)')
-  if (f.fibre?.etat === 'servi') sources.push('Arcep, Ma connexion internet')
-  if (hasTransport) sources.push('réseaux de transport public (OSM / GTFS)')
-  if (solaire) sources.push('ensoleillement modèle SARAH3')
+  if (f.viabilisation) sources.push('indices de viabilisation (permis voisins, bâti, voirie, zonage)')
+  if (f.fibre?.etat === 'servi') sources.push('éligibilité fibre Arcep')
+  if (hasTransport) sources.push('réseaux de transport public (OpenStreetMap / GTFS)')
+  if (solaire) sources.push('ensoleillement (modèle SARAH3)')
 
   return (
     <RefDrawer id="reseaux" icon={IC.viab} name="Réseaux et desserte" context={viabContext}>

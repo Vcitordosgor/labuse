@@ -22,9 +22,19 @@ const aleaCran = (niveau: string | null | undefined, redhibitoire: boolean): 0 |
 const NON_VERIFIE_EN_ATTENTE: { titre: string; raison: string }[] = [
   { titre: 'Zone humide', raison: 'Inventaire incomplet sur la commune, à confirmer en mairie.' },
   { titre: 'Zone de préemption des espaces naturels sensibles (ZPENS)', raison: 'Dispositif départemental.' },
-  { titre: 'Canalisations de matières dangereuses', raison: 'Gaz et hydrocarbures.' },
+  { titre: 'Canalisations de matières dangereuses', raison: 'Gaz, hydrocarbures, dont les oléoducs du Port et de Sainte-Marie.' },
   { titre: "Servitudes non publiées au Géoportail de l'urbanisme", raison: "Le certificat d'urbanisme fait foi." },
 ]
+
+// LOT D — la pente « très forte » servie en couche risques porte du jargon de bilan (« majoration VRD »,
+// seuils en capitales). On n'affiche QUE le % le plus raide utile au terrassement, nommé pour ce qu'il est
+// (pente la plus raide par endroits — pas la pente moyenne de la parcelle, qui vit dans l'en-tête et le
+// Terrain). On lit le plus grand « ~NN % » du libellé servi sans jamais réécrire le nombre.
+function pentePhrase(detail: string): { pct: string | null; texte: string } {
+  const pcts = [...detail.matchAll(/(\d{1,3}(?:[.,]\d+)?)\s*%/g)].map((m) => m[1])
+  const pct = pcts.length ? pcts.reduce((a, b) => (parseFloat(b.replace(',', '.')) > parseFloat(a.replace(',', '.')) ? b : a)) : null
+  return { pct, texte: 'terrassement et accès plus coûteux (ce n’est pas une interdiction de construire)' }
+}
 
 export function RisquesSection({ f, contraintes, etat }: {
   f: Fiche
@@ -44,9 +54,11 @@ export function RisquesSection({ f, contraintes, etat }: {
   const nHazards = f.aleas?.n_hazards
   const sols = f.sols
 
-  // Autres vigilances brutes (hors aléas structurés, bassin versant, et SUP qui vit en §Urbanisme).
+  // Pente la plus raide (couche « pente ») : rendue à part, nettoyée de son jargon de bilan.
+  const penteRaide = lignes.find((l) => l.layer === 'pente' && (l.result === 'SOFT_FLAG' || l.result === 'HARD_EXCLUDE')) ?? null
+  // Autres vigilances brutes (hors aléas structurés, bassin versant, pente, et SUP qui vit en §Urbanisme).
   const autresVig = lignes.filter((l) => (l.result === 'SOFT_FLAG' || l.result === 'HARD_EXCLUDE')
-    && l.layer !== 'bassin_versant' && l.layer !== 'risques' && l.layer !== 'sup')
+    && l.layer !== 'bassin_versant' && l.layer !== 'risques' && l.layer !== 'sup' && l.layer !== 'pente')
   const aUneSup = lignes.some((l) => (l.result === 'SOFT_FLAG' || l.result === 'HARD_EXCLUDE') && l.layer === 'sup')
   const inconnues = lignes.filter((l) => l.result === 'UNKNOWN')
   const sansObjet = lignes.filter((l) => l.result === 'PASS')
@@ -55,7 +67,7 @@ export function RisquesSection({ f, contraintes, etat }: {
   const ligneMt = f.proximites?.ligne_mt
   const enr = f.enr_exclue_toiture
   const mco = f.mesures_compensatoires
-  const aDetails = !!ligneMt || !!enr || !!mco || !!f.proximites?.ligne_ht || autresVig.length > 0 || aUneSup
+  const aDetails = !!ligneMt || !!enr || !!mco || !!f.proximites?.ligne_ht || !!penteRaide || autresVig.length > 0 || aUneSup
 
   // « Aller plus loin » : État des risques (ERP) → Errial (téléservice IAL, pré-rempli adresse/commune).
   const er = errialUrl(f.adresse, f.commune)
@@ -151,6 +163,14 @@ export function RisquesSection({ f, contraintes, etat }: {
                   label={<><span className="text-amber">Ligne haute tension</span><InfoI aria="Sur la ligne haute tension" tip={`${f.proximites.ligne_ht.libelle} — ${f.proximites.ligne_ht.source}`} /></>}
                   valeur="au contact" />
               )}
+              {penteRaide && (() => {
+                const { pct, texte } = pentePhrase(String(penteRaide.detail || ''))
+                return (
+                  <Ligne long ton="ambre" title={texte}
+                    label={<><span className="text-amber">Pente forte</span>{pct ? <> — jusqu’à ≈ {pct} % par endroits</> : null}</>}
+                    valeur={<span className="text-txt-mut">{texte}</span>} />
+                )
+              })()}
               {enr && (enr.disponible && enr.zones.length > 0
                 ? enr.zones.filter((zone, index, zones) => zones.findIndex((o) => o.libelle === zone.libelle && o.gestionnaire === zone.gestionnaire) === index).map((zn, i) => (
                   <Ligne key={`enr-${i}`} ton="ambre"

@@ -289,6 +289,92 @@ Contrôles rejoués après ces corrections : `tsc -b` + **477/477 vitest** + `vi
 Contrôles rejoués : `tsc -b` + **477/477 vitest** + `vite build` VERTS. Captures `cp1578-marche`,
 `cp1578-potentiel`, `commune-cilaos` refaites.
 
+## LOT D (11/12) — intérieur de chaque section reconstruit à l'identique des planches
+
+Constat de Vic : l'ordre et les déplacements étaient faits, mais l'intérieur des sections gardait d'anciens
+blocs. Chaque section a été **reconstruite d'après sa planche** (`docs/design/maquettes/fiches-v9/planches/`),
+la planche faisant foi. Front seulement.
+
+### Partout
+- **« Aller plus loin »** refait : composant `AllerPlusLoin` + CSS `.apl*` → **une case séparée par outil,
+  bord vert (1px #4ADE80), titre en vert, flèche à droite**, 8 px entre les cases (fini le bloc plein groupé).
+  Vérifié : 5 cases distinctes bord vert sur Potentiel, 2 sur Identité, etc.
+- **Aucun mot en capitales dans les phrases** : fonction `decrier()` (Réseaux) + réécritures (Risques, Potentiel)
+  retirent « À ÉTUDIER / SECTEUR / SANS / MESURÉE / > seuil 30% »… Les petits titres de bloc restent en petites
+  capitales (CSS), comme la planche.
+- **Aucun jargon** : retirés « majoration VRD du bilan », « résiduel socle », « faisceau de preuves »,
+  « fichier PM » (→ « fichier des personnes morales »), etc. Vérifié : 0 occurrence sur les 9 sections.
+- Une seule ligne de sources par section ; un fait, une place.
+
+### Par section (CP1578 société U3c · AS0523 zone A succession)
+- **Identité** : carte propriétaire (type · société, pastille Active, nom en grand, activité + NAF, grille
+  Détention/Création/Procédure), SIREN bleu souligné / Établissement / Dirigeant, « Propriétaires successifs »,
+  filiation. Sous-titre du Scan patrimoine adapté au type (« …par la société » / « …par la collectivité »).
+- **Terrain et bâti** : ordre Surface → Bâtiment principal (coupe faîtage/égout + emprise) → Recensement (1
+  phrase) → Détail du bâti → Relief (pente + boussole + profil dans le même bloc) → Couverture + ligne « Îlot
+  autour de la parcelle » → Aller plus loin. **Bandeau vert de résumé du bâti et les 3 tuiles qui le répétaient
+  SUPPRIMÉS.**
+- **Urbanisme** : carte de zone (zone en grand, pastille, PLU, SCoT, bouton « Ouvrir le règlement de la zone »),
+  bloc « PLU en révision », règles en cases 2 colonnes avec l'article, destinations, mixité, servitudes
+  (préemption/bruit/outre-mer) — chaque servitude **une seule fois** ; emprise = **« Non précisée au règlement »**.
+- **Risques** : carte d'aléa en tête, une ligne par aléa, compteur juste ; bassin versant en une phrase.
+- **Fiscalité** : dispositifs en lignes (nom en entier puis sigle) + « Non concernée », une seule liste « Taxes
+  et taux » de 5 lignes ; sous-titre fermé « N dispositifs · zone A/B/C ».
+- **Marché** : prix médians en lignes ; « Ce terrain, au prix du secteur » (fourchette en grand) ; secteur face à
+  la commune ; bloc commune en lignes ; permis de construire.
+- **Quartier** : à proximité (3 cases triées au plus proche), carreau 200 m, parc social, stats quartier, Aller
+  plus loin ; aucun calcul par rayon.
+- **Potentiel** : carte SDP restante, marge en hauteur, gabarit, prix de sortie ; en zone non constructible,
+  **un seul message** et **seulement les outils utiles**.
+
+### RÉPONSE : pourquoi AS0523 affichait trois pentes — et ce qui est gardé
+`97415000AS0523` servait trois valeurs de pente, de **périmètres et méthodes différents** :
+- **24 %** = `pente_moy_deg` 13,5° → la **pente moyenne de l'emprise** de la parcelle. C'est **la** valeur, celle
+  de l'**en-tête** (et de la tuile « Pente » du Terrain). On la garde.
+- **16,7 %** (chez d'autres parcelles ; sur CP1578 c'est 8,1 %) = la **pente le long du profil** altimétrique
+  (un seul axe, le plus grand de la parcelle). Elle est maintenant **nommée « Pente sur cet axe »** dans le bloc
+  Relief (avant : « Pente moyenne », qui prêtait à confusion), avec la note « la pente de l'en-tête est la
+  moyenne sur toute la surface ».
+- **32 %** = la **pente la plus raide par endroits**, utilisée par l'aléa de terrassement (couche risques).
+  Elle est maintenant **nommée** « Pente forte — jusqu'à ≈ 32 % par endroits : terrassement et accès plus
+  coûteux (ce n'est pas une interdiction de construire) », et **plus jamais** présentée comme « la » pente ; le
+  jargon « (majoration VRD du bilan) » et le « > seuil 30% » en capitales sont retirés. Le nombre 32 n'est pas
+  modifié.
+Résultat : une seule pente fait autorité (24 %, en-tête), les deux autres sont explicitement nommées pour ce
+qu'elles mesurent.
+
+### Corrections de données (Lot D) — mise en forme/présentation, chiffres inchangés
+- **Marché — fourchette « ce terrain » retirée en zone A/N.** Gate sur `zone_famille ∈ {U, AU}`. Sur AS0523
+  (zone A) la fourchette **≈ 4 250 000 – 8 000 000 €** (contenance × prix de terrain surtout tiré de ventes U)
+  **ne s'affiche plus** : un terrain agricole n'a pas de valeur de terrain à bâtir. Vérifié : 0 € affiché sur
+  AS0523.
+- **Marché — « commune entière 4722 €/m² (−22 %) » corrigé.** Vérification du moteur (`mon_secteur.py`) :
+  l'écart compare en réalité le **médian bâti du secteur** au **médian bâti de la commune** (même type) — c'est
+  comparable, mais la note le libellait à tort « Prix du terrain nu ». La note est réécrite pour nommer chaque
+  nombre : « prix médian des {maisons/appartements} vendus, dans le secteur (X €/m²) face à la commune entière
+  (Y €/m²) ». Plus de comparaison entre deux prix de nature différente.
+- **Potentiel en zone non constructible (AS0523)** : un seul message « Construction neuve non autorisée en A » ;
+  outils limités à **Calculette foncière + Assemblage** (Étude de faisabilité / Gabarit / Densifier retirés).
+
+### Preuve (côte à côte planche / écran)
+`captures/v9/sidebyside/{identite,terrain,reseaux,urbanisme,risques,fiscalite,marche,quartier,potentiel}.png` —
+chaque image = **planche | écran CP1578 | écran AS0523**. Captures individuelles dans `captures/v9/apres/`
+(`cp1578-*.png`, `as0523-*.png`), bandeau cookies fermé.
+
+### Écarts restants avec les planches (et pourquoi)
+- **Carte d'aléa (Risques)** : la planche utilise un fond orange plein ; on garde la primitive `Case` (cadre
+  neutre + crans ambre de la jauge) pour ne pas introduire de couleur/variante nouvelle (règle DA). Le bloc
+  « Non vérifié » hachuré orange, lui, est conforme. → à trancher : créer une variante `Case` orange si Vic la veut.
+- **Terrain** : le profil altimétrique garde son petit sous-titre « Profil altimétrique » à l'intérieur du bloc
+  Relief (composant partagé non refondu).
+- **Certificat d'urbanisme** : la case « Aller plus loin » reste **omise** (aucune destination servie ; l'étude
+  CU est un mandat à part, maquette §6).
+- **Marché (VEFA, loyers)** : rendus en ligne/paragraphe servis plutôt qu'en ligne titre+valeur de la planche,
+  pour conserver les mises en garde (maille zone de l'Observatoire des loyers).
+- **Identité** : la phrase explicative de « Propriétaires successifs » reste derrière le « i » (composant partagé).
+
+Contrôles Lot D : `tsc -b` + **477/477 vitest** + `vite build` VERTS.
+
 ### Infrastructure (note)
 - API de dev lancée en lecture seule avec le python du worktree principal (voir §0.2) : un venv propre au
   worktree n'a pas pu être construit (roues natives bloquées) et l'env conda n'a pas de python. Aucune
