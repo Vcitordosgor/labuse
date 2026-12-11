@@ -119,3 +119,16 @@ def test_liaison_en_plan_ne_suffit_pas_pour_declarer_le_dossier_exploitable():
     assert c.statut_etude([attente], True, scene=NS(), terrain=NS(), regles=NS()) == "à compléter"
     assert c.verdict_global([attente], statut_base="exploitable en pré-faisabilité",
                             terrain=NS(has_voie=True)) == c.VERDICT_A_COMPLETER
+
+
+def test_connexion_altimetrique_reutilisee_et_fermee_apres_une_etude():
+    from contextlib import ExitStack
+    from labuse.implantation.plateformes import CotesEtude
+
+    with ExitStack() as ressources:
+        cotes = CotesEtude(None, ressources)
+        with cotes.connexion_ign() as premier:
+            assert not premier.is_closed
+        with cotes.connexion_ign() as suivant:
+            assert suivant is premier and not premier.is_closed
+    assert premier.is_closed

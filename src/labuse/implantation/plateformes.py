@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from contextlib import nullcontext
 import time
 from math import ceil, isfinite
 from statistics import median
@@ -14,16 +15,29 @@ from sqlalchemy import text
 class CotesEtude:
     """Réutiliser les mesures réussies entre variantes du même calcul uniquement."""
 
-    def __init__(self, session):
+    def __init__(self, session, ressources=None):
         self.session = session
+        self.ressources = ressources
+        self.client = None
         self.mesures = {}
         self.lacunes = 0
+
+    def connexion_ign(self):
+        import httpx
+
+        if self.client is not None:
+            return nullcontext(self.client)
+        client = httpx.Client(timeout=6, headers={"User-Agent": "labuse/1.0"})
+        if self.ressources is None:
+            return client
+        self.client = self.ressources.enter_context(client)
+        return nullcontext(self.client)
 
     def lire(self, points):
         cles = [p.wkb for p in points]
         inconnus = {k: p for k, p in zip(cles, points) if k not in self.mesures}
         if inconnus:
-            zs = _lire_source(self.session, list(inconnus.values()))
+            zs = _lire_source(self, list(inconnus.values()))
             if len(zs) == len(inconnus):
                 self.mesures.update({k: z for k, z in zip(inconnus, zs) if z is not None})
         resultat = [self.mesures.get(k) for k in cles]
@@ -39,6 +53,8 @@ def _lire(session, points):
 
 def _lire_source(session, points):
     """Un appel pour toute la série. Ne jamais substituer zéro à une lacune du raster."""
+    cache = session if isinstance(session, CotesEtude) else CotesEtude(session)
+    session = cache.session
     if not points or session is None:
         return []
     try:
@@ -59,12 +75,12 @@ def _lire_source(session, points):
     if None in valeurs and len(valeurs) == len(points):
         # Même repli RGE ALTI que la coupe. Refuser toute réponse désalignée.
         import httpx
-        from pyproj import Transformer
+        from labuse.geo import _transformer_2975_to_4326
         from labuse.connectors.rge_alti import fetch_elevations
-        projection = Transformer.from_crs(2975, 4326, always_xy=True)
+        projection = _transformer_2975_to_4326()
         indices = [i for i, z in enumerate(valeurs) if z is None]
         coords = [projection.transform(points[i].x, points[i].y) for i in indices]
-        with httpx.Client(timeout=6, headers={"User-Agent": "labuse/1.0"}) as client:
+        with cache.connexion_ign() as client:
             for tentative in range(2):
                 try:
                     alts = fetch_elevations(coords, client=client)

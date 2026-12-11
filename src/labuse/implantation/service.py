@@ -1659,6 +1659,14 @@ def terrain_trop_grand(surface_m2: float) -> bool:
 def etudier_payload(session, entree: dict) -> dict:
     """Payload d'étude servi par l'API. `entree` = {idus, type_projet, objectif, programme,
     stationnement, terrain, hypotheses}. Lève ValueError sur entrée invalide (→ 400 côté route)."""
+    from contextlib import ExitStack
+    from .plateformes import CotesEtude
+
+    with ExitStack() as ressources:
+        return _calculer_payload(session, entree, CotesEtude(session, ressources))
+
+
+def _calculer_payload(session, entree, cotes):
     valider_entree_etude(entree)
     idus = [str(i).strip() for i in (entree.get("idus") or []) if str(i).strip()]
     objectif = entree.get("objectif") or "equilibre"
@@ -1760,8 +1768,7 @@ def etudier_payload(session, entree: dict) -> dict:
                 _appliquer_programme_au_scenario(s, demande, conv, regles)
 
     retenus = [*scenarios, *(s for _, s, _ in variantes if s is not None)]
-    from .plateformes import CotesEtude, caler, controler_calage
-    cotes = CotesEtude(session)
+    from .plateformes import caler, controler_calage
     calages = {}
     for scn in {id(s): s for s in retenus}.values():
         cle = tuple((o.ref, o.geom_world.wkb) for o in scn.scene.of("batiment_emprise")
