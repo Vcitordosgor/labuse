@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EtudePdfIn, EtudeVariante } from '../../../lib/api'
-import { retouche, signature, couches, bilan } from './negociation'
+import { retouche, signature, couches, bilan, montantCentimes } from './negociation'
 
 const source: EtudePdfIn = {
   idus: ['a', 'b'], type_projet: 'collectif', stationnement: 'sous_sol', niveaux_sous_sol: 1,
@@ -8,8 +8,8 @@ const source: EtudePdfIn = {
   programme: { mode: 'saisi', lignes: [{ type: 'T2', nombre: 2, surface_m2: 46.6, varangue_m2: 9 }] },
 }
 const plan = {
-  programme: { surface_tenue_m2: 93.2 }, resume: { sdp_m2: 100 }, stationnement: { places: 4 },
-  decision: { coherent: true }, geojson: { features: [{ properties: { kind: 'place_ss' } }] },
+  programme: { surface_tenue_m2: 93.2 }, resume: { logements: 2, sdp_m2: 100 }, stationnement: { places: 4 },
+  decision: { plan: 2, coherent: true }, geojson: { features: [{ properties: { kind: 'place_ss' } }] },
 } as unknown as EtudeVariante
 
 describe('Essai contrôlé', () => {
@@ -36,5 +36,25 @@ describe('Essai contrôlé', () => {
     expect(bilan(plan, ['100', '100', '0', '0', '0'])?.solde).toBe(-680)
     expect(bilan(plan, ['2000', '1000', '3000', '25000', '5000'])?.solde).toBe(44400)
     expect(bilan({ ...plan, decision: undefined }, ['2000', '1000', '3000', '0', '0'])).toBeNull()
+  })
+})
+
+describe('Bilan chiffré de la révision', () => {
+  it('arrondit une seule fois par ligne et conserve le déficit', () => {
+    const demi = { ...plan, programme: { ...plan.programme, surface_tenue_m2: 1.5 } }
+    expect(bilan(demi, ['0,01', '0', '0', '1', '0'])).toEqual({
+      recettes: 0.02, cout: 1, solde: -0.98, disponibleCentimes: 2,
+    })
+  })
+  it('garde une quantité ou un compte inconnu vide', () => {
+    expect(bilan({ ...plan, resume: {} } as EtudeVariante, Array(5).fill('1'))).toBeNull()
+    expect(bilan({ ...plan, programme: { ...plan.programme, surface_tenue_m2: null } }, Array(5).fill('1'))).toBeNull()
+    for (const texte of ['', '1.234', '-1', '1e4', 'NaN']) expect(montantCentimes(texte)).toBeNull()
+    expect(montantCentimes('10,01')).toBe(1001)
+  })
+  it('détache le prix de la solution retouchée', () => {
+    const h = { revision_id: 'ER-ancienne', scenario_ref: 'optimisation', vente_m2: '1',
+      travaux_m2: '1', parking_place: '1', foncier: '0', autres: '0', source: 'Essai' }
+    expect(retouche({ ...source, annexe_economique: h }, 'profondeur', 10)).not.toHaveProperty('annexe_economique')
   })
 })

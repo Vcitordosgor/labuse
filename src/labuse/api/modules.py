@@ -2615,6 +2615,10 @@ def _worker_etude_pdf(data: dict, idus: list[str], scenario_ref: str | None, gen
         if scenario_ref and not any(v.get("ref") == scenario_ref and not v.get("absente")
                                     for v in payload.get("variantes") or []):
             raise ValueError("Cette variante ne figure pas dans la révision enregistrée.")
+    annexe = data.get("annexe_economique")
+    if annexe and (not revision_id or not scenario_ref or annexe["revision_id"] != revision_id
+                   or annexe["scenario_ref"] != scenario_ref or (payload or {}).get("lotissement")):
+        raise ValueError("Le bilan exige la révision et la variante du plan chiffré.")
     if payload is None:
         payload = _worker_etude(data, idus)
     # FIX-FINAL-1 (régression NU-E-055 / NU-D-001) — refus « hors périmètre » : document de refus honnête
@@ -2625,7 +2629,7 @@ def _worker_etude_pdf(data: dict, idus: list[str], scenario_ref: str | None, gen
         rendu = ef.rendu_lotissement(payload, genere_le=genere_le)
     elif revision_id and scenario_ref:
         from ..exports.etude_decision import rendu_decision
-        rendu = rendu_decision(payload, scenario_ref, genere_le)
+        rendu = rendu_decision(payload, scenario_ref, genere_le, annexe=annexe) if annexe else rendu_decision(payload, scenario_ref, genere_le)
     else:
         rendu = ef.rendu_etude(payload, genere_le=genere_le, scenario_ref=scenario_ref)
     pdf = render_pdf(rendu["html"])
@@ -3149,7 +3153,11 @@ def etude_revision_par_config(body: EtudeIn, db: Session = Depends(get_db)) -> d
     return payload
 
 
+from ..implantation.economie_etude import HypothesesEconomiques
+
+
 class EtudePdfIn(EtudeIn):
+    annexe_economique: HypothesesEconomiques | None = None
     revision_id: str | None = Field(None, pattern=r"^ER-[a-f0-9]{32}$")
     # IMPLANTATION-3 — l'export FIGÉ de l'outil : mêmes entrées que l'écran (EtudeIn) + le scénario
     # AFFICHÉ (scenario_ref) que la tuile « Étude de faisabilité (PDF) » transmet. La 9e carte Docs
@@ -3179,6 +3187,8 @@ def _archiver_etude(db: Session, request: Request, body: dict, payload: dict,
                    "insee": payload.get("regles", {}).get("insee")},
         "_empreinte": body.get("empreinte"),   # Lot 5.1 — clé uniforme lue par la bibliothèque
     }
+    if body.get("annexe_economique"):
+        recette["config"]["annexe_economique"] = body["annexe_economique"]
     try:
         db.execute(text(
             "INSERT INTO documents_generes (compte_id, doc_type, cible_idus, hypotheses, millesimes)"
@@ -3250,13 +3260,17 @@ def etude_pdf(body: EtudePdfIn, request: Request, db: Session = Depends(get_db))
         # « relancez » (jamais un 504 ni un onglet figé), le processus est tué, rien ne reste en fond.
         res = _dans_processus(_worker_etude_pdf, (data, idus, scenario_ref, genere_le))
     except ValueError as exc:
-        if body.revision_id:
+        if body.revision_id or body.annexe_economique:
             raise HTTPException(409, detail=str(exc)) from exc
         # DOCS-1 (décision Vic) — aucun scénario d'implantation : l'Étude rend un DOCUMENT DE REFUS
         # propre (comme le Gabarit), avec la VRAIE raison quand elle est connue (zone N, PPR rouge…),
         # jamais une 400 qui laisse l'utilisateur devant une erreur.
         return _etude_refus_pdf(db, idus, str(exc))
-    except HTTPException:
+    except HTTPException as exc:
+        if not body.revision_id and exc.status_code == 503 and exc.detail == _ETUDE_TROP_LOURDE:
+            raise HTTPException(503, detail={**_ETUDE_TROP_LOURDE,
+                "message": "Le calcul et le rendu du dossier ont dépassé le délai. Lancez l’Étude depuis Docs, "
+                           "puis exportez le PDF du plan affiché."}) from exc
         raise
     except Exception:  # noqa: BLE001 — échec de rendu WeasyPrint (remonté de l'enfant) : dit comme technique.
         logging.getLogger("labuse").exception("étude de faisabilité : échec du rendu PDF")

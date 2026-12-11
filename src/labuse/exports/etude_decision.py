@@ -58,10 +58,13 @@ section:nth-of-type(3) td,section:nth-of-type(3) th{padding:1mm 1.5mm}
 section:nth-of-type(3) h2{margin-top:4mm}
 section:nth-of-type(3) p{margin:1mm 0 2mm}
 a{color:#106957}li{margin:1mm 0}ul{padding-left:5mm}
+.gradins p{margin:1mm 0 2mm}.gradins h2{margin:3mm 0 1mm}
+.gradins li{margin:.5mm 0;break-inside:avoid}
+.gradins ul{margin:1mm 0}.gradins .coupe svg{max-height:70mm}
 """
 
 
-def rendu_decision(payload, ref, genere_le):
+def rendu_decision(payload, ref, genere_le, *, annexe=None):
     from ..implantation.decision import decision, libelle_signalement, perimetre, surfaces_plan
 
     v = next((x for x in payload.get("variantes") or [] if not x.get("absente") and x.get("ref") == ref), None)
@@ -123,6 +126,8 @@ def rendu_decision(payload, ref, genere_le):
         synthese += f'<p class="note">{texte(lecture["objectif"])}</p>'
     if lecture.get("acces_isole"):
         synthese += f'<p class="note">{texte(lecture["acces_isole"])}</p>'
+    if annexe is not None:
+        synthese += '<p class="note">Bilan de cette variante et hypothèses saisis en dernière page.</p>'
     if payload.get("terrain_suppose_libere"):
         synthese += '<p class="note">Le calcul suppose le bâti existant démoli.</p>'
     if s["hors_zone"] and s["hors_zone"] > 1:
@@ -246,7 +251,7 @@ def rendu_decision(payload, ref, genere_le):
                        f'Pour niveler le sol jusqu’aux planchers, enlever environ {nombre(floor(terre["au_dessus_m3"] + 0.5))} m³ '
                        f'et combler environ {nombre(floor(terre["au_dessous_m3"] + 0.5))} m³. '
                        f'Maille de {nombre(terre["maille_m"], 2)} m. Hors sous-sol, fondations, talus et soutènements.</p>')
-        html += page("Implantation en gradins", option + alerte)
+        html += page("Implantation en gradins", '<div class="gradins">' + option + alerte + "</div>")
     controles = v.get("controles") or []
     bilan = " · ".join(f"{n} {k.lower()}" for k,n in sorted(d["controles"].items()))
     preuves = f'<p>{len(controles)} contrôles · {texte(bilan)}</p><div class="sources">'
@@ -270,5 +275,39 @@ def rendu_decision(payload, ref, genere_le):
         preuves += f'<p><a href="{texte(url)}">Consulter le règlement original · {texte(r.get("millesime"))}</a></p>'
     preuves += f'<p class="note">Révision {texte(payload["revision_id"])} · {texte(titre)}</p>'
     html += page("Contrôles et sources", preuves if avec_gradins else preuves + alerte)
+    if annexe is not None:
+        from ..implantation.economie_etude import chiffrer
+        b = chiffrer(payload, v, annexe)
+
+        def euros(valeur):
+            return f"{valeur:,.2f}".replace(",", " ").replace(".", ",") + " €"
+
+        postes = ["Vente · m² de logements avec varangues", "Travaux · m² clos hors parking",
+                  "Stationnement · place dessinée", "Foncier de toute l’assiette · forfait",
+                  "Autres coûts · forfait"]
+        lignes = [[nom, nombre(q, 1) if i < 2 else nombre(q), euros(prix), euros(montant)]
+                  for i, (nom, q, prix, montant) in enumerate(zip(postes, b["quantites"], b["unitaires"], b["montants"]))]
+        contenu = f'<p>{texte(site)} · {texte(titre)} · {texte(payload["revision_id"])} · {texte(b["ref"])}</p>'
+        contenu += "<p>Hypothèses saisies pour ce plan, en euros HT. La surface de vente indicative multiplie les quantités dessinées par les surfaces saisies par type, varangues comprises.</p>"
+        contenu += tableau(["Poste", "Quantité", "Prix unitaire HT", "Montant HT"], lignes)
+        contenu += tableau(["Résultat", "Montant HT"], [["Recettes estimées", euros(b["recettes"])],
+                            ["Total des coûts saisis, foncier inclus", euros(b["cout"])],
+                            ["Solde avant impôt", euros(b["solde"])]])
+        if b["cible"] is not None:
+            disponible = b["foncier_admissible"]
+            libelle = "Foncier disponible pour ce solde" if disponible >= 0 else "Déficit avant tout achat de terrain"
+            contenu += tableau(["Hypothèse de négociation", "Montant HT"],
+                               [["Solde à conserver", euros(b["cible"])], [libelle, euros(abs(disponible))]])
+        liaison_chiffree = v.get("stationnement", {}).get("liaison") or {}
+        avis_parking = liaison_chiffree.get("avis") if (liaison_chiffree.get("manoeuvre") or {}).get("virages_a_plat") else None
+        reserves = [(d.get("lecture") or {}).get("acces_isole"), avis_parking]
+        if v.get("stationnement", {}).get("mode") == "sous_sol" and not reserves[1]:
+            reserves[1] = "La desserte des places chiffrées en sous-sol reste à démontrer."
+        for reserve in filter(None, reserves):
+            contenu += f'<p class="note"><b>Accès sur ce plan</b> · {texte(reserve)}</p>'
+        contenu += f'<p>Référence du chiffrage · {texte(b["source"] or "Non renseignée")}</p>'
+        contenu += "<p class='note'>Les montants viennent de la saisie. Vérifier la desserte des places et le métrage de vente. Démolition, soutènements, réseaux, honoraires, financement, frais d’acquisition, taxes et aléas doivent être couverts dans les coûts saisis.</p>"
+        html += page("Bilan de la variante", contenu)
+        numero += "-" + b["ref"]
     return {"numero": numero, "retenu_ref": ref, "html": '<!doctype html><html lang="fr"><meta charset="utf-8"><style>'
             + _FONT_FACE + _STYLE + "</style><body>" + html + "</body></html>"}

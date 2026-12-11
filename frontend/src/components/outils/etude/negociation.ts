@@ -5,6 +5,7 @@ export type Solution = { demande: EtudePdfIn; resultat: EtudePayload; ref: strin
 // Un seul paramètre change. La clé de l'ancien PDF ne doit pas accompagner le nouveau calcul.
 export function retouche(source: EtudePdfIn, action: 'parking' | 'profondeur', profondeur?: number): EtudeIn {
   const d = { ...source }
+  delete d.annexe_economique
   delete d.revision_id
   delete d.scenario_ref
   delete d.empreinte
@@ -44,15 +45,31 @@ export function couches(nom: string, v: EtudeVariante): string[] {
   return kinds.filter(k => v.geojson?.features.some(f => f.properties?.kind === k))
 }
 
+export function montantCentimes(saisie: string) {
+  if (!/^\d{1,12}(?:[.,]\d{1,2})?$/.test(saisie)) return null
+  const [unites, centimes = ''] = saisie.replace(',', '.').split('.')
+  return Number(unites) * 100 + Number(centimes.padEnd(2, '0'))
+}
+
 export function bilan(v: EtudeVariante, saisies: string[]) {
-  if (saisies.length !== 5 || !saisies.every(s => /^\d+(?:[.,]\d{1,2})?$/.test(s))) return null
-  const [vente, travaux, stationnement, foncier, divers] = saisies.map(s => Number(s.replace(',', '.')))
-  const surface = v.programme.surface_tenue_m2
-  const clos = v.resume.sdp_m2
-  const places = v.stationnement.places
-  if (surface == null || clos == null || places == null || !v.decision?.coherent) return null
-  const recettes = vente * surface
-  const cout = travaux * clos + stationnement * places + foncier + divers
-  if (![recettes, cout].every(x => Number.isSafeInteger(Math.round(x * 100)))) return null
-  return { recettes, cout, solde: recettes - cout }
+  if (saisies.length !== 5 || !v.decision?.coherent || !Number.isInteger(v.resume.logements) ||
+      v.resume.logements < 0 || v.decision.plan !== v.resume.logements) return null
+  const quantites = [v.programme.surface_tenue_m2, v.resume.sdp_m2, v.stationnement.places, 1, 1]
+  const lignes: number[] = []
+  for (const [i, quantite] of quantites.entries()) {
+    const tarif = montantCentimes(saisies[i])
+    if (tarif == null || quantite == null || !Number.isFinite(quantite) || quantite < 0) return null
+    // Les quantités archivées sont publiées au dixième de m². Calcul entier, puis
+    // un arrondi au centime par ligne, comme dans le dossier joint à la révision.
+    const milli = Math.round(quantite * 1000)
+    if (Math.abs(milli - quantite * 1000) > 1e-6) return null
+    const produit = tarif * milli
+    if (!Number.isSafeInteger(produit)) return null
+    lignes.push(Math.floor(produit / 1000) + (produit % 1000 >= 500 ? 1 : 0))
+  }
+  const [recettes, travaux, stationnement, foncier, divers] = lignes
+  const cout = travaux + stationnement + foncier + divers
+  if (!Number.isSafeInteger(cout)) return null
+  return { recettes: recettes / 100, cout: cout / 100, solde: (recettes - cout) / 100,
+    disponibleCentimes: recettes - travaux - stationnement - divers }
 }

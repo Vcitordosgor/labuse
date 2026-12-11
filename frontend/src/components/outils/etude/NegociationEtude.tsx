@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { postEtude, type EtudeVariante } from '../../../lib/api'
-import { fmtDec, fmtInt } from '../../../lib/format'
-import { bilan, retouche, signature, surPlan, type Solution } from './negociation'
+import { postEtude, type EtudeHypothesesEconomiques, type EtudeVariante } from '../../../lib/api'
+import { fmtDec } from '../../../lib/format'
+import { bilan, montantCentimes, retouche, signature, surPlan, type Solution } from './negociation'
 
 const action = 'rounded-md border border-line-2 px-3 py-1.5 text-sm text-mint hover:bg-surface-3 disabled:opacity-50'
 const champ = 'w-24 rounded-md border border-line-2 bg-surface-1 px-2 py-1 text-right tabular-nums text-txt-hi'
@@ -67,22 +67,53 @@ export function Comparer({ actuel, autre, garder, choisir }: {
 
 const champs = ['Vente par m² de logement avec varangue', 'Travaux par m² clos hors parking', 'Coût par place dessinée', 'Foncier de toute l’assiette', 'Autres coûts de l’opération']
 
-export function BilanVariante({ solution, ouvrir }: { solution: Solution; ouvrir?: () => void }) {
-  const [saisies, setSaisies] = useState(champs.map(() => ''))
+const cles = ['vente_m2', 'travaux_m2', 'parking_place', 'foncier', 'autres'] as const
+const euros = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
+
+export function BilanVariante({ solution, ouvrir, exporter, enCours }: {
+  solution: Solution; ouvrir?: () => void; exporter: (h: EtudeHypothesesEconomiques) => void; enCours: boolean
+}) {
+  const revision = solution.resultat.revision_id
+  const enregistree = solution.demande.annexe_economique
+  const h = enregistree?.revision_id === revision && enregistree?.scenario_ref === solution.ref ? enregistree : undefined
+  const [saisies, setSaisies] = useState(cles.map(k => h?.[k] ?? ''))
+  const [cible, setCible] = useState(h?.solde_vise ?? '')
+  const [source, setSource] = useState(h?.source ?? '')
+  const objectif = montantCentimes(cible)
   const v = surPlan(solution)
   if (!v) return null
   const b = bilan(v, saisies)
+  const liaison = v.stationnement.liaison
+  const accesParking = (liaison?.manoeuvre?.virages_a_plat && liaison.avis) || (v.stationnement.mode === 'sous_sol'
+    ? 'La desserte des places chiffrées en sous-sol reste à démontrer.' : undefined)
   return <details className="rounded-md border border-line bg-surface-2 p-3 text-sm">
     <summary className="cursor-pointer font-medium text-txt-hi">Bilan de cette variante</summary>
     <p className="my-2 text-xs text-txt-mut">{solution.resultat.revision_id?.slice(3,11)} · {v.role_label} · {v.resume.logements} logements · {v.stationnement.places} places</p>
-    <p className="mb-2 text-xs">Hypothèses en euros HT sur toute l’assiette. Saisissez les cinq postes, y compris les zéros. Simulation locale, hors PDF, effacée au changement de plan.</p>
+    <p className="mb-2 text-xs">Hypothèses en euros HT sur toute l’assiette. Saisissez les cinq postes, y compris les zéros. Le prix de vente s’applique aux logements dessinés à leurs surfaces saisies par type, varangues comprises.</p>
+    <p className="mb-2 text-xs text-txt-mut">La valeur foncière DVF inclut la TVA éventuelle. Un prix communal par m² bâti doit être rapproché de votre prix HT par m² avec varangues. <a className="text-mint underline" href="https://explore.data.gouv.fr/fr/immobilier?onglet=faq" target="_blank" rel="noreferrer">Lire la méthode DVF</a></p>
     {champs.map((champNom, i) => <label key={champNom} className="my-1 flex items-center justify-between gap-2 text-xs">
       {champNom}<input className={champ} inputMode="decimal" value={saisies[i]} placeholder="—"
         onChange={e => setSaisies(saisies.map((x,j) => i === j ? e.target.value : x))} />
     </label>)}
+    <p className="my-2 text-xs text-txt-mut">Vérifiez que les coûts couvrent démolition, soutènements, réseaux, honoraires, financement, frais d’acquisition, taxes et aléas.</p>
+    <label className="my-2 flex items-center justify-between gap-2 text-xs">Solde avant impôt à conserver (€ HT, facultatif)
+      <input className={champ} inputMode="decimal" value={cible} placeholder="—" onChange={e => setCible(e.target.value)} />
+    </label>
+    <label className="my-2 block text-xs">Référence du chiffrage (facultative)
+      <input className="mt-1 w-full rounded border border-line-2 bg-surface-1 px-2 py-1" maxLength={240} value={source} onChange={e => setSource(e.target.value)} />
+    </label>
     {b ? <div className="mt-3 space-y-1 tabular-nums">
-      <p>Recettes estimées {fmtInt(b.recettes)} €</p><p>Coût total saisi {fmtInt(b.cout)} €</p>
-      <strong className={b.solde < 0 ? 'text-coral' : 'text-mint'}>Solde avant impôt {fmtInt(b.solde)} €</strong>
+      <p>Recettes estimées {euros(b.recettes)}</p><p>Coût total saisi {euros(b.cout)}</p>
+      <p><strong className={b.solde < 0 ? 'text-coral' : 'text-mint'}>Solde avant impôt {euros(b.solde)}</strong></p>
+      {objectif != null && <p>{b.disponibleCentimes >= objectif ? 'Foncier disponible pour ce solde' : 'Déficit avant tout achat de terrain'} · {euros(Math.abs(b.disponibleCentimes - objectif) / 100)}</p>}
+      {[v.decision?.lecture?.acces_isole, accesParking].filter(Boolean).map(texte =>
+        <p key={texte} className="text-xs text-txt-mut"><b>Accès sur ce plan</b> · {texte}</p>)}
+      {cible !== '' && objectif == null && <p role="alert">Vérifiez le solde à conserver.</p>}
+      {revision && <button type="button" className={action} disabled={enCours || (cible !== '' && objectif == null)} onClick={() => {
+        const [vente_m2, travaux_m2, parking_place, foncier, autres] = saisies.map(x => x.replace(',', '.'))
+        exporter({ revision_id: revision, scenario_ref: solution.ref, vente_m2, travaux_m2, parking_place, foncier, autres,
+          solde_vise: cible === '' ? null : cible.replace(',', '.'), source: source.trim() })
+      }}>Exporter le dossier avec ce bilan</button>}
     </div> : <p className="my-2 text-xs text-txt-mut">Solde non calculé. Vérifier les montants et les surfaces du plan.</p>}
     {ouvrir && <button type="button" className={action} onClick={ouvrir}>Ouvrir le bilan détaillé</button>}
   </details>

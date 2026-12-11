@@ -3145,7 +3145,12 @@ export const postEtudeParcelles = (idus: string[]) =>
 // voyage dans le corps), via `useOuvrirDocument` (blob + erreurs FR). `scenario_ref` = le scénario
 // AFFICHÉ (tuile de l'outil) ; absent = configuration par défaut (9e carte Docs). L'archivage dans
 // « Mes documents » est fait côté serveur (config + version du moteur + millésimes).
-export interface EtudePdfIn extends EtudeIn { revision_id?: string; scenario_ref?: string | null; empreinte?: string }
+export interface EtudeHypothesesEconomiques {
+  revision_id: string; scenario_ref: string
+  vente_m2: string; travaux_m2: string; parking_place: string; foncier: string; autres: string
+  solde_vise?: string | null; source?: string
+}
+export interface EtudePdfIn extends EtudeIn { revision_id?: string; scenario_ref?: string | null; empreinte?: string; annexe_economique?: EtudeHypothesesEconomiques }
 export const ETUDE_PDF_URL = '/modules/etude/pdf'
 export const etudePdfInit = (body: EtudePdfIn): RequestInit => ({
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),

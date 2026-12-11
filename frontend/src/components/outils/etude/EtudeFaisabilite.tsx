@@ -237,7 +237,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
           )
         })}
         {step === 5 && (active || resultat?.lotissement || resultat?.hors_perimetre) && resultat?.revision_id && recette && (
-          <Bouton niveau="secondaire" onClick={() => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit({ ...recette, scenario_ref: active?.ref, revision_id: resultat.revision_id }))}
+          <Bouton niveau="secondaire" onClick={() => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit({ ...recette, annexe_economique: undefined, scenario_ref: active?.ref, revision_id: resultat.revision_id }))}
             loading={!!pdf.enCours} loadingLabel="Préparation du PDF…">Exporter le PDF ↓</Bouton>
         )}
       </nav>
@@ -337,7 +337,9 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
       </>}
       {step === 5 && resultat && active && solution && <EcranEtude payload={resultat} variante={active} selectionner={setRef} onModifier={() => setStep(3)}
         comparaison={<Comparer actuel={solution} autre={autre} garder={garder} choisir={choisir} />}
-        bilan={<BilanVariante key={resultat.revision_id + active.ref} solution={solution}
+        bilan={<BilanVariante key={JSON.stringify([resultat.revision_id, active.ref, recette?.annexe_economique])} solution={solution} enCours={!!pdf.enCours}
+          exporter={h => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit({ ...solution.demande,
+            revision_id: h.revision_id, scenario_ref: h.scenario_ref, annexe_economique: h }))}
           ouvrir={onBilan && resultat.entrees.idus.length === 1 && active.decision?.coherent && active.decision.plan === active.resume.logements && resultat.revision_id
             ? () => onBilan({ ref: resultat.revision_id + ' · ' + active.role_label, logements: active.resume.logements,
               par_type: active.programme.par_type, sdp_m2: active.resume.sdp_m2, shab_m2: active.programme.surface_tenue_m2 }, resultat.entrees.idus) : undefined} />}
