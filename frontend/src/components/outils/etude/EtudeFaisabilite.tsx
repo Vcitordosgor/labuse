@@ -714,6 +714,18 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
   const vueMax = variante.role === 'optimisation'
   const [vue, setVue] = useState<'3d' | 'ville' | 'aerienne' | 'plan' | 'coupe'>('3d')
   const [contrainte, cibler] = useState<string>()
+  const [niveau, changerNiveau] = useState('')
+  const modele = variante.modele_niveaux
+  const dessin = useMemo<GeoJSON.FeatureCollection>(() => modele ? {
+    type: 'FeatureCollection',
+    features: [...variante.geojson.features.filter(f =>
+      !['module', 'noyau', 'coursive', 'rdc_activite'].includes(f.properties?.kind)), ...modele.objets],
+  } : variante.geojson, [modele, variante.geojson])
+  const etages = Array.from(new Set((dessin?.features ?? []).flatMap(f =>
+    ['dalle', 'place_ss'].includes(f.properties?.kind) && Number.isInteger(f.properties?.niveau)
+      ? [Number(f.properties?.niveau)] : []))).sort((a, b) => a - b)
+  const etage = niveau !== '' && etages.includes(Number(niveau)) ? niveau : ''
+  const liaison = variante.stationnement?.liaison
   const montrer = (nom: string) => {
     cibler(nom); setVue('plan')
     requestAnimationFrame(() => document.getElementById('etude-dessin')?.scrollIntoView({ block: 'center' }))
@@ -755,7 +767,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
           {payload.perimetre && <dl className="mt-3 border-t border-line pt-2 text-xs">
             {([['cadastre','Cadastre entier'],['part_etudiee','Part étudiée au prorata'],['contour_mesure','Contour SIG étudié'],['implantation','Zone d’implantation']] as const).map(([k,label]) => <div key={k} className="flex justify-between py-0.5"><dt>{label}</dt><dd>{payload.perimetre?.[k] == null ? 'Inconnu' : fmtInt(payload.perimetre[k]) + ' m²'}</dd></div>)}
           </dl>}
-          <div className="mt-2 text-[12px] text-txt-mut">Stationnement : {payload.entrees?.stationnement === 'sous_sol' ? 'sous-sol, 1 niveau' : 'aérien'}</div>
+          <div className="mt-2 text-[12px] text-txt-mut">Stationnement : {variante.stationnement?.mode === 'sous_sol' ? `sous-sol · ${variante.stationnement.niveaux_sous_sol ?? '—'} niv.` : variante.stationnement?.mode === 'aerien' ? 'aérien' : 'à préciser'}</div>
           {variante.stationnement?.residents != null && <p className="mt-1 text-xs text-txt-mut">
             {variante.stationnement.residents} résidents · {variante.stationnement.visiteurs ?? '—'} visiteurs
             {variante.stationnement.page_arrondi && ` · arrondi inférieur p. ${variante.stationnement.page_arrondi}`}
@@ -789,7 +801,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
         {vs.filter(v => !v.absente).length > 1 && <div className="flex flex-wrap gap-2" aria-label="Plans issus du calcul">
           {vs.filter(v => !v.absente).map(v => <button key={v.ref} type="button" aria-pressed={v.ref === variante.ref}
             className={`rounded-md border px-3 py-1.5 text-sm ${v.ref === variante.ref ? 'border-mint text-mint' : 'border-line-2 text-txt'}`}
-            onClick={() => { cibler(undefined); selectionner(v.ref) }}>
+            onClick={() => { cibler(undefined); changerNiveau(''); selectionner(v.ref) }}>
             {v.role === 'votre_programme' ? 'Plan initial' : v.role === 'optimisation' ? 'Capacité' : 'Alternative'} · {v.resume.logements} logt · {v.decision?.manque ?? '—'} manquant(s)
           </button>)}
         </div>}
@@ -806,17 +818,21 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
               className={`h-8 rounded-md border px-3 text-[13px] ${vue === k ? 'border-mint bg-mint text-mint-on' : 'border-line-2 text-txt hover:bg-surface-3'}`}>{lab}</button>
           ))}
         </div>
+        {liaison && <div className="rounded-md border border-amber/40 px-3 py-2 text-xs leading-5 text-amber">
+          <b>Accès au sous-sol · </b>{liaison.reliees != null && `${liaison.reliees} places sur ${liaison.total} reliées au premier sous-sol. `}{liaison.motif}
+          {liaison.reliees == null && ' Le sol disponible ne déduit pas de rampe.'}
+        </div>}
         <div id="etude-dessin" className="rounded-md border border-line bg-surface-1 p-3">
-          {vue === '3d' && variante.geojson && (
+          {vue === '3d' && (!modele || !etages.some(n => n >= 0)) &&
+            <p className="text-sm text-txt-mut">Géométrie des étages indisponible pour cette révision. Consultez le plan masse.</p>}
+          {vue === '3d' && modele && etages.some(n => n >= 0) && (
             <>
-              <Maquette3D geojson={variante.geojson} hauteurEtageM={payload.hypotheses?.hauteur_etage_m ?? 2.8}
+              <Maquette3D key={variante.ref} geojson={dessin} relief={modele} hauteurEtageM={modele.hauteur_etage_m}
                 distribution={variante.distribution_niveaux} stationnement={variante.stationnement} resume={r}
                 comblesAuSommet={!!variante.combles?.logements} />
-              {/* Gradins : la géométrie par niveau servie ne porte pas les décrochements (emprise globale) ;
-                  on ne les invente pas en 3D — on renvoie à la coupe (schéma du moteur). */}
-              {noteEtagee && (
-                <p className="mt-2 text-[12px] text-amber">Implantation étagée à confirmer : la maquette montre le volume sans les décrochements, voir la coupe.</p>
-              )}
+              <p className="mt-2 text-xs text-txt-mut">Contours par niveau · hauteurs accentuées × 2,1 · dalles et profondeurs schématiques.
+                {modele.niveau_zero_estime_m != null ? ` Niveau zéro supposé à ${modele.niveau_zero_estime_m.toLocaleString('fr-FR')} m sur la coupe.` : ' Altitude de projet inconnue.'}
+                {noteEtagee && ' Décrochements à étudier.'}</p>
             </>
           )}
           {vue === 'ville' && variante.geojson && (
@@ -839,7 +855,26 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
               ['parcelle', 'assiette', ...filtre].includes(f.properties?.kind)) }} />
             <p className="mt-1 text-xs text-txt-mut">Objets concernés, dans leur contour cadastral. Cette vue isole les couches du contrôle. Elle ne localise pas un défaut précis.</p>
           </>}
-          {vue === 'plan' && !filtre.length && (variante.planche_svg
+          {vue === 'plan' && !filtre.length && modele && <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+            <label>Plan
+              <select aria-label="Niveau du plan" value={etage} onChange={e => changerNiveau(e.target.value)}
+                className="ml-2 rounded-md border border-line-2 bg-surface-2 px-3 py-1.5">
+                <option value="">Plan masse</option>
+                {etages.map(n => <option key={n} value={n}>{n < 0 ? `Sous-sol ${-n}` : n === 0 ? 'Rez-de-chaussée' : modele.objets.some(f => f.properties?.niveau === n && f.properties?.comble) ? 'Combles' : `R+${n}`}</option>)}
+              </select>
+            </label>
+            {payload.revision_id && <a className="text-mint underline" download
+              href={`/modules/etude/revision/${encodeURIComponent(payload.revision_id)}/plan/${encodeURIComponent(variante.ref)}.dxf`}>
+              DXF 2D · tous niveaux · mètres · EPSG 2975
+            </a>}
+          </div>}
+          {vue === 'plan' && !filtre.length && etage !== '' && modele && <>
+            <PlanMasseSvg fc={{type: 'FeatureCollection', features: dessin.features.filter(f =>
+              ['assiette', 'parcelle', 'axe_coupe', 'voie'].includes(f.properties?.kind) ||
+              (f.properties?.niveau === Number(etage) && ['noyau', 'module', 'coursive', 'rdc_activite', 'place_ss', 'allee_ss', 'rampe', 'sous_sol_emprise'].includes(f.properties?.kind)))}} />
+            <p className="mt-2 text-xs text-txt-mut">Axe de coupe en violet. Contours de principe, hors cloisons et structure.</p>
+          </>}
+          {vue === 'plan' && !filtre.length && (etage === '' || !modele) && (variante.planche_svg
             ? <><PlanMasseSvg svg={variante.planche_svg} /><p className="mt-2 text-[11px] text-txt-mut">Plan masse produit par le moteur LABUSE pour cette parcelle.</p></>
             : <PlanMasseSvg fc={variante.geojson} />)}
           {vue === 'coupe' && (variante.coupe_svg
@@ -872,11 +907,11 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
           {variante.reserves?.map(x => <p key={x} className="mt-1 text-xs text-txt-mut">{x}</p>)}
         </div>
         {bilan}
-        {cap && cap.logements > varVotre.resume.logements && !vueMax && (
+        {cap && cap.logements > varVotre.resume.logements && !vueMax && (!varMax || varMax.resume.logements === cap.logements) && (
           <div className="rounded-md border border-line bg-surface-2 p-4">
             <div className="text-[11px] uppercase tracking-wide text-txt-mut">Autre programme trouvé</div>
             <div className="mt-1 font-mono text-lg text-txt-hi">{cap.logements} logements</div>
-            <p className="mt-1 text-sm text-txt-mut">Programme exploré · {cap.niveaux_label}, {Object.entries(cap.par_type).map(([k, n]) => `${n} ${k}`).join(' · ')} — {fmtInt(cap.sdp_m2)} m², {cap.places} places.</p>
+            <p className="mt-1 text-sm text-txt-mut">Programme exploré · {cap.niveaux_label}, {Object.entries(cap.par_type).map(([k, n]) => `${n} ${k}`).join(' · ')} — {fmtInt(cap.sdp_m2)} m² clos estimés, {cap.places} places.</p>
             {varMax && (
               <Bouton niveau="secondaire" className="mt-3" onClick={() => selectionner(vueMax ? varVotre.ref : varMax.ref)}>
                 {vueMax ? '← Revenir à mon programme' : 'Voir cette version'}

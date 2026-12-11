@@ -60,8 +60,9 @@ export interface Maquette3D {
 interface Entree {
   geojson: FeatureCollection
   hauteurEtageM: number
+  relief?: { profil_m: [number, number][]; profil_complet: boolean; niveau_zero_estime_m: number | null }
   distribution: Distribution[]
-  stationnement: { mode?: string | null; places_sous_sol?: number | null; niveaux_sous_sol?: number | null } | null
+  stationnement: { rampe_detail?: { rampe_profondeur_m: number } | null; mode?: string | null; places_sous_sol?: number | null; niveaux_sous_sol?: number | null } | null
   resume: { logements: number; places: number }
   // Le dernier niveau aérien est le volume des COMBLES (toit), pas un étage : il est labellisé « Combles »
   // (cohérent avec « R+3 » qui ne compte pas les combles). Source : variante.combles du moteur.
@@ -144,6 +145,12 @@ export function creerMaquette3D(e: Entree): Maquette3D {
   const enM = (ring: Pt[]): Pt[] => ring.map(([lon, lat]) => [(lon - lon0) * KX, (lat - lat0) * KY])
 
   const dist = [...e.distribution].sort((a, b) => a.niveau - b.niveau)
+  const mesure = byKind('dalle').length > 0
+  const auNiveau = (kind: string, niveau: number) => byKind(kind).filter(f => f.properties?.niveau === niveau)
+  const contours = (kind: string, niveau: number) => auNiveau(kind, niveau).flatMap(f => {
+    const ring = anneau(f)
+    return ring ? [enM(ring)] : []
+  })
   const nAerien = dist.length
   const hEtage = e.hauteurEtageM || 2.8
   const sousSol = (e.stationnement?.mode === 'sous_sol') && (e.stationnement?.niveaux_sous_sol ?? 1) > 0
@@ -191,6 +198,10 @@ export function creerMaquette3D(e: Entree): Maquette3D {
   // l'ordre. Le compte par type == distribution_niveaux[L] (compté = dessiné). Si un niveau annonce plus
   // de logements que d'emplacements (cas non rencontré), on borne au nombre d'emplacements.
   function modulesDuNiveau(L: number): Array<{ ring: Pt[]; type: string }> {
+    if (mesure) return auNiveau('module', dist[L].niveau).flatMap(f => {
+      const r = anneau(f)
+      return r ? [{ring: enM(r), type: f.properties?.type_logement || 'Indéterminé'}] : []
+    })
     const types = typesDuNiveau(L)
     const out: Array<{ ring: Pt[]; type: string }> = []
     for (let i = 0; i < Math.min(types.length, slots.length); i++) out.push({ ring: slots[i], type: types[i] })
@@ -198,12 +209,13 @@ export function creerMaquette3D(e: Entree): Maquette3D {
   }
 
   // profondeur enterrée du sous-sol (m) — sous le rez.
-  const Z_SS = -3.4
-  const H_DALLE = 0.25, H_MODULE = 2.3, H_COURSIVE = 0.12, H_SS = 0.2
+  const profondeurSS = e.stationnement?.rampe_detail?.rampe_profondeur_m
+  const Z_SS = mesure && profondeurSS && profondeurSS > 0 ? -profondeurSS - 0.2 : -3.4
+  const H_DALLE = 0.25, H_MODULE = mesure ? hEtage - H_DALLE : 2.3, H_COURSIVE = 0.12, H_SS = 0.2
 
   // base z (m) d'un niveau selon l'état.
   function zBase(L: number, eclate: boolean): number {
-    return L * (hEtage + (eclate ? GAP_ECLATE : 0))
+    return (mesure ? dist[L].niveau : L) * (hEtage + (eclate ? GAP_ECLATE : 0))
   }
   function zBaseSS(eclate: boolean): number {
     return Z_SS - (eclate ? GAP_ECLATE : 0)
@@ -248,26 +260,53 @@ export function creerMaquette3D(e: Entree): Maquette3D {
     // sous-sol
     if (sousSol) {
       const zs = zBaseSS(eclate)
-      for (const r of ss.emprise) out.push(...prisme(r, zs, H_SS, COUL_SS_DALLE, k, 'ss_dalle', -1))
-      for (const r of ss.allee) out.push(plat(r, zs + H_SS, COUL_SS_ALLEE, k, 'allee_ss', -1))
-      for (const r of ss.place) out.push(plat(r, zs + H_SS, COUL_SS_PLACE, k, 'place_ss', -1))
-      for (const r of ss.rampe) out.push(plat(r, zs + H_SS, COUL_SS_RAMPE, k, 'rampe', -1))
+      if (mesure) {
+        for (const n of [-2, -1]) {
+          const z = zs * -n
+          for (const r of contours('sous_sol_emprise', n)) out.push(...prisme(r, z, H_SS, COUL_SS_DALLE, k, 'ss_dalle', n))
+          for (const r of contours('allee_ss', n)) out.push(plat(r, z + H_SS, COUL_SS_ALLEE, k, 'allee_ss', n))
+          for (const r of contours('place_ss', n)) out.push(plat(r, z + H_SS, COUL_SS_PLACE, k, 'place_ss', n))
+        }
+        // Les deux premiers sommets sont sur la voie, les deux derniers au pied de la rampe.
+        for (const r of ss.rampe) if (r.length === 4) {
+          out.push({ pts: r.map((q, i) => projU(q, i < 2 ? 0 : zs + H_SS, k)), fill: COUL_SS_RAMPE,
+            kind: 'rampe', niveau: -1, z: profondeur(r, k) })
+        }
+      } else {
+        for (const r of ss.emprise) out.push(...prisme(r, zs, H_SS, COUL_SS_DALLE, k, 'ss_dalle', -1))
+        for (const r of ss.allee) out.push(plat(r, zs + H_SS, COUL_SS_ALLEE, k, 'allee_ss', -1))
+        for (const r of ss.place) out.push(plat(r, zs + H_SS, COUL_SS_PLACE, k, 'place_ss', -1))
+        for (const r of ss.rampe) out.push(plat(r, zs + H_SS, COUL_SS_RAMPE, k, 'rampe', -1))
+      }
     }
     // niveaux aériens, du bas vers le haut
     for (let L = 0; L < nAerien; L++) {
       const z0 = zBase(L, eclate)
       // dalle (emprise) — triée au fond de son niveau
       const dalles: Polygone[] = []
-      for (const r of emprises) dalles.push(...prisme(r, z0, H_DALLE, COUL_DALLE, k, 'dalle', L))
+      for (const r of mesure ? contours('dalle', dist[L].niveau) : emprises) dalles.push(...prisme(r, z0, H_DALLE, COUL_DALLE, k, 'dalle', L))
       // volumes du niveau : modules + noyaux + coursives
       const items: Array<{ ring: Pt[]; col: string; h: number; kind: string; type?: string }> = []
       for (const m of modulesDuNiveau(L)) items.push({ ring: m.ring, col: COULEUR_TYPE[m.type] ?? '#4ADE80', h: H_MODULE, kind: 'module', type: m.type })
-      for (const r of noyaux) items.push({ ring: r, col: COUL_NOYAU, h: H_MODULE, kind: 'noyau' })
-      for (const r of coursives) items.push({ ring: r, col: COUL_COURSIVE, h: H_COURSIVE, kind: 'coursive' })
+      for (const r of mesure ? contours('noyau', dist[L].niveau) : noyaux) items.push({ ring: r, col: COUL_NOYAU, h: H_MODULE, kind: 'noyau' })
+      for (const r of mesure ? contours('coursive', dist[L].niveau) : coursives) items.push({ ring: r, col: COUL_COURSIVE, h: H_COURSIVE, kind: 'coursive' })
+      if (mesure) for (const r of contours('rdc_activite', dist[L].niveau)) items.push({ ring: r, col: '#cba466', h: H_MODULE, kind: 'rdc_activite' })
       const vols: Polygone[] = []
       for (const it of items) vols.push(...prisme(it.ring, z0 + H_DALLE, it.h, it.col, k, it.kind, L, it.type))
       // tri du niveau : du fond vers l'avant
       ;[...dalles, ...vols].sort((a, b) => b.z - a.z).forEach((pg) => out.push(pg))
+    }
+    const profil = e.relief
+    const axe = byKind('axe_coupe')[0]
+    if (!eclate && axe && profil?.profil_complet && profil.niveau_zero_estime_m != null) {
+      const origine = profil.niveau_zero_estime_m
+      const [a, b] = enM(anneau(axe) ?? [])
+      const longueur = profil.profil_m.at(-1)?.[0]
+      if (a && b && longueur && longueur > 0) {
+        const pts = profil.profil_m.map(([d, alt]) => projU(
+          [a[0] + (b[0]-a[0])*d/longueur, a[1] + (b[1]-a[1])*d/longueur], alt-origine, k))
+        out.push({ pts, fill: 'none', kind: 'profil', niveau: -98, z: 0 })
+      }
     }
     return out
   }
@@ -303,7 +342,8 @@ export function creerMaquette3D(e: Entree): Maquette3D {
 
   // libellés des niveaux (bas → haut) + sous-sol — source : distribution_niveaux / stationnement.
   const niveaux: Array<{ idx: number; label: string }> = []
-  if (sousSol) niveaux.push({ idx: -1, label: 'Sous-sol' })
+  if (sousSol && mesure && auNiveau('place_ss', -2).length) niveaux.push({ idx: -2, label: 'Sous-sol 2' })
+  if (sousSol && (!mesure || auNiveau('place_ss', -1).length)) niveaux.push({ idx: -1, label: mesure ? 'Sous-sol 1' : 'Sous-sol' })
   for (let L = 0; L < nAerien; L++) {
     const combles = e.comblesAuSommet && L === nAerien - 1 && nAerien > 1
     niveaux.push({ idx: L, label: combles ? 'Combles' : L === 0 ? 'Rez-de-chaussée' : `Étage ${L}` })

@@ -11,8 +11,9 @@ interface Distribution { niveau: number; par_type: Record<string, number>; sdp_m
 export interface Maquette3DProps {
   geojson: FeatureCollection
   hauteurEtageM: number
+  relief?: { profil_m: [number, number][]; profil_complet: boolean; niveau_zero_estime_m: number | null }
   distribution: Distribution[]
-  stationnement: { mode?: string | null; places_sous_sol?: number | null; niveaux_sous_sol?: number | null } | null
+  stationnement: { rampe_detail?: { rampe_profondeur_m: number } | null; mode?: string | null; places_sous_sol?: number | null; niveaux_sous_sol?: number | null } | null
   resume: { logements: number; places: number }
   // phrases serveur décrivant chaque niveau (facultatif) : on retombe sur une phrase générée sinon.
   phrasesNiveaux?: Record<number, string>
@@ -20,9 +21,9 @@ export interface Maquette3DProps {
   comblesAuSommet?: boolean
 }
 
-export function Maquette3D({ geojson, hauteurEtageM, distribution, stationnement, resume, phrasesNiveaux, comblesAuSommet }: Maquette3DProps) {
-  const m = useMemo(() => creerMaquette3D({ geojson, hauteurEtageM, distribution, stationnement, resume, comblesAuSommet }),
-    [geojson, hauteurEtageM, distribution, stationnement, resume, comblesAuSommet])
+export function Maquette3D({ geojson, hauteurEtageM, relief, distribution, stationnement, resume, phrasesNiveaux, comblesAuSommet }: Maquette3DProps) {
+  const m = useMemo(() => creerMaquette3D({ geojson, hauteurEtageM, relief, distribution, stationnement, resume, comblesAuSommet }),
+    [geojson, hauteurEtageM, relief, distribution, stationnement, resume, comblesAuSommet])
   const [face, setFace] = useState(m.faceDefaut)   // 0..3 quarts de tour (défaut = plus de logements)
   const [eclate, setEclate] = useState(false)
   const [sel, setSel] = useState<number | null>(null)   // niveau sélectionné (idx), null = aucun
@@ -45,7 +46,9 @@ export function Maquette3D({ geojson, hauteurEtageM, distribution, stationnement
   const labelSel = sel == null ? '' : (m.niveaux.find((n) => n.idx === sel)?.label ?? '')
   const phrase = sel == null
     ? 'Choisissez un niveau pour voir ce qu\'il contient. « Tourner » montre le projet sous ses quatre faces.'
-    : (phrasesNiveaux?.[sel] ?? phraseNiveau(sel, labelSel, distribution, stationnement))
+    : sel < 0 && geojson.features.some(f => f.properties?.kind === 'dalle')
+      ? `${labelSel} · ${geojson.features.filter(f => f.properties?.kind === 'place_ss' && f.properties?.niveau === sel).length} places au plan`
+      : (phrasesNiveaux?.[sel] ?? phraseNiveau(sel, labelSel, distribution, stationnement))
 
   // types présents (pour la légende) — dans l'ordre d'apparition.
   const typesPresents = useMemo(() => {
@@ -84,11 +87,16 @@ export function Maquette3D({ geojson, hauteurEtageM, distribution, stationnement
         })}
       </div>
 
+      {sel == null && polys.some(p => p.kind === 'profil') &&
+        <p className="text-xs text-txt-mut"><span className="text-coral">Trait corail</span> · profil du terrain sur A–A′. Relief hors de cet axe inconnu.</p>}
       {/* scène */}
       <svg viewBox={m.viewBox} className="block h-auto w-full rounded-md" style={{ background: '#0C100E' }}
         role="img" aria-label="Maquette 3D du projet par niveau">
         {polys.map((p, i) => {
           // limite de parcelle : contour pointillé gris, sans aplat (contexte).
+          if (p.kind === 'profil') return sel == null ? (
+            <polyline key={i} points={pointsAttr(p.pts)} fill="none" stroke="#ff876e" strokeWidth={2.2} />
+          ) : null
           if (p.kind === 'parcelle') return (
             <polygon key={i} points={pointsAttr(p.pts)} fill="none" stroke="#9AA79F" strokeWidth={1.2}
               strokeDasharray="5 3" strokeOpacity={sel == null ? 0.55 : 0.2} />
@@ -144,6 +152,6 @@ function phraseNiveau(idx: number, label: string, dist: Distribution[], st: Maqu
   if (!d) return ''
   const détail = Object.entries(d.par_type).filter(([, n]) => n > 0).map(([t, n]) => `${n} ${t}`).join(', ')
   const nom = label || (idx === 0 ? 'Rez-de-chaussée' : `Étage ${idx}`)   // « Combles » pour le dernier niveau si c'est le volume de toit
-  const sdp = d.sdp_m2 ? `, soit ${Math.round(d.sdp_m2).toLocaleString('fr-FR')} m² de plancher` : ''
+  const sdp = d.sdp_m2 ? `, soit ${Math.round(d.sdp_m2).toLocaleString('fr-FR')} m² clos estimés` : ''
   return `${nom} : ${détail}${sdp}.`
 }

@@ -24,6 +24,8 @@ const COUL: Record<string, [string | null, string]> = {
   noyau: ['#9CA3AF', '#4B5563'],
   coursive: ['#E5E7EB', '#9CA3AF'],
   module: ['#ECFDF3', '#15803D'],
+  axe_coupe: [null, '#a78bfa'],
+  rdc_activite: ['#fef3c7', '#b45309'],
   voie: [null, '#B45309'],
   ppr_rouge: ['#DC2626', '#991B1B'],
   ppr_bleue: ['#3B82F6', '#1D4ED8'],
@@ -40,7 +42,7 @@ const COUL: Record<string, [string | null, string]> = {
 // ordre de dessin (z-order) — contexte terrain d'abord, objets du plan ensuite (identique au PDF).
 const Z = ['parcelle', 'assiette', 'ppr_rouge', 'ppr_bleue', 'zone', 'espace_libre', 'ebc',
   'sous_sol_emprise', 'allee', 'allee_ss', 'acces', 'place', 'place_ss', 'rampe', 'lot',
-  'batiment_emprise', 'coursive', 'noyau', 'module', 'voie']
+  'batiment_emprise', 'coursive', 'noyau', 'module', 'rdc_activite', 'voie', 'axe_coupe']
 const TRANSLUCIDE = new Set(['zone', 'ppr_rouge', 'ppr_bleue', 'espace_libre', 'ebc', 'sous_sol_emprise'])
 
 function ringsOf(g: Geometry): number[][][] {
@@ -96,16 +98,22 @@ export function PlanMasseSvg({ fc, svg, groupesCaches, className }: {
       const g = f.geometry as Geometry
       if (g.type === 'LineString') {
         const pts = (g.coordinates as number[][]).map(([x, y]) => px(x, y).map((n) => n.toFixed(1)).join(',')).join(' ')
-        out.push(<polyline key={`l${idx}`} points={pts} fill="none" stroke={edge} strokeWidth={3} strokeLinecap="round" />)
+        out.push(<polyline key={`l${idx}`} points={pts} fill="none" stroke={edge} strokeWidth={kind === 'axe_coupe' ? 1.5 : 3} strokeDasharray={kind === 'axe_coupe' ? '10 4 2 4' : undefined} strokeLinecap="round" />)
         return
       }
       const dash = kind === 'assiette' ? '6 3' : kind === 'zone' ? '4 3' : undefined
       const op = TRANSLUCIDE.has(kind) ? 0.2 : kind === 'batiment_emprise' ? 0.92 : 1
-      ringsOf(g).forEach((ring, ri) => {
-        const d = 'M ' + ring.map(([x, y]) => px(x, y).map((n) => n.toFixed(1)).join(' ')).join(' L ') + ' Z'
-        out.push(<path key={`p${idx}-${ri}`} d={d} fill={face ?? 'none'} stroke={edge ?? 'none'}
-          strokeWidth={kind === 'assiette' ? 1.6 : 0.8} strokeDasharray={dash} fillOpacity={op} />)
-      })
+      const d = ringsOf(g).map(ring => 'M ' + ring.map(([x, y]) => px(x, y).map(n => n.toFixed(1)).join(' ')).join(' L ') + ' Z').join(' ')
+      out.push(<path key={idx} d={d} fillRule="evenodd" fill={face ?? 'none'} stroke={edge ?? 'none'}
+        strokeWidth={kind === 'assiette' ? 1.6 : 0.8} strokeDasharray={dash} fillOpacity={op} />)
+      if (kind === 'module' && g.type === 'Polygon' && f.properties?.type_logement) {
+        const pts = g.coordinates[0].slice(0, -1).map(([x, y]) => px(x, y))
+        if (pts.length === 4) {
+          const mid = (i: number) => pts.reduce((s, p) => s + p[i], 0) / pts.length
+          const edgeMin = Math.min(...pts.map(([x, y], i) => Math.hypot(x - pts[(i+1)%4][0], y - pts[(i+1)%4][1])))
+          if (edgeMin >= 14) out.push(<text key={`t${idx}`} x={mid(0)} y={mid(1)} dy=".35em" textAnchor="middle" fill="#14532d" fontSize={Math.min(12, edgeMin / 2)}>{f.properties.type_logement}</text>)
+        }
+      }
     })
     return out
   }, [fc])

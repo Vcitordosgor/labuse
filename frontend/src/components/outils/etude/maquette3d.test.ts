@@ -74,3 +74,28 @@ describe('maquette3d — compté = dessiné (AW0008)', () => {
     expect(toits.length).toBe(nFoot + nFoot)   // niveau 0 (nFoot) + niveau 1 (nFoot)
   })
 })
+
+it('dessine chaque niveau selon ses propres polygones, même si les comptes divergent', () => {
+  const base = entree.geojson.features.find(f => f.properties?.kind === 'module')!
+  const objet = (kind: string, niveau: number, type_logement?: string) =>
+    ({ ...base, properties: { kind, niveau, type_logement } })
+  const m = creerMaquette3D({ ...entree, geojson: { type: 'FeatureCollection', features: [
+    objet('dalle', 0), objet('module', 0, 'T2'), objet('dalle', 1), objet('module', 1, 'T4'),
+    objet('dalle', 2), objet('noyau', 2), objet('place_ss', -2),
+  ] } })
+  expect(m.summary.modulesParNiveau.slice(0, 3)).toEqual([{ T2: 1 }, { T4: 1 }, {}])
+  expect(m.summary.logementsDessines).toBe(2)
+  expect(m.polygones(0, true).some(p => p.kind === 'place_ss' && p.niveau === -2)).toBe(true)
+})
+
+it('situe le profil de coupe sur la maquette assemblée seulement si le relevé est complet', () => {
+  const geojson: FeatureCollection = {type: 'FeatureCollection', features: [...entree.geojson.features, {
+    type: 'Feature', properties: {kind: 'axe_coupe'},
+    geometry: { type: 'LineString', coordinates: [[55.36, -21.26], [55.3601, -21.26]] },
+  }]}
+  const cas = (complet: boolean) => creerMaquette3D({ ...entree, geojson,
+    relief: { profil_m: [[0, 100], [5, 101], [10, 102]], profil_complet: complet, niveau_zero_estime_m: 101 } })
+  expect(cas(true).polygones(0, false).find(p => p.kind === 'profil')?.pts).toHaveLength(3)
+  expect(cas(false).polygones(0, false).some(p => p.kind === 'profil')).toBe(false)
+  expect(cas(true).polygones(0, true).some(p => p.kind === 'profil')).toBe(false)
+})
