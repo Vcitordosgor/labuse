@@ -151,7 +151,8 @@ def rendu_decision(payload, ref, genere_le):
     if cotes:
         lib = " · ".join(f'{texte(ref)} de {nombre(c["min_m"], 2)} à {nombre(c["max_m"], 2)} m, '
                          f'RDC supposé à {nombre(c["rdc_m"], 2)} m' for ref, c in sorted(cotes.items()))
-        coupe += f'<p class="note">IGN RGE ALTI · {lib}. Calage médian sous chaque corps. Terrassements à chiffrer.</p>'
+        relief = texte((v.get("source_relief") or {}).get("libelle") or "IGN RGE ALTI")
+        coupe += f'<p class="note">{relief} · {lib}. Calage médian sous chaque corps. Terrassements à chiffrer.</p>'
     niveaux = v.get("distribution_niveaux") or []
     for controle in v.get("controles") or []:
         if controle.get("nom") == "Implantation étagée à vérifier" and cotes:
@@ -185,6 +186,8 @@ def rendu_decision(payload, ref, genere_le):
                   f'Plafond de {nombre(gradins["plafond_m"], 2)} m · {texte(gradins.get("article"))}'
                   f' · page {texte(gradins.get("page"))}.</p>'
                   '<p>Accès aux logements, sous-sol et soutènements à reprendre pour cette esquisse.</p>')
+        if gradins.get("ecart_rdc_aval_m") is not None:
+            option += f'<p>Plancher jusqu’à {nombre(gradins["ecart_rdc_aval_m"], 2)} m au-dessus du point bas. Fondation ou soutènement à étudier.</p>'
         if gradins.get("demande_satisfaite") is not None:
             option += f'<p>{gradins["demande_satisfaite"]} des {gradins["demande_totale"]} logements demandés retrouvés par typologie.</p>'
         html += page("Implantation en gradins", option)

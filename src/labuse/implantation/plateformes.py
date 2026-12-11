@@ -19,6 +19,7 @@ class CotesEtude:
         self.session = session
         self.ressources = ressources
         self.client = None
+        self.fond = None
         self.mesures = {}
         self.lacunes = 0
 
@@ -37,7 +38,8 @@ class CotesEtude:
         cles = [p.wkb for p in points]
         inconnus = {k: p for k, p in zip(cles, points) if k not in self.mesures}
         if inconnus:
-            zs = _lire_source(self, list(inconnus.values()))
+            points_a_lire = list(inconnus.values())
+            zs = self.fond.lire(points_a_lire) if self.fond is not None else _lire_source(self, points_a_lire)
             if len(zs) == len(inconnus):
                 self.mesures.update({k: z for k, z in zip(inconnus, zs) if z is not None})
         resultat = [self.mesures.get(k) for k in cles]
@@ -135,18 +137,24 @@ def caler(session, scene):
                 refs.update(voisins)
                 g = unary_union([g, voisin])
         groupes.append((refs, g))
-    series = [(refs, list(_points(g))) for refs, g in groupes]
-    points = [p for _, pts in series for p in pts]
-    if not points or len(points) > 4000:
-        return {}
-    valeurs = _lire(session, points)
-    if len(valeurs) != len(points):
-        return {}
+    fond = getattr(session, "fond", None)
+    if fond is not None:
+        series_z = [(refs, fond.sous_emprise(g)) for refs, g in groupes]
+    else:
+        series = [(refs, list(_points(g))) for refs, g in groupes]
+        points = [p for _, pts in series for p in pts]
+        if not points or len(points) > 4000:
+            return {}
+        valeurs = _lire(session, points)
+        if len(valeurs) != len(points):
+            return {}
+        series_z = []
+        i = 0
+        for refs, pts in series:
+            series_z.append((refs, valeurs[i:i+len(pts)]))
+            i += len(pts)
     resultat = {}
-    i = 0
-    for refs, pts in series:
-        zs = valeurs[i:i+len(pts)]
-        i += len(pts)
+    for refs, zs in series_z:
         if not zs or None in zs:
             continue
         bas, haut = min(zs), max(zs)

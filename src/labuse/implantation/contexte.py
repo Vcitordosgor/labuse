@@ -134,7 +134,7 @@ def _voies(session, aw_wkt: str) -> list[Voie]:
     return out
 
 
-def _tn_coins(session, assiette: BaseGeometry, *, avec_ign: bool) -> list[dict]:
+def _tn_coins(session, assiette: BaseGeometry, *, avec_ign: bool, cotes=None) -> list[dict]:
     """Altitude LiDAR (TN) aux 4 angles de la bbox de l'assiette. Raster RGE ALTI 5 m EN BASE d'abord
     (rapide) ; là où la tuile manque, complétée au service IGN (même source) si `avec_ign` — comme la
     pente du terrain. Tolérant : altitude None = angle dessiné sans cote (relief non disponible)."""
@@ -144,6 +144,12 @@ def _tn_coins(session, assiette: BaseGeometry, *, avec_ign: bool) -> list[dict]:
     minx, miny, maxx, maxy = assiette.bounds
     coins = [(minx, miny), (maxx, miny), (maxx, maxy), (minx, maxy)]
     out = []
+    if getattr(cotes, "fond", None) is not None:
+        pts = [Point(x, y) for x, y in coins]
+        for p, z in zip(pts, cotes.lire(pts)):
+            ll = to_4326(p)
+            out.append(dict(x=p.x, y=p.y, lon=ll.x, lat=ll.y, alt_m=z))
+        return out
     for x, y in coins:
         rows = _rows(session,
             "SELECT ST_Value(r.rast, ST_SetSRID(ST_Point(:x,:y),2975)) FROM rgealti_mnt_5m r "
@@ -198,7 +204,7 @@ def _axe_coupe(assiette: BaseGeometry, voie_edges) -> Optional[dict]:
     return {"ox": ox, "oy": oy, "ux": ux, "uy": uy, "L": dmax - dmin}
 
 
-def coupe_sur_bati(session, contexte, scenario):
+def coupe_sur_bati(session, contexte, scenario, *, cotes=None):
     """Si la coupe centrale passe dans un vide, viser les RDC de cette variante.
 
     Le plan, la coupe et le modèle reçoivent ensemble le nouvel axe et ses propres cotes.
@@ -253,14 +259,20 @@ def coupe_sur_bati(session, contexte, scenario):
                             ux=x, uy=y, L=max(ds)-min(ds))
     if meilleur is None:
         return contexte
-    return replace(contexte, axe=meilleur, tn_section=_tn_section(session, meilleur, avec_ign=True))
+    return replace(contexte, axe=meilleur, tn_section=_tn_section(session, meilleur, avec_ign=True, **({"cotes": cotes} if cotes is not None else {})))
 
 
-def _tn_section(session, axe: dict, *, avec_ign: bool, n: int = 16) -> list[dict]:
+def _tn_section(session, axe: dict, *, avec_ign: bool, n: int = 16, cotes=None) -> list[dict]:
     """Profil TN (LiDAR) le long de l'axe de coupe : n points [{d_m, alt_m|None}]."""
     if not axe:
         return []
     ox, oy, ux, uy, L = axe["ox"], axe["oy"], axe["ux"], axe["uy"], axe["L"]
+    if getattr(cotes, "fond", None) is not None:
+        from shapely.geometry import Point
+        n = max(2, math.ceil(L/cotes.fond.pas)+1)
+        ds = [L*i/(n-1) for i in range(n)]
+        zs = cotes.lire([Point(ox+d*ux, oy+d*uy) for d in ds])
+        return [dict(d_m=round(d, 3), alt_m=z) for d,z in zip(ds,zs)]
     wkt = f"LINESTRING({ox} {oy}, {ox + ux * L} {oy + uy * L})"
     try:
         from labuse.faisabilite.profil_altimetrique import _echantillons
@@ -277,7 +289,7 @@ def _tn_section(session, axe: dict, *, avec_ign: bool, n: int = 16) -> list[dict
 
 
 def charger_contexte(session, assiette: BaseGeometry, idus: list[str], *, avec_tn: bool = True,
-                     voie_edges=None) -> Contexte:
+                     voie_edges=None, cotes=None) -> Contexte:
     """Contexte complet autour de l'assiette (2975). Tolérant : tout ce qui manque = vide.
     `avec_tn=False` coupe l'appel réseau IGN du TN (tests / rendu rapide)."""
     if session is None or assiette is None or assiette.is_empty:
@@ -289,7 +301,7 @@ def charger_contexte(session, assiette: BaseGeometry, idus: list[str], *, avec_t
         batis_voisins=_batis(session, aw),
         batis_assiette=_batis_assiette(session, aw),
         voies=_voies(session, aw),
-        tn_coins=_tn_coins(session, assiette, avec_ign=avec_tn),
+        tn_coins=_tn_coins(session, assiette, avec_ign=avec_tn, **({"cotes": cotes} if cotes is not None else {})),
         axe=axe,
-        tn_section=_tn_section(session, axe, avec_ign=avec_tn) if axe else [],
+        tn_section=_tn_section(session, axe, avec_ign=avec_tn, **({"cotes": cotes} if cotes is not None else {})) if axe else [],
     )

@@ -79,27 +79,34 @@ def proposer(cotes, scenario, feature):
             if g.is_empty or g.area < .001:
                 continue
             monde = scene.frame.to_world(g)
-            pts = list(_points(monde))
+            pts = [] if getattr(cotes, "fond", None) is not None else list(_points(monde))
             parties.append((f"{ref}.{i}", superposes, g, monde, pts))
-    pts = [p for *_, points in parties for p in points]
-    if not pts or len(pts) > 4000:
-        return None
-    zs = cotes.lire(pts)
-    if len(zs) != len(pts) or any(z is None for z in zs):
-        return None
-    # Le profil et les bords traversés participent aussi aux extrêmes utilisés pour le calage.
     emprises = {ref: monde for ref, _, _, monde, _ in parties}
     terrain = {}
-    cumul = 0
-    for ref, _, _, _, points in parties:
-        terrain[ref] = zs[cumul:cumul+len(points)]
-        cumul += len(points)
+    fond = getattr(cotes, "fond", None)
+    if fond is not None:
+        for ref, geom in emprises.items():
+            zs = fond.sous_emprise(geom)
+            if not zs:
+                return None
+            terrain[ref] = zs
+    else:
+        pts = [p for *_, points in parties for p in points]
+        if not pts or len(pts) > 4000:
+            return None
+        zs = cotes.lire(pts)
+        if len(zs) != len(pts) or any(z is None for z in zs):
+            return None
+        cumul = 0
+        for ref, _, _, _, points in parties:
+            terrain[ref] = zs[cumul:cumul+len(points)]
+            cumul += len(points)
     axe = _axe_gradins(emprises, {r: {"rdc_m": median(z)} for r, z in terrain.items()},
                        scenario.terrain.assiette)
     if axe is None:
         return None
     longueur = axe.length
-    npts = max(2, ceil(longueur/5))
+    npts = max(2, ceil(longueur/(fond.pas if fond is not None else 5)))
     distances = {i*longueur/npts for i in range(npts+1)}
     for g in emprises.values():
         for segment in niveaux._segments(axe.intersection(g)):
@@ -116,7 +123,16 @@ def proposer(cotes, scenario, feature):
         mesures = altitudes + le_long
         bas, haut = floor(min(mesures)*100)/100, ceil(max(mesures)*100)/100
         # Hypothèse de dessin : déblai en amont limité à un demi-étage.
-        rdc = ceil(max(haut-conv.hauteur_etage_m/2, median(altitudes))*100)/100
+        mini = ceil((haut-conv.hauteur_etage_m/2)*100)/100
+        rdc = max(mini, ceil(median(altitudes)*100)/100)
+        # Descendre la dalle avant de supprimer des logements, dans la limite de déblai annoncée.
+        for n in range(max(o.niveau for o in objets)+1, 0, -1):
+            limite = bas + egout.valeur - conv.hauteur_egout_m(n)
+            if sommet.validee and sommet.valeur is not None:
+                limite = min(limite, bas + sommet.valeur - conv.hauteur_sommet_m(n))
+            if mini <= limite:
+                rdc = min(rdc, floor(limite*100)/100)
+                break
         retenus = []
         for o in objets:
             n = o.niveau+1
@@ -154,6 +170,7 @@ def proposer(cotes, scenario, feature):
     repartition = _logements_par_type([o for o in dalles if o.kind == "module"], conv)
     return dict(plateformes=plateformes, par_type=repartition, logements=sum(repartition.values()),
                 egout_aval_m=max(p["egout_aval_m"] for p in plateformes.values()),
+                ecart_rdc_aval_m=round(max(p["rdc_m"]-p["min_m"] for p in plateformes.values()), 2),
                 plafond_m=egout.valeur, article=egout.article, page=egout.page_pdf,
                 depassement_initial_m=round(ecart, 2), modele=m, coupe_svg=niveaux.coupe(m, gradins=True))
 

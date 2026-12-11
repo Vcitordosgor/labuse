@@ -1769,6 +1769,8 @@ def _calculer_payload(session, entree, cotes):
 
     retenus = [*scenarios, *(s for _, s, _ in variantes if s is not None)]
     from .plateformes import caler, controler_calage
+    from .relief_terrain import charger as charger_relief
+    cotes.fond = charger_relief(session, t.assiette)
     calages = {}
     for scn in {id(s): s for s in retenus}.values():
         cle = tuple((o.ref, o.geom_world.wkb) for o in scn.scene.of("batiment_emprise")
@@ -1905,7 +1907,7 @@ def _calculer_payload(session, entree, cotes):
                        "terrain": entree.get("terrain") or "libere"}
         try:
             ctx = contexte_mod.charger_contexte(session, t.assiette, idus, avec_tn=True,
-                                                voie_edges=t.voie_edges)
+                                                voie_edges=t.voie_edges, cotes=cotes)
         except Exception:
             ctx = contexte_mod.Contexte()
         # ETUDE-FIABLE-1 (LOT C2) — PARCELLE BÂTIE : l'étude raisonne « terrain supposé libéré » (le bâti
@@ -1920,10 +1922,14 @@ def _calculer_payload(session, entree, cotes):
                                       "maximum_avant_parking": max((c.programme_avant_parking for c in ailes), default=None),
                                       "maximum_apres_controles": max((c.programme_apres_controles for c in ailes
                                                                      if c.programme_apres_controles is not None), default=None)}
+            if cotes.fond is not None:
+                pub["source_relief"] = {"produit": cotes.fond.source, "maille_m": cotes.fond.pas,
+                                        "libelle": cotes.fond.libelle(),
+                                        "empreinte": cotes.fond.empreinte, "acquisition": cotes.fond.acquisition}
             ctx = contexte_commun
             if pub.get("role"):
                 try:
-                    ctx = contexte_mod.coupe_sur_bati(session, contexte_commun, scn)
+                    ctx = contexte_mod.coupe_sur_bati(session, contexte_commun, scn, cotes=cotes)
                 except Exception:
                     logging.getLogger(__name__).exception("Axe central conservé pour %s", pub["ref"])
             ref_aff = pub["ref"] if pub["ref"] in _REFS else "retenu"
