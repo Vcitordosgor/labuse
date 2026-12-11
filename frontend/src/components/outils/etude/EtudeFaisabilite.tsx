@@ -22,6 +22,7 @@ import { PlanMasseSvg } from '../PlanMasseSvg'
 import { PlanParcelle } from './PlanParcelle'
 import { Comparer, BilanVariante } from './NegociationEtude'
 import { couches, type Solution } from './negociation'
+import { AlertesPlan, ControleLigne, nomControle } from './LectureEtude'
 import { Maquette3D } from './Maquette3DVue'
 import { VueAerienne } from './VueAerienne'
 import { VueVille } from './VueVille'
@@ -64,71 +65,6 @@ function enveloppeJauge(jd: EtudeJaugeOut, cnt: Record<TypeK, number>, surfaceDe
   const bati = bande * jd.niveaux * coef * total / besoin
   const parking = places > 0 ? jd.sous_sol_places_par_niveau! * total / places : bati
   return Math.floor(Math.min(bati, parking))
-}
-
-// Référence courte d'un contrôle/règle : « UA 2.4 · p. 18 » extraite de la citation serveur (sinon null).
-function refArticle(c: { citation?: string | null; regle?: string }): string | null {
-  const src = c.citation || c.regle || ''
-  const m = src.match(/art\.?\s*([^·—]+?)\s*(?:·\s*p\.?\s*(\d+))?\s*(?:—|$|«)/i)
-  if (m) return `${m[1].trim()}${m[2] ? ` · p. ${m[2]}` : ''}`
-  const p = src.match(/approuvé[^»]*|PPR[^»]*|Document graphique[^»]*|Code de l'urbanisme[^»]*/i)
-  return p ? p[0].trim().replace(/\s*«.*$/, '') : null
-}
-
-// Développe les sigles d'urbanisme en toutes lettres (le mandat : « sans sigles ni noms techniques »).
-function sansSigles(s: string): string {
-  return s
-    .replace(/\bEBC\b/g, 'espace boisé classé').replace(/\bebc\b/g, 'espace boisé classé')
-    .replace(/\bSUP\b/g, 'servitude d\'utilité publique').replace(/\bsup\b/g, 'servitude d\'utilité publique')
-    .replace(/\bER\b/g, 'emplacement réservé')
-}
-// Format français des nombres : m² arrondi à l'entier, autres décimaux en virgule.
-function nombresFr(s: string): string {
-  return s.replace(/(\d+)\.(\d+)\s*m²/g, (_m, a, b) => `${fmtInt(Math.round(parseFloat(`${a}.${b}`)))} m²`)
-          .replace(/(\d+)\.(\d+)/g, (_m, a, b) => `${a},${b}`)
-}
-const estDumpTechnique = (t: string) =>
-  /\b(lots|batiment|sous_sol|ebc|sup)\b\s*[:,]/i.test(t) || /^(ebc|sup|lots|batiment|sous_sol)(\s*,\s*(ebc|sup|lots|batiment|sous_sol))*$/i.test(t)
-
-// Nom du contrôle SANS sigle (le reste des noms moteur est déjà en clair ; PPR reste, utilisé par la maquette).
-function nomControle(nom: string): string {
-  if (/ER \/ EBC \/ SUP/i.test(nom)) return 'Espace boisé et servitudes'
-  return nom
-}
-const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-// Reformule « touche : X, Y[, Z] » en phrase simple « Le X et le Y sont concernés. »
-function reformuler(s: string): string {
-  const m = /^touche\s*:\s*(.+)$/i.exec(s.trim())
-  if (m) {
-    const items = m[1].split(',').map((x) => x.trim()).filter(Boolean)
-    const art = (x: string) => (/^[aeiouéèêh]/i.test(x) ? `l'${x}` : `le ${x}`)
-    const liste = items.map(art)
-    const phrase = liste.length > 1 ? `${liste.slice(0, -1).join(', ')} et ${liste[liste.length - 1]}` : liste[0]
-    return cap1(`${phrase} ${items.length > 1 ? 'sont' : 'est'} concerné${items.length > 1 ? 's' : ''}.`)
-  }
-  return s
-}
-// Découpe : le COURT = la 1ʳᵉ phrase (ou le tout s'il est bref) ; le reste va dans le repli « détail ».
-function decouper(s: string): { court: string; complet: string } {
-  const t = s.trim()
-  // segmente sur « . ! ? » suivis d'une majuscule (sans couper « 3,5 m » : la virgule n'est pas un séparateur).
-  const phrases = t.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý])/).filter(Boolean)
-  // une seule phrase mais longue (> 140 caractères) → on garde tout en court (pas de coupe artificielle).
-  const court = phrases.length > 1 ? phrases[0] : t
-  return { court: court || t, complet: t }
-}
-// LA phrase d'un contrôle, en français, SANS sigle : la mesure si utilisable, sinon le détail (URL retirée),
-// sinon la règle. Renvoie le COURT (1–2 phrases, reformulé) et le COMPLET (pour le repli). Jamais un tiret seul.
-function phraseControle(c: { mesure?: string | null; detail?: string | null; regle?: string }): { court: string; complet: string } | null {
-  const net = (s?: string | null) => {
-    if (!s) return null
-    const t = s.trim()
-    if (t === '' || t === '—' || t === '-') return null
-    if (estDumpTechnique(t)) return null
-    return reformuler(sansSigles(nombresFr(t)).replace(/\s*Source\s*:\s*https?:\/\/\S+/i, '').trim())
-  }
-  const src = net(c.mesure) ?? net(c.detail) ?? (c.regle && c.regle.trim() && c.regle.trim() !== '—' ? reformuler(sansSigles(nombresFr(cap1(c.regle.trim())))) : null)
-  return src ? decouper(src) : null
 }
 
 // Règles du PLU affichées : valeur + unité sur une ligne (« 3 m », « 30 % »). Une règle sans valeur (le
@@ -728,7 +664,9 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
     ['dalle', 'place_ss'].includes(f.properties?.kind) && Number.isInteger(f.properties?.niveau)
       ? [Number(f.properties?.niveau)] : []))).sort((a, b) => a - b)
   const etage = niveau !== '' && etages.includes(Number(niveau)) ? niveau : ''
-  const liaison = variante.stationnement?.liaison
+  const clePlan = payload.revision_id + variante.ref
+  const regles = reglesAffichees(payload)
+  const sources = regles.filter(r => r.ref)
   const montrer = (nom: string) => {
     cibler(nom); setVue('plan')
     requestAnimationFrame(() => document.getElementById('etude-dessin')?.scrollIntoView({ block: 'center' }))
@@ -780,7 +718,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
           <div className="mt-2 text-[12px] text-txt-mut">Stationnement : {variante.stationnement?.mode === 'sous_sol' ? `sous-sol · ${variante.stationnement.niveaux_sous_sol ?? '—'} niv.` : variante.stationnement?.mode === 'aerien' ? 'aérien' : 'à préciser'}</div>
           {variante.stationnement?.residents != null && <p className="mt-1 text-xs text-txt-mut">
             {variante.stationnement.residents} résidents · {variante.stationnement.visiteurs ?? '—'} visiteurs
-            {variante.stationnement.page_arrondi && ` · arrondi inférieur p. ${variante.stationnement.page_arrondi}`}
+            {variante.stationnement.page_arrondi != null && ' · arrondi inférieur'}
           </p>}
           {variante.stationnement?.conditions?.map(c => <p key={c} className="mt-2 text-xs text-amber">{c}</p>)}
           {payload.terrain_suppose_libere && <div className="mt-1 text-[11px] text-txt-mut">Étude sur terrain nu (bâti supposé démoli).</div>}
@@ -789,12 +727,11 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
         <div className="rounded-md border border-line bg-surface-2 p-4">
           <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Règles du PLU · {payload.regles?.commune} · zone {payload.regles?.zone}{payload.regles?.millesime ? ` · ${payload.regles.millesime}` : ''}</div>
           <ul className="divide-y divide-line">
-            {reglesAffichees(payload).map((r, i) => (
+            {regles.map((r, i) => (
               <li key={i} className="py-2 text-sm">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-txt">{r.nom}</span>
                   <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-                    {r.ref && <span className="text-[11px] text-txt-mut">{r.ref}</span>}
                     {r.val && <span className="font-mono text-txt-hi">{r.val}</span>}
                   </span>
                 </div>
@@ -802,6 +739,15 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
               </li>
             ))}
           </ul>
+          {(sources.length > 0 || variante.stationnement?.page_arrondi != null) && <details key={clePlan} className="mt-2 text-xs">
+            <summary className="cursor-pointer text-mint">Voir le détail des articles</summary>
+            <dl className="mt-2 space-y-2 text-txt-mut">{sources.map((r, i) =>
+              <div key={i} className="flex justify-between gap-2"><dt>{r.nom}</dt><dd className="shrink-0">{r.ref}</dd></div>)}
+              {variante.stationnement?.page_arrondi != null && <div className="flex justify-between gap-2">
+                <dt>Arrondi inférieur du stationnement</dt><dd className="shrink-0">p. {variante.stationnement.page_arrondi}</dd>
+              </div>}
+            </dl>
+          </details>}
         </div>
       </aside>
 
@@ -828,23 +774,9 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
               className={`h-8 rounded-md border px-3 text-[13px] ${vue === k ? 'border-mint bg-mint text-mint-on' : 'border-line-2 text-txt hover:bg-surface-3'}`}>{lab}</button>
           ))}
         </div>
-        {lecture?.objectif && <details className="rounded-md border border-amber/40 px-3 py-2 text-xs leading-5 text-amber">
-          <summary className="cursor-pointer">{d?.demande} logements non démontrés · Conditions à vérifier</summary>
-          <p className="mt-1">{lecture.objectif}</p>
-        </details>}
-        {lecture?.acces_isole && <div className="rounded-md border border-amber/40 px-3 py-2 text-xs leading-5 text-amber">
-          {lecture.acces_isole}
-          <button type="button" className="ml-2 text-mint underline" onClick={() => montrer('Accès en zone rouge (PPR)')}>Voir la coupure</button>
-        </div>}
-        {liaison && <div className="rounded-md border border-amber/40 px-3 py-2 text-xs leading-5 text-amber">
-          <b>Accès au sous-sol · </b>{liaison.reliees != null && `${liaison.reliees} places sur ${liaison.total} reliées au premier sous-sol. `}{liaison.motif}
-          {liaison.reliees == null && ' Le sol disponible ne déduit pas de rampe.'}
-          {liaison.profil_m && liaison.plancher_m != null && liaison.longueur_m != null &&
-            <details className="mt-1"><summary className="cursor-pointer text-mint">Profil de la rampe</summary>
-              <ProfilRampe points={liaison.profil_m} fond={liaison.plancher_m} longueur={liaison.longueur_m} />
-            </details>}
-        </div>}
-        <div id="etude-dessin" key={payload.revision_id + variante.ref}
+        <AlertesPlan key={`alertes-${clePlan}`} decision={d} liaison={variante.stationnement?.liaison}
+          voirCoupure={() => montrer('Accès en zone rouge (PPR)')} />
+        <div id="etude-dessin" key={clePlan}
           data-revision={payload.revision_id} data-variante={variante.ref} data-vue={vue} className="rounded-md border border-line bg-surface-1 p-3">
           {vue === '3d' && (!modele || !etages.some(n => n >= 0)) &&
             <p className="text-sm text-txt-mut">Géométrie des étages indisponible pour cette révision. Consultez le plan masse.</p>}
@@ -962,15 +894,15 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
             {nonFaits.length > 0 && <span className="text-amber">{nonFaits.length} non effectué{nonFaits.length > 1 ? 's' : ''}</span>}
             {sansObjet.length > 0 && <span className="text-txt-mut">{sansObjet.length} sans objet</span>}
           </div>
-          <div className="space-y-2">
-            {[...echoues, ...aConf, ...nonFaits].map((c, i) => <ControleLigne key={`b${i}`} c={c} voir={couches(c.nom, variante).length ? () => montrer(c.nom) : undefined} />)}
+          <div className="space-y-0.5">
+            {[...echoues, ...aConf, ...nonFaits].map((c, i) => <ControleLigne key={`${clePlan}-b${i}`} c={c} voir={couches(c.nom, variante).length ? () => montrer(c.nom) : undefined} />)}
           </div>
           {reussis.length > 0 && (
             <>
               <button type="button" onClick={() => setVoirReussis((x) => !x)} className="mt-3 text-sm text-mint underline underline-offset-2">
                 {voirReussis ? 'Masquer' : `Voir les ${reussis.length} contrôles réussis`}
               </button>
-              {voirReussis && <div className="mt-2 space-y-2">{reussis.map((c, i) => <ControleLigne key={`g${i}`} c={c} voir={couches(c.nom, variante).length ? () => montrer(c.nom) : undefined} />)}</div>}
+              {voirReussis && <div className="mt-2 space-y-0.5">{reussis.map((c, i) => <ControleLigne key={`${clePlan}-g${i}`} c={c} voir={couches(c.nom, variante).length ? () => montrer(c.nom) : undefined} />)}</div>}
             </>
           )}
           {sansObjet.length > 0 && (
@@ -982,51 +914,4 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
   )
 }
 
-function ControleLigne({ c, voir }: { voir?: () => void; c: { nom: string; mesure?: string | null; resultat: string; citation?: string | null; regle?: string; detail?: string | null } }) {
-  const [ouvert, setOuvert] = useState(false)
-  const ton = c.resultat === 'Échoué' ? 'text-coral' : c.resultat === 'À confirmer' ? 'text-amber' : c.resultat === 'Réussi' ? 'text-mint' : 'text-txt-mut'
-  const dot = c.resultat === 'Échoué' ? 'bg-coral' : c.resultat === 'À confirmer' ? 'border border-txt-mut' : c.resultat === 'Réussi' ? 'bg-mint' : 'bg-txt-ghost'
-  const ref = refArticle(c)
-  const ph = phraseControle(c)
-  const aDetail = !!ph && ph.complet !== ph.court
-  return (
-    <div className="text-sm">
-      <div className="flex items-start gap-2">
-        <span className={`mt-1 inline-block h-2 w-2 shrink-0 rounded-pill ${dot}`} />
-        <div className="min-w-0">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-medium text-txt-hi">{nomControle(c.nom)}</span>
-            <span className={`shrink-0 text-[11px] ${ton}`}>{c.resultat}</span>
-          </div>
-          {ph && <p className="text-[12px] text-txt-mut">{ouvert ? ph.complet : ph.court}</p>}
-          {voir && <button type="button" onClick={voir} className="mr-3 text-xs text-mint underline underline-offset-2">Isoler sur le plan</button>}
-          {aDetail && (
-            <button type="button" onClick={() => setOuvert((x) => !x)} className="text-[11px] text-mint underline underline-offset-2">
-              {ouvert ? 'Réduire' : 'Voir le détail'}
-            </button>
-          )}
-          {ref && <p className="text-[11px] text-txt-dim whitespace-nowrap">{ref}</p>}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export default EtudeFaisabilite
-
-function ProfilRampe({ points, fond, longueur }: { points: [number, number][]; fond: number; longueur: number }) {
-  if (points.length < 2) return null
-  const distance = points[points.length - 1][0], voie = points[0][1]
-  const bas = Math.min(fond, ...points.map(p => p[1]))
-  const haut = Math.max(fond, ...points.map(p => p[1]))
-  if (distance <= 0 || haut <= bas) return null
-  const pt = (d: number, z: number) => `${20 + 480 * d/distance},${112 - 91 * (z-bas)/(haut-bas)}`
-  return <div className="pt-2 text-txt-mut">
-    <svg role="img" aria-label="Profil de la rampe et du terrain depuis la voie" viewBox="0 0 520 132" className="w-full">
-      <polyline points={points.map(([d,z]) => pt(d,z)).join(' ')} stroke="#ff876e" fill="none" strokeWidth="2" />
-      <polyline points={[pt(0,voie), pt(distance-longueur,voie), pt(distance,fond)].join(' ')}
-        fill="none" stroke="#52e795" strokeWidth="3" />
-    </svg>
-    <p>Voie à gauche · <span className="text-coral">terrain IGN</span> · <span className="text-mint">seuil et pente projetés</span> · axe de {coteMetres(distance)} m. Échelles distinctes.</p>
-  </div>
-}
