@@ -190,12 +190,12 @@ def _profil_descente(scene, session, acces, plancher):
     return profil, longueur, chute, pente
 
 
-def _agrandir_palier(scene, conv, session, plancher, longueur, cible, pente, profondeur):
+def _agrandir_palier(scene, conv, session, plancher, longueur, cible, pente, profondeur, *, prolongement=0, recherche_etendue=False):
     from .manoeuvres import RACCORD, profil_vertical, tester_places
     from .rampe_laterale import laterale
 
     solution = laterale(scene, conv, longueur, cible, session, plancher,
-                        raccord_m=RACCORD, profondeur_palier=profondeur)
+                        raccord_m=RACCORD, profondeur_palier=profondeur, prolongement_m=prolongement)
     if not solution:
         return None
     rampe, _, allee, places = solution
@@ -206,7 +206,8 @@ def _agrandir_palier(scene, conv, session, plancher, longueur, cible, pente, pro
     raccord = profil_vertical(utile, chute, pente) if chute and chute > 0 else None
     if not raccord:
         return None
-    return solution, profil, raccord, tester_places(rampe, allee, places, virages_a_plat=True)
+    return solution, profil, raccord, tester_places(rampe, allee, places, virages_a_plat=True,
+                                                  recherche_etendue=recherche_etendue)
 
 
 def liaison(scene, conv, session=None, *, desserte=None, logements=0):
@@ -281,17 +282,27 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0):
                 if (vertical and profond > palier_bas and getattr(session, "fond", None) is not None
                         and manoeuvre["places_avec_trajectoire"] < len(cases)):
                     essai_palier = _agrandir_palier(scene, conv, session, plancher, longueur, len(places), pente, profond)
-                    if essai_palier:
-                        autre, profil_autre, raccord_autre, manoeuvre_autre = essai_palier
+                    candidats = [(profond, essai_palier)] if essai_palier else []
+                    if not essai_palier or len(essai_palier[0][3]) < len(places):
+                        # Décaler la traverse d'une largeur de place change la position des files.
+                        # Explorer un palier intermédiaire au mètre entier sur les mêmes limites.
+                        intermediaire = max(palier_bas, math.floor((palier_bas + profond) / 2 + 0.5))
+                        autre_travee = _agrandir_palier(
+                            scene, conv, session, plancher, longueur, len(places), pente, intermediaire,
+                            prolongement=conv.place_largeur_m, recherche_etendue=True)
+                        if autre_travee:
+                            candidats.append((intermediaire, autre_travee))
+                    for profondeur, (autre, profil_autre, raccord_autre, manoeuvre_autre) in candidats:
                         dessinees = len(autre[3])
                         atteintes = manoeuvre_autre["places_avec_trajectoire"]
                         if dessinees == len(places) and atteintes > manoeuvre["places_avec_trajectoire"]:
                             essai = autre
                             acces, emprise, allee, cases = autre
                             profil, utile, denivele, inclinaison = profil_autre
-                            vertical, manoeuvre, palier_bas = raccord_autre, manoeuvre_autre, profond
-                        elif dessinees < len(places) and atteintes > manoeuvre["places_avec_trajectoire"]:
-                            comparaison = dict(profondeur_m=profond, places_au_plan=dessinees, atteintes=atteintes,
+                            vertical, manoeuvre, palier_bas = raccord_autre, manoeuvre_autre, profondeur
+                        elif 0 < atteintes and dessinees < len(places) and (
+                                comparaison is None or atteintes > comparaison["atteintes"]):
+                            comparaison = dict(profondeur_m=profondeur, places_au_plan=dessinees, atteintes=atteintes,
                                                schema_svg=manoeuvre_autre["schema_svg"], numeros=manoeuvre_autre["numeros"],
                                                changements_de_sens=manoeuvre_autre["changements_de_sens"])
                 n = manoeuvre["places_avec_trajectoire"]

@@ -160,10 +160,10 @@ def _explorer_allee(passage, origine, maximum=4500, subdivisions=24):
     return [(x,y,angle0+h*pas_angle) for x,y,h in etats], parents, frais
 
 
-def _derniere_manoeuvre(etats, parents, frais, arrivee, libre):
+def _derniere_manoeuvre(etats, parents, frais, arrivee, libre, maximum_sortie=1100):
     # Une seconde recherche part de la case, entre ses voisines occupées.
     # Les deux arbres ne se rejoignent que par une trajectoire continue testée.
-    depuis_case, precedents, sorties = _explorer_allee(libre.context, arrivee, maximum=1100, subdivisions=72)
+    depuis_case, precedents, sorties = _explorer_allee(libre.context, arrivee, maximum=maximum_sortie, subdivisions=72)
     caps = {}
     for i,pose in enumerate(etats):
         caps.setdefault(round((pose[2]-arrivee[2])*12/pi)%24, []).append((i,pose))
@@ -254,7 +254,7 @@ def _schema(rampe, allee, places, reprises, chemins):
     return "".join(elements)+"</svg>"
 
 
-def tester_places(rampe, allee, places, *, virages_a_plat=False):
+def tester_places(rampe, allee, places, *, virages_a_plat=False, recherche_etendue=False):
     """Le véhicule démarre aligné au seuil. Les places voisines sont des obstacles."""
     p,q,r,s = list(rampe.exterior.coords)[:4]
     haut,bas = LineString([p,q]).centroid, LineString([r,s]).centroid
@@ -298,6 +298,7 @@ def tester_places(rampe, allee, places, *, virages_a_plat=False):
                     or not _passe([depart, origine], prep(rampe.union(libre.context)))):
                 continue
         milieu = (EMPATTEMENT+AVANT-ARRIERE)/2
+        choix = []
         for direction in (ang,ang+pi):
             arrivee = (place.centroid.x-milieu*cos(direction),place.centroid.y-milieu*sin(direction),direction)
             if not place.buffer(1e-6).covers(Polygon(_coins(*arrivee))):
@@ -312,16 +313,21 @@ def tester_places(rampe, allee, places, *, virages_a_plat=False):
                         break
             if chemin is None and exploration_possible:
                 if reseau is None:
-                    reseau = _explorer_allee(passage, origine)
-                manoeuvre = _derniere_manoeuvre(*reseau, arrivee, libre)
+                    reseau = _explorer_allee(passage, origine, maximum=9000 if recherche_etendue else 4500)
+                manoeuvre = _derniere_manoeuvre(*reseau, arrivee, libre, maximum_sortie=2500 if recherche_etendue else 1100)
                 if manoeuvre:
                     chemin = approche_initiale + manoeuvre
             if chemin:
-                resultats.append(idx+1)
-                reprises.append(_changements_de_sens(chemin))
-                if virages_a_plat or not chemins:
-                    chemins[idx+1] = _points_du_trajet(chemin)
-                break
+                changements = _changements_de_sens(chemin)
+                choix.append((changements, chemin))
+                if not recherche_etendue or changements == 0:
+                    break
+        if choix:
+            changements, chemin = min(choix, key=lambda x: x[0])
+            resultats.append(idx+1)
+            reprises.append(changements)
+            if virages_a_plat or not chemins:
+                chemins[idx+1] = _points_du_trajet(chemin)
     return dict(places_testees=len(places), places_avec_trajectoire=len(resultats),
                 numeros=resultats, changements_de_sens=reprises, exemple=next(iter(chemins.values()), []), vehicule=GABARIT,
                 virages_a_plat=virages_a_plat,
