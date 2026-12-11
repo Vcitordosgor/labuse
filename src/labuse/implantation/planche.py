@@ -619,11 +619,27 @@ def coupe_svg(scenario, contexte: Contexte, *, ref: str, genere_le: str, numero:
     # ── bâtiment en coupe à sa VRAIE position (bf→bb), plateforme au TN, niveaux nommés
     # DOCS-COHERENCE-1 (F8) — si le contrôle « hauteur sur terrain en pente » conclut EN GRADINS (une
     # toiture plate dépasserait le plafond à l'égout côté aval), la coupe DOIT dessiner les gradins —
-    # sinon le plan/coupe (volume droit) contredit le texte. Le relief sous le bâti se mesure sur le TN
-    # entre bf et bb ; même seuil et même nombre de gradins que controles.py (décrochement d'un étage).
+    # sinon le plan/coupe (volume droit) contredit le texte.
+    # ETUDE-ECRAN-1 — le relief sous le bâti se mesure COMME controles.py : pente moyenne LiDAR × plus
+    # grande dimension de l'emprise, borné par le dénivelé de la parcelle (et NON la différence de TN sur
+    # toute la largeur de la section, qui déborde l'empreinte et SUR-COMPTE les gradins). Même seuil et même
+    # formule que controles.py → même nombre de gradins affiché (plus de divergence 3 vs 5).
     b.append('<g id="g-batiment">')
     bX, bW = X(bf), X(bb) - X(bf)
-    relief_bati = abs(tn_at(bb) - tn_at(bf))
+    _pente_c = getattr(terrain, "pente", None)
+    if isinstance(_pente_c, dict) and _pente_c.get("disponible"):
+        from shapely.ops import unary_union as _uu_c
+        _den_c = float(_pente_c.get("denivele_m") or 0.0)
+        _pm_c = float(_pente_c.get("pente_moyenne_pct") or 0.0) / 100.0
+        _batis_c = [g for g in (_geom(o) for o in _of(scene, "batiment_emprise")) if g is not None and not g.is_empty]
+        if _batis_c:
+            _mnx, _mny, _mxx, _mxy = _uu_c(_batis_c).bounds
+            _L_c = max(_mxx - _mnx, _mxy - _mny)
+        else:
+            _L_c = math.sqrt(max(0.0, (bb - bf) * prof))
+        relief_bati = round(min(_den_c, _pm_c * _L_c), 1)
+    else:
+        relief_bati = abs(tn_at(bb) - tn_at(bf))   # repli : pente non servie
     en_gradins = bool(h_eg and relief_bati >= 0.5 and (H_bat + relief_bati) > h_eg + 1e-9)
     if en_gradins:
         import math as _m

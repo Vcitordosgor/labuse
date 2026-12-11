@@ -35,9 +35,9 @@ export function Maquette3D({ geojson, hauteurEtageM, distribution, stationnement
   const opacite = (p: Polygone): number => {
     const logt = estLogement(p)
     if (sel == null) return logt ? 1 : 0.34
-    if (p.niveau === -99) return 0.1                 // contexte terrain très discret quand on isole un niveau
-    if (p.niveau === sel) return logt ? 1 : 0.82     // niveau choisi : net
-    return logt ? 0.1 : 0.05                          // autres niveaux : estompés
+    if (p.niveau === -99) return 0.08                // contexte terrain quasi invisible quand on isole un niveau
+    if (p.niveau === sel) return 1                   // niveau choisi : PLEINE COULEUR (dalle, places comprises)
+    return logt ? 0.07 : 0.04                         // autres niveaux : très estompés
   }
 
   const phrase = sel == null
@@ -85,27 +85,46 @@ export function Maquette3D({ geojson, hauteurEtageM, distribution, stationnement
       <svg viewBox={m.viewBox} className="block h-auto w-full rounded-md" style={{ background: '#0C100E' }}
         role="img" aria-label="Maquette 3D du projet par niveau">
         {polys.map((p, i) => {
+          // limite de parcelle : contour pointillé gris, sans aplat (contexte).
+          if (p.kind === 'parcelle') return (
+            <polygon key={i} points={pointsAttr(p.pts)} fill="none" stroke="#9AA79F" strokeWidth={1.2}
+              strokeDasharray="5 3" strokeOpacity={sel == null ? 0.55 : 0.2} />
+          )
           const logt = estLogement(p)
           const op = opacite(p)
-          const net = sel == null || p.niveau === sel
-          // contour : net sur les logements et sur le niveau sélectionné (délimite les places), effacé ailleurs.
-          const strokeOp = logt ? (net ? 0.5 : 0) : (sel != null && p.niveau === sel ? 0.45 : net ? 0.15 : 0)
+          const selNiveau = sel != null && p.niveau === sel
+          const net = sel == null || selNiveau
+          // contour : net sur les logements ; sur le NIVEAU CHOISI, contour marqué (chaque place du sous-sol
+          // se détache une par une) ; effacé sur les niveaux estompés.
+          const strokeOp = logt ? (net ? 0.5 : 0) : (selNiveau ? 0.7 : net ? 0.15 : 0)
           return (
             <polygon key={i} points={pointsAttr(p.pts)} fill={p.fill} fillOpacity={op}
-              stroke="#0A0C0B" strokeWidth={logt ? 0.5 : 0.25} strokeOpacity={strokeOp} />
+              stroke="#0A0C0B" strokeWidth={logt ? 0.5 : selNiveau ? 0.4 : 0.25} strokeOpacity={strokeOp} />
           )
         })}
       </svg>
 
       <p className="min-h-[2.5rem] text-sm text-txt-mut">{phrase}</p>
 
-      {/* légende par type */}
+      {/* légende complète : logements par type, puis cages/coursives, places, PPR, limite de parcelle */}
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {typesPresents.map((t) => (
           <span key={t} className="inline-flex items-center gap-1.5 text-xs text-txt-mut">
             <span className="inline-block h-3 w-3 rounded-sm" style={{ background: COULEUR_TYPE[t] ?? '#4ADE80' }} />{t}
           </span>
         ))}
+        <span className="inline-flex items-center gap-1.5 text-xs text-txt-mut">
+          <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#55615B' }} />Cages et coursives
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-xs text-txt-mut">
+          <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#3A4640' }} />Places
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-xs text-txt-mut">
+          <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#3B82F6' }} />PPR
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-xs text-txt-mut">
+          <svg width="16" height="8" aria-hidden><line x1="0" y1="4" x2="16" y2="4" stroke="#9AA79F" strokeWidth="1.2" strokeDasharray="4 2" /></svg>Limite de parcelle
+        </span>
       </div>
     </div>
   )

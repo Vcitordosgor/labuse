@@ -43,12 +43,13 @@ describe('maquette3d — compté = dessiné (AW0008)', () => {
       // face du dessus d'un module = un polygone kind=module avec type ; les faces latérales n'ont pas de type.
       const toits = pg.filter((p) => p.kind === 'module' && p.type)
       expect(toits.length).toBe(fx.resume.logements)
-      // tous les polygones tiennent dans le viewBox (pas de rognage)
+      // le PROJET tient dans le viewBox (pas de rognage) ; le contexte parcelle/PPR (−99) peut, lui,
+      // sortir du cadre sur un grand terrain — on l'exclut de ce contrôle.
       const [, , w, h] = m.viewBox.split(' ').map(Number)
-      for (const p of pg) for (const [x, y] of p.pts) {
+      for (const p of pg) { if (p.niveau === -99) continue; for (const [x, y] of p.pts) {
         expect(x).toBeGreaterThanOrEqual(-1); expect(x).toBeLessThanOrEqual(w + 1)
         expect(y).toBeGreaterThanOrEqual(-1); expect(y).toBeLessThanOrEqual(h + 1)
-      }
+      } }
     }
   })
 

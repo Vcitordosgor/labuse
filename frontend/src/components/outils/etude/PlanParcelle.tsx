@@ -17,10 +17,12 @@ function ringsFromGeometry(geom: unknown): Ring[] {
 export interface PlanParcelleProps {
   // Features WGS84 (une par parcelle). On trace le contour de chacune + les côtés de l'enveloppe.
   features: Array<{ geometry: unknown }>
+  // Zone constructible (gabarit, WGS84) tracée en aplat vert sous le contour — servie AVANT le calcul.
+  zoneConstructible?: unknown
   className?: string
 }
 
-export function PlanParcelle({ features, className }: PlanParcelleProps) {
+export function PlanParcelle({ features, zoneConstructible, className }: PlanParcelleProps) {
   const vue = useMemo(() => {
     const rings: Ring[] = []
     for (const f of features) for (const r of ringsFromGeometry(f.geometry)) if (r && r.length >= 3) rings.push(r)
@@ -67,19 +69,34 @@ export function PlanParcelle({ features, className }: PlanParcelleProps) {
       return out
     })
 
-    return { W, H, polys, P, cotesParPoly, cx: ox + s * ((minX + maxX) / 2 - minX), cyM: (minY + maxY) / 2, minY, s, ox, oy }
-  }, [features])
+    // zone constructible (gabarit) projetée avec le MÊME repère que la parcelle.
+    const zcRings = ringsFromGeometry(zoneConstructible).filter((r) => r && r.length >= 3).map((r) => closed(enM(r)))
+
+    return { W, H, polys, zcRings, P, cotesParPoly }
+  }, [features, zoneConstructible])
 
   if (!vue) return <div className={className}>—</div>
 
-  const { W, H, polys, P, cotesParPoly } = vue
+  const { W, H, polys, zcRings, P, cotesParPoly } = vue
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className={className ?? 'block h-auto w-full rounded-md'}
-      style={{ background: '#0C100E' }} role="img" aria-label="Plan de la parcelle avec la longueur des côtés">
+      style={{ background: '#0C100E' }} role="img" aria-label="Plan de la parcelle, zone constructible et longueur des côtés">
+      {/* zone constructible (aplat vert plein) SOUS le contour de la parcelle */}
+      {zcRings.map((p, i) => {
+        const d = 'M ' + p.map((q) => P(q).map((n) => n.toFixed(1)).join(' ')).join(' L ') + ' Z'
+        return <path key={`zc${i}`} d={d} fill="#4ADE80" fillOpacity={0.22} stroke="#4ADE80" strokeWidth={1} />
+      })}
       {polys.map((p, i) => {
         const d = 'M ' + p.map((q) => P(q).map((n) => n.toFixed(1)).join(' ')).join(' L ') + ' Z'
-        return <path key={`p${i}`} d={d} fill="#12291D" fillOpacity={0.5} stroke="#4ADE80" strokeWidth={1.6} strokeDasharray="5 3" />
+        return <path key={`p${i}`} d={d} fill="none" stroke="#9AA79F" strokeWidth={1.6} strokeDasharray="5 3" />
       })}
+      {/* légende */}
+      <g transform={`translate(14 ${H - 16})`} fontSize={11} fill="#9AA79F">
+        <rect x={0} y={-9} width={11} height={11} fill="#4ADE80" fillOpacity={0.3} stroke="#4ADE80" strokeWidth={0.8} />
+        <text x={16} y={0}>Zone constructible</text>
+        <line x1={150} y1={-4} x2={165} y2={-4} stroke="#9AA79F" strokeWidth={1.6} strokeDasharray="5 3" />
+        <text x={170} y={0}>Limite de la parcelle</text>
+      </g>
       {cotesParPoly.map((cs, pi) => cs.map((c, ci) => {
         const ma: [number, number] = [(c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2]
         // décale l'étiquette vers l'extérieur (loin du centroïde du poly)

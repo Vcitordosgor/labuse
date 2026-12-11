@@ -286,6 +286,62 @@ niveaux (gap éclaté ≤ 1,4× assemblé).
 
 Moteur **non touché** (tests pytest implantation/étude verts, inchangés).
 
+## Retouches 3D + points 1 à 5 (4ᵉ passe)
+
+**A — Sélection d'un niveau** : le niveau choisi passe en pleine couleur (dalle et places comprises — les
+places du sous-sol se détachent une par une, contour marqué) ; les autres niveaux très estompés.
+
+**B — Cadrage** : l'assemblé REMPLIT le cadre (marge 8 %) sur toutes les faces ; l'éclaté DÉZOOME pour
+tenir. Test revu : il vérifie que les niveaux **s'écartent** (écart éclaté > 1,4× l'écart assemblé,
+rapporté à la hauteur d'un module — insensible au zoom), pas que l'échelle est identique.
+
+**1 — Étape Parcelles** : le plan trace la **zone constructible** (gabarit, aplat vert) + la limite de
+parcelle, avec légende. Quatre chiffres servis AVANT le calcul : zone constructible (716 m², 57 %),
+emprise au sol max (gabarit), **pente** (fiche, 10,7°), bâti existant. Bloc « Aussi à savoir » avec la
+mention « L'espace boisé classé et la zone du PPR sont chiffrés par l'étude : ils apparaissent après le
+calcul. » (EBC + PPR non servis en amont — cf. écarts).
+
+**2 — Maquette 3D** : limite de parcelle (pointillé) + zone du PPR (aplat bleu) redessinées au sol,
+**exclues du cadrage** (peuvent sortir du cadre sur un grand terrain). Légende complète : logements par
+type, cages et coursives, places, PPR, limite de parcelle.
+
+**3 — « Voir cette version »** : bouton sous « LABUSE voit plus grand » → bascule les vues + les 6 chiffres
++ les contrôles sur la variante `optimisation` (= la capacité maximale, 26 logts, avec sa géométrie),
+bandeau « Vous regardez la capacité maximale » + « Revenir à mon programme ». Vérifié : la 3D dessine bien
+26 modules. Si la variante d'optimisation est absente, le bouton est remplacé par une phrase honnête.
+
+**4 — Contrôles** : ligne de compte en tête (total · échoués · à confirmer · réussis · sans objet, les
+zéros omis). Chaque contrôle en une phrase française SANS sigle (EBC → « espace boisé classé », SUP →
+« servitude d'utilité publique » ; nom « ER / EBC / SUP / servitudes » → « Espace boisé et servitudes »),
+nombres au format français, dumps techniques masqués. Un contrôle sans mesure affiche sa RAISON (détail ou
+règle : « à vérifier au règlement (local vélos) — non modélisé »), jamais un tiret seul. Vérifié : zéro
+sigle résiduel à l'écran.
+
+**5 — Coupe (moteur, un seul changement autorisé)** : `planche.py` calcule désormais le relief des gradins
+sous l'EMPRISE DU BÂTI (pente moyenne LiDAR × plus grande dimension, bornée par le dénivelé de la
+parcelle), **comme `controles.py`** → la coupe affiche **3 gradins** (et non 5), aligné sur le contrôle.
+Aucun autre fichier moteur touché. **Témoins** : les tests qui touchent la coupe/les gradins/l'implantation
+PASSENT inchangés ; `test_exigu_fix_1.py` a **5 échecs PRÉ-EXISTANTS** (ils échouent à l'identique sur le
+`planche.py` d'origine, sans mon changement — ils concernent la capacité des terrains exigus, pas les
+gradins) → mon changement ne fait **changer aucun témoin**. API redémarrée (feu vert).
+
+## Preuve — côte à côte planche / écran (97404000AW0008)
+
+`reports/captures-etude-ecran-1/sxs-1..5*.png` (gauche = planche maquette, droite = écran live). Relecture
+bloc par bloc, écarts restants :
+
+| Planche | Concordance | Écarts restants (et pourquoi) |
+|---|---|---|
+| 1 Parcelles | titre, pastilles, plan + côtés, **zone constructible** (vert), règles PLU, Récap | EBC + PPR **en surcouche** et leurs 2 chiffres : non servis avant calcul → remplacés par emprise max + bâti ; **pente en degrés** (10,7°) et non en % ; **nom de voie** (« Rue Bellecombe ») et **nombre de servitudes** non servis → non affichés ; surface 1 824 m² (cadastre live) vs 1 260 (maquette figée) |
+| 2 Projet | 5 cartes 2 colonnes, lotissement grisé, Récap, boutons | aucun |
+| 3 Programme | table Studio→T5, surfaces/varangues par défaut, nombre/%, stationnement, jauge « environ 24 » | ma preuve utilise 2 T4 (18 logts) et non 3 (19) : config NEUVE pour forcer le recalcul de la coupe (cache non supprimable) |
+| 4 Calcul | l'oiseau, 5 phases (commune/zone réelles), « jusqu'à 2 minutes », Annuler | phases indicatives (minuterie), le moteur ne rapporte pas d'avancement |
+| 5 Étude | 3 colonnes, 3D colorée + légende, 6 chiffres, verdict, capacité + « Voir cette version », contrôles (compte + phrases FR) | **onglets « Dans la ville » et « Vue aérienne »** absents, **bascule Retoucher** et **« Partager »** absents : **hors lot** (non construits, par le mandat) |
+| 5 Coupe | section du bâtiment en gradins, cotes | **3 gradins** (= contrôle) après le correctif moteur ; la maquette en montrait un nombre d'exemple |
+
+Cas **27 logements** (4 parcelles L'Étang-Salé, le cas du bug) : `bug3d-etang-*` (4 faces + éclaté +
+sous-sol) — la 3D est un vrai volume lisible sur toutes les faces.
+
 ## Tests
 
 - Front : `npx vitest run` → **109 fichiers, 500 tests, tous verts** (dont `maquette3d-axono.test.ts`

@@ -32,6 +32,12 @@ function hauteurBati(polys: Polys): number {
   const ys = polys.filter((p) => p.kind === 'module').flatMap((p) => p.pts.map(([, y]) => y))
   return ys.length ? Math.max(...ys) - Math.min(...ys) : 0
 }
+// hauteur médiane d'un volume de module (sert d'échelle locale, indépendante du zoom de la vue).
+function hauteurModule(polys: Polys): number {
+  const hs = polys.filter((p) => p.kind === 'module').map((p) => { const ys = p.pts.map(([, y]) => y); return Math.max(...ys) - Math.min(...ys) })
+    .filter((h) => h > 0).sort((a, b) => a - b)
+  return hs.length ? hs[Math.floor(hs.length / 2)] : 1
+}
 
 for (const [nom, fx] of [['ETANG-4PARC-27', fx4], ['AW0008-19', fxAW], ['GRANDE-34', fxGrande], ['PENTE-R0', fxPente]] as const) {
   describe(`maquette 3D axonométrie — ${nom}`, () => {
@@ -54,23 +60,27 @@ for (const [nom, fx] of [['ETANG-4PARC-27', fx4], ['AW0008-19', fxAW], ['GRANDE-
       }
     })
 
-    it('la vue éclatée ÉCARTE les niveaux (gap bien plus grand qu\'assemblé)', () => {
+    it('la vue éclatée ÉCARTE les niveaux (vrais vides entre étages, indépendamment du zoom)', () => {
       if (nAerien < 2) return
       for (let k = 0; k < 4; k++) {
         const asm = m.polygones(k, false), ecl = m.polygones(k, true)
-        const gapAsm = cyNiveau(asm, 0)! - cyNiveau(asm, 1)!
-        const gapEcl = cyNiveau(ecl, 0)! - cyNiveau(ecl, 1)!
-        expect(gapEcl, `face ${k} écart éclaté > 1,4× assemblé`).toBeGreaterThan(gapAsm * 1.4)
+        // écart entre deux étages voisins, RAPPORTÉ à la hauteur d'un module (donc insensible au zoom de
+        // la vue). Assemblé : étages collés (ratio ≈ 1). Éclaté : vide entre étages (ratio nettement > 1).
+        const rAsm = (cyNiveau(asm, 0)! - cyNiveau(asm, 1)!) / hauteurModule(asm)
+        const rEcl = (cyNiveau(ecl, 0)! - cyNiveau(ecl, 1)!) / hauteurModule(ecl)
+        expect(rEcl, `face ${k} éclaté sépare (ratio ${rEcl.toFixed(2)})`).toBeGreaterThan(1.8)
+        expect(rEcl, `face ${k} éclaté > assemblé (${rEcl.toFixed(2)} vs ${rAsm.toFixed(2)})`).toBeGreaterThan(rAsm * 1.4)
       }
     })
 
-    it('aucune face ne dégénère en bande (rapport largeur/hauteur de la scène raisonnable)', () => {
+    it('la vue ASSEMBLÉE remplit le cadre (marge 8 %) sur toutes les faces', () => {
       for (let k = 0; k < 4; k++) {
-        const asm = m.polygones(k, false)
+        const asm = m.polygones(k, false).filter((p) => p.niveau !== -99)
         const xs = asm.flatMap((p) => p.pts.map(([x]) => x)), ys = asm.flatMap((p) => p.pts.map(([, y]) => y))
         const dx = Math.max(...xs) - Math.min(...xs), dy = Math.max(...ys) - Math.min(...ys)
-        const ratio = Math.min(dx, dy) / Math.max(dx, dy)
-        expect(ratio, `face ${k} scène ${Math.round(dx)}×${Math.round(dy)} trop étroite`).toBeGreaterThan(0.3)
+        // au moins une dimension remplit ~84 % du cadre (900×560) ; aucune face ne dégénère en bande.
+        expect(Math.max(dx / 900, dy / 560), `face ${k} remplissage`).toBeGreaterThan(0.8)
+        expect(Math.min(dx, dy) / Math.max(dx, dy), `face ${k} scène ${Math.round(dx)}×${Math.round(dy)} trop étroite`).toBeGreaterThan(0.3)
       }
     })
   })

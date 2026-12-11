@@ -25,6 +25,7 @@ const COUL_SS_DALLE = '#1C2420'
 const COUL_SS_ALLEE = '#262E2A'
 const COUL_SS_PLACE = '#3A4640'
 const COUL_SS_RAMPE = '#566259'
+const COUL_PPR = '#3B82F6'        // PPR : SEUL bleu autorisé par la DA (symbole du risque)
 
 type Pt = [number, number]
 interface Distribution { niveau: number; par_type: Record<string, number>; sdp_m2: number }
@@ -72,7 +73,7 @@ const A = (30 * Math.PI) / 180
 const C = Math.cos(A)   // 0,866 — étalement horizontal
 const S = Math.sin(A)   // 0,5 — fuite du plan de sol
 const ZS = 2.1          // hauteur à l'écran par mètre (exagérée : étages lisibles quel que soit le gabarit)
-const GAP_ECLATE = 5.0  // séparation verticale ajoutée entre niveaux en vue éclatée (m)
+const GAP_ECLATE = 8.0  // séparation verticale ajoutée entre niveaux en vue éclatée (m) — vide net entre étages
 
 function kindOf(f: Feature): string {
   return ((f.properties as { kind?: string } | null)?.kind ?? '')
@@ -177,6 +178,12 @@ export function creerMaquette3D(e: Entree): Maquette3D {
     place: byKind('place_ss').map(anneau).filter(Boolean).map((r) => enM(r as Pt[])),
     rampe: byKind('rampe').map(anneau).filter(Boolean).map((r) => enM(r as Pt[])),
   }
+  // CONTEXTE (niveau −99) : limite de parcelle + zone du PPR, dessinés au sol MAIS exclus du cadrage
+  // (ils peuvent sortir du cadre sur un grand terrain — cf. cadrer()).
+  const ctx = {
+    parcelle: byKind('parcelle').map(anneau).filter(Boolean).map((r) => enM(r as Pt[])),
+    ppr: byKind('ppr_bleue').map(anneau).filter(Boolean).map((r) => enM(r as Pt[])),
+  }
   // modules à dessiner au niveau L : on affecte les types annoncés aux emplacements physiques, dans
   // l'ordre. Le compte par type == distribution_niveaux[L] (compté = dessiné). Si un niveau annonce plus
   // de logements que d'emplacements (cas non rencontré), on borne au nombre d'emplacements.
@@ -228,9 +235,11 @@ export function creerMaquette3D(e: Entree): Maquette3D {
   // construit la scène d'une face/état.
   function construire(k: number, eclate: boolean): Polygone[] {
     const out: Polygone[] = []
-    // La maquette 3D porte sur l'EMPRISE DU PROJET (bâtiment + sous-sol + places + allées), pas sur le
-    // contour de la parcelle (qui, sur une grande assiette, rapetisserait le bâtiment). Le contour reste
-    // sur le plan masse. On dessine le sol du projet (allées, places), puis le sous-sol, puis les niveaux.
+    // Contexte au sol (niveau −99, EXCLU du cadrage) : zone du PPR (aplat bleu) puis limite de parcelle
+    // (contour). Ils situent le projet sans entrer dans le cadrage de l'emprise.
+    for (const r of ctx.ppr) out.push(plat(r, 0, COUL_PPR, k, 'ppr_bleue', -99))
+    for (const r of ctx.parcelle) out.push({ pts: r.map((q) => projU(q, 0, k)), fill: 'none', kind: 'parcelle', niveau: -99, z: profondeur(r, k) })
+    // Le sol du projet (allées, places), puis le sous-sol, puis les niveaux.
     for (const r of sol.allee) out.push(plat(r, 0, COUL_SOL_ALLEE, k, 'allee', -99))
     for (const r of sol.place) out.push(plat(r, 0, COUL_SOL_PLACE, k, 'place', -99))
     // sous-sol
@@ -260,28 +269,23 @@ export function creerMaquette3D(e: Entree): Maquette3D {
     return out
   }
 
-  // 3) cadrage : échelle PAR FACE, mais PARTAGÉE entre assemblé et éclaté (calée sur l'éclaté, le plus
-  // grand). Ainsi l'éclaté remplit le cadre (marge 8 %) ET l'assemblé, à la MÊME échelle, est plus compact
-  // en hauteur → l'éclaté ÉCARTE visiblement les niveaux (il n'est jamais rééchelonné pour « rentrer »).
+  // 3) cadrage PAR VUE : chaque état (assemblé / éclaté) REMPLIT le cadre avec une marge de 8 %.
+  // L'assemblé remplit donc toujours le cadre ; l'éclaté, plus haut, DÉZOOME pour tenir. La séparation des
+  // niveaux de l'éclaté reste visible (vrais vides entre étages) — c'est le test qui le garantit, pas une
+  // échelle figée. La limite de parcelle / le PPR (niveau −99) sont EXCLUS du cadrage (ils peuvent sortir
+  // du cadre sur un grand terrain) : on cadre sur l'emprise du PROJET.
   const W = 900, H = 560, MARGE = 0.08
-  const bbox = (scene: Polygone[]) => {
+  function cadrer(scene: Polygone[]): Polygone[] {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
-    for (const pg of scene) for (const [x, y] of pg.pts) {
-      if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y
+    for (const pg of scene) {
+      if (pg.niveau === -99) continue   // contexte terrain : hors cadrage
+      for (const [x, y] of pg.pts) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y }
     }
-    return { minX, maxX, minY, maxY, dx: (maxX - minX) || 1, dy: (maxY - minY) || 1 }
-  }
-  // échelle de chaque face = celle qui fait tenir son ÉCLATÉ (toujours le plus haut) dans le cadre.
-  const echelleFace: number[] = []
-  for (let k = 0; k < 4; k++) {
-    const b = bbox(construire(k, true))
-    echelleFace[k] = Math.min((W * (1 - 2 * MARGE)) / b.dx, (H * (1 - 2 * MARGE)) / b.dy)
-  }
-  function cadrer(scene: Polygone[], k: number): Polygone[] {
-    const s = echelleFace[k]
-    const b = bbox(scene)   // on centre l'état courant avec l'échelle partagée (assemblé → plus compact)
-    const ox = (W - s * b.dx) / 2 - s * b.minX
-    const oy = (H - s * b.dy) / 2 - s * b.minY
+    if (!isFinite(minX)) { minX = 0; maxX = 1; minY = 0; maxY = 1 }
+    const dx = (maxX - minX) || 1, dy = (maxY - minY) || 1
+    const s = Math.min((W * (1 - 2 * MARGE)) / dx, (H * (1 - 2 * MARGE)) / dy)
+    const ox = (W - s * dx) / 2 - s * minX
+    const oy = (H - s * dy) / 2 - s * minY
     return scene.map((pg) => ({ ...pg, pts: pg.pts.map(([x, y]) => [ox + s * x, oy + s * y]) }))
   }
 
@@ -312,7 +316,7 @@ export function creerMaquette3D(e: Entree): Maquette3D {
 
   return {
     viewBox: `0 0 ${W} ${H}`,
-    polygones: (k: number, eclate: boolean) => cadrer(construire(k, eclate), k),
+    polygones: (k: number, eclate: boolean) => cadrer(construire(k, eclate)),
     summary: { niveauxAeriens: nAerien, sousSol, modulesParNiveau, logementsDessines, placesDessinees },
     niveaux, faceDefaut,
   }

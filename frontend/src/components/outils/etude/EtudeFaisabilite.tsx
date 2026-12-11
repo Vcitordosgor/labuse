@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   postEtude, postEtudeParcelles, postEtudeStationnement, postEtudeJauge, getParcelGeojson,
-  ETUDE_PDF_URL, etudePdfInit, messageEtudeErreur,
+  getGabarit, getFiche, ETUDE_PDF_URL, etudePdfInit, messageEtudeErreur,
 } from '../../../lib/api'
 import type {
   EtudeIn, EtudePayload, EtudeVariante, EtudeParcellesOut, EtudeJaugeOut,
@@ -88,20 +88,40 @@ function refArticle(c: { citation?: string | null; regle?: string }): string | n
   return p ? p[0].trim().replace(/\s*«.*$/, '') : null
 }
 
-// Nettoyage de la mesure d'un contrôle pour l'AFFICHAGE : format français des nombres (20 m², pas
-// 20.03 m²), suppression des dumps techniques (lots/batiment/sous_sol/ebc/sup) et des « — » seuls. Ne
-// réécrit jamais une phrase : soit on formate, soit on masque (le nom du contrôle porte alors le sens).
-function nettoyerMesure(s?: string | null): string | null {
-  if (!s) return null
-  const t = s.trim()
-  if (t === '' || t === '—' || t === '-') return null
-  // dump de champs techniques → masqué (le nom du contrôle suffit)
-  if (/\b(lots|batiment|sous_sol|ebc|sup)\b\s*[:,]/i.test(t)) return null
-  if (/^(ebc|sup|lots|batiment|sous_sol)(\s*,\s*(ebc|sup|lots|batiment|sous_sol))*$/i.test(t)) return null
-  // m² → entier au format français ; autres décimaux → virgule française
-  let out = t.replace(/(\d+)\.(\d+)\s*m²/g, (_m, a, b) => `${fmtInt(Math.round(parseFloat(`${a}.${b}`)))} m²`)
-  out = out.replace(/(\d+)\.(\d+)/g, (_m, a, b) => `${a},${b}`)
-  return out
+// Développe les sigles d'urbanisme en toutes lettres (le mandat : « sans sigles ni noms techniques »).
+function sansSigles(s: string): string {
+  return s
+    .replace(/\bEBC\b/g, 'espace boisé classé').replace(/\bebc\b/g, 'espace boisé classé')
+    .replace(/\bSUP\b/g, 'servitude d\'utilité publique').replace(/\bsup\b/g, 'servitude d\'utilité publique')
+    .replace(/\bER\b/g, 'emplacement réservé')
+}
+// Format français des nombres : m² arrondi à l'entier, autres décimaux en virgule.
+function nombresFr(s: string): string {
+  return s.replace(/(\d+)\.(\d+)\s*m²/g, (_m, a, b) => `${fmtInt(Math.round(parseFloat(`${a}.${b}`)))} m²`)
+          .replace(/(\d+)\.(\d+)/g, (_m, a, b) => `${a},${b}`)
+}
+const estDumpTechnique = (t: string) =>
+  /\b(lots|batiment|sous_sol|ebc|sup)\b\s*[:,]/i.test(t) || /^(ebc|sup|lots|batiment|sous_sol)(\s*,\s*(ebc|sup|lots|batiment|sous_sol))*$/i.test(t)
+
+// Nom du contrôle SANS sigle (le reste des noms moteur est déjà en clair ; PPR reste, utilisé par la maquette).
+function nomControle(nom: string): string {
+  if (/ER \/ EBC \/ SUP/i.test(nom)) return 'Espace boisé et servitudes'
+  return nom
+}
+// LA phrase d'un contrôle, en français, SANS sigle : la mesure si elle est utilisable, sinon le détail
+// (raison, URL retirée), sinon la règle (raison courte). Jamais un tiret seul.
+function phraseControle(c: { mesure?: string | null; detail?: string | null; regle?: string }): string | null {
+  const net = (s?: string | null) => {
+    if (!s) return null
+    const t = s.trim()
+    if (t === '' || t === '—' || t === '-') return null
+    if (estDumpTechnique(t)) return null
+    return sansSigles(nombresFr(t)).replace(/\s*Source\s*:\s*https?:\/\/\S+/i, '').trim()   // on retire l'URL
+  }
+  const m = net(c.mesure); if (m) return m
+  const d = net(c.detail); if (d) return d
+  if (c.regle) { const t = c.regle.trim(); if (t && t !== '—') return sansSigles(nombresFr(t.charAt(0).toUpperCase() + t.slice(1))) }
+  return null
 }
 
 // Règles du PLU affichées : valeur + unité sur une ligne (« 3 m », « 30 % »). Une règle sans valeur (le
@@ -273,6 +293,15 @@ function EtapeParcelles({ setSel, v, valide, geo1, RecapCol }: any) {
   const ajouter = (idu: string) => setSel((xs: string[]) => (xs.includes(idu) || xs.length >= 8 ? xs : [...xs, idu]))
   const retirer = (idu: string) => setSel((xs: string[]) => xs.filter((x: string) => x !== idu))
   const features = (geo1.data ?? []).filter(Boolean)
+  // AVANT le calcul, le moteur sert déjà (sans nouveau calcul) : la ZONE CONSTRUCTIBLE (gabarit) et la
+  // PENTE (fiche). L'espace boisé et le PPR, eux, ne sont chiffrés que par l'étude → dits « après calcul ».
+  const idu0: string | undefined = v?.parcelles?.[0]?.idu
+  const gab = useQuery({ queryKey: ['ecran-gab', idu0], queryFn: () => getGabarit(idu0!), enabled: !!idu0, staleTime: 300_000, retry: false })
+  const fiche = useQuery({ queryKey: ['ecran-fiche', idu0], queryFn: () => getFiche(idu0!), enabled: !!idu0, staleTime: 300_000, retry: false })
+  const g = gab.data
+  const penteDeg: number | null = (fiche.data as any)?.terrain?.pente_moy_deg ?? null
+  const zcPct = g?.zoneImplantationM2 && g?.surfaceParcelleM2 ? Math.round((g.zoneImplantationM2 / g.surfaceParcelleM2) * 100) : null
+  const multi = (v?.parcelles?.length ?? 0) > 1
   return (
     <div className="flex flex-1 gap-6 p-6">
       <div className="flex-1">
@@ -295,8 +324,38 @@ function EtapeParcelles({ setSel, v, valide, geo1, RecapCol }: any) {
         )}
         {features.length > 0 && (
           <div className="mt-4 rounded-md border border-line bg-surface-1 p-3">
-            <PlanParcelle features={features} />
-            <p className="mt-2 text-[11px] text-txt-mut">Contour et longueur des côtés d'après la géométrie cadastrale. La zone constructible, le PPR et l'espace boisé apparaissent sur l'étude, une fois le calcul fait.</p>
+            <PlanParcelle features={features} zoneConstructible={multi ? undefined : (g?.zoneImplantationGeoJSON ?? undefined)} />
+            <p className="mt-2 text-[11px] text-txt-mut">Contour et longueur des côtés d'après la géométrie cadastrale{g?.zoneImplantationGeoJSON && !multi ? ', zone constructible d\'après le gabarit réglementaire' : ''}. Le PPR et l'espace boisé apparaissent une fois le calcul fait.</p>
+          </div>
+        )}
+
+        {/* Quatre chiffres servis AVANT le calcul : zone constructible (gabarit) + pente (fiche). */}
+        {!multi && (g?.zoneImplantationM2 != null || penteDeg != null) && (
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {g?.zoneImplantationM2 != null && (
+              <Chiffre1 val={`${fmtInt(g.zoneImplantationM2)} m²`} lib="Zone constructible" sub={zcPct != null ? `${zcPct} % de la parcelle` : undefined} />
+            )}
+            {g?.plafondEmpriseM2 != null && (
+              <Chiffre1 val={`${fmtInt(g.plafondEmpriseM2)} m²`} lib="Emprise au sol max" sub="plafond du gabarit" />
+            )}
+            {penteDeg != null && (
+              <Chiffre1 val={`${fmtDec(penteDeg, 1)}°`} lib="Pente moyenne" sub={(fiche.data as any)?.terrain?.pente_max_deg != null ? `max ${fmtDec((fiche.data as any).terrain.pente_max_deg, 0)}°` : undefined} />
+            )}
+            {g?.batiEmpriseM2 != null && g.batiEmpriseM2 > 0 && (
+              <Chiffre1 val={`${fmtInt(g.batiEmpriseM2)} m²`} lib="Bâti existant" sub="supposé démoli" />
+            )}
+          </div>
+        )}
+
+        {/* « Aussi à savoir » — ce qui est servi, et le renvoi EBC/PPR après calcul. */}
+        {!multi && v?.parcelles?.length > 0 && (
+          <div className="mt-4 rounded-md border border-line bg-surface-2 p-4 text-sm">
+            <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Aussi à savoir</div>
+            <ul className="space-y-1 text-txt-mut">
+              <li>Surface de la parcelle : <span className="text-txt-hi">{fmtInt(v.union.aire_cadastrale_m2)} m²</span>{v.union.surface_reelle_m2 ? <> · aire géométrique {fmtInt(v.union.surface_reelle_m2)} m²</> : null}.</li>
+              <li>L'étude se fait sur terrain nu{g?.batiEmpriseM2 && g.batiEmpriseM2 > 0 ? <> (bâti existant {fmtInt(g.batiEmpriseM2)} m² supposé démoli)</> : null}.</li>
+              <li className="text-amber">L'espace boisé classé et la zone du PPR sont chiffrés par l'étude : ils apparaissent après le calcul.</li>
+            </ul>
           </div>
         )}
         {v?.parcelles?.[0]?.regles_plu?.length > 0 && (
@@ -317,6 +376,16 @@ function EtapeParcelles({ setSel, v, valide, geo1, RecapCol }: any) {
         )}
       </div>
       {RecapCol}
+    </div>
+  )
+}
+
+function Chiffre1({ val, lib, sub }: { val: string; lib: string; sub?: string }) {
+  return (
+    <div className="rounded-md border border-line bg-surface-2 p-3">
+      <div className="font-mono text-xl text-txt-hi">{val}</div>
+      <div className="mt-0.5 text-[11px] uppercase tracking-wide text-txt-mut">{lib}</div>
+      {sub && <div className="text-[11px] text-txt-mut">{sub}</div>}
     </div>
   )
 }
@@ -494,10 +563,16 @@ function EcranCalcul({ commune, zone, total, onAnnuler }: { commune?: string | n
 
 // ── Étape 5 — Étude (trois colonnes) ────────────────────────────────────────────────────────────────
 function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier: () => void }) {
-  const variante: EtudeVariante | undefined = (payload.variantes ?? []).find((x) => !x.absente) ?? payload.variantes?.[0]
+  const vs = payload.variantes ?? []
+  const varVotre: EtudeVariante | undefined = vs.find((x) => x.role === 'votre_programme' && !x.absente) ?? vs.find((x) => !x.absente) ?? vs[0]
+  // « Voir cette version » : la variante d'OPTIMISATION = la capacité maximale, avec sa géométrie complète.
+  const varMax: EtudeVariante | undefined = vs.find((x) => x.role === 'optimisation' && !x.absente)
+  const [vueMax, setVueMax] = useState(false)
   const [vue, setVue] = useState<'3d' | 'plan' | 'coupe'>('3d')
   const [voirReussis, setVoirReussis] = useState(false)
-  if (!variante) return <div className="p-6 text-txt-mut">Aucun scénario à afficher.</div>
+  if (!varVotre) return <div className="p-6 text-txt-mut">Aucun scénario à afficher.</div>
+  // variante AFFICHÉE au centre (vues + 6 chiffres + contrôles) : la vôtre, ou la capacité maximale.
+  const variante: EtudeVariante = (vueMax && varMax) ? varMax : varVotre
 
   const r = variante.resume
   const t = payload.terrain
@@ -524,10 +599,10 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
         <div className="rounded-md border border-line bg-surface-2 p-4">
           <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Votre programme</div>
           <div className="text-sm text-txt">{payload.entrees?.type_projet === 'collectif' ? 'Logement collectif' : payload.entrees?.type_projet}</div>
-          <div className="mt-1 font-mono text-lg text-txt-hi">{r.logements} logements</div>
+          <div className="mt-1 font-mono text-lg text-txt-hi">{varVotre.resume.logements} logements</div>
           <ul className="mt-2 space-y-0.5 text-sm text-txt-mut">
-            {Object.keys(variante.programme?.par_type ?? {}).map((k) => (
-              <li key={k}><span className="text-txt-hi">{variante.programme!.par_type[k]} {k}</span> · {fmtInt(payload.hypotheses?.surfaces?.[k] ?? 0)} m²</li>
+            {Object.keys(varVotre.programme?.par_type ?? {}).map((k) => (
+              <li key={k}><span className="text-txt-hi">{varVotre.programme!.par_type[k]} {k}</span> · {fmtInt(payload.hypotheses?.surfaces?.[k] ?? 0)} m²</li>
             ))}
           </ul>
           <div className="mt-2 text-[12px] text-txt-mut">Stationnement : {payload.entrees?.stationnement === 'sous_sol' ? 'sous-sol, 1 niveau' : 'aérien'}</div>
@@ -555,6 +630,12 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
 
       {/* Centre : vues + 6 chiffres */}
       <section className="flex min-w-0 flex-1 flex-col gap-3">
+        {vueMax && varMax && (
+          <div className="flex items-center justify-between gap-3 rounded-md border border-mint bg-mint-bg px-3 py-2 text-sm">
+            <span className="text-txt-hi">Vous regardez la <b>capacité maximale</b> ({varMax.resume.logements} logements), pas votre programme.</span>
+            <button type="button" onClick={() => setVueMax(false)} className="shrink-0 text-mint underline underline-offset-2">← Revenir à mon programme</button>
+          </div>
+        )}
         <div className="flex gap-1.5">
           {([['3d', 'Maquette 3D'], ['plan', 'Plan masse'], ['coupe', 'Coupe']] as const).map(([k, lab]) => (
             <button key={k} type="button" onClick={() => setVue(k)}
@@ -595,8 +676,8 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
       <aside className="flex w-[320px] shrink-0 flex-col gap-3">
         <div className="rounded-md border border-line bg-surface-2 p-4">
           <div className="text-[11px] uppercase tracking-wide text-txt-mut">Verdict</div>
-          <div className={`mt-1 text-lg font-semibold ${/compl[ée]ter|v[ée]rifier/i.test(variante.verdict_affiche || variante.verdict || payload.verdict || '') ? 'text-amber' : /exploitable/i.test(payload.verdict || '') ? 'text-mint' : 'text-coral'}`}>
-            {variante.verdict_affiche || variante.verdict || payload.verdict}
+          <div className={`mt-1 text-lg font-semibold ${/compl[ée]ter|v[ée]rifier/i.test(varVotre.verdict_affiche || varVotre.verdict || payload.verdict || '') ? 'text-amber' : /exploitable/i.test(payload.verdict || '') ? 'text-mint' : 'text-coral'}`}>
+            {varVotre.verdict_affiche || varVotre.verdict || payload.verdict}
           </div>
           {payload.potentiel && <p className="mt-1 text-sm text-txt-mut">{payload.potentiel}</p>}
         </div>
@@ -605,10 +686,24 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
             <div className="text-[11px] uppercase tracking-wide text-txt-mut">LABUSE voit plus grand</div>
             <div className="mt-1 font-mono text-lg text-txt-hi">{cap.logements} logements</div>
             <p className="mt-1 text-sm text-txt-mut">Capacité maximale trouvée : {cap.niveaux_label}, {Object.entries(cap.par_type).map(([k, n]) => `${n} ${k}`).join(' · ')} — {fmtInt(cap.sdp_m2)} m², {cap.places} places.</p>
+            {varMax && (
+              <Bouton niveau="secondaire" className="mt-3" onClick={() => setVueMax((x) => !x)}>
+                {vueMax ? '← Revenir à mon programme' : 'Voir cette version'}
+              </Bouton>
+            )}
+            {varMax == null && <p className="mt-2 text-[11px] text-txt-mut">La version dessinée de cette capacité n'est pas disponible pour cette étude.</p>}
           </div>
         )}
         <div className="rounded-md border border-line bg-surface-2 p-4">
-          <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Contrôles</div>
+          <div className="mb-1 text-[11px] uppercase tracking-wide text-txt-mut">Contrôles</div>
+          {/* Ligne de compte : total, puis par état. */}
+          <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[12px]">
+            <span className="text-txt-hi">{controles.length} contrôles</span>
+            {echoues.length > 0 && <span className="text-coral">{echoues.length} échoué{echoues.length > 1 ? 's' : ''}</span>}
+            {aConf.length > 0 && <span className="text-amber">{aConf.length} à confirmer</span>}
+            {reussis.length > 0 && <span className="text-mint">{reussis.length} réussi{reussis.length > 1 ? 's' : ''}</span>}
+            {sansObjet.length > 0 && <span className="text-txt-mut">{sansObjet.length} sans objet</span>}
+          </div>
           <div className="space-y-2">
             {[...echoues, ...aConf].map((c, i) => <ControleLigne key={`b${i}`} c={c} />)}
           </div>
@@ -621,7 +716,7 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
             </>
           )}
           {sansObjet.length > 0 && (
-            <p className="mt-3 text-[12px] text-txt-mut">Sans objet : {sansObjet.map((c) => c.nom).join(', ')}.</p>
+            <p className="mt-3 text-[12px] text-txt-mut">Sans objet : {sansObjet.map((c) => nomControle(c.nom)).join(', ')}.</p>
           )}
         </div>
       </aside>
@@ -629,21 +724,21 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
   )
 }
 
-function ControleLigne({ c }: { c: { nom: string; mesure: string; resultat: string; citation?: string | null; regle?: string } }) {
+function ControleLigne({ c }: { c: { nom: string; mesure?: string | null; resultat: string; citation?: string | null; regle?: string; detail?: string | null } }) {
   const ton = c.resultat === 'Échoué' ? 'text-coral' : c.resultat === 'À confirmer' ? 'text-amber' : c.resultat === 'Réussi' ? 'text-mint' : 'text-txt-mut'
   const dot = c.resultat === 'Échoué' ? 'bg-coral' : c.resultat === 'À confirmer' ? 'border border-txt-mut' : c.resultat === 'Réussi' ? 'bg-mint' : 'bg-txt-ghost'
   const ref = refArticle(c)
-  const mesure = nettoyerMesure(c.mesure)
+  const phrase = phraseControle(c)
   return (
     <div className="text-sm">
       <div className="flex items-start gap-2">
         <span className={`mt-1 inline-block h-2 w-2 shrink-0 rounded-pill ${dot}`} />
         <div className="min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-medium text-txt-hi">{c.nom}</span>
+            <span className="font-medium text-txt-hi">{nomControle(c.nom)}</span>
             <span className={`shrink-0 text-[11px] ${ton}`}>{c.resultat}</span>
           </div>
-          {mesure && <p className="text-[12px] text-txt-mut">{mesure}</p>}
+          {phrase && <p className="text-[12px] text-txt-mut">{phrase}</p>}
           {ref && <p className="text-[11px] text-txt-dim whitespace-nowrap">{ref}</p>}
         </div>
       </div>
