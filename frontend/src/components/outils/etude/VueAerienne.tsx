@@ -9,7 +9,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { reglerWorkerMaplibre } from '../../map/maplibreWorker'
 import { ORTHO_PROXY, ORTHO_MONDE } from '../../map/basemaps'
 import type { FeatureCollection } from 'geojson'
-import { bornes, cotesPoints, featuresOf } from './mapEtudeUtils'
+import { bornesProjet, cotesPoints, featuresOf } from './mapEtudeUtils'
 
 export function VueAerienne({ geojson }: { geojson: FeatureCollection }) {
   const hostRef = useRef<HTMLDivElement | null>(null)
@@ -18,7 +18,8 @@ export function VueAerienne({ geojson }: { geojson: FeatureCollection }) {
   useEffect(() => {
     if (!hostRef.current) return
     reglerWorkerMaplibre()
-    const bb = bornes(geojson) ?? [55.36, -21.26, 55.361, -21.259]
+    // cadrage DE DÉPART centré sur le projet (≥ 1/3 du cadre), cf. bornesProjet.
+    const bb = bornesProjet(geojson) ?? [55.36, -21.26, 55.361, -21.259]
     const m = new maplibregl.Map({
       container: hostRef.current,
       style: { version: 8, glyphs: `${window.location.origin}${import.meta.env.BASE_URL}fonts/{fontstack}/{range}.pbf`,
@@ -29,7 +30,9 @@ export function VueAerienne({ geojson }: { geojson: FeatureCollection }) {
     mapRef.current = m
     m.touchZoomRotate.disableRotation()
     m.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: 'metric' }), 'bottom-left')
-    m.addControl(new maplibregl.NavigationControl({ showCompass: false, showZoom: true }), 'top-right')
+    // zoom en BAS À DROITE : le coin haut-droit est réservé à la légende (sinon les +/− recouvrent la fin
+    // des libellés longs « Emprise du bâtiment »/« Zone constructible »).
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false, showZoom: true }), 'bottom-right')
 
     m.on('load', () => {
       // fond ortho IGN (Express 2025) + mosaïque monde dessous (petits zooms)
@@ -63,8 +66,10 @@ export function VueAerienne({ geojson }: { geojson: FeatureCollection }) {
 
       // longueur des côtés (symbol-layer)
       m.addSource('cotes', { type: 'geojson', data: cotesPoints(geojson) as never })
+      // côtés : décollision gérée par maplibre (text-allow-overlap false) → une cote qui en recouvrirait
+      // une autre est automatiquement masquée (jamais de chevauchement). Padding pour les espacer.
       m.addLayer({ id: 'cotes', type: 'symbol', source: 'cotes',
-        layout: { 'text-field': ['get', 'label'], 'text-font': ['Open Sans Regular'], 'text-size': 13, 'text-allow-overlap': true },
+        layout: { 'text-field': ['get', 'label'], 'text-font': ['Open Sans Regular'], 'text-size': 13, 'text-allow-overlap': false, 'text-padding': 8, 'symbol-avoid-edges': true },
         paint: { 'text-color': '#F4F7F5', 'text-halo-color': '#0A0C0B', 'text-halo-width': 1.6 } })
     })
 
@@ -96,7 +101,7 @@ export function VueAerienne({ geojson }: { geojson: FeatureCollection }) {
 
 function LegItem({ couleur, op, label, trait }: { couleur: string; op: number; label: string; trait?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       {trait
         ? <svg width="16" height="8" aria-hidden><line x1="0" y1="4" x2="16" y2="4" stroke={couleur} strokeWidth="1.6" strokeDasharray="4 2" /></svg>
         : <span className="inline-block h-3 w-3 rounded-sm" style={{ background: couleur, opacity: op }} />}
