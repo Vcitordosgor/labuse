@@ -5,7 +5,8 @@ from heapq import heappop, heappush
 from functools import lru_cache
 from math import asin, atan2, ceil, cos, dist, hypot, pi, sin, tau
 
-from shapely.affinity import translate
+import numpy as np
+from shapely import multipoints, polygons
 from shapely.geometry import LineString, MultiPoint, Polygon
 from shapely.prepared import prep
 
@@ -93,7 +94,7 @@ def _passe(poses, libre):
         if not libre.covers(Polygon(fin)):
             return False
         angle = abs((q[2]-p[2]+pi) % tau-pi)
-        balayage = MultiPoint(coins+fin).convex_hull
+        balayage = multipoints(coins + fin).convex_hull
         if angle > 1e-8:
             # La flèche de chaque coin borne l'écart à la corde entre deux poses.
             rayon_ext = RAYON+hypot(EMPATTEMENT+AVANT,LARGEUR/2)
@@ -128,11 +129,11 @@ def _explorer_allee(passage, origine, maximum=4500, subdivisions=24):
             def pose(f):
                 return sens*f*pas*cos(a), sens*f*pas*sin(a), a
         points = [pose(i/3) for i in range(4)]
-        enveloppe = MultiPoint([coin for p in points for coin in _coins(*p)]).convex_hull
+        enveloppe = multipoints([coin for p in points for coin in _coins(*p)]).convex_hull
         if volant:
             fleche = (RAYON+hypot(EMPATTEMENT+AVANT,LARGEUR/2))*(1-cos(pas_angle/6))
             enveloppe = enveloppe.buffer(fleche, join_style=2)
-        return points[-1], enveloppe
+        return points[-1], np.asarray(enveloppe.exterior.coords)
 
     etats = [(x0,y0,0)]
     parents = [-1]
@@ -149,7 +150,7 @@ def _explorer_allee(passage, origine, maximum=4500, subdivisions=24):
                 (dx,dy,_), env = mouvement(h,volant,sens)
                 u,v,h2 = x+dx,y+dy,(h+sens*volant)%subdivisions
                 cle = (round(u/maille),round(v/maille),h2,sens)
-                if (cle in vus and vus[cle]<=cout) or not libre.covers(translate(env,xoff=x,yoff=y)):
+                if (cle in vus and vus[cle]<=cout) or not libre.covers(polygons(env + (x, y))):
                     continue
                 vus[cle] = cout
                 heappush(file,(nb,distance+1,len(etats),sens))
