@@ -758,7 +758,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
           {vs.filter(v => !v.absente).map(v => <button key={v.ref} type="button" aria-pressed={v.ref === variante.ref}
             className={`rounded-md border px-3 py-1.5 text-sm ${v.ref === variante.ref ? 'border-mint text-mint' : 'border-line-2 text-txt'}`}
             onClick={() => { cibler(undefined); changerNiveau(''); selectionner(v.ref) }}>
-            {v.role === 'votre_programme' ? 'Plan initial' : v.role === 'optimisation' ? 'Capacité' : 'Alternative'} · {v.resume.logements} logt · {v.decision?.manque ?? '—'} manquant(s)
+            {v.role === 'votre_programme' ? 'Plan initial' : v.role === 'optimisation' ? 'Capacité' : 'Alternative'} · {v.resume.logements} logement{v.resume.logements > 1 ? 's' : ''} · {v.decision?.manque == null ? 'écart inconnu' : `${v.decision.manque} manquant${v.decision.manque > 1 ? 's' : ''}`}
           </button>)}
         </div>}
         {vueMax && varMax && (
