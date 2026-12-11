@@ -225,7 +225,9 @@ def test_parcours_6_terrain_constructible_nomme():
                           pleine_terre_m2=685.0, places=20, places_imposees=20, logements=16, par_type={"T2": 16},
                           stationnement_mode="sous_sol", emprise_sous_sol_m2=503.0, rampe_m2=58.0)
     svg = _tableau(t, cap)
-    assert "Terrain constructible (U/AU)" in svg and "Terrain (contenance)" not in svg
+    # Un prorata de zonage ne garantit pas la constructibilité de toute la partie étudiée.
+    assert "Part étudiée (U/AU)" in svg and "Terrain (contenance)" not in svg
+    assert "Terrain constructible" not in svg and "Rampe · besoin théorique" in svg
 
 
 def test_parcours_11_tableau_et_note_insecables():

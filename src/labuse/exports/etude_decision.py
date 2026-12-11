@@ -112,15 +112,20 @@ def rendu_decision(payload, ref, genere_le):
         plan += "</p>"
     for condition in st.get("conditions") or []:
         plan += f'<p class="note">{texte(condition)}</p>'
+    liaison = st.get("liaison")
+    if liaison:
+        plan += f'<p class="note">{texte(liaison["motif"])}</p>'
     plan += '<p class="note">Les places au plan ne prouvent pas la continuité de la desserte, les girations ni la faisabilité des rampes. Les activités hors logement doivent être instruites séparément.</p>'
-    plan += f'<h2>Sol disponible</h2><p>{surface(v.get("pleine_terre_m2"))} à contrôler pour la pleine terre. Vérifier les dalles, les cheminements et les prescriptions de risque.</p>'
+    plan += f'<h2>Sol disponible</h2><p>{surface(v.get("pleine_terre_m2"))} avant aménagements complémentaires, dont toute rampe restant à placer. Vérifier les dalles, les cheminements et les prescriptions de risque.</p>'
     html += page("Plan masse", plan)
     coupe = f'<p>{texte(site)} · {texte(v.get("niveaux_label"))}</p><div class="dessin coupe">{dessin("coupe_svg")}</div>'
     coupe += '<p class="note">Coupe de principe. Les altitudes et les décrochements sont à contrôler sur un relevé de géomètre.</p>'
     niveaux = v.get("distribution_niveaux") or []
+    if any(l.get("combles") for l in niveaux):
+        coupe += '<p class="note">Combles représentés par leur enveloppe. Rampants et surfaces utiles à vérifier.</p>'
     if niveaux:
         coupe += "<h2>Répartition au plan</h2>" + tableau(["Niveau", "Répartition", "Clos estimé"], [
-            ["RDC" if l["niveau"] == 0 else f"R+{l['niveau']}",
+            ["Combles" if l.get("combles") else ("RDC" if l["niveau"] == 0 else f"R+{l['niveau']}"),
              " · ".join(f"{n} {k}" for k,n in sorted(l["par_type"].items()) if n), surface(l.get("sdp_m2"))]
             for l in niveaux])
     a = v.get("surfaces_plan") or surfaces_plan(payload, v)

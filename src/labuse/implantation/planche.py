@@ -195,6 +195,8 @@ def _g_projet(scene, vue) -> str:
     for o in _of(scene, "acces"):
         b.append(_poly(_geom(o), vue, fill="#E5E7EB", stroke="#111", stroke_width="0.7"))
     b.append("</g>")
+    for o in _of(scene, "rampe"):
+        b.append(_poly(_geom(o), vue, fill="#c6d6ee", stroke="#345692", stroke_width="1.1"))
     # places NUMÉROTÉES (le nombre dessiné = le nombre affiché)
     b.append('<g id="g-places" clip-path="url(#plan)">')
     for i, o in enumerate(_of(scene, "place"), start=1):
@@ -206,10 +208,14 @@ def _g_projet(scene, vue) -> str:
     # bâtiment(s) rose + coursive
     b.append('<g id="g-batiment" clip-path="url(#plan)">')
     for o in _of(scene, "coursive"):
+        if o.niveau not in (0, None):
+            continue
         b.append(_poly(_geom(o), vue, fill="#fff", stroke="#111", stroke_width="0.8"))
     for o in _of(scene, "batiment_emprise"):
         b.append(_poly(_geom(o), vue, fill="#F5C6B8", stroke="#111", stroke_width="1.6"))
     for o in _of(scene, "noyau"):
+        if o.niveau not in (0, None):
+            continue
         b.append(_poly(_geom(o), vue, fill="#9CA3AF", stroke="#4B5563", stroke_width="0.6"))
     b.append("</g>")
     # modules T2/T3/T4 (couche optionnelle, masquée par défaut côté écran)
@@ -333,17 +339,13 @@ def _nord_echelle(vue) -> str:
     b.append(f'<rect x="{bx+seg:.1f}" y="{by:.1f}" width="{seg:.1f}" height="6" fill="#fff" stroke="#111"/>')
     for k, lab in ((0, "0"), (1, "10"), (2, "20 m")):
         b.append(_txt(bx + k * seg, by + 16, lab, size=9, anchor="middle" if k else "start"))
-    # échelle nominale ~ 1 : N (hypothèse d'impression ≈ 0,19 m de large pour l'aire de plan)
-    n = (vue.w_m / 0.19)
-    nominal = min((100, 200, 250, 500, 1000, 2000, 5000), key=lambda s: abs(s - n))
-    b.append(_txt(bx, by - 6, f"Échelle ≈ 1 : {nominal}", size=9, fill="#555"))
     return "".join(b)
 
 
 def _legende() -> str:
     items = [
         ("none", "#DC2626", "6 3", "Limite des parcelles étudiées"),
-        ("none", "#15803D", "4 3", "Zone d’implantation réglementaire"),
+        ("none", "#15803D", "4 3", "Zone d’implantation étudiée"),
         ("#F5C6B8", "#111", "", "Bâtiment proposé"),
         ("#fff", "#111", "", "Place de stationnement 2,50 × 5,00"),
         ("#E5E7EB", "#111", "", "Allée, accès"),
@@ -363,7 +365,7 @@ def _legende() -> str:
     return "".join(b)
 
 
-def _tableau(terrain, cap) -> str:
+def _tableau(terrain, cap, scene=None) -> str:
     cont = terrain.contenance_totale_m2
     emp = cap.emprise_sol_m2
     pct = f" · {round(100 * emp / cont)} %" if cont else ""
@@ -375,7 +377,7 @@ def _tableau(terrain, cap) -> str:
         (("Part étudiée (U/AU)" if _hz > 0.5 else "Terrain (contenance)"), m2_fr(cont)),
         ("Emprise bâtie", f"{m2_fr(emp)}{pct}"),
         (f"Clos estimé (R+{max(0, getattr(cap, 'niveaux', 1) - 1)})", m2_fr(cap.sdp_m2)),
-        ("Stationnement + allée", m2_fr(cap.surface_stationnement_m2)),
+        ("Stationnement au sol et allées", m2_fr(cap.surface_stationnement_m2)),
         ("Surface disponible (pleine terre à confirmer)", m2_fr(pt)),
         ("Places dessinées / imposées", f"{cap.places} / {cap.places_imposees if cap.places_imposees is not None else '—'}"),
         ("Logements", f"{cap.logements} · " + " · ".join(f"{t} ×{n}" for t, n in cap.par_type.items()) if cap.par_type else str(cap.logements)),
@@ -384,9 +386,9 @@ def _tableau(terrain, cap) -> str:
     # des surfaces (la rampe n'est jamais 0 m² : il faut bien descendre au −1).
     if getattr(cap, "stationnement_mode", "aerien") == "sous_sol":
         lignes.insert(4, ("Emprise du sous-sol", m2_fr(getattr(cap, "emprise_sous_sol_m2", 0.0))))
-        lignes.insert(5, ("Rampe d’accès au sous-sol", m2_fr(getattr(cap, "rampe_m2", 0.0))))
+        lignes.insert(5, ("Rampe · besoin théorique" if scene is None or not _of(scene, "rampe") else "Rampe au plan", m2_fr(getattr(cap, "rampe_m2", 0.0))))
     y = 326
-    b = [_txt(COL_X, y, "SURFACES (mesurées sur le plan)", size=10, weight="700")]
+    b = [_txt(COL_X, y, "SURFACES ET HYPOTHÈSES", size=10, weight="700")]
     y += 16
     for k, v in lignes:
         b.append(_txt(COL_X, y, k, size=10, fill="#333"))
@@ -432,6 +434,18 @@ def _defs() -> str:
             '</defs>') % (PX0, PY0, PX1 - PX0, PY1 - PY0)
 
 
+def _g_axe(contexte, vue):
+    a = contexte.axe
+    if not a:
+        return ""
+    x, y = vue.px(a["ox"], a["oy"])
+    u, v = vue.px(a["ox"] + a["ux"] * a["L"], a["oy"] + a["uy"] * a["L"])
+    return (f'<line x1="{x:.2f}" y1="{y:.2f}" x2="{u:.2f}" y2="{v:.2f}" '
+            'stroke="#62349b" stroke-width="1.6" stroke-dasharray="10 4 2 4"/>'
+            + _txt(x + 6, y, "A", size=14, fill="#62349b", weight="700")
+            + _txt(u + 6, v, "A′", size=14, fill="#62349b", weight="700"))
+
+
 def planche_svg(scenario, contexte: Contexte, *, ref: str, genere_le: str, numero: str,
                 millesime_plu: Optional[str] = None, entrees: Optional[dict] = None) -> str:
     """Le SVG complet de la planche (chaîne autonome, `<svg …>…</svg>`)."""
@@ -459,9 +473,10 @@ def planche_svg(scenario, contexte: Contexte, *, ref: str, genere_le: str, numer
         _g_zone_limites(terrain, vue),
         _g_tn(contexte, vue),
         _g_cotes(terrain, scene, vue),
+        _g_axe(contexte, vue),
         _nord_echelle(vue),
         _legende(),
-        _tableau(terrain, cap),
+        _tableau(terrain, cap, scene),
         _cartouche(ent, cap, scenario.forme, scenario.niveaux, ref,
                    genere_le=genere_le, numero=numero, millesime_plu=millesime_plu),
     ]

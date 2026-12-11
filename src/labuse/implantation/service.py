@@ -1886,9 +1886,15 @@ def etudier_payload(session, entree: dict) -> dict:
             except Exception:
                 pub["planche_svg"] = ""
             try:
-                pub["coupe_svg"] = planche_mod.coupe_svg(
-                    scn, ctx, ref=ref_aff, genere_le=genere_le, numero=numero, entrees=ent_planche)
+                if pub.get("role"):
+                    from . import niveaux
+                    pub["modele_niveaux"] = niveaux.modele(scn, ctx, _feature)
+                    pub["coupe_svg"] = niveaux.coupe(pub["modele_niveaux"])
+                else:
+                    pub["coupe_svg"] = planche_mod.coupe_svg(
+                        scn, ctx, ref=ref_aff, genere_le=genere_le, numero=numero, entrees=ent_planche)
             except Exception:
+                logging.getLogger(__name__).exception("Coupe indisponible pour %s", pub["ref"])
                 pub["coupe_svg"] = ""
 
     if aucune_implantation:

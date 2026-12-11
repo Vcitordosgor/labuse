@@ -1,0 +1,127 @@
+"""Une coupe par intersection avec les objets de chaque étage, dans le repère du plan."""
+from __future__ import annotations
+
+from collections import defaultdict
+from html import escape
+from math import isfinite
+
+from shapely.geometry import LineString
+from shapely.ops import unary_union
+
+
+ETAGE = {"module", "noyau", "coursive", "rdc_activite"}
+
+
+def _segments(g):
+    if g.is_empty:
+        return
+    if g.geom_type == "LineString" and g.length > 0.01:
+        yield g
+    for part in getattr(g, "geoms", ()):
+        yield from _segments(part)
+
+
+def _axe(contexte):
+    a = contexte.axe
+    if not a or a["L"] <= 0:
+        return None
+    x, y = a["ox"], a["oy"]
+    return LineString([(x, y), (x + a["ux"] * a["L"], y + a["uy"] * a["L"])])
+
+
+def modele(scenario, contexte, feature):
+    """Les cotes de projet sont des hypothèses. Le profil de terrain reste une série de mesures."""
+    scene, conv = scenario.scene, scenario.conventions
+    axe = _axe(contexte)
+    profil = sorted((p["d_m"], p["alt_m"]) for p in contexte.tn_section or []
+                    if p.get("alt_m") is not None and isfinite(p["alt_m"]))
+    complet = (axe is not None and len(profil) >= 2 and len(profil) == len(contexte.tn_section)
+               and profil[0][0] <= 0.05 and profil[-1][0] >= axe.length - 0.05
+               and all(x[0] < y[0] for x, y in zip(profil, profil[1:])))
+    # Une seule cote de référence pour une dalle donnée. Aucune extrapolation latérale du relief.
+    def altitude(d):
+        for (x0, y0), (x1, y1) in zip(profil, profil[1:]):
+            if x0 <= d <= x1:
+                return y0 + (y1 - y0) * (d - x0) / (x1 - x0)
+        return None
+
+    combles = sorted({o.niveau for o in scene.objets if o.comble and o.niveau is not None})
+    niveaux = defaultdict(list)
+    for o in scene.objets:
+        if o.kind in ETAGE and o.geom_world is not None and o.niveau is not None:
+            niveaux[o.ref, o.niveau].append(o.geom_world)
+    dalles = {cle: unary_union(gs) for cle, gs in niveaux.items()}
+    segments = []
+    for (ref, n), g in dalles.items():
+        if not complet:
+            break
+        for line in _segments(g.intersection(axe)):
+            xs = [axe.project(line.interpolate(d)) for d in (0, line.length)]
+            segments.append((min(xs), max(xs), ref, n))
+    # La plateforme horizontale est calée au milieu de l'emprise traversée.
+    bas = [s for s in segments if s[3] == 0]
+    cote = altitude((min(s[0] for s in bas) + max(s[1] for s in bas)) / 2) if bas else None
+    h = conv.hauteur_etage_m
+    objets = []
+    for o in scene.objets:
+        if o.kind not in ETAGE or o.geom_world is None or o.niveau is None:
+            continue
+        props = {"kind": o.kind, "ref": o.ref, "niveau": o.niveau, "type_logement": o.type_logement,
+                 "comble": o.comble, "z_relatif_m": round(o.niveau * h, 3),
+                 "surface_dessinee_m2": round(o.geom_local.area, 3)}
+        objets.append(feature(o.geom_world, props))
+    for (ref, n), g in dalles.items():
+        for poly in getattr(g, "geoms", [g]):
+            if poly.geom_type == "Polygon":
+                objets.append(feature(poly, {"kind": "dalle", "ref": ref, "niveau": n,
+                                             "z_relatif_m": round(n * h, 3)}))
+    if axe is not None:
+        objets.append(feature(axe, {"kind": "axe_coupe"}))
+    return {"combles": combles, "objets": [x for x in objets if x], "profil_m": profil, "profil_complet": complet,
+            "longueur_m": axe.length if axe is not None else None,
+            "niveau_zero_estime_m": round(cote, 2) if cote is not None else None, "hauteur_etage_m": h,
+            "sections": [{"de": round(x, 3), "a": round(y, 3), "ref": ref, "niveau": n}
+                         for x, y, ref, n in segments]}
+
+
+def coupe(m):
+    """Échelles horizontale et verticale identiques. Ne pas combler un trou dans le profil."""
+    def message(t):
+        return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100">'
+                f'<text x="20" y="52" font-size="15">{escape(t)}</text></svg>')
+    if not m["profil_complet"]:
+        return message("Coupe indisponible · profil altimétrique incomplet.")
+    base = m["niveau_zero_estime_m"]
+    if base is None:
+        return message("La coupe A–A′ ne traverse pas de rez-de-chaussée mesuré.")
+    h = m["hauteur_etage_m"]
+    profil, corps = m["profil_m"], m["sections"]
+    bas = min([base] + [y for _, y in profil])
+    haut = max([base + (s["niveau"] + 1) * h for s in corps] + [y for _, y in profil])
+    sc = min(780 / m["longueur_m"], 245 / (haut - bas))
+    x0 = 450 - m["longueur_m"] * sc / 2
+
+    def x(d):
+        return x0 + d * sc
+
+    def y(z):
+        return 301 - (z - bas) * sc
+    b = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 385" font-family="Inter, sans-serif">',
+         '<rect width="900" height="385" fill="white"/>',
+         '<text x="25" y="26" font-size="17" font-weight="600">A–A′ · Volumes traversés par le profil</text>']
+    for s in corps:
+        n = s["niveau"]
+        w = (s["a"] - s["de"]) * sc
+        b.append(f'<rect x="{x(s["de"]):.1f}" y="{y(base + (n+1)*h):.1f}" width="{w:.1f}" '
+                 f'height="{h*sc:.1f}" fill="#d9eee8" stroke="#255749" stroke-width="1.2"/>')
+        if w > 55 and h * sc >= 16:
+            lib = "Combles" if n in m.get("combles", []) else (f"R+{n}" if n else "RDC")
+            b.append(f'<text x="{x((s["de"] + s["a"])/2):.1f}" y="{y(base+(n+0.5)*h)+4:.1f}" '
+                     f'font-size="13" text-anchor="middle">{lib}</text>')
+    points = " ".join(f"{x(d):.1f},{y(z):.1f}" for d, z in profil)
+    b.append(f'<polyline points="{points}" fill="none" stroke="#b8422f" stroke-width="2.5"/>')
+    for lib, (d, z) in zip(("A", "A′"), (profil[0], profil[-1])):
+        b.append(f'<text x="{x(d):.1f}" y="327" font-size="14" text-anchor="middle">{lib} · {z:.1f} m</text>')
+    b.append(f'<text x="25" y="356" font-size="14">Profil du terrain en rouge · Niveau zéro supposé à {base:.2f} m · Hauteur d’étage {h:g} m</text>')
+    b.append('<text x="25" y="376" font-size="13">Hors toiture et sous-sol. Terrassements, gradins et adaptation au terrain à vérifier.</text></svg>')
+    return "".join(b).replace(f"{base:.2f} m", f"{base:.2f} m".replace(".", ","))
