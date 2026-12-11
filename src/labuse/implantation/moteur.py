@@ -828,20 +828,8 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
     if ordre == "faisable_probable":
         fractions = sorted(fractions)          # petite emprise d'abord → faisable trouvé tôt
     terrain.grille_reduite = grande
-    # FAISA-REGLES-1 (D-003/E-057) — grande assiette : on SIMPLIFIE le contour de la zone d'implantation
-    # (tolérance 0,5 m, négligeable sur > 1 ha) pour accélérer chaque dessin de bâtiment/stationnement, qui
-    # coûte sinon plusieurs secondes sur un contour à ~1 300 sommets (poser_barre/poser_stationnement). Le
-    # chiffre servi est une PRÉ-faisabilité ; l'écart de contour est immatériel.
-    if grande:
-        zi = terrain.zone_implantation
-        if zi is not None and not zi.is_empty:
-            try:
-                zs = zi.simplify(0.5, preserve_topology=True)
-                if not zs.is_empty and zs.is_valid:
-                    terrain.zone_implantation = terrain_mod._plus_grand_polygone(zs)
-                    terrain.aire_zone_m2 = float(terrain.zone_implantation.area)
-            except Exception:  # noqa: BLE001 — la simplification ne doit jamais casser l'étude
-                pass
+    # La grille peut explorer moins de formes sur une grande assiette. Toutes les
+    # implantations utilisent la zone exacte, y compris les encoches et les trous.
     frame = Frame.depuis(terrain.zone_implantation)
     # ETUDE-REPRISE-1 (étape 2) — variante EN LIMITE : le repère suit la limite mitoyenne (grand axe parallèle
     # à elle) ; les rotations de la grille (0/90/180/270°) posent alors la barre contre elle, ou en bout.
