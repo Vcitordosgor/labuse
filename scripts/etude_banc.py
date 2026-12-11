@@ -60,10 +60,10 @@ def resumer(p: dict, mode: str) -> dict:
     lot = p.get("lotissement")
     if lot:
         n = ((lot.get("tableau_lots") or {}).get("nombre"))
-        return {"logements": n, "statut": p.get("statut_global") or p.get("verdict"),
+        return {"logements": n, "plan_initial": n, "statut": p.get("statut_global") or p.get("verdict"),
                 "motif": lot.get("raison"), "unite": "lots"}
     if p.get("aucune_implantation"):
-        return {"logements": 0, "statut": p.get("statut_global"), "motif": p.get("message")}
+        return {"logements": 0, "plan_initial": 0, "statut": p.get("statut_global"), "motif": p.get("message")}
     vp = next((v for v in p.get("variantes") or [] if v.get("role") == "votre_programme" and not v.get("absente")), None)
     cap = (p.get("capacite_maximale") or {}).get("logements")
     dep = p.get("depassement") or {}
@@ -72,7 +72,7 @@ def resumer(p: dict, mode: str) -> dict:
     else:
         n = dep.get("total_tiennent") if dep else ((vp or {}).get("resume") or {}).get("logements")
     st = (vp or {}).get("stationnement") or {}
-    return {"logements": n, "capacite": cap, "statut": p.get("statut_global"),
+    return {"logements": n, "plan_initial": ((vp or {}).get("resume") or {}).get("logements"), "capacite": cap, "statut": p.get("statut_global"),
             "niveaux": (vp or {}).get("niveaux_label"), "forme": (vp or {}).get("forme"),
             "places": st.get("places"), "places_imposees": st.get("places_imposees"),
             "motif": p.get("message") or None}
@@ -84,11 +84,11 @@ def _fmt(x) -> str:
 
 def tableau(resultats: list[dict], public: bool) -> str:
     if public:
-        lignes = ["| Clé | Étude | LABUSE logements (ou lots) | Statut | Niveaux | Places |",
-                  "|---|---|---|---|---|---|"]
+        lignes = ["| Clé | Étude | Programme tenu ou capacité | Total au plan initial | Statut | Niveaux du plan | Places du plan |",
+                  "|---|---|---|---|---|---|---|"]
     else:
-        lignes = ["| Clé | Terrain | Étude | Architecte | LABUSE | Écart | Statut | Niveaux | Places | Motif |",
-                  "|---|---|---|---|---|---|---|---|---|---|"]
+        lignes = ["| Clé | Terrain | Étude | Architecte | Programme tenu ou capacité | Écart | Total au plan initial | Statut | Niveaux du plan | Places du plan | Motif |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in resultats:
         l_ = r["labuse"]
         motif = (l_.get("motif") or "").replace("|", "/")[:140]
@@ -96,13 +96,13 @@ def tableau(resultats: list[dict], public: bool) -> str:
                   if l_.get("places") is not None else "—")
         if public:
             # pas de motif : il recopie le programme demandé (chiffres des architectes, hors dépôt).
-            lignes.append(f"| {r['cle']} | {r['etude']} | {_fmt(l_.get('logements'))} | {_fmt(l_.get('statut'))} | "
+            lignes.append(f"| {r['cle']} | {r['etude']} | {_fmt(l_.get('logements'))} | {_fmt(l_.get('plan_initial'))} | {_fmt(l_.get('statut'))} | "
                           f"{_fmt(l_.get('niveaux'))} | {places} |")
         else:
             a = r["architecte"].get("logements")
             n = l_.get("logements")
             ecart = (f"{n - a:+d}" if isinstance(a, int) and isinstance(n, int) else "—")
-            lignes.append(f"| {r['cle']} | {r['nom']} | {r['etude']} | {_fmt(a)} | {_fmt(n)} | {ecart} | "
+            lignes.append(f"| {r['cle']} | {r['nom']} | {r['etude']} | {_fmt(a)} | {_fmt(n)} | {ecart} | {_fmt(l_.get('plan_initial'))} | "
                           f"{_fmt(l_.get('statut'))} | {_fmt(l_.get('niveaux'))} | {places} | {motif} |")
     return "\n".join(lignes) + "\n"
 
