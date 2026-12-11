@@ -624,6 +624,8 @@ LECTURES: tuple[Lecture, ...] = (
       "ST_Value du raster altimétrique le long de la ligne de profil (outil Profil altimétrique, RETOURS-13 P6) — lecture raster d'outil, pas un chiffre de fiche servi."),
     L("rgealti_mnt_5m", "implantation/contexte.py", None, None,
       "charger_contexte() [IMPLANTATION-4, planche/coupe] : ST_Value du raster altimétrique aux angles de l'assiette et le long de l'axe de coupe (terrain naturel LiDAR dessiné sur la planche et la coupe de principe) — fait contextuel du dessin, aucun chiffre du registre servi."),
+    L("rgealti_mnt_5m", "implantation/plateformes.py", None, None,
+      "Étude de faisabilité : _lire_source() échantillonne le terrain naturel pour le calage des corps de bâtiment et le profil de rampe. Cotes de projet propres à la variante, aucun chiffre de fiche servi."),
     L("parcels", "api/fiche_blocs3.py", None, None,
       "JOIN parcels p ON p.idu pour atteindre la géométrie/centroïde de la parcelle des blocs fiche (CatNat, trafic, PM…) — jointure de localisation, les chiffres servis sont ceux des blocs."),
     L("parcels", "api/gabarit.py", None, None,
