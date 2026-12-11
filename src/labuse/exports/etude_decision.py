@@ -177,9 +177,17 @@ def rendu_decision(payload, ref, genere_le):
     if not d["coherent"]:
         coupe += "<p>Les comptes par niveau et le programme ne concordent pas. Ne pas engager d’offre sur ces quantités.</p>"
     coupe += "<h2>Portée de l’étude</h2><p>Implantation exploratoire. Les logements ne sont pas des plans intérieurs. Le nombre trouvé ne constitue pas un plafond réglementaire.</p>"
-    html += page("Coupe et niveaux", coupe)
+    alerte = ""
+    signalements = t.get("contraintes_signalees") or []
+    if signalements:
+        alerte += '<h2>Signalements sur les parcelles</h2><p class="note">Portée à vérifier sur l’emprise du projet.</p>'
+        alerte += '<ul class="note">' + ''.join(f"<li>{texte(libelle_signalement(x))}</li>" for x in signalements) + "</ul>"
+    else:
+        alerte += '<p class="note">Signalements complémentaires non renseignés dans cette révision.</p>'
     gradins = v.get("gradins")
-    if gradins and gradins.get("coupe_svg"):
+    avec_gradins = bool(gradins and gradins.get("coupe_svg"))
+    html += page("Coupe et niveaux", coupe)
+    if avec_gradins:
         types = " · ".join(f"{n} {texte(k)}" for k,n in sorted(gradins["par_type"].items()))
         option = (f'<p>{texte(site)} · alternative au plan initial · {gradins["logements"]} logements dessinés ({types}).</p>'
                   f'<div class="dessin coupe">{gradins["coupe_svg"]}</div>'
@@ -202,7 +210,7 @@ def rendu_decision(payload, ref, genere_le):
                        f'Pour niveler le sol jusqu’aux planchers, enlever environ {nombre(floor(terre["au_dessus_m3"] + 0.5))} m³ '
                        f'et combler environ {nombre(floor(terre["au_dessous_m3"] + 0.5))} m³. '
                        f'Maille de {nombre(terre["maille_m"], 2)} m. Hors sous-sol, fondations, talus et soutènements.</p>')
-        html += page("Implantation en gradins", option)
+        html += page("Implantation en gradins", option + alerte)
     controles = v.get("controles") or []
     bilan = " · ".join(f"{n} {k.lower()}" for k,n in sorted(d["controles"].items()))
     preuves = f'<p>{len(controles)} contrôles · {texte(bilan)}</p><div class="sources">'
@@ -224,13 +232,7 @@ def rendu_decision(payload, ref, genere_le):
     url = r.get("source_url") or stat.get("source_url")
     if url and url.startswith("https://"):
         preuves += f'<p><a href="{texte(url)}">Consulter le règlement original · {texte(r.get("millesime"))}</a></p>'
-    signalements = t.get("contraintes_signalees") or []
-    if signalements:
-        preuves += '<h2>Signalements sur les parcelles</h2><p class="note">Portée à vérifier sur l’emprise du projet.</p>'
-        preuves += '<ul class="note">' + ''.join(f"<li>{texte(libelle_signalement(x))}</li>" for x in signalements) + "</ul>"
-    else:
-        preuves += '<p class="note">Signalements complémentaires non renseignés dans cette révision.</p>'
     preuves += f'<p class="note">Révision {texte(payload["revision_id"])} · {texte(titre)}</p>'
-    html += page("Contrôles et sources", preuves)
+    html += page("Contrôles et sources", preuves if avec_gradins else preuves + alerte)
     return {"numero": numero, "retenu_ref": ref, "html": '<!doctype html><html lang="fr"><meta charset="utf-8"><style>'
             + _FONT_FACE + _STYLE + "</style><body>" + html + "</body></html>"}
