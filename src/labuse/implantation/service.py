@@ -1907,6 +1907,10 @@ def etudier_payload(session, entree: dict) -> dict:
             terrain_suppose_libere = True
         contexte_commun = ctx
         for pub, scn in paires:
+            ailes = [c for c in scn.candidats if c.forme == "ailes_cage_partagee"]
+            if ailes or hasattr(scn.terrain, "essais_ailes"):
+                pub["essais_ailes"] = {"examines": len(ailes),
+                                      "avec_controles": sum(c.faisable for c in ailes)}
             ctx = contexte_commun
             if pub.get("role"):
                 try:
@@ -1930,10 +1934,6 @@ def etudier_payload(session, entree: dict) -> dict:
             except Exception:
                 logging.getLogger(__name__).exception("Coupe indisponible pour %s", pub["ref"])
                 pub["coupe_svg"] = ""
-
-    if aucune_implantation:
-        # ETUDE-AUDIT-FIX-1 — aucune implantation crédible : statut « À compléter », jamais une capacité.
-        statut_global = "À compléter"
             if pub.get("modele_niveaux"):
                 try:
                     from .gradins import proposer
@@ -1944,6 +1944,10 @@ def etudier_payload(session, entree: dict) -> dict:
                     pub["gradins"] = gradins
                 except Exception:
                     logging.getLogger(__name__).exception("Gradins indisponibles pour %s", pub["ref"])
+
+    if aucune_implantation:
+        # ETUDE-AUDIT-FIX-1 — aucune implantation crédible : statut « À compléter », jamais une capacité.
+        statut_global = "À compléter"
     elif scenarios_pub:
         statut_global = scenarios_pub[0]["statut_etude"]
     elif demande:

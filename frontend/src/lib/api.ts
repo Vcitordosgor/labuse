@@ -2985,12 +2985,12 @@ export interface EtudeGrandeur { valeur_m2: number | null; statut: string; detai
 // ABSENTE (mandat §C) ne porte que role/role_label + absente=true + raison ; on garde les champs
 // scénario typés (on NE les lit QU'APRÈS avoir vérifié `!absente`).
 export interface EtudeVariante extends EtudeScenario {
-  surfaces_plan?: { clos_estime: number | null; varangues: number | null; coursives: number | null; avec_ouverts: number | null; socle_enterre: number | null }
-  decision?: {
   gradins?: { demande_satisfaite?: number; demande_totale?: number; logements: number; par_type: Record<string, number>; egout_aval_m: number; plafond_m: number;
     article?: string; page?: number; coupe_svg: string; depassement_initial_m: number;
     plateformes: Record<string, { min_m: number; max_m: number; rdc_m: number; egout_aval_m: number }> } | null
-    lecture?: { implantation: number | null; morceaux: number[]; acces_isole: string | null; objectif?: string }
+  surfaces_plan?: { clos_estime: number | null; varangues: number | null; coursives: number | null; avec_ouverts: number | null; socle_enterre: number | null }
+  decision?: {
+    lecture?: { implantation: number | null; morceaux: number[]; acces_isole: string | null; objectif?: string; objectif_court?: string }
     lignes: Array<{ type: string; demande: number | null; plan: number | null; manque: number | null }>
     demande: number | null; plan: number | null; manque: number | null; coherent: boolean
     verdict: string; statut: string | null; controles: Record<string, number>

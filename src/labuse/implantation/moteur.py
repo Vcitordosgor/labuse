@@ -1406,6 +1406,32 @@ def _optimiser_collectif(faisables, programme, conv, objectif, regles_courantes,
                 retenus += 1
                 if retenus >= 4:
                     break
+    if stationnement_mode == "aerien" and graines:
+        from .ailes import essais as essais_ailes
+
+        def couverture(item):
+            repart = item[1][1].par_type
+            return sum(min(n, repart.get(t, 0)) for t, n in programme.items())
+
+        depart = max([*faisables, *nouveaux], key=couverture)
+        sc = depart[1][0]
+        if sc.morceaux_local and couverture(depart) < sum(programme.values()) and not sc.of("rdc_activite"):
+            niv = depart[3]
+            cv = conv_pour_famille(getattr(sc, "conv_etude", conv), niv)
+            dc = regles_courantes.distance_constructions
+            ecart = max(cv.retrait_inter_barre_m, ctrl_mod.distance_requise(dc, niv, cv)[0]
+                        if dc.est_chiffrable else 0)
+            forme = "ailes_cage_partagee"
+            for essai in essais_ailes(sc, cv, programme, niv, ecart):
+                paquet, cand = _evaluer(sc.terrain_etude, sc.frame, cv, regles_courantes, forme, niv, 1.,
+                                        repartition=repartition, stationnement_mode=stationnement_mode,
+                                        type_projet=type_projet, scene_preparee=essai)
+                candidats.append(cand)
+                if paquet is not None and not any(c.resultat == ctrl_mod.ECHOUE for c in paquet[2]):
+                    paquet[0].conv_etude = cv
+                    nouveaux.append((_clef(objectif, paquet[-1], paquet[1], niv, forme, 1.), paquet, forme, niv, 1.))
+            # Conserver même une recherche sans rectangle admissible.
+            sc.terrain_etude.essais_ailes = sum(c.forme == forme for c in candidats)
     return nouveaux, candidats
 
 

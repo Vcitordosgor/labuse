@@ -131,9 +131,9 @@ export function AlertesPlan({ decision, liaison, voirCoupure }: {
     .map(l => `${l.manque} ${l.type}`).join(', ')
   const [coupure, ...justification] = lecture?.acces_isole?.split(/(?<=\.)\s+/) ?? []
   return <>
-    {lecture?.objectif && <Alerte phrase={decision?.demande != null && decision.coherent && manquants
+    {lecture?.objectif && <Alerte phrase={lecture.objectif_court ?? (decision?.demande != null && decision.coherent && manquants
       ? `Il manque ${manquants} pour atteindre les ${decision.demande} logements demandés.`
-      : 'Le programme demandé reste à démontrer.'}>
+      : 'Le programme demandé reste à démontrer.')}>
       <p>{lecture.objectif}</p>
     </Alerte>}
     {coupure && <Alerte phrase={coupure}>

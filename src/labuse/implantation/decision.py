@@ -76,6 +76,15 @@ def decision(payload, variante):
         lecture["objectif"] = (f"{sum(demande.values())} logements non démontrés. Il manque {ecart}. "
                                "Tester des ailes courtes à 9 m à l’égout. Justifier les retraits et les baies "
                                "principales en vis-à-vis (8 m entre ouvertures, UC 7 et 8 p. 39).")
+        essais = variante.get("essais_ailes")
+        if essais is not None and coherence:
+            n = essais["examines"]
+            resultat = (f"{n} plans à cage partagée examinés" if n else
+                        "aucune paire d’ailes complète aux positions examinées")
+            lecture["objectif_court"] = f"Il manque {ecart} sur ce plan pour atteindre {sum(demande.values())} logements."
+            lecture["objectif"] = (f"Recherche à 9 m à l’égout · {resultat}. "
+                                   "Justifier les retraits et les baies principales en vis-à-vis "
+                                   "(8 m entre ouvertures, UC 7 et 8 p. 39).")
         if aire is not None and aire >= 4000:
             lecture["objectif"] += (" UC 10.2 p. 40 · 12 m à l’égout sur 40 % des constructions au plus "
                                      "si projet d’aménagement sur au moins 4 000 m². Éligibilité non établie.")
