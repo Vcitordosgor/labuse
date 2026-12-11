@@ -13,11 +13,11 @@ from shapely.prepared import prep
 from .geometrie import Frame, _footprint_sous_sol
 
 
-def _travees(fond, rampe, x, y, axe, conv, cible):
+def _travees(fond, rampe, x, y, axe, conv, cible, profondeur_palier=None):
     a = conv.allee_largeur_m
     pw, pl = conv.place_largeur_m, conv.place_longueur_m
     g, d = axe-a/2, axe+a/2
-    palier = box(min(g, x-a/2), y, max(d, x+a/2), y+a)
+    palier = box(min(g, x-a/2), y, max(d, x+a/2), y+(profondeur_palier or a))
     if not fond.covers(palier):
         return None
     libre = prep(fond.context.difference(rampe.buffer(-1e-6)))
@@ -94,7 +94,7 @@ def _entrees(scene, conv, longueur):
                     yield cadre, sol, fond, x, p, q
 
 
-def laterale(scene, conv, longueur, cible, session=None, plancher=None, *, raccord_m=0.0, prolongement_m=0.0):
+def laterale(scene, conv, longueur, cible, session=None, plancher=None, *, raccord_m=0.0, prolongement_m=0.0, profondeur_palier=None):
     """Plan de repli distinct si le nombre demandé n'est pas atteint."""
     from .plateformes import _lire
 
@@ -127,7 +127,7 @@ def laterale(scene, conv, longueur, cible, session=None, plancher=None, *, racco
         axes = [xmin+a/2+pl+j for j in range(max(0, math.ceil(xmax-xmin-a-2*pl)))]
         axes.extend([x, (xmin+xmax)/2, xmax-a/2-pl])
         for axe in sorted(axes, key=lambda t: abs(x-t)):
-            resultat = _travees(fond, rampe, x, y, axe, conv, cible)
+            resultat = _travees(fond, rampe, x, y, axe, conv, cible, profondeur_palier)
             if not resultat or len(resultat[1]) <= record:
                 continue
             allees, places = resultat

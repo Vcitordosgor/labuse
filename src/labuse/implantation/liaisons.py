@@ -179,6 +179,36 @@ def _remplacer_niveau(scene, solution):
     return rampe
 
 
+def _profil_descente(scene, session, acces, plancher):
+    from .plateformes import profil_rampe
+
+    profil = profil_rampe(session, scene, acces)
+    p, q, r, s = list(acces.exterior.coords)[:4]
+    longueur = min(math.dist(p, s), math.dist(q, r)) - 2
+    chute = round(profil[0][1] - plancher, 2) if profil and plancher is not None else None
+    pente = 100 * chute / longueur if chute is not None and longueur > 0 else None
+    return profil, longueur, chute, pente
+
+
+def _agrandir_palier(scene, conv, session, plancher, longueur, cible, pente, profondeur):
+    from .manoeuvres import RACCORD, profil_vertical, tester_places
+    from .rampe_laterale import laterale
+
+    solution = laterale(scene, conv, longueur, cible, session, plancher,
+                        raccord_m=RACCORD, profondeur_palier=profondeur)
+    if not solution:
+        return None
+    rampe, _, allee, places = solution
+    if _places_reliees(places, [allee], conv.place_largeur_m) != len(places):
+        return None
+    profil = _profil_descente(scene, session, rampe, plancher)
+    _, utile, chute, _ = profil
+    raccord = profil_vertical(utile, chute, pente) if chute and chute > 0 else None
+    if not raccord:
+        return None
+    return solution, profil, raccord, tester_places(rampe, allee, places, virages_a_plat=True)
+
+
 def liaison(scene, conv, session=None, *, desserte=None, logements=0):
     """Diagnostic sur les géométries retenues. Une simple proximité ne prouve pas une liaison."""
     ss = scene.sous_sol or {}
@@ -194,9 +224,8 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0):
     # La pente au droit de la voie est inconnue. Ne pas raccourcir la rampe
     # à partir de la seule dénivelée globale du bâtiment.
     longueur = 100 * max(h, conv.hauteur_sous_sol_m) / pente
-    from .plateformes import profil_rampe
     from .rampe_laterale import laterale
-    from .manoeuvres import RACCORD, profil_vertical, tester_places
+    from .manoeuvres import EMPATTEMENT, RACCORD, RAYON, profil_vertical, tester_places
     calages = getattr(scene, "plateformes", {})
     refs = {o.ref for o in scene.of("batiment_emprise")}
     plancher = (round(min(calages[r]["rdc_m"] for r in refs) - conv.hauteur_sous_sol_m, 2)
@@ -220,11 +249,7 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0):
                 essai = court
         if essai:
             acces, emprise, allee, cases = essai
-            profil = profil_rampe(session, scene, acces)
-            p, q, r, s = list(acces.exterior.coords)[:4]
-            utile = min(math.dist(p, s), math.dist(q, r))-2
-            denivele = round(profil[0][1] - plancher, 2) if profil and plancher is not None else None
-            inclinaison = 100 * denivele / utile if denivele is not None else None
+            profil, utile, denivele, inclinaison = _profil_descente(scene, session, acces, plancher)
             complet = len(cases) == len(places)
             if (inclinaison is not None and 0 < inclinaison <= pente + 1e-6
                     and _places_reliees(cases, [allee], conv.place_largeur_m) == len(cases)):
@@ -247,7 +272,28 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0):
                     if alternative:
                         largeur_note += f" Essai à {large:g} m · {len(alternative[3])} places reliées en plan."
                 vertical = profil_vertical(utile, denivele, pente)
-                manoeuvre = tester_places(acces, allee, cases)
+                palier_bas = conv.allee_largeur_m
+                manoeuvre = tester_places(acces, allee, cases, virages_a_plat=True)
+                comparaison = None
+                # Dimension d’essai, pas un minimum réglementaire. Le plan affiché
+                # ne peut perdre ni une place, ni une trajectoire déjà démontrée.
+                profond = max(palier_bas, math.ceil((RAYON + EMPATTEMENT) * 2) / 2)
+                if (vertical and profond > palier_bas and getattr(session, "fond", None) is not None
+                        and manoeuvre["places_avec_trajectoire"] < len(cases)):
+                    essai_palier = _agrandir_palier(scene, conv, session, plancher, longueur, len(places), pente, profond)
+                    if essai_palier:
+                        autre, profil_autre, raccord_autre, manoeuvre_autre = essai_palier
+                        dessinees = len(autre[3])
+                        atteintes = manoeuvre_autre["places_avec_trajectoire"]
+                        if dessinees == len(places) and atteintes > manoeuvre["places_avec_trajectoire"]:
+                            essai = autre
+                            acces, emprise, allee, cases = autre
+                            profil, utile, denivele, inclinaison = profil_autre
+                            vertical, manoeuvre, palier_bas = raccord_autre, manoeuvre_autre, profond
+                        elif dessinees < len(places) and atteintes > manoeuvre["places_avec_trajectoire"]:
+                            comparaison = dict(profondeur_m=profond, places_au_plan=dessinees, atteintes=atteintes,
+                                               schema_svg=manoeuvre_autre["schema_svg"], numeros=manoeuvre_autre["numeros"],
+                                               changements_de_sens=manoeuvre_autre["changements_de_sens"])
                 n = manoeuvre["places_avec_trajectoire"]
                 trajectoire = manoeuvre.pop("exemple")
                 if trajectoire:
@@ -256,7 +302,7 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0):
                 if vertical is None:
                     avis = "Sous-sol non faisable avec cette rampe, ces paliers et les raccords du véhicule testé."
                 elif n == 0:
-                    avis = f"Aucune des {len(cases)} places n’est desservie par les manœuvres testées depuis le seuil."
+                    avis = f"Aucun trajet trouvé vers les {len(cases)} places en finissant la descente avant de tourner."
                 elif n == len(cases):
                     avis = f"Le tracé dessert les {n} places en plan avec le véhicule testé et respecte les raccords de pente."
                 else:
@@ -264,7 +310,7 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0):
                 reprises = manoeuvre["changements_de_sens"]
                 if reprises and max(reprises) > 3:
                     faciles = sum(r <= 3 for r in reprises)
-                    avis = (f"{n} places atteintes sur {len(cases)}, dont {faciles} avec trois changements de sens au plus."
+                    avis = (f"{n} places atteintes sur {len(cases)} en tournant à plat, dont {faciles} avec trois changements de sens au plus."
                             if vertical else avis)
                 _remplacer_niveau(scene, essai)
                 return {"reliees": len(cases), "total": len(places), "longueur_m": round(utile, 2),
@@ -272,10 +318,10 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0):
                         "raccord": vertical, "manoeuvre": manoeuvre, "avis": avis,
                         "seuil_m": profil[0][1], "plancher_m": plancher, "denivele_m": denivele,
                         "pente_pct": vertical["pente_pct"] if vertical else round(inclinaison, 2), "largeur_m": w,
-                        "palier_haut_m": 2, "palier_bas_m": conv.allee_largeur_m,
+                        "palier_haut_m": 2, "palier_bas_m": palier_bas, "autre_palier": comparaison,
                         "motif": (f"Seuil IGN {profil[0][1]:.2f} m · −1 supposé {plancher:.2f} m · "
                                   f"descente de {utile:.2f} m à {inclinaison:.1f} % en moyenne · largeur {w:g} m · "
-                                  f"paliers de 2 et {conv.allee_largeur_m:g} m").replace(".", ",")
+                                  f"paliers de 2 et {palier_bas:g} m").replace(".", ",")
                                  + ". " + avis + (f" Jusqu’à {max(reprises)} changements de sens sur les trajets trouvés." if reprises else "") + " Raccord à la chaussée et obstacles en hauteur à vérifier." + largeur_note}
     rampe, n = rampe_droite(scene, longueur, w, places, allees, conv.place_largeur_m)
     if n < len(places) and not ss.get("places_niveau_moins2"):
