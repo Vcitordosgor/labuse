@@ -50,6 +50,13 @@ def prescription(attrs):
                 "a_obtenir": ["Qualifier l'aléa inondation : stationnement souterrain collectif interdit s'il est présent (§7.1).",
                               "Sans aléa inondation : étude préalable de stabilité et attestation pour le sous-sol (§7.2, p.42 PDF)."],
                 "reserve_levee": False}
+    if key == ("97409", "PPR", "2026-04-16") and code == "R1":
+        return {"etat": "prescriptions identifiées", "source_url": SAINT_ANDRE + "#page=127",
+                "a_obtenir": ["R1, § 5.2, p. 26. Confronter la couche au zonage approuvé et qualifier l’accès projeté.",
+                              "Desserte collective de parcelles : étude technique préalable, non-aggravation des risques et respect des droits des tiers.",
+                              "Accès nécessaire ou désenclavement : étude technique préalable, droits des tiers et absence de solution techniquement et économiquement viable en zone de moindre aléa.",
+                              "Les conditions générales du § 5.2 s’appliquent dans les deux cas."],
+                "reserve_levee": False}
     if key == ("97409", "PPR", "2026-04-16") and code == "B3":
         return {"etat": "source incohérente", "source_url": SAINT_ANDRE + "#page=115",
                 "a_obtenir": ["Confronter la couche au zonage réglementaire approuvé : le texte p.115 annonce aucune zone B3, mais comporte un chapitre B3 p.159."],
@@ -76,7 +83,6 @@ def prescription(attrs):
         ("97411", "PPR", "2012-10-17", "R1"): ("https://www.georisques.gouv.fr/donnee-risques/PPR/Fiche-ppr/pprn/974DEAL20070002/document/ba6ce6a0-d05b-4cfc-8b6b-24d280b205d5#page=23", "§4.1–4.3 : interdictions et exceptions de la zone R1"),
         ("97411", "PPR", "2012-10-17", "B2"): ("https://www.georisques.gouv.fr/donnee-risques/PPR/Fiche-ppr/pprn/974DEAL20070002/document/ba6ce6a0-d05b-4cfc-8b6b-24d280b205d5#page=53", "§8.1–8.3 : prescriptions de la zone B2"),
         ("97404", "PPR", "2016-01-26", "R1"): ("https://www.georisques.gouv.fr/donnee-risques/PPR/Fiche-ppr/pprn/974DEAL20150014/document/bdc67b4c-e809-4b00-a73f-24eb893edb41#page=23", "§5 : interdictions et exceptions de la zone R1"),
-        ("97409", "PPR", "2026-04-16", "R1"): (SAINT_ANDRE + "#page=124", "§5 : confronter également la couche au zonage approuvé"),
         ("97413", "PPRL", "2019-12-18", "B"): ("https://www.georisques.gouv.fr/donnee-risques/PPR/Fiche-ppr/pprn/974DEAL20150018/document/572c1b26-9c2a-4c5e-b62d-b6bed4e80a07#page=31", "§6 : prescriptions littorales, cote de référence et sous-sols à vérifier"),
     }
     ref = references.get((*key, code))

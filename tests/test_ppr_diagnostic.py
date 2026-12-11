@@ -64,3 +64,13 @@ def test_cible_lot_tolere_erreur_flottante_pas_arrondi_affichage():
     from labuse.implantation.lotissement import nombre_atteignant_cible
     lots = [box(0, 0, 1, 449.99999997), box(0, 0, 1, 449.96), box(0, 0, 1, 451)]
     assert nombre_atteignant_cible(lots, 450) == 2
+
+
+def test_saint_andre_r1_distingue_desserte_et_desenclavement():
+    attrs = dict(code_insee='97409', document='PPR', approbation='2026-04-16', code_degre='R1')
+    p = prescription(attrs)
+    assert p['source_url'].endswith('#page=127') and not p['reserve_levee']
+    desserte, acces = p['a_obtenir'][1:3]
+    assert 'non-aggravation' in desserte and 'tiers' in desserte and 'viable' not in desserte
+    assert 'technique' in acces and 'tiers' in acces and 'moindre aléa' in acces
+    assert prescription({**attrs, 'approbation': '2014-06-25'})['source_url'] is None
