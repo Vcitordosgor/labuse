@@ -13,22 +13,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { reglerWorkerMaplibre } from '../../map/maplibreWorker'
 import { ORTHO_PROXY, ORTHO_MONDE } from '../../map/basemaps'
 import { getBatiments } from '../../../lib/api'
-import type { FeatureCollection, Feature } from 'geojson'
-import { bornes, bearingVoieVersProjet, featuresOf, separerBati } from './mapEtudeUtils'
-
-// Projet extrudé NIVEAU PAR NIVEAU : une copie de l'emprise par niveau, base = L×h, sommet = (L+1)×h.
-// Teintes alternées de vert de marque pour détacher les étages. Hauteur = niveaux × hauteur d'étage (moteur).
-function projetParNiveau(geojson: FeatureCollection, niveaux: number, h: number): FeatureCollection {
-  const feats: Feature[] = []
-  const emprises = featuresOf(geojson, 'batiment_emprise')
-  for (let L = 0; L < Math.max(1, niveaux); L++) {
-    for (const e of emprises) {
-      feats.push({ type: 'Feature', geometry: e.geometry,
-        properties: { base: L * h, top: (L + 1) * h, col: L % 2 === 0 ? '#4ADE80' : '#38C06B' } })
-    }
-  }
-  return { type: 'FeatureCollection', features: feats }
-}
+import type { FeatureCollection } from 'geojson'
+import { bornes, bearingVoieVersProjet, projetParNiveau, separerBati } from './mapEtudeUtils'
 
 export function VueVille({ geojson, niveaux, hauteurEtageM }: { geojson: FeatureCollection; niveaux: number; hauteurEtageM: number }) {
   const hostRef = useRef<HTMLDivElement | null>(null)
@@ -91,7 +77,7 @@ export function VueVille({ geojson, niveaux, hauteurEtageM }: { geojson: Feature
         paint: { 'line-color': '#F0A87A', 'line-width': 3 } })
 
       // PROJET extrudé niveau par niveau (volume coloré), base 0 (sol plat)
-      m.addSource('projet', { type: 'geojson', data: projetParNiveau(geojson, niveaux, hauteurEtageM) as never })
+      m.addSource('projet', { type: 'geojson', data: projetParNiveau(geojson, hauteurEtageM) as never })
       m.addLayer({ id: 'projet', type: 'fill-extrusion', source: 'projet',
         paint: { 'fill-extrusion-color': ['get', 'col'], 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-opacity': 0.96 } })
 

@@ -833,7 +833,8 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
           <b>Accès au sous-sol · </b>{liaison.reliees != null && `${liaison.reliees} places sur ${liaison.total} reliées au premier sous-sol. `}{liaison.motif}
           {liaison.reliees == null && ' Le sol disponible ne déduit pas de rampe.'}
         </div>}
-        <div id="etude-dessin" className="rounded-md border border-line bg-surface-1 p-3">
+        <div id="etude-dessin" key={payload.revision_id + variante.ref}
+          data-revision={payload.revision_id} data-variante={variante.ref} data-vue={vue} className="rounded-md border border-line bg-surface-1 p-3">
           {vue === '3d' && (!modele || !etages.some(n => n >= 0)) &&
             <p className="text-sm text-txt-mut">Géométrie des étages indisponible pour cette révision. Consultez le plan masse.</p>}
           {vue === '3d' && modele && etages.some(n => n >= 0) && (
@@ -848,7 +849,9 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
           )}
           {vue === 'ville' && variante.geojson && (
             <>
-              <VueVille geojson={variante.geojson} niveaux={variante.niveaux} hauteurEtageM={payload.hypotheses?.hauteur_etage_m ?? 2.8} />
+              {modele && etages.some(n => n >= 0)
+                ? <VueVille geojson={dessin} niveaux={variante.niveaux} hauteurEtageM={modele.hauteur_etage_m} />
+                : <p>Volumes indisponibles pour cette révision.</p>}
               <NoteVue etagee={noteEtagee} plat />
             </>
           )}

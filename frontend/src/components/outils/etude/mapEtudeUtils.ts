@@ -126,3 +126,15 @@ export function fcDeKinds(fc: FeatureCollection, kinds: string[]): FeatureCollec
   const set = new Set(kinds)
   return { type: 'FeatureCollection', features: (fc?.features ?? []).filter((f) => set.has((f.properties as { kind?: string } | null)?.kind ?? '')) }
 }
+
+// Une dalle par corps et par niveau. Ne pas répéter le rez dans les retraits.
+export function projetParNiveau(geojson: FeatureCollection, h: number): FeatureCollection {
+  const features: Feature[] = []
+  for (const dalle of featuresOf(geojson, 'dalle')) {
+    const n = dalle.properties?.niveau
+    if (!Number.isInteger(n) || n < 0 || !(h > 0)) continue
+    features.push({ type: 'Feature', geometry: dalle.geometry,
+      properties: { base: n * h, top: (n + 1) * h, col: n % 2 === 0 ? '#4ADE80' : '#38C06B' } })
+  }
+  return { type: 'FeatureCollection', features }
+}
