@@ -290,6 +290,7 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
             # ETUDE-V6-7 (item 3) — emprise AFFICHÉE = emprise DESSINÉE (le contour tracé), source unique.
             "emprise_dessinee_m2": cap.emprise_sous_sol_m2,
             "rampe_m2": cap.rampe_m2,
+            "liaison": (scenario.scene.sous_sol or {}).get("liaison"),
             # ETUDE-V6-4/5 (item 9) — plan du niveau −1 (et −2) : capacité d'un niveau + niveaux CHOISIS +
             # répartition dessinée par niveau.
             "places_sous_sol_par_niveau": cap.places_sous_sol_par_niveau,
@@ -421,7 +422,6 @@ def _appliquer_programme_au_scenario(scenario, demande: dict, conv, regles) -> b
     déjà dessiné par le moteur)."""
     conv = getattr(scenario, "conventions", None) or conv   # ETUDE-FORMES-2 — profondeur DE CE scénario
     from . import capacite as cap_mod
-    from . import controles as ctrl_mod
     cap = scenario.capacite
     par = cap.par_type or {}
     dem = {t: int(n) for t, n in demande.items() if n > 0}
@@ -466,6 +466,13 @@ def _appliquer_programme_au_scenario(scenario, demande: dict, conv, regles) -> b
         poser_stationnement(scene, conv, cible=places_cible)
         # ETUDE-REPRISE-4 — même chaîne que le moteur (`_finir`) : bouche d'accès prolongée jusqu'à la voie.
         raccorder_acces_voie(scene, conv)
+    _actualiser_scenario(scenario, conv, regles)
+    return True
+
+
+def _actualiser_scenario(scenario, conv, regles):
+    from . import capacite as cap_mod
+    scene = scenario.scene
     # 3) espaces libres RECALCULÉS sur le plan rogné (le sol libéré par les objets retirés redevient libre),
     #    puis RECALCUL de tout depuis la MÊME géométrie.
     from .geometrie import poser_espaces_libres
@@ -490,7 +497,30 @@ def _appliquer_programme_au_scenario(scenario, demande: dict, conv, regles) -> b
     # CAPACITE-1 (D1) — AFFICHAGE : programme SAISI rogné → on réaligne la ligne de stationnement
     # (barème par logement → « À confirmer »), comme le scénario proposé. La capacité ne bouge pas.
     ctrl_mod.afficher_stationnement_a_confirmer(scenario.controles, regles)
-    return True
+
+
+def _raccorder_sous_sol(scenario, regles):
+    from .liaisons import liaison
+    scene, conv = scenario.scene, scenario.conventions
+    ss = scene.sous_sol
+    if not ss:
+        return
+    diagnostic = liaison(scene, conv) or {
+        "reliees": None, "total": ss.get("places_niveau_moins1", 0),
+        "motif": "L’accès direct par l’aval reste à établir sur le terrain." if ss.get("places")
+                 else "Aucun emplacement dessiné au sous-sol."}
+    # Le rectangle tronqué pendant la recherche ne représente pas un accès.
+    scene.objets = [o for o in scene.objets if o.kind != "rampe"]
+    rampe = diagnostic.pop("rampe", None)
+    if rampe is not None:
+        scene.ajouter(rampe)
+        ss["rampe_m2"] = round(rampe.geom_local.area, 1)
+        ss["rampe_longueur_m"] = diagnostic["longueur_m"]
+        ss["rampe_pente_pct"] = round(100 * ss["rampe_profondeur_m"] / diagnostic["longueur_m"], 2)
+    if ss.get("places_niveau_moins2"):
+        diagnostic["motif"] += " La liaison au second sous-sol n’est pas étudiée."
+    ss["liaison"] = diagnostic
+    _actualiser_scenario(scenario, conv, regles)
 
 
 def _sol_libere_note(scenario, conv, regles) -> Optional[str]:
@@ -1717,6 +1747,10 @@ def etudier_payload(session, entree: dict) -> dict:
         for role, s, _raison in variantes:
             if role == "votre_programme" and s is not None:
                 _appliquer_programme_au_scenario(s, demande, conv, regles)
+
+    retenus = [*scenarios, *(s for _, s, _ in variantes if s is not None)]
+    for scn in {id(s): s for s in retenus}.values():
+        _raccorder_sous_sol(scn, regles)
 
     scenarios_pub = [_scenario_public(s, _REFS[i], conv) for i, s in enumerate(scenarios)]
     variantes_pub = [(_variante_public(role, s, terrain, conv, regles, demande) if s is not None

@@ -1444,9 +1444,17 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
             else:
                 out.append(ControleReg(
                     "Largeur de desserte", f"≥ {_fr(req)} m (opération ≥ {int(_dess['seuil_logements'])} logements)",
-                    "aucun accès dessiné", A_CONFIRMER,
+                    ("Raccordement de la rampe non démontré" if sous_sol else "aucun accès dessiné"), A_CONFIRMER,
                     (f"PLU art. {_dess.get('article')}" if _dess.get("article") else None),
-                    detail="desserte à vérifier — aucun accès n'a pu être dessiné"))
+                    detail="Le raccordement à la voie reste à vérifier."))
+
+    liaison = (scene.sous_sol or {}).get("liaison") if sous_sol else None
+    if liaison:
+        n = liaison["reliees"]
+        out.append(ControleReg(
+            "Accès au sous-sol", "Continuité depuis la voie jusqu’aux places du premier sous-sol",
+            "Non démontré" if n is None else f"{n} sur {liaison['total']} reliées en plan",
+            A_CONFIRMER, None, detail=liaison["motif"]))
 
     # ETUDE-V6-2 (Lot 3) — en SOUS-SOL, l'emprise du parking enterré doit tenir sous l'EMPRISE
     # RÉGLEMENTAIRE (CES × contenance) ; c'est ce contrôle (pas le comptage) qui plafonne la capacité.

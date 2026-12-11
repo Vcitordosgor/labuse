@@ -887,7 +887,6 @@ def poser_sous_sol(scene: Scene, conv: Conventions, *, cible: int, niveaux: int 
     # d'UN niveau = places packées sur cette empreinte. La capacité totale est bornée à niveaux × per_niveau.
     footprint = _footprint_sous_sol(scene)
     per_niveau = _capacite_niveau(footprint, conv, decaler)
-    per_niveau = max(per_niveau, 1)
     total_cap = niveaux * per_niveau
     places = min(cible, total_cap)                       # jamais plus que ce que les niveaux CHOISIS tiennent
     # répartition fill-first : niveau −1 rempli d'abord, le reste au −2 (seulement si 2 niveaux choisis).
@@ -895,10 +894,11 @@ def poser_sous_sol(scene: Scene, conv: Conventions, *, cible: int, niveaux: int 
     n2 = max(0, places - n1) if niveaux >= 2 else 0
     e1 = _dessiner_niveau(scene, footprint, conv, n_cible=n1, niveau=-1, decaler=decaler)
     e2 = _dessiner_niveau(scene, footprint, conv, n_cible=n2, niveau=-2, decaler=decaler) if n2 > 0 else 0.0
-    # ETUDE-V6-7 (item 3) — EMPRISE AFFICHÉE = EMPRISE DESSINÉE (le contour réellement tracé), jamais une
-    # formule abstraite places × m²/place. Repli sur la formule si rien n'a pu être dessiné.
-    dessinee = round(e1 + e2, 1)
-    emprise = dessinee if dessinee > 0 else round(places * conv.m2_par_place_sous_sol, 1)
+    # Le pavage à la cible peut différer du maximum. Seuls les rectangles présents comptent.
+    n1 = sum(o.niveau == -1 for o in scene.of("place_ss"))
+    n2 = sum(o.niveau == -2 for o in scene.of("place_ss"))
+    places = n1 + n2
+    emprise = round(e1 + e2, 1)
     scene.sous_sol = {"places": places, "emprise_m2": emprise, "rampe_m2": rampe_m2,
                       "m2_par_place": conv.m2_par_place_sous_sol,
                       "rampe_profondeur_m": round(_prof, 2), "relief_aval_m": round(_relief, 1), "rampe_pente_pct": conv.rampe_pente_max_pct,
