@@ -121,3 +121,21 @@ def test_pdf_refus_hors_perimetre_se_rend(monkeypatch):
     # documents) sortent du payload : aucune capacité inventée. On vérifie le libellé de refus, pas le
     # pied structurel (couvert par le verrou nombres_hors_payload sur les PDF réels de la suite).
     assert "Aucun programme" in html
+
+
+def test_lecture_indisponible_identifie_la_parcelle_et_conserve_les_autres_alertes(monkeypatch):
+    idus = ['97409000AX0255', '97409000AX0256']
+
+    def aleas(db, idu):
+        if idu == idus[1]:
+            raise RuntimeError('source indisponible')
+        return [dict(nature='inondation', niveau='fort')]
+
+    monkeypatch.setattr(servitudes, 'aleas_parcelle', aleas)
+    monkeypatch.setattr(servitudes, 'contraintes_parcelle', lambda db, idu: [])
+    p = {}
+    modules._attach_contraintes_signalees(_FakeDb(), p, idus)
+    elements = p['terrain']['contraintes_signalees']
+    assert 'inondation — niveau fort' in elements
+    assert f'Aléas naturels — vérification indisponible sur {idus[1]}.' in elements
+    assert not any(idus[0] in s for s in elements)

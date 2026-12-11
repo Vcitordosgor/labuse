@@ -2801,7 +2801,7 @@ def _attach_contraintes_signalees(db: Session, payload: dict, idus) -> None:
                     "mouvement terrain", "mouvement de terrain")
                 _ajoute(nat + (f" — niveau {niv}" if niv else ""))
         except Exception:  # noqa: BLE001 — une contrainte absente n'est jamais un 500
-            pass
+            _ajoute(f"Aléas naturels — vérification indisponible sur {idu}.")
         # EXPORTS-FIX-3 LOT 3 (#4) / CAPACITE-1 (D2) — DPU : MÊME source que la fiche/Dossier/Comparatif.
         # Commune SANS périmètre DPU ingéré (ex. Saint-Pierre) → « non vérifié » (jamais « signalé »).
         # Commune ingérée : la PRÉSENCE sur la parcelle est servie par `contraintes_parcelle` ci-dessous
@@ -2816,7 +2816,7 @@ def _attach_contraintes_signalees(db: Session, payload: dict, idus) -> None:
             if not dpu_ing:
                 _ajoute("Droit de préemption urbain (DPU) — périmètre absent des données consultées (non vérifié)")
         except Exception:  # noqa: BLE001
-            pass
+            _ajoute(f"Droit de préemption urbain (DPU) — vérification indisponible sur {idu}.")
         # EXPORTS-FIX-3 LOT 3 (#5c, relecture) — un risque présent sur la FICHE figure dans l'Étude :
         # la zone inondable TRI (directive inondation) et le système d'endiguement passent par la cascade
         # (pas par aleas_parcelle) ; l'Étude les OMETTAIT (HT0538 : inondation extrême, endiguement).
@@ -2845,7 +2845,7 @@ def _attach_contraintes_signalees(db: Session, payload: dict, idus) -> None:
                 _ajoute("Parcelle protégée par un système d'endiguement — inondation RÉSIDUELLE en cas "
                         "de défaillance ou de dépassement du niveau de protection.")
         except Exception:  # noqa: BLE001
-            pass
+            _ajoute(f"Cartographies de l’inondation et de l’endiguement — vérification indisponible sur {idu}.")
         # CAPACITE-1 (D2) — MÊME liste d'alertes que la fiche : on ajoute les contraintes DORMANTES de
         # `contraintes_parcelle` (zone humide, bruit, SUP, foncier public…) que l'Étude omettait (elle ne
         # listait que les aléas + DPU/TRI/endiguement) — faute AD0887 : zone humide au Comparatif, absente
@@ -2861,7 +2861,7 @@ def _attach_contraintes_signalees(db: Session, payload: dict, idus) -> None:
                     # illisible : on le préfixe de sa catégorie (« Classement sonore des voies — catégorie 3 »).
                     _ajoute(libelle_contrainte(cat, str(c["effet"])))
         except Exception:  # noqa: BLE001 — une contrainte absente ne casse jamais l'Étude
-            pass
+            _ajoute(f"Servitudes et prescriptions — vérification indisponible sur {idu}.")
     if items:
         # FIX-FINAL-1 (régression NU-E-055 / NU-D-001) — `payload["terrain"]` peut être None sur un
         # refus hors périmètre ; `setdefault` renvoyait alors None et `None[...] = …` levait un
