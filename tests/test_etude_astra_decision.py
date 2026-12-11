@@ -154,3 +154,14 @@ def test_un_ecart_de_typologie_ne_demontre_pas_sa_cause():
     texte = _message_ne_tient_pas(essais, {"T2": 10, "T3": 6}, None, None)
     assert "T2 : 10 demandés, 4" in texte and "T3 : 6 demandés, 0" in texte
     assert "hauteur" not in texte and "largeur" not in texte
+
+
+def test_le_dossier_court_conserve_les_signalements_et_ne_presume_pas_une_non_publication():
+    p = dossier()
+    terrain = p.setdefault("terrain", {})
+    terrain["contraintes_signalees"] = ["Clause de logements aidés", "DPU — périmètre non publié par la commune (non vérifié)"]
+    p["revision_id"] = cle_revision(p)
+    archive = deepcopy(p)
+    html = rendu_decision(p, p["variantes"][0]["ref"], "12/12/2026")["html"]
+    assert "Clause de logements aidés" in html and "périmètre absent des données consultées (non vérifié)" in html
+    assert "non publié par la commune" not in html and p == archive

@@ -2,6 +2,13 @@
 from collections import Counter
 
 
+def libelle_signalement(valeur):
+    """Les anciennes révisions ne prouvent pas que la commune n’a rien publié."""
+    return str(valeur).replace("périmètre non publié par la commune", "périmètre absent des données consultées").replace(
+        "non ingéré pour cette commune", "périmètre absent des données consultées")
+
+
+
 def lecture_du_plan(variante):
     """Mesurer le contour effectivement transmis. Une voie proche ne vaut pas accès dessiné."""
     from shapely import set_precision

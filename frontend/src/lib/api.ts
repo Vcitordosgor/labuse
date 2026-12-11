@@ -2829,7 +2829,7 @@ export interface EtudePayload {
     // ETUDE-ECRAN-1 — champs terrain DÉJÀ servis par le moteur (lecture seule, cf. sonde) : part
     // constructible, prescriptions retirées (EBC…) et leurs libellés, surface hors zone, plafond d'emprise.
     pct_constructible?: number; aire_hors_zone_m2?: number
-    prescriptions_retirees_m2?: number; prescriptions_libelles?: string[]
+    prescriptions_retirees_m2?: number; prescriptions_libelles?: string[]; contraintes_signalees?: string[]
     gabarit_emprise_plafond_m2?: number; bati_existant_emprise_m2?: number; bati_existant_nombre?: number
     parcelles: Array<{ idu: string; numero: string; contenance_m2: number; aire_dessin_m2: number }>
   }

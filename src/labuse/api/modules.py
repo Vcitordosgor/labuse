@@ -2804,7 +2804,7 @@ def _attach_contraintes_signalees(db: Session, payload: dict, idus) -> None:
                 "SELECT EXISTS(SELECT 1 FROM spatial_layers WHERE kind='dpu' AND commune=:c)"),
                 {"c": commune}).scalar())
             if not dpu_ing:
-                _ajoute("Droit de préemption urbain (DPU) — périmètre non publié par la commune (non vérifié)")
+                _ajoute("Droit de préemption urbain (DPU) — périmètre absent des données consultées (non vérifié)")
         except Exception:  # noqa: BLE001
             pass
         # EXPORTS-FIX-3 LOT 3 (#5c, relecture) — un risque présent sur la FICHE figure dans l'Étude :

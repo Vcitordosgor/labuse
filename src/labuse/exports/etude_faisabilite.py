@@ -882,9 +882,10 @@ def _p3_regles(payload: dict, retenu: dict) -> str:
     # vocabulaire client et une mention par contrainte.
     import re as _re4
     from ..faits_parcelle import dedup_contraintes as _dedup4
+    from ..implantation.decision import libelle_signalement
 
     def _client4(x: str) -> str:
-        x = str(x).replace("non ingéré pour cette commune", "périmètre non publié par la commune")
+        x = libelle_signalement(x)
         return _re4.sub(r"^catégorie (\d)$", r"Classement sonore des voies — catégorie \1 (isolement acoustique renforcé)", x.strip())
     for lib in _dedup4([_client4(x) for x in (t.get("contraintes_signalees") or [])]):
         # DOCS-1 (décision Vic) — PPR listé UNE SEULE FOIS : la zone rouge/bleue a déjà sa ligne dédiée
@@ -1561,8 +1562,9 @@ def rendu_hors_perimetre(payload: dict, *, genere_le: str) -> dict:
     # EXPORTS-FIX-4 (§4) — même nettoyage au rendu que l'étude normale (vocabulaire client, une mention).
     import re as _re4
     from ..faits_parcelle import dedup_contraintes as _dedup4
+    from ..implantation.decision import libelle_signalement
     _cl = [_re4.sub(r"^catégorie (\d)$", r"Classement sonore des voies — catégorie \1 (isolement acoustique renforcé)",
-                    str(x).strip()) for x in (t.get("contraintes_signalees") or [])]
+                    libelle_signalement(x).strip()) for x in (t.get("contraintes_signalees") or [])]
     crows = "".join(f"<li>{esc(lib)}</li>" for lib in _dedup4(_cl))
     contr_html = (f"<h2>Contraintes signalées</h2><ul>{crows}</ul>"
                   "<p class='note'>Signalées depuis les sources cartographiques ; non interprétées ici "

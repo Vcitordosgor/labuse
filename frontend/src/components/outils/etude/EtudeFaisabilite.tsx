@@ -687,6 +687,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
   }
   const r = variante.resume
   const cap = payload.capacite_maximale
+  const signalements = payload.terrain?.contraintes_signalees ?? []
   const controles = variante.controles ?? []
   const echoues = controles.filter((c) => c.resultat === 'Échoué')
   const aConf = controles.filter((c) => c.resultat === 'À confirmer')
@@ -936,6 +937,15 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
           {sansObjet.length > 0 && (
             <p className="mt-3 text-[12px] text-txt-mut">Sans objet : {sansObjet.map((c) => nomControle(c.nom)).join(', ')}.</p>
           )}
+          <details className="mt-3 border-t border-line pt-2 text-sm">
+            <summary className="cursor-pointer text-mint">Signalements sur les parcelles{signalements.length > 0 ? ` · ${signalements.length}` : ''}</summary>
+            {signalements.length ? <>
+              <p className="my-2 text-xs text-txt-mut">Portée à vérifier sur l’emprise du projet.</p>
+              <ul className="list-disc space-y-1 pl-4">{signalements.map((s, i) => <li key={i}>
+                {s.replace(/périmètre non publié par la commune|non ingéré pour cette commune/g, 'périmètre absent des données consultées')}
+              </li>)}</ul>
+            </> : <p className="mt-2 text-txt-mut">Non renseignés dans cette révision.</p>}
+          </details>
         </div>
       </aside>
     </div>

@@ -62,7 +62,7 @@ a{color:#106957}li{margin:1mm 0}ul{padding-left:5mm}
 
 
 def rendu_decision(payload, ref, genere_le):
-    from ..implantation.decision import decision, perimetre, surfaces_plan
+    from ..implantation.decision import decision, libelle_signalement, perimetre, surfaces_plan
 
     v = next((x for x in payload.get("variantes") or [] if not x.get("absente") and x.get("ref") == ref), None)
     if not v or not payload.get("revision_id"):
@@ -224,6 +224,12 @@ def rendu_decision(payload, ref, genere_le):
     url = r.get("source_url") or stat.get("source_url")
     if url and url.startswith("https://"):
         preuves += f'<p><a href="{texte(url)}">Consulter le règlement original · {texte(r.get("millesime"))}</a></p>'
+    signalements = t.get("contraintes_signalees") or []
+    if signalements:
+        preuves += '<h2>Signalements sur les parcelles</h2><p class="note">Portée à vérifier sur l’emprise du projet.</p>'
+        preuves += '<ul class="note">' + ''.join(f"<li>{texte(libelle_signalement(x))}</li>" for x in signalements) + "</ul>"
+    else:
+        preuves += '<p class="note">Signalements complémentaires non renseignés dans cette révision.</p>'
     preuves += f'<p class="note">Révision {texte(payload["revision_id"])} · {texte(titre)}</p>'
     html += page("Contrôles et sources", preuves)
     return {"numero": numero, "retenu_ref": ref, "html": '<!doctype html><html lang="fr"><meta charset="utf-8"><style>'
