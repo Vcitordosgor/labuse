@@ -11373,6 +11373,8 @@ from .vefa import router as _vefa_router   # SECTEUR-2b (U1) — panneau de dét
 app.include_router(_vefa_router)
 from .gabarit import router as _gabarit_router   # GABARIT-1 — outil « Gabarit réglementaire »
 app.include_router(_gabarit_router)
+from .page_acquereur import router as _page_acquereur_router   # PAGE-ACQUEREUR-1 — « Page acquéreur »
+app.include_router(_page_acquereur_router)
 app.include_router(_courrier_router)
 app.include_router(_dossier_router)
 app.include_router(_pre_dossier_router)
