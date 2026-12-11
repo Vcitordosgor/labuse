@@ -111,3 +111,11 @@ def test_cache_altitudes_local_a_une_etude_ne_fige_pas_les_lacunes(monkeypatch):
     assert cache.lire([b, a]) == [12, 11]
     assert plateformes.CotesEtude(object()).lire([a]) == [12]
     assert appels == [2, 1, 1]
+
+
+def test_liaison_en_plan_ne_suffit_pas_pour_declarer_le_dossier_exploitable():
+    from labuse.implantation import controles as c
+    attente = NS(nom="Accès au sous-sol", resultat=c.A_CONFIRMER)
+    assert c.statut_etude([attente], True, scene=NS(), terrain=NS(), regles=NS()) == "à compléter"
+    assert c.verdict_global([attente], statut_base="exploitable en pré-faisabilité",
+                            terrain=NS(has_voie=True)) == c.VERDICT_A_COMPLETER

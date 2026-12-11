@@ -1639,6 +1639,9 @@ def statut_etude(controles: list[ControleReg], geo_ok: bool, *, scene: Scene, te
         return "simulation impossible"
     if any(c.resultat == ECHOUE for c in controles):
         return "à compléter"
+    # La continuité en plan seule ne valide ni le raccord à la voirie ni les girations.
+    if any(c.nom == "Accès au sous-sol" and c.resultat != REUSSI for c in controles):
+        return "à compléter"
     # ETUDE-REPRISE-1 — jamais « exploitable » si une règle d'enveloppe (hauteur, reculs, emprise, pleine terre)
     # n'est pas validée : un silence PROUVÉ (« sans objet » cité) n'est pas une règle manquante.
     for _r in (getattr(regles, "hauteur_plafond", None), getattr(regles, "recul_voie", None),
@@ -1682,6 +1685,7 @@ _A_CONFIRMER_BLOQUANTS = frozenset({
     "Hauteur près des limites",
     "Prospect (hauteur relative)", "ER / EBC / SUP / servitudes",
     "Implantation en limite séparative",   # ETUDE-REPRISE-1 (étape 2) — condition « à confirmer » (ex. Ud.7)
+    "Accès au sous-sol", "Largeur de desserte",
     "Accès (voie)",   # RECETTE-4 — accès hypothétique (aucune voie classée) → verdict non « Exploitable »
 })
 
