@@ -822,7 +822,7 @@ function Controles({ v, commune, zone, millesime, lignes }: { v: EtudeVariante; 
 }
 
 // ── Lot D — résultat LOTISSEMENT : plan de division + tableau des lots + voirie/pleine terre/réseaux ──
-function LotissementResultat({ lot, hypothese, boutonPdf, pdfErreur, editeur }: {
+export function LotissementResultat({ lot, hypothese, boutonPdf, pdfErreur, editeur }: {
   lot: EtudeLotissement; hypothese?: { demande: Record<string, number> } | null
   boutonPdf?: React.ReactNode; pdfErreur?: string; editeur?: React.ReactNode
 }) {

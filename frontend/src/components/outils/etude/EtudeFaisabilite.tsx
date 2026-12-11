@@ -17,6 +17,7 @@ import { fmtInt, fmtDec } from '../../../lib/format'
 import { Bouton } from '../../ui/Bouton'
 import { Chargement } from '../../Loading'
 import { ParcelInput } from '../../ParcelInput'
+import { LotissementResultat } from '../EtudeV6'
 import { PlanMasseSvg } from '../PlanMasseSvg'
 import { PlanParcelle } from './PlanParcelle'
 import { Maquette3D } from './Maquette3DVue'
@@ -45,7 +46,7 @@ const PROJETS: { k: ProjetK; label: string; desc: string; park: string; horsMaqu
   { k: 'etudiante', label: 'Résidence étudiante', desc: 'Studios et T1 avec services communs.', park: "Plafond sous conditions d’éligibilité à l’article L. 151-35. Vérifier la catégorie de résidence."  },
   { k: 'senior', label: 'Résidence senior', desc: 'Logements adaptés avec services communs.', park: "Plafond sous conditions d’éligibilité à l’article L. 151-35. Vérifier la catégorie de résidence."  },
   { k: 'social', label: 'Logement social', desc: 'Logements locatifs aidés.', park: LOI_L151 },
-  { k: 'lotissement', label: 'Lotissement', desc: 'Division du terrain en lots à bâtir, avec une voie de desserte.', park: 'Ce parcours n\'est pas montré dans cette maquette.', horsMaquette: true },
+  { k: 'lotissement', label: 'Lotissement', desc: 'Division du terrain en lots à bâtir, avec une voie de desserte.', park: 'Périmètre résidentiel complet ou contour GeoJSON importé.' },
 ]
 const ETAPES = ['Parcelles', 'Projet', 'Programme', 'Étude'] as const
 
@@ -166,6 +167,10 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
   const [park, setPark] = useState<'air' | 'ss'>('ss')
   const [pctAffiche, setPctAffiche] = useState(false)
   const pdf = useOuvrirDocument()
+  const [cible, setCible] = useState(rouvrir?.hypotheses?.lot_cible_m2 ?? 400)
+  const [contour, setContour] = useState(rouvrir?.hypotheses?.perimetre_geojson)
+  const [erreurContour, setErreurContour] = useState('')
+  const [lectureContour, setLectureContour] = useState(false)
   const [recette, setRecette] = useState<EtudePdfIn | undefined>(rouvrir)
   const [ref, setRef] = useState<string | null>(rouvrir?.scenario_ref ?? null)
   const [archive, setArchive] = useState(!!rouvrir)
@@ -223,7 +228,10 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
 
   // ── analyse (le SEUL appel moteur lourd) ──
   const analyse = useMutation({ mutationFn: (body: EtudeIn) => postEtude(body) })
-  const corps = (): EtudeIn => ({
+  const corps = (): EtudeIn => projet === 'lotissement' ? {
+    idus: sel, type_projet: projet, stationnement: 'aerien',
+    hypotheses: { lot_cible_m2: cible, perimetre_geojson: contour },
+  } : ({
     idus: sel, type_projet: projet ?? 'collectif',
     stationnement: park === 'ss' ? 'sous_sol' : 'aerien',
     niveaux_sous_sol: park === 'ss' ? 1 : undefined,
@@ -241,7 +249,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
   useEffect(() => { if (step === 4 && (analyse.isSuccess || analyse.isError)) setStep(analyse.isError ? 3 : 5) }, [analyse.isSuccess, analyse.isError, step])
 
   const contiguOk = sel.length > 0 && !!v?.contiguite.ok
-  const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet : total > 0
+  const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet : projet === 'lotissement' ? cible > 0 && !erreurContour && !lectureContour : total > 0
 
   // ── en-tête commun ──
   const titre = useMemo(() => {
@@ -274,8 +282,8 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
             </button>
           )
         })}
-        {step === 5 && active && resultat?.revision_id && recette && (
-          <Bouton niveau="secondaire" onClick={() => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit({ ...recette, scenario_ref: active.ref, revision_id: resultat.revision_id }))}
+        {step === 5 && (active || resultat?.lotissement) && resultat?.revision_id && recette && (
+          <Bouton niveau="secondaire" onClick={() => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit({ ...recette, scenario_ref: active?.ref, revision_id: resultat.revision_id }))}
             loading={!!pdf.enCours} loadingLabel="Préparation du PDF…">Exporter le PDF ↓</Bouton>
         )}
       </nav>
@@ -325,15 +333,50 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
       {Entete}
       {step === 1 && <EtapeParcelles {...{ sel, setSel, v, valide, geo1, RecapCol }} />}
       {step === 2 && <EtapeProjet {...{ projet, setProjet, RecapCol }} />}
-      {step === 3 && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: saisie === programme ? statio.data : undefined, RecapCol }} />}
-      {step === 4 && <EcranCalcul commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={total} onAnnuler={() => { analyse.reset(); setStep(3) }} />}
+      {step === 3 && projet === 'lotissement' && <div className="flex flex-1 gap-6 p-6">
+        <section className="flex-1 space-y-4">
+          <h1 className="text-xl font-semibold">Quel périmètre faut-il diviser ?</h1>
+          <p>Sans fichier, l’étude prend toute la partie résidentielle compatible. Une surface seule ne définit pas la limite du projet.</p>
+          <label className="block">Surface visée par lot en m²
+            <input className="ml-3 w-28 rounded border border-line bg-surface-2 p-2" type="number" min="1" value={cible || ''} onChange={e => setCible(Number(e.target.value))} />
+          </label>
+          <label className="block">Contour facultatif · un polygone GeoJSON en WGS84
+            <input className="mt-2 block" type="file" accept=".geojson,.json" disabled={lectureContour} onChange={async e => {
+              const fichier = e.target.files?.[0]
+              e.target.value = ''
+              if (!fichier) return
+              setLectureContour(true)
+              try {
+                if (fichier.size > 2000000) throw Error()
+                const data = JSON.parse(await fichier.text())
+                const g = data.type === 'Feature' ? data.geometry : data
+                if (g?.type !== 'Polygon' || !Array.isArray(g.coordinates) || data.crs) throw Error()
+                setContour(g); setErreurContour('')
+              } catch { setErreurContour('Fichier invalide. Choisir un polygone GeoJSON WGS84 de moins de 2 Mo ou revenir au périmètre complet.') }
+              finally { setLectureContour(false) }
+            }} />
+          </label>
+          <p className="text-mint">{contour ? 'Contour importé · inclusion contrôlée au calcul' : 'Périmètre résidentiel complet'}</p>
+          {erreurContour && <p role="alert" className="text-coral">{erreurContour}</p>}
+          {(contour || erreurContour) && <Bouton onClick={() => { setContour(undefined); setErreurContour('') }}>Revenir au périmètre complet</Bouton>}
+        </section>{RecapCol}
+      </div>}
+      {step === 3 && projet !== 'lotissement' && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: saisie === programme ? statio.data : undefined, RecapCol }} />}
+      {step === 4 && <EcranCalcul commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={projet === 'lotissement' ? null : total} onAnnuler={() => { analyse.reset(); setStep(3) }} />}
       {step === 5 && pdf.erreur && <p role="alert" className="p-3 text-coral">{pdf.erreur}</p>}
       {step === 5 && archive && !rouvrir?.revision_id && <p className="p-3 text-amber">Ancien dossier. Dernier calcul disponible pour ces paramètres, version d’origine non garantie.</p>}
       {step === 5 && archive && lecture.isLoading && <p className="p-6">Ouverture de l’étude enregistrée…</p>}
-      {step === 5 && (lecture.isError && archive || (resultat && !active)) && <div role="alert" className="p-6">
+      {step === 5 && (lecture.isError && archive || (resultat && !active && !resultat.lotissement)) && <div role="alert" className="p-6">
         <p>{resultat?.message || 'Cette version est indisponible. Aucun calcul de remplacement n’a été lancé.'}</p>
         <Bouton onClick={() => setStep(1)}>Revoir les parcelles</Bouton>
       </div>}
+      {step === 5 && resultat?.lotissement && <>
+        <div className="flex items-center justify-between p-4">
+          <p>{resultat.lotissement.contour_importe ? 'Contour importé' : 'Périmètre résidentiel'} · {fmtInt(resultat.lotissement.assiette_m2)} m² étudiés</p>
+          <Bouton onClick={() => setStep(3)}>Modifier le périmètre</Bouton>
+        </div>
+        <LotissementResultat lot={resultat.lotissement} />
+      </>}
       {step === 5 && resultat && active && <EcranEtude payload={resultat} variante={active} selectionner={setRef} onModifier={() => setStep(3)} />}
     </div>
   )
@@ -599,7 +642,7 @@ function StepBtn({ onClick, children }: { onClick: () => void; children: React.R
 }
 
 // ── Étape 4 — Calcul (l'oiseau) ─────────────────────────────────────────────────────────────────────
-function EcranCalcul({ commune, zone, total, onAnnuler }: { commune?: string | null; zone?: string | null; total: number; onAnnuler: () => void }) {
+function EcranCalcul({ commune, zone, total, onAnnuler }: { commune?: string | null; zone?: string | null; total: number | null; onAnnuler: () => void }) {
   const [secondes, setSecondes] = useState(0)
   useEffect(() => {
     const debut = Date.now()
@@ -608,7 +651,7 @@ function EcranCalcul({ commune, zone, total, onAnnuler }: { commune?: string | n
   }, [])
   return <div className="flex flex-1 flex-col items-center justify-center gap-5 p-10">
     <Chargement variant="bloc" />
-    <h2 className="text-xl text-txt-hi">{commune} · {zone} · {total} logements demandés</h2>
+    <h2 className="text-xl text-txt-hi">{commune} · {zone} · {total == null ? 'Division en lots' : `${total} logements demandés`}</h2>
     <p>En attente du résultat depuis {secondes} s. Le serveur ne communique pas l’avancement.</p>
     <Bouton niveau="secondaire" onClick={onAnnuler}>Quitter le suivi</Bouton>
     <p className="text-sm text-txt-mut">Le calcul peut continuer sur le serveur.</p>

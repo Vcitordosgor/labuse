@@ -1303,7 +1303,7 @@ def _lotissement_payload(session, idus: list[str], entree: dict) -> dict:
     lot_cible = hyp.get("lot_cible_m2")
     voirie_l = hyp.get("voirie_largeur_m")
     lot = etudier_lotissement(
-        session, idus,
+        session, idus, perimetre_geojson=hyp.get("perimetre_geojson"),
         lot_cible_m2=float(lot_cible) if isinstance(lot_cible, (int, float)) and lot_cible > 0 else LOT_CIBLE_M2,
         voirie_largeur_m=float(voirie_l) if isinstance(voirie_l, (int, float)) and voirie_l > 0 else VOIRIE_LARGEUR_M)
     # ETUDE-V6-6 (item 2) — 0 lot n'est jamais muet : la raison remonte comme message de l'étude.

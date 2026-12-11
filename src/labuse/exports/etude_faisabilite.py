@@ -1499,6 +1499,9 @@ def rendu_lotissement(payload: dict, *, genere_le: str) -> dict:
     # ETUDE-V6-6 (item 1) — article de règle servie ou « règle non servie » ; (item 2) — raison si 0 lot.
     pt_art = esc(pt["article"]) if pt.get("article") else "règle non servie (hypothèse)"
     st_art = esc(st["article"]) if st.get("article") else "hypothèse (barème non servi)"
+    perimetre_html = (f"<p>Périmètre résidentiel avant découpe · {fr(lot['residentiel_avant_decoupe_m2'])} m²"
+                      f"　 /　Contour étudié · {fr(lot['assiette_m2'])} m²</p>"
+                      if lot.get("residentiel_avant_decoupe_m2") is not None else "")
     cible_html = (f"<p>Lots atteignant la cible : {tl['nombre_atteignant_cible']} sur {tl['nombre']}</p>"
                   if tl["nombre"] and "nombre_atteignant_cible" in tl else "")
     raison_html = ""
@@ -1512,7 +1515,7 @@ def rendu_lotissement(payload: dict, *, genere_le: str) -> dict:
         f"<p>{esc(numero)} · {esc(', '.join(idus))} · {esc(payload.get('verdict') or '')}</p>"
         f"<p class='sub'>Division foncière indicative (pré-faisabilité). {lot['note']}</p>"
         + "".join(f"<p>{esc(m)}</p>" for m in lot.get("mentions_zonage", []))
-        + raison_html
+        + raison_html + perimetre_html
         + f"<div class='kpis'><div class='kpi'><b>{fr(tl['nombre'])}</b><span>lots</span></div>"
         f"<div class='kpi'><b>{fr(tl['surface_moyenne_m2'])} m²</b><span>surface moyenne</span></div>"
         f"<div class='kpi'><b>{fr(lot['voirie_m2'])} m²</b><span>voirie · {lot['voirie_config']}</span></div></div>"

@@ -660,8 +660,40 @@ def _perimetre_residentiel(session, idus):
     return principale, [z for z, _ in retenu], unary_union([g for _, g in retenu]), mentions
 
 
+def contour_operation(geojson, residentiel):
+    """Polygone GeoJSON RFC 7946. Ne jamais fabriquer une limite à partir d'une aire."""
+    from pyproj import Transformer
+    from shapely.geometry import shape
+    from shapely.ops import transform
+
+    if not isinstance(geojson, dict) or geojson.get("type") != "Polygon" or geojson.get("crs"):
+        raise ValueError("Importer un seul polygone GeoJSON en longitude et latitude WGS84.")
+    try:
+        anneaux = geojson["coordinates"]
+        if not anneaux or sum(len(a) for a in anneaux) > 10000:
+            raise ValueError
+        for a in anneaux:
+            if len(a) < 4 or a[0] != a[-1] or any(len(pt) != 2 or not all(
+                isinstance(x, (int, float)) and math.isfinite(x) for x in pt) for pt in a):
+                raise ValueError
+        g = shape(geojson)
+        if g.is_empty or not g.is_valid:
+            raise ValueError
+        op = transform(Transformer.from_crs(4326, 2975, always_xy=True).transform, g)
+        if not op.is_valid or op.is_empty or not math.isfinite(op.area) or op.area <= 0:
+            raise ValueError
+    except (ValueError, KeyError, TypeError, IndexError, OverflowError) as exc:
+        raise ValueError("Contour invalide. Vérifier les coordonnées, la fermeture et les intersections.") from exc
+    if not residentiel.buffer(0.01).covers(op):
+        raise ValueError("Le périmètre dépasse la zone résidentielle des parcelles choisies. Vérifier le tracé.")
+    retenu = residentiel.intersection(op)
+    if retenu.geom_type != "Polygon" or retenu.is_empty:
+        raise ValueError("La division nécessite un périmètre résidentiel d’un seul tenant.")
+    return retenu
+
+
 def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_CIBLE_M2,
-                        voirie_largeur_m: float = VOIRIE_LARGEUR_M) -> dict:
+                        voirie_largeur_m: float = VOIRIE_LARGEUR_M, perimetre_geojson=None) -> dict:
     """Plan de division d'UNE assiette. Renvoie tableau des lots, voirie, pleine terre, stationnement,
     EBC, raccordements, régime et GeoJSON (assiette/voirie/lots/PPR/EBC). ValueError si assiette vide."""
     from . import moteur as moteur_mod
@@ -669,8 +701,15 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
     if session is None:
         from labuse.db import session_scope
         with session_scope() as db:
-            return etudier_lotissement(db, idus, lot_cible_m2=lot_cible_m2, voirie_largeur_m=voirie_largeur_m)
+            return etudier_lotissement(db, idus, lot_cible_m2=lot_cible_m2, voirie_largeur_m=voirie_largeur_m,
+                                       perimetre_geojson=perimetre_geojson)
     zone, zones, perimetre, mentions = _perimetre_residentiel(session, idus)
+    disponible = perimetre.area
+    if perimetre_geojson is not None:
+        perimetre = contour_operation(perimetre_geojson, perimetre)
+        mentions.append("Division limitée au contour importé. Raccordement à la voie publique à confirmer.")
+    else:
+        mentions.append("Division sur le périmètre résidentiel des parcelles. Aucun contour d’opération fourni.")
     terrain, regles, zone = moteur_mod._charger(session, idus, zone, charger_conv(), avec_pente=False,
                                                perimetre_projet=perimetre)
     assiette = terrain.assiette
@@ -875,6 +914,8 @@ def etudier_lotissement(session, idus: list[str], *, lot_cible_m2: float = LOT_C
     return {
         "commune": commune, "insee": terrain.insee, "zone": " + ".join(zones),
         "verdict": verdict, "mentions_zonage": mentions,
+        "contour_importe": perimetre_geojson is not None,
+        "residentiel_avant_decoupe_m2": round(disponible, 1),
         # ETUDE-V6-6 (item 2) — raison + remède quand aucun lot n'est dessinable (jamais muet).
         "raison": raison, "remede": remede,
         "regles_sourcees": regles_sourcees,

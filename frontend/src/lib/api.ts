@@ -2890,6 +2890,7 @@ export interface EtudePayload {
   }
 }
 export interface EtudeLotissement {
+  contour_importe?: boolean; residentiel_avant_decoupe_m2?: number
   commune: string; insee: string; zone: string | null
   // ETUDE-V6-6 (item 2) — 0 lot n'est jamais muet : raison + remède.
   raison?: string | null; remede?: string | null
@@ -3015,7 +3016,7 @@ export interface EtudeIn {
     // rez-de-chaussée réservé (commerce / local commun). Rien n'est ajouté sans saisie du client.
     lignes?: Array<{ type: string; nombre: number; surface_m2?: number; varangue_m2?: number; social?: boolean; duplex?: boolean }>
     rdc?: { usage: 'commerce' | 'local_commun'; surface_m2: number } } | null
-  hypotheses?: { profondeur_m?: number; coef_plancher_habitable?: number; surfaces?: Record<string, number>; varangues?: Record<string, number>; lot_cible_m2?: number; voirie_largeur_m?: number
+  hypotheses?: { profondeur_m?: number; coef_plancher_habitable?: number; surfaces?: Record<string, number>; varangues?: Record<string, number>; lot_cible_m2?: number; voirie_largeur_m?: number; perimetre_geojson?: GeoJSON.Polygon
     // ETUDE-REPRISE-2 (étape 3) — hypothèses de hauteur.
     hauteur_etage_m?: number; toiture?: 'pente' | 'terrasse' } | null
 }
