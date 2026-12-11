@@ -14,7 +14,7 @@ from sqlalchemy import text
 _log = logging.getLogger("labuse")
 
 # Version du MOTEUR stockée avec la révision (trace : quelle logique a produit ces chiffres).
-MOTEUR_VERSION = "etude-astra-decision-2"
+MOTEUR_VERSION = "etude-astra-niveaux-3"
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS etude_revisions (
@@ -39,6 +39,11 @@ def cle_revision(payload: dict) -> str:
     contenu = {k: v for k, v in payload.items() if k != "revision_id"}
     brut = json.dumps([MOTEUR_VERSION, contenu], sort_keys=True, default=str, ensure_ascii=False)
     return "ER-" + hashlib.sha256(brut.encode()).hexdigest()[:32]
+
+
+def _cle_stockage(sid: str) -> str:
+    """Isoler le cache mutable des moteurs qui partagent la base. Les archives restent lisibles."""
+    return sid if sid.startswith("ER-") else f"{MOTEUR_VERSION}:{sid}"
 
 
 def enregistrer(session, payload: dict) -> Optional[str]:
@@ -70,7 +75,7 @@ def enregistrer(session, payload: dict) -> Optional[str]:
             "VALUES (:sid, CAST(:p AS jsonb), :mv, now()) "
             "ON CONFLICT (study_id) DO UPDATE SET payload = EXCLUDED.payload, "
             "moteur_version = EXCLUDED.moteur_version, cree_le = now()"),
-            {"sid": study_id, "p": brut, "mv": MOTEUR_VERSION})
+            {"sid": _cle_stockage(study_id), "p": brut, "mv": MOTEUR_VERSION})
         payload["revision_id"] = rid
         return study_id
     except Exception:  # noqa: BLE001
@@ -87,7 +92,7 @@ def charger(session, study_id: str) -> Optional[dict]:
         with session.begin_nested():
             row = session.execute(text(
                 "SELECT payload FROM etude_revisions WHERE study_id = :sid AND (moteur_version = :version OR :archive)"),
-                {"sid": study_id, "version": MOTEUR_VERSION, "archive": study_id.startswith("ER-")}).first()
+                {"sid": _cle_stockage(study_id), "version": MOTEUR_VERSION, "archive": study_id.startswith("ER-")}).first()
     except Exception:  # noqa: BLE001 — table absente / base nue : chemin historique (recalcul)
         return None
     if not row or row[0] is None:
