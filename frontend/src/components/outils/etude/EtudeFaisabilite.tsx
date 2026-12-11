@@ -404,10 +404,10 @@ function EtapeParcelles({ setSel, v, valide, geo1, RecapCol }: any) {
 
 // Ligne sous les vues aérienne / dans la ville : rappel « volume de principe » + source IGN des voisins,
 // et le rappel d'implantation étagée s'il est actif (affiché aussi dans ces vues).
-function NoteVue({ etagee }: { etagee: boolean }) {
+function NoteVue({ etagee, plat }: { etagee: boolean; plat?: boolean }) {
   return (
     <>
-      <p className="mt-2 text-[11px] text-txt-mut">Volume de principe. Bâtiments voisins : IGN.</p>
+      <p className="mt-2 text-[11px] text-txt-mut">Volume de principe. Bâtiments voisins : IGN.{plat ? ' Terrain représenté à plat.' : ''}</p>
       {etagee && <p className="mt-1 text-[12px] text-amber">Implantation étagée à confirmer : la maquette montre le volume sans les décrochements, voir la coupe.</p>}
     </>
   )
@@ -693,7 +693,7 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
           {vue === 'ville' && variante.geojson && (
             <>
               <VueVille geojson={variante.geojson} niveaux={variante.niveaux} hauteurEtageM={payload.hypotheses?.hauteur_etage_m ?? 2.8} />
-              <NoteVue etagee={noteEtagee} />
+              <NoteVue etagee={noteEtagee} plat />
             </>
           )}
           {vue === 'aerienne' && variante.geojson && (

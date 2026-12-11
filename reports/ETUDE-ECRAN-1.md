@@ -424,7 +424,7 @@ reste au sol plat au lieu de spammer des erreurs (1 sonde au lieu de 26 tuiles).
 ### ETUDE-ECRAN-2 — 5 retouches (avant passage à Astra)
 
 Preuve : `reports/captures-etude-ecran-1/sxs-v3-aerienne.png`, `sxs-v3-ville.png` (4 terrains × 2 vues),
-`v3-*` (unités), `v3-relief-*` (relief actif). Toutes régénérées après les retouches ; un seul commit.
+`v3-*` (unités). Toutes régénérées à chaque passe. (Cette section = 2ᵉ passe ; voir la passe finale plus bas.)
 
 1. **Voisins en gris neutre** (`VueVille.tsx`) : extrusion `#A6A9AC` (avant `#9FB3A8`, verdâtre) et contour
    `#7B7F83` — plus aucune teinte verte, le projet vert ressort. Visible sur les 4 vignettes « Dans la ville ».
@@ -452,11 +452,34 @@ Preuve : `reports/captures-etude-ecran-1/sxs-v3-aerienne.png`, `sxs-v3-ville.png
    ne s'activait jamais, alors même que la vue s'affiche à z ≈ 18 où il marche. **Correctif** : la sonde
    tape au zoom RÉEL d'affichage (`Math.max(17, …round(getZoom()))`). Résultat mesuré sur les 4 terrains :
    **200 sur toutes les tuiles de z d'affichage** (les 503 résiduels = tuiles parentes z ≤ 16 que maplibre
-   abandonne proprement). Relief actif visible sur `v3-relief-saintdenis.png` (terrain en pente) et
-   `v3-relief-aw0008.png` (pente 12,5 %). **Pour le vérifier chez vous** : `curl -s -o /dev/null -w "%{http_code}"
+   abandonne proprement). *(La passe finale ci-dessous DÉSACTIVE néanmoins le relief dans la vue — placement
+   des volumes — mais le service relief, lui, répond bien.)* **Pour le vérifier chez vous** : `curl -s -o /dev/null -w "%{http_code}"
    http://<api>/map/tiles/relief/18/171448/146626.png` doit rendre **200** (tuile terrestre z18) ; un **503**
    à z18 signifie que même le LiDAR WMS est injoignable (réseau IGN) — installer alors les COG 1 m/5 m aux
    chemins `settings.mnt1m_cog_file` / `mnt5m_file` couvre tous les zooms.
+
+### ETUDE-ECRAN-2 — passe finale (4 points)
+
+Preuve régénérée : `sxs-v3-aerienne.png`, `sxs-v3-ville.png` (4 terrains × 2 vues, chaque vignette relue).
+
+1. **Légendes jamais coupées, à toutes les largeurs** : les deux légendes passent d'une pastille flottante
+   DANS la carte à une **rangée SOUS la carte** (`flex flex-wrap`), dans le cadre de la vue. Plus aucun
+   risque de troncature quelle que soit la largeur ; elles s'enroulent sur deux lignes si besoin. (Le
+   déplacement du zoom en bas à droite restait insuffisant sur carte étroite — d'où la rangée en dessous.)
+2. **Dans la ville — cadrage 1/4 à 1/3, rue + voisins tout autour** : la hauteur bâtie élargit la
+   silhouette (un R+3 paraît ~2× plus large qu'un R+1 à emprise égale), donc l'emprise au sol visée est
+   **inversement proportionnelle au nombre de niveaux** (`CIBLE ≈ 0,58 / niveaux`, bornée). Mesure du volume
+   vert sur les 4 terrains : **0,26 · 0,27 · 0,27 · 0,26** de la largeur — homogène, dans la fourchette, avec
+   la rue et une rangée de voisins visibles tout autour.
+3. **Dans la ville — angle de départ le moins masqué** : le `bearing` de départ est calculé pour **regarder
+   depuis la rue** (`bearingVoieVersProjet` : cap voie → projet, la voie au premier plan côté caméra), le
+   côté le plus ouvert. Saint-Denis AV0206, jadis caché derrière un bâtiment, est désormais dégagé. Sans
+   voie connue, défaut de trois quarts.
+4. **Relief — volumes posés proprement** : maplibre ne sait pas poser une extrusion sur un sol en pente sans
+   enterrer/faire onduler sa base (d'où la « rampe à moitié enterrée » à 27 logts et les bases ondulées à
+   AW0008 / Saint-André). Conformément à l'option du mandat, le **relief est désactivé dans cette vue** (sol
+   plat) et c'est **dit sous la vue** : « Terrain représenté à plat. » Les volumes (projet et voisins)
+   reposent net sur un plan commun. Le relief reste servi par ailleurs (diagnostic ci-dessus conservé).
 
 ## Tests
 

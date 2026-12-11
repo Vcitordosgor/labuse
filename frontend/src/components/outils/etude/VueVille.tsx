@@ -1,8 +1,10 @@
-// ETUDE-ECRAN-2 — onglet « Dans la ville » : vue 3D (relief + bâtiments). Les bâtiments voisins viennent
-// de la MÊME source que le mode « Relief + bâtiments » de la carte (`/map/batiments.geojson`, IGN BD TOPO),
-// en volumes gris à leur hauteur réelle ; un voisin sans hauteur connue reste à plat (height 0). Le PROJET
-// est extrudé niveau par niveau (hauteur du moteur) en volume coloré, posé sur sa parcelle. On tourne et on
-// zoome ; la vue de départ montre le projet de trois quarts. Noms des voies = le fond Plan IGN (s'il les a).
+// ETUDE-ECRAN-2 — onglet « Dans la ville » : vue 3D (bâtiments). Les bâtiments voisins viennent de la MÊME
+// source que le mode « Relief + bâtiments » de la carte (`/map/batiments.geojson`, IGN BD TOPO), en volumes
+// GRIS à leur hauteur réelle ; un voisin sans hauteur connue reste à plat (height 0). Le PROJET est extrudé
+// niveau par niveau (hauteur du moteur) en volume vert, posé sur sa parcelle. On tourne et on zoome ; la vue
+// de départ regarde le projet depuis la RUE (côté le moins masqué) et cadre large (rue + une rangée de
+// voisins tout autour). TERRAIN REPRÉSENTÉ À PLAT : maplibre ne peut pas poser des volumes extrudés sur un
+// sol en pente sans les enterrer/faire onduler leur base, donc on garde le sol plat (dit sous la vue).
 // RIEN D'INVENTÉ : pas d'arbres, de façades, de textures. Carte montée seulement à l'ouverture de l'onglet.
 import { useEffect, useRef } from 'react'
 import * as maplibregl from 'maplibre-gl'
@@ -11,7 +13,7 @@ import { reglerWorkerMaplibre } from '../../map/maplibreWorker'
 import { WMTS } from '../../map/basemaps'
 import { getBatiments } from '../../../lib/api'
 import type { FeatureCollection, Feature } from 'geojson'
-import { bornes, featuresOf } from './mapEtudeUtils'
+import { bornes, bearingVoieVersProjet, featuresOf } from './mapEtudeUtils'
 
 // Projet extrudé NIVEAU PAR NIVEAU : une copie de l'emprise par niveau, base = L×h, sommet = (L+1)×h.
 // Teintes alternées de vert de marque pour détacher les étages. Hauteur = niveaux × hauteur d'étage (moteur).
@@ -34,47 +36,35 @@ export function VueVille({ geojson, niveaux, hauteurEtageM }: { geojson: Feature
   useEffect(() => {
     if (!hostRef.current) return
     reglerWorkerMaplibre()
-    // CADRAGE DE DÉPART centré sur le projet (emprise du bâtiment, sinon la parcelle). On fixe le zoom
-    // depuis la TAILLE RÉELLE du projet (mètres), pas par fitBounds : l'inclinaison à 58° rapetisse le
-    // volume d'un facteur ~constant, donc en visant une fraction d'écran fixe AVANT inclinaison on garantit
-    // que le projet occupe ≥ 1/3 de la largeur APRÈS, quelle que soit sa taille (un petit R+1 est zoomé
-    // davantage qu'un grand R+3). Vérifié Saint-André/Saint-Denis.
+    // CADRAGE DE DÉPART centré sur le projet (emprise du bâtiment, sinon la parcelle). Zoom calculé sur la
+    // TAILLE RÉELLE du projet (mètres) pour viser ~1/4 à 1/3 de la largeur du cadre QUELLE QUE SOIT la taille
+    // du projet → on voit toujours la rue et une rangée de voisins tout autour.
     const pb = bornes(geojson, ['batiment_emprise']) ?? bornes(geojson) ?? [55.36, -21.26, 55.361, -21.259]
     const cx = (pb[0] + pb[2]) / 2, cy = (pb[1] + pb[3]) / 2
     const cosf = Math.cos((cy * Math.PI) / 180)
     const largeurM = Math.max((pb[2] - pb[0]) * 111320 * cosf, (pb[3] - pb[1]) * 110540, 10)
     const Wpx = hostRef.current.clientWidth || 700
-    // CIBLE 0,36 : l'emprise au sol vise ~1/3 de la largeur du cadre à plat. Après l'inclinaison à 52° le
-    // volume bâti occupe ≥ 1/3 de la largeur (un grand R+3 paraît plus imposant), tout en laissant voir les
-    // voisins immédiats. Un projet moyen/grand reste SOUS le plafond ; seul un tout petit (R+1) atteint le
-    // plafond 20,5 pour rester ≥ 1/3 (léger flou du sol au-delà du zoom natif 19 ; les voisins vecteur restent nets).
-    const CIBLE = 0.36
+    // La hauteur bâtie élargit la silhouette à l'écran : un R+3 paraît ~2× plus large qu'un R+1 à emprise
+    // égale. On vise donc une EMPRISE AU SOL d'autant plus petite que le projet est haut (≈ 0,58 / niveaux),
+    // pour que le VOLUME occupe ~1/4 à 1/3 de la largeur dans tous les cas, en gardant la rue et une rangée
+    // de voisins autour. Bornée pour un bâtiment très bas (R+0) ou très haut.
+    const CIBLE = Math.max(0.1, Math.min(0.5, 0.58 / Math.max(1, niveaux)))
     const zBrut = Math.log2((CIBLE * Wpx * 156543.03 * cosf) / largeurM)
-    const zoom = Math.max(15.5, Math.min(20.5, zBrut))
+    const zoom = Math.max(15.5, Math.min(20, zBrut))
+    // ANGLE DE DÉPART : on regarde depuis la rue (voie au premier plan) → projet le moins masqué par les
+    // voisins. Sans voie connue, défaut de trois quarts.
+    const bearing = bearingVoieVersProjet(geojson) ?? -24
     const m = new maplibregl.Map({
       container: hostRef.current,
       style: { version: 8, glyphs: `${window.location.origin}${import.meta.env.BASE_URL}fonts/{fontstack}/{range}.pbf`,
         sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#0B0F0D' } }] },
-      center: [cx, cy], zoom, pitch: 52, bearing: -24,
-      attributionControl: false, maxPitch: 70, maxZoom: 21,
+      center: [cx, cy], zoom, pitch: 45, bearing,
+      attributionControl: false, maxPitch: 68, maxZoom: 20,
     })
     mapRef.current = m
 
     m.on('load', () => {
-      // relief IGN (le projet et les bâtiments partent du sol du MNT). On SONDE d'abord une tuile : si le
-      // service relief est indisponible (503), on reste au sol plat plutôt que de spammer des erreurs.
-      // La sonde est au zoom RÉEL d'affichage (≈ échelle parcelle) : à ce zoom le relief sert la donnée
-      // LiDAR 0,5 m ; sonder plus large (z16) retomberait sur le MNT 1 m/5 m, absent en local → faux 503.
-      m.addSource('dem', { type: 'raster-dem', encoding: 'terrarium', tileSize: 512, minzoom: 8, maxzoom: 19,
-        bounds: [55.20, -21.40, 55.86, -20.85], tiles: [`${window.location.origin}/map/tiles/relief/{z}/{x}/{y}.png`] })
-      const z = Math.max(17, Math.min(19, Math.round(m.getZoom()))), nn = 2 ** z
-      const xt = Math.floor(((cx + 180) / 360) * nn)
-      const latr = (cy * Math.PI) / 180
-      const yt = Math.floor(((1 - Math.log(Math.tan(latr) + 1 / Math.cos(latr)) / Math.PI) / 2) * nn)
-      fetch(`${window.location.origin}/map/tiles/relief/${z}/${xt}/${yt}.png`)
-        .then((r) => { if (r.ok && mapRef.current === m) m.setTerrain({ source: 'dem', exaggeration: 1 }) })
-        .catch(() => {})
-      // fond Plan IGN v2 (porte les noms de voies quand ils existent)
+      // fond Plan IGN v2 (porte les noms de voies quand ils existent). SOL PLAT (pas de relief) : voir l'en-tête.
       m.addSource('plan', { type: 'raster', tiles: [WMTS('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'image/png')], tileSize: 256, maxzoom: 18, attribution: '© IGN Plan IGN v2' })
       m.addLayer({ id: 'plan', type: 'raster', source: 'plan', paint: { 'raster-opacity': 0.9 } })
 
@@ -93,7 +83,7 @@ export function VueVille({ geojson, niveaux, hauteurEtageM }: { geojson: Feature
       m.addLayer({ id: 'proj-voie', type: 'line', source: 'proj2d', filter: ['==', ['get', 'kind'], 'voie'],
         paint: { 'line-color': '#F0A87A', 'line-width': 3 } })
 
-      // PROJET extrudé niveau par niveau (volume coloré)
+      // PROJET extrudé niveau par niveau (volume coloré), base 0 (sol plat)
       m.addSource('projet', { type: 'geojson', data: projetParNiveau(geojson, niveaux, hauteurEtageM) as never })
       m.addLayer({ id: 'projet', type: 'fill-extrusion', source: 'projet',
         paint: { 'fill-extrusion-color': ['get', 'col'], 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-opacity': 0.96 } })
@@ -105,20 +95,22 @@ export function VueVille({ geojson, niveaux, hauteurEtageM }: { geojson: Feature
         .catch(() => {})
     })
 
-    // zoom/boussole en BAS À DROITE : le coin haut-droit porte la légende (pas de recouvrement).
+    // zoom/boussole en BAS À DROITE
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true, showZoom: true, showCompass: true }), 'bottom-right')
     return () => { m.remove(); mapRef.current = null }
   }, [geojson, niveaux, hauteurEtageM])
 
-  // nombre de voisins posés (pour la légende) — recompté par le fill si besoin ; ici simple légende fixe.
   return (
-    <div className="relative">
-      <div ref={hostRef} className="h-[460px] w-full overflow-hidden rounded-md border border-line-2" />
-      <div className="pointer-events-none absolute right-3 top-3 flex flex-col gap-1 rounded bg-bg/80 p-2 text-[11px] text-txt">
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#4ADE80' }} />Le projet</span>
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#A6A9AC' }} />Bâtiments voisins</span>
+    <div>
+      <div className="relative">
+        <div ref={hostRef} className="h-[460px] w-full overflow-hidden rounded-md border border-line-2" />
+        <div className="pointer-events-none absolute left-3 top-3 rounded bg-bg/70 px-2 py-1 text-[11px] text-txt-mut">Glissez pour tourner · molette pour zoomer</div>
       </div>
-      <div className="pointer-events-none absolute left-3 top-3 rounded bg-bg/70 px-2 py-1 text-[11px] text-txt-mut">Glissez pour tourner · molette pour zoomer</div>
+      {/* Légende SOUS la carte (jamais tronquée, à toutes les largeurs) */}
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-txt">
+        <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#4ADE80' }} />Le projet</span>
+        <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#A6A9AC' }} />Bâtiments voisins</span>
+      </div>
     </div>
   )
 }

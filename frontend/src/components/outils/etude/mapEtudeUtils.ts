@@ -80,6 +80,21 @@ export function cotesPoints(fc: FeatureCollection): FeatureCollection {
   return { type: 'FeatureCollection', features: feats }
 }
 
+// Cap (°, compas) de la VOIE vers le PROJET : en l'utilisant comme bearing de la carte 3D, la voie se
+// retrouve au premier plan (bas de l'écran, côté caméra) et le projet est regardé depuis la rue — le côté
+// le plus ouvert, donc le MOINS masqué par les voisins. null si pas de voie (l'appelant garde son défaut).
+export function bearingVoieVersProjet(fc: FeatureCollection): number | null {
+  const pb = bornes(fc, ['batiment_emprise']) ?? bornes(fc, ['parcelle', 'assiette'])
+  if (!pb) return null
+  const pcx = (pb[0] + pb[2]) / 2, pcy = (pb[1] + pb[3]) / 2
+  let sx = 0, sy = 0, n = 0
+  for (const vf of featuresOf(fc, 'voie')) for (const r of ringsOf(vf.geometry as Geometry)) for (const [lo, la] of r) { sx += lo; sy += la; n++ }
+  if (!n) return null
+  const dLat = pcy - sy / n, dLon = (pcx - sx / n) * Math.cos((pcy * Math.PI) / 180)
+  if (Math.hypot(dLon, dLat) < 1e-9) return null
+  return ((Math.atan2(dLon, dLat) * 180) / Math.PI + 360) % 360
+}
+
 // FeatureCollection filtré sur un ou plusieurs kinds (pour les sources maplibre par couche).
 export function fcDeKinds(fc: FeatureCollection, kinds: string[]): FeatureCollection {
   const set = new Set(kinds)

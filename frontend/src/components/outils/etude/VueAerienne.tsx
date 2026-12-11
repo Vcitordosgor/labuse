@@ -80,14 +80,16 @@ export function VueAerienne({ geojson }: { geojson: FeatureCollection }) {
   const aPpr = featuresOf(geojson, 'ppr_bleue').length > 0
 
   return (
-    <div className="relative">
-      <div ref={hostRef} className="h-[460px] w-full overflow-hidden rounded-md border border-line-2" />
-      {/* nord */}
-      <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-center rounded bg-bg/70 px-2 py-1 text-txt-hi">
-        <span className="text-xs leading-none">N</span><span className="text-[10px] leading-none">▲</span>
+    <div>
+      <div className="relative">
+        <div ref={hostRef} className="h-[460px] w-full overflow-hidden rounded-md border border-line-2" />
+        {/* nord */}
+        <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-center rounded bg-bg/70 px-2 py-1 text-txt-hi">
+          <span className="text-xs leading-none">N</span><span className="text-[10px] leading-none">▲</span>
+        </div>
       </div>
-      {/* légende */}
-      <div className="pointer-events-none absolute right-3 top-3 flex flex-col gap-1 rounded bg-bg/80 p-2 text-[11px] text-txt">
+      {/* Légende SOUS la carte (jamais tronquée, à toutes les largeurs) */}
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-txt">
         <LegItem couleur="#4ADE80" op={0.82} label="Emprise du bâtiment" />
         <LegItem couleur="#4ADE80" op={0.25} label="Zone constructible" />
         <LegItem couleur="#E0A94F" op={0.3} label="Bande des reculs" />
