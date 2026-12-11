@@ -79,3 +79,17 @@ def test_coupe_dans_la_cour_releve_un_nouvel_axe_sans_modifier_les_autres_varian
     assert ancien.axe["oy"] == 5 and ancien.tn_section[0]["alt_m"] == 999
     assert contexte.coupe_sur_bati(None, nouveau, scn) is nouveau
     assert len(mesures) == 1
+
+
+def test_dxf_des_gradins_repart_du_dessin_etage_sans_reprendre_le_sous_sol():
+    m = coupe_test()
+    g = {"modele": m, "plateformes": {"B": {"rdc_m": 107.25}}}
+    fosse = {**m["objets"][0], "properties": {"kind": "sous_sol_emprise"}}
+    p = {"revision_id": "ER-" + "0"*32, "variantes": [
+        {"ref": "votre_programme", "gradins": g, "geojson": {"features": [fosse]}}]}
+    donnees = dxf(p, "votre_programme", gradins=True)
+    assert b"Z10725CM_MODULE_T2" in donnees and b"Z11025CM_MODULE_T2" in donnees
+    assert b"30\r\n107.25\r\n" in donnees and b"SOUS_SOL" not in donnees
+    g["plateformes"].clear()
+    with pytest.raises(ValueError, match="Altitude"):
+        dxf(p, "votre_programme", gradins=True)

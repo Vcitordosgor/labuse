@@ -24,22 +24,40 @@ def _lignes(g):
             yield from _lignes(part)
 
 
-def dxf(payload: dict, ref: str) -> bytes:
+def dxf(payload: dict, ref: str, *, gradins: bool = False) -> bytes:
     revision = payload.get("revision_id") or ""
     if not re.fullmatch(r"ER-[a-f0-9]{32}", revision):
         raise ValueError("Révision figée requise.")
     v = next((v for v in payload.get("variantes") or [] if not v.get("absente") and v["ref"] == ref), None)
-    if not v or not v.get("modele_niveaux"):
-        raise ValueError("Cette version ne possède pas de plans par niveau.")
+    if not v:
+        raise ValueError("Variante absente de cette révision.")
+    escalier = v.get("gradins") or {}
+    modele = escalier.get("modele") if gradins else v.get("modele_niveaux")
+    if not modele or not modele.get("objets"):
+        raise ValueError("Plans en gradins absents de cette révision." if gradins
+                         else "Cette version ne possède pas de plans par niveau.")
     objets = []
-    site = [f for f in v["geojson"]["features"] if f["properties"]["kind"] not in ETAGE]
-    for f in site + v["modele_niveaux"]["objets"]:
+    site = v["geojson"]["features"]
+    if gradins:
+        contexte = {"assiette", "parcelle", "ppr_rouge", "ppr_bleue", "voie"}
+        site = [f for f in site if f["properties"]["kind"] in contexte]
+    else:
+        site = [f for f in site if f["properties"]["kind"] not in ETAGE]
+    for f in site + modele["objets"]:
         props = f.get("properties") or {}
         k = props.get("kind")
         if not k or k == "dalle":
             continue
         niveau = props.get("niveau")
         niveau = "SITE" if niveau is None else ("SS" + str(-niveau) if niveau < 0 else f"N{niveau:02d}")
+        cote = 0.
+        if gradins and k in ETAGE:
+            base = (escalier.get("plateformes") or {}).get(props.get("ref"), {}).get("rdc_m")
+            delta = props.get("z_relatif_m")
+            if not all(isinstance(z, (int, float)) and isfinite(z) for z in (base, delta)):
+                raise ValueError("Altitude de plancher absente. Export des gradins indisponible.")
+            cote = round(base + delta, 2)
+            niveau = f"Z{round(cote * 100)}CM"
         nom = "_".join(filter(None, (niveau, k, props.get("type_logement"))))
         calque = re.sub("[^A-Z0-9_-]", "_", nom.upper())[:31]
         for ligne, ferme in _lignes(to_metric(shape(f["geometry"]))):
@@ -48,7 +66,7 @@ def dxf(payload: dict, ref: str) -> bytes:
                 pts.pop()
             if len(pts) < (3 if ferme else 2) or not all(isfinite(q) for xy in pts for q in xy):
                 raise ValueError("Contour invalide dans cette révision.")
-            objets.append((calque, pts, ferme))
+            objets.append((calque, pts, ferme, cote))
     if not objets:
         raise ValueError("Aucune géométrie à transmettre.")
     seq = []
@@ -57,6 +75,8 @@ def dxf(payload: dict, ref: str) -> bytes:
         seq.extend((str(code), str(value)))
 
     pair(999, f"LABUSE {revision} {ref} / RGR92 UTM 40S EPSG:2975 / metres / esquisse 2D")
+    if gradins:
+        pair(999, "GRADINS / planchers: altitudes de projet en m REUN89 / SITE: planimetrie seule")
     pair(0, "SECTION")
     pair(2, "HEADER")
     pair(9, "$ACADVER")
@@ -66,7 +86,7 @@ def dxf(payload: dict, ref: str) -> bytes:
     pair(2, "TABLES")
     pair(0, "TABLE")
     pair(2, "LAYER")
-    calques = sorted({"0"} | {c for c, _, _ in objets})
+    calques = sorted({"0"} | {c for c, _, _, _ in objets})
     pair(70, len(calques))
     for c in calques:
         pair(0, "LAYER")
@@ -78,12 +98,13 @@ def dxf(payload: dict, ref: str) -> bytes:
     pair(0, "ENDSEC")
     pair(0, "SECTION")
     pair(2, "ENTITIES")
-    for c, pts, ferme in objets:
+    for c, pts, ferme, cote in objets:
         pair(0, "POLYLINE")
         pair(8, c)
         pair(66, 1)
-        for code in (10, 20, 30):
-            pair(code, 0)
+        pair(10, 0)
+        pair(20, 0)
+        pair(30, cote if gradins else 0)
         pair(70, int(ferme))
         for x, y, *_ in pts:
             pair(0, "VERTEX")

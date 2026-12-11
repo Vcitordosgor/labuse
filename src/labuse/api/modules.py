@@ -3101,7 +3101,7 @@ def etude_revision(study_id: str, db: Session = Depends(get_db)) -> dict:
 
 
 @router.get("/etude/revision/{revision_id}/plan/{ref}.dxf")
-def etude_dxf(revision_id: str, ref: str, db: Session = Depends(get_db)) -> Response:
+def etude_dxf(revision_id: str, ref: str, db: Session = Depends(get_db), gradins: bool = False) -> Response:
     """Le fond de travail est lié au dessin archivé, sans nouvel appel au moteur."""
     from ..exports.etude_dxf import dxf
     from ..implantation.revisions import charger
@@ -3111,11 +3111,12 @@ def etude_dxf(revision_id: str, ref: str, db: Session = Depends(get_db)) -> Resp
     if not payload or payload.get("revision_id") != revision_id:
         raise HTTPException(404, detail="Version absente.")
     try:
-        contenu = dxf(payload, ref)
+        contenu = dxf(payload, ref, gradins=gradins)
     except ValueError as exc:
         raise HTTPException(409, detail=str(exc)) from exc
+    esquisse = "-gradins" if gradins else ""
     return Response(contenu, media_type="application/dxf",
-                    headers={"Content-Disposition": f'attachment; filename="{revision_id}-{ref}-2975.dxf"'})
+                    headers={"Content-Disposition": f'attachment; filename="{revision_id}-{ref}{esquisse}-2975.dxf"'})
 
 
 @router.post("/etude/revision-par-config")
