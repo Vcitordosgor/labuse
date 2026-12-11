@@ -38,10 +38,33 @@ def lecture_du_plan(variante):
         return resultat
     # Une bande rouge découpe le terrain. Chercher les secteurs bâtis sans contact
     # avec les allées représentées, sans conclure à l’interdiction d'un passage.
-    isole = sum(g.intersection(bati).area for g in sol.geoms if g.intersection(reseau).area < 0.01)
+    secteurs = unary_union([g for g in sol.geoms if g.intersection(reseau).area < 0.01])
+    isole = secteurs.intersection(bati).area
     if isole >= 1:
         resultat["acces_isole"] = (f"Le PPR rouge sépare {isole:.0f} m² d’emprise bâtie des accès "
                                    "et allées dessinés. Desserte distincte ou traversée à justifier.")
+        modules = [o for o in (variante.get("modele_niveaux") or {}).get("objets", [])
+                   if o.get("properties", {}).get("kind") == "module"]
+        types = Counter(o["properties"].get("type_logement") for o in modules)
+        if (modules and len(modules) == (variante.get("resume") or {}).get("logements")
+                and types == Counter((variante.get("programme") or {}).get("par_type") or {})):
+            dedans = 0
+            for module in modules:
+                if not module.get("geometry"):
+                    break
+                contour = to_metric(shape(module["geometry"]))
+                if contour.area <= 0.01:
+                    break
+                aire = contour.intersection(secteurs).area
+                if contour.area - aire <= 0.01:
+                    dedans += 1
+                elif aire > 0.01:
+                    break
+            else:
+                if dedans:
+                    groupe = "logement dessiné se trouve" if dedans == 1 else "logements dessinés se trouvent"
+                    resultat["acces_isole"] += f" {dedans} {groupe} dans ce secteur."
+
     return resultat
 
 
