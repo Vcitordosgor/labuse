@@ -289,6 +289,7 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
             "emprise_sous_sol_m2": cap.emprise_sous_sol_m2,
             # ETUDE-V6-7 (item 3) — emprise AFFICHÉE = emprise DESSINÉE (le contour tracé), source unique.
             "emprise_dessinee_m2": cap.emprise_sous_sol_m2,
+            "surface_cumulee_m2": (scenario.scene.sous_sol or {}).get("surface_cumulee_m2"),
             "rampe_m2": cap.rampe_m2,
             "liaison": (scenario.scene.sous_sol or {}).get("liaison"),
             # ETUDE-V6-4/5 (item 9) — plan du niveau −1 (et −2) : capacité d'un niveau + niveaux CHOISIS +
@@ -514,9 +515,14 @@ def _raccorder_sous_sol(scenario, regles):
     rampe = diagnostic.pop("rampe", None)
     if rampe is not None:
         scene.ajouter(rampe)
+        ss["rampe_profondeur_m"] = max(ss["rampe_profondeur_m"], conv.hauteur_sous_sol_m)
         ss["rampe_m2"] = round(rampe.geom_local.area, 1)
         ss["rampe_longueur_m"] = diagnostic["longueur_m"]
         ss["rampe_pente_pct"] = round(100 * ss["rampe_profondeur_m"] / diagnostic["longueur_m"], 2)
+    elif diagnostic.get("longueur_m"):
+        ss["rampe_profondeur_m"] = max(ss["rampe_profondeur_m"], conv.hauteur_sous_sol_m)
+        ss["rampe_longueur_m"] = diagnostic["longueur_m"]
+        ss["rampe_m2"] = round(ss["rampe_largeur_m"] * diagnostic["longueur_m"], 1)
     if ss.get("places_niveau_moins2"):
         diagnostic["motif"] += " La liaison au second sous-sol n’est pas étudiée."
     ss["liaison"] = diagnostic

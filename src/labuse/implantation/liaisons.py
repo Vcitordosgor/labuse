@@ -95,6 +95,90 @@ def rampe_droite(scene, longueur, largeur, places, allees, largeur_place):
     return best, total
 
 
+def _composer(scene, conv, longueur, cible):
+    """Construire depuis une entrée. Une épine et des allées transversales continues au −1.
+
+    Les places ne peuvent naître que sur une travée adjacente à une allée entière. Les
+    traversées restent libres. Ne renvoie rien si le niveau entier ne peut pas être remplacé.
+    """
+    from .geometrie import Frame, _footprint_sous_sol, rect
+
+    w, aw = conv.rampe_largeur_m, conv.allee_largeur_m
+    pw, pl = conv.place_largeur_m, conv.place_longueur_m
+    if cible <= 0 or min(w, aw, pw, pl, longueur) <= 0 or aw < w:
+        return None
+    sol = scene.assiette_local
+    obstacles = [o.geom_local for o in scene.objets if o.kind in {"batiment_emprise", "place", "acces", "allee"}]
+    if scene.ppr_rouge_local is not None:
+        obstacles.append(scene.ppr_rouge_local)
+    libre = sol.difference(unary_union(obstacles))
+    sous_sol = _footprint_sous_sol(scene)
+    if sous_sol.is_empty or sous_sol.area < cible * pw * (pl + aw / 2):
+        return None
+    for voie in sorted(scene.voie_local, key=lambda g: -g.length):
+        for a, b in zip(voie.coords, list(voie.coords)[1:]):
+            distance = math.dist(a, b)
+            if distance < w:
+                continue
+            for p, q in ((a, b), (b, a)):
+                repere = Frame(p[0], p[1], math.degrees(math.atan2(q[1]-p[1], q[0]-p[0])))
+                autorise = prep(repere.to_local(libre).buffer(1e-6))
+                fond = repere.to_local(sous_sol).buffer(1e-6)
+                tient = prep(fond)
+                ymax = fond.bounds[3]
+                if ymax < longueur + aw:
+                    continue
+                pas = max(1, min(80, math.ceil((distance - w) / 0.75)))
+                for i in sorted(range(pas + 1), key=lambda j: abs(j - pas/2)):
+                    x = w/2 + i * (distance - w) / pas
+                    rampe = rect(x-w/2, 0, x+w/2, longueur)
+                    if not autorise.covers(rampe):
+                        continue
+                    gauche, droite = x - aw/2, x + aw/2
+                    allees, places = [], []
+                    y = longueur
+                    while y + aw < ymax:
+                        # Continuité à pleine largeur entre les allées successives.
+                        liaison = rect(gauche, y - (2*pl if allees else 0), droite, y + aw)
+                        if not tient.covers(liaison):
+                            break
+                        allees.append(liaison)
+                        for debut, sens in ((gauche, -1), (droite, 1)):
+                            bord = debut
+                            while len(places) < cible:
+                                x0, x1 = sorted((bord, bord + sens*pw))
+                                trav = rect(x0, y, x1, y+aw)
+                                if not tient.covers(trav):
+                                    break
+                                allees.append(trav)
+                                for bas in (y-pl, y+aw):
+                                    place = rect(x0, bas, x1, bas+pl)
+                                    if len(places) < cible and tient.covers(place):
+                                        places.append(place)
+                                        if len(places) == cible:
+                                            ensemble = unary_union([*allees, *places])
+                                            if not isinstance(ensemble, Polygon) or not ensemble.is_valid:
+                                                return None
+                                            return (repere.to_world(rampe), repere.to_world(ensemble),
+                                                    repere.to_world(unary_union(allees)),
+                                                    [repere.to_world(o) for o in places])
+                                bord += sens*pw
+                        y += aw + 2*pl
+    return None
+
+
+def _remplacer_niveau(scene, solution):
+    rampe, emprise, allee, places = solution
+    scene.objets = [o for o in scene.objets if o.kind not in {"place_ss", "sous_sol_emprise", "allee_ss"}]
+    scene.ajouter(Objet("sous_sol_emprise", emprise, niveau=-1))
+    scene.ajouter(Objet("allee_ss", allee, niveau=-1))
+    for i, g in enumerate(places, 1):
+        scene.ajouter(Objet("place_ss", g, niveau=-1, ref=str(i)))
+    scene.sous_sol.update(emprise_m2=round(emprise.area, 1), emprise_dessinee_m2=round(emprise.area, 1),
+                          surface_cumulee_m2=round(emprise.area, 1))
+    return rampe
+
+
 def liaison(scene, conv):
     """Diagnostic sur les géométries retenues. Une simple proximité ne prouve pas une liaison."""
     ss = scene.sous_sol or {}
@@ -107,8 +191,15 @@ def liaison(scene, conv):
     pente = ss.get("rampe_pente_pct")
     if not (h and w and pente):
         return None
-    longueur = 100 * h / pente
+    # La pente au droit de la voie est inconnue. Ne pas raccourcir la rampe
+    # à partir de la seule dénivelée globale du bâtiment.
+    longueur = 100 * max(h, conv.hauteur_sous_sol_m) / pente
     rampe, n = rampe_droite(scene, longueur, w, places, allees, conv.place_largeur_m)
+    if n < len(places) and not ss.get("places_niveau_moins2"):
+        solution = _composer(scene, conv, longueur, len(places))
+        if solution is not None:
+            rampe = _remplacer_niveau(scene, solution)
+            n = len(places)
     if rampe is None:
         return {"reliees": None, "total": len(places), "longueur_m": round(longueur, 2),
                 "motif": "Aucune rampe droite complète reliant la voie aux allées n’a été démontrée."}

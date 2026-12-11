@@ -898,7 +898,8 @@ def poser_sous_sol(scene: Scene, conv: Conventions, *, cible: int, niveaux: int 
     n1 = sum(o.niveau == -1 for o in scene.of("place_ss"))
     n2 = sum(o.niveau == -2 for o in scene.of("place_ss"))
     places = n1 + n2
-    emprise = round(e1 + e2, 1)
+    # L’emprise horizontale et le cumul des surfaces de parking sont distincts.
+    emprise = round(unary_union([o.geom_local for o in scene.of("sous_sol_emprise")]).area, 1)
     scene.sous_sol = {"places": places, "emprise_m2": emprise, "rampe_m2": rampe_m2,
                       "m2_par_place": conv.m2_par_place_sous_sol,
                       "rampe_profondeur_m": round(_prof, 2), "relief_aval_m": round(_relief, 1), "rampe_pente_pct": conv.rampe_pente_max_pct,
@@ -906,7 +907,7 @@ def poser_sous_sol(scene: Scene, conv: Conventions, *, cible: int, niveaux: int 
                       # niveaux CHOISI (jamais dérivé), capacité d'un niveau, répartition dessinée.
                       "niveaux_sous_sol": niveaux, "places_par_niveau": per_niveau,
                       "places_niveau_moins1": n1, "places_niveau_moins2": n2,
-                      "emprise_dessinee_m2": round(e1 + e2, 1)}
+                      "emprise_dessinee_m2": emprise, "surface_cumulee_m2": round(e1 + e2, 1)}
     return places
 
 

@@ -183,6 +183,13 @@ def _places_imposees(scene: Scene, conv: Conventions, regles: ReglesZone,
     return tot.places, detail, tot
 
 
+def _sol_sur_dalle(scene):
+    """Intersection réelle du sol libre et de la projection des sous-sols, sans double compte."""
+    dalles = [o.geom_local for o in scene.of("sous_sol_emprise")]
+    libres = [o.geom_local for o in scene.of("espace_libre")]
+    return unary_union(libres).intersection(unary_union(dalles)).area if dalles and libres else 0.0
+
+
 def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
              type_projet: str = "collectif") -> Capacite:
     modules = scene.of("module")
@@ -227,7 +234,7 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
     # 30 % (UA 2.6) s'applique alors sur la pleine terre RÉELLE → l'emprise du sous-sol s'en trouve limitée.
     sur_dalle = 0.0
     if mode_ss:
-        sur_dalle = min(pleine_terre, max(0.0, ss["emprise_m2"] - bati))
+        sur_dalle = min(pleine_terre, _sol_sur_dalle(scene))
         pleine_terre = pleine_terre - sur_dalle
 
     places_imp, details, exig = _places_imposees(scene, conv, regles, type_projet)
