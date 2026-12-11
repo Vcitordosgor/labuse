@@ -392,18 +392,24 @@ def _variante_public(role: str, scenario, terrain, conv, regles, demande: dict) 
     return pub
 
 
-def _barème_places(demande: dict, conv, regles) -> int:
-    """Places EXIGÉES par le barème PLU pour la demande (par type)."""
-    import math as _m
-    b = regles.stationnement
-    total = 0.0
-    for t, n in demande.items():
-        if n <= 0:
-            continue
-        mod = conv.modules.get(t)
-        u = b.places_pour(pieces=mod.pieces, sdp_m2=mod.surface_m2, destination="collectif") if (mod and b.validee) else None
-        total += n * (u if u is not None else 1.0)
-    return b.arrondir(total) if b.validee else int(_m.ceil(total))
+def _modules_retenus(modules, nombre, duplex):
+    """Sélection stable par niveau. Un duplex garde deux demi-modules superposés."""
+    ordonnes = sorted(modules, key=lambda o: (o.niveau or 0, *o.geom_local.bounds))
+    if not duplex:
+        return ordonnes[:nombre]
+    piles = {}
+    retenus = []
+    for o in ordonnes:
+        if len(retenus) == 2 * nombre:
+            break
+        cle = (o.ref, tuple(round(v, 2) for v in o.geom_local.bounds))
+        bas = piles.get(cle)
+        if bas is not None and o.niveau == bas.niveau + 1:
+            retenus.extend((bas, o))
+            del piles[cle]
+        else:
+            piles[cle] = o
+    return retenus
 
 
 def _appliquer_programme_au_scenario(scenario, demande: dict, conv, regles) -> bool:
@@ -434,13 +440,18 @@ def _appliquer_programme_au_scenario(scenario, demande: dict, conv, regles) -> b
         par_type_mods[o.type_logement].append(o)
     a_retirer: set = set()
     for t, lst in par_type_mods.items():
-        lst.sort(key=lambda o: (o.niveau or 0, round(o.geom_local.bounds[0], 2)))
-        for o in lst[dem.get(t, 0):]:
-            a_retirer.add(id(o))
+        garder = _modules_retenus(lst, dem.get(t, 0), conv.modules[t].duplex)
+        a_retirer.update({id(o) for o in lst} - {id(o) for o in garder})
     scene.objets = [o for o in scene.objets if not (o.kind == "module" and id(o) in a_retirer)]
     # 2) stationnement rogné à la demande (barème PLU) : aérien → on retire les places EN TROP ;
     #    sous-sol → on redessine le niveau −1 à la cible (le sol reste libre, pleine terre en hausse).
-    places_cible = _barème_places(dem, conv, regles)
+    # Même règle et même assiette que le contrôle final, visiteurs et aide compris.
+    # En cas d'incertitude, conserver le dessin existant sans inventer de cible.
+    places_cible, _, _ = cap_mod._places_imposees(scene, conv, regles, cap.type_projet)
+    if places_cible is None:
+        places_cible = cap.places
+    if cap.stationnement_mode == "sous_sol":
+        places_cible = max(0, places_cible - len(scene.of("place")))
     if cap.stationnement_mode == "sous_sol":
         from .geometrie import poser_sous_sol
         for k in ("rampe", "sous_sol_emprise", "allee_ss", "place_ss"):
@@ -518,20 +529,21 @@ def _prorata_note(scenario, demande: dict, conv, regles) -> Optional[str]:
     ideal = {t: n for t, n in ideal.items() if n > 0}
     if ideal == drawn:
         return None                                              # pas de déviation
-    import math as _m
+    # Le programme théorique ne donne pas les surfaces de ses noyaux.
+    # N'attribuer un écart au parking que si les deux exigences sont chiffrées.
     b = regles.stationnement
-
-    def _places(d: dict) -> int:
-        tot = 0.0
-        for t, n in d.items():
-            mod = conv.modules.get(t)
-            u = b.places_pour(pieces=mod.pieces, sdp_m2=mod.surface_m2, destination="collectif") if (mod and b.validee) else None
-            tot += n * (u if u is not None else 1.0)
-        return b.arrondir(tot) if b.validee else int(_m.ceil(tot))
-
+    if (not b.validee or b.m2_par_place or (b.visiteurs and b.visiteurs.par_m2_sdp)
+            or any(l.par_m2 or l.m2_tranche for l in b.lignes)
+            or any(t not in conv.modules or conv.modules[t].social for t in ideal)):
+        return None
+    from .regles import DESTINATION_PAR_PROJET
+    ex = b.exiger([conv.modules[t] for t, n in ideal.items() for _ in range(n)],
+                  destination=DESTINATION_PAR_PROJET.get(cap.type_projet, "collectif"))
     cap_niveau = cap.places_sous_sol_par_niveau or cap.places
-    if not cap_niveau or _places(ideal) <= cap_niveau:
-        return None                                              # déviation NON liée aux places → rien à expliquer
+    if (not ex or not ex.couvert or cap.places_imposees is None or not cap_niveau
+            or cap.niveaux_sous_sol != 1 or cap.places != cap.places_sous_sol
+            or cap.places_imposees > cap_niveau or ex.places <= cap_niveau):
+        return None
 
     retires = {t: ideal.get(t, 0) - drawn.get(t, 0) for t in set(ideal) | set(drawn) if ideal.get(t, 0) > drawn.get(t, 0)}
     ajoutes = {t: drawn.get(t, 0) - ideal.get(t, 0) for t in set(ideal) | set(drawn) if drawn.get(t, 0) > ideal.get(t, 0)}

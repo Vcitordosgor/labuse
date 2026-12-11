@@ -88,3 +88,13 @@ def test_arrondi_introuvable_pas_de_total_presente_comme_certain():
     ex = b.exiger(logements(21), destination="social")
     assert ex.couvert and ex.places == 21
     assert "10 ou 11" in ex.conditions[-1]
+
+
+def test_reduction_du_plan_conserve_les_deux_moities_du_duplex():
+    from shapely.geometry import box
+    from labuse.implantation.service import _modules_retenus
+    modules = [SimpleNamespace(ref="A", niveau=n, geom_local=box(x, 0, x + 1, 4))
+               for n, x in [(0, 0), (0, 1), (1, 1), (1, 0)]]
+    assert _modules_retenus(modules, 1, True) == [modules[0], modules[3]]
+    assert not _modules_retenus(modules[:2], 1, True)
+    assert _modules_retenus(modules, 1, False) == [modules[0]]
