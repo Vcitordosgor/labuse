@@ -143,3 +143,14 @@ def test_le_pdf_signale_un_total_archive_contradictoire_sans_changer_la_revision
     assert "Le total archivé contredit le résumé du plan" in html
     assert "<b>—</b><small>logements au plan" in html
     assert p == initial
+
+
+def test_un_ecart_de_typologie_ne_demontre_pas_sa_cause():
+    from types import SimpleNamespace
+    from labuse.implantation.moteur import _message_ne_tient_pas
+
+    capacite = SimpleNamespace(par_type={"T2": 4}, logements=4)
+    essais = [(None, (None, capacite), None, 2)]
+    texte = _message_ne_tient_pas(essais, {"T2": 10, "T3": 6}, None, None)
+    assert "T2 : 10 demandés, 4" in texte and "T3 : 6 demandés, 0" in texte
+    assert "hauteur" not in texte and "largeur" not in texte

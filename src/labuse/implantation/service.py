@@ -2036,10 +2036,17 @@ def _calculer_payload(session, entree, cotes):
                 if demande:
                     _appliquer_programme_au_scenario(_best_ss, demande, conv, r_reg)
                 repli_sous_sol = _variante_public("sous_sol_repli", _best_ss, r_ter, r_cv, r_reg, demande)
-                _rss = repli_sous_sol.get("resume") or {}
-                message = ((message + " ") if message else "") + (
-                    f"En stationnement sous-sol, la variante tient ({_rss.get('logements')} logements, "
-                    f"{_rss.get('places')} places) — chiffres et contrôles dans « Variante en sous-sol » ci-dessous.")
+                from .decision import decision
+                bilan_repli = decision({"programme_saisi": {"demande": demande}}, repli_sous_sol)
+                lecture_repli = "Le décompte par type du repli en sous-sol reste à vérifier."
+                if bilan_repli["coherent"] and bilan_repli["manque"] is not None:
+                    retrouves = bilan_repli["demande"] - bilan_repli["manque"]
+                    lecture_repli = (f"L’essai en sous-sol retrouve {retrouves} des {bilan_repli['demande']} "
+                                     "logements demandés par type.")
+                places = repli_sous_sol["resume"].get("places")
+                if places is not None:
+                    lecture_repli += f" Le plan dessine {places} places."
+                message = " ".join(filter(None, (message, lecture_repli, "L’accès au garage reste à étudier.")))
         except Exception:  # noqa: BLE001 — le repli sous-sol est un bonus, jamais bloquant
             logging.getLogger("labuse").exception("étude v6 : repli sous-sol impossible")
 

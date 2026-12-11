@@ -1600,8 +1600,7 @@ def limite_capacite(scenario, regles) -> Optional[str]:
     """IMPLANTATION-4 (recette Vic) — EN UNE LIGNE, ce qui PLAFONNE la capacité du scénario retenu
     (pourquoi pas plus de logements / pas plus haut). Lu dans la trace des candidats :
 
-    - si monter en niveaux N'AJOUTE PAS de logements → c'est le stationnement aérien + la taille de
-      la parcelle (cas Saint-Denis : R+2 atteint déjà le plafond, R+5 n'ajoute rien) ;
+    - indiquer si les essais plus hauts n’ajoutent aucun logement ;
     - sinon, le motif dominant des candidats plus hauts INFAISABLES (stationnement / largeur de zone /
       distance entre bâtiments / hauteur) ;
     - en préfixe, le prospect quand la hauteur relative n'est pas chiffrée (hauteur bornée par prudence).
@@ -1626,8 +1625,7 @@ def limite_capacite(scenario, regles) -> Optional[str]:
     if getattr(regles, "hauteur_non_chiffrable", False):
         raisons.append("le prospect (hauteur relative non chiffrée) borne la hauteur par prudence")
     if plus_haut and not monte:
-        raisons.append(f"{_stat} et la taille de la parcelle "
-                       "(monter plus haut n'ajoute pas de logements)")
+        raisons.append("les implantations plus hautes testées ne dessinent pas davantage de logements")
     else:
         sup = [c for c in cand if c.niveaux > niv0 and not c.faisable and c.motif]
         motifs = Counter(mo.strip() for c in sup for mo in c.motif.split(";") if mo.strip())
@@ -1843,13 +1841,10 @@ def _message_impossible(terrain, regles, candidats, conv=None, stationnement_mod
 
 
 def _message_ne_tient_pas(faisables, programme, regles, conv) -> str:
-    """Nomme la règle ou la géométrie qui empêche la demande de tenir : on compare la demande au
-    MAXIMUM atteignable par type parmi les candidats faisables."""
+    """Comparer la demande au meilleur décompte observé par type dans les essais."""
     max_par_type: dict[str, int] = {}
-    max_niveaux = 0
     for it in faisables:
         cap = it[1][1]
-        max_niveaux = max(max_niveaux, it[3])
         for t, n in cap.par_type.items():
             max_par_type[t] = max(max_par_type.get(t, 0), n)
     manquants = [f"{t} : {programme[t]} demandés, {max_par_type.get(t, 0)} au mieux dessinés"
@@ -1861,13 +1856,4 @@ def _message_ne_tient_pas(faisables, programme, regles, conv) -> str:
         meilleur = max((it[1][1].logements for it in faisables), default=0)
         manquants = [f"{dem} logements demandés ; chaque type tient séparément mais aucune implantation ne les "
                      f"réunit tous (au mieux {meilleur} logements sur un même plan)"]
-    r = regles.hauteur_plafond
-    # ETUDE-REPRISE-2 (étape 3) — même mesure que le moteur (hauteur projet selon la règle et la toiture).
-    plafond_h = (r.validee and r.valeur is not None
-                 and (ctrl_mod.hauteur_projet_m(conv, regles, max_niveaux + 1)[0]
-                      if hasattr(conv, "hauteur_egout_m") else (max_niveaux + 1) * conv.hauteur_etage_m)
-                 > r.valeur + 1e-9)
-    cause = (f"la hauteur réglementaire ({r.valeur:.0f} m, soit R+{max_niveaux - 1} atteint)"
-             if plafond_h else "la largeur de la zone d'implantation après reculs")
-    return ("ne tient pas : " + " ; ".join(manquants)
-            + f". Ce qui plafonne la capacité : {cause}.")
+    return "ne tient pas : " + " ; ".join(manquants) + "."
