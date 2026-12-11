@@ -136,9 +136,25 @@ def test_assemblage_temoin_positif(session_reelle):
         pytest.skip("parcelles témoins absentes")
     p = etudier_payload(session_reelle, {"idus": idus, "type_projet": "collectif", "objectif": "equilibre",
                                         "stationnement": "aerien", "terrain": "libere"})
-    cap = p.get("capacite_maximale") or {}
-    assert (cap.get("logements") or 0) >= 10, "un plan doit tenir sur la part d'habitat (UA)"
-    assert p.get("verdict") != "Aucun plan trouvé sous ces hypothèses"
+    # La route refuse désormais les terrains de plus d'un hectare. Cet assemblage
+    # de 79 699 m² n'est donc plus un témoin positif pour l'interface publique.
+    assert p["motif_hors_perimetre"] == "terrain_trop_grand"
+    assert p["capacite_maximale"] is None and not p["scenarios"]
+
+    # Le maximum inclut les implantations en limite. Le VOLET MOTEUR doit
+    # parcourir ces variantes, sans immobiliser une transaction pendant le calcul.
+    from sqlalchemy.orm import Session
+    from labuse.implantation.moteur import etudier_complet
+    from labuse.implantation.service import conventions_depuis_hypotheses
+    session_reelle.rollback()
+    lecture = session_reelle.get_bind().execution_options(isolation_level="AUTOCOMMIT")
+    with Session(lecture) as db:
+        *_, regles, _, maximum = etudier_complet(
+            db, idus=idus, type_projet="collectif", stationnement_mode="aerien",
+            conv=conventions_depuis_hypotheses(None, insee=idus[0][:5]))
+    assert regles.zone == "UA"
+    assert maximum is not None and maximum.capacite.logements >= 10
+    assert maximum.scene.of("batiment_emprise")
 
 
 # ── LOT 1 : largeur de desserte mesurée (L'Étang-Salé UA3.1.2 : 5 m à partir de 7 logements) ──
