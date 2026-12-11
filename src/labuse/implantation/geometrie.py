@@ -71,8 +71,7 @@ class Frame:
         return rotate(g, -self.angle_deg, origin=(0, 0), use_radians=False)
 
     def to_world(self, geom: BaseGeometry) -> BaseGeometry:
-        g = rotate(geom, self.angle_deg, origin=(0, 0), use_radians=False)
-        return translate(g, xoff=self.ox, yoff=self.oy)
+        return _monde(self.ox, self.oy, self.angle_deg, geom)
 
 
 def rect(x0: float, y0: float, x1: float, y1: float) -> Polygon:
@@ -84,6 +83,13 @@ def _valide(geom: BaseGeometry) -> BaseGeometry:
     if geom is None or geom.is_empty or geom.is_valid:
         return geom
     return geom.buffer(0)
+
+
+@lru_cache(maxsize=4096)
+def _monde(ox, oy, angle_deg, geom):
+    """Les étages superposés et les variantes partagent souvent la même géométrie locale."""
+    g = rotate(geom, angle_deg, origin=(0, 0), use_radians=False)
+    return translate(g, xoff=ox, yoff=oy)
 
 
 def _plus_grand(geom: BaseGeometry) -> Polygon:
@@ -152,37 +158,37 @@ def scene_depuis(terrain, frame: Frame) -> Scene:
 
 
 # ---------------------------------------------------------------- bâtiment : barre
-def _bande_x(zone: Polygon, y0: float, y1: float, x0: float, x1: float,
-             pas: float = 0.25, min_len: float = 8.0) -> Optional[tuple[float, float]]:
-    """Plus long intervalle x contigu tel que le segment vertical [x]×[y0,y1] ⊆ zone (donc, zone
-    ~convexe, le rectangle [a,b]×[y0,y1] ⊆ zone). Robuste quand la zone ne touche son rectangle
-    englobant qu'en des sommets. None si on reste sous `min_len`."""
-    n = int((x1 - x0) / pas)
-    if x1 - x0 < min_len:
-        return None
-    # Même grille métrique pour chaque coupe, testée en bloc dans GEOS.
+@lru_cache(maxsize=8192)
+def _intervalles(zone, y0, y1, x0, pas, n):
+    """Tronçons contigus couverts sur une ligne de la grille, indépendants du programme."""
     xs = x0 + np.arange(n + 1) * pas
     segments = np.empty((n + 1, 2, 2))
     segments[:, :, 0] = xs[:, None]
     segments[:, :, 1] = (y0, y1)
-    _preparer(zone)   # ETUDE-REPRISE-4 (temps) — prédicats préparés : même réponse, beaucoup plus vite
+    _preparer(zone)
     dedans = covers(zone, linestrings(segments))
-    best = (0.0, None)
-    i = 0
-    while i <= n:
-        if dedans[i]:
-            j = i
-            while j + 1 <= n and dedans[j + 1]:
-                j += 1
-            longueur = (j - i) * pas
-            if longueur > best[0]:
-                best = (longueur, (x0 + i * pas, x0 + j * pas))
-            i = j + 1
-        else:
-            i += 1
-    if best[0] < min_len or best[1] is None:
+    bornes = np.flatnonzero(np.diff(dedans, prepend=False, append=False))
+    return tuple((int(i), int(j)-1) for i,j in zip(bornes[::2],bornes[1::2]))
+
+
+def _bande_x(zone: Polygon, y0: float, y1: float, x0: float, x1: float,
+             pas: float = 0.25, min_len: float = 8.0) -> Optional[tuple[float, float]]:
+    """Plus long intervalle couvert sur la grille demandée. Départage par la gauche."""
+    if x1 - x0 < min_len:
         return None
-    return best[1]
+    n = int((x1-x0)/pas)
+    # Les fractions d'emprise partagent la même origine. Une extension bornée
+    # de la grille permet de réutiliser les coupes, même lorsque x1 change.
+    entier = int((zone.bounds[2]-x0)/pas)
+    taille = entier if n <= entier <= 4*n else n
+    meilleur = None
+    for debut, fin in _intervalles(zone,y0,y1,x0,pas,taille):
+        if debut > n:
+            break
+        fin = min(fin,n)
+        if (fin-debut)*pas >= min_len and (meilleur is None or fin-debut > meilleur[1]-meilleur[0]):
+            meilleur = (debut,fin)
+    return (x0 + meilleur[0]*pas, x0 + meilleur[1]*pas) if meilleur is not None else None
 
 
 # Le nombre d'étages et le programme ne changent pas la bande géométrique.
@@ -519,7 +525,7 @@ _OUVERTURE_BANDE_M = 1.2  # ouverture de la bande d'allée : retire les étrangl
                           # c'est le dégagement DUR qui tranche (on n'escamote pas un vrai défaut de largeur).
 
 
-@lru_cache(maxsize=16)
+@lru_cache(maxsize=64)
 def _bandes_stationnement(free, bounds, pl, pw, aw):
     """Bandes classées par nombre de places, avant vérification de leur raccordement."""
     ax0, ay0, ax1, ay1 = bounds
@@ -550,13 +556,15 @@ def _bandes_stationnement(free, bounds, pl, pw, aw):
             continue
         cyc = (mny + mxy) / 2.0
         cands = []
-        for (yr0, yr1, side) in [(cyc - aw / 2.0 - pl, cyc - aw / 2.0, "bas"),
-                                 (cyc + aw / 2.0, cyc + aw / 2.0 + pl, "haut")]:
-            dedans = covers(free, box(colonnes + 1e-9, yr0 + 1e-9,
-                                      colonnes + pw - 1e-9, yr1 - 1e-9))
-            devant = box(colonnes + 1e-9, cyc - aw / 2.0 + 1e-9,
-                         colonnes + pw - 1e-9, cyc + aw / 2.0 - 1e-9)
-            cands.extend((x, yr0, side) for x in colonnes[dedans & covers(allee_g, devant)])
+        # Tester la façade sur l'allée une seule fois pour les deux rangées.
+        _preparer(allee_g)
+        front = box(colonnes + 1e-9, cyc - aw/2 + 1e-9, colonnes + pw - 1e-9, cyc + aw/2 - 1e-9)
+        desservies = colonnes[covers(allee_g, front)]
+        if len(desservies) == 0:
+            continue
+        for yr0, yr1, side in [(cyc-aw/2-pl, cyc-aw/2, "bas"), (cyc+aw/2, cyc+aw/2+pl, "haut")]:
+            dedans = covers(free, box(desservies+1e-9, yr0+1e-9, desservies+pw-1e-9, yr1-1e-9))
+            cands.extend((x, yr0, side) for x in desservies[dedans])
         if not cands:
             continue
         key = (len(cands), -cyc)
@@ -586,12 +594,11 @@ def _poser_une_bande(scene: Scene, conv: Conventions, free: BaseGeometry, bati: 
 
 def _raccorder_bande(scene, conv, bati, reseau, cible, allee_g, cands, ay0, ay1):
     # Les candidats arrivent rangée basse puis haute, par abscisse croissante.
-    tries = [(rect(x, y, x + conv.place_largeur_m, y + conv.place_longueur_m), side)
-             for x, y, side in cands]
+    pw, pl = conv.place_largeur_m, conv.place_longueur_m
 
-    def _trim_allee(places_pc, acces=None):
-        xs = [p.bounds[0] for p, _ in places_pc] + [p.bounds[2] for p, _ in places_pc]
-        xmin, xmax = min(xs), max(xs)
+    def _trim_allee(candidats, acces=None):
+        xmin = min(x for x,_,_ in candidats)
+        xmax = max(x for x,_,_ in candidats) + pw
         if acces is not None:
             from shapely.ops import nearest_points
             ap, _ = nearest_points(allee_g, acces)
@@ -599,16 +606,23 @@ def _raccorder_bande(scene, conv, bati, reseau, cible, allee_g, cands, ay0, ay1)
         t = allee_g.intersection(rect(xmin, ay0 - 1, xmax, ay1 + 1))
         return _plus_grand(t) if not t.is_empty else t
 
-    allee0 = _trim_allee(tries[:cible])
+    allee0 = _trim_allee(cands[:cible])
     if allee0.is_empty or not isinstance(allee0, Polygon):
         return None
     acces0 = _acces_corridor(scene, conv, allee0, bati, cibles=reseau)
     if acces0 is None:
         return None
-    retenues = [pc for pc in tries if pc[0].intersection(acces0).area <= 1e-6][:cible]
+    retenues = []
+    for x,y,side in cands:
+        place = rect(x, y, x+pw, y+pl)
+        if place.intersection(acces0).area <= 1e-6:
+            retenues.append((place,side))
+            if len(retenues) == cible:
+                break
     if not retenues:
         return None
-    allee_final = _trim_allee(retenues, acces0)
+    xy = [(p.bounds[0], p.bounds[1], side) for p,side in retenues]
+    allee_final = _trim_allee(xy, acces0)
     if allee_final.is_empty or not isinstance(allee_final, Polygon):
         return None
     acces_g = _acces_corridor(scene, conv, allee_final, bati, cibles=reseau)

@@ -519,10 +519,22 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         for decaler in (False, True):
             for complement in (True, False):   # même ordre que l essai 5 à égalité
                 sc = _cp(scene)            # copie superficielle : garde les attributs posés (terrain_etude…)
+        def score(resultat):
+            paquet, candidat = resultat
+            return paquet is not None, candidat.logements
+
                 sc.objets = [_cp(o) for o in scene.objets]   # objets propres à chaque version
-                res.append(_finir(sc, complement=complement, decaler=decaler))
-        cle = lambda r: (r[0] is not None, r[1].logements if r[1] is not None else 0)
-        return max(res, key=cle)        # à égalité, le premier : sans décalage (l existant)
+                essai = _finir(sc, complement=complement, decaler=decaler)
+                res.append(essai)
+                if essai[0] is not None and not sc.logements_retires_stationnement:
+                    # Même bâtiment avant parking. Aucun autre pavage ne peut
+                    # ajouter de logements ; à égalité, le premier essai prévaut.
+                    return max(res, key=score)
+                if complement and not sc.of("place"):
+                    # Sans place complémentaire, rejouer sans le complément
+                    # construirait exactement les mêmes objets dans le même ordre.
+                    break
+        return max(res, key=score)        # à égalité, le premier : sans décalage (l existant)
 
     if maximum:
         if maximum.fixes:

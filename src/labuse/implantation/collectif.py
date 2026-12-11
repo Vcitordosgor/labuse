@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 from copy import copy
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
@@ -58,29 +59,18 @@ def plateaux(scene, conv):
     return out
 
 
-def optimiser_plateaux(scene, conv, programme, niveaux, *, plafond=None, ancre_fin=False):
-    """MILP entier : quantités globales, types par étage, longueur des cellules et noyaux.
-
-    Les emprises restent celles de la scène d'entrée. Les volumes devenus inutiles
-    sont retirés, les surfaces non affectées à un logement deviennent circulation.
-    Les duplex, combles et RDC d'activité gardent leur moteur spécialisé.
+@lru_cache(maxsize=256)
+def _allouer(longueurs, dimensions, quantites, niveaux, nw, lmax, kmax, plafond):
+    """Deux enveloppes de mêmes longueurs portent le même problème entier.
+    L'orientation et la position reprennent leur rôle lors du dessin et des contrôles.
     """
-    if scene.of("rdc_activite") or any(o.comble for o in scene.of("module")):
-        return None
-    types = sorted(t for t, n in programme.items() if n > 0)
-    if not types or any(conv.modules[t].duplex for t in types):
-        return None
-    ps = plateaux(scene, conv)
-    if not ps:
-        return None
-    widths = {t: conv.largeur_module(t) for t in types}
-    nw = conv.largeur_noyau_m()
-    lmax = conv.longueur_max_coursive_par_noyau_m
-    kmax = conv.max_logements_par_noyau
+    types = tuple(t for t, _ in dimensions)
+    widths = dict(dimensions)
+    programme = dict(quantites)
     cells = []
     # Borné par les dimensions réelles et le programme (pas par un terrain connu).
-    for i, p in enumerate(ps):
-        nb = min(8, math.ceil((p.a1 - p.a0) / (nw + kmax * min(widths.values()))))
+    for i, longueur in enumerate(longueurs):
+        nb = min(8, math.ceil((longueur) / (nw + kmax * min(widths.values()))))
         for k in range(nb):
             cells.append((i, k))
     ncell = len(cells)
@@ -118,9 +108,9 @@ def optimiser_plateaux(scene, conv, programme, niveaux, *, plafond=None, ancre_f
             constraint({Z(j): 1, Z(j - 1): -1}, hi=0)
             # Cellules interchangeables : supprimer la symétrie du modèle.
             constraint({Y(j): 1, Y(j - 1): -1}, hi=0)
-    for i, p in enumerate(ps):
+    for i, longueur in enumerate(longueurs):
         constraint(
-            {v: w for j, (ii, _) in enumerate(cells) if ii == i for v, w in ((Y(j), 1), (Z(j), nw))}, hi=p.a1 - p.a0
+            {v: w for j, (ii, _) in enumerate(cells) if ii == i for v, w in ((Y(j), 1), (Z(j), nw))}, hi=longueur
         )
     a = lil_matrix((len(rows), nv))
     for r, row in enumerate(rows):
@@ -153,13 +143,43 @@ def optimiser_plateaux(scene, conv, programme, niveaux, *, plafond=None, ancre_f
     ax = a @ x
     if np.any(ax < np.array(lbs) - 1e-6) or np.any(ax > np.array(ubs) + 1e-6):
         return None
+    # Le cache contient uniquement les allocations entières vérifiées.
+    cellules = tuple((i, tuple(tuple(int(x[X(j,f,ti)]) for ti in range(len(types)))
+                               for f in range(niveaux))) for j,(i,_) in enumerate(cells) if x[Z(j)] > .5)
+    return cellules, ncell, result.status == 0
+
+
+def optimiser_plateaux(scene, conv, programme, niveaux, *, plafond=None, ancre_fin=False):
+    """MILP entier : quantités globales, types par étage, longueur des cellules et noyaux.
+
+    Les emprises restent celles de la scène d'entrée. Les volumes devenus inutiles
+    sont retirés, les surfaces non affectées à un logement deviennent circulation.
+    Les duplex, combles et RDC d'activité gardent leur moteur spécialisé.
+    """
+    if scene.of("rdc_activite") or any(o.comble for o in scene.of("module")):
+        return None
+    types = sorted(t for t, n in programme.items() if n > 0)
+    if not types or any(conv.modules[t].duplex for t in types):
+        return None
+    ps = plateaux(scene, conv)
+    if not ps:
+        return None
+    widths = {t: conv.largeur_module(t) for t in types}
+    nw = conv.largeur_noyau_m()
+    lmax = conv.longueur_max_coursive_par_noyau_m
+    kmax = conv.max_logements_par_noyau
+    allocation = _allouer(tuple(p.a1-p.a0 for p in ps), tuple(widths.items()),
+                         tuple((t,programme[t]) for t in types), niveaux, nw, lmax, kmax, plafond)
+    if allocation is None:
+        return None
+    cellules, ncell, optimal = allocation
     out = copy(scene)
     out.objets = []
     out.sous_sol = None
     out.stationnement_note = None
     out.acces_ppr_rouge_m2 = 0
     for i, p in enumerate(ps):
-        js = [j for j, (ii, _) in enumerate(cells) if ii == i and x[Z(j)] > 0.5]
+        js = [quantites for ii, quantites in cellules if ii == i]
         if not js:
             continue
         out.ajouter(Objet("batiment_emprise", p.rectangle(p.a0, p.a1, p.d0, p.d1), ref=p.ref))
@@ -175,13 +195,13 @@ def optimiser_plateaux(scene, conv, programme, niveaux, *, plafond=None, ancre_f
         for f in range(niveaux):
             out.ajouter(Objet("coursive", p.rectangle(p.a0, p.a1, *cour), niveau=f, ref=p.ref))
         cur = p.a0
-        for j in js:
-            length = max(sum(int(x[X(j, f, ti)]) * widths[t] for ti, t in enumerate(types)) for f in range(niveaux))
+        for quantites in js:
+            length = max(sum(q * widths[t] for q, t in zip(etage, types)) for etage in quantites)
             for f in range(niveaux):
                 out.ajouter(Objet("noyau", R(cur, cur + nw, band), niveau=f, ref=p.ref))
                 at = cur + nw
                 for ti, t in enumerate(types):
-                    for _ in range(int(x[X(j, f, ti)])):
+                    for _ in range(quantites[f][ti]):
                         end = at + widths[t]
                         out.ajouter(Objet("module", R(at, end, band), niveau=f, type_logement=t, ref=p.ref))
                         at = end
@@ -192,7 +212,7 @@ def optimiser_plateaux(scene, conv, programme, niveaux, *, plafond=None, ancre_f
             for f in range(niveaux):
                 out.ajouter(Objet("coursive", R(cur, p.a1, band), niveau=f, ref=p.ref))
     out.optimisation_collectif = {
-        "solveur_optimal": result.status == 0,
+        "solveur_optimal": optimal,
         "cellules": ncell,
         "logements_alloues": len(out.of("module")),
     }
