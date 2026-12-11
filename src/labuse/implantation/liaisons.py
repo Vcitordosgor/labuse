@@ -204,6 +204,16 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0):
     avant = getattr(session, "lacunes", 0)
     if not ss.get("places_niveau_moins2") and places:
         essai = laterale(scene, conv, longueur, len(places), session, plancher, raccord_m=RACCORD)
+        # Une descente plus douce peut décaler la traverse et conserver une rangée entière.
+        # Mesurer chaque tracé sur la même grille native, à programme et largeur constants.
+        if getattr(session, "fond", None) is not None:
+            for demi_travees in (1, 2, 3, 4):
+                if essai and len(essai[3]) == len(places):
+                    break
+                autre = laterale(scene, conv, longueur, len(places), session, plancher, raccord_m=RACCORD,
+                                 prolongement_m=demi_travees * conv.place_largeur_m / 2)
+                if autre and (not essai or len(autre[3]) > len(essai[3])):
+                    essai = autre
         if not essai or len(essai[3]) < len(places):
             court = laterale(scene, conv, longueur, len(places), session, plancher)
             if court and (not essai or len(court[3]) > len(essai[3])):

@@ -94,7 +94,7 @@ def _entrees(scene, conv, longueur):
                     yield cadre, sol, fond, x, p, q
 
 
-def laterale(scene, conv, longueur, cible, session=None, plancher=None, *, raccord_m=0.0):
+def laterale(scene, conv, longueur, cible, session=None, plancher=None, *, raccord_m=0.0, prolongement_m=0.0):
     """Plan de repli distinct si le nombre demandé n'est pas atteint."""
     from .plateformes import _lire
 
@@ -118,7 +118,7 @@ def laterale(scene, conv, longueur, cible, session=None, plancher=None, *, racco
         utile = max(longueur, 100*(round(z, 2)-plancher)/pente + raccord_m, 2*raccord_m) if pente else longueur
         # Après le biais de la rue, réserver un seuil horizontal de deux mètres
         # (hypothèse de dessin, pas un minimum réglementaire) avant la descente.
-        y = max(p[1], q[1])+2+utile
+        y = max(p[1], q[1])+2+utile+prolongement_m
         if y+a > ymax:
             continue
         rampe = Polygon([p, q, (q[0], y), (p[0], y)])

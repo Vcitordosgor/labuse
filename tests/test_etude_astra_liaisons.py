@@ -77,6 +77,12 @@ def test_rampe_laterale_sur_rue_oblique_et_palier_entier(monkeypatch):
     assert LineString([r, s]).length == pytest.approx(3.5)
     assert allees.buffer(1e-5).covers(LineString([r, s]))
     assert min(LineString([p, s]).length, LineString([q, r]).length) == pytest.approx(2+5/0.18)
+    rallongee = laterale(scene, c, 16.67, 18, object(), 100, prolongement_m=c.place_largeur_m)
+    assert rallongee is not None
+    rampe_longue, emprise_longue, allee_longue, places_longues = rallongee
+    assert rampe_longue.area / c.rampe_largeur_m == pytest.approx(rampe.area / c.rampe_largeur_m + 2.5)
+    assert scene.zone_local.covers(emprise_longue)
+    assert _places_reliees(places_longues, [allee_longue], c.place_largeur_m) == 18
     scene.ppr_rouge_local = box(0, 7, 35, 9)
     assert laterale(scene, c, 16.67, 18, object(), 100) is None
     scene.ppr_rouge_local = None
