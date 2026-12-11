@@ -150,12 +150,11 @@ def rendu_decision(payload, ref, genere_le):
         if zone.get("couleur") != "rouge" or not emprise or emprise <= 0:
             continue
         plan += f'<h2>Desserte en zone {texte(zone.get("code"))}</h2>'
-        plan += f'<p class="note">{nombre(emprise, 2)} m² de desserte recoupent cette zone sur le dessin.</p>'
-        for piece in zone.get("a_obtenir") or []:
-            plan += f'<p class="note">{texte(piece)}</p>'
         source = zone.get("source_url") or ""
-        if source.startswith("https://"):
-            plan += f'<p class="note"><a href="{texte(source)}">Règlement du {texte(zone.get("approbation"))}</a></p>'
+        lien = (f' <a href="{texte(source)}">Règlement du {texte(zone.get("approbation"))}</a>.'
+                if source.startswith("https://") else "")
+        plan += f'<p class="note">{nombre(emprise, 2)} m² de desserte recoupent cette zone sur le dessin.{lien}</p>'
+        plan += '<p class="note">' + texte(" ".join(zone.get("a_obtenir") or [])) + '</p>'
     html += page("Plan masse", plan)
     coupe = f'<p>{texte(site)} · {texte(v.get("niveaux_label"))}</p><div class="dessin coupe">{dessin("coupe_svg")}</div>'
     coupe += '<p class="note">Coupe de principe. Les altitudes et les décrochements sont à contrôler sur un relevé de géomètre.</p>'
