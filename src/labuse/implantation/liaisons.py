@@ -196,13 +196,18 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0):
     longueur = 100 * max(h, conv.hauteur_sous_sol_m) / pente
     from .plateformes import profil_rampe
     from .rampe_laterale import laterale
+    from .manoeuvres import RACCORD, profil_vertical, tester_places
     calages = getattr(scene, "plateformes", {})
     refs = {o.ref for o in scene.of("batiment_emprise")}
     plancher = (round(min(calages[r]["rdc_m"] for r in refs) - conv.hauteur_sous_sol_m, 2)
                 if refs and refs <= calages.keys() else None)
     avant = getattr(session, "lacunes", 0)
     if not ss.get("places_niveau_moins2") and places:
-        essai = laterale(scene, conv, longueur, len(places), session, plancher)
+        essai = laterale(scene, conv, longueur, len(places), session, plancher, raccord_m=RACCORD)
+        if not essai or len(essai[3]) < len(places):
+            court = laterale(scene, conv, longueur, len(places), session, plancher)
+            if court and (not essai or len(court[3]) > len(essai[3])):
+                essai = court
         if essai:
             acces, emprise, allee, cases = essai
             profil = profil_rampe(session, scene, acces)
@@ -231,16 +236,32 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0):
                     largeur_note += ". Application à la rampe à confirmer."
                     if alternative:
                         largeur_note += f" Essai à {large:g} m · {len(alternative[3])} places reliées en plan."
+                vertical = profil_vertical(utile, denivele, pente)
+                manoeuvre = tester_places(acces, allee, cases)
+                n = manoeuvre["places_avec_trajectoire"]
+                trajectoire = manoeuvre.pop("exemple")
+                if trajectoire:
+                    from labuse.geo import to_4326
+                    manoeuvre["ligne_lonlat"] = list(to_4326(scene.frame.to_world(LineString(trajectoire))).coords)
+                if vertical is None:
+                    avis = "Sous-sol non faisable avec cette rampe, ces paliers et les raccords du véhicule testé."
+                elif n == 0:
+                    avis = f"Aucune des {len(cases)} places n’est desservie par les manœuvres testées depuis le seuil."
+                elif n == len(cases):
+                    avis = f"Le tracé dessert les {n} places en plan avec le véhicule testé et respecte les raccords de pente."
+                else:
+                    avis = f"Raccords dessinés, giration démontrée pour {n} places sur {len(cases)} depuis le seuil."
                 _remplacer_niveau(scene, essai)
                 return {"reliees": len(cases), "total": len(places), "longueur_m": round(utile, 2),
                         "rampe": Objet("rampe", acces, niveau=-1), "profil_m": profil,
+                        "raccord": vertical, "manoeuvre": manoeuvre, "avis": avis,
                         "seuil_m": profil[0][1], "plancher_m": plancher, "denivele_m": denivele,
-                        "pente_pct": round(inclinaison, 2), "largeur_m": w,
+                        "pente_pct": vertical["pente_pct"] if vertical else round(inclinaison, 2), "largeur_m": w,
                         "palier_haut_m": 2, "palier_bas_m": conv.allee_largeur_m,
                         "motif": (f"Seuil IGN {profil[0][1]:.2f} m · −1 supposé {plancher:.2f} m · "
-                                  f"descente de {utile:.2f} m à {inclinaison:.1f} % · largeur {w:g} m · "
+                                  f"descente de {utile:.2f} m à {inclinaison:.1f} % en moyenne · largeur {w:g} m · "
                                   f"paliers de 2 et {conv.allee_largeur_m:g} m").replace(".", ",")
-                                 + ". Girations, transitions et voirie à valider." + largeur_note}
+                                 + ". " + avis + " Raccord à la chaussée et obstacles en hauteur à vérifier." + largeur_note}
     rampe, n = rampe_droite(scene, longueur, w, places, allees, conv.place_largeur_m)
     if n < len(places) and not ss.get("places_niveau_moins2"):
         solution = _composer(scene, conv, longueur, len(places))

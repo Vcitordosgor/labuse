@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PlanMasseSvg } from '../PlanMasseSvg'
 import type { EtudeControle, EtudeVariante } from '../../../lib/api'
 import { fmtInt } from '../../../lib/format'
 
@@ -139,20 +140,27 @@ export function AlertesPlan({ decision, liaison, voirCoupure }: {
       {justification.length > 0 && <p>{justification.join(' ')}</p>}
       <button type="button" className="text-mint underline" onClick={voirCoupure}>Voir la coupure</button>
     </Alerte>}
-    {liaison && <Alerte phrase={liaison.reliees == null
+    {liaison && <Alerte phrase={liaison.avis ?? (liaison.reliees == null
       ? 'L’accès au sous-sol n’est pas démontré sur ce plan.'
-      : `L’accès au sous-sol reste à valider (${liaison.reliees}/${liaison.total} ${liaison.total === 1 ? 'place reliée' : 'places reliées'} en plan au niveau −1).`}>
+      : `L’accès au sous-sol reste à valider (${liaison.reliees}/${liaison.total} ${liaison.total === 1 ? 'place reliée' : 'places reliées'} en plan au niveau −1).`)}>
       <p>{liaison.motif}{liaison.reliees == null && ' Le sol disponible ne déduit pas de rampe.'}</p>
+      {liaison.manoeuvre && <p>Manœuvres en marche avant et en marche arrière avec une {liaison.manoeuvre.vehicule.nom}, rétroviseurs compris ({liaison.manoeuvre.vehicule.largeur_m.toLocaleString('fr-FR')} m). Rayon d’essai à l’essieu arrière {liaison.manoeuvre.vehicule.rayon_essai_m.toLocaleString('fr-FR')} m. Les places voisines restent occupées. Les autres manœuvres restent à étudier. <a className="text-mint underline" href={liaison.manoeuvre.vehicule.source}>Cotes du véhicule</a> · <a className="text-mint underline" href={liaison.manoeuvre.vehicule.source_largeur}>Largeur avec rétroviseurs</a>.</p>}
+      {liaison.manoeuvre?.schema_svg && <details><summary className="cursor-pointer text-mint">Voir les places testées</summary>
+        <PlanMasseSvg svg={liaison.manoeuvre.schema_svg} />
+        <p>En vert, les places atteintes. En beige, celles dont la desserte reste à démontrer.
+          {liaison.manoeuvre.ligne_lonlat && ' Le trait bleu suit l’essieu arrière sur un trajet testé.'}</p>
+      </details>}
+      {liaison.raccord && <p>Deux raccords progressifs de {liaison.raccord.raccord_m.toLocaleString('fr-FR')} m. Pente maximale {liaison.raccord.pente_pct.toLocaleString('fr-FR')} %. Marge sous le gabarit simplifié d’au moins {liaison.raccord.garde_residuelle_mm} mm.</p>}
       {liaison.profil_m && liaison.plancher_m != null && liaison.longueur_m != null &&
         <details><summary className="cursor-pointer text-mint">Profil de la rampe</summary>
-          <ProfilRampe points={liaison.profil_m} fond={liaison.plancher_m} longueur={liaison.longueur_m} />
+          <ProfilRampe points={liaison.profil_m} fond={liaison.plancher_m} longueur={liaison.longueur_m} raccord={liaison.raccord} />
         </details>}
     </Alerte>}
   </>
 }
 
 
-function ProfilRampe({ points, fond, longueur }: { points: [number, number][]; fond: number; longueur: number }) {
+function ProfilRampe({ points, fond, longueur, raccord }: { raccord?: NonNullable<Liaison>['raccord']; points: [number, number][]; fond: number; longueur: number }) {
   if (points.length < 2) return null
   const distance = points[points.length - 1][0], voie = points[0][1]
   const bas = Math.min(fond, ...points.map(p => p[1]))
@@ -162,7 +170,7 @@ function ProfilRampe({ points, fond, longueur }: { points: [number, number][]; f
   return <div className="pt-2 text-txt-mut">
     <svg role="img" aria-label="Profil de la rampe et du terrain depuis la voie" viewBox="0 0 520 132" className="w-full">
       <polyline points={points.map(([d,z]) => pt(d,z)).join(' ')} stroke="#ff876e" fill="none" strokeWidth="2" />
-      <polyline points={[pt(0,voie), pt(distance-longueur,voie), pt(distance,fond)].join(' ')}
+      <polyline points={(raccord ? [pt(0,voie), ...raccord.profil.map(([d,z]) => pt(distance-longueur+d,voie+z))] : [pt(0,voie), pt(distance-longueur,voie), pt(distance,fond)]).join(' ')}
         fill="none" stroke="#52e795" strokeWidth="3" />
     </svg>
     <p>Voie à gauche · <span className="text-coral">terrain IGN</span> · <span className="text-mint">seuil et pente projetés</span> · axe de {distance.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} m. Échelles distinctes.</p>
