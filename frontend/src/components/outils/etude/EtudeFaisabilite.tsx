@@ -28,16 +28,16 @@ import type { EtudeProgramme } from '../M22Programme'
 
 // ── Types & constantes de saisie ────────────────────────────────────────────────────────────────────
 type TypeK = 'Studio' | 'T1' | 'T2' | 'T3' | 'T4' | 'T5'
-// Surfaces par défaut de la SAISIE = décision Vic (varangue comprise, sauf Studio « plus »). Ce sont des
+// Surfaces par défaut de la SAISIE = décision Vic (varangue comprise comme dans le moteur). Ce sont des
 // valeurs produit (déjà dans le repo pour T1–T4), pas des chiffres de la maquette. Le RÉSULTAT affiche,
 // lui, les surfaces réellement retenues (hypotheses.surfaces du payload). Toutes modifiables.
-const PROG: { k: TypeK; surf: number; varangue: number; sep: 'dont' | 'plus' }[] = [
-  { k: 'Studio', surf: 20, varangue: 3, sep: 'plus' },
-  { k: 'T1', surf: 30, varangue: 6, sep: 'dont' },
-  { k: 'T2', surf: 56, varangue: 9, sep: 'dont' },
-  { k: 'T3', surf: 70, varangue: 12, sep: 'dont' },
-  { k: 'T4', surf: 80, varangue: 14, sep: 'dont' },
-  { k: 'T5', surf: 95, varangue: 11, sep: 'dont' },
+const PROG: { k: TypeK; surf: number; varangue: number }[] = [
+  { k: 'Studio', surf: 20, varangue: 3 },
+  { k: 'T1', surf: 30, varangue: 6 },
+  { k: 'T2', surf: 56, varangue: 9 },
+  { k: 'T3', surf: 70, varangue: 12 },
+  { k: 'T4', surf: 80, varangue: 14 },
+  { k: 'T5', surf: 95, varangue: 11 },
 ]
 const LOI_L151 = 'Stationnement : au plus 1 place par logement (Code de l\'urbanisme, L151-35).'
 type ProjetK = 'collectif' | 'etudiante' | 'senior' | 'social' | 'lotissement'
@@ -51,25 +51,17 @@ const PROJETS: { k: ProjetK; label: string; desc: string; park: string; horsMaqu
 const ETAPES = ['Parcelles', 'Projet', 'Programme', 'Étude'] as const
 
 // Enveloppe estimée (jauge serveur) — même méthode que EtudeV6 (server-fed, pas un calcul moteur local).
-function enveloppeJauge(jd: EtudeJaugeOut | undefined, cnt: Record<TypeK, number>, surfaceDe: (t: string) => number,
-                        mode: 'aerien' | 'sous_sol'): number | null {
-  if (!jd || !jd.estimable) return null
-  const demande = Object.fromEntries((Object.keys(cnt) as TypeK[]).filter((t) => cnt[t] > 0).map((t) => [t, cnt[t]]))
-  const total = Object.values(demande).reduce((s, n) => s + n, 0)
-  if (!total) return null
-  const bande = jd.bande_batiment_m2 ?? jd.zone_implantation_m2 ?? 0
-  const niveaux = jd.niveaux ?? 0, coef = jd.coef_plancher ?? 0
-  const surfEq = (t: string) => surfaceDe(t) - (jd.varangues?.[t] ?? 0) * (1 - coef)
-  const surfMoy = total > 0 ? Object.entries(demande).reduce((s, [t, n]) => s + n * surfEq(t), 0) / total : 0
-  const placesMoy = total > 0 ? Object.entries(demande).reduce((s, [t, n]) => s + n * (jd.places_par_type?.[t] ?? 1), 0) / total : 0
-  const num = bande * niveaux * coef
-  if (mode === 'sous_sol') {
-    const bati = surfMoy > 0 ? num / surfMoy : 0
-    const parking = placesMoy > 0 ? (jd.sous_sol_places_par_niveau ?? 0) / placesMoy : bati
-    return Math.round(Math.min(bati, parking))
-  }
-  const denom = surfMoy + placesMoy * 25 * niveaux * coef
-  return denom > 0 ? Math.round(num / denom) : 0
+function enveloppeJauge(jd: EtudeJaugeOut, cnt: Record<TypeK, number>, surfaceDe: (t: TypeK) => number,
+                        varangueDe: (t: TypeK) => number, places: number): number | null {
+  const bande = jd.bande_batiment_m2 ?? jd.zone_implantation_m2
+  const coef = jd.coef_plancher
+  if (!jd.estimable || !bande || !jd.niveaux || !coef || (places && jd.sous_sol_places_par_niveau == null)) return null
+  const total = Object.values(cnt).reduce((s, n) => s + n, 0)
+  const besoin = PROG.reduce((s, { k }) => s + cnt[k] * (surfaceDe(k) - varangueDe(k) * (1 - coef)), 0)
+  if (besoin <= 0 || !total) return null
+  const bati = bande * jd.niveaux * coef * total / besoin
+  const parking = places > 0 ? jd.sous_sol_places_par_niveau! * total / places : bati
+  return Math.floor(Math.min(bati, parking))
 }
 
 // Référence courte d'un contrôle/règle : « UA 2.4 · p. 18 » extraite de la citation serveur (sinon null).
@@ -163,6 +155,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
   const [sel, setSel] = useState<string[]>(initialIdus ?? [])
   const [projet, setProjet] = useState<ProjetK | null>(null)
   const [cnt, setCnt] = useState<Record<TypeK, number>>({ Studio: 0, T1: 0, T2: 0, T3: 0, T4: 0, T5: 0 })
+  const [ext, setExt] = useState<Partial<Record<TypeK, number>>>({})
   const [srf, setSrf] = useState<Partial<Record<TypeK, number>>>({})
   const [park, setPark] = useState<'air' | 'ss'>('ss')
   const [pctAffiche, setPctAffiche] = useState(false)
@@ -186,19 +179,21 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
     if (t) setProjet(t.k)
     setPark(rouvrir.stationnement === 'aerien' ? 'air' : 'ss')
     setCnt(Object.fromEntries(PROG.map(p => [p.k, lignes.filter(l => l.type === p.k).reduce((a,l) => a+l.nombre,0)])) as Record<TypeK, number>)
+    setExt(Object.fromEntries(lignes.filter(l => l.varangue_m2 != null).map(l => [l.type, l.varangue_m2])))
     setSrf(Object.fromEntries(lignes.filter(l => l.surface_m2 != null).map(l => [l.type, l.surface_m2])))
   }, [rouvrir])
 
   const surfOf = (t: TypeK) => srf[t] ?? PROG.find((p) => p.k === t)!.surf
-  const varOf = (t: TypeK) => PROG.find((p) => p.k === t)!.varangue
-  const modifiee = PROG.some((p) => srf[p.k] != null && srf[p.k] !== p.surf)
+  const varOf = (t: TypeK) => ext[t] ?? PROG.find((p) => p.k === t)!.varangue
+  const modifiee = PROG.some(p => surfOf(p.k) !== p.surf || varOf(p.k) !== p.varangue)
+  const valideSurfaces = PROG.every(({ k }) => !cnt[k] || (surfOf(k) >= 15 && surfOf(k) < 10000 && varOf(k) >= 0 && varOf(k) < surfOf(k)))
   const total = (Object.values(cnt) as number[]).reduce((a, b) => a + b, 0)
   const shabVarangues = PROG.reduce((s, p) => s + (cnt[p.k] || 0) * surfOf(p.k), 0)
   const programme: EtudeIn['programme'] = useMemo(() => ({
     mode: 'saisi', lignes: PROG.filter((p) => cnt[p.k] > 0).map((p) => ({
-      type: p.k, nombre: cnt[p.k], surface_m2: srf[p.k] ?? p.surf, varangue_m2: p.varangue,
+      type: p.k, nombre: cnt[p.k], surface_m2: srf[p.k] ?? p.surf, varangue_m2: ext[p.k] ?? p.varangue,
     })),
-  }), [cnt, srf])
+  }), [cnt, srf, ext])
   const [saisie, setSaisie] = useState(programme)
   useEffect(() => {
     const timer = setTimeout(() => setSaisie(programme), 250)
@@ -217,14 +212,15 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
   })
   const statio = useQuery({
     queryKey: ['ecran-statio', sel.join(','), projet, saisie], queryFn: () => postEtudeStationnement(sel, projet!, saisie),
-    enabled: step >= 2 && !!projet && sel.length > 0, staleTime: 60_000,
+    enabled: step >= 2 && step <= 3 && valideSurfaces && !!projet && sel.length > 0, staleTime: 60_000,
   })
-  const places = programme === saisie ? statio.data?.besoin?.places : undefined
+  const places = valideSurfaces && programme === saisie ? statio.data?.besoin?.places : undefined
   const jaugeQ = useQuery({
     queryKey: ['ecran-jauge', sel.join(','), projet], queryFn: () => postEtudeJauge(sel, projet!, undefined),
     enabled: step === 3 && !!projet && projet !== 'lotissement' && !!v?.contiguite.ok, staleTime: 60_000,
   })
-  const jauge = enveloppeJauge(jaugeQ.data, cnt, (t) => surfOf(t as TypeK), park === 'ss' ? 'sous_sol' : 'aerien')
+  const jauge = places == null || !total || !jaugeQ.data || park === 'air' ? null
+    : enveloppeJauge(jaugeQ.data, cnt, surfOf, varOf, places)
 
   // ── analyse (le SEUL appel moteur lourd) ──
   const analyse = useMutation({ mutationFn: (body: EtudeIn) => postEtude(body) })
@@ -249,11 +245,17 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
   useEffect(() => { if (step === 4 && (analyse.isSuccess || analyse.isError)) setStep(analyse.isError ? 3 : 5) }, [analyse.isSuccess, analyse.isError, step])
 
   const contiguOk = sel.length > 0 && !!v?.contiguite.ok
-  const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet : projet === 'lotissement' ? cible > 0 && !erreurContour && !lectureContour : total > 0
+  const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet : projet === 'lotissement' ? cible > 0 && !erreurContour && !lectureContour : total > 0 && valideSurfaces
 
   // ── en-tête commun ──
   const titre = useMemo(() => {
-    if (!v?.parcelles?.length) return 'Nouvelle étude'
+    if (step === 5 && resultat?.entrees?.idus?.length) {
+      const { idus, commune, zone } = resultat.entrees
+      const refs = idus.length === 1 ? idus[0] : idus.map(id => id.replace(/^\d{8}([A-Z0-9]{2})0*(\d+)$/, '$1 $2')).join(' + ')
+      const cad = resultat.perimetre?.cadastre
+      return [refs, commune, zone && `zone ${zone}`, cad != null && `${fmtInt(cad)} m²`].filter(Boolean).join(' · ')
+    }
+    if (!v?.parcelles?.length) return sel.length ? sel.join(' + ') : 'Nouvelle étude'
     const p0 = v.parcelles[0]
     // Une parcelle : l'IDU (comme la maquette). Plusieurs : toutes les références citées « AX 255 + AX 256 ».
     const refs = v.parcelles.length === 1 ? sel[0] : v.parcelles.map((p) => `${p.section} ${Number(p.numero)}`).join(' + ')
@@ -261,7 +263,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
     // Surface = contenance cadastrale totale de l'assiette (cf. fiche « terrain.contenance_totale_m2 »).
     const surf = v.union.aire_cadastrale_m2 ? ` · ${fmtInt(v.union.aire_cadastrale_m2)} m²` : ''
     return `${refs} · ${p0.commune}${zone}${surf}`
-  }, [v, sel])
+  }, [v, sel, step, resultat])
 
   const Entete = (
     <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
@@ -361,7 +363,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
           {(contour || erreurContour) && <Bouton onClick={() => { setContour(undefined); setErreurContour('') }}>Revenir au périmètre complet</Bouton>}
         </section>{RecapCol}
       </div>}
-      {step === 3 && projet !== 'lotissement' && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: saisie === programme ? statio.data : undefined, RecapCol }} />}
+      {step === 3 && projet !== 'lotissement' && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, setExt, valideSurfaces, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: saisie === programme ? statio.data : undefined, RecapCol }} />}
       {step === 4 && <EcranCalcul commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={projet === 'lotissement' ? null : total} onAnnuler={() => { analyse.reset(); setStep(3) }} />}
       {step === 5 && pdf.erreur && <p role="alert" className="p-3 text-coral">{pdf.erreur}</p>}
       {step === 5 && archive && !rouvrir?.revision_id && <p className="p-3 text-amber">Ancien dossier. Dernier calcul disponible pour ces paramètres, version d’origine non garantie.</p>}
@@ -526,10 +528,34 @@ function EtapeProjet({ projet, setProjet, RecapCol }: any) {
 }
 
 // ── Étape 3 — Programme ─────────────────────────────────────────────────────────────────────────────
-function EtapeProgramme({ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, total, shabVarangues, places, park, setPark, pctAffiche, setPctAffiche, jauge, statioData, RecapCol }: any) {
+function ChampSurface({ label, valeur, minimum, modifie, changer }: {
+  label: string; valeur: number; minimum: number; modifie: boolean; changer: (v: number) => void
+}) {
+  const [texte, setTexte] = useState(String(valeur).replace('.', ','))
+  useEffect(() => {
+    if (valeur >= 0 && Number(texte.replace(',', '.')) !== valeur) setTexte(String(valeur).replace('.', ','))
+  }, [valeur])
+  const n = Number(texte.replace(',', '.'))
+  const ok = /^\d+(?:[.,]\d{0,3})?$/.test(texte) && n >= minimum && n < 10000
+  return <label className="inline-flex items-center gap-1">
+    <input aria-label={label} inputMode="decimal" value={texte} aria-invalid={!ok}
+      onChange={e => {
+        const t = e.target.value
+        if (!/^\d*(?:[.,]\d{0,3})?$/.test(t)) return
+        setTexte(t)
+        const v = Number(t.replace(',', '.'))
+        changer(/[0-9]/.test(t) && v >= minimum && v < 10000 ? v : -1)
+      }}
+      onBlur={() => { if (valeur >= 0) setTexte(String(valeur).replace('.', ',')) }}
+      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+      className={`h-8 w-20 rounded-md border bg-surface-1 text-center font-mono ${!ok ? 'border-coral text-coral' : modifie ? 'border-mint text-mint' : 'border-line-2 text-txt-hi'}`} /> m²
+  </label>
+}
+
+function EtapeProgramme({ cnt, setCnt, srf, setSrf, setExt, valideSurfaces, surfOf, varOf, modifiee, total, shabVarangues, places, park, setPark, pctAffiche, setPctAffiche, jauge, statioData, RecapCol }: any) {
   const setC = (t: TypeK, d: number) => setCnt((c: any) => ({ ...c, [t]: Math.max(0, (c[t] || 0) + d) }))
   const setCval = (t: TypeK, s: string) => { const n = parseInt(s, 10); setCnt((c: any) => ({ ...c, [t]: isNaN(n) ? 0 : Math.max(0, n) })) }
-  const setS = (t: TypeK, d: number) => setSrf((o: any) => ({ ...o, [t]: Math.max(15, surfOf(t) + d) }))
+
   const est = jauge
   const over = est != null && total > est
   // Règle de stationnement = ce que le moteur sert (règle générale PLU + plafond L151-35), pas un libellé
@@ -567,35 +593,35 @@ function EtapeProgramme({ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, tot
                   <tr key={p.k}>
                     <td className="px-4 py-2 font-medium text-txt-hi">{p.k}</td>
                     <td className="px-4 py-2">
-                      <span className="inline-flex items-center gap-1">
-                        <StepBtn onClick={() => setS(p.k, -1)}>−</StepBtn>
-                        <span className={`w-14 text-center font-mono ${modif ? 'text-mint' : 'text-txt-hi'}`}>{s} m²</span>
-                        <StepBtn onClick={() => setS(p.k, 1)}>+</StepBtn>
-                      </span>
+                      <ChampSurface label={`Surface ${p.k}`} valeur={s} modifie={modif}
+                        minimum={15} changer={v => setSrf((o: object) => ({ ...o, [p.k]: v }))} />
                     </td>
-                    <td className="px-4 py-2 text-txt-mut">{p.sep === 'plus' ? `plus ${varOf(p.k)} m² de varangue` : `dont ${varOf(p.k)} m² de varangue`}</td>
+                    <td className="px-4 py-2 text-txt-mut">dont <ChampSurface key={p.k + '-var-' + varOf(p.k)}
+                      label={`Varangue ${p.k}`} valeur={varOf(p.k)} modifie={varOf(p.k) !== p.varangue} minimum={0}
+                      changer={v => setExt((o: object) => ({ ...o, [p.k]: v }))} /></td>
                     <td className="px-4 py-2">
                       <span className="flex items-center justify-center gap-1">
                         <StepBtn onClick={() => setC(p.k, -1)}>−</StepBtn>
                         {pctAffiche
                           ? <span className="w-14 text-center font-mono text-txt-hi">{total ? Math.round((n / total) * 100) : 0} %</span>
-                          : <input value={n} onChange={(e) => setCval(p.k, e.target.value)} inputMode="numeric"
+                          : <input aria-label={`Nombre ${p.k}`} value={n} onChange={(e) => setCval(p.k, e.target.value)} inputMode="numeric"
                               className="h-8 w-14 rounded-md border border-line-2 bg-surface-1 text-center font-mono text-txt-hi" />}
                         <StepBtn onClick={() => setC(p.k, 1)}>+</StepBtn>
                       </span>
                     </td>
-                    <td className="px-4 py-2 text-right font-mono text-txt-hi">{fmtInt(n * s)} m²</td>
+                    <td className="px-4 py-2 text-right font-mono text-txt-hi">{s < 0 ? '—' : fmtDec(n * s, 1)} m²</td>
                   </tr>
                 )
               })}
             </tbody>
             <tfoot><tr className="border-t border-line">
               <td className="px-4 py-2 font-medium text-txt-hi">Total</td><td /><td /><td />
-              <td className="px-4 py-2 text-right font-mono text-mint">{total} logement{total > 1 ? 's' : ''} · {fmtInt(shabVarangues)} m² avec varangues</td>
+              <td className="px-4 py-2 text-right font-mono text-mint">{total} logement{total > 1 ? 's' : ''} · {valideSurfaces ? fmtDec(shabVarangues, 1) : '—'} m² avec varangues</td>
             </tr></tfoot>
           </table>
         </div>
-        {modifiee && <button type="button" onClick={() => setSrf({})} className="mt-2 text-sm text-mint underline underline-offset-2">Rétablir les surfaces par défaut</button>}
+        {!valideSurfaces && <p role="alert" className="mt-2 text-coral">Chaque logement doit mesurer au moins 15 m². Sa varangue est comprise dans la surface et doit rester plus petite.</p>}
+        {modifiee && <button type="button" onClick={() => { setSrf({}); setExt({}) }} className="mt-2 text-sm text-mint underline underline-offset-2">Rétablir les surfaces par défaut</button>}
 
         <div className="mt-4 grid grid-cols-2 gap-4">
           <div className="rounded-md border border-line bg-surface-2 p-4">
@@ -605,7 +631,7 @@ function EtapeProgramme({ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, tot
               <button type="button" onClick={() => setPark('ss')} className={`h-8 px-3 text-[13px] ${park === 'ss' ? 'bg-mint text-mint-on' : 'text-txt'}`}>Sous-sol, 1 niveau</button>
             </div>
             <div className="mt-3 font-mono text-lg text-txt-hi">{places == null ? 'Besoin à vérifier' : `${places} places selon la saisie`}</div>
-            {places != null && statioData?.besoin && <p className="mt-1 text-sm text-txt">
+            {statioData?.besoin?.residents != null && <p className="mt-1 text-sm text-txt">
               {statioData.besoin.residents} résidents · {statioData.besoin.visiteurs} visiteurs
               {statioData.besoin.publiques > 0 && ` · ${statioData.besoin.publiques} publiques en plus`}
               {statioData.besoin.page_arrondi && ` · arrondi inférieur p. ${statioData.besoin.page_arrondi}`}
@@ -627,7 +653,7 @@ function EtapeProgramme({ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, tot
                 </div>
                 <p className="mt-2 text-[12px] text-txt-mut">{over
                   ? `Votre demande dépasse l'estimation de ${total - est} logement${total - est > 1 ? 's' : ''}. L'étude sera quand même générée : elle montrera ce qui tient et ce qui bloque.`
-                  : 'Votre demande tient dans l\'estimation. Le calcul complet le confirmera.'}</p>
+                  : 'Ordre de grandeur avant dessin. Seul le calcul vérifie la répartition demandée.'}</p>
               </>
             )}
           </div>
@@ -682,7 +708,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier }: { payload: 
   const kpis = [
     { l: 'Logements', v: String(r.logements), sub: Object.entries(variante.programme?.par_type ?? {}).map(([k, n]) => `${n} ${k}`).join(' · ') },
     { l: 'Niveaux', v: variante.niveaux_label, sub: variante.combles?.logements ? `+ combles (${variante.combles.logements} logement${variante.combles.logements > 1 ? 's' : ''})` : 'Niveaux du projet' },
-    { l: 'Plancher', v: `${fmtInt(r.sdp_m2)} m²`, sub: 'Surface de plancher' },
+    { l: 'Clos estimé', v: `${fmtInt(r.sdp_m2)} m²`, sub: 'Noyaux inclus, avant déductions' },
     { l: 'Places', v: String(variante.stationnement?.places ?? r.places), sub: variante.stationnement?.places_imposees != null ? `${variante.stationnement.places_imposees} exigées par le PLU` : 'Stationnement dessiné' },
     { l: 'Emprise', v: `${fmtInt(variante.emprise_sol_m2)} m²`, sub: 'Projection au sol du plan' },
     { l: 'Sol disponible', v: variante.pleine_terre_m2 == null ? '—' : `${fmtInt(variante.pleine_terre_m2)} m²`, sub: 'Pleine terre à vérifier' },
@@ -777,6 +803,11 @@ function EcranEtude({ payload, variante, selectionner, onModifier }: { payload: 
             ? <><PlanMasseSvg svg={variante.coupe_svg} /><p className="mt-2 text-[11px] text-txt-mut">Coupe de principe produite par le moteur LABUSE pour cette parcelle.</p></>
             : <p className="text-sm text-txt-mut">Coupe non disponible pour cette étude.</p>)}
         </div>
+        {variante.surfaces_plan && <div className="text-xs leading-5 text-txt-mut">
+          {([['Varangues saisies', variante.surfaces_plan.varangues], ['Coursives ouvertes', variante.surfaces_plan.coursives],
+            ['Avec parties ouvertes hors stationnement', variante.surfaces_plan.avec_ouverts], ['Emprise distincte du sous-sol', variante.surfaces_plan.socle_enterre]] as const)
+            .filter(([, m]) => m != null).map(([l, m]) => <div key={l} className="flex justify-between gap-2"><span>{l}</span><b>{fmtDec(m!, 1)} m²</b></div>)}
+        </div>}
         <div className="grid grid-cols-3 gap-3">
           {kpis.map((k) => (
             <div key={k.l} className="rounded-md border border-line bg-surface-2 p-3">

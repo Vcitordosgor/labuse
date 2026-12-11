@@ -374,7 +374,7 @@ def _tableau(terrain, cap) -> str:
     lignes = [
         (("Part étudiée (U/AU)" if _hz > 0.5 else "Terrain (contenance)"), m2_fr(cont)),
         ("Emprise bâtie", f"{m2_fr(emp)}{pct}"),
-        (f"SDP du scénario (R+{max(0, getattr(cap, 'niveaux', 1) - 1)})", m2_fr(cap.sdp_m2)),
+        (f"Clos estimé (R+{max(0, getattr(cap, 'niveaux', 1) - 1)})", m2_fr(cap.sdp_m2)),
         ("Stationnement + allée", m2_fr(cap.surface_stationnement_m2)),
         ("Surface disponible (pleine terre à confirmer)", m2_fr(pt)),
         ("Places dessinées / imposées", f"{cap.places} / {cap.places_imposees if cap.places_imposees is not None else '—'}"),
@@ -416,7 +416,7 @@ def _cartouche(entrees: dict, cap, forme: str, niveaux: int, ref: str, *, genere
     b.append(_txt(x + 12, y0 + 53, f"{commune} · zone {zone}", size=9.5))
     b.append(_txt(x + 12, y0 + 68, f"Parcelles {parcelles}", size=9.5))
     b.append(_txt(x + 12, y0 + 84, f"{forme.replace('_', ' ').capitalize()} R+{max(0, niveaux-1)} · stationnement {_mode_statio(cap)}", size=9))
-    b.append(_txt(x + 12, y0 + 100, f"PLU {millesime_plu or 'millésime en vigueur'} · BD TOPO", size=8.5, fill="#555"))
+    b.append(_txt(x + 12, y0 + 100, f"PLU {millesime_plu or 'millésime non renseigné'} · BD TOPO", size=8.5, fill="#555"))
     b.append(_txt(x + 12, y0 + 115, f"Généré le {genere_le} · {numero}", size=8.5, fill="#555"))
     b.append(_txt(x + 12, y0 + 134, "Esquisse indicative — pas une étude d’architecte", size=9, fill="#B45309", weight="600"))
     return "".join(b)
@@ -657,7 +657,7 @@ def coupe_svg(scenario, contexte: Contexte, *, ref: str, genere_le: str, numero:
                 # chaque gradin EST un R+N complet : on nomme ses niveaux (RDC, R+1…), comme le volume droit.
                 b.append(_txt(gX + 3, Y(base + n * h_et) - 3, "RDC" if n == 0 else f"R+{n}", size=6.5, fill="#7A3B2C"))
         b.append(_txt((bX + bX + bW) / 2.0, Y(max(tn_at(bf), tn_at(bb)) + H_bat) - 8,
-                      f"bâtiment en {n_grad} gradins (un décrochement par étage)", size=8.5, anchor="middle", fill="#7A3B2C"))
+                      f"Hypothèse de {n_grad} gradins à vérifier", size=8.5, anchor="middle", fill="#7A3B2C"))
     else:
         b.append(f'<rect x="{bX:.1f}" y="{Y(sol + H_bat):.1f}" width="{bW:.1f}" height="{H_bat * sc:.1f}" '
                  'fill="#F5C6B8" stroke="#111" stroke-width="1.4"/>')

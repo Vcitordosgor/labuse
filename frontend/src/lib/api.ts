@@ -2761,7 +2761,7 @@ export interface EtudeScenario {
   combles?: { logements: number; citation: string | null; phrase: string; texte: string } | null
   a_verifier_secours?: string | null   // ETUDE-FORMES-4 — 3e famille : accès des secours à vérifier
   stationnement: {
-    residents?: number | null; visiteurs?: number; publiques?: number; conditions?: string[]; page_arrondi?: number | null
+    residents?: number | null; visiteurs?: number | null; publiques?: number | null; conditions?: string[]; page_arrondi?: number | null
     places: number; places_imposees: number | null; details_places: Record<string, { nb: number; places_unitaires: number | null }>
     m2_par_place: number | null; surface_stationnement_m2: number
     note: { allee_unique: boolean; deux_cotes: boolean; raison: string } | null
@@ -2942,7 +2942,7 @@ export interface EtudeStationnementRegimes {
   } | null
 }
 export interface EtudeStationnementOut {
-  besoin?: { places: number | null; residents: number; visiteurs: number; publiques: number; conditions: string[]; arrondi: string | null; page_arrondi: number | null } | null
+  besoin?: { places: number | null; residents: number | null; visiteurs: number | null; publiques: number | null; conditions: string[]; arrondi: string | null; page_arrondi: number | null } | null
   commune: string; insee: string; zone: string; type_projet: string
   regimes: EtudeStationnementRegimes
   // ETUDE-V6-4 (item 5) — mixité sociale servie dès l'étape 2. (item 3) — lien doc + millésime.
@@ -2973,6 +2973,7 @@ export interface EtudeGrandeur { valeur_m2: number | null; statut: string; detai
 // ABSENTE (mandat §C) ne porte que role/role_label + absente=true + raison ; on garde les champs
 // scénario typés (on NE les lit QU'APRÈS avoir vérifié `!absente`).
 export interface EtudeVariante extends EtudeScenario {
+  surfaces_plan?: { clos_estime: number | null; varangues: number | null; coursives: number | null; avec_ouverts: number | null; socle_enterre: number | null }
   decision?: {
     lignes: Array<{ type: string; demande: number | null; plan: number | null; manque: number | null }>
     demande: number | null; plan: number | null; manque: number | null; coherent: boolean
