@@ -82,6 +82,12 @@ export function RisquesSection({ f, contraintes, etat }: {
     : -1
   const aleaDom = domIdx >= 0 ? aleas[domIdx] : null
   const aleasAutres = aleas.filter((_, i) => i !== domIdx)
+  // FRONT-CHIFFRES-2 (F01e) — le cran de la jauge de l'aléa dominant suit la SYNTHÈSE DÉCIDÉE AU BACK
+  // (`f.aleas.synthese`, moteur `_aleas_block`) : rédhibitoire ou fort → jauge pleine (3/3). La carte LIT
+  // la synthèse servie au lieu de refaire le test sur les niveaux. Sinon, cran du niveau de l'aléa dominant.
+  const aleaDomCran: 0 | 1 | 2 | 3 = aleaDom
+    ? (f.aleas?.synthese === 'redhibitoire' || f.aleas?.synthese === 'fort' ? 3 : aleaCran(aleaDom.niveau, aleaDom.redhibitoire))
+    : 0
   const sols = f.sols
 
   // Pente la plus raide (couche « pente ») : rendue à part, nettoyée de son jargon de bilan.
@@ -130,7 +136,7 @@ export function RisquesSection({ f, contraintes, etat }: {
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 16, fontWeight: 700, color: '#F3EBD6' }}>
-                  {fmtAlea(aleaDom.nature)}{aleaDom.redhibitoire && <Badge ton="ambre" className="ml-1.5">rédhibitoire</Badge>}
+                  {fmtAlea(aleaDom.nature)}{(f.aleas?.synthese === 'redhibitoire' || aleaDom.redhibitoire) && <Badge ton="ambre" className="ml-1.5">rédhibitoire</Badge>}
                 </div>
                 {aleaDom.part_pct != null && (
                   <div style={{ fontSize: 13, color: '#C9BF9F' }}>Sur <span style={{ fontWeight: 600, color: '#F3EBD6' }}>{fmtPart(aleaDom.part_pct)} %</span> de la parcelle</div>
@@ -138,8 +144,8 @@ export function RisquesSection({ f, contraintes, etat }: {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flex: 'none' }}>
                 {aleaDom.niveau && <div style={{ fontSize: 13, fontWeight: 700, color: '#F2C14E' }}>niveau {fmtIntensite(aleaDom.niveau)}</div>}
-                <div role="img" aria-label={`Niveau ${aleaCran(aleaDom.niveau, aleaDom.redhibitoire)} sur 3`} style={{ display: 'flex', gap: 3 }}>
-                  {[0, 1, 2].map((i) => <i key={i} style={{ width: 22, height: 6, borderRadius: 9999, background: i < aleaCran(aleaDom.niveau, aleaDom.redhibitoire) ? '#F2C14E' : '#4A3F1C' }} />)}
+                <div role="img" aria-label={`Niveau ${aleaDomCran} sur 3`} style={{ display: 'flex', gap: 3 }}>
+                  {[0, 1, 2].map((i) => <i key={i} style={{ width: 22, height: 6, borderRadius: 9999, background: i < aleaDomCran ? '#F2C14E' : '#4A3F1C' }} />)}
                 </div>
               </div>
             </div>

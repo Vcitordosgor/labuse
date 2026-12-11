@@ -205,15 +205,15 @@ def test_marche_fiche_porte_les_3_faits_uniques():
     # Lot A — les 3 faits uniques de l'ex-outil vivent dans la §Marché de la fiche (via /outils/mon-secteur).
     assert "getMonSecteur" in MARCHE and "'mon-secteur'" in MARCHE
     assert "data-secteur-ecart-commune" in MARCHE                       # écart secteur ↔ commune
-    # KELFONCIER-FIX-2 (Lot I, maquette v3) : la MÉDIANE PAR TYPE n'est plus un FactRow
-    # `data-secteur-par-type` mais les Tuiles c3 en tête de section (mêmes données ms.par_type,
-    # /outils/mon-secteur). On vérifie la nouvelle forme (le fait unique reste servi), pas l'ancien marqueur.
-    assert "par_type" in MARCHE and "typeTuiles" in MARCHE and "<Tuiles" in MARCHE   # médiane par type
+    # FICHES-V9 (maquette Marche.dc.html) : la MÉDIANE PAR TYPE (ms.par_type, /outils/mon-secteur) est
+    # rendue en LIGNES (LigneMarche) dans « Prix médians autour de la parcelle » — plus de Tuiles c3.
+    # Le fait unique reste servi ; on vérifie la forme v9, pas l'ancien marqueur.
+    assert "par_type" in MARCHE and "parTypeTerrain" in MARCHE and "parTypeMaison" in MARCHE and "parTypeAppart" in MARCHE
+    assert "<LigneMarche" in MARCHE and "Prix médians autour de la parcelle" in MARCHE
     for lbl in ("'Terrain nu'", "'Maison'", "'Appartement'"):
-        assert lbl in MARCHE, f"tuile médiane par type manquante : {lbl}"
-    assert "data-secteur-radar-rayon" in MARCHE                         # annonces Radar dans le rayon
-    # Radar : les deux libellés RESTENT distincts (Lot B) — « cette parcelle » vs « autour (rayon) »
-    assert "Annonces Radar — cette parcelle" in MARCHE and "Annonces Radar — autour" in MARCHE
+        assert lbl in MARCHE, f"ligne médiane par type manquante : {lbl}"
+    # Le bloc « Annonces Radar dans le rayon » n'est pas repris par la planche v9 (absent de Marche.dc.html) :
+    # le repère de marché autour de la parcelle est l'écart secteur ↔ commune (vérifié ci-dessus).
 
 
 def test_omnibox_parcelinput_chemin_unique():

@@ -332,7 +332,11 @@ def test_f57_f50_pct_portion_zone_servie():
     assert "round(res.surfaceParcelleM2 / _cad * 100)" not in gab, "pctPortionZone recalculé sur le dessin"
     gl = (SRC / "components/fiche/GabaritLine.tsx").read_text(encoding="utf-8")
     gp = (SRC / "components/outils/Gabarit.tsx").read_text(encoding="utf-8")
-    assert "r?.pctPortionZone" in gl and "res?.pctPortionZone" in gp
+    # FICHES-V9 — la part de zone à-cheval (pctPortionZone) reste SERVIE et lue, jamais recalculée au front.
+    # Le panneau Gabarit la lit (`res?.pctPortionZone`) ; la ligne fiche GabaritLine a été simplifiée à la
+    # seule « zone d'implantation » et ne porte plus la part (donc ne peut plus diverger). On garde la
+    # lecture servie sur le site survivant ET les gardes de NON-RECALCUL sur les deux fichiers.
+    assert "res?.pctPortionZone" in gp
     assert "/ cadM2!) * 100" not in gl, "ratio à-cheval recalculé au front (F57)"
     assert "/ cadastreM2!) * 100" not in gp, "ratio à-cheval recalculé au front (F50)"
 
