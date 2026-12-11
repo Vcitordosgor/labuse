@@ -1,0 +1,511 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes'?>
+<feed xmlns:georss="http://www.georss.org/georss" xmlns:gpf_dl="https://data.geopf.fr/annexes/ressources/xsd/gpf_dl.xsd" xmlns="http://www.w3.org/2005/Atom" xmlns:inspire_dls="http://inspire.ec.europa.eu/schemas/inspire_dls/1.0" xml:lang="en" gpf_dl:page="1" gpf_dl:pagesize="50" gpf_dl:pagecount="1" gpf_dl:totalentries="31">
+  <title>BD TOPO®</title>
+  <subtitle>La BD TOPO® version 3.3 contient une description vectorielle 3D (structurée en objets) des éléments du territoire et de ses infrastructures, de précision métrique. Les objets de la BDTOPO® sont structurés en thèmes : • l'administratif ; • le bâti ; • l'hydrographie ; • les lieux nommés ; • l'occupation du sol ; • les services et activités ; • le transport ; • les zones réglementées. Le processus de production 3D permet de fournir l'altimétrie des objets, ainsi que la hauteur des bâtiments. Le relief est décrit sous forme de modèles numériques de terrain (MNT). Depuis la version 3.0, tous les objets possèdent un identifiant unique et stable dans le temps.</subtitle>
+  <id>https://data.geopf.fr/telechargement/resource/BDTOPO</id>
+  <updated>2026-10-28T14:59:00+01:00</updated>
+  <link href="https://data.geopf.fr/telechargement/resource/BDTOPO?lang=fr" hreflang="fr" rel="alternate" type="application/atom+xml" title="BD TOPO®"/>
+  <link href="https://data.geopf.fr/telechargement/resource/BDTOPO" rel="self" type="application/atom+xml" title="This document"/>
+  <link href="https://data.geopf.fr/telechargement/capabilities" rel="up" type="application/atom+xml"/>
+  <category term="https://www.opengis.net/def/crs/EPSG/0/4326" label="EPSG:4326"/>
+  <category term="https://www.opengis.net/def/crs/EPSG/0/4471" label="EPSG:4471"/>
+  <category term="https://www.opengis.net/def/crs/EPSG/0/2154" label="RGF93 v1 / Lambert-93 -- France"/>
+  <category term="https://www.opengis.net/def/crs/EPSG/0/2975" label="EPSG:2975"/>
+  <category term="https://www.opengis.net/def/crs/EPSG/0/4467" label="EPSG:4467"/>
+  <category term="https://www.opengis.net/def/crs/EPSG/0/5490" label="EPSG:5490"/>
+  <category term="https://www.opengis.net/def/crs/EPSG/0/2972" label="EPSG:2972"/>
+  <gpf_dl:zone term="D019" label="D019 Corrèze"/>
+  <gpf_dl:zone term="D014" label="D014 Calvados"/>
+  <gpf_dl:zone term="D043" label="D043 Haute-Loire"/>
+  <gpf_dl:zone term="D057" label="D057 Moselle"/>
+  <gpf_dl:zone term="D036" label="D036 Indre"/>
+  <gpf_dl:zone term="D078" label="D078 Yvelines"/>
+  <gpf_dl:zone term="D027" label="D027 Eure"/>
+  <gpf_dl:zone term="D971" label="D971 Guadeloupe"/>
+  <gpf_dl:zone term="D054" label="D054 Meurthe-et-Moselle"/>
+  <gpf_dl:zone term="D064" label="D064 Pyrénées-Atlantiques"/>
+  <gpf_dl:zone term="SPM" label="SPM Saint-Pierre-et-Miquelon"/>
+  <gpf_dl:zone term="D013" label="D013 Bouches-du-Rhône"/>
+  <gpf_dl:zone term="D068" label="D068 Haut-Rhin"/>
+  <gpf_dl:zone term="R53" label="R53 Bretagne"/>
+  <gpf_dl:zone term="D010" label="D010 Aube"/>
+  <gpf_dl:zone term="R02" label="R02 Martinique"/>
+  <gpf_dl:zone term="BLM" label="BLM Saint-Barthélemy"/>
+  <gpf_dl:zone term="D087" label="D087 Haute-Vienne"/>
+  <gpf_dl:zone term="D089" label="D089 Yonne"/>
+  <gpf_dl:zone term="D977" label="D977 Saint-Barthélemy"/>
+  <gpf_dl:zone term="D041" label="D041 Loir-et-Cher"/>
+  <gpf_dl:zone term="D061" label="D061 Orne"/>
+  <gpf_dl:zone term="R04" label="R04 La Réunion"/>
+  <gpf_dl:zone term="D056" label="D056 Morbihan"/>
+  <gpf_dl:zone term="R03" label="R03 Guyane"/>
+  <gpf_dl:zone term="D085" label="D085 Vendée"/>
+  <gpf_dl:zone term="D086" label="D086 Vienne"/>
+  <gpf_dl:zone term="D006" label="D006 Alpes-Maritimes"/>
+  <gpf_dl:zone term="D007" label="D007 Ardèche"/>
+  <gpf_dl:zone term="D094" label="D094 Val-de-Marne"/>
+  <gpf_dl:zone term="D053" label="D053 Mayenne"/>
+  <gpf_dl:zone term="D077" label="D077 Seine-et-Marne"/>
+  <gpf_dl:zone term="R28" label="R28 Normandie"/>
+  <gpf_dl:zone term="D005" label="D005 Hautes-Alpes"/>
+  <gpf_dl:zone term="D049" label="D049 Maine-et-Loire"/>
+  <gpf_dl:zone term="D079" label="D079 Deux-Sèvres"/>
+  <gpf_dl:zone term="D017" label="D017 Charente-Maritime"/>
+  <gpf_dl:zone term="R84" label="R84 Auvergne-Rhône-Alpes"/>
+  <gpf_dl:zone term="FXX" label="FXX France métropolitaine"/>
+  <gpf_dl:zone term="D071" label="D071 Saône-et-Loire"/>
+  <gpf_dl:zone term="D972" label="D972 Martinique"/>
+  <gpf_dl:zone term="R75" label="R75 Nouvelle-Aquitaine"/>
+  <gpf_dl:zone term="D001" label="D001 Ain"/>
+  <gpf_dl:zone term="D048" label="D048 Lozère"/>
+  <gpf_dl:zone term="D073" label="D073 Savoie"/>
+  <gpf_dl:zone term="D044" label="D044 Loire-Atlantique"/>
+  <gpf_dl:zone term="MTQ" label="MTQ Martinique"/>
+  <gpf_dl:zone term="D075" label="D075 Paris"/>
+  <gpf_dl:zone term="MYT" label="MYT Mayotte"/>
+  <gpf_dl:zone term="D015" label="D015 Cantal"/>
+  <gpf_dl:zone term="D069" label="D069 Rhône"/>
+  <gpf_dl:zone term="D072" label="D072 Sarthe"/>
+  <gpf_dl:zone term="D975" label="D975 Saint-Pierre-et-Miquelon"/>
+  <gpf_dl:zone term="D976" label="D976 Mayotte"/>
+  <gpf_dl:zone term="D012" label="D012 Aveyron"/>
+  <gpf_dl:zone term="D026" label="D026 Drôme"/>
+  <gpf_dl:zone term="D034" label="D034 Hérault"/>
+  <gpf_dl:zone term="MAF" label="MAF Saint-Martin"/>
+  <gpf_dl:zone term="D093" label="D093 Seine-Saint-Denis"/>
+  <gpf_dl:zone term="D063" label="D063 Puy-de-Dôme"/>
+  <gpf_dl:zone term="FRA" label="FRA France entière"/>
+  <gpf_dl:zone term="R06" label="R06 Mayotte"/>
+  <gpf_dl:zone term="D028" label="D028 Eure-et-Loir"/>
+  <gpf_dl:zone term="GUF" label="GUF Guyane"/>
+  <gpf_dl:zone term="D082" label="D082 Tarn-et-Garonne"/>
+  <gpf_dl:zone term="D046" label="D046 Lot"/>
+  <gpf_dl:zone term="D092" label="D092 Hauts-de-Seine"/>
+  <gpf_dl:zone term="D047" label="D047 Lot-et-Garonne"/>
+  <gpf_dl:zone term="D050" label="D050 Manche"/>
+  <gpf_dl:zone term="D024" label="D024 Dordogne"/>
+  <gpf_dl:zone term="D008" label="D008 Ardennes"/>
+  <gpf_dl:zone term="D022" label="D022 Côtes-d’Armor"/>
+  <gpf_dl:zone term="R93" label="R93 Provence-Alpes-Côte d'Azur"/>
+  <gpf_dl:zone term="D011" label="D011 Aude"/>
+  <gpf_dl:zone term="D058" label="D058 Nièvre"/>
+  <gpf_dl:zone term="D032" label="D032 Gers"/>
+  <gpf_dl:zone term="R27" label="R27 Bourgogne-Franche-Comté"/>
+  <gpf_dl:zone term="D02B" label="D02B Haute-Corse"/>
+  <gpf_dl:zone term="D083" label="D083 Var"/>
+  <gpf_dl:zone term="D090" label="D090 Territoire de Belfort"/>
+  <gpf_dl:zone term="D051" label="D051 Marne"/>
+  <gpf_dl:zone term="D065" label="D065 Hautes-Pyrénées"/>
+  <gpf_dl:zone term="SBA" label="SBA"/>
+  <gpf_dl:zone term="D076" label="D076 Seine-Maritime"/>
+  <gpf_dl:zone term="D067" label="D067 Bas-Rhin"/>
+  <gpf_dl:zone term="D045" label="D045 Loiret"/>
+  <gpf_dl:zone term="R32" label="R32 Hauts-de-France"/>
+  <gpf_dl:zone term="D059" label="D059 Nord"/>
+  <gpf_dl:zone term="D070" label="D070 Haute-Saône"/>
+  <gpf_dl:zone term="REU" label="REU La Réunion"/>
+  <gpf_dl:zone term="D016" label="D016 Charente"/>
+  <gpf_dl:zone term="D021" label="D021 Côte-d’Or"/>
+  <gpf_dl:zone term="D040" label="D040 Landes"/>
+  <gpf_dl:zone term="D978" label="D978 Saint-Martin"/>
+  <gpf_dl:zone term="D074" label="D074 Haute-Savoie"/>
+  <gpf_dl:zone term="D023" label="D023 Creuse"/>
+  <gpf_dl:zone term="D052" label="D052 Haute-Marne"/>
+  <gpf_dl:zone term="R24" label="R24 Centre-Val de Loire"/>
+  <gpf_dl:zone term="D095" label="D095 Val-d'Oise"/>
+  <gpf_dl:zone term="D002" label="D002 Aisne"/>
+  <gpf_dl:zone term="D081" label="D081 Tarn"/>
+  <gpf_dl:zone term="D030" label="D030 Gard"/>
+  <gpf_dl:zone term="D973" label="D973 Guyane"/>
+  <gpf_dl:zone term="D004" label="D004 Alpes-de-Haute-Provence"/>
+  <gpf_dl:zone term="R76" label="R76 Occitanie"/>
+  <gpf_dl:zone term="R44" label="R44 Grand Est"/>
+  <gpf_dl:zone term="D009" label="D009 Ariège"/>
+  <gpf_dl:zone term="D080" label="D080 Somme"/>
+  <gpf_dl:zone term="D033" label="D033 Gironde"/>
+  <gpf_dl:zone term="D039" label="D039 Jura"/>
+  <gpf_dl:zone term="GLP" label="GLP Guadeloupe"/>
+  <gpf_dl:zone term="D003" label="D003 Allier"/>
+  <gpf_dl:zone term="D029" label="D029 Finistère"/>
+  <gpf_dl:zone term="R52" label="R52 Pays de la Loire"/>
+  <gpf_dl:zone term="R94" label="R94 Corse"/>
+  <gpf_dl:zone term="D055" label="D055 Meuse"/>
+  <gpf_dl:zone term="D084" label="D084 Vaucluse"/>
+  <gpf_dl:zone term="D025" label="D025 Doubs"/>
+  <gpf_dl:zone term="D018" label="D018 Cher"/>
+  <gpf_dl:zone term="D031" label="D031 Haute-Garonne"/>
+  <gpf_dl:zone term="D091" label="D091 Essonne"/>
+  <gpf_dl:zone term="D037" label="D037 Indre-et-Loire"/>
+  <gpf_dl:zone term="D088" label="D088 Vosges"/>
+  <gpf_dl:zone term="D02A" label="D02A Corse-du-Sud"/>
+  <gpf_dl:zone term="D060" label="D060 Oise"/>
+  <gpf_dl:zone term="D035" label="D035 Ille-et-Vilaine"/>
+  <gpf_dl:zone term="D038" label="D038 Isère"/>
+  <gpf_dl:zone term="D066" label="D066 Pyrénées-Orientales"/>
+  <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+  <gpf_dl:zone term="SMA" label="SMA"/>
+  <gpf_dl:zone term="R11" label="R11 Île-de-France"/>
+  <gpf_dl:zone term="D062" label="D062 Pas-de-Calais"/>
+  <gpf_dl:zone term="R01" label="R01 Guadeloupe"/>
+  <gpf_dl:zone term="D042" label="D042 Loire"/>
+  <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+  <gpf_dl:format term="GPKG" label="GPKG (GeoPackage)"/>
+  <gpf_dl:format term="FlatGeoBuf" label="FlatGeoBuf"/>
+  <gpf_dl:format term="GeoParquet" label="GeoParquet"/>
+  <gpf_dl:format term="SQL" label="SQL (Structured Query Language)"/>
+  <gpf_dl:editionDateStart>2008-09-14</gpf_dl:editionDateStart>
+  <gpf_dl:editionDateEnd>2026-09-15</gpf_dl:editionDateEnd>
+  <entry>
+    <title>BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2009-02-05</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2009-02-05" rel="alternate" type="application/atom+xml" title="BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2009-02-05"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2009-02-05</id>
+    <updated>2023-10-26T14:59:00+01:00</updated>
+    <content>BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2009-02-05</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2009-02-05</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2009-04-22</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2009-04-22" rel="alternate" type="application/atom+xml" title="BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2009-04-22"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2009-04-22</id>
+    <updated>2023-10-26T14:59:00+01:00</updated>
+    <content>BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2009-04-22</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2009-04-22</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2010-04-07</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2010-04-07" rel="alternate" type="application/atom+xml" title="BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2010-04-07"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2010-04-07</id>
+    <updated>2023-10-26T14:59:00+01:00</updated>
+    <content>BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2010-04-07</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2010-04-07</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2011-04-07</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2011-04-07" rel="alternate" type="application/atom+xml" title="BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2011-04-07"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2011-04-07</id>
+    <updated>2023-10-26T14:59:00+01:00</updated>
+    <content>BDTOPO_2-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2011-04-07</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2011-04-07</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2012-04-05</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2012-04-05" rel="alternate" type="application/atom+xml" title="BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2012-04-05"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2012-04-05</id>
+    <updated>2023-10-26T14:59:00+01:00</updated>
+    <content>BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2012-04-05</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2012-04-05</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2013-06-27</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2013-06-27" rel="alternate" type="application/atom+xml" title="BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2013-06-27"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2013-06-27</id>
+    <updated>2023-10-26T14:59:00+01:00</updated>
+    <content>BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2013-06-27</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2013-06-27</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2014-04-11</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2014-04-11" rel="alternate" type="application/atom+xml" title="BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2014-04-11"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2014-04-11</id>
+    <updated>2023-10-26T14:59:00+01:00</updated>
+    <content>BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2014-04-11</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2014-04-11</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2015-03-31</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2015-03-31" rel="alternate" type="application/atom+xml" title="BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2015-03-31"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2015-03-31</id>
+    <updated>2023-10-26T14:59:00+01:00</updated>
+    <content>BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2015-03-31</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2015-03-31</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2016-04-01</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2016-04-01" rel="alternate" type="application/atom+xml" title="BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2016-04-01"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2016-04-01</id>
+    <updated>2023-10-26T14:59:00+01:00</updated>
+    <content>BDTOPO_2-1_TOUSTHEMES_SHP_RGR92UTM40S_D974_2016-04-01</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2016-04-01</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_2-2_TOUSTHEMES_SHP_RGR92UTM40S_D974_2017-03-30</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-2_TOUSTHEMES_SHP_RGR92UTM40S_D974_2017-03-30" rel="alternate" type="application/atom+xml" title="BDTOPO_2-2_TOUSTHEMES_SHP_RGR92UTM40S_D974_2017-03-30"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-2_TOUSTHEMES_SHP_RGR92UTM40S_D974_2017-03-30</id>
+    <updated>2023-10-26T14:59:00+01:00</updated>
+    <content>BDTOPO_2-2_TOUSTHEMES_SHP_RGR92UTM40S_D974_2017-03-30</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2017-03-30</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_2-2_TOUSTHEMES_SHP_RGR92UTM40S_D974_2018-03-28</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-2_TOUSTHEMES_SHP_RGR92UTM40S_D974_2018-03-28" rel="alternate" type="application/atom+xml" title="BDTOPO_2-2_TOUSTHEMES_SHP_RGR92UTM40S_D974_2018-03-28"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_2-2_TOUSTHEMES_SHP_RGR92UTM40S_D974_2018-03-28</id>
+    <updated>2023-10-26T14:59:00+01:00</updated>
+    <content>BDTOPO_2-2_TOUSTHEMES_SHP_RGR92UTM40S_D974_2018-03-28</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2018-03-28</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-0_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2021-03-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-0_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2021-03-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-0_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2021-03-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-0_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2021-03-15</id>
+    <updated>2023-08-29T14:59:00+01:00</updated>
+    <content>BDTOPO_3-0_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2021-03-15</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="GPKG" label="GPKG (GeoPackage)"/>
+    <gpf_dl:editionDate>2021-03-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-0_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2022-03-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-0_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2022-03-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-0_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2022-03-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-0_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2022-03-15</id>
+    <updated>2023-08-29T14:59:00+01:00</updated>
+    <content>BDTOPO_3-0_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2022-03-15</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="GPKG" label="GPKG (GeoPackage)"/>
+    <gpf_dl:editionDate>2022-03-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2019-03-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2019-03-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2019-03-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2019-03-15</id>
+    <updated>2023-08-29T14:59:00+01:00</updated>
+    <content>BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2019-03-15</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2019-03-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2020-06-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2020-06-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2020-06-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2020-06-15</id>
+    <updated>2023-08-29T14:59:00+01:00</updated>
+    <content>BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2020-06-15</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2020-06-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2021-03-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2021-03-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2021-03-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2021-03-15</id>
+    <updated>2023-08-29T14:59:00+01:00</updated>
+    <content>BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2021-03-15</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2021-03-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2022-03-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2022-03-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2022-03-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2022-03-15</id>
+    <updated>2023-08-29T14:59:00+01:00</updated>
+    <content>BDTOPO_3-0_TOUSTHEMES_SHP_RGR92UTM40S_D974_2022-03-15</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2022-03-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-3_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2023-03-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-3_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2023-03-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-3_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2023-03-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-3_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2023-03-15</id>
+    <updated>2023-08-29T14:59:00+01:00</updated>
+    <content>BDTOPO_3-3_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2023-03-15</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="GPKG" label="GPKG (GeoPackage)"/>
+    <gpf_dl:editionDate>2023-03-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-3_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2024-03-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-3_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2024-03-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-3_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2024-03-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-3_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2024-03-15</id>
+    <updated>2024-04-29T14:59:00+01:00</updated>
+    <content>BDTOPO_3-3_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2024-03-15</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2975" label="EPSG:2975"/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="GPKG" label="GPKG (GeoPackage)"/>
+    <gpf_dl:editionDate>2024-03-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-3_TOUSTHEMES_SHP_RGR92UTM40S_D974_2023-03-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-3_TOUSTHEMES_SHP_RGR92UTM40S_D974_2023-03-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-3_TOUSTHEMES_SHP_RGR92UTM40S_D974_2023-03-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-3_TOUSTHEMES_SHP_RGR92UTM40S_D974_2023-03-15</id>
+    <updated>2023-08-29T14:59:00+01:00</updated>
+    <content>BDTOPO_3-3_TOUSTHEMES_SHP_RGR92UTM40S_D974_2023-03-15</content>
+    <georss:polygon/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2023-03-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-3_TOUSTHEMES_SHP_RGR92UTM40S_D974_2024-03-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-3_TOUSTHEMES_SHP_RGR92UTM40S_D974_2024-03-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-3_TOUSTHEMES_SHP_RGR92UTM40S_D974_2024-03-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-3_TOUSTHEMES_SHP_RGR92UTM40S_D974_2024-03-15</id>
+    <updated>2024-09-10T14:59:00+01:00</updated>
+    <content>BDTOPO_3-3_TOUSTHEMES_SHP_RGR92UTM40S_D974_2024-03-15</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2975" label="EPSG:2975"/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2024-03-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-4_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2025-03-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-4_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2025-03-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-4_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2025-03-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-4_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2025-03-15</id>
+    <updated>2025-04-07T14:59:00+01:00</updated>
+    <content>BDTOPO_3-4_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2025-03-15</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2975" label="EPSG:2975"/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="GPKG" label="GPKG (GeoPackage)"/>
+    <gpf_dl:editionDate>2025-03-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-4_TOUSTHEMES_SHP_RGR92UTM40S_D974_2025-03-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-4_TOUSTHEMES_SHP_RGR92UTM40S_D974_2025-03-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-4_TOUSTHEMES_SHP_RGR92UTM40S_D974_2025-03-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-4_TOUSTHEMES_SHP_RGR92UTM40S_D974_2025-03-15</id>
+    <updated>2025-04-08T14:59:00+01:00</updated>
+    <content>BDTOPO_3-4_TOUSTHEMES_SHP_RGR92UTM40S_D974_2025-03-15</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2975" label="EPSG:2975"/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2025-03-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2025-12-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2025-12-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2025-12-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2025-12-15</id>
+    <updated>2026-01-07T14:59:00+01:00</updated>
+    <content>BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2025-12-15</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2975" label="EPSG:2975"/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="GPKG" label="GPKG (GeoPackage)"/>
+    <gpf_dl:editionDate>2025-12-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-03-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-03-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-03-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-03-15</id>
+    <updated>2026-04-02T14:59:00+01:00</updated>
+    <content>BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-03-15</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2975" label="EPSG:2975"/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="GPKG" label="GPKG (GeoPackage)"/>
+    <gpf_dl:editionDate>2026-03-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-06-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-06-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-06-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-06-15</id>
+    <updated>2026-07-09T14:59:00+01:00</updated>
+    <content>BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-06-15</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2975" label="EPSG:2975"/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="GPKG" label="GPKG (GeoPackage)"/>
+    <gpf_dl:editionDate>2026-06-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-09-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-09-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-09-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-09-15</id>
+    <updated>2026-10-01T14:59:00+01:00</updated>
+    <content>BDTOPO_3-5_TOUSTHEMES_GPKG_RGR92UTM40S_D974_2026-09-15</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2975" label="EPSG:2975"/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="GPKG" label="GPKG (GeoPackage)"/>
+    <gpf_dl:editionDate>2026-09-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2025-12-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2025-12-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2025-12-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2025-12-15</id>
+    <updated>2025-12-21T14:59:00+01:00</updated>
+    <content>BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2025-12-15</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2975" label="EPSG:2975"/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2025-12-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-03-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-03-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-03-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-03-15</id>
+    <updated>2026-04-10T14:59:00+01:00</updated>
+    <content>BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-03-15</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2975" label="EPSG:2975"/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2026-03-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-06-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-06-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-06-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-06-15</id>
+    <updated>2026-07-01T14:59:00+01:00</updated>
+    <content>BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-06-15</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2975" label="EPSG:2975"/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2026-06-15</gpf_dl:editionDate>
+  </entry>
+  <entry>
+    <title>BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-09-15</title>
+    <link href="https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-09-15" rel="alternate" type="application/atom+xml" title="BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-09-15"/>
+    <id>https://data.geopf.fr/telechargement/resource/BDTOPO/BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-09-15</id>
+    <updated>2026-10-05T14:59:00+01:00</updated>
+    <content>BDTOPO_3-5_TOUSTHEMES_SHP_RGR92UTM40S_D974_2026-09-15</content>
+    <georss:polygon/>
+    <category term="https://www.opengis.net/def/crs/EPSG/0/2975" label="EPSG:2975"/>
+    <gpf_dl:zone term="D974" label="D974 La Réunion"/>
+    <gpf_dl:format term="SHP" label="SHP (Shapefile)"/>
+    <gpf_dl:editionDate>2026-09-15</gpf_dl:editionDate>
+  </entry>
+</feed>

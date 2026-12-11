@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?><ows:ExceptionReport xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:ows="http://www.opengis.net/ows/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.0.0" xsi:schemaLocation="http://www.opengis.net/ows/1.1 https://data.geopf.fr/wfs/schemas/ows/1.1.0/owsAll.xsd">
+  <ows:Exception exceptionCode="InvalidParameterValue" locator="GetFeature">
+    <ows:ExceptionText>Requested property: datappro is not available for wfs_du:info_surf.  The possible propertyName values are: [gid, gpu_doc_id, gpu_status, gpu_timestamp, partition, libelle, txt, typeinf, typep, nomfic, urlfic, insee, idurba, datvalid, stypeinf, stypep, idinfo, lib_idinfo, the_geom, nature, symbole]</ows:ExceptionText>
+  </ows:Exception>
+</ows:ExceptionReport>

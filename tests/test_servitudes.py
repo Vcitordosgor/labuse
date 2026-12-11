@@ -458,3 +458,87 @@ def test_alea_pac_nomme_et_part_a_une_decimale(db_session):
     assert "porter à connaissance du 26/11/2026" in a["millesime"], a["millesime"]
     assert "porter à connaissance du 26/11/2026" in a["libelle"] and "17,8 %" in a["libelle"], a["libelle"]
     assert "PPR" not in a["millesime"]
+
+
+# ───────── SOURCES-FIX-4 (11/12/2026) — abords probables des monuments historiques (couche abf) ─────────
+
+def test_abf_libelle_vic_et_nom_du_monument():
+    a = {"denomination": "église", "commune_source": "Sainte-Marie", "protection": "inscrit MH",
+         "reference": "PA97400117"}
+    d = sv._detail("abf", "arrêté", "église", a)
+    assert d.startswith("Abords probables d'un monument historique (500 m autour du monument, périmètre "
+                        "exact à confirmer auprès de l'architecte des Bâtiments de France)")
+    assert "église (Sainte-Marie, inscrit MH, réf. Mérimée PA97400117)" in d
+
+
+def test_abf_une_ligne_par_parcelle_trois_monuments_nommes():
+    mons = [(f"maison {i}", {"reference": f"PA0{i}"}) for i in range(5)]
+    e = sv.effet_abords_probables(mons)
+    assert "5 monuments : maison 0 (réf. Mérimée PA00) ; maison 1" in e and e.endswith("et 2 autres")
+    assert sv.effet_abords_probables(mons[:1]).endswith("— maison 0 (réf. Mérimée PA00)")
+    assert sv.effet_abords_probables(mons[:4]).endswith("et 1 autre")
+
+
+def test_abf_famille_controlee_et_jamais_exclusion():
+    from labuse import couverture
+    assert sv._KINDS["abf"] == "Abords probables d'un monument historique"
+    assert couverture.CONTROLE_FAMILLE[sv._KINDS["abf"]] == "abf"
+    assert "abf" not in sv._PIEGE_SERVITUDE_KINDS            # signalement (gravité 2), pas servitude
+
+
+def _abf_ins_parcelle(s, idu, wkt):
+    s.execute(text(
+        "INSERT INTO parcels (idu, commune, section, numero, geom, geom_2975, surface_m2, centroid, bbox) VALUES "
+        "(:i,'X','ZZ','9', ST_GeomFromText(:w,4326), ST_Transform(ST_GeomFromText(:w,4326),2975), 800, "
+        " ST_Centroid(ST_GeomFromText(:w,4326)), ST_Envelope(ST_GeomFromText(:w,4326)))"), {"i": idu, "w": wkt})
+
+
+def _abf_ins_tampon(s, ds, ref, lon, lat):
+    s.execute(text(
+        "INSERT INTO spatial_layers (kind, subtype, name, attrs, data_source_id, geom, geom_2975) "
+        "SELECT 'abf', 'arrêté', 'maison', CAST(:a AS jsonb), :ds, ST_Transform(g, 4326), g FROM "
+        "(SELECT ST_Buffer(ST_Transform(ST_SetSRID(ST_MakePoint(:x, :y), 4326), 2975), 500) AS g) t"),
+        {"a": f'{{"denomination":"maison","reference":"{ref}","protection":"inscrit MH"}}', "ds": ds,
+         "x": lon, "y": lat})
+
+
+def _abf_ins_sup(s, ds, sub, wkt):
+    s.execute(text(
+        "INSERT INTO spatial_layers (kind, subtype, name, attrs, data_source_id, geom, geom_2975) VALUES "
+        "('sup', :sub, 'SUP test', '{\"typeass\":\"Périmètre test\"}', :ds, ST_GeomFromText(:w,4326), "
+        " ST_Transform(ST_GeomFromText(:w,4326),2975))"), {"sub": sub, "ds": ds, "w": wkt})
+
+
+@pytest.mark.db
+def test_abf_tampon_signale_masque_par_ac1_et_par_spr(db_session):
+    s = db_session
+    ds = s.execute(text("INSERT INTO data_sources (name, status, last_sync_at) "
+                        "VALUES ('Mérimée test abf', 'ok', '2026-12-05') RETURNING id")).scalar()
+    idu = "97499000AB0001"
+    _abf_ins_parcelle(s, idu, _WKT_AILLEURS)
+    _abf_ins_tampon(s, ds, "PA99999001", 55.6005, -21.3015)          # ~170 m : touche la parcelle
+    s.flush()
+    abf = [c for c in sv.contraintes_parcelle(s, idu) if c.get("kind") == "abf"]
+    assert len(abf) == 1 and "PA99999001" in abf[0]["effet"] and abf[0]["effet"].startswith("Abords probables")
+    pr = sv.pieges_risques(s, idu)
+    assert [(e["famille"], e["gravite"]) for e in pr["elements"]
+            if "Monument" in e["famille"]] == [("Monument historique (abords probables)", 2)]
+
+    # le monument a un vrai périmètre délimité des abords (AC1) : le tampon s'efface, l'AC1 reste
+    _abf_ins_sup(s, ds, "ac1", "POLYGON((55.6 -21.301,55.602 -21.301,55.602 -21.303,55.6 -21.303,55.6 -21.301))")
+    s.flush()
+    cs = sv.contraintes_parcelle(s, idu)
+    assert not [c for c in cs if c.get("kind") == "abf"]
+
+    # parcelle dans un site patrimonial remarquable (AC4) : pas d'abords (C. patr. L621-30)
+    idu2 = "97499000AB0002"
+    w2 = "POLYGON((55.605 -21.3,55.606 -21.3,55.606 -21.301,55.605 -21.301,55.605 -21.3))"
+    _abf_ins_parcelle(s, idu2, w2)
+    _abf_ins_tampon(s, ds, "PA99999002", 55.6055, -21.3015)
+    s.flush()
+    assert [c for c in sv.contraintes_parcelle(s, idu2) if c.get("kind") == "abf"]
+    _abf_ins_sup(s, ds, "ac4", "POLYGON((55.604 -21.299,55.607 -21.299,55.607 -21.302,55.604 -21.302,55.604 -21.299))")
+    s.flush()
+    cs2 = sv.contraintes_parcelle(s, idu2)
+    assert not [c for c in cs2 if c.get("kind") == "abf"]
+    assert any(c.get("kind") == "sup" and c.get("code") == "ac4" for c in cs2)
