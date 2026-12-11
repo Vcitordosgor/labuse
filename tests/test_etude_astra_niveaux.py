@@ -90,6 +90,11 @@ def test_dxf_des_gradins_repart_du_dessin_etage_sans_reprendre_le_sous_sol():
     donnees = dxf(p, "votre_programme", gradins=True)
     assert b"Z10725CM_MODULE_T2" in donnees and b"Z11025CM_MODULE_T2" in donnees
     assert b"30\r\n107.25\r\n" in donnees and b"SOUS_SOL" not in donnees
+    for entite in donnees.decode("ascii").split("0\r\nVERTEX\r\n")[1:]:
+        lignes = entite.splitlines()
+        if lignes[1].startswith("Z"):
+            z = int(lignes[1].split("CM_")[0][1:]) / 100
+            assert lignes[6:10] == ["30", str(z), "70", "32"]
     g["plateformes"].clear()
     with pytest.raises(ValueError, match="Altitude"):
         dxf(p, "votre_programme", gradins=True)

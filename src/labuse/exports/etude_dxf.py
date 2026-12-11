@@ -1,4 +1,4 @@
-"""Fichier de travail 2D DXF R12. Une polyligne par anneau, un calque par objet et niveau."""
+"""Fichier de travail DXF R12. Contours plans et planchers des gradins cotés en XYZ."""
 from __future__ import annotations
 
 import re
@@ -74,7 +74,8 @@ def dxf(payload: dict, ref: str, *, gradins: bool = False) -> bytes:
     def pair(code, value):
         seq.extend((str(code), str(value)))
 
-    pair(999, f"LABUSE {revision} {ref} / RGR92 UTM 40S EPSG:2975 / metres / esquisse 2D")
+    type_dessin = "esquisse avec planchers cotes" if gradins else "esquisse 2D"
+    pair(999, f"LABUSE {revision} {ref} / RGR92 UTM 40S EPSG:2975 / metres / {type_dessin}")
     if gradins:
         pair(999, "GRADINS / planchers: altitudes de projet en m REUN89 / SITE: planimetrie seule")
     pair(0, "SECTION")
@@ -104,14 +105,17 @@ def dxf(payload: dict, ref: str, *, gradins: bool = False) -> bytes:
         pair(66, 1)
         pair(10, 0)
         pair(20, 0)
-        pair(30, cote if gradins else 0)
-        pair(70, int(ferme))
+        pair(30, 0)
+        plancher_cote = gradins and c.startswith("Z")
+        pair(70, int(ferme) | (8 if plancher_cote else 0))
         for x, y, *_ in pts:
             pair(0, "VERTEX")
             pair(8, c)
             pair(10, f"{x:.4f}")
             pair(20, f"{y:.4f}")
-            pair(30, 0)
+            pair(30, cote if plancher_cote else 0)
+            if plancher_cote:
+                pair(70, 32)
         pair(0, "SEQEND")
         pair(8, c)
     pair(0, "ENDSEC")
