@@ -176,6 +176,9 @@ def _places_imposees(scene: Scene, conv: Conventions, regles: ReglesZone,
                places_visiteurs=sum(e.places_visiteurs for _d, e in exs),
                formule=" + ".join(f"{e.formule}" for _d, e in exs),
                places_publiques=sum(getattr(e, "places_publiques", 0) or 0 for _d, e in exs))
+    if bareme.verifier_cumul_aide and "social" in groupes:
+        motif = "Logements libres et aidés. L’assiette des visiteurs et l’arrondi du programme mixte restent à confirmer."
+        return None, detail, _rep(tot, couvert=False, conditions=tot.conditions + (motif,))
     return tot.places, detail, tot
 
 

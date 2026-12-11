@@ -61,3 +61,19 @@ def test_saisie_et_dessin_etang_sale():
     assert b.exiger(logements(12) + logements(4, 3) + logements(3, 4)).places == 22
     assert _besoin_saisi(charger("97416", "Ucv").stationnement, conventions(),
                          programme, "collectif") is None
+
+
+def test_aide_saint_paul_total_non_certifie_et_composantes_conservees():
+    b = charger("97415", "U3c").stationnement
+    ex = b.exiger(logements(26), destination="social")
+    assert (ex.places_residents, ex.places_visiteurs) == (26, 2)
+    assert not ex.couvert and "L. 151-35" in ex.details["reserve"]
+    assert _besoin_saisi(b, conventions(), {"mode": "saisi", "lignes": [
+        {"type": "T2", "nombre": 26, "surface_m2": 56}]}, "social")["places"] is None
+
+
+def test_sainte_marie_operation_d_un_seul_logement():
+    b = charger("97418", "UA").stationnement
+    assert b.exiger(logements(1, surface=100)).places == 2
+    assert b.exiger(logements(1, surface=99)).places == 1
+    assert b.exiger(logements(2, surface=100)).places == 3

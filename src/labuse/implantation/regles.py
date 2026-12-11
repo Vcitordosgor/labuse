@@ -168,6 +168,8 @@ class BaremeStationnement:
     velo: Optional[dict] = None
     plafond_collectif: Optional[float] = None
     page_arrondi: Optional[int] = None
+    verifier_cumul_aide: bool = False
+    isole_grand_logement: bool = False
 
     def velo_requis(self, logements: int, sdp_m2: float,
                     par_pieces: "Optional[list[int]]" = None) -> Optional[tuple[str, str]]:
@@ -374,6 +376,12 @@ class BaremeStationnement:
                         formule = f"{destination} : {sp.places:g} place/logt × {n} logts{_m2}"
                 tot, formule, ecartees = self._cap_plafond(int(tot), n, formule, ())
                 svis, spub = self._parts_visiteurs(destination, n, sdp_tot)
+                if self.verifier_cumul_aide and destination == "social" and svis:
+                    motif = (f"Tableau local : {tot} places résidents et {svis} visiteurs. "
+                             f"Plafond pour {n} logements locatifs aidés éligibles : au plus {n} places "
+                             "(L. 151-35, hors réduction de desserte). Inclusion des visiteurs à confirmer.")
+                    return ExigenceStationnement(int(tot) + svis, int(tot), svis, self.mode, formule, ecartees,
+                                                 conditions + (motif,), False, {"reserve": motif}, places_publiques=spub)
                 det = {"destination": destination}
                 if svis: det["visiteurs"] = svis
                 if spub: det["publiques"] = spub
@@ -494,6 +502,9 @@ class BaremeStationnement:
                     seuil = f" (opération > {l.logements_min - 1} logts)" if l.logements_min else ""
                     candidats.append((v, f"{l.places:g} place/logt × {n} logts{seuil}, arrondi {l.arrondi or self.arrondi}"))
 
+        if (self.isole_grand_logement and destination == "collectif" and n == 1
+                and modules[0].surface_m2 >= 100):
+            candidats.append((2, "Sainte-Marie U13.2, p. 26 · logement unique d’au moins 100 m²"))
         if not candidats:
             # barème validé mais aucune ligne ne couvre le programme dessiné → on ne force pas « Réussi ».
             return ExigenceStationnement(0, 0, 0, self.mode, "règle ne couvrant pas le programme",
@@ -998,12 +1009,14 @@ def _stationnement_etude(insee: str, zone: str, stat: dict) -> BaremeStationneme
         # fractionnaire jusqu’à l’arrondi, y compris pour la part des visiteurs.
         def visiteurs(v):
             return replace(v, arrondi="inferieur", logements_min=6) if v else None
-        return replace(b, arrondi="inferieur", page_arrondi=_ARRONDI_SAINT_PAUL[b.page_pdf],
+        return replace(b, arrondi="inferieur", verifier_cumul_aide=True, page_arrondi=_ARRONDI_SAINT_PAUL[b.page_pdf],
                        visiteurs=visiteurs(b.visiteurs), visiteurs_social=visiteurs(b.visiteurs_social))
     if insee == "97404" and b.page_pdf in (22, 33, 42, 51, 60, 69, 83, 95, 105):
         return replace(b, arrondi="inferieur", page_arrondi=b.page_pdf)
     if insee == "97409" and b.article == "UC 12.2":
         return replace(b, page_pdf=42, page_arrondi=42)
+    if insee == "97418" and b.page_pdf == 26:
+        return replace(b, isole_grand_logement=True)
     if insee == "97423" and b.page_pdf in (22, 36, 50):
         return replace(b, plafond_collectif=2, page_arrondi=b.page_pdf,
                        conditions=tuple(c for c in b.conditions if "plafonnée à 2 places" not in c))

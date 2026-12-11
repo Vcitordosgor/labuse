@@ -325,7 +325,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
       {Entete}
       {step === 1 && <EtapeParcelles {...{ sel, setSel, v, valide, geo1, RecapCol }} />}
       {step === 2 && <EtapeProjet {...{ projet, setProjet, RecapCol }} />}
-      {step === 3 && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: statio.data, RecapCol }} />}
+      {step === 3 && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: saisie === programme ? statio.data : undefined, RecapCol }} />}
       {step === 4 && <EcranCalcul commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={total} onAnnuler={() => { analyse.reset(); setStep(3) }} />}
       {step === 5 && pdf.erreur && <p role="alert" className="p-3 text-coral">{pdf.erreur}</p>}
       {step === 5 && archive && !rouvrir?.revision_id && <p className="p-3 text-amber">Ancien dossier. Dernier calcul disponible pour ces paramètres, version d’origine non garantie.</p>}
@@ -568,7 +568,7 @@ function EtapeProgramme({ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, tot
               {statioData.besoin.page_arrondi && ` · arrondi inférieur p. ${statioData.besoin.page_arrondi}`}
             </p>}
             <p className="mt-1 text-[12px] text-txt-mut">{parkRule}</p>
-            {places != null && statioData?.besoin?.conditions.map((c: string) => <p key={c} className="text-xs text-txt-mut">{c}</p>)}
+            {statioData?.besoin?.conditions.map((c: string) => <p key={c} className="text-xs text-txt-mut">{c}</p>)}
           </div>
           <div className="rounded-md border border-line bg-surface-2 p-4">
             <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Estimation avant calcul</div>
@@ -660,6 +660,11 @@ function EcranEtude({ payload, variante, selectionner, onModifier }: { payload: 
             {([['cadastre','Cadastre entier'],['part_etudiee','Part étudiée au prorata'],['contour_mesure','Contour SIG étudié'],['implantation','Zone d’implantation']] as const).map(([k,label]) => <div key={k} className="flex justify-between py-0.5"><dt>{label}</dt><dd>{payload.perimetre?.[k] == null ? 'Inconnu' : fmtInt(payload.perimetre[k]) + ' m²'}</dd></div>)}
           </dl>}
           <div className="mt-2 text-[12px] text-txt-mut">Stationnement : {payload.entrees?.stationnement === 'sous_sol' ? 'sous-sol, 1 niveau' : 'aérien'}</div>
+          {variante.stationnement?.residents != null && <p className="mt-1 text-xs text-txt-mut">
+            {variante.stationnement.residents} résidents · {variante.stationnement.visiteurs ?? '—'} visiteurs
+            {variante.stationnement.page_arrondi && ` · arrondi inférieur p. ${variante.stationnement.page_arrondi}`}
+          </p>}
+          {variante.stationnement?.conditions?.map(c => <p key={c} className="mt-2 text-xs text-amber">{c}</p>)}
           {payload.terrain_suppose_libere && <div className="mt-1 text-[11px] text-txt-mut">Étude sur terrain nu (bâti supposé démoli).</div>}
           <button type="button" onClick={onModifier} className="mt-3 text-sm text-mint underline underline-offset-2">← Modifier le programme</button>
         </div>

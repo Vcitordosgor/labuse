@@ -105,6 +105,13 @@ def rendu_decision(payload, ref, genere_le):
     plan += '<h2>Stationnement</h2><div class="chiffres">' + bloc(nombre(st.get("places_imposees")), "besoin calculé pour le plan")
     plan += bloc(nombre(st.get("places")), "places au plan") + bloc(mode, "implantation") + "</div>"
     plan += f'<p>{texte(stat.get("regle_courte"))} · art. {texte(stat.get("article"))} · p. {nombre(stat.get("page_pdf"))}</p>'
+    if st.get("residents") is not None:
+        plan += f'<p>{nombre(st["residents"])} résidents · {nombre(st.get("visiteurs"))} visiteurs'
+        if st.get("page_arrondi"):
+            plan += f' · arrondi inférieur p. {nombre(st["page_arrondi"])}'
+        plan += "</p>"
+    for condition in st.get("conditions") or []:
+        plan += f'<p class="note">{texte(condition)}</p>'
     plan += '<p class="note">Les places au plan ne prouvent pas la continuité de la desserte, les girations ni la faisabilité des rampes. Les activités hors logement doivent être instruites séparément.</p>'
     plan += f'<h2>Sol disponible</h2><p>{surface(v.get("pleine_terre_m2"))} à contrôler pour la pleine terre. Vérifier les dalles, les cheminements et les prescriptions de risque.</p>'
     html += page("Plan masse", plan)

@@ -273,6 +273,11 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
         "stationnement": {
             "places": cap.places,
             "places_imposees": cap.places_imposees,
+            "residents": cap.places_imposees_residents,
+            "visiteurs": cap.places_imposees_visiteurs,
+            "publiques": cap.places_publiques_imposees,
+            "conditions": list(cap.stationnement_conditions),
+            "page_arrondi": getattr(scenario.regles.stationnement, "page_arrondi", None),
             "details_places": cap.details_places,
             "m2_par_place": cap.m2_par_place,
             "surface_stationnement_m2": cap.surface_stationnement_m2,
@@ -1105,9 +1110,9 @@ def _besoin_saisi(bareme, conv, programme, type_projet):
     if sum(demande.values()) != sum(l["nombre"] for l in lignes) or not demande.keys() <= modules.keys():
         return None
     ex = bareme.exiger([modules[k] for k, n in demande.items() for _ in range(n)], destination=dest)
-    if not ex or not ex.couvert:
+    if not ex or (not ex.couvert and not ex.details.get("reserve")):
         return None
-    return {"places": ex.places, "residents": ex.places_residents, "visiteurs": ex.places_visiteurs,
+    return {"places": ex.places if ex.couvert else None, "residents": ex.places_residents, "visiteurs": ex.places_visiteurs,
             "publiques": ex.places_publiques, "conditions": list(ex.conditions),
             "arrondi": bareme.arrondi if bareme.page_arrondi else None, "page_arrondi": bareme.page_arrondi}
 
