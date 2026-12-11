@@ -11,6 +11,7 @@ interface Distribution { niveau: number; par_type: Record<string, number>; sdp_m
 export interface Maquette3DProps {
   geojson: FeatureCollection
   hauteurEtageM: number
+  axeCoupe?: 'A–A′' | 'B–B′'
   relief?: { profil_m: [number, number][]; profil_complet: boolean; niveau_zero_estime_m: number | null }
   distribution: Distribution[]
   stationnement: { liaison?: { seuil_m?: number; longueur_m?: number; plancher_m?: number } | null; rampe_detail?: { rampe_profondeur_m: number } | null; mode?: string | null; places_sous_sol?: number | null; niveaux_sous_sol?: number | null } | null
@@ -21,7 +22,7 @@ export interface Maquette3DProps {
   comblesAuSommet?: boolean
 }
 
-export function Maquette3D({ geojson, hauteurEtageM, relief, distribution, stationnement, resume, phrasesNiveaux, comblesAuSommet }: Maquette3DProps) {
+export function Maquette3D({ geojson, hauteurEtageM, relief, distribution, stationnement, resume, phrasesNiveaux, comblesAuSommet, axeCoupe = 'A–A′' }: Maquette3DProps) {
   const m = useMemo(() => creerMaquette3D({ geojson, hauteurEtageM, relief, distribution, stationnement, resume, comblesAuSommet }),
     [geojson, hauteurEtageM, relief, distribution, stationnement, resume, comblesAuSommet])
   const [profil, voirProfil] = useState(false)
@@ -91,7 +92,7 @@ export function Maquette3D({ geojson, hauteurEtageM, relief, distribution, stati
       {sel == null && polys.some(p => p.kind === 'profil') &&
         <label className="flex items-center gap-2 text-xs text-txt-mut">
           <input type="checkbox" checked={profil} onChange={ev => voirProfil(ev.target.checked)} />
-          Superposer le profil de terrain A–A′
+          Superposer le profil de terrain {axeCoupe}
         </label>}
       {/* scène */}
       <svg viewBox={m.viewBox} className="block h-auto w-full rounded-md" style={{ background: '#0C100E' }}
@@ -131,9 +132,9 @@ export function Maquette3D({ geojson, hauteurEtageM, relief, distribution, stati
         <span className="inline-flex items-center gap-1.5 text-xs text-txt-mut">
           <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#55615B' }} />Cages et coursives
         </span>
-        <span className="inline-flex items-center gap-1.5 text-xs text-txt-mut">
+        {m.summary.placesDessinees > 0 && <span className="inline-flex items-center gap-1.5 text-xs text-txt-mut">
           <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#3A4640' }} />Places
-        </span>
+        </span>}
         {polys.some(p => p.kind === 'ppr_bleue') && <span className="inline-flex items-center gap-1.5 text-xs text-txt-mut">
           <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#3B82F6' }} />PPR bleu
         </span>}

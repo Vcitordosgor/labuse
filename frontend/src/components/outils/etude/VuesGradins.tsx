@@ -12,7 +12,7 @@ export function VuesGradins({ gradins, contexte }: { gradins: Gradins; contexte:
   const modele = gradins.modele
   if (!modele) return <PlanMasseSvg svg={gradins.coupe_svg} />
 
-  const terrain = contexte.features.filter(f => ['assiette', 'parcelle', 'ppr_rouge', 'voie'].includes(f.properties?.kind))
+  const terrain = contexte.features.filter(f => ['assiette', 'parcelle', 'ppr_rouge', 'ppr_bleue', 'voie'].includes(f.properties?.kind))
   const dessin: FeatureCollection = { type: 'FeatureCollection', features: [...terrain, ...modele.objets] }
   const niveaux = new Map<number, Record<string, number>>()
   const parAltitude = new Map<number, typeof modele.objets>()
@@ -49,7 +49,7 @@ export function VuesGradins({ gradins, contexte }: { gradins: Gradins; contexte:
       </label>
       <PlanMasseSvg fc={{ type: 'FeatureCollection', features: [...terrain, ...(parAltitude.get(z) ?? [])] }} />
     </>}
-    {vue === '3d' && <Maquette3D geojson={dessin} hauteurEtageM={modele.hauteur_etage_m} relief={modele}
+    {vue === '3d' && <Maquette3D geojson={dessin} hauteurEtageM={modele.hauteur_etage_m} relief={modele} axeCoupe="B–B′"
       distribution={distribution} stationnement={null} />}
   </div>
 }
