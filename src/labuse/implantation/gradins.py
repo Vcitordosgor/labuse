@@ -43,6 +43,9 @@ def proposer(cotes, scenario, feature):
     egout, sommet = regles.hauteur_egout, regles.hauteur_faitage
     if not egout.validee or not egout.valeur or not scene.plateformes:
         return None
+    # Une cellule commerciale du RDC ne peut pas être répétée en étage comme un logement.
+    if scene.of("rdc_activite"):
+        return None
     groupes = defaultdict(list)
     for o in scene.objets:
         if o.kind in niveaux.ETAGE and not o.comble:

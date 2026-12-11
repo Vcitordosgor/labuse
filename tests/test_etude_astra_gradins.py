@@ -64,3 +64,10 @@ def test_un_etage_ne_reapparait_pas_au_dessus_d_un_vide():
     for ref, niveau, bounds in cellules:
         if niveau > 0:
             assert (ref,niveau-1,bounds) in cellules
+
+
+def test_le_local_d_activite_du_rdc_n_est_pas_replique_en_etage():
+    sc = exemple()
+    sc.scene.objets[0] = replace(sc.scene.objets[0], kind="rdc_activite", type_logement=None)
+    cotes = SimpleNamespace(lire=lambda pts: [100.+.3*p.x for p in pts])
+    assert proposer(cotes, sc, feature) is None
