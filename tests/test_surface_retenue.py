@@ -84,19 +84,25 @@ def test_non_bati_garde_la_formulation_surface_a_retenir():
 
 
 # ── Garde-fou : un seul « surface à retenir » par parcelle, TOUS les documents (C6/C9) ───────────
+def test_esquisse_avec_controle_en_echec_reste_une_surface_testee():
+    from labuse.exports.etude_faisabilite import _plan_en_echec
+    echec, motif = _plan_en_echec({"controles": [
+        {"nom": "Haie", "mesure": "1,4 m < 1,5 m", "resultat": "Échoué"},
+    ]})
+    r = surface_a_retenir(614, {"sdp_m2": 450, "plan_en_echec": echec, "motif_echec": motif})
+    assert r["valeur_m2"] == 450 and r["source"] == GRANDEUR_TESTEE
+    assert "Haie" in r["phrase"] and "à retenir" not in r["phrase"].lower()
+
+
 @pytest.mark.reel
-@pytest.mark.parametrize("idu, valeur_attendue, source_attendue", [
-    # ETUDE-STATIONNEMENT-FIX-4 (LOT 1) — le dégagement d'allée est désormais mesuré EXACTEMENT (rectangle
-    # entier, aucune marge de 0,60 m, aucune tolérance de 1 m²) : une allée de 4,99 m échoue. AD0887 perd une
-    # place dont le dégagement ne faisait que 4,99 m (8/12 → 7/10, esquisse 595) ; BW2635 retient le scénario
-    # servi 6 logements (535, variante unique, cf. couverture cohérente). On teste la CONSISTANCE (même surface
-    # partout) sur ces valeurs à jour.
-    # FIX-4 (LOT 1) — HT0538 : plan en échec (haie 1,4 m < 1,5 m) → « surface testée », pas « à retenir ».
-    ("97416000HT0538", 450, GRANDEUR_TESTEE),       # esquisse 450 mais contrôle haie en échec → surface testée
-    ("97422000AD0887", 555, GRANDEUR_SCENARIO),     # desserte roulante continue : 6 logts / 9 places → esquisse 555
-    ("97422000BW2635", 535, GRANDEUR_ESQUISSE),     # scénario servi 6 logts (535) < estimation 3 317
+@pytest.mark.parametrize("idu, logements, places, clos, source_attendue", [
+    # Plans de référence rejoués sur 6ca0b9b0a. Les anciennes surfaces (450, 555,
+    # 535) décrivaient d'autres implantations. HT0538 n'a plus de contrôle en échec.
+    ("97416000HT0538", 5, 4, 370.2, GRANDEUR_ESQUISSE),
+    ("97422000AD0887", 13, 19, 951.4, GRANDEUR_SCENARIO),
+    ("97422000BW2635", 24, 36, 1645.8, GRANDEUR_ESQUISSE),
 ])
-def test_un_seul_surface_a_retenir_tous_documents(session_reelle, idu, valeur_attendue, source_attendue):
+def test_un_seul_surface_a_retenir_tous_documents(session_reelle, idu, logements, places, clos, source_attendue):
     """Dossier (scénario PERSISTÉ), Étude (scénario LIVE) ET Comparatif (compare()) doivent produire LA
     MÊME surface à retenir — sinon deux documents afficheraient deux chiffres (interdit). Le pré-dossier
     lit la même fonction `surface_a_retenir` sur les mêmes entrées (couvert par le chemin canonique)."""
@@ -123,7 +129,12 @@ def test_un_seul_surface_a_retenir_tous_documents(session_reelle, idu, valeur_at
     # une fois (chemin « persisté ») et on la confronte au chemin LIVE de l'Étude.
     est = estimation_rapide_m2(session_reelle, idu)
     retenu = scenario_retenu(payload)
-    scn_live = {"sdp_m2": (retenu or {}).get("resume", {}).get("sdp_m2"),
+    from labuse.exports.etude_faisabilite import _plan_en_echec
+    assert retenu["resume"]["logements"] == logements
+    assert retenu["resume"]["places"] == places
+    assert retenu["resume"]["sdp_m2"] == clos
+    echec, motif = _plan_en_echec(retenu)
+    scn_live = {"sdp_m2": retenu["resume"]["sdp_m2"], "plan_en_echec": echec, "motif_echec": motif,
                 "stationnement_applique": not _bareme_stationnement_absent(payload)}
     sar_etude = surface_a_retenir(est, scn_live)                                      # Étude (live)
     sar_persiste = surface_a_retenir(est, scenario_etude_persiste(session_reelle, idu))  # Dossier/Comparatif/pré-dossier
@@ -131,8 +142,9 @@ def test_un_seul_surface_a_retenir_tous_documents(session_reelle, idu, valeur_at
     assert sar_etude["valeur_m2"] == sar_persiste["valeur_m2"], (
         f"surfaces à retenir divergentes pour {idu} : Étude {sar_etude['valeur_m2']} vs "
         f"Dossier/Comparatif/pré-dossier {sar_persiste['valeur_m2']}")
-    assert sar_persiste["valeur_m2"] == valeur_attendue and sar_persiste["source"] == source_attendue
-    # Sur AD0887, le scénario (795) est retenu — jamais 1 047 (estimation rapide) nu comme capacité.
+    assert sar_etude == sar_persiste
+    assert sar_persiste["valeur_m2"] == round(clos) and sar_persiste["source"] == source_attendue
+    # Sur AD0887, le scénario (951) est retenu — jamais 1 047 (estimation rapide) nu comme capacité.
     assert sar_persiste["valeur_m2"] != 1047
 
 
