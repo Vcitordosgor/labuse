@@ -2767,13 +2767,21 @@ def _attach_au_ouverture(db: Session, payload: dict, idus) -> None:
 
 def _attach_contraintes_signalees(db: Session, payload: dict, idus) -> None:
     """DOCS-COHERENCE-1 (A5) — l'Étude §2 porte la MÊME liste de contraintes que le Dossier §5 (aléas
-    via `_aleas_block` → `servitudes.aleas_parcelle`, DPU via `_dispositifs_block`), « signalée, non
+    via `servitudes.aleas_parcelle`, DPU par intersection), « signalée, non
     interprétée » quand le moteur d'implantation ne les modélise pas. Plus jamais « aucune contrainte »
     quand le Dossier en relève une. Agrégé sur toutes les parcelles de l'assiette (dédoublonné)."""
     if not isinstance(payload, dict):
         return
-    from .app import _aleas_block
+    from .app import _ALEA_NIVEAU_RANG
+    from .servitudes import aleas_parcelle
     vus, items = set(), []
+
+    def niveau_alea(alea):
+        return None if (alea.get("nature") or "").startswith("PPR") else alea.get("niveau")
+
+    def priorite_alea(alea):
+        rang = _ALEA_NIVEAU_RANG.get((niveau_alea(alea) or "").lower(), 0)
+        return not alea.get("redhibitoire"), -rang
 
     def _ajoute(libelle: str):
         cle = libelle.strip().lower()
@@ -2783,9 +2791,11 @@ def _attach_contraintes_signalees(db: Session, payload: dict, idus) -> None:
 
     for idu in (idus or []):
         try:
-            al = _aleas_block(db, idu) or {}
-            for a in (al.get("liste") or []):
-                niv = a.get("niveau")
+            # Le dossier cite les intersections sur la parcelle. La couverture de
+            # toute l’île et les statistiques de la fiche ne participent pas à cette liste.
+            aleas = aleas_parcelle(db, idu)
+            for a in sorted(aleas, key=priorite_alea):
+                niv = niveau_alea(a)
                 # libellé client (comme le Dossier §5) : « _ » techniques → espaces ; jamais le code brut.
                 nat = (a.get("nature") or a.get("libelle") or "").replace("_", " ").replace(
                     "mouvement terrain", "mouvement de terrain")

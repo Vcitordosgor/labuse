@@ -12,7 +12,7 @@ doit traverser l'enrichissement sans planter, et le PDF de refus doit se rendre 
 """
 from __future__ import annotations
 
-import labuse.api.app as app_mod
+import labuse.api.servitudes as servitudes
 import labuse.api.modules as modules
 from labuse.exports import etude_faisabilite as ef
 
@@ -71,10 +71,10 @@ class _FakeDb:
 
 def _mock_aleas(monkeypatch):
     """Au moins un aléa + un DPU ⇒ `items` non vide ⇒ déclencheur exact du 500 d'origine."""
-    monkeypatch.setattr(app_mod, "_aleas_block", lambda db, idu: {
-        "liste": [{"nature": "inondation", "niveau": "fort"},
-                  {"nature": "mouvement_terrain", "niveau": "fort"}]})
-    monkeypatch.setattr(app_mod, "_dispositifs_block", lambda db, idu: {"dpu": True})
+    monkeypatch.setattr(servitudes, "aleas_parcelle", lambda db, idu: [
+        {"nature": "inondation", "niveau": "fort"},
+        {"nature": "mouvement_terrain", "niveau": "fort"},
+    ])
 
 
 def test_contraintes_signalees_ne_plante_pas_sur_terrain_none(monkeypatch):
