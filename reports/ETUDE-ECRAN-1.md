@@ -374,6 +374,53 @@ zone » affiche sa 1ʳᵉ phrase + repli pour le reste. Toujours sans sigle, nom
   d'ENVIRONNEMENT — ex. `pandas`, tests `scoring*` — vues dans mon venv minimal, absentes d'un venv de push
   provisionné) et `frontend/node_modules` présent, sinon il refuse faute de pouvoir vérifier (ou `--no-verify`).
 
+## ETUDE-ECRAN-2 — vues « Vue aérienne » et « Dans la ville »
+
+Onglets insérés dans l'ordre de la planche 5 : Maquette 3D · **Dans la ville** · **Vue aérienne** · Plan
+masse · Coupe. Deux instances maplibre DÉDIÉES, montées seulement à l'ouverture de l'onglet (lazy). Lot
+front, aucun endpoint nouveau (réutilise `/map/tiles/ortho/express`, `/map/tiles/relief`,
+`/map/batiments.geojson`, le fond Plan IGN v2). « Voir cette version » marche dans les deux vues (elles
+lisent la variante AFFICHÉE). PDF hors lot.
+
+**1 — Vue aérienne** (`VueAerienne.tsx`) : vraie photo ortho IGN (Ortho Express 2025, le fond de la carte
+LABUSE), vue de dessus, cadrée sur le terrain, rotation verrouillée (nord en haut). Surcouches depuis le
+`geojson` du moteur : limite de parcelle (pointillé), **bande des reculs** (parcelle en ambre sous la zone
+→ l'anneau de recul ressort sans calcul de différence), zone constructible, emprise du bâtiment, zone du
+PPR (si présente), **longueur des côtés** (symbol-layer), nord, échelle (`ScaleControl`), légende.
+
+**2 — Dans la ville** (`VueVille.tsx`) : maplibre 3D (pitch 58°, vue de trois quarts, rotation + zoom).
+**Bâtiments voisins** = `/map/batiments.geojson` (IGN BD TOPO), gris, extrudés à leur hauteur réelle `h`
+(même source et même extrusion que le mode « Relief + bâtiments » de la carte) ; un voisin sans hauteur
+reste à plat (height 0). **Projet** extrudé NIVEAU PAR NIVEAU (base `L×h`, sommet `(L+1)×h`, h = hauteur
+d'étage du moteur) en volume vert, posé sur sa parcelle. Fond **Plan IGN v2** → **noms des voies** quand la
+carte les a (vérifié à Saint-Denis : « Ravine Cadet », « Chemin des Tamarins »).
+
+**3 — Rien d'inventé** : pas d'arbres, façades, textures, fenêtres. Sous chaque vue : « Volume de principe.
+Bâtiments voisins : IGN. » + le rappel d'implantation étagée s'il est actif.
+
+**4 — Technique** : relief SONDÉ avant `setTerrain` — si le service relief est indisponible (503), la vue
+reste au sol plat au lieu de spammer des erreurs (1 sonde au lieu de 26 tuiles). Carte montée à la demande.
+
+### Preuve (`reports/captures-etude-ecran-1/sxs-v2-*.png`, `v2-*`) — 4 terrains × 2 vues
+
+| Terrain | Projet posé sur sa parcelle / échelle | Écarts restants |
+|---|---|---|
+| AW0008 (L'Étang-Salé) | ✓ R+3 compact, bonne échelle | — |
+| 27 logts (4 parcelles) | ✓ L en R+2 sur l'assiette fusionnée | — |
+| Saint-André AX255+256 | ✓ R+2 sur les 2 parcelles | — |
+| Saint-Denis Um (centre dense) | ✓ petit R+1 parmi de nombreux voisins ; **noms de voies lisibles** | projet petit (2 logts) — réel |
+
+Écarts (et pourquoi) :
+- **Espace boisé classé** : le `geojson` ne porte **aucune feature EBC** (seule la surface retirée est
+  chiffrée dans les contrôles) → non dessiné ; légende conditionnelle (« s'il y en a »). Signalé.
+- **Relief** : `/map/tiles/relief` renvoie **503 dans cet env** (service MNT indisponible ; les autres
+  sessions l'utilisent) → les bâtiments reposent sur un sol plat. Le code rebranche le terrain dès que le
+  relief répond. Pas un bug du code.
+- **Fond** : la planche utilisait un faux fond (toits/arbres dessinés) ; l'écran utilise la **vraie ortho
+  IGN** et les **vrais bâtiments IGN** — c'est l'amélioration voulue par le mandat, pas un écart.
+- **Hauteurs des voisins** non étiquetées (la maquette montrait « 6 m »…) : non demandé, et le mode carte
+  ne les étiquette pas non plus.
+
 ## Tests
 
 - Front : `npx vitest run` → **109 fichiers, 500 tests, tous verts** (dont `maquette3d-axono.test.ts`

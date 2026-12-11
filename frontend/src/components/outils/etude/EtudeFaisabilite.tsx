@@ -20,6 +20,8 @@ import { ParcelInput } from '../../ParcelInput'
 import { PlanMasseSvg } from '../PlanMasseSvg'
 import { PlanParcelle } from './PlanParcelle'
 import { Maquette3D } from './Maquette3DVue'
+import { VueAerienne } from './VueAerienne'
+import { VueVille } from './VueVille'
 import { useOuvrirDocument } from '../../../lib/ouvrirDocument'
 import type { EtudeProgramme } from '../M22Programme'
 
@@ -400,6 +402,17 @@ function EtapeParcelles({ setSel, v, valide, geo1, RecapCol }: any) {
   )
 }
 
+// Ligne sous les vues aérienne / dans la ville : rappel « volume de principe » + source IGN des voisins,
+// et le rappel d'implantation étagée s'il est actif (affiché aussi dans ces vues).
+function NoteVue({ etagee }: { etagee: boolean }) {
+  return (
+    <>
+      <p className="mt-2 text-[11px] text-txt-mut">Volume de principe. Bâtiments voisins : IGN.</p>
+      {etagee && <p className="mt-1 text-[12px] text-amber">Implantation étagée à confirmer : la maquette montre le volume sans les décrochements, voir la coupe.</p>}
+    </>
+  )
+}
+
 function Chiffre1({ val, lib, sub }: { val: string; lib: string; sub?: string }) {
   return (
     <div className="rounded-md border border-line bg-surface-2 p-3">
@@ -588,7 +601,7 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
   // « Voir cette version » : la variante d'OPTIMISATION = la capacité maximale, avec sa géométrie complète.
   const varMax: EtudeVariante | undefined = vs.find((x) => x.role === 'optimisation' && !x.absente)
   const [vueMax, setVueMax] = useState(false)
-  const [vue, setVue] = useState<'3d' | 'plan' | 'coupe'>('3d')
+  const [vue, setVue] = useState<'3d' | 'ville' | 'aerienne' | 'plan' | 'coupe'>('3d')
   const [voirReussis, setVoirReussis] = useState(false)
   if (!varVotre) return <div className="p-6 text-txt-mut">Aucun scénario à afficher.</div>
   // variante AFFICHÉE au centre (vues + 6 chiffres + contrôles) : la vôtre, ou la capacité maximale.
@@ -602,6 +615,7 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
   const aConf = controles.filter((c) => c.resultat === 'À confirmer')
   const reussis = controles.filter((c) => c.resultat === 'Réussi')
   const sansObjet = controles.filter((c) => c.resultat === 'Non applicable' || c.resultat === 'Non effectué')
+  const noteEtagee = controles.some((c) => /étag/i.test(c.nom) && c.resultat === 'À confirmer')
 
   const kpis = [
     { l: 'Logements', v: String(r.logements), sub: Object.entries(variante.programme?.par_type ?? {}).map(([k, n]) => `${n} ${k}`).join(' · ') },
@@ -656,8 +670,9 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
             <button type="button" onClick={() => setVueMax(false)} className="shrink-0 text-mint underline underline-offset-2">← Revenir à mon programme</button>
           </div>
         )}
-        <div className="flex gap-1.5">
-          {([['3d', 'Maquette 3D'], ['plan', 'Plan masse'], ['coupe', 'Coupe']] as const).map(([k, lab]) => (
+        {/* onglets dans l'ordre de la planche 5 : Maquette 3D · Dans la ville · Vue aérienne · Plan masse · Coupe */}
+        <div className="flex flex-wrap gap-1.5">
+          {([['3d', 'Maquette 3D'], ['ville', 'Dans la ville'], ['aerienne', 'Vue aérienne'], ['plan', 'Plan masse'], ['coupe', 'Coupe']] as const).map(([k, lab]) => (
             <button key={k} type="button" onClick={() => setVue(k)}
               className={`h-8 rounded-md border px-3 text-[13px] ${vue === k ? 'border-mint bg-mint text-mint-on' : 'border-line-2 text-txt hover:bg-surface-3'}`}>{lab}</button>
           ))}
@@ -670,9 +685,21 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
                 comblesAuSommet={!!variante.combles?.logements} />
               {/* Gradins : la géométrie par niveau servie ne porte pas les décrochements (emprise globale) ;
                   on ne les invente pas en 3D — on renvoie à la coupe (schéma du moteur). */}
-              {controles.some((c) => /étag/i.test(c.nom) && c.resultat === 'À confirmer') && (
+              {noteEtagee && (
                 <p className="mt-2 text-[12px] text-amber">Implantation étagée à confirmer : la maquette montre le volume sans les décrochements, voir la coupe.</p>
               )}
+            </>
+          )}
+          {vue === 'ville' && variante.geojson && (
+            <>
+              <VueVille geojson={variante.geojson} niveaux={variante.niveaux} hauteurEtageM={payload.hypotheses?.hauteur_etage_m ?? 2.8} />
+              <NoteVue etagee={noteEtagee} />
+            </>
+          )}
+          {vue === 'aerienne' && variante.geojson && (
+            <>
+              <VueAerienne geojson={variante.geojson} />
+              <NoteVue etagee={noteEtagee} />
             </>
           )}
           {vue === 'plan' && (variante.planche_svg
