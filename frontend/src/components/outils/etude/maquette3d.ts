@@ -64,12 +64,15 @@ interface Entree {
   resume: { logements: number; places: number }
 }
 
-const A = (25 * Math.PI) / 180
-const COS_A = Math.cos(A)
-const SIN_A = Math.sin(A)
-const KK = 0.5          // écrasement vertical de la vue de dessus inclinée
-const Z_FACTOR = 0.92   // mètre vertical ≈ 0,92 mètre horizontal à l'écran (cf. référence zs/s)
-const GAP_ECLATE = 3.4  // séparation verticale ajoutée entre niveaux en vue éclatée (m)
+// ISOMÉTRIE ÉQUILIBRÉE (axonométrie à 30°) : ux = (x−y)·C, uy = −(x+y)·S − z·ZS. Les DEUX axes du plan
+// contribuent symétriquement → un bâtiment profond ne dégénère JAMAIS en bande verticale, et les quatre
+// quarts de tour se valent (la rotation 90° échange seulement les deux axes). z est exagéré (ZS) pour que
+// les étages restent lisibles même sur une dalle très plate (grand terrain, peu de niveaux).
+const A = (30 * Math.PI) / 180
+const C = Math.cos(A)   // 0,866 — étalement horizontal
+const S = Math.sin(A)   // 0,5 — fuite du plan de sol
+const ZS = 2.1          // hauteur à l'écran par mètre (exagérée : étages lisibles quel que soit le gabarit)
+const GAP_ECLATE = 5.0  // séparation verticale ajoutée entre niveaux en vue éclatée (m)
 
 function kindOf(f: Feature): string {
   return ((f.properties as { kind?: string } | null)?.kind ?? '')
@@ -106,16 +109,16 @@ function rot(p: Pt, k: number): Pt {
   for (let i = 0; i < ((k % 4) + 4) % 4; i++) { const nx = -y, ny = x; x = nx; y = ny }
   return [x, y]
 }
-// projection isométrique UNITAIRE (échelle 1) — la mise à l'échelle commune est appliquée ensuite.
+// projection isométrique UNITAIRE (échelle 1) — la mise à l'échelle est appliquée ensuite.
 function projU(p: Pt, z: number, k: number): Pt {
   const [x, y] = rot(p, k)
-  const ux = x * COS_A - y * SIN_A
-  const uy = -(KK * (x * SIN_A + y * COS_A)) - z * Z_FACTOR
+  const ux = (x - y) * C
+  const uy = -(x + y) * S - z * ZS   // fond (grand x+y) et haut (grand z) vers le HAUT de l'écran
   return [ux, uy]
 }
 function profondeur(p: Pt[], k: number): number {
   const c = rot(centroide(p), k)
-  return c[0] * SIN_A + c[1] * COS_A
+  return c[0] + c[1]   // profondeur = x+y : plus grand = plus au fond (dessiné en premier)
 }
 function assombrir(hex: string, f: number): string {
   const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16)
@@ -208,8 +211,10 @@ export function creerMaquette3D(e: Entree): Maquette3D {
       const dx = rb[0] - ra[0], dy = rb[1] - ra[1]
       const nx = dy, ny = -dx
       const ln = Math.hypot(nx, ny) || 1
-      if (nx * SIN_A + ny * COS_A < -1e-9) {
-        const f = Math.min(0.8, Math.max(0.5, 0.55 + 0.2 * (-ny / ln)))
+      // face visible si sa normale regarde vers l'avant (vers x+y décroissant) : nx+ny < 0.
+      if (nx + ny < -1e-9) {
+        // deux faces avant ombrées différemment pour le relief (celle tournée vers −x plus sombre).
+        const f = Math.min(0.78, Math.max(0.42, 0.6 + 0.2 * (nx / ln)))
         out.push({ pts: [projU(a, z0, k), projU(b, z0, k), projU(b, z0 + h, k), projU(a, z0 + h, k)], fill: assombrir(col, f), kind, niveau, z })
       }
     }
@@ -255,19 +260,28 @@ export function creerMaquette3D(e: Entree): Maquette3D {
     return out
   }
 
-  // 3) cadrage PAR VUE : chaque face (quart de tour) et chaque état (assemblé/éclaté) est mis à l'échelle
-  // pour REMPLIR le cadre avec une marge de 8 % — jamais écrasé ni rogné. (Un cadrage commun aux 4 faces ×
-  // 2 états rapetissait les vues assemblées à cause de la hauteur de l'éclaté.)
+  // 3) cadrage : échelle PAR FACE, mais PARTAGÉE entre assemblé et éclaté (calée sur l'éclaté, le plus
+  // grand). Ainsi l'éclaté remplit le cadre (marge 8 %) ET l'assemblé, à la MÊME échelle, est plus compact
+  // en hauteur → l'éclaté ÉCARTE visiblement les niveaux (il n'est jamais rééchelonné pour « rentrer »).
   const W = 900, H = 560, MARGE = 0.08
-  function cadrer(scene: Polygone[]): Polygone[] {
+  const bbox = (scene: Polygone[]) => {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
     for (const pg of scene) for (const [x, y] of pg.pts) {
       if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y
     }
-    const dx = (maxX - minX) || 1, dy = (maxY - minY) || 1
-    const s = Math.min((W * (1 - 2 * MARGE)) / dx, (H * (1 - 2 * MARGE)) / dy)
-    const ox = (W - s * dx) / 2 - s * minX
-    const oy = (H - s * dy) / 2 - s * minY
+    return { minX, maxX, minY, maxY, dx: (maxX - minX) || 1, dy: (maxY - minY) || 1 }
+  }
+  // échelle de chaque face = celle qui fait tenir son ÉCLATÉ (toujours le plus haut) dans le cadre.
+  const echelleFace: number[] = []
+  for (let k = 0; k < 4; k++) {
+    const b = bbox(construire(k, true))
+    echelleFace[k] = Math.min((W * (1 - 2 * MARGE)) / b.dx, (H * (1 - 2 * MARGE)) / b.dy)
+  }
+  function cadrer(scene: Polygone[], k: number): Polygone[] {
+    const s = echelleFace[k]
+    const b = bbox(scene)   // on centre l'état courant avec l'échelle partagée (assemblé → plus compact)
+    const ox = (W - s * b.dx) / 2 - s * b.minX
+    const oy = (H - s * b.dy) / 2 - s * b.minY
     return scene.map((pg) => ({ ...pg, pts: pg.pts.map(([x, y]) => [ox + s * x, oy + s * y]) }))
   }
 
@@ -298,7 +312,7 @@ export function creerMaquette3D(e: Entree): Maquette3D {
 
   return {
     viewBox: `0 0 ${W} ${H}`,
-    polygones: (k: number, eclate: boolean) => cadrer(construire(k, eclate)),
+    polygones: (k: number, eclate: boolean) => cadrer(construire(k, eclate), k),
     summary: { niveauxAeriens: nAerien, sousSol, modulesParNiveau, logementsDessines, placesDessinees },
     niveaux, faceDefaut,
   }

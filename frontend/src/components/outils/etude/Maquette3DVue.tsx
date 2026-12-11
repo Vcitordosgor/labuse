@@ -28,13 +28,16 @@ export function Maquette3D({ geojson, hauteurEtageM, distribution, stationnement
   const polys = useMemo(() => m.polygones(face, eclate), [m, face, eclate])
 
   // LES LOGEMENTS DOMINENT : les volumes qui ne sont pas des logements (dalles, noyaux/circulations,
-  // sous-sol, stationnement, allées) passent en aplat très discret. Les modules gardent leur couleur pleine.
+  // sous-sol, stationnement, allées) passent en aplat discret. À la sélection d'un niveau, CE niveau
+  // devient NET (y compris ses places/allées — les 30 places du sous-sol doivent se voir) et les autres
+  // s'estompent fortement.
   const estLogement = (p: Polygone) => p.kind === 'module'
   const opacite = (p: Polygone): number => {
-    const base = estLogement(p) ? 1 : 0.32
-    if (sel == null) return base
-    if (p.niveau === -99) return 0.18 * base + 0.14  // terrain/sol du projet toujours discret
-    return (p.niveau === sel ? 1 : 0.1) * base
+    const logt = estLogement(p)
+    if (sel == null) return logt ? 1 : 0.34
+    if (p.niveau === -99) return 0.1                 // contexte terrain très discret quand on isole un niveau
+    if (p.niveau === sel) return logt ? 1 : 0.82     // niveau choisi : net
+    return logt ? 0.1 : 0.05                          // autres niveaux : estompés
   }
 
   const phrase = sel == null
@@ -84,9 +87,12 @@ export function Maquette3D({ geojson, hauteurEtageM, distribution, stationnement
         {polys.map((p, i) => {
           const logt = estLogement(p)
           const op = opacite(p)
+          const net = sel == null || p.niveau === sel
+          // contour : net sur les logements et sur le niveau sélectionné (délimite les places), effacé ailleurs.
+          const strokeOp = logt ? (net ? 0.5 : 0) : (sel != null && p.niveau === sel ? 0.45 : net ? 0.15 : 0)
           return (
             <polygon key={i} points={pointsAttr(p.pts)} fill={p.fill} fillOpacity={op}
-              stroke="#0A0C0B" strokeWidth={logt ? 0.5 : 0.2} strokeOpacity={logt ? (sel == null || p.niveau === sel ? 0.5 : 0) : 0.15} />
+              stroke="#0A0C0B" strokeWidth={logt ? 0.5 : 0.25} strokeOpacity={strokeOp} />
           )
         })}
       </svg>

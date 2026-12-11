@@ -245,9 +245,51 @@ les logements gardent leur couleur pleine et dominent. La **face par défaut** e
 de logements (`faceDefaut` = étalement maximal des toits). Vérifié : Saint‑André 18 volumes (10 T2·6 T3·
 2 T4), face 2/4 ; L'Étang‑Salé 19 volumes — **aucune régression**, « compté = dessiné » intact.
 
+## Bug bloquant 3D (bande verticale plate) — diagnostic + correctif
+
+**Cas** : révision `EF-c67bebd5d471` (4 parcelles L'Étang-Salé AW0099/0451/0624/0625, UA, 27 logts =
+21 T2 + 6 T3, sous-sol, R+2, cap 44). Bâtiment 38 × 61 m d'emprise, 8,4 m de haut (dalle très plate).
+
+**Cause (mesurée, 4 points) :**
+1. **Projection** dimétrique ASYMÉTRIQUE (`ux = x·cos − y·sin`, `uy = −(x·sin + y·cos)·0,5`) : un bâtiment
+   profond en *y* se projetait haut-et-étroit → **faces 0 et 2 = bandes ~230 × 470** (le symptôme).
+2. **Cadrage par vue** : l'éclaté, plus haut, était rééchelonné pour tenir dans le cadre → l'écartement
+   des niveaux était absorbé → **éclaté ≈ assemblé**.
+3. **Hauteur** (8,4 m) négligeable face à l'emprise (61 m) → étages quasi invisibles.
+4. **Face par défaut** : correcte (la plus large), mais les faces 0/2 restaient inutilisables.
+
+**Correctif :**
+1. **Isométrie équilibrée** `ux = (x−y)·cos30`, `uy = −(x+y)·sin30 − z·ZS` : les deux axes du plan
+   contribuent symétriquement → aucune face ne dégénère (la rotation 90° ne fait qu'échanger les axes).
+2. **Échelle partagée par face** calée sur l'ÉCLATÉ : l'éclaté remplit le cadre ET écarte vraiment les
+   niveaux ; l'assemblé, à la même échelle, est plus compact (jamais rééchelonné pour « rentrer »).
+3. **z exagéré** (`ZS = 2,1`) : étages lisibles quel que soit le rapport longueur/largeur.
+4. **Sélection nette** : le niveau choisi passe net (ses places/allées comprises — les 30 places du
+   sous-sol se voient), les autres s'estompent fortement.
+
+**Culling des faces** recalculé pour la nouvelle direction de vue (face visible si `nx+ny < 0`).
+
+**Test de régression** `maquette3d-axono.test.ts` (16 cas) sur **4 géométries réelles variées** : la
+4-parcelles (bug), AW0008 (compact R+3), une GRANDE (34 logts R+1), une forte PENTE (R+0). Il ÉCHOUE si
+la hauteur dessinée est quasi nulle, si une face dégénère en bande, ou si l'éclaté n'écarte pas les
+niveaux (gap éclaté ≤ 1,4× assemblé).
+
+**Preuve sur 6 terrains** (`reports/captures-etude-ecran-1/`) :
+| Terrain | Forme | Captures |
+|---|---|---|
+| 4 parcelles AW0099+… (cas bug) | long en L, R+2 plat | `bug3d-etang-faceA..D` (4 faces), `-02-eclate`, `-03-soussol-selection` |
+| AW0008 | compact R+3 | `apres-05b-3d-assemble-zoom` |
+| Saint-André AX255+256 | R+2 | `apres-sta-05b-3d-zoom` |
+| AD0812 (8750 m²) | GRANDE R+1, 34 logts | `bug3d-grande-assemble`, `-eclate` |
+| DI0154 (pente 32,9°) | R+0, un niveau | `bug3d-pentue-assemble`, `-eclate` |
+| AW0395 / AI1750 (étroites) | — | **aucune implantation** (parcelle trop étroite < 12 m → le moteur ne dessine pas ; le cas « bâtiment long et fin » est couvert par la 4-parcelles en L) |
+
+Moteur **non touché** (tests pytest implantation/étude verts, inchangés).
+
 ## Tests
 
-- Front : `npx vitest run` → **108 fichiers, 484 tests, tous verts** (dont `maquette3d.test.ts`, 7 cas).
+- Front : `npx vitest run` → **109 fichiers, 500 tests, tous verts** (dont `maquette3d-axono.test.ts`
+  16 cas sur 4 géométries, et `maquette3d.test.ts` 7 cas).
 - Types : `tsc --noEmit` → **0 erreur**.
 - Moteur (pytest, échantillon implantation/étude : plafond, pro-1, formes-3/4) → **31 passés**, inchangés
   (aucune modification de `src/labuse/`).
