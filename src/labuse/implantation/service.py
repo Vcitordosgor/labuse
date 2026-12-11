@@ -520,6 +520,16 @@ def _raccorder_sous_sol(scenario, regles, session=None):
         ss["rampe_longueur_m"] = diagnostic["longueur_m"]
         ss["rampe_pente_pct"] = (diagnostic.get("pente_pct") or
                                   round(100 * ss["rampe_profondeur_m"] / diagnostic["longueur_m"], 2))
+        if diagnostic.get("palier_haut_m") and getattr(session, "session", None) is not None:
+            from sqlalchemy.exc import SQLAlchemyError
+            from shapely.errors import GEOSException
+            from .raccord_voirie import lire_approche
+            try:
+                diagnostic["approche_voie"] = lire_approche(
+                    session.session, session.fond, scene.frame.to_world(rampe.geom_local),
+                    [p.idu for p in scenario.terrain.parcelles])
+            except (SQLAlchemyError, GEOSException):
+                diagnostic["approche_voie"] = None
     elif diagnostic.get("longueur_m"):
         ss["rampe_profondeur_m"] = max(ss["rampe_profondeur_m"], conv.hauteur_sous_sol_m)
         ss["rampe_longueur_m"] = diagnostic["longueur_m"]
