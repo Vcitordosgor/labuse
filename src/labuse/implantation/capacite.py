@@ -40,6 +40,7 @@ class Capacite:
     mixite_applicable: Optional[bool]
     logements_aides_imposes: Optional[int]
     sdp_aidee_imposee_m2: Optional[float]
+    duplex: Optional[dict] = None
     ratio_shab_sdp: Optional[float] = None
     ratio_shab_sdp_par_batiment: dict = field(default_factory=dict)
     details_places: dict = field(default_factory=dict)
@@ -93,32 +94,47 @@ def _sdp_objet(o, conv: Conventions) -> float:
     return a
 
 
-def _logements_par_type(modules, conv: Conventions) -> dict[str, int]:
-    """ETUDE-REPRISE-4 (étape 10) — logements par type : un module = un logement, un DEMI-module de duplex = ½
-    (deux demi-modules superposés font un duplex ; un demi-module orphelin ne compte pas)."""
-    # ETUDE-PRO-1 (essai 9) — un duplex = DEUX demi-modules SUPERPOSÉS (même bâtiment, même emprise, niveaux
-    # consécutifs). Avant, deux demi-modules n'importe où comptaient pour un duplex (T08 : 5 « T4 duplex »
-    # comptés pour 2 réellement superposés). Les demi-modules orphelins ne comptent pas.
-    parts: dict[str, float] = {}
-    piles: dict[tuple, list] = {}
+def _affecter_duplex(modules, conv):
+    """Associer deux contours superposés de même type sur deux niveaux consécutifs."""
+    from shapely import set_precision
+
+    specs = getattr(conv, "modules", {})
+    if not any(m.duplex for m in specs.values()):
+        return {}
+    roles = {}
+    piles = {}
     for o in modules:
-        m = conv.modules.get(o.type_logement)
-        if m is not None and m.duplex:
-            cle = (o.type_logement, o.ref, tuple(round(v, 2) for v in o.geom_local.bounds))
-            piles.setdefault(cle, []).append(o.niveau if o.niveau is not None else 0)
-            parts.setdefault(o.type_logement, 0.0)
+        spec = specs.get(o.type_logement)
+        if spec is None or not spec.duplex:
             continue
-        parts[o.type_logement] = parts.get(o.type_logement, 0.0) + (m.part if m else 1.0)
-    for (t, _ref, _b), niveaux in piles.items():
-        niveaux = sorted(niveaux)
-        i = 0
-        while i + 1 < len(niveaux):
-            if niveaux[i + 1] - niveaux[i] == 1:
-                parts[t] += 1.0
-                i += 2
-            else:
-                i += 1
-    return {t: int(p + 1e-9) for t, p in parts.items()}
+        roles[id(o)] = "sans_paire"
+        if o.niveau is None or not o.ref or o.geom_local.is_empty:
+            continue
+        # Une boîte englobante commune ne prouve pas l'égalité des deux contours.
+        contour = set_precision(o.geom_local, 0.001).normalize()
+        if contour.is_empty:
+            continue
+        niveaux = piles.setdefault((o.ref, o.type_logement, contour.wkb), {})
+        niveaux.setdefault(o.niveau, []).append(o)
+    for niveaux in piles.values():
+        for niveau, objets in sorted(niveaux.items()):
+            suivants = niveaux.get(niveau + 1, [])
+            if len(objets) != 1 or len(suivants) != 1:
+                continue
+            bas, haut = objets[0], suivants[0]
+            if roles[id(bas)] == "sans_paire":
+                roles[id(bas)], roles[id(haut)] = "bas", "haut"
+    return roles
+
+
+def _logements_par_type(modules, conv: Conventions, roles=None) -> dict[str, int]:
+    if roles is None:
+        roles = _affecter_duplex(modules, conv)
+    nombres = {}
+    for o in modules:
+        compte = roles.get(id(o)) in (None, "bas")
+        nombres[o.type_logement] = nombres.get(o.type_logement, 0) + int(compte)
+    return nombres
 
 
 def _places_imposees(scene: Scene, conv: Conventions, regles: ReglesZone,
@@ -195,9 +211,11 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
     modules = scene.of("module")
     # ETUDE-REPRISE-3 (étape 7) — les combles ne sont pas un niveau droit (hauteur à l'égout).
     niveaux = (max((o.niveau for o in modules if not getattr(o, "comble", False)), default=-1) + 1)
-    par_type: dict[str, int] = _logements_par_type(modules, conv)   # étape 10 : duplex = ½ par demi-module
+    roles = _affecter_duplex(modules, conv)
+    par_type = _logements_par_type(modules, conv, roles)
+    attribues = [o for o in modules if roles.get(id(o)) != "sans_paire"] if roles else modules
     shab_par_type: dict[str, float] = {}
-    for o in modules:
+    for o in attribues:
         shab_par_type[o.type_logement] = shab_par_type.get(o.type_logement, 0.0) + \
             conv.shab_module_m2(o.type_logement, o.geom_local.area)
 
@@ -206,7 +224,7 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
     # ETUDE-REPRISE-4 (étape 9) — la varangue d'un module, ouverte, n'est pas du plancher (même règle).
     sdp = sum(_sdp_objet(o, conv) for o in scene.objets if o.kind in ("module", "noyau"))
     coursive = sum(o.geom_local.area for o in scene.of("coursive"))
-    shab = sum(conv.shab_module_m2(o.type_logement, o.geom_local.area) for o in modules)
+    shab = sum(shab_par_type.values())
 
     def aire(kind):
         gs = [o.geom_local for o in scene.of(kind)]
@@ -245,7 +263,7 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
     ratio_bat = {}
     noyaux_bat: dict[str, dict] = {}
     for ref in refs:
-        shab_ref = sum(conv.shab_module_m2(o.type_logement, o.geom_local.area) for o in modules if o.ref == ref)
+        shab_ref = sum(conv.shab_module_m2(o.type_logement, o.geom_local.area) for o in attribues if o.ref == ref)
         sdp_ref = sum(_sdp_objet(o, conv) for o in scene.objets
                       if o.kind in ("module", "noyau") and o.ref == ref)
         if sdp_ref > 0:
@@ -266,13 +284,17 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
         mods_n = [o for o in modules if o.niveau == n]
         pt = {}
         for o in mods_n:
-            pt[o.type_logement] = pt.get(o.type_logement, 0) + 1
+            if roles.get(id(o)) in (None, "bas"):
+                pt[o.type_logement] = pt.get(o.type_logement, 0) + 1
         sdp_n = sum(_sdp_objet(o, conv) for o in scene.objets
                     if o.kind in ("module", "noyau") and o.niveau == n)
         noyau_n = sum(o.geom_local.area for o in scene.of("noyau") if o.niveau == n)
         coursive_n = sum(o.geom_local.area for o in scene.of("coursive") if o.niveau == n)
         distribution.append({"niveau": n, "par_type": pt, "sdp_m2": round(sdp_n, 1),
                              "noyau_m2": round(noyau_n, 1), "coursive_m2": round(coursive_n, 1),
+                             **({"duplex_hauts": sum(roles.get(id(o)) == "haut" for o in mods_n),
+                                 "duplex_sans_paire": sum(roles.get(id(o)) == "sans_paire" for o in mods_n)}
+                                if roles else {}),
                              **({"combles": True} if n >= niveaux else {})})
 
     # mixité : applicable si seuil en SDP franchi, OU seuil en nombre de logements franchi, OU
@@ -303,6 +325,13 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
         m2_par_place=(round(stat / places, 1) if places else None),
         emprise_sol_m2=round(bati, 1), places=places, places_imposees=places_imp,
         distribution_niveaux=distribution,
+        duplex=({"apparies": sum(r == "bas" for r in roles.values()),
+                 "demi_modules_sans_paire": sum(r == "sans_paire" for r in roles.values()),
+                 "varangues_sans_paire_m2": round(sum(conv.varangue_module_m2(o.type_logement)
+                                                     for o in modules if roles.get(id(o)) == "sans_paire"), 1),
+                 "surface_sans_paire_m2": round(sum(conv.shab_module_m2(o.type_logement, o.geom_local.area)
+                                                    for o in modules if roles.get(id(o)) == "sans_paire"), 1)}
+                if roles else None),
         mixite_applicable=mix_app, logements_aides_imposes=aides,
         sdp_aidee_imposee_m2=(round(sdp_aidee, 1) if sdp_aidee is not None else None),
         ratio_shab_sdp=ratio_global, ratio_shab_sdp_par_batiment=ratio_bat,

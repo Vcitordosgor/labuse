@@ -76,12 +76,16 @@ def modele(scenario, contexte, feature):
 
     h = conv.hauteur_etage_m
     objets = []
+    from .capacite import _affecter_duplex
+    roles = _affecter_duplex([o for o in scene.objets if o.kind == "module"], conv)
     for o in scene.objets:
         if o.kind not in ETAGE or o.geom_world is None or o.niveau is None:
             continue
         props = {"kind": o.kind, "ref": o.ref, "niveau": o.niveau, "type_logement": o.type_logement,
                  "decalage_m": decalage(o.ref), "comble": o.comble, "z_relatif_m": round(o.niveau * h, 3),
                  "surface_dessinee_m2": round(o.geom_local.area, 3)}
+        if id(o) in roles:
+            props["partie_duplex"] = roles[id(o)]
         objets.append(feature(o.geom_world, props))
     for (ref, n), g in dalles.items():
         for poly in getattr(g, "geoms", [g]):

@@ -232,9 +232,8 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
     # ETUDE-V6-7 (item 2) — SURFACE TENUE = Σ (logements DESSINÉS par type × surface saisie du type). Une
     # seule vérité (le plan), jamais la surface de la demande. `conv.modules[t].surface_m2` = surface saisie.
     surface_tenue = None
-    if conv is not None:
-        surface_tenue = round(sum(n * conv.modules[t].surface_m2 for t, n in (cap.par_type or {}).items()
-                                  if t in conv.modules), 1)
+    if conv is not None and all(t in conv.modules for t in (cap.par_type or {})):
+        surface_tenue = round(sum(n * conv.modules[t].surface_m2 for t, n in (cap.par_type or {}).items()), 1)
     return {
         "ref": ref,
         "forme": scenario.forme,
@@ -266,6 +265,7 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
                              if getattr(cap, "rdc_activite_m2", 0) else None),
             "sdp_aidee_imposee_m2": cap.sdp_aidee_imposee_m2,
             "surface_tenue_m2": surface_tenue,
+            "duplex": getattr(cap, "duplex", None),
         },
         "distribution_niveaux": cap.distribution_niveaux,
         "combles": combles_affiches(scenario),             # ETUDE-FORMES-3 (point 2) — dits à part

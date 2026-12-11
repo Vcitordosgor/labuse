@@ -127,7 +127,7 @@ def decision(payload, variante):
     statut = variante.get("verdict_affiche") or variante.get("verdict")
     if not coherence or controles["Échoué"]:
         statut = "À revoir"
-    elif manque or (variante.get("stationnement") or {}).get("liaison") or lecture["acces_isole"] or controles["Non effectué"] or controles["À confirmer"] or (payload.get("recherche") or {}).get("etat") == "partielle":
+    elif manque or (variante.get("programme") or {}).get("duplex") or (variante.get("stationnement") or {}).get("liaison") or lecture["acces_isole"] or controles["Non effectué"] or controles["À confirmer"] or (payload.get("recherche") or {}).get("etat") == "partielle":
         statut = "À compléter"
     return {"lecture": lecture, "lignes": lignes, "demande": sum(demande.values()) if demande else None,
             "plan": logements_dessines, "manque": manque, "coherent": coherence, "verdict": verdict,
@@ -157,6 +157,10 @@ def surfaces_plan(payload, variante):
                  if niveaux and all(l.get("coursive_m2") is not None for l in niveaux) else None)
     ouvertes = (round(sum(n * var[k] for k, n in types.items()), 1)
                 if types and all(var.get(k) is not None for k in types) else None)
+    duplex = prog.get("duplex") or {}
+    if ouvertes is not None and duplex.get("demi_modules_sans_paire"):
+        hors_logements = duplex.get("varangues_sans_paire_m2")
+        ouvertes = round(ouvertes + hors_logements, 1) if hors_logements is not None else None
     brut = (round(clos + ouvertes + coursives, 1)
             if None not in (clos, ouvertes, coursives) else None)
     st = variante.get("stationnement") or {}
