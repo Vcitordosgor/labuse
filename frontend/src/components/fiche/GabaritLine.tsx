@@ -3,9 +3,6 @@ import { getGabarit, type GabGeom } from '../../lib/api'
 import { fmtInt } from '../../lib/format'
 import { Vigilance } from './primitives'
 import { Chargement } from '../Loading'
-// FICHE-FIX-5 (Lot J) — le gabarit = vignette pleine largeur + 3 Lignes (valeurs nowrap) ; un seul
-// « Ouvrir le Gabarit » (celui du haut, dans les outils du Potentiel).
-import { Lignes, Ligne } from './formes'
 
 // Tiroir §10 Potentiel — ligne « Gabarit réglementaire » (GABARIT-2). Réutilise les primitives
 // .fiche-v6 (FactRow/PorteOutil/Vigilance), aucun redesign. La hauteur PLU vit en §4 Urbanisme :
@@ -80,21 +77,26 @@ export function GabaritLine({ idu }: { idu: string }) {
         </Vigilance>
       )}
       {r && r.status === 'ok' && (
-        <>
-          {/* FICHE-FIX-5 (Lot J) — VIGNETTE PLEINE LARGEUR, puis 3 Lignes (valeurs nowrap) — plus de
-              lettres en colonne. Détails (portion à cheval, égout) derrière le « i ». Résumé : la vue
-              2D/3D, les retraits par côté et le PPR découpé sont dans l'outil (bouton du haut). */}
-          <div className="flex justify-center">
+        /* FICHES-V9 (LOT D, planche Potentiel) — dessin à GAUCHE, à DROITE : le chiffre en grand
+            (« N m² de zone d'implantation ») puis la LÉGENDE (3 lignes). La hauteur max et le plafond
+            d'emprise vivent uniquement en §4 Urbanisme. */
+        <div className="flex items-center gap-3.5">
+          <div className="flex-none">
             <MiniPlan contour={r.contourGeoJSON} zone={r.zoneImplantationGeoJSON}
               retrait={r.retraitsGeoJSON} excl={r.exclusionsGeoJSON} />
           </div>
-          {/* FICHES-V9 (Lot B) — le Gabarit ne porte PLUS la hauteur max ni le plafond d'emprise :
-              ces deux règles vivent UNIQUEMENT en §4 Urbanisme (maquette). Ici, seule la zone
-              d'implantation (la surface où bâtir après reculs), avec la vignette et sa légende. */}
-          <Lignes>
-            <Ligne label="Zone d'implantation" valeur={`${fmtInt(r.zoneImplantationM2)} m²`} />
-          </Lignes>
-        </>
+          <div className="flex min-w-0 flex-col gap-2.5">
+            <div>
+              <div className="text-[22px] font-bold leading-tight text-txt-hi">{fmtInt(r.zoneImplantationM2)} m²</div>
+              <div className="text-[12px] text-txt-dim">de zone d'implantation</div>
+            </div>
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2 text-[12px] text-txt"><span className="flex-none" style={{ width: 10, height: 10, borderRadius: 2, background: C_ZONE }} />Zone d'implantation</div>
+              <div className="flex items-center gap-2 text-[12px] text-txt"><span className="flex-none" style={{ width: 10, height: 10, borderRadius: 2, background: C_RETRAIT }} />Reculs</div>
+              <div className="flex items-center gap-2 text-[12px] text-txt"><span className="flex-none" style={{ width: 10, height: 10, borderRadius: 2, background: '#070A09', border: '1px solid #8A968F' }} />Bâti existant</div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

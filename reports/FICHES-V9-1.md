@@ -375,6 +375,46 @@ chaque image = **planche | écran CP1578 | écran AS0523**. Captures individuell
 
 Contrôles Lot D : `tsc -b` + **477/477 vitest** + `vite build` VERTS.
 
+## LOT D — reprise (11/12, 2ᵉ relecture Vic) : points annoncés mais pas faits
+
+Relus bloc par bloc en navigateur (côte à côte planche/écran refaits), sur CP1578 et AS0523 :
+
+- **« Aller plus loin » partout** : composant + CSS refaits → une CASE SÉPARÉE par outil, bord vert, titre
+  vert, flèche (plus de bloc plein groupé). Vérifié : 5 cases Potentiel, 2 Identité, etc.
+- **Potentiel (reconstruit à l'ordre de la planche)** : carte « Surface de plancher restante » (chiffre en
+  grand + pastilles « Bâti conservé »/« Capacité R+2 » + barre) → « Marge en hauteur » (phrase) → « Gabarit
+  réglementaire » (chiffre en grand + **légende à droite du dessin** : zone d'implantation / reculs / bâti
+  existant) → « Prix de sortie ». Le bloc « Potentiel de transformation » (jargon) est retiré ; son détail de
+  calcul passe dans « Comment c'est calculé ».
+- **Identité** : Établissement et Dirigeant en **casse normale**, libellé au-dessus / valeur en dessous sur
+  deux lignes (SIREN en bleu souligné). Filiation **avant** « Aller plus loin ». Une seule ligne de sources en
+  bas. Pour une personne non-société / succession : type et sous-titre du Scan patrimoine adaptés. (Blocs
+  « dernière vente » et « permis de la parcelle » retirés d'Identité : hors planche ; les permis vivent en
+  Marché.)
+- **Urbanisme** : **carte de zone en premier**, puis bloc « PLU en révision » au format de la planche (titre +
+  phrase « un certificat d'urbanisme fige les règles pendant 18 mois » + deux liens Détails/Suivre). Préemption
+  avec sa phrase. Sur AS0523 : la servitude PPR n'apparaît plus en Urbanisme (une seule fois, en Risques) ; plus
+  de « SANS » en capitales (vérifié : 0).
+- **Risques** : carte d'aléa **au fond orange** de la charte ; le plus grave en carte, les autres en lignes, un
+  titre qui compte les familles d'aléas (AS0523 « Aléa naturels (2) », pas 6). Bassin versant : valeur à droite
+  + une phrase. Plus de « SOUS PRESCRIPTIONS » en capitales, plus de renvoi « détail en Urbanisme ».
+- **Marché** : fourchette « ce terrain » **en grand** (carte verte) + repli de fiabilité dessous ; bloc commune
+  en lignes **sans répétition** (le sous-titre ne reprend plus le libellé) ; permis au format de la planche
+  (date · permis · N logements, distance à droite, « voir les autres », phrase « section cadastrale » dans le
+  même bloc).
+- **Terrain** : Relief avec la **boussole** d'exposition (rose des vents + aiguille vers l'azimut servi), pente
+  à gauche / exposition à droite ; profil « Pente sur cet axe » (plus « pente moyenne », qui prêtait à
+  confusion avec la pente de l'en-tête).
+
+Preuve : `captures/v9/sidebyside/*.png` (planche | CP1578 | AS0523) refaits. Contrôles : `tsc -b` + **477/477
+vitest** + `vite build` VERTS.
+
+**Écarts restants (mineurs, composants partagés) :** « Propriétaires successifs » garde le titre du composant
+partagé (« Historique du propriétaire ») sans la pastille « actuel » ni sa phrase ; filiation rendue sur une
+ligne (composant FiliationBlock) plutôt que les deux lignes labellisées de la planche ; Certificat d'urbanisme
+toujours omis en « Aller plus loin » (sans destination, §6) ; en-tête « N dans le voisinage » de PermitsProximityBlock
+(planche : « à moins de 200 m »).
+
 ### Infrastructure (note)
 - API de dev lancée en lecture seule avec le python du worktree principal (voir §0.2) : un venv propre au
   worktree n'a pas pu être construit (roues natives bloquées) et l'env conda n'a pas de python. Aucune

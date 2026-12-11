@@ -23,15 +23,14 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getFaisabilite, getMonSecteur } from '../../lib/api'
-import { fmtInt, fmtMoisAn } from '../../lib/format'
+import { fmtInt, fmtMoisAn, fmtDateSitadel } from '../../lib/format'
 import { fourchette, FOURCHETTE_MENTION } from '../../lib/fourchette'
 import { enteteMarche } from '../../lib/marche'   // en-tête cohérent (une seule série)
 import type { Fiche } from '../../lib/types'
 import { useApp } from '../../store/useApp'
 import { IC, RefDrawer, Line, FactRow, FactNote } from './primitives'
-import { Verdict, Reglette, Ligne, InfoI, Case, Repli, AllerPlusLoin, type OutilAPL } from './formes'
+import { Reglette, InfoI, Case, Repli, AllerPlusLoin, type OutilAPL } from './formes'
 import { PermitsProximityBlock } from './PermitsProximityBlock'
-import { DepotsBlock } from './DepotsBlock'
 
 // Ligne de la planche (B1 et B4) : titre + sous-ligne grise à gauche, valeur à droite. La valeur peut
 // être grosse et mono (B1 : €/m²) ou simple (B4 : un nombre). `vert` = valeur en vert (le terrain nu, sujet
@@ -101,14 +100,28 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
   const famille = f.reglement_plu?.zone_famille
   const terrainABatir = famille === 'U' || famille === 'AU'
 
-  // B4 « Commune de {X} » — faits de marché de la COMMUNE. Les deux premières lignes (ventes au dernier
-  // trimestre, logements autorisés) viennent du signal de marché ; les suivantes (logement neuf, autres
-  // repères) des `lines`. On range à part (B7) les lignes « hors » : potentiel foncier Région et zone
-  // d'activité. On exclut aussi `dvf` (= B1, une seule place), `sitadel` (= le signal) et `amenites`.
+  // B4 « Commune de {X} » — faits de marché de la COMMUNE, UNE LIGNE PAR FAIT (un label + une valeur,
+  // jamais deux fois le même). Lignes de la planche : ventes au dernier trimestre, logements autorisés,
+  // logement neuf (VEFA), loyers. On range à part (B7) les lignes « hors » : potentiel foncier Région et
+  // zone d'activité. On exclut `dvf` (= B1, une seule place), `sitadel` (= le signal), `amenites`, et
+  // `vefa_neuf` (rendu en ligne propre « Logement neuf (VEFA) » — plus de doublon avec la prose).
   const SANS_OBJET = new Set(['potentiel_foncier_region', 'zone_activite'])
-  const communeLines = f.lines.filter((l) => l.onglet === 'marche' && l.layer !== 'amenites' && l.layer !== 'sitadel' && l.layer !== 'dvf' && !SANS_OBJET.has(l.layer ?? ''))
+  const EXCLUS = new Set(['amenites', 'sitadel', 'dvf', 'vefa_neuf'])
+  const communeLines = f.lines.filter((l) => l.onglet === 'marche' && !EXCLUS.has(l.layer ?? '') && !SANS_OBJET.has(l.layer ?? ''))
   const sansObjetLines = f.lines.filter((l) => l.onglet === 'marche' && SANS_OBJET.has(l.layer ?? ''))
   const nv = f.dvf_parcelle?.neuf_vefa
+  // Logement neuf (VEFA) servi en prose (ligne `vefa_neuf`) quand l'objet structuré `neuf_vefa` manque :
+  // on en extrait le prix médian (valeur à droite) et la fourchette + l'effectif (sous-ligne). Si le
+  // texte ne se laisse pas lire, la ligne retombe dans la prose de `communeLines` (filet).
+  const vefaLine = f.lines.find((l) => l.onglet === 'marche' && l.layer === 'vefa_neuf')
+  const vefaParse = (() => {
+    if (nv || !vefaLine?.detail) return null
+    const t = vefaLine.detail
+    const med = /médian[^0-9]*~?\s*([\d\s]+)\s*€\/m²/i.exec(t)
+    const bande = /:\s*([\d\s–-]+€\/m²)\s*\(([^)]+)\)/.exec(t)
+    if (!med) return null
+    return { median: med[1].replace(/\s+/g, ' ').trim(), sous: bande ? `${bande[1].trim()} · ${bande[2].trim()}` : undefined }
+  })()
   const sig = (f as unknown as { market_signal?: { disponible?: boolean; label?: string; composantes?: { cle?: string; valeur?: string }[] } }).market_signal
   // Ventes au dernier trimestre + logements autorisés : servis par les composantes du signal (valeur en
   // texte, ex. « 77 ventes au dernier trimestre (-43 % vs an−1) » / « 581 logements autorisés / 12 mois »).
@@ -170,19 +183,24 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
         )
       })()}
 
-      {/* B2 — CE TERRAIN, AU PRIX DU SECTEUR : carte à bord vert, fourchette + repli. Terrain à bâtir seul. */}
+      {/* B2 — CE TERRAIN, AU PRIX DU SECTEUR : carte à BORD VERT (planche), kicker + fourchette en GRAND
+          (mono), « · estimation indicative », puis un repli « Fiabilité de l'estimation » (fermé par
+          défaut). N'apparaît QUE sur un terrain à bâtir (zone U ou AU). */}
       {terrainABatir && f.dvf_parcelle?.valeur_terrain_secteur_eur != null && (() => {
         const fr = fourchette(f.dvf_parcelle.valeur_terrain_secteur_eur)!
         return (
-          <>
-            {/* UNE seule ligne visible ; la fourchette ±30 % et le backtest descendent dans un repli
-                « Fiabilité de l'estimation » (fermé par défaut), même texte. */}
-            <Verdict ton="vert"
-              reponse={<>Ce terrain, au prix du secteur ≈ {fmtInt(fr.bas)} – {fmtInt(fr.haut)} € · estimation indicative</>} />
+          <div data-marche-valeur-terrain
+            style={{ background: 'var(--mint-bg)', border: '1px solid var(--mint-sub)', borderRadius: 6, padding: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--txt-dim)' }}>Ce terrain, au prix du secteur</div>
+            {/* Fourchette en GRAND (planche) : valeur mono, « · estimation indicative » un ton plus bas. */}
+            <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.25, color: 'var(--txt-hi)' }}>
+              ≈ <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>{fmtInt(fr.bas)} – {fmtInt(fr.haut)}</span> €
+              <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--txt-dim)' }}> · estimation indicative</span>
+            </div>
             <Repli label="Fiabilité de l'estimation">
               <FactNote>Contenance × prix médian du terrain nu au m² du secteur. {FOURCHETTE_MENTION}</FactNote>
             </Repli>
-          </>
+          </div>
         )
       })()}
 
@@ -202,56 +220,76 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
         </Case>
       )}
 
-      {/* B4 — COMMUNE DE {X}, EN LIGNES : ventes au dernier trimestre, logements autorisés, logement neuf
-          (VEFA), loyers. Badge « signal » si servi (bord ambre). Une ligne non servie est omise. */}
-      {(compVentes || compOffre || communeLines.length > 0 || nv || f.loyers_oll) && (
-        <Case titre={f.commune ? `Commune de ${f.commune}` : 'Marché de la commune'}
-          right={sig?.disponible && sig.label ? <span className="rounded-full border border-amber px-2 py-0.5 text-[11px] font-semibold text-amber">Signal : {sig.label}</span> : undefined}>
-          {compVentes && (() => {
-            // « 77 ventes au dernier trimestre (-43 % vs an−1) » → nombre à droite, reste en sous-ligne.
-            const m = /^(\d[\d\s]*)\s+(.*)$/.exec(compVentes.trim())
-            return m
-              ? <LigneMarche label="Ventes au dernier trimestre" sous={sansMot(m[2])} valeur={m[1].trim()} />
-              : <LigneMarche label="Ventes au dernier trimestre" sous={sansMot(compVentes)} valeur="" />
-          })()}
-          {compOffre && (() => {
-            const m = /^(\d[\d\s]*)\s+(.*)$/.exec(compOffre.trim())
-            return m
-              ? <LigneMarche label="Logements autorisés" sous={sansMot(m[2])} valeur={m[1].trim()} />
-              : <LigneMarche label="Logements autorisés" sous={sansMot(compOffre)} valeur="" />
-          })()}
-          {/* Logement neuf (VEFA) servi en objet structuré (grandeur nommée, effectif, fenêtre). */}
-          {nv && (
-            <div data-fiche-neuf-vefa>
-              {nv.effectif_suffisant && nv.mediane_prix_m2_bati != null ? (
-                <FactRow label="Logement neuf (VEFA)" value={<>≈ {fmtInt(nv.mediane_prix_m2_bati)} <small>€/m² bâti</small></>}
-                  src={<>{nv.n} ventes / {nv.fenetre_ans} ans</>} />
-              ) : (
-                <FactRow label="Logement neuf (VEFA)" tone="mute" value={nv.insuffisant_libelle} />
-              )}
-              <FactNote>{nv.grandeur} · {nv.reserve}</FactNote>
-            </div>
-          )}
-          {/* Repères de marché de la commune servis en lignes de texte (ex. logement neuf VEFA en prose). */}
-          {communeLines.length > 0 && (
-            <div className="flex flex-col gap-1">{communeLines.map((l, i) =>
-              <Line key={i} line={l.detail ? { ...l, detail: l.detail
-                .replace(/\b(\d{4,})(\s*€)/g, (_, n, e) => `${Number(n).toLocaleString('fr-FR')}${e}`)
-                .replace(/aplat commune/gi, 'à l’échelle de la commune') } : l} hideWeight hideDate />)}</div>
-          )}
-          {/* Loyers — la maille de l'Observatoire local des loyers est la ZONE, pas la commune. */}
-          {f.loyers_oll?.disponible ? (
-            <Ligne label={<>Loyers<InfoI aria="Sur les loyers" tip={`${f.loyers_oll.par_type && (f.loyers_oll.par_type.maison != null || f.loyers_oll.par_type.appartement != null) ? `Maison ${f.loyers_oll.par_type.maison ?? '—'} · appartement ${f.loyers_oll.par_type.appartement ?? '—'} €/m². ` : ''}Médiane par zone de l'Observatoire local des loyers (6 zones couvrent l'île), pas par commune. ${f.loyers_oll.source}`} /></>}
-              valeur={<>{f.loyers_oll.loyer_median_eur_m2 != null ? Number(f.loyers_oll.loyer_median_eur_m2).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '—'} <small>€/m²/mois · zone {f.loyers_oll.zone}</small></>} />
-          ) : f.loyers_oll ? (
-            <Ligne label="Loyers" ton="gris" valeur="zone non couverte" />
-          ) : null}
-        </Case>
-      )}
+      {/* B4 — COMMUNE DE {X}, EN LIGNES (planche) : CHAQUE fait = UNE ligne (un label à gauche, avec au
+          besoin une sous-ligne grise, une valeur à droite). Lignes : ventes au dernier trimestre,
+          logements autorisés, logement neuf (VEFA), loyers. Aucun label ni aucune valeur répétés ; une
+          ligne non servie est omise (jamais inventée). Badge « signal » à droite du titre si servi. */}
+      {(() => {
+        type Row = { key: string; label: ReactNode; sous?: ReactNode; valeur: ReactNode; unite?: ReactNode }
+        const rows: Row[] = []
+        // « 77 ventes au dernier trimestre (-43 % vs an−1) » → nombre à droite, reste en sous-ligne grise.
+        if (compVentes) {
+          const m = /^(\d[\d\s]*)\s+(.*)$/.exec(compVentes.trim())
+          rows.push({ key: 'ventes', label: 'Ventes au dernier trimestre', sous: sansMot((m ? m[2] : compVentes).replace(/^ventes? au dernier trimestre\s*/i, '')), valeur: m ? m[1].trim() : '' })
+        }
+        if (compOffre) {
+          const m = /^(\d[\d\s]*)\s+(.*)$/.exec(compOffre.trim())
+          rows.push({ key: 'offre', label: 'Logements autorisés', sous: sansMot((m ? m[2] : compOffre).replace(/^logements? autoris[eé]s\s*/i, '')), valeur: m ? m[1].trim() : '' })
+        }
+        // Logement neuf (VEFA) : objet structuré s'il est servi, sinon la ligne de prose lue plus haut.
+        if (nv) {
+          rows.push(nv.effectif_suffisant && nv.mediane_prix_m2_bati != null
+            ? { key: 'vefa', label: 'Logement neuf (VEFA)', sous: `${nv.n} ventes / ${nv.fenetre_ans} ans`, valeur: <>≈ {fmtInt(nv.mediane_prix_m2_bati)}</>, unite: '€/m² bâti' }
+            : { key: 'vefa', label: 'Logement neuf (VEFA)', sous: nv.insuffisant_libelle, valeur: '—' })
+        } else if (vefaParse) {
+          rows.push({ key: 'vefa', label: 'Logement neuf (VEFA)', sous: vefaParse.sous, valeur: <>≈ {vefaParse.median}</>, unite: '€/m²' })
+        }
+        // Loyers — maille de l'Observatoire local des loyers = la ZONE, pas la commune (sous-ligne).
+        if (f.loyers_oll?.disponible) {
+          rows.push({ key: 'loyers',
+            label: <>Loyers<InfoI aria="Sur les loyers" tip={`${f.loyers_oll.par_type && (f.loyers_oll.par_type.maison != null || f.loyers_oll.par_type.appartement != null) ? `Maison ${f.loyers_oll.par_type.maison ?? '—'} · appartement ${f.loyers_oll.par_type.appartement ?? '—'} €/m². ` : ''}Médiane par zone de l'Observatoire local des loyers (6 zones couvrent l'île), pas par commune. ${f.loyers_oll.source}`} /></>,
+            sous: `zone ${f.loyers_oll.zone}`,
+            valeur: f.loyers_oll.loyer_median_eur_m2 != null ? Number(f.loyers_oll.loyer_median_eur_m2).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '—', unite: '€/m²/mois' })
+        } else if (f.loyers_oll) {
+          rows.push({ key: 'loyers', label: 'Loyers', valeur: 'zone non couverte' })
+        }
+        if (rows.length === 0 && communeLines.length === 0) return null
+        return (
+          <Case titre={f.commune ? `Commune de ${f.commune}` : 'Marché de la commune'}
+            right={sig?.disponible && sig.label ? <span className="rounded-full border border-amber px-2 py-0.5 text-[11px] font-semibold text-amber">Signal : {sig.label}</span> : undefined}>
+            {rows.map((r, i) => (
+              <LigneMarche key={r.key} label={r.label} sous={r.sous} valeur={r.valeur} unite={r.unite}
+                last={i === rows.length - 1 && communeLines.length === 0} />
+            ))}
+            {/* Repli de sécurité : tout repère de marché de la commune non ramené à une ligne reste rendu. */}
+            {communeLines.length > 0 && (
+              <div className="mt-1 flex flex-col gap-1">{communeLines.map((l, i) =>
+                <Line key={i} line={l.detail ? { ...l, detail: l.detail
+                  .replace(/\b(\d{4,})(\s*€)/g, (_, n, e) => `${Number(n).toLocaleString('fr-FR')}${e}`)
+                  .replace(/aplat commune/gi, 'à l’échelle de la commune') } : l} hideWeight hideDate />)}</div>
+            )}
+          </Case>
+        )
+      })()}
 
-      {/* B5 — PERMIS DE CONSTRUIRE : tableau de proximité + activité de dépôt. */}
-      <PermitsProximityBlock idu={idu} />
-      {f.depots && <DepotsBlock d={f.depots} />}
+      {/* B5 — PERMIS DE CONSTRUIRE (planche) : en-tête (N sur la parcelle · M à proximité), rangées
+          « date · permis · N logement(s) » avec la distance à droite, lien « Voir les N autres permis »,
+          PUIS — dans le MÊME bloc — la phrase « Section cadastrale : … dépôts … » (activité de dépôt
+          repliée au bas du bloc, plus de carte séparée). */}
+      <div data-permis-marche>
+        <PermitsProximityBlock idu={idu} />
+        {f.depots && (f.depots.parcelle || f.depots.secteur) && (
+          <FactNote>
+            {(() => {
+              const dp = f.depots
+              const parts: ReactNode[] = []
+              if (dp.parcelle) parts.push(<>Sur cette parcelle : <b className="text-txt-hi">{dp.parcelle.count} dépôt{dp.parcelle.count > 1 ? 's' : ''}</b> en {dp.fenetre_mois} mois{dp.parcelle.dernier ? <>, dernier le <span className="font-mono">{fmtDateSitadel(dp.parcelle.dernier)}</span></> : null}.</>)
+              if (dp.secteur) parts.push(<>{dp.secteur.maille === 'section cadastrale' ? 'Section cadastrale' : (dp.secteur.maille ?? 'Secteur')} : <b className="text-txt-hi">{dp.secteur.count} dépôt{dp.secteur.count > 1 ? 's' : ''}</b> en {dp.fenetre_mois} mois{dp.secteur.dernier ? <>, dernier le <span className="font-mono">{fmtDateSitadel(dp.secteur.dernier)}</span></> : null}.</>)
+              return <>{parts.map((p, i) => <span key={i}>{i ? ' ' : ''}{p}</span>)} Seuls les permis accordés sont publiés.</>
+            })()}
+          </FactNote>
+        )}
+      </div>
 
       {/* B6 — ALLER PLUS LOIN ×3. */}
       {outils.length > 0 && <AllerPlusLoin outils={outils} />}

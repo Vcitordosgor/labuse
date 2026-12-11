@@ -7,7 +7,7 @@ import type { ContraintesParcelle } from '../../lib/contraintesParcelle'
 import type { Fiche } from '../../lib/types'
 import { IC, RefDrawer, Line, FactNote } from './primitives'
 import { Badge } from '../ui/Badge'
-import { Jauge3, Lignes, Ligne, Repli, InfoI, Case, CaseHachuree, AllerPlusLoin, type OutilAPL } from './formes'
+import { Lignes, Ligne, Repli, InfoI, Case, CaseHachuree, AllerPlusLoin, type OutilAPL } from './formes'
 import { errialUrl } from './liensExternes'
 import { fmtDateNum, fmtAlea, fmtIntensite, fmtPart } from '../../lib/format'
 
@@ -15,6 +15,30 @@ import { fmtDateNum, fmtAlea, fmtIntensite, fmtPart } from '../../lib/format'
 const ALEA_CRAN: Record<string, 1 | 2 | 3> = { faible: 1, modéré: 2, modere: 2, moyen: 2, fort: 3, élevé: 3, eleve: 3 }
 const aleaCran = (niveau: string | null | undefined, redhibitoire: boolean): 0 | 1 | 2 | 3 =>
   redhibitoire ? 3 : (niveau ? (ALEA_CRAN[niveau.toLowerCase()] ?? 1) : 0)
+
+// Couleur d'alerte de la charte pour la carte d'aléa (planche Risques : aplat orange plein).
+const ALEA_BOX = { background: '#1D1708', border: '1px solid #5A4417', borderRadius: 6, padding: 14 }
+
+// FICHES-V9 — on NE crie PAS dans une phrase servie : les mots en capitales (« INCONSTRUCTIBLE »,
+// « SOUS PRESCRIPTIONS », « CLASSÉE », « SANS »…) et les seuils « > » sont remis en minuscules.
+// Les sigles légitimes (PPR, DEAL, SIS, CASIAS…) et nombres sont préservés ; aucun chiffre réécrit.
+const ACRONYMES = new Set(['PPR', 'PPRL', 'PPRN', 'PPRT', 'DEAL', 'SIS', 'CASIAS', 'ICPE', 'ERP', 'IAL',
+  'TRI', 'ABF', 'INPN', 'ZNIEFF', 'OAP', 'PLU', 'DPU', 'ENS', 'ZPENS', 'HTA', 'MT', 'HT', 'VRD',
+  'DPM', 'DFCI', 'PPA', 'SUP', 'GPU', 'GéoMCE', 'EnR', 'PV', 'INSEE'])
+function deshout(texte: string): string {
+  return texte
+    .replace(/\s*>\s*(?=\S)/g, ' supérieur à ') // « > seuil » — jamais le chevron brut
+    .replace(/\p{Lu}[\p{Lu}0-9‑-]{2,}/gu, (mot) => {
+      const nu = mot.replace(/[‑-]/g, '')
+      if (ACRONYMES.has(mot) || /\d/.test(mot) || /^L\d/.test(nu)) return mot // sigle, référence (L562), ou code chiffré
+      return mot.toLowerCase() // « INCONSTRUCTIBLE » → « inconstructible », « SANS » → « sans »
+    })
+}
+
+// Rang de gravité pour choisir l'aléa dominant (carte) : rédhibitoire > fort > moyen > faible > zone PPR.
+const GRAVITE: Record<string, number> = { fort: 3, élevé: 3, eleve: 3, moyen: 2, modéré: 2, modere: 2, faible: 1 }
+const aleaRang = (a: { niveau?: string | null; redhibitoire?: boolean }): number =>
+  a.redhibitoire ? 4 : (a.niveau ? (GRAVITE[a.niveau.toLowerCase()] ?? 1) : 0)
 
 // Libellés « non vérifié » en attente de sources (maquette §6) : une ligne + sa raison, JAMAIS une valeur.
 // Les zones humides descendent ici depuis §Urbanisme (inventaire incomplet). Ces sujets sont des CONSTANTES
@@ -49,9 +73,17 @@ export function RisquesSection({ f, contraintes, etat }: {
   const lignes = f.lines.filter((l) => l.onglet === 'risques')
   // Le bassin versant est présenté à part comme contexte hydrographique (ligne d'information, hors aléas).
   const bassinVersant = lignes.find((l) => l.layer === 'bassin_versant') ?? null
-  // Aléas détaillés (nature · niveau · part · réf PPR). L'aléa dominant est le premier avec un niveau.
+  // Aléas détaillés (nature · niveau · part · réf PPR). L'aléa DOMINANT (le plus grave) va dans la carte
+  // orange ; les autres descendent en lignes simples. On choisit par rang de gravité (ordre servi en cas
+  // d'égalité), sans réordonner la liste source.
   const aleas = f.aleas?.liste ?? []
+  // Nombre de familles d'aléas distinctes (pour le titre de la carte) : n_hazards servi, PAS le nb de lignes.
   const nHazards = f.aleas?.n_hazards
+  const domIdx = aleas.length
+    ? aleas.reduce((best, a, i) => (aleaRang(a) > aleaRang(aleas[best]) ? i : best), 0)
+    : -1
+  const aleaDom = domIdx >= 0 ? aleas[domIdx] : null
+  const aleasAutres = aleas.filter((_, i) => i !== domIdx)
   const sols = f.sols
 
   // Pente la plus raide (couche « pente ») : rendue à part, nettoyée de son jargon de bilan.
@@ -59,7 +91,6 @@ export function RisquesSection({ f, contraintes, etat }: {
   // Autres vigilances brutes (hors aléas structurés, bassin versant, pente, et SUP qui vit en §Urbanisme).
   const autresVig = lignes.filter((l) => (l.result === 'SOFT_FLAG' || l.result === 'HARD_EXCLUDE')
     && l.layer !== 'bassin_versant' && l.layer !== 'risques' && l.layer !== 'sup' && l.layer !== 'pente')
-  const aUneSup = lignes.some((l) => (l.result === 'SOFT_FLAG' || l.result === 'HARD_EXCLUDE') && l.layer === 'sup')
   const inconnues = lignes.filter((l) => l.result === 'UNKNOWN')
   const sansObjet = lignes.filter((l) => l.result === 'PASS')
 
@@ -67,7 +98,7 @@ export function RisquesSection({ f, contraintes, etat }: {
   const ligneMt = f.proximites?.ligne_mt
   const enr = f.enr_exclue_toiture
   const mco = f.mesures_compensatoires
-  const aDetails = !!ligneMt || !!enr || !!mco || !!f.proximites?.ligne_ht || !!penteRaide || autresVig.length > 0 || aUneSup
+  const aDetails = !!ligneMt || !!enr || !!mco || !!f.proximites?.ligne_ht || !!penteRaide || autresVig.length > 0
 
   // « Aller plus loin » : État des risques (ERP) → Errial (téléservice IAL, pré-rempli adresse/commune).
   const er = errialUrl(f.adresse, f.commune)
@@ -87,42 +118,69 @@ export function RisquesSection({ f, contraintes, etat }: {
         {!!contraintes?.lecture_indisponible?.length && <FactNote>Lecture indisponible · {contraintes.lecture_indisponible.join(', ')}</FactNote>}
         {!!contraintes?.donnee_indisponible?.length && <FactNote>Donnée indisponible · {contraintes.donnee_indisponible.join(', ')}</FactNote>}
 
-        {/* B1 — ALÉA NATUREL : nature · niveau (Jauge3, 3 crans) · part de la parcelle. Les aléas sans
-            niveau (PPR — zone rouge/bleue) portent une pastille au lieu des crans. Réf PPR en note. */}
-        {aleas.length > 0 && (
-          <div data-aleas-detail><Case titre={`Aléa naturel${nHazards != null && nHazards > 1 ? `s (${nHazards})` : ''}`}>
-            {aleas.map((a, i) => a.niveau != null || a.redhibitoire ? (
-              <Jauge3 key={i} niveau={aleaCran(a.niveau, a.redhibitoire)}
-                label={<>{fmtAlea(a.nature)}{a.niveau ? <small className="ml-1 text-txt-mut"> niveau {fmtIntensite(a.niveau)}</small> : null}{a.redhibitoire && <Badge ton="ambre" className="ml-1.5">rédhibitoire</Badge>}</>}
-                pct={a.part_pct != null ? `${fmtPart(a.part_pct)} %` : undefined} />
-            ) : (
-              <div key={i} data-aleas-ligne className="border-b border-line py-[6px] text-[12.5px]">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="min-w-0 flex-1">{a.libelle || fmtAlea(a.nature)}</span>
-                  <span className="flex flex-none items-center gap-2">
-                    <Badge ton="ambre">zone</Badge>
-                    {a.part_pct != null && <span className="font-mono text-[11px] text-txt-dim" title="Part de la parcelle mesurée (intersection géométrique parcelle × zonage PPR)">{fmtPart(a.part_pct)} %</span>}
-                  </span>
+        {/* B1 — ALÉA NATUREL : carte d'ALERTE ORANGE (planche Risques). L'aléa DOMINANT occupe la carte
+            (nature · part · niveau avec sa jauge 3 crans) ; les autres aléas descendent en lignes simples
+            sous la carte. Le titre compte les FAMILLES distinctes (n_hazards), pas le nombre de lignes. */}
+        {aleaDom && (
+          <div data-aleas-detail style={{ ...ALEA_BOX, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#F2C14E' }}>
+              {`Aléa naturel${nHazards != null && nHazards > 1 ? `s (${nHazards})` : ''}`}
+            </div>
+            {/* aléa dominant : titre + part à gauche, niveau + jauge à droite */}
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 16, fontWeight: 700, color: '#F3EBD6' }}>
+                  {fmtAlea(aleaDom.nature)}{aleaDom.redhibitoire && <Badge ton="ambre" className="ml-1.5">rédhibitoire</Badge>}
+                </div>
+                {aleaDom.part_pct != null && (
+                  <div style={{ fontSize: 13, color: '#C9BF9F' }}>Sur <span style={{ fontWeight: 600, color: '#F3EBD6' }}>{fmtPart(aleaDom.part_pct)} %</span> de la parcelle</div>
+                )}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flex: 'none' }}>
+                {aleaDom.niveau && <div style={{ fontSize: 13, fontWeight: 700, color: '#F2C14E' }}>niveau {fmtIntensite(aleaDom.niveau)}</div>}
+                <div role="img" aria-label={`Niveau ${aleaCran(aleaDom.niveau, aleaDom.redhibitoire)} sur 3`} style={{ display: 'flex', gap: 3 }}>
+                  {[0, 1, 2].map((i) => <i key={i} style={{ width: 22, height: 6, borderRadius: 9999, background: i < aleaCran(aleaDom.niveau, aleaDom.redhibitoire) ? '#F2C14E' : '#4A3F1C' }} />)}
                 </div>
               </div>
-            ))}
-            <FactNote>
+            </div>
+            {/* la partie zone PPR du dominant (phrase servie, dé-criée) si c'est une zone sans niveau */}
+            {aleaDom.niveau == null && aleaDom.libelle && (
+              <div style={{ fontSize: 12.5, color: '#C9BF9F', lineHeight: 1.4 }}>{deshout(aleaDom.libelle)}</div>
+            )}
+            {/* autres aléas : une ligne par aléa (nature · part · niveau), sous le dominant */}
+            {aleasAutres.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderTop: '1px solid #5A4417', paddingTop: 10 }}>
+                {aleasAutres.map((a, i) => (
+                  <div key={i} data-aleas-ligne style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, fontSize: 12.5, color: '#C9BF9F' }}>
+                    <span style={{ minWidth: 0 }}>
+                      {fmtAlea(a.nature)}
+                      {a.niveau && <span style={{ color: '#F2C14E' }}> · niveau {fmtIntensite(a.niveau)}</span>}
+                    </span>
+                    {a.part_pct != null && <span style={{ flex: 'none', fontVariantNumeric: 'tabular-nums' }}>{fmtPart(a.part_pct)} %</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div style={{ fontSize: 11, color: '#8A968F', lineHeight: 1.45 }}>
               {[...new Set(aleas.flatMap((a) => (a.ppr ?? []).map((p) => `${p.document}${p.approbation ? ` (approuvé le ${fmtDateNum(p.approbation)})` : ''}`)))].join(' · ')}
               {aleas.some((a) => a.ppr && a.ppr.length) ? ' — ' : ''}
               {[...new Set(aleas.map((a) => a.source).filter(Boolean))].join(' · ')}
-            </FactNote>
-          </Case></div>
+            </div>
+          </div>
         )}
 
-        {/* B2 — BASSIN VERSANT : ligne d'INFORMATION (contexte hydrographique), hors vigilances. Le libellé
-            porte « X % de la parcelle » + la note ruissellement ; le « code hydro » brut reste au survol. */}
+        {/* B2 — BASSIN VERSANT : ligne d'INFORMATION (contexte hydrographique), hors vigilances. La VALEUR
+            (« X % de la parcelle ») est à DROITE ; une phrase courte dessous (pas de code hydro visible). */}
         {bassinVersant && (() => {
           const det = (bassinVersant.detail || '') as string
-          const propre = det.replace(/\s*\(code hydro[^)]*\)/i, '')
+          // Valeur à droite = « X % de la parcelle » extrait du libellé servi (sinon valeur par défaut).
+          const m = det.match(/(\d{1,3}(?:[.,]\d+)?)\s*%\s*de la parcelle/i)
+          const valeur = m ? `${m[1]} % de la parcelle` : '—'
           return (
-            <div data-bassin-versant-info><Case titre="Bassin versant">
+            <div data-bassin-versant-info><Case titre="Bassin versant" right={<span className="text-[13px] text-txt-hi">{valeur}</span>}>
               <p className="text-[12px] leading-snug text-txt-mut" title={det}>
-                {propre}{bassinVersant.source ? <InfoI aria="Source du bassin versant" tip={String(bassinVersant.source)} /> : null}
+                Pour information : le ruissellement venu de l’amont est à regarder avec les aléas d’inondation.
+                {bassinVersant.source ? <InfoI aria="Source du bassin versant" tip={String(bassinVersant.source)} /> : null}
               </p>
             </Case></div>
           )
@@ -202,8 +260,8 @@ export function RisquesSection({ f, contraintes, etat }: {
               {autresVig.map((l, i) => {
                 const det = (l.detail || '') as string
                 const dash = det.indexOf('—')
-                const label = dash >= 0 ? det.slice(0, dash).trim() : det
-                const val = dash >= 0 ? det.slice(dash + 1).trim() : ''
+                const label = deshout(dash >= 0 ? det.slice(0, dash).trim() : det)
+                const val = deshout(dash >= 0 ? det.slice(dash + 1).trim() : '')
                 const src = l.source ? String(l.source) : ''
                 return (
                   <Ligne long key={`v-${i}`} ton="ambre" title={det}
@@ -211,11 +269,6 @@ export function RisquesSection({ f, contraintes, etat }: {
                     valeur={val} />
                 )
               })}
-              {/* La servitude d'utilité publique (SUP) est détaillée en §Urbanisme : on RENVOIE, sans doublon. */}
-              {aUneSup && (
-                <Ligne label={<span className="text-amber">Servitude d'utilité publique</span>}
-                  valeur={<small className="text-txt-dim">détail en « Urbanisme »</small>} />
-              )}
             </Lignes>
           </Case>
         )}

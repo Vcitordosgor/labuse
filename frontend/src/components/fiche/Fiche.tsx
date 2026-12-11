@@ -43,18 +43,40 @@ import { IC, FicheAccordionCtx, RefDrawer, MicroPastilles, RateLimit429, Line, E
 // IMPLANTATION-2 (LOT C) — la fiche ne REND plus le panneau de calcul FaisabiliteTab : elle offre un
 // bouton « Étude de faisabilité → » vers l'outil (M22). Le composant reste RÉ-EXPORTÉ (ci-dessous)
 // pour CalculetteFonciere et les tests de non-régression du panneau, mais n'est plus monté ici.
-import { libellePotentielNonChiffre, TransformationBlock, TaxeAmenagementBlock, RtaaFromBilan, DispositifsBody, ModeBBody } from './constructibilite'
+import { libellePotentielNonChiffre, TaxeAmenagementBlock, RtaaFromBilan, DispositifsBody, ModeBBody } from './constructibilite'
 import { BatiBlock, FiliationBlock } from './leBien'
 // KELFONCIER-FIX-2 (Partie B) — les formes de la maquette v3 (Verdict · Tuiles · BarreEmpilée…).
-import { Verdict, Tuiles, type Tuile, BarreEmpilee, type Part, Lignes, Ligne, AllerPlusLoin, type OutilAPL, Case, InfoI, Repli } from './formes'
+import { Verdict, BarreEmpilee, type Part, Lignes, Ligne, AllerPlusLoin, type OutilAPL, Case, InfoI, Repli } from './formes'
 import { RisquesSection } from './risques'
-import { MarcheSection, DerniereVenteBlock } from './marche'
+import { MarcheSection } from './marche'
 import { ReseauxSection, EquipementsBadges } from './reseaux'
 import { ProfilAltimetrique } from './ProfilAltimetrique'   // RETOURS-13 P6
 import { ComprendreAnalyse } from '../panel/LeftPanel'   // ECRANS-NOV-1 §1 — « Comprendre l'analyse » (carte d'analyse)
-import { AutourSection, HistoriqueSiteBlock } from './autour'
+import { AutourSection } from './autour'
 import { ReglementPluBlock } from './blocks'   // FICHE-RANGEMENT-2 Lot 1 — extraits (cycle-free)
 export { Calculette, FaisabiliteTab } from './constructibilite'
+
+// FICHES-V9 (LOT D) — SIRENE sert les adresses/noms en CAPITALES ; on remet en casse normale (planche
+// Identité). Les types de voie courants restent en minuscules (« 25 avenue Paul Julius Benard »).
+const _VOIES = new Set(['avenue', 'rue', 'boulevard', 'chemin', 'impasse', 'allee', 'allée', 'place', 'route', 'lotissement', 'residence', 'résidence', 'quartier', 'ruelle', 'passage', 'cours', 'voie', 'sentier', 'traverse'])
+const casseNormale = (s: string): string =>
+  s.toLowerCase().replace(/(^|[\s\-'’])(\p{L}[\p{L}]*)/gu, (_, sep: string, mot: string) =>
+    sep + (sep && /\s/.test(sep) && _VOIES.has(mot) ? mot : mot.charAt(0).toUpperCase() + mot.slice(1)))
+
+// FICHES-V9 (LOT D) — boussole d'exposition (planche Terrain) : rose des vents + aiguille vers l'azimut
+// servi (RGE ALTI), 0 = Nord, sens horaire. Aucune donnée inventée (aiguille = aspect_deg servi).
+const Boussole = ({ deg }: { deg: number }) => (
+  <svg width="54" height="54" viewBox="0 0 56 56" aria-hidden style={{ flex: 'none' }}>
+    <circle cx="28" cy="28" r="23" fill="none" stroke="var(--line-2)" strokeWidth="1" />
+    <text x="28" y="12" textAnchor="middle" fontSize="8" fill="var(--txt-dim)">N</text>
+    <text x="28" y="52" textAnchor="middle" fontSize="8" fill="var(--txt-dim)">S</text>
+    <text x="50" y="31" textAnchor="middle" fontSize="8" fill="var(--txt-dim)">E</text>
+    <text x="6" y="31" textAnchor="middle" fontSize="8" fill="var(--txt-dim)">O</text>
+    <g transform={`rotate(${deg} 28 28)`}>
+      <path d="M28 10 L32 29 L28 25 L24 29 Z" fill="var(--mint)" />
+    </g>
+  </svg>
+)
 export type { CalcResult } from './constructibilite'
 
 
@@ -1679,21 +1701,38 @@ export function Fiche({ idu }: { idu: string }) {
                             ton={proc ? 'var(--amber)' : 'var(--mint)'} />
                         </div>
                       </div>
-                      {/* lignes : SIREN (lien bleu souligné) · Établissement · Dirigeant · Groupe */}
+                      {/* FICHES-V9 (LOT D, planche Identite-connu) — SIREN / Établissement / Dirigeant :
+                          LIBELLÉ au-dessus, VALEUR en casse normale en dessous (sur deux lignes). */}
                       {(pm.siren || id?.siege || pm.dirigeant || groupeReel) && (
-                        <Lignes>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                           {pm.siren && (
-                            <Ligne label="SIREN" valeur={
+                            <div>
+                              <div style={{ fontSize: 12, color: 'var(--txt-dim)' }}>SIREN</div>
                               <a data-annuaire-entreprises href={id?.annuaire_url ?? `https://annuaire-entreprises.data.gouv.fr/entreprise/${pm.siren}`}
-                                target="_blank" rel="noreferrer noopener" className="font-mono" style={{ color: 'var(--blue, #7DB8FF)', textDecoration: 'underline' }}>{pm.siren}</a>
-                            } />
+                                target="_blank" rel="noreferrer noopener" className="font-mono" style={{ fontSize: 13, color: 'var(--blue, #7DB8FF)', textDecoration: 'underline' }}>{pm.siren}</a>
+                            </div>
                           )}
                           {/* CHASSE-FIX-3 — « Établissement » (le 974 le plus ancien actif), pas le siège. */}
-                          {id?.siege && <Ligne label="Établissement" valeur={<>{id.siege}{id.siege_commune ? <small> · {id.siege_commune}</small> : null}</>} />}
+                          {id?.siege && (
+                            <div>
+                              <div style={{ fontSize: 12, color: 'var(--txt-dim)' }}>Établissement</div>
+                              <div style={{ fontSize: 13, color: 'var(--txt-hi)' }}>{casseNormale(id.siege)}{id.siege_commune ? <><br />{casseNormale(id.siege_commune)}</> : null}</div>
+                            </div>
+                          )}
                           {/* Dirigeant aîné au RNE (INPI). CHASSE-INVARIANTS-FIX-1 — âge hors [18;110] → « âge inconnu ». */}
-                          {pm.dirigeant && <Ligne label="Dirigeant" valeur={<>{pm.dirigeant.nom}<small> · {pm.dirigeant.fonction ? `${pm.dirigeant.fonction} · ` : ''}{pm.dirigeant.age != null ? `${pm.dirigeant.age} ans` : 'âge inconnu'}</small></>} />}
-                          {groupeReel && <Ligne label="Groupe" valeur={groupeReel} />}
-                        </Lignes>
+                          {pm.dirigeant && (
+                            <div>
+                              <div style={{ fontSize: 12, color: 'var(--txt-dim)' }}>Dirigeant</div>
+                              <div style={{ fontSize: 13, color: 'var(--txt-hi)' }}>{casseNormale(pm.dirigeant.nom)}<br /><span style={{ color: 'var(--txt-dim)' }}>{pm.dirigeant.fonction ? `${pm.dirigeant.fonction} · ` : ''}{pm.dirigeant.age != null ? `${pm.dirigeant.age} ans` : 'âge inconnu'}</span></div>
+                            </div>
+                          )}
+                          {groupeReel && (
+                            <div>
+                              <div style={{ fontSize: 12, color: 'var(--txt-dim)' }}>Groupe</div>
+                              <div style={{ fontSize: 13, color: 'var(--txt-hi)' }}>{groupeReel}</div>
+                            </div>
+                          )}
+                        </div>
                       )}
                       {/* SCAN-FIX-1 — ligne discrète « + N autres titulaires » (détail derrière le « i »). */}
                       <AutresTitulaires idu={idu} />
@@ -1740,11 +1779,11 @@ export function Fiche({ idu }: { idu: string }) {
                 )}
                 {/* M125-2 — copropriété(s) RNIC rattachées (donnée réelle, cible bailleur/copro) */}
                 {f.coproprietes && f.coproprietes.length > 0 && <CoproprietesBlock copros={f.coproprietes} />}
-                {/* FICHE-FIX-4 (Lot C) — outil en pied : Scan patrimoine (PM) OU Courrier SPF (PP), en
-                    bouton OutilsSection au lieu d'une grande carte PorteOutil. */}
-                {/* FICHES-V9 (Lot B) — Aller plus loin : propriétaire connu → Scan patrimoine + Courrier ;
-                    non identifié → Demander le nom du propriétaire + Courrier au service de la publicité
-                    foncière. */}
+                {/* FICHES-V9 (LOT D, planche Identité) — filiation cadastrale AVANT « Aller plus loin ». */}
+                <FiliationBlock f={f} />
+                {/* FICHES-V9 (Lot B) — Aller plus loin : propriétaire connu → Scan patrimoine + Courrier
+                    (sous-titre adapté au type) ; non identifié → Demander le nom + Courrier au service de la
+                    publicité foncière. */}
                 {f.proprietaire_moral?.siren ? (
                   <AllerPlusLoin outils={[
                     { titre: 'Scan patrimoine du propriétaire',
@@ -1761,16 +1800,11 @@ export function Fiche({ idu }: { idu: string }) {
                       onClick: () => { setCourrierPrefill(idu); setModule('courriers') } },
                   ]} />
                 ) : null}
+                {/* FICHES-V9 (LOT D) — la planche Identité se termine par « Aller plus loin ». La dernière
+                    vente DVF vit en §Marché ; les permis de la parcelle en §Marché aussi (plus de doublon). */}
                 </div>
-                {/* DERNIÈRE VENTE (DVF) — fait d'identité, relocalisé de Marché (§8→§1). */}
-                <DerniereVenteBlock f={f} />
-                {/* FILIATION cadastrale officielle — relocalisée de « Le bien » (leBien.tsx §1). */}
-                <FiliationBlock f={f} />
-                {/* HISTORIQUE des permis DE la parcelle — relocalisé de « Autour » (§9→§1). */}
-                <HistoriqueSiteBlock f={f} />
-                {/* FICHE-SANS-OBJET-1 — repli « N sans objet » de §1 (modèle §5) : les vérifications
-                    proprio sans objet par nature d'une personne physique reviennent ici (repliées),
-                    au lieu d'être jetées en silence. */}
+                {/* FICHE-SANS-OBJET-1 — repli « N sans objet » de §1 : vérifications proprio sans objet
+                    (personne physique) repliées plutôt que jetées en silence. */}
                 {proprioSansObjet.length > 0 && (
                   <details data-identite-sans-objet>
                     <summary className="cursor-pointer text-[12px] font-semibold text-txt-mut" style={{ listStyle: 'none' }}>
@@ -1781,6 +1815,10 @@ export function Fiche({ idu }: { idu: string }) {
                     </div>
                   </details>
                 )}
+                {/* FICHES-V9 (LOT D) — une seule ligne de sources en bas de section (planche Identité). */}
+                <FactNote>{f.proprietaire_moral
+                  ? 'Sources : DGFiP — parcelles des personnes morales, filiation · répertoire des entreprises (Insee) · INPI (RNE) · BODACC.'
+                  : 'Sources : DGFiP — parcelles des personnes morales, documents de filiation.'}</FactNote>
               </div>
             </RefDrawer>
 
@@ -1917,17 +1955,23 @@ export function Fiche({ idu }: { idu: string }) {
                 {/* RELIEF (planche Terrain) : pente + exposition (boussole) + profil altimétrique DANS
                     le même bloc. Valeurs servies (RGE ALTI), aucun recalcul. */}
                 {(() => {
-                  const tuiles: Tuile[] = [
-                    { label: 'Pente', valeur: <>{tuilePente.v}{tuilePente.s ? <small> {tuilePente.s}</small> : null}</>, ton: tuilePente.vide ? 'gris' : undefined },
-                    { label: 'Exposition', valeur: tuileExpo.v,
-                      sous: expoData?.aspect_deg != null ? `azimut ${nf(expoData.aspect_deg)}° (0 = Nord)` : tuileExpo.s, ton: tuileExpo.vide ? 'gris' : undefined },
-                  ]
                   return (
                     <Case titre="Relief">
-                      <Tuiles items={tuiles} />
-                      {/* RETOURS-13 P6 — profil altimétrique le long du plus grand axe (RGE ALTI) ; ses
-                          stats « pente moyenne / plus forte pente » sont propres au profil (≠ pente
-                          moyenne de surface ci-dessus). */}
+                      {/* FICHES-V9 (LOT D, planche Terrain) — Pente à gauche, Exposition + BOUSSOLE à droite. */}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                        <div style={{ border: '1px solid var(--line)', borderRadius: 6, background: 'var(--bg-3)', padding: '8px 10px' }}>
+                          <div style={{ fontSize: 14, fontWeight: 600, color: tuilePente.vide ? 'var(--txt-dim)' : 'var(--txt-hi)' }}>{tuilePente.v}{tuilePente.s ? <small style={{ color: 'var(--txt-dim)', fontWeight: 400 }}> {tuilePente.s}</small> : null}</div>
+                          <div style={{ fontSize: 10.5, color: 'var(--txt-dim)', marginTop: 1 }}>Pente</div>
+                        </div>
+                        <div style={{ border: '1px solid var(--line)', borderRadius: 6, background: 'var(--bg-3)', padding: '8px 10px', display: 'flex', alignItems: 'center', gap: 10 }}>
+                          {expoData?.aspect_deg != null && <Boussole deg={expoData.aspect_deg} />}
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 14, fontWeight: 600, color: tuileExpo.vide ? 'var(--txt-dim)' : 'var(--txt-hi)' }}>{tuileExpo.v}</div>
+                            <div style={{ fontSize: 10.5, color: 'var(--txt-dim)', marginTop: 1 }}>Exposition</div>
+                            {expoData?.aspect_deg != null && <div style={{ fontSize: 10.5, color: 'var(--txt-dim)' }}>azimut {nf(expoData.aspect_deg)}° (0 = Nord)</div>}
+                          </div>
+                        </div>
+                      </div>
                       <ProfilAltimetrique idu={idu} />
                     </Case>
                   )
@@ -1995,9 +2039,16 @@ export function Fiche({ idu }: { idu: string }) {
                 {/* M41 — Radar procédures PLU : stade + conséquences parcellaires servables. */}
                 {f.radar_procedure?.indisponible && <BlocIndisponible titre="Radar procédures PLU" />}
                 {f.radar_procedure?.synthese?.etat && (
-                  <div data-radar-procedure>
-                    <Verdict ton="ambre" reponse={f.radar_procedure.synthese.etat} />
-                    <Repli label="Détails de la procédure">
+                  <div data-radar-procedure style={{ background: 'var(--amber-bg, #1D1708)', border: '1px solid var(--amber-line, #5A4417)', borderRadius: 6, padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {/* FICHES-V9 (LOT D, planche Urbanisme) — « PLU en révision » : titre + phrase (certificat
+                        d'urbanisme fige 18 mois) + deux liens. Le détail du sursis/débat reste en repli. */}
+                    <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--amber)' }}>PLU en révision</div>
+                    <div style={{ fontSize: 13, color: 'var(--txt)', lineHeight: 1.45 }}>{f.radar_procedure.synthese.etat}. Un certificat d’urbanisme fige les règles pendant 18 mois.</div>
+                    <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                      <a role="button" tabIndex={0} onClick={() => { setPluPrefillF({ insee: idu.slice(0, 5), zone: reglesZone ?? null, idu }); setPluVueF('procedure'); setModule('plu') }} style={{ color: 'var(--mint)', cursor: 'pointer', fontSize: 13 }}>Détails de la procédure</a>
+                      <a role="button" tabIndex={0} onClick={() => { setPluPrefillF({ insee: idu.slice(0, 5), zone: reglesZone ?? null, idu }); setPluVueF('procedure'); setModule('plu') }} style={{ color: 'var(--mint)', cursor: 'pointer', fontSize: 13 }}>Suivre la révision</a>
+                    </div>
+                    <Repli label="Sursis à statuer et débat">
                       {f.radar_procedure.veille_au && (
                         <span className="block text-[10px] text-mint">Veille AU — {f.radar_procedure.veille_au}</span>
                       )}
@@ -2037,7 +2088,7 @@ export function Fiche({ idu }: { idu: string }) {
                   const docUrl = zone0?.url_document ?? zone0?.url
                   const scotNom = f.scot?.disponible ? (f.scot.nom ?? 'SCoT').replace(/\bSCOT\b/gi, 'SCoT').replace(/\b(DE|DU|DES|LA|LE|LES|D')\b/g, (m) => m.toLowerCase()) : null
                   return (
-                    <div data-zone-card style={{ background: 'var(--mint-bg)', border: '1px solid var(--mint-line, #2A5A3D)', borderRadius: 6, padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <div data-zone-card style={{ order: -1, background: 'var(--mint-bg)', border: '1px solid var(--mint-line, #2A5A3D)', borderRadius: 6, padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                         <div style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--txt-dim)' }}>Zone du PLU</div>
                         {constructible != null && (
@@ -2507,17 +2558,17 @@ export function Fiche({ idu }: { idu: string }) {
                   // du bilan de charge foncière ci-dessous (ex-verdict de « Simulation »).
                   const ps = faisa.data?.prix_sortie
                   const prixSortie = ps && !ps.non_calculable ? ps.prix : null
-                  const panneau = (
-                    <div className="flex flex-col gap-3">
-                      {/* RECETTE-PROD-1 (A1) — le « Potentiel de transformation » (SDP consommée/autorisée +
-                          surélévation) porte sur le bâti EXISTANT (× bâti BD TOPO) : sans bâti (lecture unique
-                          `bati`), il affichait « SDP consommée 25 % » sur une parcelle terrain nu → masqué. */}
-                      {/* FICHES-V9 (Lot B) — « SDP déjà consommée » + barre vit désormais sous la SDP restante
-                          (bloc data-sdp-consommee ci-dessous) : on la masque ici pour ne pas la répéter. */}
-                      {f.potentiel_transformation && bati && <TransformationBlock pt={f.potentiel_transformation} hidePctConsomme hideSource />}
-                      <GabaritLine idu={idu} />
-                    </div>
-                  )
+                  // FICHES-V9 (LOT D, planche Potentiel) — « Marge en hauteur » est une CARTE propre (titre +
+                  // valeur à droite + phrase), plus le bloc « Potentiel de transformation ». Le détail du
+                  // calcul (chaîne d'arrivée à N m²) vit dans « Comment c'est calculé ».
+                  const pt = f.potentiel_transformation
+                  const margeCard = pt?.hauteur_marge_m != null && bati ? (
+                    <Case titre="Marge en hauteur" right={<span style={{ fontSize: 18, fontWeight: 700 }}>≈ {fmtDec(pt.hauteur_marge_m)} m</span>}>
+                      Sous la règle à l’{pt.hauteur_contrainte === 'faîtage' ? 'faîtage' : 'égout'}{pt.hauteur_regle_m != null ? ` (${fmtInt(pt.hauteur_regle_m)} m)` : ''}. Hauteur du bâti mesurée au LiDAR{pt.hauteur_survol ? `, survol de ${pt.hauteur_survol}` : ''}.
+                    </Case>
+                  ) : null
+                  // Détail « Marge en hauteur » + schéma Gabarit (dans l'ordre de la planche).
+                  const detailBlocs = <>{margeCard}<GabaritLine idu={idu} /></>
                   return (
                     <>
                       {/* FICHES-V9 (Lot B) — plus de bandeau VERT de résumé en tête (règle maquette) : le
@@ -2533,23 +2584,37 @@ export function Fiche({ idu }: { idu: string }) {
                           si la construction neuve est autorisée. En zone A/N on ne garde que le message
                           unique ci-dessus + les outils qui ont du sens (Assemblage / Calculette). */}
                       {!inconstructible && <>
-                      {/* FICHE-V8 point 3 — SDP restante + prix de sortie retenu dans une case titrée. */}
-                      <Tuiles items={[
-                        { label: libTuileSdp, valeur: tuileSdp.v, sous: tuileSdp.s, info: <InfoI aria={libTuileSdp} tip={tuileSdp.i} /> },
-                        ...(prixSortie != null ? [{ label: 'Prix de sortie retenu', valeur: `${fmtInt(Number(prixSortie))} €/m²`, sous: 'Neuf' }] : []),
-                      ]} />
-                      {/* FICHES-V9 (Lot B) — « Surface de plancher déjà consommée » (pct_consomme) VENUE
-                          d'Urbanisme, sous la SDP restante + barre. Sur du bâti déduit seulement. */}
-                      {pctConsomme != null && bati && (
-                        <div data-sdp-consommee>
-                          <FactRow label={<>Surface de plancher déjà consommée<InfoI aria="Sur la SDP consommée" tip={CLIENT.fiche.sdpConsommeeTip(reglesSdp ?? null)} /></>}
-                            tone={pctConsomme >= 100 ? 'warn' : undefined}
-                            value={`${fmtPctConsomme(pctConsomme)} %`} />
-                          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
-                            <div className="h-full rounded-full bg-mint" style={{ width: `${Math.min(100, Math.max(0, pctConsomme))}%` }} />
-                          </div>
+                      {/* FICHES-V9 (LOT D, planche Potentiel) — ORDRE : carte « Surface de plancher restante »
+                          (chiffre en grand + pastilles « Bâti conservé »/« Capacité R+N » + barre) → Marge en
+                          hauteur → Gabarit → Prix de sortie. */}
+                      <div data-sdp-card style={{ background: 'var(--mint-bg)', border: '1px solid var(--mint-sub)', borderRadius: 6, padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                        <div className="label-caps">Surface de plancher restante</div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.05 }}>{tuileSdp.v}</span>
+                          {tuileSdp.s && <span style={{ fontSize: 13, color: 'var(--txt)' }}>{tuileSdp.s}</span>}
+                          <InfoI aria={libTuileSdp} tip={tuileSdp.i} />
                         </div>
-                      )}
+                        {(bati || fo?.niveaux) && (
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            {bati && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--mint)', border: '1px solid var(--mint)', borderRadius: 9999, padding: '2px 10px' }}>Bâti conservé</span>}
+                            {fo?.niveaux && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--mint)', border: '1px solid var(--mint)', borderRadius: 9999, padding: '2px 10px' }}>Capacité {fo.niveaux}</span>}
+                          </div>
+                        )}
+                        {pctConsomme != null && bati && (
+                          <div data-sdp-consommee style={{ borderTop: '1px solid var(--mint-sub)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+                              <span style={{ fontSize: 13, color: 'var(--txt)' }}>Surface de plancher déjà consommée<InfoI aria="Sur la SDP consommée" tip={CLIENT.fiche.sdpConsommeeTip(reglesSdp ?? null)} /></span>
+                              <span style={{ fontSize: 14, fontWeight: 700, color: pctConsomme >= 100 ? 'var(--amber)' : 'var(--txt-hi)' }}>{fmtPctConsomme(pctConsomme)} %</span>
+                            </div>
+                            <div style={{ height: 8, borderRadius: 9999, background: 'var(--line)', overflow: 'hidden' }}>
+                              <div style={{ width: `${Math.min(100, Math.max(0, pctConsomme))}%`, height: '100%', background: 'var(--mint)', borderRadius: 9999 }} />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                      {sdpNulle
+                        ? <Repli label={libelleNonChiffre ? "Détails de l’étude" : "Étudier quand même"}>{detailBlocs}</Repli>
+                        : detailBlocs}
                       {fo?.reserve_alignement && (
                         <FactNote>{fo.reserve_alignement}</FactNote>
                       )}
@@ -2582,11 +2647,6 @@ export function Fiche({ idu }: { idu: string }) {
                       )}
                       {sdpNulle && !libelleNonChiffre && !f.au_ouverture?.motif && pourquoi && <p className="text-[11.5px] leading-snug text-txt-mut" data-potentiel-pourquoi>{pourquoi}</p>}
                       {faisa.data?.delaisse && <div data-delaisse><Vigilance title={faisa.data.delaisse.libelle} /></div>}
-                      {/* FICHES-V9 (LOT D) — le détail de capacité (gabarit, terrain libéré…) est hors
-                          sujet en zone non constructible : on ne le rend que si la construction est possible. */}
-                      {!inconstructible && (sdpNulle
-                        ? <Repli label={libelleNonChiffre ? "Détails de l’étude" : "Étudier quand même"}>{panneau}</Repli>
-                        : panneau)}
                       {f.mode_b?.indisponible
                         ? <BlocIndisponible titre="Réhabilitation (Mode B)" />
                         : f.mode_b?.disponible && <ModeBBody idu={idu} initial={f.mode_b} />}
