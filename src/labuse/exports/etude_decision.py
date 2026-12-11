@@ -1,0 +1,139 @@
+"""Dossier de décision de la variante enregistrée. Aucun appel réseau ni recalcul de projet."""
+from html import escape
+
+from .etude_faisabilite import _refs_parcelles, _type_projet_label
+from .rendu import _FONT_FACE
+
+
+def texte(x):
+    return escape(str(x)) if x is not None and x != "" else "Non renseigné"
+
+
+def nombre(x):
+    return f"{x:,.0f}".replace(",", " ") if isinstance(x, (int, float)) else "—"
+
+
+def surface(x):
+    return nombre(x) + " m²" if x is not None else "Non mesurée"
+
+
+def tableau(entetes, lignes):
+    th = "".join(f"<th>{texte(x)}</th>" for x in entetes)
+    tr = "".join("<tr>" + "".join(f"<td>{texte(x)}</td>" for x in ligne) + "</tr>" for ligne in lignes)
+    return f"<table><thead><tr>{th}</tr></thead><tbody>{tr}</tbody></table>"
+
+
+_STYLE = """
+@page {size:A4; margin:15mm 15mm 18mm;
+ @bottom-left {content:"LABUSE    /    Esquisse de faisabilité    ·    Validation architecturale requise"; font:8pt Inter;color:#4f6470}
+ @bottom-right {content:counter(page) "   /   " counter(pages); font:8pt Inter;color:#284f49}}
+body{margin:0;color:#16332f;font:10pt/1.43 Inter,sans-serif}
+section+section{break-before:page}
+header{border-bottom:1pt solid #14715d;padding:0 0 3mm;font-size:8pt;color:#37625b}
+header b{font-size:11pt;color:#10342c;letter-spacing:1pt}header span{float:right;padding-top:1mm}
+h1{font-size:23pt;line-height:1.15;letter-spacing:-.6pt;margin:7mm 0 2mm}
+h2{font-size:12pt;margin:6mm 0 2mm;break-after:avoid}
+p{margin:1.5mm 0 3mm}small,.note{font-size:8.5pt;color:#465d5b}
+.verdict{background:#e8f4ef;border-left:3pt solid #14715d;padding:4mm;margin:5mm 0;font-size:12pt}
+.attention{background:#fff2df;border-left-color:#ac630f}
+.chiffres{display:table;width:100%;margin:4mm 0}.chiffres div{display:table-cell;width:33%;vertical-align:top}
+.chiffres b{font-size:19pt;display:block;letter-spacing:-.4pt}
+table{width:100%;border-collapse:collapse;font-size:9pt;font-variant-numeric:tabular-nums}
+th{font-weight:600;background:#eff4f2;color:#335650}td,th{text-align:right;padding:1.65mm 2mm;border-bottom:.5pt solid #dde6e3}
+td:first-child,th:first-child{text-align:left}tr{break-inside:avoid}
+.dessin svg{display:block;width:100%;height:auto;max-height:124mm}
+.coupe svg{max-height:90mm}.sources td,.sources th{padding:1.35mm 1mm;font-size:8pt}
+a{color:#106957}li{margin:1mm 0}ul{padding-left:5mm}
+"""
+
+
+def rendu_decision(payload, ref, genere_le):
+    from ..implantation.decision import decision, perimetre
+
+    v = next((x for x in payload.get("variantes") or [] if not x.get("absente") and x.get("ref") == ref), None)
+    if not v or not payload.get("revision_id"):
+        raise ValueError("Variante ou révision indisponible.")
+    d = v.get("decision") or decision(payload, v)
+    t = payload.get("terrain") or {}
+    s = payload.get("perimetre") or perimetre(t)
+    e, r = payload.get("entrees") or {}, payload.get("regles") or {}
+    st, resume = v.get("stationnement") or {}, v.get("resume") or {}
+    numero = payload["revision_id"][:15]
+    titre = {"optimisation": "Variante de capacité", "alternative": "Autre implantation",
+             "votre_programme": "Plan étudié"}.get(ref, "Implantation")
+    site = f"{e.get('commune') or t.get('commune') or 'Commune inconnue'} · {_refs_parcelles(payload)}"
+    entete = (f"<header><span>{texte(titre)} · {texte(numero)} · {texte(genere_le)}</span>"
+              "<b>LABUSE</b>　 /　 ÉTUDE DE FAISABILITÉ</header>")
+    def page(titre_page, contenu):
+        return f"<section>{entete}<h1>{texte(titre_page)}</h1>{contenu}</section>"
+    def bloc(val, legende):
+        return f"<div><b>{texte(val)}</b><small>{texte(legende)}</small></div>"
+    def dessin(cle):
+        # SVG produit par le serveur et figé dans la révision. Aucune entrée HTML du formulaire.
+        return v.get(cle) or "<p>Dessin indisponible pour cette variante.</p>"
+    rouge = d["manque"] or not d["coherent"] or d["statut"] != "Exploitable en pré-faisabilité"
+    synthese = (f"<p>{texte(_type_projet_label(e.get('type_projet')))} · zone {texte(r.get('zone'))} · "
+                f"{texte(v.get('niveaux_label'))} · {texte(titre)}</p>"
+                f'<div class="verdict {"attention" if rouge else ""}"><b>{texte(d["verdict"])}</b>'
+                f'　·　{texte(d["statut"])}</div><div class="chiffres">'
+                + bloc(nombre(d["plan"]), "logements au plan")
+                + bloc(surface(resume.get("sdp_m2")), "plancher estimé du plan")
+                + bloc(nombre(st.get("places")), "places dessinées") + "</div>")
+    synthese += "<h2>Programme par type</h2>" + tableau(
+        ["Logements", "Demande", "Plan", "Manque"],
+        [[l["type"], nombre(l["demande"]), nombre(l["plan"]), nombre(l["manque"])] for l in d["lignes"]]
+        + [["Ensemble", nombre(d["demande"]), nombre(d["plan"]), nombre(d["manque"])]])
+    synthese += ("<h2>Terrain et limites du calcul</h2>" + tableau(["Contour", "Surface"], [
+        ["Contenance cadastrale entière", surface(s["cadastre"])],
+        ["Part cadastrale étudiée au prorata du zonage", surface(s["part_etudiee"])],
+        ["Contour géométrique étudié avant reculs", surface(s["contour_mesure"])],
+        ["Zone d’implantation du moteur après retraits", surface(s["implantation"])],
+        ["Emprise du bâtiment sur ce plan", surface(v.get("emprise_sol_m2"))]]))
+    if payload.get("terrain_suppose_libere"):
+        synthese += '<p class="note">Le calcul suppose le bâti existant démoli.</p>'
+    if s["hors_zone"] and s["hors_zone"] > 1:
+        synthese += f'<p class="note">{surface(s["hors_zone"])} hors de la part étudiée. La base du CES reste à valider.</p>'
+    if (payload.get("recherche") or {}).get("etat") == "partielle":
+        synthese += "<p>Recherche partielle. D’autres implantations peuvent exister.</p>"
+    urgents = [c["nom"] for c in v.get("controles") or [] if c.get("resultat") in ("Échoué", "À confirmer", "Non effectué")]
+    if urgents:
+        synthese += "<h2>À lever en priorité</h2><p>" + texte(" · ".join(urgents[:4])) + "</p>"
+    html = page(site, synthese)
+    mode = {"sous_sol": "En sous-sol", "aerien": "En surface"}.get(st.get("mode"), "Mode à confirmer")
+    stat = (payload.get("stationnement_regimes") or {}).get("general") or {}
+    plan = f'<p>{texte(site)} · {texte(titre)}</p><div class="dessin">{dessin("planche_svg")}</div>'
+    plan += '<h2>Stationnement</h2><div class="chiffres">' + bloc(nombre(st.get("places_imposees")), "besoin calculé pour le plan")
+    plan += bloc(nombre(st.get("places")), "places au plan") + bloc(mode, "implantation") + "</div>"
+    plan += f'<p>{texte(stat.get("regle_courte"))} · art. {texte(stat.get("article"))} · p. {nombre(stat.get("page_pdf"))}</p>'
+    plan += '<p class="note">Les places au plan ne prouvent pas la continuité de la desserte, les girations ni la faisabilité des rampes. Les activités hors logement doivent être instruites séparément.</p>'
+    plan += f'<h2>Sol disponible</h2><p>{surface(v.get("pleine_terre_m2"))} à contrôler pour la pleine terre. Vérifier les dalles, les cheminements et les prescriptions de risque.</p>'
+    html += page("Plan masse", plan)
+    coupe = f'<p>{texte(site)} · {texte(v.get("niveaux_label"))}</p><div class="dessin coupe">{dessin("coupe_svg")}</div>'
+    coupe += '<p class="note">Coupe de principe. Les altitudes et les décrochements sont à contrôler sur un relevé de géomètre.</p>'
+    niveaux = v.get("distribution_niveaux") or []
+    if niveaux:
+        coupe += "<h2>Répartition au plan</h2>" + tableau(["Niveau", "Répartition", "Plancher estimé"], [
+            ["RDC" if l["niveau"] == 0 else f"R+{l['niveau']}",
+             " · ".join(f"{n} {k}" for k,n in sorted(l["par_type"].items()) if n), surface(l.get("sdp_m2"))]
+            for l in niveaux])
+    if not d["coherent"]:
+        coupe += "<p>Les comptes par niveau et le programme ne concordent pas. Ne pas engager d’offre sur ces quantités.</p>"
+    coupe += "<h2>Portée de l’étude</h2><p>Implantation exploratoire. Les logements ne sont pas des plans intérieurs. Le nombre trouvé ne constitue pas un plafond réglementaire.</p>"
+    html += page("Coupe et niveaux", coupe)
+    controles = v.get("controles") or []
+    bilan = " · ".join(f"{n} {k.lower()}" for k,n in sorted(d["controles"].items()))
+    preuves = f'<p>{len(controles)} contrôles · {texte(bilan)}</p><div class="sources">'
+    preuves += tableau(["Point vérifié", "État"], [[c.get("nom"), c.get("resultat")] for c in controles])
+    preuves += "<h2>Références du règlement</h2>"
+    sources = [(l.get("nom"), l.get("article"), l.get("page_pdf")) for l in r.get("lignes") or []
+               if l.get("validee") and l.get("article") and l.get("page_pdf") and "stationnement" not in l.get("nom","").lower()]
+    if stat.get("article"):
+        sources.append(("Stationnement", stat["article"], stat.get("page_pdf")))
+    preuves += tableau(["Règle", "Article", "Page PDF"], list(dict.fromkeys(sources))) + "</div>"
+    url = r.get("source_url") or stat.get("source_url")
+    if url and url.startswith("https://"):
+        preuves += f'<p><a href="{texte(url)}">Consulter le règlement original · {texte(r.get("millesime"))}</a></p>'
+    preuves += f'<p class="note">Révision {texte(payload["revision_id"])} · {texte(titre)}</p>'
+    html += page("Contrôles et sources", preuves)
+    return {"numero": numero, "retenu_ref": ref, "html": '<!doctype html><html lang="fr"><meta charset="utf-8"><style>'
+            + _FONT_FACE + _STYLE + "</style><body>" + html + "</body></html>"}

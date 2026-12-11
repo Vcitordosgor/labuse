@@ -2793,6 +2793,8 @@ export interface EtudeRegle {
   source_url?: string | null; millesime?: string | null
 }
 export interface EtudePayload {
+  revision_id?: string
+  perimetre?: Record<'cadastre' | 'part_etudiee' | 'contour_mesure' | 'implantation' | 'hors_zone', number | null>
   surface_retenue?: string
   moteur: { livrable: string; version_conventions: string; etiquette: string; crs_dessin: string; crs_carte: string }
   entrees: {
@@ -2969,6 +2971,11 @@ export interface EtudeGrandeur { valeur_m2: number | null; statut: string; detai
 // ABSENTE (mandat §C) ne porte que role/role_label + absente=true + raison ; on garde les champs
 // scénario typés (on NE les lit QU'APRÈS avoir vérifié `!absente`).
 export interface EtudeVariante extends EtudeScenario {
+  decision?: {
+    lignes: Array<{ type: string; demande: number | null; plan: number | null; manque: number | null }>
+    demande: number | null; plan: number | null; manque: number | null; coherent: boolean
+    verdict: string; statut: string | null; controles: Record<string, number>
+  }
   role: 'votre_programme' | 'optimisation' | 'alternative'
   role_label: string
   absente?: boolean
@@ -3059,6 +3066,8 @@ export const postEtude = async (body: EtudeIn): Promise<EtudePayload> => {
 
 // ETUDE-FIABLE-1 (LOT B2) — ROUVRIR une étude : relit la révision ENREGISTRÉE pour cette configuration,
 // SANS recalcul (le moteur n'est pas appelé ; le serveur empreinte le study_id). 404 si aucune révision.
+export const getEtudeRevision = (id: string) =>
+  j<EtudePayload>(`/modules/etude/revision/${encodeURIComponent(id)}`)
 export const getEtudeRevisionParConfig = (body: EtudeIn) =>
   j<EtudePayload>('/modules/etude/revision-par-config', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -3111,7 +3120,7 @@ export const postEtudeParcelles = (idus: string[]) =>
 // voyage dans le corps), via `useOuvrirDocument` (blob + erreurs FR). `scenario_ref` = le scénario
 // AFFICHÉ (tuile de l'outil) ; absent = configuration par défaut (9e carte Docs). L'archivage dans
 // « Mes documents » est fait côté serveur (config + version du moteur + millésimes).
-export interface EtudePdfIn extends EtudeIn { scenario_ref?: string | null; empreinte?: string }
+export interface EtudePdfIn extends EtudeIn { revision_id?: string; scenario_ref?: string | null; empreinte?: string }
 export const ETUDE_PDF_URL = '/modules/etude/pdf'
 export const etudePdfInit = (body: EtudePdfIn): RequestInit => ({
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),

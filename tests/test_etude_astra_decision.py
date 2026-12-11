@@ -1,0 +1,56 @@
+"""Contrat de la décision, indépendant du solveur et du temps de calcul."""
+from copy import deepcopy
+
+import pytest
+
+from labuse.exports.etude_decision import rendu_decision
+from labuse.implantation.decision import decision, perimetre
+from labuse.implantation.revisions import cle_revision
+
+
+def dossier():
+    return {"study_id": "EF-test", "programme_saisi": {"demande": {"T2": 1, "T4": 2}},
+            "entrees": {"idus": ["97404000AW0008"], "commune": "L'Étang-Salé", "type_projet": "collectif"},
+            "terrain": {"parcelles": [{"contenance_m2": 1824}], "contenance_totale_m2": 1260.4,
+                        "aire_dessin_m2": 1233.3, "zone_implantation_m2": 836.2},
+            "variantes": [{"ref": "votre_programme", "programme": {"par_type": {"T2": 2, "T4": 1}},
+                           "resume": {"logements": 3, "sdp_m2": 201}, "verdict": "À compléter",
+                           "controles": [{"nom": "Voirie", "resultat": "Non effectué"}]},
+                          {"ref": "optimisation", "programme": {"par_type": {"T2": 5}},
+                           "resume": {"logements": 5, "sdp_m2": 289}, "verdict": "À compléter"}]}
+
+
+def test_manque_par_type_meme_a_total_egal():
+    p = dossier()
+    d = decision(p, p["variantes"][0])
+    assert d["plan"] == d["demande"] == 3 and d["manque"] == 1
+    assert d["controles"] == {"Non effectué": 1}
+    assert d["lignes"][-1] == {"type": "T4", "plan": 1, "demande": 2, "manque": 1}
+
+
+def test_contour_cadastral_et_part_etudiee_ne_se_confondent_pas():
+    p = dossier()
+    assert perimetre(p["terrain"])["cadastre"] == 1824
+    assert perimetre(p["terrain"])["part_etudiee"] == 1260.4
+    assert perimetre({"parcelles": [{"contenance_m2": 12}, {}]})["cadastre"] is None
+
+
+def test_identite_de_contenu_et_version_imprimee():
+    p = dossier()
+    p["revision_id"] = cle_revision(p)
+    assert cle_revision(p) == p["revision_id"]
+    initial = deepcopy(p)
+    html = rendu_decision(p, "optimisation", "11/12/2026")["html"]
+    assert "289 m²" in html and "201 m²" not in html and "1 824 m²" in html
+    assert p == initial
+    p["variantes"][1]["resume"]["sdp_m2"] = 290
+    assert cle_revision(p) != initial["revision_id"]
+    with pytest.raises(ValueError):
+        rendu_decision(p, "inconnue", "11/12/2026")
+
+
+def test_incoherence_par_niveau_bloque_le_verdict():
+    p = dossier()
+    v = p["variantes"][0]
+    v["distribution_niveaux"] = [{"par_type": {"T2": 3}}]
+    assert decision(p, v)["statut"] == "À revoir"

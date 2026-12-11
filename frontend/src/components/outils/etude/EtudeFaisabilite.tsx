@@ -8,10 +8,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   postEtude, postEtudeParcelles, postEtudeStationnement, postEtudeJauge, getParcelGeojson,
-  getGabarit, getFiche, ETUDE_PDF_URL, etudePdfInit, messageEtudeErreur,
+  getEtudeRevision, getEtudeRevisionParConfig, getGabarit, getFiche, ETUDE_PDF_URL, etudePdfInit, messageEtudeErreur,
 } from '../../../lib/api'
 import type {
-  EtudeIn, EtudePayload, EtudeVariante, EtudeParcellesOut, EtudeJaugeOut,
+  EtudeIn, EtudePdfIn, EtudePayload, EtudeVariante, EtudeParcellesOut, EtudeJaugeOut,
 } from '../../../lib/api'
 import { fmtInt, fmtDec } from '../../../lib/format'
 import { Bouton } from '../../ui/Bouton'
@@ -155,10 +155,10 @@ function reglesAffichees(payload: EtudePayload): Array<{ nom: string; ref: strin
   return out
 }
 
-export function EtudeFaisabilite({ initialIdus, onClose }: {
-  initialIdus?: string[]; rouvrir?: EtudeIn; onClose?: () => void; onBilan?: (prog: EtudeProgramme) => void
+export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
+  initialIdus?: string[]; rouvrir?: EtudePdfIn; onClose?: () => void; onBilan?: (prog: EtudeProgramme) => void
 }) {
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(rouvrir ? 5 : 1)
   const [sel, setSel] = useState<string[]>(initialIdus ?? [])
   const [projet, setProjet] = useState<ProjetK | null>(null)
   const [cnt, setCnt] = useState<Record<TypeK, number>>({ Studio: 0, T1: 0, T2: 0, T3: 0, T4: 0, T5: 0 })
@@ -166,6 +166,23 @@ export function EtudeFaisabilite({ initialIdus, onClose }: {
   const [park, setPark] = useState<'air' | 'ss'>('ss')
   const [pctAffiche, setPctAffiche] = useState(false)
   const pdf = useOuvrirDocument()
+  const [recette, setRecette] = useState<EtudePdfIn | undefined>(rouvrir)
+  const [ref, setRef] = useState<string | null>(rouvrir?.scenario_ref ?? null)
+  const [archive, setArchive] = useState(!!rouvrir)
+  const lecture = useQuery({
+    queryKey: ['etude-archive', rouvrir], enabled: archive && !!rouvrir, retry: false,
+    staleTime: Infinity,
+    queryFn: () => rouvrir?.revision_id ? getEtudeRevision(rouvrir.revision_id) : getEtudeRevisionParConfig(rouvrir!),
+  })
+  useEffect(() => {
+    if (!rouvrir) return
+    const lignes = rouvrir.programme?.lignes ?? []
+    const t = PROJETS.find(p => p.k === rouvrir.type_projet)
+    if (t) setProjet(t.k)
+    setPark(rouvrir.stationnement === 'aerien' ? 'air' : 'ss')
+    setCnt(Object.fromEntries(PROG.map(p => [p.k, lignes.filter(l => l.type === p.k).reduce((a,l) => a+l.nombre,0)])) as Record<TypeK, number>)
+    setSrf(Object.fromEntries(lignes.filter(l => l.surface_m2 != null).map(l => [l.type, l.surface_m2])))
+  }, [rouvrir])
 
   const surfOf = (t: TypeK) => srf[t] ?? PROG.find((p) => p.k === t)!.surf
   const varOf = (t: TypeK) => PROG.find((p) => p.k === t)!.varangue
@@ -212,11 +229,16 @@ export function EtudeFaisabilite({ initialIdus, onClose }: {
     niveaux_sous_sol: park === 'ss' ? 1 : undefined,
     programme,
   })
-  const lancer = () => { setStep(4); analyse.mutate(corps()) }
-  const resultat: EtudePayload | undefined = analyse.data
+  const lancer = () => {
+    const body = corps()
+    setRecette(body); setArchive(false); setRef(null); setStep(4); analyse.mutate(body)
+  }
+  const resultat = archive ? lecture.data : analyse.data
+  const variantes = resultat?.variantes?.filter(v => !v.absente) ?? []
+  const active = ref ? variantes.find(v => v.ref === ref) : variantes.find(v => v.role === 'votre_programme') ?? variantes[0]
 
   // quand l'analyse aboutit (ou échoue), l'écran de calcul laisse place à l'étude (ou au message).
-  useEffect(() => { if (analyse.isSuccess && step === 4) setStep(5) }, [analyse.isSuccess, step])
+  useEffect(() => { if (step === 4 && (analyse.isSuccess || analyse.isError)) setStep(analyse.isError ? 3 : 5) }, [analyse.isSuccess, analyse.isError, step])
 
   const contiguOk = sel.length > 0 && !!v?.contiguite.ok
   const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet : total > 0
@@ -252,8 +274,8 @@ export function EtudeFaisabilite({ initialIdus, onClose }: {
             </button>
           )
         })}
-        {step === 5 && (
-          <Bouton niveau="secondaire" onClick={() => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit(corps()))}
+        {step === 5 && active && resultat?.revision_id && recette && (
+          <Bouton niveau="secondaire" onClick={() => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit({ ...recette, scenario_ref: active.ref, revision_id: resultat.revision_id }))}
             loading={!!pdf.enCours} loadingLabel="Préparation du PDF…">Exporter le PDF ↓</Bouton>
         )}
       </nav>
@@ -305,7 +327,14 @@ export function EtudeFaisabilite({ initialIdus, onClose }: {
       {step === 2 && <EtapeProjet {...{ projet, setProjet, RecapCol }} />}
       {step === 3 && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: statio.data, RecapCol }} />}
       {step === 4 && <EcranCalcul commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={total} onAnnuler={() => { analyse.reset(); setStep(3) }} />}
-      {step === 5 && resultat && <EcranEtude payload={resultat} onModifier={() => setStep(3)} />}
+      {step === 5 && pdf.erreur && <p role="alert" className="p-3 text-coral">{pdf.erreur}</p>}
+      {step === 5 && archive && !rouvrir?.revision_id && <p className="p-3 text-amber">Ancien dossier. Dernier calcul disponible pour ces paramètres, version d’origine non garantie.</p>}
+      {step === 5 && archive && lecture.isLoading && <p className="p-6">Ouverture de l’étude enregistrée…</p>}
+      {step === 5 && (lecture.isError && archive || (resultat && !active)) && <div role="alert" className="p-6">
+        <p>{resultat?.message || 'Cette version est indisponible. Aucun calcul de remplacement n’a été lancé.'}</p>
+        <Bouton onClick={() => setStep(1)}>Revoir les parcelles</Bouton>
+      </div>}
+      {step === 5 && resultat && active && <EcranEtude payload={resultat} variante={active} selectionner={setRef} onModifier={() => setStep(3)} />}
     </div>
   )
 }
@@ -355,7 +384,7 @@ function EtapeParcelles({ setSel, v, valide, geo1, RecapCol }: any) {
         {!multi && (g?.zoneImplantationM2 != null || penteDeg != null) && (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {g?.zoneImplantationM2 != null && (
-              <Chiffre1 val={`${fmtInt(g.zoneImplantationM2)} m²`} lib="Zone constructible" sub={zcPct != null ? `${zcPct} % de la parcelle` : undefined} />
+              <Chiffre1 val={`${fmtInt(g.zoneImplantationM2)} m²`} lib="Gabarit avant démolition" sub={zcPct != null ? `${zcPct} % de ${fmtInt(g.surfaceParcelleM2!)} m² de référence` : undefined} />
             )}
             {g?.plafondEmpriseM2 != null && (
               <Chiffre1 val={`${fmtInt(g.plafondEmpriseM2)} m²`} lib="Emprise au sol max" sub="plafond du gabarit" />
@@ -571,65 +600,49 @@ function StepBtn({ onClick, children }: { onClick: () => void; children: React.R
 
 // ── Étape 4 — Calcul (l'oiseau) ─────────────────────────────────────────────────────────────────────
 function EcranCalcul({ commune, zone, total, onAnnuler }: { commune?: string | null; zone?: string | null; total: number; onAnnuler: () => void }) {
-  // Les 5 phases sont un repère indicatif cadencé (le moteur ne rapporte pas d'avancement) — noté au rapport.
-  const PH = [
-    `Lecture du PLU${commune ? ` de ${commune}` : ''}${zone ? `, zone ${zone}` : ''}`,
-    'Zone constructible après reculs, risques et espace boisé',
-    'Recherche des implantations',
-    'Stationnement et sous-sol',
-    'Contrôles et dessin des plans',
-  ]
-  const [phase, setPhase] = useState(0)
-  useEffect(() => { const t = window.setInterval(() => setPhase((p) => Math.min(p + 1, PH.length - 1)), 2200); return () => window.clearInterval(t) }, [])
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-6 p-10">
-      <Chargement variant="bloc" />
-      <div className="w-full max-w-md">
-        <ol className="space-y-2">
-          {PH.map((p, i) => (
-            <li key={i} className="flex items-center gap-2 text-sm">
-              <span className={`inline-block h-2.5 w-2.5 rounded-pill border ${i < phase ? 'border-mint bg-mint' : i === phase ? 'border-mint' : 'border-line-2'}`} />
-              <span className={i <= phase ? 'text-txt-hi' : 'text-txt-mut'}>{p}</span>
-            </li>
-          ))}
-        </ol>
-      </div>
-      <p className="text-sm text-txt-mut">{total} logement{total > 1 ? 's' : ''} demandés. Le calcul peut prendre jusqu'à 2 minutes.</p>
-      <Bouton niveau="secondaire" onClick={onAnnuler}>Annuler</Bouton>
-    </div>
-  )
+  const [secondes, setSecondes] = useState(0)
+  useEffect(() => {
+    const debut = Date.now()
+    const timer = setInterval(() => setSecondes(Math.floor((Date.now() - debut) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return <div className="flex flex-1 flex-col items-center justify-center gap-5 p-10">
+    <Chargement variant="bloc" />
+    <h2 className="text-xl text-txt-hi">{commune} · {zone} · {total} logements demandés</h2>
+    <p>En attente du résultat depuis {secondes} s. Le serveur ne communique pas l’avancement.</p>
+    <Bouton niveau="secondaire" onClick={onAnnuler}>Quitter le suivi</Bouton>
+    <p className="text-sm text-txt-mut">Le calcul peut continuer sur le serveur.</p>
+  </div>
 }
 
 // ── Étape 5 — Étude (trois colonnes) ────────────────────────────────────────────────────────────────
-function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier: () => void }) {
+function EcranEtude({ payload, variante, selectionner, onModifier }: { payload: EtudePayload; variante: EtudeVariante; selectionner: (ref: string) => void; onModifier: () => void }) {
   const vs = payload.variantes ?? []
   const varVotre: EtudeVariante | undefined = vs.find((x) => x.role === 'votre_programme' && !x.absente) ?? vs.find((x) => !x.absente) ?? vs[0]
   // « Voir cette version » : la variante d'OPTIMISATION = la capacité maximale, avec sa géométrie complète.
   const varMax: EtudeVariante | undefined = vs.find((x) => x.role === 'optimisation' && !x.absente)
-  const [vueMax, setVueMax] = useState(false)
+  const vueMax = variante.role === 'optimisation'
   const [vue, setVue] = useState<'3d' | 'ville' | 'aerienne' | 'plan' | 'coupe'>('3d')
   const [voirReussis, setVoirReussis] = useState(false)
   if (!varVotre) return <div className="p-6 text-txt-mut">Aucun scénario à afficher.</div>
-  // variante AFFICHÉE au centre (vues + 6 chiffres + contrôles) : la vôtre, ou la capacité maximale.
-  const variante: EtudeVariante = (vueMax && varMax) ? varMax : varVotre
-
+  const d = variante.decision
   const r = variante.resume
-  const t = payload.terrain
   const cap = payload.capacite_maximale
   const controles = variante.controles ?? []
   const echoues = controles.filter((c) => c.resultat === 'Échoué')
   const aConf = controles.filter((c) => c.resultat === 'À confirmer')
   const reussis = controles.filter((c) => c.resultat === 'Réussi')
-  const sansObjet = controles.filter((c) => c.resultat === 'Non applicable' || c.resultat === 'Non effectué')
+  const sansObjet = controles.filter((c) => c.resultat === 'Non applicable')
+  const nonFaits = controles.filter(c => c.resultat === 'Non effectué')
   const noteEtagee = controles.some((c) => /étag/i.test(c.nom) && c.resultat === 'À confirmer')
 
   const kpis = [
     { l: 'Logements', v: String(r.logements), sub: Object.entries(variante.programme?.par_type ?? {}).map(([k, n]) => `${n} ${k}`).join(' · ') },
-    { l: 'Niveaux', v: variante.niveaux_label, sub: variante.combles?.logements ? `+ combles (${variante.combles.logements} logement${variante.combles.logements > 1 ? 's' : ''})` : 'Surface au sol constante par étage' },
+    { l: 'Niveaux', v: variante.niveaux_label, sub: variante.combles?.logements ? `+ combles (${variante.combles.logements} logement${variante.combles.logements > 1 ? 's' : ''})` : 'Niveaux du projet' },
     { l: 'Plancher', v: `${fmtInt(r.sdp_m2)} m²`, sub: 'Surface de plancher' },
     { l: 'Places', v: String(variante.stationnement?.places ?? r.places), sub: variante.stationnement?.places_imposees != null ? `${variante.stationnement.places_imposees} exigées par le PLU` : 'Stationnement dessiné' },
-    { l: 'Emprise', v: `${fmtInt(variante.emprise_sol_m2)} m²`, sub: t?.gabarit_emprise_plafond_m2 ? `Plafond : ${fmtInt(t.gabarit_emprise_plafond_m2)} m²` : '' },
-    { l: 'Pleine terre', v: `${fmtInt(variante.pleine_terre_m2)} m²`, sub: '' },
+    { l: 'Emprise', v: `${fmtInt(variante.emprise_sol_m2)} m²`, sub: 'Projection au sol du plan' },
+    { l: 'Sol disponible', v: variante.pleine_terre_m2 == null ? '—' : `${fmtInt(variante.pleine_terre_m2)} m²`, sub: 'Pleine terre à vérifier' },
   ]
 
   return (
@@ -637,14 +650,15 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
       {/* Gauche : votre programme + règles PLU */}
       <aside className="flex w-[300px] shrink-0 flex-col gap-3">
         <div className="rounded-md border border-line bg-surface-2 p-4">
-          <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Votre programme</div>
-          <div className="text-sm text-txt">{payload.entrees?.type_projet === 'collectif' ? 'Logement collectif' : payload.entrees?.type_projet}</div>
-          <div className="mt-1 font-mono text-lg text-txt-hi">{varVotre.resume.logements} logements</div>
-          <ul className="mt-2 space-y-0.5 text-sm text-txt-mut">
-            {Object.keys(varVotre.programme?.par_type ?? {}).map((k) => (
-              <li key={k}><span className="text-txt-hi">{varVotre.programme!.par_type[k]} {k}</span> · {fmtInt(payload.hypotheses?.surfaces?.[k] ?? 0)} m²</li>
-            ))}
-          </ul>
+          <div className="text-[11px] uppercase tracking-wide text-txt-mut">{PROJETS.find(p => p.k === payload.entrees?.type_projet)?.label ?? 'Étude'} · {payload.revision_id?.slice(3, 11)}</div>
+          <h2 className="my-2 text-lg font-semibold text-txt-hi">{d?.demande ?? '—'} demandés · {d?.plan ?? '—'} au plan</h2>
+          <table className="w-full text-right text-sm tabular-nums">
+            <thead className="text-xs text-txt-mut"><tr><th className="text-left">Type</th><th>Demande</th><th>Plan</th><th>Manque</th></tr></thead>
+            <tbody>{d?.lignes.map(l => <tr key={l.type} className="border-t border-line"><td className="py-1 text-left">{l.type}</td><td>{l.demande ?? '—'}</td><td>{l.plan ?? '—'}</td><td className={l.manque ? 'text-coral' : 'text-txt-mut'}>{l.manque ?? '—'}</td></tr>)}</tbody>
+          </table>
+          {payload.perimetre && <dl className="mt-3 border-t border-line pt-2 text-xs">
+            {([['cadastre','Cadastre entier'],['part_etudiee','Part étudiée au prorata'],['contour_mesure','Contour SIG étudié'],['implantation','Zone d’implantation']] as const).map(([k,label]) => <div key={k} className="flex justify-between py-0.5"><dt>{label}</dt><dd>{payload.perimetre?.[k] == null ? 'Inconnu' : fmtInt(payload.perimetre[k]) + ' m²'}</dd></div>)}
+          </dl>}
           <div className="mt-2 text-[12px] text-txt-mut">Stationnement : {payload.entrees?.stationnement === 'sous_sol' ? 'sous-sol, 1 niveau' : 'aérien'}</div>
           {payload.terrain_suppose_libere && <div className="mt-1 text-[11px] text-txt-mut">Étude sur terrain nu (bâti supposé démoli).</div>}
           <button type="button" onClick={onModifier} className="mt-3 text-sm text-mint underline underline-offset-2">← Modifier le programme</button>
@@ -672,8 +686,8 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
       <section className="flex min-w-0 flex-1 flex-col gap-3">
         {vueMax && varMax && (
           <div className="flex items-center justify-between gap-3 rounded-md border border-mint bg-mint-bg px-3 py-2 text-sm">
-            <span className="text-txt-hi">Vous regardez la <b>capacité maximale</b> ({varMax.resume.logements} logements), pas votre programme.</span>
-            <button type="button" onClick={() => setVueMax(false)} className="shrink-0 text-mint underline underline-offset-2">← Revenir à mon programme</button>
+            <span className="text-txt-hi">Variante explorée · <b>{varMax.resume.logements} logements</b></span>
+            <button type="button" onClick={() => selectionner(varVotre.ref)} className="shrink-0 text-mint underline underline-offset-2">← Revenir à mon programme</button>
           </div>
         )}
         {/* onglets dans l'ordre de la planche 5 : Maquette 3D · Dans la ville · Vue aérienne · Plan masse · Coupe */}
@@ -730,18 +744,18 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
       <aside className="flex w-[320px] shrink-0 flex-col gap-3">
         <div className="rounded-md border border-line bg-surface-2 p-4">
           <div className="text-[11px] uppercase tracking-wide text-txt-mut">Verdict</div>
-          <div className={`mt-1 text-lg font-semibold ${/compl[ée]ter|v[ée]rifier/i.test(varVotre.verdict_affiche || varVotre.verdict || payload.verdict || '') ? 'text-amber' : /exploitable/i.test(payload.verdict || '') ? 'text-mint' : 'text-coral'}`}>
-            {varVotre.verdict_affiche || varVotre.verdict || payload.verdict}
-          </div>
-          {payload.potentiel && <p className="mt-1 text-sm text-txt-mut">{payload.potentiel}</p>}
+          <div className={d?.manque || !d?.coherent ? 'text-coral' : 'text-txt-hi'}>{d?.verdict ?? 'À vérifier'}</div>
+          <p className="mt-1 text-sm text-amber">{d?.statut}</p>
+          {payload.recherche?.note && <p className="text-sm text-amber">{payload.recherche.note}</p>}
+          {variante.reserves?.map(x => <p key={x} className="mt-1 text-xs text-txt-mut">{x}</p>)}
         </div>
-        {cap && (
+        {cap && cap.logements > varVotre.resume.logements && (
           <div className="rounded-md border border-line bg-surface-2 p-4">
-            <div className="text-[11px] uppercase tracking-wide text-txt-mut">LABUSE voit plus grand</div>
+            <div className="text-[11px] uppercase tracking-wide text-txt-mut">Autre programme trouvé</div>
             <div className="mt-1 font-mono text-lg text-txt-hi">{cap.logements} logements</div>
-            <p className="mt-1 text-sm text-txt-mut">Capacité maximale trouvée : {cap.niveaux_label}, {Object.entries(cap.par_type).map(([k, n]) => `${n} ${k}`).join(' · ')} — {fmtInt(cap.sdp_m2)} m², {cap.places} places.</p>
+            <p className="mt-1 text-sm text-txt-mut">Programme exploré · {cap.niveaux_label}, {Object.entries(cap.par_type).map(([k, n]) => `${n} ${k}`).join(' · ')} — {fmtInt(cap.sdp_m2)} m², {cap.places} places.</p>
             {varMax && (
-              <Bouton niveau="secondaire" className="mt-3" onClick={() => setVueMax((x) => !x)}>
+              <Bouton niveau="secondaire" className="mt-3" onClick={() => selectionner(vueMax ? varVotre.ref : varMax.ref)}>
                 {vueMax ? '← Revenir à mon programme' : 'Voir cette version'}
               </Bouton>
             )}
@@ -756,10 +770,11 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
             {echoues.length > 0 && <span className="text-coral">{echoues.length} échoué{echoues.length > 1 ? 's' : ''}</span>}
             {aConf.length > 0 && <span className="text-amber">{aConf.length} à confirmer</span>}
             {reussis.length > 0 && <span className="text-mint">{reussis.length} réussi{reussis.length > 1 ? 's' : ''}</span>}
+            {nonFaits.length > 0 && <span className="text-amber">{nonFaits.length} non effectués</span>}
             {sansObjet.length > 0 && <span className="text-txt-mut">{sansObjet.length} sans objet</span>}
           </div>
           <div className="space-y-2">
-            {[...echoues, ...aConf].map((c, i) => <ControleLigne key={`b${i}`} c={c} />)}
+            {[...echoues, ...aConf, ...nonFaits].map((c, i) => <ControleLigne key={`b${i}`} c={c} />)}
           </div>
           {reussis.length > 0 && (
             <>

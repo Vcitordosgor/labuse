@@ -2605,9 +2605,16 @@ def _worker_etude_pdf(data: dict, idus: list[str], scenario_ref: str | None, gen
     # on relit le payload enregistré en fin d'analyse (clé = study_id de la configuration). Le verrou
     # numérique compare ensuite le PDF à CETTE révision. On ne recalcule QUE si aucune révision n'existe
     # (ex. PDF demandé sans analyse préalable) — chemin historique, best-effort.
+    revision_id = data.get("revision_id")
     study_id = _study_id(data)
     with session_scope() as s:
-        payload = revisions_mod.charger(s, study_id)
+        payload = revisions_mod.charger(s, revision_id or study_id)
+    if revision_id:
+        if not payload or payload.get("revision_id") != revision_id or payload.get("study_id") != study_id:
+            raise ValueError("Révision indisponible pour ces paramètres. Rouvrez l’étude d’origine.")
+        if scenario_ref and not any(v.get("ref") == scenario_ref and not v.get("absente")
+                                    for v in payload.get("variantes") or []):
+            raise ValueError("Cette variante ne figure pas dans la révision enregistrée.")
     if payload is None:
         payload = _worker_etude(data, idus)
     # FIX-FINAL-1 (régression NU-E-055 / NU-D-001) — refus « hors périmètre » : document de refus honnête
@@ -2616,6 +2623,9 @@ def _worker_etude_pdf(data: dict, idus: list[str], scenario_ref: str | None, gen
         rendu = ef.rendu_hors_perimetre(payload, genere_le=genere_le)
     elif payload.get("lotissement"):
         rendu = ef.rendu_lotissement(payload, genere_le=genere_le)
+    elif revision_id and scenario_ref:
+        from ..exports.etude_decision import rendu_decision
+        rendu = rendu_decision(payload, scenario_ref, genere_le)
     else:
         rendu = ef.rendu_etude(payload, genere_le=genere_le, scenario_ref=scenario_ref)
     pdf = render_pdf(rendu["html"])
@@ -3107,6 +3117,7 @@ def etude_revision_par_config(body: EtudeIn, db: Session = Depends(get_db)) -> d
 
 
 class EtudePdfIn(EtudeIn):
+    revision_id: str | None = Field(None, pattern=r"^ER-[a-f0-9]{32}$")
     # IMPLANTATION-3 — l'export FIGÉ de l'outil : mêmes entrées que l'écran (EtudeIn) + le scénario
     # AFFICHÉ (scenario_ref) que la tuile « Étude de faisabilité (PDF) » transmet. La 9e carte Docs
     # n'en envoie pas (configuration par défaut → scénario retenu = 1er exploitable).
@@ -3127,7 +3138,7 @@ def _archiver_etude(db: Session, request: Request, body: dict, payload: dict,
     from .tenant import current_compte
     recette = {
         "config": {k: body.get(k) for k in ("idus", "type_projet", "objectif", "programme",
-                                             "hypotheses", "stationnement", "niveaux_sous_sol", "terrain", "scenario_ref")},
+                                             "hypotheses", "stationnement", "niveaux_sous_sol", "terrain", "scenario_ref", "revision_id")},
         "scenario_retenu": retenu_ref,
         "numero": numero,
         "moteur": payload.get("moteur"),
@@ -3206,6 +3217,8 @@ def etude_pdf(body: EtudePdfIn, request: Request, db: Session = Depends(get_db))
         # « relancez » (jamais un 504 ni un onglet figé), le processus est tué, rien ne reste en fond.
         res = _dans_processus(_worker_etude_pdf, (data, idus, scenario_ref, genere_le))
     except ValueError as exc:
+        if body.revision_id:
+            raise HTTPException(409, detail=str(exc)) from exc
         # DOCS-1 (décision Vic) — aucun scénario d'implantation : l'Étude rend un DOCUMENT DE REFUS
         # propre (comme le Gabarit), avec la VRAIE raison quand elle est connue (zone N, PPR rouge…),
         # jamais une 400 qui laisse l'utilisateur devant une erreur.

@@ -1,21 +1,10 @@
-"""ETUDE-FIABLE-1 (LOT B) — RÉVISIONS d'étude de faisabilité.
-
-En fin d'analyse, le résultat AFFICHÉ est enregistré en base (une révision : saisies, chiffres,
-géométries du plan, contrôles, hypothèses, état de la recherche, date, version du moteur). Tout le
-reste le RELIT :
-  · rouvrir une étude depuis la bibliothèque affiche la révision SANS recalcul ;
-  · le PDF est rendu DEPUIS la révision affichée, sans rappeler le moteur (api/modules `_worker_etude_pdf`).
-
-Adressage par CONTENU : la clé est le `study_id` (EF-…, empreinte de la configuration). Le moteur étant
-déterministe (LOT A), deux analyses de même configuration produisent la même révision → même numéro =
-même contenu (B4). « Relancer l'analyse » recalcule et ré-enregistre la révision (identique si rien n'a
-changé en amont — règles, version du moteur).
-
-Best-effort : une base sans la table (ou injoignable) ne doit JAMAIS faire échouer l'étude ni le PDF ;
-l'enregistrement est silencieusement ignoré et le PDF retombe sur un calcul (chemin historique).
+"""Deux clés dans la même table. Le study_id suit le dernier calcul d’une
+configuration. La clé de contenu ne peut jamais être remplacée. Les archives
+antérieures à ce dispositif ne garantissent pas la révision d’origine.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from typing import Optional
@@ -25,7 +14,7 @@ from sqlalchemy import text
 _log = logging.getLogger("labuse")
 
 # Version du MOTEUR stockée avec la révision (trace : quelle logique a produit ces chiffres).
-MOTEUR_VERSION = "etude-astra-stationnement-1"
+MOTEUR_VERSION = "etude-astra-decision-1"
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS etude_revisions (
@@ -46,6 +35,12 @@ def _ensure_table(session) -> bool:
         return False
 
 
+def cle_revision(payload: dict) -> str:
+    contenu = {k: v for k, v in payload.items() if k != "revision_id"}
+    brut = json.dumps([MOTEUR_VERSION, contenu], sort_keys=True, default=str, ensure_ascii=False)
+    return "ER-" + hashlib.sha256(brut.encode()).hexdigest()[:32]
+
+
 def enregistrer(session, payload: dict) -> Optional[str]:
     """Enregistre (ou met à jour) la révision correspondant au `study_id` du payload. Renvoie le study_id
     enregistré, ou None si impossible (best-effort). Le payload stocké est EXACTEMENT celui servi à l'écran."""
@@ -57,13 +52,25 @@ def enregistrer(session, payload: dict) -> Optional[str]:
     if not _ensure_table(session):
         return None
     try:
-        brut = json.dumps(payload, ensure_ascii=False, default=str)
+        from .decision import decision, perimetre
+        if payload.get("terrain"):
+            payload["perimetre"] = perimetre(payload["terrain"])
+        for variante in payload.get("variantes") or []:
+            if not variante.get("absente"):
+                variante["decision"] = decision(payload, variante)
+        rid = cle_revision(payload)
+        brut = json.dumps({**payload, "revision_id": rid}, ensure_ascii=False, default=str)
+        session.execute(text(
+            "INSERT INTO etude_revisions (study_id, payload, moteur_version, cree_le) "
+            "VALUES (:sid, CAST(:p AS jsonb), :mv, now()) ON CONFLICT (study_id) DO NOTHING"),
+            {"sid": rid, "p": brut, "mv": MOTEUR_VERSION})
         session.execute(text(
             "INSERT INTO etude_revisions (study_id, payload, moteur_version, cree_le) "
             "VALUES (:sid, CAST(:p AS jsonb), :mv, now()) "
             "ON CONFLICT (study_id) DO UPDATE SET payload = EXCLUDED.payload, "
             "moteur_version = EXCLUDED.moteur_version, cree_le = now()"),
             {"sid": study_id, "p": brut, "mv": MOTEUR_VERSION})
+        payload["revision_id"] = rid
         return study_id
     except Exception:  # noqa: BLE001
         _log.exception("étude : enregistrement révision %s impossible", study_id)
@@ -78,8 +85,8 @@ def charger(session, study_id: str) -> Optional[dict]:
     try:
         with session.begin_nested():
             row = session.execute(text(
-                "SELECT payload FROM etude_revisions WHERE study_id = :sid AND moteur_version = :version"),
-                {"sid": study_id, "version": MOTEUR_VERSION}).first()
+                "SELECT payload FROM etude_revisions WHERE study_id = :sid AND (moteur_version = :version OR :archive)"),
+                {"sid": study_id, "version": MOTEUR_VERSION, "archive": study_id.startswith("ER-")}).first()
     except Exception:  # noqa: BLE001 — table absente / base nue : chemin historique (recalcul)
         return None
     if not row or row[0] is None:
