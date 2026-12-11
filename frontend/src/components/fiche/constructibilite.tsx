@@ -1043,11 +1043,10 @@ function RtaaBlock({ rtaa }: { rtaa: { meta: Record<string, string>; exigences: 
     // RETOURS-20 Z3 — plus de card-elev ni de tuiles bg-surface-3 : kicker + note, chaque exigence
     // à plat (badge volet + phrase + renvoi d'article RefLink), séparée par le filet des lignes.
     <div data-rtaa-block>
-      {/* FICHES-V9 (planche Urbanisme) — « Construction outre-mer » SANS « i » : le rappel de conception
-          passe en sous-phrase inline ; le dépliage « N exigences → » garde la liste détaillée. */}
+      {/* FICHES-V9 (LOT D, planche Urbanisme) — « Construction outre-mer » : libellé COURT + valeur
+          « N exigences → » (le rappel de conception et la liste détaillée vivent derrière ce dépliage). */}
       <Lignes>
-        <Ligne label={<>Règles de construction outre-mer
-          <small className="block text-[11px] text-txt-mut">Construction neuve de logements (protection solaire, ventilation, acoustique, aération, ECS) — rappel de conception, ne remplace pas l’étude du maître d’œuvre.</small></>}
+        <Ligne label="Construction outre-mer"
           valeur={<button data-rtaa-toggle onClick={() => setOpen((o) => !o)} className="text-mint hover:underline">{open ? 'replier' : `${rtaa.exigences.length} exigences →`}</button>} />
       </Lignes>
       {open && (
@@ -1101,97 +1100,75 @@ export function dispositifsCount(d: NonNullable<Fiche['dispositifs']>): number {
 export function DispositifsBody({ d }: { d: NonNullable<Fiche['dispositifs']> }) {
   // FICHE-FIX-5 (reste 3) — ER / EBC / DPU / PEB / SUP en Lignes COURTES ; les paragraphes (source,
   // article, détail) passent derrière le « i ». Code court en valeur (« PM1 · PPR … » via title).
+  // FICHES-V9 (LOT D, planche Urbanisme) — « Servitudes et obligations » : une ligne = libellé à GAUCHE,
+  // valeur à DROITE, et AU PLUS une phrase COURTE sous le libellé. Les textes longs (décret SAFER, arrêtés
+  // PEB, détail des règles) descendent dans un SEUL repli « Détail des servitudes » (fermé). Aucun mot par
+  // ligne, aucune infobulle collée dans la ligne.
+  const details: ReactNode[] = []
+  const pushDetail = (titre: string, corps: string) => details.push(
+    <p key={`det${details.length}`} className="text-[11.5px] leading-snug text-txt"><b className="text-txt-hi">{titre}</b> — {corps}</p>)
+  const Sub = ({ children }: { children: ReactNode }) => (
+    <small className="block text-[11px] font-normal leading-snug text-txt-mut">{children}</small>)
+  // préemptions « autres » : libellé COURT par type ; le détail long va au repli.
+  const supVus = new Set<string>()
+  const sups = (d.sup ?? []).map((sv) => {
+    const brut = (sv.libelle ?? '').trim()
+    const estCode = !brut || /_/.test(brut) || brut.toUpperCase() === (sv.categorie ?? '').toUpperCase() || /^[A-Z0-9]{1,8}$/.test(brut)
+    return { sv, lib: estCode ? fmtSup(sv.categorie) : brut }
+  }).filter(({ sv, lib }) => {
+    const cle = `${lib.toLowerCase()}|${(sv.categorie ?? '').toUpperCase()}`
+    if (supVus.has(cle)) return false; supVus.add(cle); return true
+  })
   return (
       <div className="flex flex-col gap-3" data-dispositifs>
         <Lignes>
-          {(d.er ?? []).map((e, i) => (
-            <Ligne key={`er${i}`} ton={e.part_pct >= 50 ? 'ambre' : undefined}
-              label={<>Emplacement réservé<InfoI aria="Sur l'emplacement réservé" tip={`${e.libelle ? `${e.libelle}. ` : ''}Surface réservée déduite de l'emprise constructible (pré-faisabilité). Source : prescriptions PLU (GPU).`} /></>}
-              valeur={<>{fmtPart(e.part_pct)} <small>% de la parcelle</small></>} />
+          {(d.er ?? []).map((e, i) => { if (e.libelle) pushDetail('Emplacement réservé', `${deShout(e.libelle)}.`)
+            return <Ligne key={`er${i}`} ton={e.part_pct >= 50 ? 'ambre' : undefined} label="Emplacement réservé" valeur={<>{fmtPart(e.part_pct)} <small>% de la parcelle</small></>} /> })}
+          {(d.ebc ?? []).map((e, i) => { if (e.libelle) pushDetail('Espace boisé classé', `${deShout(e.libelle)}.`)
+            return <Ligne key={`ebc${i}`} label="Espace boisé classé" valeur={<>{fmtPart(e.part_pct)} <small>%</small></>} /> })}
+          {d.prescriptions?.etat === 'non_verifie' && <Ligne data-dispositifs-prescriptions ton="gris" label="Emplacements réservés, EBC" valeur="non vérifié" />}
+          {d.plu_procedure && <Ligne label="Document d'urbanisme" valeur={<a href={d.plu_procedure.lien} target="_blank" rel="noreferrer" className="text-mint hover:underline">enquête publique ↗</a>} />}
+          {/* Préemption (DPU) : phrase COURTE sous le libellé ; le périmètre/DIA va au repli. */}
+          {(() => {
+            const dpu = d.dpu
+            if (dpu.etat === 'servi' && dpu.base) pushDetail('Préemption', `déclaration d'intention d'aliéner (DIA, ~2 mois) ; périmètre ${deShout(dpu.base)}.`)
+            else if (dpu.etat === 'non_determinee' && dpu.detail) pushDetail('Préemption', `${deShout(dpu.detail)}.`)
+            return <Ligne data-dispositifs-dpu ton={dpu.etat === 'servi' ? undefined : 'gris'}
+              label={<>Préemption{dpu.etat === 'servi' ? <Sub>La commune peut se substituer à l’acquéreur.</Sub> : dpu.etat === 'hors' ? <Sub>Hors périmètre de préemption.</Sub> : null}</>}
+              valeur={dpu.etat === 'servi' ? (dpu.statut === 'renforce' ? 'DPU renforcé' : 'DPU simple') : dpu.etat === 'hors' ? 'hors périmètre' : 'non déterminée'} />
+          })()}
+          {/* Autres préemptions (SAFER, ENS, ZAD…) : libellé COURT + phrase courte ; détail au repli. */}
+          {(d.preemption_autres ?? []).map((x, i) => {
+            const key = `${x.type ?? ''} ${x.libelle ?? ''}`.toLowerCase()
+            const lab = /safer/.test(key) ? 'Préemption SAFER' : /ens|espaces naturels/.test(key) ? 'Préemption ENS'
+              : /zad/.test(key) ? 'ZAD' : /conservatoire/.test(key) ? 'Conservatoire du littoral'
+              : deShout(x.libelle).split(/[—.(]/)[0].trim()
+            const sub = /safer/.test(key) ? 'Possible en zone agricole ou naturelle.' : null
+            const corps = [x.nom && x.nom !== x.libelle ? deShout(x.nom) : null, x.detail ? deShout(x.detail) : null, x.reserve ? deShout(x.reserve) : null].filter(Boolean).join(' · ')
+            if (corps) pushDetail(lab, `${corps}.`)
+            const nonVer = x.etat === 'non_verifie'
+            return <Ligne key={`pre${i}`} data-dispositifs-preemption={x.type} ton={nonVer ? 'gris' : 'ambre'}
+              label={<>{lab}{sub ? <Sub>{sub}</Sub> : null}</>}
+              valeur={nonVer ? (x.indisponible ? 'donnée indisponible' : 'non vérifié') : <>{fmtPart(x.part_pct)} <small>% de la parcelle</small></>} />
+          })}
+          {/* Bruit aérien (PEB) : valeur courte ; la contrainte détaillée va au repli. */}
+          {(() => {
+            const z = d.peb.zone
+            const inZone = ['A', 'B', 'C', 'D'].includes(z)
+            if (inZone && (d.peb.libelle || PEB_PHRASES[z])) pushDetail('Bruit aérien (PEB)', `${d.peb.libelle ? `${deShout(d.peb.libelle)}. ` : ''}${PEB_PHRASES[z] ?? ''}.`)
+            return <Ligne data-dispositifs-peb ton={['A', 'B'].includes(z) ? 'ambre' : (['C', 'D'].includes(z) ? undefined : 'gris')}
+              label="Bruit aérien (PEB)" valeur={inZone ? `Zone ${z}` : z === 'hors' ? 'Hors zone' : 'non déterminée'} />
+          })()}
+          {/* Servitude(s) (SUP) : libellé « Servitude » à gauche, nom à droite ; code exact au survol. */}
+          {sups.map(({ sv, lib }, i) => (
+            <Ligne key={`sup${i}`} data-dispositifs-sup title={sv.libelle || sv.categorie} label="Servitude" valeur={lib} />
           ))}
-          {(d.ebc ?? []).map((e, i) => (
-            <Ligne key={`ebc${i}`}
-              label={<>Espace boisé classé<InfoI aria="Sur l'EBC" tip={`${e.libelle ? `${e.libelle}. ` : ''}Construction interdite sur l'emprise boisée classée (art. L113-1 et L113-2 CU) — part soustraite de l'assiette. Source : GPU.`} /></>}
-              valeur={<>{fmtPart(e.part_pct)} <small>%</small></>} />
-          ))}
-          {/* COUVERTURE-24 lot 1 — commune sans prescriptions publiées : l'absence d'ER/EBC n'est PAS un
-              « rien » ; commune au RNU : rien sur l'ER/l'EBC (pas de PLU). */}
-          {d.prescriptions?.etat === 'non_verifie' && (
-            <Ligne data-dispositifs-prescriptions ton="gris"
-              label={<>Emplacements réservés, EBC<InfoI aria="Sur les prescriptions" tip={d.prescriptions.detail ?? ''} /></>}
-              valeur="non vérifié" />
-          )}
-          {d.plu_procedure && (
-            <Ligne label={<>Document d'urbanisme<InfoI aria="Sur la procédure PLU" tip={d.plu_procedure.detail} /></>}
-              valeur={<a href={d.plu_procedure.lien} target="_blank" rel="noreferrer" className="text-mint hover:underline">enquête publique ↗</a>} />
-          )}
-          {/* FICHES-V9 (planche Urbanisme) — Préemption SANS « i » : la phrase « La commune peut se
-              substituer à l'acquéreur. » (et le périmètre/détail servi) passe en sous-phrase inline. */}
-          <Ligne data-dispositifs-dpu ton={d.dpu.etat === 'servi' ? undefined : 'gris'}
-            label={<>Préemption{d.dpu.etat === 'servi'
-              ? <small className="block text-[11px] text-txt-mut">La commune peut se substituer à l’acquéreur à la vente (DIA, ~2 mois){d.dpu.base ? ` — périmètre ${deShout(d.dpu.base)}` : ''}.</small>
-              : d.dpu.etat === 'hors' ? <small className="block text-[11px] text-txt-mut">Hors périmètre de préemption publié.</small>
-              : d.dpu.detail ? <small className="block text-[11px] text-txt-mut">Non déterminée — {deShout(d.dpu.detail)}.</small> : null}</>}
-            valeur={d.dpu.etat === 'servi' ? (d.dpu.statut === 'renforce' ? 'DPU renforcé' : 'DPU simple') : d.dpu.etat === 'hors' ? 'hors périmètre' : 'non déterminée'} />
-          {/* FICHES-V9 (planche Urbanisme) — autres préemptions (SAFER…) SANS « i » : nom/détail/réserve
-              servis passent en sous-phrases inline sous le libellé. */}
-          {(d.preemption_autres ?? []).map((x, i) => x.etat === 'non_verifie' ? (
-            <Ligne key={`pre${i}`} data-dispositifs-preemption={x.type} data-non-verifie ton="gris"
-              label={<>{deShout(x.libelle)}{x.detail ? <small className="block text-[11px] text-txt-mut">{deShout(x.detail)}</small> : null}</>}
-              valeur={x.indisponible ? 'donnée indisponible' : 'non vérifié'} />
-          ) : (
-            <Ligne key={`pre${i}`} data-dispositifs-preemption={x.type} ton="ambre"
-              label={<>{deShout(x.libelle)}
-                {x.nom && x.nom !== x.libelle && <small className="block text-[11px] text-txt-mut">{deShout(x.nom)}</small>}
-                {x.detail && <small className="block text-[11px] text-txt-mut">{deShout(x.detail)}</small>}
-                {x.reserve && <small data-preemption-reserve className="block text-[11px] text-txt-mut">{deShout(x.reserve)}</small>}</>}
-              valeur={<>{fmtPart(x.part_pct)} <small>% de la parcelle</small></>} />
-          ))}
-          {/* FICHES-V9 (planche Urbanisme) — Bruit aérien SANS « i » : la phrase (contrainte de zone ou
-              « hors zones ») passe en sous-phrase inline. */}
-          <Ligne data-dispositifs-peb ton={['A', 'B'].includes(d.peb.zone) ? 'ambre' : (['C', 'D'].includes(d.peb.zone) ? undefined : 'gris')}
-            label={<>Bruit aérien (PEB)
-              {['A', 'B', 'C', 'D'].includes(d.peb.zone)
-                ? <small className="block text-[11px] text-txt-mut">{d.peb.libelle ? `${deShout(d.peb.libelle)}. ` : ''}{PEB_PHRASES[d.peb.zone]}.</small>
-                : d.peb.zone === 'hors'
-                  ? <small className="block text-[11px] text-txt-mut">Hors zones PEB{d.peb.detail ? ` — ${deShout(d.peb.detail)}` : ''}.</small>
-                  : d.peb.detail ? <small className="block text-[11px] text-txt-mut">Non déterminée — {deShout(d.peb.detail)}.</small> : null}</>}
-            valeur={['A', 'B', 'C', 'D'].includes(d.peb.zone) ? `Zone ${d.peb.zone}` : d.peb.zone === 'hors' ? 'hors zone' : 'non déterminée'} />
         </Lignes>
-        {/* FICHE-ORFEVRERIE-1 (Lot D, pt 27 · Lot C, pt 20) — les SERVITUDES en forme VALEUR-LONGUE
-            (libellé en tête, valeur dessous qui passe à la ligne) : « Plan de prévention des risques
-            naturels » ne casse plus la grille mono. Code brut (« EL10_Reunion_ass ») jamais affiché :
-            libellé humain (nom servi ou catégorie officielle), code exact au survol. */}
-        {(() => {
-          // FICHES-V9 — DÉDUPLICATION : une même servitude (même libellé humain + même catégorie)
-          // produite par deux sources (ex. PM1 « Plan de prévention des risques naturels » gen1+gen2
-          // sur AS0523) n'apparaît qu'UNE fois. Clé = libellé affiché + catégorie.
-          const vus = new Set<string>()
-          const sups = (d.sup ?? []).map((sv) => {
-            const brut = (sv.libelle ?? '').trim()
-            const estCode = !brut || /_/.test(brut) || brut.toUpperCase() === (sv.categorie ?? '').toUpperCase() || /^[A-Z0-9]{1,8}$/.test(brut)
-            const lib = estCode ? fmtSup(sv.categorie) : brut
-            return { sv, lib }
-          }).filter(({ sv, lib }) => {
-            const cle = `${lib.toLowerCase()}|${(sv.categorie ?? '').toUpperCase()}`
-            if (vus.has(cle)) return false
-            vus.add(cle)
-            return true
-          })
-          if (!sups.length) return null
-          return (
-            <div data-dispositifs-sup-list className="mt-1 flex flex-col gap-1">
-              {sups.map(({ sv, lib }, i) => (
-                // FICHES-V9 (planche Urbanisme) — servitude SANS « i » : le code exact reste au survol
-                // (title), aucune info derrière une icône.
-                <div key={`sup${i}`} data-dispositifs-sup title={sv.libelle || sv.categorie} className="text-[12px] leading-snug">
-                  <span className="text-txt-dim">Servitude (SUP)</span>
-                  <div className="text-txt-hi">{lib}{sv.categorie ? <small className="text-txt-dim"> · {sv.categorie}</small> : null}</div>
-                </div>
-              ))}
-            </div>
-          )
-        })()}
+        {details.length > 0 && (
+          <Repli label="Détail des servitudes">
+            <div className="flex flex-col gap-1.5">{details}</div>
+          </Repli>
+        )}
       </div>
   )
 }

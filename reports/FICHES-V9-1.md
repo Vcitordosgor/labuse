@@ -440,6 +440,25 @@ Chaque point relu sur les côte à côte (CP1578 + AS0523) ; coché seulement ce
 
 Contrôles : `tsc -b` + **477/477 vitest** + `vite build` VERTS. Côte à côte refaits (`captures/v9/sidebyside/`).
 
+## LOT D — 4ᵉ relecture Vic : « Servitudes et obligations » + 2 libellés Marché
+
+Régression : les anciennes infobulles avaient été collées dans les lignes (texte long, trois colonnes
+serrées, mots coupés). **DispositifsBody + RtaaBlock réécrits** au format de la planche Urbanisme :
+une ligne = libellé à gauche, valeur à droite, AU PLUS une phrase courte sous le libellé ; les textes longs
+(DIA/périmètre DPU, décret SAFER, arrêtés PEB, détail outre-mer) descendent dans UN SEUL repli « Détail des
+servitudes » (fermé). Vérifié sur CP1578 et AS0523 :
+- Préemption / « DPU simple » · « La commune peut se substituer à l'acquéreur. »
+- Préemption SAFER / « 100 % de la parcelle » · « Possible en zone agricole ou naturelle. »
+- Bruit aérien (PEB) / « Hors zone »
+- Construction outre-mer / « 10 exigences → »
+- Servitude / « Plan de prévention des risques naturels »
+Aucun libellé coupé un mot par ligne.
+
+Marché (2 libellés) : « −43 % sur un an » (au lieu de « (−43 % par rapport à l'an dernier) ») et « sur 12 mois »
+(au lieu de « / 12 mois »). Vérifié CP1578 + AS0523.
+
+Contrôles : `tsc -b` + **477/477 vitest** + `vite build` VERTS. Côte à côte Urbanisme/Marché refaits.
+
 ### Infrastructure (note)
 - API de dev lancée en lecture seule avec le python du worktree principal (voir §0.2) : un venv propre au
   worktree n'a pas pu être construit (roues natives bloquées) et l'env conda n'a pas de python. Aucune

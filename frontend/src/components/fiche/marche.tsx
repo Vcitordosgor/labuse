@@ -128,7 +128,11 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
   const comp = (cle: string) => sig?.composantes?.find((c) => (c.cle ?? '').toLowerCase().includes(cle))?.valeur ?? null
   const compVentes = comp('liquidité')
   const compOffre = comp('offre')
-  const sansMot = (txt: string) => txt.replace(/\bvs\b/gi, 'par rapport à').replace(/an−1|an-1/gi, 'l’an dernier')
+  // FICHES-V9 (LOT D) — libellés courts : « (-43 % vs an−1) » → « −43 % sur un an » ; « / 12 mois » → « sur 12 mois ».
+  const sansMot = (txt: string) => txt
+    .replace(/\(?\s*(-?\d+(?:[.,]\d+)?\s*%)\s*vs\s*an\s*[−-]\s*1\s*\)?/gi, (_m, p: string) => `${p.replace(/^-/, '−')} sur un an`)
+    .replace(/\/\s*12\s*mois/gi, 'sur 12 mois')
+    .replace(/\bvs\b/gi, 'par rapport à').replace(/an\s*[−-]\s*1/gi, 'l’an dernier')
 
   const outils: OutilAPL[] = []
   if (f.commune) {
