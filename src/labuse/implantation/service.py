@@ -1614,6 +1614,8 @@ def valider_entree_etude(entree: dict) -> None:
         raise ValueError("au moins une parcelle est requise")
     if len(idus) > 8:
         raise ValueError("8 parcelles maximum (comme l'Assemblage)")
+    if len(set(idus)) != len(idus):
+        raise ValueError("Une même parcelle figure plusieurs fois dans l’assiette. Gardez une seule occurrence.")
     objectif = entree.get("objectif") or "equilibre"
     if objectif not in OBJECTIFS:
         raise ValueError(f"objectif inconnu : {objectif}")

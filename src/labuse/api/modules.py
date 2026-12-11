@@ -2881,42 +2881,46 @@ def _attach_garde_fiche(db: Session, payload: dict, idus) -> None:
     « exploitable » (« à vérifier »). Lecture seule, best-effort ; n'altère JAMAIS le moteur."""
     if not isinstance(payload, dict) or not idus:
         return
+    from math import isfinite
+    from ..faisabilite.potentiel_batir import potentiel_batir
+    from ..faisabilite.surface_retenue import estimation_rapide_m2
+
+    def surface_connue(valeur):
+        return type(valeur) in (float, int) and isfinite(valeur) and valeur >= 0
+
+    def total_complet(valeurs):
+        return round(sum(valeurs), 1) if all(map(surface_connue, valeurs)) else None
+
+    parcelles = list(dict.fromkeys(idus))
+    garde = dict(sdp_fiche_m2=None, sdp_max_m2=None, motif_fiche=None,
+                 occupation_supposee_pct=None, emprise_constructible_m2=None)
+    payload["_garde_fiche"] = garde
     try:
-        from ..faisabilite.potentiel_batir import potentiel_batir
-        pot = potentiel_batir(db, idus[0])
-        # ETUDE-AUDIT-FIX-1 (relecture pt4) — la « surface à retenir » et la SDP fiche portent sur
-        # l'ASSIETTE ENTIÈRE (terrain nu), pas la 1ʳᵉ parcelle : l'esquisse est dessinée sur l'assiette
-        # FUSIONNÉE, on ne peut pas la comparer à l'estimation d'une seule parcelle (Étang-Salé : 483 m²
-        # pour AW0099 seule face à 2 730 m² dessinés sur les 4 parcelles). On SOMME chaque parcelle ;
-        # une parcelle non calculable est ignorée.
-        _resid = [potentiel_batir(db, i).get("sdp_restante_m2") for i in idus]
-        _resid = [r for r in _resid if isinstance(r, (int, float))]
-        gf = {"sdp_fiche_m2": round(sum(_resid), 1) if _resid else None, "motif_fiche": pot.get("motif")}
-        # CAPACITE-1 (LOT C) — l'ESTIMATION RAPIDE (table rase, moteur analytique) sert de base à
-        # « surface à retenir ». On la lit via la MÊME fonction que le Dossier (table rase LIVE), pour
-        # que les deux documents concordent même sur une parcelle bâtie (colonne de run partielle).
-        try:
-            from ..faisabilite.surface_retenue import estimation_rapide_m2
-            _ests = [estimation_rapide_m2(db, i) for i in idus]
-            _ests = [e for e in _ests if isinstance(e, (int, float))]
-            gf["sdp_max_m2"] = round(sum(_ests), 1) if _ests else None
-        except Exception:  # noqa: BLE001
-            gf["sdp_max_m2"] = None
-        # CAPACITE-1 (D4) — l'occupation SUPPOSÉE du Dossier (le « 45 % » : emprise constructible ×
-        # occupation × niveaux = SDP), calculée au MÊME point que le facteur B1 du Dossier, pour que
-        # l'Étude explique l'écart avec les MÊMES chiffres (jamais un second % recalculé depuis la SDP).
-        try:
-            from .app import _potentiel_transformation_block
-            _cal = (_potentiel_transformation_block(db, idus[0]) or {}).get("calcul") or {}
-            _emp, _niv, _sdp = (_cal.get("emprise_constructible_m2"), _cal.get("niveaux_max"),
-                                _cal.get("sdp_max_m2"))
-            gf["occupation_supposee_pct"] = (round(100 * _sdp / (_emp * _niv))
-                                             if (_emp and _niv and _sdp) else None)
-            gf["emprise_constructible_m2"] = _emp
-        except Exception:  # noqa: BLE001
-            gf["occupation_supposee_pct"] = None
-        payload["_garde_fiche"] = gf
-    except Exception:  # noqa: BLE001 — le garde-fou ne casse jamais l'export
+        fiches = [potentiel_batir(db, idu) or {} for idu in parcelles]
+        garde["sdp_fiche_m2"] = total_complet([fiche.get("sdp_restante_m2") for fiche in fiches])
+        if len(fiches) == 1:
+            garde["motif_fiche"] = fiches[0].get("motif")
+    except Exception:  # noqa: BLE001 — une somme partielle ne décrit pas l’assiette
+        pass
+    try:
+        garde["sdp_max_m2"] = total_complet([estimation_rapide_m2(db, idu) for idu in parcelles])
+    except Exception:  # noqa: BLE001 — cette lecture est indépendante du résiduel
+        pass
+    # Le pourcentage de la fiche porte sur le gabarit d'une seule parcelle.
+    # Les limites et les niveaux peuvent changer après réunion de plusieurs parcelles.
+    if len(parcelles) != 1:
+        return
+    try:
+        from .app import _potentiel_transformation_block
+        calcul = (_potentiel_transformation_block(db, parcelles[0]) or {}).get("calcul") or {}
+        emprise = calcul.get("emprise_constructible_m2")
+        niveaux = calcul.get("niveaux_max")
+        plancher = calcul.get("sdp_max_m2")
+        if surface_connue(emprise):
+            garde["emprise_constructible_m2"] = emprise
+            if emprise > 0 and surface_connue(niveaux) and niveaux > 0 and surface_connue(plancher):
+                garde["occupation_supposee_pct"] = round(100 * plancher / (emprise * niveaux))
+    except Exception:  # noqa: BLE001 — un gabarit indisponible reste vide
         pass
 
 
