@@ -207,12 +207,24 @@ function Formes({ shapes, labels }: { shapes: Shape[]; labels?: Label[] }) {
     <>
       {shapes.map((s, i) => s.line
         ? <polyline key={i} points={pointsToStr(s.points)} fill="none" stroke={s.stroke} strokeWidth={s.width ?? 2} strokeOpacity={s.opacity ?? 1} strokeLinejoin="round" strokeLinecap="round" />
-        : <polygon key={i} points={pointsToStr(s.points)} fill={s.fill} fillOpacity={s.opacity ?? 1} stroke={s.stroke} strokeWidth={s.kind === 'parcelle' ? 2.5 : (s.kind === 'bati' ? 1.6 : 1)} strokeDasharray={s.dash} strokeLinejoin="round" />)}
-      {(labels || []).map((l, i) => (
-        <text key={'l' + i} x={l.x} y={l.y} fontSize={11} fontWeight={600} fill={l.color || '#14201A'} fontFamily={MONO} textAnchor={(l.anchor as any) || 'middle'}
-          transform={l.rotate ? `rotate(${l.rotate} ${l.x} ${l.y})` : undefined}
-          style={{ paintOrder: 'stroke', stroke: l.color === '#FFFFFF' ? '#0B0F0D' : '#FFFFFF', strokeWidth: 3 }}>{l.text}</text>
-      ))}
+        : <polygon key={i} points={pointsToStr(s.points)} fill={s.fill} fillOpacity={s.opacity ?? 1} stroke={s.stroke} strokeWidth={s.width ?? (s.kind === 'parcelle' ? 2.5 : (s.kind === 'bati' ? 1.6 : 1))} strokeDasharray={s.dash} strokeLinejoin="round" />)}
+      {(labels || []).map((l, i) => {
+        const sz = l.size ?? 11
+        if (l.pill) {
+          const pw = l.text.length * sz * 0.62 + 12, ph = sz + 9
+          return (
+            <g key={'l' + i} transform={`translate(${l.x} ${l.y})${l.rotate ? ` rotate(${l.rotate})` : ''}`}>
+              <rect x={-pw / 2} y={-ph / 2} width={pw} height={ph} rx={ph / 2} fill="#0B0F0D" fillOpacity={0.82} />
+              <text x={0} y={0} fontSize={sz} fontWeight={600} fill="#FFFFFF" fontFamily={MONO} textAnchor="middle" dominantBaseline="central">{l.text}</text>
+            </g>
+          )
+        }
+        return (
+          <text key={'l' + i} x={l.x} y={l.y} fontSize={sz} fontWeight={600} fill={l.color || '#14201A'} fontFamily={MONO} textAnchor={(l.anchor as any) || 'middle'}
+            transform={l.rotate ? `rotate(${l.rotate} ${l.x} ${l.y})` : undefined}
+            style={{ paintOrder: 'stroke', stroke: l.color === '#FFFFFF' ? '#0B0F0D' : '#FFFFFF', strokeWidth: 3 }}>{l.text}</text>
+        )
+      })}
     </>
   )
 }
@@ -241,8 +253,13 @@ function VuDuCiel({ d }: { d: PageAcq }) {
     </Section>
   )
 }
+// le gabarit géométrique + la hauteur du bâti (servie à la RACINE, pas dans `gabarit`) : les
+// projections volume/vignette en ont besoin pour extruder la maison actuelle.
+function geoAvecBati(d: PageAcq): GabaritGeo {
+  return { ...(d.gabarit as GabaritGeo), bati: { hauteur_faitage_m: d.bati?.hauteur_faitage_m ?? null } }
+}
 function Volume({ d, note, sur = 'Dans la rue, en volume' }: { d: PageAcq; note: string; sur?: string }) {
-  const { shapes, labels, w, h } = useMemo(() => volume(d.gabarit as GabaritGeo), [d])
+  const { shapes, labels, w, h } = useMemo(() => volume(geoAvecBati(d)), [d])
   if (!shapes.length) return null
   return (
     <Section sur={sur}>
@@ -356,7 +373,7 @@ function badge(txt: string, fort: boolean) {
   return <span style={{ display: 'inline-flex', alignItems: 'center', height: 24, padding: '0 10px', borderRadius: 999, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', background: fort ? C.amberBg : C.greenBg, color: fort ? C.amber : C.green }}>{txt}</span>
 }
 function Vignette({ d, cle }: { d: PageAcq; cle: string }) {
-  const { shapes, w, h } = useMemo(() => scenarioVolume(d.gabarit as GabaritGeo, cle), [d, cle])
+  const { shapes, w, h } = useMemo(() => scenarioVolume(geoAvecBati(d), cle), [d, cle])
   if (!shapes.length) return null
   return (
     <div style={{ background: C.wash, borderBottom: `1px solid ${C.line}`, borderRadius: '6px 6px 0 0', padding: 8 }}>

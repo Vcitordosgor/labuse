@@ -42,7 +42,7 @@ export interface Shape {
   line?: boolean
   width?: number
 }
-export interface Label { x: number; y: number; text: string; rotate?: number; anchor?: string; color?: string }
+export interface Label { x: number; y: number; text: string; rotate?: number; anchor?: string; color?: string; pill?: boolean; size?: number }
 
 export function ringsOf(geom: GeoJSONGeom | null | undefined): Ring[] {
   if (!geom) return []
@@ -110,17 +110,36 @@ export function vuDuCiel(gab: GabaritGeo, w = 760, h = 760): { shapes: Shape[]; 
   for (const b of batis) shapes.push({ kind: 'bati', points: b.map(project), fill: 'none', stroke: '#FFFFFF', dash: '5 4', opacity: 1 })
   shapes.push({ kind: 'parcelle', points: contour.map(project), fill: 'none', stroke: '#FFFFFF', opacity: 1 })
 
+  // COTES posées LE LONG DES CÔTÉS du terrain : la longueur sur l'arête la plus longue, la largeur
+  // sur une arête à peu près perpendiculaire ; texte lisible sur pastille sombre.
   const labels: Label[] = []
   const pc = contour.map(project)
-  const xs = pc.map((p) => p[0]), ys = pc.map((p) => p[1])
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
-  if (gab.cotes?.longueur_m) labels.push({ x: (x0 + x1) / 2, y: Math.max(14, y0 - 7), text: `${fr(gab.cotes.longueur_m)} m`, anchor: 'middle', color: '#FFFFFF' })
-  if (gab.cotes?.largeur_m) labels.push({ x: Math.max(12, x0 - 7), y: (y0 + y1) / 2, text: `${fr(gab.cotes.largeur_m)} m`, anchor: 'middle', rotate: -90, color: '#FFFFFF' })
-  // « 4 m de la rue » sur le côté de la voie : au milieu de la voie projetée.
+  const [pcx, pcy] = centroid(pc)
+  const edges = pc.slice(0, -1).map((a, i) => {
+    const b = pc[i + 1]
+    const m: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+    const d: [number, number] = [b[0] - a[0], b[1] - a[1]]
+    const len = Math.hypot(d[0], d[1])
+    return { m, dir: [d[0] / (len || 1), d[1] / (len || 1)] as [number, number], len }
+  }).sort((p, q) => q.len - p.len)
+  const dehors = (m: [number, number], px = 15): [number, number] => {
+    const vx = m[0] - pcx, vy = m[1] - pcy, n = Math.hypot(vx, vy) || 1
+    return [m[0] + (vx / n) * px, m[1] + (vy / n) * px]
+  }
+  if (edges.length && gab.cotes?.longueur_m) {
+    const [lx, ly] = dehors(edges[0].m)
+    labels.push({ x: lx, y: ly, text: `${fr(gab.cotes.longueur_m)} m`, anchor: 'middle', pill: true, size: 13 })
+  }
+  const perp = edges.slice(1).find((e) => Math.abs(e.dir[0] * edges[0].dir[0] + e.dir[1] * edges[0].dir[1]) < 0.7)
+  if (perp && gab.cotes?.largeur_m) {
+    const [wx, wy] = dehors(perp.m)
+    labels.push({ x: wx, y: wy, text: `${fr(gab.cotes.largeur_m)} m`, anchor: 'middle', pill: true, size: 13 })
+  }
+  // « 4 m de la rue » ENTRE la rue et la zone verte (vers la voie, pas dans le coin de la photo).
   const voieScreen = voies[0]?.map(project)
   if (voieScreen && voieScreen.length && gab.reculRueM) {
-    const [mx, my] = centroid(voieScreen)
-    labels.push({ x: mx, y: my, text: `${fr(gab.reculRueM)} m de la rue`, anchor: 'middle', color: '#FFFFFF' })
+    const [rx, ry] = centroid(voieScreen)
+    labels.push({ x: pcx + (rx - pcx) * 0.62, y: pcy + (ry - pcy) * 0.62, text: `${fr(gab.reculRueM)} m de la rue`, anchor: 'middle', pill: true, size: 12 })
   }
   return { shapes, labels, w, h }
 }
@@ -130,14 +149,14 @@ const ISO = Math.PI / 6
 function isoU(x: number, y: number, z: number): [number, number] {
   return [(x - y) * Math.cos(ISO), (x + y) * Math.sin(ISO) - z]
 }
-function prismU(ring: [number, number][], hz: number, fillTop: string, fillA: string, fillB: string, stroke: string, opacity: number): Shape[] {
+function prismU(ring: [number, number][], hz: number, fillTop: string, fillA: string, fillB: string, stroke: string, opacity: number, dash?: string): Shape[] {
   const faces: Shape[] = []
   for (let i = 0; i < ring.length - 1; i++) {
     const a = ring[i], b = ring[i + 1]
     const quad: [number, number][] = [isoU(a[0], a[1], 0), isoU(b[0], b[1], 0), isoU(b[0], b[1], hz), isoU(a[0], a[1], hz)]
-    faces.push({ kind: 'mur', points: quad, fill: b[0] - a[0] + (b[1] - a[1]) >= 0 ? fillA : fillB, stroke, opacity })
+    faces.push({ kind: 'mur', points: quad, fill: b[0] - a[0] + (b[1] - a[1]) >= 0 ? fillA : fillB, stroke, opacity, dash })
   }
-  faces.push({ kind: 'toit', points: ring.map(([x, y]) => isoU(x, y, hz)), fill: fillTop, stroke, opacity })
+  faces.push({ kind: 'toit', points: ring.map(([x, y]) => isoU(x, y, hz)), fill: fillTop, stroke, opacity, dash })
   return faces
 }
 function closeRing(r: [number, number][]): [number, number][] {
@@ -167,8 +186,11 @@ export function volume(gab: GabaritGeo, w = 760, h = 420, pad = 30): { shapes: S
   for (const r of voies) raw.push({ kind: 'rue', points: r.map(([x, y]) => isoU(x, y, 0)), fill: 'none', stroke: '#AEB6B0', line: true, width: 10, opacity: 0.9 })
   for (const v of voisins) for (const f of prismU(v.ring, v.h, '#CDD3CE', '#C2C9C3', '#D6DBD7', '#9AA29A', 1)) raw.push({ ...f, _of: 'voisin' } as any)
   raw.push({ kind: 'sol', points: parcel.map(([x, y]) => isoU(x, y, 0)), fill: '#FDF3B4', stroke: '#A16207', opacity: 1 })
-  for (const b of batis) if (hBati > 0) for (const f of prismU(b, hBati, '#A7AFA9', '#949C96', '#9DA59F', '#5B6B62', 1)) raw.push({ ...f, _of: 'bati' } as any)
-  if (zone) for (const f of prismU(zone, hMax, '#4ADE80', '#22C55E', '#34D399', '#15803D', 0.4)) raw.push({ ...f, _of: 'vert' } as any)
+  // la MAISON ACTUELLE en gris foncé OPAQUE (elle doit se voir) — dessinée AVANT le volume vert.
+  for (const b of batis) if (hBati > 0) for (const f of prismU(b, hBati, '#7A837C', '#656E67', '#6E776F', '#3D4742', 1)) raw.push({ ...f, _of: 'bati' } as any)
+  // le VOLUME AUTORISÉ : enveloppe verte quasi en CONTOUR pointillé (remplissage minuscule pour que
+  // les faces empilées ne teintent pas la maison) → on voit la maison à travers, comme la planche.
+  if (zone) for (const f of prismU(zone, hMax, '#4ADE80', '#4ADE80', '#86EFAC', '#15803D', 0.08, '5 4')) raw.push({ ...f, _of: 'vert', width: 1.5 } as any)
 
   // CADRE SERRÉ : on cadre sur la PARCELLE (+ marge), pas sur l'ensemble — les voisins lointains
   // sont rognés par le SVG. La parcelle occupe ainsi ~2/3 de la largeur.
@@ -195,8 +217,9 @@ export function volume(gab: GabaritGeo, w = 760, h = 420, pad = 30): { shapes: S
   }
   const batiTop = toitPoints(shapes, 'bati')
   if (batiTop.length && hBati > 0) {
-    const bx = Math.min(...batiTop.map((p) => p[0])), by = Math.min(...batiTop.map((p) => p[1]))
-    labels.push({ x: bx, y: by - 4, text: `maison actuelle · ${fr(hBati)} m`, anchor: 'start', color: '#14201A' })
+    const bx = batiTop.reduce((s, p) => s + p[0], 0) / batiTop.length
+    const by = Math.min(...batiTop.map((p) => p[1]))
+    labels.push({ x: bx, y: by - 10, text: `maison actuelle · ${fr(hBati)} m`, anchor: 'middle', pill: true, size: 11 })
   }
   return { shapes, labels, w, h }
 }
