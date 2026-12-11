@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from math import ceil, isfinite
 from statistics import median
 
@@ -10,7 +11,33 @@ from shapely.ops import unary_union
 from sqlalchemy import text
 
 
+class CotesEtude:
+    """Réutiliser les mesures réussies entre variantes du même calcul uniquement."""
+
+    def __init__(self, session):
+        self.session = session
+        self.mesures = {}
+        self.lacunes = 0
+
+    def lire(self, points):
+        cles = [p.wkb for p in points]
+        inconnus = {k: p for k, p in zip(cles, points) if k not in self.mesures}
+        if inconnus:
+            zs = _lire_source(self.session, list(inconnus.values()))
+            if len(zs) == len(inconnus):
+                self.mesures.update({k: z for k, z in zip(inconnus, zs) if z is not None})
+        resultat = [self.mesures.get(k) for k in cles]
+        self.lacunes += resultat.count(None)
+        return resultat
+
+
 def _lire(session, points):
+    if isinstance(session, CotesEtude):
+        return session.lire(points)
+    return _lire_source(session, points)
+
+
+def _lire_source(session, points):
     """Un appel pour toute la série. Ne jamais substituer zéro à une lacune du raster."""
     if not points or session is None:
         return []
@@ -37,15 +64,24 @@ def _lire(session, points):
         projection = Transformer.from_crs(2975, 4326, always_xy=True)
         indices = [i for i, z in enumerate(valeurs) if z is None]
         coords = [projection.transform(points[i].x, points[i].y) for i in indices]
-        try:
-            with httpx.Client(timeout=4, headers={"User-Agent": "labuse/1.0"}) as client:
-                alts = fetch_elevations(coords, client=client)
-            if len(alts) == len(indices):
-                for i, z in zip(indices, alts):
-                    if z is not None and isfinite(float(z)) and float(z) > -1000:
-                        valeurs[i] = float(z)
-        except (httpx.HTTPError, ValueError, TypeError, KeyError):
-            logging.getLogger(__name__).warning("Profil de projet IGN indisponible")
+        with httpx.Client(timeout=6, headers={"User-Agent": "labuse/1.0"}) as client:
+            for tentative in range(2):
+                try:
+                    alts = fetch_elevations(coords, client=client)
+                    if len(alts) != len(indices):
+                        raise ValueError("Nombre de cotes incohérent")
+                    for i, z in zip(indices, alts):
+                        if z is not None and isfinite(float(z)) and float(z) > -1000:
+                            valeurs[i] = float(z)
+                    break
+                except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
+                    code = getattr(getattr(exc, "response", None), "status_code", None)
+                    if not tentative and (code is None or code == 429 or code >= 500):
+                        time.sleep(1.2)
+                        continue
+                    logging.getLogger(__name__).warning("Profil de projet IGN indisponible (%s)",
+                                                        code or type(exc).__name__)
+                    break
     return valeurs
 
 

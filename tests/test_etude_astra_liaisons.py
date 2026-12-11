@@ -95,3 +95,19 @@ def test_plateformes_separees_et_lacunes(monkeypatch):
     assert c["A"]["rdc_m"] - c["C"]["rdc_m"] == 3
     monkeypatch.setattr(plateformes, "_lire", lambda db, ps: [None if p.x < 1 else 98 for p in ps])
     assert set(plateformes.caler(object(), scene)) == {"C"}
+
+
+def test_cache_altitudes_local_a_une_etude_ne_fige_pas_les_lacunes(monkeypatch):
+    from shapely.geometry import Point
+    from labuse.implantation import plateformes
+    appels = []
+    def lire(db, points):
+        appels.append(len(points))
+        return [11, None] if len(appels) == 1 else [12] * len(points)
+    monkeypatch.setattr(plateformes, "_lire_source", lire)
+    cache = plateformes.CotesEtude(object())
+    a, b = Point(0, 0), Point(5, 0)
+    assert cache.lire([a, b, a]) == [11, None, 11]
+    assert cache.lire([b, a]) == [12, 11]
+    assert plateformes.CotesEtude(object()).lire([a]) == [12]
+    assert appels == [2, 1, 1]

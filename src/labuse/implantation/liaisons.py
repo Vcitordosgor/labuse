@@ -200,6 +200,7 @@ def liaison(scene, conv, session=None):
     refs = {o.ref for o in scene.of("batiment_emprise")}
     plancher = (round(min(calages[r]["rdc_m"] for r in refs) - conv.hauteur_sous_sol_m, 2)
                 if refs and refs <= calages.keys() else None)
+    avant = getattr(session, "lacunes", 0)
     if not ss.get("places_niveau_moins2") and places:
         essai = laterale(scene, conv, longueur, len(places), session, plancher)
         if essai:
@@ -234,8 +235,10 @@ def liaison(scene, conv, session=None):
             rampe = _remplacer_niveau(scene, solution)
             n = len(places)
     if rampe is None:
+        lacune = plancher is None or getattr(session, "lacunes", 0) > avant
         return {"reliees": None, "total": len(places), "longueur_m": round(longueur, 2),
-                "motif": "Aucune rampe droite complète reliant la voie aux allées n’a été démontrée."}
+                "motif": ("Données altimétriques incomplètes. Liaison entre voie et sous-sol non démontrée."
+                          if lacune else "Aucune rampe droite complète reliant la voie aux allées n’a été démontrée.")}
     return {"reliees": n, "total": len(places), "longueur_m": round(rampe.area / w, 2),
             "rampe": Objet("rampe", rampe, niveau=-1),
             "motif": "Continuité géométrique au niveau −1. Paliers, giration et pente réelle restent à valider."}

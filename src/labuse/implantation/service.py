@@ -1756,15 +1756,16 @@ def etudier_payload(session, entree: dict) -> dict:
                 _appliquer_programme_au_scenario(s, demande, conv, regles)
 
     retenus = [*scenarios, *(s for _, s, _ in variantes if s is not None)]
-    from .plateformes import caler
+    from .plateformes import CotesEtude, caler
+    cotes = CotesEtude(session)
     calages = {}
     for scn in {id(s): s for s in retenus}.values():
         cle = tuple((o.ref, o.geom_world.wkb) for o in scn.scene.of("batiment_emprise")
                     if o.geom_world is not None)
         if cle not in calages:
-            calages[cle] = caler(session, scn.scene)
+            calages[cle] = caler(cotes, scn.scene)
         scn.scene.plateformes = calages[cle]
-        _raccorder_sous_sol(scn, regles, session=session)
+        _raccorder_sous_sol(scn, regles, session=cotes)
 
     scenarios_pub = [_scenario_public(s, _REFS[i], conv) for i, s in enumerate(scenarios)]
     variantes_pub = [(_variante_public(role, s, terrain, conv, regles, demande) if s is not None
