@@ -217,10 +217,40 @@ les écarts numériques avec les captures de la maquette — attendus, pas des b
 
 Captures refaites après corrections : `apres-05*`, `apres-08*` (AW0008) et `apres-sta-*` (Saint‑André).
 
+## Corrections demandées avant push (3ᵉ passe)
+
+**A. Gradins — pourquoi la coupe dit 5 et le contrôle dit 3, et lequel est bon.**
+`controles.py` et `planche.py` (coupe) utilisent la MÊME formule `n = max(2, ⌈relief / hauteur_étage⌉ + 1)`.
+Seul le **relief** diffère :
+- Contrôle = **3** : relief **sous l'empreinte du bâti** = 4,8 m (LiDAR) → rigoureux.
+- Coupe = **5** : `planche.py` recalcule `relief = |TN(arrière) − TN(avant)|` sur la largeur de la SECTION,
+  qui déborde l'empreinte (≈ 67 m × 12,5 % ≈ 8,5 m) → sur-compte.
+→ **Le bon est 3.** La coupe sur-compte. C'est une **incohérence interne du moteur** (`planche.py` vs
+`controles.py`) — **signalée ici, non corrigée** (interdit de toucher le moteur ; ce n'est pas un défaut
+d'affichage de mon ressort). À traiter par la session moteur : aligner le relief de `planche.py` sur le
+relief sous bâti de `controles.py`.
+
+**B. La 3D doit montrer la même chose que la coupe.**
+La géométrie des gradins du moteur est **2D sectionnelle** (rects le long d'une coupe), PAS une emprise 3D
+par niveau avec décrochements (`batiment_emprise` est global, `niveau: null`). Ce n'est donc pas une vraie
+géométrie par niveau exploitable par la 3D, et elle est de surcroît sur-comptée (B.A). Je prends donc la
+branche « schéma de principe » : **je ne dessine rien d'inventé** et j'ajoute sous la 3D la ligne
+« Implantation étagée à confirmer : la maquette montre le volume sans les décrochements, voir la coupe. »
+(affichée quand le contrôle *Implantation étagée* est « À confirmer »). **Aucun changement moteur, aucune
+géométrie servie en plus, aucun redémarrage d'API.**
+
+**C. Lisibilité de la 3D sur grand terrain (Saint‑André).** Les volumes non‑logements (dalles, noyaux et
+circulations, sous‑sol, stationnement, allées) passent en aplat très discret (opacité ~0,32, contour fin) ;
+les logements gardent leur couleur pleine et dominent. La **face par défaut** est celle qui montre le plus
+de logements (`faceDefaut` = étalement maximal des toits). Vérifié : Saint‑André 18 volumes (10 T2·6 T3·
+2 T4), face 2/4 ; L'Étang‑Salé 19 volumes — **aucune régression**, « compté = dessiné » intact.
+
 ## Tests
 
 - Front : `npx vitest run` → **108 fichiers, 484 tests, tous verts** (dont `maquette3d.test.ts`, 7 cas).
 - Types : `tsc --noEmit` → **0 erreur**.
+- Moteur (pytest, échantillon implantation/étude : plafond, pro-1, formes-3/4) → **31 passés**, inchangés
+  (aucune modification de `src/labuse/`).
 - Aucun test témoin du moteur touché. Seul `EtudeDocs.test.tsx` mis à jour (nouvelle copie de l'étape 1).
 
 ## Écarts assumés avec la maquette (ambiguïtés tranchées au plus proche des planches)

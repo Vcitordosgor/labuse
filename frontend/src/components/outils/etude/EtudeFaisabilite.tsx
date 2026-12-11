@@ -563,8 +563,15 @@ function EcranEtude({ payload, onModifier }: { payload: EtudePayload; onModifier
         </div>
         <div className="rounded-md border border-line bg-surface-1 p-3">
           {vue === '3d' && variante.geojson && (
-            <Maquette3D geojson={variante.geojson} hauteurEtageM={payload.hypotheses?.hauteur_etage_m ?? 2.8}
-              distribution={variante.distribution_niveaux} stationnement={variante.stationnement} resume={r} />
+            <>
+              <Maquette3D geojson={variante.geojson} hauteurEtageM={payload.hypotheses?.hauteur_etage_m ?? 2.8}
+                distribution={variante.distribution_niveaux} stationnement={variante.stationnement} resume={r} />
+              {/* Gradins : la géométrie par niveau servie ne porte pas les décrochements (emprise globale) ;
+                  on ne les invente pas en 3D — on renvoie à la coupe (schéma du moteur). */}
+              {controles.some((c) => /étag/i.test(c.nom) && c.resultat === 'À confirmer') && (
+                <p className="mt-2 text-[12px] text-amber">Implantation étagée à confirmer : la maquette montre le volume sans les décrochements, voir la coupe.</p>
+              )}
+            </>
           )}
           {vue === 'plan' && (variante.planche_svg
             ? <><PlanMasseSvg svg={variante.planche_svg} /><p className="mt-2 text-[11px] text-txt-mut">Plan masse produit par le moteur LABUSE pour cette parcelle.</p></>

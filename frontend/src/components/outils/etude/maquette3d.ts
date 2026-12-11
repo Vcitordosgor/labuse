@@ -52,6 +52,8 @@ export interface Maquette3D {
   }
   // phrase décrivant un niveau (pour la légende de sélection), source = distribution_niveaux + stationnement.
   niveaux: Array<{ idx: number; label: string }>
+  // face (quart de tour) à afficher par défaut : celle qui montre le plus de logements.
+  faceDefaut: number
 }
 
 interface Entree {
@@ -283,11 +285,22 @@ export function creerMaquette3D(e: Entree): Maquette3D {
   if (sousSol) niveaux.push({ idx: -1, label: 'Sous-sol' })
   for (let L = 0; L < nAerien; L++) niveaux.push({ idx: L, label: L === 0 ? 'Rez-de-chaussée' : `Étage ${L}` })
 
+  // face par défaut : celle où les LOGEMENTS sont le plus étalés (vue la plus large de leurs toits) —
+  // sur un terrain profond, on évite la face où ils se chevauchent derrière les dalles/parking.
+  let faceDefaut = 0, meilleur = -1
+  for (let k = 0; k < 4; k++) {
+    const mods = construire(k, false).filter((p) => p.kind === 'module' && p.type)
+    let mn = Infinity, mx = -Infinity
+    for (const p of mods) for (const [x] of p.pts) { if (x < mn) mn = x; if (x > mx) mx = x }
+    const ext = mods.length ? mx - mn : -1
+    if (ext > meilleur) { meilleur = ext; faceDefaut = k }
+  }
+
   return {
     viewBox: `0 0 ${W} ${H}`,
     polygones: (k: number, eclate: boolean) => cadrer(construire(k, eclate)),
     summary: { niveauxAeriens: nAerien, sousSol, modulesParNiveau, logementsDessines, placesDessinees },
-    niveaux,
+    niveaux, faceDefaut,
   }
 }
 

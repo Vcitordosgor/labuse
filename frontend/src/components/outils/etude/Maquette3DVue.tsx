@@ -21,17 +21,20 @@ export interface Maquette3DProps {
 export function Maquette3D({ geojson, hauteurEtageM, distribution, stationnement, resume, phrasesNiveaux }: Maquette3DProps) {
   const m = useMemo(() => creerMaquette3D({ geojson, hauteurEtageM, distribution, stationnement, resume }),
     [geojson, hauteurEtageM, distribution, stationnement, resume])
-  const [face, setFace] = useState(0)          // 0..3 quarts de tour
+  const [face, setFace] = useState(m.faceDefaut)   // 0..3 quarts de tour (défaut = plus de logements)
   const [eclate, setEclate] = useState(false)
   const [sel, setSel] = useState<number | null>(null)   // niveau sélectionné (idx), null = aucun
 
   const polys = useMemo(() => m.polygones(face, eclate), [m, face, eclate])
 
-  // opacité d'un polygone selon la sélection (estompe les autres niveaux).
+  // LES LOGEMENTS DOMINENT : les volumes qui ne sont pas des logements (dalles, noyaux/circulations,
+  // sous-sol, stationnement, allées) passent en aplat très discret. Les modules gardent leur couleur pleine.
+  const estLogement = (p: Polygone) => p.kind === 'module'
   const opacite = (p: Polygone): number => {
-    if (sel == null) return 1
-    if (p.niveau === -99) return 0.5          // terrain/contexte toujours discret
-    return p.niveau === sel ? 1 : 0.12
+    const base = estLogement(p) ? 1 : 0.32
+    if (sel == null) return base
+    if (p.niveau === -99) return 0.18 * base + 0.14  // terrain/sol du projet toujours discret
+    return (p.niveau === sel ? 1 : 0.1) * base
   }
 
   const phrase = sel == null
@@ -78,10 +81,14 @@ export function Maquette3D({ geojson, hauteurEtageM, distribution, stationnement
       {/* scène */}
       <svg viewBox={m.viewBox} className="block h-auto w-full rounded-md" style={{ background: '#0C100E' }}
         role="img" aria-label="Maquette 3D du projet par niveau">
-        {polys.map((p, i) => (
-          <polygon key={i} points={pointsAttr(p.pts)} fill={p.fill} fillOpacity={opacite(p)}
-            stroke="#0A0C0B" strokeWidth={p.kind === 'module' && p.type ? 0.5 : 0.3} strokeOpacity={opacite(p) < 1 ? 0 : 0.5} />
-        ))}
+        {polys.map((p, i) => {
+          const logt = estLogement(p)
+          const op = opacite(p)
+          return (
+            <polygon key={i} points={pointsAttr(p.pts)} fill={p.fill} fillOpacity={op}
+              stroke="#0A0C0B" strokeWidth={logt ? 0.5 : 0.2} strokeOpacity={logt ? (sel == null || p.niveau === sel ? 0.5 : 0) : 0.15} />
+          )
+        })}
       </svg>
 
       <p className="min-h-[2.5rem] text-sm text-txt-mut">{phrase}</p>
