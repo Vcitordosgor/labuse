@@ -138,7 +138,14 @@ function PlanDeGiration({ traces, total }: { traces: TracesPlaces; total: number
     </label>
     <p>{indice < 0 ? 'Aucun trajet trouvé pour cette place.' : reprises === 0 ? 'Trajet sans changement de sens.'
       : reprises === 1 ? 'Un changement de sens.' : reprises == null ? 'Nombre de changements de sens inconnu.' : `${reprises} changements de sens.`}</p>
-    <PlanMasseSvg svg={traces.schema_svg} groupesCaches={traces.numeros.filter(n => n !== numero).map(n => `g-trajet-${n}`)} />
+    <div onPointerUp={e => {
+      const cible = e.target instanceof Element ? e.target.closest('[data-place-essai]') : null
+      const place = Number(cible?.getAttribute('data-place-essai'))
+      if (Number.isInteger(place) && place >= 1 && place <= total) choisir(place)
+    }}>
+      <PlanMasseSvg svg={traces.schema_svg} groupesCaches={Array.from({ length: total }, (_, i) => i+1)
+        .filter(n => n !== numero).flatMap(n => [`g-place-${n}`, `g-trajet-${n}`])} />
+    </div>
   </>
 }
 
@@ -185,7 +192,7 @@ export function AlertesPlan({ decision, liaison, voirCoupure }: {
           ? <PlanDeGiration traces={{ ...liaison.manoeuvre, schema_svg: liaison.manoeuvre.schema_svg }} total={liaison.manoeuvre.places_testees} />
           : <PlanMasseSvg svg={liaison.manoeuvre.schema_svg} />}
         <p>{liaison.manoeuvre.changements_de_sens ? 'En vert, trois changements de sens au plus. En beige, davantage. En gris, trajet inconnu. Trois est un repère de lecture du dessin.' : 'En vert, les places atteintes. En beige, celles dont la desserte reste à démontrer.'}
-          {liaison.manoeuvre.virages_a_plat ? ' Le trait bleu suit l’essieu arrière vers la place choisie.' : liaison.manoeuvre.ligne_lonlat && ' Le trait bleu suit l’essieu arrière sur un trajet testé.'}</p>
+          {liaison.manoeuvre.virages_a_plat ? ' Choisissez une place sur le dessin ou dans la liste. Le trait bleu suit l’essieu arrière.' : liaison.manoeuvre.ligne_lonlat && ' Le trait bleu suit l’essieu arrière sur un trajet testé.'}</p>
       </details>}
       {liaison.raccord && <p>Deux raccords progressifs de {liaison.raccord.raccord_m.toLocaleString('fr-FR')} m. Pente maximale {liaison.raccord.pente_pct.toLocaleString('fr-FR')} %. Marge sous le gabarit simplifié d’au moins {liaison.raccord.garde_residuelle_mm} mm.</p>}
       {liaison.profil_m && liaison.plancher_m != null && liaison.longueur_m != null &&

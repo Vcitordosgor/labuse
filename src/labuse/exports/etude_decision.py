@@ -103,6 +103,15 @@ def rendu_decision(payload, ref, genere_le):
         ["Logements", "Demande", "Plan", "Manque"],
         [[l["type"], nombre(l["demande"]), nombre(l["plan"]), nombre(l["manque"])] for l in d["lignes"]]
         + [["Ensemble", nombre(d["demande"]), nombre(d["plan"]), nombre(d["manque"])]])
+    duplex = (v.get("programme") or {}).get("duplex")
+    if duplex:
+        synthese += (f'<p class="note">{nombre(duplex["apparies"])} duplex superposés, comptés au niveau bas. '
+                     'Escaliers intérieurs à dessiner.')
+        if duplex["demi_modules_sans_paire"]:
+            synthese += (f' {nombre(duplex["demi_modules_sans_paire"])} demi-modules sans paire. '
+                         f'{nombre(duplex["surface_sans_paire_m2"], 1)} m² indicatifs exclus des logements. '
+                         'Le clos construit reste au plan.')
+        synthese += "</p>"
     synthese += ("<h2>Terrain et limites du calcul</h2>" + tableau(["Contour", "Surface"], [
         ["Contenance cadastrale entière", surface(s["cadastre"])],
         ["Part cadastrale étudiée au prorata du zonage", surface(s["part_etudiee"])],
@@ -227,6 +236,10 @@ def rendu_decision(payload, ref, genere_le):
             option += f'<p>Plancher jusqu’à {nombre(gradins["ecart_rdc_aval_m"], 2)} m au-dessus du point bas. Fondation ou soutènement à étudier.</p>'
         if gradins.get("demande_satisfaite") is not None:
             option += f'<p>{gradins["demande_satisfaite"]} des {gradins["demande_totale"]} logements demandés retrouvés par typologie.</p>'
+        reserve = gradins.get("reserve_hauteur")
+        if reserve:
+            option += (f'<p>Réserve verticale sur le modèle · {nombre(round(reserve["marge_finale_m"] * 100))} cm '
+                       'sous le plafond le plus proche. Essai à 10 cm, hors incertitude sur le terrain réel.</p>')
         terre = gradins.get("terre_plein")
         if terre:
             option += (f'<p>Hypothèse de terre-plein sur {nombre(terre["emprise_m2"], 1)} m². '

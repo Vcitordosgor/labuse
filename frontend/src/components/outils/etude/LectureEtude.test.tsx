@@ -90,7 +90,7 @@ describe('Lecture du plan', () => {
   })
   it('affiche la trajectoire de la place choisie et conserve un trou dans la recherche', () => {
     const vehicule = { nom: 'Voiture témoin', largeur_m: 2, rayon_essai_m: 5, source: '#vehicule', source_largeur: '#largeur' }
-    const svg = '<svg><g id="g-trajet-1"><path /></g><g id="g-trajet-3"><path /></g></svg>'
+    const svg = '<svg><g data-place-essai="2"><path /></g><g id="g-place-2"><path /></g><g id="g-trajet-1"><path /></g><g id="g-trajet-3"><path /></g></svg>'
     const liaison = { motif: 'Tracé évalué.', reliees: 3, total: 3, manoeuvre: { vehicule, virages_a_plat: true,
       places_testees: 3, places_avec_trajectoire: 2, numeros: [1, 3], changements_de_sens: [0, 4], schema_svg: svg },
       approche_voie: { etat: 'axe recoupé', lecture: 'Axe cartographié à 6 m.', largeur_m: 5 } }
@@ -103,7 +103,8 @@ describe('Lecture du plan', () => {
     expect(screen.getByText('4 changements de sens.')).toBeVisible()
     expect(container.querySelector('#g-trajet-3')).toBeVisible()
     expect(container.querySelector('#g-trajet-1')).not.toBeVisible()
-    fireEvent.change(choix, { target: { value: '2' } })
+    fireEvent.pointerUp(container.querySelector('[data-place-essai="2"] path')!)
+    expect(container.querySelector('#g-place-2')).toBeVisible()
     expect(screen.getByText('Aucun trajet trouvé pour cette place.')).toBeVisible()
     expect(container.querySelector('#g-trajet-3')).not.toBeVisible()
     fireEvent.click(screen.getByText('Du seuil à la rue'))

@@ -223,7 +223,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
       <span className="font-display text-base font-semibold tracking-tight text-txt-hi">LA<span className="text-mint">BUSE</span></span>
       <span className="text-[11px] uppercase tracking-wide text-txt-mut">Docs · Étude de faisabilité</span>
       <span className="truncate text-sm font-medium text-txt-hi">{titre}</span>
-      <nav className="ml-auto flex items-center gap-1.5">
+      <nav className="flex w-full flex-wrap items-center gap-1.5 sm:ml-auto sm:w-auto">
         {ETAPES.map((nm, i) => {
           const k = (i + 1) as 1 | 2 | 3 | 4
           const cur = Math.min(step, 4)
@@ -258,7 +258,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   ]
 
   const RecapCol = (
-    <aside className="flex w-[300px] shrink-0 flex-col gap-3">
+    <aside className="flex w-full min-w-0 flex-col gap-3 md:w-[270px] md:shrink-0 lg:w-[300px]">
       <div className="rounded-md border border-line bg-surface-2 p-4">
         <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Récapitulatif</div>
         <dl className="divide-y divide-line">
@@ -287,7 +287,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
       {Entete}
       {step === 1 && <EtapeParcelles {...{ sel, setSel, v, valide, geo1, RecapCol }} />}
       {step === 2 && <EtapeProjet {...{ projet, setProjet, RecapCol }} />}
-      {step === 3 && projet === 'lotissement' && <div className="flex flex-1 gap-6 p-6">
+      {step === 3 && projet === 'lotissement' && <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 md:flex-row md:gap-6 md:p-6">
         <section className="flex-1 space-y-4">
           <h1 className="text-xl font-semibold">Quel périmètre faut-il diviser ?</h1>
           <p>Sans fichier, l’étude prend toute la partie résidentielle compatible. Une surface seule ne définit pas la limite du projet.</p>
@@ -361,8 +361,8 @@ function EtapeParcelles({ setSel, v, valide, geo1, RecapCol }: any) {
   const zcPct = g?.zoneImplantationM2 && g?.surfaceParcelleM2 ? Math.round((g.zoneImplantationM2 / g.surfaceParcelleM2) * 100) : null
   const multi = (v?.parcelles?.length ?? 0) > 1
   return (
-    <div className="flex flex-1 gap-6 p-6">
-      <div className="flex-1">
+    <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 md:flex-row md:gap-6 md:p-6">
+      <div className="min-w-0 flex-1">
         <h1 className="text-2xl font-semibold text-txt-hi">Sur quelles parcelles porte l'étude ?</h1>
         <p className="mt-1 text-sm text-txt-mut">Jusqu'à 8 parcelles qui se touchent. L'étude se fait toujours sur terrain nu.</p>
         <div className="mt-4 flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface-2 p-2">
@@ -372,7 +372,7 @@ function EtapeParcelles({ setSel, v, valide, geo1, RecapCol }: any) {
               <button type="button" onClick={() => retirer(p.idu)} className="text-txt-mut hover:text-coral" aria-label="Retirer">×</button>
             </span>
           ))}
-          <div className="min-w-[240px] flex-1">
+          <div className="min-w-0 grow basis-56">
             <ParcelInput onPick={ajouter} placeholder="Ajouter une référence cadastrale ou une adresse" viderApresPick withCarte={false} />
           </div>
         </div>
@@ -462,8 +462,8 @@ function Chiffre1({ val, lib, sub }: { val: string; lib: string; sub?: string })
 // ── Étape 2 — Projet ────────────────────────────────────────────────────────────────────────────────
 function EtapeProjet({ projet, setProjet, RecapCol }: any) {
   return (
-    <div className="flex flex-1 gap-6 p-6">
-      <div className="flex-1">
+    <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 md:flex-row md:gap-6 md:p-6">
+      <div className="min-w-0 flex-1">
         <h1 className="text-2xl font-semibold text-txt-hi">Quel type de projet ?</h1>
         <p className="mt-1 text-sm text-txt-mut">Le type change les règles appliquées, en particulier le stationnement.</p>
         <div className="mt-4 grid grid-cols-2 gap-3">
@@ -527,8 +527,8 @@ function EtapeProgramme({ cnt, setCnt, srf, setSrf, setExt, valideSurfaces, surf
     ? `${gen.regle_courte}${gen.article ? ` (${gen.article}${gen.page_pdf ? ` · p. ${gen.page_pdf}` : ''})` : ''}`
     : 'Barème local à vérifier.'
   return (
-    <div className="flex flex-1 gap-6 p-6">
-      <div className="flex-1">
+    <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 md:flex-row md:gap-6 md:p-6">
+      <div className="min-w-0 flex-1">
         <h1 className="text-2xl font-semibold text-txt-hi">Quel programme souhaitez-vous ?</h1>
         <p className="mt-1 text-sm text-txt-mut">Chaque type a une surface par défaut, que vous pouvez modifier.</p>
         <div className="mt-4 rounded-md border border-line bg-surface-2">
@@ -539,7 +539,7 @@ function EtapeProgramme({ cnt, setCnt, srf, setSrf, setExt, valideSurfaces, surf
               <button type="button" onClick={() => setPctAffiche(true)} className={`h-8 px-3 text-[13px] ${pctAffiche ? 'bg-mint text-mint-on' : 'text-txt'}`}>En pourcentage</button>
             </div>
           </div>
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto" role="region" aria-label="Programme par type de logement" tabIndex={0}><table className="w-full text-sm">
             <thead><tr className="text-[11px] uppercase tracking-wide text-txt-mut">
               <th className="px-4 py-2 text-left font-normal">Type</th>
               <th className="px-4 py-2 text-left font-normal">Surface</th>
@@ -580,7 +580,7 @@ function EtapeProgramme({ cnt, setCnt, srf, setSrf, setExt, valideSurfaces, surf
               <td className="px-4 py-2 font-medium text-txt-hi">Total</td><td /><td /><td />
               <td className="px-4 py-2 text-right font-mono text-mint">{total} logement{total > 1 ? 's' : ''} · {valideSurfaces ? fmtDec(shabVarangues, 1) : '—'} m² avec varangues</td>
             </tr></tfoot>
-          </table>
+          </table></div>
         </div>
         {!valideSurfaces && <p role="alert" className="mt-2 text-coral">Chaque logement doit mesurer au moins 15 m². Sa varangue est comprise dans la surface et doit rester plus petite.</p>}
         {modifiee && <button type="button" onClick={() => { setSrf({}); setExt({}) }} className="mt-2 text-sm text-mint underline underline-offset-2">Rétablir les surfaces par défaut</button>}
@@ -706,17 +706,23 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
   ]
 
   return (
-    <div className="flex flex-1 gap-4 p-4">
+    <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 sm:p-4 xl:flex-row">
       {/* Gauche : votre programme + règles PLU */}
-      <aside className="flex w-[300px] shrink-0 flex-col gap-3">
+      <aside className="flex w-full min-w-0 flex-col gap-3 xl:w-[300px] xl:shrink-0">
         <div className="rounded-md border border-line bg-surface-2 p-4">
           <div className="text-[11px] uppercase tracking-wide text-txt-mut">{PROJETS.find(p => p.k === payload.entrees?.type_projet)?.label ?? 'Étude'} · {payload.revision_id?.slice(3, 11)}</div>
           <h2 className="my-2 text-lg font-semibold text-txt-hi">{d?.demande ?? '—'} demandés · {archiveIncoherente ? '—' : d?.plan ?? '—'} au plan</h2>
+          <a className="mb-2 inline-block text-sm text-mint underline xl:hidden" href="#etude-dessin">Voir le dessin de cette variante</a>
           {archiveIncoherente && <p role="alert" className="text-coral">Le total archivé contredit le résumé du plan. Relancer le calcul.</p>}
           <table className="w-full text-right text-sm tabular-nums">
             <thead className="text-xs text-txt-mut"><tr><th className="text-left">Type</th><th>Demande</th><th>Plan</th><th>Manque</th></tr></thead>
             <tbody>{d?.lignes.map(l => <tr key={l.type} className="border-t border-line"><td className="py-1 text-left">{l.type}</td><td>{l.demande ?? '—'}</td><td>{l.plan ?? '—'}</td><td className={l.manque ? 'text-coral' : 'text-txt-mut'}>{l.manque ?? '—'}</td></tr>)}</tbody>
           </table>
+          {variante.programme.duplex && <details className="mt-2 text-xs">
+            <summary className="cursor-pointer text-mint">Duplex sur le plan · {variante.programme.duplex.apparies} superposés</summary>
+            <p className="mt-2">Chaque paire compte une fois, au niveau bas. L’escalier intérieur reste à dessiner.</p>
+            {variante.programme.duplex.demi_modules_sans_paire > 0 && <p>{variante.programme.duplex.demi_modules_sans_paire} demi-modules sans paire. Leur surface indicative de {fmtDec(variante.programme.duplex.surface_sans_paire_m2, 1)} m² est exclue des logements. Le clos construit reste au plan.</p>}
+          </details>}
           {surfaces && <dl className="mt-3 border-t border-line pt-2 text-xs">
             {([['cadastre','Cadastre entier'],['part_etudiee','Part étudiée au prorata'],['contour_mesure','Contour SIG étudié'],['implantation','Zone d’implantation']] as const).map(([k,label]) => <div key={k} className="flex justify-between py-0.5"><dt>{label}</dt><dd>{surfaces[k] == null ? 'Inconnu' : fmtInt(surfaces[k]) + ' m²'}</dd></div>)}
             {lecture && lecture.morceaux.length > 1 && <div className="mt-1">
@@ -858,6 +864,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
                 href={`/modules/etude/revision/${encodeURIComponent(payload.revision_id)}/plan/${encodeURIComponent(variante.ref)}.dxf?gradins=true`}>
                 Télécharger les gradins en DXF · planchers cotés par altitude
               </a>}
+              {variante.gradins.reserve_hauteur && <p className="my-2">Réserve verticale sur le modèle · {Math.round(variante.gradins.reserve_hauteur.marge_finale_m * 100)} cm sous le plafond le plus proche. Essai de projet à 10 cm, en conservant les coursives de plain-pied et le déblai amont admis. {variante.gradins.reserve_hauteur.abaissement_max_m > 0 && `Planchers abaissés de ${Math.round(variante.gradins.reserve_hauteur.abaissement_max_m * 100)} cm au plus. `}Le relevé du terrain reste nécessaire.</p>}
               {variante.gradins.terre_plein && <p className="my-2">Si le sol était nivelé jusqu’aux planchers sur {fmtDec(variante.gradins.terre_plein.emprise_m2, 1)} m², il faudrait enlever environ {fmtDec(variante.gradins.terre_plein.au_dessus_m3, 0)} m³ et combler environ {fmtDec(variante.gradins.terre_plein.au_dessous_m3, 0)} m³. Maille du terrain de {coteMetres(variante.gradins.terre_plein.maille_m)} m. Hypothèse de terre-plein, hors sous-sol, fondations, talus et soutènements.</p>}
               {Object.entries(variante.gradins.plateformes).map(([ref,c]) => <p key={ref}>{ref} · RDC {coteMetres(c.rdc_m)} m · terrain de {coteMetres(c.min_m)} à {coteMetres(c.max_m)} m · égout aval {coteMetres(c.egout_aval_m)} m</p>)}
               <p>{variante.gradins.article}{variante.gradins.page ? ` · p. ${variante.gradins.page}` : ''}</p>
@@ -878,7 +885,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
             ['Avec parties ouvertes hors stationnement', variante.surfaces_plan.avec_ouverts], ['Emprise distincte du sous-sol', variante.surfaces_plan.socle_enterre]] as const)
             .filter(([, m]) => m != null).map(([l, m]) => <div key={l} className="flex justify-between gap-2"><span>{l}</span><b>{fmtDec(m!, 1)} m²</b></div>)}
         </div>}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {kpis.map((k) => (
             <div key={k.l} className="rounded-md border border-line bg-surface-2 p-3">
               <div className="text-[11px] uppercase tracking-wide text-txt-mut">{k.l}</div>
@@ -890,7 +897,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
       </section>
 
       {/* Droite : verdict + capacité max + contrôles */}
-      <aside className="flex w-[320px] shrink-0 flex-col gap-3">
+      <aside className="flex w-full min-w-0 flex-col gap-3 xl:w-[320px] xl:shrink-0">
         <div className="rounded-md border border-line bg-surface-2 p-4">
           <div className="text-[11px] uppercase tracking-wide text-txt-mut">Verdict</div>
           <div className={d?.manque || !d?.coherent ? 'text-coral' : 'text-txt-hi'}>{d?.verdict ?? 'À vérifier'}</div>

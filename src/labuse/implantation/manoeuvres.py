@@ -239,12 +239,17 @@ def _schema(rampe, allee, places, reprises, chemins):
                 '<rect width="580" height="330" fill="#fafbf8"/>', contour(rampe,"#d1dce3"),contour(allee,"#ebece6")]
     for i, g in enumerate(places,1):
         couleur = "#ecebe8" if i not in reprises else ("#a9decb" if reprises[i] <= 3 else "#f0d7b3")
-        elements.append(contour(g, couleur))
+        forme = contour(g, couleur)
+        elements.append(f'<g data-place-essai="{i}"><title>Place {i}</title>{forme}</g>')
+    for i, g in enumerate(places, 1):
+        visible = i == next(iter(chemins), 1)
+        style = '' if visible else ' style="display:none"'
+        surlignage = contour(g, "none").replace('stroke="#304943"', 'stroke="#194c92" stroke-dasharray="4 2"')
+        elements.append(f'<g id="g-place-{i}" pointer-events="none"{style}>{surlignage}</g>')
     for numero, chemin in chemins.items():
         pts = " ".join(xy(x,y) for x,y in chemin)
         style = '' if numero == next(iter(chemins)) else ' style="display:none"'
         elements.append(f'<g id="g-trajet-{numero}"{style}><polyline points="{pts}" fill="none" stroke="#194c92" stroke-width="2.2"/>')
-        elements.append(contour(places[numero-1], "none").replace('stroke="#304943"', 'stroke="#194c92"'))
         elements.append('</g>')
     return "".join(elements)+"</svg>"
 

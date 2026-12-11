@@ -2748,6 +2748,7 @@ export interface EtudeScenario {
     mixite_applicable: boolean | null; logements_aides_imposes: number | null
     sdp_aidee_imposee_m2: number | null
     // ETUDE-V6-7 (item 2) — surface tenue = Σ (logements DESSINÉS × surface) ; source unique écran/PDF.
+    duplex?: { apparies: number; demi_modules_sans_paire: number; surface_sans_paire_m2: number } | null
     surface_tenue_m2?: number | null
     // ETUDE-AUDIT-FIX-1 (relecture pt5) — true en logement social : mixité satisfaite par nature (100 % aidé).
     mixite_satisfaite_social?: boolean | null
@@ -2990,7 +2991,7 @@ export interface EtudeGrandeur { valeur_m2: number | null; statut: string; detai
 // scénario typés (on NE les lit QU'APRÈS avoir vérifié `!absente`).
 export interface EtudeVariante extends EtudeScenario {
   source_relief?: { produit: string; maille_m: number; libelle: string; empreinte: string }
-  gradins?: { terre_plein?: { emprise_m2: number; au_dessus_m3: number; au_dessous_m3: number; maille_m: number } | null; modele?: EtudeScenario['modele_niveaux']; circulation?: { modules_etage: number; relies_a_une_cage: number; largeur_m: number }; ecart_rdc_aval_m?: number; demande_satisfaite?: number; demande_totale?: number; logements: number; par_type: Record<string, number>; egout_aval_m: number; plafond_m: number;
+  gradins?: { reserve_hauteur?: { cible_m: number; marge_initiale_m: number; marge_finale_m: number; abaissement_max_m: number } | null; terre_plein?: { emprise_m2: number; au_dessus_m3: number; au_dessous_m3: number; maille_m: number } | null; modele?: EtudeScenario['modele_niveaux']; circulation?: { modules_etage: number; relies_a_une_cage: number; largeur_m: number }; ecart_rdc_aval_m?: number; demande_satisfaite?: number; demande_totale?: number; logements: number; par_type: Record<string, number>; egout_aval_m: number; plafond_m: number;
     article?: string; page?: number; coupe_svg: string; depassement_initial_m: number;
     plateformes: Record<string, { min_m: number; max_m: number; rdc_m: number; egout_aval_m: number }> } | null
   surfaces_plan?: { clos_estime: number | null; varangues: number | null; coursives: number | null; avec_ouverts: number | null; socle_enterre: number | null }
