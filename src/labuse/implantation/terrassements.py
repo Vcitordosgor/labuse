@@ -2,7 +2,10 @@
 import numpy as np
 import shapely
 from shapely.affinity import affine_transform
-from shapely.ops import transform, unary_union
+from shapely.ops import transform
+
+
+_PRECISION_M = 1e-5
 
 
 def _sous_plancher(grille, emprise, altitude):
@@ -10,6 +13,8 @@ def _sous_plancher(grille, emprise, altitude):
         emprise = transform(grille.projection.transform, emprise)
     inverse = ~grille.transform
     pixels = affine_transform(emprise, [inverse.a, inverse.b, inverse.d, inverse.e, inverse.c, inverse.f])
+    # Fixer la précision après reprojection évite les fentes submicroniques aux joints.
+    pixels = shapely.set_precision(pixels, 1e-6)
     lignes, colonnes = grille.valeurs.shape
     if pixels.is_empty or not shapely.box(0, 0, colonnes, lignes).covers(pixels):
         return None
@@ -29,7 +34,10 @@ def _sous_plancher(grille, emprise, altitude):
         deblaie += float(aires @ np.maximum(z - altitude, 0))
         comble += float(aires @ np.maximum(altitude - z, 0))
         surface += float(np.sum(aires))
-    return (surface, deblaie, comble) if surface > 0 else None
+    attendue = pixels.area * taille_cellule
+    if not np.isclose(surface, attendue, atol=1e-4, rtol=1e-7) or surface <= 0:
+        return None
+    return surface, deblaie, comble
 
 
 def volumes(grille, dalles, plateformes):
@@ -39,8 +47,17 @@ def volumes(grille, dalles, plateformes):
     mesures = []
     emprises = []
     for ref, plateforme in plateformes.items():
-        emprise = unary_union([o.geom_world for o in dalles if o.ref == ref and o.niveau == 0])
-        if emprise.is_empty or any(emprise.intersection(autre).area > 1e-6 for autre in emprises):
+        emprise = shapely.union_all([o.geom_world for o in dalles if o.ref == ref and o.niveau == 0],
+                                    grid_size=_PRECISION_M)
+        # Une jonction arrondie sur la grille peut laisser un résidu de bord.
+        # L’attribuer une seule fois. Un recouvrement plus large invalide le total.
+        for autre in emprises:
+            commun = emprise.intersection(autre)
+            if commun.area > _PRECISION_M * min(emprise.length, autre.length):
+                return None
+            if commun.area:
+                emprise = emprise.difference(autre)
+        if emprise.is_empty:
             return None
         mesure = _sous_plancher(grille, emprise, plateforme["rdc_m"])
         if mesure is None:

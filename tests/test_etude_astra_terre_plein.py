@@ -41,3 +41,19 @@ def test_un_recouvrement_de_plateformes_invalide_le_total():
     a = SimpleNamespace(geom_world=box(0, 0, 2, 2), ref="A", niveau=0)
     b = SimpleNamespace(geom_world=box(1, 0, 3, 2), ref="B", niveau=0)
     assert volumes(terrain, [a, b], {"A": {"rdc_m": 1}, "B": {"rdc_m": 2}}) is None
+
+
+def test_la_somme_des_cellules_couvre_les_jointures_obliques_en_coordonnees_projetees():
+    from shapely.affinity import rotate, translate
+
+    x, y = 345000., 7670000.
+    terrain = TerrainRaster(np.full((180, 180), 12.), Affine(.5, 0, x-30, 0, -.5, y+45), (), "essai", .5, "essai")
+    dalles = []
+    # Deux tranches à des cotes différentes. Chaque tranche porte deux modules jointifs.
+    for i, ref in enumerate(["A", "B"]):
+        for j in range(2):
+            poly = box(i*12, j*4, (i+1)*12, (j+1)*4)
+            monde = translate(rotate(poly, 37, origin=(0, 0)), xoff=x, yoff=y)
+            dalles.append(SimpleNamespace(geom_world=monde, ref=ref, niveau=0))
+    val = volumes(terrain, dalles, {"A": {"rdc_m": 10}, "B": {"rdc_m": 15}})
+    assert val == {"emprise_m2": 192., "au_dessus_m3": 192., "au_dessous_m3": 288., "maille_m": .5}
