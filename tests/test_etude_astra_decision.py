@@ -54,3 +54,15 @@ def test_incoherence_par_niveau_bloque_le_verdict():
     v = p["variantes"][0]
     v["distribution_niveaux"] = [{"par_type": {"T2": 3}}]
     assert decision(p, v)["statut"] == "À revoir"
+
+
+def test_pas_de_double_compte_du_socle_ni_de_varangues_inventees():
+    from labuse.implantation.decision import surfaces_plan
+    p = dossier()
+    v = p["variantes"][0]
+    v["distribution_niveaux"] = [{"coursive_m2": 18}, {"coursive_m2": 12}]
+    v["stationnement"] = {"mode": "sous_sol", "emprise_dessinee_m2": 110}
+    assert surfaces_plan(p, v)["avec_ouverts"] is None
+    p["hypotheses"] = {"varangues": {"T2": 9, "T4": 14}}
+    assert surfaces_plan(p, v) == {"clos_estime": 201, "varangues": 32, "coursives": 30,
+                                  "avec_ouverts": 263, "socle_enterre": 110}

@@ -52,12 +52,13 @@ def enregistrer(session, payload: dict) -> Optional[str]:
     if not _ensure_table(session):
         return None
     try:
-        from .decision import decision, perimetre
+        from .decision import decision, perimetre, surfaces_plan
         if payload.get("terrain"):
             payload["perimetre"] = perimetre(payload["terrain"])
         for variante in payload.get("variantes") or []:
             if not variante.get("absente"):
                 variante["decision"] = decision(payload, variante)
+                variante["surfaces_plan"] = surfaces_plan(payload, variante)
         rid = cle_revision(payload)
         brut = json.dumps({**payload, "revision_id": rid}, ensure_ascii=False, default=str)
         session.execute(text(

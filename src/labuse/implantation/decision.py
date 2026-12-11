@@ -46,3 +46,25 @@ def perimetre(terrain):
             "contour_mesure": terrain.get("aire_dessin_m2"),
             "implantation": terrain.get("zone_implantation_m2"),
             "hors_zone": terrain.get("aire_hors_zone_m2")}
+
+
+def surfaces_plan(payload, variante):
+    """Même contour que le calcul, avec ou sans les parties ouvertes.
+    Les varangues sont des hypothèses par logement, les coursives sont dessinées.
+    Aucune extrapolation des niveaux ou du socle enterré.
+    """
+    prog = variante.get("programme") or {}
+    types = prog.get("par_type") or {}
+    var = (payload.get("hypotheses") or {}).get("varangues") or {}
+    niveaux = variante.get("distribution_niveaux") or []
+    clos = (variante.get("resume") or {}).get("sdp_m2")
+    coursives = (round(sum(l["coursive_m2"] for l in niveaux), 1)
+                 if niveaux and all(l.get("coursive_m2") is not None for l in niveaux) else None)
+    ouvertes = (round(sum(n * var[k] for k, n in types.items()), 1)
+                if types and all(var.get(k) is not None for k in types) else None)
+    brut = (round(clos + ouvertes + coursives, 1)
+            if None not in (clos, ouvertes, coursives) else None)
+    st = variante.get("stationnement") or {}
+    return {"clos_estime": clos, "varangues": ouvertes, "coursives": coursives,
+            "avec_ouverts": brut,
+            "socle_enterre": st.get("emprise_dessinee_m2") if st.get("mode") == "sous_sol" else None}

@@ -48,7 +48,7 @@ a{color:#106957}li{margin:1mm 0}ul{padding-left:5mm}
 
 
 def rendu_decision(payload, ref, genere_le):
-    from ..implantation.decision import decision, perimetre
+    from ..implantation.decision import decision, perimetre, surfaces_plan
 
     v = next((x for x in payload.get("variantes") or [] if not x.get("absente") and x.get("ref") == ref), None)
     if not v or not payload.get("revision_id"):
@@ -77,7 +77,7 @@ def rendu_decision(payload, ref, genere_le):
                 f'<div class="verdict {"attention" if rouge else ""}"><b>{texte(d["verdict"])}</b>'
                 f'　·　{texte(d["statut"])}</div><div class="chiffres">'
                 + bloc(nombre(d["plan"]), "logements au plan")
-                + bloc(surface(resume.get("sdp_m2")), "plancher estimé du plan")
+                + bloc(surface(resume.get("sdp_m2")), "clos estimé avec noyaux")
                 + bloc(nombre(st.get("places")), "places dessinées") + "</div>")
     synthese += "<h2>Programme par type</h2>" + tableau(
         ["Logements", "Demande", "Plan", "Manque"],
@@ -119,10 +119,19 @@ def rendu_decision(payload, ref, genere_le):
     coupe += '<p class="note">Coupe de principe. Les altitudes et les décrochements sont à contrôler sur un relevé de géomètre.</p>'
     niveaux = v.get("distribution_niveaux") or []
     if niveaux:
-        coupe += "<h2>Répartition au plan</h2>" + tableau(["Niveau", "Répartition", "Plancher estimé"], [
+        coupe += "<h2>Répartition au plan</h2>" + tableau(["Niveau", "Répartition", "Clos estimé"], [
             ["RDC" if l["niveau"] == 0 else f"R+{l['niveau']}",
              " · ".join(f"{n} {k}" for k,n in sorted(l["par_type"].items()) if n), surface(l.get("sdp_m2"))]
             for l in niveaux])
+    a = v.get("surfaces_plan") or surfaces_plan(payload, v)
+    coupe += ("<h2>Surfaces du dessin</h2>"
+              f"<p>Clos estimé avec noyaux {surface(a['clos_estime'])} · Varangues du programme {surface(a['varangues'])} "
+              f"· Coursives ouvertes {surface(a['coursives'])}.</p>")
+    if a["avec_ouverts"] is not None:
+        coupe += f"<p>Avec les parties ouvertes, hors stationnement {surface(a['avec_ouverts'])}.</p>"
+    if a["socle_enterre"] is not None:
+        coupe += f"<p>Emprise distincte du sous-sol {surface(a['socle_enterre'])}.</p>"
+    coupe += '<p class="note">Le clos estimé précède les déductions réglementaires à vérifier (R. 111-22).</p>'
     if not d["coherent"]:
         coupe += "<p>Les comptes par niveau et le programme ne concordent pas. Ne pas engager d’offre sur ces quantités.</p>"
     coupe += "<h2>Portée de l’étude</h2><p>Implantation exploratoire. Les logements ne sont pas des plans intérieurs. Le nombre trouvé ne constitue pas un plafond réglementaire.</p>"
