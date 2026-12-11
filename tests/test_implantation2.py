@@ -290,3 +290,7 @@ def test_planche_sans_ppr_pas_de_hachure(payload):
 # IMPLANTATION-4 (recette Vic, item 5) — « ce qui limite la capacité » est servi (une ligne non vide).
 def test_limite_capacite_servie(payload):
     assert payload["scenarios"][0].get("limite_capacite")
+    # La limite annoncée sur le scénario au maximum doit pouvoir être relue dans les essais.
+    stat = next(f for f in payload["facteurs_limitants"] if f["facteur"] == "stationnement aérien")
+    assert stat["limitant"] and stat["impact_logements"] > 0
+    assert stat["detail"] in payload["scenarios"][0]["limite_capacite"]

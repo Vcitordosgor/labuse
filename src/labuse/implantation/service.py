@@ -1830,6 +1830,16 @@ def etudier_payload(session, entree: dict) -> dict:
         }
         facteurs_limitants = moteur_mod.facteurs_limitants(
             terrain, regles, conv, scn_max, stationnement_mode=stationnement)
+        # Sans programme saisi, le premier scénario peut déjà être au dernier
+        # étage testé. La trace des étages supérieurs est alors muette. Reporter
+        # uniquement le contrefactuel prouvé, sur les plans au maximum étudié.
+        if not demande:
+            preuve = next((f for f in facteurs_limitants if f.get("limitant")
+                           and f.get("impact_logements", 0) > 0
+                           and f.get("preuve") == "contrefactuel sans stationnement imposé"), None)
+            for public in scenarios_pub:
+                if preuve and public["resume"]["logements"] == cmax.logements:
+                    public["limite_capacite"] = f'{preuve["facteur"]} · {preuve["detail"]}'
         if demande:
             dem_tot = sum(n for n in demande.values() if n > 0)
             cap_tot = capacite_maximale["logements"]
