@@ -236,7 +236,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
             </button>
           )
         })}
-        {step === 5 && (active || resultat?.lotissement) && resultat?.revision_id && recette && (
+        {step === 5 && (active || resultat?.lotissement || resultat?.hors_perimetre) && resultat?.revision_id && recette && (
           <Bouton niveau="secondaire" onClick={() => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit({ ...recette, scenario_ref: active?.ref, revision_id: resultat.revision_id }))}
             loading={!!pdf.enCours} loadingLabel="Préparation du PDF…">Exporter le PDF ↓</Bouton>
         )}
@@ -321,7 +321,11 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
       {step === 5 && archive && !rouvrir?.revision_id && <p className="p-3 text-amber">Ancien dossier. Dernier calcul disponible pour ces paramètres, version d’origine non garantie.</p>}
       {step === 5 && archive && lecture.isLoading && <p className="p-6">Ouverture de l’étude enregistrée…</p>}
       {step === 5 && (lecture.isError && archive || (resultat && !active && !resultat.lotissement)) && <div role="alert" className="p-6">
-        <p>{resultat?.message || 'Cette version est indisponible. Aucun calcul de remplacement n’a été lancé.'}</p>
+        {resultat?.revision_id && <p className="mb-2 text-xs text-txt-mut">Révision {resultat.revision_id}</p>}
+        <p>{resultat?.repli_sous_sol && resultat.message?.includes('la variante tient')
+          ? 'Cette révision comporte un essai en sous-sol. Relancez le calcul pour vérifier la répartition des logements demandés.'
+          : resultat?.message || 'Cette version est indisponible. Aucun calcul de remplacement n’a été lancé.'}</p>
+        {resultat?.repli_sous_sol && <Bouton onClick={() => { setPark('ss'); setStep(3) }}>Reprendre le programme en sous-sol</Bouton>}
         <Bouton onClick={() => setStep(1)}>Revoir les parcelles</Bouton>
       </div>}
       {step === 5 && resultat?.lotissement && <>

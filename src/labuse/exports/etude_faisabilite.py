@@ -1568,6 +1568,8 @@ def rendu_hors_perimetre(payload: dict, *, genere_le: str) -> dict:
                   "<p class='note'>Signalées depuis les sources cartographiques ; non interprétées ici "
                   "(l'étude ne chiffre pas de programme sur cette parcelle).</p>") if crows else ""
     zone_html = f" · zone {esc(zone)}" if zone else ""
+    revision = payload.get("revision_id")
+    ref_etude = f"<p class='note'>Révision {esc(revision)}</p>" if revision else ""
     corps = (
         f"<style>{_STYLE}</style>"
         f"<section class='page'><h1>{'Capacité non chiffrée' if payload.get('motif_hors_perimetre') == 'regles_non_validees' else 'Étude hors périmètre'} — {esc(commune)}{zone_html}</h1>"
@@ -1578,7 +1580,7 @@ def rendu_hors_perimetre(payload: dict, *, genere_le: str) -> dict:
            "faite). Ce n'est ni un refus d'urbanisme, ni une affirmation d'inconstructibilité.</p>"
            if payload.get("motif_hors_perimetre") == "regles_non_validees" else
            f"<p class='note'>{esc(note_hors_perimetre(payload.get('motif_hors_perimetre'), message))}</p>")
-        + contr_html
+        + ref_etude + contr_html
         + "</section>")
     html = _jargon_client(page_html("Étude de faisabilité — hors périmètre", cart, corps))
     return {"html": html, "numero": numero, "retenu_ref": "hors_perimetre"}

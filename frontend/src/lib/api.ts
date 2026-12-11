@@ -2806,6 +2806,8 @@ export interface EtudeRegle {
   source_url?: string | null; millesime?: string | null
 }
 export interface EtudePayload {
+  hors_perimetre?: boolean
+  repli_sous_sol?: EtudeVariante | null
   revision_id?: string
   perimetre?: Record<'cadastre' | 'part_etudiee' | 'contour_mesure' | 'implantation' | 'hors_zone', number | null>
   surface_retenue?: string
