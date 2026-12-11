@@ -399,6 +399,24 @@ export function casseSociete(s: string | null | undefined): string {
   }).join(' ')
 }
 
+// FICHES-V9 (planche Urbanisme) — pas de MAJUSCULES qui CRIENT dans une phrase servie : on
+// minuscule les mots tout en capitales (« SANS déclaration » → « sans déclaration »), en gardant
+// les sigles légitimes (PPR, PEB, DPU, ER, EBC, SUP, SAFER, GPU, PLU…). La première lettre de la
+// phrase est remise en capitale ; on ne devine pas les noms propres (une minuscule déshurlée vaut
+// mieux qu'un « Sans » fautif) — la casse exacte d'un lieu reste du ressort de la source.
+const _SIGLES_OK = new Set(['PPR', 'PEB', 'DPU', 'ER', 'EBC', 'SUP', 'SAFER', 'GPU', 'PLU', 'JO',
+  'DGAC', 'STAC', 'PM1', 'PM2', 'PM3', 'AUPM', 'TVA', 'RTAA', 'DOM', 'AS1', 'T5', 'PT1', 'PT2',
+  'DIA', 'RNU', 'PPRI', 'PPRN', 'PPRT', 'ZAC', 'OAP', 'CU', 'SCI', 'SARL', 'SAS', 'EDF', 'ONF'])
+export const deShout = (s: string | null | undefined): string => {
+  if (!s) return ''
+  const out = s.replace(/[A-ZÀ-Ý][A-ZÀ-Ý0-9'’-]{1,}/g, (w) => {
+    const core = w.replace(/[^A-ZÀ-Ý0-9]/g, '')
+    return _SIGLES_OK.has(core) ? w : w.toLowerCase()
+  })
+  // capitale de début de phrase (jamais sur un sigle gardé)
+  return out.replace(/^(\s*)([a-zà-ÿ])/, (_, sp, c) => sp + c.toUpperCase())
+}
+
 /** FICHE-V8 point C — retire d'une phrase servie les DATES DE MISE À JOUR de la donnée
  *  (« contacts à jour en MM/AAAA », « état au JJ/MM/AAAA », « mise à jour le … », « millésime … »).
  *  Les DATES DE DOCUMENT (approbation, délibération, arrêté, transfert de compétence daté, vente,

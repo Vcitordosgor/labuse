@@ -19,6 +19,7 @@ import { Badge } from '../ui/Badge'
 // maquette v3 (Verdict · Tuiles · Lignes · Repli). Aucune donnée recalculée : les valeurs, hauteurs,
 // verdicts « terrain nu » viennent servis par le back et sont réagencés tels quels.
 import { Verdict, Tuiles, type Tuile, Lignes, Ligne, Repli, Case } from './formes'
+import { useApp } from '../../store/useApp'
 
 type Etab = NonNullable<Fiche['etablissements']>['liste'][number]
 /** Une ligne Établissement (SIRENE) — nom masqué en italique, NAF · effectif · état · régime collectif. */
@@ -246,24 +247,31 @@ export function TerrainDuBienBlock({ f }: { f: Fiche }) {
 }
 
 /** §1 Identité — historique cadastral officiel (filiation DFI).
- *  FICHE-FIX-4 (Lot C) — chaque filiation en une Ligne (« Issue de » / « A donné », valeur qui passe
- *  à la ligne proprement), le paragraphe de méthode passe en source (FactNote). */
+ *  FICHES-V9 (planche Identite-connu) — DEUX lignes étiquetées : « Issue de la parcelle » → IDU parent
+ *  cliquable (ouvre sa fiche) ; « Division » → date · nature. Plus de source interne ici : la ligne
+ *  DGFiP unique vit en pied de la section Identité (on ne la duplique pas). */
 export function FiliationBlock({ f }: { f: Fiche }) {
   if (!f.filiation) return null
   const fi = f.filiation
+  const focusParcelle = useApp((s) => s.focusParcelle)
   return (
     <div data-le-bien-filiation><Case titre="Filiation cadastrale">
       <Lignes>
         {fi.meres?.map((m) => (
-          <Ligne key={`m-${m.idu}-${m.date}`} label="Issue de"
-            valeur={<>{m.idu}{m.date ? <small> · {fmtDateNum(m.date)}</small> : null}{m.nature ? <small> · {m.nature}</small> : null}</>} />
+          <Ligne key={`m-${m.idu}-${m.date}`} label="Issue de la parcelle"
+            valeur={<button type="button" data-filiation-parent={m.idu} onClick={() => focusParcelle(m.idu, { fiche: true })}
+              className="font-mono text-mint underline hover:no-underline">{m.idu}</button>} />
         ))}
+        {fi.meres?.map((m) => ((m.date || m.nature) && (
+          <Ligne key={`d-${m.idu}-${m.date}`} label="Division"
+            valeur={<>{m.date ? <span className="font-mono">{fmtDateNum(m.date)}</span> : null}{m.date && m.nature ? ' · ' : ''}{m.nature ?? null}</>} />
+        )))}
         {fi.filles?.map((x) => (
           <Ligne key={`f-${x.idu}-${x.date}`} label="A donné"
-            valeur={<>{x.idu}{x.date ? <small> · {fmtDateNum(x.date)}</small> : null}{x.nature ? <small> · {x.nature}</small> : null}</>} />
+            valeur={<><button type="button" data-filiation-fille={x.idu} onClick={() => focusParcelle(x.idu, { fiche: true })}
+              className="font-mono text-mint underline hover:no-underline">{x.idu}</button>{x.date ? <small> · {fmtDateNum(x.date)}</small> : null}{x.nature ? <small> · {x.nature}</small> : null}</>} />
         ))}
       </Lignes>
-      <FactNote>{fi.division_recente ? 'Division récente (événement ≥ 2023) — signal de mouvement foncier. ' : ''}{fi.source}. Contrôle croisé avec le cadastre d'époque (géométrie).</FactNote>
     </Case></div>
   )
 }

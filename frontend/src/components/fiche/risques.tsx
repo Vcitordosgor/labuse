@@ -77,8 +77,6 @@ export function RisquesSection({ f, contraintes, etat }: {
   // orange ; les autres descendent en lignes simples. On choisit par rang de gravité (ordre servi en cas
   // d'égalité), sans réordonner la liste source.
   const aleas = f.aleas?.liste ?? []
-  // Nombre de familles d'aléas distinctes (pour le titre de la carte) : n_hazards servi, PAS le nb de lignes.
-  const nHazards = f.aleas?.n_hazards
   const domIdx = aleas.length
     ? aleas.reduce((best, a, i) => (aleaRang(a) > aleaRang(aleas[best]) ? i : best), 0)
     : -1
@@ -124,7 +122,9 @@ export function RisquesSection({ f, contraintes, etat }: {
         {aleaDom && (
           <div data-aleas-detail style={{ ...ALEA_BOX, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#F2C14E' }}>
-              {`Aléa naturel${nHazards != null && nHazards > 1 ? `s (${nHazards})` : ''}`}
+              {/* FICHES-V9 (LOT D) — pluriel SANS nombre : « Aléas naturels » (le compte « (2) » semblait faux
+                  face à 6 lignes affichées — on retire le nombre). */}
+              {aleas.length > 1 ? 'Aléas naturels' : 'Aléa naturel'}
             </div>
             {/* aléa dominant : titre + part à gauche, niveau + jauge à droite */}
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>

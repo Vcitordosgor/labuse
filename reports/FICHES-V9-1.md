@@ -415,6 +415,31 @@ ligne (composant FiliationBlock) plutôt que les deux lignes labellisées de la 
 toujours omis en « Aller plus loin » (sans destination, §6) ; en-tête « N dans le voisinage » de PermitsProximityBlock
 (planche : « à moins de 200 m »).
 
+## LOT D — 3ᵉ relecture Vic (11/12) : les 9 points restants, vérifiés un par un sur l'image
+
+Chaque point relu sur les côte à côte (CP1578 + AS0523) ; coché seulement ce qui est visible à l'écran.
+1. **Urbanisme AS0523** : servitude PPR dédoublonnée (n'apparaît plus deux fois) ; « SANS déclaration » en
+   minuscules (de-shout appliqué aussi aux lignes de situation). ✓
+2. **Marché** : permis au format planche « {date} · permis · N logement(s) », distance à droite, « à moins de
+   200 m », « Voir les N autres permis » ; bloc commune sans répétition du libellé dans le sous-titre. Même
+   rendu CP1578 et AS0523. ✓
+3. **Identité AS0523** : une succession s'affiche « Propriétaire · succession » (plus « société ») ; le Scan dit
+   « détenues par la succession » ; le pseudo-SIREN « U… » n'est pas affiché. ✓
+4. **Identité** : SIREN / Établissement / Dirigeant dans un bloc ENCADRÉ ; « Propriétaires successifs » avec la
+   pastille verte, « actuel » et la phrase (composant partagé modifié) ; Filiation sur deux lignes labellisées,
+   sans sa note de source (la source vit dans la ligne du bas). ✓
+5. **Urbanisme** : texte du bloc de révision = celui de la planche (« Révision générale prescrite le 16/12/2021.
+   Le PLU de 2012 reste en vigueur. Un certificat d'urbanisme fige les règles pendant 18 mois. »), sans double
+   point ; case « Vérifier la procédure » retirée (doublait « Suivre la révision ») ; « Lire l'article » = lien
+   simple (plus de case « Déplier ») ; sur AS0523 « mixité non modélisée » ne s'affiche plus (va en sans objet). ✓
+6. **Urbanisme** : lignes du bas (Préemption + phrase, Bruit aérien, Construction outre-mer) sans les « i ». ✓
+7. **Risques AS0523** : titre « Aléas naturels » (pluriel, sans nombre faux). ✓
+8. **Marché** : « terrain nu » n'est plus répété dans le sous-titre ; « estimation indicative » proprement sous
+   la fourchette. ✓
+9. **Potentiel** : « bâti conservé » une seule fois (la pastille). ✓
+
+Contrôles : `tsc -b` + **477/477 vitest** + `vite build` VERTS. Côte à côte refaits (`captures/v9/sidebyside/`).
+
 ### Infrastructure (note)
 - API de dev lancée en lecture seule avec le python du worktree principal (voir §0.2) : un venv propre au
   worktree n'a pas pu être construit (roues natives bloquées) et l'env conda n'a pas de python. Aucune

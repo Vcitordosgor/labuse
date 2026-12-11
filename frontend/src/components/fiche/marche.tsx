@@ -160,8 +160,12 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
       {(() => {
         type L = { key: string; vert?: boolean; label: string; sous: string; eur_m2: number | null }
         const items: L[] = []
-        if (parTypeTerrain) items.push({ key: 'terrain', vert: true, label: 'Terrain nu', eur_m2: parTypeTerrain.eur_m2,
-          sous: `${parTypeTerrain.n ?? 0} ventes${parTypeTerrain.perimetre ? ` · ${parTypeTerrain.perimetre}` : (dvfSecteur?.perimetre ? ` · ${dvfSecteur.perimetre}` : '')}` })
+        if (parTypeTerrain) {
+          // FICHES-V9 (LOT D) — le périmètre ne doit pas répéter « terrain nu » (déjà le libellé).
+          const perimTerrain = (parTypeTerrain.perimetre ?? dvfSecteur?.perimetre ?? '').replace(/terrain\s+nu\s*·?\s*/i, '').trim()
+          items.push({ key: 'terrain', vert: true, label: 'Terrain nu', eur_m2: parTypeTerrain.eur_m2,
+            sous: `${parTypeTerrain.n ?? 0} ventes${perimTerrain ? ` · ${perimTerrain}` : ''}` })
+        }
         if (parTypeMaison) items.push({ key: 'maison', label: 'Maison', eur_m2: parTypeMaison.eur_m2,
           sous: `${parTypeMaison.n ?? 0} ventes${parTypeMaison.rayon_m != null ? ` · à moins de ${fmtInt(parTypeMaison.rayon_m)} m` : ''}` })
         if (parTypeAppart) items.push({ key: 'appart', label: 'Appartement', eur_m2: parTypeAppart.eur_m2,
@@ -192,11 +196,11 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
           <div data-marche-valeur-terrain
             style={{ background: 'var(--mint-bg)', border: '1px solid var(--mint-sub)', borderRadius: 6, padding: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
             <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--txt-dim)' }}>Ce terrain, au prix du secteur</div>
-            {/* Fourchette en GRAND (planche) : valeur mono, « · estimation indicative » un ton plus bas. */}
+            {/* FICHES-V9 (LOT D) — fourchette en GRAND, « estimation indicative » proprement DESSOUS. */}
             <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.25, color: 'var(--txt-hi)' }}>
               ≈ <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>{fmtInt(fr.bas)} – {fmtInt(fr.haut)}</span> €
-              <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--txt-dim)' }}> · estimation indicative</span>
             </div>
+            <div style={{ fontSize: 12, color: 'var(--txt-dim)' }}>estimation indicative</div>
             <Repli label="Fiabilité de l'estimation">
               <FactNote>Contenance × prix médian du terrain nu au m² du secteur. {FOURCHETTE_MENTION}</FactNote>
             </Repli>

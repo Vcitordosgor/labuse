@@ -15,7 +15,7 @@ import { addToPipeline, ajouterParcelle, ApiError, archivePipeline, createProjet
 import { useOuvrirDocument } from '../../lib/ouvrirDocument'
 import { verdictMeta } from '../../lib/status'
 import { AnalyseLabuseCard } from './AnalyseLabuseCard'   // RETOURS-14 P1 — carte « Analyse LABUSE » extraite (testable), affiche la version servie
-import { fmtInt, fmtDec, fmtM2, fmtDateNum, fmtLibelleBrut, fmtPctConsomme, iduComplet } from '../../lib/format'
+import { fmtInt, fmtDec, fmtM2, fmtDateNum, fmtLibelleBrut, fmtPctConsomme, iduComplet, deShout } from '../../lib/format'
 import { surfaceTerrain, surfaceDessin, surfaceSource } from '../../lib/surface'
 import { layerLabel } from '../../lib/layers'
 import { CLIENT } from '../../lib/strings'
@@ -1657,7 +1657,16 @@ export function Fiche({ idu }: { idu: string }) {
                   const proc = pm.etat_societe
                   // FICHES-V9 (LOT D) — carte propriétaire de la planche Identite-connu : type + état,
                   // nom en GRAND, activité (+ code NAF), puis une grille Détention / Création / Procédure.
-                  const typeLabel = pm.proprietaire_public ? 'Propriétaire · collectivité' : 'Propriétaire · société'
+                  // FICHES-V9 (LOT D) — le TYPE s'adapte : succession / indivision (lues de la dénomination),
+                  // collectivité (public), personne morale (SIREN pseudo « U… » ou sans carte SIRENE), sinon société.
+                  const denom = pm.denomination ?? ''
+                  const sirenReel = pm.siren && !/^U/i.test(pm.siren) ? pm.siren : null
+                  const kind = pm.proprietaire_public ? 'collectivité'
+                    : /\bsuccession\b/i.test(denom) ? 'succession'
+                    : /\bindivision\b/i.test(denom) ? 'indivision'
+                    : (!sirenReel || !id) ? 'personne morale'
+                    : 'société'
+                  const typeLabel = `Propriétaire · ${kind}`
                   const groupeReel = pm.groupe_label && !/personne morale\s*[—-]\s*fichier dgfip/i.test(pm.groupe_label)
                     ? pm.groupe_label : null
                   const Col = ({ l, v, s, ton }: { l: string; v: ReactNode; s?: ReactNode; ton?: string }) => (
@@ -1703,13 +1712,15 @@ export function Fiche({ idu }: { idu: string }) {
                       </div>
                       {/* FICHES-V9 (LOT D, planche Identite-connu) — SIREN / Établissement / Dirigeant :
                           LIBELLÉ au-dessus, VALEUR en casse normale en dessous (sur deux lignes). */}
-                      {(pm.siren || id?.siege || pm.dirigeant || groupeReel) && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                          {pm.siren && (
+                      {(sirenReel || id?.siege || pm.dirigeant || groupeReel) && (
+                        /* FICHES-V9 (LOT D, planche) — SIREN / Établissement / Dirigeant dans un bloc ENCADRÉ. */
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, border: '1px solid var(--line)', borderRadius: 6, background: 'var(--bg-3)', padding: 12 }}>
+                          {/* SIREN affiché seulement s'il est RÉEL (pas un pseudo « U… » d'une succession). */}
+                          {sirenReel && (
                             <div>
                               <div style={{ fontSize: 12, color: 'var(--txt-dim)' }}>SIREN</div>
-                              <a data-annuaire-entreprises href={id?.annuaire_url ?? `https://annuaire-entreprises.data.gouv.fr/entreprise/${pm.siren}`}
-                                target="_blank" rel="noreferrer noopener" className="font-mono" style={{ fontSize: 13, color: 'var(--blue, #7DB8FF)', textDecoration: 'underline' }}>{pm.siren}</a>
+                              <a data-annuaire-entreprises href={id?.annuaire_url ?? `https://annuaire-entreprises.data.gouv.fr/entreprise/${sirenReel}`}
+                                target="_blank" rel="noreferrer noopener" className="font-mono" style={{ fontSize: 13, color: 'var(--blue, #7DB8FF)', textDecoration: 'underline' }}>{sirenReel}</a>
                             </div>
                           )}
                           {/* CHASSE-FIX-3 — « Établissement » (le 974 le plus ancien actif), pas le siège. */}
@@ -1788,7 +1799,16 @@ export function Fiche({ idu }: { idu: string }) {
                   <AllerPlusLoin outils={[
                     { titre: 'Scan patrimoine du propriétaire',
                       /* le sous-titre s'adapte au type de propriétaire (société / collectivité). */
-                      sous: f.proprietaire_moral.proprietaire_public ? 'Toutes les parcelles détenues par la collectivité' : 'Toutes les parcelles détenues par la société',
+                      sous: (() => {
+                        const d = f.proprietaire_moral!.denomination ?? ''
+                        const sr = f.proprietaire_moral!.siren && !/^U/i.test(f.proprietaire_moral!.siren) ? f.proprietaire_moral!.siren : null
+                        const k = f.proprietaire_moral!.proprietaire_public ? 'la collectivité'
+                          : /\bsuccession\b/i.test(d) ? 'la succession'
+                          : /\bindivision\b/i.test(d) ? 'l’indivision'
+                          : (!sr || !f.proprietaire_moral!.identite) ? 'la personne morale'
+                          : 'la société'
+                        return `Toutes les parcelles détenues par ${k}`
+                      })(),
                       data: 'patrimoine',
                       onClick: () => { setM02Prefill(f.proprietaire_moral!.siren!); setModule('patrimoine') } },
                     { titre: 'Courrier', sous: 'Écrire au propriétaire', data: 'courrier-proprio',
@@ -2043,7 +2063,19 @@ export function Fiche({ idu }: { idu: string }) {
                     {/* FICHES-V9 (LOT D, planche Urbanisme) — « PLU en révision » : titre + phrase (certificat
                         d'urbanisme fige 18 mois) + deux liens. Le détail du sursis/débat reste en repli. */}
                     <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--amber)' }}>PLU en révision</div>
-                    <div style={{ fontSize: 13, color: 'var(--txt)', lineHeight: 1.45 }}>{f.radar_procedure.synthese.etat}. Un certificat d’urbanisme fige les règles pendant 18 mois.</div>
+                    {(() => {
+                      // FICHES-V9 (LOT D) — phrase au format de la planche : « Révision générale {stade} le
+                      // {date}. Le PLU de {année} reste en vigueur. Un certificat d'urbanisme fige les règles
+                      // pendant 18 mois. » (pas de double point ; stade/date/année lus du servi).
+                      const et = f.radar_procedure!.synthese!.etat ?? ''
+                      const stade = et.match(/«\s*([^»]+?)\s*»/)?.[1]
+                      const dateP = et.match(/(\d{2}\/\d{2}\/\d{4})/)?.[1]
+                      const anPlu = (f.reglement_plu?.zones?.[0]?.approbation ?? f.plu_fraicheur?.libelle ?? '').match(/\b(?:19|20)\d{2}\b/)?.[0]
+                      const phrase = stade && dateP
+                        ? `Révision générale ${stade} le ${dateP}.${anPlu ? ` Le PLU de ${anPlu} reste en vigueur.` : ''} Un certificat d’urbanisme fige les règles pendant 18 mois.`
+                        : `${et.replace(/\.\s*$/, '')}. Un certificat d’urbanisme fige les règles pendant 18 mois.`
+                      return <div style={{ fontSize: 13, color: 'var(--txt)', lineHeight: 1.45 }}>{phrase}</div>
+                    })()}
                     <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                       <a role="button" tabIndex={0} onClick={() => { setPluPrefillF({ insee: idu.slice(0, 5), zone: reglesZone ?? null, idu }); setPluVueF('procedure'); setModule('plu') }} style={{ color: 'var(--mint)', cursor: 'pointer', fontSize: 13 }}>Détails de la procédure</a>
                       <a role="button" tabIndex={0} onClick={() => { setPluPrefillF({ insee: idu.slice(0, 5), zone: reglesZone ?? null, idu }); setPluVueF('procedure'); setModule('plu') }} style={{ color: 'var(--mint)', cursor: 'pointer', fontSize: 13 }}>Suivre la révision</a>
@@ -2275,10 +2307,12 @@ export function Fiche({ idu }: { idu: string }) {
                   const rl = reglesLines.filter((l) => l.result !== 'PASS' && !['zonage_plu_gpu', 'bati', 'dpu', 'peb', 'residuel_socle', 'surface', 'zone_humide'].includes(l.layer) && !(l.layer === 'ocs_ge' && hasFinArtif) && !estLigneErCascade(l))
                   if (!rl.length) return null
                   const details = rl.slice(2)
+                  // FICHES-V9 (LOT D) — aucun mot en capitales dans ces phrases servies (« SANS déclaration »…).
+                  const ds = (l: typeof rl[number]) => ({ ...l, detail: deShout(l.detail) })
                   return <Case titre="Situation de la parcelle">
-                    {rl.slice(0, 2).map((l, i) => <Line key={i} line={l} hideWeight hideDate />)}
+                    {rl.slice(0, 2).map((l, i) => <Line key={i} line={ds(l)} hideWeight hideDate />)}
                     {details.length > 0 && <Repli label="Autres éléments de situation" compteur={details.length}>
-                      {details.map((l, i) => <Line key={i} line={l} hideWeight hideDate />)}
+                      {details.map((l, i) => <Line key={i} line={ds(l)} hideWeight hideDate />)}
                     </Repli>}
                   </Case> })()}
                 {/* FICHES-V9 (LOT D) — MIXITÉ SOCIALE (planche Urbanisme) : UNE phrase (quota + seuil)
@@ -2289,26 +2323,21 @@ export function Fiche({ idu }: { idu: string }) {
                   const seuil = mx?.seuil_m2 != null
                     ? <><b>{fmtInt(mx.seuil_m2)} m²</b> de surface de plancher</>
                     : (mx?.seuil_logements != null ? <><b>{mx.seuil_logements}</b> logements</> : null)
+                  // FICHES-V9 (LOT D) — « mixité non modélisée » (ex. AS0523) ne s'affiche PAS ici : elle
+                  // part dans « vérifications sans objet ». Le bloc Mixité ne paraît que si une clause est servie.
+                  if (!valide) return null
                   return (
                     <div data-mixite><Case titre="Mixité sociale">
-                      {valide ? (
-                        <>
-                          <p className="text-[14px] text-txt">
-                            <b>{mx!.quota_pct} %</b> de logements sociaux{seuil ? <> à partir de {seuil}</> : null}.
-                          </p>
-                          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginTop: 4 }}>
-                            {mx!.produits && mx!.produits.length > 0 && (
-                              <span style={{ fontSize: 13, color: 'var(--txt-dim)' }}>Produits visés : <span style={{ color: 'var(--txt-hi)' }}>{mx!.produits.join(', ')}</span></span>
-                            )}
-                            <Repli label="Lire l’article"><FactNote>
-                              {mx!.article ? `${mx!.article}${mx!.page_pdf ? ` (p. ${mx!.page_pdf})` : ''} — ` : ''}
-                              {mx!.citation ? (/^\s*[«"]/.test(mx!.citation) ? mx!.citation : `« ${mx!.citation} »`) : 'clause de mixité sociale validée au règlement de zone.'}
-                            </FactNote></Repli>
-                          </div>
-                        </>
-                      ) : (
-                        <FactRow label="Clause de mixité sociale" tone="mute" value="non modélisée pour cette zone" />
-                      )}
+                      <p className="text-[14px] text-txt">
+                        <b>{mx!.quota_pct} %</b> de logements sociaux{seuil ? <> à partir de {seuil}</> : null}.
+                      </p>
+                      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginTop: 4 }}>
+                        {mx!.produits && mx!.produits.length > 0 && (
+                          <span style={{ fontSize: 13, color: 'var(--txt-dim)' }}>Produits visés : <span style={{ color: 'var(--txt-hi)' }}>{mx!.produits.join(', ')}</span></span>
+                        )}
+                        {/* FICHES-V9 (LOT D) — « Lire l'article » : lien SIMPLE (planche), plus de case « Déplier ». */}
+                        <a role="button" tabIndex={0} onClick={() => { setPluPrefillF({ insee: idu.slice(0, 5), zone: reglesZone ?? null }); setModule('plu') }} style={{ color: 'var(--mint)', cursor: 'pointer', fontSize: 13, flex: 'none' }}>Lire l’article</a>
+                      </div>
                     </Case></div>
                   )
                 })()}
@@ -2324,14 +2353,11 @@ export function Fiche({ idu }: { idu: string }) {
                 {/* FICHE-V8 point 5 — les 2 outils PLU (Annuaire · Vérifier la procédure) en liste
                     « Aller plus loin ». M137-P : Annuaire ouvre le hub pré-rempli (commune + zone servie) ;
                     Vérif procédure lit selectedIdu. */}
+                {/* FICHES-V9 (LOT D) — « Vérifier la procédure » RETIRÉ : il doublait le lien « Suivre la
+                    révision » du bloc « PLU en révision ». Reste « Annuaire PLU » (planche). */}
                 <AllerPlusLoin outils={[
                   { titre: 'Annuaire PLU', sous: 'Le règlement complet de la commune', data: 'annuaire',
                     onClick: () => { setPluPrefillF({ insee: idu.slice(0, 5), zone: reglesZone ?? null }); setModule('plu') } },
-                  { titre: 'Vérifier la procédure', sous: 'Où en est la révision', data: 'verif-procedure',
-                    // OUTIL-COMMUNES-FIX-14 LOT 1 — setModule('plu') efface selectedIdu : on confie l'IDU
-                    // au prefill PLU (qui survit au changement d'outil) pour que VerifProcedure l'amorce
-                    // sans ressaisie (constat ASTRA-11 n°1 : l'outil redemandait une parcelle, 8/8).
-                    onClick: () => { setPluPrefillF({ insee: idu.slice(0, 5), zone: reglesZone ?? null, idu }); setPluVueF('procedure'); setModule('plu') } },
                 ]} />
                 {/* FICHE-SANS-OBJET-1 — §4 a désormais SON propre repli « N sans objet », calqué EXACT
                     sur §5 Risques (même libellé, même style, replié par défaut). Les lignes PASS de
@@ -2591,7 +2617,9 @@ export function Fiche({ idu }: { idu: string }) {
                         <div className="label-caps">Surface de plancher restante</div>
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                           <span style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.05 }}>{tuileSdp.v}</span>
-                          {tuileSdp.s && <span style={{ fontSize: 13, color: 'var(--txt)' }}>{tuileSdp.s}</span>}
+                          {/* FICHES-V9 (LOT D) — « bâti conservé » est déjà la pastille ci-dessous : on ne
+                              le répète pas à côté du chiffre. Un sous-texte DIFFÉRENT (hors rouge…) reste. */}
+                          {tuileSdp.s && !/^b[âa]ti conserv/i.test(String(tuileSdp.s)) && <span style={{ fontSize: 13, color: 'var(--txt)' }}>{tuileSdp.s}</span>}
                           <InfoI aria={libTuileSdp} tip={tuileSdp.i} />
                         </div>
                         {(bati || fo?.niveaux) && (
