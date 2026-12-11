@@ -195,6 +195,12 @@ def rendu_decision(payload, ref, genere_le):
             option += f'<p>Plancher jusqu’à {nombre(gradins["ecart_rdc_aval_m"], 2)} m au-dessus du point bas. Fondation ou soutènement à étudier.</p>'
         if gradins.get("demande_satisfaite") is not None:
             option += f'<p>{gradins["demande_satisfaite"]} des {gradins["demande_totale"]} logements demandés retrouvés par typologie.</p>'
+        terre = gradins.get("terre_plein")
+        if terre:
+            option += (f'<p>Hypothèse de terre-plein sur {nombre(terre["emprise_m2"], 1)} m². '
+                       f'Pour niveler le sol jusqu’aux planchers, enlever environ {nombre(terre["au_dessus_m3"], 0)} m³ '
+                       f'et combler environ {nombre(terre["au_dessous_m3"], 0)} m³. '
+                       f'Maille de {nombre(terre["maille_m"], 2)} m. Hors sous-sol, fondations, talus et soutènements.</p>')
         html += page("Implantation en gradins", option)
     controles = v.get("controles") or []
     bilan = " · ".join(f"{n} {k.lower()}" for k,n in sorted(d["controles"].items()))

@@ -12,6 +12,7 @@ from shapely.ops import unary_union
 from . import niveaux
 from .capacite import _logements_par_type
 from .plateformes import _points
+from .terrassements import volumes
 
 
 def _tranches(objets):
@@ -170,7 +171,8 @@ def proposer(cotes, scenario, feature):
     if not m['profil_complet'] or len({s['ref'] for s in m['sections']}) < 2:
         return None
     repartition = _logements_par_type([o for o in dalles if o.kind == "module"], conv)
-    return dict(circulation=circulation, plateformes=plateformes, par_type=repartition, logements=sum(repartition.values()),
+    return dict(terre_plein=volumes(fond, dalles, plateformes),
+                circulation=circulation, plateformes=plateformes, par_type=repartition, logements=sum(repartition.values()),
                 egout_aval_m=max(p["egout_aval_m"] for p in plateformes.values()),
                 ecart_rdc_aval_m=round(max(p["rdc_m"]-p["min_m"] for p in plateformes.values()), 2),
                 plafond_m=egout.valeur, article=egout.article, page=egout.page_pdf,
