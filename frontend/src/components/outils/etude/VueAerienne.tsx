@@ -3,17 +3,19 @@
 // parcelle, bande des reculs, emprise du bâtiment, zone du PPR, espace boisé (s'il y en a), longueur des
 // côtés, nord, échelle, légende. RIEN D'INVENTÉ : toute la géométrie vient de la réponse du moteur ;
 // l'ortho est la vraie photo IGN. Carte montée seulement à l'ouverture de l'onglet (lazy).
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { reglerWorkerMaplibre } from '../../map/maplibreWorker'
 import { ORTHO_PROXY, ORTHO_MONDE } from '../../map/basemaps'
+import { getBatiments } from '../../../lib/api'
 import type { FeatureCollection } from 'geojson'
-import { bornesProjet, cotesPoints, featuresOf } from './mapEtudeUtils'
+import { bornesProjet, cotesPoints, featuresOf, separerBati } from './mapEtudeUtils'
 
 export function VueAerienne({ geojson }: { geojson: FeatureCollection }) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
+  const [batiDemoli, setBatiDemoli] = useState(false)
 
   useEffect(() => {
     if (!hostRef.current) return
@@ -41,6 +43,20 @@ export function VueAerienne({ geojson }: { geojson: FeatureCollection }) {
       m.addSource('ortho', { type: 'raster', tiles: [ORTHO_PROXY('express')], tileSize: 256, maxzoom: 19, attribution: '© IGN Ortho Express 2025' })
       m.addLayer({ id: 'ortho', type: 'raster', source: 'ortho' })
 
+      // BÂTI EXISTANT de la parcelle (supposé démoli) — depuis l'IGN BD TOPO, filtré aux seuls bâtiments de
+      // la parcelle (pas les voisins). Source ici, tracé en contour pointillé AU-DESSUS du projet (plus bas)
+      // pour rester visible même si le nouveau bâtiment prend la même place.
+      m.addSource('demoli', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } as never })
+      const marge = 0.0012
+      getBatiments([bb[0] - marge, bb[1] - marge, bb[2] + marge, bb[3] + marge])
+        .then((fc) => {
+          if (mapRef.current !== m) return
+          const { surParcelle } = separerBati(fc as FeatureCollection, geojson)
+          ;(m.getSource('demoli') as maplibregl.GeoJSONSource | undefined)?.setData(surParcelle as never)
+          setBatiDemoli(surParcelle.features.length > 0)
+        })
+        .catch(() => {})
+
       // surcouches du projet, par couche (filtres sur `kind`)
       m.addSource('proj', { type: 'geojson', data: geojson as never })
       // BANDE DES RECULS : la parcelle en aplat ambre SOUS la zone constructible → l'ambre ne reste
@@ -63,6 +79,9 @@ export function VueAerienne({ geojson }: { geojson: FeatureCollection }) {
         paint: { 'line-color': '#F0A87A', 'line-width': 3, 'line-opacity': 0.9 } })
       m.addLayer({ id: 'p-parc-l', type: 'line', source: 'proj', filter: ['==', ['get', 'kind'], 'parcelle'],
         paint: { 'line-color': '#E8EFEA', 'line-width': 1.6, 'line-dasharray': [4, 2.4] } })
+      // contour du bâti existant AU-DESSUS du projet (aplat léger + pointillé) → visible même recouvert.
+      m.addLayer({ id: 'demoli-fill', type: 'fill', source: 'demoli', paint: { 'fill-color': '#0A0C0B', 'fill-opacity': 0.16 } })
+      m.addLayer({ id: 'demoli-l', type: 'line', source: 'demoli', paint: { 'line-color': '#FFFFFF', 'line-width': 1.6, 'line-dasharray': [2, 1.6] } })
 
       // longueur des côtés (symbol-layer)
       m.addSource('cotes', { type: 'geojson', data: cotesPoints(geojson) as never })
@@ -80,31 +99,36 @@ export function VueAerienne({ geojson }: { geojson: FeatureCollection }) {
   const aPpr = featuresOf(geojson, 'ppr_bleue').length > 0
 
   return (
-    <div className="relative">
-      <div ref={hostRef} className="h-[460px] w-full overflow-hidden rounded-md border border-line-2" />
-      {/* nord */}
-      <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-center rounded bg-bg/70 px-2 py-1 text-txt-hi">
-        <span className="text-xs leading-none">N</span><span className="text-[10px] leading-none">▲</span>
+    <div>
+      <div className="relative">
+        <div ref={hostRef} className="h-[460px] w-full overflow-hidden rounded-md border border-line-2" />
+        {/* nord */}
+        <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-center rounded bg-bg/70 px-2 py-1 text-txt-hi">
+          <span className="text-xs leading-none">N</span><span className="text-[10px] leading-none">▲</span>
+        </div>
       </div>
-      {/* légende */}
-      <div className="pointer-events-none absolute right-3 top-3 flex flex-col gap-1 rounded bg-bg/80 p-2 text-[11px] text-txt">
+      {/* Légende SOUS la carte (jamais tronquée, à toutes les largeurs) */}
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-txt">
         <LegItem couleur="#4ADE80" op={0.82} label="Emprise du bâtiment" />
         <LegItem couleur="#4ADE80" op={0.25} label="Zone constructible" />
         <LegItem couleur="#E0A94F" op={0.3} label="Bande des reculs" />
         {aPpr && <LegItem couleur="#3B82F6" op={0.4} label="Zone du PPR" />}
         {aEbc && <LegItem couleur="#16A34A" op={0.45} label="Espace boisé classé" />}
         <LegItem couleur="#E8EFEA" op={1} trait label="Limite de la parcelle" />
+        {batiDemoli && <LegItem couleur="#F4F7F5" op={1} demoli label="Bâti existant supposé démoli" />}
       </div>
     </div>
   )
 }
 
-function LegItem({ couleur, op, label, trait }: { couleur: string; op: number; label: string; trait?: boolean }) {
+function LegItem({ couleur, op, label, trait, demoli }: { couleur: string; op: number; label: string; trait?: boolean; demoli?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      {trait
-        ? <svg width="16" height="8" aria-hidden><line x1="0" y1="4" x2="16" y2="4" stroke={couleur} strokeWidth="1.6" strokeDasharray="4 2" /></svg>
-        : <span className="inline-block h-3 w-3 rounded-sm" style={{ background: couleur, opacity: op }} />}
+      {demoli
+        ? <svg width="16" height="10" aria-hidden><rect x="0.5" y="0.5" width="15" height="9" fill="#0A0C0B" fillOpacity="0.18" stroke={couleur} strokeWidth="1" strokeDasharray="2 2" /></svg>
+        : trait
+          ? <svg width="16" height="8" aria-hidden><line x1="0" y1="4" x2="16" y2="4" stroke={couleur} strokeWidth="1.6" strokeDasharray="4 2" /></svg>
+          : <span className="inline-block h-3 w-3 rounded-sm" style={{ background: couleur, opacity: op }} />}
       {label}
     </span>
   )
