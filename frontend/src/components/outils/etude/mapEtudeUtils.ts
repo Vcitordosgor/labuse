@@ -1,0 +1,76 @@
+// ETUDE-ECRAN-2 — utilitaires PARTAGÉS des deux vues cartographiques (aérienne & dans la ville).
+// Tout vient du `geojson` servi par le moteur (WGS84) : aucun chiffre, aucune géométrie inventés.
+import type { FeatureCollection, Feature, Geometry } from 'geojson'
+
+type LL = [number, number]
+
+export function featuresOf(fc: FeatureCollection, kind: string): Feature[] {
+  return (fc?.features ?? []).filter((f) => ((f.properties as { kind?: string } | null)?.kind ?? '') === kind)
+}
+export function ringsOf(g: Geometry | null): LL[][] {
+  if (!g) return []
+  if (g.type === 'Polygon') return g.coordinates as LL[][]
+  if (g.type === 'MultiPolygon') return (g.coordinates as LL[][][]).flat()
+  if (g.type === 'LineString') return [g.coordinates as LL[]]
+  return []
+}
+
+// bornes [W,S,E,N] de l'ensemble des features d'un ou plusieurs kinds (défaut : la parcelle).
+export function bornes(fc: FeatureCollection, kinds: string[] = ['parcelle', 'assiette']): [number, number, number, number] | null {
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity
+  for (const k of kinds) for (const f of featuresOf(fc, k)) for (const r of ringsOf(f.geometry as Geometry)) for (const [lo, la] of r) {
+    if (lo < w) w = lo; if (lo > e) e = lo; if (la < s) s = la; if (la > n) n = la
+  }
+  if (!isFinite(w)) return null
+  return [w, s, e, n]
+}
+
+// Longueur d'un segment (m) en WGS84 (équirectangulaire local — exact à l'échelle d'une parcelle).
+function distM(a: LL, b: LL): number {
+  const lat0 = ((a[1] + b[1]) / 2) * Math.PI / 180
+  const dx = (b[0] - a[0]) * Math.cos(lat0) * 111320, dy = (b[1] - a[1]) * 110540
+  return Math.hypot(dx, dy)
+}
+
+// Côtés de la parcelle : fusionne les sommets presque alignés (> 18°), garde les côtés > 6 m, et renvoie
+// un FeatureCollection de POINTS au milieu de chaque côté, propriété `label` = « 58,5 m » (pour un
+// symbol-layer maplibre). Même logique que le plan de l'étape 1.
+export function cotesPoints(fc: FeatureCollection): FeatureCollection {
+  const feats: Feature[] = []
+  for (const pf of featuresOf(fc, 'parcelle')) {
+    for (const ring0 of ringsOf(pf.geometry as Geometry)) {
+      const r = ring0.length > 1 && ring0[0][0] === ring0[ring0.length - 1][0] && ring0[0][1] === ring0[ring0.length - 1][1]
+        ? ring0.slice(0, -1) : ring0
+      const nb = r.length
+      if (nb < 3) continue
+      const ang = (a: LL, b: LL) => Math.atan2(b[1] - a[1], b[0] - a[0])
+      const seg: [number, number][] = []
+      let start = 0
+      for (let i = 1; i <= nb; i++) {
+        const a1 = ang(r[(i - 1) % nb], r[i % nb]), a2 = ang(r[i % nb], r[(i + 1) % nb])
+        const dd = Math.abs(((a2 - a1 + Math.PI) % (2 * Math.PI)) - Math.PI)
+        if (dd > (18 * Math.PI) / 180) { seg.push([start, i]); start = i }
+      }
+      const cen: LL = [r.reduce((s, q) => s + q[0], 0) / nb, r.reduce((s, q) => s + q[1], 0) / nb]
+      for (const [a, b] of seg) {
+        let len = 0
+        for (let j = a; j < b; j++) len += distM(r[j % nb], r[(j + 1) % nb])
+        if (len < 6) continue
+        const pa = r[a % nb], pb = r[b % nb]
+        const mid: LL = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2]
+        // décale l'étiquette vers l'extérieur (loin du centroïde)
+        const vx = mid[0] - cen[0], vy = mid[1] - cen[1], vl = Math.hypot(vx, vy) || 1
+        const off = 0.00004
+        feats.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [mid[0] + (vx / vl) * off, mid[1] + (vy / vl) * off] },
+          properties: { label: `${len.toFixed(1).replace('.', ',')} m` } })
+      }
+    }
+  }
+  return { type: 'FeatureCollection', features: feats }
+}
+
+// FeatureCollection filtré sur un ou plusieurs kinds (pour les sources maplibre par couche).
+export function fcDeKinds(fc: FeatureCollection, kinds: string[]): FeatureCollection {
+  const set = new Set(kinds)
+  return { type: 'FeatureCollection', features: (fc?.features ?? []).filter((f) => set.has((f.properties as { kind?: string } | null)?.kind ?? '')) }
+}
