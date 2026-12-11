@@ -94,3 +94,19 @@ def test_plan_ne_colorie_pas_un_trou_de_la_zone():
     geom = box(0, 0, 50, 60).difference(box(10, 10, 20, 25))
     dessin = _poly(geom, _Vue(geom), fill="#666")
     assert 'fill-rule="evenodd"' in dessin and dessin.count(" Z") == 2
+
+
+@pytest.mark.parametrize("nb", [19, 23, 30])
+def test_derniere_page_controles_et_revision_ensemble(nb):
+    from weasyprint import HTML
+    p = dossier()
+    v = p["variantes"][0]
+    v["controles"] = [{"nom": f"Point de contrôle géométrique {i}", "resultat": "À confirmer"}
+                      for i in range(nb)]
+    p["regles"] = {"lignes": [{"nom": f"Règle {i}", "article": f"U {i}", "page_pdf": i+1, "validee": True}
+                              for i in range(10)]}
+    p["revision_id"] = cle_revision(p)
+    html = rendu_decision(p, v["ref"], "11/12/2026")["html"]
+    # Quatre priorités sont également reprises en page de synthèse.
+    assert html.rsplit("<section", 1)[-1].count("Point de contrôle géométrique ") == nb
+    assert len(HTML(string=html).render().pages) == 4

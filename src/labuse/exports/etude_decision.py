@@ -42,7 +42,16 @@ table{width:100%;border-collapse:collapse;font-size:9pt;font-variant-numeric:tab
 th{font-weight:600;background:#eff4f2;color:#335650}td,th{text-align:right;padding:1.65mm 2mm;border-bottom:.5pt solid #dde6e3}
 td:first-child,th:first-child{text-align:left}tr{break-inside:avoid}
 .dessin svg{display:block;width:100%;height:auto;max-height:124mm}
-.coupe svg{max-height:90mm}.sources td,.sources th{padding:1.35mm 1mm;font-size:8pt}
+.coupe svg{max-height:78mm}
+.sources td,.sources th{padding:.95mm 1.2mm;font-size:8.5pt;line-height:1.25}
+.sources h2{margin-top:4mm}.sources tr:nth-child(even){background:#f7faf9}
+.sources .dense td,.sources .dense th{padding:.7mm 1mm;font-size:8pt}
+.sources .dense td:nth-child(odd),.sources .dense th:nth-child(odd){text-align:left;width:32%}
+.sources .dense td:nth-child(even),.sources .dense th:nth-child(even){width:18%}
+.sources .dense td:nth-child(3),.sources .dense th:nth-child(3){border-left:2mm solid #fff}
+section:nth-of-type(3) td,section:nth-of-type(3) th{padding:1mm 1.5mm}
+section:nth-of-type(3) h2{margin-top:4mm}
+section:nth-of-type(3) p{margin:1mm 0 2mm}
 a{color:#106957}li{margin:1mm 0}ul{padding-left:5mm}
 """
 
@@ -149,7 +158,15 @@ def rendu_decision(payload, ref, genere_le):
     controles = v.get("controles") or []
     bilan = " · ".join(f"{n} {k.lower()}" for k,n in sorted(d["controles"].items()))
     preuves = f'<p>{len(controles)} contrôles · {texte(bilan)}</p><div class="sources">'
-    preuves += tableau(["Point vérifié", "État"], [[c.get("nom"), c.get("resultat")] for c in controles])
+    lignes = [[c.get("nom"), c.get("resultat")] for c in controles]
+    if len(lignes) > 22:
+        milieu = (len(lignes) + 1) // 2
+        # Préserver chaque point et son état. Un emplacement absent reste vide.
+        paires = [g + (lignes[i+milieu] if i+milieu < len(lignes) else [" ", " "])
+                  for i, g in enumerate(lignes[:milieu])]
+        preuves += '<div class="dense">' + tableau(["Point vérifié", "État"] * 2, paires) + '</div>'
+    else:
+        preuves += tableau(["Point vérifié", "État"], lignes)
     preuves += "<h2>Références du règlement</h2>"
     sources = [(l.get("nom"), l.get("article"), l.get("page_pdf")) for l in r.get("lignes") or []
                if l.get("validee") and l.get("article") and l.get("page_pdf") and "stationnement" not in l.get("nom","").lower()]
