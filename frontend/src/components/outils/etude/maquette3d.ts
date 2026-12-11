@@ -208,6 +208,12 @@ export function creerMaquette3D(e: Entree): Maquette3D {
   // (ils peuvent sortir du cadre sur un grand terrain — cf. cadrer()).
   const ctx = {
     parcelle: byKind('parcelle').map(anneau).filter(Boolean).map((r) => enM(r as Pt[])),
+    rouge: byKind('ppr_rouge').flatMap(f => {
+      if (f.geometry.type === 'MultiPolygon') return f.geometry.coordinates.flatMap(poly =>
+        poly.length === 1 ? [enM(poly[0] as Pt[])] : [])
+      if (f.geometry.type !== 'Polygon' || f.geometry.coordinates.length !== 1) return []
+      return [enM(f.geometry.coordinates[0] as Pt[])]
+    }),
     ppr: byKind('ppr_bleue').map(anneau).filter(Boolean).map((r) => enM(r as Pt[])),
   }
   // modules à dessiner au niveau L : on affecte les types annoncés aux emplacements physiques, dans
@@ -271,6 +277,7 @@ export function creerMaquette3D(e: Entree): Maquette3D {
     // Contexte au sol (niveau −99, EXCLU du cadrage) : zone du PPR (aplat bleu) puis limite de parcelle
     // (contour). Ils situent le projet sans entrer dans le cadrage de l'emprise.
     for (const r of ctx.ppr) out.push(plat(r, 0, COUL_PPR, k, 'ppr_bleue', -99))
+    for (const r of ctx.rouge) out.push(plat(r, 0, '#C65E4C', k, 'ppr_rouge', -99))
     for (const r of ctx.parcelle) out.push({ pts: r.map((q) => projeter(q, 0, k)), fill: 'none', kind: 'parcelle', niveau: -99, z: profondeur(r, k) })
     // Le sol du projet (allées, places), puis le sous-sol, puis les niveaux.
     for (const r of sol.allee) out.push(plat(r, 0, COUL_SOL_ALLEE, k, 'allee', -99))
@@ -382,17 +389,31 @@ export function creerMaquette3D(e: Entree): Maquette3D {
 
   // face par défaut : celle où les LOGEMENTS sont le plus étalés (vue la plus large de leurs toits) —
   // sur un terrain profond, on évite la face où ils se chevauchent derrière les dalles/parking.
+  // Favoriser les côtés de logement donnant sur l'extérieur du plateau.
+  // Une moyenne des centres favorisait parfois la vue depuis les coursives.
+  const bords = contours('dalle', 0).flatMap(r => r.map((a, i) => [a, r[(i+1) % r.length]]))
+  const facades = auNiveau('module', 0).flatMap(f => {
+    const r = enM(anneau(f) ?? [])
+    if (aireSignee(r) < 0) r.reverse()
+    return r.flatMap((a, i) => {
+      const b = r[(i+1) % r.length]
+      const x = (a[0]+b[0])/2, y = (a[1]+b[1])/2
+      const dehors = bords.some(([u, v]) => {
+        const dx = v[0]-u[0], dy = v[1]-u[1]
+        const t = ((x-u[0])*dx + (y-u[1])*dy)/(dx*dx + dy*dy)
+        return t >= 0 && t <= 1 && Math.hypot(u[0]+t*dx-x, u[1]+t*dy-y) < 0.01
+      })
+      return dehors ? [[a, b]] : []
+    })
+  })
   let faceDefaut = 0, meilleur = -1
   for (let k = 0; k < 4; k++) {
     const mods = construire(k, false).filter((p) => p.kind === 'module' && p.type)
     let mn = Infinity, mx = -Infinity
     for (const p of mods) for (const [x] of p.pts) { if (x < mn) mn = x; if (x > mx) mx = x }
-    // À largeur égale, présenter les façades habitées plutôt que le dos des coursives.
-    const profondeurMoyenne = (rings: Pt[][]) =>
-      rings.reduce((s, r) => s + profondeur(r, k), 0) / Math.max(1, rings.length)
-    const facade = mesure && coursives.length && slots.length
-      ? profondeurMoyenne(coursives) - profondeurMoyenne(slots) : 0
-    const ext = mods.length ? mx - mn + 0.1 * facade : -1
+    const visible = facades.reduce((s, [a, b]) =>
+      s + Math.max(0, projU(b, 0, k)[0] - projU(a, 0, k)[0]), 0)
+    const ext = mods.length ? mx - mn + 0.25 * visible : -1
     if (ext > meilleur) { meilleur = ext; faceDefaut = k }
   }
 

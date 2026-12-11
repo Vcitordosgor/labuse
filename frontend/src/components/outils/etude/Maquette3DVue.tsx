@@ -134,9 +134,12 @@ export function Maquette3D({ geojson, hauteurEtageM, relief, distribution, stati
         <span className="inline-flex items-center gap-1.5 text-xs text-txt-mut">
           <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#3A4640' }} />Places
         </span>
-        <span className="inline-flex items-center gap-1.5 text-xs text-txt-mut">
-          <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#3B82F6' }} />PPR
-        </span>
+        {polys.some(p => p.kind === 'ppr_bleue') && <span className="inline-flex items-center gap-1.5 text-xs text-txt-mut">
+          <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#3B82F6' }} />PPR bleu
+        </span>}
+        {polys.some(p => p.kind === 'ppr_rouge') && <span className="inline-flex items-center gap-1.5 text-xs text-txt-mut">
+          <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#C65E4C' }} />PPR rouge
+        </span>}
         <span className="inline-flex items-center gap-1.5 text-xs text-txt-mut">
           <svg width="16" height="8" aria-hidden><line x1="0" y1="4" x2="16" y2="4" stroke="#9AA79F" strokeWidth="1.2" strokeDasharray="4 2" /></svg>Limite de parcelle
         </span>
