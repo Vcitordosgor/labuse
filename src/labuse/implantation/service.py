@@ -1238,36 +1238,36 @@ def jauge_payload(session, idus: list[str], type_projet: str, hypotheses: dict |
     # ETUDE-V6-7 (item 6) — la jauge compte la VRAIE FORME : une BANDE de bâtiment (profondeur hypothèse,
     # des deux côtés d'une circulation) DANS la zone, pas toute la zone (une barre ne remplit pas une zone
     # profonde). Et la capacité des places au −1 (packing géométrique réel) pour borner le sous-sol.
-    bande_m2 = zone_m2
-    per_niveau_ss = int(zone_m2 / conv.m2_par_place_sous_sol) if conv.m2_par_place_sous_sol else 0
-    try:
+    bande_m2 = per_niveau_ss = None
+    if zone_m2 >= 1.0 and not terrain.zone_implantation.is_empty:
         from .geometrie import Frame, scene_depuis, _footprint_sous_sol, _capacite_niveau
-        import shapely
-        mrr = shapely.minimum_rotated_rectangle(terrain.zone_implantation)
-        xs, ys = mrr.exterior.coords.xy
-        cotes = sorted({round(((xs[i + 1] - xs[i]) ** 2 + (ys[i + 1] - ys[i]) ** 2) ** 0.5, 2) for i in range(4)})
-        w_zone, l_zone = (cotes[0], cotes[-1]) if len(cotes) >= 2 else (zone_m2 ** 0.5, zone_m2 ** 0.5)
-        bande_m2 = bande_batie_m2(l_zone, w_zone, zone_m2, conv)
-        frame = Frame.depuis(terrain.zone_implantation)
-        scene = scene_depuis(terrain, frame)
-        # ETUDE-REPRISE-5 — la VRAIE bande posable dans la zone (même fonction que le moteur, `_meilleure_bande`),
-        # pas le rectangle englobant ; deux barres seulement si la largeur porte deux barres et leur écart ; la
-        # coursive (non habitable) est déduite : la jauge compte l'emprise des LOGEMENTS.
-        from .geometrie import _meilleure_bande
-        _zl = scene.zone_local
-        _x0, _y0, _x1, _y1 = _zl.bounds
-        _D, _g = conv.profondeur_m, conv.retrait_inter_barre_m
-        _b1 = _meilleure_bande(_zl, _y0, _y1, _D, _x0, _x1, plaquer_bas=True)
-        if _b1 is not None:
-            _bati = (_b1[1] - _b1[0]) * _D
-            if (_y1 - _b1[3]) >= _g + _D:
-                _b2 = _meilleure_bande(_zl, _b1[3] + _g, _y1, _D, _x0, _x1, plaquer_bas=True)
-                if _b2 is not None:
-                    _bati += (_b2[1] - _b2[0]) * _D
-            bande_m2 = round(min(bande_m2, _bati) * (_D - conv.largeur_coursive_m) / _D, 1)
-        per_niveau_ss = _capacite_niveau(_footprint_sous_sol(scene), conv) or per_niveau_ss
-    except Exception:  # noqa: BLE001 — la jauge reste robuste (repli sur la zone entière)
-        logging.getLogger("labuse").exception("étude v6 : bande/sous-sol de la jauge indisponibles")
+        try:
+            frame = Frame.depuis(terrain.zone_implantation)
+            scene = scene_depuis(terrain, frame)
+            # ETUDE-REPRISE-5 — la VRAIE bande posable dans la zone (même fonction que le moteur, `_meilleure_bande`),
+            # pas le rectangle englobant ; deux barres seulement si la largeur porte deux barres et leur écart ; la
+            # coursive (non habitable) est déduite : la jauge compte l'emprise des LOGEMENTS.
+            from .geometrie import _meilleure_bande
+            _zl = scene.zone_local
+            _x0, _y0, _x1, _y1 = _zl.bounds
+            _D, _g = conv.profondeur_m, conv.retrait_inter_barre_m
+            _b1 = _meilleure_bande(_zl, _y0, _y1, _D, _x0, _x1, plaquer_bas=True)
+            bande_m2 = 0.0
+            if _b1 is not None:
+                _bati = (_b1[1] - _b1[0]) * _D
+                if (_y1 - _b1[3]) >= _g + _D:
+                    _b2 = _meilleure_bande(_zl, _b1[3] + _g, _y1, _D, _x0, _x1, plaquer_bas=True)
+                    if _b2 is not None:
+                        _bati += (_b2[1] - _b2[0]) * _D
+                plafond_bande = bande_batie_m2(_x1 - _x0, _y1 - _y0, zone_m2, conv)
+                bande_m2 = round(min(plafond_bande, _bati) * (_D - conv.largeur_coursive_m) / _D, 1)
+            per_niveau_ss = _capacite_niveau(_footprint_sous_sol(scene), conv)
+        except Exception:  # noqa: BLE001 — un incident du dessin laisse la jauge indisponible
+            logging.getLogger("labuse").exception("étude : dimensions de la jauge indisponibles")
+    if bande_m2 is None:
+        manquant.append("bande de bâtiment mesurée")
+    elif bande_m2 == 0:
+        manquant.append("aucune bande posable aux positions testées")
     he = regles.hauteur_plafond
     niveaux = (ctrl_mod.niveaux_sous_plafond(conv, regles) or 0) if (he.validee and he.valeur) else 0
     if niveaux < 1:
@@ -1285,9 +1285,10 @@ def jauge_payload(session, idus: list[str], type_projet: str, hypotheses: dict |
     places_par_type = {}
     for t, m in conv.modules.items():
         ex = b.exiger([_NS(pieces=m.pieces, surface_m2=m.surface_m2)] * 100, destination=_dest) if b.validee else None
-        places_par_type[t] = (float(ex.places) / 100.0) if (ex is not None and ex.couvert) else 1.0
+        if ex is not None and ex.couvert and ex.places is not None:
+            places_par_type[t] = float(ex.places) / 100.0
     return {
-        "estimable": bool(zone_m2 >= 1.0 and niveaux >= 1),
+        "estimable": bool(bande_m2 and niveaux >= 1),
         "commune": terrain.commune, "zone": regles.zone,
         "zone_implantation_m2": zone_m2,
         "niveaux": niveaux, "niveaux_label": f"R+{max(0, niveaux - 1)}",

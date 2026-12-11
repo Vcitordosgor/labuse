@@ -44,7 +44,9 @@ function enveloppeJauge(jd: EtudeJaugeOut | undefined, demande: Record<string, n
   // coef (même règle que le moteur : emprise = (surface − varangue) ÷ coef + varangue).
   const surfEq = (t: string) => surfaceDe(t) - (jd.varangues?.[t] ?? 0) * (1 - coef)
   const surfMoy = total > 0 ? Object.entries(demande).reduce((s, [t, n]) => s + n * surfEq(t), 0) / total : 0
-  const placesMoy = total > 0 ? Object.entries(demande).reduce((s, [t, n]) => s + n * (jd.places_par_type?.[t] ?? 1), 0) / total : 0
+  if (Object.entries(demande).some(([t, n]) => n > 0 && jd.places_par_type?.[t] == null)) return null
+  if (stationnement === 'sous_sol' && jd.sous_sol_places_par_niveau == null) return null
+  const placesMoy = total > 0 ? Object.entries(demande).reduce((s, [t, n]) => s + n * (jd.places_par_type?.[t] ?? 0), 0) / total : 0
   const num = bande * niveaux * coef
   let estime: number
   if (stationnement === 'sous_sol') {
