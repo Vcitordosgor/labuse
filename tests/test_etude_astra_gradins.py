@@ -71,3 +71,38 @@ def test_le_local_d_activite_du_rdc_n_est_pas_replique_en_etage():
     sc.scene.objets[0] = replace(sc.scene.objets[0], kind="rdc_activite", type_logement=None)
     cotes = SimpleNamespace(lire=lambda pts: [100.+.3*p.x for p in pts])
     assert proposer(cotes, sc, feature) is None
+
+
+def test_paliers_alignent_les_coursives_sans_depasser_le_plafond():
+    from labuse.implantation.paliers import ajuster
+
+    conv = replace(charger_conventions(), hauteur_etage_m=3.)
+    objets = []
+    for n in range(2):
+        objets.extend([
+            Objet("noyau", box(0, 0, 4, 5), n, ref="B.1"),
+            Objet("coursive", box(4, 0, 10, conv.largeur_coursive_m), n, ref="B.1"),
+            Objet("coursive", box(10, 0, 16, conv.largeur_coursive_m), n, ref="B.2"),
+            Objet("module", box(10, conv.largeur_coursive_m, 16, 8), n, "T2", "B.2"),
+        ])
+    objets.append(Objet("module", box(30, 0, 36, 8), 0, "T2", "B.3"))
+    cotes = {ref: dict(rdc_m=z, min_m=bas, max_m=haut) for ref, z, bas, haut in
+             [("B.1", 10., 9., 10.1), ("B.2", 10.1, 9.2, 10.3), ("B.3", 14., 13., 15.)]}
+    resultat = ajuster(objets, cotes, conv, 8., None)
+    assert resultat["modules_etage"] == resultat["relies_a_une_cage"] == 1
+    assert cotes["B.1"]["rdc_m"] == cotes["B.2"]["rdc_m"]
+    for p in cotes.values():
+        assert p["egout_aval_m"] <= 8 and p["max_m"]-p["rdc_m"] <= 1.5
+
+
+@pytest.mark.parametrize("largeur,cage_basse,attendu", [(1.4, True, 1), (.8, True, 0), (1.4, False, 0)])
+def test_passage_et_cage_superposee_sont_indispensables(largeur, cage_basse, attendu):
+    from labuse.implantation.paliers import _compter
+
+    conv = replace(charger_conventions(), largeur_coursive_m=1.4)
+    objets = [Objet("module", box(8, 0, 13, 5), 1, "T2", "B.1"),
+              Objet("coursive", box(4, 0, 8, largeur), 1, ref="B.1"),
+              Objet("noyau", box(0, 0, 4, 5), 1, ref="B.1")]
+    if cage_basse:
+        objets.append(Objet("noyau", box(0, 0, 4, 5), 0, ref="B.1"))
+    assert _compter(objets, {"B.1": 10.}, conv) == (1, attendu)

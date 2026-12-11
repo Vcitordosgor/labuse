@@ -158,6 +158,8 @@ def proposer(cotes, scenario, feature):
         dalles.extend(retenus)
     if len({c["rdc_m"] for c in plateformes.values()}) < 2:
         return None
+    from .paliers import ajuster
+    circulation = ajuster(dalles, plateformes, conv, egout.valeur, sommet.valeur if sommet.validee else None)
     from .contexte import Contexte
     debut, fin = points_coupe[0], points_coupe[-1]
     ctx = Contexte(axe=dict(ox=debut.x, oy=debut.y, ux=(fin.x-debut.x)/longueur,
@@ -168,7 +170,7 @@ def proposer(cotes, scenario, feature):
     if not m['profil_complet'] or len({s['ref'] for s in m['sections']}) < 2:
         return None
     repartition = _logements_par_type([o for o in dalles if o.kind == "module"], conv)
-    return dict(plateformes=plateformes, par_type=repartition, logements=sum(repartition.values()),
+    return dict(circulation=circulation, plateformes=plateformes, par_type=repartition, logements=sum(repartition.values()),
                 egout_aval_m=max(p["egout_aval_m"] for p in plateformes.values()),
                 ecart_rdc_aval_m=round(max(p["rdc_m"]-p["min_m"] for p in plateformes.values()), 2),
                 plafond_m=egout.valeur, article=egout.article, page=egout.page_pdf,
