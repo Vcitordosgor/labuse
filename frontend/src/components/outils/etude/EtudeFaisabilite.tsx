@@ -333,7 +333,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
       {step === 5 && resultat && active && solution && <EcranEtude payload={resultat} variante={active} selectionner={setRef} onModifier={() => setStep(3)}
         comparaison={<Comparer actuel={solution} autre={autre} garder={garder} choisir={choisir} />}
         bilan={<BilanVariante key={resultat.revision_id + active.ref} solution={solution}
-          ouvrir={onBilan && resultat.entrees.idus.length === 1 && active.decision?.coherent && resultat.revision_id
+          ouvrir={onBilan && resultat.entrees.idus.length === 1 && active.decision?.coherent && active.decision.plan === active.resume.logements && resultat.revision_id
             ? () => onBilan({ ref: resultat.revision_id + ' · ' + active.role_label, logements: active.resume.logements,
               par_type: active.programme.par_type, sdp_m2: active.resume.sdp_m2, shab_m2: active.programme.surface_tenue_m2 }, resultat.entrees.idus) : undefined} />}
       />}
@@ -674,6 +674,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
   const filtre = contrainte ? couches(contrainte, variante) : []
   const [voirReussis, setVoirReussis] = useState(false)
   if (!varVotre) return <div className="p-6 text-txt-mut">Aucun scénario à afficher.</div>
+  const archiveIncoherente = !!variante.decision && variante.decision.plan !== variante.resume.logements
   const d = variante.decision
   const lecture = d?.lecture
   const surfaces = payload.perimetre && {
@@ -704,7 +705,8 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
       <aside className="flex w-[300px] shrink-0 flex-col gap-3">
         <div className="rounded-md border border-line bg-surface-2 p-4">
           <div className="text-[11px] uppercase tracking-wide text-txt-mut">{PROJETS.find(p => p.k === payload.entrees?.type_projet)?.label ?? 'Étude'} · {payload.revision_id?.slice(3, 11)}</div>
-          <h2 className="my-2 text-lg font-semibold text-txt-hi">{d?.demande ?? '—'} demandés · {d?.plan ?? '—'} au plan</h2>
+          <h2 className="my-2 text-lg font-semibold text-txt-hi">{d?.demande ?? '—'} demandés · {archiveIncoherente ? '—' : d?.plan ?? '—'} au plan</h2>
+          {archiveIncoherente && <p role="alert" className="text-coral">Le total archivé contredit le résumé du plan. Relancer le calcul.</p>}
           <table className="w-full text-right text-sm tabular-nums">
             <thead className="text-xs text-txt-mut"><tr><th className="text-left">Type</th><th>Demande</th><th>Plan</th><th>Manque</th></tr></thead>
             <tbody>{d?.lignes.map(l => <tr key={l.type} className="border-t border-line"><td className="py-1 text-left">{l.type}</td><td>{l.demande ?? '—'}</td><td>{l.plan ?? '—'}</td><td className={l.manque ? 'text-coral' : 'text-txt-mut'}>{l.manque ?? '—'}</td></tr>)}</tbody>

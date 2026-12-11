@@ -67,6 +67,10 @@ def rendu_decision(payload, ref, genere_le):
     if not v or not payload.get("revision_id"):
         raise ValueError("Variante ou révision indisponible.")
     d = v.get("decision") or decision(payload, v)
+    total_archive_incoherent = d["plan"] != (v.get("resume") or {}).get("logements")
+    if total_archive_incoherent:
+        d = {**d, "plan": None, "coherent": False, "statut": "À revoir",
+             "verdict": "Le total archivé contredit le résumé du plan. Relancer le calcul."}
     t = payload.get("terrain") or {}
     s = payload.get("perimetre") or perimetre(t)
     lecture = d.get("lecture") or {}

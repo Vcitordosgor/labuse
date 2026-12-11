@@ -122,9 +122,24 @@ def test_uc_saint_andre_ne_presume_pas_une_majoration_de_hauteur():
     v = {"programme": {"par_type": {"T4": 4}}, "resume": {"logements": 4}}
     d = decision(p, v)
     assert d["statut"] == "À compléter"
+    v["essais_ailes"] = {"examines": 8, "maximum_avant_parking": 3, "maximum_apres_controles": 3}
+    avec_essais = decision(p, v)
+    assert avec_essais["plan"] == sum(l["plan"] for l in avec_essais["lignes"]) == 4
+    assert "8 plans" in avec_essais["lecture"]["objectif"]
     assert "5 T4" in d["lecture"]["objectif"]
     assert "Éligibilité non établie" in d["lecture"]["objectif"]
     p["terrain"]["aire_dessin_m2"] = 3999
     assert "12 m" not in decision(p, v)["lecture"]["objectif"]
     p["regles"]["insee"] = "97415"
     assert "objectif" not in decision(p, v)["lecture"]
+
+def test_le_pdf_signale_un_total_archive_contradictoire_sans_changer_la_revision():
+    p = dossier()
+    v = p["variantes"][0]
+    v["decision"] = {**decision(p, v), "plan": 8}
+    p["revision_id"] = cle_revision(p)
+    initial = deepcopy(p)
+    html = rendu_decision(p, v["ref"], "11/12/2026")["html"]
+    assert "Le total archivé contredit le résumé du plan" in html
+    assert "<b>—</b><small>logements au plan" in html
+    assert p == initial

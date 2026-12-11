@@ -46,9 +46,9 @@ def decision(payload, variante):
                "manque": max(0, demande.get(k, 0) - plan.get(k, 0)) if demande and plan else None}
               for k in sorted(set(demande) | set(plan))]
     manque = sum(l["manque"] for l in lignes) if demande and plan else None
-    n = (variante.get("resume") or {}).get("logements")
+    logements_dessines = (variante.get("resume") or {}).get("logements")
     controles = Counter(c.get("resultat") or "Non effectué" for c in variante.get("controles") or [])
-    coherence = bool(plan) and sum(plan.values()) == n
+    coherence = bool(plan) and sum(plan.values()) == logements_dessines
     niveaux = variante.get("distribution_niveaux") or []
     if niveaux:
         repartition = Counter()
@@ -78,8 +78,8 @@ def decision(payload, variante):
                                "principales en vis-à-vis (8 m entre ouvertures, UC 7 et 8 p. 39).")
         essais = variante.get("essais_ailes")
         if essais is not None and coherence:
-            n = essais["examines"]
-            resultat = (f"{n} plans à cage partagée examinés" if n else
+            nb_essais = essais["examines"]
+            resultat = (f"{nb_essais} plans à cage partagée examinés" if nb_essais else
                         "aucune paire d’ailes complète aux positions examinées")
             avant, apres = essais.get("maximum_avant_parking"), essais.get("maximum_apres_controles")
             if avant is not None:
@@ -100,7 +100,7 @@ def decision(payload, variante):
     elif manque or (variante.get("stationnement") or {}).get("liaison") or lecture["acces_isole"] or controles["Non effectué"] or controles["À confirmer"] or (payload.get("recherche") or {}).get("etat") == "partielle":
         statut = "À compléter"
     return {"lecture": lecture, "lignes": lignes, "demande": sum(demande.values()) if demande else None,
-            "plan": n, "manque": manque, "coherent": coherence, "verdict": verdict,
+            "plan": logements_dessines, "manque": manque, "coherent": coherence, "verdict": verdict,
             "statut": statut, "controles": dict(controles)}
 
 
