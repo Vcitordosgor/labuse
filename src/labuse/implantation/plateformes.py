@@ -184,7 +184,7 @@ def controler_calage(scenario):
             if hauteur > plafond.valeur + 1e-6:
                 nom = "Implantation étagée à vérifier"
                 ecart = f"{hauteur-plafond.valeur:.2f}".replace(".", ",")
-                mesure += f" · dépassement potentiel {ecart} m. Aucun gradin dessiné."
+                mesure += f" · dépassement potentiel {ecart} m. Aucun gradin dessiné sur ce plan initial."
     nouveau = ControleReg(nom, f"Plafond à l’égout {plafond.valeur:g} m", mesure,
                           A_CONFIRMER, plafond.citation, detail=detail)
     for i, controle in enumerate(scenario.controles):

@@ -776,6 +776,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
         </div>
         <AlertesPlan key={`alertes-${clePlan}`} decision={d} liaison={variante.stationnement?.liaison}
           voirCoupure={() => montrer('Accès en zone rouge (PPR)')} />
+        {variante.gradins && vue !== 'coupe' && <button type="button" onClick={() => setVue('coupe')} className="self-start text-sm text-mint underline">Étudier l’implantation en gradins</button>}
         <div id="etude-dessin" key={clePlan}
           data-revision={payload.revision_id} data-variante={variante.ref} data-vue={vue} className="rounded-md border border-line bg-surface-1 p-3">
           {vue === '3d' && (!modele || !etages.some(n => n >= 0)) &&
@@ -834,6 +835,17 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
           {vue === 'plan' && !filtre.length && (etage === '' || !modele) && (variante.planche_svg
             ? <><PlanMasseSvg svg={variante.planche_svg} /><p className="mt-2 text-[11px] text-txt-mut">Plan masse produit par le moteur LABUSE pour cette parcelle.</p></>
             : <PlanMasseSvg fc={variante.geojson} />)}
+          {vue === 'coupe' && variante.gradins && <details key={`gradins-${clePlan}`} className="mb-3 rounded-md border border-mint/40 p-3 text-sm">
+            <summary className="cursor-pointer text-mint">Proposition en gradins · {variante.gradins.logements} logements · voir la coupe</summary>
+            <p className="my-2">Hauteur aval à l’égout de {coteMetres(variante.gradins.egout_aval_m)} m au plus pour un plafond de {coteMetres(variante.gradins.plafond_m)} m sur les points mesurés.</p>
+            {variante.gradins.demande_satisfaite != null && <p>{variante.gradins.demande_satisfaite} des {variante.gradins.demande_totale} logements demandés retrouvés par typologie.</p>}
+            <PlanMasseSvg svg={variante.gradins.coupe_svg} />
+            <p className="mt-2 text-xs text-txt-mut">Calage médian, déblai amont limité à un demi-étage. Nouvelle répartition sur la trame du rez-de-chaussée. {Object.entries(variante.gradins.par_type).map(([t,n]) => `${n} ${t}`).join(' · ')}. Accès aux logements, sous-sol et soutènements à reprendre pour cette esquisse.</p>
+            <details className="mt-2 text-xs"><summary className="cursor-pointer text-mint">Cotes des gradins et article</summary>
+              {Object.entries(variante.gradins.plateformes).map(([ref,c]) => <p key={ref}>{ref} · RDC {coteMetres(c.rdc_m)} m · terrain de {coteMetres(c.min_m)} à {coteMetres(c.max_m)} m · égout aval {coteMetres(c.egout_aval_m)} m</p>)}
+              <p>{variante.gradins.article}{variante.gradins.page ? ` · p. ${variante.gradins.page}` : ''}</p>
+            </details>
+          </details>}
           {vue === 'coupe' && cotes.length > 0 && <div className="space-y-1 px-2 pb-3 text-xs leading-5 text-txt-mut">
             <b className="text-txt">Calage proposé par bâtiment · IGN RGE ALTI 5 m</b>
             {cotes.map(([ref, c]) => <p key={ref}><b>{ref}</b> · terrain de {coteMetres(c.min_m)} à {coteMetres(c.max_m)} m ·

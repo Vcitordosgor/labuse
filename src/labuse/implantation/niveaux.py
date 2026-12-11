@@ -97,7 +97,7 @@ def modele(scenario, contexte, feature):
                          for x, y, ref, n in segments]}
 
 
-def coupe(m):
+def coupe(m, *, gradins=False):
     """Échelles horizontale et verticale identiques. Ne pas combler un trou dans le profil."""
     def message(t):
         return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100">'
@@ -126,9 +126,10 @@ def coupe(m):
 
     def y(z):
         return 301 - (z - bas) * sc
+    titre = "B–B′ · Implantation en gradins" if gradins else "A–A′ · Volumes traversés par le profil"
     b = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 385" font-family="Inter, sans-serif">',
          '<rect width="900" height="385" fill="white"/>',
-         '<text x="25" y="26" font-size="17" font-weight="600">A–A′ · Volumes traversés par le profil</text>']
+         f'<text x="25" y="26" font-size="17" font-weight="600">{titre}</text>']
     for s in corps:
         n = s["niveau"]
         w = (s["a"] - s["de"]) * sc
@@ -142,9 +143,12 @@ def coupe(m):
                      f'font-size="13" text-anchor="middle">{lib}</text>')
     points = " ".join(f"{x(d):.1f},{y(z):.1f}" for d, z in profil)
     b.append(f'<polyline points="{points}" fill="none" stroke="#b8422f" stroke-width="2.5"/>')
-    for lib, (d, z) in zip(("A", "A′"), (profil[0], profil[-1])):
+    for lib, (d, z) in zip(("B", "B′") if gradins else ("A", "A′"), (profil[0], profil[-1])):
         b.append(f'<text x="{x(d):.1f}" y="327" font-size="14" text-anchor="middle">{lib} · {z:.1f} m</text>')
     hypothese = ("RDC supposés par bâtiment" if plateformes else f"Niveau zéro supposé à {base:.2f} m")
     b.append(f'<text x="25" y="356" font-size="14">Profil du terrain en rouge · {hypothese} · Hauteur d’étage {h:g} m</text>')
+    if gradins:
+        b.append('<text x="25" y="376" font-size="13">Hors toiture et sous-sol. Accès aux paliers et soutènements à dimensionner.</text></svg>')
+        return "".join(b)
     b.append('<text x="25" y="376" font-size="13">Hors toiture et sous-sol. Terrassements, gradins et adaptation au terrain à vérifier.</text></svg>')
     return "".join(b).replace(f"{base:.2f} m", f"{base:.2f} m".replace(".", ","))

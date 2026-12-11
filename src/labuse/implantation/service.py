@@ -1934,6 +1934,16 @@ def etudier_payload(session, entree: dict) -> dict:
     if aucune_implantation:
         # ETUDE-AUDIT-FIX-1 — aucune implantation crédible : statut « À compléter », jamais une capacité.
         statut_global = "À compléter"
+            if pub.get("modele_niveaux"):
+                try:
+                    from .gradins import proposer
+                    gradins = proposer(cotes, scn, _feature)
+                    if gradins and demande:
+                        gradins["demande_satisfaite"] = sum(min(n,gradins["par_type"].get(t,0)) for t,n in demande.items())
+                        gradins["demande_totale"] = sum(demande.values())
+                    pub["gradins"] = gradins
+                except Exception:
+                    logging.getLogger(__name__).exception("Gradins indisponibles pour %s", pub["ref"])
     elif scenarios_pub:
         statut_global = scenarios_pub[0]["statut_etude"]
     elif demande:

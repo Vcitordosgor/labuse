@@ -169,6 +169,18 @@ def rendu_decision(payload, ref, genere_le):
         coupe += "<p>Les comptes par niveau et le programme ne concordent pas. Ne pas engager d’offre sur ces quantités.</p>"
     coupe += "<h2>Portée de l’étude</h2><p>Implantation exploratoire. Les logements ne sont pas des plans intérieurs. Le nombre trouvé ne constitue pas un plafond réglementaire.</p>"
     html += page("Coupe et niveaux", coupe)
+    gradins = v.get("gradins")
+    if gradins and gradins.get("coupe_svg"):
+        types = " · ".join(f"{n} {texte(k)}" for k,n in sorted(gradins["par_type"].items()))
+        option = (f'<p>{texte(site)} · alternative au plan initial · {gradins["logements"]} logements dessinés ({types}).</p>'
+                  f'<div class="dessin coupe">{gradins["coupe_svg"]}</div>'
+                  f'<p>Égout aval maximal de {nombre(gradins["egout_aval_m"], 2)} m sur les points mesurés. '
+                  f'Plafond de {nombre(gradins["plafond_m"], 2)} m · {texte(gradins.get("article"))}'
+                  f' · page {texte(gradins.get("page"))}.</p>'
+                  '<p>Accès aux logements, sous-sol et soutènements à reprendre pour cette esquisse.</p>')
+        if gradins.get("demande_satisfaite") is not None:
+            option += f'<p>{gradins["demande_satisfaite"]} des {gradins["demande_totale"]} logements demandés retrouvés par typologie.</p>'
+        html += page("Implantation en gradins", option)
     controles = v.get("controles") or []
     bilan = " · ".join(f"{n} {k.lower()}" for k,n in sorted(d["controles"].items()))
     preuves = f'<p>{len(controles)} contrôles · {texte(bilan)}</p><div class="sources">'
