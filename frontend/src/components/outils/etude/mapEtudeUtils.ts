@@ -25,6 +25,17 @@ export function bornes(fc: FeatureCollection, kinds: string[] = ['parcelle', 'as
   return [w, s, e, n]
 }
 
+// Bornes de CADRAGE centrées sur le PROJET (emprise du bâtiment, sinon la parcelle), ÉLARGIES d'un
+// facteur pour garder un peu de contexte : avec facteur 0,6 le projet occupe ≈ 1/(1+2·0,6) ≈ 45 % de la
+// largeur du cadre (≥ 1/3 demandé par le mandat). Repli sur la parcelle si pas d'emprise.
+export function bornesProjet(fc: FeatureCollection, facteur = 0.6): [number, number, number, number] | null {
+  const b = bornes(fc, ['batiment_emprise']) ?? bornes(fc, ['parcelle', 'assiette'])
+  if (!b) return null
+  const [w, s, e, n] = b
+  const dx = (e - w) || 0.0002, dy = (n - s) || 0.0002
+  return [w - facteur * dx, s - facteur * dy, e + facteur * dx, n + facteur * dy]
+}
+
 // Longueur d'un segment (m) en WGS84 (équirectangulaire local — exact à l'échelle d'une parcelle).
 function distM(a: LL, b: LL): number {
   const lat0 = ((a[1] + b[1]) / 2) * Math.PI / 180
@@ -55,7 +66,7 @@ export function cotesPoints(fc: FeatureCollection): FeatureCollection {
       for (const [a, b] of seg) {
         let len = 0
         for (let j = a; j < b; j++) len += distM(r[j % nb], r[(j + 1) % nb])
-        if (len < 6) continue
+        if (len <= 5) continue   // seulement les côtés de plus de 5 m
         const pa = r[a % nb], pb = r[b % nb]
         const mid: LL = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2]
         // décale l'étiquette vers l'extérieur (loin du centroïde)

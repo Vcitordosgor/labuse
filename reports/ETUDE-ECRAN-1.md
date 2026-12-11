@@ -421,6 +421,43 @@ reste au sol plat au lieu de spammer des erreurs (1 sonde au lieu de 26 tuiles).
 - **Hauteurs des voisins** non étiquetées (la maquette montrait « 6 m »…) : non demandé, et le mode carte
   ne les étiquette pas non plus.
 
+### ETUDE-ECRAN-2 — 5 retouches (avant passage à Astra)
+
+Preuve : `reports/captures-etude-ecran-1/sxs-v3-aerienne.png`, `sxs-v3-ville.png` (4 terrains × 2 vues),
+`v3-*` (unités), `v3-relief-*` (relief actif). Toutes régénérées après les retouches ; un seul commit.
+
+1. **Voisins en gris neutre** (`VueVille.tsx`) : extrusion `#A6A9AC` (avant `#9FB3A8`, verdâtre) et contour
+   `#7B7F83` — plus aucune teinte verte, le projet vert ressort. Visible sur les 4 vignettes « Dans la ville ».
+2. **Légendes sans libellé coupé** : CAUSE = le `NavigationControl` (+/−) était empilé dans le MÊME coin
+   haut-droit que la légende et recouvrait la fin des libellés longs (« Emprise du bâtiment », « Zone
+   constructible »). CORRECTIF = zoom/boussole déplacés en **bas à droite** (les deux vues) ; libellés en
+   `whitespace-nowrap`. Les 4 lignes de la légende aérienne s'affichent désormais en entier.
+3. **Côtés : jamais de chevauchement, > 5 m seulement** (`mapEtudeUtils.cotesPoints` : `len <= 5` écarté ;
+   `VueAerienne` symbol-layer `text-allow-overlap:false`, `text-padding:8`, `symbol-avoid-edges:true` →
+   maplibre masque toute cote qui en recouvrirait une autre). **Vérifié sur les 27 logements** : côtés
+   58→ non, mesurés **33,9 · 12,4 · 52,9 · 17,8 · 10,2 · 20,4 m**, tous distincts, aucun < 5 m.
+4. **Cadrage de départ — projet ≥ 1/3 de la largeur** (vérifié Saint-André + Saint-Denis) :
+   - *Aérienne* : cadrage sur le PROJET (`bornesProjet`, emprise du bâtiment élargie d'un facteur 0,6 →
+     ~45 % de la largeur). Mesure des 4 terrains : **0,41 à 0,75** de la largeur. ✓
+   - *Dans la ville* : le `fitBounds` + inclinaison déformait l'échelle (petit R+1 minuscule, grand R+3
+     débordant). Remplacé par un **zoom calculé sur la taille réelle du projet en mètres** (cible 36 % de
+     la largeur à plat, plafond 20,5 pour les tout petits) → chaque projet occupe ≥ 1/3 après l'inclinaison
+     à 52°, quelle que soit sa taille, en gardant les voisins visibles. Mesure : Saint-Denis R+1 **0,46**,
+     autres 0,77–0,94. ✓
+5. **Relief — pourquoi 503, et preuve avec relief actif** : `/map/tiles/relief` sert, par ordre de zoom,
+   le LiDAR 0,5 m (fetch WMS IGN + cache local, **z ≥ 17**) puis les MNT COG 1 m / 5 m locaux
+   (`data/mnt1m/fond_1m.tif`, `data/mnt5m/reunion.tif`). **Ces deux COG sont absents de ce worktree**, donc
+   une tuile **terrestre à z ≤ 16 → 503**, mais une tuile **terrestre à z ≥ 17 → 200** (LiDAR en direct) et
+   la mer → 200 (plat). La sonde de « Dans la ville » tapait à **z 16** → toujours 503 sur terre → le relief
+   ne s'activait jamais, alors même que la vue s'affiche à z ≈ 18 où il marche. **Correctif** : la sonde
+   tape au zoom RÉEL d'affichage (`Math.max(17, …round(getZoom()))`). Résultat mesuré sur les 4 terrains :
+   **200 sur toutes les tuiles de z d'affichage** (les 503 résiduels = tuiles parentes z ≤ 16 que maplibre
+   abandonne proprement). Relief actif visible sur `v3-relief-saintdenis.png` (terrain en pente) et
+   `v3-relief-aw0008.png` (pente 12,5 %). **Pour le vérifier chez vous** : `curl -s -o /dev/null -w "%{http_code}"
+   http://<api>/map/tiles/relief/18/171448/146626.png` doit rendre **200** (tuile terrestre z18) ; un **503**
+   à z18 signifie que même le LiDAR WMS est injoignable (réseau IGN) — installer alors les COG 1 m/5 m aux
+   chemins `settings.mnt1m_cog_file` / `mnt5m_file` couvre tous les zooms.
+
 ## Tests
 
 - Front : `npx vitest run` → **109 fichiers, 500 tests, tous verts** (dont `maquette3d-axono.test.ts`
