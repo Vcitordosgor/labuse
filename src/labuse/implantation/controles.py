@@ -1424,6 +1424,8 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
                 _ru = unary_union(_rmp)
                 _P, _A = float(_ru.length), float(_ru.area)
                 _lr = round(max(0.0, (_P - max(0.0, _P * _P - 16.0 * _A) ** 0.5) / 4.0), 1) if _P > 0 else 0.0
+                # En biais sur rue, le seuil est trapézoïdal. Sa largeur utile est celle du fût.
+                _lr = ((scene.sous_sol or {}).get("liaison") or {}).get("largeur_m", _lr)
                 out.append(ControleReg(
                     "Largeur de desserte", f"≥ {_fr(req)} m (opération ≥ {int(_dess['seuil_logements'])} logements)",
                     f"rampe d'accès au sous-sol de {_fr(_lr)} m (plan de principe)",

@@ -49,3 +49,49 @@ def test_surface_libre_sur_dalle_est_une_intersection():
     s.ajouter(Objet("sous_sol_emprise", box(5, 0, 20, 20), niveau=-1))
     s.ajouter(Objet("sous_sol_emprise", box(6, 0, 20, 22), niveau=-2))
     assert _sol_sur_dalle(s) == 108
+
+
+def test_rampe_laterale_sur_rue_oblique_et_palier_entier(monkeypatch):
+    from shapely.geometry import LineString, Polygon
+    from shapely.ops import unary_union
+    from labuse.implantation import plateformes
+    from labuse.implantation.geometrie import Frame, Scene, Objet
+    from labuse.implantation.liaisons import _places_reliees
+    from labuse.implantation.rampe_laterale import laterale
+
+    sol = Polygon([(0, 0), (12, 1), (12, 4), (35, 4), (35, 55), (0, 55)])
+    rue = LineString([(0, -0.02), (12, 0.98)])
+    scene = Scene(Frame(0, 0, 0), sol, box(1, 5, 33, 54), True, [rue])
+    scene.sous_sol = {"rampe_pente_pct": 18}
+    scene.ajouter(Objet("batiment_emprise", box(10, 5, 34, 50)))
+    c = NS(rampe_largeur_m=3.5, allee_largeur_m=5, place_largeur_m=2.5, place_longueur_m=5)
+    monkeypatch.setattr(plateformes, "_lire", lambda db, ps: [105]*len(ps))
+    rampe, emprise, allees, places = laterale(scene, c, 16.67, 18, object(), 100)
+    assert len(places) == _places_reliees(places, [allees], 2.5) == 18
+    assert rampe.difference(sol).area < 1e-6
+    assert rampe.intersection(scene.of("batiment_emprise")[0].geom_local).area == 0
+    assert rampe.intersection(emprise).area < 1e-5
+    assert emprise.area == pytest.approx(allees.area + unary_union(places).area)
+    p, q, r, s = rampe.exterior.coords[:4]
+    assert LineString([p, q]).distance(rue) <= 0.05
+    assert LineString([r, s]).length == pytest.approx(3.5)
+    assert allees.buffer(1e-5).covers(LineString([r, s]))
+    assert min(LineString([p, s]).length, LineString([q, r]).length) == pytest.approx(2+5/0.18)
+    scene.ppr_rouge_local = box(0, 7, 35, 9)
+    assert laterale(scene, c, 16.67, 18, object(), 100) is None
+    scene.ppr_rouge_local = None
+    scene.voie_local = [LineString([(0, -0.15), (12, 0.85)])]
+    assert laterale(scene, c, 16.67, 18, object(), 100) is None
+
+
+def test_plateformes_separees_et_lacunes(monkeypatch):
+    from labuse.implantation import plateformes
+    def corps(ref, x):
+        return NS(ref=ref, geom_world=box(x, 0, x+8, 8))
+    scene = NS(of=lambda _: [corps("A", 0), corps("B", 8), corps("C", 25)])
+    monkeypatch.setattr(plateformes, "_lire", lambda db, ps: [101 if p.x < 20 else 98 for p in ps])
+    c = plateformes.caler(object(), scene)
+    assert c["A"] == c["B"]
+    assert c["A"]["rdc_m"] - c["C"]["rdc_m"] == 3
+    monkeypatch.setattr(plateformes, "_lire", lambda db, ps: [None if p.x < 1 else 98 for p in ps])
+    assert set(plateformes.caler(object(), scene)) == {"C"}

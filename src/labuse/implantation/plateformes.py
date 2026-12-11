@@ -1,0 +1,116 @@
+"""Calage de principe par corps de bâtiment sur le MNT local. Altitudes en mètres."""
+from __future__ import annotations
+
+import logging
+from math import ceil, isfinite
+from statistics import median
+
+from shapely.geometry import MultiPoint, Point, LineString
+from shapely.ops import unary_union
+from sqlalchemy import text
+
+
+def _lire(session, points):
+    """Un appel pour toute la série. Ne jamais substituer zéro à une lacune du raster."""
+    if not points or session is None:
+        return []
+    try:
+        with session.begin_nested():
+            rows = session.execute(text("""
+              WITH pts AS (
+                SELECT (p).path[1] AS i, (p).geom AS pt
+                FROM ST_DumpPoints(ST_GeomFromText(:points, 2975)) AS p)
+              SELECT i, (SELECT ST_Value(r.rast, pts.pt) AS z FROM rgealti_mnt_5m r
+                         WHERE ST_Intersects(r.rast, pts.pt)
+                         ORDER BY z DESC NULLS LAST LIMIT 1)
+              FROM pts ORDER BY i
+            """), {"points": MultiPoint(points).wkt}).all()
+    except Exception:
+        logging.getLogger(__name__).warning("Lecture des cotes du terrain impossible", exc_info=True)
+        return []
+    valeurs = [float(z) if z is not None and isfinite(z) and z > -1000 else None for _, z in rows]
+    if None in valeurs and len(valeurs) == len(points):
+        # Même repli RGE ALTI que la coupe. Refuser toute réponse désalignée.
+        import httpx
+        from pyproj import Transformer
+        from labuse.connectors.rge_alti import fetch_elevations
+        projection = Transformer.from_crs(2975, 4326, always_xy=True)
+        indices = [i for i, z in enumerate(valeurs) if z is None]
+        coords = [projection.transform(points[i].x, points[i].y) for i in indices]
+        try:
+            with httpx.Client(timeout=4, headers={"User-Agent": "labuse/1.0"}) as client:
+                alts = fetch_elevations(coords, client=client)
+            if len(alts) == len(indices):
+                for i, z in zip(indices, alts):
+                    if z is not None and isfinite(float(z)) and float(z) > -1000:
+                        valeurs[i] = float(z)
+        except (httpx.HTTPError, ValueError, TypeError, KeyError):
+            logging.getLogger(__name__).warning("Profil de projet IGN indisponible")
+    return valeurs
+
+
+def _points(g):
+    # Sommets, bord tous les 5 m au plus, puis intérieur sur une maille de 5 m.
+    for p in getattr(g, "geoms", [g]):
+        if p.geom_type != "Polygon" or p.is_empty:
+            continue
+        coords = list(p.exterior.coords)
+        for u, v in zip(coords, coords[1:]):
+            ligne = LineString([u, v])
+            n = max(1, ceil(ligne.length / 5))
+            for i in range(n):
+                yield ligne.interpolate(i/n, normalized=True)
+        yield p.representative_point()
+        x0, y0, x1, y1 = p.bounds
+        for i in range(ceil((x1-x0)/5)):
+            for j in range(ceil((y1-y0)/5)):
+                q = Point(x0+2.5+5*i, y0+2.5+5*j)
+                if p.contains(q):
+                    yield q
+
+
+def caler(session, scene):
+    """Une cote commune aux corps jointifs, minimisant la somme des écarts absolus aux points lus."""
+    groupes = []
+    for o in scene.of("batiment_emprise"):
+        if not o.ref or o.geom_world is None:
+            return {}
+        refs, g = {o.ref}, o.geom_world
+        for i in reversed(range(len(groupes))):
+            voisins, voisin = groupes[i]
+            if refs & voisins or g.distance(voisin) < 0.01:
+                groupes.pop(i)
+                refs.update(voisins)
+                g = unary_union([g, voisin])
+        groupes.append((refs, g))
+    series = [(refs, list(_points(g))) for refs, g in groupes]
+    points = [p for _, pts in series for p in pts]
+    if not points or len(points) > 4000:
+        return {}
+    valeurs = _lire(session, points)
+    if len(valeurs) != len(points):
+        return {}
+    resultat = {}
+    i = 0
+    for refs, pts in series:
+        zs = valeurs[i:i+len(pts)]
+        i += len(pts)
+        if not zs or None in zs:
+            continue
+        bas, haut = min(zs), max(zs)
+        for ref in refs:
+            resultat[ref] = {"min_m": round(bas, 2), "max_m": round(haut, 2),
+                             "rdc_m": round(median(zs), 2), "points": len(zs)}
+    return resultat
+
+
+def profil_rampe(session, scene, rampe):
+    """Relief sur l'axe du passage. Le seuil oblique reste à plat dans l'hypothèse."""
+    p, q, r, s = list(scene.frame.to_world(rampe).exterior.coords)[:4]
+    axe = LineString([LineString([p, q]).centroid, LineString([r, s]).centroid])
+    n = max(2, ceil(axe.length/5))
+    pts = [axe.interpolate(i/n, normalized=True) for i in range(n+1)]
+    zs = _lire(session, pts)
+    if len(zs) != len(pts) or None in zs:
+        return []
+    return [[round(i*axe.length/n, 2), round(z, 2)] for i, z in enumerate(zs)]

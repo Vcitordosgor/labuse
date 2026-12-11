@@ -109,6 +109,7 @@ class Scene:
     #                                   zone ; l'accès peut y passer selon le règlement PPR → contrôle « à confirmer »)
     # ETUDE-REPRISE-3 (étape 7) — relief du terrain sous le bâti (m, LiDAR), lu pour le parking semi-enterré.
     relief_sous_bati_m: float = 0.0
+    plateformes: dict = field(default_factory=dict)  # cotes de projet par corps, si le MNT est complet
     # ETUDE-REPRISE-1 (étape 2) — variante EN LIMITE : côté (bas/haut) contre lequel la barre est plaquée (la
     # limite mitoyenne), au lieu du côté opposé à la voie ; la coursive passe alors du côté opposé à la limite.
     # None = comportement d'origine (plaquée à l'opposé de la voie). N'affecte pas la rampe (toujours côté voie).

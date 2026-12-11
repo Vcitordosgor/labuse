@@ -500,13 +500,13 @@ def _actualiser_scenario(scenario, conv, regles):
     ctrl_mod.afficher_stationnement_a_confirmer(scenario.controles, regles)
 
 
-def _raccorder_sous_sol(scenario, regles):
+def _raccorder_sous_sol(scenario, regles, session=None):
     from .liaisons import liaison
     scene, conv = scenario.scene, scenario.conventions
     ss = scene.sous_sol
     if not ss:
         return
-    diagnostic = liaison(scene, conv) or {
+    diagnostic = liaison(scene, conv, session=session) or {
         "reliees": None, "total": ss.get("places_niveau_moins1", 0),
         "motif": "L’accès direct par l’aval reste à établir sur le terrain." if ss.get("places")
                  else "Aucun emplacement dessiné au sous-sol."}
@@ -518,7 +518,8 @@ def _raccorder_sous_sol(scenario, regles):
         ss["rampe_profondeur_m"] = max(ss["rampe_profondeur_m"], conv.hauteur_sous_sol_m)
         ss["rampe_m2"] = round(rampe.geom_local.area, 1)
         ss["rampe_longueur_m"] = diagnostic["longueur_m"]
-        ss["rampe_pente_pct"] = round(100 * ss["rampe_profondeur_m"] / diagnostic["longueur_m"], 2)
+        ss["rampe_pente_pct"] = (diagnostic.get("pente_pct") or
+                                  round(100 * ss["rampe_profondeur_m"] / diagnostic["longueur_m"], 2))
     elif diagnostic.get("longueur_m"):
         ss["rampe_profondeur_m"] = max(ss["rampe_profondeur_m"], conv.hauteur_sous_sol_m)
         ss["rampe_longueur_m"] = diagnostic["longueur_m"]
@@ -1755,8 +1756,15 @@ def etudier_payload(session, entree: dict) -> dict:
                 _appliquer_programme_au_scenario(s, demande, conv, regles)
 
     retenus = [*scenarios, *(s for _, s, _ in variantes if s is not None)]
+    from .plateformes import caler
+    calages = {}
     for scn in {id(s): s for s in retenus}.values():
-        _raccorder_sous_sol(scn, regles)
+        cle = tuple((o.ref, o.geom_world.wkb) for o in scn.scene.of("batiment_emprise")
+                    if o.geom_world is not None)
+        if cle not in calages:
+            calages[cle] = caler(session, scn.scene)
+        scn.scene.plateformes = calages[cle]
+        _raccorder_sous_sol(scn, regles, session=session)
 
     scenarios_pub = [_scenario_public(s, _REFS[i], conv) for i, s in enumerate(scenarios)]
     variantes_pub = [(_variante_public(role, s, terrain, conv, regles, demande) if s is not None

@@ -61,23 +61,36 @@ def modele(scenario, contexte, feature):
     # La plateforme horizontale est calée au milieu de l'emprise traversée.
     bas = [s for s in segments if s[3] == 0]
     cote = altitude((min(s[0] for s in bas) + max(s[1] for s in bas)) / 2) if bas else None
+    plateformes = getattr(scene, "plateformes", {})
+    # Plan, coupe et volumes utilisent la même hypothèse. Si un corps manque,
+    # ne lui attribuer ni la cote du voisin, ni une altitude nulle.
+    if plateformes:
+        cote = min(p["rdc_m"] for p in plateformes.values())
+
+    def depart(ref):
+        return plateformes.get(ref, {}).get("rdc_m") if plateformes else cote
+
+    def decalage(ref):
+        z = depart(ref)
+        return round(z-cote, 3) if z is not None and cote is not None else None
+
     h = conv.hauteur_etage_m
     objets = []
     for o in scene.objets:
         if o.kind not in ETAGE or o.geom_world is None or o.niveau is None:
             continue
         props = {"kind": o.kind, "ref": o.ref, "niveau": o.niveau, "type_logement": o.type_logement,
-                 "comble": o.comble, "z_relatif_m": round(o.niveau * h, 3),
+                 "decalage_m": decalage(o.ref), "comble": o.comble, "z_relatif_m": round(o.niveau * h, 3),
                  "surface_dessinee_m2": round(o.geom_local.area, 3)}
         objets.append(feature(o.geom_world, props))
     for (ref, n), g in dalles.items():
         for poly in getattr(g, "geoms", [g]):
             if poly.geom_type == "Polygon":
                 objets.append(feature(poly, {"kind": "dalle", "ref": ref, "niveau": n,
-                                             "z_relatif_m": round(n * h, 3)}))
+                                             "decalage_m": decalage(ref), "z_relatif_m": round(n * h, 3)}))
     if axe is not None:
         objets.append(feature(axe, {"kind": "axe_coupe"}))
-    return {"combles": combles, "objets": [x for x in objets if x], "profil_m": profil, "profil_complet": complet,
+    return {"plateformes": plateformes, "combles": combles, "objets": [x for x in objets if x], "profil_m": profil, "profil_complet": complet,
             "longueur_m": axe.length if axe is not None else None,
             "niveau_zero_estime_m": round(cote, 2) if cote is not None else None, "hauteur_etage_m": h,
             "sections": [{"de": round(x, 3), "a": round(y, 3), "ref": ref, "niveau": n}
@@ -92,12 +105,19 @@ def coupe(m):
     if not m["profil_complet"]:
         return message("Coupe indisponible · profil altimétrique incomplet.")
     base = m["niveau_zero_estime_m"]
-    if base is None:
+    if not m["sections"] or base is None:
         return message("La coupe A–A′ ne traverse pas de rez-de-chaussée mesuré.")
     h = m["hauteur_etage_m"]
     profil, corps = m["profil_m"], m["sections"]
-    bas = min([base] + [y for _, y in profil])
-    haut = max([base + (s["niveau"] + 1) * h for s in corps] + [y for _, y in profil])
+    plateformes = m.get("plateformes") or {}
+    if plateformes and any(s["ref"] not in plateformes for s in corps):
+        return message("Coupe indisponible · cote manquante sur un bâtiment traversé.")
+
+    def zero(s):
+        return plateformes[s["ref"]]["rdc_m"] if plateformes else base
+
+    bas = min([zero(s) for s in corps] + [y for _, y in profil])
+    haut = max([zero(s) + (s["niveau"] + 1) * h for s in corps] + [y for _, y in profil])
     sc = min(780 / m["longueur_m"], 245 / (haut - bas))
     x0 = 450 - m["longueur_m"] * sc / 2
 
@@ -112,16 +132,19 @@ def coupe(m):
     for s in corps:
         n = s["niveau"]
         w = (s["a"] - s["de"]) * sc
-        b.append(f'<rect x="{x(s["de"]):.1f}" y="{y(base + (n+1)*h):.1f}" width="{w:.1f}" '
+        b.append(f'<rect x="{x(s["de"]):.1f}" y="{y(zero(s) + (n+1)*h):.1f}" width="{w:.1f}" '
                  f'height="{h*sc:.1f}" fill="#d9eee8" stroke="#255749" stroke-width="1.2"/>')
         if w > 55 and h * sc >= 16:
             lib = "Combles" if n in m.get("combles", []) else (f"R+{n}" if n else "RDC")
-            b.append(f'<text x="{x((s["de"] + s["a"])/2):.1f}" y="{y(base+(n+0.5)*h)+4:.1f}" '
+            if n == 0 and plateformes and w > 96:
+                lib = f'{escape(str(s["ref"]))} · {zero(s):.2f} m'
+            b.append(f'<text x="{x((s["de"] + s["a"])/2):.1f}" y="{y(zero(s)+(n+0.5)*h)+4:.1f}" '
                      f'font-size="13" text-anchor="middle">{lib}</text>')
     points = " ".join(f"{x(d):.1f},{y(z):.1f}" for d, z in profil)
     b.append(f'<polyline points="{points}" fill="none" stroke="#b8422f" stroke-width="2.5"/>')
     for lib, (d, z) in zip(("A", "A′"), (profil[0], profil[-1])):
         b.append(f'<text x="{x(d):.1f}" y="327" font-size="14" text-anchor="middle">{lib} · {z:.1f} m</text>')
-    b.append(f'<text x="25" y="356" font-size="14">Profil du terrain en rouge · Niveau zéro supposé à {base:.2f} m · Hauteur d’étage {h:g} m</text>')
+    hypothese = ("RDC supposés par bâtiment" if plateformes else f"Niveau zéro supposé à {base:.2f} m")
+    b.append(f'<text x="25" y="356" font-size="14">Profil du terrain en rouge · {hypothese} · Hauteur d’étage {h:g} m</text>')
     b.append('<text x="25" y="376" font-size="13">Hors toiture et sous-sol. Terrassements, gradins et adaptation au terrain à vérifier.</text></svg>')
     return "".join(b).replace(f"{base:.2f} m", f"{base:.2f} m".replace(".", ","))

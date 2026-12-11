@@ -179,7 +179,7 @@ def _remplacer_niveau(scene, solution):
     return rampe
 
 
-def liaison(scene, conv):
+def liaison(scene, conv, session=None):
     """Diagnostic sur les géométries retenues. Une simple proximité ne prouve pas une liaison."""
     ss = scene.sous_sol or {}
     if not ss.get("places"):
@@ -194,6 +194,39 @@ def liaison(scene, conv):
     # La pente au droit de la voie est inconnue. Ne pas raccourcir la rampe
     # à partir de la seule dénivelée globale du bâtiment.
     longueur = 100 * max(h, conv.hauteur_sous_sol_m) / pente
+    from .plateformes import profil_rampe
+    from .rampe_laterale import laterale
+    calages = getattr(scene, "plateformes", {})
+    refs = {o.ref for o in scene.of("batiment_emprise")}
+    plancher = (round(min(calages[r]["rdc_m"] for r in refs) - conv.hauteur_sous_sol_m, 2)
+                if refs and refs <= calages.keys() else None)
+    if not ss.get("places_niveau_moins2") and places:
+        essai = laterale(scene, conv, longueur, len(places), session, plancher)
+        if essai:
+            acces, emprise, allee, cases = essai
+            profil = profil_rampe(session, scene, acces)
+            p, q, r, s = list(acces.exterior.coords)[:4]
+            utile = min(math.dist(p, s), math.dist(q, r))-2
+            denivele = round(profil[0][1] - plancher, 2) if profil and plancher is not None else None
+            inclinaison = 100 * denivele / utile if denivele is not None else None
+            complet = len(cases) == len(places)
+            if (inclinaison is not None and 0 < inclinaison <= pente + 1e-6
+                    and _places_reliees(cases, [allee], conv.place_largeur_m) == len(cases)):
+                if not complet:
+                    return {"reliees": None, "total": len(places), "longueur_m": round(longueur, 2),
+                            "essai_reliees": len(cases),
+                            "motif": f"Autre tracé depuis la rue, non retenu · {len(cases)} places reliées "
+                                     f"sur {len(places)}. Accès au plan affiché non démontré."}
+                _remplacer_niveau(scene, essai)
+                return {"reliees": len(cases), "total": len(places), "longueur_m": round(utile, 2),
+                        "rampe": Objet("rampe", acces, niveau=-1), "profil_m": profil,
+                        "seuil_m": profil[0][1], "plancher_m": plancher, "denivele_m": denivele,
+                        "pente_pct": round(inclinaison, 2), "largeur_m": w,
+                        "palier_haut_m": 2, "palier_bas_m": conv.allee_largeur_m,
+                        "motif": (f"Seuil IGN {profil[0][1]:.2f} m · −1 supposé {plancher:.2f} m · "
+                                  f"descente de {utile:.2f} m à {inclinaison:.1f} % · largeur {w:g} m · "
+                                  f"paliers de 2 et {conv.allee_largeur_m:g} m").replace(".", ",")
+                                 + ". Girations, transitions et voirie à valider."}
     rampe, n = rampe_droite(scene, longueur, w, places, allees, conv.place_largeur_m)
     if n < len(places) and not ss.get("places_niveau_moins2"):
         solution = _composer(scene, conv, longueur, len(places))
