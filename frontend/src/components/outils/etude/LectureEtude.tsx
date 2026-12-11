@@ -147,7 +147,7 @@ export function AlertesPlan({ decision, liaison, voirCoupure }: {
       {liaison.manoeuvre && <p>Manœuvres en marche avant et en marche arrière avec une {liaison.manoeuvre.vehicule.nom}, rétroviseurs compris ({liaison.manoeuvre.vehicule.largeur_m.toLocaleString('fr-FR')} m). Rayon d’essai à l’essieu arrière {liaison.manoeuvre.vehicule.rayon_essai_m.toLocaleString('fr-FR')} m. Les places voisines restent occupées. Les autres manœuvres restent à étudier. <a className="text-mint underline" href={liaison.manoeuvre.vehicule.source}>Cotes du véhicule</a> · <a className="text-mint underline" href={liaison.manoeuvre.vehicule.source_largeur}>Largeur avec rétroviseurs</a>.</p>}
       {liaison.manoeuvre?.schema_svg && <details><summary className="cursor-pointer text-mint">Voir les places testées</summary>
         <PlanMasseSvg svg={liaison.manoeuvre.schema_svg} />
-        <p>En vert, les places atteintes. En beige, celles dont la desserte reste à démontrer.
+        <p>{liaison.manoeuvre.changements_de_sens ? 'En vert, trois changements de sens au plus. En beige, davantage. En gris, trajet inconnu. Trois est un repère de lecture du dessin.' : 'En vert, les places atteintes. En beige, celles dont la desserte reste à démontrer.'}
           {liaison.manoeuvre.ligne_lonlat && ' Le trait bleu suit l’essieu arrière sur un trajet testé.'}</p>
       </details>}
       {liaison.raccord && <p>Deux raccords progressifs de {liaison.raccord.raccord_m.toLocaleString('fr-FR')} m. Pente maximale {liaison.raccord.pente_pct.toLocaleString('fr-FR')} %. Marge sous le gabarit simplifié d’au moins {liaison.raccord.garde_residuelle_mm} mm.</p>}

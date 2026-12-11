@@ -1,7 +1,7 @@
 """Essai cinématique du véhicule de référence sur la rampe et dans l'allée dessinée."""
 from __future__ import annotations
 
-from collections import deque
+from heapq import heappop, heappush
 from functools import lru_cache
 from math import asin, atan2, ceil, cos, dist, hypot, pi, sin, tau
 
@@ -136,29 +136,33 @@ def _explorer_allee(passage, origine, maximum=4500, subdivisions=24):
 
     etats = [(x0,y0,0)]
     parents = [-1]
-    file = deque([0])
-    vus = {(round(x0/maille),round(y0/maille),0)}
+    frais = [(0,0)]
+    file = [(0,0,0,0)]
+    vus = {}
     while file and len(etats)<maximum:
-        precedent = file.popleft()
+        reprises, distance, precedent, sens_precedent = heappop(file)
         x,y,h = etats[precedent]
         for sens in (1,-1):
+            nb = reprises + int(sens_precedent not in (0,sens))
+            cout = (nb,distance+1)
             for volant in (0,-1,1):
                 (dx,dy,_), env = mouvement(h,volant,sens)
                 u,v,h2 = x+dx,y+dy,(h+sens*volant)%subdivisions
-                cle = (round(u/maille),round(v/maille),h2)
-                if cle in vus or not libre.covers(translate(env,xoff=x,yoff=y)):
+                cle = (round(u/maille),round(v/maille),h2,sens)
+                if (cle in vus and vus[cle]<=cout) or not libre.covers(translate(env,xoff=x,yoff=y)):
                     continue
-                vus.add(cle)
-                file.append(len(etats))
+                vus[cle] = cout
+                heappush(file,(nb,distance+1,len(etats),sens))
                 etats.append((u,v,h2))
                 parents.append(precedent)
-    return [(x,y,angle0+h*pas_angle) for x,y,h in etats], parents
+                frais.append(cout)
+    return [(x,y,angle0+h*pas_angle) for x,y,h in etats], parents, frais
 
 
-def _derniere_manoeuvre(etats, parents, arrivee, libre):
+def _derniere_manoeuvre(etats, parents, frais, arrivee, libre):
     # Une seconde recherche part de la case, entre ses voisines occupées.
     # Les deux arbres ne se rejoignent que par une trajectoire continue testée.
-    depuis_case, precedents = _explorer_allee(libre.context, arrivee, maximum=1100, subdivisions=72)
+    depuis_case, precedents, sorties = _explorer_allee(libre.context, arrivee, maximum=1100, subdivisions=72)
     caps = {}
     for i,pose in enumerate(etats):
         caps.setdefault(round((pose[2]-arrivee[2])*12/pi)%24, []).append((i,pose))
@@ -170,7 +174,8 @@ def _derniere_manoeuvre(etats, parents, arrivee, libre):
             i = liens[i]
         return trajet
 
-    for j,(x,y,a) in enumerate(depuis_case):
+    for j in sorted(range(len(depuis_case)),key=sorties.__getitem__):
+        x,y,a = depuis_case[j]
         if dist((x,y), arrivee[:2]) < 2:
             continue
         ca,sa = cos(a),sin(a)
@@ -180,8 +185,8 @@ def _derniere_manoeuvre(etats, parents, arrivee, libre):
             devant = dx*ca+dy*sa
             ecart = abs(dy*ca-dx*sa)
             if 1 < abs(devant) < 14 and ecart < .9:
-                candidats.append((ecart,-abs(devant),devant,i))
-        for _,_,devant,i in sorted(candidats)[:4]:
+                candidats.append((frais[i][0],ecart,-abs(devant),devant,i))
+        for _,_,_,devant,i in sorted(candidats)[:6]:
             pose, q = etats[i], depuis_case[j]
             debut,fin = (q,pose) if devant>0 else (pose,q)
             for raccord in _tangentes(debut,fin):
@@ -192,7 +197,18 @@ def _derniere_manoeuvre(etats, parents, arrivee, libre):
     return None
 
 
-def _schema(rampe, allee, places, desservies, chemin):
+def _changements_de_sens(chemin):
+    signes = []
+    for (x,y,a),(u,v,_) in zip(chemin,chemin[1:]):
+        avance = (u-x)*cos(a)+(v-y)*sin(a)
+        if abs(avance)>1e-5:
+            signe = 1 if avance>0 else -1
+            if not signes or signes[-1]!=signe:
+                signes.append(signe)
+    return max(0,len(signes)-1)
+
+
+def _schema(rampe, allee, places, reprises, chemin):
     """Plan métrique de l'essai, avec la même orientation et les mêmes obstacles."""
     x0,y0,x1,y1 = rampe.union(allee).union(MultiPoint([xy for g in places for xy in g.exterior.coords])).bounds
     echelle = min(556/max(.01,x1-x0), 300/max(.01,y1-y0))
@@ -205,7 +221,8 @@ def _schema(rampe, allee, places, desservies, chemin):
     elements = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 330" role="img" aria-label="Manœuvre au sous-sol">',
                 '<rect width="580" height="330" fill="#fafbf8"/>', contour(rampe,"#d1dce3"),contour(allee,"#ebece6")]
     for i, g in enumerate(places,1):
-        elements.append(contour(g, "#a9decb" if i in desservies else "#f0d7b3"))
+        couleur = "#ecebe8" if i not in reprises else ("#a9decb" if reprises[i] <= 3 else "#f0d7b3")
+        elements.append(contour(g, couleur))
     if chemin:
         pts = " ".join(xy(x,y) for x,y in chemin)
         elements.append(f'<polyline points="{pts}" fill="none" stroke="#194c92" stroke-width="2.2"/>')
@@ -233,7 +250,7 @@ def tester_places(rampe, allee, places):
     origine = (bas.x-2*cos(a), bas.y-2*sin(a), a)
     reseau = None
     exploration_possible = haut.distance(bas)>avance+2 and _passe([depart,origine],libre_commun)
-    resultats, exemple = [], []
+    resultats, reprises, exemple = [], [], []
     for idx, place in enumerate(places):
         bords = list(place.minimum_rotated_rectangle.exterior.coords)
         u,v = max(zip(bords,bords[1:]),key=lambda paire:dist(*paire))
@@ -259,9 +276,10 @@ def tester_places(rampe, allee, places):
                     chemin = [depart] + manoeuvre
             if chemin:
                 resultats.append(idx+1)
+                reprises.append(_changements_de_sens(chemin))
                 if not exemple:
                     exemple = [[x,y] for x,y,_ in chemin]
                 break
     return dict(places_testees=len(places), places_avec_trajectoire=len(resultats),
-                numeros=resultats, exemple=exemple, vehicule=GABARIT,
-                schema_svg=_schema(rampe, allee, places, resultats, exemple))
+                numeros=resultats, changements_de_sens=reprises, exemple=exemple, vehicule=GABARIT,
+                schema_svg=_schema(rampe, allee, places, dict(zip(resultats,reprises)), exemple))

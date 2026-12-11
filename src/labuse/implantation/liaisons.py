@@ -251,6 +251,11 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0):
                     avis = f"Le tracé dessert les {n} places en plan avec le véhicule testé et respecte les raccords de pente."
                 else:
                     avis = f"Raccords dessinés, giration démontrée pour {n} places sur {len(cases)} depuis le seuil."
+                reprises = manoeuvre["changements_de_sens"]
+                if reprises and max(reprises) > 3:
+                    faciles = sum(r <= 3 for r in reprises)
+                    avis = (f"{n} places atteintes sur {len(cases)}, dont {faciles} avec trois changements de sens au plus."
+                            if vertical else avis)
                 _remplacer_niveau(scene, essai)
                 return {"reliees": len(cases), "total": len(places), "longueur_m": round(utile, 2),
                         "rampe": Objet("rampe", acces, niveau=-1), "profil_m": profil,
@@ -261,7 +266,7 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0):
                         "motif": (f"Seuil IGN {profil[0][1]:.2f} m · −1 supposé {plancher:.2f} m · "
                                   f"descente de {utile:.2f} m à {inclinaison:.1f} % en moyenne · largeur {w:g} m · "
                                   f"paliers de 2 et {conv.allee_largeur_m:g} m").replace(".", ",")
-                                 + ". " + avis + " Raccord à la chaussée et obstacles en hauteur à vérifier." + largeur_note}
+                                 + ". " + avis + (f" Jusqu’à {max(reprises)} changements de sens sur les trajets trouvés." if reprises else "") + " Raccord à la chaussée et obstacles en hauteur à vérifier." + largeur_note}
     rampe, n = rampe_droite(scene, longueur, w, places, allees, conv.place_largeur_m)
     if n < len(places) and not ss.get("places_niveau_moins2"):
         solution = _composer(scene, conv, longueur, len(places))

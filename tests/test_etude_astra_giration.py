@@ -50,3 +50,10 @@ def test_retour_en_epingle_et_cases_voisines_occupees():
     resultat = m.tester_places(rampe,allee,cases)
     assert resultat["numeros"] == [1,2,3,4,5]
     assert resultat["exemple"] and "<polyline" in resultat["schema_svg"]
+    assert len(resultat["changements_de_sens"]) == len(cases)
+    assert min(resultat["changements_de_sens"]) >= 0
+
+
+def test_changement_de_sens_ignore_les_poses_d_arret():
+    poses = [(0,0,0),(2,0,0),(2,0,0),(1,0,0),(3,0,0)]
+    assert m._changements_de_sens(poses) == 2
