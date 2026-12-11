@@ -528,7 +528,7 @@ export function ContextePanel() {
               {/* RECETTE-PROD-1 (F) — vraie icône (glyphe maison) au lieu de la lettre « P ». */}
               <LigneCarte id="population" chiffre="habitants_n" ic="⌂" titre="Population et logement"
                 sous={`${d.population.habitants != null ? `${fmt(d.population.habitants)} habitants` : ''}${d.population.logements != null ? `${d.population.habitants != null ? ' · ' : ''}${fmt(d.population.logements)} logements` : ''}`}
-                val={d.population.habitants != null ? `${fmt(d.population.habitants)} hab.` : null}>
+                val={null}>
                 {/* FICHES-V9 (Lot D, planche C-Population) — 4 tuiles, puis deux barres de composition,
                     puis vacants / construits avant 1991, puis le bloc « logement social · loi SRU ». */}
                 <div className="grid grid-cols-2 gap-2">
