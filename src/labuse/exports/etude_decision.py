@@ -143,6 +143,19 @@ def rendu_decision(payload, ref, genere_le):
         cumul = (f'{liaison["reliees"]} sur {liaison["total"]} reliées au −1 en plan. '
                   if liaison.get("reliees") is not None else "")
         plan += f'<p class="note">{cumul}{texte(liaison["motif"])}</p>'
+        manoeuvre = liaison.get("manoeuvre") or {}
+        if manoeuvre.get("virages_a_plat"):
+            plan += '<p class="note">Le véhicule termine la descente en ligne droite. Chaque virage testé se déroule entièrement sur le plancher du sous-sol.</p>'
+        elif manoeuvre and liaison.get("raccord"):
+            plan += '<p class="note">Cette révision a testé séparément la giration en plan et le profil dans l’axe de la rampe. Virages sur la pente non vérifiés.</p>'
+        approche = liaison.get("approche_voie") or {}
+        if approche.get("lecture"):
+            plan += f'<p class="note">{texte(approche["lecture"])} Bordure, trottoir et droit d’accès à vérifier.</p>'
+        autre = liaison.get("autre_palier")
+        if autre:
+            plan += (f'<p class="note">Autre dessin avec un palier de {nombre(autre["profondeur_m"], 1)} m. '
+                     f'{nombre(autre["places_au_plan"])} places pour {nombre(liaison["total"])} recherchées. '
+                     f'{nombre(autre["atteintes"])} atteintes après la descente droite.</p>')
     plan += '<p class="note">Les places au plan ne prouvent pas la continuité de la desserte, les girations ni la faisabilité des rampes. Les activités hors logement doivent être instruites séparément.</p>'
     plan += f'<p class="note"><b>Sol disponible · {surface(v.get("pleine_terre_m2"))}</b> avant aménagements complémentaires, dont toute rampe restant à placer. Vérifier les dalles, les cheminements et les prescriptions de risque.</p>'
     for zone in v.get("diagnostic_ppr") or []:

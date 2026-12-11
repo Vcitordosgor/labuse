@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { PlanMasseSvg } from '../PlanMasseSvg'
 import type { EtudeControle, EtudeVariante } from '../../../lib/api'
 import { fmtInt } from '../../../lib/format'
@@ -123,6 +123,25 @@ function Alerte({ phrase, children }: { phrase: string; children: ReactNode }) {
 
 type Liaison = EtudeVariante['stationnement']['liaison']
 
+type TracesPlaces = { schema_svg: string; numeros: number[]; changements_de_sens?: number[] }
+
+function PlanDeGiration({ traces, total }: { traces: TracesPlaces; total: number }) {
+  const [choix, choisir] = useState(traces.numeros[0] ?? 1)
+  const numero = choix <= total ? choix : traces.numeros[0] ?? 1
+  const indice = traces.numeros.indexOf(numero)
+  const reprises = traces.changements_de_sens?.[indice]
+  return <>
+    <label className="my-2 flex items-center gap-2">Place à examiner
+      <select value={numero} onChange={(e) => choisir(Number(e.target.value))} className="rounded border border-line-2 bg-surface-1 px-2 py-1 text-txt-hi">
+        {Array.from({ length: total }, (_, i) => <option key={i+1} value={i+1}>Place {i+1}</option>)}
+      </select>
+    </label>
+    <p>{indice < 0 ? 'Aucun trajet trouvé pour cette place.' : reprises === 0 ? 'Trajet sans changement de sens.'
+      : reprises === 1 ? 'Un changement de sens.' : reprises == null ? 'Nombre de changements de sens inconnu.' : `${reprises} changements de sens.`}</p>
+    <PlanMasseSvg svg={traces.schema_svg} groupesCaches={traces.numeros.filter(n => n !== numero).map(n => `g-trajet-${n}`)} />
+  </>
+}
+
 export function AlertesPlan({ decision, liaison, voirCoupure }: {
   decision: EtudeVariante['decision']; liaison: Liaison; voirCoupure: () => void
 }) {
@@ -130,6 +149,10 @@ export function AlertesPlan({ decision, liaison, voirCoupure }: {
   const manquants = decision?.lignes.filter(l => l.manque != null && l.manque > 0)
     .map(l => `${l.manque} ${l.type}`).join(', ')
   const [coupure, ...justification] = lecture?.acces_isole?.split(/(?<=\.)\s+/) ?? []
+  const manoeuvre = liaison?.manoeuvre
+  const ancienneProjection = manoeuvre && liaison?.raccord && !manoeuvre.virages_a_plat
+  const essaiPalier = liaison?.autre_palier
+  const approche = liaison?.approche_voie
   return <>
     {lecture?.objectif && <Alerte phrase={lecture.objectif_court ?? (decision?.demande != null && decision.coherent && manquants
       ? `Il manque ${manquants} pour atteindre les ${decision.demande} logements demandés.`
@@ -140,15 +163,29 @@ export function AlertesPlan({ decision, liaison, voirCoupure }: {
       {justification.length > 0 && <p>{justification.join(' ')}</p>}
       <button type="button" className="text-mint underline" onClick={voirCoupure}>Voir la coupure</button>
     </Alerte>}
-    {liaison && <Alerte phrase={liaison.avis ?? (liaison.reliees == null
+    {liaison && <Alerte phrase={ancienneProjection ? `${manoeuvre.places_avec_trajectoire} places atteintes en plan. Virages sur la pente non vérifiés.` : liaison.avis ?? (liaison.reliees == null
       ? 'L’accès au sous-sol n’est pas démontré sur ce plan.'
       : `L’accès au sous-sol reste à valider (${liaison.reliees}/${liaison.total} ${liaison.total === 1 ? 'place reliée' : 'places reliées'} en plan au niveau −1).`)}>
       <p>{liaison.motif}{liaison.reliees == null && ' Le sol disponible ne déduit pas de rampe.'}</p>
+      {manoeuvre?.virages_a_plat && <p>Le véhicule descend dans l’axe du raccord. L’essai autorise un virage lorsque toute la carrosserie est sur le plancher du sous-sol.</p>}
+      {ancienneProjection && <p>Cette révision a testé séparément la giration en plan et le profil dans l’axe de la rampe.</p>}
+      {approche && <details><summary className="cursor-pointer text-mint">Du seuil à la rue</summary>
+        <p>{approche.lecture ?? `Recherche sur ${approche.portee_m} m dans l’axe de la rampe · ${approche.etat}.`}</p>
+        {approche.largeur_m != null && <p>Largeur de chaussée renseignée sur le tronçon · {approche.largeur_m.toLocaleString('fr-FR')} m.</p>}
+        <p>{[approche.edition, approche.source_relief].filter(Boolean).join(' · ')}</p>
+        <p>Bordure, trottoir, obstacles et droit d’accès restent à vérifier au droit de l’entrée.</p>
+      </details>}
+      {essaiPalier && <details><summary className="cursor-pointer text-mint">Essai avec un palier de {essaiPalier.profondeur_m.toLocaleString('fr-FR')} m</summary>
+        <p>Ce dessin distinct contient {essaiPalier.places_au_plan} places pour {liaison.total} recherchées. Le véhicule en atteint {essaiPalier.atteintes} après la descente droite.</p>
+        <PlanDeGiration traces={essaiPalier} total={essaiPalier.places_au_plan} />
+      </details>}
       {liaison.manoeuvre && <p>Manœuvres en marche avant et en marche arrière avec une {liaison.manoeuvre.vehicule.nom}, rétroviseurs compris ({liaison.manoeuvre.vehicule.largeur_m.toLocaleString('fr-FR')} m). Rayon d’essai à l’essieu arrière {liaison.manoeuvre.vehicule.rayon_essai_m.toLocaleString('fr-FR')} m. Les places voisines restent occupées. Les autres manœuvres restent à étudier. <a className="text-mint underline" href={liaison.manoeuvre.vehicule.source}>Cotes du véhicule</a> · <a className="text-mint underline" href={liaison.manoeuvre.vehicule.source_largeur}>Largeur avec rétroviseurs</a>.</p>}
       {liaison.manoeuvre?.schema_svg && <details><summary className="cursor-pointer text-mint">Voir les places testées</summary>
-        <PlanMasseSvg svg={liaison.manoeuvre.schema_svg} />
+        {liaison.manoeuvre.virages_a_plat
+          ? <PlanDeGiration traces={{ ...liaison.manoeuvre, schema_svg: liaison.manoeuvre.schema_svg }} total={liaison.manoeuvre.places_testees} />
+          : <PlanMasseSvg svg={liaison.manoeuvre.schema_svg} />}
         <p>{liaison.manoeuvre.changements_de_sens ? 'En vert, trois changements de sens au plus. En beige, davantage. En gris, trajet inconnu. Trois est un repère de lecture du dessin.' : 'En vert, les places atteintes. En beige, celles dont la desserte reste à démontrer.'}
-          {liaison.manoeuvre.ligne_lonlat && ' Le trait bleu suit l’essieu arrière sur un trajet testé.'}</p>
+          {liaison.manoeuvre.virages_a_plat ? ' Le trait bleu suit l’essieu arrière vers la place choisie.' : liaison.manoeuvre.ligne_lonlat && ' Le trait bleu suit l’essieu arrière sur un trajet testé.'}</p>
       </details>}
       {liaison.raccord && <p>Deux raccords progressifs de {liaison.raccord.raccord_m.toLocaleString('fr-FR')} m. Pente maximale {liaison.raccord.pente_pct.toLocaleString('fr-FR')} %. Marge sous le gabarit simplifié d’au moins {liaison.raccord.garde_residuelle_mm} mm.</p>}
       {liaison.profil_m && liaison.plancher_m != null && liaison.longueur_m != null &&

@@ -2770,7 +2770,9 @@ export interface EtudeScenario {
     mode?: 'aerien' | 'sous_sol'; places_sous_sol?: number; emprise_sous_sol_m2?: number; rampe_m2?: number
     sur_dalle_m2?: number   // surface au-dessus du sous-sol retranchée de la pleine terre
     liaison?: { avis?: string; raccord?: { pente_pct: number; raccord_m: number; garde_residuelle_mm: number; profil: [number, number][] } | null
-      manoeuvre?: { places_testees: number; places_avec_trajectoire: number; numeros: number[]; changements_de_sens?: number[]; schema_svg?: string; ligne_lonlat?: [number,number][]; vehicule: { nom: string; rayon_essai_m: number; largeur_m: number; source: string; source_largeur: string } }
+      approche_voie?: { etat: string; lecture?: string; portee_m?: number; largeur_m?: number | null; edition?: string | null; source_relief?: string } | null
+      autre_palier?: { profondeur_m: number; places_au_plan: number; atteintes: number; schema_svg: string; numeros: number[]; changements_de_sens: number[] } | null
+      manoeuvre?: { virages_a_plat?: boolean; places_testees: number; places_avec_trajectoire: number; numeros: number[]; changements_de_sens?: number[]; schema_svg?: string; ligne_lonlat?: [number,number][]; vehicule: { nom: string; rayon_essai_m: number; largeur_m: number; source: string; source_largeur: string } }
       motif: string; reliees: number | null; total: number; longueur_m?: number
       profil_m?: [number, number][]; seuil_m?: number; plancher_m?: number; pente_pct?: number } | null
     rampe_detail?: { rampe_profondeur_m: number; rampe_pente_pct: number; rampe_longueur_m: number; rampe_largeur_m: number } | null
