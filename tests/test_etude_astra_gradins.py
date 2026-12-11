@@ -51,3 +51,14 @@ def test_coupe_gradins_garde_les_logements_entiers_et_le_plafond():
 @pytest.mark.parametrize("lecture", [lambda pts:[None]*len(pts), lambda pts:[], lambda pts:[102.]*len(pts)])
 def test_lacune_ou_terrain_plat_sans_proposition(lecture):
     assert proposer(SimpleNamespace(lire=lecture), exemple(), feature) is None
+
+
+def test_un_etage_ne_reapparait_pas_au_dessus_d_un_vide():
+    sc = exemple()
+    sc.scene.objets = [o for o in sc.scene.objets if o.niveau != 1 or o.geom_local.bounds[0]>=10]
+    g = proposer(SimpleNamespace(lire=lambda pts:[100.+.1*p.x for p in pts]),sc,feature)
+    assert g
+    for ref in g["plateformes"]:
+        etages = {f["properties"]["niveau"] for f in g["modele"]["objets"] if
+                  f["properties"]["ref"] == ref and f["properties"]["kind"] == "module"}
+        assert etages == set(range(max(etages)+1))

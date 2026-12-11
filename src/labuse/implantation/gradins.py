@@ -66,9 +66,12 @@ def proposer(cotes, scenario, feature):
         if not base:
             return None
         superposes = list(base)
-        for etage in sorted({o.niveau for o in objets if o.niveau > 0}):
+        portes = base
+        for etage in range(1,max(o.niveau for o in objets)+1):
             dalle = unary_union([o.geom_local for o in objets if o.niveau == etage]).buffer(.000001)
-            superposes.extend(replace(o, niveau=etage) for o in base if dalle.covers(o.geom_local))
+            # Une cellule ne réapparaît jamais au-dessus d'un vide du niveau précédent.
+            portes = [o for o in portes if dalle.covers(o.geom_local)]
+            superposes.extend(replace(o, niveau=etage) for o in portes)
         for i, g in enumerate(_tranches(base), 1):
             if g.is_empty or g.area < .001:
                 continue
