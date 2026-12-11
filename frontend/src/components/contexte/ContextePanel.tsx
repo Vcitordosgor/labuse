@@ -110,14 +110,16 @@ function LigneP({ lbl, sub, val, fort }: { lbl: string; sub?: string; val: React
   )
 }
 // Ligne « activité / taxe » : libellé à gauche, valeur à droite, sous-titre optionnel sous l'un ou l'autre.
-function LigneA({ lbl, sub, val, subVal }: { lbl: string; sub?: string; val: React.ReactNode; subVal?: string }) {
+// `valWrap` : pour une valeur textuelle longue (un nom de lieu), on laisse la valeur passer à la ligne au
+// lieu de l'empêcher de se couper — sinon elle écrase le libellé (sous-titre sur trois lignes, planche cassée).
+function LigneA({ lbl, sub, val, subVal, valWrap }: { lbl: string; sub?: string; val: React.ReactNode; subVal?: string; valWrap?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
-      <span className="min-w-0">
+      <span className={valWrap ? 'min-w-0 shrink-0' : 'min-w-0'}>
         <span className="block text-[13px] text-txt">{lbl}</span>
         {sub && <span className="block text-[10px] leading-snug text-txt-dim">{sub}</span>}
       </span>
-      <span className="shrink-0 whitespace-nowrap text-right">
+      <span className={valWrap ? 'min-w-0 break-words text-right' : 'shrink-0 whitespace-nowrap text-right'}>
         <span className="tnum block text-[14px] font-semibold text-txt-hi">{val}</span>
         {subVal && <span className="block text-[10px] text-txt-dim">{subVal}</span>}
       </span>
@@ -236,7 +238,7 @@ function AcquereursPmCommune({ commune }: { commune: string }) {
   // petites capitales, noms en casse normale, valeur « N parcelles · AAAA ». La source (personnes morales,
   // DGFiP) est repliée dans la ligne de sources UNIQUE de la section Marché (pas de 2ᵉ source ici).
   return (
-    <div className="mt-2 border-t border-line pt-2">
+    <Boite className="mt-2">
       <CapsLabel>Acquéreurs récents · sociétés et collectivités</CapsLabel>
       <div className="flex flex-col divide-y divide-line/60 text-[12px]">
         {top.map((g) => (
@@ -255,7 +257,7 @@ function AcquereursPmCommune({ commune }: { commune: string }) {
         <button data-acquereurs-scan onClick={() => { const s = useApp.getState(); s.setCommune(commune); s.setModule('communes'); s.setCommunesTableOpen(true); s.setContexteCommune(null) }}
           className="mt-1 text-[11px] text-mint hover:underline">Tous les acquéreurs ({d.n_total}) dans l'outil Communes</button>
       )}
-    </div>
+    </Boite>
   )
 }
 
@@ -525,7 +527,7 @@ export function ContextePanel() {
               {/* ── 2 · POPULATION ET LOGEMENT (planche C-Population) — toutes sections FERMÉES par défaut. ── */}
               {/* RECETTE-PROD-1 (F) — vraie icône (glyphe maison) au lieu de la lettre « P ». */}
               <LigneCarte id="population" chiffre="habitants_n" ic="⌂" titre="Population et logement"
-                sous={`${d.population.logements != null ? `${fmt(d.population.logements)} logts` : ''}${d.population.vacance_pct != null ? ` · ${fmtDec(d.population.vacance_pct)} % vacants` : ''} · INSEE`}
+                sous={`${d.population.logements != null ? `${fmt(d.population.logements)} logements` : ''}${d.population.vacance_pct != null ? ` · ${fmtDec(d.population.vacance_pct)} % vacants` : ''} · INSEE`}
                 val={d.population.habitants != null ? `${fmt(d.population.habitants)} hab.` : null}>
                 {/* FICHES-V9 (Lot D, planche C-Population) — 4 tuiles, puis deux barres de composition,
                     puis vacants / construits avant 1991, puis le bloc « logement social · loi SRU ». */}
@@ -539,7 +541,7 @@ export function ContextePanel() {
                   <Tuile v={d.population.niveau_vie_moyen_eur != null ? `${fmt(d.population.niveau_vie_moyen_eur)} €` : '—'} lbl="Niveau de vie moyen" sub="par an · Filosofi" />
                 </div>
                 {d.marche && (
-                  <div className="mt-3 flex flex-col gap-3">
+                  <Boite className="mt-2 flex flex-col gap-3">
                     <div>
                       <CapsLabel>Qui occupe les logements</CapsLabel>
                       {(() => {
@@ -561,11 +563,11 @@ export function ContextePanel() {
                         { label: 'Appartements', pct: Number(d.marche.apparts_pct), color: TOKENS.vizCyan },
                       ]} />
                     </div>
-                  </div>
+                  </Boite>
                 )}
                 {/* Vacants + âge du parc — la vacance par quartier (IRIS) sert de sous-ligne « selon le quartier ». */}
                 {(d.population.vacants != null || d.population.parc_ancien_pct != null) && (
-                  <div className="mt-3 flex flex-col divide-y divide-line/60 border-t border-line pt-1">
+                  <Boite className="mt-2 flex flex-col divide-y divide-line/60">
                     {d.population.vacants != null && (
                       <LigneA lbl="Logements vacants"
                         sub={d.population.quartiers ? `de ${fmtDec(d.population.quartiers.vacance_min_pct)} à ${fmtDec(d.population.quartiers.vacance_max_pct)} % selon le quartier` : undefined}
@@ -574,7 +576,7 @@ export function ContextePanel() {
                     {d.population.parc_ancien_pct != null && (
                       <LigneA lbl="Construits avant 1991" val={`${fmtDec(d.population.parc_ancien_pct)} %`} />
                     )}
-                  </div>
+                  </Boite>
                 )}
                 {/* Logement social · loi SRU — taux en grand, barre taux/objectif, inventaire, encadré de lecture,
                     répertoire des bailleurs (parc social RPLS). */}
@@ -585,7 +587,7 @@ export function ContextePanel() {
                   const obj = Number(d.sru.objectif_pct)
                   const fill = (taux > 0 && obj > 0) ? Math.min(100, (taux / obj) * 100) : 0
                   return (
-                    <div className="mt-3 border-t border-line pt-3">
+                    <Boite className="mt-2">
                       <CapsLabel>Logement social · loi SRU</CapsLabel>
                       <p className="flex items-baseline gap-2">
                         <span className="font-mono text-[22px] font-bold leading-none" style={{ color: m.color }}>{taux.toLocaleString('fr-FR')} %</span>
@@ -606,7 +608,7 @@ export function ContextePanel() {
                       {d.parc_social?.logements != null && (
                         <p className="mt-2 text-[11px] text-txt-dim">Répertoire des bailleurs : {fmt(d.parc_social.logements)} logements{d.parc_social.construct_median != null ? `, année de construction médiane ${d.parc_social.construct_median}` : ''}.</p>
                       )}
-                    </div>
+                    </Boite>
                   )
                 })()}
                 {/* FICHES-V9 (Lot C) — ALLER PLUS LOIN → Étude de zone (planche C-Population), avant la ligne de sources. */}
@@ -622,6 +624,7 @@ export function ContextePanel() {
                 ton={tendPct != null && Number(tendPct) < 0 ? 'rouge' : 'vert'}>
                 {/* FICHES-V9 (Lot D, planche C-Marché) — « Prix médians de la commune » en lignes (libellé,
                     sous-titre, valeur à droite), ancien et loyer en grand vert. */}
+                <Boite>
                 <CapsLabel>Prix médians de la commune</CapsLabel>
                 <div className="flex flex-col divide-y divide-line/60">
                   <LigneP lbl="Ancien" sub={d.comparable?.ancien_n != null ? `${fmt(d.comparable.ancien_n)} ventes` : undefined}
@@ -642,17 +645,18 @@ export function ContextePanel() {
                       val={`${fmtDec(d.loyer.median_eur_m2)} €/m²/mois`} fort />
                   )}
                 </div>
+                </Boite>
                 {/* Bloc Activité — ventes DVF + annonces Radar. */}
                 {(() => {
                   const ma = d.marche_annonces
                   const vide = !ma || ma.sous_seuil
                   return (
-                  <div className="mt-3 border-t border-line pt-3">
+                  <Boite className="mt-2">
                     <CapsLabel>Activité</CapsLabel>
                     <div className="flex flex-col divide-y divide-line/60">
                       <LigneA lbl="Ventes sur 12 mois" val={fmt(d.foncier?.mutations_12m)} />
                     {vide ? (
-                      <p data-annonces-sans-objet className="py-1.5 text-[12px] text-txt-mut">Pas d'annonce repérée sur cette commune{ma ? ` (${ma.biens} bien(s), seuil ${ma.seuil_n})` : ''}. Le Radar affine la couverture au fil des relevés.</p>
+                      <p data-annonces-sans-objet className="py-1.5 text-[12px] text-txt-mut">Trop peu d'annonces relevées pour donner un prix demandé.</p>
                     ) : (
                       (() => {
                         // RECETTE-PROD-1 (F) — seuil UNIQUE 5 biens (= Radar) : sous 5, on n'affiche NI médian NI %.
@@ -683,7 +687,7 @@ export function ContextePanel() {
                     </div>
                     {/* RECETTE-PROD-1 (F) — date du dernier relevé Radar. */}
                     {ma?.derniere_collecte && <p data-radar-collecte className="mt-1.5 text-[10px] text-txt-dim">Radar — dernier relevé le {fmtDateNum(ma.derniere_collecte)}.</p>}
-                  </div>
+                  </Boite>
                   )
                 })()}
                 {/* COMMUNE-FIX-1 (D13) — acquéreurs récents (PM) : endpoint dédié, 5 premiers + Scan patrimoine. */}
@@ -697,7 +701,7 @@ export function ContextePanel() {
                   OUTIL-PERMIS-FIX-5 (Point 2) — le délai médian d'instruction ne s'affiche pas (jamais
                   mesuré, dépôt connu à l'année → gonflé). ── */}
               <LigneCarte id="construire" chiffre="permis_12m_n" ic="▤" titre="Permis de construire"
-                sous={`${fmt(d.permis_bloc.permis_12m)} permis / 12 mois${d.permis_bloc.logements_12m != null ? ` · ${fmt(d.permis_bloc.logements_12m)} logts` : ''}`}
+                sous={`${fmt(d.permis_bloc.permis_12m)} permis / 12 mois${d.permis_bloc.logements_12m != null ? ` · ${fmt(d.permis_bloc.logements_12m)} logements` : ''}`}
                 val={null}>
                 {/* FICHES-V9 (Lot D, planche C-Permis) — 3 tuiles (permis 12 mois, logements autorisés,
                     permis 5 ans), puis une boîte « par type » / « annulés ». */}
@@ -736,8 +740,8 @@ export function ContextePanel() {
                 // OUTILS-P1-1 (pt 6) — l'horizon ZAN n'est PLUS mis en avant dans le sous-titre (il se
                 // lisait comme une échéance ferme « ZAN 1,1 an ») : le sous-titre dit le compte FACTUEL de
                 // parcelles ; l'horizon devient un SCÉNARIO dans le détail (« Scénario au rythme observé »).
-                sous={`${fmt(d.foncier?.n_parcelles)} parcelles`}
-                val={d.foncier ? `${fmt(d.foncier.stock_opportunites.ha)} ha` : null} ton="orange">
+                sous={`${fmt(d.foncier?.n_parcelles)} parcelles${d.foncier?.surface_ha != null ? ` · ${fmt(d.foncier.surface_ha)} ha` : ''}`}
+                val={null}>
                 {/* FICHES-V9 (Lot D, planche C-Foncier) — 4 tuiles, puis la boîte « zéro artificialisation
                     nette » (pourcentage consommé en grand, barre, 4 lignes). */}
                 {d.foncier && (
@@ -889,7 +893,7 @@ export function ContextePanel() {
                     return (
                       <LigneA lbl="Programme local de l'habitat"
                         sub={`objectif de toute l'intercommunalité${d.epci ? ` (${d.epci})` : ''}${periode ? ` · ${periode}${echu ? ' (échu)' : ''}` : ''}`}
-                        val={d.plh.obj_logements_an != null ? `${fmt(d.plh.obj_logements_an)} logts / an` : '—'}
+                        val={d.plh.obj_logements_an != null ? `${fmt(d.plh.obj_logements_an)} logements / an` : '—'}
                         subVal={d.plh.part_sociale_pct != null ? `dont ${Number(d.plh.part_sociale_pct).toLocaleString('fr-FR')} % social` : undefined} />
                     )
                   })() : (
@@ -1066,7 +1070,7 @@ export function ContextePanel() {
                       {(inondVal != null || d.risques.parc_national != null) && (
                         <Boite>
                           <div className="flex flex-col divide-y divide-line/60">
-                            {inondVal != null && <LigneA lbl="Inondation" sub="atlas des zones inondables" val={inondVal} />}
+                            {inondVal != null && <LigneA lbl="Inondation" sub="atlas des zones inondables" val={inondVal} valWrap />}
                             <LigneA lbl="Parc national" val={d.risques.parc_national == null ? 'indisponible' : (d.risques.parc_national ? "Aire d'adhésion" : 'hors')} />
                           </div>
                         </Boite>
