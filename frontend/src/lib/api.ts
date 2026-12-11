@@ -2986,7 +2986,7 @@ export interface EtudeGrandeur { valeur_m2: number | null; statut: string; detai
 // scénario typés (on NE les lit QU'APRÈS avoir vérifié `!absente`).
 export interface EtudeVariante extends EtudeScenario {
   source_relief?: { produit: string; maille_m: number; libelle: string; empreinte: string }
-  gradins?: { ecart_rdc_aval_m?: number; demande_satisfaite?: number; demande_totale?: number; logements: number; par_type: Record<string, number>; egout_aval_m: number; plafond_m: number;
+  gradins?: { modele?: EtudeScenario['modele_niveaux']; circulation?: { modules_etage: number; relies_a_une_cage: number; largeur_m: number }; ecart_rdc_aval_m?: number; demande_satisfaite?: number; demande_totale?: number; logements: number; par_type: Record<string, number>; egout_aval_m: number; plafond_m: number;
     article?: string; page?: number; coupe_svg: string; depassement_initial_m: number;
     plateformes: Record<string, { min_m: number; max_m: number; rdc_m: number; egout_aval_m: number }> } | null
   surfaces_plan?: { clos_estime: number | null; varangues: number | null; coursives: number | null; avec_ouverts: number | null; socle_enterre: number | null }

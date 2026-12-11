@@ -23,7 +23,7 @@ const COUL_SS_RAMPE = '#566259'
 const COUL_PPR = '#3B82F6'        // PPR : SEUL bleu autorisé par la DA (symbole du risque)
 
 type Pt = [number, number]
-interface Distribution { niveau: number; par_type: Record<string, number>; sdp_m2: number }
+interface Distribution { niveau: number; par_type: Record<string, number>; sdp_m2?: number }
 
 export interface Polygone {
   pts: Pt[]            // coordonnées écran (avant mise à l'échelle commune)
@@ -58,7 +58,7 @@ interface Entree {
   relief?: { profil_m: [number, number][]; profil_complet: boolean; niveau_zero_estime_m: number | null }
   distribution: Distribution[]
   stationnement: { liaison?: { seuil_m?: number; longueur_m?: number; plancher_m?: number } | null; rampe_detail?: { rampe_profondeur_m: number } | null; mode?: string | null; places_sous_sol?: number | null; niveaux_sous_sol?: number | null } | null
-  resume: { logements: number; places: number }
+  resume?: { logements: number; places: number }
   // Le dernier niveau aérien est le volume des COMBLES (toit), pas un étage : il est labellisé « Combles »
   // (cohérent avec « R+3 » qui ne compte pas les combles). Source : variante.combles du moteur.
   comblesAuSommet?: boolean

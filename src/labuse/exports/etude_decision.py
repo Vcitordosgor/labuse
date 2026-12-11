@@ -186,6 +186,11 @@ def rendu_decision(payload, ref, genere_le):
                   f'Plafond de {nombre(gradins["plafond_m"], 2)} m · {texte(gradins.get("article"))}'
                   f' · page {texte(gradins.get("page"))}.</p>'
                   '<p>Accès aux logements, sous-sol et soutènements à reprendre pour cette esquisse.</p>')
+        circulation = gradins.get("circulation") or {}
+        if circulation.get("modules_etage"):
+            option += (f'<p>Une coursive de {nombre(circulation["largeur_m"], 2)} m relie '
+                       f'{circulation["relies_a_une_cage"]} des {circulation["modules_etage"]} modules d’étage '
+                       'à une cage superposée jusqu’au RDC. Accès depuis la rue, portes et escaliers à étudier.</p>')
         if gradins.get("ecart_rdc_aval_m") is not None:
             option += f'<p>Plancher jusqu’à {nombre(gradins["ecart_rdc_aval_m"], 2)} m au-dessus du point bas. Fondation ou soutènement à étudier.</p>'
         if gradins.get("demande_satisfaite") is not None:

@@ -6,7 +6,7 @@ import type { FeatureCollection } from 'geojson'
 import { creerMaquette3D, pointsAttr, COULEUR_TYPE, type Polygone } from './maquette3d'
 import { Bouton } from '../../ui/Bouton'
 
-interface Distribution { niveau: number; par_type: Record<string, number>; sdp_m2: number }
+interface Distribution { niveau: number; par_type: Record<string, number>; sdp_m2?: number }
 
 export interface Maquette3DProps {
   geojson: FeatureCollection
@@ -14,7 +14,7 @@ export interface Maquette3DProps {
   relief?: { profil_m: [number, number][]; profil_complet: boolean; niveau_zero_estime_m: number | null }
   distribution: Distribution[]
   stationnement: { liaison?: { seuil_m?: number; longueur_m?: number; plancher_m?: number } | null; rampe_detail?: { rampe_profondeur_m: number } | null; mode?: string | null; places_sous_sol?: number | null; niveaux_sous_sol?: number | null } | null
-  resume: { logements: number; places: number }
+  resume?: { logements: number; places: number }
   // phrases serveur décrivant chaque niveau (facultatif) : on retombe sur une phrase générée sinon.
   phrasesNiveaux?: Record<number, string>
   // le dernier niveau aérien est le volume des combles (labellisé « Combles », pas « Étage n »).
