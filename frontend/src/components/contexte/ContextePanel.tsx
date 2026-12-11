@@ -527,7 +527,7 @@ export function ContextePanel() {
               {/* ── 2 · POPULATION ET LOGEMENT (planche C-Population) — toutes sections FERMÉES par défaut. ── */}
               {/* RECETTE-PROD-1 (F) — vraie icône (glyphe maison) au lieu de la lettre « P ». */}
               <LigneCarte id="population" chiffre="habitants_n" ic="⌂" titre="Population et logement"
-                sous={`${d.population.logements != null ? `${fmt(d.population.logements)} logements` : ''}${d.population.vacance_pct != null ? ` · ${fmtDec(d.population.vacance_pct)} % vacants` : ''} · INSEE`}
+                sous={`${d.population.habitants != null ? `${fmt(d.population.habitants)} habitants` : ''}${d.population.logements != null ? `${d.population.habitants != null ? ' · ' : ''}${fmt(d.population.logements)} logements` : ''}`}
                 val={d.population.habitants != null ? `${fmt(d.population.habitants)} hab.` : null}>
                 {/* FICHES-V9 (Lot D, planche C-Population) — 4 tuiles, puis deux barres de composition,
                     puis vacants / construits avant 1991, puis le bloc « logement social · loi SRU ». */}
@@ -590,7 +590,7 @@ export function ContextePanel() {
                     <Boite className="mt-2">
                       <CapsLabel>Logement social · loi SRU</CapsLabel>
                       <p className="flex items-baseline gap-2">
-                        <span className="font-mono text-[22px] font-bold leading-none" style={{ color: m.color }}>{taux.toLocaleString('fr-FR')} %</span>
+                        <span className="whitespace-nowrap font-mono text-[22px] font-bold leading-none" style={{ color: m.color }}>{taux.toLocaleString('fr-FR')} %</span>
                         <span className="text-[11px] text-txt-mut">de logements sociaux, pour un objectif de {obj.toLocaleString('fr-FR')} %</span>
                       </p>
                       <div className="mt-2 h-2 overflow-hidden rounded-full bg-line">
