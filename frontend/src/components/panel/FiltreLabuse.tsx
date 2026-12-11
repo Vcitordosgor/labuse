@@ -23,6 +23,7 @@ import { Chevron } from '../ui/Chevron'
 import { ChevronSection } from './ChevronSection'   // ECRANS-NOV-1 §2 — chevron de catégorie (accordéon)
 import { Chip } from '../ui/Chip'
 import { useFiltre } from './filtreContext'   // M120 — binding partagé (carte OU cadrage projet)
+import { AddressAutocomplete } from '../AddressAutocomplete'   // PERIMETRE-1 — on RÉUTILISE la recherche d'adresse existante
 
 // ANALYSE-1 — le récapitulatif de la Révélation parle le NOUVEAU moteur (bandes de Score) ; l'ancien
 // helper `defTip` (tooltip des paliers Priorité/À suivre…) est retiré avec la ventilation par tier.
@@ -386,6 +387,56 @@ export function NumField({ field, ph, suffix }: { field: keyof Filters; ph: stri
   )
 }
 
+// PERIMETRE-1 — les 3 rayons proposés (1 km par défaut), en mètres. Pas de saisie libre (décision :
+// trois paliers lisibles, comme les autres filtres à choix).
+const PERIMETRE_RAYONS: { m: number; l: string }[] = [
+  { m: 1000, l: '1 km' }, { m: 2000, l: '2 km' }, { m: 5000, l: '5 km' },
+]
+
+// PERIMETRE-1 — le bloc « Périmètre » du panneau Filtre : un champ ADRESSE (la recherche existante,
+// AddressAutocomplete — aucun géocodeur neuf ; on consomme lon/lat de la suggestion), le choix du
+// rayon (1/2/5 km), et une croix pour tout retirer. Écrit perimetreAdresse/Lon/Lat/Rayon via le MÊME
+// binding `useFiltre` que les autres facettes (carte OU cadrage projet).
+export function PerimetreSection() {
+  const { filters, setFilter } = useFiltre()
+  const actif = filters.perimetreLon != null && filters.perimetreLat != null
+  const rayon = filters.perimetreRayon ?? 1000
+  const effacer = () => {
+    setFilter('perimetreAdresse', null); setFilter('perimetreLon', null)
+    setFilter('perimetreLat', null); setFilter('perimetreRayon', null)
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {!actif ? (
+        <AddressAutocomplete grammaires={['adresse']} placeholder="Adresse de référence…"
+          aria-label="Adresse du périmètre" data-testid="perimetre-adresse"
+          onSelect={(sel) => {
+            setFilter('perimetreAdresse', sel.label)
+            setFilter('perimetreLon', sel.lon)
+            setFilter('perimetreLat', sel.lat)
+            if (filters.perimetreRayon == null) setFilter('perimetreRayon', 1000)
+          }} />
+      ) : (
+        <div className="flex items-start gap-2 rounded-md border border-line-2 bg-surface-3/60 px-2.5 py-1.5">
+          <span className="min-w-0 flex-1 break-words text-[12px] leading-snug text-txt">
+            {filters.perimetreAdresse ?? 'Point choisi'}
+          </span>
+          <button type="button" data-perimetre-effacer aria-label="Retirer le périmètre" onClick={effacer}
+            className="shrink-0 text-[13px] leading-none text-txt-dim hover:text-mint">✕</button>
+        </div>
+      )}
+      {actif && (
+        <div className="flex flex-col gap-0.5">
+          {PERIMETRE_RAYONS.map((r) => (
+            <LigneChoix key={r.m} dataAttr="data-perimetre-rayon" label={r.l}
+              on={rayon === r.m} onClick={() => setFilter('perimetreRayon', r.m)} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // RECETTE-1 (E2, Vic 04/10) — le GROUPE « CAPACITÉ » (CapaciteSection : logements possibles ≥ N +
 // destination ; SDP restante / Déjà bâti d'« Affiner ») est ENTIÈREMENT RETIRÉ. Les clés restent
 // inertes côté store ⇒ un vieux hash / une vue / une veille s'ouvre sans erreur (clé ignorée).
@@ -744,7 +795,7 @@ export function FiltreLabuse({ onRetract, enVeille }: { onRetract?: () => void; 
   const analyseOn = filters.analyseLabuse
   // RETOURS-18 pt 21 — les QUATRE catégories sont EXCLUSIVES : une seule ouverte à la fois, toutes
   // fermées à l'ouverture du panneau. L'état d'ouverture est LEVÉ ici ; chaque AccordionCat est piloté.
-  type Cat = 'communes' | 'terrain' | 'affiner' | 'proprietaire'
+  type Cat = 'communes' | 'perimetre' | 'terrain' | 'affiner' | 'proprietaire'   // PERIMETRE-1 — « Périmètre » sous Communes
   const [openCat, setOpenCat] = useState<null | Cat>(null)
   const toggleCat = (c: Cat) => setOpenCat((o) => (o === c ? null : c))
   // RETOURS-18 pt 21 — « montrer plus » de communes : ~10 d'abord, puis « … N autres ».
@@ -957,6 +1008,19 @@ export function FiltreLabuse({ onRetract, enVeille }: { onRetract?: () => void; 
               </button>
             )}
           </div>
+        </AccordionCat>
+      </div>
+
+      {/* ─── PÉRIMÈTRE — adresse + rayon (ST_DWithin serveur). EN FAÇADE, juste sous Communes.
+          Sans numéro : il s'insère entre « 1 · Communes » et « 2 · Le terrain » sans renuméroter le
+          reste (diff minimal, garde-fou « pas d'élargissement »). Se combine en ET avec tout. ─── */}
+      <div data-perimetre-filtre>
+        <AccordionCat cls="mt-3" titre="Périmètre" open={openCat === 'perimetre'} onToggle={() => toggleCat('perimetre')}
+          info="Ne garde que les parcelles à moins d’un rayon (1, 2 ou 5 km) d’une adresse de référence. Se combine avec les autres filtres."
+          badge={filters.perimetreLon != null && filters.perimetreRayon != null
+            ? `≤ ${filters.perimetreRayon >= 1000 ? `${filters.perimetreRayon / 1000} km` : `${filters.perimetreRayon} m`}`
+            : 'Aucun'}>
+          <PerimetreSection />
         </AccordionCat>
       </div>
 

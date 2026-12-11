@@ -9,7 +9,7 @@ import { ALL_TIER_META, ZONE_FAM_META, ZONE_FAM_ORDER } from '../../lib/status'
 import { MAP_THEME } from '../../lib/mapTheme'
 import { TOKENS } from '../../lib/tokens'
 import { PERMIS_ETAT_COLOR } from '../../lib/permisEtats'
-import { fmtArea, fmtDistance, pathLength, polygonArea, roughCentroid, type LngLat } from '../../lib/geo'
+import { fmtArea, fmtDistance, pathLength, polygonArea, roughCentroid, circlePolygon, type LngLat } from '../../lib/geo'
 import { communePastille } from '../../lib/communes'
 import { useApp, type Filters, type MapTool } from '../../store/useApp'
 import { BASEMAP_SOURCES, ORTHO_MONDE, activeBasemapKey } from './basemaps'
@@ -1270,6 +1270,14 @@ export function MapView() {
       m.addLayer({ id: 'zone-fill', type: 'fill', source: 'zone', paint: { 'fill-color': '#5CE6A1', 'fill-opacity': 0.06 } })
       m.addLayer({ id: 'zone-line', type: 'line', source: 'zone', paint: { 'line-color': '#5CE6A1', 'line-width': 1.6, 'line-dasharray': [3, 2] } })
 
+      // PERIMETRE-1 — filtre « Périmètre » : le CERCLE (polygone géodésique de remplissage + contour)
+      // et le REPÈRE sur l'adresse (point). Même carrosserie mint que la zone. Les layers Polygon/Point
+      // partagent la source ; le rendu est piloté par l'effet plus bas (setData + cadrage).
+      m.addSource('perimetre', { type: 'geojson', data: EMPTY_FC as never })
+      m.addLayer({ id: 'perimetre-fill', type: 'fill', source: 'perimetre', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#5CE6A1', 'fill-opacity': 0.08 } })
+      m.addLayer({ id: 'perimetre-line', type: 'line', source: 'perimetre', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'line-color': '#5CE6A1', 'line-width': 1.6, 'line-dasharray': [3, 2] } })
+      m.addLayer({ id: 'perimetre-pt', type: 'circle', source: 'perimetre', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 5, 'circle-color': '#5CE6A1', 'circle-stroke-color': '#06130C', 'circle-stroke-width': 2 } })
+
       const parcelLayers = ['parcels-fill', 'ile-fill']
       for (const layerId of parcelLayers) {
         m.on('mouseenter', layerId, () => { if (!toolRef.current) m.getCanvas().style.cursor = 'pointer' })
@@ -2078,6 +2086,29 @@ export function MapView() {
       : EMPTY_FC
     ;(m.getSource('zone') as maplibregl.GeoJSONSource | undefined)?.setData(data as never)
   }, [zone, mapReady])
+
+  // PERIMETRE-1 — cercle du périmètre + repère sur l'adresse, et CADRAGE sur le cercle quand il
+  // apparaît / change (point ou rayon). Mêmes garde-fous que la zone (ready/mapReady). Dépend des 3
+  // primitives (lon/lat/rayon) : ne se rejoue qu'à un vrai changement, jamais à chaque rendu.
+  useEffect(() => {
+    const m = map.current
+    if (!m || !ready.current) return
+    const lon = filters.perimetreLon, lat = filters.perimetreLat, ray = filters.perimetreRayon
+    const on = lon != null && lat != null && ray != null
+    const ring = on ? circlePolygon([lon, lat], ray) : null
+    const data = on && ring
+      ? { type: 'FeatureCollection', features: [
+          { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] }, properties: {} },
+          { type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: {} },
+        ] }
+      : EMPTY_FC
+    ;(m.getSource('perimetre') as maplibregl.GeoJSONSource | undefined)?.setData(data as never)
+    if (on && ring) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+      for (const [x, y] of ring) { if (x < minX) minX = x; if (y < minY) minY = y; if (x > maxX) maxX = x; if (y > maxY) maxY = y }
+      m.fitBounds([[minX, minY], [maxX, maxY]], { padding: 56, maxZoom: 16, duration: 800 })
+    }
+  }, [filters.perimetreLon, filters.perimetreLat, filters.perimetreRayon, mapReady])
 
   // ───────────────────────── outils de mesure ─────────────────────────
   const readout = tool === 'distance' && measure.pts.length >= 2 ? fmtDistance(pathLength(measure.pts))

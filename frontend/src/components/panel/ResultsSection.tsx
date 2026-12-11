@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { getAnalyse, getAnalyseStats, getCommunes, getFiltre, getNoteClassement, getParcelsGeojson, getResults, type BandeGroupe, type ClasserKey, type QualiteKey, type SignalNiveauKey, type SortKey } from '../../lib/api'
 import { hasScopeFilters, matchAll, type ParcelProps } from '../../lib/filters'
 import { surfaceTerrain } from '../../lib/surface'
-import { roughCentroid } from '../../lib/geo'
+import { roughCentroid, distanceMeters, fmtDistance, type LngLat } from '../../lib/geo'
 import { fmtInt as fmt, fmtDateNum } from '../../lib/format'
 import { ALL_TIER_META, BANDE_META, bandeMeta, etatBienMeta, signalMeta, type Bande, verdictMeta } from '../../lib/status'
 import { raisonDominante } from '../../lib/raison'
@@ -55,7 +55,7 @@ function ResultCard({ p, communeLabel, factual = false }: { p: ParcelProps & { c
           <div data-card-adresse className={`truncate text-[10.5px] text-txt-dim ${p.adresse ? '' : 'opacity-60'}`}>
             {p.adresse ?? 'Adresse non disponible'}
           </div>
-          <div className="truncate text-[11px] text-txt-mut tnum">{surfaceTerrain(p) ? `${fmt(surfaceTerrain(p))} m²` : '—'} · {p.commune ?? communeLabel}</div>
+          <div className="truncate text-[11px] text-txt-mut tnum">{surfaceTerrain(p) ? `${fmt(surfaceTerrain(p))} m²` : '—'} · {p.commune ?? communeLabel}{p.distance_m != null && <> · <span data-card-distance>{fmtDistance(p.distance_m)}</span></>}</div>
         </div>
       </button>
     )
@@ -145,7 +145,7 @@ function ResultCard({ p, communeLabel, factual = false }: { p: ParcelProps & { c
         <div data-card-adresse className={`truncate text-[10.5px] text-txt-dim ${p.adresse ? '' : 'opacity-60'}`}>
           {p.adresse ?? 'Adresse non disponible'}
         </div>
-        <div className="truncate text-[11px] text-txt-mut tnum">{surfaceTerrain(p) ? `${fmt(surfaceTerrain(p))} m²` : '—'} · {p.commune ?? communeLabel}</div>
+        <div className="truncate text-[11px] text-txt-mut tnum">{surfaceTerrain(p) ? `${fmt(surfaceTerrain(p))} m²` : '—'} · {p.commune ?? communeLabel}{p.distance_m != null && <> · <span data-card-distance>{fmtDistance(p.distance_m)}</span></>}</div>
       </div>
       <div className="ml-2 flex shrink-0 flex-col items-end">
         {/* M135 P2 — la PROBABILITÉ en FRACTION humaine (« 1/5 sous 1 an »), jamais un « ×N ».
@@ -224,7 +224,7 @@ const GROUPE_ORDER = (p: Pick<ParcelProps, 'etage0' | 'tier_v2'>): number => {
 // Même sémantique que le serveur (_q_v2_list) : un seul comportement de tri, client et serveur.
 export type SortableRow = Pick<ParcelProps, 'etage0' | 'tier_v2' | 'mult_v2' | 'surface_m2'
   | 'surface_terrain_m2' | 'contenance_m2' | 'rang_v2'>
-  & { commune?: string; adresse?: string | null; sdp_residuelle_m2?: number | null }
+  & { commune?: string; adresse?: string | null; sdp_residuelle_m2?: number | null; distance_m?: number | null }
 export function sortRows<T extends SortableRow>(rows: T[], sort: SortKey, groupes: boolean): T[] {
   return rows.slice().sort((a, b) => {
     if (groupes) {
@@ -248,6 +248,8 @@ export function sortRows<T extends SortableRow>(rows: T[], sort: SortKey, groupe
       if (as !== bs) return bs - as
       return (surfaceTerrain(b) ?? -1) - (surfaceTerrain(a) ?? -1)
     }
+    // PERIMETRE-1 — tri « par distance » : les plus proches du point d'abord (mode commune, client).
+    if (sort === 'distance') return (a.distance_m ?? Infinity) - (b.distance_m ?? Infinity)
     if (sort === 'mult') return (b.mult_v2 ?? -1) - (a.mult_v2 ?? -1)
     // CONTENANCE-1 (Lot B) : tri Surface = surface de TERRAIN (contenance si présente, sinon dessin).
     if (sort === 'surface') return (surfaceTerrain(b) ?? -1) - (surfaceTerrain(a) ?? -1)
@@ -438,7 +440,7 @@ function AnalyseCard({ p, communeLabel }: { p: ParcelProps & { commune?: string 
           )}
         </div>
         <div data-card-adresse className={`truncate text-[10.5px] text-txt-dim ${p.adresse ? '' : 'opacity-60'}`}>{p.adresse ?? 'Adresse non disponible'}</div>
-        <div className="truncate text-[11px] text-txt-mut tnum">{surfaceTerrain(p) ? `${fmt(surfaceTerrain(p))} m²` : '—'} · {p.commune ?? communeLabel}</div>
+        <div className="truncate text-[11px] text-txt-mut tnum">{surfaceTerrain(p) ? `${fmt(surfaceTerrain(p))} m²` : '—'} · {p.commune ?? communeLabel}{p.distance_m != null && <> · <span data-card-distance>{fmtDistance(p.distance_m)}</span></>}</div>
         {/* CHASSE-FIX-2 (D04) — on NOMME la cause (libellé serveur « Non retenue — … ») au lieu du
             code brut (« terrain_exigu »). Vaut pour la bande NC (« Analyse incomplète ») ET la bande
             0 (« terrain trop étroit… ») : plus jamais une bande 0 muette. Repli sur le code brut si
@@ -528,8 +530,18 @@ export function ResultsSection() {
   // « Potentiel » servait une SDP résiduelle = calcul LABUSE, retirée de la vue factuelle). Surface
   // reste en second (inversible) dans les deux modes.
   const [sort, setSort] = useState<SortKey>(analyse ? 'rang' : 'adresse')
-  const sorts = analyse ? SORTS : FACTUAL_SORTS
+  // PERIMETRE-1 — tri « par distance » proposé dès qu'un périmètre est posé (liste brute / factuelle,
+  // la seule à barre de tri libre ; l'analyse garde son ordre bande→Signal, cf. garde-fou « ne touche
+  // pas à l'algo/au scoring »). La distance est AFFICHÉE sur chaque ligne des deux listes.
+  const perimActif = filters.perimetreLon != null && filters.perimetreLat != null && filters.perimetreRayon != null
+  const sorts: { key: SortKey; label: string; tip: string; dir?: string }[] = [
+    ...(analyse ? SORTS : FACTUAL_SORTS),
+    ...(perimActif && !analyse ? [{ key: 'distance' as SortKey, label: 'Distance', tip: 'Les plus proches du point d’abord', dir: '↑' }] : []),
+  ]
   useEffect(() => { setSort(analyse ? 'rang' : 'adresse') }, [analyse])
+  // PERIMETRE-1 — si le périmètre est retiré alors que le tri « distance » était actif, on repasse au
+  // défaut factuel (sinon un tri orphelin, absent de la barre et retombé sur « rang » côté serveur).
+  useEffect(() => { if (!perimActif && sort === 'distance') setSort(analyse ? 'rang' : 'adresse') }, [perimActif, sort, analyse])
   // M69 A — GROUPEMENT PAR TIER : appliqué UNIQUEMENT pour le tri par défaut « Probabilité de
   // vente » (rang) en mode analyse (M55-H p5). Un tri de COLONNE (Surface) doit produire un ordre
   // GLOBAL monotone → on lève le groupement. Ce booléen pilote client ET serveur (un seul point).
@@ -648,11 +660,16 @@ export function ResultsSection() {
     }
     // M69 A — tri client (mode commune) via la fonction pure `sortRows` : GLOBAL pour Surface,
     // groupé par tier seulement pour rang (cf. `groupes`). Même comportement que le serveur.
+    // PERIMETRE-1 — en mode commune (géojson), on calcule la distance au CENTROÏDE (seule géométrie en
+    // mémoire) pour l'afficher et trier « par distance ». matchAll a déjà exclu les parcelles hors
+    // rayon (et sans centroïde), donc `p.centroid` est présent ici.
+    const point: LngLat | null = perimActif ? [filters.perimetreLon!, filters.perimetreLat!] : null
     const filtered = props
       .filter((p) => matchAll(p, filters, zone))
       .filter((p) => !qNorm || p.idu.toUpperCase().includes(qNorm) || p.idu.slice(8).toUpperCase().includes(qNorm))
+      .map((p) => (point && p.centroid ? { ...p, distance_m: Math.round(distanceMeters(p.centroid, point)) } : p))
     return sortRows(filtered, sort, groupes)
-  }, [ile, serverRows, props, filters, zone, qNorm, sort, groupes])
+  }, [ile, serverRows, props, filters, zone, qNorm, sort, groupes, perimActif])
   // RETOURS-10 (T3) — mode commune : le GeoJSON est complet en mémoire, mais on ne le déverse JAMAIS d'un
   // coup (« Tout voir » figeait l'app). Fenêtre de 200, « Voir 200 de plus » incrémental (usePagination),
   // position de défilement conservée (on APPEND). Mode île : la pagination serveur (200/page) borne déjà.
