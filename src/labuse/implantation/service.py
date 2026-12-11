@@ -506,7 +506,7 @@ def _raccorder_sous_sol(scenario, regles, session=None):
     ss = scene.sous_sol
     if not ss:
         return
-    diagnostic = liaison(scene, conv, session=session) or {
+    diagnostic = liaison(scene, conv, session=session, desserte=regles.desserte, logements=scenario.capacite.logements) or {
         "reliees": None, "total": ss.get("places_niveau_moins1", 0),
         "motif": "L’accès direct par l’aval reste à établir sur le terrain." if ss.get("places")
                  else "Aucun emplacement dessiné au sous-sol."}

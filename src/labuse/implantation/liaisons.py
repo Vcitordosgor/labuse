@@ -179,7 +179,7 @@ def _remplacer_niveau(scene, solution):
     return rampe
 
 
-def liaison(scene, conv, session=None):
+def liaison(scene, conv, session=None, *, desserte=None, logements=0):
     """Diagnostic sur les géométries retenues. Une simple proximité ne prouve pas une liaison."""
     ss = scene.sous_sol or {}
     if not ss.get("places"):
@@ -218,6 +218,19 @@ def liaison(scene, conv, session=None):
                             "essai_reliees": len(cases),
                             "motif": f"Autre tracé depuis la rue, non retenu · {len(cases)} places reliées "
                                      f"sur {len(places)}. Accès au plan affiché non démontré."}
+                largeur_note = ""
+                if (desserte and logements >= (desserte.get("seuil_logements") or 0)
+                        and (desserte.get("largeur_min_m") or 0) > w):
+                    from dataclasses import replace
+                    large = desserte["largeur_min_m"]
+                    alternative = laterale(scene, replace(conv, rampe_largeur_m=large),
+                                           longueur, len(places), session, plancher)
+                    source = " · ".join(str(x) for x in (desserte.get("article"),
+                                        f"p. {desserte['page_pdf']}" if desserte.get("page_pdf") else "") if x)
+                    largeur_note = f" Voirie de {large:g} m" + (f" ({source})" if source else "")
+                    largeur_note += ". Application à la rampe à confirmer."
+                    if alternative:
+                        largeur_note += f" Essai à {large:g} m · {len(alternative[3])} places reliées en plan."
                 _remplacer_niveau(scene, essai)
                 return {"reliees": len(cases), "total": len(places), "longueur_m": round(utile, 2),
                         "rampe": Objet("rampe", acces, niveau=-1), "profil_m": profil,
@@ -227,7 +240,7 @@ def liaison(scene, conv, session=None):
                         "motif": (f"Seuil IGN {profil[0][1]:.2f} m · −1 supposé {plancher:.2f} m · "
                                   f"descente de {utile:.2f} m à {inclinaison:.1f} % · largeur {w:g} m · "
                                   f"paliers de 2 et {conv.allee_largeur_m:g} m").replace(".", ",")
-                                 + ". Girations, transitions et voirie à valider."}
+                                 + ". Girations, transitions et voirie à valider." + largeur_note}
     rampe, n = rampe_droite(scene, longueur, w, places, allees, conv.place_largeur_m)
     if n < len(places) and not ss.get("places_niveau_moins2"):
         solution = _composer(scene, conv, longueur, len(places))
