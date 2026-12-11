@@ -1,0 +1,107 @@
+2026-12-09 22:22:25 SUITE recalcul — attente des workers résiduel
+2026-12-10 06:34:43 résiduel run 19 : 433229 lignes, 0 parcelle(s) en vigueur manquante(s)
+✓ run 19 : 29266 calculées · 26050 avec cause · 0 erreur(s) · 28066s (None)
+✓ run 19 : 29205 calculées · 26112 avec cause · 0 erreur(s) · 28096s (None)
+✓ run 19 : 29166 calculées · 26151 avec cause · 0 erreur(s) · 28008s (None)
+✓ run 19 : 29188 calculées · 26129 avec cause · 0 erreur(s) · 27950s (None)
+✓ run 19 : 29302 calculées · 26014 avec cause · 0 erreur(s) · 28034s (None)
+2026-12-10 06:34:43 [disque] avant 5 filtre bâti + p_model (résiduel servi) : 23.45 Gio libres
+2026-12-10 06:35:43 === 5 filtre bâti + p_model (résiduel servi)
+2026-12-10 06:35:43   sauvegarde parcel_filtre_bati_bak_recalc__20261209_064059
+2026-12-10 06:35:44   sauvegarde p_model_frame_bak_recalc__20261209_064059
+2026-12-10 06:35:44   sauvegarde p_model_mut_all_bak_recalc__20261209_064059
+2026-12-10 06:35:44   sauvegarde p_model_mut_l2_bak_recalc__20261209_064059
+2026-12-10 06:35:44   sauvegarde p_model_permits_bak_recalc__20261209_064059
+2026-12-10 06:35:44   sauvegarde p_model_bati_bak_recalc__20261209_064059
+2026-12-10 06:35:44   sauvegarde p_model_static_bak_recalc__20261209_064059
+2026-12-10 06:35:47   sauvegarde p_model_dataset_bak_recalc__20261209_064059
+filtre_bati : {'servie': 52166, 'divisible': 25629, 'saturee': 214802, 'communes_calibrees': 21}
+p_model build_all ok
+2026-12-10 06:38:45 [disque] avant 6 blocs, renouvellement : 21.72 Gio libres
+2026-12-10 06:39:45 === 6 blocs, renouvellement
+2026-12-10 06:39:45   sauvegarde parcel_blocs_bak_recalc__20261209_064059
+2026-12-10 06:39:45   sauvegarde parcel_bloc_membres_bak_recalc__20261209_064059
+2026-12-10 06:39:45   sauvegarde parcel_renouvellement_bak_recalc__20261209_064059
+✓ BLOCS-BUILD : 11181 blocs, 60640 parcelles (résiduel run_seq 18, 661s).
+  #13    97411000AT0710  99.5 (47+29+24)  U   sdp= 4263 surf= 13031  deja_bati_probable
+  #14    97416000DN0312  99.5 (47+29+24)  U   sdp= 4951 surf= 13035  ensemble_bati
+  #15    97407000AS0101  99.4 (47+29+23)  U   sdp=18204 surf= 14477  ensemble_bati
+  #16    97407000AS0125  99.4 (47+29+23)  U   sdp=25164 surf= 15091  ensemble_bati
+  #17    97407000BE0200  99.4 (47+29+24)  U   sdp= 8777 surf= 10294  deja_bati_probable
+  #18    97411000DP0501  99.4 (47+29+24)  U   sdp= 7204 surf= 10520  ensemble_bati
+  #19    97411000HT0176  99.4 (47+29+24)  U   sdp= 3260 surf= 15240  ensemble_bati
+  #20    97407000AS0113  99.3 (47+29+23)  U   sdp=10259 surf= 11004  ensemble_bati
+2026-12-10 06:51:36 [disque] avant 7 classement en dernier : q_v22_recalc (NON servi), résiduel run 19 : 21.70 Gio libres
+2026-12-10 06:52:36 === 7 classement en dernier : q_v22_recalc (NON servi), résiduel run 19
+2026-12-10 06:52:42   sauvegarde p_model_ext_dataset_bak_recalc__20261209_064059
+2026-12-10 06:52:43   sauvegarde p_model_ext_dvf_bak_recalc__20261209_064059
+2026-12-10 06:52:43   sauvegarde p_model_ext_mut_all_bak_recalc__20261209_064059
+2026-12-10 06:52:43   sauvegarde p_model_ext_mut_l2_bak_recalc__20261209_064059
+2026-12-10 06:52:43   sauvegarde p_model_ext_copro_bak_recalc__20261209_064059
+  cache spatial_layers_sub vérifié : 1449531 pièces
+  ✓ Les Avirons : 8636 évaluées (461s)
+  ✓ Bras-Panon : 6056 évaluées (728s)
+  ✓ Entre-Deux : 6341 évaluées (998s)
+  ✓ L'Étang-Salé : 9133 évaluées (1370s)
+  ✓ Petite-Île : 13196 évaluées (1849s)
+  ✓ La Plaine-des-Palmistes : 6465 évaluées (2146s)
+  ✓ Le Port : 10242 évaluées (2612s)
+  ✓ La Possession : 13407 évaluées (3280s)
+  ✓ Saint-André : 22695 évaluées (4398s)
+  ✓ Saint-Benoît : 21748 évaluées (5391s)
+  ✓ Saint-Denis : 38295 évaluées (7158s)
+  ✓ Saint-Joseph : 29027 évaluées (8538s)
+  ✓ Saint-Leu : 23046 évaluées (9704s)
+  ✓ Saint-Louis : 29304 évaluées (11415s)
+  ✓ Saint-Paul : 51359 évaluées (14027s)
+  ✓ Saint-Pierre : 42558 évaluées (16272s)
+  ✓ Saint-Philippe : 4173 évaluées (16492s)
+  ✓ Sainte-Marie : 16784 évaluées (17402s)
+  ✓ Sainte-Rose : 6295 évaluées (17700s)
+  ✓ Sainte-Suzanne : 12615 évaluées (18394s)
+  ✓ Salazie : 7053 évaluées (18775s)
+  ✓ Le Tampon : 42877 évaluées (20914s)
+  ✓ Les Trois-Bassins : 5341 évaluées (21173s)
+  ✓ Cilaos : 6583 évaluées (21499s)
+  ⚠ signaux constants EXEMPTÉS (arbitrage en cours) : pv_candidat
+✓ FLUX-RUN [q_v22_recalc] : 433229 parcelles scorées, tiers {'sans_signal': 432688, 'a_suivre': 474, 'priorite': 67} (22115s total). Manifeste candidat écrit (cascade q_v22_recalc). NON servi — bascule manuelle.
+2026-12-10 13:01:21 [disque] après flux-run : 7.82 Gio libres
+    410000/433229 parcelles…
+    412000/433229 parcelles…
+    414000/433229 parcelles…
+    416000/433229 parcelles…
+    418000/433229 parcelles…
+    420000/433229 parcelles…
+    422000/433229 parcelles…
+    424000/433229 parcelles…
+    426000/433229 parcelles…
+    428000/433229 parcelles…
+    430000/433229 parcelles…
+    432000/433229 parcelles…
+    433229/433229 parcelles…
+✓ run « q_v22_recalc » : 433229 parcelles scorées · 70s (écrit)
+    bande 0: 176293
+    bande A: 5644
+    bande B: 30944
+    bande C: 42025
+    bande D: 88462
+    bande NC: 89861
+2026-12-10 13:02:38 [disque] avant 8 tuiles (label servi q_v20) + caches : 8.49 Gio libres
+2026-12-10 13:03:38 === 8 tuiles (label servi q_v20) + caches
+2026-12-10 13:03:40   sauvegarde mvt_parcels_bak_recalc__20261209_064059
+  parcel_couche_intersection: 4766 couches, 4471 géométries distinctes
+  parcel_couche_intersection: parcelles 1..4001 (+32294, cumul 32294)
+  parcel_couche_intersection: parcelles 100001..104001 (+6900, cumul 315979)
+  parcel_couche_intersection: parcelles 200001..204001 (+25793, cumul 612667)
+  parcel_couche_intersection: parcelles 300001..304001 (+27016, cumul 930377)
+  parcel_couche_intersection: parcelles 400001..404001 (+19402, cumul 1390110)
+parcel_couche_intersection : 1620014 intersections matérialisées (servitudes seulement, serv_version c=20261205095928731:11220|p=434582:437616).
+✓ parcel_couche_intersection : 1620014 intersections (servitudes).
+SET
+DELETE 1978
+DELETE 179
+DELETE 24
+2026-12-10 17:58:38 manifeste servi inchangé
+résiduel servi|18
+2026-12-10 17:58:38 [disque] fin : 8.78 Gio libres
+2026-12-10 17:58:38 FIN recalcul

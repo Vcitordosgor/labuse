@@ -1,0 +1,180 @@
+╭───────────────────── Traceback (most recent call last) ──────────────────────╮
+│ /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy │
+│ /engine/base.py:1969 in _exec_single_context                                 │
+│                                                                              │
+│   1966 │   │   │   │   │   │   │   evt_handled = True                        │
+│   1967 │   │   │   │   │   │   │   break                                     │
+│   1968 │   │   │   │   if not evt_handled:                                   │
+│ ❱ 1969 │   │   │   │   │   self.dialect.do_execute(                          │
+│   1970 │   │   │   │   │   │   cursor, str_statement, effective_parameters,  │
+│        context                                                               │
+│   1971 │   │   │   │   │   )                                                 │
+│   1972                                                                       │
+│                                                                              │
+│ /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy │
+│ /engine/default.py:952 in do_execute                                         │
+│                                                                              │
+│    949 │   │   cursor.executemany(statement, parameters)                     │
+│    950 │                                                                     │
+│    951 │   def do_execute(self, cursor, statement, parameters,               │
+│        context=None):                                                        │
+│ ❱  952 │   │   cursor.execute(statement, parameters)                         │
+│    953 │                                                                     │
+│    954 │   def do_execute_no_params(self, cursor, statement, context=None):  │
+│    955 │   │   cursor.execute(statement)                                     │
+│                                                                              │
+│ /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/psycopg/cu │
+│ rsor.py:117 in execute                                                       │
+│                                                                              │
+│   114 │   │   │   │   │   self._execute_gen(query, params, prepare=prepare,  │
+│       binary=binary)                                                         │
+│   115 │   │   │   │   )                                                      │
+│   116 │   │   except e._NO_TRACEBACK as ex:                                  │
+│ ❱ 117 │   │   │   raise ex.with_traceback(None)                              │
+│   118 │   │   return self                                                    │
+│   119 │                                                                      │
+│   120 │   def executemany(                                                   │
+╰──────────────────────────────────────────────────────────────────────────────╯
+InternalError_: tuple concurrently updated
+
+The above exception was the direct cause of the following exception:
+
+╭───────────────────── Traceback (most recent call last) ──────────────────────╮
+│ /Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/cli.py:2633 in        │
+│ compute_residuel_cmd                                                         │
+│                                                                              │
+│   2630 │   if (new_run is None) == (into_run is None):                       │
+│   2631 │   │   typer.echo("Désigner UN run cible : --new-run <label> OU      │
+│        --into-run <seq> (jamais le servi).")                                 │
+│   2632 │   │   raise typer.Exit(2)                                           │
+│ ❱ 2633 │   models.ensure_residuel_cache(engine())   # assure aussi le schéma │
+│        de versionnement                                                      │
+│   2634 │   if parcelles_fichier:                                             │
+│   2635 │   │   resolved = None                                               │
+│   2636 │   │   source = f"fichier {parcelles_fichier}"                       │
+│                                                                              │
+│ /Users/openclaw/Desktop/labuse-sources-fix4/src/labuse/models.py:2164 in     │
+│ ensure_residuel_cache                                                        │
+│                                                                              │
+│   2161 │                                                                     │
+│   2162 │   with engine.begin() as c:                                         │
+│   2163 │   │   ensure_runs_schema(c)                                         │
+│ ❱ 2164 │   │   c.execute(_t(ZONE_FAMILLE_FN))   # ZONES-FAMILLE-1 : source   │
+│        SQL unique de la famille de zone                                      │
+│   2165 │   │   if c.execute(_t("SELECT relkind FROM pg_class WHERE           │
+│        relname='parcel_residuel'")).scalar() == "v":                         │
+│   2166 │   │   │   return  # M135 : déjà migré en vue — rien à faire sur la  │
+│        vue                                                                   │
+│   2167 │   │   c.execute(_t(                                                 │
+│                                                                              │
+│ /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy │
+│ /engine/base.py:1421 in execute                                              │
+│                                                                              │
+│   1418 │   │   except AttributeError as err:                                 │
+│   1419 │   │   │   raise exc.ObjectNotExecutableError(statement) from err    │
+│   1420 │   │   else:                                                         │
+│ ❱ 1421 │   │   │   return meth(                                              │
+│   1422 │   │   │   │   self,                                                 │
+│   1423 │   │   │   │   distilled_parameters,                                 │
+│   1424 │   │   │   │   execution_options or NO_OPTIONS,                      │
+│                                                                              │
+│ /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy │
+│ /sql/elements.py:526 in _execute_on_connection                               │
+│                                                                              │
+│    523 │   │   if self.supports_execution:                                   │
+│    524 │   │   │   if TYPE_CHECKING:                                         │
+│    525 │   │   │   │   assert isinstance(self, Executable)                   │
+│ ❱  526 │   │   │   return connection._execute_clauseelement(                 │
+│    527 │   │   │   │   self, distilled_params, execution_options             │
+│    528 │   │   │   )                                                         │
+│    529 │   │   else:                                                         │
+│                                                                              │
+│ /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy │
+│ /engine/base.py:1643 in _execute_clauseelement                               │
+│                                                                              │
+│   1640 │   │   │   schema_translate_map=schema_translate_map,                │
+│   1641 │   │   │   linting=self.dialect.compiler_linting |                   │
+│        compiler.WARN_LINTING,                                                │
+│   1642 │   │   )                                                             │
+│ ❱ 1643 │   │   ret = self._execute_context(                                  │
+│   1644 │   │   │   dialect,                                                  │
+│   1645 │   │   │   dialect.execution_ctx_cls._init_compiled,                 │
+│   1646 │   │   │   compiled_sql,                                             │
+│                                                                              │
+│ /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy │
+│ /engine/base.py:1848 in _execute_context                                     │
+│                                                                              │
+│   1845 │   │   if context.execute_style is ExecuteStyle.INSERTMANYVALUES:    │
+│   1846 │   │   │   return self._exec_insertmany_context(dialect, context)    │
+│   1847 │   │   else:                                                         │
+│ ❱ 1848 │   │   │   return self._exec_single_context(                         │
+│   1849 │   │   │   │   dialect, context, statement, parameters               │
+│   1850 │   │   │   )                                                         │
+│   1851                                                                       │
+│                                                                              │
+│ /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy │
+│ /engine/base.py:1988 in _exec_single_context                                 │
+│                                                                              │
+│   1985 │   │   │   result = context._setup_result_proxy()                    │
+│   1986 │   │                                                                 │
+│   1987 │   │   except BaseException as e:                                    │
+│ ❱ 1988 │   │   │   self._handle_dbapi_exception(                             │
+│   1989 │   │   │   │   e, str_statement, effective_parameters, cursor,       │
+│        context                                                               │
+│   1990 │   │   │   )                                                         │
+│   1991                                                                       │
+│                                                                              │
+│ /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy │
+│ /engine/base.py:2365 in _handle_dbapi_exception                              │
+│                                                                              │
+│   2362 │   │   │   │   raise newraise.with_traceback(exc_info[2]) from e     │
+│   2363 │   │   │   elif should_wrap:                                         │
+│   2364 │   │   │   │   assert sqlalchemy_exception is not None               │
+│ ❱ 2365 │   │   │   │   raise                                                 │
+│        sqlalchemy_exception.with_traceback(exc_info[2]) from e               │
+│   2366 │   │   │   else:                                                     │
+│   2367 │   │   │   │   assert exc_info[1] is not None                        │
+│   2368 │   │   │   │   raise exc_info[1].with_traceback(exc_info[2])         │
+│                                                                              │
+│ /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy │
+│ /engine/base.py:1969 in _exec_single_context                                 │
+│                                                                              │
+│   1966 │   │   │   │   │   │   │   evt_handled = True                        │
+│   1967 │   │   │   │   │   │   │   break                                     │
+│   1968 │   │   │   │   if not evt_handled:                                   │
+│ ❱ 1969 │   │   │   │   │   self.dialect.do_execute(                          │
+│   1970 │   │   │   │   │   │   cursor, str_statement, effective_parameters,  │
+│        context                                                               │
+│   1971 │   │   │   │   │   )                                                 │
+│   1972                                                                       │
+│                                                                              │
+│ /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/sqlalchemy │
+│ /engine/default.py:952 in do_execute                                         │
+│                                                                              │
+│    949 │   │   cursor.executemany(statement, parameters)                     │
+│    950 │                                                                     │
+│    951 │   def do_execute(self, cursor, statement, parameters,               │
+│        context=None):                                                        │
+│ ❱  952 │   │   cursor.execute(statement, parameters)                         │
+│    953 │                                                                     │
+│    954 │   def do_execute_no_params(self, cursor, statement, context=None):  │
+│    955 │   │   cursor.execute(statement)                                     │
+│                                                                              │
+│ /Users/openclaw/Desktop/labuse/.venv/lib/python3.12/site-packages/psycopg/cu │
+│ rsor.py:117 in execute                                                       │
+│                                                                              │
+│   114 │   │   │   │   │   self._execute_gen(query, params, prepare=prepare,  │
+│       binary=binary)                                                         │
+│   115 │   │   │   │   )                                                      │
+│   116 │   │   except e._NO_TRACEBACK as ex:                                  │
+│ ❱ 117 │   │   │   raise ex.with_traceback(None)                              │
+│   118 │   │   return self                                                    │
+│   119 │                                                                      │
+│   120 │   def executemany(                                                   │
+╰──────────────────────────────────────────────────────────────────────────────╯
+InternalError: (psycopg.errors.InternalError_) tuple concurrently updated
+[SQL: CREATE OR REPLACE FUNCTION labuse_zone_famille(subtype text) RETURNS text 
+LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT CASE WHEN $1 ILIKE 'AU%%' THEN
+'AU' WHEN $1 ILIKE 'U%%' THEN 'U' WHEN $1 = 'A' THEN 'A' WHEN $1 = 'N' THEN 'N' 
+ELSE 'autre' END $$]
+(Background on this error at: https://sqlalche.me/e/20/2j85)

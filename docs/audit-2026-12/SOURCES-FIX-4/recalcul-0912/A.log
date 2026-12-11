@@ -1,0 +1,44 @@
+Timing is on.
+SET
+Time: 0.224 ms
+ ?column? | run_label | count  
+----------+-----------+--------
+ avant    | q_v19     | 433229
+ avant    | q_v20     | 433229
+(2 rows)
+
+Time: 160.236 ms
+ ?column? | run_id | count  
+----------+--------+--------
+ avant    | q_v19  | 433229
+ avant    | q_v20  | 433229
+ avant    | q_v21  | 433229
+(3 rows)
+
+Time: 1083.888 ms (00:01.084)
+BEGIN
+Time: 0.030 ms
+DELETE 433229
+Time: 19262.812 ms (00:19.263)
+DELETE 866458
+Time: 9189.726 ms (00:09.190)
+DO
+Time: 1865.158 ms (00:01.865)
+COMMIT
+Time: 0.686 ms
+VACUUM
+Time: 12635.959 ms (00:12.636)
+VACUUM
+Time: 19650.769 ms (00:19.651)
+ ?column? | run_label | count  
+----------+-----------+--------
+ apres    | q_v20     | 433229
+(1 row)
+
+Time: 88.020 ms
+ ?column? | run_id | count  
+----------+--------+--------
+ apres    | q_v20  | 433229
+(1 row)
+
+Time: 11.962 ms

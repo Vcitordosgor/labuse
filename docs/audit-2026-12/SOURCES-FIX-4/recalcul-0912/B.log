@@ -1,0 +1,12 @@
+SET
+                        relname                         | pg_total_relation_size 
+--------------------------------------------------------+------------------------
+ spatial_layers_bak_sourcesfix4_bdtopo__20261206_160940 |              752558080
+ spatial_layers_bak_couv24                              |              474963968
+ spatial_layers_bak_couv24_f2                           |              550068224
+(3 rows)
+
+DROP TABLE
+DROP TABLE
+DROP TABLE
+CHECKPOINT
