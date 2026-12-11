@@ -24,6 +24,7 @@ export interface Maquette3DProps {
 export function Maquette3D({ geojson, hauteurEtageM, relief, distribution, stationnement, resume, phrasesNiveaux, comblesAuSommet }: Maquette3DProps) {
   const m = useMemo(() => creerMaquette3D({ geojson, hauteurEtageM, relief, distribution, stationnement, resume, comblesAuSommet }),
     [geojson, hauteurEtageM, relief, distribution, stationnement, resume, comblesAuSommet])
+  const [profil, voirProfil] = useState(false)
   const [face, setFace] = useState(m.faceDefaut)   // 0..3 quarts de tour (défaut = plus de logements)
   const [eclate, setEclate] = useState(false)
   const [sel, setSel] = useState<number | null>(null)   // niveau sélectionné (idx), null = aucun
@@ -37,7 +38,7 @@ export function Maquette3D({ geojson, hauteurEtageM, relief, distribution, stati
   const estLogement = (p: Polygone) => p.kind === 'module'
   const opacite = (p: Polygone): number => {
     const logt = estLogement(p)
-    if (sel == null) return logt ? 1 : 0.34
+    if (sel == null) return p.niveau >= 0 ? 1 : 0.46
     if (p.niveau === -99) return 0.08                // contexte terrain quasi invisible quand on isole un niveau
     if (p.niveau === sel) return 1                   // niveau choisi : PLEINE COULEUR (dalle, places comprises)
     return logt ? 0.07 : 0.04                         // autres niveaux : très estompés
@@ -88,13 +89,16 @@ export function Maquette3D({ geojson, hauteurEtageM, relief, distribution, stati
       </div>
 
       {sel == null && polys.some(p => p.kind === 'profil') &&
-        <p className="text-xs text-txt-mut"><span className="text-coral">Trait corail</span> · profil du terrain sur A–A′. Relief hors de cet axe inconnu.</p>}
+        <label className="flex items-center gap-2 text-xs text-txt-mut">
+          <input type="checkbox" checked={profil} onChange={ev => voirProfil(ev.target.checked)} />
+          Superposer le profil de terrain A–A′
+        </label>}
       {/* scène */}
       <svg viewBox={m.viewBox} className="block h-auto w-full rounded-md" style={{ background: '#0C100E' }}
         role="img" aria-label="Maquette 3D du projet par niveau">
         {polys.map((p, i) => {
           // limite de parcelle : contour pointillé gris, sans aplat (contexte).
-          if (p.kind === 'profil') return sel == null ? (
+          if (p.kind === 'profil') return sel == null && profil ? (
             <polyline key={i} points={pointsAttr(p.pts)} fill="none" stroke="#ff876e" strokeWidth={2.2} />
           ) : null
           if (p.kind === 'parcelle') return (
@@ -110,7 +114,7 @@ export function Maquette3D({ geojson, hauteurEtageM, relief, distribution, stati
           const strokeOp = logt ? (net ? 0.5 : 0) : (selNiveau ? 0.7 : net ? 0.15 : 0)
           return (
             <polygon key={i} points={pointsAttr(p.pts)} fill={p.fill} fillOpacity={op}
-              stroke="#0A0C0B" strokeWidth={logt ? 0.5 : selNiveau ? 0.4 : 0.25} strokeOpacity={strokeOp} />
+              stroke="#0A0C0B" strokeWidth={logt ? 0.95 : selNiveau ? 0.4 : 0.25} strokeOpacity={strokeOp} />
           )
         })}
       </svg>

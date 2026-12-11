@@ -99,3 +99,15 @@ it('situe le profil de coupe sur la maquette assemblée seulement si le relevé 
   expect(cas(false).polygones(0, false).some(p => p.kind === 'profil')).toBe(false)
   expect(cas(true).polygones(0, true).some(p => p.kind === 'profil')).toBe(false)
 })
+
+it('pose chaque dalle avant les volumes qu’elle porte sur les quatre faces', () => {
+  const m = creerMaquette3D(entree)
+  for (let k = 0; k < 4; k++) for (const eclate of [true, false]) {
+    const scene = m.polygones(k, eclate)
+    for (const n of m.niveaux.filter(n => n.idx >= 0)) {
+      const kinds = scene.filter(p => p.niveau === n.idx).map(p => p.kind)
+      expect(kinds.lastIndexOf('dalle')).toBeGreaterThanOrEqual(0)
+      expect(kinds.lastIndexOf('dalle')).toBeLessThan(kinds.indexOf('module'))
+    }
+  }
+})

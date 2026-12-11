@@ -1,10 +1,5 @@
-// ETUDE-ECRAN-1 (Lot C) — LA MAQUETTE 3D en SVG, tirée du `geojson` du moteur (aucune bibliothèque,
-// aucun nouveau calcul). Portage de la méthode de `reference-maquette-3d.py` : le geojson ne décrit
-// QUE le rez-de-chaussée ; les étages reprennent le même plan, les logements de chaque niveau se
-// lisent dans `distribution_niveaux`. Chaque emprise est extrudée en prisme ; vue de dessus inclinée,
-// sans perspective ; faces visibles ombrées ; quatre faces par quarts de tour ; éclaté = chaque niveau
-// glisse verticalement, le sous-sol vers le bas.
-//
+// Les révisions mesurées décrivent les contours de chaque étage.
+// Le repli par répétition du rez ne concerne que les anciennes données sans dalles.
 // INVARIANT « ce qui est compté est dessiné » (vérifié par maquette3d.test.ts) : le nombre de modules
 // dessinés par niveau et par type == `distribution_niveaux[L].par_type` ; le total == `resume.logements` ;
 // les places dessinées (sol + sous-sol) == `resume.places` ; les niveaux aériens == `distribution_niveaux.length` ;
@@ -71,12 +66,11 @@ interface Entree {
 
 // ISOMÉTRIE ÉQUILIBRÉE (axonométrie à 30°) : ux = (x−y)·C, uy = −(x+y)·S − z·ZS. Les DEUX axes du plan
 // contribuent symétriquement → un bâtiment profond ne dégénère JAMAIS en bande verticale, et les quatre
-// quarts de tour se valent (la rotation 90° échange seulement les deux axes). z est exagéré (ZS) pour que
-// les étages restent lisibles même sur une dalle très plate (grand terrain, peu de niveaux).
+// quarts de tour se valent (la rotation 90° échange seulement les deux axes).
 const A = (30 * Math.PI) / 180
 const C = Math.cos(A)   // 0,866 — étalement horizontal
 const S = Math.sin(A)   // 0,5 — fuite du plan de sol
-const ZS = 2.1          // hauteur à l'écran par mètre (exagérée : étages lisibles quel que soit le gabarit)
+const ZS = 1            // même longueur projetée pour les trois axes
 const GAP_ECLATE = 8.0  // séparation verticale ajoutée entre niveaux en vue éclatée (m) — vide net entre étages
 
 function kindOf(f: Feature): string {
@@ -142,10 +136,26 @@ export function creerMaquette3D(e: Entree): Maquette3D {
   const lon0 = lons.length ? (Math.min(...lons) + Math.max(...lons)) / 2 : 0
   const KX = Math.cos((lat0 * Math.PI) / 180) * 111320
   const KY = 110540
-  const enM = (ring: Pt[]): Pt[] => ring.map(([lon, lat]) => [(lon - lon0) * KX, (lat - lat0) * KY])
+  // Une façade presque parallèle au regard cache les étages derrière leur voisin.
+  // Aligner la plus longue arête au repère isométrique, sans déformer le plan.
+  const metre = ([lon, lat]: Pt): Pt => [(lon - lon0) * KX, (lat - lat0) * KY]
+  let angle = 0, longueur = 0
+  for (const f of byKind('dalle')) {
+    if (f.properties?.niveau !== 0) continue
+    const r = (anneau(f) ?? []).map(metre)
+    r.forEach(([x, y], i) => {
+      const [u, v] = r[(i + 1) % r.length]
+      const d = Math.hypot(u-x, v-y)
+      if (d > longueur) { longueur = d; angle = Math.atan2(v-y, u-x) }
+    })
+  }
+  const ca = Math.cos(angle), sa = Math.sin(angle)
+  const enM = (ring: Pt[]): Pt[] => ring.map(metre).map(([x, y]) => [x*ca + y*sa, y*ca - x*sa])
 
   const dist = [...e.distribution].sort((a, b) => a.niveau - b.niveau)
   const mesure = byKind('dalle').length > 0
+  // Les anciennes maquettes sans géométrie d’étages conservaient une hauteur exagérée.
+  const projeter = (p: Pt, z: number, k: number) => projU(p, mesure ? z : z * 2.1, k)
   const auNiveau = (kind: string, niveau: number) => byKind(kind).filter(f => f.properties?.niveau === niveau)
   const contours = (kind: string, niveau: number) => auNiveau(kind, niveau).flatMap(f => {
     const ring = anneau(f)
@@ -214,11 +224,12 @@ export function creerMaquette3D(e: Entree): Maquette3D {
   const H_DALLE = 0.25, H_MODULE = mesure ? hEtage - H_DALLE : 2.3, H_COURSIVE = 0.12, H_SS = 0.2
 
   // base z (m) d'un niveau selon l'état.
+  const separation = mesure ? GAP_ECLATE * 2.1 : GAP_ECLATE
   function zBase(L: number, eclate: boolean): number {
-    return (mesure ? dist[L].niveau : L) * (hEtage + (eclate ? GAP_ECLATE : 0))
+    return (mesure ? dist[L].niveau : L) * (hEtage + (eclate ? separation : 0))
   }
   function zBaseSS(eclate: boolean): number {
-    return Z_SS - (eclate ? GAP_ECLATE : 0)
+    return Z_SS - (eclate ? separation : 0)
   }
 
   // un prisme : faces latérales visibles (ombrées) + face du dessus, trié par profondeur.
@@ -236,15 +247,15 @@ export function creerMaquette3D(e: Entree): Maquette3D {
       // face visible si sa normale regarde vers l'avant (vers x+y décroissant) : nx+ny < 0.
       if (nx + ny < -1e-9) {
         // deux faces avant ombrées différemment pour le relief (celle tournée vers −x plus sombre).
-        const f = Math.min(0.78, Math.max(0.42, 0.6 + 0.2 * (nx / ln)))
-        out.push({ pts: [projU(a, z0, k), projU(b, z0, k), projU(b, z0 + h, k), projU(a, z0 + h, k)], fill: assombrir(col, f), kind, niveau, z })
+        const f = Math.min(0.89, Math.max(0.55, 0.83 + 0.26 * (nx / ln)))
+        out.push({ pts: [projeter(a, z0, k), projeter(b, z0, k), projeter(b, z0 + h, k), projeter(a, z0 + h, k)], fill: assombrir(col, f), kind, niveau, z })
       }
     }
-    out.push({ pts: p.map((q) => projU(q, z0 + h, k)), fill: col, kind, niveau, type, z: z - 0.01 })
+    out.push({ pts: p.map((q) => projeter(q, z0 + h, k)), fill: col, kind, niveau, type, z: z - 0.01 })
     return out
   }
   function plat(ring: Pt[], z: number, col: string, k: number, kind: string, niveau: number): Polygone {
-    return { pts: ring.map((q) => projU(q, z, k)), fill: col, kind, niveau, z: profondeur(ring, k) }
+    return { pts: ring.map((q) => projeter(q, z, k)), fill: col, kind, niveau, z: profondeur(ring, k) }
   }
 
   // construit la scène d'une face/état.
@@ -253,7 +264,7 @@ export function creerMaquette3D(e: Entree): Maquette3D {
     // Contexte au sol (niveau −99, EXCLU du cadrage) : zone du PPR (aplat bleu) puis limite de parcelle
     // (contour). Ils situent le projet sans entrer dans le cadrage de l'emprise.
     for (const r of ctx.ppr) out.push(plat(r, 0, COUL_PPR, k, 'ppr_bleue', -99))
-    for (const r of ctx.parcelle) out.push({ pts: r.map((q) => projU(q, 0, k)), fill: 'none', kind: 'parcelle', niveau: -99, z: profondeur(r, k) })
+    for (const r of ctx.parcelle) out.push({ pts: r.map((q) => projeter(q, 0, k)), fill: 'none', kind: 'parcelle', niveau: -99, z: profondeur(r, k) })
     // Le sol du projet (allées, places), puis le sous-sol, puis les niveaux.
     for (const r of sol.allee) out.push(plat(r, 0, COUL_SOL_ALLEE, k, 'allee', -99))
     for (const r of sol.place) out.push(plat(r, 0, COUL_SOL_PLACE, k, 'place', -99))
@@ -269,7 +280,7 @@ export function creerMaquette3D(e: Entree): Maquette3D {
         }
         // Les deux premiers sommets sont sur la voie, les deux derniers au pied de la rampe.
         for (const r of ss.rampe) if (r.length === 4) {
-          out.push({ pts: r.map((q, i) => projU(q, i < 2 ? 0 : zs + H_SS, k)), fill: COUL_SS_RAMPE,
+          out.push({ pts: r.map((q, i) => projeter(q, i < 2 ? 0 : zs + H_SS, k)), fill: COUL_SS_RAMPE,
             kind: 'rampe', niveau: -1, z: profondeur(r, k) })
         }
       } else {
@@ -293,8 +304,8 @@ export function creerMaquette3D(e: Entree): Maquette3D {
       if (mesure) for (const r of contours('rdc_activite', dist[L].niveau)) items.push({ ring: r, col: '#cba466', h: H_MODULE, kind: 'rdc_activite' })
       const vols: Polygone[] = []
       for (const it of items) vols.push(...prisme(it.ring, z0 + H_DALLE, it.h, it.col, k, it.kind, L, it.type))
-      // tri du niveau : du fond vers l'avant
-      ;[...dalles, ...vols].sort((a, b) => b.z - a.z).forEach((pg) => out.push(pg))
+      // Une dalle est sous tous ses locaux, même si son centre est plus proche.
+      out.push(...dalles.sort((a, b) => b.z - a.z), ...vols.sort((a, b) => b.z - a.z))
     }
     const profil = e.relief
     const axe = byKind('axe_coupe')[0]
@@ -303,7 +314,7 @@ export function creerMaquette3D(e: Entree): Maquette3D {
       const [a, b] = enM(anneau(axe) ?? [])
       const longueur = profil.profil_m.at(-1)?.[0]
       if (a && b && longueur && longueur > 0) {
-        const pts = profil.profil_m.map(([d, alt]) => projU(
+        const pts = profil.profil_m.map(([d, alt]) => projeter(
           [a[0] + (b[0]-a[0])*d/longueur, a[1] + (b[1]-a[1])*d/longueur], alt-origine, k))
         out.push({ pts, fill: 'none', kind: 'profil', niveau: -98, z: 0 })
       }
@@ -356,7 +367,12 @@ export function creerMaquette3D(e: Entree): Maquette3D {
     const mods = construire(k, false).filter((p) => p.kind === 'module' && p.type)
     let mn = Infinity, mx = -Infinity
     for (const p of mods) for (const [x] of p.pts) { if (x < mn) mn = x; if (x > mx) mx = x }
-    const ext = mods.length ? mx - mn : -1
+    // À largeur égale, présenter les façades habitées plutôt que le dos des coursives.
+    const profondeurMoyenne = (rings: Pt[][]) =>
+      rings.reduce((s, r) => s + profondeur(r, k), 0) / Math.max(1, rings.length)
+    const facade = mesure && coursives.length && slots.length
+      ? profondeurMoyenne(coursives) - profondeurMoyenne(slots) : 0
+    const ext = mods.length ? mx - mn + 0.1 * facade : -1
     if (ext > meilleur) { meilleur = ext; faceDefaut = k }
   }
 

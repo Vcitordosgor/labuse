@@ -842,7 +842,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
               <Maquette3D key={variante.ref} geojson={dessin} relief={modele} hauteurEtageM={modele.hauteur_etage_m}
                 distribution={variante.distribution_niveaux} stationnement={variante.stationnement} resume={r}
                 comblesAuSommet={!!variante.combles?.logements} />
-              <p className="mt-2 text-xs text-txt-mut">Contours par niveau · hauteurs accentuées × 2,1 · dalles et profondeurs schématiques.
+              <p className="mt-2 text-xs text-txt-mut">Contours par niveau · trois axes à la même échelle · dalles et profondeurs schématiques.
                 {modele.niveau_zero_estime_m != null ? ` Niveau zéro supposé à ${modele.niveau_zero_estime_m.toLocaleString('fr-FR')} m sur la coupe.` : ' Altitude de projet inconnue.'}
                 {noteEtagee && ' Décrochements à étudier.'}</p>
             </>
