@@ -21,16 +21,17 @@ export function EtudeEcran() {
   const etudeIdus = useApp((s) => s.etudeIdus)
   const etudeRouvrir = useApp((s) => s.etudeRouvrir)
   const fermerEtude = useApp((s) => s.fermerEtude)
-  const [bilanProg, setBilanProg] = useState<EtudeProgramme | null>(null)
+  const [bilanProg, setBilanProg] = useState<{ programme: EtudeProgramme; idu: string } | null>(null)
 
   // Échap ferme. Le hook est inconditionnel ; il ne fait rien quand l'overlay est fermé.
   useEffect(() => {
     if (etudeIdus == null) return
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') fermerEtude() }
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape' && !bilanProg) fermerEtude() }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [etudeIdus, fermerEtude])
+  }, [etudeIdus, fermerEtude, bilanProg])
 
+  useEffect(() => { if (!etudeIdus) setBilanProg(null) }, [etudeIdus])
   if (etudeIdus == null) return null
 
   return (
@@ -38,15 +39,13 @@ export function EtudeEcran() {
       <div className="mx-auto my-6 flex min-h-[calc(100vh-3rem)] max-w-[1400px] flex-col overflow-hidden rounded-lg border border-line bg-surface-1"
         onClick={(e) => e.stopPropagation()}>
         {/* clé = l'assiette : rouvrir sur une autre parcelle REMONTE le wizard (état neuf). */}
-        <EtudeFaisabilite key={etudeIdus.join(',')} initialIdus={etudeIdus} rouvrir={(etudeRouvrir ?? undefined) as EtudeIn | undefined} onClose={fermerEtude} onBilan={setBilanProg} />
+        <EtudeFaisabilite key={etudeIdus.join(',')} initialIdus={etudeIdus} rouvrir={(etudeRouvrir ?? undefined) as EtudeIn | undefined} onClose={fermerEtude} onBilan={(programme, idus) => { if (idus.length === 1) setBilanProg({ programme, idu: idus[0] }) }} />
       </div>
 
-      {/* Bilan de ce scénario — par-dessus l'Étude (son propre overlay). Le Bilan porte sur la 1ʳᵉ parcelle.
-          OUTIL-ASSEMBLAGE-FIX-9 (LOT 7A) — assiette multi-parcelles : on passe le nombre pour que le Bilan
-          DISE en tête qu'il porte sur la seule 1ʳᵉ parcelle, pas sur l'union des N. */}
-      {bilanProg && etudeIdus[0] && (
+      {/* Le bilan détaillé exige une parcelle unique. L’étude calcule aussi un solde sur l’union. */}
+      {bilanProg && (
         <div onClick={(e) => e.stopPropagation()}>
-          <BilanEcran idu={etudeIdus[0]} depuisEtude={bilanProg} assembleDe={etudeIdus.length} onClose={() => setBilanProg(null)} />
+          <BilanEcran idu={bilanProg.idu} depuisEtude={bilanProg.programme} onClose={() => setBilanProg(null)} />
         </div>
       )}
     </div>

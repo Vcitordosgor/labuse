@@ -20,6 +20,8 @@ import { ParcelInput } from '../../ParcelInput'
 import { LotissementResultat } from '../EtudeV6'
 import { PlanMasseSvg } from '../PlanMasseSvg'
 import { PlanParcelle } from './PlanParcelle'
+import { Comparer, BilanVariante } from './NegociationEtude'
+import { couches, type Solution } from './negociation'
 import { Maquette3D } from './Maquette3DVue'
 import { VueAerienne } from './VueAerienne'
 import { VueVille } from './VueVille'
@@ -148,8 +150,8 @@ function reglesAffichees(payload: EtudePayload): Array<{ nom: string; ref: strin
   return out
 }
 
-export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
-  initialIdus?: string[]; rouvrir?: EtudePdfIn; onClose?: () => void; onBilan?: (prog: EtudeProgramme) => void
+export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
+  initialIdus?: string[]; rouvrir?: EtudePdfIn; onClose?: () => void; onBilan?: (prog: EtudeProgramme, idus: string[]) => void
 }) {
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(rouvrir ? 5 : 1)
   const [sel, setSel] = useState<string[]>(initialIdus ?? [])
@@ -164,6 +166,8 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
   const [contour, setContour] = useState(rouvrir?.hypotheses?.perimetre_geojson)
   const [erreurContour, setErreurContour] = useState('')
   const [lectureContour, setLectureContour] = useState(false)
+  const [autre, garder] = useState<Solution>()
+  const [retenue, retenir] = useState<EtudePayload>()
   const [recette, setRecette] = useState<EtudePdfIn | undefined>(rouvrir)
   const [ref, setRef] = useState<string | null>(rouvrir?.scenario_ref ?? null)
   const [archive, setArchive] = useState(!!rouvrir)
@@ -235,11 +239,22 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
   })
   const lancer = () => {
     const body = corps()
+    retenir(undefined); garder(undefined)
     setRecette(body); setArchive(false); setRef(null); setStep(4); analyse.mutate(body)
   }
-  const resultat = archive ? lecture.data : analyse.data
+  const resultat = retenue ?? (archive ? lecture.data : analyse.data)
   const variantes = resultat?.variantes?.filter(v => !v.absente) ?? []
   const active = ref ? variantes.find(v => v.ref === ref) : variantes.find(v => v.role === 'votre_programme') ?? variantes[0]
+
+  const solution = recette && resultat && active ? { demande: recette, resultat, ref: active.ref } : undefined
+  function choisir() {
+    if (!autre || !solution) return
+    garder(solution)
+    retenir(autre.resultat)
+    setRef(autre.ref)
+    setRecette(autre.demande)
+    setPark(autre.demande.stationnement === 'sous_sol' ? 'ss' : 'air')
+  }
 
   // quand l'analyse aboutit (ou échoue), l'écran de calcul laisse place à l'étude (ou au message).
   useEffect(() => { if (step === 4 && (analyse.isSuccess || analyse.isError)) setStep(analyse.isError ? 3 : 5) }, [analyse.isSuccess, analyse.isError, step])
@@ -379,7 +394,13 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir }: {
         </div>
         <LotissementResultat lot={resultat.lotissement} />
       </>}
-      {step === 5 && resultat && active && <EcranEtude payload={resultat} variante={active} selectionner={setRef} onModifier={() => setStep(3)} />}
+      {step === 5 && resultat && active && solution && <EcranEtude payload={resultat} variante={active} selectionner={setRef} onModifier={() => setStep(3)}
+        comparaison={<Comparer actuel={solution} autre={autre} garder={garder} choisir={choisir} />}
+        bilan={<BilanVariante key={resultat.revision_id + active.ref} solution={solution}
+          ouvrir={onBilan && resultat.entrees.idus.length === 1 && active.decision?.coherent && resultat.revision_id
+            ? () => onBilan({ ref: resultat.revision_id + ' · ' + active.role_label, logements: active.resume.logements,
+              par_type: active.programme.par_type, sdp_m2: active.resume.sdp_m2, shab_m2: active.programme.surface_tenue_m2 }, resultat.entrees.idus) : undefined} />}
+      />}
     </div>
   )
 }
@@ -685,13 +706,19 @@ function EcranCalcul({ commune, zone, total, onAnnuler }: { commune?: string | n
 }
 
 // ── Étape 5 — Étude (trois colonnes) ────────────────────────────────────────────────────────────────
-function EcranEtude({ payload, variante, selectionner, onModifier }: { payload: EtudePayload; variante: EtudeVariante; selectionner: (ref: string) => void; onModifier: () => void }) {
+function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, bilan }: { comparaison: React.ReactNode; bilan: React.ReactNode; payload: EtudePayload; variante: EtudeVariante; selectionner: (ref: string) => void; onModifier: () => void }) {
   const vs = payload.variantes ?? []
   const varVotre: EtudeVariante | undefined = vs.find((x) => x.role === 'votre_programme' && !x.absente) ?? vs.find((x) => !x.absente) ?? vs[0]
   // « Voir cette version » : la variante d'OPTIMISATION = la capacité maximale, avec sa géométrie complète.
   const varMax: EtudeVariante | undefined = vs.find((x) => x.role === 'optimisation' && !x.absente)
   const vueMax = variante.role === 'optimisation'
   const [vue, setVue] = useState<'3d' | 'ville' | 'aerienne' | 'plan' | 'coupe'>('3d')
+  const [contrainte, cibler] = useState<string>()
+  const montrer = (nom: string) => {
+    cibler(nom); setVue('plan')
+    requestAnimationFrame(() => document.getElementById('etude-dessin')?.scrollIntoView({ block: 'center' }))
+  }
+  const filtre = contrainte ? couches(contrainte, variante) : []
   const [voirReussis, setVoirReussis] = useState(false)
   if (!varVotre) return <div className="p-6 text-txt-mut">Aucun scénario à afficher.</div>
   const d = variante.decision
@@ -707,7 +734,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier }: { payload: 
 
   const kpis = [
     { l: 'Logements', v: String(r.logements), sub: Object.entries(variante.programme?.par_type ?? {}).map(([k, n]) => `${n} ${k}`).join(' · ') },
-    { l: 'Niveaux', v: variante.niveaux_label, sub: variante.combles?.logements ? `+ combles (${variante.combles.logements} logement${variante.combles.logements > 1 ? 's' : ''})` : 'Niveaux du projet' },
+    { l: 'Niveaux', v: variante.niveaux_label, sub: variante.combles?.logements ? `dont combles (${variante.combles.logements} logement${variante.combles.logements > 1 ? 's' : ''})` : 'Niveaux du projet' },
     { l: 'Clos estimé', v: `${fmtInt(r.sdp_m2)} m²`, sub: 'Noyaux inclus, avant déductions' },
     { l: 'Places', v: String(variante.stationnement?.places ?? r.places), sub: variante.stationnement?.places_imposees != null ? `${variante.stationnement.places_imposees} exigées par le PLU` : 'Stationnement dessiné' },
     { l: 'Emprise', v: `${fmtInt(variante.emprise_sol_m2)} m²`, sub: 'Projection au sol du plan' },
@@ -758,6 +785,14 @@ function EcranEtude({ payload, variante, selectionner, onModifier }: { payload: 
 
       {/* Centre : vues + 6 chiffres */}
       <section className="flex min-w-0 flex-1 flex-col gap-3">
+        {comparaison}
+        {vs.filter(v => !v.absente).length > 1 && <div className="flex flex-wrap gap-2" aria-label="Plans issus du calcul">
+          {vs.filter(v => !v.absente).map(v => <button key={v.ref} type="button" aria-pressed={v.ref === variante.ref}
+            className={`rounded-md border px-3 py-1.5 text-sm ${v.ref === variante.ref ? 'border-mint text-mint' : 'border-line-2 text-txt'}`}
+            onClick={() => { cibler(undefined); selectionner(v.ref) }}>
+            {v.role === 'votre_programme' ? 'Plan initial' : v.role === 'optimisation' ? 'Capacité' : 'Alternative'} · {v.resume.logements} logt · {v.decision?.manque ?? '—'} manquant(s)
+          </button>)}
+        </div>}
         {vueMax && varMax && (
           <div className="flex items-center justify-between gap-3 rounded-md border border-mint bg-mint-bg px-3 py-2 text-sm">
             <span className="text-txt-hi">Variante explorée · <b>{varMax.resume.logements} logements</b></span>
@@ -767,11 +802,11 @@ function EcranEtude({ payload, variante, selectionner, onModifier }: { payload: 
         {/* onglets dans l'ordre de la planche 5 : Maquette 3D · Dans la ville · Vue aérienne · Plan masse · Coupe */}
         <div className="flex flex-wrap gap-1.5">
           {([['3d', 'Maquette 3D'], ['ville', 'Dans la ville'], ['aerienne', 'Vue aérienne'], ['plan', 'Plan masse'], ['coupe', 'Coupe']] as const).map(([k, lab]) => (
-            <button key={k} type="button" onClick={() => setVue(k)}
+            <button key={k} type="button" onClick={() => { cibler(undefined); setVue(k) }}
               className={`h-8 rounded-md border px-3 text-[13px] ${vue === k ? 'border-mint bg-mint text-mint-on' : 'border-line-2 text-txt hover:bg-surface-3'}`}>{lab}</button>
           ))}
         </div>
-        <div className="rounded-md border border-line bg-surface-1 p-3">
+        <div id="etude-dessin" className="rounded-md border border-line bg-surface-1 p-3">
           {vue === '3d' && variante.geojson && (
             <>
               <Maquette3D geojson={variante.geojson} hauteurEtageM={payload.hypotheses?.hauteur_etage_m ?? 2.8}
@@ -796,7 +831,15 @@ function EcranEtude({ payload, variante, selectionner, onModifier }: { payload: 
               <NoteVue etagee={noteEtagee} />
             </>
           )}
-          {vue === 'plan' && (variante.planche_svg
+          {vue === 'plan' && contrainte && filtre.length > 0 && <>
+            <div className="mb-2 flex items-center justify-between gap-2 text-sm"><b>{nomControle(contrainte)}</b>
+              <button type="button" className="text-mint underline" onClick={() => cibler(undefined)}>Revoir tout le plan</button>
+            </div>
+            <PlanMasseSvg fc={{ type: 'FeatureCollection', features: variante.geojson.features.filter(f =>
+              ['parcelle', 'assiette', ...filtre].includes(f.properties?.kind)) }} />
+            <p className="mt-1 text-xs text-txt-mut">Objets concernés, dans leur contour cadastral. Cette vue isole les couches du contrôle. Elle ne localise pas un défaut précis.</p>
+          </>}
+          {vue === 'plan' && !filtre.length && (variante.planche_svg
             ? <><PlanMasseSvg svg={variante.planche_svg} /><p className="mt-2 text-[11px] text-txt-mut">Plan masse produit par le moteur LABUSE pour cette parcelle.</p></>
             : <PlanMasseSvg fc={variante.geojson} />)}
           {vue === 'coupe' && (variante.coupe_svg
@@ -828,7 +871,8 @@ function EcranEtude({ payload, variante, selectionner, onModifier }: { payload: 
           {payload.recherche?.note && <p className="text-sm text-amber">{payload.recherche.note}</p>}
           {variante.reserves?.map(x => <p key={x} className="mt-1 text-xs text-txt-mut">{x}</p>)}
         </div>
-        {cap && cap.logements > varVotre.resume.logements && (
+        {bilan}
+        {cap && cap.logements > varVotre.resume.logements && !vueMax && (
           <div className="rounded-md border border-line bg-surface-2 p-4">
             <div className="text-[11px] uppercase tracking-wide text-txt-mut">Autre programme trouvé</div>
             <div className="mt-1 font-mono text-lg text-txt-hi">{cap.logements} logements</div>
@@ -849,18 +893,18 @@ function EcranEtude({ payload, variante, selectionner, onModifier }: { payload: 
             {echoues.length > 0 && <span className="text-coral">{echoues.length} échoué{echoues.length > 1 ? 's' : ''}</span>}
             {aConf.length > 0 && <span className="text-amber">{aConf.length} à confirmer</span>}
             {reussis.length > 0 && <span className="text-mint">{reussis.length} réussi{reussis.length > 1 ? 's' : ''}</span>}
-            {nonFaits.length > 0 && <span className="text-amber">{nonFaits.length} non effectués</span>}
+            {nonFaits.length > 0 && <span className="text-amber">{nonFaits.length} non effectué{nonFaits.length > 1 ? 's' : ''}</span>}
             {sansObjet.length > 0 && <span className="text-txt-mut">{sansObjet.length} sans objet</span>}
           </div>
           <div className="space-y-2">
-            {[...echoues, ...aConf, ...nonFaits].map((c, i) => <ControleLigne key={`b${i}`} c={c} />)}
+            {[...echoues, ...aConf, ...nonFaits].map((c, i) => <ControleLigne key={`b${i}`} c={c} voir={couches(c.nom, variante).length ? () => montrer(c.nom) : undefined} />)}
           </div>
           {reussis.length > 0 && (
             <>
               <button type="button" onClick={() => setVoirReussis((x) => !x)} className="mt-3 text-sm text-mint underline underline-offset-2">
                 {voirReussis ? 'Masquer' : `Voir les ${reussis.length} contrôles réussis`}
               </button>
-              {voirReussis && <div className="mt-2 space-y-2">{reussis.map((c, i) => <ControleLigne key={`g${i}`} c={c} />)}</div>}
+              {voirReussis && <div className="mt-2 space-y-2">{reussis.map((c, i) => <ControleLigne key={`g${i}`} c={c} voir={couches(c.nom, variante).length ? () => montrer(c.nom) : undefined} />)}</div>}
             </>
           )}
           {sansObjet.length > 0 && (
@@ -872,7 +916,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier }: { payload: 
   )
 }
 
-function ControleLigne({ c }: { c: { nom: string; mesure?: string | null; resultat: string; citation?: string | null; regle?: string; detail?: string | null } }) {
+function ControleLigne({ c, voir }: { voir?: () => void; c: { nom: string; mesure?: string | null; resultat: string; citation?: string | null; regle?: string; detail?: string | null } }) {
   const [ouvert, setOuvert] = useState(false)
   const ton = c.resultat === 'Échoué' ? 'text-coral' : c.resultat === 'À confirmer' ? 'text-amber' : c.resultat === 'Réussi' ? 'text-mint' : 'text-txt-mut'
   const dot = c.resultat === 'Échoué' ? 'bg-coral' : c.resultat === 'À confirmer' ? 'border border-txt-mut' : c.resultat === 'Réussi' ? 'bg-mint' : 'bg-txt-ghost'
@@ -889,6 +933,7 @@ function ControleLigne({ c }: { c: { nom: string; mesure?: string | null; result
             <span className={`shrink-0 text-[11px] ${ton}`}>{c.resultat}</span>
           </div>
           {ph && <p className="text-[12px] text-txt-mut">{ouvert ? ph.complet : ph.court}</p>}
+          {voir && <button type="button" onClick={voir} className="mr-3 text-xs text-mint underline underline-offset-2">Isoler sur le plan</button>}
           {aDetail && (
             <button type="button" onClick={() => setOuvert((x) => !x)} className="text-[11px] text-mint underline underline-offset-2">
               {ouvert ? 'Réduire' : 'Voir le détail'}
