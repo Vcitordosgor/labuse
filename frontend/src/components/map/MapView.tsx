@@ -306,7 +306,10 @@ function hasCriteresHorsTuiles(f: Filters): boolean {
     || f.multMin != null || f.rangMax != null || f.renouvellement
     || f.budgetMax != null || f.chargeMin != null || f.chargeMax != null
     || f.prixMarcheMin != null || f.prixMarcheMax != null || f.marcheFiable
-    || f.caMin != null || f.modeBRentable)
+    || f.caMin != null || f.modeBRentable
+    // PERIMETRE-1 — le filtre « Périmètre » est géométrique : inexprimable sur les tuiles → résolu
+    // côté serveur (getFiltreIdus) pour peindre les IDU exacts du résultat.
+    || (f.perimetreLon != null && f.perimetreLat != null && f.perimetreRayon != null))
 }
 
 const SP_BOUNDS: [number, number, number, number] = [55.21, -21.14, 55.35, -20.97]
@@ -676,8 +679,12 @@ export function MapView() {
   const scenarioPaint = useApp((s) => s.scenarioPaint)
   // FONCIER-PUBLIC-1 — IDU « foncier public » peints (sous-ensemble de la liste choisie) : liseré bleu.
   const fonciIdus = scenarioPaint?.foncierPublic ?? null
-  const besoinIdus = verdict && filters.analyseLabuse && !layers.couleurs_verdict
-    && hasCriteresHorsTuiles(filters) && !scenarioPaint
+  // PERIMETRE-1 — un filtre « Périmètre » (géométrique) ne s'exprime pas sur les tuiles : on peint
+  // alors les IDU EXACTS du résultat (getFiltreIdus) MÊME en tri factuel, pour que les parcelles
+  // ressortent dans le cercle. L'analyse garde sa condition d'origine (hors-tuiles + analyseLabuse).
+  const perimActif = filters.perimetreLon != null && filters.perimetreLat != null && filters.perimetreRayon != null
+  const besoinIdus = verdict && !layers.couleurs_verdict && !scenarioPaint
+    && (perimActif || (filters.analyseLabuse && hasCriteresHorsTuiles(filters)))
   const idusQ = useQuery({
     queryKey: ['filtre-idus', filters],
     queryFn: () => getFiltreIdus(filters),
@@ -1653,6 +1660,13 @@ export function MapView() {
         // porté par la couleur (STATUS_COLOR). Fondu R5 conservé sur photo pour les promues.
         m.setPaintProperty(fill, 'fill-color', STATUS_COLOR)
         m.setPaintProperty(fill, 'fill-opacity', opinionOpacityExpr(photo))
+      } else if (resultIdus) {
+        // PERIMETRE-1 — tri factuel AVEC un résultat exact (filtre « Périmètre ») : les parcelles du
+        // résultat RESSORTENT en menthe (même carrosserie que le cercle). `exprPalette` restreint déjà
+        // le remplissage à ces IDU ; on leur donne une opacité visible, au lieu du neutre invisible du
+        // factuel (sans résultat exact, on retombe sur le `else` neutre d'origine — aucune régression).
+        m.setPaintProperty(fill, 'fill-color', '#5CE6A1')
+        m.setPaintProperty(fill, 'fill-opacity', photo ? photoFade(0.4, photo) : 0.3)
       } else {
         // RECETTE-5 (V1, décision Vic) — plus de VOILE GRIS sur le chemin factuel. Le tri factuel
         // (« Voir les parcelles », verdict=true & analyse OFF) partageait la surbrillance grise
@@ -1856,6 +1870,11 @@ export function MapView() {
     if (!m || !ready.current) return
     // Une réponse /communes tardive ne doit pas annuler un zoom manuel.
     if (manualNavigationScope.current?.commune === commune && manualNavigationScope.current.nonce === fitCommuneNonce) return
+    // PERIMETRE-1 — un périmètre actif PILOTE le cadrage (effet dédié = cercle) : ce recadrage
+    // commune/île ne doit pas reprendre la caméra (sinon « Voir la liste » ou une réponse /communes
+    // tardive ramenait la vue sur toute l'île). Lu EN DIRECT (cet effet n'a pas `filters` en deps).
+    const pf = useApp.getState().filters
+    if (pf.perimetreLon != null && pf.perimetreLat != null && pf.perimetreRayon != null) return
     manualNavigationScope.current = null
     const pad = fitPadding(m.getContainer().clientWidth, m.getContainer().clientHeight)
     if (ile) {

@@ -691,7 +691,7 @@ export function SectionProprietaire({ open: openProp, onToggle }: { open?: boole
   const badge = nActifsProp > 0 ? `${nActifsProp} choix` : '—'
   return (
     <div data-section-proprietaire className="mt-3">
-      <AccordionCat num="4" titre="Le propriétaire" open={open} onToggle={setOpen} badge={badge}>
+      <AccordionCat num="5" titre="Le propriétaire" open={open} onToggle={setOpen} badge={badge}>
         <div className="flex flex-col gap-4">
           {/* En-tête : source + millésime, et l'état de couverture (jamais un zéro muet). */}
           <p className="text-[10.5px] leading-snug text-txt-dim">
@@ -1011,11 +1011,10 @@ export function FiltreLabuse({ onRetract, enVeille }: { onRetract?: () => void; 
         </AccordionCat>
       </div>
 
-      {/* ─── PÉRIMÈTRE — adresse + rayon (ST_DWithin serveur). EN FAÇADE, juste sous Communes.
-          Sans numéro : il s'insère entre « 1 · Communes » et « 2 · Le terrain » sans renuméroter le
-          reste (diff minimal, garde-fou « pas d'élargissement »). Se combine en ET avec tout. ─── */}
+      {/* ─── 2 · PÉRIMÈTRE — adresse + rayon (ST_DWithin serveur). EN FAÇADE, juste sous Communes
+          (les sections suivantes sont renumérotées 3/4/5). Se combine en ET avec tout. ─── */}
       <div data-perimetre-filtre>
-        <AccordionCat cls="mt-3" titre="Périmètre" open={openCat === 'perimetre'} onToggle={() => toggleCat('perimetre')}
+        <AccordionCat cls="mt-3" num="2" titre="Périmètre" open={openCat === 'perimetre'} onToggle={() => toggleCat('perimetre')}
           info="Ne garde que les parcelles à moins d’un rayon (1, 2 ou 5 km) d’une adresse de référence. Se combine avec les autres filtres."
           badge={filters.perimetreLon != null && filters.perimetreRayon != null
             ? `≤ ${filters.perimetreRayon >= 1000 ? `${filters.perimetreRayon / 1000} km` : `${filters.perimetreRayon} m`}`
@@ -1025,7 +1024,7 @@ export function FiltreLabuse({ onRetract, enVeille }: { onRetract?: () => void; 
       </div>
 
       {/* ─── 2 · LE TERRAIN — surface + zonage (sous-accordéons par famille) + état du sol (LigneChoix). ─── */}
-      <AccordionCat cls="mt-3" num="2" titre="Le terrain" open={openCat === 'terrain'} onToggle={() => toggleCat('terrain')}
+      <AccordionCat cls="mt-3" num="3" titre="Le terrain" open={openCat === 'terrain'} onToggle={() => toggleCat('terrain')}
         badge={terrainBadge}>
       <div className="flex flex-col gap-4">
         <div>
@@ -1052,7 +1051,7 @@ export function FiltreLabuse({ onRetract, enVeille }: { onRetract?: () => void; 
       </AccordionCat>
 
       {/* ─── 3 · AFFINER LA RECHERCHE — copro / risques / hauteur / emprise / ZFANG / FRR / signaux. ─── */}
-      <AccordionCat cls="mt-3" num="3" titre="Affiner la recherche" open={openCat === 'affiner'} onToggle={() => toggleCat('affiner')}
+      <AccordionCat cls="mt-3" num="4" titre="Affiner la recherche" open={openCat === 'affiner'} onToggle={() => toggleCat('affiner')}
         badge={nAffiner > 0 ? `${nAffiner} choix` : '—'}>
         <AffinerBody />
       </AccordionCat>
