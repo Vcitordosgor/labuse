@@ -66,3 +66,31 @@ def test_pas_de_double_compte_du_socle_ni_de_varangues_inventees():
     p["hypotheses"] = {"varangues": {"T2": 9, "T4": 14}}
     assert surfaces_plan(p, v) == {"clos_estime": 201, "varangues": 32, "coursives": 30,
                                   "avec_ouverts": 263, "socle_enterre": 110}
+
+
+def test_secteur_bati_separe_des_allees_par_le_risque():
+    from shapely.geometry import box
+    from labuse.implantation.service import _feature
+
+    p = dossier()
+    v = p["variantes"][0]
+    def objet(k, x, y, w, h):
+        return _feature(box(330000+x, 7670000+y, 330000+x+w, 7670000+y+h), {"kind": k})
+    objets = [objet("assiette", 0, 0, 50, 50), objet("zone", 5, 5, 40, 15),
+              objet("zone", 5, 25, 40, 20), objet("ppr_rouge", 0, 20, 50, 5),
+              objet("batiment_emprise", 10, 5, 12, 10), objet("allee", 1, 25, 10, 20)]
+    v["geojson"] = {"features": objets}
+    d = decision(p, v)
+    assert d["lecture"]["implantation"] == 1400
+    assert d["lecture"]["morceaux"] == [800, 600]
+    assert "120 m²" in d["lecture"]["acces_isole"]
+    objets.append(objet("acces", 0, 1, 4, 10))
+    assert decision(p, v)["lecture"]["acces_isole"] is None
+
+
+def test_plan_ne_colorie_pas_un_trou_de_la_zone():
+    from shapely.geometry import box
+    from labuse.implantation.planche import _poly, _Vue
+    geom = box(0, 0, 50, 60).difference(box(10, 10, 20, 25))
+    dessin = _poly(geom, _Vue(geom), fill="#666")
+    assert 'fill-rule="evenodd"' in dessin and dessin.count(" Z") == 2

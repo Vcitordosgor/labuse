@@ -56,6 +56,8 @@ def rendu_decision(payload, ref, genere_le):
     d = v.get("decision") or decision(payload, v)
     t = payload.get("terrain") or {}
     s = payload.get("perimetre") or perimetre(t)
+    lecture = d.get("lecture") or {}
+    zones = lecture.get("morceaux") or []
     e, r = payload.get("entrees") or {}, payload.get("regles") or {}
     st, resume = v.get("stationnement") or {}, v.get("resume") or {}
     numero = payload["revision_id"][:15]
@@ -87,8 +89,11 @@ def rendu_decision(payload, ref, genere_le):
         ["Contenance cadastrale entière", surface(s["cadastre"])],
         ["Part cadastrale étudiée au prorata du zonage", surface(s["part_etudiee"])],
         ["Contour géométrique étudié avant reculs", surface(s["contour_mesure"])],
-        ["Zone d’implantation du moteur après retraits", surface(s["implantation"])],
+        ["Zone d’implantation après retraits" + (f" · {len(zones)} secteurs" if len(zones) > 1 else ""),
+         surface(lecture["implantation"] if zones else s["implantation"])],
         ["Emprise du bâtiment sur ce plan", surface(v.get("emprise_sol_m2"))]]))
+    if lecture.get("acces_isole"):
+        synthese += f'<p class="note">{texte(lecture["acces_isole"])}</p>'
     if payload.get("terrain_suppose_libere"):
         synthese += '<p class="note">Le calcul suppose le bâti existant démoli.</p>'
     if s["hors_zone"] and s["hors_zone"] > 1:

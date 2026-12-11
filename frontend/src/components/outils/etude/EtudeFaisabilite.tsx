@@ -734,6 +734,10 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
   const [voirReussis, setVoirReussis] = useState(false)
   if (!varVotre) return <div className="p-6 text-txt-mut">Aucun scénario à afficher.</div>
   const d = variante.decision
+  const lecture = d?.lecture
+  const surfaces = payload.perimetre && {
+    ...payload.perimetre, implantation: lecture?.implantation ?? payload.perimetre.implantation,
+  }
   const r = variante.resume
   const cap = payload.capacite_maximale
   const controles = variante.controles ?? []
@@ -764,8 +768,11 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
             <thead className="text-xs text-txt-mut"><tr><th className="text-left">Type</th><th>Demande</th><th>Plan</th><th>Manque</th></tr></thead>
             <tbody>{d?.lignes.map(l => <tr key={l.type} className="border-t border-line"><td className="py-1 text-left">{l.type}</td><td>{l.demande ?? '—'}</td><td>{l.plan ?? '—'}</td><td className={l.manque ? 'text-coral' : 'text-txt-mut'}>{l.manque ?? '—'}</td></tr>)}</tbody>
           </table>
-          {payload.perimetre && <dl className="mt-3 border-t border-line pt-2 text-xs">
-            {([['cadastre','Cadastre entier'],['part_etudiee','Part étudiée au prorata'],['contour_mesure','Contour SIG étudié'],['implantation','Zone d’implantation']] as const).map(([k,label]) => <div key={k} className="flex justify-between py-0.5"><dt>{label}</dt><dd>{payload.perimetre?.[k] == null ? 'Inconnu' : fmtInt(payload.perimetre[k]) + ' m²'}</dd></div>)}
+          {surfaces && <dl className="mt-3 border-t border-line pt-2 text-xs">
+            {([['cadastre','Cadastre entier'],['part_etudiee','Part étudiée au prorata'],['contour_mesure','Contour SIG étudié'],['implantation','Zone d’implantation']] as const).map(([k,label]) => <div key={k} className="flex justify-between py-0.5"><dt>{label}</dt><dd>{surfaces[k] == null ? 'Inconnu' : fmtInt(surfaces[k]) + ' m²'}</dd></div>)}
+            {lecture && lecture.morceaux.length > 1 && <div className="mt-1">
+              <dt>Secteurs distincts</dt><dd>{lecture.morceaux.map(s => s.toLocaleString('fr-FR') + ' m²').join(' + ')}</dd>
+            </div>}
           </dl>}
           <div className="mt-2 text-[12px] text-txt-mut">Stationnement : {variante.stationnement?.mode === 'sous_sol' ? `sous-sol · ${variante.stationnement.niveaux_sous_sol ?? '—'} niv.` : variante.stationnement?.mode === 'aerien' ? 'aérien' : 'à préciser'}</div>
           {variante.stationnement?.residents != null && <p className="mt-1 text-xs text-txt-mut">
@@ -818,6 +825,10 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
               className={`h-8 rounded-md border px-3 text-[13px] ${vue === k ? 'border-mint bg-mint text-mint-on' : 'border-line-2 text-txt hover:bg-surface-3'}`}>{lab}</button>
           ))}
         </div>
+        {lecture?.acces_isole && <div className="rounded-md border border-amber/40 px-3 py-2 text-xs leading-5 text-amber">
+          {lecture.acces_isole}
+          <button type="button" className="ml-2 text-mint underline" onClick={() => montrer('Accès en zone rouge (PPR)')}>Voir la coupure</button>
+        </div>}
         {liaison && <div className="rounded-md border border-amber/40 px-3 py-2 text-xs leading-5 text-amber">
           <b>Accès au sous-sol · </b>{liaison.reliees != null && `${liaison.reliees} places sur ${liaison.total} reliées au premier sous-sol. `}{liaison.motif}
           {liaison.reliees == null && ' Le sol disponible ne déduit pas de rampe.'}

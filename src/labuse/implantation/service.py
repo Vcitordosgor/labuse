@@ -2060,7 +2060,9 @@ def etudier_payload(session, entree: dict) -> dict:
         "terrain": {
             "contenance_totale_m2": sd0["terrain"]["contenance_totale_m2"],
             "aire_dessin_m2": sd0["terrain"]["aire_dessin_m2"],
-            "zone_implantation_m2": sd0["terrain"]["zone_implantation_m2"],
+            # Le pointillé du plan comprend tous les morceaux retenus, y compris au-delà du PPR.
+            "zone_implantation_m2": round(ctrl_mod.zone_totale(t).area, 1),
+            "zone_principale_m2": sd0["terrain"]["zone_implantation_m2"],
             "aire_hors_zone_m2": sd0["terrain"]["aire_hors_zone_m2"],
             "pct_constructible": sd0["terrain"]["pct_constructible"],
             "note_constructibilite": sd0["terrain"]["note_constructibilite"],

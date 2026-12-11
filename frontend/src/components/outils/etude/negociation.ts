@@ -31,6 +31,7 @@ export function surPlan(s: Solution) {
 
 export function couches(nom: string, v: EtudeVariante): string[] {
   const choix: Array<[RegExp, string[]]> = [
+    [/accès.*PPR/i, ['batiment_emprise', 'acces', 'allee', 'rampe', 'voie', 'ppr_rouge']],
     [/PPR/i, ['ppr_rouge', 'ppr_bleue']],
     [/recul|prospect/i, ['zone', 'voie', 'batiment_emprise']],
     [/emprise du sous-sol/i, ['sous_sol_emprise', 'rampe']],

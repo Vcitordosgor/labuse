@@ -2,6 +2,39 @@
 from collections import Counter
 
 
+def lecture_du_plan(variante):
+    """Mesurer le contour effectivement transmis. Une voie proche ne vaut pas accès dessiné."""
+    from shapely.geometry import shape
+    from shapely.ops import unary_union
+    from labuse.gabarit._geom import to_metric
+
+    objets = (variante.get("geojson") or {}).get("features") or []
+
+    def contours(*kinds):
+        return unary_union([to_metric(shape(f["geometry"])) for f in objets
+                            if (f.get("properties") or {}).get("kind") in kinds and f.get("geometry")])
+
+    zone = contours("zone")
+    surfaces = sorted((round(g.area, 1) for g in getattr(zone, "geoms", [zone])
+                       if g.geom_type == "Polygon" and not g.is_empty), reverse=True)
+    resultat = {"implantation": round(zone.area, 1) if surfaces else None,
+                "morceaux": surfaces, "acces_isole": None}
+    rouge = contours("ppr_rouge")
+    if rouge.is_empty:
+        return resultat
+    sol = contours("assiette").difference(rouge)
+    bati, reseau = contours("batiment_emprise"), contours("acces", "allee", "rampe")
+    if sol.geom_type != "MultiPolygon" or bati.is_empty or reseau.is_empty:
+        return resultat
+    # Une bande rouge découpe le terrain. Chercher les secteurs bâtis sans contact
+    # avec les allées représentées, sans conclure à l’interdiction d'un passage.
+    isole = sum(g.intersection(bati).area for g in sol.geoms if g.intersection(reseau).area < 0.01)
+    if isole >= 1:
+        resultat["acces_isole"] = (f"Le PPR rouge sépare {isole:.0f} m² d’emprise bâtie des accès "
+                                   "et allées dessinés. Desserte distincte ou traversée à justifier.")
+    return resultat
+
+
 def decision(payload, variante):
     demande = (payload.get("programme_saisi") or {}).get("demande") or {}
     plan = (variante.get("programme") or {}).get("par_type") or {}
@@ -29,12 +62,13 @@ def decision(payload, variante):
         verdict = "Programme différent de la demande"
     else:
         verdict = "Programme proposé"
+    lecture = lecture_du_plan(variante)
     statut = variante.get("verdict_affiche") or variante.get("verdict")
     if not coherence or controles["Échoué"]:
         statut = "À revoir"
-    elif controles["Non effectué"] or controles["À confirmer"] or (payload.get("recherche") or {}).get("etat") == "partielle":
+    elif lecture["acces_isole"] or controles["Non effectué"] or controles["À confirmer"] or (payload.get("recherche") or {}).get("etat") == "partielle":
         statut = "À compléter"
-    return {"lignes": lignes, "demande": sum(demande.values()) if demande else None,
+    return {"lecture": lecture, "lignes": lignes, "demande": sum(demande.values()) if demande else None,
             "plan": n, "manque": manque, "coherent": coherence, "verdict": verdict,
             "statut": statut, "controles": dict(controles)}
 
