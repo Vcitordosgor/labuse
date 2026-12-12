@@ -73,6 +73,17 @@ def test_source_datee_et_sourcee(db_session):
     assert "DELTA" in src and ta.DATASET in src
 
 
+def test_import_invalide_les_fiches_via_la_date_du_catalogue(db_session):
+    db_session.execute(text("INSERT INTO data_sources(name,status,last_sync_at) "
+                            "VALUES (:n,'connecte','2000-01-01') "
+                            "ON CONFLICT(name) DO UPDATE SET last_sync_at='2000-01-01'"),
+                       {"n": "Taxe d'aménagement — taux communaux (délibérations)"})
+    ta.ingest_taxe_amenagement(db_session, records_communaux=[_rec("15", 5.0)])
+    date_import = db_session.execute(text("SELECT last_sync_at FROM data_sources WHERE name=:n"),
+                                    {"n": ta.SOURCE_NAME}).scalar_one()
+    assert date_import.year > 2000
+
+
 # ─────────────────────────── Lot C — millésime affiché + fraîcheur ───────────────────────────
 from datetime import date  # noqa: E402
 

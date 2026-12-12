@@ -31,7 +31,7 @@ export function nbAnciensProprietaires(h: Histo | null | undefined): number {
 }
 
 export function ProprietaireHistorique({ h, pm }: { h: Histo | null | undefined; pm: boolean }) {
-  if (!h || h.n_millesimes < 2) {
+  if (!h || !h.millesimes.length) {
     if (!pm) return null
     return (
       <p data-proprietaire-historique-absent className="text-[10.5px] leading-snug text-txt-dim">

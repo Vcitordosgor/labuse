@@ -45,10 +45,20 @@ class FricheLayer(Layer):
         if not couvre_commune(ctx, kind, getattr(parcel, 'commune', None)):
             return unknown(self.name, "Friches : non couvert par la source sur cette commune "
                            "(Cartofriches).", source=SRC_FRICHE)
-        inter = [i for i in ctx.intersections(parcel.id, kind) if i.coverage > 0]
+        inter = ctx.friches_parcelle(parcel.id)
         if not inter:
             return passed(self.name, "Aucune friche recensée.", source=SRC_FRICHE)
-        i = max(inter, key=lambda x: x.coverage)
+        confirmed = [i for i in inter if not i.attrs.get("rattachement_indicatif") and not i.attrs.get("filiation_confirmee")]
+        if not confirmed:
+            i = inter[0]
+            if i.attrs.get("filiation_confirmee"):
+                return _trace(soft_flag(self.name,
+                    f"Filiation cadastrale confirmée avec la référence du site ({i.name}) — emprise actuelle de la friche non délimitée.",
+                    Severity.INFO, source=SRC_FRICHE), "spatial_layers", i.id)
+            return _trace(soft_flag(self.name,
+                f"Localisation indicative d'une friche ({i.name}) — rattachement cadastral à confirmer.",
+                Severity.INFO, source=SRC_FRICHE), "spatial_layers", i.id)
+        i = max(confirmed, key=lambda x: x.coverage)
         statut = (i.subtype or "").lower()          # subtype = site_statut ('friche avec projet'…)
         avec = "avec projet" in statut
         mag = params["magnitude_avec_projet"] if avec else params["magnitude_sans_projet"]

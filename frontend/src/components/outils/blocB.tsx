@@ -148,6 +148,7 @@ export function O5Servitudes() {
               ))}
               {/* OUTILS-REFONTE-1 (9a) — une carte par contrainte : titre · badge · une phrase · source.
                   RETOURS-27 (pt 2) — liseré JAUNE FIN tout autour (plus de bord gauche épais) ; rouge si rédhibitoire. */}
+              {elements.length > 0 && <ul className="list-disc pl-5 text-xs text-txt-mut">{elements.map((e, i) => <li key={i}>{e.libelle}</li>)}</ul>}
               {groupes.map(carte)}
               {(aSavoir.length > 0 || !!d.procedure_plu) && (
                 <p data-o5-a-savoir className="label-caps mt-1 text-[9.5px] text-txt-mut">À savoir aussi</p>

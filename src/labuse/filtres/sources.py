@@ -912,7 +912,7 @@ _ajout(_f(
 # SOURCES-2 lot 3 — BAN PLUS : liens massifs, tous 974, part rattachée au RNB dite.
 _ajout(_f(
     source="ban_plus", libelle="BAN PLUS (lien adresse ↔ bâtiment)",
-    table="ban_plus_liens", cle=("id_adr", "id_bat"),
+    table="ban_plus_liens", cle=("source_id",),
     source_motif="BAN PLUS%", portee_run=False, live=True,
     propres=[
         c.compte_mauvais("d_ban_plus_hors_974", "referentiel", "bloquant",

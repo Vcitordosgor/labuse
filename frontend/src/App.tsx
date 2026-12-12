@@ -556,10 +556,10 @@ export default function App() {
               la demande — overlay, fallback null (la fiche a ses propres squelettes internes). */}
           {selectedIdu && view !== 'sources' && view !== 'radar' && (
             <div className={view === 'cartes' && module === 'gabarit' ? 'hidden md:contents' : 'contents'}>
-              <Suspense fallback={null}><Fiche idu={selectedIdu} /></Suspense>
+              <Suspense fallback={<PanelLoading />}><Fiche idu={selectedIdu} /></Suspense>
             </div>
           )}
-          {contexteCommune && <Suspense fallback={null}><ContextePanel /></Suspense>}
+          {contexteCommune && <Suspense fallback={<PanelLoading />}><ContextePanel /></Suspense>}
           <SourceDrawer />
           <Toast />
           <IaRestitution />

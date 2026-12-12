@@ -87,9 +87,9 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
   // pont sortant : embarqué → bascule d'onglet ; autonome → ouvre le module Scan patrimoine pré-rempli.
   const voirPatrimoine = (siren: string) => { if (embedded && onVoirPatrimoine) onVoirPatrimoine(siren); else { setM02Prefill(siren); setModule('patrimoine') } }
   const q = useQuery({
-    queryKey: strict ? ['veille-promoteurs', 'siren', focusSiren] : ['veille-promoteurs', commune, categorie, depuis],
+    queryKey: strict ? ['veille-promoteurs', 'siren', focusSiren, depuis] : ['veille-promoteurs', commune, categorie, depuis],
     queryFn: () => getVeillePromoteurs(strict
-      ? { siren: focusSiren!, limit: 200 }
+      ? { siren: focusSiren!, depuis: depuis || undefined, limit: 200 }
       : { commune: commune || undefined, categorie: categorie || undefined, depuis: depuis || undefined, limit: 200 }),
   })
   const d = q.data
@@ -159,6 +159,15 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
   }), [d])
   useEffect(() => { setModuleMap({ idus: [], extra }); return () => setModuleMap({ idus: [], extra: null }) }, [extra, setModuleMap])
 
+  const filtrePeriode = (<label className="flex min-w-0 flex-col gap-0.5 text-[10px] text-txt-mut">
+                Déposées depuis
+                <Select data-vp-depuis wrapClassName="w-full" value={depuis ? depuis.slice(0, 4) : ''}
+                  onChange={(e) => setDepuis(e.target.value ? `${e.target.value}-01-01` : '')} className={`${sel} w-full`}>
+                  <option value="">Toutes</option>
+                  {ANNEES_DEPOT.map((y) => <option key={y} value={String(y)}>{y}</option>)}
+                </Select>
+              </label>)
+
   // MINI-CORRECTIONS-2 (pt 20) — onglet « Construction » (mode strict) À ZÉRO opération : on n'affiche
   // QUE « Aucune opération pour ce filtre. » (+ le geste admin). Pas de titre, pas de texte d'explication,
   // pas de compteur, pas de note de bas. `strictVide` gate ces éléments quand le propriétaire ciblé n'a
@@ -185,7 +194,7 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
             <InfoI aria="Propriétaire du terrain ou demandeur" tip="Opérations regroupées par propriétaire du terrain (cadastre DGFiP) — ce n’est pas le demandeur. Le demandeur est celui que Sitadel nomme, affiché sur chaque opération quand Sitadel l’identifie. Une opération = des permis proches, déposés sur la même période." /></h2>
           {/* RETOURS-23 (pt 15) — en mode général, la phrase générale est RETIRÉE (Vic). Sous-titre strict reste,
               RACCOURCI (RETOUCHES-1129, F n° 31) : propriétaire ≠ demandeur reste dit à l'écran. */}
-          {strict && <p data-vp-sous-titre className="mt-0.5 text-[11.5px] text-txt-mut">Permis déposés sur ses terrains — pas forcément par lui.</p>}
+          {strict && <p data-vp-sous-titre className="mt-0.5 text-[11.5px] text-txt-mut">Opérations de logement repérées par Sitadel sur les terrains que cette société possède encore. Le permis peut avoir été déposé par un tiers.</p>}
         </div>
       )}
 
@@ -221,14 +230,7 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
                 </Select>
               </label>
               {/* RETOUCHES-1129 (n° 38) — l'année seulement (le 1er janvier de l'année choisie), plus de jour/mois. */}
-              <label className="flex min-w-0 flex-col gap-0.5 text-[10px] text-txt-mut">
-                Déposées depuis
-                <Select data-vp-depuis wrapClassName="w-full" value={depuis ? depuis.slice(0, 4) : ''}
-                  onChange={(e) => setDepuis(e.target.value ? `${e.target.value}-01-01` : '')} className={`${sel} w-full`}>
-                  <option value="">Toutes</option>
-                  {ANNEES_DEPOT.map((y) => <option key={y} value={String(y)}>{y}</option>)}
-                </Select>
-              </label>
+              {filtrePeriode}
             </div>
             <div data-vp-categorie className="flex flex-wrap gap-1">
               {[{ cle: '', label: 'Toutes' }, ...(d?.categories ?? [])].map((c) => {
@@ -246,6 +248,7 @@ export function VeillePromoteurs({ embedded, focusSiren, onVoirPatrimoine, onCou
           </div>
         </>
       )}
+      {strict && filtrePeriode}
       {q.isLoading && <Squelette lignes={6} className="mt-4" />}
       {d && (
         <>

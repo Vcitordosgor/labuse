@@ -1,5 +1,7 @@
+import { couchesRisquesUrbanisme, couchesRisquesTerrain, ContraintesDeSection, destinationContrainte } from './risquesDeplaces'
+import { couchesEnvironnement } from './repartition'
 /** Risques réglementaires du diagnostic, puis détail des couches environnementales de la fiche. */
-import type { Alerte, ContraintesParcelle } from '../../lib/contraintesParcelle'
+import type { ContraintesParcelle } from '../../lib/contraintesParcelle'
 import type { Fiche } from '../../lib/types'
 import { IC, RefDrawer, Line, FactNote } from './primitives'
 import { Badge } from '../ui/Badge'
@@ -7,33 +9,18 @@ import { Badge } from '../ui/Badge'
 // FICHE-FIX-4 (Lot G) — CASIAS/EnR/mesures en Ligne de vigilance, CatNat en Repli, Pièges en bouton.
 // FICHE-V8 (décision A) — « Pièges et risques (n) » = servitudes.pieges_risques ; « À savoir aussi »
 // = le reste (préemption, mixité, OAP…), listé sans être compté. CaseHachuree = non vérifié/non couvert.
-import { Verdict, Jauge3, Lignes, Ligne, Repli, InfoI, Case, CaseHachuree } from './formes'
+import { Lignes, Ligne, Repli, InfoI, Case } from './formes'
 import { fmtDateNum, fmtAlea, fmtIntensite, fmtDec, fmtPart } from '../../lib/format'
-
-// niveau d'aléa (catégoriel servi) → cran 0..3 de la Jauge3 (présentation, aucun seuil inventé).
-const ALEA_CRAN: Record<string, 1 | 2 | 3> = { faible: 1, modéré: 2, modere: 2, moyen: 2, fort: 3, élevé: 3, eleve: 3 }
-const aleaCran = (niveau: string | null | undefined, redhibitoire: boolean): 0 | 1 | 2 | 3 =>
-  redhibitoire ? 3 : (niveau ? (ALEA_CRAN[niveau.toLowerCase()] ?? 1) : 0)
 
 export function RisquesSection({ f, contraintes, etat }: {
   f: Fiche
   contraintes?: ContraintesParcelle
   etat: string
 }) {
-  const groupes = contraintes?.groupes
-  // FICHE-V8 (décision A) — LE compteur est servitudes.pieges_risques (= tuile de tête, outil Pièges
-  // et risques, Dossier), pas le nombre de catégories : DPU, clause de mixité, OAP… ne sont pas des
-  // pièges/risques. `estCompte` = même règle que l'outil (blocB) : une catégorie est comptée si l'un
-  // de ses effets est un élément de pieges_risques. Le reste va dans « À savoir aussi » (sans compteur).
-  // Repli de sûreté sur le nombre de catégories si la charge utile ne porte pas (encore) pieges_risques.
-  const pr = contraintes?.pieges_risques
-  const elements = pr?.elements ?? []
-  const estCompte = (a: Alerte) => elements.some((e) => !!e.libelle && a.effet.startsWith(e.libelle))
-  const aSavoir = (groupes ?? []).filter((g) => !g.some(estCompte))
-  const n = pr?.n ?? groupes?.length
-  const resume = n == null ? etat : `${n} contrainte${n > 1 ? 's relevées' : ' relevée'}`
+  const n = contraintes?.pieges_risques?.n
+  const resume = n == null ? etat : `${n} risque${n > 1 ? 's' : ''} relevé${n > 1 ? 's' : ''}`
 
-  const lignes = f.lines.filter((l) => l.onglet === 'risques')
+  const lignes = f.lines.filter((l) => l.onglet === 'risques' && !couchesRisquesUrbanisme.has(l.layer) && !couchesRisquesTerrain.has(l.layer))
   // Le bassin versant est présenté à part comme contexte hydrographique.
   const vigilancesAll = lignes.filter((l) => l.result === 'SOFT_FLAG' || l.result === 'HARD_EXCLUDE')
   const bassinVersant = vigilancesAll.find((l) => l.layer === 'bassin_versant') ?? null
@@ -54,61 +41,32 @@ export function RisquesSection({ f, contraintes, etat }: {
   const aUneSup = vigilances.some((l) => l.layer === 'sup')
   return (
     <RefDrawer id="risques" icon={IC.risques} name="Risques et environnement"
-      context="Pièges et risques"
+
       value={<Badge ton={n ? 'ambre' : 'neutre'}>{resume}</Badge>}>
-      <div className="flex flex-col gap-3">
+      <div className="fiche-section-stack">
         {/* FICHE-FIX-4 (Lot G) — Verdict LISIBLE : l'aléa dominant (nature + niveau + part) puis le
             fait marquant (ancien site industriel CASIAS). Réagence des faits servis, aucun recalcul. */}
-        {(() => {
-          const dom = aleas.find((a) => a.niveau) ?? aleas[0]
-          const cs = sols?.casias
-          const ctx = [
-            f.aleas?.synthese === 'redhibitoire' ? 'Aléa rédhibitoire' : f.aleas?.synthese === 'fort' ? 'Aléa fort' : null,
-            dom ? `${fmtAlea(dom.nature)}${dom.niveau ? ' ' + fmtIntensite(dom.niveau) : ''}${dom.part_pct != null ? ' sur ' + fmtPart(dom.part_pct) + ' %' : ''}` : null,
-            cs ? `ancien site industriel ${cs.sur_place ? 'sur la parcelle' : `à ${cs.distance_m} m`}` : null,
-            nHazards != null && nHazards > 1 ? `${nHazards} aléas au total` : null,
-          ].filter(Boolean).join(' · ') || undefined
-          return <Verdict ton={n ? 'ambre' : 'gris'} reponse={`Pièges et risques · ${resume}`} contexte={ctx} />
-        })()}
         {/* FICHE-V8 (décision A) — la liste à puces de TOUTES les catégories (DPU + mixité + risque)
             est retirée : les risques sont détaillés plus bas (Aléas, Sols…) et le reste est rangé sous
             « À savoir aussi ». « Lecture indisponible » (lecture échouée, transitoire) reste en note ;
             « couverture inconnue » et « non couvert » descendent dans la case hachurée (point 4). */}
         {!!contraintes?.lecture_indisponible?.length && <FactNote>Lecture indisponible · {contraintes.lecture_indisponible.join(', ')}</FactNote>}
-        {/* FICHE-1 lot 3 — ALÉAS : nature · niveau (Jauge3, 3 crans) · part de la parcelle · réf PPR.
+        {/* FICHE-1 lot 3 — ALÉAS : nature · niveau (3 crans) · part de la parcelle · réf PPR.
             Les aléas sans niveau (PPR — zone bleue) portent une pastille au lieu des crans. Références
             PPR + sources consolidées en note (aucune donnée perdue). */}
         {(aleas.length > 0 || bassinVersant) && (
           <div data-aleas-detail><Case titre={`Aléas naturels${nHazards != null ? ` (${nHazards})` : ''}`}>
-            {aleas.map((a, i) => a.niveau != null || a.redhibitoire ? (
-              <Jauge3 key={i} niveau={aleaCran(a.niveau, a.redhibitoire)}
-                label={<>{fmtAlea(a.nature)}{a.niveau ? <small className="ml-1 text-txt-mut"> niveau {fmtIntensite(a.niveau)}</small> : null}{a.redhibitoire && <Badge ton="ambre" className="ml-1.5">rédhibitoire</Badge>}</>}
-                pct={a.part_pct != null ? `${fmtPart(a.part_pct)} %` : undefined} />
-            ) : (
-              /* FICHE-ORFEVRERIE-1 (Lot A, pts 8 & 9) — plus de « PPR — zone bleue » nu : on sert la
-                 ligne COMPLÈTE (aléa + zone + prescription), c.-à-d. le libellé servi, et la part « % »
-                 porte sa nature MESURÉE (intersection géométrique parcelle × zonage) au survol. */
-              <div key={i} data-aleas-ligne className="border-b border-line py-[6px] text-[12.5px]">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="min-w-0 flex-1">{a.libelle || fmtAlea(a.nature)}</span>
-                  <span className="flex flex-none items-center gap-2">
-                    <Badge ton="ambre">zone bleue</Badge>
-                    {a.part_pct != null && <span className="font-mono text-[11px] text-txt-dim" title="Part de la parcelle mesurée (intersection géométrique parcelle × zonage PPR)">{fmtPart(a.part_pct)} %</span>}
-                  </span>
-                </div>
-              </div>
-            ))}
-            {bassinVersant && (() => {
-              const det = (bassinVersant.detail || '') as string
-              const propre = det.replace(/\s*\(code hydro[^)]*\)/i, '')
-              return (
-                <div data-bassin-versant-info><h4 className="ct">Bassin versant</h4>
-                  <p className="text-[11.5px] leading-snug text-txt-mut" title={det}>
-                    {propre}{bassinVersant.source ? <InfoI aria="Source du bassin versant" tip={String(bassinVersant.source)} /> : null}
-                  </p>
-                </div>
-              )
-            })()}
+            {aleas.map((a, i) => <div key={i} className="risque-alea">
+              <div className="risque-alea-entete"><strong>{fmtAlea(a.nature.replace(/^Aléa\s+/i, ''))}</strong><span>{a.redhibitoire ? 'Rédhibitoire' : a.niveau ? `Niveau ${fmtIntensite(a.niveau)}` : 'Niveau non renseigné'}</span></div>
+              {a.part_pct != null && <p>{fmtPart(a.part_pct)} % de la parcelle</p>}
+              <FactNote>{a.source}</FactNote>
+              <details><summary>Source et portée du résultat</summary>
+                <FactNote>{a.libelle}</FactNote>
+                {a.ppr?.map((d,j) => <FactNote key={j}>{d.document}{d.approbation ? ` · approuvé le ${fmtDateNum(d.approbation)}` : ''}</FactNote>)}
+                {contraintes?.verifie?.includes('Zonage PPR réglementaire') && <FactNote>Contrôle distinct du zonage réglementaire PPR · aucune intersection relevée.</FactNote>}
+                {f.aleas?.ppr_commune_autres?.map((d,j) => <FactNote key={`commune-${j}`}>Document à l’échelle communale · {d.document}{d.approbation ? ` · approuvé le ${fmtDateNum(d.approbation)}` : ''}</FactNote>)}
+              </details>
+            </div>)}
 
             <FactNote>
               {[...new Set(aleas.flatMap((a) => (a.ppr ?? []).map((p) => `${p.document}${p.approbation ? ` (approuvé le ${fmtDateNum(p.approbation)})` : ''}`)))].join(' · ')}
@@ -118,6 +76,8 @@ export function RisquesSection({ f, contraintes, etat }: {
             </FactNote>
           </Case></div>
         )}
+        {f.lines.filter(l => l.onglet === 'regles' && couchesEnvironnement.has(l.layer) && l.result !== 'PASS').map((l,i) =>
+          <div className="risque-verification" key={i}><strong>À vérifier</strong><Line line={l} hideWeight hideDate /></div>)}
         {/* SOURCES-1 lot 3 — SOLS (SIS / CASIAS) : live, mêmes règles que la cascade sol_pollue.
             SIS = obligations DITES (L556-2, L125-7). CASIAS = inventaire, pas une pollution avérée. */}
         {sols && (sols.sis || sols.casias) && (
@@ -137,44 +97,9 @@ export function RisquesSection({ f, contraintes, etat }: {
           </Case></div>
         )}
         {/* FICHE-V8 point 3 — EnR au sol + mesures compensatoires regroupées dans une case « Environnement ». */}
-        {(f.enr_exclue_toiture || f.mesures_compensatoires || f.cartofriches || aUneSup) && (
-        <Case titre="Environnement">
+        {(f.mesures_compensatoires || aUneSup) && (
+        <Repli label="Mesures et protections environnementales">
         {/* RETOUCHES-1 lot C.9 — CARTOFRICHES : la parcelle recoupe-t-elle une friche recensée ? */}
-        {f.cartofriches && (
-          <div data-cartofriches><h4 className="ct">Friche recensée</h4>
-            {f.cartofriches.disponible ? (
-              <div className="flex flex-col gap-1 text-[12.5px]">
-                {f.cartofriches.friches.map((fr, i) => (
-                  <div key={i} className="flex items-start gap-2">
-                    <span aria-hidden className="mt-1.5 shrink-0 text-st-creuser">▲</span>
-                    <div className="min-w-0 flex-1">
-                      <span className="font-semibold">{fr.nom ?? 'Friche'}</span>
-                      {fr.statut && <span className="text-txt-mut"> — {fr.statut}</span>}
-                      {fr.surface_m2 != null && <span className="text-txt-mut"> · {fr.surface_m2.toLocaleString('fr-FR')} m²</span>}
-                      {fr.etat && <div className="text-[11.5px] text-txt-mut">{fr.etat}</div>}
-                    </div>
-                  </div>
-                ))}
-                <div className="text-[11px] text-txt-dim">{f.cartofriches.source}</div>
-              </div>
-            ) : (
-              <div className="text-[12px] text-txt-dim"><span className="text-mint">✓</span> Sans objet — parcelle non recensée comme friche.</div>
-            )}
-          </div>
-        )}
-        {f.enr_exclue_toiture && (
-          <div data-enr-exclue><Lignes>
-            {f.enr_exclue_toiture.disponible
-              ? f.enr_exclue_toiture.zones.filter((zone, index, zones) => zones.findIndex(other => other.libelle === zone.libelle && other.gestionnaire === zone.gestionnaire) === index).map((zn, i) => (
-                <Ligne key={i} ton="ambre"
-                  label={<>EnR au sol interdites (APER)<InfoI aria="Sur l'exclusion EnR" tip={`Photovoltaïque/ombrière au sol exclu ; en toiture non concerné. ${f.enr_exclue_toiture!.source}`} /></>}
-                  valeur={<>{zn.libelle ?? 'zone exclue'}{zn.gestionnaire ? <small> · {zn.gestionnaire}</small> : null}</>} />
-              ))
-              : <Ligne ton="gris"
-                  label={<>EnR au sol (APER)<InfoI aria="Sur l'exclusion EnR" tip="Zone d'exclusion des EnR au sol — sauf toiture." /></>}
-                  valeur="hors zone d'exclusion" />}
-          </Lignes></div>
-        )}
         {/* SOURCES-FIX-1 A2 — mesures compensatoires (GéoMCE). FICHE-FIX-4 (Lot G) : en Ligne. */}
         {f.mesures_compensatoires && (
           <div data-mesures-compensatoires><Lignes>
@@ -186,7 +111,7 @@ export function RisquesSection({ f, contraintes, etat }: {
               ))
               : <Ligne ton="gris"
                   label={<>Mesure compensatoire (GéoMCE)<InfoI aria="Sur la mesure compensatoire" tip="Base GéoMCE." /></>}
-                  valeur="aucune sur la parcelle" />}
+                  valeur={contraintes?.verifie?.includes("Mesure compensatoire biodiversité (ERC)") ? "aucune intersection relevée" : "aucune mesure retournée · couverture à vérifier"} />}
           </Lignes></div>
         )}
               {/* FICHE-ORFEVRERIE-1 (Lot B, pt 14) — RENVOI : la SUP est détaillée en §Urbanisme (plus de
@@ -195,16 +120,29 @@ export function RisquesSection({ f, contraintes, etat }: {
                 <Ligne label={<span className="text-amber">Servitude d'utilité publique</span>}
                   valeur={<small className="text-txt-dim">détail en « Urbanisme »</small>} />
               )}
-        </Case>
+        </Repli>
         )}
+        {bassinVersant && <Repli label="Contexte hydrographique">            {bassinVersant && (() => {
+              const det = (bassinVersant.detail || '') as string
+              const propre = det.replace(/\s*\(code hydro[^)]*\)/i, '')
+              return (
+                <div data-bassin-versant-info><h4 className="ct">Bassin versant</h4>
+                  <p className="text-[11.5px] leading-snug text-txt-mut" title={det}>
+                    {propre}{bassinVersant.source ? <InfoI aria="Source du bassin versant" tip={String(bassinVersant.source)} /> : null}
+                  </p>
+                </div>
+              )
+            })()}
+</Repli>}
         {/* RETOUCHES-1 lot C.12 — CatNat. FICHE-FIX-4 (Lot G) : replié « N arrêtés · dernier JJ/MM/AAAA ». */}
         {f.catnat?.disponible && f.catnat.arretes.length > 0 ? (
           <div data-catnat>
             <Repli compteur={f.catnat.total}
               label={<>arrêtés CatNat (commune){f.catnat.arretes[0]?.date_arrete ? ` · dernier ${fmtDateNum(f.catnat.arretes[0].date_arrete)}` : ''}</>}>
+              <FactNote>{f.catnat.arretes.length} entrées fournies sur {f.catnat.total} arrêtés recensés dans la commune.</FactNote>
               <Lignes>
                 {f.catnat.arretes.map((a, i) => (
-                  <Ligne key={i} label={a.peril} valeur={a.date_arrete ? fmtDateNum(a.date_arrete) : '—'} ton={a.date_arrete ? undefined : 'gris'} />
+                  <Ligne key={i} label={a.peril} valeur={<>{a.date_arrete ? fmtDateNum(a.date_arrete) : '—'}{a.debut && <small> · événement du {fmtDateNum(a.debut)}{a.fin ? ` au ${fmtDateNum(a.fin)}` : ''}</small>}</>} ton={a.date_arrete ? undefined : 'gris'} />
                 ))}
               </Lignes>
               <FactNote>{f.catnat.total} arrêté{f.catnat.total > 1 ? 's' : ''} au total (commune) · {f.catnat.source}</FactNote>
@@ -224,8 +162,8 @@ export function RisquesSection({ f, contraintes, etat }: {
         {/* FICHE-FIX-5 (Lot F) — VIGILANCES en Lignes AMBRE (plus de puce ▲ ni d'encadré) : le libellé
             avant « — », le détail après, la source derrière le « i ». Les lignes HT/HTA (ex-Rappel
             encadré) rejoignent la même liste. Aucune donnée retirée. */}
-        {(autresVig.length > 0 || f.proximites?.ligne_ht || f.proximites?.ligne_mt) && (
-          <div><Case titre="Contraintes physiques et réseaux">
+        {(autresVig.length > 0) && (
+          <div><Case titre="Autres risques et nuisances">
             <Lignes>
               {/* RECETTE-2 (A6, affichage sans run) — la vigilance PENTE est servie par le run épinglé avec
                   un « ~56 % tres_fort » (max des cellules de la grille) qui CONTREDIT la pente unique de la
@@ -251,17 +189,6 @@ export function RisquesSection({ f, contraintes, etat }: {
                     valeur={val} />
                 )
               })}
-              {f.proximites?.ligne_ht && (
-                <Ligne ton="ambre" title={f.proximites.ligne_ht.libelle}
-                  label={<><span className="text-amber">Ligne haute tension</span><InfoI aria="Sur la ligne HT" tip={`${f.proximites.ligne_ht.libelle} — ${f.proximites.ligne_ht.source}`} /></>}
-                  valeur="au contact" />
-              )}
-              {f.proximites?.ligne_mt && (
-                /* FICHE-ORFEVRERIE-1 (Lot A, pt 24) — la distance en mètres, pas un « à proximité » muet. */
-                <Ligne ton="ambre" title={f.proximites.ligne_mt.libelle}
-                  label={<><span className="text-amber">Ligne moyenne tension</span><InfoI aria="Sur la ligne HTA" tip={`${f.proximites.ligne_mt.libelle} — ${f.proximites.ligne_mt.source}`} /></>}
-                  valeur={f.proximites.ligne_mt.distance_m != null ? <>~{f.proximites.ligne_mt.distance_m} <small>m</small></> : 'à proximité'} />
-              )}
             </Lignes>
           </Case></div>
         )}
@@ -272,18 +199,17 @@ export function RisquesSection({ f, contraintes, etat }: {
             sociaux, OAP, linéaire commercial, classement sonore, ANC, ZNIEFF… — ce que
             servitudes.pieges_risques NE compte PAS. Rien ne disparaît, on range : listé ici,
             hors du compteur de pièges et risques. */}
-        {aSavoir.length > 0 && (
-          <div data-a-savoir-aussi><Case titre="Règles d’usage du terrain">
-            <Lignes>
-              {aSavoir.map((g) => {
-                const s = g[0]
-                const expl = s.effet.split(' — ').slice(1).join(' — ') || s.effet
-                return <Ligne long key={s.categorie} label={s.categorie} valeur={<span className="text-txt-mut">{expl.split(/\s+\(/)[0]}{expl.includes(' (') && <InfoI aria="Texte et références" tip={expl} />}</span>} />
-              })}
-            </Lignes>
-            <FactNote>Règles de programme ou d'usage — elles encadrent le projet, elles ne sont pas des pièges ni des risques.</FactNote>
-          </Case></div>
-        )}
+        <ContraintesDeSection contraintes={contraintes} section="risques" />
+        {f.lines.some(l => l.onglet === 'regles' && couchesEnvironnement.has(l.layer) && l.result === 'PASS') && <Repli label="Protections et inventaires environnementaux">
+          {f.lines.filter(l => l.onglet === 'regles' && couchesEnvironnement.has(l.layer) && l.result === 'PASS').map((l,i) => <Line key={i} line={l} hideWeight hideDate />)}
+        </Repli>}
+        {!!contraintes?.verifie?.filter(c => destinationContrainte(c) === 'risques').length && <Repli label="Couverture des contrôles complémentaires">
+          {contraintes.verifie.filter(c => destinationContrainte(c) === 'risques').map(c => <FactNote key={c}>{c} · aucune intersection relevée dans les sources consultées.</FactNote>)}
+        </Repli>}
+        {sols && !sols.sis && !sols.casias && <Repli label="Contrôles des sols">
+          <FactNote>SIS · {sols.sis_classe === 'hors' ? 'hors secteur recensé' : 'détail indisponible'}.</FactNote>
+          <FactNote>CASIAS · {sols.casias_statut === 'hors' ? 'aucun site recensé à proximité selon le contrôle disponible' : 'détail indisponible'}.</FactNote>
+        </Repli>}
         {/* FICHE-V8 point 4 — CASE HACHURÉE « non vérifié / non couvert ». COUVERTURE-24 : aléas dont
             la carte n'est pas en base pour cette commune, familles à couverture inconnue, et familles
             non contrôlées — dits, jamais tus, rangés à part de ce qui est établi. */}
@@ -296,10 +222,10 @@ export function RisquesSection({ f, contraintes, etat }: {
           const nonCouvert = contraintes?.non_couvert ?? []
           if (!nonVerifie.length && !nonCouvert.length) return null
           return (
-            <CaseHachuree titre="Non vérifié pour cette parcelle">
+            <Repli label="Limites de la vérification">
               {nonVerifie.length > 0 && <p style={{ margin: 0 }}>{nonVerifie.join(' · ')}.</p>}
               {nonCouvert.length > 0 && <p style={{ margin: nonVerifie.length ? '6px 0 0' : 0 }}>Non couvert : {nonCouvert.map((item, index) => <span className="block" key={index}>{item}</span>)}</p>}
-            </CaseHachuree>
+            </Repli>
           )
         })()}
         {/* lignes non évaluées (donnée absente) — dites, jamais masquées. */}
@@ -312,7 +238,7 @@ export function RisquesSection({ f, contraintes, etat }: {
         {sansObjet.length > 0 && (
           <details data-risques-sans-objet>
             <summary className="cursor-pointer text-[12px] font-semibold text-txt-mut" style={{ listStyle: 'none' }}>
-              <span className="text-mint">✓</span> {sansObjet.length} vérification{sansObjet.length > 1 ? 's' : ''} sans objet
+              <span className="text-mint">✓</span> {sansObjet.length} contrôle{sansObjet.length > 1 ? 's' : ''} sans signalement
             </summary>
             <div className="mt-1.5 flex flex-col gap-1">
               {sansObjet.map((l, i) => <Line key={i} line={l} hideWeight hideDate />)}

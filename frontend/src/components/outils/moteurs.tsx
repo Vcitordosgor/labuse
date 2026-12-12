@@ -239,7 +239,7 @@ export function M16() {
       {!d && (
         <Bouton niveau="primaire" ton="vert" data-asm-verifier onClick={() => msel.length >= 2 && run.mutate()} disabled={msel.length < 2 || run.isPending}
           className="w-full">
-          {run.isPending ? 'Vérification…' : `Vérifier l'assemblage (${msel.length})`}
+          {run.isPending ? <Chargement variant="inline" delai={0} label="Vérification…" /> : `Vérifier l'assemblage (${msel.length})`}
         </Bouton>
       )}
       {/* OUTIL-ASSEMBLAGE-FIX-3 (LOT 4) — erreur « moins de 2 valides » : on NOMME les introuvables (lues
@@ -534,7 +534,7 @@ export function M16() {
                           const c = d.charge_fonciere.central as number
                           return (
                             <div data-asm-charge data-neg={c < 0 ? '1' : '0'} className="flex items-baseline justify-between gap-2">
-                              <span className="text-txt-dim">Charge foncière de l'assiette réunie</span>
+                              <span className="text-txt-dim">Budget estimé pour acquérir l’ensemble des terrains</span>
                               <span><b className="tnum text-[16px] text-txt-hi">{fmtEurCompact(c)}</b> <span className="text-[10px] text-txt-dim">· {fmt(d.charge_fonciere.par_m2_terrain)} €/m²</span></span>
                             </div>
                           )
@@ -579,6 +579,7 @@ export function M16() {
                     : <>{d.n_personnes_morales > 0 && <>{d.n_personnes_morales} personne{d.n_personnes_morales > 1 ? 's' : ''} morale{d.n_personnes_morales > 1 ? 's' : ''} identifiée{d.n_personnes_morales > 1 ? 's' : ''} · </>}
                       <b className="text-txt">{sansPm} parcelle{sansPm > 1 ? 's' : ''} sans personne morale identifiée</b> <span className="text-txt-dim">(particuliers jamais nommés)</span></>}
                 </div>
+                <details className="rounded-lg border border-line-2 p-2"><summary className="cursor-pointer text-xs text-txt">Détail des {items.length} parcelles</summary>
                 <table data-asm-parcelles className="w-full shrink-0 text-[10.5px]">
                   <thead><tr className="text-[9px] uppercase tracking-wide text-txt-dim">
                     <th className="pb-1 text-left font-normal">Parcelle</th><th className="pb-1 text-right font-normal">Terrain</th>
@@ -604,7 +605,7 @@ export function M16() {
                       )
                     })}
                   </tbody>
-                </table>
+                </table></details>
                 {/* L'EXPORT — même générateur et même DA que le Comparatif et l'Étude de zone. */}
                 <Bouton niveau="secondaire" ton="vert" data-asm-export disabled={docEnCours != null}
                   onClick={() => ouvrirDoc(docAssemblageUrl(items.map((i) => i.idu as string)), 'assemblage', undefined,

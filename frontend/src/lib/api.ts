@@ -782,7 +782,9 @@ export const getBatiments = (bbox: [number, number, number, number]) =>
 // « Remonter le temps » sans charger tout le GeoJSON commune.
 export const getParcelGeojson = (idu: string) =>
   j<{ type: 'Feature'; geometry: unknown; properties: { idu: string }; centroid: [number, number] }>(`/parcels/${encodeURIComponent(idu)}/geojson`)
-export const getFiche = (idu: string) => j<Fiche>(`/parcels/${idu}?source=${SOURCE}`, { priority: 'high' })
+// Le serveur choisit le run courant à CHAQUE lecture : une page restée ouverte
+// pendant une bascule ne doit pas épingler le run connu au démarrage du navigateur.
+export const getFiche = (idu: string) => j<Fiche>(`/parcels/${idu}`, { priority: 'high' })
 // RECETTE-8 W22 — l'exposition (orientation du versant + pente) calculée sur le MNT RGE ALTI,
 // lazy (fetch WMS + gdaldem ~0,5 s). Remplace la vue mer abandonnée dans la tête de fiche.
 export interface Exposition { idu: string; orientation: string | null; aspect_deg?: number | null; erreur?: string }
@@ -1623,9 +1625,9 @@ export interface SuccessionsResp {
   rne_sync: string | null  // date amont RNE (âges dirigeants)
   source: string; avertissement: string
 }
-export const SUCCESSIONS_PAGE = 200
-export const getSuccessions = (communeNom?: string | null, sdpMin = 0, offset = 0, radiees = false) =>
-  j<SuccessionsResp>(`/modules/successions?limit=${SUCCESSIONS_PAGE}${communeNom ? `&commune=${encodeURIComponent(communeNom)}` : ''}${sdpMin ? `&sdp_min=${sdpMin}` : ''}${offset ? `&offset=${offset}` : ''}${radiees ? '&radiees=true' : ''}`)
+export const SUCCESSIONS_PAGE = 25
+export const getSuccessions = (communeNom?: string | null, sdpMin = 0, offset = 0, radiees = false, cadastral = false) =>
+  j<SuccessionsResp>(`/modules/successions?limit=${SUCCESSIONS_PAGE}${cadastral ? '&ordre_cadastral=true' : ''}${communeNom ? `&commune=${encodeURIComponent(communeNom)}` : ''}${sdpMin ? `&sdp_min=${sdpMin}` : ''}${offset ? `&offset=${offset}` : ''}${radiees ? '&radiees=true' : ''}`)
 
 // OUTILS-MUSCLER-1 Lot B (B2) — voisines contiguës (1ᵉʳ anneau cadastral) proposées par l'Assemblage.
 export interface VoisineItem {

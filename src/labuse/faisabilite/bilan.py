@@ -431,7 +431,12 @@ def sector_price(db: Session, parcel_id: int, hyp: Hypotheses,
     # ESTIMER-2 (D-2) — médiane/quartiles PONDÉRÉS par la ressemblance (lecteur unique `_mediane_ponderee`,
     # même calcul que `reference_locale`), surface/terrain du sujet INTRINSÈQUES → fiche == Estimer == PDF.
     _ssurf, _sterr = _surface_terrain_sujet(db, parcel_id)
-    q1, med, q3 = _mediane_ponderee(kept, _ssurf, _sterr, tp)
+    # Le type retenu, pas seulement le type demandé, détermine les poids.
+    # Sans type prioritaire, le plan appartement utilisait auparavant les poids génériques.
+    type_pondere = "appartement" if n_appt and not n_mais else "maison" if n_mais and not n_appt else None
+    q1, med, q3 = _mediane_ponderee(kept, _ssurf, _sterr, type_pondere)
+    distribution["methode"] = "quantiles simples non pondérés"
+    distribution["prix_retenu"] = {"methode": "médiane pondérée", "q1": round(q1), "median": round(med), "q3": round(q3)}
     return {**base, "type_prix": type_prix_servi, "fiable": niveau != "insuffisant", "pct_appartement": pct_appt,
             "periode": [min(annees), max(annees)],
             "q1": round(q1), "median": round(med), "q3": round(q3),
@@ -493,11 +498,13 @@ def reference_locale(db: Session, idu: str | None, type_bien: str | None,
     # Marché de la fiche lisent cette valeur unique. Surface/terrain du sujet intrinsèques (déterministes).
     _ssurf, _sterr = _surface_terrain_sujet(db, int(pid))
     _q1w, _medw, _q3w = _mediane_ponderee(kept, _ssurf, _sterr, tl)
-    out = {"eur_m2": float(_medw), "n": len(kept),
+    out = {"eur_m2": float(_medw), "n": len(kept), "methode": "médiane pondérée",
             "millesime": _mill,
             "perimetre": f"{'maisons' if tl == 'maison' else 'appartements'} · {int(radius)} m autour de la parcelle",
             "meme_type": True, "locale": True, "rayon_m": int(radius),
-            "distribution": {"avant": distribution_secteur([s["prix"] for s in sub]),
+            "distribution": {"methode": "quantiles simples non pondérés",
+                             "prix_retenu": {"methode": "médiane pondérée", "q1": round(_q1w), "median": round(_medw), "q3": round(_q3w)},
+                             "avant": distribution_secteur([s["prix"] for s in sub]),
                              "apres": distribution_secteur(prices),
                              "n_exclus_extremes": len(sub) - len(kept), "n_min_vise": n_min}}
     if return_echantillon:

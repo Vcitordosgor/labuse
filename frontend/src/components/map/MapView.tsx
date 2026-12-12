@@ -382,7 +382,7 @@ function applyBasemapStyle(m: maplibregl.Map, basemap: string) {
   // FOND-SOMBRE : la mer du Sombre = teinte mesurée du rendu raster d'avant ; Clair garde le noir.
   // V1 : sous un fond ORTHO, le canvas EST la mer (aplat unique MER_ORTHO — le proxy fond la
   // photo vers lui au large) ; le Plan IGN dessine sa propre mer, Sombre/Clair gardent la leur.
-  set('bg', 'background-color', basemap === 'ortho' ? MER_ORTHO : sombre ? SOMBRE_MER : SOMBRE_BG)
+  set('bg', 'background-color', basemap === 'ortho' ? ['interpolate', ['linear'], ['zoom'], 10, SOMBRE_BG, 12, MER_ORTHO] : sombre ? SOMBRE_MER : SOMBRE_BG)
   // COUCHES-RECETTE-1 A6 : le voile gris n'est présent qu'en ORTHO (0 partout ailleurs → aucun effet
   // sur Sombre/Clair/Plan). ~0,3 : assez pour que les aplats/traits des couches ressortent sur la photo.
   set('ortho-veil', 'background-opacity', basemap === 'ortho' ? 0.3 : 0)
@@ -880,7 +880,7 @@ export function MapView() {
       // ATTÉNUÉ (voile sombre sur les autres communes). Filtre piloté par l'état `commune` (effet plus bas).
       m.addLayer({ id: 'commune-attenuation', type: 'fill', source: 'communes-bounds',
         layout: { visibility: 'none' }, filter: ['==', ['get', 'nom'], '__none__'],
-        paint: { 'fill-color': '#050706', 'fill-opacity': 0.55 } })
+        paint: { 'fill-color': '#050706', 'fill-opacity': 0.92 } })
       // M55-G suite (point 1) : TRAME NEUTRE sous la palette — quand la palette est restreinte
       // au résultat courant (IDU), le reste des parcelles reste visible en trame cadastrale
       // neutre au lieu de disparaître. Visible seulement dans ce mode (effet plus bas).
@@ -1926,8 +1926,9 @@ export function MapView() {
       }
       m.stop()
       if (camera) {
-        // Un saut direct évite de charger les tuiles des communes traversées.
-        m.jumpTo({ center: camera.center, zoom }, { volParcelle: cible })
+        volEnCours = true
+        m.on('moveend', finVol)
+        m.easeTo({ center: camera.center, zoom, duration: 450 }, { volParcelle: cible })
         return
       }
       volEnCours = true

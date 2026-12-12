@@ -26,10 +26,12 @@ export function Successions() {
 
   // CORRECTION-5 — filtre « sociétés radiées encore propriétaires » (signal distinct du dirigeant âgé).
   const [radiees, setRadiees] = useState(false)
+  const [parPlancher, setParPlancher] = useState(false)
   const q = useInfiniteQuery({
-    queryKey: ['successions', commune, radiees],
-    queryFn: ({ pageParam }) => getSuccessions(commune, 0, pageParam, radiees),
+    queryKey: ['successions', commune, radiees, parPlancher],
+    queryFn: ({ pageParam }) => getSuccessions(commune, 0, pageParam, radiees, !parPlancher),
     initialPageParam: 0,
+    retry: false,
     getNextPageParam: (last, pages) => { const n = pages.reduce((s, p) => s + p.items.length, 0); return n < last.total ? n : undefined },
   })
   const items = q.data?.pages.flatMap((p) => p.items) ?? []
@@ -63,8 +65,9 @@ export function Successions() {
         <div className="min-w-0 flex-1"><CommuneScope commune={commune} noteFiltre={false} onChange={(c) => setCommune(c)} /></div>
       </div>
 
+      <label className="flex items-center gap-2 text-xs text-txt-mut"><input type="checkbox" checked={parPlancher} onChange={e => setParPlancher(e.target.checked)} />Classer par plancher restant</label>
       {q.isLoading && <Squelette lignes={6} />}
-      {q.isError && <ErrorState message="Signal momentanément indisponible — réessayez." retry={() => q.refetch()} />}
+      {q.isError && <ErrorState message={q.error instanceof Error ? q.error.message : "Signal momentanément indisponible — réessayez."} retry={() => q.refetch()} />}
       {meta && total === 0 && (
         // ÉTAT VIDE HONNÊTE — jamais trois zéros : le périmètre, le signal et son millésime sont dits.
         <p data-successions-vide className="rounded-lg bg-surface-2 px-3 py-2 text-[11px] leading-snug text-txt-mut">
@@ -84,7 +87,7 @@ export function Successions() {
               et les parcelles écartées (âge ≥ 100 ans, OUTILS-P1-1 pt 1). */}
           <div data-successions-bandeau className="rounded-lg bg-surface-2 px-3 py-2 text-[10.5px] leading-snug text-txt-mut">
             <b data-successions-total className="tnum text-txt">{fmtInt(total)}</b> parcelle{total > 1 ? 's' : ''}{commune ? ` — ${commune}` : ''},
-            <span data-successions-tri> triées par plancher restant</span>
+            <span data-successions-tri> triées par {parPlancher ? 'plancher restant' : 'référence cadastrale'}</span>
             {meta.maj && <> · signal du <b className="text-txt">{meta.maj}</b></>}
             {rne && <> · RNE au <b className="text-txt">{rne}</b></>}
             {/* CORRECTION-5 — combien de lignes portent une société RADIÉE encore propriétaire + filtre. */}
@@ -97,7 +100,7 @@ export function Successions() {
             <div className="mt-0.5 text-txt-dim">Des indices, pas la preuve d’une succession.
               <Tip garder tip={<span className="flex flex-col gap-1">
                 {meta.avertissement && <span>{meta.avertissement}</span>}
-                <span>Tri : plancher restant estimé (SDP), du plus grand au plus petit.</span>
+                {parPlancher && <span>Plancher restant estimé (SDP), du plus grand au plus petit.</span>}
                 {ageEcarte > 0 && <span data-successions-age-ecarte>{fmtInt(ageEcarte)} parcelle{ageEcarte > 1 ? 's' : ''} écartée{ageEcarte > 1 ? 's' : ''} : âge du dirigeant ≥ 100 ans (donnée amont à vérifier).</span>}
               </span>}>
                 <span role="button" tabIndex={0} aria-label="Détail du signal de succession" className="ml-1 cursor-help rounded-full border border-line-2 px-1 text-[8px] text-txt-dim">i</span>

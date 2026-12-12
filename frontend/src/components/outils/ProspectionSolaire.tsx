@@ -163,7 +163,7 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
   // CORRECTION-3 (mandat du 29/11/2026, revient sur RECETTE-PROD-1 #9) — DEUX nombres distincts :
   // « confirmées » (précision mesurée ≥ 85 %) et « à confirmer » (30–60 %), jamais fondus en un seul.
   const CompteBadge = ({ c, a }: { c: number; a: number }) => (
-    <span className="tnum shrink-0 text-[11px]" data-piscines-badge>
+    <span className="tnum min-w-0 text-right text-[11px]" data-piscines-badge>
       <b style={{ color: TOKENS.mint }}>{fmtInt(c)}</b><span className="text-txt-mut"> confirmées · {fmtInt(a)} détections à confirmer</span>
     </span>
   )
@@ -174,6 +174,7 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
         <BackBar titre="💧 Piscines" />
         <p className="text-[11px] font-medium text-txt-hi">Étape 1 · Périmètre</p>
+        <p className="text-[11px] text-txt-mut">Les deux compteurs indiquent la fiabilité du repérage sur photo aérienne. Ils ne renseignent pas sur une déclaration en mairie.</p>
         {/* RETOUCHES-1129 (F, n° 58) — « Toute l’île ou une commune — le compte est à côté. » retiré (décoratif : la liste le montre). */}
         {agg.isLoading && <Squelette bloc />}
         {agg.isError && <ErrorState message="Détection piscines momentanément indisponible." retry={() => agg.refetch()} />}
@@ -231,6 +232,8 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
           {carte.isFetching && <Chargement variant="inline" delai={0} className="ml-2" />}
         </div>
       </div>
+
+      <p className="text-[11px] leading-snug text-txt-mut">Ces niveaux indiquent la fiabilité du repérage sur photo aérienne. Le statut de déclaration en mairie reste inconnu.</p>
 
       {/* LISTE paginée : IDU · commune · source · statut · Fiche → · « pas une piscine » (icône).
           RECETTE-1 H13.4 — colonne m² par piscine RETIRÉE. H13.3 — tri commune puis section (serveur). */}

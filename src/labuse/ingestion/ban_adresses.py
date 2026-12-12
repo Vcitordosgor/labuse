@@ -199,6 +199,9 @@ def _index_inverse(session: Session) -> dict[str, int]:
         if not sources_ok:
             out["inv_bati_partage"] = 0
             return
+        # La staging vient d'être remplie : sans statistiques, le planificateur
+        # peut choisir une jointure spatiale très coûteuse sur tout le département.
+        conn.execute(text(f'ANALYZE "{staging}"'))
         # Le résiduel issu du scoring peut dater d'une BD TOPO antérieure. Mesurer
         # l'union des empreintes actuelles uniquement pour les cibles à cheval.
         out["inv_bati_partage"] = conn.execute(text(

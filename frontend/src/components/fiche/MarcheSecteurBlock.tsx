@@ -35,8 +35,9 @@ export function MarcheSecteurBlock({ ms }: { ms: MarcheSecteur }) {
           )}
         </>}
         {r && <FactRow label="Parc social (commune entière)" value={<>{r.nb_logements.toLocaleString('fr-FR')} <small>logements</small></>} />}
+        {r && <FactRow label="Année médiane de construction du parc social" value={r.construct_median ?? 'Non renseignée'} />}
       </Case>
-      <FactNote>Contexte informatif. Revenus et pauvreté au carreau 200 m ; parc social à la commune.</FactNote>
+      <FactNote>Contexte informatif. Revenus et pauvreté au carreau 200 m ; parc social à la commune. {f?.millesime} · {r?.millesime}</FactNote>
     </div>
   )
 }

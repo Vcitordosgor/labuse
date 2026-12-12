@@ -11,7 +11,7 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { getFaisabilite, getMonSecteur, radarClic } from '../../lib/api'
-import { fmtInt, fmtDateNum, fmtMoisAn, casseSociete } from '../../lib/format'
+import { iduCourt, fmtInt, fmtDateNum, casseSociete } from '../../lib/format'
 import { fourchette, FOURCHETTE_MENTION } from '../../lib/fourchette'   // FIX-PRIX-ET-OPPORTUNITES — fourchette ±30 %
 import { enteteMarche } from '../../lib/marche'   // OUTIL-COMMUNES-FIX-11 LOT 1 — en-tête cohérent (1 série)
 import { Siren } from '../shared/Siren'   // FICHE-ORFEVRERIE-1 (Lot D, pt 28) — SIREN cliquable Pappers
@@ -20,35 +20,42 @@ import { useApp } from '../../store/useApp'
 import { IC, RefDrawer, Line, FactRow, FactNote } from './primitives'
 // KELFONCIER-FIX-2 (Lot I) — maquette v3 : Verdict + Tuiles c3 (prix par type) + Réglette (secteur↔commune).
 // FICHE-FIX-4 (Lot J) — prix de sortie / valeur / loyers / acquéreur PM en Ligne, méthode en « i ».
-import { Verdict, Tuiles, type Tuile, Reglette, Lignes, Ligne, InfoI, Case, AllerPlusLoin } from './formes'
+import { Repli, Tuiles, type Tuile, Reglette, Lignes, Ligne, InfoI, Case, AllerPlusLoin } from './formes'
 
 // FICHE-RANGEMENT-2 Lot 1 — §1 Identité : la DERNIÈRE VENTE / mutation DVF de la parcelle (fait
 // d'identité du bien), extraite pour la future section. C4 : une mutation multi-parcelles porte le
 // prix GLOBAL, jamais celui de cette parcelle seule (dit tel quel).
-export function DerniereVenteBlock({ f }: { f: Fiche }) {
+export function HistoriqueParcelle({ f, idu }: { f: Fiche; idu: string }) {
   const dm = f.dvf_parcelle?.derniere_mutation as { date_mutation?: string | null; nature?: string | null; valeur?: number | null; multi_parcelles?: boolean; adresse?: string | null; nombre_pieces?: number | null; surface_carrez_m2?: number | null; nombre_lots?: number | null } | null | undefined
-  if (!dm?.date_mutation) return null
-  const d = new Date(dm.date_mutation)
-  const dateFmt = isNaN(d.getTime()) ? String(dm.date_mutation) : fmtMoisAn(dm.date_mutation)
-  const detail = [dm.adresse, dm.nombre_pieces ? `${dm.nombre_pieces} pièce${dm.nombre_pieces > 1 ? 's' : ''}` : null,
-                  dm.surface_carrez_m2 ? `${fmtInt(dm.surface_carrez_m2)} m² Carrez` : null,
-                  dm.nombre_lots && dm.nombre_lots > 1 ? `${dm.nombre_lots} lots` : null].filter(Boolean).join(' · ')
-  return (
-    <div data-derniere-vente>
-      {dm.multi_parcelles
-        ? (<>
-            <FactRow label="Dernière vente" tone="mute" value={dateFmt} />
-            <FactNote>Vente groupée (plusieurs parcelles) — le prix global de la mutation{dm.valeur ? ` (${fmtInt(dm.valeur)} €)` : ''} n'est pas attribuable à cette seule parcelle.</FactNote>
-          </>)
-        : (<>
-            <FactRow label="Dernière vente" value={<>{dateFmt}{dm.valeur ? <> — {fmtInt(dm.valeur)} <small>€</small></> : null}</>} />
-            <FactNote>Mutation DVF de la parcelle{dm.nature ? ` — ${dm.nature.toLowerCase()}` : ''}{detail ? ` · ${detail}` : ''}.</FactNote>
-          </>)}
-    </div>
-  )
+  const meres = f.filiation?.meres ?? []
+  const filles = f.filiation?.filles ?? []
+  const evenements = [
+    ...meres.map(m => ({ date: m.date, titre: `${iduCourt(idu)} issue de la parcelle ${iduCourt(m.idu)}`, detail: [m.nature, 'DGFiP'].filter(Boolean).join(' · ') })),
+    ...filles.map(m => ({ date: m.date, titre: `Création de la parcelle ${iduCourt(m.idu)}`, detail: [m.nature, 'DGFiP'].filter(Boolean).join(' · ') })),
+  ]
+  if (dm?.date_mutation) {
+    const naissance = meres.flatMap(m => m.date ? [m.date] : []).sort()[0]
+    const nature = dm.nature || 'Mutation'
+    const libelle = naissance && dm.date_mutation < naissance ? `${nature} avant division` : nature
+    const prix = dm.valeur != null ? ` · ${fmtInt(dm.valeur)} €` : ''
+    const detail = [dm.adresse, dm.nombre_pieces ? `${dm.nombre_pieces} pièce(s)` : null,
+      dm.surface_carrez_m2 ? `${fmtInt(dm.surface_carrez_m2)} m² Carrez` : null,
+      dm.nombre_lots && dm.nombre_lots > 1 ? `${dm.nombre_lots} lots` : null, 'DVF'].filter(Boolean).join(' · ')
+    evenements.push({ date: dm.date_mutation, titre: libelle + (dm.multi_parcelles ? ' groupée (plusieurs parcelles, prix global)' : '') + prix, detail })
+  }
+  if (!evenements.length) return null
+  evenements.sort((a, b) => (a.date ?? 'z').localeCompare(b.date ?? 'z'))
+  return <section className="identite-historique"><h4>Historique de la parcelle</h4>
+    <ol>{evenements.map((e, i) => <li key={i}>
+      {e.date && <time dateTime={e.date}>{/^\d{4}-\d{2}-\d{2}$/.test(e.date) ? new Date(e.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : fmtDateNum(e.date)}</time>}
+      <strong>{e.titre}</strong><small>{e.detail}</small>
+    </li>)}</ol>
+  </section>
 }
 
 export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
+  const setCalcPrefill = useApp(s => s.setCalcPrefill)
+  const setModule = useApp(s => s.setModule)
   const setRadarToOpen = useApp((s) => s.setRadarToOpen)
   const openRadar = useApp((s) => s.openRadar)
   const annonces = f.radar_annonces?.liste ?? []
@@ -60,6 +67,7 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
   // DepotsBlock) → retirés de §8 Marché pour qu'un fait ne vive qu'une fois.
   const marcheLines = f.lines.filter((l) => l.onglet === 'marche' && l.layer !== 'amenites' && l.layer !== 'sitadel')
   const mb = faisa.data?.marche
+  const dynamiquePrix = f.prix_ancien ?? mb
   // ETUDIER-BIEN-2 Lot A — les 3 faits UNIQUES de l'outil « Étudier un bien » (supprimé, cf.
   // ETUDIER-BIEN-1) rapatriés ICI, servis par le MÊME endpoint /outils/mon-secteur (rendu, pas
   // nouveau calcul) : écart secteur ↔ commune entière, médiane par type au rayon, annonces Radar
@@ -94,30 +102,36 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
       context={enteteContexte}
       value={enteteValeur}
     >
+      <div className="fiche-section-stack">
       {/* KELFONCIER-FIX-2 (Lot I) — Verdict + Tuiles c3 (médiane par type, servie) + Réglette
           (écart secteur ↔ commune, servi). Aucun prix recalculé. */}
       {(() => {
         // FICHE-FIX-4 (Lot J) — Tuiles UNIQUEMENT pour les types servis (rayon ajouté à la sous-ligne) ;
         // le Verdict ne cite QUE des valeurs présentes dans les tuiles (plus de « terrain nu X » sans tuile).
         const typeTuiles: Tuile[] = []
-        const cite: string[] = []
         // Valeur servie (FC-2 : `ms.par_type.terrain_nu`, méthode canonique `_terrain_section`) + périmètre
         // servi (COHERENCE-FIX-2 lot B : `dvfSecteur.perimetre` = « section cadastrale », même donnée de section).
-        if (parTypeTerrain) { typeTuiles.push({ label: 'Terrain nu', valeur: fmtInt(parTypeTerrain.eur_m2), sous: `€/m² · ${parTypeTerrain.n} ventes${dvfSecteur?.perimetre ? ` · ${dvfSecteur.perimetre}` : ''}` }); cite.push(`terrain nu ${fmtInt(parTypeTerrain.eur_m2)} €/m²`) }
-        if (parTypeMaison) { typeTuiles.push({ label: 'Maison', valeur: fmtInt(parTypeMaison.eur_m2), sous: `€/m² · ${parTypeMaison.n} ventes${parTypeMaison.rayon_m != null ? ` · ${fmtInt(parTypeMaison.rayon_m)} m` : ''}` }); cite.push(`maison ${fmtInt(parTypeMaison.eur_m2)} €/m²`) }
-        if (parTypeAppart) { typeTuiles.push({ label: 'Appartement', valeur: fmtInt(parTypeAppart.eur_m2), sous: `€/m² · ${parTypeAppart.n} ventes${parTypeAppart.rayon_m != null ? ` · ${fmtInt(parTypeAppart.rayon_m)} m` : ''}` }); cite.push(`appartement ${fmtInt(parTypeAppart.eur_m2)} €/m²`) }
-        const rep = cite.length ? cite.slice(0, 2).join(', ') : 'Marché de secteur'
+        if (parTypeTerrain) { typeTuiles.push({ label: 'Terrain nu', valeur: fmtInt(parTypeTerrain.eur_m2), sous: `€/m² · ${parTypeTerrain.n} ventes${dvfSecteur?.perimetre ? ` · ${dvfSecteur.perimetre}` : ''}` }) }
+        if (parTypeMaison) { typeTuiles.push({ label: 'Maison', valeur: fmtInt(parTypeMaison.eur_m2), sous: `€/m² · pondéré · ${parTypeMaison.n} ventes${parTypeMaison.rayon_m != null ? ` · ${fmtInt(parTypeMaison.rayon_m)} m` : ''}` }) }
+        if (parTypeAppart) { typeTuiles.push({ label: 'Appartement', valeur: fmtInt(parTypeAppart.eur_m2), sous: `€/m² · pondéré · ${parTypeAppart.n} ventes${parTypeAppart.rayon_m != null ? ` · ${fmtInt(parTypeAppart.rayon_m)} m` : ''}` }) }
+
         return (
           <>
-            <Verdict ton="vert"
-              reponse={rep.charAt(0).toUpperCase() + rep.slice(1)}
-              contexte={ec?.ecart_pct != null
-                ? `secteur ${ec.ecart_pct > 0 ? '+' : ''}${ec.ecart_pct} % par rapport à la commune${mb?.tendance ? `, tendance ${mb.tendance}` : ''}`
-                : (mb?.tendance ? `tendance ${mb.tendance}` : undefined)} />
-            {typeTuiles.length > 0 && <Tuiles cols={typeTuiles.length >= 3 ? 3 : 2} items={typeTuiles} />}
+            {typeTuiles.length > 0 && <Tuiles cols={2} items={typeTuiles} />}
           </>
         )
       })()}
+      {secteurQ.isLoading && <FactNote>Lecture des références de marché…</FactNote>}
+      {secteurQ.isError && <p className="section-reserve">Références de marché indisponibles. Réessayer l’ouverture de la section.</p>}
+      <FactNote>Terrain : médiane simple de la section cadastrale. Bâti : médiane pondérée des ventes proches (distance, surface et ancienneté).</FactNote>
+      {faisa.data?.prix_sortie && !faisa.data.prix_sortie.non_calculable && faisa.data.prix_sortie.prix != null && (
+        <Case titre="Hypothèse pour le bilan">
+          <Lignes><Ligne label="Neuf" valeur={`${fmtInt(Number(faisa.data.prix_sortie.prix))} €/m²`} /></Lignes>
+          {faisa.data.prix_sortie.label && <FactNote>{faisa.data.prix_sortie.label}.</FactNote>}
+          <FactNote>Prix de sortie neuf estimé, utilisé pour le bilan. Ce n’est pas le prix du terrain.</FactNote>
+        </Case>
+      )}
+      <Repli label="Ventes proches, annonces et repères complémentaires">
       {/* RECETTE-2 (A9) — « Aucun signal sur cet onglet. » retiré (rien plutôt qu'un aveu vide). */}
       {/* FICHE-ORFEVRERIE-1 (reprise, pt 22) — format français des montants DANS le libellé servi par le
           run (ex. « ~4878 €/m² » → « ~4 878 €/m² ») : on espace les milliers des entiers de 4 chiffres et
@@ -136,7 +150,7 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
       {(f.dvf_parcelle?.valeur_terrain_secteur_eur != null ||
         (f.voisinage_proche && !f.voisinage_proche.indisponible && f.voisinage_proche.ventes_dvf > 0) ||
         (f.pm_voisines?.disponible && f.pm_voisines.acquereurs.length > 0)) && (
-        <Case titre="Ce terrain"><Lignes>
+        <Case titre="Ventes proches et repères terrain"><Lignes>
           {/* MERGE FICHE-ORFEVRERIE-1 × FIX-PRIX-ET-OPPORTUNITES — la ligne « Prix de l'ancien (secteur) »
               reste RETIRÉE (pt 15 : elle répétait la tuile « Appartement ») ; la « Valeur au prix du
               secteur » est servie EN FOURCHETTE indicative ±30 % (lot 1). */}
@@ -152,25 +166,23 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
           })()}
           {/* Ventes < 100 m (proximité) — RETOURS-11F4 F7/F0 : le NOMBRE DE PERMIS est retiré ici (les permis
               à proximité vivent dans « Autour », un seul tableau). Marché ne garde que les VENTES. */}
-          {/* FICHE-FIX-5 (Lot H) — Ventes < 100 m en deux Lignes (nombre · prix médian). */}
+      {/* FICHE-FIX-5 (Lot H) — Ventes < 100 m en deux Lignes (nombre · prix médian). */}
           {f.voisinage_proche && !f.voisinage_proche.indisponible && f.voisinage_proche.ventes_dvf > 0 && (
             <div data-voisinage-proche>
               <Lignes>
                 <Ligne label={<>Ventes <small className="text-txt-dim">(&lt; 100 m · 36 mois)</small><InfoI aria="Sur les ventes proches" tip={f.voisinage_proche.honnetete} /></>}
                   valeur={<>{f.voisinage_proche.ventes_dvf} <small>vente{f.voisinage_proche.ventes_dvf > 1 ? 's' : ''}</small></>} />
                 {(f.voisinage_proche.prix_median_eur || f.voisinage_proche.prix_note) && (
-                  <Ligne label="Prix médian" ton={f.voisinage_proche.prix_median_eur ? undefined : 'gris'}
-                    valeur={f.voisinage_proche.prix_median_eur ? <>~{Math.round(f.voisinage_proche.prix_median_eur / 1000)} <small>k€</small></> : f.voisinage_proche.prix_note} />
+                  <Ligne label="Montant médian des mutations" ton={f.voisinage_proche.prix_median_eur ? undefined : 'gris'}
+                    valeur={f.voisinage_proche.prix_median_eur ? `${fmtInt(f.voisinage_proche.prix_median_eur)} €` : f.voisinage_proche.prix_note} />
                 )}
               </Lignes>
             </div>
           )}
-          {f.pm_voisines?.disponible && f.pm_voisines.acquereurs.length > 0 && (
-            <Ligne title={f.pm_voisines.acquereurs[0].denomination ?? undefined}
-              label={<>Société acheteuse à proximité{f.pm_voisines.acquereurs.length > 1 ? ` (${f.pm_voisines.acquereurs.length})` : ''}<InfoI aria="Sur les acquéreurs PM voisins" tip={`PM ayant acquis dans ${f.pm_voisines.rayon_m} m sur ${f.pm_voisines.mois} mois · ${f.pm_voisines.source}`} /></>}
-              /* FICHE-ORFEVRERIE-1 (Lot D, pt 28) — nom en casse normale + SIREN cliquable vers Pappers. */
-              valeur={<>{casseSociete(f.pm_voisines.acquereurs[0].denomination)}{f.pm_voisines.acquereurs[0].siren ? <> · <Siren value={f.pm_voisines.acquereurs[0].siren} /></> : null}{f.pm_voisines.acquereurs[0].date ? <small> · {fmtDateNum(f.pm_voisines.acquereurs[0].date)}</small> : null}</>} />
-          )}
+          {f.pm_voisines?.disponible && f.pm_voisines.acquereurs.length > 0 && <Repli label="Sociétés acheteuses à proximité" compteur={f.pm_voisines.acquereurs.length}>
+            {f.pm_voisines.acquereurs.map((a, i) => <Ligne key={i} label={casseSociete(a.denomination)} valeur={<>{a.siren && <Siren value={a.siren} />}{a.date && <> · {fmtDateNum(a.date)}</>}</>} />)}
+            <FactNote>Rayon {f.pm_voisines.rayon_m} m · {f.pm_voisines.mois} mois · {f.pm_voisines.source} · {f.pm_voisines.millesime}</FactNote>
+          </Repli>}
         </Lignes></Case>
       )}
       {(marcheLines.length > 0 || f.loyers_oll || f.dvf_parcelle?.neuf_vefa) && (
@@ -277,7 +289,7 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
       {annoncesRayon.length > 0 && (
         <div data-secteur-radar-rayon><Case titre="Annonces Radar — autour (rayon 1,5 km)">
           <div className="flex flex-col gap-1">
-            {annoncesRayon.slice(0, 8).map((a, i) => (
+            {annoncesRayon.map((a, i) => (
               <div key={i} className="flex items-center gap-2 text-[12px]">
                 <span className="min-w-0 flex-1 break-words text-txt">{a.type_bien} · {a.commune}{a.distance_m != null ? ` · ${a.distance_m} m` : ''}</span>
                 <span className="whitespace-nowrap font-mono text-[11.5px] text-txt-mut">{a.prix != null ? `${fmtInt(a.prix)} €` : '—'}{a.prix_m2_affiche != null ? ` · ${fmtInt(a.prix_m2_affiche)} €/m²` : ''}</span>
@@ -288,6 +300,31 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
           <FactNote>Annonces actives dans un rayon de 1,5 km autour de la parcelle (Radar) — distinctes des annonces rattachées à cette parcelle ci-dessus. Prix demandés.</FactNote>
         </Case></div>
       )}
+          </Repli>
+      <Repli label="Méthode, échantillons et sources">
+        {dynamiquePrix?.tendance && <Ligne label="Tendance du marché" valeur={`${dynamiquePrix.tendance}${dynamiquePrix.tendance_pct != null ? ` · ${Number(dynamiquePrix.tendance_pct).toLocaleString('fr-FR')} %` : ''}`} />}
+        {dynamiquePrix?.volatilite && <Ligne label="Volatilité" valeur={`${dynamiquePrix.volatilite}${dynamiquePrix.volatilite_pct != null ? ` · ${Number(dynamiquePrix.volatilite_pct).toLocaleString('fr-FR')} %` : ''}`} />}
+        {f.loyers_oll?.disponible && <Case titre="Échantillon des loyers">
+          {f.loyers_oll.n_obs != null && <Ligne label="Observations" valeur={fmtInt(f.loyers_oll.n_obs)} />}
+          <FactNote>{f.loyers_oll.source} · {f.loyers_oll.millesime}</FactNote>
+        </Case>}
+        {parTypeTerrain && <Case titre="Terrain nu"><Ligne label="Période" valeur={parTypeTerrain.millesime} /><Ligne label="Périmètre" valeur={parTypeTerrain.perimetre} /><FactNote>Médiane simple · {parTypeTerrain.n} ventes · DVF.</FactNote></Case>}
+        {[['Maison', parTypeMaison], ['Appartement', parTypeAppart]] .map(([label, value]) => {
+          const r = value as typeof parTypeMaison
+          return r && <Case key={String(label)} titre={String(label)}><Ligne label="Prix pondéré retenu" valeur={`${fmtInt(r.eur_m2)} €/m²`} /><Ligne label="Période" valeur={r.millesime ?? 'Non renseignée'} /><Ligne label="Ventes retenues" valeur={r.n} /><Ligne label="Périmètre" valeur={r.perimetre ?? 'Non renseigné'} />
+            {r.distribution?.apres && <Ligne label="Médiane simple de l’échantillon" valeur={r.distribution.apres.median == null ? 'Non renseignée' : `${fmtInt(r.distribution.apres.median)} €/m²`} />}
+            {r.distribution?.apres && <>
+              <Ligne label="Prix minimum / maximum" valeur={[r.distribution.apres.min, r.distribution.apres.max].map(n => n == null ? '—' : `${fmtInt(n)} €/m²`).join(' / ')} />
+              <Ligne label="Quartiles de l’échantillon" valeur={[r.distribution.apres.p25, r.distribution.apres.p75].map(n => n == null ? '—' : `${fmtInt(n)} €/m²`).join(' / ')} />
+            </>}
+            {r.distribution && <><Ligne label="Ventes avant filtrage" valeur={r.distribution.avant.n} /><Ligne label="Ventes écartées" valeur={r.distribution.n_exclus_extremes} /></>}
+            <FactNote>La distribution décrit les ventes sans pondération. Le prix retenu tient compte de leur ressemblance et peut différer de cette médiane simple.</FactNote>
+          </Case>
+        })}
+        <FactNote>Source : DVF. Le neuf, les ventes actées et les prix demandés sont présentés séparément.</FactNote>
+      </Repli>
+      <AllerPlusLoin outils={[{ titre: 'Calculette foncière', sous: "Prix d'achat maximum du terrain", data: 'calculette',
+        onClick: () => { setCalcPrefill(idu); setModule('calculette-fonciere') } }]} />
       {/* FICHE-FIX-5 (Lot H) — un SEUL outil : « Outil Communes » (le hub qui a absorbé Marché ·
           Comparateur · Vélocité · Rareté), ouvert sur la commune de la parcelle. Comparer et Remonter
           le temps sont retirés d'ici (même décision que Scan/Écrire au propriétaire). */}
@@ -295,6 +332,7 @@ export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
         <AllerPlusLoin outils={[{ titre: `Marché · ${f.commune}`, sous: 'Prix, ventes et permis de la commune', data: 'communes',
           onClick: () => { const st = useApp.getState(); st.setCommune(f.commune!); st.setModule('communes') } }]} />
       )}
+      </div>
     </RefDrawer>
   )
 }

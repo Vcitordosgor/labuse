@@ -26,7 +26,14 @@ def sources(titre):
         raise ValueError("Source de relief inconnue")
     if not choisi.is_file():
         raise FileNotFoundError(choisi)
-    chemins = [cfg.mnt5m_file, choisi] if choisi != cfg.mnt5m_file and cfg.mnt5m_file.is_file() else [choisi]
+    chemins = [choisi]
+    if choisi != cfg.mnt5m_file:
+        # Une fenêtre LiDAR isolée laisserait les abords à zéro, créant une falaise artificielle.
+        fond = next((p for p in (cfg.mnt5m_file, cfg.mnt1m_cog_file) if p.is_file()), None)
+        if fond is None:
+            raise FileNotFoundError("Fond altimétrique régional indisponible")
+        if fond != choisi:
+            chemins.insert(0, fond)
     return tuple((p, p.stat().st_mtime_ns) for p in chemins)
 
 

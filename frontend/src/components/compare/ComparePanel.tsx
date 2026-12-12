@@ -353,8 +353,8 @@ export function ComparePanel() {
               tiennent dans l'overlay (jamais de défilement horizontal) ; le texte long passe à la ligne
               dans sa cellule (whitespace-nowrap retiré plus bas). */}
           {parcels.length > 0 && (
-            <table className="w-full table-fixed border-collapse text-[12px]">
-              <thead>
+            <table className="w-full min-w-[610px] table-fixed border-separate border-spacing-0 text-[13px]">
+              <thead className="sticky top-0 z-10 bg-surface-2 shadow-sm">
                 <tr>
                   {/* RETOURS-29 — en-tête de la colonne libellé : « N parcelles · commune ». */}
                   <th scope="col" className="w-[190px] p-2 align-bottom text-left text-[10px] font-normal text-txt-dim">
@@ -365,9 +365,9 @@ export function ComparePanel() {
                   {parcels.map((r) => (
                     // RETOURS-29 (maquette 15) — en-tête colonne : IDU · adresse (aperçu) · zone · surface ·
                     // « Ouvrir la fiche → » · croix. Aucun classement/bande.
-                    <th scope="col" key={r.idu} data-compare-col className="border-l border-line p-2 align-top">
+                    <th scope="col" key={r.idu} data-compare-col className="border-l border-line p-3 text-left align-top">
                       <div className="flex items-start justify-between gap-2">
-                        <span className="font-mono text-[11px] font-semibold tracking-tight text-txt-hi">{r.idu}</span>
+                        <span className="font-mono text-[13px] font-semibold tracking-tight text-txt-hi">{r.idu}</span>
                         <button onClick={() => removeFromCompare(r.idu)} aria-label="Retirer" className="shrink-0 text-[11px] text-txt-dim hover:text-st-ecartee">✕</button>
                       </div>
                       <p className="mt-0.5 break-words text-[10.5px] font-normal text-txt">{r.adresse || r.commune || '—'}</p>
@@ -399,7 +399,7 @@ export function ComparePanel() {
                   return (
                     <Fragment key={sec}>
                       <tr data-compare-section={sec}>
-                        <td colSpan={2 + parcels.length} className="px-2 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[.1em] text-mint">{sec}</td>
+                        <td colSpan={2 + parcels.length} className="border-y border-line-2 bg-mint-bg px-3 py-2 text-xs font-semibold text-mint">{sec}</td>
                       </tr>
                       {secRows.map((row) => {
                         const masque = (r: CompareRow) => row.label !== 'Capacité du projet' && ((r.constructible === false || r.au_ouverture?.bloquant) && (sec === 'Potentiel constructible')) /* EXPORTS-FIX-4 (F12) — la hauteur est une règle, jamais masquée */
@@ -409,7 +409,7 @@ export function ComparePanel() {
                         const bmax = barMax(visible, parcels)         // max > 0 pour la largeur des barres
                         return (
                           <tr key={row.label} className="border-t border-line">
-                            <td className="break-words p-2 align-top text-[10.5px] text-txt-dim">
+                            <td className="border-b border-line break-words px-3 py-2.5 align-top text-xs text-txt-mut">
                               {row.title
                                 ? <Tip garder tip={row.title}><span tabIndex={0} className="cursor-help border-b border-dotted border-line-2">{row.label}</span></Tip>
                                 : row.label}
@@ -424,7 +424,7 @@ export function ComparePanel() {
                                 // RETOUCHES-1129 (n° 47) — la case la plus favorable est TEINTÉE de vert en entier
                                 // (fond + liseré), au lieu d'une petite puce devant la valeur.
                                 <td key={r.idu} data-cmp-meilleure={win || undefined}
-                                  className={`border-l border-line p-2 align-top ${win ? 'bg-mint/[0.10] shadow-[inset_0_0_0_1px_rgba(74,222,128,0.35)]' : ''}`}>
+                                  className={`border-b border-l border-line px-3 py-2.5 align-top ${win ? 'bg-mint/[0.10] shadow-[inset_0_0_0_1px_rgba(74,222,128,0.35)]' : ''}`}>
                                   <div className="flex items-baseline gap-1">
                                     <span className={`break-words ${win ? 'font-semibold text-mint' : 'text-txt'}`}>
                                       {masque(r) ? '—' : row.render ? row.render(r) : row.val(r)}

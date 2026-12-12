@@ -140,7 +140,7 @@ function RefDrawer({ id, name, context, value, valueColor, accent, icon, micro, 
             n'est plus rogné par une colonne de valeur qui lui disputait la largeur. */}
         <div className="t-body">
           <div className="t-title" style={accent ? { color: 'var(--iris-2)' } : undefined}>{name}</div>
-          {(context != null || (value != null && !absent)) && (
+          {open && (context != null || (value != null && !absent)) && (
             <div className="t-sub">
               {context}
               {context != null && value != null && !absent && <span className="t-val-sep"> · </span>}
@@ -151,6 +151,7 @@ function RefDrawer({ id, name, context, value, valueColor, accent, icon, micro, 
           )}
         </div>
         <div className="t-right">
+          {!open && !absent && isValidElement(value) && value}
           {/* RECETTE-2 (T8) — chevron UNIQUE partagé (fermé = ◀, ouvert = ▼ vert), comme la fiche commune.
               FICHE-V8 point 1 : plus que le chevron ici — la valeur a rejoint le résumé. */}
           {children && <Chevron open={open} className="t-chev" />}
@@ -161,7 +162,7 @@ function RefDrawer({ id, name, context, value, valueColor, accent, icon, micro, 
       {(open || closing) && (children || micro) && (
         <div className={closing ? "t-open drawer-closing" : "t-open"} aria-hidden={closing || undefined} ref={node => { if (node) node.inert = closing }}>
           {micro && <div style={{ marginBottom: children ? 12 : 0, paddingTop: 12 }}>{micro}</div>}
-          {children && <div style={micro ? undefined : { paddingTop: 12 }}>{children}</div>}
+          {children && <div style={micro ? undefined : { paddingTop: 'var(--drawer-content-inset, 12px)' }}>{children}</div>}
         </div>
       )}
     </div>

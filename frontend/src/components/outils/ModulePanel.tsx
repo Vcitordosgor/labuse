@@ -231,6 +231,7 @@ export function M02({ embedded, sirenProp }: { embedded?: boolean; sirenProp?: s
           4 familles) et elle était MORTE en production (le menu « patrimoine » rend ScanPatrimoine, qui
           embarque M02 SANS cette barre). M02 ne se pilote plus que par SIREN (fusion embarquée, ou pont
           m02Prefill). Sans SIREN → le message d'invite ci-dessous (la recherche vit dans la barre du haut). */}
+      {siren && pat.isLoading && <Chargement variant="bloc" delai={0} />}
       {!siren && <p className="text-[11px] leading-snug text-txt-dim">Cherchez un propriétaire (nom, SIREN/SIRET, IDU ou adresse) dans la barre du haut pour voir ce qu'il possède.</p>}
       {/* OUTILS-FIX-3 B2 — donnée réellement vide : on le DIT, au lieu d'aligner trois zéros (0 parcelle ·
           0 actionnable · 0 m² SDP) doublés d'un encart d'interprétation. Le SIREN est bien résolu (le
@@ -1326,7 +1327,7 @@ export function M08() {
   const designer = async (code: string, src: 'adresse' | 'carte', coords?: [number, number]) => {
     const c = code.trim(); if (c.length < 10) return
     setIntrouvable(null)
-    if (!coords) {
+    if (!coords && src !== 'carte') {
       try { await getFiche(c) } catch (e) {
         if (estParcelleIntrouvable(e)) { setIdu(''); setTempsPinIdu(null); setIntrouvable(messageParcelleIntrouvable(e)); return }
       }

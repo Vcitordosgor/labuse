@@ -155,9 +155,9 @@ export function PluAnnuaire() {
                   existants (24 − RNU), les procédures, et NOMME les trous de source (règlement en
                   vigueur mais non servi par le GPU) au lieu d'un « 21 disponibles » faux. */}
               <p className="mb-0.5 px-0.5 font-mono text-[9px] uppercase tracking-[.14em] text-txt-dim">
-                {communes.data.n_plu_vigueur ?? communes.data.servables} PLU en vigueur ({communes.data.n_communes} communes{communes.data.n_rnu > 0 && <>, {communes.data.n_rnu} au RNU</>})
+                {communes.data.n_plu_vigueur ?? communes.data.servables} PLU en vigueur ({communes.data.n_communes} <span className="whitespace-nowrap">communes{communes.data.n_rnu > 0 && <>, {communes.data.n_rnu} au RNU</>})
                 {/* RETOUCHES-1129 (F, n° 13) — « pas de badge ≠ pas de procédure » : dans le « i ». */}
-                <span className="normal-case tracking-normal"><InfoI aria="Ce que disent les badges" tip="Un badge signale une procédure connue de LABUSE (révision, modification). Sans badge, aucune procédure n’est connue — ce n’est pas une garantie : vérifiez en mairie." /></span>
+                <span className="normal-case tracking-normal"><InfoI aria="Ce que disent les badges" tip="Un badge signale une procédure connue de LABUSE (révision, modification). Sans badge, aucune procédure n’est connue — ce n’est pas une garantie : vérifiez en mairie." /></span></span>
                 {/* RECETTE-1 R26 — « · N procédures en cours » RETIRÉ de ce bandeau (demande Vic). */}
               </p>
               {/* RETOURS-23 (pt 5) — bandeau « N PLU en révision … N règlements non servis … texte à
@@ -277,7 +277,8 @@ export function PluAnnuaire() {
               sont dans le « i » de l'en-tête (et de la pastille de la liste). Le bloc garde ce qui ne vit
               nulle part ailleurs : la part indexée, les pages en image, la note d'édition. */}
           {(cur?.pct_indexe != null || cur?.peu_structure || cur?.note_doc) && (
-          <div data-plu-doc-etat className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2 text-[10px] leading-snug text-txt-dim">
+          <details data-plu-doc-etat className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2 text-[10px] leading-snug text-txt-dim">
+            <summary className="cursor-pointer">Couverture de la recherche et version du règlement</summary>
             {/* LOT 3 — part INDEXÉE + pages en image : l'écran ne laisse plus croire qu'une commune
                 sous-couverte « n'a pas la règle ». */}
             {cur?.pct_indexe != null && (
@@ -298,7 +299,7 @@ export function PluAnnuaire() {
             {/* OUTIL-PLU-FIX-2 (C7) — note d'édition (ex. La Possession : texte indexé déc. 2025, lien PDF
                 juin 2026) servie aussi sur une commune SERVABLE, pas seulement en révision. */}
             {cur?.note_doc && <div className="mt-0.5 text-cp-amber">{cur.note_doc} {cur.pdf_url && <a href={cur.pdf_url} target="_blank" rel="noreferrer" className="underline">Règlement écrit ↗</a>}</div>}
-          </div>
+          </details>
           )}
           <div className="flex flex-col gap-2 rounded-lg border border-line-2 bg-surface-2 p-3">
             {/* RETOURS-15 C1 (P1) — le bouton « ← Voies » est retiré de l'annuaire (demande Vic). */}

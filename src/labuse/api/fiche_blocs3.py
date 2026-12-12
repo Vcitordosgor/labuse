@@ -47,21 +47,26 @@ def cartofriches(db: Session, idu: str) -> dict:
     if not _has(db, "spatial_layers"):
         return {"disponible": False, "friches": [],
                 "source": _CARTOFRICHES_SOURCE, "millesime": _CARTOFRICHES_MILLESIME}
-    rows = db.execute(text(
-        "SELECT sl.attrs->>'site_nom' AS nom, sl.attrs->>'site_statut' AS statut, "
-        "       sl.attrs->>'site_type' AS type, sl.attrs#>>'{detail,bati_etat}' AS etat, "
-        "       (sl.attrs->>'unite_fonciere_surface')::float AS surface, "
-        "       sl.attrs->>'source_nom' AS source "
-        "FROM spatial_layers sl JOIN parcels p ON p.idu = :idu "
-        "WHERE sl.kind = 'friche' AND ST_Intersects(sl.geom_2975, p.geom_2975)"),
-        {"idu": idu}).mappings().all()
-    return {
-        "disponible": bool(rows),
-        "friches": [{"nom": r["nom"], "statut": r["statut"], "type": r["type"], "etat": r["etat"],
-                     "surface_m2": round(r["surface"]) if r["surface"] else None} for r in rows],
-        "source": _CARTOFRICHES_SOURCE,
-        "millesime": _CARTOFRICHES_MILLESIME,
-    }
+    edition = db.execute(text("SELECT source_millesime FROM data_sources WHERE name='Cartofriches (Cerema)'" )).scalar()
+    from ..cartofriches_parcelle import sites_pour_parcelle
+    rows = sites_pour_parcelle(db, idu)
+    friches = []
+    for r in rows:
+        attrs = r["attrs"]
+        surface = attrs.get("unite_fonciere_surface")
+        friches.append({
+            "nom": attrs.get("site_nom"), "statut": attrs.get("site_statut"),
+            "type": attrs.get("site_type"), "etat": (attrs.get("detail") or {}).get("bati_etat"),
+            "surface_m2": round(float(surface)) if surface else None,
+            "site_id": attrs.get("site_id"), "rattachement": r["rattachement"],
+            "references_cadastrales": attrs.get("refcad", []),
+            "detail": attrs.get("detail"), "provenance": attrs.get("provenance"),
+            "filiation": r["filiation"], "point_sur_parcelles": r["point_sur_parcelles"] or [],
+            "source_filiation": "DGFiP — documents de filiation informatisés" if r["filiation"] else None,
+            "emprise_friche_confirmee": False if r["filiation"] else None,
+        })
+    return {"disponible": bool(friches), "friches": friches,
+            "source": _CARTOFRICHES_SOURCE, "millesime": edition or _CARTOFRICHES_MILLESIME}
 
 
 # ── C.10 — Loyers OLL (§Marché) ─────────────────────────────────────────────────────────────────

@@ -183,3 +183,20 @@ def test_build_n_ecrit_que_sa_table(db_session):
     rn.build(s, run_label=_RUN, commit=False)
     n2 = s.execute(text("SELECT count(*) FROM parcel_renouvellement")).scalar()
     assert n1 == n2
+
+
+@pytest.mark.db
+@pytest.mark.parametrize('published', [1151, 0, None])
+def test_capacite_publiee_prime_sur_dataset_archive(db_session, published):
+    s = db_session
+    _ensure_ext_tables(s)
+    s.execute(text('CREATE TEMP TABLE parcel_residuel (parcel_id bigint PRIMARY KEY, sdp_residuelle_m2 int) ON COMMIT DROP'))
+    idu = '97499000RX0002'
+    pid = _seed_parcelle(s, idu)
+    _seed_bati_exclude(s, pid)
+    _seed_dataset(s, idu, sdp=1143)
+    s.execute(text('INSERT INTO parcel_residuel VALUES (:p, :v)'), {'p': pid, 'v': published})
+    rn.build(s, run_label=_RUN, commit=False)
+    row = s.execute(text('SELECT sdp_residuelle_m2, sdp_nette_m2 FROM parcel_renouvellement WHERE idu=:i'), {'i': idu}).one()
+    assert tuple(row) == ((1151, 1151) if published == 1151 else (None, None))
+    assert s.execute(text('SELECT sdp_residuelle_m2 FROM p_model_ext_dataset WHERE idu=:i'), {'i': idu}).scalar() == 1143

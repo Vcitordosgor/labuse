@@ -43,7 +43,7 @@ export function Verdict({ ton = 'vert', reponse, contexte }: {
 }) {
   const attention = ton === 'ambre' || ton === 'rouge'
   return (
-    <p data-forme="verdict" className={`vb${attention ? ' a' : ''}`}>
+    <p data-forme="verdict" data-ton={ton} className={`vb${attention ? ' a' : ''}`}>
       <b>{reponse}</b>{contexte != null && <span className="vb-c">{contexte}</span>}
     </p>
   )
@@ -61,7 +61,7 @@ export function Tuiles({ cols = 2, items }: { cols?: 2 | 3; items: Tuile[] }) {
         // RECETTE-2 (T4) — plus de troncature « … » : libellé, valeur et sous-ligne passent sur 2+ lignes
         // (overflow-wrap). Le `title` reste en repli d'accessibilité.
         <div key={i} data-exception={t.marque ? '1' : undefined} style={{ border: '1px solid var(--line)', borderRadius: 6, background: 'var(--bg-3)', padding: '7px 8px 6px', minWidth: 0 }}>
-          <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: typeof t.valeur === 'string' && t.valeur.length > 16 ? 14 : 18, fontWeight: 600, marginTop: 2, overflowWrap: 'anywhere', color: (t.ton && VAL_COLOR[t.ton]) || 'var(--txt-hi)' }}>{t.valeur}</div>
+          <div data-valeur-longue={typeof t.valeur === 'string' && t.valeur.length > 16 ? 'true' : undefined} style={{ fontVariantNumeric: 'tabular-nums', fontSize: typeof t.valeur === 'string' && t.valeur.length > 16 ? 14 : 18, fontWeight: 600, marginTop: 2, overflowWrap: 'anywhere', color: (t.ton && VAL_COLOR[t.ton]) || 'var(--txt-hi)' }}>{t.valeur}</div>
           <div style={{ color: 'var(--txt-dim)', fontSize: 12, display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
             <span title={typeof t.label === 'string' ? t.label : undefined} style={{ overflowWrap: 'anywhere', minWidth: 0 }}>{t.label}</span>
             {t.marque && <span aria-hidden style={{ color: 'var(--amber)', fontWeight: 700, flex: 'none' }}>*</span>}

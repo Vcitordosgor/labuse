@@ -779,7 +779,7 @@ export function GabaritViewer3D({ idu, onClose, projet = null }: { projet?: Proj
       {/* en-tête (B6) : adresse · commune · référence cadastrale + sélecteur */}
       <div className="flex items-center justify-between border-b border-line px-4 py-2">
         <div>
-          <div className="text-[9px] uppercase tracking-wide text-txt-ghost">LABUSE · Gabarit réglementaire — Vue 3D pilote (admin)</div>
+          <div className="text-[9px] uppercase tracking-wide text-txt-ghost">LABUSE · Gabarit réglementaire — Exploration du terrain en 3D</div>
           <div className="text-[15px] font-semibold text-txt">{scene?.adresse ?? refCadastrale}</div>
           <div className="text-[10px] text-txt-dim">{scene?.meta?.commune ? `${String(scene.meta.commune)} · ` : ''}{idu}</div>
         </div>
@@ -811,7 +811,7 @@ export function GabaritViewer3D({ idu, onClose, projet = null }: { projet?: Proj
                 les titres ne rétrécissent pas (shrink-0) → jamais coupés par le panneau de la coupe. */}
             {/* finition : le plan-clé REMPLIT la hauteur disponible (créneau `flex-1`, SVG à son format → texte
                 ≥ 11 px, plus de vide dessous) ; la légende reste sur UNE colonne (4 entrées courtes tiennent). */}
-            <div ref={panelRef} className="flex h-56 w-full md:h-auto md:w-[320px] min-h-0 shrink-0 flex-col gap-1.5 bg-[#0f1216] p-2">
+            <div ref={panelRef} className="flex h-56 w-full md:h-auto md:w-[270px] min-h-0 shrink-0 flex-col gap-1.5 bg-[#0f1216] p-2">
               <div className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-2 text-[11px] text-txt-mut">
                 <span>Plan-clé <span className="text-txt-ghost">— nord en haut</span></span>
                 {scene.regles?.zoneImplantationM2 != null && <strong data-gab3d-surface>
@@ -839,7 +839,7 @@ export function GabaritViewer3D({ idu, onClose, projet = null }: { projet?: Proj
             </div>
           </div>
           {/* en bas : en-tête (titre + datum + Agrandir, pt 1) puis l'aperçu qui REMPLIT son cadre (H = V, ≥ 11 px) */}
-          <div data-gab3d-coupe-panneau className="flex min-h-[300px] flex-1 flex-col overflow-hidden border-t border-line bg-[#0f1216]">
+          <div data-gab3d-coupe-panneau className="flex min-h-[195px] flex-1 flex-col overflow-hidden border-t border-line bg-[#0f1216]">
             <div className="flex items-center justify-between gap-2 border-b border-line/60 px-3 py-1">
               <div data-gab3d-coupe-titre className="truncate text-[12px] font-semibold text-txt">{coupeTitre}</div>
               <div className="flex shrink-0 items-center gap-3">

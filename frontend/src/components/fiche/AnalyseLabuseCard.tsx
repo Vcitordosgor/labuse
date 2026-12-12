@@ -48,16 +48,16 @@ export function AnalyseLabuseCard({ analyse, zone, onClasserPar, onComprendre }:
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%', background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}>
         <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 9, minWidth: 0, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 10, letterSpacing: 1.4, color: 'var(--lab)', textTransform: 'uppercase' }}>
-            Analyse LABUSE
+            Analyse de la parcelle
           </span>
-          {!ouvert && <span style={{ fontSize: 13, fontWeight: 600, color: bm.color }}>{bm.label}</span>}
+          {!ouvert && <span style={{ fontSize: 13, fontWeight: 600, color: bm.color }}>{!nc && analyse.bande !== '0' ? `Potentiel ${bm.label.toLowerCase()}` : bm.label}</span>}
         </span>
         <Chevron open={ouvert} />
       </button>
       {ouvert && (<>
       {/* ECRANS-NOV-1 §1 — la BANDE en grand, puis le signal et la zone en puces sur UNE ligne. */}
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
-        <span data-fiche-bande={analyse.bande} style={{ fontSize: 28, fontWeight: 700, color: bm.color, lineHeight: 1 }}>{bm.label}</span>
+        <span data-fiche-bande={analyse.bande} style={{ fontSize: 28, fontWeight: 700, color: bm.color, lineHeight: 1 }}>{!nc && analyse.bande !== '0' ? `Potentiel ${bm.label.toLowerCase()}` : bm.label}</span>
         {sm && !nc && (
           <span data-fiche-signal={analyse.signal_niveau}
             style={{ fontSize: 11, fontWeight: 500, color: sm.color, border: `1px solid ${sm.color}66`, borderRadius: 9999, padding: '2px 8px' }}>{sm.label}</span>
@@ -75,7 +75,7 @@ export function AnalyseLabuseCard({ analyse, zone, onClasserPar, onComprendre }:
       )}
       {!nc && !analyse.cause_libelle && analyse.contributions && analyse.contributions.length > 0 && (
         <div data-fiche-contributions style={{ marginTop: 11, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <p style={{ margin: 0, fontSize: 10, letterSpacing: 1, color: 'var(--txt-off)', textTransform: 'uppercase' }}>Ce qui compte</p>
+
           {analyse.contributions.map((c, i) => {
             const up = c.sens === 'hausse'
             return (
@@ -94,7 +94,7 @@ export function AnalyseLabuseCard({ analyse, zone, onClasserPar, onComprendre }:
           {onClasserPar ? (
             <button type="button" data-classer-par onClick={onClasserPar}
               style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', fontSize: 11.5, color: 'var(--txt-dim)' }}>
-              Classer par : <b style={{ color: 'var(--txt)', fontWeight: 600 }}>potentiel</b> · chance de vente
+              Classement par potentiel
             </button>
           ) : <span />}
           {onComprendre && (

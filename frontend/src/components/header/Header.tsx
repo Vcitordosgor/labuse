@@ -285,7 +285,7 @@ export function Omnibox() {
 // SEUL bouton « Fiche commune ▾ » qui ouvre la liste des 24 communes ; choisir une commune ouvre SA FICHE
 // (`setContexteCommune`, volet flottant) — SANS filtrer ni recharger la carte (aucun `setCommune`).
 function CommuneSelect() {
-  const { setContexteCommune } = useApp()
+  const { commune, focusCommune, setCommune, setContexteCommune } = useApp()
   const [open, setOpen] = useState(false)
   const communes = useQuery({ queryKey: ['communes'], queryFn: getCommunes })
   useEffect(() => {
@@ -294,7 +294,7 @@ function CommuneSelect() {
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
   }, [open])
-  const pick = (c: string) => { setContexteCommune(c); setOpen(false) }
+  const pick = (c: string) => { focusCommune(c); setOpen(false) }
   return (
     <div className="relative shrink-0">
       {/* RETOURS-19 (pt 5) — bouton SECONDAIRE de l'en-tête, identique à « Signaler » (plus d'ambre) :
@@ -314,8 +314,9 @@ function CommuneSelect() {
               et les 24 communes sur DEUX COLONNES, triées alphabétiquement (article ignoré), chacune avec son
               code postal. Choisir = ouvrir la FICHE de la commune (volet), jamais filtrer la carte. */}
           <div className="floating absolute left-0 top-9 z-20 grid max-h-[70vh] w-max grid-cols-2 gap-x-1 overflow-y-auto p-1.5">
+            <button className="hover-fill col-span-2 rounded-lg px-3 py-2 text-left text-xs" aria-pressed={!commune} onClick={() => { setCommune(null); setContexteCommune(null); setOpen(false) }}>Toute l’île</button>
             {trierCommunes(communes.data ?? [], (c) => c.commune).map((c) => (
-              <button key={c.insee} data-fiche-commune onClick={() => pick(c.commune)}
+              <button key={c.insee} data-fiche-commune aria-pressed={commune === c.commune} style={commune === c.commune ? { background: 'var(--mint-bg)', color: 'var(--mint)' } : undefined} onClick={() => pick(c.commune)}
                 /* RETOURS-18 (pt 10) — SURVOL VERT (aplat vert opaque, encre sombre) via `.hover-fill`,
                    comme les lignes de la fiche parcelle et les cases d'outils — plus de survol gris. */
                 className="hover-fill group flex min-w-0 items-center justify-between gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-xs text-txt transition-colors duration-quick">

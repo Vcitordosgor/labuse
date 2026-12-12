@@ -59,6 +59,8 @@ def served_cascade_lines(db: Session, idu: str, run: str | None = None) -> list[
         seen.add(k)
         out.append(dict(r))
     out = arbitrer_risques(out)
+    # Actualiser les faits avant la garde réglementaire finale ; le run archivé reste intact.
+    out = _gardes_lot5(db, idu, out)
     # ZONE-1 pt2 — garde DE LECTURE : la ligne `residuel_socle` stockée au run a pu être
     # calculée sous l'ancienne zone du centroïde ; si la zone DOMINANTE (celle de l'écran)
     # est A/N, la SDP servie vaut 0 par règle, cause affichée. Le dryrun n'est pas réécrit.
@@ -68,9 +70,6 @@ def served_cascade_lines(db: Session, idu: str, run: str | None = None) -> list[
         if fam in ("A", "N"):
             out = [ligne_residuel_gardee(l, fam, zlib) if l["layer_name"] == "residuel_socle"
                    else l for l in out]
-    # EXPORTS-1 lot 5 — trois gardes de lecture supplémentaires (mêmes principes : le dryrun
-    # n'est jamais réécrit, la ligne servie est corrigée au point de service unique).
-    out = _gardes_lot5(db, idu, out)
     return out
 
 
@@ -90,7 +89,33 @@ def _gardes_lot5(db: Session, idu: str, lignes: list[dict]) -> list[dict]:
     out = []
     for l in lignes:
         nom = l["layer_name"]
-        if nom == "acces":
+        if nom == "residuel_socle":
+            # Le résiduel publié peut changer sans réécrire la cascade archivée.
+            # Écran et documents relisent le même run que le bloc Potentiel.
+            from types import SimpleNamespace
+            from ..cascade.layers.etage0_ext import ResiduelSocleLayer, SOCLE_TIERS
+            from .export_commun import nettoyer_libelle_client
+            r = db.execute(text(
+                "SELECT p.id, r.sdp_residuelle_m2, r.computed_at FROM parcels p "
+                "LEFT JOIN parcel_residuel r ON r.parcel_id=p.id WHERE p.idu=:i"
+            ), {"i": idu}).mappings().first()
+            if r is not None:
+                sdp = r["sdp_residuelle_m2"]
+                verdict = ResiduelSocleLayer().evaluate(
+                    SimpleNamespace(id=r["id"]),
+                    SimpleNamespace(residuel_sdp=lambda _: sdp), {})
+                poids = next((p for seuil, p, _ in SOCLE_TIERS
+                              if sdp is not None and sdp >= seuil), 0)
+                l = {**l, "detail": nettoyer_libelle_client(nom, verdict.detail),
+                     "result": verdict.result.value,
+                     "severity": verdict.severity.value if verdict.severity else None,
+                     "source_table": "parcel_residuel", "source_id": str(r["id"])}
+                for cle in ("weight", "weight_applied"):
+                    if cle in l:
+                        l[cle] = poids
+                if r["computed_at"] is not None:
+                    l["date"] = r["computed_at"].date().isoformat()
+        elif nom == "acces":
             v = db.execute(text(
                 "SELECT voie10, voie75 FROM parcel_viabilisation "
                 "WHERE idu = :i"), {"i": idu}).mappings().first() if db.execute(text(
@@ -111,6 +136,53 @@ def _gardes_lot5(db: Session, idu: str, lignes: list[dict]) -> list[dict]:
                 l.update(result="SOFT_FLAG", severity="INFO",
                          detail="Accès voirie : aucune voie publique détectée à moins de 75 m — "
                                 "enclavement possible, à vérifier.")
+        elif nom == "friche":
+            # L'inventaire peut évoluer après le run : ne plus afficher son ancien
+            # « aucune friche ». Le score historique n'est pas réécrit.
+            from .fiche_blocs3 import cartofriches
+            current = cartofriches(db, idu)
+            l = dict(l)
+            if current["friches"]:
+                sites = current["friches"]
+                filiation = any(f.get("rattachement") == "filiation_confirmee" for f in sites)
+                indicative = all(f.get("rattachement") in ("point_indicatif", "filiation_confirmee") for f in sites)
+                l.update(result="SOFT_FLAG" if indicative else "POSITIVE", severity="INFO",
+                         detail=("Filiation cadastrale confirmée ; emprise actuelle de la friche non délimitée — " if filiation else "Localisation indicative d'une friche, rattachement à confirmer — "
+                                 if indicative else "Friche recensée — ") + " ; ".join(
+                             f"{f['nom']} ({f['statut'] or 'statut non renseigné'})" for f in sites),
+                         source="Cartofriches (Cerema)", source_table="spatial_layers")
+                # Une nouvelle information ne fabrique pas un bonus dans le run archivé.
+                if l.get("weight_applied") is None:
+                    l["weight_applied"] = 0.0
+                refs = db.execute(text(
+                    "SELECT id FROM spatial_layers WHERE kind='friche' "
+                    "AND attrs->>'site_id'=:s ORDER BY id DESC LIMIT 1"),
+                    {"s": sites[0]["site_id"]}).scalar()
+                l["source_id"] = str(refs) if refs is not None else None
+            elif l.get("result") == "POSITIVE":
+                l.update(result="PASS", severity="INFO", weight_applied=0.0,
+                         detail="Aucune friche recensée dans l'inventaire actuel.",
+                         source_id=None)
+        elif nom == "amenites":
+            # Les distances sont recalculées à chaque import OSM ; le texte du
+            # run, lui, reste figé. Lire les mesures courantes pour l'écran ET les
+            # documents, sans modifier le score historique du run servi.
+            am = db.execute(text(
+                "SELECT a.* FROM parcel_amenites a JOIN parcels p ON p.id=a.parcel_id "
+                "WHERE p.idu=:i"), {"i": idu}).mappings().first() if db.execute(text(
+                "SELECT to_regclass('parcel_amenites') IS NOT NULL")).scalar() else None
+            l = dict(l)
+            if am is None:
+                l['detail'] = "Distances OpenStreetMap aux équipements non disponibles."
+            else:
+                def metres(col):
+                    return f"{int(am[col])}m" if am[col] is not None else "—"
+                l.update(detail=("Commerces et services à proximité : "
+                                 f"école {metres('dist_ecole_m')}, commerce {metres('dist_commerce_m')}, "
+                                 f"santé {metres('dist_sante_m')}, bus {metres('dist_tcsp_m')}."),
+                         source_table="parcel_amenites", source_id=str(am['parcel_id']))
+                if am.get('computed_at') is not None:
+                    l['date'] = am['computed_at'].date().isoformat()
         elif nom == "icpe":
             # RECETTE-1 (C5, décision Vic 04/10) — la fiche et la CARTE lisent le MÊME rattachement
             # (ST_Contains, TOUS régimes, régime affiché). Deux notions : « sur la parcelle » (point

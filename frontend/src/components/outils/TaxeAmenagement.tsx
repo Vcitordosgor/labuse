@@ -210,11 +210,12 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
 
         {manual && <NumField dataAttr="taux" label="Taux communal de la délibération" unit="%" max={20}
           value={tauxManuel} onChange={setTauxManuel} hint="Taux public indisponible. Utilisez le taux applicable au secteur de cette parcelle." />}
-        {releve && <div data-taxe-votes className="text-[11px] text-txt-mut">
+        {releve && <details data-taxe-votes className="text-[11px] text-txt-mut">
+          <summary className="cursor-pointer">Exonérations votées pour cette parcelle</summary>
           {communal ? <><b>Exonérations communales publiées</b> · {communal}.</>
             : `${prefill.data?.commune ?? 'La commune'} n’a voté aucune exonération facultative (délibérations publiées par la DGFiP).`}
           {' '}{departemental ? `Exonérations départementales · ${departemental}.` : 'Aucune exonération facultative départementale publiée.'} <a className="text-mint" href={releve.source} target="_blank" rel="noreferrer">DGFiP · relevé du {fmtJMA(releve.releve_le)}</a>
-        </div>}
+        </details>}
         {categories.length > 0 && <details className="rounded border border-line p-2 text-xs text-txt-mut">
           <summary className="cursor-pointer font-medium">Autres catégories fiscales</summary>
           <p className="my-2">Ajoutez une ligne par local. Ces surfaces s’ajoutent au projet. Saisissez-les une seule fois.</p>
@@ -264,9 +265,9 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
             de plancher) » et donne un exemple incluant un garage (la surface taxable inclut garages et
             annexes clos et couverts, contrairement à la surface de plancher). */}
         <NumField dataAttr="surface" label="Surface taxable créée (différente de la surface de plancher)" unit="m²" max={1_000_000} value={surface} onChange={setSurface} />
-        <p data-taxe-surface-exemple className="text-[10px] leading-snug text-txt-dim">
+        <details><summary className="cursor-pointer text-[11px] text-txt-mut">Quelles surfaces inclure ?</summary><p data-taxe-surface-exemple className="text-[10px] leading-snug text-txt-dim">
           Pour une opération soumise à autorisation. Surface close et couverte, sous une hauteur de plafond de plus de 1,80 m — garages et annexes inclus. Ex. : une maison de 100 m² + un garage de 20 m² = 120 m² de surface taxable.
-        </p>
+        </p></details>
 
         <details className="text-[11px] text-txt-mut">
           <summary className="cursor-pointer">Extension d’un bâtiment existant</summary>

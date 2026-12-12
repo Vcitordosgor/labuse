@@ -142,38 +142,21 @@ export function TransformationBlock({ pt }: { pt: PotentielTransformation }) {
           phrase_hors_ppr_rouge) le dit déjà « à étudier ». Le BADGE chiffré est rendu par la fiche
           sous la tuile SDP restante et dans le tiroir Potentiel (Fiche.tsx, data-hors-ppr-rouge*) —
           on ne le re-pose pas ici (ce bloc est replié sous « Étudier quand même »). */}
-      {/* PLU-EXCEPTIONS-1 Lot B — une exception du règlement peut changer l'enveloppe (bande depuis
-          une limite, sous-secteur, majoration de hauteur…). On la SIGNALE ici « à vérifier » (jamais
-          appliquée au calcul), avec renvoi vers le règlement de la zone (§Urbanisme). */}
-      {pt.exceptions_calcul && pt.exceptions_calcul.length > 0 && (
-        <div data-exception-calcul className="mt-0.5">
-          <Badge ton="ambre">Exception au règlement — à vérifier</Badge>
-          <p className="mt-0.5 text-[11px] leading-snug text-amber">
-            {pt.exceptions_calcul.length === 1 ? 'Une règle de cette zone comporte' : `${pt.exceptions_calcul.length} règles de cette zone comportent`} une exception
-            qui pourrait modifier la capacité (non appliquée au calcul) — voir le détail sous « Règlement » (§Urbanisme)
-            {pt.exceptions_calcul.some((e) => e.page_pdf != null) ? `, art. ${pt.exceptions_calcul.map((e) => e.article).filter(Boolean).join(', ')}.` : '.'}
+      {!!(pt.exceptions_calcul?.length || pt.regles_non_modelisees?.length) && (
+        <div data-exception-calcul data-regle-non-modelisee className="mt-1 rounded border border-amber/40 p-2">
+          <Badge ton="ambre">Capacité estimée · exceptions à vérifier</Badge>
+          <p className="mt-1 text-[11px] leading-snug text-amber">
+            Les exceptions suivantes pourraient modifier la capacité. Elles ne sont pas appliquées au calcul.
           </p>
-        </div>
-      )}
-      {/* PLU-CALIBRAGE-5 Lot C — une exception du règlement N'EST PAS modélisée (bande depuis une
-          limite, sous-secteur non calibré, condition non mesurable par parcelle…). On ne l'approxime
-          jamais : la capacité porte le badge « Estimé » et on l'affiche ici sous la capacité, AVEC le
-          texte verbatim de l'exception (article/page en source). Le Dossier et le Copilote suivent par
-          le registre (capacite_estimee). */}
-      {pt.regles_non_modelisees && pt.regles_non_modelisees.length > 0 && (
-        <div data-regle-non-modelisee className="mt-0.5">
-          <Badge ton="ambre">Estimé — exception non modélisée</Badge>
-          <p className="mt-0.5 text-[11px] leading-snug text-amber">
-            {pt.regles_non_modelisees.length === 1 ? 'Une exception du règlement n’est pas modélisée' : `${pt.regles_non_modelisees.length} exceptions du règlement ne sont pas modélisées`} — à vérifier. La capacité affichée est estimée (jamais sourcée) sur cette parcelle.
-          </p>
-          <ul className="mt-0.5 space-y-0.5">
-            {pt.regles_non_modelisees.map((e, i) => (
-              <li key={i} className="text-[10.5px] leading-snug text-txt-dim">
-                {e.texte ? <span className="italic">« {e.texte} »</span> : <span>Règle {e.regle}</span>}
-                {e.article ? <span className="not-italic"> — art. {e.article}{e.page_pdf != null ? ` · p. ${e.page_pdf}` : ''}.</span> : null}
-              </li>
-            ))}
-          </ul>
+          <Repli label="Exceptions et références du règlement">
+            {pt.exceptions_calcul?.map((e, i) => <FactNote key={`exception-${i}`}>
+              Exception au règlement · {e.regle}{e.porte ? ` · ${e.porte}` : ''}{e.article ? ` · art. ${e.article}` : ''}{e.page_pdf != null ? ` · p. ${e.page_pdf}` : ''} — voir le règlement dans Urbanisme.
+            </FactNote>)}
+            {pt.regles_non_modelisees?.map((e, i) => <FactNote key={`regle-${i}`}>
+              {e.texte ? `« ${e.texte} »` : `Règle ${e.regle}`}
+              {e.article ? ` — art. ${e.article}` : ''}{e.page_pdf != null ? ` · p. ${e.page_pdf}` : ''}
+            </FactNote>)}
+          </Repli>
         </div>
       )}
       {/* DONNEES-FIX-1 lot A — même règle que le §3 Bâti (`discordance_hauteur`) : le badge compare

@@ -349,6 +349,18 @@ class EvalContext:
 
     # ───────────────────────── requêtes spatiales ─────────────────────────
 
+    def friches_parcelle(self, parcel_id: int) -> list[Intersection]:
+        """Filiation confirmée distincte d'une emprise de friche confirmée."""
+        from ..cartofriches_parcelle import sites_pour_parcelle
+        idu = self.session.execute(text("SELECT idu FROM parcels WHERE id=:pid"),
+                                   {"pid": parcel_id}).scalar()
+        rows = sites_pour_parcelle(self.session, idu) if idu else []
+        return [Intersection(r["subtype"], r["name"], float(r["coverage"]),
+                             {**(r["attrs"] or {}),
+                              "rattachement_indicatif": r["rattachement"] == "point_indicatif",
+                              "filiation_confirmee": r["rattachement"] == "filiation_confirmee"},
+                             r["source_name"], id=r["id"]) for r in rows]
+
     def intersections(self, parcel_id: int, kind: str) -> list[Intersection]:
         """Entités `spatial_layers` de ce `kind` qui intersectent la parcelle.
 

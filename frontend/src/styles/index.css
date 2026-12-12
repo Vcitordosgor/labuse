@@ -708,7 +708,7 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 /* M65 P1 — bandeau d'attention .band (« Marché peu actif à … ») supprimé (voir Fiche.tsx). */
 
 /* conteneur des 2 boutons IA de la fiche (les boutons eux-mêmes = <Bouton ton="ia"> depuis DA-FIX-1 Lot 4) */
-.fiche-v6 .ia { display:flex; gap:7px; margin-top:10px; }
+.fiche-v6 .ia { display:flex; gap:7px; }
 
 /* libellé de groupe : texte + filet, sans conteneur */
 .fiche-v6 .sec { display:flex; align-items:center; gap:9px; margin:20px 0 9px; }
@@ -738,11 +738,11 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
      passe en FOND NOIR (encre) avec le TEXTE EN VERT (le vert de la rangée, `--mint`), au lieu d'un
      contour sombre sur vert. Haute lisibilité, sur la charte. On neutralise aussi la règle `*` qui
      forçait le texte de la puce en encre sombre. Vaut pour TOUTES les rangées / variantes de puce. */
-  .fiche-v6 .tiroir.is-lien:not(.is-open):hover .t-right > span[class*="rounded-full"] {
+  .fiche-v6 .tiroir.is-lien:not(.is-open):hover :is(.t-right, .t-sub) span[class*="rounded-full"] {
     background:var(--ink) !important; border-color:var(--ink) !important;
   }
-  .fiche-v6 .tiroir.is-lien:not(.is-open):hover .t-right > span[class*="rounded-full"],
-  .fiche-v6 .tiroir.is-lien:not(.is-open):hover .t-right > span[class*="rounded-full"] * {
+  .fiche-v6 .tiroir.is-lien:not(.is-open):hover :is(.t-right, .t-sub) span[class*="rounded-full"],
+  .fiche-v6 .tiroir.is-lien:not(.is-open):hover :is(.t-right, .t-sub) span[class*="rounded-full"] * {
     color:var(--mint) !important;
   }
 }
@@ -915,3 +915,138 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 .fiche-v6 .sect-line { font-size:14px; }
 .fiche-v6 .head-actions .hbtn { width:clamp(28px, 8.8cqw, 40px); height:clamp(28px, 8.8cqw, 40px); }
 .fiche-v6 .head-actions { container-type:inline-size; }
+
+
+/* Le tiroir Identité rapproche chaque source du fait qu’elle documente. */
+.fiche-v6 [data-drawer="identite"] {
+  --drawer-content-inset: 0px;
+}
+.fiche-v6 [data-drawer="identite"] .t-open {
+  padding: 0 12px 10px;
+}
+.fiche-v6 [data-drawer="identite"] .f-note {
+  margin: 0;
+  line-height: 1.4;
+}
+[data-drawer="identite"]:has(.identite-statut) .tiroir.is-open .t-sub { display:none; }
+.identite-statut h3 { font-weight:600; font-size:19px; margin:0 0 3px; }
+.fiche-v6 [data-porte="spf-letter"].apl-row { width:fit-content; color:var(--mint); border:0; gap:5px; padding:5px 0; background:none; }
+.fiche-v6 [data-porte="spf-letter"] .apl-t { color:inherit; }
+.fiche-v6 [data-porte="spf-letter"]:hover * { color:var(--mint) !important; text-decoration:underline; }
+.identite-historique { border-top:1px solid var(--line); padding-top:10px; }
+.identite-historique h4 { font-size:13px; font-weight:600; margin-bottom:9px; }
+.identite-historique li { position:relative; margin-left:4px; padding:0 0 10px 15px; border-left:1px solid var(--line); }
+.identite-historique li:last-child { padding-bottom:0; border-color:transparent; }
+.identite-historique li::before { content:""; position:absolute; left:-4px; top:5px; width:7px; height:7px; border-radius:50%; background:var(--txt-mut); }
+.identite-historique :is(time,small,strong) { display:block; }
+.identite-historique :is(time,small) { font-size:12px; color:var(--txt-mut); }
+.identite-historique strong { font-size:14px; font-weight:600; }
+
+/* Un même retrait pour les raccourcis, la référence et les chiffres de la parcelle. */
+.fiche-v6 [data-fiche-tete-collee] .tete-carte { padding:10px 9px; border-radius:8px; }
+.fiche-v6 .tete-carte :is(.head-actions,.ref-sous-actions,.addr-row,.sect-line) { padding:0; margin:0; }
+.fiche-v6 .tete-carte .ref-sous-actions { margin:11px 0 0; font-size:23px; line-height:1.15; }
+.fiche-v6 .tete-carte :is(.addr-row,.sect-line) { margin-top:7px; font-size:13px; line-height:1.5; }
+.fiche-v6 [data-fiche-actions] .hbtn { width:29px; height:29px; }
+.fiche-v6 [data-fiche-tuiles] .stats { gap:5px; grid-auto-rows:auto; }
+.fiche-v6 [data-fiche-tuiles] .stat { padding:9px; justify-content:flex-start; }
+.fiche-v6 [data-fiche-tuiles] .stat-v { font-size:19px; }
+.fiche-v6 [data-fiche-tuiles] .stat-s { font-size:11.5px; }
+.fiche-v6 [data-fiche-tuiles] [data-exposition] { container-type:inline-size; }
+.fiche-v6 [data-fiche-tuiles] [data-exposition] .stat-v { white-space:nowrap; font-size:min(19px, 16cqi); }
+.fiche-v6 [data-fiche-tuiles] .stats { gap:12px; border:0; background:transparent; border-radius:0; grid-auto-rows:1fr; }
+.fiche-v6 [data-fiche-tuiles] .stat { border:1px solid var(--f-linehead); border-radius:7px; overflow:hidden; padding:0; background:var(--bg-2); }
+.fiche-v6 .indicateur-action { display:flex; flex:1; flex-direction:column; align-items:flex-start; gap:4px; padding:10px 9px; width:100%; text-align:left; }
+.fiche-v6 .indicateur-action:is(:hover,[aria-expanded=true]) { background:#1b2820; }
+.fiche-v6 .indicateur-action:focus-visible { outline-offset:-3px; }
+.fiche-v6 [data-fiche-tuiles] .stat-v { font-family:inherit; font-size:20px; font-weight:550; letter-spacing:-.6px; line-height:24px; }
+.fiche-v6 [data-fiche-tuiles] [data-exposition] .indicateur-action { container-type:inline-size; }
+.fiche-v6 [data-fiche-tuiles] [data-exposition] .stat-v { font-size:min(18px,17cqi); }
+.fiche-v6 [data-fiche-tuiles] .stat-l { text-transform:none; letter-spacing:0; font-size:12px; line-height:16px; margin:0; }
+.fiche-v6 .indicateur-detail { padding:8px 10px; font-size:12px; color:var(--txt-dim); }
+.fiche-v6 [data-analyse-labuse-card], .fiche-v6 .copilote-panel { margin-top:12px !important; background:var(--bg-2) !important; border:1px solid var(--f-linehead) !important; border-radius:9px !important; padding:14px !important; }
+.fiche-v6 [data-analyse-labuse-card] [data-analyse-toggle] > span > span:first-child { font-size:15px !important; letter-spacing:0 !important; text-transform:none !important; color:var(--txt-hi) !important; }
+.fiche-v6 [data-analyse-labuse-card] [data-analyse-toggle] + div { margin-top:14px !important; gap:5px 8px !important; }
+.fiche-v6 [data-fiche-bande] { flex-basis:100%; font-size:25px !important; font-weight:550 !important; line-height:1.2 !important; }
+.fiche-v6 [data-fiche-signal], .fiche-v6 [data-fiche-zone] { border:0 !important; padding:0 !important; font-size:12px !important; color:var(--txt-dim) !important; }
+.fiche-v6 [data-fiche-zone]::before { content:"· "; }
+.fiche-v6 [data-fiche-contributions] { gap:8px !important; }
+.fiche-v6 [data-analyse-pied] { border-color:var(--line) !important; }
+.fiche-v6 .copilote-title { font-size:15px; font-weight:550; }
+.fiche-v6 .copilote-composer { margin-top:13px; padding:10px; border:1px solid #635077; border-radius:7px; background:var(--bg-0); }
+.fiche-v6 .copilote-composer:focus-within { border-color:var(--iris-2); }
+.fiche-v6 .copilote-composer textarea { margin:0; padding:0; border:0; border-radius:0; background:transparent; min-height:64px; font-size:14px; }
+.fiche-v6 .copilote-suggestions { display:flex; flex-wrap:wrap; gap:6px; margin-top:11px; }
+.fiche-v6 .copilote-suggestion { border:1px solid var(--line); border-radius:5px; padding:5px 8px; font-size:12px; color:var(--txt-dim); }
+.fiche-v6 .copilote-autres { margin-top:8px; font-size:12px; color:var(--txt-dim); }
+
+/* Urbanisme : espacement porté par la pile, sans marge ajoutée entre les cases. */
+.fiche-v6 [data-drawer="urbanisme"] { --drawer-content-inset: 0px; }
+.fiche-v6 [data-drawer="urbanisme"] .t-open { padding-top:2px; }
+.fiche-v6 [data-drawer="urbanisme"] .cs + .cs { margin-top:0; }
+.fiche-v6 [data-drawer="urbanisme"] .t-sub { font-size:12px; }
+.fiche-v6 [data-drawer="urbanisme"] .t-sub .t-val { font-size:inherit; }
+.fiche-v6 [data-drawer="urbanisme"] .sec { margin-top:0; }
+.fiche-v6 [data-drawer="risques"] { --drawer-content-inset:0px; }
+.fiche-v6 [data-drawer="risques"] .cs + .cs { margin-top:0; }
+.fiche-v6 [data-drawer="risques"] [data-aleas-detail] > .cs { padding:0; border:0; background:transparent; }
+.fiche-v6 [data-drawer="risques"] [data-aleas-detail] > .cs > .ct,
+.fiche-v6 [data-drawer="risques"] [data-aleas-detail] > .cs > .f-note { display:none; }
+.fiche-v6 .risque-alea { border:1px solid #4b4230; border-radius:7px; padding:12px; background:#1a1b15; }
+.fiche-v6 .risque-alea + .risque-alea { margin-top:12px; }
+.fiche-v6 .risque-alea-entete { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:5px 8px; }
+.fiche-v6 .risque-alea-entete strong { font-size:14px; font-weight:550; }
+.fiche-v6 .risque-alea-entete > span { font-size:12px; color:#ead39d; }
+.fiche-v6 .risque-alea > p { font-size:13px; margin-top:5px; }
+.fiche-v6 .risque-alea details { margin-top:8px; }
+.fiche-v6 .risque-alea details summary { border:0; padding:0; font-size:12px; }
+.fiche-v6 .risque-verification { border-left:2px solid #bca572; padding-left:10px; font-size:13px; }
+.fiche-v6 [data-drawer="risques"] .t-open details > summary { background:transparent; }
+.fiche-v6 [data-drawer="risques"] .t-open details > summary { border:0; border-top:1px solid var(--line); border-radius:0; padding:10px 0 0; }
+.fiche-v6 [data-drawer="risques"] .risque-alea details > summary { border:0; padding:0; }
+.fiche-v6 [data-drawer="risques"] .risque-verification .case-hachuree { background:transparent; border:0; border-radius:0; padding:4px 0 0; }
+.fiche-v6 [data-drawer="risques"] .fd { background:transparent; border:0; border-top:1px solid var(--line); border-radius:0; padding:10px 0 0; }
+
+/* Suite de la fiche : même grille d'espacement, détails accessibles sans empiler les cadres. */
+.fiche-v6 :is([data-drawer="terrain"],[data-drawer="bati"],[data-drawer="reseaux"],[data-drawer="marche"],[data-drawer="fiscalite"],[data-drawer="quartier"],[data-drawer="sources"]) { --drawer-content-inset:0px; }
+.fiche-v6 .fiche-section-stack { display:flex; flex-direction:column; gap:16px; }
+.fiche-v6 .fiche-section-stack .cs { padding:0; background:transparent; border:0; border-radius:0; }
+.fiche-v6 .fiche-section-stack .cs + .cs { margin-top:0; }
+.fiche-v6 .fiche-section-stack [data-forme="repli"] > div > .cs + .cs { margin-top:16px; }
+.fiche-v6 .fiche-section-stack .cs .ct { margin:0 0 8px; font-size:11px; letter-spacing:1px; line-height:1.5; }
+.fiche-v6 .fiche-section-stack [data-forme="lignes"] { margin-top:0 !important; }
+.fiche-v6 .fiche-section-stack [data-forme="ligne"] { padding:8px 0 !important; font-size:13px !important; gap:4px 12px !important; }
+.fiche-v6 .fiche-section-stack [data-forme="ligne"] > span:first-child { color:var(--txt-mut) !important; }
+.fiche-v6 .fiche-section-stack [data-forme="ligne"]:last-child { border-bottom:0 !important; }
+.fiche-v6 .fiche-section-stack [data-forme="repli"] .fd { padding:11px 0 0; border:0; border-top:1px solid var(--line-2); background:transparent; border-radius:0; gap:12px; font-size:13px; }
+.fiche-v6 .fiche-section-stack .fd-act { font-size:11px; flex:none; }
+.fiche-v6 .fiche-section-stack .f-note { font-size:12px; line-height:1.5; margin-top:8px; }
+.fiche-v6 .fiche-section-stack [data-forme="tuiles"] { gap:12px !important; }
+.fiche-v6 .fiche-section-stack [data-forme="tuiles"] > div { background:var(--bg-2) !important; padding:12px !important; border-radius:8px !important; }
+.fiche-v6 .fiche-section-stack [data-forme="tuiles"] > div > div:first-child { margin:0 0 5px !important; font-size:23px !important; line-height:1.2; }
+.fiche-v6 [data-drawer="terrain"] [data-forme="tuiles"] > div { container-type:inline-size; }
+.fiche-v6 .terrain-direction { white-space:nowrap; font-size:min(23px,15cqi); letter-spacing:-.4px; }
+.fiche-v6 .terrain-absent { font-size:15px; font-weight:400; }
+.fiche-v6 [data-drawer="marche"] [data-forme="tuiles"] > div:nth-child(3):last-child { grid-column:1 / -1; }
+.fiche-v6 .fiche-section-stack .vb-c { display:block; font-size:12px; margin-top:5px; }
+.fiche-v6 .fiche-section-stack .vb .vb-c::before { content:none; }
+.fiche-v6 .fiche-section-stack > .f-note { margin:0; }
+.fiche-v6 .section-reserve { padding:10px 12px; border-left:2px solid var(--amber); border-radius:0 7px 7px 0; background:#231f15; color:var(--amber); font-size:13px; line-height:1.5; }
+.fiche-v6 .section-reserve p { color:#c3b9a2; margin-top:4px; font-size:12px; }
+.fiche-v6 .fiche-section-stack .vb { border:0; border-radius:8px; background:#19221c; }
+.fiche-v6 .fiche-section-stack .vb.a { background:#231f15; }
+.fiche-v6 .section-points { padding-left:17px; margin:0; font-size:13px; }
+.fiche-v6 .section-points li + li { margin-top:8px; }
+.fiche-v6 [data-fiche-fin] .legal { font-size:12px; line-height:1.5; }
+.fiche-v6 .section-footer-title { margin:16px 0 8px; font-size:11px; letter-spacing:1px; text-transform:uppercase; color:var(--txt-mut); }
+.fiche-v6 [data-fiche-fin] .actions { margin:0 0 12px; }
+.fiche-v6 [data-fiche-fin] [data-outil-case] { min-height:56px; }
+
+/* Même axe et même respiration dans les onze sections de la fiche. */
+.fiche-v6 [data-drawer] { --drawer-content-inset:0px; }
+.fiche-v6 [data-drawer] > .tiroir { padding:12px 14px; }
+.fiche-v6 [data-drawer] .t-open { padding:4px 14px 14px; }
+
+.fiche-v6 .fiche-section-stack [data-forme="tuiles"] > div > div[data-valeur-longue="true"] { font-size:14px !important; line-height:1.45; overflow-wrap:break-word !important; }
+.fiche-v6 .fiche-section-stack .vb[data-ton="gris"] { background:var(--bg-2); }
+.fiche-v6 .fiche-section-stack .vb[data-ton="rouge"] { background:#2b1d1b; border-left:2px solid var(--st-ecartee); }

@@ -1,3 +1,4 @@
+import { Chargement } from '../Loading'
 import { cleImplantation, lireImplantation } from '../../lib/implantationLocale'
 import { useEffect, useRef, useState } from 'react'
 import { useOuvrirDocument } from '../../lib/ouvrirDocument'
@@ -94,20 +95,22 @@ export function Implantation({idu, onProjet}: {idu: string; onProjet: (p: Projet
   const xs=coins.map(pt=>pt[0]), ys=coins.map(pt=>pt[1])
   const x0=Math.min(...xs), y1=Math.max(...ys)
   const scale=Math.min(680/(Math.max(...xs)-x0||1),460/(y1-Math.min(...ys)||1))
-  const xy=([x,y]:Pt):Pt=>[20+(x-x0)*scale,20+(y1-y)*scale]
+  const left = (720 - (Math.max(...xs) - x0) * scale) / 2
+  const top = (500 - (y1 - Math.min(...ys)) * scale) / 2
+  const xy=([x,y]:Pt):Pt=>[left+(x-x0)*scale,top+(y1-y)*scale]
   function position(e:React.PointerEvent):Pt {
     const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse())
-    return [x0+(pt.x-20)/scale,y1-(pt.y-20)/scale]
+    return [x0+(pt.x-left)/scale,y1-(pt.y-top)/scale]
   }
   const path=(line:Pt[])=>line.map((pt,i)=>(i?'L':'M')+xy(pt).join(' ')).join(' ')
   const cote=bilan?.cotes[sel]
   return <><button className="hidden md:block rounded border border-line p-2 text-mint" onClick={()=>ouvrir(true)}>Dessiner mon implantation</button>
     {ouvert && createPortal(<div role="dialog" aria-modal="true" aria-label="Implantation" className="fixed inset-0 z-[100] overflow-auto bg-surface p-5 text-txt" style={{background:'#101719'}}>
-      <header className="mb-4 flex justify-between"><h2>Implantation · {idu}</h2><button onClick={()=>ouvrir(false)}>Fermer</button></header>
-      {plan.isError && <p>Plan inaccessible.</p>}{!p && plan.isLoading && <p>Chargement du plan…</p>}
-      {p && <div className="grid gap-5 md:grid-cols-[minmax(0,2fr)_minmax(250px,1fr)]"><section>
+      <header className="mx-auto mb-4 flex max-w-screen-xl items-center justify-between border-b border-line pb-3"><h2 className="text-xl font-semibold">Implantation <small className="block font-mono text-xs font-normal text-txt-mut">{idu}</small></h2><button className="rounded-lg border border-line px-3 py-2 text-sm" onClick={()=>ouvrir(false)}>Fermer</button></header>
+      {plan.isError && <p>Plan inaccessible.</p>}{!p && plan.isLoading && <Chargement label="Chargement du plan…" />}
+      {p && <div className="mx-auto grid max-w-screen-xl items-start gap-5 md:grid-cols-[minmax(0,2fr)_minmax(250px,1fr)]"><section>
         <p>{ferme?'Déplacez un sommet pour modifier le contour.':'Cliquez sur le plan pour placer les sommets, puis fermez le contour.'}</p>
-        <svg ref={svg} aria-label="Plan de dessin" viewBox="0 0 720 500" className="w-full rounded border border-line" style={{background:'#172123',touchAction:'none'}}
+        <svg ref={svg} aria-label="Plan de dessin" viewBox="0 0 720 500" className="my-2 max-h-[65vh] w-full rounded-xl border border-line" style={{background:'#172123',touchAction:'none'}}
           onPointerDown={e=>{if(!ferme && e.button===0 && pts.length<256)tracer([...pts,position(e)])}}
           onPointerMove={e=>{if(drag.current!==null){const q=position(e);tracer(pts.map((v,i)=>i===drag.current?q:v))}}}
           onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}}>
@@ -120,9 +123,9 @@ export function Implantation({idu, onProjet}: {idu: string; onProjet: (p: Projet
           {pts.map((pt,i)=>{const [x,y]=xy(pt);return <circle key={i} cx={x} cy={y} r="5" fill="#a8caff" style={{cursor:'move'}}
             onPointerDown={e=>{e.stopPropagation();drag.current=i;e.currentTarget.setPointerCapture(e.pointerId)}}/>})}
         </svg><small>Nord en haut · zone disponible en vert · bâti en gris · projet en bleu</small>
-        <div className="mt-3 flex gap-4">{ferme?<button onClick={()=>fermer(false)}>Reprendre le tracé</button>:<button disabled={pts.length<3} onClick={()=>fermer(true)}>Fermer le contour</button>}
+        <div className="mt-3 flex flex-wrap gap-2 [&>button]:rounded-lg [&>button]:border [&>button]:border-line [&>button]:px-3 [&>button]:py-2 [&>button:disabled]:opacity-40">{ferme?<button onClick={()=>fermer(false)}>Reprendre le tracé</button>:<button disabled={pts.length<3} onClick={()=>fermer(true)}>Fermer le contour</button>}
           <button disabled={!pts.length} onClick={()=>{fermer(false);tracer(pts.slice(0,-1))}}>Retirer le dernier sommet</button></div>
-      </section><section><h3>Distances aux limites</h3><small>Distance horizontale minimale jusqu’au bord de la parcelle côté voie ou jusqu’à la limite sélectionnée.</small>
+      </section><section className="rounded-xl border border-line bg-surface-2 p-4"><h3 className="mb-1 text-base font-semibold">Distances aux limites</h3><small>Distance horizontale minimale jusqu’au bord de la parcelle côté voie ou jusqu’à la limite sélectionnée.</small>
         {ferme && !bilan && <p role="status">{mesures.isError && fixes===pts ? mesures.error.message : 'Calcul des cotes…'}</p>}
         {bilan && <><p className="my-3">Emprise dessinée · {fmt(bilan.aire)} m²</p>
           {bilan.horsZone>0.005 && <p className="text-amber">{fmt(bilan.horsZone)} m² hors zone disponible</p>}

@@ -130,6 +130,8 @@ _CODE_CASE = """
     END
 """
 
+# La capacité suit le résiduel publié ; le dataset historique reste intact.
+# Une ligne publiée NULL/0 prime aussi sur son ancienne capacité.
 _FUNNEL_SQL = {
     # Chaque étape s'appuie sur la précédente — l'entonnoir complet est rapporté tel quel.
     "1_bati_fait": """
@@ -142,14 +144,16 @@ _FUNNEL_SQL = {
         SELECT count(*) FROM ({base}) b
         JOIN parcels p ON p.id = b.parcel_id
         JOIN p_model_ext_dataset d ON d.idu = p.idu AND d.annee = :annee
+        LEFT JOIN parcel_residuel live_r ON live_r.parcel_id = p.id
         WHERE d.zone_plu IN ('U', 'AU')
     """,
     "3_capacite": """
         SELECT count(*) FROM ({base}) b
         JOIN parcels p ON p.id = b.parcel_id
         JOIN p_model_ext_dataset d ON d.idu = p.idu AND d.annee = :annee
+        LEFT JOIN parcel_residuel live_r ON live_r.parcel_id = p.id
         WHERE d.zone_plu IN ('U', 'AU')
-          AND (d.sdp_residuelle_m2 > :sdp_min OR d.surface_m2 >= :surf_min)
+          AND (CASE WHEN live_r.parcel_id IS NOT NULL THEN live_r.sdp_residuelle_m2 ELSE d.sdp_residuelle_m2 END > :sdp_min OR d.surface_m2 >= :surf_min)
     """,
 }
 
@@ -200,7 +204,7 @@ mvt_x AS (
 ),
 seg AS (
     SELECT b.idu, b.code, left(b.idu, 5) AS commune, d.zone_plu,
-           coalesce(d.sdp_residuelle_m2, 0)::int AS sdp,
+           coalesce(CASE WHEN live_r.parcel_id IS NOT NULL THEN live_r.sdp_residuelle_m2 ELSE d.sdp_residuelle_m2 END, 0)::int AS sdp,
            round(d.surface_m2)::int              AS surface,
            coalesce(d.rot_bati_brute, 0)         AS rot_bati,
            -- facteur de constructibilité MULTIPLICATIF borné [0,1] (config capacite_nette) :
@@ -220,13 +224,15 @@ seg AS (
            -- supprimées au prochain rebuild de schéma (pas de migration ici).
     FROM bati_x b
     JOIN p_model_ext_dataset d ON d.idu = b.idu AND d.annee = :annee
+    JOIN parcels live_p ON live_p.idu = b.idu
+    LEFT JOIN parcel_residuel live_r ON live_r.parcel_id = live_p.id
     LEFT JOIN p_model_ext_copro c ON c.idu = b.idu
     LEFT JOIN ppr_x    ppr ON ppr.idu = b.idu
     LEFT JOIN ravine_x rav ON rav.idu = b.idu
     LEFT JOIN mvt_x    mvt ON mvt.idu = b.idu
     LEFT JOIN parcel_terrain      t  ON t.idu  = b.idu
     WHERE d.zone_plu IN ('U', 'AU')
-      AND (d.sdp_residuelle_m2 > :sdp_min OR d.surface_m2 >= :surf_min)
+      AND (CASE WHEN live_r.parcel_id IS NOT NULL THEN live_r.sdp_residuelle_m2 ELSE d.sdp_residuelle_m2 END > :sdp_min OR d.surface_m2 >= :surf_min)
       AND NOT coalesce(c.copro_rnic OR c.copro_dvf, false)
       AND NOT EXISTS (SELECT 1 FROM public_x px WHERE px.idu = b.idu)
 ),

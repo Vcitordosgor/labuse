@@ -566,21 +566,26 @@ GARDE_IDU_EXEMPTEES: dict[str, str] = {}
 _ROUTES_IDU: list | None = None
 
 
-def routes_a_idu() -> list:
-    """Les routes FastAPI qui prennent un `idu` (chemin ou requête), hors exemptions nommées."""
+def _routes_garde_parcelle() -> list:
+    """Conserve l’ordre du routeur, y compris les routes statiques sans référence cadastrale."""
     global _ROUTES_IDU
     if _ROUTES_IDU is None:
         from fastapi.routing import APIRoute
         out = []
         for r in app.routes:
-            if not isinstance(r, APIRoute) or r.path in GARDE_IDU_EXEMPTEES:
+            if not isinstance(r, APIRoute):
                 continue
             path = any(p.name == "idu" for p in r.dependant.path_params)
             query = any(p.name == "idu" for p in r.dependant.query_params)
-            if path or query:
-                out.append((r, path, query))
+            if r.path in GARDE_IDU_EXEMPTEES:
+                path = query = False
+            out.append((r, path, query))
         _ROUTES_IDU = out
     return _ROUTES_IDU
+
+
+def routes_a_idu() -> list:
+    return [(r, path, query) for r, path, query in _routes_garde_parcelle() if path or query]
 
 
 def _etat_parcelle_requete(idu: str) -> str | None:
@@ -609,7 +614,7 @@ async def _garde_parcelle_introuvable(request, call_next):
     (chaque route la refuse déjà à sa façon, B-F1)."""
     idu = None
     chemin = request.url.path
-    for r, path, query in routes_a_idu():
+    for r, path, query in _routes_garde_parcelle():
         if request.method not in r.methods:
             continue
         m = r.path_regex.match(chemin)
@@ -4281,7 +4286,7 @@ def _data_sources_fiche(db: Session, parcel_id: int, run_label: str) -> list[dic
         rows = db.execute(text(
             f"""SELECT DISTINCT ds.name, ds.category, ds.provider,
                       ds.source_millesime, ds.source_horizon_at, ds.reliability_level,
-                      {_sv_col}, ds.last_sync_at
+                      {_sv_col}, ds.last_sync_at, ds.documentation_url
                FROM dryrun_cascade_results cr JOIN data_sources ds ON ds.id = cr.data_source_id
                {_sv_join}
                WHERE cr.run_label = :run AND cr.parcel_id = :pid
@@ -4353,10 +4358,24 @@ def _data_sources_fiche(db: Session, parcel_id: int, run_label: str) -> list[dic
         from ..faits_parcelle import SOURCE_PM_NOM, millesime_pm_servi
         if r["name"] == SOURCE_PM_NOM:
             mill = millesime_pm_servi(db) or mill
+        if r["name"] == "Géorisques — mouvements de terrain" and _insee_fiche:
+            with db.begin_nested():
+                dates_mvt = db.execute(text(
+                    "SELECT min(attrs->>'date_maj'), max(attrs->>'date_maj') "
+                    "FROM spatial_layers WHERE kind='mvt' AND attrs->>'code_insee'=:i "
+                    "AND attrs->>'date_maj' ~ '^\\d{4}-\\d{2}-\\d{2}$'"),
+                    {"i": _insee_fiche}).first()
+            if dates_mvt and dates_mvt[0]:
+                def date_fr_mvt(value):
+                    return '/'.join(reversed(value.split('-')))
+                mill = (f"Notices de cette commune : mises à jour du {date_fr_mvt(dates_mvt[0])} "
+                        f"au {date_fr_mvt(dates_mvt[1])} ; dates d’événements distinctes")
         out.append({
             "nom": r["name"], "categorie": r["category"],
             "fournisseur": nettoyer_notes_internes(r["provider"]),
             "millesime": mill,
+            "date_import": r["last_sync_at"].isoformat() if r["last_sync_at"] else None,
+            "reference_url": r.get("documentation_url"),
             "fiabilite": _FIAB.get(r["reliability_level"], r["reliability_level"]),
         })
     # CHASSE-DONNEES-FIX-1 (suite 2d, D-58) — le SOCLE hors-cascade RÉELLEMENT servi sur CHAQUE fiche
@@ -4368,9 +4387,10 @@ def _data_sources_fiche(db: Session, parcel_id: int, run_label: str) -> list[dic
             _vus = {o["nom"] for o in out}
             _socle = db.execute(text(
                 "SELECT name, category, provider, source_millesime, source_horizon_at, "
-                "       reliability_level, last_sync_at FROM data_sources "
+                "       reliability_level, last_sync_at, documentation_url FROM data_sources "
                 "WHERE lower(name) LIKE 'cadastre%' OR lower(name) LIKE '%adresse nationale%' "
                 "   OR lower(name) LIKE 'catnat%' OR lower(name) LIKE 'ban%' "
+                "   OR name = 'DFI — documents de filiation informatisés (DGFiP)' "
                 "ORDER BY category, name")).mappings().all()
         for r in _socle:
             if r["name"] in _vus:
@@ -4382,6 +4402,8 @@ def _data_sources_fiche(db: Session, parcel_id: int, run_label: str) -> list[dic
                                             dernier_vu=None, last_sync_at=r["last_sync_at"]),
                 "fiabilite": _FIAB.get(r["reliability_level"], r["reliability_level"]),
                 "socle": True,   # hors cascade : fondation de la fiche (contenance, adresse, aléas)
+                "date_import": r["last_sync_at"].isoformat() if r["last_sync_at"] else None,
+                "reference_url": r.get("documentation_url"),
             })
     except Exception:  # noqa: BLE001 — ajout additif, jamais bloquant pour la fiche
         pass
@@ -6028,6 +6050,7 @@ JOIN spatial_layers sl
       OR (sl.kind = 'plu_gpu_prescription' AND sl.subtype IN ('01', '05')))
 LEFT JOIN data_sources ds ON ds.id = sl.data_source_id
 WHERE p.idu = :idu
+ORDER BY sl.id
 """)
 # MATÉRIALISÉ (VITESSE-FIX-1 lot B) — mêmes colonnes, mêmes valeurs : `area_m2` rangé =
 # `ST_Area(ST_Intersection(p, sl))` (numérateur EXACT), attrs lus FRAIS par PK sur spatial_layers.
@@ -6047,6 +6070,7 @@ JOIN parcel_couche_intersection pci
 JOIN spatial_layers sl ON sl.id = pci.layer_id
 LEFT JOIN data_sources ds ON ds.id = sl.data_source_id
 WHERE p.idu = :idu
+ORDER BY sl.id
 """)
 
 
@@ -7017,35 +7041,20 @@ def _renouvellement_block(db: Session, idu: str) -> dict | None:
 
 
 def _viabilisation_block(db: Session, idu: str) -> dict | None:
-    """M-VIA lot 2 — indicateur de viabilisation de la parcelle (None si non calculé).
-    Aucun tracé réseau : uniquement le faisceau de preuves stocké dans parcel_viabilisation."""
+    """Indicateur parcellaire calculé sur les sources courantes, sans lecture du batch périmable.
+    Aucun tracé réseau : indices de voisinage, jamais une attestation de raccordement."""
     from ..faisabilite import viabilisation as V
     from ..faisabilite.viabilisation_build import ilot_s3renr_note, solaire_note
-    row = db.execute(text(
-        "SELECT zone_fam, c100, c200, c100_recent, c100_acheve, voie10, voie75, "
-        "       bati10, bati30, bati75, assainissement_zonage "
-        "FROM parcel_viabilisation WHERE idu = :idu"), {"idu": idu}).mappings().first()
-    if not row:
+    from datetime import datetime, timezone
+    from ..faisabilite.viabilisation_build import signaux_parcelle
+    # La fiche ne dépend plus de l'instantané batch, invalidé par les nouveaux actes.
+    # Même requête et mêmes poids que le batch, avec une sélection par IDU.
+    row = signaux_parcelle(db, idu)
+    if row is None:
         return None
-    # M75 — PVGIS branché ici (volet PV, à côté du S3REnR) en INFORMATION seule.
-    ind = V.build_indicateur(dict(row), elec_pv=ilot_s3renr_note(db), solaire=solaire_note(db, idu))
-    # DOCS-1 (décision Vic) — UN SEUL libellé de viabilisation, celui de la FICHE, partout (écran,
-    # Dossier, Comparatif, documents). La viabilisation est un FAISCEAU d'indices (un score n'affirme
-    # rien) : le libellé SERVI dit « probable », jamais « confirmée par les faits » (langage interne).
-    # Le point de calcul V.band garde ses bandes ; seul l'AFFICHAGE est adouci, à la source unique.
-    if isinstance(ind, dict) and ind.get("libelle"):
-        ind["libelle"] = (str(ind["libelle"]).replace(" confirmée par les faits", " probable")
-                          .replace(" confirmée", " probable"))
-    # OUTIL-PERMIS-FIX-2 (Défaut A) — `via_permits_geo` est VIVANTE (trigger), `parcel_viabilisation` est
-    # un instantané : s'il est plus vieux que la couche (nouveaux permis depuis le dernier run M-VIA), on
-    # le SIGNALE au lieu de servir en silence des compteurs de voisinage périmés (constat RELECTURE-1 :
-    # outil 13 vs fiche 11 sur BZ 1065). Fraîcheur GLOBALE (pas par parcelle) → mémorisée (TTL 60 s).
-    if isinstance(ind, dict):
-        from ..faisabilite.viabilisation_build import viabilisation_fraicheur
-        fr = _mem_cached(("viab-fraicheur",), 60.0, lambda: viabilisation_fraicheur(db))
-        if fr.get("perimee"):
-            ind["perimee"] = True
-            ind["perimee_note"] = fr.get("note")
+    ind = V.build_indicateur(row, elec_pv=ilot_s3renr_note(db), solaire=solaire_note(db, idu))
+    ind.update(perimee=False, perimee_note=None,
+               computed_at=datetime.now(timezone.utc).isoformat(), mode_calcul="donnees_courantes")
     return ind
 
 
@@ -7717,6 +7726,19 @@ def _potentiel_a_batir(db: Session, idu: str) -> dict | None:
     return None if v == POTENTIEL_ABSENT else v
 
 
+def _note_potentiel_recalcule(sdp_enregistree, recalcul: dict) -> str | None:
+    """Distingue le potentiel publié d'un recalcul sur les sources courantes."""
+    courant = recalcul.get("sdp_residuelle_m2")
+    if (sdp_enregistree is None or not recalcul.get("disponible") or courant is None
+            or abs(float(courant) - float(sdp_enregistree)) <= 1.0):
+        return None
+    def fmt(n):
+        return f"{float(n):,.0f}".replace(",", " ")
+    return (f"Potentiel enregistré : {fmt(sdp_enregistree)} m². "
+            f"Recalcul avec les données actuelles : {fmt(courant)} m². "
+            "Ce recalcul n’est pas encore intégré à l’analyse publiée.")
+
+
 def _potentiel_transformation_block(db: Session, idu: str, commune: str | None = None) -> dict | None:
     """M9 lot 4 — indicateur « Potentiel de transformation » (fond de l'ancien outil Mutabilité).
 
@@ -7988,6 +8010,9 @@ def _potentiel_transformation_block(db: Session, idu: str, commune: str | None =
             # d'intermédiaires l'est AUSSI, sinon il divergeait du chiffre de tête et était écarté par
             # la garde 1 m². RESIDUEL-1 — plus de flag : `compute_residuel` est clippé par construction.
             _br = _compute_residuel(db, row["pid"])
+            _note_recalcul = _note_potentiel_recalcule(sdp_servie, _br)
+            if _note_recalcul:
+                surface_calcul_note = " ".join(filter(None, (surface_calcul_note, _note_recalcul)))
             if (_br.get("disponible") and _br.get("sdp_residuelle_m2") is not None
                     and abs(float(_br["sdp_residuelle_m2"]) - float(sdp_servie)) <= 1.0):
                 _empr = _br.get("emprise_constructible_m2")
@@ -8168,7 +8193,7 @@ def _derive_fiche_code_rev() -> str:
     return _FICHE_CODE_REV_FALLBACK
 
 
-_FICHE_CODE_REV = _derive_fiche_code_rev()
+_FICHE_CODE_REV = _derive_fiche_code_rev() + ":fiche-residuel-publie-20261205"
 
 # ───────────────────────── VITESSE-2 (Lot 7) — CACHE DE FICHE PARTAGÉ (base) ─────────────────────────
 # Le `_FICHE_CACHE` ci-dessus est PAR WORKER : avec 5 workers, une fiche ouverte sur l'un reste froide
@@ -8302,16 +8327,26 @@ def _fiche_version(db: Session) -> str:
     try:
         if time.monotonic() - _FICHE_VER["at"] > _FICHE_VER_TTL_S:
             try:
+                # Chaque source compte : un MAX global ignorait les corrections d'une
+                # autre source, et COALESCE masquait updated_at si last_sync_at existait.
                 ds = db.execute(text(
-                    "SELECT coalesce(to_char(max(COALESCE(last_sync_at, updated_at)), "
-                    "'YYYYMMDDHH24MISSMS'), '0') FROM data_sources")).scalar()
+                    "SELECT md5(coalesce(string_agg(to_jsonb(s)::text, '|' "
+                    "ORDER BY s.name), '')) FROM data_sources s")).scalar()
                 try:
+                    # Les dérivés sont reconstruits APRÈS la bascule du résiduel.
+                    # Leur publication doit aussi invalider une fiche consultée
+                    # entre les deux étapes (renouvellement encore ancien).
                     rev = db.execute(text(
-                        "SELECT value FROM mvt_meta WHERE key = 'tuyau_rev'")).scalar() or ""
+                        "SELECT md5(coalesce(string_agg(to_jsonb(m)::text, '|' "
+                        "ORDER BY m.key), '')) FROM mvt_meta m")).scalar() or ""
                 except Exception:  # noqa: BLE001 — mvt_meta pas encore créée (base neuve)
                     db.rollback()
                     rev = ""
-                _FICHE_VER["v"] = f"{ds}.{rev}.{_FICHE_CODE_REV}"
+                # L1 doit suivre les mêmes dépendances que L2, notamment la bascule
+                # du résiduel, même lorsqu'aucun millésime de source ne change.
+                from ..fraicheur_caches import empreinte_attendue
+                dependances = empreinte_attendue(db)
+                _FICHE_VER["v"] = f"{ds}.{rev}.{dependances}.{_FICHE_CODE_REV}"
             except Exception:  # noqa: BLE001 — data_sources absente : pas de version, pas de cache
                 db.rollback()
                 _FICHE_VER["v"] = ""
@@ -8386,13 +8421,17 @@ def _fiche_servie(db: Session, idu: str, run: str) -> dict:
             jeton_parcelle = None
     cle = (idu, run, _score_labuse_run(), version, jeton_parcelle)
     dbcle = None
-    if version:
+    if version and jeton_parcelle is not None:
         # L1 — cache PAR WORKER (le plus rapide quand ce worker a déjà servi cette fiche).
         with _FICHE_LOCK:
             hit = _FICHE_CACHE.get(cle)
             if hit is not None:
                 _FICHE_CACHE.move_to_end(cle)
-                return dict(hit)
+        if hit is not None:
+            # Ne pas tenir le verrou mémoire pendant la lecture des données courantes.
+            result = dict(hit)
+            result["viabilisation"] = _viabilisation_block(db, idu)
+            return result
         # L2 — cache PARTAGÉ en base (VITESSE-2 Lot 7) : une fiche calculée par N'IMPORTE quel worker
         # sert tous les autres. Lu seulement sur miss L1 (le chemin chaud L1 reste sans coût ajouté).
         dbcle = _fiche_db_cle(db, version, jeton_parcelle)
@@ -8402,7 +8441,9 @@ def _fiche_servie(db: Session, idu: str, run: str) -> dict:
                 _FICHE_CACHE[cle] = shared   # réchauffe le L1 de CE worker
                 while len(_FICHE_CACHE) > _FICHE_CACHE_MAX:
                     _FICHE_CACHE.popitem(last=False)
-            return dict(shared)
+            result = dict(shared)
+            result["viabilisation"] = _viabilisation_block(db, idu)
+            return result
     payload = _q_v2_fiche(db, idu, run_label=run)
     # ANALYSE-1 — le verdict du NOUVEAU moteur (Score LABUSE + Signal de mutation, run candidat) attaché
     # à la fiche : bande, Signal, contributions FR EN ENTIER, cause d'incomplétude. Servi TEL QUEL.

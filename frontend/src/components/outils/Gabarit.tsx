@@ -131,8 +131,12 @@ function useMapLayers(res: GabaritResult | undefined, terrain3d: boolean, batiVi
     // En altitude, incliner la caméra avant la première tuile peut la placer sous le terrain.
     const incliner = () => {
       if (!tuileRecue || !m.isSourceLoaded(id)) return
+      const center = m.getCenter()
+      const elevation = m.queryTerrainElevation(center)
+      if (elevation == null || m.isMoving()) return
       m.off('render', incliner)
-      m.easeTo({ pitch: 45, duration: 400 })
+      m.jumpTo({ center, elevation, pitch: 0 })
+      m.easeTo({ center, elevation, pitch: 45, duration: 400 })
     }
     const onSource = (e: maplibregl.MapSourceDataEvent) => {
       if (e.sourceId === id && e.tile?.state === 'loaded') {
@@ -525,8 +529,8 @@ export function Gabarit() {
           })()}
 
           {/* RÈGLES APPLIQUÉES — lignes « libellé · valeur · badge zone », toujours visibles (plus d'accordéon). */}
-          <div data-gabarit-regles className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2.5">
-            <p className="label-caps mb-1.5 text-[9.5px] text-txt-dim">Règles appliquées</p>
+          <details data-gabarit-regles className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2.5">
+            <summary className="cursor-pointer text-xs font-medium text-txt">Règles appliquées ({regles.length})</summary>
             <div className="flex flex-col">
               {regles.map((r, i) => {
                 const badge = ruleBadge(r)
@@ -541,7 +545,7 @@ export function Gabarit() {
                 )
               })}
             </div>
-          </div>
+          </details>
 
           {/* NON INTÉGRÉES — en puces (remplace l'encadré jaune + son accordéon). Détail (pourquoi · source)
               dans le « i » de chaque puce, rien d'inventé (exactement res.nonIntegratedRules). */}
@@ -594,15 +598,15 @@ export function Gabarit() {
       {erreur && <p role="alert" className="text-xs text-coral">{erreur}</p>}
       {/* GABARIT-3D-1 (pilote) — bouton ADMIN du terrain réel, quel que soit le statut du gabarit
           (la scène dégrade proprement : terrain + contours restent utiles sur un calcul incomplet). */}
-      {admin && target && res && res.status !== 'inconstructible' && (
+      {admin && target && res && (
         <Bouton niveau="secondaire" ton="vert" data-gabarit-viewer-3d
           onClick={() => setViewer3dOpen(true)} className="w-full justify-center">
-          Vue 3D pilote (terrain réel · admin)
+          Explorer le terrain en 3D
         </Bouton>
       )}
       {/* Visionneuse 3D chargée à la demande (Three.js hors bundle principal). */}
       {viewer3dOpen && target && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<Squelette bloc label="Ouverture du terrain en 3D…" />}>
           <GabaritViewer3D projet={projet} idu={target} onClose={() => setViewer3dOpen(false)} />
         </Suspense>
       )}

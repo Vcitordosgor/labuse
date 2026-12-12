@@ -1,3 +1,4 @@
+import { Chargement } from '../Loading'
 // RETOURS-4 S7 — FUSION « Veille promoteurs » → « Scan patrimoine ». Décision Vic : le nom « Scan
 // patrimoine » est CONSERVÉ (on veut parfois juste regarder ce qu'une entreprise possède ; « promoteurs »
 // referme le sujet à tort). La veille des opérations devient le SECOND ONGLET du même outil, pas un outil
@@ -210,6 +211,7 @@ export function ScanPatrimoine({ defaultTab = 'possede' }: { defaultTab?: Tab } 
             onAddress={(v) => { setQ(v); void resoudre(v) }} />
           {/* U1.3 — ligne d'aide sous le champ. */}
           <p className="text-[11px] leading-snug text-txt-off">Une société, une parcelle, une adresse — LABUSE remonte au propriétaire.</p>
+          {busy && <Chargement variant="inline" delai={0} />}
           {msg && <p data-scan-msg className="text-[11px] leading-snug text-st-creuser">{msg}</p>}
           {/* SCAN-PATRIMOINE-1 (écart 1) — CHOIX quand plusieurs sociétés matchent le nom : la liste,
               nom · SIREN · nb parcelles, on laisse trancher (comme le Copilote). Plus d'auto-sélection. */}

@@ -23,6 +23,17 @@ SOURCE_NAME = "ABF / Monuments historiques"
 BUFFER_M = 500
 FLAG = "abords ~500 m (tampon), covisibilité à instruire"
 
+
+def _nature_protection(nature: str | None, ancienne: str | None) -> str | None:
+    """Une variation de casse du producteur n'est pas un changement de catégorie.
+
+    Conserver la clé existante évite de faire disparaître artificiellement une
+    catégorie de la garde de couverture, sans masquer un vrai changement de nature.
+    """
+    if nature and ancienne and nature.strip().casefold() == ancienne.strip().casefold():
+        return ancienne
+    return nature.strip() if nature else None
+
 # Insert : géométrie = tampon 500 m (calculé en 2975 puis reprojeté 4326) ; commune = commune de la
 # parcelle CONTENANT le MH (lookup géométrique, pas cog_insee) ; le trigger remplit geom_2975.
 _INSERT = text(
@@ -38,6 +49,9 @@ def ingest(session: Session, connector: MerimeeConnector | None = None) -> dict:
     Retourne des compteurs. ⚠ ÉCRIT + APPELS RÉSEAU. Ne touche PAS au score (# TODO étage 1)."""
     connector = connector or MerimeeConnector()
     sid = session.execute(text("SELECT id FROM data_sources WHERE name=:n"), {"n": SOURCE_NAME}).scalar()
+    anciennes = dict(session.execute(text(
+        "SELECT attrs->>'reference', subtype FROM spatial_layers "
+        "WHERE kind='abf' AND attrs->>'reference' IS NOT NULL")).all())
     session.execute(text("DELETE FROM spatial_layers WHERE kind='abf'"))
     n = n_geo = 0
     for rec in connector.fetch_reunion():
@@ -59,7 +73,7 @@ def ingest(session: Session, connector: MerimeeConnector | None = None) -> dict:
             "buffer_m": BUFFER_M,
         }
         session.execute(_INSERT, {
-            "subtype": (rec.get("nature_de_la_protection") or None), "name": str(nom)[:255],
+            "subtype": _nature_protection(rec.get("nature_de_la_protection"), anciennes.get(rec.get("reference"))), "name": str(nom)[:255],
             "lon": lon, "lat": lat, "buf": BUFFER_M, "attrs": json.dumps(attrs, ensure_ascii=False),
             "sid": sid})
         n_geo += 1

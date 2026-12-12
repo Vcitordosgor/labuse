@@ -5,7 +5,11 @@ calculé AU VOL coûte ~8,4 s sur la fiche (servitudes dpu/peb/sup/prescription)
 Gabarit (zone `plu_gpu_zone`). La géométrie d'intersection est ici précalculée UNE fois par
 `build-mvt` et rangée dans `parcel_couche_intersection` ; les lecteurs (fiche, Gabarit) la lisent.
 
-RÈGLE « RÉSULTAT IDENTIQUE ». On range la géométrie BRUTE `ST_Intersection(p.geom_2975, sl.geom_2975)`
+RÈGLE « RÉSULTAT IDENTIQUE ». Pour les collections de servitudes, leur union topologique est
+préparée une fois (GEOS la refaisait à chaque intersection). Aucun découpage ni simplification :
+l’emprise géométrique est identique (ST_Equals), même si la structure de collection varie ; les lecteurs de servitudes
+ne lisent que la surface. Les zones PLU gardent les arguments et l’ordre historiques.
+On range la géométrie issue de `ST_Intersection` (collection préparée pour les servitudes)
 (stockage PostGIS double précision = sans perte), PAS une version simplifiée : aucun `ST_MakeValid`
 ajouté, aucun changement de SRID, aucune tolérance. Les lecteurs réappliquent EXACTEMENT les mêmes
 expressions aval (`ST_Area`, `ST_CollectionExtract`, `ST_Transform`, `ST_AsGeoJSON`, `ST_AsText`) sur
@@ -119,31 +123,57 @@ def tranche_sql(kind_filter: str, cible: str = _STAGING) -> str:
     entre lecteurs) : la fiche fait ST_Intersection(parcelle, couche) (ne lit que l'aire), le Gabarit
     fait ST_Intersection(zone, parcelle) (lit la GÉOMÉTRIE). L'ordre change l'ordre des sommets → la
     chaîne WKT/GeoJSON ET l'aire au 1e-13 près. On range donc chaque ligne dans l'ordre EXACT de son
-    lecteur → sortie bit-à-bit identique de part ET d'autre.
+    lecteur → sortie bit-à-bit identique pour les zones PLU. Les servitudes conservent leur
+    surface et leur emprise exacte ; leur structure de collection peut varier.
+    Les unions par dimension de GEOS sont préparées une fois. Les composantes linéaires et
+    ponctuelles sont conservées ; seule leur partie déjà portée par une dimension supérieure
+    est retranchée, comme dans StructuredCollection, sans modifier la partie surfacique.
 
     COUVERTURE-24 (vitesse, résultat identique) : (1) CTE MATERIALIZED → `ST_Intersection` évalué UNE
     fois par paire (l'ancien LATERAL était aplati : calcul doublé pour `ST_Area` et la géométrie) ;
-    (2) seuls les REPRÉSENTANTS de géométrie sont intersectés, puis recopiés à chaque couche du groupe."""
+    (2) union topologique des collections préparée une fois, sans simplification ;
+    (3) seuls les REPRÉSENTANTS de géométrie sont intersectés, puis recopiés à chaque couche du groupe."""
     return f"""
         WITH grp AS (
             SELECT g.layer_id, g.rep_id
             FROM unnest(CAST(:lids AS integer[]), CAST(:reps AS integer[])) AS g(layer_id, rep_id)
+        ), prepared AS MATERIALIZED (
+            SELECT sl.id, sl.kind, sl.geom_2975,
+                   sl.kind <> 'plu_gpu_zone' AND ST_GeometryType(sl.geom_2975) = 'ST_GeometryCollection' AS mixed,
+                   CASE WHEN sl.kind <> 'plu_gpu_zone' AND ST_GeometryType(sl.geom_2975) = 'ST_GeometryCollection'
+                        THEN ST_UnaryUnion(ST_CollectionExtract(sl.geom_2975, 3)) END AS polygons,
+                   CASE WHEN sl.kind <> 'plu_gpu_zone' AND ST_GeometryType(sl.geom_2975) = 'ST_GeometryCollection'
+                        THEN ST_UnaryUnion(ST_CollectionExtract(sl.geom_2975, 2)) END AS lines,
+                   CASE WHEN sl.kind <> 'plu_gpu_zone' AND ST_GeometryType(sl.geom_2975) = 'ST_GeometryCollection'
+                        THEN ST_UnaryUnion(ST_CollectionExtract(sl.geom_2975, 1)) END AS points
+            FROM spatial_layers sl
+            WHERE {kind_filter}
+              AND sl.id IN (SELECT rep_id FROM grp WHERE layer_id = rep_id)
         ), inter AS MATERIALIZED (
             SELECT p.id AS parcel_id, sl.id AS rep_id,
-                   CASE
-                     WHEN sl.kind = 'plu_gpu_zone'
-                       THEN ST_Intersection(sl.geom_2975, p.geom_2975)   -- ordre Gabarit (zone, parcelle)
-                       ELSE ST_Intersection(p.geom_2975, sl.geom_2975)   -- ordre fiche (parcelle, couche)
-                   END AS g
+                   CASE WHEN sl.kind = 'plu_gpu_zone'
+                          THEN ST_Intersection(sl.geom_2975, p.geom_2975)
+                        WHEN sl.mixed THEN ST_Intersection(p.geom_2975, sl.polygons)
+                        ELSE ST_Intersection(p.geom_2975, sl.geom_2975) END AS g,
+                   CASE WHEN sl.mixed THEN ST_Intersection(p.geom_2975, sl.lines) END AS l,
+                   CASE WHEN sl.mixed THEN ST_Intersection(p.geom_2975, sl.points) END AS pt
             FROM parcels p
-            JOIN spatial_layers sl
-              ON ST_Intersects(p.geom_2975, sl.geom_2975) AND {kind_filter}
-             AND sl.id IN (SELECT rep_id FROM grp WHERE layer_id = rep_id)
+            JOIN prepared sl ON ST_Intersects(p.geom_2975, sl.geom_2975)
             WHERE p.id >= :a AND p.id < :b
+        ), lower_dimensions AS MATERIALIZED (
+            SELECT parcel_id, rep_id, g,
+                   CASE WHEN l IS NOT NULL THEN ST_Difference(l, g) END AS l,
+                   CASE WHEN pt IS NOT NULL THEN ST_Difference(pt, g) END AS pt
+            FROM inter
+        ), shapes AS (
+            SELECT parcel_id, rep_id,
+                   CASE WHEN l IS NULL THEN g
+                        ELSE ST_Collect(ARRAY[g, l, ST_Difference(pt, l)]) END AS g
+            FROM lower_dimensions
         )
         INSERT INTO {cible} (parcel_id, layer_id, kind, subtype, area_m2, geom_2975)
         SELECT inter.parcel_id, sl.id, sl.kind, sl.subtype, ST_Area(inter.g) AS area_m2, inter.g AS geom_2975
-        FROM inter
+        FROM shapes inter
         JOIN grp ON grp.rep_id = inter.rep_id
         JOIN spatial_layers sl ON sl.id = grp.layer_id
     """

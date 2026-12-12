@@ -63,3 +63,21 @@ def test_run_explicite_respecte(db_session):
     _seed_cascade(s, pid, Q_A_RUN_LABEL, "zonage_plu_gpu", "PASS", "Zone U — servi")
     assert served_cascade_lines(s, idu, Q_A_RUN_LABEL)
     assert served_cascade_lines(s, idu, "run_inexistant") == []
+
+
+def test_distances_servies_suivent_le_dernier_import_sans_reecrire_le_run(db_session):
+    s = db_session
+    idu = "97499000SC0003"
+    pid = _seed_parcel(s, idu)
+    _seed_cascade(s, pid, Q_A_RUN_LABEL, "amenites", "POSITIVE", "Bus 1965m, ancien import")
+    s.execute(text("INSERT INTO parcel_amenites(parcel_id,dist_ecole_m,dist_commerce_m,dist_sante_m,dist_tcsp_m) "
+                   "VALUES (:p,0,714,NULL,1745)"), {'p':pid})
+    ligne = served_cascade_lines(s, idu, Q_A_RUN_LABEL)[0]
+    assert 'bus 1745m' in ligne['detail']
+    assert 'école 0m' in ligne['detail'] and 'santé —' in ligne['detail']
+    assert '1965' not in ligne['detail']
+    assert ligne['result'] == 'POSITIVE'
+    s.execute(text('UPDATE parcel_amenites SET dist_tcsp_m=1200 WHERE parcel_id=:p'), {'p':pid})
+    assert 'bus 1200m' in served_cascade_lines(s, idu, Q_A_RUN_LABEL)[0]['detail']
+    assert s.execute(text("SELECT detail FROM dryrun_cascade_results WHERE parcel_id=:p"),
+                     {'p':pid}).scalar_one() == 'Bus 1965m, ancien import'

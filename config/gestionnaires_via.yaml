@@ -34,7 +34,7 @@ meta:
   electricite_partout:
     gestionnaire: "EDF SEI"
     detail: "La Réunion = zone non interconnectée, gérée par EDF SEI (hors Enedis)."
-    raccordement: "EDF SEI Réunion — raccordement.reunion@edf.fr / edf.re"
+    raccordement: "EDF SEI Réunion — sei-reunion-raccordement@edf.fr / https://portail-raccordement.edf.fr (contact vérifié le 05/12/2026)"
 
 # Détenteur de la compétence eau/assainissement (EPCI depuis 01/01/2020).
 epci_competence:

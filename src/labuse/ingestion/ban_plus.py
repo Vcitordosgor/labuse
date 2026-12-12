@@ -16,6 +16,8 @@ WFS est bornée à la bbox de l'île ET filtrée sur idu 974xx. Idempotent (tron
 from __future__ import annotations
 
 import httpx
+import hashlib
+import json
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -30,6 +32,7 @@ PAGE = 5000
 
 DDL = """
 CREATE TABLE IF NOT EXISTS ban_plus_liens (
+  source_id text NOT NULL DEFAULT gen_random_uuid()::text PRIMARY KEY,
   id_adr varchar(40) NOT NULL,
   id_bat varchar(40) NOT NULL,
   idu varchar(20),
@@ -37,8 +40,7 @@ CREATE TABLE IF NOT EXISTS ban_plus_liens (
   nb_adr integer,
   nb_bat integer,
   rnb_id varchar(16),
-  ingere_le timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (id_adr, id_bat)
+  ingere_le timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS ix_ban_plus_idu ON ban_plus_liens (idu);
 CREATE INDEX IF NOT EXISTS ix_ban_plus_rnb ON ban_plus_liens (rnb_id)
@@ -50,6 +52,35 @@ def ensure_tables(engine) -> None:
         for stmt in DDL.split(";"):
             if stmt.strip():
                 c.execute(text(stmt))
+        _ensure_source_key(c)
+
+
+def _ensure_source_key(conn) -> None:
+    """Un couple adresse/bâtiment peut porter plusieurs parcelles ou types de lien."""
+    definition = conn.execute(text(
+        "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+        "WHERE conrelid='ban_plus_liens'::regclass AND contype='p'"
+    )).scalar()
+    if definition == "PRIMARY KEY (source_id)":
+        return  # Ne pas verrouiller la table servie pendant les appels réseau.
+    conn.execute(text("ALTER TABLE ban_plus_liens ADD COLUMN IF NOT EXISTS "
+                      "source_id text NOT NULL DEFAULT gen_random_uuid()::text"))
+    conn.execute(text("""DO $$ DECLARE pk text; definition text; BEGIN
+        SELECT conname, pg_get_constraintdef(oid) INTO pk, definition
+        FROM pg_constraint WHERE conrelid='ban_plus_liens'::regclass AND contype='p';
+        IF definition IS DISTINCT FROM 'PRIMARY KEY (source_id)' THEN
+            IF pk IS NOT NULL THEN
+                EXECUTE format('ALTER TABLE ban_plus_liens DROP CONSTRAINT %I', pk);
+            END IF;
+            ALTER TABLE ban_plus_liens ADD PRIMARY KEY (source_id);
+        END IF;
+    END $$"""))
+
+
+def _source_id(feature: dict) -> str:
+    # L'identifiant WFS distingue les liens multiples d'un couple adresse/bâtiment.
+    return str(feature.get("id") or hashlib.sha256(
+        json.dumps(feature, sort_keys=True, ensure_ascii=False).encode()).hexdigest())
 
 
 def ingest_ban_plus(session: Session, log=print, client: httpx.Client | None = None) -> dict:
@@ -58,8 +89,9 @@ def ingest_ban_plus(session: Session, log=print, client: httpx.Client | None = N
 
     INJECTION-SOLIDE-2 — passe par `remplacer_servie` : la moisson WFS remplit une STAGING puis swap
     ATOMIQUE (plus de `TRUNCATE ban_plus_liens` à vif). Une moisson vide / interrompue (réseau) est
-    REFUSÉE → la version servie est conservée. Unicité (id_adr, id_bat)."""
+    REFUSÉE → la version servie est conservée. Unicité par identifiant WFS."""
     from . import injection_sure
+    _ensure_source_key(session)
     own = client is None
     c = client or httpx.Client(timeout=max(get_settings().http_timeout_s, 300.0),
                                headers={"User-Agent": constants.USER_AGENT},
@@ -68,6 +100,9 @@ def ingest_ban_plus(session: Session, log=print, client: httpx.Client | None = N
 
     def charger(conn, staging):
         start = 0
+        expected = None
+        fetched = 0
+        source_ids = set()
         try:
             while True:
                 r = c.get(WFS, params={
@@ -75,29 +110,42 @@ def ingest_ban_plus(session: Session, log=print, client: httpx.Client | None = N
                     "TYPENAMES": TYPENAME, "COUNT": PAGE, "STARTINDEX": start,
                     "OUTPUTFORMAT": "application/json", "BBOX": BBOX_974})
                 r.raise_for_status()
-                feats = r.json().get("features") or []
+                payload = r.json()
+                matched = payload.get("numberMatched")
+                if str(matched).isdigit():
+                    if expected is not None and expected != int(matched):
+                        raise ValueError("BAN PLUS : volume amont modifié pendant la pagination")
+                    expected = int(matched)
+                feats = payload.get("features") or []
+                fetched += len(feats)
                 if not feats:
                     break
                 rows = []
                 for f in feats:
                     p = f.get("properties") or {}
+                    sid = _source_id(f)
+                    if sid in source_ids:
+                        raise ValueError("BAN PLUS : identifiant WFS répété pendant la pagination")
+                    source_ids.add(sid)
                     idu = p.get("idu")
                     if idu and not idu.startswith("974"):
                         stats["hors_974"] += 1    # bbox déborde l'île ? jamais servi — filtre au plus tôt
                         continue
-                    rows.append({"a": p.get("id_adr"), "b": p.get("id_bat"), "i": idu,
+                    rows.append({"sid": sid, "a": p.get("id_adr"), "b": p.get("id_bat"), "i": idu,
                                  "t": p.get("type_lien"), "na": p.get("nb_adr"),
                                  "nb": p.get("nb_bat")})
                 if rows:
                     conn.execute(text(
-                        f'INSERT INTO "{staging}" (id_adr, id_bat, idu, type_lien, nb_adr, nb_bat) '
-                        "VALUES (:a, :b, :i, :t, :na, :nb) ON CONFLICT (id_adr, id_bat) DO NOTHING"),
+                        f'INSERT INTO "{staging}" (source_id, id_adr, id_bat, idu, type_lien, nb_adr, nb_bat) '
+                        "VALUES (:sid, :a, :b, :i, :t, :na, :nb) ON CONFLICT (source_id) DO NOTHING"),
                         rows)
                     stats["n"] += len(rows)
                 log(f"  page {start}-{start + len(feats)} : {len(rows)} lien(s)")
                 if len(feats) < PAGE:
                     break
                 start += PAGE
+            if expected is not None and fetched != expected:
+                raise ValueError(f"BAN PLUS : flux incomplet ({fetched}/{expected} enregistrements)")
         finally:
             if own:
                 c.close()

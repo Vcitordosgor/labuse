@@ -73,7 +73,7 @@ function ProvChip({ src, prov, href }: { src: string; prov?: Provenance; href?: 
   return href ? <a href={href} target="_blank" rel="noreferrer">{body}</a> : body
 }
 
-export function AskBar({ idu, startOpen, onClose }: { idu: string; zone?: string | null; startOpen?: boolean; onClose?: () => void }) {
+export function AskBar({ idu, startOpen, onClose, zone }: { idu: string; zone?: string | null; startOpen?: boolean; onClose?: () => void }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(!!startOpen)   // M19 : contrôlable — la carte IA (bas de pile) l'ouvre
   const ask = useMutation({ mutationFn: (question: string) => askParcel(idu, question) })
@@ -87,13 +87,16 @@ export function AskBar({ idu, startOpen, onClose }: { idu: string; zone?: string
   // que /ask sait traiter (capacité, DVF, viabilisation, risques, propriétaire, explication d'acronyme).
   // Un clic ENVOIE la question (run).
   const chips = [
-    'Combien je peux construire ?',
-    'Des ventes récentes à côté ?',
-    'C’est raccordé à l’assainissement ?',
-    'Quel risque d’inondation ?',
-    'Qui est le propriétaire ?',
-    'Que veut dire « zone Uh » ?',
+    { label: 'Construction', question: 'Combien je peux construire ?' },
+    { label: 'Propriétaire', question: 'Qui est le propriétaire ?' },
+    { label: 'Risques', question: 'Quel risque d’inondation ?' },
+    { label: 'Ventes récentes', question: 'Des ventes récentes à côté ?' },
+    { label: 'Assainissement', question: 'C’est raccordé à l’assainissement ?' },
+    { label: zone ? `Zone ${zone}` : 'Zonage', question: zone ? `Que veut dire la zone ${zone} ?` : 'Quel est le zonage de cette parcelle ?' },
   ]
+  const suggestion = (c: typeof chips[number]) => <button key={c.label} type="button" className="copilote-suggestion"
+    onClick={() => setQ(c.question)} disabled={ask.isPending}>{c.label}</button>
+
 
   // M19 : en mode contrôlé (carte IA en bas de pile), replié = rien (le parent fournit la carte).
   if (!open && onClose) return null
@@ -116,36 +119,31 @@ export function AskBar({ idu, startOpen, onClose }: { idu: string; zone?: string
 
   // ── DÉPLIÉE : la zone complète (champ + exemples + réponse), refermable à tout moment ──
   return (
-    <div data-askbar className="shrink-0 border-b border-violet/50 bg-violet/[0.07] px-5 py-3">
+    <div data-askbar className="copilote-panel">
       <div className="flex items-center gap-2">
         {/* ECRANS-NOV-1 §5 — « Copilote » (mauve), comme le bouton de la fiche ; plus « Demander à l'IA ». */}
-        <span className="label-caps text-[10px] text-violet">✦ Copilote</span>
+        <span className="copilote-title">Une question sur cette parcelle ?</span>
         <button data-askbar-close onClick={close}
           className="ml-auto min-h-7 rounded px-1.5 py-0.5 text-[11px] text-txt-dim transition-colors duration-quick hover:bg-violet/15 hover:text-txt"
-          >✕ fermer</button>
+          aria-label="Replier le Copilote">⌃</button>
       </div>
       {/* RETOURS-18 (pt 12) — la phrase « Posez une question sur… » est RETIRÉE ; les espacements sont
           RESSERRÉS (champ multiligne juste sous l'en-tête, Entrée envoie / Maj+Entrée = saut de ligne). */}
-      <textarea
-        value={q} onChange={(e) => setQ(e.target.value)} rows={3}
+      <div className="copilote-composer"><textarea
+        value={q} onChange={(e) => setQ(e.target.value)} rows={2}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(q) } }}
-        placeholder="Votre question…"
+        aria-label="Votre question" placeholder="Posez votre question…"
         className="mt-1.5 w-full resize-none rounded-lg border border-violet/40 bg-surface-1 px-3 py-2 text-[12px] leading-relaxed text-txt placeholder:text-txt-dim focus:border-violet focus:outline-none" />
       <div className="mt-1.5 flex justify-end">
         <Bouton niveau="primaire" ton="ia" className="shrink-0" onClick={() => run(q)} disabled={ask.isPending || !q.trim()}>
           {ask.isPending ? '…' : 'Demander'}
         </Bouton>
       </div>
-      {/* exemples courts, deux rangées ; un clic ENVOIE la question. */}
-      <p className="mt-1.5 label-caps text-[9px] text-txt-dim">Par exemple</p>
-      <div className="mt-1 flex flex-wrap gap-1.5">
-        {chips.map((c) => (
-          <button key={c} onClick={() => run(c)} disabled={ask.isPending}
-            className="min-h-7 rounded-full border border-line-2 px-2.5 py-1 text-[10.5px] text-txt-mut transition-colors duration-quick hover:border-violet/60 hover:text-txt">
-            {c}
-          </button>
-        ))}
       </div>
+      <div className="copilote-suggestions">{chips.slice(0, 3).map(suggestion)}</div>
+      <details className="copilote-autres"><summary>Autres questions</summary>
+        <div className="copilote-suggestions">{chips.slice(3).map(suggestion)}</div>
+      </details>
 
       {/* RETOURS-9 (Q10.1) — encart « L'IA ne juge pas le sentiment… » (AvisIA) retiré de ce panneau. */}
 

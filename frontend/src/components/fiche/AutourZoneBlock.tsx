@@ -69,7 +69,7 @@ export function AutourZoneBlock({ idu }: { idu: string }) {
       {data && !data.zone_disponible && (
         <FactNote>
           <span data-zone-indisponible>
-            Zone atteignable indisponible — {data.detail ?? 'le service n’a pas répondu'}.
+            Étude du rayon indisponible — {data.detail ?? 'le service n’a pas répondu'}.
           </span>
         </FactNote>
       )}
@@ -113,7 +113,7 @@ export function AutourZoneBlock({ idu }: { idu: string }) {
             </Case>
           )}
 
-          <FactNote>Zone atteignable dans un rayon de {kmLabel(rayonKm)} — même lecture que l'outil Étude de zone (Filosofi · BPE · isochrones IGN).</FactNote>
+          <FactNote>Périmètre géographique : rayon de {kmLabel(rayonKm)} — Filosofi · BPE. Ce rayon ne représente pas un temps de trajet.</FactNote>
         </>
       )}
     </div>

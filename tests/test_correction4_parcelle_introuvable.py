@@ -115,3 +115,13 @@ def test_07b_courrier_anonyme_refuse_avec_message_clair(temoins):
     r = temoins["courrier/pdf_anonyme"]
     assert (r["status"], r.get("message")) == (422, MSG_SANS_NOM), r
     assert r["type"] != "application/pdf"
+
+
+def test_recherche_par_point_utilise_la_route_statique():
+    from fastapi.testclient import TestClient
+    from labuse.api.app import app
+
+    # Sans coordonnées, la validation doit demander lon/lat ; « at » n'est jamais un IDU.
+    reponse = TestClient(app).get("/parcels/at")
+    assert reponse.status_code == 422
+    assert {tuple(e["loc"]) for e in reponse.json()["detail"]} == {("query", "lon"), ("query", "lat")}

@@ -1419,18 +1419,19 @@ def successions_liste(commune: str | None = None,
                       sdp_min: int = Query(0, ge=0),
                       limit: int = Query(200, ge=1, le=500), offset: int = Query(0, ge=0),
                       radiees: bool = False,   # CORRECTION-5 — « sociétés radiées encore propriétaires »
-                      db: Session = Depends(get_db)) -> dict:
+                      db: Session = Depends(get_db),
+                      ordre_cadastral: bool = False) -> dict:
     """Parcelles au tag veille_succession, triées par SDP résiduelle décroissante (Estimé — même
     grandeur que la fiche : plancher SERVI `potentiel_batir_batch` (CORRECTION-3), cf. fiche
     de règle regles/sdp_residuelle_m2.py). Surface/zonage Sourcés ; propriétaire = PM DGFiP (public).
     Le millésime du signal (date du calcul Score V) et la date amont RNE voyagent au bandeau."""
     try:
         with db.begin_nested():
-            cle = _cle_successions(db, commune, sdp_min, limit, offset) + f"|rad={bool(radiees)}"
+            cle = _cle_successions(db, commune, sdp_min, limit, offset) + f"|rad={bool(radiees)}|cad={ordre_cadastral}"
     except Exception:  # noqa: BLE001 — clé indisponible → calcul direct (jamais un cache menteur)
-        return _calcul_successions(db, commune, sdp_min, limit, offset, radiees=radiees)
+        return _calcul_successions(db, commune, sdp_min, limit, offset, radiees=radiees, ordre_cadastral=ordre_cadastral)
     return _SUCCESSIONS_MEMO.get_or_compute(
-        cle, lambda: _calcul_successions(db, commune, sdp_min, limit, offset, radiees=radiees))
+        cle, lambda: _calcul_successions(db, commune, sdp_min, limit, offset, radiees=radiees, ordre_cadastral=ordre_cadastral))
 
 
 def _successions_zones_a_cheval(db: Session, idus: list[str]) -> dict[str, str]:
@@ -1466,7 +1467,7 @@ def _successions_zones_a_cheval(db: Session, idus: list[str]) -> dict[str, str]:
     return out
 
 
-def _calcul_successions(db: Session, commune, sdp_min, limit, offset, *, radiees: bool = False) -> dict:
+def _calcul_successions(db: Session, commune, sdp_min, limit, offset, *, radiees: bool = False, ordre_cadastral: bool = False) -> dict:
     if not db.execute(text("SELECT to_regclass('parcel_veille_succession') IS NOT NULL")).scalar():
         raise HTTPException(503, "signal succession non calculé (table absente).")
     if not db.execute(text("SELECT to_regclass('pm_dirigeants') IS NOT NULL")).scalar():
@@ -1553,8 +1554,10 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset, *, radiees
     n_radiees = len(_radiee)
     if radiees:
         eligibles = [i for i in eligibles if i in _radiee]
-    pots = potentiel_batir_batch(db, eligibles)
-    servi = {i: sdp_servie(pots.get(i)) for i in eligibles}
+    # En consultation cadastrale, seules les capacités visibles doivent être calculées.
+    calcul = eligibles[offset:offset + limit] if ordre_cadastral and not sdp_min else eligibles
+    pots = potentiel_batir_batch(db, calcul)
+    servi = {i: sdp_servie(pots.get(i)) for i in calcul}
     if sdp_min:
         # une capacité inconnue ne peut pas prouver le seuil → exclue (règle d'avant, valeur servie)
         eligibles = [i for i in eligibles if servi[i] is not None and servi[i] >= sdp_min]
@@ -1562,7 +1565,8 @@ def _calcul_successions(db: Session, commune, sdp_min, limit, offset, *, radiees
     def _rang(i):
         v = servi[i]
         return (0, -v, i) if v else ((1, 0, i) if v is None else (2, 0, i))
-    eligibles.sort(key=_rang)
+    if not ordre_cadastral:
+        eligibles.sort(key=_rang)
     total = len(eligibles)
     page = eligibles[offset:offset + limit]
     params["page"] = page

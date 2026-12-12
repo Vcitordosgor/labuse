@@ -32,7 +32,7 @@ from .. import constants
 from ..config import get_settings
 from ..taxe_amenagement import _SECTEUR_DDL, _TAUX_DDL
 
-SOURCE_NAME = "Taxe d'aménagement — taux communaux (DGFiP / DELTA)"
+SOURCE_NAME = "Taxe d'aménagement — taux communaux (délibérations)"
 DATASET = "delta_deliberation_tam_17_01_23"
 API_BASE = ("https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/"
             f"{DATASET}/records")
@@ -256,6 +256,11 @@ def ingest_taxe_amenagement(
             f"({len(secteurs_communes)} communes)")
     if secteurs_hors_bornes:
         log(f"  ⚠ taxe d'aménagement : secteurs hors bornes écartés : {len(secteurs_hors_bornes)}")
+
+    # La clé de fraîcheur de la fiche dépend du catalogue des sources. Dater
+    # seulement les lignes fiscales laisserait survivre une fiche en cache.
+    session.execute(text("UPDATE data_sources SET last_sync_at=now(), updated_at=now() "
+                         "WHERE name=:name"), {"name": SOURCE_NAME})
 
     return {"n": len(par_insee), "communes": sorted(vus),
             "manquantes": manquantes, "hors_bornes": hors_bornes,

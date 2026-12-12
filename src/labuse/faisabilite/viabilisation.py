@@ -158,7 +158,7 @@ def contributions(sig: dict[str, Any]) -> list[dict[str, Any]]:
         if recent:
             extra.append(f"{recent} depuis {ANNEE_RECENTE} (secteur en développement actif)")
         if acheve:
-            extra.append(f"{acheve} achevé(s) — raccordements réalisés (DAACT)")
+            extra.append(f"{acheve} achevé(s) déclarés — indice de desserte du voisinage (DAACT)")
         if extra:
             det += " · " + " · ".join(extra)
         out.append({"libelle": "Permis accordés à proximité", "points": p, "detail": det, "signe": "+"})
@@ -172,7 +172,7 @@ def contributions(sig: dict[str, Any]) -> list[dict[str, Any]]:
     f = _pts_facade(bool(sig.get("voie10")), bool(sig.get("bati30")), bool(sig.get("voie75")))
     if f == W_FACADE:
         out.append({"libelle": "Façade sur voie publique urbanisée", "points": f,
-                    "detail": "voie au contact + bâti riverain → réseaux enterrés sous voirie", "signe": "+"})
+                    "detail": "voie au contact + bâti riverain → présence de réseaux présumée", "signe": "+"})
     elif f:
         out.append({"libelle": "Voie publique à proximité", "points": f,
                     "detail": "voie proche mais urbanisation incertaine", "signe": "+"})
@@ -184,7 +184,7 @@ def contributions(sig: dict[str, Any]) -> list[dict[str, Any]]:
     if b:
         dist = "≤ 10 m" if sig.get("bati10") else ("≤ 30 m" if sig.get("bati30") else "≤ 75 m")
         out.append({"libelle": "Adjacence au bâti existant", "points": b,
-                    "detail": f"bâti {dist} (le bâti voisin est raccordé)", "signe": "+"})
+                    "detail": f"bâti {dist} (indice de desserte du voisinage)", "signe": "+"})
 
     z = _pts_zone(sig.get("zone_fam"))
     zf = sig.get("zone_fam")

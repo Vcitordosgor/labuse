@@ -817,7 +817,10 @@ def _communes_kind_raw(cur, kind: str, subtype: str | None) -> set[str]:
     """Communes couvertes par un couple (``kind``, ``subtype``) — curseur DBAPI brut, dans la
     transaction en cours. Le sous-type compte : recharger les aléas d'une commune ne doit pas lui faire
     perdre l'INONDATION parce que le mouvement de terrain, lui, est revenu."""
-    st = "s.subtype IS NOT DISTINCT FROM %(st)s"
+    # Le statut d'une friche évolue (potentielle → sans projet) sans retirer
+    # le site de l'inventaire. Contrôler sa couverture tous statuts confondus.
+    # Les sous-types réglementaires (inondation, mouvement de terrain…) restent distincts.
+    st = "TRUE" if kind == "friche" and subtype is None else "s.subtype IS NOT DISTINCT FROM %(st)s"
     cur.execute("SELECT to_regclass('mvt_communes') IS NOT NULL")
     if cur.fetchone()[0]:
         cur.execute(_POLY + " SELECT c.commune FROM c WHERE EXISTS (SELECT 1 FROM spatial_layers s "
@@ -862,6 +865,8 @@ def installer_garde_spatial(engine) -> None:
         try:
             cur.execute("SELECT DISTINCT kind, subtype FROM spatial_layers " + m.group(1), parameters)
             for k, st in cur.fetchall():
+                if k == "friche":
+                    st = None
                 if (k, st) not in snap:
                     snap[(k, st)] = _communes_kind_raw(cur, k, st)
         finally:

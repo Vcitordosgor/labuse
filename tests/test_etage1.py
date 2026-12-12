@@ -27,6 +27,9 @@ class _Ctx:
     def intersections(self, pid, kind):
         return self._inter
 
+    def friches_parcelle(self, pid):
+        return self._inter
+
     def nearest_point(self, pid, kind):
         return self._nearest
 
@@ -139,3 +142,29 @@ def test_amenites_bandes_intermediaires_et_manquant():
 def test_amenites_non_calcule_unknown():
     v = AmenitesLayer().evaluate(_P(), _Ctx(amenites=None), AM_PARAMS)
     assert v.result == CascadeVerdict.UNKNOWN
+
+
+def test_friche_point_reference_cadastrale_sans_surface():
+    i = Intersection("friche avec projet", "AGORAH_site_1169", 0,
+                     {"refcad": ["97415000BP0235"]}, "Cerema", id=99)
+    v = FricheLayer().evaluate(_P(), _Ctx(inter=[i]), P)
+    assert v.result == CascadeVerdict.POSITIVE
+    assert v.extra["source_id"] == 99
+
+
+def test_friche_point_seul_est_indicatif_sans_bonus():
+    i = Intersection("friche avec projet", "Site", 0,
+                     {"rattachement_indicatif": True}, "Cerema", id=100)
+    v = FricheLayer().evaluate(_P(), _Ctx(inter=[i]), P)
+    assert v.result == CascadeVerdict.SOFT_FLAG
+    assert v.bonus_key is None
+
+
+def test_filiation_confirmee_ne_prouve_pas_emprise_actuelle():
+    i = Intersection('friche avec projet', 'Site', 0,
+                     {'filiation_confirmee': True}, 'Cerema', id=101)
+    v = FricheLayer().evaluate(_P(), _Ctx(inter=[i]), P)
+    assert v.result == CascadeVerdict.SOFT_FLAG
+    assert v.bonus_key is None
+    assert 'Filiation cadastrale confirmée' in v.detail
+    assert 'emprise actuelle' in v.detail

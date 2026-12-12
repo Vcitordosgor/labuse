@@ -383,7 +383,8 @@ export interface Fiche {
   etage0: boolean
   parc_analysees?: number | null   // M52 L2 — théâtre « N parcelles analysées » (compte gelé du run)
   // M52 L3 — « Les données » : sources réellement utilisées sur cette fiche (0 nouvelle donnée).
-  data_sources?: { nom: string; categorie: string | null; fournisseur: string | null; millesime: string | null; fiabilite: string | null }[]
+  couverture?: { phrase?: string; non_couvertes?: Record<string, string> } | null
+  data_sources?: { nom: string; categorie: string | null; fournisseur: string | null; millesime: string | null; fiabilite: string | null; date_import?: string | null; reference_url?: string | null }[]
   // M52 L4 — qualité par commune, DITE (mesure réelle gelée ; degradee = arme le rappel discret).
   qualite_commune?: QualiteCommune | null
   // M9 lot 1 : indice de confiance données (ICD) — méta d'affichage, CLOISONNÉE du score P.
@@ -471,7 +472,7 @@ export interface Fiche {
   territoire_fiscal?: {
     commune?: string
     zfang?: { regime: 'standard' | 'renforce'; libelle: string; source_ref: string; lien: string }
-    frr?: { classement: 'totalite' | 'partie' | 'hors'; libelle: string; source_ref: string; lien: string }
+    frr?: { position?: string; classement: 'totalite' | 'partie' | 'hors'; libelle: string; source_ref: string; lien: string }
     avertissement?: string
     // M134 — les périmètres FINS qui touchent la parcelle (QPV dedans, ou bande TVA 500 m dérivée)
     perimetres?: { libelle: string; detail: string; source: string; derive: boolean }[]
@@ -557,6 +558,7 @@ export interface Fiche {
     n: number
     n_hazards?: number   // NU-3-J#4 — familles d'aléas distinctes (compteur partagé fiche/Estimer/PDF)
     // COUVERTURE-24 lot 1 — familles d'aléas NON couvertes sur la commune (registre de couverture)
+    ppr_commune_autres?: { document: string; approbation: string | null }[]
     non_verifie?: string[]
     non_verifie_phrase?: string
     liste: {
@@ -636,6 +638,8 @@ export interface Fiche {
   terrain?: { pente_moy_deg: number | null; pente_max_deg: number | null; flag_terrassement_lourd: boolean; pente_bande?: string | null } | null
   prix_ancien?: {
     type_prix: string | null; n: number | null; fiabilite?: string | null; commune_fallback?: boolean
+    tendance?: string | null; tendance_pct?: number | null
+    volatilite?: string | null; volatilite_pct?: number | null
     distribution?: { apres?: { median: number | null; n: number | null } | null } | null
   } | null
   marche_synthese?: string | null
@@ -650,7 +654,7 @@ export interface Fiche {
     millesime: string; maj_at?: string | null; perime?: boolean; source: string
   } | null
   // RETOUCHES-1 lot C (FICHE-3) — six blocs sourcés/millésimés, `disponible=false` = « sans objet ».
-  cartofriches?: { disponible: boolean; friches: { nom: string | null; statut: string | null; type: string | null; etat: string | null; surface_m2: number | null }[]; source: string; millesime: string } | null
+  cartofriches?: { disponible: boolean; friches: { rattachement?: "reference_cadastrale" | "emprise" | "point_indicatif" | "filiation_confirmee"; references_cadastrales?: string[]; point_sur_parcelles?: string[]; source_filiation?: string | null; filiation?: { ancienne_idu: string; idu: string; etapes: { mere: string; fille: string; date: string | null; document: string; nature: string | null }[] }[]; nom: string | null; statut: string | null; type: string | null; etat: string | null; surface_m2: number | null }[]; source: string; millesime: string } | null
   loyers_oll?: { disponible: boolean; zone?: number; loyer_median_eur_m2?: number; par_type?: Record<string, number> | null; n_obs?: number | null; source: string; millesime: string } | null
   trafic_rn?: { disponible: boolean; route?: string; tmja?: number; poids_lourds?: number | null; distance_m?: number | null; rayon_m?: number; source: string; millesime: string | null } | null
   catnat?: { disponible: boolean; total: number; arretes: { peril: string | null; date_arrete: string | null; debut: string | null; fin: string | null }[]; source: string; millesime: string } | null
@@ -703,7 +707,9 @@ export interface LeBien {
   ocsge?: { part_artif_pct: number | null; cs_dominant: string | null; us_dominant: string | null
     millesime: string | null; source: string } | null
   // DONNEES-2 — couverture du sol CoSIA (20 cm), 3 parts, en complément d'OCS GE. null = hors couverture.
-  cosia_couverture?: { part_impermeabilisee_pct: number | null; part_vegetalisee_boisee_pct: number | null
+  cosia_couverture?: {
+    mesure_saturee?: boolean
+    part_impermeabilisee_pct: number | null; part_vegetalisee_boisee_pct: number | null
     part_sol_nu_pct: number | null; source: string; maille?: string; millesime?: string } | null
 }
 
@@ -1124,6 +1130,10 @@ export interface AncStatut {
 }
 
 export interface Viabilisation {
+  perimee?: boolean | null
+  perimee_note?: string | null
+  computed_at?: string
+  mode_calcul?: string
   score: number
   band: 'confirmee' | 'probable' | 'incertaine' | 'lourde'
   libelle: string

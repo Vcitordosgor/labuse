@@ -109,3 +109,60 @@ def test_ingest_idempotent(db_session):
     ingest_commune(db_session, "97415", "Saint-Paul", connector=conn)   # re-run purge + réinsère
     assert db_session.execute(text(
         "SELECT count(*) FROM spatial_layers WHERE kind='friche' AND commune='Saint-Paul'")).scalar() == 1
+
+
+def test_refcad_export_braces():
+    assert _refcad({'unite_fonciere_refcad': '{97415000BP0235,97415000BP0236}'}) == ['97415000BP0235', '97415000BP0236']
+    assert _refcad({'unite_fonciere_refcad': 'NA'}) == []
+    assert _refcad({'unite_fonciere_refcad': '"97415000BP0235"'}) == ['97415000BP0235']
+
+
+def test_export_primary_keeps_api_polygon_and_extra_site(monkeypatch):
+    import httpx
+    from labuse.connectors.cartofriches import CartofrichesConnector
+    connector = CartofrichesConnector()
+    resource = {'title': 'friches-standard.csv', 'id': 'export', 'url': 'https://example.test/export.csv', 'last_modified': '2026-10-07T12:22:35+00:00'}
+    monkeypatch.setattr(connector, '_get', lambda *args: {'resources': [resource]})
+    monkeypatch.setattr(connector, '_api_geofriches', lambda code: iter([FEATURE]))
+    csv_text = ('site_id;comm_insee;site_nom;geompoint;unite_fonciere_refcad;bati_etat\n'
+                '97415_10812;97415;Nom actualisé;POINT (55.29 -20.98);{97415000BH0152};NA\n'
+                '97415_42876;97415;Nouveau;POINT (55.26998 -21.01262);{97415000BP0235};dégradé\n')
+    monkeypatch.setattr(connector, '_client', lambda **kwargs: httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(200, text=csv_text))))
+    rows = list(connector.geofriches('97415'))
+    assert len(rows) == 2
+    assert rows[0]['geometry'] == FEATURE['geometry']
+    assert rows[0]['properties']['site_nom'] == 'Nom actualisé'
+    parsed = parse_friche(rows[1])
+    assert parsed['attrs']['refcad'] == ['97415000BP0235']
+    assert parsed['attrs']['detail']['bati_etat'] == 'dégradé'
+    assert parsed['attrs']['export_record']['site_id'] == '97415_42876'
+    assert parsed['geometry']['type'] == 'Point'
+
+
+def test_failed_download_does_not_fallback_to_incomplete_api(monkeypatch):
+    from labuse.connectors.cartofriches import CartofrichesConnector
+    connector = CartofrichesConnector()
+    monkeypatch.setattr(connector, '_get', lambda *args: {'resources': []})
+    monkeypatch.setattr(connector, '_api_geofriches', lambda code: iter([FEATURE]))
+    with pytest.raises(RuntimeError, match='Export Cartofriches daté introuvable'):
+        list(connector.geofriches('97415'))
+
+
+@pytest.mark.db
+def test_reimport_conserve_details_surface_et_refuse_disparition(db_session):
+    import copy
+    ingest_commune(db_session, '97415', 'Saint-Paul', connector=_StubConn([FEATURE]))
+    changed = copy.deepcopy(FEATURE)
+    changed['geometry'] = {'type': 'Point', 'coordinates': [55.2975, -20.9883]}
+    changed['properties']['site_statut'] = 'friche sans projet'
+    conn = _StubConn([changed])
+    conn.detail = lambda site_id: None
+    ingest_commune(db_session, '97415', 'Saint-Paul', connector=conn)
+    row = db_session.execute(text("SELECT attrs,ST_GeometryType(geom) g FROM spatial_layers WHERE kind='friche' AND commune='Saint-Paul'")).mappings().one()
+    assert row['g'] == 'ST_Polygon'
+    assert row['attrs']['detail']['site_vocadomi'] == DETAIL['site_vocadomi']
+    assert row['attrs']['site_statut'] == 'friche sans projet'
+    assert row['attrs']['previous_imports'][0]['attrs']['site_statut'] == 'friche avec projet'
+    with pytest.raises(RuntimeError, match='Sites absents'):
+        ingest_commune(db_session, '97415', 'Saint-Paul', connector=_StubConn([]))
+    assert db_session.execute(text("SELECT count(*) FROM spatial_layers WHERE kind='friche' AND commune='Saint-Paul'")).scalar() == 1

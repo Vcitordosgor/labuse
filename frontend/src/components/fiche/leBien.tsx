@@ -12,7 +12,7 @@
  * (transition non-breaking ; le tiroir « Le bien » sera dissous à l'étape 4).
  */
 import type { Fiche } from '../../lib/types'
-import { fmtInt, fmtDec, fmtDateNum } from '../../lib/format'
+import { fmtInt, fmtDec, fmtDateNum, iduCourt } from '../../lib/format'
 import { IC, RefDrawer, FactRow, FactNote } from './primitives'
 import { Badge } from '../ui/Badge'
 // KELFONCIER-FIX-2 (Partie B, Lot F) — les blocs Bâti/Terrain composent désormais les FORMES de la
@@ -49,7 +49,7 @@ export function hauteurBienMesuree(b: NonNullable<Fiche['le_bien']>): string | n
  *  « aucun établissement ». Les valeurs et le verdict « terrain nu » sont servis par le back. */
 export function BatiBlock({ f }: { f: Fiche }) {
   const b = f.le_bien
-  if (!b || !b.disponible) return null
+  if (!b || !b.disponible) return <FactNote>Données du bâti indisponibles : aucune conclusion possible sur la présence de constructions.</FactNote>
   const dpe = f.dpe_connu
   const emprise = b.emprise_batie_m2
   const nb = b.nb_batiments
@@ -91,7 +91,7 @@ export function BatiBlock({ f }: { f: Fiche }) {
   }
 
   return (
-    <div className="flex flex-col gap-3" data-le-bien>
+    <div className="fiche-section-stack" data-le-bien>
       {/* Verdict — restitution de faits servis (occupation, emprise, hauteur), aucun recalcul. */}
       {bati ? (
         /* FICHE-ORFEVRERIE-1 (Lot A, pt 6) — plus de « Présence de bâti à vérifier » vague : on tranche.
@@ -101,19 +101,22 @@ export function BatiBlock({ f }: { f: Fiche }) {
         <Verdict ton="vert" reponse={(nb != null && nb >= 1)
           ? `${nb} bâtiment${nb > 1 ? 's' : ''}`
           : 'Bâti présent'}
-          contexte={[emprise > 0 ? `emprise ${fmtInt(emprise)} m²` : null,
-            faitageSourced
-              ? `faîtage ${fmtDec(b.hauteur_faitage_m)} m${b.hauteur_egout_m != null ? ` / égout ${fmtDec(b.hauteur_egout_m)} m` : ''} mesurés (LiDAR, bâtiment principal${survol ? `, survol ${survol}` : ''})`
-              : null].filter(Boolean).join(' · ') || undefined} />
+          contexte={faitageSourced ? `Mesures du bâtiment principal (LiDAR${survol ? `, survol ${survol}` : ''}).` : undefined} />
       ) : (
-        <Verdict ton="vert" reponse="Terrain nu"
-          contexte={`aucun bâtiment BD TOPO, aucune hauteur LiDAR${etabList.length ? '' : ', aucun établissement rattaché'}`} />
+        <Verdict ton="gris" reponse="Aucun bâti significatif détecté"
+          contexte="Dans les données disponibles sur cette parcelle." />
       )}
 
       {bati && nb != null && nb >= 1 && nbRnb > 0 && nb !== nbRnb && (
         <Verdict ton="ambre" reponse="Les sources comptent des bâtiments différents"
           contexte={`${nb} selon l’IGN · ${nbRnb} au Référentiel national des bâtiments`} />
       )}
+      {!bati && <><Lignes>
+        <Ligne label="Bâtiments IGN" valeur={nb == null ? 'Non renseigné' : `${nb} recensé(s)`} />
+        <Ligne label="Emprise bâtie IGN" valeur={`${fmtInt(emprise)} m²`} />
+        <Ligne label="Références RNB" valeur={nbRnb ? `${nbRnb} référence(s)` : 'Aucune transmise'} />
+        <Ligne label="Hauteur et toiture" valeur="Non renseignées" />
+      </Lignes><FactNote>L’absence dans ces sources reste à confirmer sur place ou sur une image récente.</FactNote></>}
       {bati && <Tuiles cols={3} items={tuiles} />}
       {/* FICHE-ORFEVRERIE-1 (reprise, pt 4) — permis autorisé APRÈS le survol LiDAR : la hauteur mesurée
           peut être dépassée (bâti modifié depuis). On le DIT, sans recalculer. */}
@@ -127,11 +130,11 @@ export function BatiBlock({ f }: { f: Fiche }) {
       {/* FICHE-FIX-4 (Lot E) — UNE ligne de comptes cohérente : bâtiments BD TOPO · RNB · adresses BAN
           (les identifiants RNB liés vivent dans le repli « détail du bâti » ci-dessous). */}
       {bati && (
-        <Case titre="Bâtiments recensés"><Lignes>
+        <Repli label="Bâtiments, adresses et sources"><Lignes>
           <Ligne label="Bâtiments selon l’IGN" valeur={nb ?? 'Non comptés'} />
           <Ligne label="Référentiel national des bâtiments" valeur={nbRnb} />
           <Ligne label="Adresses recensées" valeur={nbBan} />
-        </Lignes></Case>
+        </Lignes></Repli>
       )}
 
       {b.hauteur_discordante && (
@@ -150,8 +153,8 @@ export function BatiBlock({ f }: { f: Fiche }) {
       {/* FICHE-FIX-4 (Lot E) — le DÉTAIL du bâti dans un Repli : égout LiDAR, hauteur BD TOPO, nature
           du toit (grise « non disponible » quand non relevée), pente, CoSIA détecté, DPE, BAN PLUS,
           et les RNB liés (plus de tuile « nature du toit — non disponible » dans le flux). */}
-      {bati && (
-        <Repli label="détail du bâti">
+      {
+        <Repli label="Données et références du bâti">
           <Lignes>
             {/* FICHE-ORFEVRERIE-1 (reprise, pt 4) — l'égout mesuré est désormais une TUILE d'en-tête
                 (à côté du faîtage) ; le repli ne garde que la comparaison BD TOPO et le reste du détail. */}
@@ -165,6 +168,7 @@ export function BatiBlock({ f }: { f: Fiche }) {
             {b.cosia_detecte_m2 != null && (
               <Ligne label="Bâti détecté (CoSIA)" ton="gris" valeur={<>~{fmtInt(b.cosia_detecte_m2)} <small>m² — non cartographié BD TOPO</small></>} />
             )}
+            {!dpe && <Ligne label="DPE rattaché" valeur="Non renseigné" />}
             {dpe && (
               <Ligne label="DPE du bâtiment"
                 valeur={<>{dpe.etiquette}{dpe.etiquette_ges ? <> / GES {dpe.etiquette_ges}</> : null}{dpe.annee ? <> <small>({dpe.annee})</small></> : null}</>} />
@@ -180,7 +184,7 @@ export function BatiBlock({ f }: { f: Fiche }) {
           </Lignes>
           {toitServi && toit?.methode && <FactNote>{toit.methode}</FactNote>}
         </Repli>
-      )}
+      }
 
       {/* KELFONCIER-FIX-1 (Lot H) — ÉTABLISSEMENTS (SIRENE, rattachés par l'adresse BAN). Les 3
           premiers visibles, le reste derrière un Repli (aucune donnée cachée). */}
@@ -247,18 +251,21 @@ export function FiliationBlock({ f }: { f: Fiche }) {
   if (!f.filiation) return null
   const fi = f.filiation
   return (
-    <div data-le-bien-filiation><Case titre="Filiation cadastrale">
-      <Lignes>
-        {fi.meres?.map((m) => (
-          <Ligne key={`m-${m.idu}-${m.date}`} label="Issue de"
-            valeur={<>{m.idu}{m.date ? <small> · {fmtDateNum(m.date)}</small> : null}{m.nature ? <small> · {m.nature}</small> : null}</>} />
+    <div data-le-bien-filiation><Case titre="Historique cadastral">
+      <dl className="filiation-liste">
+        {[...(fi.meres ?? []).map(m => ({ ...m, label: 'Ancienne parcelle' })),
+          ...(fi.filles ?? []).map(fille => ({ ...fille, label: 'Nouvelle parcelle' }))].map(lien => (
+          <div className="filiation-entree" key={`${lien.label}-${lien.idu}-${lien.date}`}>
+            <dt>{lien.label}</dt>
+            <dd>
+              <span title={lien.idu}>{iduCourt(lien.idu)}</span>
+              {lien.date && <> · <time dateTime={lien.date}>{fmtDateNum(lien.date)}</time></>}
+              {lien.nature && <small>{lien.nature}</small>}
+            </dd>
+          </div>
         ))}
-        {fi.filles?.map((x) => (
-          <Ligne key={`f-${x.idu}-${x.date}`} label="A donné"
-            valeur={<>{x.idu}{x.date ? <small> · {fmtDateNum(x.date)}</small> : null}{x.nature ? <small> · {x.nature}</small> : null}</>} />
-        ))}
-      </Lignes>
-      <FactNote>{fi.division_recente ? 'Division récente (événement ≥ 2023) — signal de mouvement foncier. ' : ''}{fi.source}. Contrôle croisé avec le cadastre d'époque (géométrie).</FactNote>
+      </dl>
+      <FactNote>{fi.source}</FactNote>
     </Case></div>
   )
 }

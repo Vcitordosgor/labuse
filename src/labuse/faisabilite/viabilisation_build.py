@@ -172,16 +172,7 @@ _BAND_SQL = (
     "WHEN score>=25 THEN 'incertaine' ELSE 'lourde' END"
 )
 
-# Insertion par commune : signaux (sous-requêtes ST_DWithin index-friendly) → score → band.
-_INSERT_COMMUNE = f"""
-INSERT INTO parcel_viabilisation
-  (idu, commune, zone_fam, c100, c200, c100_recent, c100_acheve,
-   voie10, voie75, bati10, bati30, bati75, assainissement_zonage, score, band)
-SELECT idu, commune, zone_fam, c100, c200, c100_recent, c100_acheve,
-       voie10, voie75, bati10, bati30, bati75, assainissement_zonage,
-       ({_SCORE_SQL}) AS score,
-       ({_BAND_SQL.replace('score', '(' + _SCORE_SQL + ')')})
-FROM (
+_SIGNAUX_SQL = """
   SELECT p.idu, p.commune, z.zone_fam,
     (SELECT count(*) FROM via_permits_geo w WHERE ST_DWithin(p.geom_2975,w.g,100)) c100,
     (SELECT count(*) FROM via_permits_geo w WHERE ST_DWithin(p.geom_2975,w.g,200)) c200,
@@ -198,6 +189,26 @@ FROM (
   FROM parcels p
   LEFT JOIN parcel_zone_plu z ON z.idu = p.idu
   WHERE p.commune = :commune AND p.geom_2975 IS NOT NULL
+"""
+
+def signaux_parcelle(session: Session, idu: str) -> dict | None:
+    """Même lecture que le batch, ciblée sur une parcelle et sans écriture de cache global."""
+    query = _SIGNAUX_SQL.replace("p.commune = :commune", "p.idu = :idu")
+    row = session.execute(text(query), {"idu": idu, "annee": V.ANNEE_RECENTE}).mappings().first()
+    return dict(row) if row else None
+
+
+# Insertion par commune : signaux (sous-requêtes ST_DWithin index-friendly) → score → band.
+_INSERT_COMMUNE = f"""
+INSERT INTO parcel_viabilisation
+  (idu, commune, zone_fam, c100, c200, c100_recent, c100_acheve,
+   voie10, voie75, bati10, bati30, bati75, assainissement_zonage, score, band)
+SELECT idu, commune, zone_fam, c100, c200, c100_recent, c100_acheve,
+       voie10, voie75, bati10, bati30, bati75, assainissement_zonage,
+       ({_SCORE_SQL}) AS score,
+       ({_BAND_SQL.replace('score', '(' + _SCORE_SQL + ')')})
+FROM (
+{_SIGNAUX_SQL}
 ) s
 ON CONFLICT (idu) DO UPDATE SET
   commune=EXCLUDED.commune, zone_fam=EXCLUDED.zone_fam, c100=EXCLUDED.c100, c200=EXCLUDED.c200,

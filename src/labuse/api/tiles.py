@@ -85,16 +85,18 @@ def build_parcel_zone_plu(db: Session) -> int:
     `name` GPU est hétérogène (parfois libelong « Zone urbaine… », parfois ID numérique Cilaos) →
     8 communes avaient leur zone_lib réduit à la FAMILLE (U/AU) ou à un ID, rendant la calibration
     au_statut/affichage inerte. `zone_fam` = famille dérivée du typezone (AU* → AU,
-    U* → U, A, N, sinon autre). Build one-shot ~20-40 min sous charge — appelée par
+    U* → U, A, N, sinon autre). Géométries validées une fois par zone — appelée par
     build_mvt_table SI la table est absente, jointe ensuite en LEFT JOIN (une parcelle hors
     zonage GPU n'apparaît pas ici → colonnes NULL côté tuiles/geojson)."""
     db.execute(text("SET statement_timeout = 0"))
     db.execute(text("DROP TABLE IF EXISTS parcel_zone_plu"))
+    # Matérialiser les CTE valide chaque zone une seule fois : leur inlining
+    # refaisait ST_MakeValid pour chaque intersection parcellaire (millions d'appels).
     # ST_MakeValid sur les 5 848 zones (une géométrie GPU invalide ferait échouer
     # ST_Intersection) ; la jointure s'appuie sur idx_parcels_geom_2975 (nested loop côté zones).
     db.execute(text("""
         CREATE TABLE parcel_zone_plu AS
-        WITH z0 AS (
+        WITH z0 AS MATERIALIZED (
             SELECT name, subtype, ST_MakeValid(geom_2975) AS g,
                    rtrim(split_part(btrim(name), ' ', 1), ':') AS tok,
                    -- SOURCE FIABLE du code fin (arbitrage RE-RUN pt2.4/ingestion) : le GPU met le
@@ -113,7 +115,7 @@ def build_parcel_zone_plu(db: Session) -> int:
                         WHEN subtype = 'N'       THEN 'N'
                         ELSE 'autre' END AS fam
             FROM spatial_layers WHERE kind = 'plu_gpu_zone'
-        ), z AS (
+        ), z AS MATERIALIZED (
             SELECT g, CAST(fam AS varchar) AS fam, lib_full,
                    -- libelle (1er token) PRIORITAIRE ; repli sur l'ancienne heuristique name/tok/fam
                    -- (inchangée) quand libelle est absent → aucune régression là où name suffisait.

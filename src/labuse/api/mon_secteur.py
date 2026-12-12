@@ -52,7 +52,7 @@ def _clean_local(r: dict | None) -> dict | None:
         return None
     return {"eur_m2": round(float(r["eur_m2"])), "n": r.get("n"), "millesime": r.get("millesime"),
             "rayon_m": r.get("rayon_m"), "perimetre": r.get("perimetre"),
-            "distribution": r.get("distribution")}
+            "distribution": r.get("distribution"), "methode": r.get("methode")}
 
 
 def medianes_par_type(db: Session, idu: str) -> dict:

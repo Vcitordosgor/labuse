@@ -128,6 +128,12 @@ export function TimeMachine({ center }: { center?: [number, number] | null }) {
     let pick = 0
     const onPick = (e: maplibregl.MapMouseEvent) => {
       const request = ++pick
+      const map = e.target
+      const idu = map.getLayer('parcelle-clic') && map.queryRenderedFeatures(e.point, { layers: ['parcelle-clic'] })[0]?.properties?.idu
+      if (typeof idu === 'string' && idu) {
+        useApp.getState().setParcelPrefill(idu)
+        return
+      }
       parcelAt(e.lngLat.lng, e.lngLat.lat).then((r) => { if (request === pick && r.idu) useApp.getState().setParcelPrefill(r.idu) }).catch(() => {})
     }
     past.on('click', onPick); now.on('click', onPick)
@@ -137,6 +143,7 @@ export function TimeMachine({ center }: { center?: [number, number] | null }) {
       // le contour blanc de la parcelle étudiée. Fonctionne sans commune (tuiles île, pas de GeoJSON).
       m.addSource('parcels-ile', { type: 'vector', minzoom: 9, maxzoom: 15,
         tiles: [`${window.location.origin}/map/tiles/{z}/{x}/{y}.pbf`] })
+      m.addLayer({ id: 'parcelle-clic', type: 'fill', source: 'parcels-ile', 'source-layer': 'parcels', paint: { 'fill-opacity': 0 } })
       m.addLayer({ id: 'parcellaire', type: 'line', source: 'parcels-ile', 'source-layer': 'parcels',
         paint: { 'line-color': '#ECF5EF', 'line-width': 0.5, 'line-opacity': 0.4 } })
       m.addSource('p', { type: 'geojson', data: (communeFC.current ?? { type: 'FeatureCollection', features: [] }) as never })
