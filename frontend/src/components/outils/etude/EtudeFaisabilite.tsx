@@ -868,6 +868,11 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
             <p className="my-2">Hauteur aval à l’égout de {coteMetres(variante.gradins.egout_aval_m)} m au plus pour un plafond de {coteMetres(variante.gradins.plafond_m)} m {variante.source_relief ? 'sur les cellules du terrain sous les plateformes' : 'sur les points mesurés'}.</p>
             {variante.gradins.demande_satisfaite != null && <p>{variante.gradins.demande_satisfaite} des {variante.gradins.demande_totale} logements demandés retrouvés par typologie.</p>}
             {variante.gradins.sous_sol_initial && <ParkingSousGradins mesure={variante.gradins.sous_sol_initial} />}
+            {payload.revision_id && variante.gradins.sous_sol_initial && variante.stationnement?.liaison?.manoeuvre?.virages_a_plat &&
+              <a className="my-2 block text-sm text-mint underline" target="_blank" rel="noopener noreferrer"
+                href={`/modules/etude/revision/${encodeURIComponent(payload.revision_id)}/parking-gradins/${encodeURIComponent(variante.ref)}.pdf`}>
+                Voir le plan et la coupe de chaque place sous les gradins (PDF)
+              </a>}
             {variante.gradins.circulation && variante.gradins.circulation.modules_etage > 0 && <p>
               Une coursive de {coteMetres(variante.gradins.circulation.largeur_m)} m relie {variante.gradins.circulation.relies_a_une_cage} des {variante.gradins.circulation.modules_etage} modules d’étage à une cage superposée jusqu’au RDC.
             </p>}

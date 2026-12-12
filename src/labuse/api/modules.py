@@ -3137,6 +3137,26 @@ def etude_dxf(revision_id: str, ref: str, db: Session = Depends(get_db), gradins
                     headers={"Content-Disposition": f'attachment; filename="{revision_id}-{ref}{esquisse}-2975.dxf"'})
 
 
+@router.get("/etude/revision/{revision_id}/parking-gradins/{ref}.pdf")
+def etude_coupes_parking(revision_id: str, ref: str, db: Session = Depends(get_db)) -> Response:
+    """Comparer le parking de la révision aux planchers en gradins, place par place."""
+    from ..exports.coupes_parking import coupes_par_place
+    from ..implantation.revisions import charger
+
+    if not revision_id.startswith("ER-") or ref not in {"votre_programme", "optimisation", "alternative"}:
+        raise HTTPException(400, detail="Révision ou variante invalide.")
+    payload = charger(db, revision_id)
+    if not payload or payload.get("revision_id") != revision_id:
+        raise HTTPException(404, detail="Version absente.")
+    try:
+        contenu = _dans_processus(coupes_par_place, (payload, ref))
+    except ValueError as exc:
+        raise HTTPException(409, detail=str(exc)) from exc
+    return Response(contenu, media_type="application/pdf", headers={
+        "Content-Disposition": f'inline; filename="{revision_id}-{ref}-parking-gradins.pdf"'
+    })
+
+
 @router.post("/etude/revision-par-config")
 def etude_revision_par_config(body: EtudeIn, db: Session = Depends(get_db)) -> dict:
     """ETUDE-FIABLE-1 (LOT B2, câblage front) — ROUVRIR une étude depuis sa CONFIGURATION (la recette
