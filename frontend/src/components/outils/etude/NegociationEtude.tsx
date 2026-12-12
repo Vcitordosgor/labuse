@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
-import { postEtude, type EtudeHypothesesEconomiques, type EtudeVariante } from '../../../lib/api'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { ApiError, getEtudeRevisionParConfig, postEtude, type EtudeHypothesesEconomiques, type EtudeVariante } from '../../../lib/api'
 import { fmtDec } from '../../../lib/format'
 import { bilan, montantCentimes, retouche, signature, surPlan, type Solution } from './negociation'
 
@@ -11,8 +11,8 @@ function Ligne({ titre, a, b }: { titre: string; a?: string | number | null; b?:
   return <tr className="border-t border-line"><th className="py-1 text-left font-normal text-txt-mut">{titre}</th><td>{a ?? '—'}</td><td>{b ?? '—'}</td></tr>
 }
 
-export function Comparer({ actuel, autre, garder, choisir }: {
-  actuel: Solution; autre?: Solution; garder: (s: Solution) => void; choisir: () => void
+export function Comparer({ actuel, autre: comparaisonChoisie, garder, choisir }: {
+  actuel: Solution; autre?: Solution; garder: (s: Solution) => void; choisir: (s: Solution) => void
 }) {
   const [prof, setProf] = useState('')
   const m = useMutation({
@@ -31,17 +31,37 @@ export function Comparer({ actuel, autre, garder, choisir }: {
     onSuccess: essai => { if (essai.issue === 'plan') garder(essai.solution) },
   })
   const a = surPlan(actuel)
-  const b = autre && signature(autre.demande) === signature(actuel.demande) ? surPlan(autre) : null
-  if (!a) return null
   const mode = (v: EtudeVariante) => v.stationnement.mode === 'sous_sol' ? 'Sous-sol' : v.stationnement.mode === 'aerien' ? 'Aérien' : '—'
   const mesure = (x?: number | null) => x == null ? '—' : fmtDec(x, 1)
-  const gradins = a.gradins
-  const parking = a.stationnement
+  const gradins = a?.gradins
+  const parking = a?.stationnement
   const tropBas = (gradins?.sous_sol_initial?.places_entieres ?? 0) > 0
-  const manoeuvre = parking.liaison?.manoeuvre
-  const accesInconnu = parking.mode === 'sous_sol' && (!manoeuvre?.virages_a_plat ||
+  const manoeuvre = parking?.liaison?.manoeuvre
+  const accesInconnu = parking?.mode === 'sous_sol' && (!manoeuvre?.virages_a_plat ||
     manoeuvre.places_avec_trajectoire < parking.places)
   const essaiSurface = (tropBas || accesInconnu) && actuel.demande.stationnement === 'sous_sol'
+  const demandeSurface = essaiSurface ? retouche(actuel.demande, 'parking') : undefined
+  const archive = useQuery({
+    queryKey: ['etude-essai-surface', demandeSurface],
+    enabled: !!demandeSurface && !comparaisonChoisie,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      if (!demandeSurface) return null
+      try {
+        const resultat = await getEtudeRevisionParConfig(demandeSurface)
+        const plan = resultat.variantes?.find(v => !v.absente && v.role === 'votre_programme')
+        if (!resultat.revision_id || plan?.stationnement?.mode !== 'aerien') return null
+        return { demande: demandeSurface, resultat, ref: plan.ref }
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return null
+        throw e
+      }
+    },
+  })
+  const autre = comparaisonChoisie ?? archive.data
+  const b = autre && signature(autre.demande) === signature(actuel.demande) ? surPlan(autre) : null
+  if (!a) return null
   const fiable = (v: EtudeVariante) => v.decision?.coherent && v.decision.plan === v.resume.logements
   const comparerParking = <button type="button" className={action} disabled={m.isPending} onClick={() => m.mutate('parking')}>
     {actuel.demande.stationnement === 'sous_sol' ? 'Tester le stationnement en surface' : 'Tester un sous-sol'}
@@ -50,11 +70,11 @@ export function Comparer({ actuel, autre, garder, choisir }: {
     {tropBas && gradins ? <p className="mb-2 font-medium text-txt-hi">Avec {gradins.logements} logements en gradins, le parking initial ne tient pas sous les planchers.</p>
       : accesInconnu && <p className="mb-2 font-medium text-txt-hi">Pour retenir {fiable(a) ? `les ${a.resume.logements} logements dessinés` : 'ce plan'}, faites étudier l’accès au sous-sol par un architecte ou testez le stationnement en surface.</p>}
     {essaiSurface && <div className="mb-2 flex flex-wrap items-center gap-2">
-      {comparerParking}
-      {!m.isPending && m.data?.issue !== 'sans_plan_surface' && (b?.stationnement.mode === 'aerien' && fiable(b) && fiable(a)
-        ? <><p role="status">En surface · {b.resume.logements} logements dessinés contre {a.resume.logements} sur le plan affiché, avec {b.stationnement.places} places dessinées{b.stationnement.places_imposees == null ? ' pour un besoin inconnu' : ` pour ${b.stationnement.places_imposees} demandées`}.</p>
-          <button type="button" className={action} onClick={choisir}>Voir le plan en surface</button></>
-        : <span className="text-xs text-txt-mut">Nombre de logements en surface à calculer.</span>)}
+      {!(autre && b?.stationnement.mode === 'aerien' && fiable(b) && fiable(a)) && comparerParking}
+      {!m.isPending && m.data?.issue !== 'sans_plan_surface' && (autre && b?.stationnement.mode === 'aerien' && fiable(b) && fiable(a)
+        ? <><p role="status">En surface · {b.resume.logements} logements dessinés contre {a.resume.logements} sur le plan affiché, avec {b.stationnement.places} places dessinées{b.stationnement.places_imposees == null ? ' pour un besoin inconnu' : ` pour ${b.stationnement.places_imposees} demandées`}.{b.decision?.statut && <strong className="ml-1"> {b.decision.statut}</strong>}</p>
+          <button type="button" className={action} onClick={() => choisir(autre)}>Voir le plan en surface</button></>
+        : <span className="text-xs text-txt-mut">{archive.isFetching ? 'Recherche d’un plan en surface déjà calculé…' : archive.isError ? 'Lecture de l’essai archivé indisponible.' : 'Nombre de logements en surface à calculer.'}</span>)}
     </div>}
     {m.data?.issue === 'sans_plan_surface' && <div className="mb-2">
       <p role="status">Faute de plan en surface pour ce programme, faites étudier une autre implantation par un architecte.</p>
@@ -86,7 +106,7 @@ export function Comparer({ actuel, autre, garder, choisir }: {
           <Ligne titre="Verdict" a={a.decision?.statut} b={b.decision?.statut} />
         </tbody>
       </table>
-      <button type="button" disabled={m.isPending} className={action} onClick={choisir}>Afficher l’autre plan et son dossier</button>
+      <button type="button" disabled={m.isPending} className={action} onClick={() => choisir(autre)}>Afficher l’autre plan et son dossier</button>
     </>}
   </details>
   </section>

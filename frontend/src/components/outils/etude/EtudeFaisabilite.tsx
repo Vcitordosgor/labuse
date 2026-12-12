@@ -184,13 +184,13 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   const active = ref ? variantes.find(v => v.ref === ref) : variantes.find(v => v.role === 'votre_programme') ?? variantes[0]
 
   const solution = recette && resultat && active ? { demande: recette, resultat, ref: active.ref } : undefined
-  function choisir() {
-    if (!autre || !solution) return
+  function choisir(cible: Solution) {
+    if (!solution) return
     garder(solution)
-    retenir(autre.resultat)
-    setRef(autre.ref)
-    setRecette(autre.demande)
-    setPark(autre.demande.stationnement === 'sous_sol' ? 'ss' : 'air')
+    retenir(cible.resultat)
+    setRef(cible.ref)
+    setRecette(cible.demande)
+    setPark(cible.demande.stationnement === 'sous_sol' ? 'ss' : 'air')
   }
 
   // quand l'analyse aboutit (ou échoue), l'écran de calcul laisse place à l'étude (ou au message).
