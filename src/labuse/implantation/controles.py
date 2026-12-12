@@ -663,18 +663,25 @@ def _pincement_allee(allees, places, largeur_requise: float, acces=None, voie=No
     return _desserte_core(allees, places, largeur_requise, acces, voie, _PASSAGE_MIN_M, assiette)[0]
 
 
-def _goulet_place(pg, largeur_requise, libre, acces, voie, assiette):
-    """FIX-20 — le plus grand passage `w` auquel LA place `pg` reste DESSERVIE, mesuré avec EXACTEMENT la sonde du
-    comptage (`_sonder_place` sur le noyau atteignable à `w`). Dichotomie sur [0 ; 12] m. C'est le goulot du trajet
-    réel de cette place (son couloir le plus étroit depuis la voie), sans AUCUN rattachement à une allée."""
+def _goulet_des_places(places, largeur_requise, libre, acces, voie, assiette):
+    """Minimum des dichotomies par place, avec un seul calcul du passage par largeur."""
     lo, hi = 0.0, 12.0
+    restantes = places
     for _ in range(26):
         w = (lo + hi) / 2.0
         reach = _reach_depuis_voie(libre, acces, voie, w, assiette)
-        if (not reach.is_empty) and _sonder_place(pg, largeur_requise, libre, reach, w / 2.0)[0] is True:
-            lo = w
-        else:
+        if reach.is_empty:
             hi = w
+            continue
+        sans_passage = [pg for pg in restantes
+                        if _sonder_place(pg, largeur_requise, libre, reach, w / 2.0)[0] is not True]
+        if sans_passage:
+            # Ces places restent sous w. Les autres ont déjà une borne basse ≥ w
+            # et ne peuvent donc plus déterminer le minimum des bornes finales.
+            restantes = sans_passage
+            hi = w
+        else:
+            lo = w
     return lo
 
 
@@ -712,7 +719,7 @@ def _largeur_min_desserte(allees, places, largeur_requise: float, acces=None, vo
             else:
                 hi = w
         return lo
-    return min(_goulet_place(pg, largeur_requise, libre, acces, voie, assiette) for pg in comptees)
+    return _goulet_des_places(comptees, largeur_requise, libre, acces, voie, assiette)
 
 
 def _ground_tiles(scene: Scene):
