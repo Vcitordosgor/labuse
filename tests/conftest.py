@@ -1,8 +1,9 @@
 """Fixtures de test — ISOLÉES de la base applicative (M4).
 
 Les tests tournent sur une base DÉDIÉE (`labuse_test` par défaut, ou
-`LABUSE_TEST_DATABASE_URL`) : ils ne touchent JAMAIS la base de l'app. On bascule
-TOUT le code (app + tests) vers cette base AVANT tout accès aux settings, de sorte
+`LABUSE_TEST_DATABASE_URL`). Les tests de données réelles ouvrent explicitement
+leur propre connexion en lecture seule. On bascule l'app vers la base de test
+AVANT tout accès aux settings, de sorte
 qu'aucun test ne puisse `TRUNCATE` la base applicative (cf. demo_saint_paul.reset_demo).
 
 Si la base est injoignable, les tests `db` sont SKIPPÉS (pas en échec).
@@ -101,6 +102,22 @@ os.environ["LABUSE_DATABASE_URL"] = _TEST_URL
 # Base APPLICATIVE d'origine, exposée aux tests qui vérifient l'état SERVI (cohérence du
 # run des tuiles) — setdefault : un premier chargement fait foi, les réimports n'écrasent pas.
 os.environ.setdefault("LABUSE_APP_DATABASE_URL", _APP_URL)
+
+
+@pytest.fixture(scope="module")
+def engine_dvf_reel():
+    """Lit la base DVF choisie avant la redirection de l'application vers labuse_test."""
+    from sqlalchemy import create_engine, text
+
+    url = os.environ.get("LABUSE_REEL_DATABASE_URL") or os.environ["LABUSE_APP_DATABASE_URL"]
+    eng = create_engine(url, connect_args={"options": "-c default_transaction_read_only=on"})
+    try:
+        with eng.connect() as conn:
+            if conn.execute(text("SELECT to_regclass('dvf_mutations_parcelle')")).scalar() is None:
+                pytest.skip("DVF absent de la base réelle")
+        yield eng
+    finally:
+        eng.dispose()
 
 
 @pytest.fixture(scope="session")
