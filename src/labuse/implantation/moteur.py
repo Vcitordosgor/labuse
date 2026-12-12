@@ -1449,7 +1449,7 @@ def _optimiser_collectif(faisables, programme, conv, objectif, regles_courantes,
 
 
 def _conventions_desserte(conv, regles, programme, stationnement_mode):
-    desserte = regles.desserte or {}
+    desserte = getattr(regles, "desserte", None) or {}
     largeur = desserte.get("largeur_min_m")
     if stationnement_mode != "aerien" or not largeur or not programme:
         return conv
