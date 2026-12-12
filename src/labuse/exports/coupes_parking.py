@@ -1,5 +1,5 @@
 """Coupes par place du sous-sol archivé sous les planchers en gradins."""
-import pymupdf as pdf
+import fitz as pdf
 from shapely import set_precision
 from shapely.geometry import LineString, Point, shape
 from shapely.ops import unary_union
