@@ -128,15 +128,17 @@ def _wquantiles(vw: list[tuple[float, float]]):
 # ════════════════════════════════════════════════════════════════════════════════════════════════
 #  Pool de comparables (live) — ventes bâties mono-parcelle de la commune, avec leurs caractéristiques
 # ════════════════════════════════════════════════════════════════════════════════════════════════
-_POOL_SQL = """
+_POOL_SUJET = """
 WITH subj AS (SELECT geom_2975 g FROM parcels WHERE idu = :idu),
-candidats AS (SELECT DISTINCT id_mutation FROM dvf_mutations_parcelle WHERE code_commune = :insee),
+"""
+_POOL_ACTES_SIMPLES = """candidats AS (SELECT DISTINCT id_mutation FROM dvf_mutations_parcelle WHERE code_commune = :insee),
 muc AS (SELECT d.id_mutation FROM dvf_mutations_parcelle d JOIN candidats USING(id_mutation)
         GROUP BY d.id_mutation HAVING count(DISTINCT id_parcelle)=1
         AND count(*) FILTER (WHERE type_local IN ('Maison','Appartement'))=1
         AND count(*) FILTER (WHERE type_local IS NOT NULL AND type_local NOT IN
                                   ('Maison','Appartement','Dépendance'))=0)
--- CHIRURGICAL-FIX-1 (LOT I 3d) — UNE ligne par (mutation, parcelle) : le LEFT JOIN sur
+"""
+_POOL_LECTURE = """-- CHIRURGICAL-FIX-1 (LOT I 3d) — UNE ligne par (mutation, parcelle) : le LEFT JOIN sur
 -- dvf_mutation_detail multiplie sinon la vente par son nombre de lignes de détail (jusqu'à 162×
 -- pour CH0360) → doublons de comparables. DISTINCT ON dédoublonne par l'identifiant de mutation
 -- (+ parcelle), en gardant le détail le plus complet (nombre de pièces max).
@@ -151,34 +153,34 @@ SELECT DISTINCT ON (dm.id_mutation, dm.id_parcelle)
        round(ST_Distance(pp.geom_2975, subj.g))::int AS distance_m,
        dd.nombre_pieces AS pieces,
        EXISTS(SELECT 1 FROM piscines ps WHERE ps.idu = dm.id_parcelle) AS pool
-FROM dvf_mutations_parcelle dm
+FROM {table} dm
 CROSS JOIN subj
-JOIN muc ON muc.id_mutation = dm.id_mutation
+{selection}
 JOIN parcels pp ON pp.idu = dm.id_parcelle
 LEFT JOIN dvf_mutation_detail dd ON dd.id_mutation = dm.id_mutation AND dd.id_parcelle = dm.id_parcelle
-WHERE dm.code_commune = :insee
+WHERE {critere_parcelle}
   AND dm.nature_mutation IN ('Vente', 'Vente terrain à bâtir')
   AND dm.type_local IN ('Maison', 'Appartement')
   AND dm.surface_reelle_bati >= 20 AND dm.valeur_fonciere > 0
   AND dm.id_parcelle <> :idu
   AND dm.valeur_fonciere / dm.surface_reelle_bati BETWEEN :lo AND :hi
-ORDER BY dm.id_mutation, dm.id_parcelle, dd.nombre_pieces DESC NULLS LAST
+ORDER BY dm.id_mutation, dm.id_parcelle, dd.nombre_pieces DESC NULLS LAST, dm.id
 """
 
-# ESTIMATEUR-FIX-1 — univers d'actes de `main` (mutations mono-parcelle, sans filtre de type) : celui
-# des MAISONS tant que le modèle maison est désactivé, pour un calcul identique à main.
-_POOL_SQL_MAIN = _POOL_SQL.replace(
-    """candidats AS (SELECT DISTINCT id_mutation FROM dvf_mutations_parcelle WHERE code_commune = :insee),
-muc AS (SELECT d.id_mutation FROM dvf_mutations_parcelle d JOIN candidats USING(id_mutation)
-        GROUP BY d.id_mutation HAVING count(DISTINCT id_parcelle)=1
-        AND count(*) FILTER (WHERE type_local IN ('Maison','Appartement'))=1
-        AND count(*) FILTER (WHERE type_local IS NOT NULL AND type_local NOT IN
-                                  ('Maison','Appartement','Dépendance'))=0)""",
-    """muc AS (SELECT id_mutation, count(DISTINCT id_parcelle) np FROM dvf_mutations_parcelle
-        WHERE code_commune = :insee GROUP BY 1)""").replace(
-    "JOIN muc ON muc.id_mutation = dm.id_mutation\n",
-    "JOIN muc ON muc.id_mutation = dm.id_mutation AND muc.np = 1\n")
-assert _POOL_SQL_MAIN != _POOL_SQL and "muc.np = 1" in _POOL_SQL_MAIN
+_POOL_SQL = _POOL_SUJET + _POOL_ACTES_SIMPLES + _POOL_LECTURE.format(
+    table="dvf_mutations_parcelle", selection="JOIN muc ON muc.id_mutation = dm.id_mutation",
+    critere_parcelle="dm.code_commune = :insee")
+
+# Dans la commune, une mutation portant sur une seule parcelle non nulle a
+# le même IDU minimum et maximum. La fenêtre précède tous les filtres de vente.
+_POOL_SQL_MAIN = _POOL_SUJET + """dans_commune AS (
+    SELECT d.*, min(id_parcelle) OVER acte AS premiere_parcelle,
+           max(id_parcelle) OVER acte AS derniere_parcelle
+    FROM dvf_mutations_parcelle d WHERE code_commune = :insee
+    WINDOW acte AS (PARTITION BY id_mutation)
+)
+""" + _POOL_LECTURE.format(table="dans_commune", selection="",
+                           critere_parcelle="dm.premiere_parcelle = dm.derniere_parcelle")
 N_RETENUES_MAIN = 12           # ventes retenues servies par le calcul de main (la plus pesante d'abord)
 
 _POOL_CACHE: dict[str, tuple[float, list[dict]]] = {}
@@ -200,7 +202,7 @@ def _pool_comparables(db, idu: str, insee: str, *, moteur_main: bool = False) ->
         r["ydec"] = _annee_dec(r["d"])
     if len(_POOL_CACHE) > 64:
         _POOL_CACHE.clear()
-    _POOL_CACHE[key] = (now, rows)
+    _POOL_CACHE[key] = (time.monotonic(), rows)
     return rows
 
 

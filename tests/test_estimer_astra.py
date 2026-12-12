@@ -55,3 +55,16 @@ def test_radar_vide_et_surface_du_terrain_imprimes():
     html = _prix_demandes({"biens": [dict(type="Terrain", surface_m2=9, terrain_m2=300,
                                           prix_affiche_eur=100000, observation="2026-10-29")]})
     assert "300 m²" in html and "9 m²" not in html and "Relevé le 2026-10-29" in html
+
+
+def test_cache_comparables_dure_apres_la_lecture(monkeypatch):
+    from unittest.mock import Mock
+    from labuse.pige import estimer3
+    horloge = iter((0, 40, 41))
+    monkeypatch.setattr(estimer3.time, "monotonic", lambda: next(horloge))
+    monkeypatch.setattr(estimer3, "_POOL_CACHE", {})
+    db = Mock()
+    db.execute.return_value.mappings.return_value.all.return_value = []
+    for _ in range(2):
+        estimer3._pool_comparables(db, "test", "97411")
+    assert db.execute.call_count == 1

@@ -484,16 +484,16 @@ def _serie_maison_annuelle(db: Session, commune: str, *, n_ans: int = 5) -> list
     """Médiane €/m² MAISON par année civile, sur les `n_ans` dernières années DE VENTES de la commune
     (pour le graphique 5 ans). Chaque point porte son n ; une année sans vente est omise."""
     rows = db.execute(text(
-        "WITH mx AS (SELECT max(extract(year FROM date_mutation))::int y FROM dvf_mutations "
-        "            WHERE lower(commune)=lower(:c)) "
         "SELECT extract(year FROM dm.date_mutation)::int AS annee, "
         "  round(percentile_cont(0.5) WITHIN GROUP "
         "    (ORDER BY dm.valeur_fonciere/NULLIF(dm.surface_reelle_bati,0)))::int AS med, count(*) AS n "
-        "FROM dvf_mutations dm, mx "
+        "FROM dvf_mutations dm "
         "WHERE lower(dm.commune)=lower(:c) AND dm.nature_mutation ILIKE 'vente%' "
         "  AND dm.type_local ILIKE '%maison%' AND dm.surface_reelle_bati>=20 AND dm.valeur_fonciere>0 "
         "  AND dm.valeur_fonciere/NULLIF(dm.surface_reelle_bati,0) BETWEEN :lo AND :hi "
-        "  AND extract(year FROM dm.date_mutation) > mx.y - :na "
+        "  AND extract(year FROM dm.date_mutation) > ("
+        "    SELECT extract(year FROM max(date_mutation)) FROM dvf_mutations WHERE lower(commune)=lower(:c)"
+        "  ) - :na "
         "GROUP BY 1 ORDER BY 1"),
         {"c": commune, "lo": _CMN_BORNE[0], "hi": _CMN_BORNE[1], "na": n_ans}).mappings().all()
     return [{"annee": int(r["annee"]), "median": r["med"], "n": int(r["n"])}
