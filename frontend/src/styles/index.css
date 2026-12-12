@@ -889,3 +889,7 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 .fiche-v6 .t-sub > .t-ctx { font-size:11px; color:var(--txt-mut); white-space:normal; overflow:visible; text-overflow:clip; }
 .fiche-v6 .t-sub > :not(.t-ctx) { font-size:11px; white-space:normal; overflow:visible; text-overflow:clip; }
 .fiche-v6 .t-sub > .t-val-sep { white-space:pre; }
+
+@container (min-width: 660px) {
+  .estimer-dossier { grid-template-columns: minmax(0, 1.65fr) minmax(235px, 1fr) }
+}

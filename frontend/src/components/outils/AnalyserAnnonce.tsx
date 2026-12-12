@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
+import { ParcelleEstimation } from './ParcelleEstimation'
+import { RendezVousVendeur, SimulationVente } from './RendezVousVendeur'
 import { MiroirsVentes } from './MiroirsVentes'
 import { EntreeParcelle, type SourceParcelle } from './EntreeParcelle'
 import {
-  docAnalyseAnnonceUrl, getEstimation3,
+  docAnalyseAnnonceUrl, getEstimation3, getFiche,
   type Estimer3Mesures, type Estimer3Rapport, type Estimer3Vente,
 } from '../../lib/api'
 import { fmtInt, fmtM2, aCommune } from '../../lib/format'
@@ -136,6 +138,7 @@ function Jauge({ valeur, basse, haute, basseQ3, hauteQ3 }: {
 // ── La valeur estimée : montant + fiabilité + jauge deux bandes + méthode servie ──
 function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimation']; typeBien: string; commune: string | null }) {
   const fi = fiab(e.fiabilite_mot)
+  const titreValeur = fi.mot === 'Limitée' ? 'Ordre de grandeur' : 'Valeur estimée'
   const typePl = typeBien === 'maison' ? 'maisons' : typeBien === 'appartement' ? 'appartements' : 'terrains'
   const methode = e.methode_prix === 'maison-quartier-2025-v1' ? 'Modèle maison · correction de quartier' : e.methode_prix === 'semblable' ? 'Biens semblables' : 'Prix du secteur'
   const ligneMethode = (
@@ -205,7 +208,7 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
     const surfaceManque = e.eur_m2 != null
     return (
       <section className={SECTION} role="status" aria-live="polite">
-        <p className={SECTION_TITRE}>{typeBien === 'terrain' ? 'Repère de secteur · ventes de terrains nus' : 'Valeur estimée'}</p>
+        <p className={SECTION_TITRE}>{typeBien === 'terrain' ? 'Repère de secteur · ventes de terrains nus' : titreValeur}</p>
         <p className="mt-1 text-[12px] leading-snug text-txt-dim">
           {surfaceManque
             ? 'Saisissez la surface habitable pour obtenir l’estimation.'
@@ -226,7 +229,7 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
         : [])
   return (
     <section className={SECTION} role="status" aria-live="polite">
-      <p className={SECTION_TITRE}>{typeBien === 'terrain' ? 'Repère de secteur · ventes de terrains nus' : 'Valeur estimée'}</p>
+      <p className={SECTION_TITRE}>{typeBien === 'terrain' ? 'Repère de secteur · ventes de terrains nus' : titreValeur}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <span className="text-[26px] font-semibold leading-none text-txt-hi">{fmtInt(e.valeur_eur)} €</span>
         <Badge ton={fi.ton} point>Fiabilité {fi.mot.toLowerCase()}</Badge>
@@ -439,6 +442,7 @@ function Estimer3({ idu }: { idu: string }) {
     setHonoraires(''); setConstat(''); setSurfaceStr(''); setSurfaceCommit(null); setSurfaceTouchee(false); setPieces(null); setEcartees(new Set())
   }, [idu])
 
+  const fiche = useQuery({ queryKey: ['fiche', idu], queryFn: () => getFiche(idu) })
   const ecartList = Array.from(ecartees).sort()
   const q = useQuery({
     queryKey: ['estimer3', idu, surfaceCommit, pieces, ecartList.join(',')],
@@ -481,7 +485,39 @@ function Estimer3({ idu }: { idu: string }) {
 
   return (
     <>
-      <DerniereVente dv={r.derniere_vente} />
+      <div style={{ containerType: 'inline-size' }}>
+        <div className="estimer-dossier grid items-start gap-3">
+          <div className="min-w-0 space-y-3" aria-busy={q.isPlaceholderData}>
+            {q.isPlaceholderData ? <Chargement /> : <>
+              <RendezVousVendeur rapport={r} fiche={fiche.data} />
+              {r.miroir && <MiroirsVentes m={r.miroir} idu={idu} type={r.type_bien} ecartees={ecartees} toggle={toggle} />}
+              {r.miroir?.top[0] && <SimulationVente key={r.miroir.top[0].mid} vente={r.miroir.top[0]} />}
+            </>}
+          </div>
+          <div className="min-w-0 space-y-3">
+            <ParcelleEstimation rapport={r} fiche={fiche.data} />
+            <ValeurEstimee e={r.estimation} typeBien={r.type_bien} commune={r.commune} />
+            <DerniereVente dv={r.derniere_vente} />
+            {!r.estimation.total_masque && r.estimation.valeur_eur != null && (
+              <section className={SECTION}>
+                <label className="block text-xs text-txt-dim">
+                  Honoraires à la charge du vendeur (€)
+                  <input type="number" min="0" max={r.estimation.valeur_eur} step="0.01"
+                    value={honoraires} onChange={event => setHonoraires(event.target.value)}
+                    className="mt-2 block w-full rounded-md border border-line-2 bg-surface-3 p-2 text-txt-hi"
+                    placeholder="Renseigner le montant du mandat" />
+                </label>
+                {honoraires !== '' && (Number.isFinite(Number(honoraires)) && Number(honoraires) >= 0 && Number(honoraires) <= r.estimation.valeur_eur
+                  ? <p role="status" className="mt-3 flex flex-wrap justify-between gap-2 rounded-md border border-mint/30 bg-mint/10 p-3 text-mint">
+                    <span>Net vendeur estimé</span><strong>{fmtInt(r.estimation.valeur_eur - Number(honoraires))} €</strong>
+                  </p>
+                  : <p role="alert" className="mt-2 text-xs text-txt-dim">Saisissez des honoraires entre 0 € et le prix estimé.</p>)}
+                <p className="mt-2 text-[11px] text-txt-mut">Prix estimé moins les honoraires renseignés. Les autres frais et le capital restant dû restent à déduire le cas échéant.</p>
+              </section>
+            )}
+          </div>
+        </div>
+      </div>
       <Mesures m={r.mesures} typeBien={r.type_bien} />
       {!terrain && (
         <Question rapport={r} surfaceStr={surfaceStr}
@@ -501,31 +537,6 @@ function Estimer3({ idu }: { idu: string }) {
         </label>
         <p className="mt-1 text-[11px] text-txt-mut">Votre déclaration figurera dans le PDF. Son effet sur le prix reste à mesurer sur des ventes documentées.</p>
       </details>
-      <div className="@container">
-        <div className="grid items-start gap-3 @min-[760px]:grid-cols-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))' }}>
-          <div className="space-y-3">
-            <ValeurEstimee e={r.estimation} typeBien={r.type_bien} commune={r.commune} />
-            {!r.estimation.total_masque && r.estimation.valeur_eur != null && (
-              <section className={SECTION}>
-                <label className="block text-xs text-txt-dim">
-                  Honoraires à la charge du vendeur (€)
-                  <input type="number" min="0" max={r.estimation.valeur_eur} step="0.01"
-                    value={honoraires} onChange={event => setHonoraires(event.target.value)}
-                    className="mt-2 block w-full rounded-md border border-line-2 bg-surface-3 p-2 text-txt-hi"
-                    placeholder="Renseigner le montant du mandat" />
-                </label>
-                {honoraires !== '' && (Number.isFinite(Number(honoraires)) && Number(honoraires) >= 0 && Number(honoraires) <= r.estimation.valeur_eur
-                  ? <p role="status" className="mt-3 flex flex-wrap justify-between gap-2 rounded-md border border-mint/30 bg-mint/10 p-3 text-mint">
-                    <span>Net vendeur estimé</span><strong>{fmtInt(r.estimation.valeur_eur - Number(honoraires))} €</strong>
-                  </p>
-                  : <p role="alert" className="mt-2 text-xs text-txt-dim">Saisissez des honoraires entre 0 € et le prix estimé.</p>)}
-                <p className="mt-2 text-[11px] text-txt-mut">Prix estimé moins les honoraires renseignés. Les autres frais et le capital restant dû restent à déduire le cas échéant.</p>
-              </section>
-            )}
-          </div>
-          {r.miroir && <MiroirsVentes m={r.miroir} idu={idu} type={r.type_bien} ecartees={ecartees} toggle={toggle} />}
-        </div>
-      </div>
       <VentesRetenues ventes={r.ventes_retenues} ecartees={ecartees} onToggle={toggle} typeBien={r.type_bien} />
       <RadarEnVente radar={r.radar} />
       {/* OUTILS-P0-2 (recette L2, point 4) — « ce prix est un repère… » n'a de sens QUE si un prix est
