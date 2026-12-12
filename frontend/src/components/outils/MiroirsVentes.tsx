@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { fmtDate, fmtEur, fmtInt } from '../../lib/format'
+import { surfaceActe } from './RendezVousVendeur'
 import { useQuery } from '@tanstack/react-query'
 import { getImplantationMiroir, type Miroir } from '../../lib/api'
 
@@ -39,7 +41,7 @@ export function MiroirsVentes({ m, idu, type, ecartees, toggle }: {
   const terrain = type === 'terrain'
   return <section className="rounded-lg border border-line-2 bg-surface-2 p-3 text-xs text-txt-dim">
     <h3 className="text-sm font-semibold text-txt-hi">Ventes miroir</h3>
-    <p className="mt-1">{m.top.length} présentée{m.top.length > 1 ? 's' : ''} sur {m.actives} vente{m.actives > 1 ? 's' : ''} examinée{m.actives > 1 ? 's' : ''} après exclusions.</p>
+    <p className="mt-1">{m.top.length} présentée{m.top.length > 1 ? 's' : ''} sur {m.actives} vente{m.actives > 1 ? 's' : ''} examinée{m.actives > 1 ? 's' : ''} après exclusions · prix signés DVF.</p>
     {terrain && <>
       <p className="mt-1">Terrains à bâtir identifiés dans DVF · même commune, à moins de 3 km · {m.debut && dateFR(m.debut)} au {m.fin && dateFR(m.fin ?? '')}.</p>
       <p className="mt-2"><strong>{m.proches} vente(s) de profil proche</strong> · même quartier INSEE et même zonage actuel, surface de 80 à 125 % de la vôtre et pente à 3° près. {m.incomplets} profil(s) incomplet(s).</p>
@@ -49,14 +51,18 @@ export function MiroirsVentes({ m, idu, type, ecartees, toggle }: {
       const ecart = v.criteres.find(c => c.nom === v.difference)
       const communs = v.criteres.filter(c => c.points != null && c.points > 0 && c.poids > 0 && c.sujet != null && c.vente != null && !['date', 'distance'].includes(c.cle))
         .sort((a,b) => (b.points!/b.poids) - (a.points!/a.poids)).slice(0,2)
-      return <details key={v.mid} className="mt-2 rounded-md border border-line-2 bg-surface-3 px-2.5 py-2">
+      const surface = surfaceActe(v)
+      return <details key={v.mid} open={index === 0} className="mt-2 rounded-md border border-line-2 bg-surface-3 px-2.5 py-2">
       <summary className="cursor-pointer">
-        <span className="mb-1 block font-medium text-mint">{index === 0 ? 'Miroir principal · meilleur score de ressemblance documentée' : 'Autre vente ressemblante'}</span>
-        <strong className="text-txt-hi">{nombre.format(v.prix)} € signés</strong> · {v.lieu || v.idu.slice(-6)} · {dateFR(v.jour)}
-        <span className="block pl-3">Ressemblance {val(v.score)}/100 · {Math.round(v.distance)} m</span>
-        {communs.length > 0 && <span className="block pl-3">Ce qui rapproche les deux biens · {communs.map(c => c.nom+' · '+val(c.sujet)+' / '+val(c.vente)).join(' ; ')}</span>}
-        {ecart && <span className="block pl-3">Principale différence · {ecart.nom} · votre bien {val(ecart.sujet)}, vente {val(ecart.vente)}</span>}
+        <strong className="mr-2 text-base text-txt-hi">{fmtEur(v.prix)}</strong>
+        <span className="font-semibold text-mint">{fmtInt(v.score)}/100</span> de ressemblance
+        <span className="mt-1 block text-txt-dim">{fmtDate(v.jour)} · {v.idu.slice(-6, -4)} {v.idu.slice(-4)} · {fmtInt(v.distance)} m{v.lieu && ' · ' + v.lieu}</span>
       </summary>
+      <p className="mt-2 font-medium text-mint">{index === 0 ? 'Miroir principal · meilleur score de ressemblance documentée' : 'Autre vente ressemblante'}</p>
+      {surface != null && <p className="mt-1">{fmtInt(v.prix / surface)} €/m² {terrain ? 'de terrain' : 'habitable'} à la vente · {fmtInt(surface)} m²</p>}
+      {communs.length > 0 && <p>Ce qui rapproche les deux biens · {communs.map(c => c.nom+' · '+val(c.sujet)+' / '+val(c.vente)).join(' ; ')}</p>}
+      {ecart && <p>Principale différence · {ecart.nom} · votre bien {val(ecart.sujet)}, vente {val(ecart.vente)}</p>}
+      <details className="mt-2"><summary className="cursor-pointer text-txt-hi">Détail des critères et de l’acte</summary>
       <p className="mt-2 text-txt-mut">Les critères inconnus restent à confirmer. Ce classement décrit la ressemblance sur les informations disponibles.</p>
       <p className="mt-2">Acte DVF {v.mid} · parcelle {v.idu}</p>
 
@@ -66,6 +72,7 @@ export function MiroirsVentes({ m, idu, type, ecartees, toggle }: {
         </tr>)}</tbody></table>
       <p className="mt-1">{v.documente} points documentables sur 100. Une donnée inconnue n’apporte aucun point. Pondérations descriptives proposées.</p>
       {terrain && <><p className="mt-1">Cadastre, PLU et relief actuels · pente du replat ≤ 12° · maille {val(v.maille ?? null)} m. Configuration à la date de l’acte à vérifier.</p><Implantation idu={v.idu}/></>}
+      </details>
       <button className="mt-2 underline" onClick={() => toggle(v.mid)}>Écarter cet acte</button>
     </details>})}
     {terrain && m.prix_scenario != null && <p className="mt-3">Simulation sur les {m.references_scenario?.length} terrains sélectionnés par surface, distance et date · <strong>{nombre.format(m.prix_scenario)} €</strong>. Sa précision reste à valider.</p>}

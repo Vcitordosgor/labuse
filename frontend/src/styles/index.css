@@ -890,3 +890,7 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 .fiche-v6 .t-sub > :not(.t-ctx) { flex:0 1000000 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:11px; }
 .fiche-v6 .t-sub > [class*="rounded-full"], .fiche-v6 .t-sub > .t-val-sep { flex:none; overflow:visible; }
 .fiche-v6 .t-sub > .t-val-sep { white-space:pre; }
+
+@container (min-width: 660px) {
+  .estimer-dossier { grid-template-columns: minmax(0, 1.65fr) minmax(235px, 1fr) }
+}
