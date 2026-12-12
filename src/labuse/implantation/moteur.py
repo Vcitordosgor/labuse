@@ -1448,6 +1448,18 @@ def _optimiser_collectif(faisables, programme, conv, objectif, regles_courantes,
     return nouveaux, candidats
 
 
+def _conventions_desserte(conv, regles, programme, stationnement_mode):
+    desserte = regles.desserte or {}
+    largeur = desserte.get("largeur_min_m")
+    if stationnement_mode != "aerien" or not largeur or not programme:
+        return conv
+    if sum(programme.values()) < int(desserte.get("seuil_logements") or 0):
+        return conv
+    return replace(conv, passage_desserte_m=largeur,
+                   acces_largeur_m=max(conv.acces_largeur_m, largeur),
+                   allee_largeur_m=max(conv.allee_largeur_m, largeur))
+
+
 def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Optional[str] = None,
                     objectif: str = "equilibre", conv: Optional[Conventions] = None,
                     avec_pente: bool = True, programme: Optional[dict[str, int]] = None,
@@ -1464,6 +1476,7 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
     idus = idus or IDUS_ETANG_SALE
     conv = conv or charger_conventions()
     terrain, regles, _zone = _charger(session, idus, zone, conv, avec_pente)
+    conv = _conventions_desserte(conv, regles, programme, stationnement_mode)
     # DOCS-COHERENCE-1 (F6, décision Vic) — plafond national du Code de l'urbanisme appliqué quand il
     # est PLUS restrictif que le PLU (« le PLU ne s'applique que s'il est plus favorable »). L151-35 :
     # logements aidés / résidences universitaires / RPA → au plus 1 place/logement, 0,5 si < 500 m d'un

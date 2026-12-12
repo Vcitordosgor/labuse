@@ -81,6 +81,8 @@ class Conventions:
     # ETUDE-FORMES-2 (point 2) — profondeurs ESSAYÉES en plus de `profondeur_m` (Estimé) ; vide = profondeur
     # imposée (saisie client ou rejeu à une profondeur donnée).
     profondeurs_essai: tuple = ()
+    # Passage à ménager au nez des places pour la voie de desserte de cette opération.
+    passage_desserte_m: float = 0.0
 
     @property
     def toiture_m(self) -> float:

@@ -19,7 +19,7 @@ from shapely import box, covers, linestrings, minimum_rotated_rectangle
 from shapely import clip_by_rect as _decouper_rect
 from shapely import prepare as _preparer
 from shapely.affinity import rotate, translate
-from shapely.geometry import LineString, MultiPolygon, Polygon
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
@@ -596,9 +596,24 @@ def _raccorder_bande(scene, conv, bati, reseau, cible, allee_g, cands, ay0, ay1)
     # Les candidats arrivent rangée basse puis haute, par abscisse croissante.
     pw, pl = conv.place_largeur_m, conv.place_longueur_m
 
+    passage = conv.passage_desserte_m
+    if passage:
+        # Au nez de la place, vérifier que le gabarit roulant entre dans l’allée.
+        # Le contrôle final mesure ensuite tout le chemin jusqu’à la rue.
+        rayon = passage / 2
+        cands = [(x, y, side) for x, y, side in cands if allee_g.covers(
+            Point(x + pw / 2, y + pl + rayon if side == "bas" else y - rayon).buffer(max(0, rayon - 0.045)))]
+        if not cands:
+            return None
+
     def _trim_allee(candidats, acces=None):
         xmin = min(x for x,_,_ in candidats)
         xmax = max(x for x,_,_ in candidats) + pw
+        if passage:
+            # L’allée se prolonge au-delà de la dernière place, dans le libre réel.
+            marge = max(0, (passage - pw) / 2) + 0.06
+            xmin -= marge
+            xmax += marge
         if acces is not None:
             from shapely.ops import nearest_points
             ap, _ = nearest_points(allee_g, acces)
@@ -657,7 +672,7 @@ def poser_stationnement(scene: Scene, conv: Conventions, *, cible: int, premiere
                       if o.kind in {"batiment_emprise","rampe","place","allee","acces"})
     cle = (scene.assiette_local, tuple(scene.voie_local), scene.ppr_rouge_local, obstacles,
            conv.place_largeur_m, conv.place_longueur_m, conv.allee_largeur_m,
-           conv.acces_largeur_m, cible, premiere_bande_y)
+           conv.acces_largeur_m, conv.passage_desserte_m, cible, premiere_bande_y)
     if cle in cache:
         total, dessin, note = cache[cle]
         scene.objets.extend(Objet(kind,g) for kind,g in dessin)
