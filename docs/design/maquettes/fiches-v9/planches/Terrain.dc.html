@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Terrain et bâti</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#4ADE80}a:hover{color:#86EFAC}
+</style>
+</helmet>
+<div style="width: 432px; height: 1570px; box-sizing: border-box; padding: 24px; background: #070A09; color: #E8ECEA; font-size: 14px; line-height: 1.45">
+<div style="background: #101513; border: 1px solid #1E2824; border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="width: 36px; height: 36px; border-radius: 6px; background: #171D1A; display: flex; align-items: center; justify-content: center; flex: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9C2BD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19l6-9 4 5 3-4 5 8H3z"></path><circle cx="17" cy="6" r="1.5"></circle></svg>
+</div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="font-size: 16px; font-weight: 600">Terrain et bâti</div>
+<div style="font-size: 13px; color: #9AA6A0">1 bâtiment · pente modérée · Ouest</div>
+</div>
+<button aria-label="Replier la section" style="width: 32px; height: 32px; border-radius: 6px; background: #4ADE80; border: 0; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#07130C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+</button>
+</div>
+
+<div style="background: #0B0F0D; border: 1px solid #1E2824; border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0">Surface</div>
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px">
+<div>
+<div style="font-size: 30px; font-weight: 700; line-height: 1.05">378 m²</div>
+<div style="font-size: 12px; color: #9AA6A0; padding-top: 4px">au cadastre (contenance)</div>
+</div>
+<div style="text-align: right">
+<div style="font-size: 18px; font-weight: 700; color: #4ADE80; line-height: 1.2">241 m²</div>
+<div style="font-size: 12px; color: #9AA6A0">de sol libre, hors bâti</div>
+</div>
+</div>
+<div style="border-top: 1px solid #1E2824; padding-top: 10px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+<div style="font-size: 13px; color: #9AA6A0">Mesurée sur le plan</div>
+<div style="font-size: 13px">426 m² <span style="color: #F2C14E; font-weight: 600">· écart de 13 %</span></div>
+</div>
+<div style="font-size: 12px; color: #9AA6A0">Les études partent de la surface du cadastre. Seul un bornage fait foi.</div>
+</div>
+
+<div style="background: #0B0F0D; border: 1px solid #1E2824; border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0">Bâtiment principal</div>
+<div style="display: flex; gap: 14px; align-items: center">
+<svg role="img" aria-label="Coupe du bâtiment : faîtage à 5,3 m, égout à 2,9 m" width="178" height="112" viewBox="0 0 178 112" style="flex: none">
+<line x1="4" y1="100" x2="174" y2="100" stroke="#2A3530" stroke-width="1.5"></line>
+<polygon points="20,100 20,62 65,30 110,62 110,100" fill="#12301F" stroke="#4ADE80" stroke-width="1.5" stroke-linejoin="round"></polygon>
+<line x1="110" y1="62" x2="170" y2="62" stroke="#9AA6A0" stroke-width="1" stroke-dasharray="3 3"></line>
+<line x1="65" y1="30" x2="170" y2="30" stroke="#9AA6A0" stroke-width="1" stroke-dasharray="3 3"></line>
+<text x="170" y="24" font-size="10" fill="#C3CBC7" text-anchor="end" font-family="Inter, sans-serif">faîtage</text>
+<text x="170" y="56" font-size="10" fill="#C3CBC7" text-anchor="end" font-family="Inter, sans-serif">égout</text>
+</svg>
+<div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+<div><div style="font-size: 18px; font-weight: 700; line-height: 1.2">5,3 m</div><div style="font-size: 12px; color: #9AA6A0">au faîtage</div></div>
+<div><div style="font-size: 18px; font-weight: 700; line-height: 1.2">2,9 m</div><div style="font-size: 12px; color: #9AA6A0">à l’égout, bord de toit</div></div>
+</div>
+</div>
+<div style="border-top: 1px solid #1E2824; padding-top: 12px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+<div style="font-size: 13px; color: #9AA6A0">Emprise bâtie au sol</div>
+<div style="font-size: 18px; font-weight: 700">137 m²</div>
+</div>
+<div style="font-size: 12px; color: #9AA6A0">Hauteurs mesurées au LiDAR, survol de septembre 2023.</div>
+</div>
+
+<div style="background: #0B0F0D; border: 1px solid #1E2824; border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0">Recensement</div>
+<div style="font-size: 13px"><span style="font-weight: 700">1 bâtiment</span> selon l’IGN et le référentiel national des bâtiments · <span style="font-weight: 700">1 adresse</span></div>
+</div>
+
+<button style="display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 8px 14px; background: transparent; border: 1px dashed #2A3530; border-radius: 6px; color: #C3CBC7; font: inherit; font-size: 13px; text-align: left; cursor: pointer">
+<span>Détail du bâti</span><span style="color: #4ADE80; display: flex"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 6l-6 6 6 6"></path></svg></span>
+</button>
+
+<div style="background: #0B0F0D; border: 1px solid #1E2824; border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0">Relief</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0; font-size: 10px">Pente</div>
+<div style="font-size: 16px; font-weight: 700; color: #E8ECEA">7,6°</div>
+<div style="font-size: 12px; color: #9AA6A0">≈ 13 % · modérée</div></div>
+<div style="display: flex; gap: 8px; align-items: center; min-width: 0">
+<svg role="img" aria-label="Boussole : versant orienté à l’ouest" width="36" height="36" viewBox="0 0 40 40" style="flex: none"><circle cx="20" cy="20" r="17" fill="none" stroke="#2A3530" stroke-width="1.5"></circle><path d="M20 3v4" stroke="#9AA6A0" stroke-width="1.5" stroke-linecap="round"></path><path d="M20 20L6.5 23.9" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round"></path><circle cx="20" cy="20" r="2.5" fill="#4ADE80"></circle></svg>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0; font-size: 10px">Exposition</div>
+<div style="font-size: 16px; font-weight: 700">Ouest</div>
+<div style="font-size: 12px; color: #9AA6A0">azimut 253,9°</div>
+</div>
+</div>
+</div>
+<div style="border-top: 1px solid #1E2824; padding-top: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; color: #C3CBC7">Profil le long du plus grand axe de la parcelle</div>
+<svg role="img" aria-label="Profil altimétrique : de 501 m à 504 m sur 29 m" viewBox="0 0 320 116" style="width: 100%; height: auto; display: block">
+<text x="0" y="14" font-size="10" fill="#9AA6A0" font-family="JetBrains Mono, monospace">504</text>
+<text x="0" y="94" font-size="10" fill="#9AA6A0" font-family="JetBrains Mono, monospace">501</text>
+<line x1="24" y1="6" x2="24" y2="96" stroke="#2A3530" stroke-width="1"></line>
+<line x1="24" y1="96" x2="320" y2="96" stroke="#2A3530" stroke-width="1"></line>
+<polygon points="24,94 75,78 126,62 177,35 228,17 279,14 320,17 320,96 24,96" fill="#12301F"></polygon>
+<polyline points="24,94 75,78 126,62 177,35 228,17 279,14 320,17" fill="none" stroke="#4ADE80" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline>
+<text x="24" y="112" font-size="10" fill="#9AA6A0" font-family="JetBrains Mono, monospace">0</text>
+<text x="320" y="112" font-size="10" fill="#9AA6A0" font-family="JetBrains Mono, monospace" text-anchor="end">29 m</text>
+</svg>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0; font-size: 10px">Dénivelé</div>
+<div style="font-size: 16px; font-weight: 700; color: #E8ECEA">+2,3 m <span style="font-size: 13px; font-weight: 500; color: #9AA6A0">/ −0,1 m</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0; font-size: 10px">Distance</div>
+<div style="font-size: 16px; font-weight: 700; color: #E8ECEA">29 m</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0; font-size: 10px">Pente sur cet axe</div>
+<div style="font-size: 16px; font-weight: 700; color: #E8ECEA">8,1 %</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0; font-size: 10px">Plus forte pente</div>
+<div style="font-size: 16px; font-weight: 700; color: #E8ECEA">15,6 %</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0; font-size: 10px">Altitude</div>
+<div style="font-size: 16px; font-weight: 700; color: #E8ECEA">501–504 m</div>
+</div>
+</div>
+</div>
+</div>
+
+<div style="background: #0B0F0D; border: 1px solid #1E2824; border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0">Couverture du sol de la parcelle</div>
+<div style="display: flex; gap: 3px; height: 8px">
+<div style="flex: 41.7; background: #7C8794; border-radius: 9999px"></div>
+<div style="flex: 58.3; background: #4ADE80; border-radius: 9999px"></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 14px">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #C3CBC7"><div style="width: 10px; height: 10px; border-radius: 2px; background: #7C8794; flex: none"></div>Imperméabilisé <b style="color: #E8ECEA">41,7 %</b></div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #C3CBC7"><div style="width: 10px; height: 10px; border-radius: 2px; background: #4ADE80; flex: none"></div>Végétalisé <b style="color: #E8ECEA">58,3 %</b></div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #C3CBC7"><div style="width: 10px; height: 10px; border-radius: 2px; background: #2A3530; flex: none"></div>Sol nu <b style="color: #E8ECEA">0 %</b></div>
+</div>
+<div style="border-top: 1px solid #1E2824; padding-top: 10px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+<div style="font-size: 13px; color: #9AA6A0">Îlot autour de la parcelle</div>
+<div style="font-size: 13px">100 % artificialisé</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0">Aller plus loin</div>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 14px; border: 1px solid #4ADE80; border-radius: 6px; text-decoration: none; color: #4ADE80">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 14px; font-weight: 600">Remonter le temps</div>
+<div style="font-size: 12px; color: #9AA6A0">Photos aériennes anciennes</div>
+</div>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+</a>
+</div>
+<div style="font-size: 11px; color: #8A968F; line-height: 1.5">Sources : IGN — BD TOPO V3 et LiDAR HD (bâti) · RGE ALTI (pente, exposition, profil) · CoSIA (couverture de la parcelle, détection par IA) · OCS GE (îlot, décret 2023-1096).</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":432,"height":1570}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

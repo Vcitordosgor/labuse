@@ -78,14 +78,14 @@ function Corps({ p }: { p: Profil }) {
         {/* FICHE-ORFEVRERIE-1 (Lot A, pt 5) — une décimale : « +0 m » masquait une remontée réelle du profil. */}
         <Chiffre l="Dénivelé +" v={p.denivele_positif_m != null ? `+${nf1(p.denivele_positif_m)} m` : '—'} tone="up" />
         <Chiffre l="Dénivelé −" v={p.denivele_negatif_m != null ? `−${nf1(p.denivele_negatif_m)} m` : '—'} tone="down" />
-        <Chiffre l="Pente moyenne" v={p.pente_moyenne_pct != null ? `${nf1(p.pente_moyenne_pct)} %` : '—'} />
+        <Chiffre l="Pente sur cet axe" v={p.pente_moyenne_pct != null ? `${nf1(p.pente_moyenne_pct)} %` : '—'} />
         <Chiffre l="Plus forte pente" v={p.pente_max_pct != null ? `${nf1(p.pente_max_pct)} %` : '—'} />
         <Chiffre l="Altitude" v={p.altitude_min_m != null && p.altitude_max_m != null
           ? `${nf(p.altitude_min_m)}–${nf(p.altitude_max_m)} m` : '—'} />
       </div>
       <p className="text-[9px] leading-snug text-txt-dim">
-        {p.axe === 'trace' ? 'Profil le long de la ligne tracée. ' : 'Le profil suit le plus grand axe de la parcelle. La tuile « Pente » mesure la moyenne sur toute la surface. '}
-        Source {p.source}. Pente moyenne = dénivelé rapporté à la distance.
+        {p.axe === 'trace' ? 'Profil le long de la ligne tracée. ' : 'Le profil suit le plus grand axe de la parcelle. La pente de l’en-tête, elle, est la moyenne sur toute la surface. '}
+        Source {p.source}. Pente sur cet axe = dénivelé rapporté à la distance le long du profil.
       </p>
     </div>
   )

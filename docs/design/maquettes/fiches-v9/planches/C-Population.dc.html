@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Commune · Population et logement</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#4ADE80}a:hover{color:#86EFAC}
+</style>
+</helmet>
+<div style="width: 432px; height: 1100px; box-sizing: border-box; padding: 24px; background: #070A09; color: #E8ECEA; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; gap: 12px">
+<div style="background: #101513; border: 1px solid #1E2824; border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="width: 36px; height: 36px; border-radius: 6px; background: #171D1A; display: flex; align-items: center; justify-content: center; flex: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9C2BD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10l8-6 8 6v10H4z"></path><path d="M10 20v-6h4v6"></path></svg>
+</div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="font-size: 16px; font-weight: 600">Population et logement</div>
+<div style="font-size: 13px; color: #9AA6A0">5 040 habitants · 2 926 logements</div>
+</div>
+<button aria-label="Replier la section" style="width: 32px; height: 32px; border-radius: 6px; background: #4ADE80; border: 0; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#07130C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<div style="background: #131917; border: 1px solid #1E2824; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="font-size: 16px; font-weight: 700; white-space: nowrap; color: #E8ECEA"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500">5 040</span></div>
+<div style="font-size: 12px; color: #C3CBC7">Habitants</div>
+<div style="font-size: 12px; color: #9AA6A0">population légale 2023</div></div>
+<div style="background: #131917; border: 1px solid #1E2824; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="font-size: 16px; font-weight: 700; white-space: nowrap; color: #E8ECEA"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500">2 926</span></div>
+<div style="font-size: 12px; color: #C3CBC7">Logements</div>
+</div>
+<div style="background: #131917; border: 1px solid #1E2824; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="font-size: 16px; font-weight: 700; white-space: nowrap; color: #E8ECEA"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500">2 092</span></div>
+<div style="font-size: 12px; color: #C3CBC7">Résidences principales</div>
+</div>
+<div style="background: #131917; border: 1px solid #1E2824; border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="font-size: 16px; font-weight: 700; white-space: nowrap; color: #E8ECEA"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500">16 138</span> €</div>
+<div style="font-size: 12px; color: #C3CBC7">Niveau de vie moyen</div>
+<div style="font-size: 12px; color: #9AA6A0">par an</div></div>
+</div>
+<div style="background: #0B0F0D; border: 1px solid #1E2824; border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0">Qui occupe les logements</div>
+<div style="display: flex; gap: 3px; height: 8px">
+<div style="flex: 71.5; background: #4ADE80; border-radius: 9999px"></div>
+<div style="flex: 20.6; background: #7DB8FF; border-radius: 9999px"></div>
+<div style="flex: 7.9; background: #7C8794; border-radius: 9999px"></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 14px">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #C3CBC7"><div style="width: 10px; height: 10px; border-radius: 2px; background: #4ADE80; flex: none"></div>Propriétaires <b style="color: #E8ECEA">71,5 %</b></div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #C3CBC7"><div style="width: 10px; height: 10px; border-radius: 2px; background: #7DB8FF; flex: none"></div>Locataires <b style="color: #E8ECEA">20,6 %</b></div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #C3CBC7"><div style="width: 10px; height: 10px; border-radius: 2px; background: #7C8794; flex: none"></div>Logés gratuitement <b style="color: #E8ECEA">7,9 %</b></div>
+</div>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0; padding-top: 6px">Type de logement</div>
+<div style="display: flex; gap: 3px; height: 8px">
+<div style="flex: 97.1; background: #4ADE80; border-radius: 9999px"></div>
+<div style="flex: 2.3; background: #7DB8FF; border-radius: 9999px"></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 14px">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #C3CBC7"><div style="width: 10px; height: 10px; border-radius: 2px; background: #4ADE80; flex: none"></div>Maisons <b style="color: #E8ECEA">97,1 %</b></div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #C3CBC7"><div style="width: 10px; height: 10px; border-radius: 2px; background: #7DB8FF; flex: none"></div>Appartements <b style="color: #E8ECEA">2,3 %</b></div>
+</div>
+</div>
+<div style="background: #0B0F0D; border: 1px solid #1E2824; border-radius: 6px; padding: 14px; padding: 4px 14px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #1E2824; ">
+<div style="min-width: 0"><div style="font-size: 13px; color: #C3CBC7">Logements vacants</div><div style="font-size: 12px; color: #9AA6A0">de 7,7 à 18,4 % selon le quartier</div></div>
+<div style="font-size: 14px; font-weight: 600; white-space: nowrap; text-align: right; color: #E8ECEA">325 · 11,1 %</div>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; ">
+<div style="min-width: 0"><div style="font-size: 13px; color: #C3CBC7">Construits avant 1991</div></div>
+<div style="font-size: 14px; font-weight: 600; white-space: nowrap; text-align: right; color: #E8ECEA">44,4 %</div>
+</div>
+</div>
+<div style="background: #0B0F0D; border: 1px solid #1E2824; border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0">Logement social · loi SRU</div>
+<div style="font-size: 13px; color: #9AA6A0"><span style="font-size: 22px; font-weight: 700; color: #E8ECEA">2,95 %</span> de logements sociaux, pour un objectif de 25 %</div>
+<div style="height: 8px; border-radius: 9999px; background: #1E2824; overflow: hidden"><div style="width: 11.8%; height: 100%; background: #4ADE80; border-radius: 9999px"></div></div>
+<div style="font-size: 13px"><span style="font-weight: 700">65 logements sociaux</span> à l’inventaire du <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500">01/01/2025</span>.</div>
+<div style="font-size: 13px; color: #F3EBD6; background: #1D1708; border: 1px solid #6B5416; border-radius: 6px; padding: 8px 10px">Commune exemptée d’obligations sur la période.</div>
+<div style="border-top: 1px solid #1E2824; padding-top: 10px; font-size: 13px; color: #9AA6A0">Répertoire des bailleurs : <span style="color: #E8ECEA">62 logements</span>, année de construction médiane 2004.</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA6A0">Aller plus loin</div>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 14px; border: 1px solid #4ADE80; border-radius: 6px; text-decoration: none; color: #4ADE80">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 14px; font-weight: 600">Étude de zone</div>
+<div style="font-size: 12px; color: #9AA6A0">Population et commerces sur un rayon choisi</div>
+</div>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+</a>
+</div>
+<div style="font-size: 11px; color: #8A968F; line-height: 1.5">Sources : Insee — recensement, Filosofi · RPLS · inventaire SRU.</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":432,"height":1100}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

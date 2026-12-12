@@ -30,28 +30,37 @@ export function PermitsProximityBlock({ idu }: { idu: string }) {
       {/* Z1·02 / Z3 — le titre encadré (card-elev) devient un KICKER avec le compte à droite ;
           plus de boîte dans la boîte. Le tableau des permis reste (mono, distances < 100 m en vert),
           la note de méthode passe en FactNote. Données identiques. */}
+      {/* FICHES-V9 (LOT D, planche Marché) — « N sur la parcelle · M à moins de 200 m » ; chaque ligne
+          « date · {type lisible} · N logement(s) » avec la distance à droite ; « Voir les N autres permis ». */}
       <Case titre="Permis sur la parcelle et à proximité" right={
         <span className="text-[11px] text-txt-dim">
-          <b style={{ color: VIOLET }}>{directs.length}</b> sur la parcelle · {voisins.length} dans le voisinage
+          <b style={{ color: VIOLET }}>{directs.length}</b> sur la parcelle · {voisins.length} à moins de 200 m
         </span>
       }>
       <FactNote>Références cadastrales Sitadel, puis autres actes géolocalisés à 200 m ou moins.</FactNote>
       <div className="mt-2 flex flex-col gap-1">
-        {visibles.map((i) => (
+        {visibles.map((i) => {
+          const nat = String(i['nature'] ?? '')
+          const typeLisible = /^PC/i.test(nat) ? 'permis' : /^DP/i.test(nat) ? 'déclaration préalable'
+            : /^PA/i.test(nat) ? "permis d'aménager" : /^PD/i.test(nat) ? 'permis de démolir' : nat.toLowerCase()
+          const nb = i['nb_lgt'] != null ? Number(i['nb_lgt']) : null
+          return (
           <button key={`${i.nature}-${i.permit_id}`} onClick={() => setOpen({ id: i.permit_id, nature: i.nature })}
-            className="flex items-center gap-2 px-0 py-1.5 text-left text-[11px] border-b border-line/60 last:border-0">
-            <span className="font-mono text-txt">{i['nature'] as string}</span>
-            <span className="text-txt-mut">{fmtDateNum(i['date'] as string)}</span>
-            {i['nb_lgt'] != null && <span className="text-txt-dim">{String(i['nb_lgt'])} lgt</span>}
-            <span className="ml-auto font-mono" style={{ color: i['distance_m'] <= 100 ? VIOLET : undefined }}>
-              {i.sur_parcelle ? 'Sur la parcelle' : `${i.distance_m} m`}
+            className="flex items-center gap-2 px-0 py-1.5 text-left text-[12px] border-b border-line/60 last:border-0">
+            <span className="min-w-0">
+              <span className="font-mono text-txt">{fmtDateNum(i['date'] as string)}</span>
+              <span className="text-txt-dim"> · {typeLisible}{nb != null ? ` · ${nb} logement${nb > 1 ? 's' : ''}` : ''}</span>
+            </span>
+            <span className="ml-auto font-mono text-txt-dim" style={{ color: i['distance_m'] <= 100 ? VIOLET : undefined }}>
+              {i.sur_parcelle ? 'sur la parcelle' : `${i.distance_m} m`}
             </span>
           </button>
-        ))}
+          )
+        })}
         {!tous && items.length > 5 && (
           <button type="button" onClick={() => setTous(true)}
-            className="mt-0.5 self-start text-[11px] text-mint hover:underline">
-            ◀ + {items.length - 5} autres permis
+            className="mt-0.5 self-start text-[12px] text-mint hover:underline">
+            Voir les {items.length - 5} autres permis
           </button>
         )}
       </div>
