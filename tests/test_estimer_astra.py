@@ -48,3 +48,10 @@ def test_derniere_vente_date_identite_et_plafond(date_iso, multi, nature, phrase
         assert phrase in vente["comparaison"]
     else:
         assert "comparaison" not in vente
+
+
+def test_radar_vide_et_surface_du_terrain_imprimes():
+    assert "Aucune annonce comparable" in _prix_demandes({"biens": []})
+    html = _prix_demandes({"biens": [dict(type="Terrain", surface_m2=9, terrain_m2=300,
+                                          prix_affiche_eur=100000, observation="2026-10-29")]})
+    assert "300 m²" in html and "9 m²" not in html and "Relevé le 2026-10-29" in html

@@ -334,25 +334,30 @@ function VentesRetenues({ ventes, ecartees, onToggle, typeBien, tout, montrerTou
 const fmtDist = (m?: number | null): string | null =>
   m == null ? null : (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${fmtInt(m)} m`)
 function RadarEnVente({ radar }: { radar: Estimer3Rapport['radar'] }) {
-  if (!radar?.biens?.length) return null
+  if (!radar) return null
   return (
     <section>
-      <p className={SECTION_TITRE}>En vente en ce moment · Radar</p>
+      <p className={SECTION_TITRE}>Prix demandés</p>
+      {!radar.biens.length && <p className="mt-1 text-xs text-txt-dim">Aucune annonce comparable relevée dans le Radar.</p>}
       <ul className="mt-1.5 flex flex-col gap-1">
-        {radar.biens.map((b, i) => (
+        {radar.biens.map((b, i) => {
+          const surface = b.type === 'Terrain' ? b.terrain_m2 : b.surface_m2
+          return (
           <li key={i} className="flex items-start justify-between gap-2 rounded-md border border-line-2 bg-surface-3 px-2 py-1.5 text-[11px]">
             <div className="min-w-0 flex-1">
               <div className="text-txt">
-                {[b.type, b.pieces != null ? `${b.pieces} p.` : null, b.surface_m2 != null ? fmtM2(b.surface_m2) : null].filter(Boolean).join(' · ')}
+                {[b.type, b.pieces != null ? `${b.pieces} p.` : null, surface != null ? fmtM2(surface) : null].filter(Boolean).join(' · ')}
               </div>
               <div className="mt-0.5 flex flex-wrap gap-x-1.5 text-[10.5px] text-txt-dim">
                 {b.commune && <span>{b.commune}</span>}
+                {b.observation && <span>· Relevé le {b.observation}</span>}
                 {fmtDist(b.distance_m) && <span>· {fmtDist(b.distance_m)}</span>}
               </div>
             </div>
             <span className="shrink-0 tabular-nums text-txt-dim">{b.prix_affiche_eur != null ? `${fmtInt(b.prix_affiche_eur)} € affiché` : ''}</span>
           </li>
-        ))}
+          )
+        })}
       </ul>
     </section>
   )

@@ -690,19 +690,19 @@ def estimation_semblable(db, idu: str, fiche: dict, *, surface_hab: float | None
 #  Radar — biens SEMBLABLES en vente + écart affiché/vendu (seulement s'il est mesurable)
 # ════════════════════════════════════════════════════════════════════════════════════════════════
 _GAP_MIN_SAMPLE = 20            # échantillon minimal d'annonces rattachées à une vente pour servir l'écart
-_RADAR_RAYON_M = 10000          # « à proximité » : rayon autour de la parcelle (annonces au-delà écartées)
+_RADAR_RAYON_M = 2000          # « à proximité » : rayon autour de la parcelle (annonces au-delà écartées)
 _RADAR_N = 5                    # les CINQ plus proches (mandat)
 
 
 def radar_semblables(db, idu: str | None, commune: str | None, type_bien: str | None, *,
-                     n: int = _RADAR_N) -> dict:
+                     surface: float | None = None, n: int = _RADAR_N) -> dict:
     """Les biens SIMILAIRES actuellement EN VENTE (Radar) : type, pièces, surface, terrain, prix affiché,
     COMMUNE et DISTANCE à la parcelle — les CINQ PLUS PROCHES (par distance), uniquement À PROXIMITÉ
     (rayon `_RADAR_RAYON_M`). Le bloc reste vide s'il n'y a aucune annonce proche. + l'écart moyen prix
     affiché vs prix VENDU, servi seulement s'il est mesurable (annonces rattachées à une vente DVF)."""
     out = {"biens": [], "ecart_affiche_vendu_pct": None, "ecart_note": None, "ecart_n": 0}
     tb = type_bien if type_bien in ("maison", "appartement", "terrain") else None
-    if idu:
+    if idu and tb and surface and surface > 0:
         # distance réelle parcelle ↔ annonce (lat/lng du Radar projetés en 2975) ; les 5 plus proches
         # dans le rayon, toutes communes confondues (une annonce voisine peut être dans une autre commune).
         rows = db.execute(text(
@@ -715,10 +715,13 @@ def radar_semblables(db, idu: str | None, commune: str | None, type_bien: str | 
             "ORDER BY date_saisie DESC,annonce_id DESC LIMIT 1) an ON true "
             "WHERE b.statut IN ('active', 'en_vente_longue') AND f.prix > 0 "
             "  AND b.lat IS NOT NULL AND b.lng IS NOT NULL "
-            "  AND (CAST(:tb AS text) IS NULL OR b.type_bien = :tb) "
+            "  AND b.type_bien = :tb AND an.date_saisie IS NOT NULL "
+            "  AND (CASE WHEN b.type_bien='terrain' THEN f.surface_terrain ELSE f.surface_hab END) "
+            "      BETWEEN :min_surface AND :max_surface "
             "  AND ST_Distance(ST_Transform(ST_SetSRID(ST_MakePoint(b.lng, b.lat), 4326), 2975), subj.g) <= :ray "
-            "ORDER BY distance_m ASC LIMIT :n"),
-            {"idu": idu, "tb": tb, "ray": _RADAR_RAYON_M, "n": n}).mappings().all()
+            "ORDER BY distance_m ASC, b.bien_id ASC LIMIT :n"),
+            {"idu": idu, "tb": tb, "ray": _RADAR_RAYON_M, "n": n,
+             "min_surface": surface * 0.75, "max_surface": surface * 1.25}).mappings().all()
     else:
         rows = []
     out["biens"] = [{
@@ -1022,7 +1025,7 @@ def _calcul_rapport3(db, idu: str, fiche: dict, *, surface_hab=None, pieces=None
                 "ventes_retenues":[ligne(v,False) for v in secteur["comparables"]]+
                                   [ligne(v,True) for v in secteur.get("ecartees",[])],
                 "derniere_vente":derniere_vente,"questions":[],"questions_abandonnees":QUESTIONS_ABANDONNEES,
-                "precision_par_niveau":{},"radar":radar_semblables(db,idu,commune,"terrain"),"note_terrain":raison}
+                "precision_par_niveau":{},"radar":radar_semblables(db, idu, commune, "terrain", surface=surf),"note_terrain":raison}
 
     est = estimation_semblable(db, idu, fiche, surface_hab=surface_hab, pieces=pieces, ecartees=ecartees,
                                maison_main=maison_main)
@@ -1045,5 +1048,7 @@ def _calcul_rapport3(db, idu: str, fiche: dict, *, surface_hab=None, pieces=None
         "precision_par_niveau": est["precision_par_niveau"],
         "questions": _questions_servies(est, type_bien),
         "questions_abandonnees": QUESTIONS_ABANDONNEES,
-        "radar": radar_semblables(db, idu, commune, type_bien),
+        "radar": radar_semblables(db, idu, commune, type_bien,
+                                  surface=est["estimation"].get("surface_utilisee_m2")
+                                  if est["estimation"].get("surface_source") in ("vente DVF", "saisie") else None),
     }

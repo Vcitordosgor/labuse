@@ -417,3 +417,18 @@ def test_pdf_parite_pieces_et_ventes_ecartees(db):
     # le PDF ne retient que les ventes ACTIVES (les décochées sont exclues), comme l'écran.
     actives = [v for v in (ecran2.get("ventes_retenues") or []) if not v.get("ecartee")]
     assert len((pdf.get("estimation") or {}).get("comparables") or []) == len(actives)
+
+
+@pytest.mark.reel
+def test_radar_borne_type_surface_distance_et_date(db):
+    idu, commune = "97411000EN0126", "Saint-Denis"
+    def annonces(surface):
+        return E3.radar_semblables(db, idu, commune, "maison", surface=surface)["biens"]
+    assert annonces(None) == []
+    biens = annonces(140)
+    assert len(biens) <= 5
+    assert [b["distance_m"] for b in biens] == sorted(b["distance_m"] for b in biens)
+    for b in biens:
+        assert b["type"] == "Maison" and 105 <= b["surface_m2"] <= 175
+        assert b["observation"] and b["distance_m"] <= 2000
+    assert all(b["prix_affiche_eur"] != 3180000 for b in biens)

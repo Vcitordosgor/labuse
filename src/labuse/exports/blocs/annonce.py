@@ -464,11 +464,13 @@ def _ventes_ecran(est: dict) -> str:
 def _prix_demandes(radar) -> str:
     biens = (radar or {}).get("biens") or []
     if not biens:
-        return ""
+        return ("<h2>Prix demandés</h2><p>Aucune annonce comparable relevée dans le Radar.</p>"
+                if radar is not None else "")
     rows = []
     for b in biens:
         infos = [b.get("type"), f"{b['pieces']} p." if b.get("pieces") is not None else None,
-                 _m2(b.get("surface_m2")), b.get("commune"), _eur(b.get("prix_affiche_eur"))]
+                 _m2(b.get("terrain_m2") if b.get("type") == "Terrain" else b.get("surface_m2")),
+                 b.get("commune"), _eur(b.get("prix_affiche_eur"))]
         if b.get("distance_m") is not None:
             m = b["distance_m"]
             infos.append(f"{m / 1000:.1f} km".replace(".", ",") if m >= 1000 else f"{m} m")
