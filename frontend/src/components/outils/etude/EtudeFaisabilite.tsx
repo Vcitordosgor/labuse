@@ -264,10 +264,10 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     { k: 'Surface', v: v?.union.aire_cadastrale_m2 ? `${fmtInt(v.union.aire_cadastrale_m2)} m²` : dash },
     { k: 'Zone du PLU', v: v?.parcelles?.[0]?.zone_plu ?? dash },
     { k: 'Type de projet', v: projet ? PROJETS.find((p) => p.k === projet)!.label : dash },
-    { k: 'Programme', v: total ? `${total} logement${total > 1 ? 's' : ''}` : dash },
-    { k: 'Détail', v: total ? PROG.filter((p) => cnt[p.k] > 0).map((p) => `${cnt[p.k]} ${p.k}`).join(' · ') : dash },
+    { k: 'Programme', v: maximum && projet !== 'lotissement' ? 'Capacité maximale' : total ? `${total} logement${total > 1 ? 's' : ''}` : dash },
+    { k: 'Détail', v: !maximum && total ? PROG.filter((p) => cnt[p.k] > 0).map((p) => `${cnt[p.k]} ${p.k}`).join(' · ') : dash },
     { k: 'Stationnement', v: step >= 3 ? (park === 'ss' ? 'Sous-sol, 1 niveau' : 'Aérien') : dash },
-    { k: 'Places exigées', v: total && places != null ? String(places) : 'À vérifier' },
+    { k: 'Places exigées', v: !maximum && total && places != null ? String(places) : 'À vérifier' },
   ]
 
   const RecapCol = (
@@ -332,6 +332,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         <label><input type="checkbox" checked={maximum} onChange={e => setMaximum(e.target.checked)} /> Rechercher la capacité maximale</label>
         {maximum && <p>Meilleure capacité dessinée pour la répartition suivante : {projet === 'etudiante' || projet === 'senior' ? '100 % studios' : '30 % T2, 40 % T3, 30 % T4'}. Les contrôles du plan précisent les réserves.</p>}
       </section>}
+      {step === 3 && projet !== 'lotissement' && maximum && <div className="p-4">{RecapCol}</div>}
       {step === 3 && projet !== 'lotissement' && !maximum && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, setExt, valideSurfaces, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: saisie === programme ? statio.data : undefined, RecapCol }} />}
       {step === 4 && <EcranCalcul maximum={maximum && projet !== 'lotissement'} attente={attente} commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={projet === 'lotissement' ? null : total} onAnnuler={() => { analyse.reset(); setStep(3) }} />}
       {step === 5 && pdf.erreur && <p role="alert" className="p-3 text-coral">{pdf.erreur}</p>}
@@ -506,6 +507,7 @@ function EtapeProjet({ projet, setProjet, RecapCol }: any) {
       <div className="min-w-0 flex-1">
         <h1 className="text-2xl font-semibold text-txt-hi">Quel type de projet ?</h1>
         <p className="mt-1 text-sm text-txt-mut">Le type change les règles appliquées, en particulier le stationnement.</p>
+        <p className="mt-2 text-sm text-txt-mut">Maisons et villas individuelles, foyers avec bureaux et opérations mixtes avec surfaces d’activité inconnues : capacité complète non chiffrée. Le lotissement chiffre une division en lots.</p>
         <div className="mt-4 grid grid-cols-2 gap-3">
           {PROJETS.map((p) => {
             const on = projet === p.k
