@@ -113,6 +113,7 @@ function Mesures({ m, typeBien }: { m: Estimer3Mesures; typeBien: string }) {
           <span key={p} className="rounded-md border border-line-2 bg-surface-3 px-2 py-1 text-[11px] leading-none text-txt">{p}</span>
         ))}
       </div>
+      {m.lecture_surfaces && <p className="mt-2 text-xs text-txt-dim">{m.lecture_surfaces}</p>}
     </section>
   )
 }
@@ -436,6 +437,8 @@ function Estimer3({ idu }: { idu: string }) {
   // s'appliquent tout de suite. La requête se re-joue sur (surface commise, pièces, ventes écartées).
   const [tout, montrerTout] = useState(false)
   const [constat, setConstat] = useState('')
+  const [lot, setLot] = useState('')
+  const [sourceSurface, setSourceSurface] = useState('')
   const [honoraires, setHonoraires] = useState('')
   const [surfaceStr, setSurfaceStr] = useState('')
   const [surfaceCommit, setSurfaceCommit] = useState<number | null>(null)
@@ -444,7 +447,7 @@ function Estimer3({ idu }: { idu: string }) {
   const [ecartees, setEcartees] = useState<Set<string>>(new Set())
   // la parcelle change → on repart de zéro (nouvelle estimation).
   useEffect(() => {
-    setHonoraires(''); setConstat(''); setSurfaceStr(''); setSurfaceCommit(null); setSurfaceTouchee(false); setPieces(null); setEcartees(new Set())
+    setHonoraires(''); setConstat(''); setLot(''); setSourceSurface(''); setSurfaceStr(''); setSurfaceCommit(null); setSurfaceTouchee(false); setPieces(null); setEcartees(new Set())
   }, [idu])
 
   const ecartList = Array.from(ecartees).sort()
@@ -470,6 +473,7 @@ function Estimer3({ idu }: { idu: string }) {
   const commitSurface = () => {
     const n = surfaceStr.trim() ? Math.round(Number(surfaceStr)) : null
     const val = n != null && Number.isFinite(n) && n > 0 ? n : null
+    if (val !== surfaceCommit) setSourceSurface('')
     setSurfaceCommit(val)
     setSurfaceTouchee(val != null && val !== preSurface)
   }
@@ -488,7 +492,8 @@ function Estimer3({ idu }: { idu: string }) {
   const pdfUrl = docAnalyseAnnonceUrl(idu)
   const frais = honoraires !== '' && r.estimation.valeur_eur != null ? Number(honoraires) : null
   const fraisInvalides = frais != null && (!Number.isFinite(frais) || frais < 0 || frais > r.estimation.valeur_eur!)
-  const scenario = { scenario: r.scenario_pdf, constat, honoraires: frais, toutes_ventes: tout }
+  const scenario = { scenario: r.scenario_pdf, constat, lot: r.type_bien === 'appartement' ? lot.trim() : '',
+    source_surface: surfaceCommit != null ? sourceSurface.trim() : '', honoraires: frais, toutes_ventes: tout }
 
   return (
     <>
@@ -499,6 +504,20 @@ function Estimer3({ idu }: { idu: string }) {
           onSurfaceChange={(v) => { setSurfaceStr(v) }}
           onSurfaceCommit={commitSurface} surfaceTouchee={surfaceTouchee}
           pieces={pieces} onPieces={(n) => setPieces(n)} />
+      )}
+      {r.type_bien === 'appartement' && (
+        <label className="block text-xs text-txt-dim">Lot estimé (si connu)
+          <input value={lot} maxLength={100} onChange={(e) => setLot(e.target.value)}
+            placeholder="Numéro de lot, bâtiment ou porte"
+            className="mt-1 block w-full rounded border border-line-2 bg-surface-3 p-2 text-txt-hi" />
+        </label>
+      )}
+      {!terrain && surfaceCommit != null && (
+        <label className="block text-xs text-txt-dim">Source des {surfaceCommit} m² saisis
+          <input value={sourceSurface} maxLength={160} onChange={(e) => setSourceSurface(e.target.value)}
+            placeholder="Document ou mesure, avec sa date"
+            className="mt-1 block w-full rounded border border-line-2 bg-surface-3 p-2 text-txt-hi" />
+        </label>
       )}
       <details className={SECTION}>
         <summary className="cursor-pointer text-sm text-txt-hi">Documenter les caractéristiques du bien</summary>

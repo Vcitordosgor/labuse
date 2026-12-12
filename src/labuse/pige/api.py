@@ -2690,6 +2690,8 @@ def _est_bloc_depuis_estimer3(db, idu: str, fiche: dict, surface_hab: float | No
         } if (e.get("valeur_eur") is not None and not masque) else None),
         "comparables": comps, "miroir": r3.get("miroir"), "methode_prix": methode,
         "ventes_ecran": r3.get("ventes_retenues") or [], "radar": r3.get("radar"),
+        "total_masque": masque,
+        "lecture_surfaces": (r3.get("mesures") or {}).get("lecture_surfaces"),
         "comparaison_vente": (r3.get("derniere_vente") or {}).get("comparaison"),
         "fourchettes": e.get("fourchettes") or [], "libelle_valeur": e.get("libelle_valeur"),
         "explication": e.get("explication") or [],

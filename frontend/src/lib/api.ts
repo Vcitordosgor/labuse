@@ -628,6 +628,7 @@ export const getAnnonceEstimation = (idu: string, surfaceHab?: number | null) =>
 // médian ; « 3 fois sur 4 » = Q3), la LISTE DES VENTES RETENUES (écartables → l'API recalcule), la seule
 // question au gain mesuré (surface habitable, + pièces pour l'appartement) et le Radar des biens en vente.
 export interface Estimer3Mesures {
+  lecture_surfaces?: string | null
   nature?: string | null
   terrain_m2: number | null
   emprise_bati_m2: number | null

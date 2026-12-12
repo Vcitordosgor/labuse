@@ -276,6 +276,21 @@ def _pente_mesuree(db, idu: str) -> dict | None:
     return {"deg": round(float(deg), 1), "pct": pente_pct(float(deg))}
 
 
+def _lecture_surfaces(fiche):
+    """Provenance des superficies effectivement disponibles sur la fiche cadastrale."""
+    contenance = fiche.get("contenance_m2")
+    dessin = fiche.get("surface_dessin_m2")
+    phrases = []
+    if contenance and dessin and round(contenance) != round(dessin):
+        phrases.append(f"Contenance cadastrale : {_arr_m2(contenance)} m². "
+                       f"Surface mesurée sur le plan : {_arr_m2(dessin)} m².")
+    restant = (fiche.get("potentiel_a_batir") or {}).get("sdp_restante_m2")
+    if isinstance(restant, (float, int)) and restant >= 0:
+        phrases.append(f"Surface de plancher restante selon la fiche : {_arr_m2(restant)} m² "
+                       "dans le scénario à bâti conservé. L’implantation est à vérifier sur le plan.")
+    return " ".join(phrases) or None
+
+
 def mesures_labuse(db, idu: str, fiche: dict, *, nature: str | None, zone_lib: str | None,
                    mut: dict | None, insee: str) -> dict:
     """CE QUE LABUSE A MESURÉ — terrain, emprise bâtie, niveaux LiDAR, surface habitable estimée,
@@ -290,6 +305,7 @@ def mesures_labuse(db, idu: str, fiche: dict, *, nature: str | None, zone_lib: s
                                              bati_mesure=(nature != "non_mesure"))
     return {
         "nature": nature,
+        "lecture_surfaces": _lecture_surfaces(fiche or {}),
         "terrain_m2": (round(float(surface_parc)) if surface_parc else None),
         "emprise_bati_m2": emprise,
         "niveaux": niveaux,

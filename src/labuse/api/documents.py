@@ -418,6 +418,8 @@ class ScenarioEstimationPDF(BaseModel):
     honoraires: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     toutes_ventes: bool = False
     constat: str = Field(default="", max_length=600)
+    lot: str = Field(default="", max_length=100)
+    source_surface: str = Field(default="", max_length=160)
 
 
 @router.post("/analyse-annonce/{idu}.pdf")
@@ -432,7 +434,8 @@ def estimation_figee_pdf(idu: str, body: ScenarioEstimationPDF, request: Request
     if body.honoraires is not None and (valeur is None or body.honoraires > valeur):
         raise HTTPException(422, "Vérifiez les honoraires du mandat.")
     return _pdf_parcelle(idu, request, db, fige=fige, honoraires=body.honoraires,
-                         toutes_ventes=body.toutes_ventes, constat=body.constat)
+                         toutes_ventes=body.toutes_ventes, constat=body.constat,
+                         lot=body.lot, source_surface=body.source_surface)
 
 
 @router.get("/analyse-annonce/{idu}.pdf")

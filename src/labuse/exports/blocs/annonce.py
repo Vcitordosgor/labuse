@@ -142,14 +142,19 @@ def rendu_parcelle(rapport: dict, *, plan_ortho_html: str = "", plan_zonage_html
                  else (r.get("commune") or ic or "Parcelle"))
     ref_d = r.get("_ref_droite") or ""
     corps = entete(titre, sous, ref_d)
-    # ── deux cartes côte à côte ──
-    corps += f'<div class="amaps">{plan_ortho_html}{plan_zonage_html}</div>'
-    # ── 6 tuiles ──
-    corps += _tuiles(r, est)
-    # ── estimation + valeur indicative ──
     corps += _estimation(est)
+    if r.get("lot"):
+        corps += '<p><b>Lot estimé (déclaré)</b> · ' + esc(r["lot"]) + '</p>'
+    if r.get("surface_documentee"):
+        provenance = r.get("source_surface") or "Source à confirmer"
+        corps += (f'<p><b>Surface saisie · {esc(_m2(r["surface_documentee"]))}</b> · '
+                  f'{esc(provenance)}</p>')
     if est.get("comparaison_vente"):
-        corps += '<p class="anote">' + esc(est["comparaison_vente"]) + '</p>'
+        corps += '<p>' + esc(est["comparaison_vente"]) + '</p>'
+    corps += f'<div class="amaps">{plan_ortho_html}{plan_zonage_html}</div>'
+    corps += _tuiles(r, est)
+    if est.get("lecture_surfaces"):
+        corps += '<p class="anote">' + esc(est["lecture_surfaces"]) + '</p>'
     if est.get("explication"):
         corps += "<h3>Comment ce prix est calculé</h3>"
         corps += "".join(f'<p class="anote">{esc(phrase)}</p>' for phrase in est["explication"])
@@ -190,7 +195,11 @@ def _miroirs(m: dict) -> str:
         for v in top:
             html.append(f'<th>{esc(v["idu"][-6:])}</th>')
         html.append('</tr></thead><tbody>')
+        absents = []
         for i,c in enumerate(top[0]["criteres"]):
+            if c["sujet"] is None and all(v["criteres"][i]["vente"] is None for v in top):
+                absents.append(f'{esc(c["nom"])} ({esc(c["poids"])} pts)')
+                continue
             def valeur(v):
                 if v is None:
                     return "Inconnu"
@@ -201,6 +210,8 @@ def _miroirs(m: dict) -> str:
             html.append('</tr>')
         html.append('</tbody></table><p>Le score décrit la ressemblance. Un critère inconnu apporte zéro point. '
                     'Le détail des points figure dans l’outil.</p>')
+        if absents:
+            html.append('<p>Inconnus pour tous les biens · ' + ', '.join(absents) + '.</p>')
     if m.get("debut"):
         html.append('<p>Géométrie cadastrale, PLU et relief actuels. Replat mesuré à une pente ≤ 12°. '
                     'Portail, droits de passage, viabilisation et division à documenter.</p>')
@@ -210,9 +221,13 @@ def _miroirs(m: dict) -> str:
                     '<th>Bien étudié</th>')
         html.extend(f'<th>{esc(v["idu"][-6:])}</th>' for v in top)
         html.append('</tr></thead><tbody>')
+        absents = []
         for cle, nom in (("tenant", "Enveloppe d’un seul tenant (m²)"),
                          ("replat", "Replat dans l’enveloppe (m²)"), ("distance", "Distance du replat au bord (m)"),
                          ("passage_3m", "Passage géométrique de 3 m"), ("passage_5m", "Passage géométrique de 5 m")):
+            if all(p.get(cle) is None for p in controles):
+                absents.append(nom)
+                continue
             html.append(f'<tr><td>{nom}</td>')
             for profil in controles:
                 valeur = profil.get(cle)
@@ -220,7 +235,10 @@ def _miroirs(m: dict) -> str:
                       "Non trouvé" if valeur is False else str(valeur).replace(".", ","))
                 html.append(f'<td>{esc(lib)}</td>')
             html.append('</tr>')
-        html.append('</tbody></table><p>Le passage teste la largeur du contour entre le bord côté voie et le replat. '
+        html.append('</tbody></table>')
+        if absents:
+            html.append('<p>Inconnus pour tous les biens · ' + ', '.join(absents) + '.</p>')
+        html.append('<p>Le passage teste la largeur du contour entre le bord côté voie et le replat. '
                     'Une visite et les titres renseignent l’accès réel.</p>')
     if m.get("prix_scenario") is not None:
         html.append(f'<p>Simulation par surface, distance et date · {esc(_eur(m["prix_scenario"]))}. '
@@ -349,6 +367,9 @@ def _estimation(est: dict) -> str:
                      f'<b>{_int(sect["median"])} €/m²</b>'
                      + (f' <span class="muted">{esc(_src)}</span>' if _src else "") + "</div>"
                      + (f'<div class="estsecteur muted">Référence de marché de la fiche parcelle.{_diff}</div>'))
+    if est.get("total_masque") and not terrain:
+        note = ("Surface habitable à confirmer pour obtenir une valeur totale et ses deux fourchettes. "
+                "Sans elle, la fourchette serait trop large pour un montant fiable.")
     gauche = ('<div class="estkicker">Prix estimé au m² — ce bien</div>'
               + f'<div class="estbig">{_int(median)} €/m²'
               + (f' <span class="estrange">{esc(fourch)}</span>' if fourch else "") + "</div>"
@@ -356,10 +377,12 @@ def _estimation(est: dict) -> str:
               + (f' <span class="muted">{esc(source)}</span>' if source else "") + "</div>"
               + sect_html
               + f'<p class="anote">{note}</p>')
-    droite = _valeur_indicative(est) + ("" if terrain else _lecture_fonciere_box(est))
-    return ('<h2>Estimation du prix</h2>'
-            f'<div class="estgrid"><div class="estleft">{gauche}</div>'
-            f'<div class="estright">{droite}</div></div>')
+    valeur = _valeur_indicative(est)
+    droite = valeur + ("" if terrain else _lecture_fonciere_box(est))
+    prix_unitaire = f'<div class="estleft">{gauche}</div>'
+    montant = f'<div class="estright">{droite}</div>' if droite else ""
+    colonnes = montant + prix_unitaire if valeur else prix_unitaire + montant
+    return f'<h2>Estimation du prix</h2><div class="estgrid">{colonnes}</div>'
 
 
 def _valeur_indicative(est: dict) -> str:
@@ -382,7 +405,7 @@ def _valeur_indicative(est: dict) -> str:
         base = vi.get("ligne") or f"Surface ({_m2(surf)})"   # ESTIMER-2 — dit QUELLE surface a servi
         ligne = f"{base} × {_eur_m2(vi.get('eur_m2'))}"
     titre = est.get("libelle_valeur") or titre
-    rows.append((ligne, _eur(val)))
+
     vb, vh = vi.get("valeur_basse"), vi.get("valeur_haute")
     if est.get("fourchettes"):
         for bande in est["fourchettes"]:
@@ -399,6 +422,7 @@ def _valeur_indicative(est: dict) -> str:
     note_txt = vi.get("note")
     note = (f'<p class="anote">{esc(note_txt)}</p>' if (note_txt and not terrain) else "")
     return (f'<div class="vibox"><div class="kicker">{esc(titre)}</div>'
+            f'<div class="estbig">{_eur(val)}</div><p class="formule">{esc(ligne)}</p>'
             f'<table class="akv vikv">{body}</table>{note}</div>')
 
 

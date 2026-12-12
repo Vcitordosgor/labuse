@@ -1022,6 +1022,8 @@ h2 { font-size:var(--fs-xl); margin:8pt 0 4pt; }
 .akv td.k { color:var(--muted); padding-right:8pt; }
 .akv td.v { text-align:right; font-weight:600; white-space:nowrap; }
 .akv tr:last-child td { border-bottom:none; }
+.vibox .estbig { margin:4pt 0; }
+.vibox .formule { margin:3pt 0; }
 .vikv td.k { font-weight:400; color:var(--ink); }
 .acomp { width:100%; border-collapse:collapse; font-size:var(--fs-md); margin:1pt 0; }
 .acomp th { text-align:left; font-size:var(--fs-xs); text-transform:uppercase; letter-spacing:.04em;
@@ -1206,7 +1208,8 @@ def _alea_label_carte(risques: list[dict]) -> str | None:
 
 def construire_analyse_annonce_parc(db, idu: str, *, request=None, surface_hab: float | None = None,
                                     pieces: int | None = None, ecartees=None, constat: str = "",
-                                    jour: date | None = None, fige=None, honoraires=None, toutes_ventes=False) -> ResultatDoc:
+                                    jour: date | None = None, fige=None, honoraires=None, toutes_ventes=False,
+                                    lot: str = "", source_surface: str = "") -> ResultatDoc:
     """Variante PARCELLE (entrée adresse), 2 PAGES selon la maquette. Un SEUL point de données :
     `pige.api.rapport_parcelle` (lu AUSSI par l'écran → PDF == outil). Deux cartes (ortho + cadastre /
     zonage / aléas), 6 tuiles, estimation + valeur indicative + comparables ; page 2 : foncier + risques
@@ -1221,6 +1224,12 @@ def construire_analyse_annonce_parc(db, idu: str, *, request=None, surface_hab: 
     rapport = rapport_parcelle(db, idu, fiche, surface_hab=surface_hab,
                                pieces=pieces, ecartees=ecartees, **({"fige": fige} if fige is not None else {}))
     if fige is not None:
+        estimation = fige.get("estimation") or {}
+        if fige.get("type_bien") == "appartement":
+            rapport["lot"] = lot.strip()
+        if estimation.get("surface_source") == "saisie" and estimation.get("surface_utilisee_m2"):
+            rapport["surface_documentee"] = estimation["surface_utilisee_m2"]
+            rapport["source_surface"] = source_surface.strip()
         dv = fige.get("derniere_vente") or {}
         rapport["derniere_vente"] = {"date": dv.get("date"), "valeur": dv.get("prix_eur")}
         rapport["estimation"]["toutes_ventes"] = toutes_ventes

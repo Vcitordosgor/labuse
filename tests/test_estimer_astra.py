@@ -57,6 +57,27 @@ def test_radar_vide_et_surface_du_terrain_imprimes():
     assert "300 m²" in html and "9 m²" not in html and "Relevé le 2026-10-29" in html
 
 
+def test_mesures_terrain_et_capacite_ne_se_confondent_pas():
+    from labuse.pige.estimer3 import _lecture_surfaces
+    assert _lecture_surfaces({}) is None
+    lecture = _lecture_surfaces(dict(contenance_m2=1567, surface_dessin_m2=1625,
+                                     potentiel_a_batir=dict(sdp_restante_m2=0)))
+    assert "1 567 m²" in lecture and "1 625 m²" in lecture
+    assert "0 m² dans le scénario à bâti conservé" in lecture
+
+
+def test_dossier_presente_prix_et_declarations_avant_les_cartes():
+    from labuse.exports.blocs.annonce import rendu_parcelle
+    est = dict(median=2000, libelle_valeur="Valeur estimée",
+               valeur_indicative=dict(surface_m2=58, valeur_eur=116000, eur_m2=2000))
+    rendu = rendu_parcelle(dict(estimation=est, lot="<Lot A>", surface_documentee=58,
+                                source_surface="Mesurage <fourni>"), plan_ortho_html="CARTE")
+    assert rendu.index("116 000") < rendu.index("Prix estimé au m²") < rendu.index("CARTE")
+    assert rendu.index("&lt;Lot A&gt;") < rendu.index("CARTE")
+    assert "Mesurage &lt;fourni&gt;" in rendu
+    assert "Source à confirmer" in rendu_parcelle(dict(estimation=est, surface_documentee=58))
+
+
 def test_cache_comparables_dure_apres_la_lecture(monkeypatch):
     from unittest.mock import Mock
     from labuse.pige import estimer3
@@ -68,3 +89,9 @@ def test_cache_comparables_dure_apres_la_lecture(monkeypatch):
     for _ in range(2):
         estimer3._pool_comparables(db, "test", "97411")
     assert db.execute.call_count == 1
+
+
+def test_pdf_explique_le_total_masque_pour_surface_inconnue():
+    from labuse.exports.blocs.annonce import _estimation
+    rendu = _estimation(dict(median=3821, total_masque=True))
+    assert "Surface habitable à confirmer" in rendu and "montant fiable" in rendu
