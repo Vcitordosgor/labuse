@@ -1,7 +1,7 @@
-// DOCS-1 (Lot A) — LA CATÉGORIE « DOCUMENTS » : une PORTE, pas une donnée propre. Trois morceaux :
-//   1. le CATALOGUE (grille 2×4) des 8 documents ;
-//   2. la PORTE (fenêtre centrée) : on choisit la/les parcelle(s), on génère ;
-//   3. la BIBLIOTHÈQUE « Mes documents » (remplie au Lot B — ici l'en-tête + l'état vide).
+// OUTILS-ETUDES-1 (planche N-Etudes) — LA PAGE « ÉTUDES » : une PORTE, pas une donnée propre. Trois morceaux :
+//   1. le CATALOGUE des 7 études (2 vedettes « Les plus utilisées » + 5 « Toutes les études ») ;
+//   2. la PORTE (fenêtre centrée) : on choisit la parcelle, on génère ;
+//   3. la BIBLIOTHÈQUE « Mes documents » (liste du compte, régénérable, avec ses filtres).
 // Tout lit la fiche ou l'outil par les fonctions déjà servies. Aucun calcul au front, aucun chiffre
 // décidé ici : la porte résout une parcelle (getFiche) et ouvre l'URL du générateur existant.
 import { useEffect, useRef, useState } from 'react'
@@ -26,8 +26,8 @@ import {
 import { fmtDateNum, fmtM2, iduComplet } from '../../lib/format'
 import { editeurDiffere } from '../../lib/empreinteDoc'
 import { useOuvrirDocument } from '../../lib/ouvrirDocument'
-import { supprimerDocument, getMoteursConfig } from '../../lib/api'
-import { CATALOGUE, USAGES, type DocCatalogue } from './catalogue'
+import { supprimerDocument } from '../../lib/api'
+import { CATALOGUE, type DocCatalogue } from './catalogue'
 
 // l'URL du générateur d'une ligne de bibliothèque (régénération à la demande — « Ouvrir »).
 function urlDocument(r: Pick<DocGenereRow, 'id' | 'doc_type' | 'idus' | 'rayon_km'>): string | null {
@@ -80,6 +80,23 @@ function DocCard({ d, onOpen }: { d: DocCatalogue; onOpen: () => void }) {
         <div className="text-[15px] font-semibold text-txt">{d.nom}</div>
         {/* exactement deux lignes : hauteur minimale fixée + line-clamp, pour que toutes les cartes s'alignent. */}
         <p className="mt-1 line-clamp-2 min-h-[2.4em] text-[13px] leading-snug text-txt-dim">{d.desc}</p>
+      </div>
+    </button>
+  )
+}
+
+// OUTILS-ETUDES-1 (planche N-Etudes) — la carte VEDETTE « Les plus utilisées » : plus grande, bordure
+// verte + fond vert sombre, titre 20px. Mêmes règles d'ouverture que DocCard (carte entière cliquable).
+function VedetteCard({ d, onOpen }: { d: DocCatalogue; onOpen: () => void }) {
+  return (
+    <button onClick={onOpen}
+      className="hover-fill group flex w-full flex-col gap-3 rounded-lg border border-mint/40 bg-mint-bg p-[18px] text-left transition-colors duration-quick">
+      <span className="grid h-9 w-9 place-items-center rounded-md border border-line-2 bg-surface-1 text-mint transition-colors duration-quick">
+        <DocGlyphe />
+      </span>
+      <div className="min-w-0">
+        <div className="text-[20px] font-semibold text-txt">{d.nom}</div>
+        <p className="mt-1.5 text-[14px] leading-snug text-txt-dim">{d.desc}</p>
       </div>
     </button>
   )
@@ -139,15 +156,10 @@ function Porte({ d, onClose, initialIdu }: { d: DocCatalogue; onClose: () => voi
       .then(() => qc.invalidateQueries({ queryKey: ['documents'] }))
       .catch(() => { /* non bloquant */ })
   }
-  // variante parcelle / multi / zone — amorcées par la parcelle déjà choisie (ECRANS-NOV-1 §4).
-  const [idu, setIdu] = useState<string | null>(initialIdu ?? null)                // parcelle & zone
-  const [idus, setIdus] = useState<(string | null)[]>([initialIdu ?? null, null, null])  // multi (2 à 3)
-  const [rayon, setRayon] = useState(2)                              // zone : rayon servi, défaut 2
+  // OUTILS-ETUDES-1 — la porte ne sert que les études parcelle/annonce (Comparatif/Étude de zone ont
+  // quitté la page Études pour leurs outils) : plus de state multi-parcelles ni de rayon ici.
+  const [idu, setIdu] = useState<string | null>(initialIdu ?? null)                // parcelle
   const [surfaceHab, setSurfaceHab] = useState('')                   // ESTIMER-PRECISION-1 : surface habitable facultative (variante adresse)
-  // RECETTE-4 — menu Activité (sous-destination) retiré de l'Étude de zone (Docs incluse).
-  // CHASSE-DONNEES-FIX-1 (suite 2, E-77) — rayons SERVIS (config/moteurs.yaml), plus la liste 1..20 en dur.
-  const cfgMot = useQuery({ queryKey: ['moteurs-config'], queryFn: getMoteursConfig, staleTime: 3600_000 })
-  const rayonsServis = cfgMot.data?.rayons_etude_zone ?? [0.5, 1, 2, 5]
   const [bilanOuvert, setBilanOuvert] = useState(false)
   // DOCS-FIX-1 (P3/P4) — ouverture propre (fetch + blob + attente + erreur FR), comme le Bilan :
   // plus de window.open qui laisse l'onglet blanc puis affiche du JSON. L'erreur est rendue INLINE
@@ -201,7 +213,6 @@ function Porte({ d, onClose, initialIdu }: { d: DocCatalogue; onClose: () => voi
     if (await ouvrir(url, d.key, undefined, nomExport(idu))) { enregistrer(d.key as DocType, [idu]); onClose() }
   }
 
-  const idusValides = idus.filter((x): x is string => !!x)
   const placeholder = 'Adresse, IDU ou réf. BW0917'
 
   return (
@@ -245,52 +256,9 @@ function Porte({ d, onClose, initialIdu }: { d: DocCatalogue; onClose: () => voi
           </div>
         )}
 
-        {/* ── variante 2–3 parcelles (Comparatif) ── */}
-        {d.kind === 'multi' && (
-          <div>
-            {/* RETOURS-17 — « (2 à 3) » → « (jusqu'à 3) » ; le 3ᵉ champ porte le MÊME libellé que les deux autres. */}
-            <div className="mb-2 font-semibold text-txt">Quelles parcelles ? (jusqu’à 3)</div>
-            <div className="grid gap-2">
-              <ParcelInput placeholder={placeholder} withCarte={false} autoFocus onPick={(i) => setIdus((a) => [i, a[1], a[2]])} />
-              <ParcelInput placeholder={placeholder} withCarte={false} onPick={(i) => setIdus((a) => [a[0], i, a[2]])} />
-              <ParcelInput placeholder={placeholder} withCarte={false} onPick={(i) => setIdus((a) => [a[0], a[1], i])} />
-            </div>
-            {d.explication && <p className="my-3 border-l-2 border-line-2 pl-2.5 text-[13px] text-txt-dim">{d.explication}</p>}
-            {erreur && <p className="my-3 border-l-2 border-amber pl-2.5 text-[13px] text-amber">{erreur}</p>}
-            {/* RETOURS-18 (pt 20) — marge NORMALE entre le dernier champ et le bouton (sans explication,
-                le bouton collait au 3ᵉ champ). */}
-            <Bouton niveau="primaire" ton="vert" className="mt-3 w-full" disabled={idusValides.length < 2 || !!enCours}
-              onClick={async () => { if (await ouvrir(docComparatifUrl(idusValides), 'comparatif', undefined, `${idusValides.map(iduComplet).join(', ')} — ${d.fichier ?? d.nom}.pdf`)) { enregistrer('comparatif', idusValides); onClose() } }}>
-              {enCours ? <Chargement variant="inline" accent="courant" label="Génération…" /> : d.cta}
-            </Bouton>
-          </div>
-        )}
-
-        {/* ── variante zone (Étude de zone) : parcelle + rayon en km au −/+ (1..20, défaut 2) ── */}
-        {d.kind === 'zone' && (
-          <div>
-            <div className="mb-2 font-semibold text-txt">Autour d’une parcelle</div>
-            <ParcelInput placeholder={placeholder} withCarte={false} autoFocus onPick={setIdu} />
-            {idu && <ParcelleResolue idu={idu} />}
-            <div className="mb-2 mt-2 text-[13px] font-medium text-txt-mut">Rayon autour de la parcelle</div>
-            {/* CHASSE-DONNEES-FIX-1 (E-77) — rayons SERVIS (discrets), plus un stepper 1..20 divergent du back. */}
-            <div className="flex items-center gap-1.5">
-              {rayonsServis.map((r) => (
-                <Bouton key={r} niveau={rayon === r ? 'primaire' : 'secondaire'} ton="vert"
-                  aria-pressed={rayon === r} onClick={() => setRayon(r)}>{String(r).replace('.', ',')} km</Bouton>
-              ))}
-            </div>
-            {/* RECETTE-4 — le menu « Activité (destination) » est retiré de la fenêtre Docs Étude de zone
-                (comme de l'outil et du PDF). */}
-            {d.explication && <p className="my-3 border-l-2 border-line-2 pl-2.5 text-[13px] text-txt-dim">{d.explication}</p>}
-            {erreur && <p className="my-3 border-l-2 border-amber pl-2.5 text-[13px] text-amber">{erreur}</p>}
-            <Bouton niveau="primaire" ton="vert" className="w-full" disabled={!idu || !!enCours}
-              onClick={async () => { if (idu && await ouvrir(docEtudeZoneUrl(idu, rayon), 'etude-zone', undefined, nomExport(idu))) { enregistrer('etude-zone', [idu], rayon); onClose() } }}>
-              {enCours ? <Chargement variant="inline" accent="courant" label="Génération…" /> : d.cta}
-            </Bouton>
-          </div>
-        )}
-
+        {/* OUTILS-ETUDES-1 — les variantes « Comparatif » (multi) et « Étude de zone » (zone) ont quitté
+            la page Études : ces documents sont désormais générés par leurs OUTILS respectifs (Comparer,
+            Étude de zone). La porte ne sert plus que les études parcelle/annonce. */}
         {d.kind === 'annonce' && (
           <div>
             <div className="mb-2 font-semibold text-txt">Adresse exacte ou référence cadastrale</div>
@@ -332,12 +300,15 @@ function Porte({ d, onClose, initialIdu }: { d: DocCatalogue; onClose: () => voi
 
 // ── bibliothèque « Mes documents » — la liste de ce que le compte a généré, régénérable. ──
 // Les chips filtrent par type ; « Tous » (dernier à droite) est l'état par défaut.
+// OUTILS-ETUDES-1 (rule 5) — libellés alignés sur les noms de la page Études (« Bilan promoteur »,
+// « Brief apporteur »…) ; types internes inchangés. Les filtres Comparatif/Étude de zone restent :
+// la bibliothèque liste AUSSI ces documents (générés par leurs outils respectifs).
 const FILTRES: { label: string; type: DocType | null }[] = [
-  { label: 'Dossier', type: 'dossier' }, { label: 'Bilan', type: 'bilan' },
-  { label: 'Apporteur', type: 'apporteur' }, { label: 'Pré-dossier PC', type: 'pre-dossier' },
+  { label: 'Dossier', type: 'dossier' }, { label: 'Bilan promoteur', type: 'bilan' },
+  { label: 'Brief apporteur', type: 'apporteur' }, { label: 'Pré-dossier PC', type: 'pre-dossier' },
   { label: 'Gabarit', type: 'gabarit' }, { label: 'Comparatif', type: 'comparatif' },
   { label: 'Étude de zone', type: 'etude-zone' }, { label: 'Étude de faisabilité', type: 'etude-faisabilite' },
-  { label: 'Estimer un bien', type: 'analyse-annonce' },   // RECETTE-4 — libellé (type interne inchangé)
+  { label: 'Estimer un bien', type: 'analyse-annonce' },
 ]
 // FIX-NU3-2 (I-TPS-04) — « Document généré le … » en heure de La Réunion (le dérivé getDate()/getMonth()
 // local rendait J-1 à l'ouest d'UTC). Un seul formateur pour toute l'app (lib/format, fuseau figé).
@@ -511,28 +482,47 @@ function Bibliotheque() {
 }
 
 export function DocumentsView() {
-  // RETOURS-18 (pt 19) — ANCIEN FLUX : plus de barre « parcelle choisie une fois » en haut ni de
-  // phrase d'intro. La carte ENTIÈRE ouvre la fenêtre (Porte) qui demande l'adresse/la parcelle.
+  // OUTILS-ETUDES-1 (planche N-Etudes) — la page « Études » : deux cartes vedettes « Les plus utilisées »,
+  // puis « Toutes les études », puis « Mes documents ». La carte ENTIÈRE ouvre la fenêtre (Porte) qui
+  // demande l'adresse/la parcelle ; l'Étude de faisabilité ouvre directement l'écran d'étude (assiette vide).
   const [porte, setPorte] = useState<DocCatalogue | null>(null)
   const ouvrirEtude = useApp((s) => s.ouvrirEtude)
+  const setModule = useApp((s) => s.setModule)
+  // L'Étude de faisabilité ouvre son overlay ; une étude `outil` (Page acquéreur) ouvre son écran
+  // interactif (setModule) ; les autres ouvrent leur porte de génération.
+  const ouvrir = (d: DocCatalogue) =>
+    d.key === 'etude-faisabilite' ? ouvrirEtude([]) : d.outil ? setModule(d.outil) : setPorte(d)
+  const vedettes = CATALOGUE.filter((d) => d.vedette)
+  const autres = CATALOGUE.filter((d) => !d.vedette)
   return (
     <div className="min-w-0 flex-1 overflow-y-auto bg-bg">
       <div className="mx-auto max-w-[1400px] px-6 pb-12 pt-6">
-        <h1 className="mb-6 text-[22px] font-bold text-txt">Documents</h1>
-        {/* QUATRE COLONNES par usage (4b) ; « Mes documents » reste en dessous (inchangé). */}
-        <div className="grid grid-cols-4 gap-4 max-[1100px]:grid-cols-2">
-          {USAGES.map((u) => (
-            <div key={u.key} className="flex flex-col gap-3">
-              <h2 className="label-caps text-[11px] text-txt-dim">{u.titre}</h2>
-              {CATALOGUE.filter((d) => d.usage === u.key).map((d) => (
-                // IMPLANTATION-4 — l'Étude de faisabilité ouvre directement l'écran d'étude (assiette vide à
-                // composer) ; les autres ouvrent leur fenêtre (Porte) qui demande la parcelle/l'adresse.
-                <DocCard key={d.key} d={d}
-                  onOpen={() => (d.key === 'etude-faisabilite' ? ouvrirEtude([]) : setPorte(d))} />
-              ))}
-            </div>
-          ))}
+        <div className="mb-7">
+          <h1 className="text-[28px] font-semibold text-txt">Études</h1>
+          <p className="mt-1 text-[15px] text-txt-dim">Partez d’une parcelle, repartez avec un document à remettre.</p>
         </div>
+
+        {/* Les plus utilisées — deux grandes cartes vedettes. */}
+        <section className="mb-7 flex flex-col gap-3">
+          <h2 className="label-caps text-[11px] text-txt-dim">Les plus utilisées</h2>
+          <div className="grid grid-cols-2 gap-4 max-[900px]:grid-cols-1">
+            {vedettes.map((d) => (
+              <VedetteCard key={d.key} d={d} onOpen={() => ouvrir(d)} />
+            ))}
+          </div>
+        </section>
+
+        {/* Toutes les études — les six autres, dont « Page acquéreur » (arrivée de main). La carte
+            « Certificat d'urbanisme » de la planche n'est pas affichée : l'outil n'existe pas encore. */}
+        <section className="flex flex-col gap-3">
+          <h2 className="label-caps text-[11px] text-txt-dim">Toutes les études</h2>
+          <div className="grid grid-cols-4 gap-4 max-[1100px]:grid-cols-2">
+            {autres.map((d) => (
+              <DocCard key={d.key} d={d} onOpen={() => ouvrir(d)} />
+            ))}
+          </div>
+        </section>
+
         <Bibliotheque />
       </div>
       {porte && <Porte d={porte} onClose={() => setPorte(null)} />}

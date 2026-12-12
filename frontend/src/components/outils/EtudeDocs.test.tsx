@@ -16,15 +16,18 @@ const qc = () => new QueryClient({ defaultOptions: { queries: { retry: false } }
 const renderEtude = () => render(<QueryClientProvider client={qc()}><EtudeEcran /></QueryClientProvider>)
 
 describe('LOT A — l\'Étude quitte les Outils', () => {
-  it('« programme » est au registre mais HORS menu (hidden) — 17 tuiles visibles', () => {
+  it('« programme » est au registre mais HORS menu (hidden) — 14 tuiles visibles', () => {
     const prog = MODULES.find((m) => m.key === 'programme')
     expect(prog).toBeTruthy()                 // la clé reste valide (COMPONENTS, rétro-compat liens)
     expect(prog!.hidden).toBe(true)           // mais plus de carte au Rail
     const visibles = MODULES.filter((m) => !m.hidden)
     expect(visibles.some((m) => m.key === 'programme')).toBe(false)
-    // ANNONCE-1 — « Analyser une annonce » : 15 → 16 tuiles.
-    // PAGE-ACQUEREUR-1 — ajout de l'outil « Page acquéreur » (carte visible) : 16 → 17 tuiles.
-    expect(visibles.length).toBe(17)
+    // OUTILS-ETUDES-1 (planche N-Outils) — 14 outils au menu : les études (dont `gabarit`,
+    // `analyser-annonce` et `page-acquereur` arrivée de main) vivent sur la page Études (hidden).
+    expect(visibles.length).toBe(14)
+    expect(visibles.some((m) => m.key === 'gabarit')).toBe(false)
+    expect(visibles.some((m) => m.key === 'analyser-annonce')).toBe(false)
+    expect(visibles.some((m) => m.key === 'page-acquereur')).toBe(false)
   })
 })
 

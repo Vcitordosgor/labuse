@@ -102,7 +102,7 @@ const ENR_HABITATION_COUCHE: TuyauCouche = {
   statut_juridique: 'opposable',
   tuiles_url: '/map/tiles/enr_habitation/{z}/{x}/{y}',
   // VERIF-FIX-1 (Q2) — source déclarée au robinet /map/couches-info (rendue en tête du « i »).
-  i: 'Contraintes réglementaires liées aux habitations pour l’implantation d’EnR (loi APER). Overlay raster superposable. Visible aussi dans l’outil Prospection solaire.',
+  i: 'Contraintes réglementaires liées aux habitations pour l’implantation d’EnR (loi APER). Overlay raster superposable. Visible aussi dans l’outil Solaire et piscines.',
 }
 
 async function chargerPlan(): Promise<TuyauCouche[]> {

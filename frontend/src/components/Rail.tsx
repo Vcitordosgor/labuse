@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { getMoi } from '../lib/api'
 import { useApp, type View } from '../store/useApp'
-import { MODULES } from './outils/registry'
+import { MODULES, GROUPS } from './outils/registry'
 
 // Icônes 20×20, trait 1.6, arrondi — redessinées pour être nettes à 20 px (les précédentes
 // rendaient mal). Cohérence : contour simple, pas de remplissage sauf CRM (barres).
@@ -93,8 +93,9 @@ type RailKey = Zone
 const RAIL: { key: RailKey; label: string; ia?: boolean }[] = [
   { key: 'cartes', label: 'Carte' },
   { key: 'outils', label: 'Outils' },
-  // DOCS-1 (Lot A) — Documents en 3ᵉ, après Outils (Sources/Admin restent épinglés au pied).
-  { key: 'documents', label: 'Docs' },   // RECETTE-2 (E1) — « Documents » ne tient pas dans le rail → « Docs »
+  // OUTILS-ETUDES-1 — la catégorie Documents devient « Études » (planche N-Etudes) ; vue interne
+  // 'documents' inchangée (clé technique), seul le libellé affiché change.
+  { key: 'documents', label: 'Études' },
   { key: 'copilote', label: 'Copilote', ia: true },
   // RADAR-2 (Lot 1) — « Veille » QUITTE le rail : on l'atteint par la porte « Veille » du hub Radar.
   { key: 'radar', label: 'Radar' },
@@ -117,14 +118,15 @@ function OutilCard({ m, open }: { m: (typeof MODULES)[number]; open: (k: string)
       data-outil={m.key}
       onClick={() => open(m.key)}
       /* RETOURS-4 S3/S8 — survol PLEIN (dégradé vert profond, contenu inversé en encre sombre) via .hover-fill. */
+      /* OUTILS-ETUDES-1 (retouche lisibilité, planche N-Outils) — liseré vert 3 px (override local du
+         2 px de .door-hot, pour ne pas toucher les autres cartes .door-hot). */
       className="door door-hot hover-fill mb-0 w-full text-left"
+      style={{ borderLeftWidth: '3px' }}
     >
-      <div className="text-xs font-medium text-txt">{m.label}</div>
-      {/* RETOURS-7 Z3 — une SEULE ligne : nowrap + ellipse (truncate). Les descriptions trop longues
-          pour la largeur du panneau (mesuré) portent `descSmall` → police réduite d'un point plutôt
-          qu'une ellipse. `title` garde le texte intégral au survol. */}
-      <div
-        className={`mt-0.5 truncate leading-snug text-txt-dim ${m.descSmall ? 'text-[9.5px]' : 'text-[10.5px]'}`}>
+      <div className="text-[13px] font-semibold text-txt">{m.label}</div>
+      {/* OUTILS-ETUDES-1 — description 12 px, sur DEUX lignes si besoin, JAMAIS tronquée (plus de
+          truncate ni de descSmall) : la phrase d'accroche de la planche reste lisible en entier. */}
+      <div className="mt-0.5 leading-snug text-[12px] text-txt-dim">
         {m.desc}
       </div>
     </button>
@@ -232,18 +234,32 @@ export function OutilsPanel() {
     if (k === 'comparer') { useApp.getState().openCompare(); return }
     setModule(k)
   }
+  const visibles = MODULES.filter((m) => !m.hidden)
   return (
     <aside className="flex h-full w-[320px] shrink-0 flex-col border-r border-line bg-surface-1">
       <div className="shrink-0 px-5 pb-2 pt-5">
-        <h2 className="text-sm font-medium text-txt-hi">Outils</h2>
-        <p className="mt-0.5 text-[11px] leading-snug text-txt-dim">
-          {MODULES.filter((m) => !m.hidden).length} outils fonciers, du repérage à l’action.
+        {/* OUTILS-ETUDES-1 (retouche lisibilité) — titre 16 px, sous-titre 12 px (planche N-Outils). */}
+        <h2 className="text-[16px] font-semibold text-txt-hi">Outils</h2>
+        <p className="mt-0.5 text-[12px] leading-snug text-txt-dim">
+          {visibles.length} outils pour chercher, comparer et regarder.
         </p>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-5 pb-5">
-        {MODULES.filter((m) => !m.hidden).map((m) => (
-          <OutilCard key={m.key} m={m} open={openOutil} />
-        ))}
+      {/* OUTILS-ETUDES-1 (planche N-Outils) — les outils visibles sont groupés par FAMILLE (GROUPS),
+          chacune précédée de son en-tête ; une famille sans outil visible n'est pas rendue. L'ordre des
+          cartes dans une famille suit la déclaration de MODULES. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-5">
+        {GROUPS.map((g) => {
+          const outils = visibles.filter((m) => m.group === g.key)
+          if (outils.length === 0) return null
+          return (
+            <div key={g.key} className="flex flex-col gap-2">
+              <div className="label-caps text-[11px] text-txt-dim">{g.label}</div>
+              {outils.map((m) => (
+                <OutilCard key={m.key} m={m} open={openOutil} />
+              ))}
+            </div>
+          )
+        })}
       </div>
     </aside>
   )

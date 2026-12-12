@@ -152,24 +152,48 @@ def test_v5f_prouve_casse_sur_une_lecture_directe(monkeypatch):
     assert any("chiffre_lu_en_direct_hors_registre" in d for d in r.details)
 
 
-def test_v5f_vert_sur_les_16_outils():
+# OUTILS-ETUDES-1 — les clés des études SERVIES par la page Études (frontend catalogue.ts).
+_ETUDES_ATTENDUES = {
+    "etude-faisabilite", "gabarit", "analyse-annonce", "bilan",
+    "dossier", "apporteur", "pre-dossier", "page-acquereur",
+}
+
+
+def _cles_etudes_page() -> set[str]:
+    """Les clés du CATALOGUE des études (frontend/src/components/documents/catalogue.ts) : chaque
+    entrée `{ key: '…', nom: … }`. Les champs d'interface (`key: string`, sans quote) sont exclus."""
+    import re
+    from pathlib import Path
+    p = Path(CV.__file__).resolve().parents[2] / "frontend/src/components/documents/catalogue.ts"
+    return {m.group(1) for m in re.finditer(r"\bkey:\s*'([^']+)'", p.read_text(encoding="utf-8"))}
+
+
+def test_v5f_vert_sur_les_14_outils_et_8_etudes():
     """Sur l'état réel : les outils du menu (registry.ts) ont tous leur robinet, et chaque chiffre
-    servi est un id du registre — aucune lecture directe. ETUDIER-BIEN-2 (Lot C) : « Étudier un bien »
-    (scoreur-adresse) retiré → 18 → 17. DENSIFIER-PLI (PISCINES-2 Lot B) : « Densifier l'existant »
-    (renouvellement) retiré du menu et plié dans le filtre Capacité (« Déjà bâti ») → 17 → 16.
-    IMPLANTATION-4 (LOT A) : « Étude de faisabilité » (programme) QUITTE les Outils pour vivre dans Docs
-    (overlay ouvert par ouvrirEtude, `registry` `programme` → hidden) → 16 → 15. ANNONCE-1 : « Analyser
-    une annonce » (analyser-annonce) ajouté au menu, robinet `outil_analyser_annonce` (adresse → fiche
-    parcelle ; lien → prix demandé opposé au repère commune, chiffres du Radar) → 15 → 16.
-    PAGE-ACQUEREUR-1 : « Page acquéreur » (page-acquereur) ajouté au menu, robinet `outil_page_acquereur`
-    (réutilise le gabarit, la SDP résiduelle du run servi, la hauteur du bâti, la zone PLU, la taxe) → 16 → 17."""
+    servi est un id du registre — aucune lecture directe.
+    OUTILS-ETUDES-1 (mandat, accord Vic) : les études — qui PARTENT d'une parcelle et PRODUISENT un
+    document — vivent sur la page Études (catalogue.ts), pas au menu Outils. HUIT études : Étude de
+    faisabilité, Gabarit réglementaire, Estimer un bien, Bilan promoteur, Dossier de la parcelle, Brief
+    apporteur, Pré-dossier PC, et **Page acquéreur** (arrivée de main comme 17e outil, rangée ici). Les
+    clés `programme`, `gabarit`, `analyser-annonce`, `page-acquereur` restent au registre en `hidden`
+    (routes #m=… conservées) mais SANS carte au menu → le menu reste à 14. Ce garde protège le RANGEMENT
+    (chaque chose à un seul endroit), pas seulement un nombre : il exige les 14 outils AU MENU **et** les
+    8 études À LA PAGE ÉTUDES. Historique : scoreur-adresse retiré (18→17), renouvellement plié (17→16),
+    programme→Études, analyser-annonce et gabarit → Études (→14 outils), page-acquereur → Études (8e étude)."""
     cles = CV._cles_outils_menu()
-    assert len(cles) == 17, f"attendu 17 outils au menu, vu {len(cles)} : {sorted(cles)}"
+    assert len(cles) == 14, f"attendu 14 outils au menu, vu {len(cles)} : {sorted(cles)}"
     assert "scoreur-adresse" not in cles
     assert "renouvellement" not in cles
-    assert "programme" not in cles                 # l'Étude de faisabilité a quitté les Outils (→ Docs)
-    assert "analyser-annonce" in cles              # ANNONCE-1 — ajouté au menu, robinet outil_analyser_annonce
-    assert "page-acquereur" in cles                # PAGE-ACQUEREUR-1 — ajouté au menu, robinet outil_page_acquereur
+    assert "programme" not in cles                 # Étude de faisabilité → page Études
+    assert "gabarit" not in cles                   # Gabarit réglementaire → page Études
+    assert "analyser-annonce" not in cles          # Estimer un bien → page Études
+    assert "page-acquereur" not in cles            # OUTILS-ETUDES-1 — Page acquéreur → page Études (hors menu)
+    # Les 8 études sont bien SERVIES par la page Études (le garde protège le rangement, pas qu'un nombre).
+    etudes = _cles_etudes_page()
+    assert _ETUDES_ATTENDUES <= etudes, (
+        f"études manquantes à la page Études : {sorted(_ETUDES_ATTENDUES - etudes)}")
+    # les ex-outils rangés en études y sont bien présents (Gabarit, Estimer un bien, Page acquéreur).
+    assert {"gabarit", "analyse-annonce", "page-acquereur"} <= etudes
     r = CV.verrou_outils_registre()
     assert r.verdict == "ok", r.details[:5]
-    assert "17 outils du menu" in r.preuve
+    assert "14 outils du menu" in r.preuve
