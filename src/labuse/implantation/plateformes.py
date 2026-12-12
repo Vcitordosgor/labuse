@@ -15,7 +15,8 @@ from sqlalchemy import text
 class CotesEtude:
     """Réutiliser les mesures réussies entre variantes du même calcul uniquement."""
 
-    def __init__(self, session, ressources=None):
+    def __init__(self, session, ressources=None, *, grille_requise=False):
+        self.grille_requise = grille_requise
         self.session = session
         self.ressources = ressources
         self.client = None
@@ -37,7 +38,7 @@ class CotesEtude:
     def lire(self, points):
         cles = [p.wkb for p in points]
         inconnus = {k: p for k, p in zip(cles, points) if k not in self.mesures}
-        if inconnus:
+        if inconnus and (self.fond is not None or not self.grille_requise):
             points_a_lire = list(inconnus.values())
             zs = self.fond.lire(points_a_lire) if self.fond is not None else _lire_source(self, points_a_lire)
             if len(zs) == len(inconnus):

@@ -1,7 +1,7 @@
 """Fenêtre de terrain native pour toute une étude. Altitudes REUN89, coordonnées EPSG:2975."""
 from dataclasses import dataclass
 from hashlib import sha256
-from pathlib import Path
+from sqlalchemy import text
 import logging
 
 import numpy as np
@@ -67,55 +67,63 @@ def _extraire(dataset, fenetre, source, pas, acquisition=None):
                          source, pas, empr, projection, acquisition)
 
 
+LIVRAISON_REGIONALE = "RGEALTI_2-0_5M_ASC_RGR92UTM40S-REUN89_D974_2023-09-05"
+
+
+def _region(session, bbox):
+    """Fenêtre bornée avant l’union des tuiles, sans interpolation entre les pixels."""
+    from affine import Affine
+    from rasterio.transform import array_bounds
+
+    ligne = session.execute(text("""
+        WITH cadre AS (SELECT ST_MakeEnvelope(:x0,:y0,:x1,:y1,2975) AS geom),
+        extrait AS (
+          SELECT ST_Union(ST_Clip(rast, geom)) AS r
+          FROM public.etude_mnt_974_20230905, cadre WHERE ST_ConvexHull(rast) && geom)
+        SELECT ST_UpperLeftX(r), ST_UpperLeftY(r), ST_DumpValues(r, 1)
+        FROM extrait WHERE r IS NOT NULL
+    """), dict(zip(("x0", "y0", "x1", "y1"), bbox))).first()
+    if ligne is None:
+        return None
+    x, y, cellules = ligne
+    valeurs = np.asarray(cellules, dtype="float32")
+    transform = Affine(5, 0, x, 0, -5, y)
+    return TerrainRaster(valeurs, transform, array_bounds(*valeurs.shape, transform),
+                         LIVRAISON_REGIONALE, 5., sha256(valeurs.tobytes()).hexdigest())
+
+
 def charger(session, assiette):
-    """Privilégier la grille fine sur toute l'assiette. Aucun mélange de sources dans un plan."""
-    import httpx
-    import rasterio
+    """Lire les livraisons de la base commune, sans consulter le disque ni le WMS du poste."""
     from rasterio.io import MemoryFile
-    from rasterio.windows import Window, from_bounds
-    from labuse.config import get_settings
+    from sqlalchemy.exc import ProgrammingError
     from labuse.gabarit import sol
 
     if session is None or assiette is None or assiette.is_empty:
         return None
     bbox = sol._fenetre(*assiette.bounds, 15)
-    x0,y0,x1,y1=bbox
+    x0, y0, x1, y1 = bbox
     if (x1-x0)*(y1-y0) > 1024**2:
         return None
-    try:
-        brut = sol._fetch_wms(*bbox)
-        with MemoryFile(brut) as mem, mem.open() as ds:
-            fenetre = sol._fenetre_native(ds,bbox)
-            if ds.count != 1:
-                raise ValueError("Grille altimétrique incompatible")
-            grille = _extraire(ds, fenetre, "IGN LiDAR HD MNT", .5)
-            if grille.sous_emprise(assiette):
-                from sqlalchemy.exc import SQLAlchemyError
-                try:
-                    with session.begin_nested():
-                        grille.acquisition = sol.acquisition(session, *bbox)
-                except SQLAlchemyError:
-                    grille.acquisition = None
+    for table in ("etude_fenetres_lidar", "etude_mnt_974_20230905"):
+        try:
+            with session.begin_nested():
+                if table == "etude_fenetres_lidar":
+                    ligne = session.execute(text("""
+                        SELECT geotiff, acquisition FROM public.etude_fenetres_lidar
+                        WHERE ouest <= :x0 AND sud <= :y0 AND est >= :x1 AND nord >= :y1
+                        ORDER BY (est-ouest)*(nord-sud), ouest, sud, est, nord LIMIT 1
+                    """), dict(zip(("x0", "y0", "x1", "y1"), bbox))).first()
+                    if ligne is None:
+                        continue
+                    with MemoryFile(bytes(ligne.geotiff)) as mem, mem.open() as ds:
+                        grille = _extraire(ds, sol._fenetre_native(ds, bbox),
+                                           "IGN LiDAR HD MNT", .5, ligne.acquisition)
+                else:
+                    grille = _region(session, bbox)
+            if grille and grille.sous_emprise(assiette):
                 return grille
-    except (OSError, ValueError, httpx.HTTPError):
-        logging.getLogger(__name__).info("Fenêtre LiDAR HD indisponible")
-    path = Path(get_settings().mnt5m_file)
-    if not path.is_file():
-        return None
-    try:
-        with rasterio.open(path) as ds:
-            t=ds.tags()
-            if (ds.count != 1 or ds.crs is None or ds.crs.to_epsg()!=2975 or ds.res!=(5.,5.)
-                    or t.get('SOURCE')!='IGN RGE ALTI' or t.get('VERTICAL_DATUM')!='REUN89'
-                    or not t.get('LIVRAISON','').startswith('RGEALTI_2-0_5M_ASC_RGR92UTM40S-REUN89_D974_')):
-                return None
-            w=from_bounds(*bbox,ds.transform)
-            c,r=int(np.floor(w.col_off)),int(np.floor(w.row_off))
-            fin_c,fin_r=int(np.ceil(w.col_off+w.width)),int(np.ceil(w.row_off+w.height))
-            if c<0 or r<0 or fin_c>ds.width or fin_r>ds.height:
-                return None
-            grille=_extraire(ds,Window(c,r,fin_c-c,fin_r-r),t['LIVRAISON'],5.)
-            return grille if grille.sous_emprise(assiette) else None
-    except (OSError,ValueError):
-        logging.getLogger(__name__).info("Fond régional indisponible")
-        return None
+        except ProgrammingError as exc:
+            if getattr(exc.orig, "sqlstate", None) != "42P01":
+                raise
+            logging.getLogger(__name__).info("Livraison de relief non installée : %s", table)
+    return None

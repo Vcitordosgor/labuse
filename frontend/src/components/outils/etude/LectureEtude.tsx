@@ -170,9 +170,10 @@ export function AlertesPlan({ decision, liaison, voirCoupure }: {
       {justification.length > 0 && <p>{justification.join(' ')}</p>}
       <button type="button" className="text-mint underline" onClick={voirCoupure}>Voir la coupure</button>
     </Alerte>}
-    {liaison && <Alerte phrase={ancienneProjection ? `${manoeuvre.places_avec_trajectoire} places atteintes en plan. Virages sur la pente non vérifiés.` : liaison.avis ?? (liaison.reliees == null
+    {liaison && <Alerte phrase={ancienneProjection ? `${manoeuvre.places_avec_trajectoire} places atteintes en plan, avec des virages sur la pente à vérifier.` : liaison.avis?.split(/(?<=\.)\s+/)[0] ?? (liaison.reliees == null
       ? 'L’accès au sous-sol n’est pas démontré sur ce plan.'
       : `L’accès au sous-sol reste à valider (${liaison.reliees}/${liaison.total} ${liaison.total === 1 ? 'place reliée' : 'places reliées'} en plan au niveau −1).`)}>
+      {liaison.avis && <p>{liaison.avis}</p>}
       <p>{liaison.motif}{liaison.reliees == null && ' Le sol disponible ne déduit pas de rampe.'}</p>
       {manoeuvre?.virages_a_plat && <p>Le véhicule descend dans l’axe du raccord. L’essai autorise un virage lorsque toute la carrosserie est sur le plancher du sous-sol.</p>}
       {ancienneProjection && <p>Cette révision a testé séparément la giration en plan et le profil dans l’axe de la rampe.</p>}

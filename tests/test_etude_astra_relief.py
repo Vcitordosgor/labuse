@@ -1,5 +1,4 @@
 import numpy as np
-import pytest
 from affine import Affine
 from shapely.geometry import Point, box
 
@@ -30,28 +29,32 @@ def test_nodata_sous_plateforme_ou_bord_hors_fenetre_laisse_lextreme_inconnu():
     assert fond.lire([Point(2.75, 12.25)]) == [None]
 
 
-@pytest.mark.parametrize("datum,attendu", [("REUN89", True), ("inconnu", False)])
-def test_sans_lidar_lire_seulement_un_fond_regional_identifie(tmp_path, monkeypatch, datum, attendu):
-    from types import SimpleNamespace
-    import rasterio
-    from labuse import config
-    from labuse.gabarit import sol
-    from labuse.implantation.relief_terrain import charger
+def test_region_commune_sans_lidar_independante_du_fichier_local(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+    from unittest.mock import Mock
+    from labuse.implantation.relief_terrain import charger, LIVRAISON_REGIONALE
+
+    session = Mock()
+    session.begin_nested.side_effect = lambda: nullcontext()
+    region = (0, 100, [[125.] * 20 for _ in range(20)])
+    session.execute.return_value.first.side_effect = [None, region, None, region, None, None]
+    chemin = tmp_path / "reunion.tif"
+    monkeypatch.setenv("LABUSE_MNT5M_PATH", str(chemin))
+    a = charger(session, box(40,40,60,60))
+    chemin.write_bytes(b"fichier divergent sur un second poste")
+    b = charger(session, box(40,40,60,60))
+    assert a.empreinte == b.empreinte and a.pas == b.pas == 5
+    assert a.source == b.source == LIVRAISON_REGIONALE
+    assert a.lire([Point(50,50)]) == b.lire([Point(50,50)]) == [125.]
+    assert charger(session, box(40,40,60,60)) is None
+
+
+def test_import_regional_refuse_un_fichier_non_identifie_avant_connexion(tmp_path):
+    import subprocess
+    from pathlib import Path
 
     chemin = tmp_path / "reunion.tif"
-    with rasterio.open(chemin, "w", driver="GTiff", count=1, width=20, height=20, dtype="float32",
-                       crs="EPSG:2975", transform=Affine(5,0,0,0,-5,100), nodata=-99999.) as ds:
-        ds.write(np.full((20,20), 125., dtype=np.float32), 1)
-        ds.update_tags(SOURCE="IGN RGE ALTI", LIVRAISON="RGEALTI_2-0_5M_ASC_RGR92UTM40S-REUN89_D974_TEST",
-                       VERTICAL_DATUM=datum)
-
-    def hors_ligne(*args):
-        raise OSError("pas de réseau")
-
-    monkeypatch.setattr(sol, "_fetch_wms", hors_ligne)
-    monkeypatch.setattr(config, "get_settings", lambda: SimpleNamespace(mnt5m_file=chemin))
-    fond = charger(object(), box(40,40,60,60))
-    assert (fond is not None) == attendu
-    if attendu:
-        assert fond.pas == 5 and fond.lire([Point(50,50)]) == [125.]
-        assert "D974_TEST" in fond.libelle()
+    chemin.write_bytes(b"datum inconnu")
+    script = Path(__file__).resolve().parents[1] / "scripts" / "etude_importer_relief.sh"
+    p = subprocess.run(["bash", script, chemin, "sans_connexion"], capture_output=True, text=True)
+    assert p.returncode != 0 and "Livraison régionale non reconnue" in p.stderr

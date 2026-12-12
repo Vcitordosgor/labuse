@@ -32,18 +32,36 @@ export function Comparer({ actuel, autre, garder, choisir }: {
   if (!a) return null
   const mode = (v: EtudeVariante) => v.stationnement.mode === 'sous_sol' ? 'Sous-sol' : v.stationnement.mode === 'aerien' ? 'Aérien' : '—'
   const mesure = (x?: number | null) => x == null ? '—' : fmtDec(x, 1)
-  return <details className="rounded-md border border-line bg-surface-2 p-3 text-sm">
+  const gradins = a.gradins
+  const parking = a.stationnement
+  const tropBas = (gradins?.sous_sol_initial?.places_entieres ?? 0) > 0
+  const manoeuvre = parking.liaison?.manoeuvre
+  const accesInconnu = parking.mode === 'sous_sol' && (!manoeuvre?.virages_a_plat ||
+    manoeuvre.places_avec_trajectoire < parking.places)
+  const essaiSurface = (tropBas || accesInconnu) && actuel.demande.stationnement === 'sous_sol'
+  const fiable = (v: EtudeVariante) => v.decision?.coherent && v.decision.plan === v.resume.logements
+  const comparerParking = <button type="button" className={action} disabled={m.isPending} onClick={() => m.mutate('parking')}>
+    {actuel.demande.stationnement === 'sous_sol' ? 'Tester le stationnement en surface' : 'Tester un sous-sol'}
+  </button>
+  return <section className="rounded-md border border-line bg-surface-2 p-3 text-sm">
+    {tropBas && gradins ? <p className="mb-2 font-medium text-txt-hi">Avec {gradins.logements} logements en gradins, le parking initial ne tient pas sous les planchers.</p>
+      : accesInconnu && <p className="mb-2 font-medium text-txt-hi">Pour retenir {fiable(a) ? `les ${a.resume.logements} logements dessinés` : 'ce plan'}, faites étudier l’accès au sous-sol par un architecte ou testez le stationnement en surface.</p>}
+    {essaiSurface && <div className="mb-2 flex flex-wrap items-center gap-2">
+      {comparerParking}
+      {b?.stationnement.mode === 'aerien' && fiable(b) && fiable(a)
+        ? <p role="status">En surface · {b.resume.logements} logements au plan, contre {a.resume.logements} sur le plan affiché.</p>
+        : <span className="text-xs text-txt-mut">Nombre de logements en surface à calculer.</span>}
+    </div>}
+    {m.isPending && <p role="status" className="mb-2">Calcul en cours. Le dessin actuel est conservé.</p>}
+    {m.error && <p className="mb-2 text-amber" role="alert">{m.error.message}</p>}
+    <details>
     <summary className="cursor-pointer font-medium text-txt-hi">Comparer à demande constante</summary>
     <p className="my-2 text-xs text-txt-mut">Même terrain, mêmes logements et mêmes surfaces demandées. Chaque essai est recalculé et contrôlé. Le plan affiché reste celui du PDF.</p>
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className={action} disabled={m.isPending} onClick={() => m.mutate('parking')}>
-        {actuel.demande.stationnement === 'sous_sol' ? 'Tester le parking aérien' : 'Tester un sous-sol'}
-      </button>
+      {!essaiSurface && comparerParking}
       <label>Profondeur <input aria-label="Profondeur de la barre" className={champ} inputMode="decimal" placeholder="8 à 20" value={prof} onChange={e => setProf(e.target.value)} /> m</label>
       <button type="button" className={action} disabled={m.isPending || !prof} onClick={() => m.mutate('profondeur')}>Tester cette profondeur</button>
     </div>
-    {m.isPending && <p role="status" className="mt-2">Calcul en cours. Le dessin actuel est conservé.</p>}
-    {m.error && <p className="mt-2 text-amber" role="alert">{m.error.message}</p>}
     {autre && b && <>
       <table className="my-3 w-full text-right text-xs tabular-nums">
         <thead><tr><th /><th>Affiché · {actuel.resultat.revision_id?.slice(3, 11)}</th><th>Autre · {autre.resultat.revision_id?.slice(3, 11)}</th></tr></thead>
@@ -63,6 +81,7 @@ export function Comparer({ actuel, autre, garder, choisir }: {
       <button type="button" disabled={m.isPending} className={action} onClick={choisir}>Afficher l’autre plan et son dossier</button>
     </>}
   </details>
+  </section>
 }
 
 const champs = ['Vente par m² de logement avec varangue', 'Travaux par m² clos hors parking', 'Coût par place dessinée', 'Foncier de toute l’assiette', 'Autres coûts de l’opération']

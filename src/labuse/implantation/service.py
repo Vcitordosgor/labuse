@@ -1673,7 +1673,7 @@ def etudier_payload(session, entree: dict) -> dict:
     from .plateformes import CotesEtude
 
     with ExitStack() as ressources:
-        return _calculer_payload(session, entree, CotesEtude(session, ressources))
+        return _calculer_payload(session, entree, CotesEtude(session, ressources, grille_requise=True))
 
 
 def _calculer_payload(session, entree, cotes):

@@ -357,25 +357,32 @@ def _zone_constructible(session, aw: str, zone_cible: Optional[str] = None):
 
 
 def _pente_lidar(session, parcelles: list[Parcelle]) -> Optional[dict]:
-    """Dénivelé/pente via le profil altimétrique LiDAR (RGE ALTI). Réseau requis ; None si indisponible."""
-    try:
-        from labuse.faisabilite.profil_altimetrique import profil_parcelle
-    except Exception:  # noqa: BLE001 — module profil absent (install partielle) : LiDAR non disponible
-        return None
-    idu = max(parcelles, key=lambda p: p.aire_dessin_m2).idu
-    try:
-        prof = profil_parcelle(session, idu)
-    except Exception as _lidar_err:  # noqa: BLE001
-        # FIX-FINAL-1 (NU-E-063) — on ne l'avale plus en silence : l'échec du profil LiDAR est journalisé
-        # (visibilité ops) et renvoyé comme « indisponible » AVEC un motif, jamais un None muet.
-        import logging
-        logging.getLogger("labuse").warning("profil LiDAR %s indisponible : %s", idu, _lidar_err)
-        return {"disponible": False, "motif": "profil altimétrique indisponible (erreur technique)"}
-    if not prof or not prof.get("disponible"):
-        return {"disponible": False, "motif": (prof or {}).get("motif")}
-    return {"disponible": True, "source": prof.get("source"),
-            "denivele_m": round(prof.get("denivele_positif_m", 0.0) + prof.get("denivele_negatif_m", 0.0), 1),
-            "pente_moyenne_pct": prof.get("pente_moyenne_pct"), "pente_max_pct": prof.get("pente_max_pct")}
+    """Profil sur le grand axe de la parcelle, avec les mêmes livraisons que les plans."""
+    from sqlalchemy import text
+    from labuse.faisabilite.profil_altimetrique import _n_points, stats_profil
+    from .relief_terrain import charger as charger_relief
+
+    parcelle = max(parcelles, key=lambda p: p.aire_dessin_m2)
+    fond = charger_relief(session, parcelle.geom_2975)
+    inconnu = {"disponible": False, "motif": "Profil incomplet dans les livraisons de relief de l’étude."}
+    if fond is None:
+        return inconnu
+    wkt = session.execute(text("SELECT ST_AsText(ST_LongestLine(geom_2975, geom_2975)) "
+                               "FROM parcels WHERE idu = :idu"), {"idu": parcelle.idu}).scalar()
+    if not wkt:
+        return inconnu
+    axe = shp_wkt.loads(wkt)
+    n = _n_points(axe.length)
+    distances = [axe.length * i / (n - 1) for i in range(n)]
+    altitudes = fond.lire([axe.interpolate(d) for d in distances])
+    if None in altitudes:
+        return inconnu
+    stats = stats_profil([{"dist_m": d, "alt_m": z} for d, z in zip(distances, altitudes)])
+    if not stats:
+        return inconnu
+    return {"disponible": True, "source": fond.libelle(),
+            "denivele_m": round(stats["denivele_positif_m"] + stats["denivele_negatif_m"], 1),
+            "pente_moyenne_pct": stats["pente_moyenne_pct"], "pente_max_pct": stats["pente_max_pct"]}
 
 
 def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m: float,

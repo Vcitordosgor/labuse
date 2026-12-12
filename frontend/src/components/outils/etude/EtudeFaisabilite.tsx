@@ -737,23 +737,23 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
             <p className="mt-2">Chaque paire compte une fois, au niveau bas. L’escalier intérieur reste à dessiner.</p>
             {variante.programme.duplex.demi_modules_sans_paire > 0 && <p>{variante.programme.duplex.demi_modules_sans_paire} demi-modules sans paire. Leur surface indicative de {fmtDec(variante.programme.duplex.surface_sans_paire_m2, 1)} m² est exclue des logements. Le clos construit reste au plan.</p>}
           </details>}
-          {surfaces && <dl className="mt-3 border-t border-line pt-2 text-xs">
+          {surfaces && <details className="mt-3 border-t border-line pt-2 text-xs"><summary className="cursor-pointer text-mint">Surfaces et périmètre</summary><dl>
             {([['cadastre','Cadastre entier'],['part_etudiee','Part étudiée au prorata'],['contour_mesure','Contour SIG étudié'],['implantation','Zone d’implantation']] as const).map(([k,label]) => <div key={k} className="flex justify-between py-0.5"><dt>{label}</dt><dd>{surfaces[k] == null ? 'Inconnu' : fmtInt(surfaces[k]) + ' m²'}</dd></div>)}
             {lecture && lecture.morceaux.length > 1 && <div className="mt-1">
               <dt>Secteurs distincts</dt><dd>{lecture.morceaux.map(s => s.toLocaleString('fr-FR') + ' m²').join(' + ')}</dd>
             </div>}
-          </dl>}
+          </dl></details>}
           <div className="mt-2 text-[12px] text-txt-mut">Stationnement : {variante.stationnement?.mode === 'sous_sol' ? `sous-sol · ${variante.stationnement.niveaux_sous_sol ?? '—'} niv.` : variante.stationnement?.mode === 'aerien' ? 'aérien' : 'à préciser'}</div>
           {variante.stationnement?.residents != null && <p className="mt-1 text-xs text-txt-mut">
             {variante.stationnement.residents} résidents · {variante.stationnement.visiteurs ?? '—'} visiteurs
             {variante.stationnement.page_arrondi != null && ' · arrondi inférieur'}
           </p>}
-          {variante.stationnement?.conditions?.map(c => <p key={c} className="mt-2 text-xs text-amber">{c}</p>)}
+          {(variante.stationnement?.conditions?.length ?? 0) > 0 && <details className="mt-1 text-xs"><summary className="cursor-pointer text-mint">Hypothèses de stationnement</summary>{variante.stationnement.conditions?.map(c => <p key={c} className="mt-2">{c}</p>)}</details>}
           {payload.terrain_suppose_libere && <div className="mt-1 text-[11px] text-txt-mut">Étude sur terrain nu (bâti supposé démoli).</div>}
           <button type="button" onClick={onModifier} className="mt-3 text-sm text-mint underline underline-offset-2">← Modifier le programme</button>
         </div>
         <div className="rounded-md border border-line bg-surface-2 p-4">
-          <div className="mb-2 text-[11px] uppercase tracking-wide text-txt-mut">Règles du PLU · {payload.regles?.commune} · zone {payload.regles?.zone}{payload.regles?.millesime ? ` · ${payload.regles.millesime}` : ''}</div>
+          <details><summary className="cursor-pointer text-xs text-mint">Règles du PLU · {payload.regles?.commune} · zone {payload.regles?.zone}{payload.regles?.millesime ? ` · ${payload.regles.millesime}` : ''}</summary>
           <ul className="divide-y divide-line">
             {regles.map((r, i) => (
               <li key={i} className="py-2 text-sm">
@@ -776,6 +776,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
               </div>}
             </dl>
           </details>}
+          </details>
         </div>
       </aside>
 
