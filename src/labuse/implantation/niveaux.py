@@ -121,6 +121,9 @@ def coupe(m, *, gradins=False):
         return plateformes[s["ref"]]["rdc_m"] if plateformes else base
 
     bas = min([zero(s) for s in corps] + [y for _, y in profil])
+    precedent = m.get("sous_sol_initial") if gradins else None
+    if precedent and precedent["segments"]:
+        bas = min(bas, precedent["plancher_m"])
     haut = max([zero(s) + (s["niveau"] + 1) * h for s in corps] + [y for _, y in profil])
     sc = min(780 / m["longueur_m"], 245 / (haut - bas))
     x0 = 450 - m["longueur_m"] * sc / 2
@@ -145,6 +148,10 @@ def coupe(m, *, gradins=False):
                 lib = f'{escape(str(s["ref"]))} · {zero(s):.2f} m'
             b.append(f'<text x="{x((s["de"] + s["a"])/2):.1f}" y="{y(zero(s)+(n+0.5)*h)+4:.1f}" '
                      f'font-size="13" text-anchor="middle">{lib}</text>')
+    if precedent:
+        for de, fin in precedent["segments"]:
+            b.append(f'<line x1="{x(de):.1f}" x2="{x(fin):.1f}" y1="{y(precedent["plancher_m"]):.1f}" '
+                     f'y2="{y(precedent["plancher_m"]):.1f}" stroke="#345a91" stroke-width="2" stroke-dasharray="6 3"/>')
     points = " ".join(f"{x(d):.1f},{y(z):.1f}" for d, z in profil)
     b.append(f'<polyline points="{points}" fill="none" stroke="#b8422f" stroke-width="2.5"/>')
     for lib, (d, z) in zip(("B", "B′") if gradins else ("A", "A′"), (profil[0], profil[-1])):
@@ -152,7 +159,9 @@ def coupe(m, *, gradins=False):
     hypothese = ("RDC supposés par bâtiment" if plateformes else f"Niveau zéro supposé à {base:.2f} m")
     b.append(f'<text x="25" y="356" font-size="14">Profil du terrain en rouge · {hypothese} · Hauteur d’étage {h:g} m</text>')
     if gradins:
-        b.append('<text x="25" y="376" font-size="13">Hors toiture et sous-sol. Accès aux paliers et soutènements à dimensionner.</text></svg>')
+        legende = ("Pointillé bleu · plancher du parking initial à titre de comparaison. Accès et structure à reprendre."
+                   if precedent and precedent["segments"] else "Hors toiture et sous-sol. Accès aux paliers et soutènements à dimensionner.")
+        b.append(f'<text x="25" y="376" font-size="13">{legende}</text></svg>')
         return "".join(b)
     b.append('<text x="25" y="376" font-size="13">Hors toiture et sous-sol. Terrassements, gradins et adaptation au terrain à vérifier.</text></svg>')
     return "".join(b).replace(f"{base:.2f} m", f"{base:.2f} m".replace(".", ","))

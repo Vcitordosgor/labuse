@@ -212,7 +212,11 @@ def proposer(cotes, scenario, feature):
     if not m['profil_complet'] or len({s['ref'] for s in m['sections']}) < 2:
         return None
     repartition = _logements_par_type([o for o in dalles if o.kind == "module"], conv)
-    return dict(reserve_hauteur=reserve, terre_plein=volumes(fond, dalles, plateformes),
+    from .recoupement_sous_sol import comparer
+    recoupement = comparer(scene, dalles, plateformes, axe)
+    if recoupement:
+        m["sous_sol_initial"] = recoupement
+    return dict(sous_sol_initial=recoupement, reserve_hauteur=reserve, terre_plein=volumes(fond, dalles, plateformes),
                 circulation=circulation, plateformes=plateformes, par_type=repartition, logements=sum(repartition.values()),
                 egout_aval_m=max(p["egout_aval_m"] for p in plateformes.values()),
                 ecart_rdc_aval_m=round(max(p["rdc_m"]-p["min_m"] for p in plateformes.values()), 2),
