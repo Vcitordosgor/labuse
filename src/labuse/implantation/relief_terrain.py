@@ -75,6 +75,12 @@ def _region(session, bbox):
     from affine import Affine
     from rasterio.transform import array_bounds
 
+    # Dans cette livraison, les centres sont sur les multiples de 5 m en EPSG:2975.
+    # Découper au bord des cellules conserve aussi les cotes en lisière de la fenêtre.
+    from math import ceil, floor
+    x0, y0, x1, y1 = bbox
+    bbox = (5 * floor((x0 - 2.5) / 5) + 2.5, 5 * floor((y0 - 2.5) / 5) + 2.5,
+            5 * ceil((x1 - 2.5) / 5) + 2.5, 5 * ceil((y1 - 2.5) / 5) + 2.5)
     ligne = session.execute(text("""
         WITH cadre AS (SELECT ST_MakeEnvelope(:x0,:y0,:x1,:y1,2975) AS geom),
         extrait AS (

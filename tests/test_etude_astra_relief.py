@@ -43,6 +43,9 @@ def test_region_commune_sans_lidar_independante_du_fichier_local(tmp_path, monke
     a = charger(session, box(40,40,60,60))
     chemin.write_bytes(b"fichier divergent sur un second poste")
     b = charger(session, box(40,40,60,60))
+    assert session.execute.call_args_list[1].args[1] == {
+        "x0": 22.5, "y0": 22.5, "x1": 77.5, "y1": 77.5,
+    }
     assert a.empreinte == b.empreinte and a.pas == b.pas == 5
     assert a.source == b.source == LIVRAISON_REGIONALE
     assert a.lire([Point(50,50)]) == b.lire([Point(50,50)]) == [125.]
