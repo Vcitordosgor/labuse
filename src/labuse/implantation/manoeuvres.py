@@ -1,6 +1,7 @@
 """Essai cinématique du véhicule de référence sur la rampe et dans l'allée dessinée."""
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from heapq import heappop, heappush
 from functools import lru_cache
 from math import asin, atan2, ceil, cos, dist, hypot, pi, sin, tau
@@ -105,6 +106,28 @@ def _passe(poses, libre):
     return True
 
 
+@lru_cache(maxsize=4096)
+def _mouvement(angle0, subdivisions, indice, volant, sens):
+    """Enveloppe d’un mouvement à l’origine du repère, indépendante de la parcelle."""
+    pas_angle = tau/subdivisions
+    pas = RAYON*pas_angle
+    a = angle0 + indice*pas_angle
+    delta = sens*volant*pas_angle
+    if volant:
+        def pose(f):
+            t = a + delta*f
+            return (volant*RAYON*(sin(t)-sin(a)), volant*RAYON*(cos(a)-cos(t)), t)
+    else:
+        def pose(f):
+            return sens*f*pas*cos(a), sens*f*pas*sin(a), a
+    points = [pose(i/3) for i in range(4)]
+    enveloppe = multipoints([coin for p in points for coin in _coins(*p)]).convex_hull
+    if volant:
+        fleche = (RAYON+hypot(EMPATTEMENT+AVANT,LARGEUR/2))*(1-cos(pas_angle/6))
+        enveloppe = enveloppe.buffer(fleche, join_style=2)
+    return points[-1], np.asarray(enveloppe.exterior.coords)
+
+
 def _explorer_allee(passage, origine, maximum=4500, subdivisions=24):
     """Propager des poses reliées dans les seules circulations communes.
 
@@ -115,25 +138,6 @@ def _explorer_allee(passage, origine, maximum=4500, subdivisions=24):
     libre = prep(passage.buffer(1e-6))
     pas_angle = tau/subdivisions
     maille = .7*24/subdivisions
-    pas = RAYON*pas_angle
-
-    @lru_cache(maxsize=432)
-    def mouvement(indice, volant, sens):
-        a = angle0 + indice*pas_angle
-        delta = sens*volant*pas_angle
-        if volant:
-            def pose(f):
-                t = a + delta*f
-                return (volant*RAYON*(sin(t)-sin(a)), volant*RAYON*(cos(a)-cos(t)), t)
-        else:
-            def pose(f):
-                return sens*f*pas*cos(a), sens*f*pas*sin(a), a
-        points = [pose(i/3) for i in range(4)]
-        enveloppe = multipoints([coin for p in points for coin in _coins(*p)]).convex_hull
-        if volant:
-            fleche = (RAYON+hypot(EMPATTEMENT+AVANT,LARGEUR/2))*(1-cos(pas_angle/6))
-            enveloppe = enveloppe.buffer(fleche, join_style=2)
-        return points[-1], np.asarray(enveloppe.exterior.coords)
 
     etats = [(x0,y0,0)]
     parents = [-1]
@@ -147,7 +151,7 @@ def _explorer_allee(passage, origine, maximum=4500, subdivisions=24):
             nb = reprises + int(sens_precedent not in (0,sens))
             cout = (nb,distance+1)
             for volant in (0,-1,1):
-                (dx,dy,_), env = mouvement(h,volant,sens)
+                (dx,dy,_), env = _mouvement(angle0,subdivisions,h,volant,sens)
                 u,v,h2 = x+dx,y+dy,(h+sens*volant)%subdivisions
                 cle = (round(u/maille),round(v/maille),h2,sens)
                 if (cle in vus and vus[cle]<=cout) or not libre.covers(polygons(env + (x, y))):
@@ -168,6 +172,10 @@ def _derniere_manoeuvre(etats, parents, frais, arrivee, libre, maximum_sortie=11
     for i,pose in enumerate(etats):
         caps.setdefault(round((pose[2]-arrivee[2])*12/pi)%24, []).append((i,pose))
 
+    # Le même cap revient pour plusieurs positions de sortie. Trier une fois
+    # les déports transversaux permet de visiter seulement la bande de 90 cm.
+    projections = {}
+
     def jusqu_a(poses, liens, i):
         trajet = []
         while i >= 0:
@@ -181,7 +189,17 @@ def _derniere_manoeuvre(etats, parents, frais, arrivee, libre, maximum_sortie=11
             continue
         ca,sa = cos(a),sin(a)
         candidats = []
-        for i,(ex,ey,_) in caps.get(round((a-arrivee[2])*12/pi)%24, ()):
+        if a not in projections:
+            groupe = caps.get(round((a-arrivee[2])*12/pi)%24, ())
+            projections[a] = sorted((ey*ca-ex*sa, i) for i,(ex,ey,_) in groupe)
+        axe = projections[a]
+        centre = y*ca-x*sa
+        # Préfiltre élargi pour les arrondis des projections. Le critère exact
+        # ci-dessous et le classement des candidats restent ceux du solveur.
+        premier = bisect_left(axe, (centre-.900001,))
+        dernier = bisect_right(axe, (centre+.900001, len(etats)))
+        for _,i in axe[premier:dernier]:
+            ex,ey,_ = etats[i]
             dx,dy = ex-x,ey-y
             devant = dx*ca+dy*sa
             ecart = abs(dy*ca-dx*sa)
