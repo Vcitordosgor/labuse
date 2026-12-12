@@ -179,3 +179,16 @@ def test_pdf_attache_le_reglement_a_la_desserte_mesuree_de_la_variante():
     assert '2,39 m² de desserte' in html and zone['source_url'] in html and 'Étude technique requise.' in html
     assert 'Source altimétrique non renseignée' in html and 'IGN RGE ALTI' not in html
     assert 'Desserte en zone R1' not in rendu_decision(p, 'optimisation', '')['html']
+
+
+def test_longue_liste_de_signalements_repartie_sur_des_pages_identifiees():
+    p = dossier()
+    signalements = [f"Signalement de recette {i:02}" for i in range(13)]
+    p["terrain"]["contraintes_signalees"] = signalements
+    p["revision_id"] = cle_revision(p)
+    html = rendu_decision(p, "votre_programme", "12/12/2026")["html"]
+    pages = [s for s in html.split("<section>") if "<h1>Signalements sur les parcelles</h1>" in s]
+    assert [s.count("<li>") for s in pages] == [7, 6]
+    for page in pages:
+        assert p["revision_id"][:15] in page and "Portée à vérifier" in page
+    assert all(html.count(texte) == 1 for texte in signalements)

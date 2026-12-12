@@ -228,13 +228,24 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
     if not d["coherent"]:
         coupe += "<p>Les comptes par niveau et le programme ne concordent pas. Ne pas engager d’offre sur ces quantités.</p>"
     coupe += "<h2>Portée de l’étude</h2><p>Implantation exploratoire. Les logements ne sont pas des plans intérieurs. Le nombre trouvé ne constitue pas un plafond réglementaire.</p>"
-    alerte = ""
-    signalements = t.get("contraintes_signalees") or []
-    if signalements:
-        alerte += '<h2>Signalements sur les parcelles</h2><p class="note">Portée à vérifier sur l’emprise du projet.</p>'
-        alerte += '<ul class="note">' + ''.join(f"<li>{texte(libelle_signalement(x))}</li>" for x in signalements) + "</ul>"
+    signalements = [texte(libelle_signalement(x)) for x in t.get("contraintes_signalees") or []]
+    portee = '<p class="note">Portée à vérifier sur l’emprise du projet.</p>'
+    def liste_signalements(lignes):
+        return '<ul class="note">' + ''.join(f"<li>{ligne}</li>" for ligne in lignes) + "</ul>"
+
+    pages_signalements = ""
+    if len(signalements) > 8:
+        # Garder le titre, la révision et le contexte avec chaque liste longue.
+        pages = (len(signalements) + 11) // 12
+        par_page = (len(signalements) + pages - 1) // pages
+        for debut in range(0, len(signalements), par_page):
+            pages_signalements += page("Signalements sur les parcelles",
+                                       portee + liste_signalements(signalements[debut:debut + par_page]))
+        alerte = ""
+    elif signalements:
+        alerte = "<h2>Signalements sur les parcelles</h2>" + portee + liste_signalements(signalements)
     else:
-        alerte += '<p class="note">Signalements complémentaires non renseignés dans cette révision.</p>'
+        alerte = '<p class="note">Signalements complémentaires non renseignés dans cette révision.</p>'
     gradins = v.get("gradins")
     avec_gradins = bool(gradins and gradins.get("coupe_svg"))
     html += page("Coupe et niveaux", coupe)
@@ -280,7 +291,7 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
     bilan = " · ".join(f"{n} {k.lower()}" for k,n in sorted(d["controles"].items()))
     preuves = f'<p>{len(controles)} contrôles · {texte(bilan)}</p><div class="sources">'
     lignes = [[c.get("nom"), c.get("resultat")] for c in controles]
-    if len(lignes) > 22:
+    if len(lignes) > 16:
         milieu = (len(lignes) + 1) // 2
         # Préserver chaque point et son état. Un emplacement absent reste vide.
         paires = [g + (lignes[i+milieu] if i+milieu < len(lignes) else [" ", " "])
@@ -299,6 +310,7 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
         preuves += f'<p><a href="{texte(url)}">Consulter le règlement original · {texte(r.get("millesime"))}</a></p>'
     preuves += f'<p class="note">Révision {texte(payload["revision_id"])} · {texte(titre)}</p>'
     html += page("Contrôles et sources", preuves if avec_gradins else preuves + alerte)
+    html += pages_signalements
     if annexe is not None:
         from ..implantation.economie_etude import chiffrer
         b = chiffrer(payload, v, annexe)
