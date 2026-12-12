@@ -1,24 +1,20 @@
-// DOCS-1 (Lot A) — LE CATALOGUE des 8 documents de la catégorie « Documents ». Aucune donnée propre :
-// chaque entrée décrit une PORTE (nom, badges de format, description d'une ligne, type de cible) et le
-// LIBELLÉ du bouton de génération. La génération elle-même lit les fonctions déjà servies (fiche,
-// Comparer, Étude de zone) — ici, QUE de la présentation. L'ordre suit la maquette validée (grille 2×4).
+// OUTILS-ETUDES-1 (planche N-Etudes qui fait foi) — LE CATALOGUE des ÉTUDES de la page « Études ».
+// Aucune donnée propre : chaque entrée décrit une PORTE (nom, badges de format, description d'une
+// ligne, type de cible) et le LIBELLÉ du bouton de génération. La génération lit les fonctions déjà
+// servies (fiche, Étude de faisabilité) — ici, QUE de la présentation.
 //
-// « Comparables DVF » est HORS mandat DOCS-1 (le tiroir de la fiche et sa règle de sélection n'existent
-// pas encore) : sa carte est présente, grisée, « bientôt », non cliquable (`bientot: true`).
+// RANGEMENT (planche N-Etudes) : deux cartes VEDETTES « Les plus utilisées » (Étude de faisabilité,
+// Gabarit réglementaire), puis « Toutes les études » (Estimer un bien, Bilan promoteur, Dossier de la
+// parcelle, Brief apporteur, Pré-dossier PC). La carte « Certificat d'urbanisme » de la planche N'EST
+// PAS affichée : l'outil n'existe pas encore.
+//
+// CHAQUE CHOSE À UN SEUL ENDROIT — les documents « Comparatif », « Courrier » et « Étude de zone » ont
+// QUITTÉ ce catalogue : ce sont des sorties des OUTILS du même nom (Comparer des parcelles, Courrier
+// propriétaire, Étude de zone), qui les génèrent eux-mêmes (ComparePanel, outil Courrier, EtudeZone).
+// La bibliothèque « Mes documents » continue de les lister (docs déjà générés) via ses filtres.
 
 // L’estimation utilise une parcelle identifiée et une surface habitable facultative.
-// ECRANS-NOV-1 §4 — `courrier` : la lettre au propriétaire, servie par l'outil Courrier (pont prérempli).
-export type DocKind = 'parcelle' | 'multi' | 'zone' | 'annonce' | 'courrier'
-
-// ECRANS-NOV-1 §4 — les quatre COLONNES PAR USAGE de la maquette. L'ordre des colonnes et des cartes
-// dans chaque colonne suit la maquette validée.
-export type DocUsage = 'comprendre' | 'chiffrer' | 'partager' | 'secteur'
-export const USAGES: { key: DocUsage; titre: string }[] = [
-  { key: 'comprendre', titre: 'Comprendre la parcelle' },
-  { key: 'chiffrer', titre: 'Chiffrer un projet' },
-  { key: 'partager', titre: 'Partager et agir' },
-  { key: 'secteur', titre: 'Le secteur' },
-]
+export type DocKind = 'parcelle' | 'annonce'
 
 export interface DocBadge {
   label: string
@@ -29,10 +25,10 @@ export interface DocCatalogue {
   key: string
   /** nom affiché sur la carte et en tête de la porte. */
   nom: string
-  /** type de cible : une parcelle · 2–3 parcelles · une parcelle + rayon · annonce · courrier. */
+  /** type de cible : une parcelle · une annonce (adresse exacte). */
   kind: DocKind
-  /** ECRANS-NOV-1 §4 — la colonne « par usage » où la carte vit. */
-  usage: DocUsage
+  /** planche N-Etudes — carte VEDETTE « Les plus utilisées » (grande carte) vs « Toutes les études ». */
+  vedette?: boolean
   /** badges de format (PDF ; ZIP pour le pré-dossier). */
   formats: string[]
   /** description d'une ligne (carte). */
@@ -42,82 +38,63 @@ export interface DocCatalogue {
   /** ligne d'explication sous la parcelle résolue (variante parcelle). */
   explication: string
   /** RETOURS-17 — nom du document dans le fichier exporté (« <IDU> — <fichier>.pdf »). Défaut = `nom`.
-   *  Sert quand le nom de carte diffère du nom d'export (ex. « Estimation »). */
+   *  Sert quand le NOM DE CARTE (planche) diffère du nom d'export établi (ex. « Estimation »). */
   fichier?: string
-  /** « Comparables DVF » — carte présente mais grisée/non cliquable (hors mandat). */
-  bientot?: boolean
 }
 
-// ECRANS-NOV-1 §4 — les DIX documents, rangés par usage (quatre colonnes). Descriptions courtes de la
-// maquette validée. La parcelle se choisit UNE fois en haut de l'écran ; chaque carte « Génère » dessus.
+// OUTILS-ETUDES-1 — les SEPT études. Ordre : les deux vedettes d'abord (« Les plus utilisées »),
+// puis les cinq autres (« Toutes les études »), dans l'ordre de la planche. La parcelle se choisit
+// dans la porte de chaque carte.
 export const CATALOGUE: DocCatalogue[] = [
-  // ── Comprendre la parcelle ──
-  {
-    key: 'dossier', nom: 'Dossier', kind: 'parcelle', usage: 'comprendre', formats: ['PDF'],
-    desc: 'Tout ce que LABUSE sait de la parcelle, en 10 pages. C’est aussi le Flash.',
-    cta: 'Générer le dossier',
-    explication: '',
-  },
-  {
-    key: 'gabarit', nom: 'Gabarit', kind: 'parcelle', usage: 'comprendre', formats: ['PDF'],
-    desc: 'L’enveloppe réglementaire : zone d’implantation, emprise, hauteur, 3D.',
-    cta: 'Générer le gabarit',
-    explication: '',
-  },
-  {
-    // ANNONCE-3 — miroir de l'outil « Analyser une annonce ». RECETTE-4 / ECRANS-NOV-1 — nom « Estimation ».
-    key: 'analyse-annonce', nom: 'Estimation', kind: 'annonce', usage: 'comprendre', formats: ['PDF'],
-    fichier: 'Estimation',
-    desc: 'Prix au m² du bien d’après les ventes voisines, avec sa fourchette.',
-    cta: 'Générer l’estimation',
-    explication: '',
-  },
-  // ── Chiffrer un projet ──
+  // ── Les plus utilisées (vedettes) ──
   {
     // IMPLANTATION-4 (LOT A) — ouvre l'écran d'étude complet (scénarios, plan masse), génère le PDF depuis l'écran.
-    key: 'etude-faisabilite', nom: 'Étude de faisabilité', kind: 'parcelle', usage: 'chiffrer', formats: ['PDF'],
+    key: 'etude-faisabilite', nom: 'Étude de faisabilité', kind: 'parcelle', vedette: true, formats: ['PDF'],
     desc: 'Un plan masse et un programme possibles, dessinés par le moteur.',
     cta: 'Ouvrir l’étude de faisabilité',
     explication: '',
   },
   {
-    // RECETTE-5 / DOCS-1 §4 — le mot « Financier » disparaît côté client : le document s'appelle « Bilan ».
-    key: 'bilan', nom: 'Bilan', kind: 'parcelle', usage: 'chiffrer', formats: ['PDF'],
-    desc: 'Le bilan promoteur, 45 postes, charge foncière, coûts, CA et marge.',
+    key: 'gabarit', nom: 'Gabarit réglementaire', kind: 'parcelle', vedette: true, formats: ['PDF'],
+    fichier: 'Gabarit',
+    desc: 'L’enveloppe réglementaire : zone d’implantation, emprise, hauteur, 3D.',
+    cta: 'Générer le gabarit',
+    explication: '',
+  },
+  // ── Toutes les études ──
+  {
+    // ANNONCE-3 — miroir de l'outil « Estimer un bien ». Nom d'export « Estimation » conservé.
+    key: 'analyse-annonce', nom: 'Estimer un bien', kind: 'annonce', formats: ['PDF'],
+    fichier: 'Estimation',
+    desc: 'Le prix au m² d’après les ventes voisines, avec sa fourchette.',
+    cta: 'Générer l’estimation',
+    explication: '',
+  },
+  {
+    // RECETTE-5 / rule 5 — document renommé « Bilan promoteur » (le mot « Financier » reste masqué).
+    key: 'bilan', nom: 'Bilan promoteur', kind: 'parcelle', formats: ['PDF'],
+    desc: '45 postes : charge foncière, coûts, chiffre d’affaires et marge.',
     cta: 'Générer le bilan',
     explication: '',
   },
   {
-    key: 'comparatif', nom: 'Comparatif', kind: 'multi', usage: 'chiffrer', formats: ['PDF'],
-    desc: 'Deux à trois parcelles côte à côte, critère par critère.',
-    cta: 'Générer le comparatif',
+    key: 'dossier', nom: 'Dossier de la parcelle', kind: 'parcelle', formats: ['PDF'],
+    fichier: 'Dossier',
+    desc: 'Tout ce que LABUSE sait de la parcelle, en 10 pages.',
+    cta: 'Générer le dossier',
     explication: '',
   },
-  // ── Partager et agir ──
   {
-    key: 'apporteur', nom: 'Apporteur', kind: 'parcelle', usage: 'partager', formats: ['PDF'],
+    // rule 5 — « Apporteur » devient « Brief apporteur » sur la carte (et à l'export).
+    key: 'apporteur', nom: 'Brief apporteur', kind: 'parcelle', formats: ['PDF'],
     desc: 'Le brief confidentiel à remettre à un apporteur d’affaires.',
-    cta: 'Générer l’apporteur',
+    cta: 'Générer le brief apporteur',
     explication: '',
   },
   {
-    // ECRANS-NOV-1 §4 — « Courrier » : la lettre au propriétaire, servie par l'outil Courrier (pont prérempli).
-    key: 'courrier', nom: 'Courrier', kind: 'courrier', usage: 'partager', formats: ['PDF'],
-    desc: 'La lettre au propriétaire, à votre nom.',
-    cta: 'Rédiger le courrier',
-    explication: '',
-  },
-  {
-    key: 'pre-dossier', nom: 'Pré-dossier PC', kind: 'parcelle', usage: 'partager', formats: ['ZIP'],
-    desc: 'CERFA et pièces PCMI pré-remplis, dans un ZIP.',
+    key: 'pre-dossier', nom: 'Pré-dossier PC', kind: 'parcelle', formats: ['ZIP'],
+    desc: 'CERFA et pièces du permis pré-remplis, dans un ZIP.',
     cta: 'Générer le pré-dossier PC',
-    explication: '',
-  },
-  // ── Le secteur ──
-  {
-    key: 'etude-zone', nom: 'Étude de zone', kind: 'zone', usage: 'secteur', formats: ['PDF'],
-    desc: 'Le territoire autour de la parcelle, dans le rayon choisi.',
-    cta: 'Générer l’étude de zone',
     explication: '',
   },
 ]

@@ -103,12 +103,12 @@ function BlocDetail({ blocId, siren }: { blocId: number; siren: string | null })
           de bouton) : Assembler (IDU du bloc) · Scan patrimoine (SIREN). Fil de retour vers Blocs. */}
       <div className="mt-1 flex flex-wrap gap-1.5">
         <Bouton niveau="secondaire" ton="vert" data-bloc-assembler disabled={idus.length < 2 || idus.length > max || config.isLoading}
-          onClick={(e) => { e.stopPropagation(); setMselPrefill(idus); setModule('assemblage'); pushOutilRetour({ module: 'blocs-fonciers', label: 'Blocs fonciers' }) }}>
+          onClick={(e) => { e.stopPropagation(); setMselPrefill(idus); setModule('assemblage'); pushOutilRetour({ module: 'blocs-fonciers', label: 'Unités foncières' }) }}>
           {toutLeBloc ? 'Assembler ce bloc →' : `Assembler la sélection (${idus.length}) →`}
         </Bouton>
         {siren && (
           <Bouton niveau="secondaire" ton="vert" data-bloc-scan
-            onClick={(e) => { e.stopPropagation(); setM02Prefill(siren); setModule('patrimoine'); pushOutilRetour({ module: 'blocs-fonciers', label: 'Blocs fonciers' }) }}>
+            onClick={(e) => { e.stopPropagation(); setM02Prefill(siren); setModule('patrimoine'); pushOutilRetour({ module: 'blocs-fonciers', label: 'Unités foncières' }) }}>
             Scan patrimoine →
           </Bouton>
         )}

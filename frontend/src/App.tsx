@@ -288,7 +288,7 @@ function Toast() {
 // La Carte et le CRM n'avaient pas de h1 ; chaque vue en porte désormais un (visuellement masqué).
 function titreVueA11y(view: string, module: string | null): string {
   const vues: Record<string, string> = {
-    cartes: 'Carte du foncier', documents: 'Documents', sources: 'Sources',
+    cartes: 'Carte du foncier', documents: 'Études', sources: 'Sources',
     copilote: 'Copilote', radar: 'Radar foncier', veille: 'Veille', projets: 'Projets', crm: 'CRM',
   }
   if (view === 'cartes' && module) return MODULES.find((outil) => outil.key === module)?.label ?? 'Outils'
@@ -421,6 +421,15 @@ export default function App() {
     if (sv) useApp.getState().openSurveillance(sv === 'criteres' ? 'criteres' : 'parcelles')
     // DASHBOARD-V1 — deep-link de la Tour de contrôle (#admin=1) ; la garde reste au backend.
     if (p.get('admin') === '1') setView('admin')
+    // OUTILS-ETUDES-1 — la page « Études » (ex-« Docs », vue interne 'documents') devient adressable :
+    // #etudes=1 (nouvelle adresse). Les ANCIENNES formes #docs=1 / #documents=1 y REDIRIGENT (même vue).
+    if (p.get('etudes') === '1' || p.get('docs') === '1' || p.get('documents') === '1') setView('documents')
+    // … et la barre d'adresse suit la NOUVELLE adresse : on réécrit #docs / #documents → #etudes tout de
+    // suite (replaceState ne déclenche NI popstate NI hashchange → pas de boucle ; idempotent si déjà #etudes).
+    if (p.get('docs') === '1' || p.get('documents') === '1') {
+      const neuf = hash.replace(/([#&])(?:docs|documents)=1/, '$1etudes=1')
+      window.history.replaceState(null, '', neuf)
+    }
     // (Alias d'URL #pg=vues / pg=segments retiré avec le spin-off « Vues » — M12 Lot C-bis.)
     }
     appliquer()                                        // montage / rechargement (deep-link)
@@ -451,6 +460,7 @@ export default function App() {
     if (selectedIdu) add(`idu=${selectedIdu}`)   // GB-032 — fiche partageable/réhydratable
     if (view === 'admin') add('admin=1')         // DASHBOARD-V1 — la Tour de contrôle survit au reload
     if (view === 'radar') add('radar=1')         // RADAR-CATÉGORIE (T1) — la catégorie survit au reload
+    if (view === 'documents') add('etudes=1')    // OUTILS-ETUDES-1 — la page Études survit au reload / est partageable
     window.history.replaceState(null, '', h || window.location.pathname + window.location.search)
   }, [filters, zone, module, commune, verdict, view, selectedIdu])
 
