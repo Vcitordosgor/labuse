@@ -15,6 +15,7 @@ function refArticle(c: { citation?: string | null; regle?: string }): string | n
 // Développe les sigles d'urbanisme en toutes lettres (le mandat : « sans sigles ni noms techniques »).
 function sansSigles(s: string): string {
   return s
+    .replace(/\bemplacement_reserve\b/gi, 'emplacement réservé')
     .replace(/\bEBC\b/g, 'espace boisé classé').replace(/\bebc\b/g, 'espace boisé classé')
     .replace(/\bSUP\b/g, 'servitude d\'utilité publique').replace(/\bsup\b/g, 'servitude d\'utilité publique')
     .replace(/\bER\b/g, 'emplacement réservé')
@@ -47,7 +48,8 @@ function reformuler(s: string): string {
 }
 function texte(s?: string | null) {
   const t = s?.trim()
-  if (!t || /^[-—]$/.test(t) || estDumpTechnique(t)) return ''
+  if (!t || /^[-—]$/.test(t)) return ''
+  if (estDumpTechnique(t) && !t.split(',').every(x => /^(?:emplacement_reserve|ebc|sup|servitude)$/i.test(x.trim()))) return ''
   return reformuler(sansSigles(nombresFr(t)).replace(/\s*Source\s*:\s*https?:\/\/\S+/i, '').trim())
 }
 
@@ -86,7 +88,7 @@ export function ControleLigne({ c, voir }: { c: EtudeControle; voir?: () => void
       <span className={`mt-0.5 shrink-0 text-[11px] ${ton}`}>{c.resultat}</span>
     </span>
     <span className="flex min-w-0 items-center gap-1 text-xs text-txt-mut">
-      <span className={depliable ? 'min-w-0 flex-1 truncate group-open:hidden' : ''}>{court}</span>
+      <span className={depliable ? 'min-w-0 flex-1 break-words group-open:hidden' : ''}>{court}</span>
       {depliable && <>
         <span className="sr-only group-open:hidden">Voir le détail</span>
         <span className="hidden flex-1 text-mint group-open:block">Réduire</span>

@@ -1595,7 +1595,9 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
             _det = (f"retiré(s) de la zone d'implantation ({_retire:.0f} m²) : " + " ; ".join(_libs)
                     + (" — autres servitudes non interprétées, à confirmer"
                        if any(k in autres for k in ("sup", "servitude")) else " — à confirmer au règlement"))
-        out.append(ControleReg("ER / EBC / SUP / servitudes", "présente(s)", ", ".join(autres),
+        libelles = {"emplacement_reserve": "emplacement réservé", "ebc": "espace boisé classé",
+                    "sup": "servitude d’utilité publique", "servitude": "servitude"}
+        out.append(ControleReg("ER / EBC / SUP / servitudes", "présente(s)", ", ".join(libelles[k] for k in autres),
                                A_CONFIRMER, detail=_det))
     elif terrain.contraintes.get("prescriptions_non_chargees"):
         out.append(ControleReg("ER / EBC / SUP / servitudes", "prescriptions du PLU non chargées",
