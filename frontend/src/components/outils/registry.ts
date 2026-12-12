@@ -141,6 +141,13 @@ export const MODULES: ModuleDef[] = [
   { key: 'analyser-annonce', num: 'N1', group: 'secteur', hidden: true,
     label: 'Estimer un bien', desc: 'Le prix d\'un bien, par adresse exacte ou référence cadastrale.' },
 
+  // Page acquéreur — M32 (PAGE-ACQUEREUR-1, arrivée de main). OUTILS-ETUDES-1 : part d'une parcelle et
+  // PRODUIT un document → sa place est la page Études (carte « Toutes les études »), pas le menu Outils.
+  // `hidden` : route #m=page-acquereur et tous les points d'entrée existants (fiche, deep-link, copilote)
+  // continuent de résoudre l'outil ; simplement plus de carte au Rail. Le menu reste à 14.
+  { key: 'page-acquereur', num: 'M32', group: 'parcelle', hidden: true,
+    label: 'Page acquéreur', desc: 'Ce que votre client peut faire de la maison ou du terrain, à lui remettre.' },
+
   // ── RETIRÉS DU PRODUIT (dormants — composants, endpoints et tests conservés au dépôt) ──
   // M137-K : « Radar des ventes » (M25 — recouvre l'Analyse LABUSE). · M137-N : « Foncier fantôme » (M07,
   // nom non fidèle) & « Mode bailleur » (M06). · M129-C : « division ». · 21/08/2026 : « Simulateur ZAN »

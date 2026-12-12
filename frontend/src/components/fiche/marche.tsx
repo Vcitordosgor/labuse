@@ -1,30 +1,60 @@
 /**
- * fiche/marche.tsx — RETOURS-11F4 (découpe de Fiche.tsx, section F7).
- * « Marché et secteur », recentrée sur le PRIX (cible F7 + doctrine F0 « un fait, une section ») :
- *  - terrain nu secteur (valeur d'en-tête), bâti secteur par type (marcheLines), neuf VEFA commune,
- *  - PRIX DE SORTIE bâti secteur (fait UNIQUE ici ; la Constructibilité y renvoie, cf. F5),
- *  - ventes < 100 m (voisinage proche) — le nombre de PERMIS en est retiré (les permis vivent dans
- *    « Autour », un seul tableau, F0),
- *  - le contexte SOCIO-ÉCO (Filosofi + parc social) et l'historique permis de la parcelle DÉMÉNAGENT
- *    vers « Autour de cette parcelle » (F0) — Marché ne porte plus que du prix.
- * Auto-suffisante : re-dérive dvfSecteur + marcheLines depuis `f` ; bilan via queryKey ['bilan',idu].
+ * fiche/marche.tsx — fiche parcelle v9, section « Marché » (planche Marche.dc.html).
+ *
+ * La planche fait foi. Ordre des blocs reproduit à l'identique :
+ *   B1  Prix médians autour de la parcelle — Terrain nu [vert] / Maison / Appartement, EN LIGNES
+ *       (€/m² + n ventes + périmètre), puis une note « ventes {années} ».
+ *   B2  Ce terrain, au prix du secteur — carte à bord vert, fourchette en GRAND + « estimation
+ *       indicative », puis un repli « Fiabilité de l'estimation » (fermé). N'APPARAÎT QUE sur un terrain
+ *       à bâtir (zone U ou AU) : une parcelle agricole ou naturelle n'a pas de valeur de terrain à bâtir.
+ *   B3  Secteur face à la commune — écart %, réglette, tendance. Comparaison LIKE-FOR-LIKE (le secteur et
+ *       la commune sont tous deux des prix de bâti du MÊME type) : le libellé le dit, plus de « terrain nu ».
+ *   B4  Commune de {X} — EN LIGNES : ventes au dernier trimestre, logements autorisés, logement neuf
+ *       (VEFA), loyers. Une ligne non servie est omise, jamais inventée.
+ *   B5  Permis de construire — tableau de proximité + activité de dépôt.
+ *   B6  Aller plus loin ×3 — Marché · commune / Permis de la commune / Estimer.
+ *   B7  Repli « N vérifications sans objet ».
+ *   Source : demandes de valeurs foncières · Sitadel · Observatoire local des loyers.
+ *
+ * Doctrine F0 : un fait, une seule place ; aucun bandeau vert de résumé en tête ; valeurs servies
+ * seulement (jamais une valeur de planche en dur) ; sigles écrits en entier ; pas de mot en capitales
+ * dans les phrases ; pas de jargon.
  */
+import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { getFaisabilite, getMonSecteur, radarClic } from '../../lib/api'
-import { fmtInt, fmtDateNum, fmtMoisAn, casseSociete } from '../../lib/format'
-import { fourchette, FOURCHETTE_MENTION } from '../../lib/fourchette'   // FIX-PRIX-ET-OPPORTUNITES — fourchette ±30 %
-import { enteteMarche } from '../../lib/marche'   // OUTIL-COMMUNES-FIX-11 LOT 1 — en-tête cohérent (1 série)
-import { Siren } from '../shared/Siren'   // FICHE-ORFEVRERIE-1 (Lot D, pt 28) — SIREN cliquable Pappers
+import { getFaisabilite, getMonSecteur } from '../../lib/api'
+import { fmtInt, fmtMoisAn, fmtDateSitadel } from '../../lib/format'
+import { fourchette, FOURCHETTE_MENTION } from '../../lib/fourchette'
+import { enteteMarche } from '../../lib/marche'   // en-tête cohérent (une seule série)
 import type { Fiche } from '../../lib/types'
 import { useApp } from '../../store/useApp'
 import { IC, RefDrawer, Line, FactRow, FactNote } from './primitives'
-// KELFONCIER-FIX-2 (Lot I) — maquette v3 : Verdict + Tuiles c3 (prix par type) + Réglette (secteur↔commune).
-// FICHE-FIX-4 (Lot J) — prix de sortie / valeur / loyers / acquéreur PM en Ligne, méthode en « i ».
-import { Verdict, Tuiles, type Tuile, Reglette, Lignes, Ligne, InfoI, Case, AllerPlusLoin } from './formes'
+import { Reglette, InfoI, Case, Repli, AllerPlusLoin, type OutilAPL } from './formes'
+import { PermitsProximityBlock } from './PermitsProximityBlock'
 
-// FICHE-RANGEMENT-2 Lot 1 — §1 Identité : la DERNIÈRE VENTE / mutation DVF de la parcelle (fait
-// d'identité du bien), extraite pour la future section. C4 : une mutation multi-parcelles porte le
-// prix GLOBAL, jamais celui de cette parcelle seule (dit tel quel).
+// Ligne de la planche (B1 et B4) : titre + sous-ligne grise à gauche, valeur à droite. La valeur peut
+// être grosse et mono (B1 : €/m²) ou simple (B4 : un nombre). `vert` = valeur en vert (le terrain nu, sujet
+// de la section). Bordure basse comme la planche, sauf la dernière ligne (`last`).
+function LigneMarche({ label, sous, valeur, unite, vert, last }: {
+  label: ReactNode; sous?: ReactNode; valeur: ReactNode; unite?: ReactNode; vert?: boolean; last?: boolean
+}) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '9px 0',
+      ...(last ? {} : { borderBottom: '1px solid var(--line)' }) }}>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--txt-hi)' }}>{label}</div>
+        {sous != null && <div style={{ fontSize: 12, color: 'var(--txt-dim)' }}>{sous}</div>}
+      </div>
+      <div style={{ whiteSpace: 'nowrap', fontSize: 12, color: 'var(--txt-dim)', fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>
+        <span style={{ fontWeight: vert ? 500 : 700, fontSize: unite ? 18 : 13, color: vert ? 'var(--mint)' : 'var(--txt-hi)' }}>{valeur}</span>
+        {unite != null && <> {unite}</>}
+      </div>
+    </div>
+  )
+}
+
+// §1 Identité : la DERNIÈRE VENTE / mutation DVF de la parcelle (fait d'identité du bien), composée là.
+// C4 : une mutation multi-parcelles porte le prix GLOBAL, jamais celui de cette parcelle seule.
 export function DerniereVenteBlock({ f }: { f: Fiche }) {
   const dm = f.dvf_parcelle?.derniere_mutation as { date_mutation?: string | null; nature?: string | null; valeur?: number | null; multi_parcelles?: boolean; adresse?: string | null; nombre_pieces?: number | null; surface_carrez_m2?: number | null; nombre_lots?: number | null } | null | undefined
   if (!dm?.date_mutation) return null
@@ -49,252 +79,239 @@ export function DerniereVenteBlock({ f }: { f: Fiche }) {
 }
 
 export function MarcheSection({ f, idu }: { f: Fiche; idu: string }) {
-  const setRadarToOpen = useApp((s) => s.setRadarToOpen)
-  const openRadar = useApp((s) => s.openRadar)
-  const annonces = f.radar_annonces?.liste ?? []
   const faisa = useQuery({ queryKey: ['bilan', idu], queryFn: () => getFaisabilite(idu), enabled: !!f })
-  // SECTEUR = prix du TERRAIN NU SEUL (dvf_marche `bati_m2=0`) — jamais moyenné avec le bâti (M137-G).
+  // SECTEUR = prix du TERRAIN NU SEUL (dvf_marche `type_bien='terrain'`) — jamais moyenné avec le bâti.
   const dvfSecteur = f.dvf_parcelle?.secteur?.find((s) => s.type_bien === 'terrain')
-  // FICHE-RANGEMENT-3 Lot 1 — « Commerces et services à proximité » (layer amenites) et « Permis
-  // SITADEL » (layer sitadel) vivent déjà en §9 Quartier (proximites_equipements, PermitsProximityBlock,
-  // DepotsBlock) → retirés de §8 Marché pour qu'un fait ne vive qu'une fois.
-  const marcheLines = f.lines.filter((l) => l.onglet === 'marche' && l.layer !== 'amenites' && l.layer !== 'sitadel')
-  const mb = faisa.data?.marche
-  // ETUDIER-BIEN-2 Lot A — les 3 faits UNIQUES de l'outil « Étudier un bien » (supprimé, cf.
-  // ETUDIER-BIEN-1) rapatriés ICI, servis par le MÊME endpoint /outils/mon-secteur (rendu, pas
-  // nouveau calcul) : écart secteur ↔ commune entière, médiane par type au rayon, annonces Radar
-  // dans le rayon. Le terrain nu par type reste la médiane de SECTION (`dvfSecteur`, valeur foi de
-  // la fiche) — jamais le rayon (ETUDIER-BIEN-2 Lot B tranche la divergence terrain nu).
+  // B1 : médianes par type servies par /outils/mon-secteur (rendu, pas nouveau calcul). Terrain nu =
+  // médiane de SECTION (valeur foi de la fiche) ; maison/appartement au rayon adaptatif.
   const secteurQ = useQuery({ queryKey: ['mon-secteur', idu], queryFn: () => getMonSecteur(idu), enabled: !!idu })
   const ms = secteurQ.data
   const ec = ms?.secteur_bati?.ecart_commune
-  // FRONT-CHIFFRES-2 (F10) — le seuil de suffisance (n < 5 → « — ») est appliqué au BACK (mon_secteur
-  // SEUIL_N : `medianes_par_type` renvoie None sous le seuil) ; le front ne le recalcule plus, il lit
-  // les médianes déjà filtrées. Le terrain nu utilise la MÉTHODE CANONIQUE `_terrain_section`
-  // (ms.par_type.terrain_nu, « une seule méthode partout ») au lieu de refiltrer dvf_parcelle.secteur.
+  const mb = faisa.data?.marche
   const parTypeMaison = ms?.par_type?.maison ?? null
   const parTypeAppart = ms?.par_type?.appartement ?? null
   const parTypeTerrain = ms?.par_type?.terrain_nu ?? null
-  const annoncesRayon = ms?.annonces_radar ?? []
-  // COHERENCE-FIX-2 (lot B) — « secteur » ne paraît jamais seul : le périmètre (servi par le back,
-  // `dvfSecteur.perimetre` = « section cadastrale ») accompagne le chiffre. Aucun libellé en dur ici.
-  // FICHE-ORFEVRERIE-1 (Lot D, pt 25) — plus de « DVF · DVF » : la source (DVF) est nommée UNE fois.
-  // CHASSE-APP-FIX-1 (pt 1) — l'horizon de couverture DVF (« DVF — jusqu'à déc. 2025 ») est RETIRÉ du
-  // contexte client : décision Vic 18/09, aucune date ni millésime de SOURCE n'est montré au client
-  // (réservé à l'admin). La donnée reste servie (fraicheur/dvf_couverture), elle n'est plus affichée.
-  // OUTIL-COMMUNES-FIX-11 LOT 1 — l'en-tête tire prix + TYPE + effectif + périmètre d'UNE SEULE série.
-  // Priorité au TERRAIN NU (sujet du §Marché) s'il est diffusable (≥ seuil) ; sinon repli sur l'ANCIEN
-  // (bâti) AVEC SON propre effectif/rayon/type ; le terrain sous le seuil est dit À PART. Plus jamais le
-  // prix du bâti présenté avec l'effectif/périmètre du terrain (défaut ASTRA-8 §1 : « 2947 €/m² · 1 vente
-  // · section cadastrale » où 2947 = maisons sur 10 ventes à 500 m). `mb` (faisa.marche) = type_prix / n /
-  // radius_m / commune_fallback / median de la MÊME série.
-  const { valeur: enteteValeur, contexte: enteteContexte, terrainInsuffisant, methode: enteteMethode } = enteteMarche(dvfSecteur, mb)
+  // en-tête cohérent (prix + type + effectif + périmètre d'UNE seule série).
+  const { valeur: enteteValeur, contexte: enteteContexte, terrainInsuffisant } = enteteMarche(dvfSecteur, mb)
+
+  // B2 — « ce terrain, au prix du secteur » : seulement sur un terrain À BÂTIR. Une parcelle agricole (A)
+  // ou naturelle (N) n'a pas de valeur de terrain à bâtir : multiplier sa contenance par un prix de terrain
+  // du secteur (surtout tiré de ventes U) fabriquerait un montant faux. On la montre pour les zones U/AU.
+  const famille = f.reglement_plu?.zone_famille
+  const terrainABatir = famille === 'U' || famille === 'AU'
+
+  // B4 « Commune de {X} » — faits de marché de la COMMUNE, UNE LIGNE PAR FAIT (un label + une valeur,
+  // jamais deux fois le même). Lignes de la planche : ventes au dernier trimestre, logements autorisés,
+  // logement neuf (VEFA), loyers. On range à part (B7) les lignes « hors » : potentiel foncier Région et
+  // zone d'activité. On exclut `dvf` (= B1, une seule place), `sitadel` (= le signal), `amenites`, et
+  // `vefa_neuf` (rendu en ligne propre « Logement neuf (VEFA) » — plus de doublon avec la prose).
+  const SANS_OBJET = new Set(['potentiel_foncier_region', 'zone_activite'])
+  const EXCLUS = new Set(['amenites', 'sitadel', 'dvf', 'vefa_neuf'])
+  const communeLines = f.lines.filter((l) => l.onglet === 'marche' && !EXCLUS.has(l.layer ?? '') && !SANS_OBJET.has(l.layer ?? ''))
+  const sansObjetLines = f.lines.filter((l) => l.onglet === 'marche' && SANS_OBJET.has(l.layer ?? ''))
+  const nv = f.dvf_parcelle?.neuf_vefa
+  // Logement neuf (VEFA) servi en prose (ligne `vefa_neuf`) quand l'objet structuré `neuf_vefa` manque :
+  // on en extrait le prix médian (valeur à droite) et la fourchette + l'effectif (sous-ligne). Si le
+  // texte ne se laisse pas lire, la ligne retombe dans la prose de `communeLines` (filet).
+  const vefaLine = f.lines.find((l) => l.onglet === 'marche' && l.layer === 'vefa_neuf')
+  const vefaParse = (() => {
+    if (nv || !vefaLine?.detail) return null
+    const t = vefaLine.detail
+    const med = /médian[^0-9]*~?\s*([\d\s]+)\s*€\/m²/i.exec(t)
+    const bande = /:\s*([\d\s–-]+€\/m²)\s*\(([^)]+)\)/.exec(t)
+    if (!med) return null
+    return { median: med[1].replace(/\s+/g, ' ').trim(), sous: bande ? `${bande[1].trim()} · ${bande[2].trim()}` : undefined }
+  })()
+  const sig = (f as unknown as { market_signal?: { disponible?: boolean; label?: string; composantes?: { cle?: string; valeur?: string }[] } }).market_signal
+  // Ventes au dernier trimestre + logements autorisés : servis par les composantes du signal (valeur en
+  // texte, ex. « 77 ventes au dernier trimestre (-43 % vs an−1) » / « 581 logements autorisés / 12 mois »).
+  const comp = (cle: string) => sig?.composantes?.find((c) => (c.cle ?? '').toLowerCase().includes(cle))?.valeur ?? null
+  const compVentes = comp('liquidité')
+  const compOffre = comp('offre')
+  // FICHES-V9 (LOT D) — libellés courts : « (-43 % vs an−1) » → « −43 % sur un an » ; « / 12 mois » → « sur 12 mois ».
+  const sansMot = (txt: string) => txt
+    .replace(/\(?\s*(-?\d+(?:[.,]\d+)?\s*%)\s*vs\s*an\s*[−-]\s*1\s*\)?/gi, (_m, p: string) => `${p.replace(/^-/, '−')} sur un an`)
+    .replace(/\/\s*12\s*mois/gi, 'sur 12 mois')
+    .replace(/\bvs\b/gi, 'par rapport à').replace(/an\s*[−-]\s*1/gi, 'l’an dernier')
+
+  const outils: OutilAPL[] = []
+  if (f.commune) {
+    outils.push({ titre: `Marché · ${f.commune}`, sous: 'Prix, ventes et permis de la commune', data: 'communes',
+      onClick: () => { const st = useApp.getState(); st.setCommune(f.commune!); st.setModule('communes') } })
+    outils.push({ titre: 'Permis de la commune', sous: `Tous les permis · ${f.commune}`, data: 'permis',
+      onClick: () => { const st = useApp.getState(); st.setCommune(f.commune!); st.setCommunesFilter([f.commune!]); st.setModule('permis') } })
+  }
+  outils.push({ titre: 'Estimer', sous: 'Valeur du bien', data: 'estimer',
+    onClick: () => { const st = useApp.getState(); st.setAnnonceParcellePrefill(idu); st.setModule('analyser-annonce') } })
+
+  // B3 — libellé du type comparé (le secteur et la commune sont des prix de bâti du même type). On nomme
+  // le type en clair (« maisons » / « appartements ») ; « mixte » sinon. Pas de capitales, pas de jargon.
+  const typeCompareLabel = (() => {
+    const tp = (ms?.secteur_bati?.type_prix ?? '').toLowerCase()
+    if (tp.startsWith('maison')) return 'maisons'
+    if (tp.startsWith('appartement')) return 'appartements'
+    return 'logements'
+  })()
+
   return (
     <RefDrawer id="marche" icon={IC.marche} name="Marché"
-      context={enteteContexte}
+      /* sous-titre de section fermée COURT : « terrain nu · N ventes » (le périmètre et la source vivent
+         dans la section ouverte). */
+      context={enteteContexte.split(' · ').slice(0, 2).join(' · ')}
       value={enteteValeur}
     >
-      {/* KELFONCIER-FIX-2 (Lot I) — Verdict + Tuiles c3 (médiane par type, servie) + Réglette
-          (écart secteur ↔ commune, servi). Aucun prix recalculé. */}
+      {/* B1 — PRIX MÉDIANS AUTOUR DE LA PARCELLE : Terrain nu / Maison / Appartement, EN LIGNES. */}
       {(() => {
-        // FICHE-FIX-4 (Lot J) — Tuiles UNIQUEMENT pour les types servis (rayon ajouté à la sous-ligne) ;
-        // le Verdict ne cite QUE des valeurs présentes dans les tuiles (plus de « terrain nu X » sans tuile).
-        const typeTuiles: Tuile[] = []
-        const cite: string[] = []
-        // Valeur servie (FC-2 : `ms.par_type.terrain_nu`, méthode canonique `_terrain_section`) + périmètre
-        // servi (COHERENCE-FIX-2 lot B : `dvfSecteur.perimetre` = « section cadastrale », même donnée de section).
-        if (parTypeTerrain) { typeTuiles.push({ label: 'Terrain nu', valeur: fmtInt(parTypeTerrain.eur_m2), sous: `€/m² · ${parTypeTerrain.n} ventes${dvfSecteur?.perimetre ? ` · ${dvfSecteur.perimetre}` : ''}` }); cite.push(`terrain nu ${fmtInt(parTypeTerrain.eur_m2)} €/m²`) }
-        if (parTypeMaison) { typeTuiles.push({ label: 'Maison', valeur: fmtInt(parTypeMaison.eur_m2), sous: `€/m² · ${parTypeMaison.n} ventes${parTypeMaison.rayon_m != null ? ` · ${fmtInt(parTypeMaison.rayon_m)} m` : ''}` }); cite.push(`maison ${fmtInt(parTypeMaison.eur_m2)} €/m²`) }
-        if (parTypeAppart) { typeTuiles.push({ label: 'Appartement', valeur: fmtInt(parTypeAppart.eur_m2), sous: `€/m² · ${parTypeAppart.n} ventes${parTypeAppart.rayon_m != null ? ` · ${fmtInt(parTypeAppart.rayon_m)} m` : ''}` }); cite.push(`appartement ${fmtInt(parTypeAppart.eur_m2)} €/m²`) }
-        const rep = cite.length ? cite.slice(0, 2).join(', ') : 'Marché de secteur'
+        type L = { key: string; vert?: boolean; label: string; sous: string; eur_m2: number | null }
+        const items: L[] = []
+        if (parTypeTerrain) {
+          // FICHES-V9 (LOT D) — le périmètre ne doit pas répéter « terrain nu » (déjà le libellé).
+          const perimTerrain = (parTypeTerrain.perimetre ?? dvfSecteur?.perimetre ?? '').replace(/terrain\s+nu\s*·?\s*/i, '').trim()
+          items.push({ key: 'terrain', vert: true, label: 'Terrain nu', eur_m2: parTypeTerrain.eur_m2,
+            sous: `${parTypeTerrain.n ?? 0} ventes${perimTerrain ? ` · ${perimTerrain}` : ''}` })
+        }
+        if (parTypeMaison) items.push({ key: 'maison', label: 'Maison', eur_m2: parTypeMaison.eur_m2,
+          sous: `${parTypeMaison.n ?? 0} ventes${parTypeMaison.rayon_m != null ? ` · à moins de ${fmtInt(parTypeMaison.rayon_m)} m` : ''}` })
+        if (parTypeAppart) items.push({ key: 'appart', label: 'Appartement', eur_m2: parTypeAppart.eur_m2,
+          sous: `${parTypeAppart.n ?? 0} ventes${parTypeAppart.rayon_m != null ? ` · à moins de ${fmtInt(parTypeAppart.rayon_m)} m` : ''}` })
+        if (items.length === 0) return null
+        const fenetre = dvfSecteur?.fenetre ?? parTypeTerrain?.millesime ?? null
         return (
-          <>
-            <Verdict ton="vert"
-              reponse={rep.charAt(0).toUpperCase() + rep.slice(1)}
-              contexte={ec?.ecart_pct != null
-                ? `secteur ${ec.ecart_pct > 0 ? '+' : ''}${ec.ecart_pct} % par rapport à la commune${mb?.tendance ? `, tendance ${mb.tendance}` : ''}`
-                : (mb?.tendance ? `tendance ${mb.tendance}` : undefined)} />
-            {typeTuiles.length > 0 && <Tuiles cols={typeTuiles.length >= 3 ? 3 : 2} items={typeTuiles} />}
-          </>
+          <Case titre="Prix médians autour de la parcelle">
+            {items.map((it, i) => (
+              <LigneMarche key={it.key} vert={it.vert} label={it.label} sous={it.sous}
+                valeur={fmtInt(it.eur_m2)} unite="€/m²" last={i === items.length - 1} />
+            ))}
+            <FactNote>
+              Maisons et appartements : prix médians des ventes proches. Terrains nus : prix médian de la section cadastrale.
+              {fenetre ? ` Ventes ${fenetre}.` : ''}
+            </FactNote>
+            {terrainInsuffisant && <p data-marche-terrain-insuffisant className="text-[11px] text-txt-dim">{terrainInsuffisant}.</p>}
+          </Case>
         )
       })()}
-      {/* RECETTE-2 (A9) — « Aucun signal sur cet onglet. » retiré (rien plutôt qu'un aveu vide). */}
-      {/* FICHE-ORFEVRERIE-1 (reprise, pt 22) — format français des montants DANS le libellé servi par le
-          run (ex. « ~4878 €/m² » → « ~4 878 €/m² ») : on espace les milliers des entiers de 4 chiffres et
-          plus collés à « € » (les valeurs déjà espacées « 4 500 » ne sont pas re-touchées). Le correctif
-          amont est dans la cascade (fiche_couches4) pour les prochains runs ; ici on sert proprement le run gelé. */}
-      {/* FICHE-RANGEMENT-2 Lot 1 — la DERNIÈRE VENTE (fait d'identité du bien) est relocalisée en
-          §1 Identité (DerniereVenteBlock composé là) ; Marché ne porte plus que du prix de secteur. */}
 
-      {/* PRIX-SORTIE-1 (Vic 05/10/2026) — PRIX DE L'ANCIEN (secteur) : référence de revente du bâti
-          EXISTANT (sector_price/`marche.median`). Ce n'est PAS le prix de sortie du bilan (celui-ci est
-          le prix NEUF servi, affiché en Simulation). Sous le seuil : dit tel quel, jamais un chiffre inventé. */}
-      {/* FICHE-FIX-4 (Lot J) — prix de sortie + valeur au prix du secteur en Lignes, méthode en « i ». */}
-      {/* FICHE-ORFEVRERIE-1 (Lot B, pt 15) — la ligne « Prix de l'ancien (secteur) » est RETIRÉE : elle
-          répétait la tuile « Appartement » ci-dessus (même médiane de secteur). Le prix de l'ancien vit
-          une fois, dans la tuile par type. On garde la « Valeur au prix du secteur » (fait distinct). */}
-      {(f.dvf_parcelle?.valeur_terrain_secteur_eur != null ||
-        (f.voisinage_proche && !f.voisinage_proche.indisponible && f.voisinage_proche.ventes_dvf > 0) ||
-        (f.pm_voisines?.disponible && f.pm_voisines.acquereurs.length > 0)) && (
-        <Case titre="Ce terrain"><Lignes>
-          {/* MERGE FICHE-ORFEVRERIE-1 × FIX-PRIX-ET-OPPORTUNITES — la ligne « Prix de l'ancien (secteur) »
-              reste RETIRÉE (pt 15 : elle répétait la tuile « Appartement ») ; la « Valeur au prix du
-              secteur » est servie EN FOURCHETTE indicative ±30 % (lot 1). */}
-          {f.dvf_parcelle?.valeur_terrain_secteur_eur != null && (() => {
-            // NU-3-M-H05 — jamais un chiffre sec : fourchette INDICATIVE ±30 % (marge forfaitaire
-            // uniforme, PAS une dispersion mesurée par bien — l'Estimer calibre, lui, par IQR).
-            // Source unique lib/fourchette.ts (FOURCHETTE_MENTION, déjà « Estimation indicative »).
-            const fr = fourchette(f.dvf_parcelle.valeur_terrain_secteur_eur)!
-            return (
-              <Ligne label={<>Valeur au prix du secteur<InfoI aria="Méthode de la valeur" tip={`Contenance × prix médian du terrain nu au m² du secteur. ${FOURCHETTE_MENTION}`} /></>}
-                valeur={<>≈ {fmtInt(fr.bas)} – {fmtInt(fr.haut)} <small>€</small></>} />
-            )
-          })()}
-          {/* Ventes < 100 m (proximité) — RETOURS-11F4 F7/F0 : le NOMBRE DE PERMIS est retiré ici (les permis
-              à proximité vivent dans « Autour », un seul tableau). Marché ne garde que les VENTES. */}
-          {/* FICHE-FIX-5 (Lot H) — Ventes < 100 m en deux Lignes (nombre · prix médian). */}
-          {f.voisinage_proche && !f.voisinage_proche.indisponible && f.voisinage_proche.ventes_dvf > 0 && (
-            <div data-voisinage-proche>
-              <Lignes>
-                <Ligne label={<>Ventes <small className="text-txt-dim">(&lt; 100 m · 36 mois)</small><InfoI aria="Sur les ventes proches" tip={f.voisinage_proche.honnetete} /></>}
-                  valeur={<>{f.voisinage_proche.ventes_dvf} <small>vente{f.voisinage_proche.ventes_dvf > 1 ? 's' : ''}</small></>} />
-                {(f.voisinage_proche.prix_median_eur || f.voisinage_proche.prix_note) && (
-                  <Ligne label="Prix médian" ton={f.voisinage_proche.prix_median_eur ? undefined : 'gris'}
-                    valeur={f.voisinage_proche.prix_median_eur ? <>~{Math.round(f.voisinage_proche.prix_median_eur / 1000)} <small>k€</small></> : f.voisinage_proche.prix_note} />
-                )}
-              </Lignes>
+      {/* B2 — CE TERRAIN, AU PRIX DU SECTEUR : carte à BORD VERT (planche), kicker + fourchette en GRAND
+          (mono), « · estimation indicative », puis un repli « Fiabilité de l'estimation » (fermé par
+          défaut). N'apparaît QUE sur un terrain à bâtir (zone U ou AU). */}
+      {terrainABatir && f.dvf_parcelle?.valeur_terrain_secteur_eur != null && (() => {
+        const fr = fourchette(f.dvf_parcelle.valeur_terrain_secteur_eur)!
+        return (
+          <div data-marche-valeur-terrain
+            style={{ background: 'var(--mint-bg)', border: '1px solid var(--mint-sub)', borderRadius: 6, padding: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--txt-dim)' }}>Ce terrain, au prix du secteur</div>
+            {/* FICHES-V9 (LOT D) — fourchette en GRAND, « estimation indicative » proprement DESSOUS. */}
+            <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.25, color: 'var(--txt-hi)' }}>
+              ≈ <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>{fmtInt(fr.bas)} – {fmtInt(fr.haut)}</span> €
             </div>
-          )}
-          {f.pm_voisines?.disponible && f.pm_voisines.acquereurs.length > 0 && (
-            <Ligne title={f.pm_voisines.acquereurs[0].denomination ?? undefined}
-              label={<>Société acheteuse à proximité{f.pm_voisines.acquereurs.length > 1 ? ` (${f.pm_voisines.acquereurs.length})` : ''}<InfoI aria="Sur les acquéreurs PM voisins" tip={`PM ayant acquis dans ${f.pm_voisines.rayon_m} m sur ${f.pm_voisines.mois} mois · ${f.pm_voisines.source}`} /></>}
-              /* FICHE-ORFEVRERIE-1 (Lot D, pt 28) — nom en casse normale + SIREN cliquable vers Pappers. */
-              valeur={<>{casseSociete(f.pm_voisines.acquereurs[0].denomination)}{f.pm_voisines.acquereurs[0].siren ? <> · <Siren value={f.pm_voisines.acquereurs[0].siren} /></> : null}{f.pm_voisines.acquereurs[0].date ? <small> · {fmtDateNum(f.pm_voisines.acquereurs[0].date)}</small> : null}</>} />
-          )}
-        </Lignes></Case>
-      )}
-      {(marcheLines.length > 0 || f.loyers_oll || f.dvf_parcelle?.neuf_vefa) && (
-        /* FICHE-V8 point 3 — les faits de marché de la commune (DVF, VEFA, potentiel foncier, zones) dans une case. */
-        <Case titre="Marché de la commune">
-          <div className="flex flex-col gap-1">{marcheLines.map((l, i) =>
-            <Line key={i} line={l.detail ? { ...l, detail: l.detail
-              .replace(/\b(\d{4,})(\s*€)/g, (_, n, e) => `${Number(n).toLocaleString('fr-FR')}${e}`)
-              .replace(/aplat commune/gi, 'à l’échelle de la commune') } : l} hideWeight hideDate />)}</div>
-          {/* NU-3-M-H04 — la maille OLL est la ZONE (6 zones couvrent l'île), pas la commune : on le DIT. */}
-          {f.loyers_oll?.disponible ? (
-            <Ligne label={<>Loyers (OLL)<InfoI aria="Sur les loyers OLL" tip={`${f.loyers_oll.par_type && (f.loyers_oll.par_type.maison != null || f.loyers_oll.par_type.appartement != null) ? `Maison ${f.loyers_oll.par_type.maison ?? '—'} · appart. ${f.loyers_oll.par_type.appartement ?? '—'} €/m². ` : ''}Médiane par ZONE OLL (6 zones couvrent l'île), pas par commune. ${f.loyers_oll.source}`} /></>}
-              valeur={<>{f.loyers_oll.loyer_median_eur_m2 != null ? Number(f.loyers_oll.loyer_median_eur_m2).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '—'} <small>€/m²/mois · zone {f.loyers_oll.zone}</small></>} />
-          ) : f.loyers_oll ? (
-            <Ligne label="Loyers (OLL)" ton="gris" valeur="zone non couverte" />
-          ) : null}
-          {/* NEUF (VEFA) commune — grandeur nommée, effectif, fenêtre ; sous le seuil : « échantillon insuffisant ». */}
-          {(() => { const nv = f.dvf_parcelle?.neuf_vefa
-            return nv ? (
-              <div data-fiche-neuf-vefa>
-                {nv.effectif_suffisant && nv.mediane_prix_m2_bati != null ? (
-                  <FactRow label="Neuf (VEFA) — commune" value={<>{fmtInt(nv.mediane_prix_m2_bati)} <small>€/m² bâti</small></>}
-                    src={<>{nv.n} ventes / {nv.fenetre_ans} ans</>} />
-                ) : (
-                  <FactRow label="Neuf (VEFA) — commune" tone="mute" value={nv.insuffisant_libelle} />
-                )}
-                <FactNote>{nv.grandeur} · {nv.reserve}</FactNote>
-              </div>
-            ) : null })()}
+            <div style={{ fontSize: 12, color: 'var(--txt-dim)' }}>estimation indicative</div>
+            <Repli label="Fiabilité de l'estimation">
+              <FactNote>Contenance × prix médian du terrain nu au m² du secteur. {FOURCHETTE_MENTION}</FactNote>
+            </Repli>
+          </div>
+        )
+      })()}
+
+      {/* B3 — SECTEUR FACE À LA COMMUNE : écart %, réglette, tendance. Comparaison like-for-like (bâti du
+          même type des deux côtés) ; le libellé nomme ce qui est comparé, plus de « terrain nu ». */}
+      {ec?.ecart_pct != null && (
+        <Case titre="Secteur face à la commune" right={<span className="text-[13px] font-semibold text-txt-hi">{ec.ecart_pct > 0 ? '+' : ''}{ec.ecart_pct} %</span>}>
+          <div data-secteur-ecart-commune>
+            <Reglette secteurPct={Math.max(4, Math.min(96, 50 + ec.ecart_pct))}
+              gauche="commune"
+              droite={<>secteur {ec.ecart_pct > 0 ? '+' : ''}{ec.ecart_pct} %</>} />
+          </div>
+          <FactNote>
+            Prix médian des {typeCompareLabel} vendus, dans le secteur ({fmtInt(ec.secteur_eur_m2)} €/m²) face à la commune entière ({fmtInt(ec.commune_eur_m2)} €/m²).
+            {mb?.tendance ? ` Tendance du secteur : ${mb.tendance}.` : ''}
+          </FactNote>
         </Case>
       )}
-      {/* ETUDIER-BIEN-2 Lot A (2/3) — MÉDIANE PAR TYPE (secteur) : maison / appartement au RAYON
-          adaptatif (médiane locale mono-type, fait unique de l'ex-outil, via /outils/mon-secteur) ;
-          terrain nu = médiane de la SECTION cadastrale (`dvfSecteur`, la valeur foi de la fiche —
-          jamais le rayon, cf. Lot B). Sous 5 ventes → « — ». */}
-      {/* ETUDIER-BIEN-2 Lot A (2/3) — la MÉDIANE PAR TYPE (secteur) est portée par les Tuiles c3 en
-          tête de section (KELFONCIER-FIX-2 Lot I). Note de méthode conservée ici. */}
-      {(parTypeMaison || parTypeAppart || parTypeTerrain) && (
-        <FactNote>Maisons et appartements : prix médians des ventes proches. Terrains nus : prix médian de la section cadastrale. Source : demandes de valeurs foncières.</FactNote>
-      )}
-      {/* FIX-11 LOT 1 — le terrain sous le seuil est dit À PART (jamais mêlé au prix affiché en tête). */}
-      {terrainInsuffisant && <p data-marche-terrain-insuffisant className="text-[11px] text-txt-dim">{terrainInsuffisant}.</p>}
-      {/* OUTIL-COMMUNES-FIX-13 LOT 5 — la MÉTHODE (« recherche mixte ») au DÉTAIL : l'en-tête dit le lot
-          retenu (« 10 maisons »), ici on explique qu'on a cherché maisons ET appartements. */}
-      {enteteMethode && <p data-marche-methode className="text-[11px] text-txt-dim">Recherche mixte (maisons et appartements cherchés) ; seul le type ci-dessus a été retenu.</p>}
-            {ec?.ecart_pct != null && (
-              /* FICHE-FIX-5 (Lot H) — la phrase « secteur vs commune » passe derrière le « i » de la droite. */
-              <div data-secteur-ecart-commune>
-                <Reglette secteurPct={Math.max(4, Math.min(96, 50 + ec.ecart_pct))}
-                  gauche="commune"
-                  droite={<>secteur {ec.ecart_pct > 0 ? '+' : ''}{ec.ecart_pct} %<InfoI aria="Sur l'écart secteur/commune" tip={`${ec.phrase} — le secteur est ${ec.ecart_pct < 0 ? 'sous' : 'au-dessus de'} la commune.`} /></>} />
-              </div>
+
+      {/* B4 — COMMUNE DE {X}, EN LIGNES (planche) : CHAQUE fait = UNE ligne (un label à gauche, avec au
+          besoin une sous-ligne grise, une valeur à droite). Lignes : ventes au dernier trimestre,
+          logements autorisés, logement neuf (VEFA), loyers. Aucun label ni aucune valeur répétés ; une
+          ligne non servie est omise (jamais inventée). Badge « signal » à droite du titre si servi. */}
+      {(() => {
+        type Row = { key: string; label: ReactNode; sous?: ReactNode; valeur: ReactNode; unite?: ReactNode }
+        const rows: Row[] = []
+        // « 77 ventes au dernier trimestre (-43 % vs an−1) » → nombre à droite, reste en sous-ligne grise.
+        if (compVentes) {
+          const m = /^(\d[\d\s]*)\s+(.*)$/.exec(compVentes.trim())
+          rows.push({ key: 'ventes', label: 'Ventes au dernier trimestre', sous: sansMot((m ? m[2] : compVentes).replace(/^ventes? au dernier trimestre\s*/i, '')), valeur: m ? m[1].trim() : '' })
+        }
+        if (compOffre) {
+          const m = /^(\d[\d\s]*)\s+(.*)$/.exec(compOffre.trim())
+          rows.push({ key: 'offre', label: 'Logements autorisés', sous: sansMot((m ? m[2] : compOffre).replace(/^logements? autoris[eé]s\s*/i, '')), valeur: m ? m[1].trim() : '' })
+        }
+        // Logement neuf (VEFA) : objet structuré s'il est servi, sinon la ligne de prose lue plus haut.
+        if (nv) {
+          rows.push(nv.effectif_suffisant && nv.mediane_prix_m2_bati != null
+            ? { key: 'vefa', label: 'Logement neuf (VEFA)', sous: `${nv.n} ventes / ${nv.fenetre_ans} ans`, valeur: <>≈ {fmtInt(nv.mediane_prix_m2_bati)}</>, unite: '€/m² bâti' }
+            : { key: 'vefa', label: 'Logement neuf (VEFA)', sous: nv.insuffisant_libelle, valeur: '—' })
+        } else if (vefaParse) {
+          rows.push({ key: 'vefa', label: 'Logement neuf (VEFA)', sous: vefaParse.sous, valeur: <>≈ {vefaParse.median}</>, unite: '€/m²' })
+        }
+        // Loyers — maille de l'Observatoire local des loyers = la ZONE, pas la commune (sous-ligne).
+        if (f.loyers_oll?.disponible) {
+          rows.push({ key: 'loyers',
+            label: <>Loyers<InfoI aria="Sur les loyers" tip={`${f.loyers_oll.par_type && (f.loyers_oll.par_type.maison != null || f.loyers_oll.par_type.appartement != null) ? `Maison ${f.loyers_oll.par_type.maison ?? '—'} · appartement ${f.loyers_oll.par_type.appartement ?? '—'} €/m². ` : ''}Médiane par zone de l'Observatoire local des loyers (6 zones couvrent l'île), pas par commune. ${f.loyers_oll.source}`} /></>,
+            sous: `zone ${f.loyers_oll.zone}`,
+            valeur: f.loyers_oll.loyer_median_eur_m2 != null ? Number(f.loyers_oll.loyer_median_eur_m2).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '—', unite: '€/m²/mois' })
+        } else if (f.loyers_oll) {
+          rows.push({ key: 'loyers', label: 'Loyers', valeur: 'zone non couverte' })
+        }
+        if (rows.length === 0 && communeLines.length === 0) return null
+        return (
+          <Case titre={f.commune ? `Commune de ${f.commune}` : 'Marché de la commune'}
+            right={sig?.disponible && sig.label ? <span className="rounded-full border border-amber px-2 py-0.5 text-[11px] font-semibold text-amber">Signal : {sig.label}</span> : undefined}>
+            {rows.map((r, i) => (
+              <LigneMarche key={r.key} label={r.label} sous={r.sous} valeur={r.valeur} unite={r.unite}
+                last={i === rows.length - 1 && communeLines.length === 0} />
+            ))}
+            {/* Repli de sécurité : tout repère de marché de la commune non ramené à une ligne reste rendu. */}
+            {communeLines.length > 0 && (
+              <div className="mt-1 flex flex-col gap-1">{communeLines.map((l, i) =>
+                <Line key={i} line={l.detail ? { ...l, detail: l.detail
+                  .replace(/\b(\d{4,})(\s*€)/g, (_, n, e) => `${Number(n).toLocaleString('fr-FR')}${e}`)
+                  .replace(/aplat commune/gi, 'à l’échelle de la commune') } : l} hideWeight hideDate />)}</div>
             )}
-      {/* signal de marché condensé (DVF actes + Sitadel) — jamais un mot nu. */}
-      {(() => { const sig = (f as unknown as { market_signal?: Record<string, any> }).market_signal
-        return sig?.disponible ? (
-          <div data-fiche-market-signal><Case titre={`Signal de marché : ${sig.label}`}>
-            {(sig.composantes as Record<string, any>[]).map((c, i) => (
-              <FactRow key={i} label={<>{c.sens} {c.cle}</>} value={c.valeur} />
-            ))}
-            <FactNote>{sig.source} · outil « Marché » pour le détail commune</FactNote>
-          </Case></div>
-        ) : null })()}
-      {/* FICHE-1 lot 6 — ANNONCES RADAR rattachées à la parcelle : datées, prix demandé, statut,
-          lien vers la fiche annonce (interne). Écart demandé/acté pour une annonce en cours + DVF. */}
-      {annonces.length > 0 && (
-        <div data-radar-annonces><Case titre={`Annonces Radar — cette parcelle (${annonces.length})`}>
-          <div className="flex flex-col gap-1.5">
-            {annonces.map((a) => (
-              <div key={a.bien_id} className="text-[12px]">
-                <div className="flex items-center gap-2">
-                  <b className="text-txt-hi">{a.prix_demande_eur != null ? a.prix_demande_eur.toLocaleString('fr-FR') + ' €' : '—'}</b>
-                  {a.type_bien && <span className="text-txt-mut">{a.type_bien}</span>}
-                  <span className="rounded-full bg-surface-3 px-1.5 text-[10px] text-txt-mut">{a.statut}</span>
-                  {a.date && <span className="text-[10.5px] text-txt-dim">{a.date}</span>}
-                </div>
-                {a.ecart_demande_acte_pct != null && (
-                  <div className="text-[11px] text-txt-mut">
-                    écart demandé / dernière vente : {a.ecart_demande_acte_pct > 0 ? '+' : ''}{a.ecart_demande_acte_pct} %
-                  </div>
-                )}
-                <div className="mt-0.5 flex gap-3">
-                  <button type="button" className="text-[11px] text-mint underline decoration-dotted"
-                    onClick={() => { setRadarToOpen(a.bien_id); openRadar() }}>
-                    Voir la fiche annonce
-                  </button>
-                  {a.url_sortante && (
-                    <a href={a.url_sortante} target="_blank" rel="noopener noreferrer"
-                      onClick={() => { radarClic(a.bien_id).catch(() => {}) }}
-                      className="text-[11px] text-txt-dim underline decoration-dotted">
-                      annonce sur {a.portail} ↗
-                    </a>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-          <FactNote>Annonces rattachées à cette parcelle (Radar). Prix demandés — jamais un prix LABUSE.</FactNote>
-        </Case></div>
+          </Case>
+        )
+      })()}
+
+      {/* B5 — PERMIS DE CONSTRUIRE (planche) : en-tête (N sur la parcelle · M à proximité), rangées
+          « date · permis · N logement(s) » avec la distance à droite, lien « Voir les N autres permis »,
+          PUIS — dans le MÊME bloc — la phrase « Section cadastrale : … dépôts … » (activité de dépôt
+          repliée au bas du bloc, plus de carte séparée). */}
+      <div data-permis-marche>
+        <PermitsProximityBlock idu={idu} />
+        {f.depots && (f.depots.parcelle || f.depots.secteur) && (
+          <FactNote>
+            {(() => {
+              const dp = f.depots
+              const parts: ReactNode[] = []
+              if (dp.parcelle) parts.push(<>Sur cette parcelle : <b className="text-txt-hi">{dp.parcelle.count} dépôt{dp.parcelle.count > 1 ? 's' : ''}</b> en {dp.fenetre_mois} mois{dp.parcelle.dernier ? <>, dernier le <span className="font-mono">{fmtDateSitadel(dp.parcelle.dernier)}</span></> : null}.</>)
+              if (dp.secteur) parts.push(<>{dp.secteur.maille === 'section cadastrale' ? 'Section cadastrale' : (dp.secteur.maille ?? 'Secteur')} : <b className="text-txt-hi">{dp.secteur.count} dépôt{dp.secteur.count > 1 ? 's' : ''}</b> en {dp.fenetre_mois} mois{dp.secteur.dernier ? <>, dernier le <span className="font-mono">{fmtDateSitadel(dp.secteur.dernier)}</span></> : null}.</>)
+              return <>{parts.map((p, i) => <span key={i}>{i ? ' ' : ''}{p}</span>)} Seuls les permis accordés sont publiés.</>
+            })()}
+          </FactNote>
+        )}
+      </div>
+
+      {/* B6 — ALLER PLUS LOIN ×3. */}
+      {outils.length > 0 && <AllerPlusLoin outils={outils} />}
+
+      {/* B7 — repli « N vérifications sans objet » : potentiel foncier Région + zone d'activité « hors ». */}
+      {sansObjetLines.length > 0 && (
+        <Repli compteur={sansObjetLines.length} label={`vérification${sansObjetLines.length > 1 ? 's' : ''} sans objet`}>
+          <div className="flex flex-col gap-1">{sansObjetLines.map((l, i) =>
+            <Line key={i} line={l} hideWeight hideDate />)}</div>
+        </Repli>
       )}
-      {/* ETUDIER-BIEN-2 Lot A (3/3) — ANNONCES RADAR DANS LE RAYON : les annonces actives AUTOUR de
-          la parcelle (rayon 1,5 km), fait unique de l'ex-outil, via /outils/mon-secteur. Libellé
-          DISTINCT du bloc « cette parcelle » ci-dessus (Lot B : jamais confondre les deux portées). */}
-      {annoncesRayon.length > 0 && (
-        <div data-secteur-radar-rayon><Case titre="Annonces Radar — autour (rayon 1,5 km)">
-          <div className="flex flex-col gap-1">
-            {annoncesRayon.slice(0, 8).map((a, i) => (
-              <div key={i} className="flex items-center gap-2 text-[12px]">
-                <span className="min-w-0 flex-1 break-words text-txt">{a.type_bien} · {a.commune}{a.distance_m != null ? ` · ${a.distance_m} m` : ''}</span>
-                <span className="whitespace-nowrap font-mono text-[11.5px] text-txt-mut">{a.prix != null ? `${fmtInt(a.prix)} €` : '—'}{a.prix_m2_affiche != null ? ` · ${fmtInt(a.prix_m2_affiche)} €/m²` : ''}</span>
-                {a.ecart_pct != null && <span className={`whitespace-nowrap font-mono text-[11.5px] ${a.ecart_pct < 0 ? 'text-mint' : 'text-st-ecartee'}`}>{a.ecart_pct > 0 ? '+' : ''}{a.ecart_pct} %</span>}
-              </div>
-            ))}
-          </div>
-          <FactNote>Annonces actives dans un rayon de 1,5 km autour de la parcelle (Radar) — distinctes des annonces rattachées à cette parcelle ci-dessus. Prix demandés.</FactNote>
-        </Case></div>
-      )}
-      {/* FICHE-FIX-5 (Lot H) — un SEUL outil : « Outil Communes » (le hub qui a absorbé Marché ·
-          Comparateur · Vélocité · Rareté), ouvert sur la commune de la parcelle. Comparer et Remonter
-          le temps sont retirés d'ici (même décision que Scan/Écrire au propriétaire). */}
-      {f.commune && (
-        <AllerPlusLoin outils={[{ titre: `Marché · ${f.commune}`, sous: 'Prix, ventes et permis de la commune', data: 'communes',
-          onClick: () => { const st = useApp.getState(); st.setCommune(f.commune!); st.setModule('communes') } }]} />
-      )}
+
+      {/* Source — une seule ligne discrète. */}
+      <FactNote>Sources : demandes de valeurs foncières (ventes) · Sitadel (autorisations d'urbanisme) · Observatoire local des loyers.</FactNote>
     </RefDrawer>
   )
 }

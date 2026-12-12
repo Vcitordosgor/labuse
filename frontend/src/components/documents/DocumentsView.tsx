@@ -487,7 +487,11 @@ export function DocumentsView() {
   // demande l'adresse/la parcelle ; l'Étude de faisabilité ouvre directement l'écran d'étude (assiette vide).
   const [porte, setPorte] = useState<DocCatalogue | null>(null)
   const ouvrirEtude = useApp((s) => s.ouvrirEtude)
-  const ouvrir = (d: DocCatalogue) => (d.key === 'etude-faisabilite' ? ouvrirEtude([]) : setPorte(d))
+  const setModule = useApp((s) => s.setModule)
+  // L'Étude de faisabilité ouvre son overlay ; une étude `outil` (Page acquéreur) ouvre son écran
+  // interactif (setModule) ; les autres ouvrent leur porte de génération.
+  const ouvrir = (d: DocCatalogue) =>
+    d.key === 'etude-faisabilite' ? ouvrirEtude([]) : d.outil ? setModule(d.outil) : setPorte(d)
   const vedettes = CATALOGUE.filter((d) => d.vedette)
   const autres = CATALOGUE.filter((d) => !d.vedette)
   return (
@@ -508,8 +512,8 @@ export function DocumentsView() {
           </div>
         </section>
 
-        {/* Toutes les études — les cinq autres (la carte « Certificat d'urbanisme » de la planche n'est
-            pas affichée : l'outil n'existe pas encore). */}
+        {/* Toutes les études — les six autres, dont « Page acquéreur » (arrivée de main). La carte
+            « Certificat d'urbanisme » de la planche n'est pas affichée : l'outil n'existe pas encore. */}
         <section className="flex flex-col gap-3">
           <h2 className="label-caps text-[11px] text-txt-dim">Toutes les études</h2>
           <div className="grid grid-cols-4 gap-4 max-[1100px]:grid-cols-2">

@@ -40,11 +40,15 @@ export interface DocCatalogue {
   /** RETOURS-17 — nom du document dans le fichier exporté (« <IDU> — <fichier>.pdf »). Défaut = `nom`.
    *  Sert quand le NOM DE CARTE (planche) diffère du nom d'export établi (ex. « Estimation »). */
   fichier?: string
+  /** OUTILS-ETUDES-1 — si présent, la carte OUVRE l'OUTIL de cette clé (setModule), au lieu d'ouvrir une
+   *  porte de génération PDF. Pour les études servies par un écran interactif plein écran (Page acquéreur,
+   *  qui a sa propre saisie de parcelle), comme l'Étude de faisabilité ouvre son overlay. */
+  outil?: string
 }
 
-// OUTILS-ETUDES-1 — les SEPT études. Ordre : les deux vedettes d'abord (« Les plus utilisées »),
-// puis les cinq autres (« Toutes les études »), dans l'ordre de la planche. La parcelle se choisit
-// dans la porte de chaque carte.
+// OUTILS-ETUDES-1 — les HUIT études. Ordre : les deux vedettes d'abord (« Les plus utilisées »),
+// puis les six autres (« Toutes les études »), dont la Page acquéreur arrivée de main. La parcelle se
+// choisit dans la porte de chaque carte (ou dans l'écran de l'outil pour Page acquéreur / Faisabilité).
 export const CATALOGUE: DocCatalogue[] = [
   // ── Les plus utilisées (vedettes) ──
   {
@@ -95,6 +99,15 @@ export const CATALOGUE: DocCatalogue[] = [
     key: 'pre-dossier', nom: 'Pré-dossier PC', kind: 'parcelle', formats: ['ZIP'],
     desc: 'CERFA et pièces du permis pré-remplis, dans un ZIP.',
     cta: 'Générer le pré-dossier PC',
+    explication: '',
+  },
+  {
+    // PAGE-ACQUEREUR-1 (arrivée de main), rangée ici par OUTILS-ETUDES-1 : part d'une parcelle et produit
+    // un document à remettre. `outil` → la carte ouvre l'écran interactif Page acquéreur (sa propre saisie
+    // de parcelle), route #m=page-acquereur conservée. Pas de porte PDF (le document est la page elle-même).
+    key: 'page-acquereur', nom: 'Page acquéreur', kind: 'parcelle', formats: ['PDF'], outil: 'page-acquereur',
+    desc: 'Ce que votre client peut faire de la maison ou du terrain, à lui remettre.',
+    cta: 'Ouvrir la page acquéreur',
     explication: '',
   },
 ]

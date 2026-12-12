@@ -22,11 +22,12 @@ describe('LOT A — l\'Étude quitte les Outils', () => {
     expect(prog!.hidden).toBe(true)           // mais plus de carte au Rail
     const visibles = MODULES.filter((m) => !m.hidden)
     expect(visibles.some((m) => m.key === 'programme')).toBe(false)
-    // OUTILS-ETUDES-1 (planche N-Outils) — 14 outils au menu (les 7 études, dont `gabarit` et
-    // `analyser-annonce`, ont rejoint la page Études : elles sont `hidden` au registre).
+    // OUTILS-ETUDES-1 (planche N-Outils) — 14 outils au menu : les études (dont `gabarit`,
+    // `analyser-annonce` et `page-acquereur` arrivée de main) vivent sur la page Études (hidden).
     expect(visibles.length).toBe(14)
     expect(visibles.some((m) => m.key === 'gabarit')).toBe(false)
     expect(visibles.some((m) => m.key === 'analyser-annonce')).toBe(false)
+    expect(visibles.some((m) => m.key === 'page-acquereur')).toBe(false)
   })
 })
 

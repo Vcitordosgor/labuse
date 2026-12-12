@@ -61,6 +61,7 @@ export interface ParcelResult {
   fraction?: string | null    // M135 P2 : probabilité en fraction humaine
   raison?: string | null      // M135 P3 : raison dominante (chip)
   top5?: unknown[] | null      // M135 P3 : contributions (raison front pour geojson)
+  distance_m?: number | null   // PERIMETRE-1 : distance (m) de la parcelle au point du filtre « Périmètre » (ST_Distance serveur)
 }
 
 // M5.1 : /stats ventile par TIERS v2 effectifs (l'étage 0 du run servi prime).

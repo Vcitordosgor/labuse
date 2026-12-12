@@ -645,18 +645,17 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 .fiche-v6 .porte-outil.compacte .po-t { font-size:12.5px; }
 .fiche-v6 .porte-outil.compacte .po-s { font-size:10.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
-/* FICHE-V8 point 5 — LISTE « Aller plus loin » (remplace les boutons d'outils des sections). Conteneur
-   bordé teinté mint, en-tête « Aller plus loin », une ligne par outil (nom + description + flèche),
-   SURVOL VERT PLEIN (fond mint, texte en encre sombre). Couleurs = tokens de l'app. */
-.fiche-v6 .apl { margin-top:10px; border:0.5px solid color-mix(in srgb, var(--mint) 32%, transparent); border-radius:6px; background:var(--mint-bg); overflow:hidden; }
-.fiche-v6 .apl-h { padding:9px 12px 3px; font-size:10px; letter-spacing:.11em; text-transform:uppercase; color:var(--mint); font-weight:500; }
-.fiche-v6 .apl-row { width:100%; display:flex; align-items:center; gap:10px; padding:9px 12px; background:none; border:none; border-top:0.5px solid color-mix(in srgb, var(--mint) 18%, transparent); text-align:left; cursor:pointer; transition:background var(--dur-fast) var(--ease); }
-.fiche-v6 .apl-t { flex:1; min-width:0; font-size:13px; color:var(--txt-hi); font-weight:500; }
-.fiche-v6 .apl-s { display:block; font-size:11px; color:var(--txt-mut); font-weight:400; margin-top:1px; }
+/* FICHES-V9 (planche Potentiel) — « Aller plus loin » : en-tête gris, puis UNE CASE SÉPARÉE par outil,
+   bord vert (1px #4ADE80), titre en vert, sous-ligne grise, flèche verte à droite. Plus de bloc plein
+   groupé. Couleurs = tokens de l'app. */
+.fiche-v6 .apl { margin-top:10px; display:flex; flex-direction:column; gap:8px; }
+.fiche-v6 .apl-h { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--txt-mut); font-weight:600; }
+.fiche-v6 .apl-row { width:100%; display:flex; align-items:center; gap:12px; min-height:44px; padding:10px 14px; background:none; border:1px solid var(--mint); border-radius:6px; color:var(--mint); text-align:left; cursor:pointer; transition:background var(--dur-fast) var(--ease); }
+.fiche-v6 .apl-t { flex:1; min-width:0; font-size:14px; color:var(--mint); font-weight:600; }
+.fiche-v6 .apl-s { display:block; font-size:12px; color:var(--txt-mut); font-weight:400; margin-top:2px; }
 .fiche-v6 .apl-arrow { flex-shrink:0; font-size:15px; color:var(--mint); }
 @media (hover:hover) and (pointer:fine) {
-  .fiche-v6 .apl-row:hover { background:var(--mint); }
-  .fiche-v6 .apl-row:hover, .fiche-v6 .apl-row:hover * { color:var(--ink) !important; }
+  .fiche-v6 .apl-row:hover { background:var(--mint-bg); }
 }
 
 /* FICHE-V8 point 4 — CASE HACHURÉE (« non vérifié pour cette parcelle » / « non couvert ») : fond rayé,
@@ -880,13 +879,13 @@ body { background: var(--bg-0); color: var(--txt); -webkit-font-smoothing: antia
 .fiche-v6 .head-actions .hbtn { width:clamp(28px, 8.8cqw, 40px); height:clamp(28px, 8.8cqw, 40px); }
 .fiche-v6 .head-actions { container-type:inline-size; }
 
-/* VERIF-CORREC n°2 — chaque ligne de section tient sur UNE ligne : titre puis résumé côte à côte.
-   Le résumé se fond dans la rangée (display:contents) : le contexte se raccourcit d'abord (« … »),
-   puis une valeur texte, le titre en dernier recours ; une pastille reste entière. */
-.fiche-v6 .t-body { display:flex; align-items:center; white-space:nowrap; }
-.fiche-v6 .t-title { flex:0 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-right:8px; }
-.fiche-v6 .t-sub { display:contents; }
-.fiche-v6 .t-sub > .t-ctx { flex:0 100000000 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:11px; color:var(--txt-mut); }
-.fiche-v6 .t-sub > :not(.t-ctx) { flex:0 1000000 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:11px; }
-.fiche-v6 .t-sub > [class*="rounded-full"], .fiche-v6 .t-sub > .t-val-sep { flex:none; overflow:visible; }
+/* FICHES-V9 (planche Sections-fermees) — rangée de section fermée : le TITRE COMPLET sur sa ligne
+   (jamais tronqué, « Risques et environnement » en entier), puis UNE info courte dessous. Plus de
+   mise sur une seule ligne ni de « … » : si l'info ne tient pas, elle est raccourcie à la source
+   (contexte/valeur courts), jamais coupée par du CSS. */
+.fiche-v6 .t-body { display:block; min-width:0; white-space:normal; }
+.fiche-v6 .t-title { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; margin-right:0; }
+.fiche-v6 .t-sub { display:block; white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
+.fiche-v6 .t-sub > .t-ctx { font-size:11px; color:var(--txt-mut); white-space:normal; overflow:visible; text-overflow:clip; }
+.fiche-v6 .t-sub > :not(.t-ctx) { font-size:11px; white-space:normal; overflow:visible; text-overflow:clip; }
 .fiche-v6 .t-sub > .t-val-sep { white-space:pre; }

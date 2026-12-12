@@ -757,6 +757,7 @@ OUTIL_ROBINET_MENU: dict[str, str] = {
     "analyser-annonce": "outil_analyser_annonce",   # ANNONCE-1 — N1, 2 entrées (adresse=fiche, lien=/radar/annonce/analyser)
     "successions": "outil_successions",
     "blocs-fonciers": "outil_blocs_fonciers",
+    "page-acquereur": "outil_page_acquereur",   # PAGE-ACQUEREUR-1 — page client (gabarit + SDP résiduelle + hauteur bâti + taxe)
 }
 
 

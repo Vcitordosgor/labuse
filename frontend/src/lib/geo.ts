@@ -16,6 +16,26 @@ export function polygonArea(pts: LngLat[]): number {
   return Math.abs(polygon.Compute(false, true).area!)
 }
 
+/** PERIMETRE-1 — distance géodésique entre deux points (WGS84), en mètres. Sert au filtre
+ *  « Périmètre » côté client (mode commune) : distance centroïde de parcelle ↔ point de l'adresse. */
+export function distanceMeters(a: LngLat, b: LngLat): number {
+  return pathLength([a, b])
+}
+
+/** PERIMETRE-1 — anneau (fermé) approchant un cercle géodésique : centre + rayon (m) → N sommets
+ *  [lng,lat]. Sert à DESSINER le périmètre sur la carte (polygone de remplissage + contour) et à le
+ *  cadrer (bbox de l'anneau). `steps` = finesse (64 = cercle lisse à l'échelle quartier/commune). */
+export function circlePolygon(center: LngLat, radiusM: number, steps = 64): LngLat[] {
+  const [lon, lat] = center
+  const ring: LngLat[] = []
+  for (let i = 0; i < steps; i++) {
+    const r = Geodesic.WGS84.Direct(lat, lon, (360 * i) / steps, radiusM)
+    ring.push([r.lon2!, r.lat2!])
+  }
+  ring.push(ring[0])   // ferme l'anneau (Polygon GeoJSON)
+  return ring
+}
+
 /** Point dans polygone (ray casting). */
 export function pointInPolygon(p: LngLat, poly: LngLat[]): boolean {
   let inside = false
