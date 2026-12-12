@@ -1256,7 +1256,7 @@ def _marche_commune(db, commune, type_bien, prix, surface_hab, surface_terrain) 
             "periode": ref.get("periode"), "meme_type": bool(ref.get("meme_type"))}
 
 
-def _annonce_depuis_radar(db, list_id: int | None, url: str) -> dict | None:
+def _annonce_depuis_radar(db, list_id: int | None, url: str, *, faits_seuls=False) -> dict | None:
     """ANNONCE-2 (lookup Radar D'ABORD) — le bien correspondant à cet identifiant a-t-il DÉJÀ été relevé
     par le Radar ? Si oui, le rapport est construit depuis les tables EXISTANTES (pige_annonces → bien →
     faits), SANS aucun appel à Leboncoin, et `relevé le` = date de CAPTURE Radar (fuseau Réunion). None si
@@ -1301,6 +1301,8 @@ def _annonce_depuis_radar(db, list_id: int | None, url: str) -> dict | None:
         # rattachement parcelle (pont V2 écarté par le mandat, idu=None pour le repère de prix).
         "lat": row["lat"], "lng": row["lng"],
     }
+    if faits_seuls:
+        return {"ok": True, "annonce": annonce}
     marche = _marche_commune(db, commune, type_bien, prix, surface_hab, surface_terrain)
     return {"ok": True, "annonce": annonce, "marche": marche}
 
@@ -1400,6 +1402,7 @@ def _aleas_commune(risq: dict) -> list[str]:
 
 class AnnonceAnalyseIn(BaseModel):
     url: str
+    faits_seuls: bool = False
 
 
 @router.post("/radar/annonce/analyser")
@@ -1426,6 +1429,8 @@ def radar_annonce_analyser(body: AnnonceAnalyseIn) -> dict:
     url = urlunsplit(("https",host,parts.path,"",""))
     list_id = _list_id_from_url(url) if host.endswith("leboncoin.fr") else None
     with session_scope() as db:
+        if body.faits_seuls:
+            return _annonce_depuis_radar(db, list_id, url, faits_seuls=True) or {"ok": False, "erreur": "url_bloquee"}
         radar = _annonce_depuis_radar(db, list_id, url)
         if radar is not None:
             rep = rapport_lien(db, radar["annonce"])

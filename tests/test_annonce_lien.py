@@ -61,8 +61,10 @@ def test_annonce_lien_ne_fetch_jamais():
 
 def test_estimation_demarre_sur_une_parcelle_identifiee():
     tsx = (_ROOT / "frontend/src/components/outils/AnalyserAnnonce.tsx").read_text(encoding="utf-8")
-    assert "analyserAnnonce(" not in tsx and 'type="url"' not in tsx
-    assert "<EntreeParcelle adresseExacte" in tsx and "<Estimer3 key={parcelle} idu={parcelle}" in tsx
+    # Un seul champ accueille le lien, mais le Radar ne choisit jamais la parcelle.
+    assert 'type="url"' not in tsx and "analyserAnnonce(lien, true)" in tsx
+    assert "onLien={setLien} adresseExacte" in tsx and "Confirmez la parcelle" in tsx
+    assert "parcelle && <Estimer3 key={parcelle} idu={parcelle}" in tsx
 
 
 # ──────────────────────────── 3 · rapport construit depuis le Radar (base) ────────────────────────────

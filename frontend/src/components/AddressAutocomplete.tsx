@@ -38,6 +38,7 @@ interface Props {
   /** Entrée sur le champ SANS suggestion active (l'appelant décide : ex. géocoder la 1re) */
   onEnterRaw?: (text: string) => void
   /** V5 — grammaires que cette barre sait consommer (défaut : adresse + cadastre). */
+  onLien?: (url: string) => void
   adresseExacte?: boolean
   grammaires?: SuggestType[]
   /** V5 — sélection d'un type ÉTENDU (commune / propriétaire / SIREN / projet). Sans lui,
@@ -70,7 +71,7 @@ const DEFAUT: SuggestType[] = ['adresse', 'cadastre']
 
 export function AddressAutocomplete({
   onSelect, placeholder = 'Saisissez une adresse…', autoFocus, className,
-  onClear, onEnterRaw, grammaires = DEFAUT, adresseExacte = false, onPick, onTextChange, seed, resetSignal, ...rest
+  onClear, onEnterRaw, onLien, grammaires = DEFAUT, adresseExacte = false, onPick, onTextChange, seed, resetSignal, ...rest
 }: Props) {
   const [text, setText] = useState('')
   const [items, setItems] = useState<SuggestItem[]>([])
@@ -111,6 +112,7 @@ export function AddressAutocomplete({
   useEffect(() => {
     if (skipSearchRef.current) { skipSearchRef.current = false; return }
     const needle = text.trim()
+    if (onLien && /^https?:\/\//i.test(needle)) { setLoading(false); return }
     if (needle.length < 2) { setItems([]); setOpen(false); setLoading(false); setNoResults(false); return }
     const ctrl = new AbortController()
     suggestionRequest.current = ctrl
@@ -203,6 +205,11 @@ export function AddressAutocomplete({
   }
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && onLien && /^https?:\/\//i.test(text.trim())) {
+      e.preventDefault()
+      onLien(text.trim())
+      return
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       if (!open && items.length) { setOpen(true); return }
@@ -234,6 +241,13 @@ export function AddressAutocomplete({
         ref={inputRef}
         autoFocus={autoFocus}
         value={text}
+        onPaste={onLien ? (event) => {
+          const lien = event.clipboardData.getData('text').trim()
+          if (/^https?:\/\//i.test(lien)) {
+            event.preventDefault()
+            onLien(lien)
+          }
+        } : undefined}
         onChange={(e) => {
           skipSearchRef.current = false
           setItems([]); setOpen(false); setActive(-1); setNoResults(false)

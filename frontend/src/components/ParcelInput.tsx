@@ -42,7 +42,7 @@ const GRAMMAIRES_DEFAUT: SuggestType[] = ['adresse', 'cadastre', 'proprietaire',
 
 const GRAMMAIRES_ESTIMATION: SuggestType[] = ['adresse', 'cadastre']
 
-export function ParcelInput({ onPick, onAddress, onProprietaire, placeholder, autoFocus, withCarte = true, inviteCarte, cadre, dataAttr, adresseExacte = false, grammaires = GRAMMAIRES_DEFAUT, viderApresPick }: {
+export function ParcelInput({ onPick, onAddress, onProprietaire, placeholder, autoFocus, withCarte = true, onLien, inviteCarte, cadre, dataAttr, adresseExacte = false, grammaires = GRAMMAIRES_DEFAUT, viderApresPick }: {
   onPick: (idu: string) => void
   onAddress?: (label: string) => void
   // RECHERCHE-2 Lot 1 — remonte un pick PROPRIÉTAIRE (SIREN) au niveau propriétaire (Scan patrimoine).
@@ -60,6 +60,7 @@ export function ParcelInput({ onPick, onAddress, onProprietaire, placeholder, au
   // déjà lui-même un bloc multi-parcelles, ex. Diligence « barre + coller une liste »).
   cadre?: boolean
   dataAttr?: string                 // hook QA : pose data-<dataAttr> sur le champ (ex. « courrier-idu »)
+  onLien?: (url: string) => void
   adresseExacte?: boolean
   grammaires?: SuggestType[]        // défaut = les 4 familles ; un appelant peut restreindre/étendre.
   // RETOURS-17 — outils MULTI-parcelles (Comparer) : après chaque parcelle désignée, le champ se VIDE
@@ -148,7 +149,7 @@ export function ParcelInput({ onPick, onAddress, onProprietaire, placeholder, au
       {...attr}
       autoFocus={autoFocus}
       placeholder={placeholder ?? 'Propriétaire, adresse, IDU ou référence (BW0917)'}
-      adresseExacte={adresseExacte}
+      onLien={onLien} adresseExacte={adresseExacte}
       grammaires={adresseExacte ? GRAMMAIRES_ESTIMATION : grammaires}
       seed={seed}
       resetSignal={viderApresPick ? resetTick : undefined}

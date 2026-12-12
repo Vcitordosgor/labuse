@@ -571,9 +571,9 @@ export interface AnnonceAnalyse {
   lectures?: { bati?: LectureBati | null; fonciere?: LectureFonciere | null }
   commune?: AnnonceCommune | null
 }
-export const analyserAnnonce = (url: string) =>
+export const analyserAnnonce = (url: string, faitsSeuls = false) =>
   j<AnnonceAnalyse>('/radar/annonce/analyser', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) })
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, faits_seuls: faitsSeuls }) })
 
 // ANNONCE-1-FIX (pt 1) — classement LABUSE d'une parcelle : la BANDE du run SERVI + le vocabulaire
 // client GRAVÉ (score_labuse.yaml), servi par le back. `bande` null = pas de ligne dans le run.

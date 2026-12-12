@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { MiroirsVentes } from './MiroirsVentes'
 import { EntreeParcelle, type SourceParcelle } from './EntreeParcelle'
 import {
-  docAnalyseAnnonceUrl, getEstimation3,
+  analyserAnnonce, docAnalyseAnnonceUrl, getEstimation3,
   type Estimer3Mesures, type Estimer3Rapport, type Estimer3Vente,
 } from '../../lib/api'
 import { fmtInt, fmtM2, aCommune } from '../../lib/format'
@@ -554,6 +554,14 @@ export function AnalyserAnnonce() {
   const prefill = useApp(s => s.annonceParcellePrefill)
   const setPrefill = useApp(s => s.setAnnonceParcellePrefill)
   const [source, setSource] = useState<SourceParcelle>(null)
+  const [lien, setLien] = useState('')
+  const lecture = useQuery({
+    queryKey: ['estimer-annonce', lien],
+    queryFn: () => analyserAnnonce(lien, true),
+    enabled: !!lien,
+    retry: false,
+  })
+  const annonce = lecture.data?.annonce
 
   useEffect(() => {
     if (prefill) {
@@ -567,9 +575,20 @@ export function AnalyserAnnonce() {
   return (
     <>
       <Entete retour={{ label: 'Retour', onClick: toggleOutils }} titre="Estimer un bien"
-        sous="Choisissez la parcelle à estimer par son adresse exacte ou sa référence cadastrale." />
+        sous="Saisissez une adresse, une référence cadastrale ou un lien d’annonce Leboncoin ou Bien’ici." />
       <Corps>
-        <EntreeParcelle adresseExacte placeholder="Adresse exacte ou référence cadastrale"
+        {lien && <section className={SECTION} aria-live="polite">
+          {lecture.isPending ? <Chargement label="Lecture de l’annonce Radar…" /> : annonce ? <>
+            <p className={SECTION_TITRE}>Prix demandé</p>
+            <p className="text-sm font-medium text-txt-hi">{annonce.prix != null ? fmtInt(annonce.prix) + ' €' : 'Prix inconnu'}</p>
+            <p className="text-xs text-txt-dim">{[annonce.type, annonce.commune,
+              annonce.releve_le && 'Relevé le ' + annonce.releve_le].filter(Boolean).join(' · ')}</p>
+            {!parcelle && <p className="mt-2 text-sm text-txt-hi">Confirmez la parcelle par son adresse ou sa référence.</p>}
+          </> : <p className="text-sm text-txt-dim">{lecture.isError ? 'Lecture du Radar indisponible.' :
+            lecture.data?.erreur === 'url_invalide' ? 'Lien Leboncoin ou Bien’ici attendu.' : 'Cette annonce est absente du Radar.'} Saisissez une adresse ou une référence cadastrale.</p>}
+          <button className="mt-2 text-xs text-mint underline" onClick={() => setLien('')}>Retirer le lien</button>
+        </section>}
+        <EntreeParcelle key={lien} onLien={setLien} adresseExacte placeholder={lien ? 'Adresse exacte ou référence cadastrale' : 'Adresse, référence cadastrale ou lien d’annonce'}
           source={source} picked={parcelle} onPick={(idu, src) => {
             setSource(src)
             focusParcelle(idu, { fiche: true })
