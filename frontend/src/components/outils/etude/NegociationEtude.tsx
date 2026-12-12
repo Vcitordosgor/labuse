@@ -20,12 +20,15 @@ export function Comparer({ actuel, autre, garder, choisir }: {
       const demande = retouche(actuel.demande, choix, Number(prof.replace(',', '.')))
       const resultat = await postEtude(demande)
       const ref = resultat.variantes?.find(v => !v.absente && v.role === 'votre_programme')?.ref
+      if (!ref && choix === 'parking' && demande.stationnement === 'aerien' && resultat.verdict === 'Aucun plan trouvé sous ces hypothèses') {
+        return { issue: 'sans_plan_surface' as const, motif: resultat.message || resultat.verdict }
+      }
       if (!ref) throw new Error(resultat.message || 'Aucun plan calculé pour cet essai.')
       if (!resultat.revision_id) throw new Error('Cet essai n’a pas pu être archivé.')
       if (resultat.revision_id === actuel.resultat.revision_id) throw new Error('Cet essai reprend le calcul affiché.')
-      return { demande, resultat, ref }
+      return { issue: 'plan' as const, solution: { demande, resultat, ref } }
     },
-    onSuccess: garder,
+    onSuccess: essai => { if (essai.issue === 'plan') garder(essai.solution) },
   })
   const a = surPlan(actuel)
   const b = autre && signature(autre.demande) === signature(actuel.demande) ? surPlan(autre) : null
@@ -48,9 +51,14 @@ export function Comparer({ actuel, autre, garder, choisir }: {
       : accesInconnu && <p className="mb-2 font-medium text-txt-hi">Pour retenir {fiable(a) ? `les ${a.resume.logements} logements dessinés` : 'ce plan'}, faites étudier l’accès au sous-sol par un architecte ou testez le stationnement en surface.</p>}
     {essaiSurface && <div className="mb-2 flex flex-wrap items-center gap-2">
       {comparerParking}
-      {b?.stationnement.mode === 'aerien' && fiable(b) && fiable(a)
-        ? <p role="status">En surface · {b.resume.logements} logements au plan, contre {a.resume.logements} sur le plan affiché.</p>
-        : <span className="text-xs text-txt-mut">Nombre de logements en surface à calculer.</span>}
+      {!m.isPending && m.data?.issue !== 'sans_plan_surface' && (b?.stationnement.mode === 'aerien' && fiable(b) && fiable(a)
+        ? <><p role="status">En surface · {b.resume.logements} logements dessinés contre {a.resume.logements} sur le plan affiché, avec {b.stationnement.places} places dessinées{b.stationnement.places_imposees == null ? ' pour un besoin inconnu' : ` pour ${b.stationnement.places_imposees} demandées`}.</p>
+          <button type="button" className={action} onClick={choisir}>Voir le plan en surface</button></>
+        : <span className="text-xs text-txt-mut">Nombre de logements en surface à calculer.</span>)}
+    </div>}
+    {m.data?.issue === 'sans_plan_surface' && <div className="mb-2">
+      <p role="status">Faute de plan en surface pour ce programme, faites étudier une autre implantation par un architecte.</p>
+      {m.data.motif && <details className="mt-1 text-xs"><summary className="cursor-pointer text-mint">Voir le détail de l’essai</summary><p>{m.data.motif}</p></details>}
     </div>}
     {m.isPending && <p role="status" className="mb-2">Calcul en cours. Le dessin actuel est conservé.</p>}
     {m.error && <p className="mb-2 text-amber" role="alert">{m.error.message}</p>}

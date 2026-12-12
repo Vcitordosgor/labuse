@@ -336,7 +336,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         <LotissementResultat lot={resultat.lotissement} />
       </>}
       {step === 5 && resultat && active && solution && <EcranEtude payload={resultat} variante={active} selectionner={setRef} onModifier={() => setStep(3)}
-        comparaison={<Comparer actuel={solution} autre={autre} garder={garder} choisir={choisir} />}
+        comparaison={<Comparer key={JSON.stringify([resultat.revision_id, active.ref])} actuel={solution} autre={autre} garder={garder} choisir={choisir} />}
         bilan={<BilanVariante key={JSON.stringify([resultat.revision_id, active.ref, recette?.annexe_economique])} solution={solution} enCours={!!pdf.enCours}
           exporter={h => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit({ ...solution.demande,
             revision_id: h.revision_id, scenario_ref: h.scenario_ref, annexe_economique: h }))}
