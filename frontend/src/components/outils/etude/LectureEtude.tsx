@@ -156,6 +156,12 @@ export function AlertesPlan({ decision, liaison, voirCoupure }: {
   const manquants = decision?.lignes.filter(l => l.manque != null && l.manque > 0)
     .map(l => `${l.manque} ${l.type}`).join(', ')
   const [coupure, ...justification] = lecture?.acces_isole?.split(/(?<=\.)\s+/) ?? []
+  // Certaines révisions donnent seulement l’emprise en m². Le décompte des logements
+  // tient dans une phrase distincte, produite après recoupement de tous les modules.
+  const compteArchive = Number(justification[justification.length - 1]?.match(/^(\d+) logements? dessinés? se (?:trouve|trouvent) dans ce secteur\.$/)?.[1])
+  const nombreIsole = decision?.coherent && decision.plan != null && compteArchive > 0 && compteArchive <= decision.plan ? compteArchive : null
+  const decisionAcces = nombreIsole === 1 ? 'Faites vérifier la desserte du logement isolé par le PPR.'
+    : nombreIsole ? `Faites vérifier la desserte des ${nombreIsole} logements isolés par le PPR.` : coupure
   const manoeuvre = liaison?.manoeuvre
   const ancienneProjection = manoeuvre && liaison?.raccord && !manoeuvre.virages_a_plat
   const essaiPalier = liaison?.autre_palier
@@ -166,8 +172,8 @@ export function AlertesPlan({ decision, liaison, voirCoupure }: {
       : 'Le programme demandé reste à démontrer.')}>
       <p>{lecture.objectif}</p>
     </Alerte>}
-    {coupure && <Alerte phrase={coupure}>
-      {justification.length > 0 && <p>{justification.join(' ')}</p>}
+    {decisionAcces && <Alerte phrase={decisionAcces}>
+      {nombreIsole ? <p>{lecture?.acces_isole}</p> : justification.length > 0 && <p>{justification.join(' ')}</p>}
       <button type="button" className="text-mint underline" onClick={voirCoupure}>Voir la coupure</button>
     </Alerte>}
     {liaison && <Alerte phrase={ancienneProjection ? `${manoeuvre.places_avec_trajectoire} places atteintes en plan, avec des virages sur la pente à vérifier.` : liaison.avis?.split(/(?<=\.)\s+/)[0] ?? (liaison.reliees == null

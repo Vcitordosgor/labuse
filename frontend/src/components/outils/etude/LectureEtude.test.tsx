@@ -34,6 +34,17 @@ describe('Lecture du plan', () => {
     expect(voir).toHaveBeenCalledOnce()
   })
 
+  it('rend le nombre de logements isolés visible lorsque la révision les a comptés', () => {
+    const texte = 'Le PPR rouge sépare 437 m² des accès. Desserte à justifier. 15 logements dessinés se trouvent dans ce secteur.'
+    render(<AlertesPlan decision={{ ...decision!, lecture: { morceaux: [], implantation: null, acces_isole: texte } }}
+      liaison={null} voirCoupure={vi.fn()} />)
+    const alerte = screen.getByText('Faites vérifier la desserte des 15 logements isolés par le PPR.')
+    expect(alerte).toBeVisible()
+    expect(screen.getByText(texte)).not.toBeVisible()
+    fireEvent.click(alerte)
+    expect(screen.getByText(texte)).toBeVisible()
+  })
+
   it('ne donne aucun décompte quand le plan est incohérent', () => {
     render(<AlertesPlan decision={{ ...decision, coherent: false }} liaison={null} voirCoupure={vi.fn()} />)
     expect(screen.queryByText(/Il manque/)).toBeNull()
