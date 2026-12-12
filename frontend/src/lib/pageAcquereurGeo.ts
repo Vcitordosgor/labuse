@@ -24,7 +24,7 @@ export interface GabaritGeo {
   batiExistantGeoJSON?: GeoJSONFC | null
   voisinsGeoJSON?: GeoJSONFC | null
   voie?: { geometry: GeoJSONGeom | null; largeur_m?: number | null } | null
-  cotes?: { segments?: { length_m: number; a: [number, number]; b: [number, number] }[] } | null
+  cotes?: { cotes?: { length_m: number; mid: [number, number] }[] } | null
   fondBbox3857?: number[] | null
   reculRueM?: number | null
   hauteurReglementaireM?: number | null
@@ -119,10 +119,9 @@ export function vuDuCiel(gab: GabaritGeo, w = 760, h = 760): { shapes: Shape[]; 
     const vx = m[0] - pcx, vy = m[1] - pcy, n = Math.hypot(vx, vy) || 1
     return [m[0] + (vx / n) * px, m[1] + (vy / n) * px]
   }
-  for (const s of gab.cotes?.segments || []) {
-    const a = project(s.a), b = project(s.b)
-    const [lx, ly] = dehors([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])
-    labels.push({ x: lx, y: ly, text: `${fr(s.length_m)} m`, anchor: 'middle', pill: true, size: 13 })
+  for (const c of gab.cotes?.cotes || []) {
+    const [lx, ly] = dehors(project(c.mid))
+    labels.push({ x: lx, y: ly, text: `${fr(c.length_m)} m`, anchor: 'middle', pill: true, size: 13 })
   }
   // « 4 m de la rue » ENTRE la rue et la zone verte (vers la voie, pas dans le coin de la photo).
   const voieScreen = voies[0]?.map(project)

@@ -11,6 +11,7 @@ Pas d'accès base ni de moteur de taxe ici (le routeur les branche) → testable
 """
 from __future__ import annotations
 
+import math
 from typing import Literal, Optional
 
 # ── Constantes LÉGALES (statutaires), citées — jamais un seuil « maison » inventé ──────────
@@ -424,30 +425,71 @@ def _m(x) -> str:
     return f"{f:.1f}".replace(".", ",")
 
 
-def cotes_depuis_anneaux(ring2975: list | None, ring4326: list | None) -> Optional[dict]:
-    """Les DEUX plus grands côtés du terrain, cotés à leur longueur RÉELLE (mètres planaires sur la
-    géométrie cadastrale, EPSG 2975). `ring2975` donne les longueurs (mètres), `ring4326` le même
-    anneau (MÊME ordre de sommets) en lon/lat pour le dessin. 1re = le plus long côté (longueur) ;
-    2nde = le plus long côté NON parallèle au premier (largeur). None si anneau inexploitable."""
+# seuil de rupture entre deux segments pour marquer un VRAI coin du terrain : au-delà de 10° de
+# changement de direction, on est sur un nouveau côté ; en deçà, c'est le même côté (le cadastre
+# découpe souvent un côté droit par des points intermédiaires presque alignés).
+_COIN_DEG = 10.0
+
+
+def cotes_depuis_anneaux(ring2975: list | None, ring4326: list | None,
+                         area_m2: Optional[float] = None) -> Optional[dict]:
+    """Les DEUX plus grands CÔTÉS du terrain, cotés à leur longueur RÉELLE (mètres planaires, EPSG
+    2975). Un CÔTÉ = une suite de segments consécutifs presque alignés (rupture de direction < 10°
+    = même côté) ; sa longueur est la SOMME des segments, son étiquette se pose au milieu du côté.
+    `ring2975` donne les longueurs, `ring4326` le même anneau (même ordre) en lon/lat (dessin).
+    Garde-fou : si le plus grand côté au carré est inférieur à la moitié de la surface, on ne sert
+    AUCUNE cote (mesure douteuse) plutôt qu'un chiffre faux. None si anneau inexploitable."""
     if not ring2975 or not ring4326 or len(ring2975) < 4 or len(ring2975) != len(ring4326):
         return None
-    segs = []
-    for i in range(len(ring2975) - 1):
+    n = len(ring2975) - 1  # nombre d'arêtes (l'anneau est fermé : ring[n] == ring[0])
+    if n < 3:
+        return None
+    aretes = []
+    for i in range(n):
         (ax, ay), (bx, by) = ring2975[i], ring2975[i + 1]
         length = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5
-        if length <= 0:
-            continue
-        segs.append({"length_m": round(length, 1), "a": ring4326[i], "b": ring4326[i + 1],
-                     "dir": ((bx - ax) / length, (by - ay) / length)})
-    if not segs:
+        aretes.append((length, ((bx - ax) / length, (by - ay) / length) if length > 0 else (0.0, 0.0)))
+    seuil = math.cos(math.radians(_COIN_DEG))
+    # COINS = sommets où la direction tourne de ≥ 10° (entre l'arête entrante et la sortante).
+    coins = []
+    for i in range(n):
+        d_in, d_out = aretes[(i - 1) % n][1], aretes[i][1]
+        if (d_in[0] * d_out[0] + d_in[1] * d_out[1]) < seuil:
+            coins.append(i)
+    if len(coins) < 2:
         return None
-    segs.sort(key=lambda s: s["length_m"], reverse=True)
-    longest = segs[0]
-    perp = next((s for s in segs[1:]
-                 if abs(s["dir"][0] * longest["dir"][0] + s["dir"][1] * longest["dir"][1]) < 0.7),
-                segs[1] if len(segs) > 1 else None)
-    return {"segments": [{"length_m": s["length_m"], "a": s["a"], "b": s["b"]}
-                         for s in (longest, perp) if s]}
+    # CÔTÉS = suites d'arêtes entre deux coins consécutifs (cyclique).
+    cotes = []
+    for k in range(len(coins)):
+        debut, fin = coins[k], coins[(k + 1) % len(coins)]
+        idxs, longueur, i = [], 0.0, debut
+        while True:
+            longueur += aretes[i][0]
+            idxs.append(i)
+            i = (i + 1) % n
+            if i == fin:
+                break
+        cotes.append({"longueur": longueur, "aretes": idxs})
+    cotes.sort(key=lambda c: c["longueur"], reverse=True)
+    if area_m2 and cotes[0]["longueur"] ** 2 < float(area_m2) / 2.0:
+        return None  # mesure douteuse (ex. on aurait mesuré un segment, pas le côté entier)
+    return {"cotes": [{"length_m": round(c["longueur"], 1), "mid": _milieu_cote(c, aretes, ring4326, n)}
+                      for c in cotes[:2]]}
+
+
+def _milieu_cote(cote: dict, aretes: list, ring4326: list, n: int) -> list:
+    """Le point (lon/lat) au MILIEU du côté (à mi-longueur cumulée le long de ses segments)."""
+    cible = cote["longueur"] / 2.0
+    acc = 0.0
+    for i in cote["aretes"]:
+        length = aretes[i][0]
+        if length > 0 and acc + length >= cible:
+            frac = (cible - acc) / length
+            a, b = ring4326[i], ring4326[i + 1]
+            return [a[0] + (b[0] - a[0]) * frac, a[1] + (b[1] - a[1]) * frac]
+        acc += length
+    dernier = cote["aretes"][-1]
+    return ring4326[dernier + 1]
 
 
 def _m_date(iso: Optional[str]) -> Optional[str]:

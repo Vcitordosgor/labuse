@@ -16,10 +16,11 @@ const gab: GabaritGeo = {
   batiExistantGeoJSON: { type: 'FeatureCollection', features: [{ geometry: { type: 'Polygon', coordinates: [square(55.29, -21.01, 8)] }, properties: { hauteur_m: 5.3 } }] },
   voisinsGeoJSON: { type: 'FeatureCollection', features: [{ geometry: { type: 'Polygon', coordinates: [square(55.2904, -21.0104, 8)] }, properties: { hauteur_m: 6 } }] },
   voie: { geometry: { type: 'LineString', coordinates: [[55.2894, -21.0106], [55.2906, -21.0106]] }, largeur_m: 5 },
-  // deux plus grands côtés, cotés à leur longueur RÉELLE (servie par le back, en EPSG 2975).
-  cotes: { segments: [
-    { length_m: 25.6, a: [55.2899, -21.0101], b: [55.2901, -21.0101] },
-    { length_m: 19.4, a: [55.2899, -21.0099], b: [55.2899, -21.0101] },
+  // deux plus grands côtés, cotés à leur longueur RÉELLE (servie par le back, EPSG 2975), étiquette
+  // au MILIEU du côté.
+  cotes: { cotes: [
+    { length_m: 25.6, mid: [55.2900, -21.0101] },
+    { length_m: 19.4, mid: [55.2899, -21.0100] },
   ] },
   hauteurReglementaireM: 12,
   hauteurEgoutM: 9,

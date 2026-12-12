@@ -194,23 +194,39 @@ def test_format_nombre_et_date():
     assert pa._m_date("2021-12-16") == "16/12/2021"
 
 
-# ── cotes : longueur RÉELLE de chaque côté (EPSG 2975), pas le rectangle englobant ──────────
-def test_cote_affichee_egale_longueur_du_segment_au_decimetre():
-    # un quadrilatère réel (mètres EPSG 2975) : côtés 30,4 / 12,4 / 30,4 / 12,4 ; l'anneau lon/lat
-    # suit LE MÊME ordre de sommets (il ne sert qu'au dessin, pas au calcul des longueurs).
-    ring2975 = [[0.0, 0.0], [30.4, 0.0], [30.4, 12.4], [0.0, 12.4], [0.0, 0.0]]
-    ring4326 = [[55.0, -21.0], [55.001, -21.0], [55.001, -21.001], [55.0, -21.001], [55.0, -21.0]]
-    cotes = pa.cotes_depuis_anneaux(ring2975, ring4326)
-    assert cotes and len(cotes["segments"]) == 2
-    # on cote les DEUX plus grands côtés : la longueur puis la largeur, à leur longueur RÉELLE.
-    assert cotes["segments"][0]["length_m"] == 30.4   # plus long côté
-    assert cotes["segments"][1]["length_m"] == 12.4   # plus long côté non parallèle (largeur)
-    # chaque cote AFFICHÉE égale la longueur du segment (a→b) qu'elle porte, au décimètre.
-    for s in cotes["segments"]:
-        i2 = ring4326.index(s["a"])
-        (ax, ay), (bx, by) = ring2975[i2], ring2975[i2 + 1]
-        reel = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5
-        assert abs(s["length_m"] - reel) <= 0.1
+# ── cotes : CÔTÉ = segments presque alignés fusionnés (EPSG 2975), pas un segment isolé ─────
+def _carre_decoupe(cote_m: float, parts: int):
+    """Un carré de `cote_m` dont CHAQUE côté est découpé en `parts` segments (points intermédiaires
+    presque alignés) — en mètres (2975) et en lon/lat (même ordre). Piège exact du cadastre."""
+    pas = cote_m / parts
+    coins = [(0.0, 0.0), (cote_m, 0.0), (cote_m, cote_m), (0.0, cote_m)]
+    r2 = []
+    for k in range(4):
+        (ax, ay), (bx, by) = coins[k], coins[(k + 1) % 4]
+        for j in range(parts):
+            t = j / parts
+            r2.append([ax + (bx - ax) * t, ay + (by - ay) * t])
+    r2.append([0.0, 0.0])
+    r4 = [[55.0 + x / 100000.0, -21.0 + y / 100000.0] for x, y in r2]  # même ordre, dessin
+    return r2, r4
+
+
+def test_cote_fusionne_les_segments_dun_meme_cote():
+    # carré de 20 m, chaque côté découpé en QUATRE segments de 5 m → la cote doit valoir 20, pas 5.
+    r2, r4 = _carre_decoupe(20.0, 4)
+    cotes = pa.cotes_depuis_anneaux(r2, r4, area_m2=400)
+    assert cotes and len(cotes["cotes"]) == 2
+    assert cotes["cotes"][0]["length_m"] == 20.0
+    assert cotes["cotes"][1]["length_m"] == 20.0
+
+
+def test_cote_garde_fou_surface_plus_grand_cote_trop_court():
+    # plus grand côté 10 m (100 m²) mais surface annoncée 1 000 m² → mesure douteuse → AUCUNE cote.
+    r2, r4 = _carre_decoupe(10.0, 4)
+    assert pa.cotes_depuis_anneaux(r2, r4, area_m2=1000) is None
+    # cohérent (surface 100) → deux cotes de 10 m.
+    ok = pa.cotes_depuis_anneaux(r2, r4, area_m2=100)
+    assert ok and ok["cotes"][0]["length_m"] == 10.0
 
 
 def test_cotes_rien_si_anneau_degenere():

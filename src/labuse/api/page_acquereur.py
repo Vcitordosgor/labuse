@@ -333,12 +333,14 @@ def _cotes(db: Session, idu: str) -> dict | None:
     longueur et ses deux extrémités (en lon/lat, pour le dessin) : la 1re = le plus long côté
     (longueur), la 2nde = le plus long côté NON parallèle au premier (largeur)."""
     row = db.execute(text(
-        "SELECT ST_AsGeoJSON(ST_Transform(geom_2975, 4326)) g4, ST_AsGeoJSON(geom_2975) g2 "
-        "FROM parcels WHERE idu = :i"), {"i": idu}).first()
+        "SELECT ST_AsGeoJSON(ST_Transform(geom_2975, 4326)) g4, ST_AsGeoJSON(geom_2975) g2, "
+        "       ST_Area(geom_2975) a FROM parcels WHERE idu = :i"), {"i": idu}).first()
     if not row or not row[0] or not row[1]:
         return None
-    # longueurs en 2975 (mètres planaires exacts), dessin en lon/lat — même anneau, même ordre.
-    return logique.cotes_depuis_anneaux(_ring_ext(row[1]), _ring_ext(row[0]))
+    # longueurs en 2975 (mètres planaires exacts), dessin en lon/lat — même anneau, même ordre ;
+    # surface 2975 pour le garde-fou « plus grand côté² ≥ surface/2 ».
+    return logique.cotes_depuis_anneaux(_ring_ext(row[1]), _ring_ext(row[0]),
+                                        float(row[2]) if row[2] else None)
 
 
 def _reglement_url(commune: str, zone: str | None) -> str | None:
