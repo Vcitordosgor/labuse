@@ -2034,7 +2034,9 @@ def _q_v2_where(run_label: str,
                 zfang: str | None = None, frr: str | None = None,
                 hauteur_min: float | None = None, hauteur_max: float | None = None,
                 emprise_min: int | None = None, emprise_max: int | None = None,
-                emprise_sature: bool = False) -> tuple[str, dict]:
+                emprise_sature: bool = False,
+                perimetre_lon: float | None = None, perimetre_lat: float | None = None,
+                perimetre_rayon: int | None = None) -> tuple[str, dict]:
     """Fragment WHERE partagé liste/stats — les MÊMES filtres que les chips du front. Mode
     « Toute l'île » : le client ne détient plus les 431k features en mémoire, le serveur
     filtre en SQL (chiffres SQL-exacts, mêmes clés que matchScope côté front).
@@ -2056,6 +2058,16 @@ def _q_v2_where(run_label: str,
     if communes:   # secteurs du copilote cadreur (R2) : plusieurs communes à la fois
         conds.append("p.commune = ANY(:f_communes)")
         params["f_communes"] = [c.strip() for c in communes.split(",") if c.strip()]
+    # PERIMETRE-1 — filtre « Périmètre » (adresse + rayon). ST_DWithin en MÈTRES sur la géométrie
+    # PROJETÉE locale (geom_2975 = RGR92 / UTM 40S, EPSG:2975), avec l'index spatial GiST (le point
+    # est TRANSFORMÉ une fois, pas par ligne → index utilisé). Combiné en ET avec tout le reste. Le
+    # statement_timeout est déjà posé sur chaque session API (écouteur after_begin, VITESSE-PROD-1).
+    if perimetre_lon is not None and perimetre_lat is not None and perimetre_rayon is not None:
+        conds.append("ST_DWithin(p.geom_2975, "
+                     "ST_Transform(ST_SetSRID(ST_MakePoint(:f_plon, :f_plat), 4326), 2975), :f_pray)")
+        params["f_plon"] = perimetre_lon
+        params["f_plat"] = perimetre_lat
+        params["f_pray"] = perimetre_rayon
     if tiers:
         tset = [t.strip() for t in tiers.split(",") if t.strip()]
         # CHASSE-DONNEES-FIX-1 (Lot 7, C-30) — `tiers=` accepte les DEUX vocabulaires : la ventilation
@@ -2590,6 +2602,12 @@ class FiltreCriteres:
     emprise_min: int | None = None
     emprise_max: int | None = None
     emprise_sature: bool = False   # CHASSE-INVARIANTS-FIX-1 (Lot 1, E-01) — « Saturé » (taux > 100 %)
+    # PERIMETRE-1 — filtre « Périmètre » : point (lon/lat WGS84) + rayon en mètres. Query-params
+    # `perimetre_lon` / `perimetre_lat` / `perimetre_rayon` (noms = ces champs, via Depends). Le libellé
+    # d'adresse n'est PAS un champ serveur : le filtre ne dépend que du point et du rayon.
+    perimetre_lon: float | None = None
+    perimetre_lat: float | None = None
+    perimetre_rayon: int | None = None
     # CLASSEMENT-USAGE-1 — tri par usage « À construire » : ne garde que les parcelles où l'on peut
     # RÉELLEMENT bâtir (zone ouverte ET SDP restante > 0, MÊME règle que `potentiel_batir`). Exprimé
     # en prédicat (EXISTS) → coule dans le compteur, la page ET la liste d'IDU de la carte à l'identique.
@@ -2622,7 +2640,9 @@ class FiltreCriteres:
                            zfang=self.zfang, frr=self.frr,
                            hauteur_min=self.hauteur_min, hauteur_max=self.hauteur_max,
                            emprise_min=self.emprise_min, emprise_max=self.emprise_max,
-                           emprise_sature=self.emprise_sature)
+                           emprise_sature=self.emprise_sature,
+                           perimetre_lon=self.perimetre_lon, perimetre_lat=self.perimetre_lat,
+                           perimetre_rayon=self.perimetre_rayon)   # PERIMETRE-1
 
     def cache_key(self) -> tuple:
         return ("filtre", self.source, self.commune, self.surface_min,
@@ -2640,6 +2660,7 @@ class FiltreCriteres:
                 self.pm_dirig_min, self.pm_dirig_max, self.pm_age, self.zfang, self.frr, self.a_construire,
                 self.hauteur_min, self.hauteur_max, self.emprise_min, self.emprise_max,   # KELFONCIER-FIX-1 Lot D
                 self.emprise_sature,   # CHASSE-INVARIANTS-FIX-1 (Lot 1, E-01) — « Saturé »
+                self.perimetre_lon, self.perimetre_lat, self.perimetre_rayon,   # PERIMETRE-1
                 self.destination)   # FAISABILITE-1 lot B — la destination reste le DERNIER élément de la clé (test faisabilite1_capacite)
 
 
@@ -3822,7 +3843,7 @@ def _destination_interdit_keys(db: Session, sous_destination: str) -> list[str]:
 @app.get("/filtre")
 def filtre(c: FiltreCriteres = Depends(),
            limit: int = Query(20, ge=0, le=200), offset: int = Query(0, ge=0),
-           sort: str | None = Query(None, pattern="^(rang|mult|surface|surface_asc|commune|potentiel|adresse|labuse|labuse_potentiel|labuse_vente|labuse_surface)$"),
+           sort: str | None = Query(None, pattern="^(rang|mult|surface|surface_asc|commune|potentiel|adresse|labuse|labuse_potentiel|labuse_vente|labuse_surface|distance)$"),
            idus: int = Query(0, ge=0, le=1),
            groupes: int = Query(0, ge=0, le=1),
            segment: str | None = Query(None, pattern="^(permis_pro|terrain_nu|bati_densifier|reste)$"),
@@ -4609,9 +4630,18 @@ _BANDE_GROUPES_SQL = {"qualite": "sl.bande IN ('A','B','C','D')",
                       "C": "sl.bande = 'C'", "D": "sl.bande = 'D'",
                       "nc": "sl.bande = 'NC'", "zero": "sl.bande = '0'"}
 
+# PERIMETRE-1 — distance (m) de la parcelle au point du filtre « Périmètre », sur la géométrie
+# projetée locale (geom_2975). MÊME point que le prédicat ST_DWithin (paramètres f_plon/f_plat).
+# Sert à la fois à la COLONNE `distance_m` (page) et au TRI `distance` ; référence les paramètres
+# f_plon/f_plat, donc n'est employé QUE lorsqu'un périmètre est posé (garde dans _q_v2_list).
+_PERIM_DIST_SQL = ("ST_Distance(p.geom_2975, "
+                   "ST_Transform(ST_SetSRID(ST_MakePoint(:f_plon, :f_plat), 4326), 2975))")
+
 _Q_V2_ORDERS = {
     "rang": "s2.rang ASC NULLS LAST, s2.mult_base DESC NULLS LAST, "
             "(ev.parcel_id IS NOT NULL) DESC, d.opportunity_score DESC",  # M129-B
+    # PERIMETRE-1 — tri « par distance » : les plus proches du point d'abord (page générale, alias p).
+    "distance": f"{_PERIM_DIST_SQL} ASC NULLS LAST, p.idu ASC",
     # ANALYSE-1 — le tri du nouveau moteur : bande LEXICOGRAPHIQUE puis Signal de mutation (signal_p
     # décroissant), puis SDP résiduelle, puis IDU (ordre TOTAL, déterministe). `sl` = score_labuse joint.
     "labuse": (f"{_BANDE_RANG_SQL} ASC, sl.signal_p DESC NULLS LAST, "
@@ -4652,6 +4682,9 @@ _Q_V2_ORDERS = {
 _Q_V2_ORDERS_PAGE = {
     "rang": "pg.rang_v2 ASC NULLS LAST, pg.mult_v2 DESC NULLS LAST, "
             "pg.evenement_rouge DESC, pg.opportunity_score DESC",  # M129-B
+    # PERIMETRE-1 — tri « par distance » au niveau page : la distance est pré-calculée en colonne
+    # `pg.distance_m` (cf. _q_v2_list), donc l'ORDER BY extérieur la lit directement.
+    "distance": "pg.distance_m ASC NULLS LAST, pg.idu ASC",
     # ANALYSE-1 — même ordre lexicographique au niveau page (bande via pg.bande, signal via pg.signal_p).
     "labuse": (f"{_BANDE_RANG_PAGE_SQL} ASC, pg.signal_p DESC NULLS LAST, "
                "COALESCE(pg.sdp_residuelle_m2,0) DESC, pg.idu ASC"),
@@ -4720,11 +4753,17 @@ def _q_v2_list(db: Session, commune: str | None, limit: int, offset: int, run_la
     le tri choisi devient secondaire, DANS chaque groupe."""
     run_label = _cascade_run(db, run_label)   # C1 : résout la cascade (empruntée si étage 0 réutilisé)
     from ..proprietaire_type import PUBLIC_GROUPES_SQL as _PUB_SQL   # C35 — règle unique du badge public
+    xp = extra_params or {}
+    # PERIMETRE-1 — un filtre « Périmètre » est posé si _q_v2_where a lié son point (f_plon). Le tri
+    # « distance » et la colonne `distance_m` référencent f_plon/f_plat : SANS périmètre, le tri
+    # retombe sur « rang » (jamais un ORDER BY sur un paramètre non lié) et la colonne reste NULL.
+    _has_perim = "f_plon" in xp
     sort_key = sort if (sort or "rang") in _Q_V2_ORDERS else "rang"
+    if sort_key == "distance" and not _has_perim:
+        sort_key = "rang"
     order = _Q_V2_ORDERS[sort_key or "rang"]
     if groupes:
         order = f"{_TIER_GROUPE_SQL}, {order}"
-    xp = extra_params or {}
     # périmètre par défaut : hors étage 0 servi, sauf filtre tier explicite qui scope déjà
     base = "" if ("f_tiers" in xp
                   or "s2.tier" in extra_where or _ETAGE0_SQL in extra_where) \
@@ -4830,7 +4869,8 @@ def _q_v2_list(db: Session, commune: str | None, limit: int, offset: int, run_la
                    -- Colonnes conditionnelles : NULL typé quand la table `score_labuse`/`parcel_zone_plu`
                    -- manque (base de test), pour ne jamais casser la liste servie sur une base nue.
                    {_sl_cols},
-                   {_zpl_cols}"""
+                   {_zpl_cols},
+                   {(_PERIM_DIST_SQL + ' AS distance_m') if _has_perim else 'NULL::double precision AS distance_m'}"""
     v2run = _score_v2_run_id(db)
     # chemin rapide seulement si un run v2 existe : sans lui, le LEFT JOIN historique
     # sert le repli legacy (colonnes v2 NULL) — le chemin s2-driven renverrait vide.
@@ -4973,6 +5013,8 @@ def _q_v2_list(db: Session, commune: str | None, limit: int, offset: int, run_la
         "non_calculable": bool(r["non_calculable"]) if r["non_calculable"] is not None else None,
         "sdp_residuelle_m2": int(r["sdp_residuelle_m2"]) if r["sdp_residuelle_m2"] is not None else None,
         "zone_fam": r["zone_fam"], "zone_lib": r["zone_lib"],
+        # PERIMETRE-1 — distance (m) au point du filtre « Périmètre » (arrondie à l'entier) ; None hors périmètre.
+        "distance_m": round(r["distance_m"]) if r["distance_m"] is not None else None,
     } for r in rows]
 
 
@@ -4986,9 +5028,12 @@ _HASH_NUM = {"smin": "surface_min", "smax": "surface_max", "sdp": "sdp_min", "sd
              "cap": "capacite_min", "rm": "rang_max", "bud": "budget_max", "chmin": "charge_min",
              "chmax": "charge_max", "pmin": "prix_marche_min", "pmax": "prix_marche_max",
              "ca": "ca_min", "pdmin": "pm_dirig_min", "pdmax": "pm_dirig_max",
-             "emin": "emprise_min", "emax": "emprise_max"}   # KELFONCIER-FIX-1 Lot D — emprise bâtie (% entier)
+             "emin": "emprise_min", "emax": "emprise_max",   # KELFONCIER-FIX-1 Lot D — emprise bâtie (% entier)
+             "pray": "perimetre_rayon"}   # PERIMETRE-1 — rayon (m entier) du filtre « Périmètre »
 # KELFONCIER-FIX-1 Lot D — hauteur LiDAR (mètres, décimale) : évaluée comme `mm` (float, hors _HASH_NUM int).
-_HASH_FLOAT = {"hmin": "hauteur_min", "hmax": "hauteur_max"}
+# PERIMETRE-1 — lon/lat du point (décimales WGS84), évalués comme flottants.
+_HASH_FLOAT = {"hmin": "hauteur_min", "hmax": "hauteur_max",
+               "plon": "perimetre_lon", "plat": "perimetre_lat"}
 _HASH_BOOL = {"ev": "evenement", "vs2": "veille", "hc": "hors_copro", "pm": "personne_morale",
               "sd": "sous_densite", "rnv": "renouvellement", "np": "npnru", "aa": "adresse_absente",
               "mf": "marche_fiable", "mb": "mode_b_rentable",
@@ -5040,7 +5085,9 @@ def dimensions_hash_non_evaluees(hash_str: str) -> list[str]:
     from urllib.parse import parse_qs
     q = parse_qs((hash_str or "").lstrip("#"))
     # `f`/`al`/`z` (marqueur, toggle scoring, zone géo) ne sont pas des dimensions de matching.
-    ignore = {"f", "al", "z"}
+    # PERIMETRE-1 — `padr` (libellé d'adresse) est de l'AFFICHAGE : le matching du périmètre se fait
+    # sur plon/plat/pray (évalués). On l'ignore ici pour ne pas le signaler « non surveillé » à tort.
+    ignore = {"f", "al", "z", "padr"}
     return [k for k in q if k not in DIMENSIONS_VEILLE_EVALUABLES and k not in ignore]
 
 
