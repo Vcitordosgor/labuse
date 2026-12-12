@@ -43,6 +43,15 @@ def dxf(payload: dict, ref: str, *, gradins: bool = False) -> bytes:
         site = [f for f in site if f["properties"]["kind"] in contexte]
     else:
         site = [f for f in site if f["properties"]["kind"] not in ETAGE]
+    if not gradins:
+        # Ces entrées appartiennent à la variante de sous-sol initiale. En gradins
+        # la rampe et les accès sont à recomposer.
+        liaison = (v.get("stationnement") or {}).get("liaison") or {}
+        approche = liaison.get("approche_voie") or {}
+        for i, essai in enumerate((approche.get("virage") or {}).get("essais") or [], 1):
+            for cle, couche in (("trace", "essai_entree"), ("emprise_a_lever", "a_lever_entree")):
+                if essai.get(cle):
+                    site.append({"geometry": essai[cle], "properties": {"kind": f"{couche}_{i}"}})
     for f in site + modele["objets"]:
         props = f.get("properties") or {}
         k = props.get("kind")

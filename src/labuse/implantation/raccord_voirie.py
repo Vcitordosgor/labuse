@@ -19,7 +19,7 @@ def _nombre_fr(valeur):
     return f"{valeur:.2f}".replace(".", ",")
 
 
-def lire_approche(db, fond, rampe, idus=(), portee=25.0):
+def lire_approche(db, fond, rampe, idus=(), portee=25.0, *, assiette=None, palier_haut=None):
     """Prolonger l’axe de la rampe vers la rue. Un segment cadastral ne prouve aucun droit."""
     if db is None or rampe is None:
         return None
@@ -91,5 +91,11 @@ def lire_approche(db, fond, rampe, idus=(), portee=25.0):
                     f" au seuil {_nombre_fr(resultat['terrain_seuil_m'])} m.")
     for p in resultat.get("autres_parcelles", ()):
         lecture += f" Le segment recoupe {p['idu']} sur {_nombre_fr(p['longueur_m'])} m."
+    if resultat["largeur_m"] is not None and assiette is not None and palier_haut:
+        from .entree_chaussee import virage_au_seuil
+        route = from_wkt(troncon["ligne"])
+        lignes = [g for g in getattr(route, "geoms", (route,)) if g.geom_type == "LineString" and g.distance(axe) < .001]
+        if len(lignes) == 1:
+            resultat["virage"] = virage_au_seuil(lignes[0], axe, resultat["largeur_m"], rampe, assiette, palier_haut)
     resultat["lecture"] = lecture
     return resultat
