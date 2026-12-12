@@ -1733,22 +1733,21 @@ def facteurs_limitants(terrain, regles, conv, scenario_max, *, stationnement_mod
                         f"contre {logts0} avec stationnement"),
     })
 
-    # (2) HAUTEUR — le plafond réglementaire borne les niveaux. Impact ESTIMÉ (un niveau de plus ≈ les
-    # logements d'un niveau) : on ne peut le MESURER qu'en dépassant une règle, ce qu'on refuse.
+    # Le rejet d'une forme au titre du prospect ne prouve pas que le niveau
+    # suivant dépasse le plafond de hauteur absolue.
     r = regles.hauteur_plafond
-    bloque_hauteur = any(c.niveaux > niv0 and not c.faisable and "hauteur" in (c.motif or "").lower()
-                         for c in cand)
-    if bloque_hauteur and niv0 > 0:
-        par_niveau = max(1, round(logts0 / niv0))
-        facteurs.append({
-            "facteur": "hauteur réglementaire",
-            "impact_logements": par_niveau,
-            "limitant": True,
-            "preuve": "estimé (un niveau de plus)",
-            "mesure": (f"R+{niv0 - 1} atteint (plafond {r.valeur:.0f} m)"
-                       if r.valeur is not None else f"R+{niv0 - 1} atteint"),
-            "detail": f"un niveau de plus ajouterait ≈ {par_niveau} logements, interdit par la hauteur",
-        })
+    if niv0 > 0 and r.validee and r.valeur is not None:
+        hauteur, base_hauteur, _ = ctrl_mod.hauteur_projet_m(conv, regles, niv0 + 1)
+        if hauteur > r.valeur + 1e-9:
+            facteurs.append({
+                "facteur": "hauteur réglementaire",
+                "impact_logements": 0,
+                "limitant": True,
+                "preuve": "hauteur du niveau suivant comparée au plafond",
+                "mesure": f"R+{niv0} : {hauteur:g} m à la référence {base_hauteur}, plafond {r.valeur:g} m",
+                "detail": "Le niveau suivant dépasse le plafond avec les hauteurs de projet retenues. "
+                          "Le nombre de logements correspondant est inconnu.",
+            })
 
     # (3) AUTRES CONTRAINTES — motifs récurrents des candidats écartés (largeur de zone, distance), SANS
     # chiffre d'impact (on ne l'invente pas) : signalées pour transparence, classées après les facteurs mesurés.
