@@ -95,6 +95,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(rouvrir ? 5 : 1)
   const [sel, setSel] = useState<string[]>(initialIdus ?? [])
   const [projet, setProjet] = useState<ProjetK | null>(null)
+  const [maximum, setMaximum] = useState(false)
   const [cnt, setCnt] = useState<Record<TypeK, number>>({ Studio: 0, T1: 0, T2: 0, T3: 0, T4: 0, T5: 0 })
   const [ext, setExt] = useState<Partial<Record<TypeK, number>>>({})
   const [srf, setSrf] = useState<Partial<Record<TypeK, number>>>({})
@@ -175,7 +176,9 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     idus: sel, type_projet: projet ?? 'collectif',
     stationnement: park === 'ss' ? 'sous_sol' : 'aerien',
     niveaux_sous_sol: park === 'ss' ? 1 : undefined,
-    programme,
+    objectif: maximum ? 'plus_logements' : 'equilibre',
+    programme: maximum ? { mode: 'maximum', parts: projet === 'etudiante' || projet === 'senior'
+      ? { Studio: 100 } : { T2: 30, T3: 40, T4: 30 } } : programme,
   })
   const lancer = () => {
     const body = corps()
@@ -203,7 +206,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   useEffect(() => { if (step === 4 && (analyse.isSuccess || analyse.isError)) setStep(analyse.isError ? 3 : 5) }, [analyse.isSuccess, analyse.isError, step])
 
   const contiguOk = sel.length > 0 && !!v?.contiguite.ok
-  const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet : projet === 'lotissement' ? cible > 0 && !erreurContour && !lectureContour : total > 0 && valideSurfaces
+  const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet : projet === 'lotissement' ? cible > 0 && !erreurContour && !lectureContour : maximum || (total > 0 && valideSurfaces)
 
   // ── en-tête commun ──
   const titre = useMemo(() => {
@@ -325,8 +328,12 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
           {(contour || erreurContour) && <Bouton onClick={() => { setContour(undefined); setErreurContour('') }}>Revenir au périmètre complet</Bouton>}
         </section>{RecapCol}
       </div>}
-      {step === 3 && projet !== 'lotissement' && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, setExt, valideSurfaces, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: saisie === programme ? statio.data : undefined, RecapCol }} />}
-      {step === 4 && <EcranCalcul attente={attente} commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={projet === 'lotissement' ? null : total} onAnnuler={() => { analyse.reset(); setStep(3) }} />}
+      {step === 3 && projet !== 'lotissement' && <section className="px-6 pt-4">
+        <label><input type="checkbox" checked={maximum} onChange={e => setMaximum(e.target.checked)} /> Rechercher la capacité maximale</label>
+        {maximum && <p>Meilleure capacité dessinée pour la répartition suivante : {projet === 'etudiante' || projet === 'senior' ? '100 % studios' : '30 % T2, 40 % T3, 30 % T4'}. Les contrôles du plan précisent les réserves.</p>}
+      </section>}
+      {step === 3 && projet !== 'lotissement' && !maximum && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, setExt, valideSurfaces, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: saisie === programme ? statio.data : undefined, RecapCol }} />}
+      {step === 4 && <EcranCalcul maximum={maximum && projet !== 'lotissement'} attente={attente} commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={projet === 'lotissement' ? null : total} onAnnuler={() => { analyse.reset(); setStep(3) }} />}
       {step === 5 && pdf.erreur && <p role="alert" className="p-3 text-coral">{pdf.erreur}</p>}
       {step === 5 && archive && !rouvrir?.revision_id && <p className="p-3 text-amber">Ancien dossier. Dernier calcul disponible pour ces paramètres, version d’origine non garantie.</p>}
       {step === 5 && archive && lecture.isLoading && <p className="p-6">Ouverture de l’étude enregistrée…</p>}
@@ -656,7 +663,7 @@ function StepBtn({ onClick, children }: { onClick: () => void; children: React.R
 }
 
 // ── Étape 4 — Calcul (l'oiseau) ─────────────────────────────────────────────────────────────────────
-function EcranCalcul({ commune, zone, total, attente, onAnnuler }: { attente: string | null; commune?: string | null; zone?: string | null; total: number | null; onAnnuler: () => void }) {
+function EcranCalcul({ maximum, commune, zone, total, attente, onAnnuler }: { maximum: boolean; attente: string | null; commune?: string | null; zone?: string | null; total: number | null; onAnnuler: () => void }) {
   const [secondes, setSecondes] = useState(0)
   useEffect(() => {
     const debut = Date.now()
@@ -665,7 +672,7 @@ function EcranCalcul({ commune, zone, total, attente, onAnnuler }: { attente: st
   }, [])
   return <div className="flex flex-1 flex-col items-center justify-center gap-5 p-10">
     <Chargement variant="bloc" />
-    <h2 className="text-xl text-txt-hi">{commune} · {zone} · {total == null ? 'Division en lots' : `${total} logements demandés`}</h2>
+    <h2 className="text-xl text-txt-hi">{commune} · {zone} · {maximum ? 'Recherche de capacité maximale' : total == null ? 'Division en lots' : `${total} logements demandés`}</h2>
     <p role="status">{attente ?? `En attente du résultat depuis ${secondes} s.`}</p>
     <Bouton niveau="secondaire" onClick={onAnnuler}>Quitter le suivi</Bouton>
     <p className="text-sm text-txt-mut">Le calcul peut continuer sur le serveur.</p>
