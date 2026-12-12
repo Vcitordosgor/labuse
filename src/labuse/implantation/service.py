@@ -527,7 +527,8 @@ def _raccorder_sous_sol(scenario, regles, session=None):
             try:
                 diagnostic["approche_voie"] = lire_approche(
                     session.session, session.fond, scene.frame.to_world(rampe.geom_local),
-                    [p.idu for p in scenario.terrain.parcelles])
+                    [p.idu for p in scenario.terrain.parcelles], assiette=scene.frame.to_world(scene.assiette_local),
+                    palier_haut=diagnostic["palier_haut_m"])
             except (SQLAlchemyError, GEOSException):
                 diagnostic["approche_voie"] = None
     elif diagnostic.get("longueur_m"):
@@ -2229,5 +2230,7 @@ def _calculer_payload(session, entree, cotes):
     }
     # ETUDE-AUDIT-FIX-1 LOT 1 (défaut 1) — verdict AFFICHÉ + réserves posés UNE fois sur le payload
     # (variantes), lus à l'identique par l'écran et le PDF. Fin des verdicts divergents à l'export.
+    from .marche_etude import repere_vefa
+    _payload["marche_vefa"] = repere_vefa(session, idus)
     annoter_verdicts_affiches(_payload)
     return _payload
