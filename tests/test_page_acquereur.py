@@ -192,3 +192,27 @@ def test_format_nombre_et_date():
     assert pa._m(12.0) == "12"
     assert pa._m(6.1) == "6,1"
     assert pa._m_date("2021-12-16") == "16/12/2021"
+
+
+# ── cotes : longueur RÉELLE de chaque côté (EPSG 2975), pas le rectangle englobant ──────────
+def test_cote_affichee_egale_longueur_du_segment_au_decimetre():
+    # un quadrilatère réel (mètres EPSG 2975) : côtés 30,4 / 12,4 / 30,4 / 12,4 ; l'anneau lon/lat
+    # suit LE MÊME ordre de sommets (il ne sert qu'au dessin, pas au calcul des longueurs).
+    ring2975 = [[0.0, 0.0], [30.4, 0.0], [30.4, 12.4], [0.0, 12.4], [0.0, 0.0]]
+    ring4326 = [[55.0, -21.0], [55.001, -21.0], [55.001, -21.001], [55.0, -21.001], [55.0, -21.0]]
+    cotes = pa.cotes_depuis_anneaux(ring2975, ring4326)
+    assert cotes and len(cotes["segments"]) == 2
+    # on cote les DEUX plus grands côtés : la longueur puis la largeur, à leur longueur RÉELLE.
+    assert cotes["segments"][0]["length_m"] == 30.4   # plus long côté
+    assert cotes["segments"][1]["length_m"] == 12.4   # plus long côté non parallèle (largeur)
+    # chaque cote AFFICHÉE égale la longueur du segment (a→b) qu'elle porte, au décimètre.
+    for s in cotes["segments"]:
+        i2 = ring4326.index(s["a"])
+        (ax, ay), (bx, by) = ring2975[i2], ring2975[i2 + 1]
+        reel = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5
+        assert abs(s["length_m"] - reel) <= 0.1
+
+
+def test_cotes_rien_si_anneau_degenere():
+    assert pa.cotes_depuis_anneaux(None, None) is None
+    assert pa.cotes_depuis_anneaux([[0, 0], [1, 0], [0, 0]], [[0, 0], [1, 0], [0, 0]]) is None  # < 4 sommets

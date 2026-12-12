@@ -424,6 +424,32 @@ def _m(x) -> str:
     return f"{f:.1f}".replace(".", ",")
 
 
+def cotes_depuis_anneaux(ring2975: list | None, ring4326: list | None) -> Optional[dict]:
+    """Les DEUX plus grands côtés du terrain, cotés à leur longueur RÉELLE (mètres planaires sur la
+    géométrie cadastrale, EPSG 2975). `ring2975` donne les longueurs (mètres), `ring4326` le même
+    anneau (MÊME ordre de sommets) en lon/lat pour le dessin. 1re = le plus long côté (longueur) ;
+    2nde = le plus long côté NON parallèle au premier (largeur). None si anneau inexploitable."""
+    if not ring2975 or not ring4326 or len(ring2975) < 4 or len(ring2975) != len(ring4326):
+        return None
+    segs = []
+    for i in range(len(ring2975) - 1):
+        (ax, ay), (bx, by) = ring2975[i], ring2975[i + 1]
+        length = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5
+        if length <= 0:
+            continue
+        segs.append({"length_m": round(length, 1), "a": ring4326[i], "b": ring4326[i + 1],
+                     "dir": ((bx - ax) / length, (by - ay) / length)})
+    if not segs:
+        return None
+    segs.sort(key=lambda s: s["length_m"], reverse=True)
+    longest = segs[0]
+    perp = next((s for s in segs[1:]
+                 if abs(s["dir"][0] * longest["dir"][0] + s["dir"][1] * longest["dir"][1]) < 0.7),
+                segs[1] if len(segs) > 1 else None)
+    return {"segments": [{"length_m": s["length_m"], "a": s["a"], "b": s["b"]}
+                         for s in (longest, perp) if s]}
+
+
 def _m_date(iso: Optional[str]) -> Optional[str]:
     """Date ISO (AAAA-MM-JJ) → JJ/MM/AAAA. Renvoie l'entrée telle quelle si illisible."""
     if not iso:

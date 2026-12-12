@@ -317,23 +317,28 @@ def _voie(db: Session, idu: str) -> dict | None:
     return {"geometry": json.loads(row["gj"]), "largeur_m": row["largeur"]}
 
 
+def _ring_ext(gj: str) -> list | None:
+    """Anneau extérieur d'un (Multi)Polygon GeoJSON (le plus grand pour un MultiPolygon)."""
+    o = json.loads(gj)
+    if o.get("type") == "Polygon":
+        return o["coordinates"][0]
+    if o.get("type") == "MultiPolygon":
+        return max(o["coordinates"], key=lambda p: len(p[0]))[0]
+    return None
+
+
 def _cotes(db: Session, idu: str) -> dict | None:
-    """Dimensions (largeur × longueur, m) du terrain via l'enveloppe ORIENTÉE — les « cotes » de
-    la planche. On résout L et l depuis le périmètre et l'aire du rectangle orienté."""
+    """Les deux plus grands CÔTÉS du terrain, cotés à leur longueur RÉELLE (mètres planaires sur la
+    géométrie cadastrale, EPSG 2975) — PLUS l'enveloppe englobante. On renvoie, pour chaque côté, sa
+    longueur et ses deux extrémités (en lon/lat, pour le dessin) : la 1re = le plus long côté
+    (longueur), la 2nde = le plus long côté NON parallèle au premier (largeur)."""
     row = db.execute(text(
-        "SELECT ST_Perimeter(e) p, ST_Area(e) a FROM "
-        "(SELECT ST_OrientedEnvelope(geom_2975) e FROM parcels WHERE idu = :i) q"),
-        {"i": idu}).first()
-    if not row or not row[0] or not row[1] or row[1] <= 0:
+        "SELECT ST_AsGeoJSON(ST_Transform(geom_2975, 4326)) g4, ST_AsGeoJSON(geom_2975) g2 "
+        "FROM parcels WHERE idu = :i"), {"i": idu}).first()
+    if not row or not row[0] or not row[1]:
         return None
-    s = float(row[0]) / 2.0
-    disc = s * s - 4.0 * float(row[1])
-    root = disc ** 0.5 if disc > 0 else 0.0
-    L = (s + root) / 2.0
-    w = (s - root) / 2.0
-    if w <= 0:
-        return None
-    return {"largeur_m": round(w, 1), "longueur_m": round(L, 1)}
+    # longueurs en 2975 (mètres planaires exacts), dessin en lon/lat — même anneau, même ordre.
+    return logique.cotes_depuis_anneaux(_ring_ext(row[1]), _ring_ext(row[0]))
 
 
 def _reglement_url(commune: str, zone: str | None) -> str | None:

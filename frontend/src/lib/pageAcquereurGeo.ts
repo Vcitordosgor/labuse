@@ -24,7 +24,7 @@ export interface GabaritGeo {
   batiExistantGeoJSON?: GeoJSONFC | null
   voisinsGeoJSON?: GeoJSONFC | null
   voie?: { geometry: GeoJSONGeom | null; largeur_m?: number | null } | null
-  cotes?: { largeur_m?: number | null; longueur_m?: number | null } | null
+  cotes?: { segments?: { length_m: number; a: [number, number]; b: [number, number] }[] } | null
   fondBbox3857?: number[] | null
   reculRueM?: number | null
   hauteurReglementaireM?: number | null
@@ -110,30 +110,19 @@ export function vuDuCiel(gab: GabaritGeo, w = 760, h = 760): { shapes: Shape[]; 
   for (const b of batis) shapes.push({ kind: 'bati', points: b.map(project), fill: 'none', stroke: '#FFFFFF', dash: '5 4', opacity: 1 })
   shapes.push({ kind: 'parcelle', points: contour.map(project), fill: 'none', stroke: '#FFFFFF', opacity: 1 })
 
-  // COTES posées LE LONG DES CÔTÉS du terrain : la longueur sur l'arête la plus longue, la largeur
-  // sur une arête à peu près perpendiculaire ; texte lisible sur pastille sombre.
+  // COTES : chaque cote est écrite SUR SON côté, à sa longueur RÉELLE (mètres EPSG 2975, calculée
+  // côté serveur) ; on la pose au milieu du segment, décalée vers l'extérieur, sur pastille sombre.
   const labels: Label[] = []
   const pc = contour.map(project)
   const [pcx, pcy] = centroid(pc)
-  const edges = pc.slice(0, -1).map((a, i) => {
-    const b = pc[i + 1]
-    const m: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-    const d: [number, number] = [b[0] - a[0], b[1] - a[1]]
-    const len = Math.hypot(d[0], d[1])
-    return { m, dir: [d[0] / (len || 1), d[1] / (len || 1)] as [number, number], len }
-  }).sort((p, q) => q.len - p.len)
   const dehors = (m: [number, number], px = 15): [number, number] => {
     const vx = m[0] - pcx, vy = m[1] - pcy, n = Math.hypot(vx, vy) || 1
     return [m[0] + (vx / n) * px, m[1] + (vy / n) * px]
   }
-  if (edges.length && gab.cotes?.longueur_m) {
-    const [lx, ly] = dehors(edges[0].m)
-    labels.push({ x: lx, y: ly, text: `${fr(gab.cotes.longueur_m)} m`, anchor: 'middle', pill: true, size: 13 })
-  }
-  const perp = edges.slice(1).find((e) => Math.abs(e.dir[0] * edges[0].dir[0] + e.dir[1] * edges[0].dir[1]) < 0.7)
-  if (perp && gab.cotes?.largeur_m) {
-    const [wx, wy] = dehors(perp.m)
-    labels.push({ x: wx, y: wy, text: `${fr(gab.cotes.largeur_m)} m`, anchor: 'middle', pill: true, size: 13 })
+  for (const s of gab.cotes?.segments || []) {
+    const a = project(s.a), b = project(s.b)
+    const [lx, ly] = dehors([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])
+    labels.push({ x: lx, y: ly, text: `${fr(s.length_m)} m`, anchor: 'middle', pill: true, size: 13 })
   }
   // « 4 m de la rue » ENTRE la rue et la zone verte (vers la voie, pas dans le coin de la photo).
   const voieScreen = voies[0]?.map(project)
