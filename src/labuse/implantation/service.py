@@ -396,22 +396,11 @@ def _variante_public(role: str, scenario, terrain, conv, regles, demande: dict) 
 
 def _modules_retenus(modules, nombre, duplex):
     """Sélection stable par niveau. Un duplex garde deux demi-modules superposés."""
-    ordonnes = sorted(modules, key=lambda o: (o.niveau or 0, *o.geom_local.bounds))
     if not duplex:
-        return ordonnes[:nombre]
-    piles = {}
-    retenus = []
-    for o in ordonnes:
-        if len(retenus) == 2 * nombre:
-            break
-        cle = (o.ref, tuple(round(v, 2) for v in o.geom_local.bounds))
-        bas = piles.get(cle)
-        if bas is not None and o.niveau == bas.niveau + 1:
-            retenus.extend((bas, o))
-            del piles[cle]
-        else:
-            piles[cle] = o
-    return retenus
+        return sorted(modules, key=lambda o: (o.niveau or 0, *o.geom_local.bounds))[:nombre]
+    from .capacite import paires_duplex
+
+    return [module for paire in paires_duplex(modules)[:nombre] for module in paire]
 
 
 def _appliquer_programme_au_scenario(scenario, demande: dict, conv, regles) -> bool:
@@ -761,11 +750,11 @@ def _programme_vers_demande(programme: dict) -> tuple[dict[str, int], list[str],
             surfaces[t] = quantifier_surface_m2(s)
     if not demande:
         return {}, [], surfaces
-    g = 0
-    for n in demande.values():
-        g = gcd(g, n)
-    g = g or 1
-    counts = {t: demande[t] // g for t in demande}
+    # Le programme et les barèmes comptent des logements. La séquence de pose
+    # et sa réduction pour le parking comparent des modules de plancher.
+    modules_a_poser = {t: n * (2 if specs[t]["duplex"] else 1) for t, n in demande.items()}
+    diviseur = gcd(*modules_a_poser.values())
+    counts = {t: n // diviseur for t, n in modules_a_poser.items()}
     # ETUDE-V6-7 (item 1) — répartition ENTRELACÉE (proportionnelle) et non par blocs : quand le pavage
     # tronque la séquence (le programme ne tient pas en entier), les types restent dans LA PROPORTION
     # demandée — jamais « tous les T1 d'abord » (ce qui mettait des T1 à la place des T4).

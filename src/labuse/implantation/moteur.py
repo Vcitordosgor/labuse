@@ -324,7 +324,7 @@ def retirer_pour_stationnement(scene, conv, regles, type_projet: str, places_des
         return 0
     cible = Counter(repartition or [])
     tot_c = sum(cible.values())
-    n0 = len(scene.of("module"))
+    modules_avant = scene.of("module")
     while True:
         imp, _det, _e = cap_mod._places_imposees(scene, conv, regles, type_projet)
         mods = scene.of("module")
@@ -357,7 +357,13 @@ def retirer_pour_stationnement(scene, conv, regles, type_projet: str, places_des
                                    for ref, niv, _ in occupes)
             if not dessert_plus_haut:
                 scene.objets.remove(o)
-    return n0 - len(scene.of("module"))
+    modules_apres = scene.of("module")
+    retraits = len(modules_avant) - len(modules_apres)
+    if retraits and any(m.duplex for m in getattr(conv, "modules", {}).values()):
+        logements_avant = sum(cap_mod._logements_par_type(modules_avant, conv).values())
+        logements_apres = sum(cap_mod._logements_par_type(modules_apres, conv).values())
+        return logements_avant - logements_apres
+    return retraits
 
 
 def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition=None,

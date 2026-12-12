@@ -94,36 +94,39 @@ def _sdp_objet(o, conv: Conventions) -> float:
     return a
 
 
-def _affecter_duplex(modules, conv):
-    """Associer deux contours superposés de même type sur deux niveaux consécutifs."""
+def paires_duplex(modules):
+    """Associer une fois deux contours superposés de même type sur deux niveaux consécutifs."""
     from shapely import set_precision
 
-    specs = getattr(conv, "modules", {})
-    if not any(m.duplex for m in specs.values()):
-        return {}
-    roles = {}
     piles = {}
     for o in modules:
-        spec = specs.get(o.type_logement)
-        if spec is None or not spec.duplex:
-            continue
-        roles[id(o)] = "sans_paire"
         if o.niveau is None or not o.ref or o.geom_local.is_empty:
             continue
-        # Une boîte englobante commune ne prouve pas l'égalité des deux contours.
         contour = set_precision(o.geom_local, 0.001).normalize()
         if contour.is_empty:
             continue
-        niveaux = piles.setdefault((o.ref, o.type_logement, contour.wkb), {})
-        niveaux.setdefault(o.niveau, []).append(o)
+        cle = (o.ref, getattr(o, "type_logement", None), contour.wkb)
+        piles.setdefault(cle, {}).setdefault(o.niveau, []).append(o)
+
+    paires = []
     for niveaux in piles.values():
+        dernier_haut = None
         for niveau, objets in sorted(niveaux.items()):
             suivants = niveaux.get(niveau + 1, [])
-            if len(objets) != 1 or len(suivants) != 1:
-                continue
-            bas, haut = objets[0], suivants[0]
-            if roles[id(bas)] == "sans_paire":
-                roles[id(bas)], roles[id(haut)] = "bas", "haut"
+            if niveau != dernier_haut and len(objets) == 1 and len(suivants) == 1:
+                paires.append((objets[0], suivants[0]))
+                dernier_haut = niveau + 1
+    return sorted(paires, key=lambda paire: (paire[0].niveau, *paire[0].geom_local.bounds, paire[0].ref))
+
+
+def _affecter_duplex(modules, conv):
+    specs = getattr(conv, "modules", {})
+    if not any(spec.duplex for spec in specs.values()):
+        return {}
+    demi_modules = [o for o in modules if o.type_logement in specs and specs[o.type_logement].duplex]
+    roles = {id(o): "sans_paire" for o in demi_modules}
+    for bas, haut in paires_duplex(demi_modules):
+        roles[id(bas)], roles[id(haut)] = "bas", "haut"
     return roles
 
 
