@@ -51,8 +51,13 @@ export function montantCentimes(saisie: string) {
   return Number(unites) * 100 + Number(centimes.padEnd(2, '0'))
 }
 
+export function sousSolAConfier(v: EtudeVariante, modeDemande?: EtudeIn['stationnement']) {
+  // Les anciennes révisions ne certifiaient jamais la continuité depuis la rue.
+  return (v.stationnement?.mode ?? modeDemande) === 'sous_sol' && v.decision?.sous_sol_a_confier !== false
+}
+
 export function bilan(v: EtudeVariante, saisies: string[]) {
-  if (saisies.length !== 5 || !v.decision?.coherent || !Number.isInteger(v.resume.logements) ||
+  if (sousSolAConfier(v) || saisies.length !== 5 || !v.decision?.coherent || !Number.isInteger(v.resume.logements) ||
       v.resume.logements < 0 || v.decision.plan !== v.resume.logements) return null
   const quantites = [v.programme.surface_tenue_m2, v.resume.sdp_m2, v.stationnement.places, 1, 1]
   const lignes: number[] = []

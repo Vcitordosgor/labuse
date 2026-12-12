@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import * as api from '../../../lib/api'
+import { useBasePrix } from './useBasePrix'
 import { Comparer } from './NegociationEtude'
 import type { Solution } from './negociation'
 
@@ -13,6 +14,10 @@ const actuel: Solution = {
   }] } as unknown as api.EtudePayload,
 }
 
+function Comparaison(props: Omit<Parameters<typeof Comparer>[0], 'base'>) {
+  return <Comparer {...props} base={useBasePrix(props.actuel)} />
+}
+
 it('oriente vers un autre dessin après un essai en surface sans plan, sans annoncer zéro logement', async () => {
   const garde = vi.fn()
   const archive = vi.spyOn(api, 'getEtudeRevisionParConfig').mockRejectedValue(new api.ApiError('archive', 404))
@@ -21,9 +26,9 @@ it('oriente vers un autre dessin après un essai en surface sans plan, sans anno
   } as unknown as api.EtudePayload)
   try {
     render(<QueryClientProvider client={new QueryClient()}>
-      <Comparer actuel={actuel} garder={garde} choisir={vi.fn()} />
+      <Comparaison actuel={actuel} garder={garde} choisir={vi.fn()} />
     </QueryClientProvider>)
-    fireEvent.click(screen.getByRole('button', { name: 'Tester le stationnement en surface' }))
+    expect(screen.getByText('Préparation du plan en surface pour le prix…')).toBeVisible()
     expect(await screen.findByText(/Faute de plan en surface/)).toBeVisible()
     expect(screen.queryByText(/Nombre de logements en surface à calculer|0 logement/)).toBeNull()
     expect(garde).not.toHaveBeenCalled()
@@ -46,10 +51,10 @@ it('rouvre une solution en surface déjà chiffrée, sans relancer le moteur', a
   const choisir = vi.fn()
   try {
     render(<QueryClientProvider client={new QueryClient()}>
-      <Comparer actuel={actuel} garder={vi.fn()} choisir={choisir} />
+      <Comparaison actuel={actuel} garder={vi.fn()} choisir={choisir} />
     </QueryClientProvider>)
     const ouvrir = await screen.findByRole('button', { name: 'Voir le plan en surface' })
-    expect(screen.getByRole('status')).toHaveTextContent('8 logements dessinés contre 12')
+    expect(screen.getByRole('status')).toHaveTextContent('Base de prix en surface · 8 logements contre 12')
     expect(screen.getByRole('status')).toHaveTextContent('À revoir')
     fireEvent.click(ouvrir)
     expect(archive).toHaveBeenCalledWith({ idus: ['temoin'], stationnement: 'aerien' })
@@ -59,4 +64,20 @@ it('rouvre une solution en surface déjà chiffrée, sans relancer le moteur', a
     archive.mockRestore()
     calcul.mockRestore()
   }
+})
+
+it('conserve la profondeur du dossier et bloque le prix si le décompte en surface est incohérent', async () => {
+  const origine = { ...actuel, demande: { ...actuel.demande, hypotheses: { profondeur_m: 16 } } }
+  const archive = vi.spyOn(api, 'getEtudeRevisionParConfig').mockResolvedValue({
+    revision_id: 'ER-surface', variantes: [{ ref: 'plan', role: 'votre_programme',
+      resume: { logements: 15 }, decision: { coherent: true, plan: 21 }, stationnement: { mode: 'aerien' } }],
+  } as unknown as api.EtudePayload)
+  try {
+    render(<QueryClientProvider client={new QueryClient()}>
+      <Comparaison actuel={origine} garder={vi.fn()} choisir={vi.fn()} />
+    </QueryClientProvider>)
+    expect(await screen.findByText('Faute de plan en surface utilisable, le prix reste en attente.')).toBeVisible()
+    expect(archive).toHaveBeenCalledWith({ idus: ['temoin'], stationnement: 'aerien', hypotheses: { profondeur_m: 16 } })
+    expect(screen.queryByRole('button', { name: 'Voir le plan en surface' })).toBeNull()
+  } finally { archive.mockRestore() }
 })

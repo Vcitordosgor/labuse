@@ -127,7 +127,7 @@ describe('Lecture du plan', () => {
 
 it('affiche en entier les servitudes d’une ancienne révision avant de déplier', () => {
   render(<ControleLigne c={{ nom: 'ER / EBC / SUP / servitudes', mesure: 'emplacement_reserve, sup',
-    resultat: 'À confirmer', regle: 'présente(s)', detail: 'Règlement à consulter.' }} />)
+    resultat: 'À confirmer', regle: 'présente(s)', citation: null, detail: 'Règlement à consulter.' }} />)
   expect(screen.getByText("Emplacement réservé, servitude d'utilité publique")).toBeVisible()
   expect(screen.queryByText(/emplacement_reserve/i)).toBeNull()
 })

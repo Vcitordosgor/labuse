@@ -68,6 +68,16 @@ def lecture_du_plan(variante):
     return resultat
 
 
+def sous_sol_a_confier(variante, mode_demande=None):
+    parking = variante.get("stationnement") or {}
+    if (parking.get("mode") or mode_demande) != "sous_sol":
+        return False
+    # Le contrôle porte sur la continuité depuis la voie jusqu’au premier niveau.
+    # Les trajets intérieurs seuls et un second niveau non vérifié ne suffisent pas.
+    acces = [c for c in variante.get("controles") or [] if c.get("nom") == "Accès au sous-sol"]
+    return not (parking.get("niveaux_sous_sol") == 1 and len(acces) == 1 and acces[0].get("resultat") == "Réussi")
+
+
 def decision(payload, variante):
     demande = (payload.get("programme_saisi") or {}).get("demande") or {}
     plan = (variante.get("programme") or {}).get("par_type") or {}
@@ -129,7 +139,8 @@ def decision(payload, variante):
         statut = "À revoir"
     elif manque or (variante.get("programme") or {}).get("duplex") or (variante.get("stationnement") or {}).get("liaison") or lecture["acces_isole"] or controles["Non effectué"] or controles["À confirmer"] or (payload.get("recherche") or {}).get("etat") == "partielle":
         statut = "À compléter"
-    return {"lecture": lecture, "lignes": lignes, "demande": sum(demande.values()) if demande else None,
+    return {"sous_sol_a_confier": sous_sol_a_confier(variante, (payload.get("entrees") or {}).get("stationnement")),
+            "lecture": lecture, "lignes": lignes, "demande": sum(demande.values()) if demande else None,
             "plan": logements_dessines, "manque": manque, "coherent": coherence, "verdict": verdict,
             "statut": statut, "controles": dict(controles)}
 

@@ -2998,6 +2998,7 @@ export interface EtudeVariante extends EtudeScenario {
     plateformes: Record<string, { min_m: number; max_m: number; rdc_m: number; egout_aval_m: number }> } | null
   surfaces_plan?: { clos_estime: number | null; varangues: number | null; coursives: number | null; avec_ouverts: number | null; socle_enterre: number | null }
   decision?: {
+    sous_sol_a_confier?: boolean
     lecture?: { implantation: number | null; morceaux: number[]; acces_isole: string | null; objectif?: string; objectif_court?: string }
     lignes: Array<{ type: string; demande: number | null; plan: number | null; manque: number | null }>
     demande: number | null; plan: number | null; manque: number | null; coherent: boolean

@@ -20,6 +20,7 @@ import { ParcelInput } from '../../ParcelInput'
 import { LotissementResultat } from '../EtudeV6'
 import { PlanMasseSvg } from '../PlanMasseSvg'
 import { PlanParcelle } from './PlanParcelle'
+import { useBasePrix } from './useBasePrix'
 import { Comparer, BilanVariante } from './NegociationEtude'
 import { couches, type Solution } from './negociation'
 import { AlertesPlan, ControleLigne, nomControle } from './LectureEtude'
@@ -184,6 +185,9 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   const active = ref ? variantes.find(v => v.ref === ref) : variantes.find(v => v.role === 'votre_programme') ?? variantes[0]
 
   const solution = recette && resultat && active ? { demande: recette, resultat, ref: active.ref } : undefined
+  const base = useBasePrix(step === 5 ? solution : undefined)
+  const prix = base.solution
+  const planPrix = prix?.resultat.variantes?.find(v => v.ref === prix.ref && !v.absente)
   function choisir(cible: Solution) {
     if (!solution) return
     garder(solution)
@@ -238,8 +242,12 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         })}
         {step === 5 && (active || resultat?.lotissement || resultat?.hors_perimetre) && resultat?.revision_id && recette && (
           <Bouton niveau="secondaire" onClick={() => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit({ ...recette, annexe_economique: undefined, scenario_ref: active?.ref, revision_id: resultat.revision_id }))}
-            loading={!!pdf.enCours} loadingLabel="Préparation du PDF…">Exporter le PDF ↓</Bouton>
+            loading={!!pdf.enCours} loadingLabel="Préparation du PDF…">{base.surfaceRequise ? 'Exporter l’esquisse sous-sol' : 'Exporter le PDF ↓'}</Bouton>
         )}
+        {base.surfaceRequise && prix && <Bouton niveau="secondaire" loading={!!pdf.enCours} loadingLabel="Préparation du PDF…"
+          onClick={() => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit({ ...prix.demande, scenario_ref: prix.ref, revision_id: prix.resultat.revision_id }))}>
+          Exporter le PDF de la base de prix
+        </Bouton>}
       </nav>
     </header>
   )
@@ -336,13 +344,15 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         <LotissementResultat lot={resultat.lotissement} />
       </>}
       {step === 5 && resultat && active && solution && <EcranEtude payload={resultat} variante={active} selectionner={setRef} onModifier={() => setStep(3)}
-        comparaison={<Comparer key={JSON.stringify([resultat.revision_id, active.ref])} actuel={solution} autre={autre} garder={garder} choisir={choisir} />}
-        bilan={<BilanVariante key={JSON.stringify([resultat.revision_id, active.ref, recette?.annexe_economique])} solution={solution} enCours={!!pdf.enCours}
-          exporter={h => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit({ ...solution.demande,
+        comparaison={<Comparer key={JSON.stringify([resultat.revision_id, active.ref])} actuel={solution} base={base} autre={autre} garder={garder} choisir={choisir} />}
+        bilan={prix && planPrix ? <BilanVariante key={JSON.stringify([prix.resultat.revision_id, prix.ref, prix.demande.annexe_economique])}
+          solution={prix} enSurface={base.surfaceRequise} enCours={!!pdf.enCours}
+          exporter={h => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit({ ...prix.demande,
             revision_id: h.revision_id, scenario_ref: h.scenario_ref, annexe_economique: h }))}
-          ouvrir={onBilan && resultat.entrees.idus.length === 1 && active.decision?.coherent && active.decision.plan === active.resume.logements && resultat.revision_id
-            ? () => onBilan({ ref: resultat.revision_id + ' · ' + active.role_label, logements: active.resume.logements,
-              par_type: active.programme.par_type, sdp_m2: active.resume.sdp_m2, shab_m2: active.programme.surface_tenue_m2 }, resultat.entrees.idus) : undefined} />}
+          ouvrir={onBilan && prix.resultat.entrees.idus.length === 1 && planPrix.decision?.coherent && planPrix.decision.plan === planPrix.resume.logements && prix.resultat.revision_id
+            ? () => onBilan({ ref: prix.resultat.revision_id + ' · ' + planPrix.role_label, logements: planPrix.resume.logements,
+              par_type: planPrix.programme.par_type, sdp_m2: planPrix.resume.sdp_m2, shab_m2: planPrix.programme.surface_tenue_m2 }, prix.resultat.entrees.idus) : undefined} />
+          : <p className="text-sm text-txt-mut">Bilan en attente du plan en surface.</p>}
       />}
     </div>
   )

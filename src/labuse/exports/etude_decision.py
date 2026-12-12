@@ -67,7 +67,7 @@ a{color:#106957}li{margin:1mm 0}ul{padding-left:5mm}
 
 
 def rendu_decision(payload, ref, genere_le, *, annexe=None):
-    from ..implantation.decision import decision, libelle_signalement, perimetre, surfaces_plan
+    from ..implantation.decision import decision, libelle_signalement, perimetre, sous_sol_a_confier, surfaces_plan
 
     v = next((x for x in payload.get("variantes") or [] if not x.get("absente") and x.get("ref") == ref), None)
     if not v or not payload.get("revision_id"):
@@ -97,13 +97,16 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
         # SVG produit par le serveur et figé dans la révision. Aucune entrée HTML du formulaire.
         return v.get(cle) or "<p>Dessin indisponible pour cette variante.</p>"
     rouge = d["manque"] or not d["coherent"] or d["statut"] != "Exploitable en pré-faisabilité"
+    mode_parking = {"aerien": " · Stationnement en surface", "sous_sol": " · Stationnement en sous-sol"}.get(st.get("mode"), "")
     synthese = (f"<p>{texte(_type_projet_label(e.get('type_projet')))} · zone {texte(r.get('zone'))} · "
-                f"{texte(v.get('niveaux_label'))} · {texte(titre)}</p>"
+                f"{texte(v.get('niveaux_label'))} · {texte(titre)}{mode_parking}</p>"
                 f'<div class="verdict {"attention" if rouge else ""}"><b>{texte(d["verdict"])}</b>'
                 f'　·　{texte(d["statut"])}</div><div class="chiffres">'
                 + bloc(nombre(d["plan"]), "logements au plan")
                 + bloc(surface(resume.get("sdp_m2")), "clos estimé avec noyaux")
                 + bloc(nombre(st.get("places")), "places dessinées") + "</div>")
+    if sous_sol_a_confier(v, e.get("stationnement")):
+        synthese += '<p><b>Sous-sol à confier à un architecte.</b> Utiliser le dossier de la variante en surface comme base de prix.</p>'
     synthese += "<h2>Programme par type</h2>" + tableau(
         ["Logements", "Demande", "Plan", "Manque"],
         [[l["type"], nombre(l["demande"]), nombre(l["plan"]), nombre(l["manque"])] for l in d["lignes"]]

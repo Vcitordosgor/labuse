@@ -4,6 +4,8 @@ from hashlib import sha256
 import json
 from typing import Annotated
 
+from .decision import sous_sol_a_confier
+
 from pydantic import BaseModel, ConfigDict, Field
 
 Montant = Annotated[str, Field(pattern=r"^[0-9]{1,12}(?:[.][0-9]{1,2})?$")]
@@ -27,6 +29,8 @@ def chiffrer(payload, variante, saisie):
     h = HypothesesEconomiques.model_validate(saisie)
     if h.revision_id != payload.get("revision_id") or h.scenario_ref != variante.get("ref"):
         raise ValueError("Le bilan appartient à une autre révision ou à une autre variante.")
+    if sous_sol_a_confier(variante, (payload.get("entrees") or {}).get("stationnement")):
+        raise ValueError("Sous-sol à confier à un architecte. Le prix doit utiliser la révision du plan en surface.")
     decision = variante.get("decision") or {}
     logements = variante.get("resume", {}).get("logements")
     if type(logements) is not int or logements < 0 or not decision.get("coherent") or decision.get("plan") != logements:

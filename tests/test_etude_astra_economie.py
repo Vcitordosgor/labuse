@@ -84,6 +84,22 @@ def test_le_chiffrage_accompagne_les_places_et_logements_de_leurs_reserves():
     p, v, h = dossier()
     v["stationnement"]["mode"] = "sous_sol"
     v["decision"]["lecture"]["acces_isole"] = "Le dessin isole un logement."
+    with pytest.raises(ValueError, match="prix doit utiliser la révision du plan en surface"):
+        rendu_decision(p, "plan", "12/12/2026", annexe=h)
+    assert "Sous-sol à confier à un architecte." in rendu_decision(p, "plan", "12/12/2026")["html"]
+    v["stationnement"]["mode"] = "aerien"
     doc = rendu_decision(p, "plan", "12/12/2026", annexe=h)["html"].split("Bilan de la variante")[-1]
     assert "Le dessin isole un logement." in doc
-    assert "desserte des places chiffrées en sous-sol reste à démontrer" in doc
+
+def test_seul_le_controle_depuis_la_rue_sur_tout_le_sous_sol_autorise_son_prix():
+    p, v, h = dossier()
+    v["stationnement"].update(mode="sous_sol", niveaux_sous_sol=1,
+                              liaison={"reliees": 4, "total": 4})
+    v["controles"] = [{"nom": "Accès au sous-sol", "resultat": "À confirmer"}]
+    with pytest.raises(ValueError, match="Sous-sol à confier"):
+        chiffrer(p, v, h)
+    v["controles"][0]["resultat"] = "Réussi"
+    assert chiffrer(p, v, h)["quantites"][2] == 4
+    v["stationnement"]["niveaux_sous_sol"] = 2
+    with pytest.raises(ValueError, match="Sous-sol à confier"):
+        chiffrer(p, v, h)

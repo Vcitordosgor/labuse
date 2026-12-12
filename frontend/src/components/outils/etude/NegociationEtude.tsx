@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { ApiError, getEtudeRevisionParConfig, postEtude, type EtudeHypothesesEconomiques, type EtudeVariante } from '../../../lib/api'
+import { useMutation } from '@tanstack/react-query'
+import { postEtude, type EtudeHypothesesEconomiques, type EtudeVariante } from '../../../lib/api'
+import type { useBasePrix } from './useBasePrix'
 import { fmtDec } from '../../../lib/format'
 import { bilan, montantCentimes, retouche, signature, surPlan, type Solution } from './negociation'
 
@@ -11,8 +12,8 @@ function Ligne({ titre, a, b }: { titre: string; a?: string | number | null; b?:
   return <tr className="border-t border-line"><th className="py-1 text-left font-normal text-txt-mut">{titre}</th><td>{a ?? '—'}</td><td>{b ?? '—'}</td></tr>
 }
 
-export function Comparer({ actuel, autre: comparaisonChoisie, garder, choisir }: {
-  actuel: Solution; autre?: Solution; garder: (s: Solution) => void; choisir: (s: Solution) => void
+export function Comparer({ actuel, autre: comparaisonChoisie, base, garder, choisir }: {
+  actuel: Solution; autre?: Solution; base: ReturnType<typeof useBasePrix>; garder: (s: Solution) => void; choisir: (s: Solution) => void
 }) {
   const [prof, setProf] = useState('')
   const m = useMutation({
@@ -34,32 +35,11 @@ export function Comparer({ actuel, autre: comparaisonChoisie, garder, choisir }:
   const mode = (v: EtudeVariante) => v.stationnement.mode === 'sous_sol' ? 'Sous-sol' : v.stationnement.mode === 'aerien' ? 'Aérien' : '—'
   const mesure = (x?: number | null) => x == null ? '—' : fmtDec(x, 1)
   const gradins = a?.gradins
-  const parking = a?.stationnement
   const tropBas = (gradins?.sous_sol_initial?.places_entieres ?? 0) > 0
-  const manoeuvre = parking?.liaison?.manoeuvre
-  const accesInconnu = parking?.mode === 'sous_sol' && (!manoeuvre?.virages_a_plat ||
-    manoeuvre.places_avec_trajectoire < parking.places)
-  const essaiSurface = (tropBas || accesInconnu) && actuel.demande.stationnement === 'sous_sol'
-  const demandeSurface = essaiSurface ? retouche(actuel.demande, 'parking') : undefined
-  const archive = useQuery({
-    queryKey: ['etude-essai-surface', demandeSurface],
-    enabled: !!demandeSurface && !comparaisonChoisie,
-    retry: false,
-    refetchOnWindowFocus: false,
-    queryFn: async () => {
-      if (!demandeSurface) return null
-      try {
-        const resultat = await getEtudeRevisionParConfig(demandeSurface)
-        const plan = resultat.variantes?.find(v => !v.absente && v.role === 'votre_programme')
-        if (!resultat.revision_id || plan?.stationnement?.mode !== 'aerien') return null
-        return { demande: demandeSurface, resultat, ref: plan.ref }
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 404) return null
-        throw e
-      }
-    },
-  })
-  const autre = comparaisonChoisie ?? archive.data
+  const essaiSurface = base.surfaceRequise
+  const surface = essaiSurface ? base.solution : undefined
+  const planSurface = surface && surPlan(surface)
+  const autre = comparaisonChoisie ?? surface
   const b = autre && signature(autre.demande) === signature(actuel.demande) ? surPlan(autre) : null
   if (!a) return null
   const fiable = (v: EtudeVariante) => v.decision?.coherent && v.decision.plan === v.resume.logements
@@ -67,14 +47,17 @@ export function Comparer({ actuel, autre: comparaisonChoisie, garder, choisir }:
     {actuel.demande.stationnement === 'sous_sol' ? 'Tester le stationnement en surface' : 'Tester un sous-sol'}
   </button>
   return <section className="rounded-md border border-line bg-surface-2 p-3 text-sm">
-    {tropBas && gradins ? <p className="mb-2 font-medium text-txt-hi">Avec {gradins.logements} logements en gradins, le parking initial ne tient pas sous les planchers.</p>
-      : accesInconnu && <p className="mb-2 font-medium text-txt-hi">Pour retenir {fiable(a) ? `les ${a.resume.logements} logements dessinés` : 'ce plan'}, faites étudier l’accès au sous-sol par un architecte ou testez le stationnement en surface.</p>}
-    {essaiSurface && <div className="mb-2 flex flex-wrap items-center gap-2">
-      {!(autre && b?.stationnement.mode === 'aerien' && fiable(b) && fiable(a)) && comparerParking}
-      {!m.isPending && m.data?.issue !== 'sans_plan_surface' && (autre && b?.stationnement.mode === 'aerien' && fiable(b) && fiable(a)
-        ? <><p role="status">En surface · {b.resume.logements} logements dessinés contre {a.resume.logements} sur le plan affiché, avec {b.stationnement.places} places dessinées{b.stationnement.places_imposees == null ? ' pour un besoin inconnu' : ` pour ${b.stationnement.places_imposees} demandées`}.{b.decision?.statut && <strong className="ml-1"> {b.decision.statut}</strong>}</p>
-          <button type="button" className={action} onClick={() => choisir(autre)}>Voir le plan en surface</button></>
-        : <span className="text-xs text-txt-mut">{archive.isFetching ? 'Recherche d’un plan en surface déjà calculé…' : archive.isError ? 'Lecture de l’essai archivé indisponible.' : 'Nombre de logements en surface à calculer.'}</span>)}
+    {tropBas && gradins && <p className="mb-2 font-medium text-txt-hi">Avec {gradins.logements} logements en gradins, le parking initial ne tient pas sous les planchers.</p>}
+    {essaiSurface && <div className="mb-2 space-y-2">
+      <p className="font-medium text-txt-hi">Sous-sol à confier à un architecte. L’accès depuis la rue jusqu’aux places reste à démontrer.</p>
+      {surface && planSurface
+        ? <><p role="status"><strong>Base de prix en surface · {planSurface.resume.logements} logements</strong>{fiable(a) && ` contre ${a.resume.logements} sur le plan affiché`}, avec {planSurface.stationnement.places} places dessinées{planSurface.stationnement.places_imposees == null ? ' pour un besoin inconnu' : ` pour ${planSurface.stationnement.places_imposees} demandées`}. {planSurface.decision?.statut}</p>
+          <button type="button" className={action} onClick={() => choisir(surface)}>Voir le plan en surface</button></>
+        : base.recherche.isError ? <><p role="alert">Base de prix indisponible. {base.recherche.error.message}</p>
+          <button className={action} type="button" onClick={() => base.recherche.refetch()}>Réessayer le plan en surface</button></>
+        : base.recherche.data?.motif ? <><p role="status">Faute de plan en surface utilisable, le prix reste en attente.</p>
+          <details><summary>Voir le détail de l’essai</summary><p>{base.recherche.data.motif}</p></details></>
+        : <p role="status">{base.recherche.fetchStatus === 'fetching' ? 'Préparation du plan en surface pour le prix…' : 'Base de prix en attente d’une révision vérifiable.'}</p>}
     </div>}
     {m.data?.issue === 'sans_plan_surface' && <div className="mb-2">
       <p role="status">Faute de plan en surface pour ce programme, faites étudier une autre implantation par un architecte.</p>
@@ -117,8 +100,8 @@ const champs = ['Vente par m² de logement avec varangue', 'Travaux par m² clos
 const cles = ['vente_m2', 'travaux_m2', 'parking_place', 'foncier', 'autres'] as const
 const euros = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
 
-export function BilanVariante({ solution, ouvrir, exporter, enCours }: {
-  solution: Solution; ouvrir?: () => void; exporter: (h: EtudeHypothesesEconomiques) => void; enCours: boolean
+export function BilanVariante({ solution, enSurface, ouvrir, exporter, enCours }: {
+  solution: Solution; enSurface?: boolean; ouvrir?: () => void; exporter: (h: EtudeHypothesesEconomiques) => void; enCours: boolean
 }) {
   const revision = solution.resultat.revision_id
   const enregistree = solution.demande.annexe_economique
@@ -134,7 +117,7 @@ export function BilanVariante({ solution, ouvrir, exporter, enCours }: {
   const accesParking = (liaison?.manoeuvre?.virages_a_plat && liaison.avis) || (v.stationnement.mode === 'sous_sol'
     ? 'La desserte des places chiffrées en sous-sol reste à démontrer.' : undefined)
   return <details className="rounded-md border border-line bg-surface-2 p-3 text-sm">
-    <summary className="cursor-pointer font-medium text-txt-hi">Bilan de cette variante</summary>
+    <summary className="cursor-pointer font-medium text-txt-hi">{enSurface ? 'Bilan de la base de prix en surface' : 'Bilan de cette variante'}</summary>
     <p className="my-2 text-xs text-txt-mut">{solution.resultat.revision_id?.slice(3,11)} · {v.role_label} · {v.resume.logements} logements · {v.stationnement.places} places</p>
     <p className="mb-2 text-xs">Hypothèses en euros HT sur toute l’assiette. Saisissez les cinq postes, y compris les zéros. Le prix de vente s’applique aux logements dessinés à leurs surfaces saisies par type, varangues comprises.</p>
     <p className="mb-2 text-xs text-txt-mut">La valeur foncière DVF inclut la TVA éventuelle. Un prix communal par m² bâti doit être rapproché de votre prix HT par m² avec varangues. <a className="text-mint underline" href="https://explore.data.gouv.fr/fr/immobilier?onglet=faq" target="_blank" rel="noreferrer">Lire la méthode DVF</a></p>

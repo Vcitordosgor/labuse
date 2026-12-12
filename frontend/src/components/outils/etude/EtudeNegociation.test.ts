@@ -46,6 +46,10 @@ describe('Bilan chiffré de la révision', () => {
       recettes: 0.02, cout: 1, solde: -0.98, disponibleCentimes: 2,
     })
   })
+  it('écarte du prix un ancien sous-sol sans preuve de la desserte depuis la rue', () => {
+    const ancien = { ...plan, stationnement: { ...plan.stationnement, mode: 'sous_sol' as const } }
+    expect(bilan(ancien, Array(5).fill('1'))).toBeNull()
+  })
   it('garde une quantité ou un compte inconnu vide', () => {
     expect(bilan({ ...plan, resume: {} } as EtudeVariante, Array(5).fill('1'))).toBeNull()
     expect(bilan({ ...plan, programme: { ...plan.programme, surface_tenue_m2: null } }, Array(5).fill('1'))).toBeNull()
