@@ -10,6 +10,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse, Response
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 log = logging.getLogger("labuse.documents")
@@ -412,6 +413,28 @@ def _zone_map_html(db, zone: dict) -> str:
 # ── ANNONCE-3 — « Analyse d'annonce » : deux entrées (adresse → parcelle, lien → commune), MÊMES
 #    chemins que l'outil « Analyser une annonce ». Le PDF sorti de l'outil et celui sorti de Docs sont
 #    identiques (mêmes routes, mêmes endpoints, mêmes chiffres que l'écran).
+class ScenarioEstimationPDF(BaseModel):
+    scenario: str = Field(min_length=1, max_length=4_000_000)
+    honoraires: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    toutes_ventes: bool = False
+    constat: str = Field(default="", max_length=600)
+
+
+@router.post("/analyse-annonce/{idu}.pdf")
+def estimation_figee_pdf(idu: str, body: ScenarioEstimationPDF, request: Request,
+                         db: Session = Depends(get_db)) -> Response:
+    from ..pige.api import ouvrir_estimation
+    try:
+        fige = ouvrir_estimation(body.scenario, idu)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    valeur = (fige.get("estimation") or {}).get("valeur_eur")
+    if body.honoraires is not None and (valeur is None or body.honoraires > valeur):
+        raise HTTPException(422, "Vérifiez les honoraires du mandat.")
+    return _pdf_parcelle(idu, request, db, fige=fige, honoraires=body.honoraires,
+                         toutes_ventes=body.toutes_ventes, constat=body.constat)
+
+
 @router.get("/analyse-annonce/{idu}.pdf")
 def analyse_annonce_parcelle_pdf(idu: str, request: Request,
                                  surface_hab: float | None = Query(None, gt=0, le=100000),
@@ -425,6 +448,11 @@ def analyse_annonce_parcelle_pdf(idu: str, request: Request,
     `pieces` (pièces saisies), `ecartees` (ventes décochées) → même méthode, même montant, mêmes
     fourchettes, mêmes ventes retenues qu'à l'écran. Avant, seule la surface voyageait (pièces et
     décochages perdus → le document divergeait du scénario à l'écran)."""
+    return _pdf_parcelle(idu, request, db, surface_hab=surface_hab, pieces=pieces,
+                         ecartees=list(ecartees or []), constat=constat if isinstance(constat, str) else "")
+
+
+def _pdf_parcelle(idu, request, db, **scenario):
     from ..exports import builder
     from ..quota import porte_export
     from .. import cadastre_disparue as _cd
@@ -436,9 +464,7 @@ def analyse_annonce_parcelle_pdf(idu: str, request: Request,
         raise HTTPException(status_code=422, detail={
             "erreur": "parcelle_disparue", "message": _cd.phrase_disparue(_disp)})
     try:
-        res = builder.construire_analyse_annonce_parc(db, idu, request=request, surface_hab=surface_hab,
-                                                      pieces=pieces, ecartees=list(ecartees or []),
-                                                      constat=constat if isinstance(constat, str) else "")
+        res = builder.construire_analyse_annonce_parc(db, idu, request=request, **scenario)
     except ValueError as exc:
         raise HTTPException(404, str(exc))
     except HTTPException:

@@ -17,6 +17,8 @@ Règle « jamais un champ vide imprimé » : une valeur absente ne s'imprime pas
 une LIGNE sans valeur disparaît. Formats français ; aucun code brut ; aucun texte coupé."""
 from __future__ import annotations
 
+import math
+
 from ..registre_fmt import groupe
 from ..rendu import esc, esc_noms
 
@@ -150,7 +152,8 @@ def rendu_parcelle(rapport: dict, *, plan_ortho_html: str = "", plan_zonage_html
         corps += "<h3>Comment ce prix est calculé</h3>"
         corps += "".join(f'<p class="anote">{esc(phrase)}</p>' for phrase in est["explication"])
     # ── tableau des comparables ──
-    corps += _comparables(est)
+    corps += _ventes_ecran(est) if "ventes_ecran" in est else _comparables(est)
+    corps += _prix_demandes(est.get("radar"))
     # ── page 2 ──
     corps += '<div class="apage2">'
     corps += _foncier(r)
@@ -376,10 +379,20 @@ def _valeur_indicative(est: dict) -> str:
         titre = "Ordre de grandeur du bien"
         base = vi.get("ligne") or f"Surface ({_m2(surf)})"   # ESTIMER-2 — dit QUELLE surface a servi
         ligne = f"{base} × {_eur_m2(vi.get('eur_m2'))}"
+    titre = est.get("libelle_valeur") or titre
     rows.append((ligne, _eur(val)))
     vb, vh = vi.get("valeur_basse"), vi.get("valeur_haute")
-    if isinstance(vb, (int, float)) and isinstance(vh, (int, float)):
+    if est.get("fourchettes"):
+        for bande in est["fourchettes"]:
+            rows.append((bande["nom"], f"{_int(bande['basse'])} – {_int(bande['haute'])} €"))
+    elif isinstance(vb, (int, float)) and isinstance(vh, (int, float)):
         rows.append(("Fourchette", f"{_int(vb)} – {_int(vh)} €"))
+    frais = est.get("honoraires")
+    if frais is not None:
+        def montant(n):
+            return f"{n:,.2f}".rstrip("0").rstrip(".").replace(",", " ").replace(".", ",") + " €"
+        rows.extend([("Honoraires à la charge du vendeur", montant(frais)),
+                     ("Net vendeur estimé", montant(val - frais))])
     body = "".join(f'<tr><td class="k">{esc(k)}</td><td class="v">{v}</td></tr>' for k, v in rows)
     note_txt = vi.get("note")
     note = (f'<p class="anote">{esc(note_txt)}</p>' if (note_txt and not terrain) else "")
@@ -416,6 +429,51 @@ def _lecture_fonciere_box(est: dict) -> str:
 #: aux 8 PLUS PROCHES (tri par distance croissante, inconnus en dernier) — avant, le titre annonçait 8
 #: mais la table en affichait jusqu'à 12.
 _MAX_COMPARABLES = 8
+
+
+def _ventes_ecran(est: dict) -> str:
+    """Même ordre stable que la liste interactive, y compris les distances inconnues."""
+    uniques = {}
+    for vente in est["ventes_ecran"]:
+        uniques.setdefault(vente["id"], vente)
+    ventes = sorted(uniques.values(), key=lambda v: v["distance_m"] if v.get("distance_m") is not None else math.inf)
+    visibles = ventes if est.get("toutes_ventes") else ventes[:8]
+    ecartees = [v for v in ventes[len(visibles):] if v.get("ecartee")]
+    if not visibles:
+        return ""
+    def tableau(lignes):
+        rows = []
+        for v in lignes:
+            surface = _m2(v.get("surface_m2")) or "—"
+            if est.get("type_bien") == "maison" and v.get("terrain_m2"):
+                surface += " / " + _m2(v["terrain_m2"]) + " de terrain"
+            vals = (v["id"], v.get("date") or "—", surface, _eur(v.get("prix_eur")) or "—",
+                    f"{_int(v['distance_m'])} m" if v.get("distance_m") is not None else "—",
+                    "Écartée" if v.get("ecartee") else "Retenue")
+            rows.append("<tr>" + "".join(f"<td>{esc(x)}</td>" for x in vals) + "</tr>")
+        return ('<table class="acomp"><thead><tr><th>Acte</th><th>Date</th><th>Surface</th>'
+                '<th>Prix signé</th><th>Distance</th><th>Choix</th></tr></thead>' + "".join(rows) + "</table>")
+    html = "<h2>Les ventes retenues</h2>" + tableau(visibles)
+    if ecartees:
+        html += "<h3>Autres ventes écartées</h3>" + tableau(ecartees)
+    return html
+
+
+def _prix_demandes(radar) -> str:
+    biens = (radar or {}).get("biens") or []
+    if not biens:
+        return ""
+    rows = []
+    for b in biens:
+        infos = [b.get("type"), f"{b['pieces']} p." if b.get("pieces") is not None else None,
+                 _m2(b.get("surface_m2")), b.get("commune"), _eur(b.get("prix_affiche_eur"))]
+        if b.get("distance_m") is not None:
+            m = b["distance_m"]
+            infos.append(f"{m / 1000:.1f} km".replace(".", ",") if m >= 1000 else f"{m} m")
+        if b.get("observation"):
+            infos.append("Relevé le " + str(b["observation"]))
+        rows.append('<p class="anote">' + " · ".join(esc(x) for x in infos if x) + "</p>")
+    return "<h2>Prix demandés</h2>" + "".join(rows)
 
 
 def _comparables(est: dict) -> str:

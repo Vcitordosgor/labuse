@@ -639,6 +639,7 @@ export interface Estimer3Mesures {
   zone: string | null
 }
 export interface Estimer3Estimation {
+  libelle_valeur?: string
   explication?: string[]
   valeur_eur: number | null
   valeur_basse: number | null; valeur_haute: number | null              // « 1 fois sur 2 » (écart médian)
@@ -710,6 +711,7 @@ export const getImplantationMiroir = (idu: string) => j<{
   bord?: number | null; maille?: number | null; passage_3m?: boolean | null; passage_5m?: boolean | null
 }>(`/radar/annonce/miroir-implantation/${encodeURIComponent(idu)}`)
 export interface Estimer3Rapport {
+  scenario_pdf?: string
   idu: string; commune: string | null; type_bien: 'maison' | 'appartement' | 'terrain'
   mesures: Estimer3Mesures
   estimation: Estimer3Estimation

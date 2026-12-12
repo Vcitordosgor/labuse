@@ -854,7 +854,14 @@ def rapport3(db, idu: str, fiche: dict, *, surface_hab: float | None = None,
     if actif and rapport.get("type_bien") == "maison" and rapport.get("estimation"):
         rapport = _appliquer_modele_maison(rapport, idu, set(ecartees or ()))
     if rapport.get("estimation") is not None:
-        rapport["estimation"]["explication"] = expliquer(rapport)
+        est = rapport["estimation"]
+        est["explication"] = expliquer(rapport)
+        if rapport.get("type_bien") == "terrain":
+            est["libelle_valeur"] = "Repère de secteur · ventes de terrains nus"
+            for bande in est.get("fourchettes", []):
+                bande["nom"] = "Moitié centrale des ventes, à votre surface"
+        else:
+            est["libelle_valeur"] = "Ordre de grandeur" if est.get("fiabilite_mot") == "Limitée" else "Valeur estimée"
     return rapport
 
 

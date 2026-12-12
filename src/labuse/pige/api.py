@@ -2131,6 +2131,35 @@ def miroir_implantation(idu: str) -> dict:
         return implantation(db, idu)
 
 
+def _signature_scenario(contenu: str) -> str:
+    import hmac
+    from ..api.auth import cle_signature
+    return hmac.digest(cle_signature(), ("estimation-pdf-v1:" + contenu).encode(), "sha256").hex()
+
+
+def figer_estimation(rapport: dict) -> str:
+    """Transporter le résultat produit par le serveur entre la visite et le rendu PDF."""
+    import json
+    import zlib
+    from fastapi.encoders import jsonable_encoder
+    brut = json.dumps(jsonable_encoder(rapport), ensure_ascii=False, separators=(",", ":")).encode()
+    contenu = base64.urlsafe_b64encode(zlib.compress(brut)).decode("ascii")
+    return _signature_scenario(contenu) + "." + contenu
+
+
+def ouvrir_estimation(jeton: str, idu: str) -> dict:
+    import hmac
+    import json
+    import zlib
+    signature, _, contenu = jeton.partition(".")
+    if not re.fullmatch(r"[a-f0-9]{64}", signature) or not hmac.compare_digest(signature, _signature_scenario(contenu)):
+        raise ValueError("Rechargez l’estimation avant de l’exporter.")
+    rapport = json.loads(zlib.decompress(base64.urlsafe_b64decode(contenu)))
+    if rapport.get("idu") != idu:
+        raise ValueError("Le dossier affiché concerne une autre parcelle.")
+    return rapport
+
+
 @router.post("/radar/annonce/estimation3/{idu}")
 def radar_annonce_estimation3(idu: str, body: Estimation3In | None = None) -> dict:
     """ESTIMER-3 — l'estimation « une estimation qui se resserre, et qui le prouve » (maquette
@@ -2153,8 +2182,9 @@ def radar_annonce_estimation3(idu: str, body: Estimation3In | None = None) -> di
             fiche = parcel_fiche(idu, db=db)
         except ValueError:
             return {"idu": idu, "note": "Parcelle inconnue."}
-        return estimer3.rapport3(db, idu, fiche, surface_hab=sh, pieces=pc,
-                                 ecartees=set(b.ecartees or []))
+        rapport = estimer3.rapport3(db, idu, fiche, surface_hab=sh, pieces=pc,
+                                   ecartees=set(b.ecartees or []))
+        return {**rapport, "scenario_pdf": figer_estimation(rapport)}
 
 
 # ── ANNONCE-5 — le RAPPORT PARCELLE complet (variante adresse, 2 pages) : POINT UNIQUE écran == PDF ──
@@ -2592,14 +2622,15 @@ def _a_verifier(fiche: dict, nature: str, zone: str | None) -> list[str]:
 
 
 def _est_bloc_depuis_estimer3(db, idu: str, fiche: dict, surface_hab: float | None,
-                              pieces: int | None = None, ecartees=None) -> dict:
+                              pieces: int | None = None, ecartees=None, *, fige=None) -> dict:
     """ESTIMER-ECRAN-1 — l'estimation du PDF parcelle, sourcée du MÊME point que l'écran (ESTIMER-3,
     `estimer3.rapport3`) → « un seul prix partout » : la valeur imprimée == la valeur affichée (0 écart).
     On re-façonne le rapport ESTIMER-3 au format attendu par le bloc PDF `rendu_parcelle` (median €/m²,
     valeur indicative, comparables = ventes retenues) sans rien recalculer ici. OUTILS-P0-2 (P1) —
     `pieces` et `ecartees` reprennent le scénario de l'écran (pièces saisies, ventes décochées)."""
     from . import estimer3
-    r3 = estimer3.rapport3(db, idu, fiche, surface_hab=surface_hab, pieces=pieces, ecartees=ecartees)
+    r3 = fige if fige is not None else estimer3.rapport3(
+        db, idu, fiche, surface_hab=surface_hab, pieces=pieces, ecartees=ecartees)
     e = r3.get("estimation") or {}
     type_bien = r3.get("type_bien")
     terrain = type_bien == "terrain"
@@ -2623,9 +2654,9 @@ def _est_bloc_depuis_estimer3(db, idu: str, fiche: dict, surface_hab: float | No
     elif surf_src == "vente DVF" and surf and not ligne:
         ligne = f"Surface bâtie de la dernière vente DVF ({surf} m²)"
     methode = e.get("methode_prix")
-    note = ("Ordre de grandeur issu des ventes de biens semblables — un repère de marché, pas une expertise."
+    note = ("Repère issu des ventes de biens semblables."
             if methode == "semblable"
-            else "Ordre de grandeur au prix du secteur — un repère de marché, pas une expertise.")
+            else "Repère issu des ventes du secteur.")
     if methode == "maison-quartier-2025-v1":
         note = "Modèle du prix total de la maison avec correction de quartier, version maison-quartier-2025-v1."
     masque = bool(e.get("total_masque"))
@@ -2649,6 +2680,8 @@ def _est_bloc_depuis_estimer3(db, idu: str, fiche: dict, surface_hab: float | No
             "ligne": ligne, "note": note,
         } if (e.get("valeur_eur") is not None and not masque) else None),
         "comparables": comps, "miroir": r3.get("miroir"), "methode_prix": methode,
+        "ventes_ecran": r3.get("ventes_retenues") or [], "radar": r3.get("radar"),
+        "fourchettes": e.get("fourchettes") or [], "libelle_valeur": e.get("libelle_valeur"),
         "explication": e.get("explication") or [],
         # OUTILS-P0-2 (P2) — terrain sans total (hors gamme / non constructible) : la raison imprimée.
         "terrain_sans_total_raison": e.get("terrain_sans_total_raison"),
@@ -2661,7 +2694,7 @@ def _est_bloc_depuis_estimer3(db, idu: str, fiche: dict, surface_hab: float | No
 
 
 def rapport_parcelle(db, idu: str, fiche: dict | None = None, surface_hab: float | None = None,
-                     pieces: int | None = None, ecartees=None) -> dict:
+                     pieces: int | None = None, ecartees=None, *, fige=None) -> dict:
     """ANNONCE-5 — le rapport PARCELLE complet (variante adresse, 2 pages du PDF) : POINT UNIQUE lu par
     l'écran ET par le PDF → aucune divergence. Compose la fiche servie, l'estimation (comparables + valeur
     indicative), le foncier (règles calibrées face aux mesures de la parcelle), le classement (run servi +
@@ -2678,7 +2711,8 @@ def rapport_parcelle(db, idu: str, fiche: dict | None = None, surface_hab: float
     commune = (fiche or {}).get("commune")
     from ..api.servitudes import pieges_risques
     nature = _nature_parcelle(db, idu)
-    est = _est_bloc_depuis_estimer3(db, idu, fiche, surface_hab, pieces=pieces, ecartees=ecartees)
+    est = _est_bloc_depuis_estimer3(db, idu, fiche, surface_hab, pieces=pieces, ecartees=ecartees,
+                                   **({"fige": fige} if fige is not None else {}))
     from ..api.mon_secteur import medianes_par_type
     famille = "terrain_nu" if est.get("type_comparateur") == "terrain_nu" else str(est.get("type_bien") or "").lower()
     if famille in ("terrain_nu", "maison", "appartement"):

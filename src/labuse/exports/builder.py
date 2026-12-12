@@ -1206,7 +1206,7 @@ def _alea_label_carte(risques: list[dict]) -> str | None:
 
 def construire_analyse_annonce_parc(db, idu: str, *, request=None, surface_hab: float | None = None,
                                     pieces: int | None = None, ecartees=None, constat: str = "",
-                                    jour: date | None = None) -> ResultatDoc:
+                                    jour: date | None = None, fige=None, honoraires=None, toutes_ventes=False) -> ResultatDoc:
     """Variante PARCELLE (entrée adresse), 2 PAGES selon la maquette. Un SEUL point de données :
     `pige.api.rapport_parcelle` (lu AUSSI par l'écran → PDF == outil). Deux cartes (ortho + cadastre /
     zonage / aléas), 6 tuiles, estimation + valeur indicative + comparables ; page 2 : foncier + risques
@@ -1219,7 +1219,12 @@ def construire_analyse_annonce_parc(db, idu: str, *, request=None, surface_hab: 
     j = jour or today_reunion()
     fiche = parcel_fiche(idu, db=db, request=request)
     rapport = rapport_parcelle(db, idu, fiche, surface_hab=surface_hab,
-                               pieces=pieces, ecartees=ecartees)
+                               pieces=pieces, ecartees=ecartees, **({"fige": fige} if fige is not None else {}))
+    if fige is not None:
+        dv = fige.get("derniere_vente") or {}
+        rapport["derniere_vente"] = {"date": dv.get("date"), "valeur": dv.get("prix_eur")}
+        rapport["estimation"]["toutes_ventes"] = toutes_ventes
+        rapport["estimation"]["honoraires"] = honoraires
     # CHIRURGICAL-FIX-1 (LOT K 3g) — le numéro d'Estimer change quand SON CONTENU change (surface, pièces,
     # ventes retenues…) : on rend avec un jeton, on signe le corps, puis on substitue le vrai numéro.
     miroir = (rapport.get("estimation") or {}).get("miroir") or {}

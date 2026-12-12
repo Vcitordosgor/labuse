@@ -18,12 +18,14 @@ import { ESPACE_SOUS_RETOUR, Retour } from '../ui/Retour'
 import { Badge } from '../ui/Badge'
 
 // « Exporter en PDF » : le MÊME document que Docs (route /analyse-annonce…), mêmes chiffres que l'écran.
-function ExportPdf({ url }: { url: string }) {
+function ExportPdf({ url, scenario, bloque }: { url: string; scenario: object; bloque: boolean }) {
   const { ouvrir, enCours, erreur } = useOuvrirDocument()
   return (
     <div className="shrink-0">
-      <Bouton niveau="secondaire" ton="vert" className="w-full" disabled={!!enCours}
-        onClick={() => void ouvrir(url, 'analyse-annonce')}>
+      <Bouton niveau="secondaire" ton="vert" className="w-full" disabled={!!enCours || bloque}
+        onClick={() => void ouvrir(url, 'analyse-annonce', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(scenario),
+        })}>
         {enCours ? <Chargement variant="inline" accent="courant" label="Export…" /> : 'Exporter en PDF'}
       </Bouton>
       {erreur && <p className="mt-1 text-[12px] leading-snug text-coral">{erreur}</p>}
@@ -205,7 +207,7 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
     const surfaceManque = e.eur_m2 != null
     return (
       <section className={SECTION} role="status" aria-live="polite">
-        <p className={SECTION_TITRE}>{typeBien === 'terrain' ? 'Repère de secteur · ventes de terrains nus' : 'Valeur estimée'}</p>
+        <p className={SECTION_TITRE}>{e.libelle_valeur ?? 'Valeur estimée'}</p>
         <p className="mt-1 text-[12px] leading-snug text-txt-dim">
           {surfaceManque
             ? 'Saisissez la surface habitable pour obtenir l’estimation.'
@@ -226,7 +228,7 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
         : [])
   return (
     <section className={SECTION} role="status" aria-live="polite">
-      <p className={SECTION_TITRE}>{typeBien === 'terrain' ? 'Repère de secteur · ventes de terrains nus' : 'Valeur estimée'}</p>
+      <p className={SECTION_TITRE}>{e.libelle_valeur ?? 'Valeur estimée'}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <span className="text-[26px] font-semibold leading-none text-txt-hi">{fmtInt(e.valeur_eur)} €</span>
         <Badge ton={fi.ton} point>Fiabilité {fi.mot.toLowerCase()}</Badge>
@@ -239,7 +241,7 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
           <div className="mt-2 space-y-1">
             {bandes.map((b, i) => (
               <div key={b.nom} className="flex items-center justify-between gap-2 text-[12px]">
-                <span className="text-txt-dim">{typeBien === 'terrain' ? 'Moitié centrale des ventes, à votre surface' : b.nom}</span>
+                <span className="text-txt-dim">{b.nom}</span>
                 <span className={`whitespace-nowrap tabular-nums ${i === 0 ? 'font-medium text-txt-hi' : 'text-txt-dim'}`}>{fmtInt(b.basse)} – {fmtInt(b.haute)} €</span>
               </div>
             ))}
@@ -265,10 +267,10 @@ function ValeurEstimee({ e, typeBien, commune }: { e: Estimer3Rapport['estimatio
 }
 
 // ── Les ventes retenues : chaque ligne se décoche (l'API recalcule) ──
-function VentesRetenues({ ventes, ecartees, onToggle, typeBien }: {
+function VentesRetenues({ ventes, ecartees, onToggle, typeBien, tout, montrerTout }: {
+  tout: boolean; montrerTout: (tout: boolean) => void
   ventes: Estimer3Vente[]; ecartees: Set<string>; onToggle: (id: string) => void; typeBien: string
 }) {
-  const [tout, montrerTout] = useState(false)
   if (!ventes.length) return null
   // Une mutation peut arriver deux fois (plusieurs lots d'un même acte) : on ne garde qu'une ligne par
   // identifiant pour l'affichage (clé stable, pas de doublon à l'écran).
@@ -427,6 +429,7 @@ function Question({ rapport, surfaceStr, onSurfaceChange, onSurfaceCommit, surfa
 function Estimer3({ idu }: { idu: string }) {
   // Saisie locale : la surface est COMMISE au blur/Entrée (pas à chaque frappe) ; pièces & décochages
   // s'appliquent tout de suite. La requête se re-joue sur (surface commise, pièces, ventes écartées).
+  const [tout, montrerTout] = useState(false)
   const [constat, setConstat] = useState('')
   const [honoraires, setHonoraires] = useState('')
   const [surfaceStr, setSurfaceStr] = useState('')
@@ -477,7 +480,10 @@ function Estimer3({ idu }: { idu: string }) {
   const terrain = r.type_bien === 'terrain'
   // Le PDF (route /analyse-annonce) partage le MÊME point : mêmes chiffres écran == document. OUTILS-P0-2
   // (P1) — on transmet le scénario EXACT affiché : surface + pièces saisies, ventes décochées (ecartees).
-  const pdfUrl = docAnalyseAnnonceUrl(idu, surfaceCommit, { pieces, ecartees: ecartList, constat })
+  const pdfUrl = docAnalyseAnnonceUrl(idu)
+  const frais = honoraires !== '' && r.estimation.valeur_eur != null ? Number(honoraires) : null
+  const fraisInvalides = frais != null && (!Number.isFinite(frais) || frais < 0 || frais > r.estimation.valeur_eur!)
+  const scenario = { scenario: r.scenario_pdf, constat, honoraires: frais, toutes_ventes: tout }
 
   return (
     <>
@@ -516,7 +522,7 @@ function Estimer3({ idu }: { idu: string }) {
                 </label>
                 {honoraires !== '' && (Number.isFinite(Number(honoraires)) && Number(honoraires) >= 0 && Number(honoraires) <= r.estimation.valeur_eur
                   ? <p role="status" className="mt-3 flex flex-wrap justify-between gap-2 rounded-md border border-mint/30 bg-mint/10 p-3 text-mint">
-                    <span>Net vendeur estimé</span><strong>{fmtInt(r.estimation.valeur_eur - Number(honoraires))} €</strong>
+                    <span>Net vendeur estimé</span><strong>{(r.estimation.valeur_eur - Number(honoraires)).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €</strong>
                   </p>
                   : <p role="alert" className="mt-2 text-xs text-txt-dim">Saisissez des honoraires entre 0 € et le prix estimé.</p>)}
                 <p className="mt-2 text-[11px] text-txt-mut">Prix estimé moins les honoraires renseignés. Les autres frais et le capital restant dû restent à déduire le cas échéant.</p>
@@ -526,7 +532,7 @@ function Estimer3({ idu }: { idu: string }) {
           {r.miroir && <MiroirsVentes m={r.miroir} idu={idu} type={r.type_bien} ecartees={ecartees} toggle={toggle} />}
         </div>
       </div>
-      <VentesRetenues ventes={r.ventes_retenues} ecartees={ecartees} onToggle={toggle} typeBien={r.type_bien} />
+      <VentesRetenues tout={tout} montrerTout={montrerTout} ventes={r.ventes_retenues} ecartees={ecartees} onToggle={toggle} typeBien={r.type_bien} />
       <RadarEnVente radar={r.radar} />
       {/* OUTILS-P0-2 (recette L2, point 4) — « ce prix est un repère… » n'a de sens QUE si un prix est
           affiché. Terrain non constructible (ni €/m² ni total) → on retire la phrase. Le PDF reste proposé :
@@ -536,7 +542,7 @@ function Estimer3({ idu }: { idu: string }) {
           LABUSE ne connaît ni l’état du bien ni sa vue : ce prix est un repère de marché, pas une expertise.
         </p>
       )}
-      <ExportPdf url={pdfUrl} />
+      <ExportPdf url={pdfUrl} scenario={scenario} bloque={!r.scenario_pdf || q.isFetching || fraisInvalides} />
     </>
   )
 }
