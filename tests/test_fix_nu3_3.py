@@ -160,44 +160,17 @@ def test_pdf_sources_montre_le_millesime():
 
 # ───────────────────────── charge : les files bornent la concurrence (K-CHG) ─────────────────────────
 
-def test_files_plafonnent_la_concurrence(monkeypatch):
-    """Le sémaphore PDF ne laisse passer que `pdf_rendu_max` rendus à la fois ; la file d'étude lève
-    quand toutes les places sont prises (→ 503 honnête côté route)."""
-    import threading
-
+def test_plafond_du_rendu_pdf(monkeypatch):
+    """Le plafond inter-workers des études est exercé dans test_etude_file_calcul."""
     from labuse import config, perf_limits
 
-    monkeypatch.setenv("LABUSE_PDF_RENDU_MAX", "2")
-    monkeypatch.setenv("LABUSE_ETUDE_PROCESSUS_MAX", "1")
-    monkeypatch.setenv("LABUSE_ETUDE_FILE_ATTENTE_S", "0.2")
-    config.get_settings.cache_clear()
-    perf_limits._reset_pour_tests()
-
-    # PDF : 2 places → une 3ᵉ acquisition non bloquante échoue tant que les 2 sont tenues.
-    sem = perf_limits._sem("pdf")
-    assert sem.acquire(blocking=False) and sem.acquire(blocking=False)
-    assert sem.acquire(blocking=False) is False
-    sem.release(); sem.release()
-
-    # Étude : 1 place. On la tient, une 2ᵉ demande lève FileEtudePleine après l'attente bornée.
-    tenue = threading.Event()
-    libere = threading.Event()
-
-    def _occupe():
-        with perf_limits.etude_slot():
-            tenue.set()
-            libere.wait(2.0)
-
-    t = threading.Thread(target=_occupe, daemon=True)
-    t.start()
-    assert tenue.wait(1.0)
-    with pytest.raises(perf_limits.FileEtudePleine):
-        with perf_limits.etude_slot():
-            pass
-    libere.set()
-    t.join(2.0)
-    perf_limits._reset_pour_tests()
-    config.get_settings.cache_clear()
+    monkeypatch.setattr(config.get_settings(), "pdf_rendu_max", 2)
+    monkeypatch.setattr(perf_limits, "_pdf_sem", None)
+    sem = perf_limits._semaphore_pdf()
+    with perf_limits.pdf_slot(), perf_limits.pdf_slot():
+        assert not sem.acquire(blocking=False)
+    assert sem.acquire(blocking=False)
+    sem.release()
 
 
 # ───────────────────────── backup : le filet par table est présent dans le script ─────────────────────────

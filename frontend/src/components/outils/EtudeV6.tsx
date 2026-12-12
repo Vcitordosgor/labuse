@@ -1,3 +1,4 @@
+import { useCalculEtude } from './etude/useCalculEtude'
 // ETUDE-V6 (Lot A) — L'ÉTUDE DE FAISABILITÉ EN 3 ÉTAPES EXACTEMENT : ① Choix des parcelles · ② Type de
 // projet · ③ Votre programme, puis « Analyser mon projet ». Récapitulatif à droite. AUCUNE CARTE dans le
 // formulaire, aucun bouton « bientôt », aucune présélection de type ni de typologie. Aucun calcul ici :
@@ -6,7 +7,7 @@
 // (« ce que le terrain accueille », variantes, facteurs limitants) est repris au Lot B ; ici, base servie.
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { postEtude, postEtudeParcelles, postEtudeStationnement, postEtudeJauge, getEtudeRevisionParConfig, ETUDE_PDF_URL, etudePdfInit, messageEtudeErreur } from '../../lib/api'
+import { postEtudeParcelles, postEtudeStationnement, postEtudeJauge, getEtudeRevisionParConfig, ETUDE_PDF_URL, etudePdfInit, messageEtudeErreur } from '../../lib/api'
 import type { EtudeJaugeOut } from '../../lib/api'
 import type { EtudeParcelle, EtudeParcellesOut, EtudePayload, EtudeVariante, EtudeGrandeur, EtudeStationnementRegimes, EtudeLotissement, EtudeIn, EtudeRegle } from '../../lib/api'
 import { fmtInt, fmtDec } from '../../lib/format'
@@ -232,7 +233,8 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
   // GRISE le PDF (« Recalculez pour mettre à jour l'étude ») tant que le recalcul n'est pas fait.
   const [dirty, setDirty] = useState(false)
   // Analyse (étape finale ET recalcul) : un seul appel moteur avec la config courante (hypothèses comprises).
-  const analyse = useMutation({ mutationFn: (body: EtudeIn) => postEtude(body),
+  const { calculer, attente } = useCalculEtude()
+  const analyse = useMutation({ mutationFn: (body: EtudeIn) => calculer(body),
                                 onSuccess: () => setDirty(false) })
   const recalculer = () => analyse.mutate(corpsBody())
   const marquerModifie = () => setDirty(true)
@@ -263,7 +265,7 @@ export function EtudeV6({ initialIdus, rouvrir, onClose }: {
   // ETUDE-V6-3 (item 4) — animation de chargement de l'app (composant existant) pendant « Calcul en cours ».
   const loadingOverlay = (analyse.isPending || (rouvrirActif && revQ.isLoading)) ? (
     <div data-etude-calcul className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-surface-0/75 backdrop-blur-sm">
-      <Chargement variant="bloc" label="Calcul en cours, jusqu'à deux minutes" />
+      <Chargement variant="bloc" label={attente ?? "Calcul en cours"} />
     </div>
   ) : null
 

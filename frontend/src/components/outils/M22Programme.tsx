@@ -1,7 +1,8 @@
+import { useCalculEtude } from './etude/useCalculEtude'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useApp } from '../../store/useApp'
-import { getMoteursConfig, postEtude, ETUDE_PDF_URL, etudePdfInit, messageEtudeErreur, etudeRelancable } from '../../lib/api'
+import { getMoteursConfig, ETUDE_PDF_URL, etudePdfInit, messageEtudeErreur, etudeRelancable } from '../../lib/api'
 import type { EtudeIn, EtudePayload, EtudeScenario } from '../../lib/api'
 import { fmtInt, fmtDec } from '../../lib/format'
 import { empreinte, noterEditeur } from '../../lib/empreinteDoc'
@@ -135,8 +136,9 @@ export function M22({ embedded = false, initialIdus, onBilan, onClose }: {
   // — « Générer » les régénère. Hors embedded, l'état 1/2 reste piloté par la seule présence de `data`.
   const [editing, setEditing] = useState(false)
 
+  const { calculer, attente } = useCalculEtude()
   const run = useMutation({
-    mutationFn: (body: EtudeIn) => postEtude(body),
+    mutationFn: (body: EtudeIn) => calculer(body),
     // CHASSE-DOCS-FIX-1 (Lot 5.1) — empreinte de la CONFIG vivante de l'Étude (objectif/programme/
     // hypothèses), pour que « Mes documents » marque « Sources modifiées depuis » si l'on change la
     // config sans régénérer le PDF. On fige la config seule (hors scenario_ref = quel scénario exporter).
@@ -312,6 +314,7 @@ export function M22({ embedded = false, initialIdus, onBilan, onClose }: {
           <Seg value="libere" onChange={() => {}}
             options={[{ key: 'libere', label: 'Terrain libéré' }, { key: 'bati', label: 'En gardant le bâti', bientot: true }]} />
 
+          {run.isPending && attente && <p role="status">{attente}</p>}
           <Bouton niveau="primaire" ton="vert" data-etude-generer className="mt-3 w-full"
             disabled={sel.length === 0} loading={run.isPending} loadingLabel="Génération…"
             onClick={() => { if (run.isPending) return; setTab(0); run.mutate(corpsBody()) }}>
@@ -598,6 +601,7 @@ export function M22({ embedded = false, initialIdus, onBilan, onClose }: {
               options={[{ key: 'libere', label: 'Terrain libéré' }, { key: 'bati', label: 'En gardant le bâti', bientot: true }]} />
           </div>
 
+          {run.isPending && attente && <p role="status">{attente}</p>}
           <Bouton niveau="primaire" ton="vert" data-etude-generer className="w-full"
             disabled={sel.length === 0} loading={run.isPending} loadingLabel="Génération…"
             onClick={() => { if (run.isPending) return; setTab(0); setEditing(false); run.mutate(corpsBody()) }}>

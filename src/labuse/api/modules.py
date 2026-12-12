@@ -15,9 +15,12 @@ from __future__ import annotations
 
 import csv
 import io
-import logging
 import json
+import logging
 import multiprocessing
+import threading
+import time
+from contextlib import contextmanager
 from multiprocessing.connection import wait as attendre_processus
 import re
 
@@ -30,6 +33,7 @@ from sqlalchemy.orm import Session
 # KELFONCIER-FIX-2 (Lot D) — l'état administratif d'un permis (autorisé / travaux commencés / achevés /
 # annulé) est décodé par UNE seule fonction, celle de la fiche : ingestion/permits.py. L'outil Permis
 # et le drawer s'y adossent (fin de la divergence avec le `_ETAT_LABELS` local, où 4 = « Chantier ouvert »).
+from ..implantation import file_calcul
 from ..parcelle_existe import detail_inconnue as _detail_parcelle_inconnue  # CORRECTION-4
 from ..ingestion.permits import est_annule, etat_libelle
 from .. import permis_classe  # OUTIL-PERMIS-FIX-1 — LA définition unique de l'état d'un permis
@@ -87,6 +91,7 @@ CREATE TABLE IF NOT EXISTS module_division (
 
 def ensure_tables(engine) -> None:
     with engine.begin() as c:
+        file_calcul.preparer(c)
         from ..db import sql_statements  # FIX-GB-011 : plus de split(';') naif
         for stmt in sql_statements(DDL):
             if stmt.strip():
@@ -2554,21 +2559,12 @@ _ETUDE_TROP_LOURDE = {
                "(les données sont parfois plus lentes à froid) ; sur une assiette très lourde, essayez "
                "moins de parcelles.",
 }
-# FIX-NU3-3 (K-CHG-03) — file des processus d'étude pleine (plafond atteint, aucune place libérée dans
-# le délai) : 503 honnête plutôt que de laisser N processus saturer la RAM et écrouler fiche/carte.
-_ETUDE_FILE_PLEINE = {
-    "erreur": "etude_file_pleine",
-    "message": "Beaucoup d'études tournent en ce moment. Patientez quelques secondes et relancez — "
-               "la place se libère dès qu'une étude se termine.",
-}
-
-
 def _etude_timeout_s() -> float:
     from ..config import get_settings
     return float(get_settings().etude_timeout_s)
 
 
-def _worker_etude(data: dict, idus: list[str]) -> dict:
+def _worker_etude(data: dict, idus: list[str], ticket: int | None = None) -> dict:
     """PROCESSUS ENFANT (spawn) — calcul + enrichissements de l'écran Étude, avec une session DB FRAÎCHE
     (l'enfant repart d'un interpréteur neuf : aucun héritage du pool du parent). Retourne le MÊME payload
     qu'avant (mêmes chiffres) : seul le LIEU d'exécution change."""
@@ -2586,29 +2582,23 @@ def _worker_etude(data: dict, idus: list[str]) -> dict:
             variante = next((v for v in out.get("variantes", []) if not v.get("absente")), None)
             if variante:
                 out["surface_retenue"] = surface_scenario(out, variante)["phrase"]
-        revisions_mod.enregistrer(s, out)
+        sid = revisions_mod.enregistrer(s, out)
+        if ticket is not None:
+            file_calcul.publier(s, ticket, sid)
     return out
 
 
-def _worker_etude_pdf(data: dict, idus: list[str], scenario_ref: str | None, genere_le: str) -> dict:
-    """PROCESSUS ENFANT (spawn) — l'export PDF de l'étude de bout en bout : calcul + enrichissements +
-    rendu WeasyPrint (lui aussi gourmand en CPU et porteur du GIL). Tout est TUABLE à la borne, et le
-    rendu lourd ne bloque donc jamais la boucle de l'API. Retourne les octets du PDF + le numéro/scénario
-    retenu pour l'archivage (fait côté parent, instantané). `ValueError` (aucun scénario) remonte telle
-    quelle → 400 ; toute autre erreur de rendu → 500 technique, comme avant."""
+def _worker_etude_pdf(data: dict, idus: list[str], scenario_ref: str | None, genere_le: str, archive: str | None = None) -> dict:
+    """Rendre une révision déjà calculée dans un enfant tuable."""
     from ..db import session_scope
     from ..implantation import revisions as revisions_mod
     from ..implantation.service import _study_id
     from ..exports import etude_faisabilite as ef
     from ..exports.rendu import render_pdf
-    # ETUDE-FIABLE-1 (LOT B3) — le PDF est rendu DEPUIS LA RÉVISION AFFICHÉE, sans rappeler le moteur :
-    # on relit le payload enregistré en fin d'analyse (clé = study_id de la configuration). Le verrou
-    # numérique compare ensuite le PDF à CETTE révision. On ne recalcule QUE si aucune révision n'existe
-    # (ex. PDF demandé sans analyse préalable) — chemin historique, best-effort.
     revision_id = data.get("revision_id")
     study_id = _study_id(data)
     with session_scope() as s:
-        payload = revisions_mod.charger(s, revision_id or study_id)
+        payload = revisions_mod.charger(s, revision_id or archive or study_id)
     if revision_id:
         if not payload or payload.get("revision_id") != revision_id or payload.get("study_id") != study_id:
             raise ValueError("Révision indisponible pour ces paramètres. Rouvrez l’étude d’origine.")
@@ -2620,7 +2610,7 @@ def _worker_etude_pdf(data: dict, idus: list[str], scenario_ref: str | None, gen
                    or annexe["scenario_ref"] != scenario_ref or (payload or {}).get("lotissement")):
         raise ValueError("Le bilan exige la révision et la variante du plan chiffré.")
     if payload is None:
-        payload = _worker_etude(data, idus)
+        raise ValueError("La révision calculée est indisponible. Rouvrez l’étude.")
     # FIX-FINAL-1 (régression NU-E-055 / NU-D-001) — refus « hors périmètre » : document de refus honnête
     # (jamais un 500 technique ni un 400 muet), comme l'écran sert le verdict sans planter.
     if payload.get("hors_perimetre"):
@@ -2673,15 +2663,6 @@ def _dans_processus(fn, args: tuple, timeout_s: float | None = None):
     """Exécute `fn(*args)` dans un processus séparé « spawn », borné à `timeout_s` (défaut `etude_timeout_s`).
     Rend le résultat, ou lève HTTPException(503) à la borne APRÈS avoir tué l'enfant, ou ré-élève
     l'exception de l'enfant."""
-    # FIX-NU3-3 (K-CHG-03) — PLAFOND de processus d'étude simultanés : on prend une place dans la file
-    # AVANT de spawner. File pleine (aucune place libérée dans le délai) → 503 honnête, sans spawner
-    # (la RAM ne sature pas, fiche/carte restent réactives). La place est tenue pendant tout le calcul.
-    from ..perf_limits import FileEtudePleine, etude_slot
-    try:
-        cm = etude_slot()
-        cm.__enter__()
-    except FileEtudePleine:
-        raise HTTPException(503, detail=_ETUDE_FILE_PLEINE)
     ctx = multiprocessing.get_context("spawn")
     reception, envoi = ctx.Pipe(duplex=False)
     p = ctx.Process(target=_cible_processus, args=(envoi, fn, args), name="etude", daemon=True)
@@ -2702,47 +2683,97 @@ def _dans_processus(fn, args: tuple, timeout_s: float | None = None):
         _tuer_processus(p)
         reception.close()
         envoi.close()
-        cm.__exit__(None, None, None)   # libère la place de la file pour l'étude suivante
 
 
-def _etudier_borne(data: dict) -> dict:
-    idus = [str(i).strip() for i in (data.get("idus") or []) if str(i).strip()]
-    return _dans_processus(_worker_etude, (data, idus))
+def _travail_reserve(place, pid, fn, args):
+    with file_calcul.dans_place(place, pid):
+        return fn(*args)
 
 
-# ETUDE-AUDIT-FIX-1 LOT 2 (défaut 2) — CALCUL EN TÂCHE DE FOND. Le lancement rend la main TOUT DE SUITE :
-# un thread détaché calcule l'étude dans un sous-processus tuable (GIL libre pour l'API) et ENREGISTRE la
-# révision (clé = study_id). L'écran attend par POLLING (animation de l'app) ; le résultat reste
-# récupérable même si le client quitte la page (il est en base, relu par study_id / config). Plus de 503.
-# Registre en mémoire du worker : il ne porte QUE l'état transitoire (en cours / échec) ; la VÉRITÉ du
-# résultat est la révision persistée (cross-worker). Un study_id disparaît du registre dès la révision écrite.
-import threading as _threading  # noqa: E402
-
-_ETUDE_JOBS: dict[str, dict] = {}
-_ETUDE_JOBS_LOCK = _threading.Lock()
+def _calculer_ticket(data, ticket):
+    idus = [str(i).strip() for i in data.get("idus", []) if str(i).strip()]
+    _worker_etude(data, idus, ticket)
 
 
-def _etude_job_echec_message(exc: BaseException) -> str:
-    if isinstance(exc, HTTPException):
-        det = exc.detail
-        if isinstance(det, dict) and det.get("message"):
-            return str(det["message"])
-    return ("L'étude n'a pas pu être calculée. Relancez — sur une assiette très lourde, essayez moins "
-            "de parcelles.")
-
-
-def _lancer_etude_fond(data: dict, idus: list[str], study_id: str) -> None:
-    """Thread détaché : calcule l'étude (sous-processus tuable) → la révision est écrite par `_worker_etude`.
-    Succès → on retire le study_id du registre (le polling lira la révision). Échec → état « echec » consigné
-    (le client le lira par polling, jamais un 503)."""
+def _executer_ticket(reservation):
     try:
-        _dans_processus(_worker_etude, (data, idus), timeout_s=_etude_async_timeout_s())
-        with _ETUDE_JOBS_LOCK:
-            _ETUDE_JOBS.pop(study_id, None)
-    except BaseException as exc:  # noqa: BLE001 — tout échec du fond est consigné, jamais propagé en 503 client
-        logging.getLogger("labuse").exception("étude de faisabilité : calcul de fond en échec")
-        with _ETUDE_JOBS_LOCK:
-            _ETUDE_JOBS[study_id] = {"etat": "echec", "message": _etude_job_echec_message(exc)}
+        _dans_processus(_travail_reserve, (reservation.place, reservation.pid, _calculer_ticket,
+                         (reservation.demande, reservation.ticket)), timeout_s=reservation.delai)
+    except Exception as exc:
+        logging.getLogger("labuse").exception("Étude de faisabilité : échec du calcul")
+        if isinstance(exc, ValueError):
+            erreur = {"message": str(exc), "cause": "entree"}
+        elif isinstance(exc, HTTPException) and exc.detail == _ETUDE_TROP_LOURDE:
+            erreur = {"message": _ETUDE_TROP_LOURDE["message"], "cause": "delai"}
+        else:
+            erreur = {"message": "Le calcul de l’étude a échoué. Relancez l’analyse."}
+        file_calcul.echouer(reservation.ticket, erreur)
+    finally:
+        reservation.connexion.close()
+        _distribuer_etudes()
+
+
+def _distribuer_etudes():
+    # Chaque thread créé a déjà une place en base. Aucun thread par client en file.
+    while (reservation := file_calcul.reserver()) is not None:
+        try:
+            threading.Thread(target=_executer_ticket, args=(reservation,),
+                             name=f"etude-{reservation.ticket}", daemon=True).start()
+        except BaseException:
+            reservation.connexion.close()
+            raise
+
+
+def _inscrire_etude(data, *, recalculer=False, delai=None):
+    from ..implantation.service import _study_id, valider_entree_etude
+    valider_entree_etude(data)
+    sid = _study_id(data)
+    etat = file_calcul.inscrire(data, sid, delai or _etude_async_timeout_s(), recalculer=recalculer)
+    if etat["etat"] != "pret":
+        _distribuer_etudes()
+        etat = file_calcul.lire(sid)
+    return {"study_id": sid, **{k: v for k, v in etat.items() if k != "payload"}}
+
+
+def _etudier_borne(data: dict, *, recalculer=True) -> dict:
+    suivi = _inscrire_etude(data, recalculer=recalculer, delai=_etude_timeout_s())
+    while True:
+        job = file_calcul.lire(suivi["study_id"])
+        if job["etat"] == "pret":
+            return job["payload"]
+        if job["etat"] == "inconnu":
+            raise HTTPException(503, detail="Le suivi du calcul est indisponible. Relancez l’étude.")
+        if job["etat"] == "echec":
+            if job.get("cause") == "entree":
+                raise ValueError(job["message"])
+            if job.get("cause") == "delai":
+                raise HTTPException(503, detail=_ETUDE_TROP_LOURDE)
+            raise HTTPException(500, detail=job["message"])
+        time.sleep(1)
+        _distribuer_etudes()
+
+
+@contextmanager
+def _place_rendu_etude():
+    while (reservation := file_calcul.reserver(rendu=True)) is None:
+        _distribuer_etudes()
+        time.sleep(1)
+    try:
+        yield reservation
+    finally:
+        reservation.connexion.close()
+        _distribuer_etudes()
+
+
+def _rendre_etude_pdf(data, idus, scenario_ref, genere_le):
+    archive = data.get("revision_id")
+    if not archive:
+        if data.get("annexe_economique"):
+            raise ValueError("Le bilan exige la révision et la variante du plan chiffré.")
+        archive = _etudier_borne(data, recalculer=False)["revision_id"]
+    with _place_rendu_etude() as reservation:
+        return _dans_processus(_travail_reserve, (reservation.place, reservation.pid, _worker_etude_pdf,
+                               (data, idus, scenario_ref, genere_le, archive)))
 
 
 def libelle_contrainte(categorie: str, effet: str) -> str:
@@ -3056,53 +3087,23 @@ def etude_implantation(body: EtudeIn, db: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/etude/async")
-def etude_async(body: EtudeIn, db: Session = Depends(get_db)) -> dict:
-    """ETUDE-AUDIT-FIX-1 LOT 2 (défaut 2) — LANCE l'étude et REND LA MAIN TOUT DE SUITE (jamais de 503). Si
-    la révision existe déjà (même configuration), on la sert immédiatement (« pret » + payload). Sinon on
-    démarre le calcul EN TÂCHE DE FOND (thread détaché → sous-processus tuable, révision enregistrée à la
-    fin) et on renvoie « en_cours » + le study_id ; l'écran attend par /etude/job/{study_id}. ValueError
-    (entrée invalide) → 400."""
-    for idu in (body.idus or []):
-        idu = _check_idu(idu)
-    data = body.model_dump()
-    idus = [str(i).strip() for i in (data.get("idus") or []) if str(i).strip()]
-    from ..implantation import revisions as revisions_mod
-    from ..implantation.service import _study_id, valider_entree_etude
-    # ETUDE-AUDIT-FIX-1 LOT 2 — on VALIDE l'entrée AVANT de lancer (comme la route sync) : une entrée
-    # refusée (>8 parcelles, type/objectif inconnu, aucune parcelle) rend un 400 IMMÉDIAT, jamais un job
-    # de fond qui échouerait silencieusement.
+def etude_async(body: EtudeIn) -> dict:
+    """Inscrire ou rejoindre le même calcul, quel que soit le worker HTTP."""
+    for idu in body.idus:
+        _check_idu(idu)
     try:
-        valider_entree_etude(data)
-        study_id = _study_id(data)
+        return _inscrire_etude(body.model_dump())
     except ValueError as exc:
-        raise HTTPException(400, str(exc))
-    if revisions_mod.charger(db, study_id) is not None:
-        return {"study_id": study_id, "etat": "pret"}
-    with _ETUDE_JOBS_LOCK:
-        deja = _ETUDE_JOBS.get(study_id)
-        if not (deja and deja.get("etat") == "en_cours"):
-            _ETUDE_JOBS[study_id] = {"etat": "en_cours"}
-            _threading.Thread(target=_lancer_etude_fond, args=(data, idus, study_id),
-                              name=f"etude-{study_id}", daemon=True).start()
-    return {"study_id": study_id, "etat": "en_cours"}
+        raise HTTPException(400, str(exc)) from exc
 
 
 @router.get("/etude/job/{study_id}")
-def etude_job(study_id: str, db: Session = Depends(get_db)) -> dict:
-    """ETUDE-AUDIT-FIX-1 LOT 2 (défaut 2) — ÉTAT d'un calcul lancé par /etude/async. « pret » + payload dès
-    que la révision est écrite (récupérable même après avoir quitté la page) ; « en_cours » tant qu'il
-    tourne ; « echec » + message si le calcul a échoué ; « inconnu » si ni révision ni job (→ relancer)."""
-    from ..implantation import revisions as revisions_mod
-    payload = revisions_mod.charger(db, study_id)
-    if payload is not None:
-        return {"etat": "pret", "payload": payload}
-    with _ETUDE_JOBS_LOCK:
-        job = _ETUDE_JOBS.get(study_id)
-    if job and job.get("etat") == "echec":
-        return {"etat": "echec", "message": job.get("message")}
-    if job and job.get("etat") == "en_cours":
-        return {"etat": "en_cours"}
-    return {"etat": "inconnu"}
+def etude_job(study_id: str) -> dict:
+    job = file_calcul.lire(study_id)
+    if job["etat"] in {"en_attente", "en_cours"}:
+        _distribuer_etudes()  # Reprend aussi les tickets après un redémarrage.
+        return file_calcul.lire(study_id)
+    return job
 
 
 @router.get("/etude/revision/{study_id}")
@@ -3302,14 +3303,15 @@ def etude_pdf(body: EtudePdfIn, request: Request, db: Session = Depends(get_db))
         # ETUDE-ASYNC-1 — calcul + enrichissements + rendu WeasyPrint dans le MÊME processus enfant tuable
         # (le rendu PDF est aussi gourmand en CPU et porteur du GIL). Au-delà de la borne → 503 honnête
         # « relancez » (jamais un 504 ni un onglet figé), le processus est tué, rien ne reste en fond.
-        res = _dans_processus(_worker_etude_pdf, (data, idus, scenario_ref, genere_le))
+        res = _rendre_etude_pdf(data, idus, scenario_ref, genere_le)
     except ValueError as exc:
         if body.revision_id or body.annexe_economique:
             raise HTTPException(409, detail=str(exc)) from exc
         # DOCS-1 (décision Vic) — aucun scénario d'implantation : l'Étude rend un DOCUMENT DE REFUS
         # propre (comme le Gabarit), avec la VRAIE raison quand elle est connue (zone N, PPR rouge…),
         # jamais une 400 qui laisse l'utilisateur devant une erreur.
-        return _etude_refus_pdf(db, idus, str(exc))
+        with _place_rendu_etude():
+            return _etude_refus_pdf(db, idus, str(exc))
     except HTTPException as exc:
         if not body.revision_id and exc.status_code == 503 and exc.detail == _ETUDE_TROP_LOURDE:
             raise HTTPException(503, detail={**_ETUDE_TROP_LOURDE,

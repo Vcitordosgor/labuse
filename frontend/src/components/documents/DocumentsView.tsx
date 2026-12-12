@@ -1,3 +1,4 @@
+import { useCalculEtude } from '../outils/etude/useCalculEtude'
 // DOCS-1 (Lot A) — LA CATÉGORIE « DOCUMENTS » : une PORTE, pas une donnée propre. Trois morceaux :
 //   1. le CATALOGUE (grille 2×4) des 8 documents ;
 //   2. la PORTE (fenêtre centrée) : on choisit la/les parcelle(s), on génère ;
@@ -19,7 +20,7 @@ import {
   getFiche, getGabarit,
   docDossierUrl, docBilanUrl, docBilanExcelUrl, docApporteurUrl, docPreDossierUrl, docGabaritUrl, docComparatifUrl, docEtudeZoneUrl,
   docAnalyseAnnonceUrl,
-  ETUDE_PDF_URL, etudePdfInit, postEtude, messageEtudeErreur,
+  ETUDE_PDF_URL, etudePdfInit, messageEtudeErreur,
   listerDocuments, enregistrerDocument, rafraichirDocument,
   type DocType, type DocGenereRow, type EtudePdfIn,
 } from '../../lib/api'
@@ -356,6 +357,7 @@ function LigneDoc({ r, onChange }: { r: DocGenereRow; onChange: () => void }) {
   // action ne tombe jamais dans le vide ») plutôt que d'ouvrir un onglet blanc puis du JSON brut.
   const { ouvrir: ouvrirDoc, enCours } = useOuvrirDocument(setToast)
   const [confirmSuppr, setConfirmSuppr] = useState(false)
+  const { calculer, attente } = useCalculEtude()
   const [calculEnCours, setCalculEnCours] = useState(false)
   const busy = calculEnCours || enCours === String(r.id)
   // RETOURS-17 — nom du fichier exporté depuis « Mes documents » : « <IDU> — <Nom du document>.<ext> ».
@@ -381,7 +383,7 @@ function LigneDoc({ r, onChange }: { r: DocGenereRow; onChange: () => void }) {
       if (!cfg) { setToast("La configuration de cette étude est indisponible."); return }
       setCalculEnCours(true)
       try {
-        await postEtude(cfg)
+        await calculer(cfg)
         if (await ouvrirDoc(ETUDE_PDF_URL, String(r.id), etudePdfInit(cfg), nomPdf())) {
           await rafraichirDocument(r.id)
           onChange()
@@ -425,6 +427,7 @@ function LigneDoc({ r, onChange }: { r: DocGenereRow; onChange: () => void }) {
           : <Badge ton="vert">À jour</Badge>}
       </td>
       <td className="px-2.5">
+        {calculEnCours && attente && <p role="status">{attente}</p>}
         {/* RETOURS-16 (point 5, remplace CHASSE-DOCS-FIX-1) — les boutons d'une ligne restent sur UNE
             SEULE LIGNE, alignés à droite (`flex-nowrap justify-end`), quelle que soit la ligne. La
             colonne actions est élargie (colgroup, 320 px) pour tenir les 4 boutons sans chevaucher le

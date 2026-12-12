@@ -1,3 +1,4 @@
+import { useCalculEtude } from './useCalculEtude'
 // ETUDE-ECRAN-1 — LE nouvel écran de l'Étude de faisabilité (maquette validée par Vic le 10/12/2026).
 // Remplace EtudeV6 dans l'overlay Docs (monté par EtudeEcran). Cinq écrans : ① Parcelles · ② Projet ·
 // ③ Programme · ④ Calcul (l'oiseau) · ⑤ Étude (trois colonnes). L'écran n'affiche QUE ce que le moteur
@@ -7,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
-  postEtude, postEtudeParcelles, postEtudeStationnement, postEtudeJauge, getParcelGeojson,
+  postEtudeParcelles, postEtudeStationnement, postEtudeJauge, getParcelGeojson,
   getEtudeRevision, getEtudeRevisionParConfig, getGabarit, getFiche, ETUDE_PDF_URL, etudePdfInit, messageEtudeErreur,
 } from '../../../lib/api'
 import type {
@@ -165,7 +166,8 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     : enveloppeJauge(jaugeQ.data, cnt, surfOf, varOf, places)
 
   // ── analyse (le SEUL appel moteur lourd) ──
-  const analyse = useMutation({ mutationFn: (body: EtudeIn) => postEtude(body) })
+  const { calculer, attente } = useCalculEtude()
+  const analyse = useMutation({ mutationFn: (body: EtudeIn) => calculer(body) })
   const corps = (): EtudeIn => projet === 'lotissement' ? {
     idus: sel, type_projet: projet, stationnement: 'aerien',
     hypotheses: { lot_cible_m2: cible, perimetre_geojson: contour },
@@ -324,7 +326,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         </section>{RecapCol}
       </div>}
       {step === 3 && projet !== 'lotissement' && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, setExt, valideSurfaces, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: saisie === programme ? statio.data : undefined, RecapCol }} />}
-      {step === 4 && <EcranCalcul commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={projet === 'lotissement' ? null : total} onAnnuler={() => { analyse.reset(); setStep(3) }} />}
+      {step === 4 && <EcranCalcul attente={attente} commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={projet === 'lotissement' ? null : total} onAnnuler={() => { analyse.reset(); setStep(3) }} />}
       {step === 5 && pdf.erreur && <p role="alert" className="p-3 text-coral">{pdf.erreur}</p>}
       {step === 5 && archive && !rouvrir?.revision_id && <p className="p-3 text-amber">Ancien dossier. Dernier calcul disponible pour ces paramètres, version d’origine non garantie.</p>}
       {step === 5 && archive && lecture.isLoading && <p className="p-6">Ouverture de l’étude enregistrée…</p>}
@@ -654,7 +656,7 @@ function StepBtn({ onClick, children }: { onClick: () => void; children: React.R
 }
 
 // ── Étape 4 — Calcul (l'oiseau) ─────────────────────────────────────────────────────────────────────
-function EcranCalcul({ commune, zone, total, onAnnuler }: { commune?: string | null; zone?: string | null; total: number | null; onAnnuler: () => void }) {
+function EcranCalcul({ commune, zone, total, attente, onAnnuler }: { attente: string | null; commune?: string | null; zone?: string | null; total: number | null; onAnnuler: () => void }) {
   const [secondes, setSecondes] = useState(0)
   useEffect(() => {
     const debut = Date.now()
@@ -664,7 +666,7 @@ function EcranCalcul({ commune, zone, total, onAnnuler }: { commune?: string | n
   return <div className="flex flex-1 flex-col items-center justify-center gap-5 p-10">
     <Chargement variant="bloc" />
     <h2 className="text-xl text-txt-hi">{commune} · {zone} · {total == null ? 'Division en lots' : `${total} logements demandés`}</h2>
-    <p>En attente du résultat depuis {secondes} s. Le serveur ne communique pas l’avancement.</p>
+    <p role="status">{attente ?? `En attente du résultat depuis ${secondes} s.`}</p>
     <Bouton niveau="secondaire" onClick={onAnnuler}>Quitter le suivi</Bouton>
     <p className="text-sm text-txt-mut">Le calcul peut continuer sur le serveur.</p>
   </div>

@@ -13,7 +13,7 @@ from typing import Any
 
 import yaml
 from dotenv import load_dotenv
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # SECTEUR-1 (S6) — source UNIQUE des noms de modèles + garde des modèles retirés. Module au niveau
@@ -98,12 +98,9 @@ class Settings(BaseSettings):
     # FIX-NU3-3 (K-CHG-01/02/03, décision Vic) — SOUS CHARGE, deux goulots CPU/RAM écrasaient « fiche &
     # carte < 1 s » à 25 users (weasyprint à 26 s, 26 processus d'étude, swap saturé). On les met en FILE :
     #   · `pdf_rendu_max` : nb de rendus PDF (weasyprint) simultanés — les suivants ATTENDENT (deux à la fois) ;
-    #   · `etude_processus_max` : plafond de processus d'étude simultanés — au-delà, la file est pleine → 503
-    #     honnête (« trop de monde, réessayez ») plutôt que de faire tomber fiche/carte pour tout le monde.
-    # Bornes volontairement basses sur le Mac 8 c/8 Go ; relevables en prod (VPS 6 c/11 Go) par env.
+    # Le plafond Étude est commun à tous les workers reliés à la base.
     pdf_rendu_max: int = 2                     # LABUSE_PDF_RENDU_MAX
-    etude_processus_max: int = 3              # LABUSE_ETUDE_PROCESSUS_MAX
-    etude_file_attente_s: float = 20.0        # attente max d'une place avant 503 (LABUSE_ETUDE_FILE_ATTENTE_S)
+    etude_processus_max: int = Field(default=2, ge=1)  # LABUSE_ETUDE_PROCESSUS_MAX
     # NU4-FIX-1 (E/R1) — le rendu PDF (weasyprint/Cairo/Pango) tourne HORS-PROCESS (pool de processus
     # enfants, spawn) : un crash natif ou un OOM tue l'ENFANT, jamais le worker API. Mémoire bornée par
     # enfant (RLIMIT_AS) et enfant recyclé après N rendus (fuites fonts/cairo non cumulées). Timeout dur.

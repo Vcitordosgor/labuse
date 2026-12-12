@@ -16,7 +16,7 @@ _log = logging.getLogger("labuse")
 # Version du MOTEUR stockée avec la révision (trace : quelle logique a produit ces chiffres).
 MOTEUR_VERSION = "etude-astra-desserte-34"
 
-_DDL = """
+DDL = """
 CREATE TABLE IF NOT EXISTS etude_revisions (
     study_id       text PRIMARY KEY,
     payload        jsonb NOT NULL,
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS etude_revisions (
 
 def _ensure_table(session) -> bool:
     try:
-        session.execute(text(_DDL))
+        session.execute(text(DDL))
         return True
     except Exception:  # noqa: BLE001 — la persistance ne doit jamais casser l'étude
         _log.exception("étude : création table etude_revisions impossible")
@@ -81,6 +81,15 @@ def enregistrer(session, payload: dict) -> Optional[str]:
     except Exception:  # noqa: BLE001
         _log.exception("étude : enregistrement révision %s impossible", study_id)
         return None
+
+
+def disponible(session, study_id: str) -> bool:
+    """Tester la clé de calcul sans transférer ses plans pendant l'admission."""
+    if session.scalar(text("SELECT to_regclass('etude_revisions')")) is None:
+        return False
+    return bool(session.scalar(text("SELECT EXISTS(SELECT 1 FROM etude_revisions "
+                                    "WHERE study_id=:sid AND moteur_version=:v)"),
+                               {"sid": _cle_stockage(study_id), "v": MOTEUR_VERSION}))
 
 
 def charger(session, study_id: str) -> Optional[dict]:

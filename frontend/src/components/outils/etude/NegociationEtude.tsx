@@ -1,6 +1,7 @@
+import { useCalculEtude } from './useCalculEtude'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { postEtude, type EtudeHypothesesEconomiques, type EtudeVariante } from '../../../lib/api'
+import { type EtudeHypothesesEconomiques, type EtudeVariante } from '../../../lib/api'
 import type { useBasePrix } from './useBasePrix'
 import { fmtDec } from '../../../lib/format'
 import { bilan, reserveFonciere, montantCentimes, retouche, signature, surPlan, type Solution } from './negociation'
@@ -16,10 +17,11 @@ export function Comparer({ actuel, autre: comparaisonChoisie, base, garder, choi
   actuel: Solution; autre?: Solution; base: ReturnType<typeof useBasePrix>; garder: (s: Solution) => void; choisir: (s: Solution) => void
 }) {
   const [prof, setProf] = useState('')
+  const { calculer, attente } = useCalculEtude()
   const m = useMutation({
     mutationFn: async (choix: 'parking' | 'profondeur') => {
       const demande = retouche(actuel.demande, choix, Number(prof.replace(',', '.')))
-      const resultat = await postEtude(demande)
+      const resultat = await calculer(demande)
       const ref = resultat.variantes?.find(v => !v.absente && v.role === 'votre_programme')?.ref
       if (!ref && choix === 'parking' && demande.stationnement === 'aerien' && resultat.verdict === 'Aucun plan trouvé sous ces hypothèses') {
         return { issue: 'sans_plan_surface' as const, motif: resultat.message || resultat.verdict }
@@ -57,13 +59,13 @@ export function Comparer({ actuel, autre: comparaisonChoisie, base, garder, choi
           <button className={action} type="button" onClick={() => base.recherche.refetch()}>Réessayer le plan en surface</button></>
         : base.recherche.data?.motif ? <><p role="status">Faute de plan en surface utilisable, le prix reste en attente.</p>
           <details><summary>Voir le détail de l’essai</summary><p>{base.recherche.data.motif}</p></details></>
-        : <p role="status">{base.recherche.fetchStatus === 'fetching' ? 'Préparation du plan en surface pour le prix…' : 'Base de prix en attente d’une révision vérifiable.'}</p>}
+        : <p role="status">{base.recherche.fetchStatus === 'fetching' ? (base.attente ?? 'Préparation du plan en surface pour le prix…') : 'Base de prix en attente d’une révision vérifiable.'}</p>}
     </div>}
     {m.data?.issue === 'sans_plan_surface' && <div className="mb-2">
       <p role="status">Faute de plan en surface pour ce programme, faites étudier une autre implantation par un architecte.</p>
       {m.data.motif && <details className="mt-1 text-xs"><summary className="cursor-pointer text-mint">Voir le détail de l’essai</summary><p>{m.data.motif}</p></details>}
     </div>}
-    {m.isPending && <p role="status" className="mb-2">Calcul en cours. Le dessin actuel est conservé.</p>}
+    {m.isPending && <p role="status" className="mb-2">{attente ?? 'Calcul en cours. Le dessin actuel est conservé.'}</p>}
     {m.error && <p className="mb-2 text-amber" role="alert">{m.error.message}</p>}
     <details>
     <summary className="cursor-pointer font-medium text-txt-hi">Comparer à demande constante</summary>

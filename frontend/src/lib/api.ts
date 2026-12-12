@@ -3058,18 +3058,19 @@ export const ETUDE_FETCH_TIMEOUT_MS = 150_000
 // par POLLING (l'écran montre l'animation de l'app) sans aucun timeout de requête → plus de 503. Le résultat
 // est ENREGISTRÉ en révision : récupérable même si le client quitte la page (rouvrir par configuration).
 export const postEtudeAsync = (body: EtudeIn) =>
-  j<{ study_id: string; etat: 'pret' | 'en_cours' }>('/modules/etude/async', {
+  j<{ study_id: string; etat: 'pret' | 'en_cours' | 'en_attente' | 'echec'; position?: number }>('/modules/etude/async', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   })
 export const getEtudeJob = (studyId: string) =>
-  j<{ etat: 'pret' | 'en_cours' | 'echec' | 'inconnu'; payload?: EtudePayload; message?: string }>(
+  j<{ etat: 'pret' | 'en_cours' | 'en_attente' | 'echec' | 'inconnu'; position?: number; payload?: EtudePayload; message?: string }>(
     `/modules/etude/job/${encodeURIComponent(studyId)}`)
 
 const ETUDE_POLL_MS = 2000
 const ETUDE_REPRISES_MAX = 2
 
-export const postEtude = async (body: EtudeIn): Promise<EtudePayload> => {
+export const postEtude = async (body: EtudeIn, suivre?: (position: number | null) => void): Promise<EtudePayload> => {
   const start = await postEtudeAsync(body)
+  suivre?.(start.etat === 'en_attente' ? start.position ?? null : null)
   if (start.etat === 'pret') {
     const r = await getEtudeJob(start.study_id)
     if (r.etat === 'pret' && r.payload) return r.payload
@@ -3079,6 +3080,7 @@ export const postEtude = async (body: EtudeIn): Promise<EtudePayload> => {
     await new Promise((res) => setTimeout(res, ETUDE_POLL_MS))
     const r = await getEtudeJob(start.study_id)
     if (r.etat === 'pret' && r.payload) return r.payload
+    suivre?.(r.etat === 'en_attente' ? r.position ?? null : null)
     if (r.etat === 'echec') throw new ApiError('/modules/etude/job', 503, r.message || "L'étude n'a pas pu être calculée. Relancez.")
     if (r.etat === 'inconnu') {
       if (reprises >= ETUDE_REPRISES_MAX) {

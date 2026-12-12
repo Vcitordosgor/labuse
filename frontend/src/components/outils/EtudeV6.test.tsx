@@ -176,7 +176,7 @@ describe('ETUDE-V6 Lot A — parcours 3 étapes', () => {
       type_projet: 'etudiante', programme: expect.objectContaining({
         mode: 'maximum', fixes: { T1: 0, T2: 0, T3: 10, T4: 0 }, parts: { T1: 40, T2: 60, T3: 0, T4: 0 },
       }),
-    })))
+    }), expect.any(Function)))
   })
 
   it('étape 1 : affiche les faits par parcelle + l\'assiette contiguë, Continuer actif', async () => {
@@ -258,7 +258,7 @@ describe('ETUDE-V6 Lot A — parcours 3 étapes', () => {
     expect(vi.mocked(postEtude)).toHaveBeenCalledWith(expect.objectContaining({
       idus: ['97404000AW0099', '97404000AW0451'], type_projet: 'social',
       programme: expect.objectContaining({ mode: 'saisi' }),
-    }))
+    }), expect.any(Function))
   })
 
   it('V6-7 (item 7) : le bloc « Hypothèses modifiables » et « Testez en sous-sol » sont RETIRÉS du résultat', async () => {

@@ -67,7 +67,7 @@ def test_le_pdf_sans_revision_indique_le_parcours_asynchrone_apres_un_delai(monk
     from labuse.api import modules
     def depasse(*args):
         raise HTTPException(503, detail=modules._ETUDE_TROP_LOURDE)
-    monkeypatch.setattr(modules, "_dans_processus", depasse)
+    monkeypatch.setattr(modules, "_rendre_etude_pdf", depasse)
     with pytest.raises(HTTPException) as exc:
         modules.etude_pdf(modules.EtudePdfIn(idus=["97404000AW0008"]), request=None, db=None)
     assert exc.value.status_code == 503 and "depuis Docs" in exc.value.detail["message"]
