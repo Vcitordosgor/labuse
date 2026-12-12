@@ -179,13 +179,17 @@ def test_programme_saisi_qui_tient(session_reelle):
 
 
 def test_programme_saisi_qui_ne_tient_pas(session_reelle):
-    # 300 T4 : impossible sur ce terrain → « ne tient pas » + cause nommée, zéro scénario.
+    # Confronter la réponse publique aux T4 que la recherche a effectivement dessinés.
     prog = {"mode": "saisi", "lignes": [{"type": "T4", "nombre": 300, "surface_m2": 80}]}
     p = etudier_payload(session_reelle, {"idus": IDUS_ETANG_SALE, "programme": prog})
     assert p["scenarios"] == []
     assert p["statut_global"] == "ne tient pas"
-    assert p["message"] and p["message"].startswith("ne tient pas")
-    assert "plafonne" in p["message"]
+    maximum_dessine = p["capacite_maximale"]["par_type"]["T4"]
+    assert 0 < maximum_dessine < 300
+    plan = next(v for v in p["variantes"] if v["ref"] == "votre_programme")
+    assert plan["programme"]["par_type"] == {"T4": maximum_dessine}
+    assert p["depassement"]["manquent"] == {"T4": 300 - maximum_dessine}
+    assert p["message"] == f"ne tient pas : T4 : 300 demandés, {maximum_dessine} au mieux dessinés."
 
 
 # --------------------------------------------------------------- hypothèses modifiables
