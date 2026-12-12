@@ -1,0 +1,10 @@
+{
+  "gele_le": "2026-12-12",
+  "debut_inclus": "2026-12-13",
+  "fin_incluse": "2027-12-12",
+  "effectif": 6041,
+  "gel_sha256": "bf393ab9d9a310099b95c44f25e312faba14ba53537b7ddac7e31028f661766f",
+  "archive_sha256": "442bdc112527dec520db9714f8ef49bbf55182da97df18941f79b6002d584c50",
+  "attributs_sha256": "2d08b4323f5f9b6799038ca5ca14a41fd53caf86eccf9d24b32e43d24e4c0ecb",
+  "script_sha256": "c13ba03c7e927ac36e7c6c694c4c839f8d92a7ba6b618bf0c5e2f6cc36e88365"
+}
