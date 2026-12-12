@@ -152,7 +152,10 @@ def test_surface_emprise_niveaux_lidar_hypothese_en_clair(db):
     """Sans surface saisie ni vente DVF, la surface habitable est estimée depuis l'emprise au sol ET
     le nombre de niveaux MESURÉ (hauteur LiDAR), et l'hypothèse est servie en clair. Le résultat reste
     CALIBRÉ au bâti habitable réel (emprise × niveaux BRUT surestime ~×2 → jamais servi tel quel)."""
-    from labuse.pige.api import _niveaux_lidar_parcelle, _surface_pour_total
+    from labuse.pige.api import (
+        _MULT_NIVEAUX_1, _MULT_NIVEAUX_SUP, _niveaux_lidar_parcelle,
+        _ratio_surf_emprise_commune, _surface_pour_total,
+    )
     rows = db.execute(text(
         "SELECT p.idu, b.emprise_bati_m2 FROM parcels p "
         "JOIN p_model_bati b ON b.idu = p.idu AND b.emprise_bati_m2 > 40 "
@@ -169,7 +172,12 @@ def test_surface_emprise_niveaux_lidar_hypothese_en_clair(db):
         if src is None or src["source"] != "emprise_niveaux_lidar":
             continue  # commune sans assise de ratio → repli légitime
         n_ok += 1
-        assert f"× {niveaux} niveau" in src["ligne"] and "au sol" in src["ligne"]
+        ratio, _ = _ratio_surf_emprise_commune(db, idu[:5])
+        facteur = _MULT_NIVEAUX_1 if niveaux == 1 else _MULT_NIVEAUX_SUP
+        assert s == round(float(emp) * ratio * facteur)
+        formule = (f"{round(float(emp))} m² au sol × {ratio:.3f} ratio habitable "
+                   f"× {facteur:.3f} pour {niveaux} niveau").replace(".", ",")
+        assert formule in src["ligne"]
         # calibré : jamais le produit brut emprise × niveaux (qui surestimerait ~×2)
         assert s < float(emp) * niveaux, f"{idu} : surface {s} ≈ emprise×niveaux brut (non calibré)"
     assert n_ok, "aucune estimation emprise×niveaux produite (assises communales absentes ?)"

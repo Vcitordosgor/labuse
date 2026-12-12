@@ -28,3 +28,23 @@ def test_pdf_bandes_net_et_selection_visibles():
     assert "acte-8" not in rendu and "acte-9" in rendu
     assert "acte-8" in _ventes_ecran(dict(ventes_ecran=ventes, toutes_ventes=True))
     assert "Prix demandés" in _prix_demandes({"biens": [{"type": "Maison", "prix_affiche_eur": 300000}]})
+
+
+@pytest.mark.parametrize("date_iso,multi,nature,phrase,mot", [
+    ("2025-01-10", False, "maison", "+26,5 %", "Moyenne"),
+    ("2021-12-12", False, "maison", None, "Élevée"),
+    ("2027-01-01", False, "maison", None, "Élevée"),
+    ("2025-01-10", True, "appartement", "lot de l’immeuble", "Élevée"),
+])
+def test_derniere_vente_date_identite_et_plafond(date_iso, multi, nature, phrase, mot):
+    from datetime import date
+    from labuse.pige.estimer3 import _comparer_derniere_vente
+    est = dict(valeur_eur=534000, fiabilite_mot="Élevée", multi_logement=multi,
+               fourchettes=[dict(nom="1 fois sur 2", basse=450000, haute=610000)])
+    vente = dict(date_iso=date_iso, nature=nature, prix_eur=422000)
+    _comparer_derniere_vente(dict(estimation=est, derniere_vente=vente, type_bien=nature), date(2026, 12, 12))
+    assert est["valeur_eur"] == 534000 and est["fiabilite_mot"] == mot
+    if phrase:
+        assert phrase in vente["comparaison"]
+    else:
+        assert "comparaison" not in vente

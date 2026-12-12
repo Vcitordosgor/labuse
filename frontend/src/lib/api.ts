@@ -691,6 +691,7 @@ export interface Estimer3Radar {
   ecart_affiche_vendu_pct: number | null; ecart_note: string | null; ecart_n: number
 }
 export interface Estimer3DerniereVente {
+  comparaison?: string
   date: string | null; surface_m2: number | null; terrain_m2: number | null
   prix_eur: number | null; nature?: string | null
 }

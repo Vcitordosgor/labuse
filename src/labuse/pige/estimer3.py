@@ -789,11 +789,51 @@ def _derniere_vente_bien(mut: dict | None) -> dict | None:
         return None
     d = mut["date"]
     mmaaaa = f"{d[5:7]}/{d[0:4]}" if isinstance(d, str) and len(d) >= 7 else None
-    return {"date": mmaaaa,
+    return {"date": mmaaaa, "date_iso": d, "perimetre_multiple": bool(mut.get("perimetre_multiple")),
             "surface_m2": (round(mut["bati_m2"]) if (mut.get("bati_m2") or 0) > 0 else None),
             "terrain_m2": (round(mut["terrain_m2"]) if (mut.get("terrain_m2") or 0) > 0 else None),
             "prix_eur": (round(mut["valeur"]) if (mut.get("valeur") or 0) > 0 else None),
             "nature": mut.get("nature")}
+
+
+def _comparer_derniere_vente(rapport, au):
+    """Comparer le même bien et le même périmètre, avant de composer le commentaire et le PDF."""
+    from datetime import date
+    vente = rapport.get("derniere_vente") or {}
+    est = rapport["estimation"]
+    if not vente.get("date_iso") or (vente.get("prix_eur") or 0) < 100:
+        return
+    jour = date.fromisoformat(vente["date_iso"][:10])
+    try:
+        limite = au.replace(year=au.year - 5)
+    except ValueError:  # 29 février
+        limite = au.replace(year=au.year - 5, day=28)
+    if not limite < jour <= au:
+        return
+    prix = vente["prix_eur"]
+    fait = f"Le {jour:%d/%m/%Y}, le prix signé était de {_arr_m2(prix)} €."
+    surface = est.get("surface_utilisee_m2")
+    lot_incertain = rapport.get("type_bien") == "appartement" and (
+        not surface or vente.get("surface_m2") != surface)
+    if est.get("multi_logement") or lot_incertain:
+        vente["comparaison"] = fait + " L’acte concerne un lot de l’immeuble. Son identité avec le lot estimé reste à confirmer."
+        return
+    if vente.get("perimetre_multiple") or vente.get("nature") != rapport.get("type_bien"):
+        vente["comparaison"] = fait + " Le périmètre de l’acte diffère de celui du bien estimé."
+        return
+    valeur = est.get("valeur_eur")
+    if valeur is None:
+        vente["comparaison"] = fait + " Le dossier donne uniquement un repère au m²." if est.get("eur_m2") else fait
+        return
+    ecart = 100 * (valeur / prix - 1)
+    pct = f"{ecart:+.1f}".replace(".", ",")
+    phrase = f"{fait} L’estimation actuelle présente un écart de {pct} % par rapport à ce prix."
+    bande = next((b for b in est.get("fourchettes", []) if b["nom"] == "1 fois sur 2"), None)
+    if bande and not bande["basse"] <= prix <= bande["haute"]:
+        if est.get("fiabilite_mot") == "Élevée":
+            est.update(fiabilite="moyen", fiabilite_mot="Moyenne")
+        phrase += " Le prix signé est hors de la fourchette « 1 fois sur 2 ». La fiabilité ne peut pas être élevée."
+    vente["comparaison"] = phrase
 
 
 def _surface_hab_detail(src: str | None, mut: dict | None, mesures: dict, surface_utilisee) -> dict | None:
@@ -855,6 +895,7 @@ def rapport3(db, idu: str, fiche: dict, *, surface_hab: float | None = None,
         rapport = _appliquer_modele_maison(rapport, idu, set(ecartees or ()))
     if rapport.get("estimation") is not None:
         est = rapport["estimation"]
+        _comparer_derniere_vente(rapport, today_reunion())
         est["explication"] = expliquer(rapport)
         if rapport.get("type_bien") == "terrain":
             est["libelle_valeur"] = "Repère de secteur · ventes de terrains nus"

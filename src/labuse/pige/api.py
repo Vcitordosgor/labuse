@@ -1646,6 +1646,7 @@ def derniere_vente_parcelle(db, idu: str) -> dict | None:
         "  COALESCE(sum(u.bati) FILTER (WHERE u.type_local IN ('Maison','Appartement')), 0) AS bati_m2, "
         "  count(*) FILTER (WHERE u.type_local = 'Maison') AS n_maison, "
         "  count(*) FILTER (WHERE u.type_local = 'Appartement') AS n_appart, "
+        "  count(*) FILTER (WHERE u.type_local NOT IN ('Maison','Appartement','Dépendance')) AS autres_locaux, "
         "  max(u.terr) AS terrain_m2, max(u.val) AS valeur, "
         "  max(u.nature_mutation) AS nature_mutation, "
         "  bool_or(u.d >= DATE '2021-01-01') AS geo "
@@ -1673,6 +1674,7 @@ def derniere_vente_parcelle(db, idu: str) -> dict | None:
         "prix_m2_bati": (round(float(valeur) / bati_m2) if valeur and bati_m2 > 0 and n_parcelles <= 1 else None),
         "prix_m2_terrain": (round(float(valeur) / terrain_m2) if valeur and terrain_m2 > 0 and n_parcelles <= 1 else None),
         "n_parcelles": n_parcelles, "multi_parcelles": n_parcelles > 1,
+        "logements_vendus": n_m + n_a, "autres_locaux": int(row.get("autres_locaux") or 0),
         "source": "geo-DVF 2021+" if row["geo"] else "historique Etalab 2014-2020",
     }
 
@@ -1725,7 +1727,9 @@ def _derniere_mutation_dvf(db, idu: str) -> dict | None:
     if not v:
         return None
     return {"date": v["date"], "nature": v["nature"], "bati_m2": v["bati_m2"],
-            "terrain_m2": v["terrain_m2"], "valeur": v["valeur"]}
+            "terrain_m2": v["terrain_m2"], "valeur": v["valeur"],
+            "perimetre_multiple": bool(v.get("multi_parcelles") or v.get("logements_vendus", 0) > 1
+                                       or v.get("autres_locaux"))}
 
 
 _RATIO_ASSISE_MIN = 20   # ESTIMER-2 — assise minimale (n ventes) pour servir le ratio surface/emprise
@@ -2686,6 +2690,7 @@ def _est_bloc_depuis_estimer3(db, idu: str, fiche: dict, surface_hab: float | No
         } if (e.get("valeur_eur") is not None and not masque) else None),
         "comparables": comps, "miroir": r3.get("miroir"), "methode_prix": methode,
         "ventes_ecran": r3.get("ventes_retenues") or [], "radar": r3.get("radar"),
+        "comparaison_vente": (r3.get("derniere_vente") or {}).get("comparaison"),
         "fourchettes": e.get("fourchettes") or [], "libelle_valeur": e.get("libelle_valeur"),
         "explication": e.get("explication") or [],
         # OUTILS-P0-2 (P2) — terrain sans total (hors gamme / non constructible) : la raison imprimée.

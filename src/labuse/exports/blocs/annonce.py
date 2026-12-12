@@ -148,6 +148,8 @@ def rendu_parcelle(rapport: dict, *, plan_ortho_html: str = "", plan_zonage_html
     corps += _tuiles(r, est)
     # ── estimation + valeur indicative ──
     corps += _estimation(est)
+    if est.get("comparaison_vente"):
+        corps += '<p class="anote">' + esc(est["comparaison_vente"]) + '</p>'
     if est.get("explication"):
         corps += "<h3>Comment ce prix est calculé</h3>"
         corps += "".join(f'<p class="anote">{esc(phrase)}</p>' for phrase in est["explication"])
@@ -234,7 +236,7 @@ def _tuiles(r: dict, est: dict) -> str:
     dv = r.get("derniere_vente") or {}
     if dv.get("date"):
         d = str(dv["date"])
-        mmaaaa = f"{d[5:7]}/{d[0:4]}" if len(d) >= 7 else d
+        mmaaaa = f"{d[5:7]}/{d[0:4]}" if len(d) >= 7 and d[4] == "-" else d
         val = dv.get("valeur")
         derniere_vente = f"{mmaaaa} · {_int(val)} €" if isinstance(val, (int, float)) else mmaaaa
     else:

@@ -487,7 +487,7 @@ function Estimer3({ idu }: { idu: string }) {
 
   return (
     <>
-      <DerniereVente dv={r.derniere_vente} />
+      {!r.derniere_vente?.comparaison && <DerniereVente dv={r.derniere_vente} />}
       <Mesures m={r.mesures} typeBien={r.type_bien} />
       {!terrain && (
         <Question rapport={r} surfaceStr={surfaceStr}
@@ -511,6 +511,9 @@ function Estimer3({ idu }: { idu: string }) {
         <div className="grid items-start gap-3 @min-[760px]:grid-cols-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))' }}>
           <div className="space-y-3">
             <ValeurEstimee e={r.estimation} typeBien={r.type_bien} commune={r.commune} />
+            {r.derniere_vente?.comparaison && <p data-estimer-comparaison-vente className={SECTION + ' text-xs text-txt-dim'}>
+              {r.derniere_vente.comparaison}
+            </p>}
             {!r.estimation.total_masque && r.estimation.valeur_eur != null && (
               <section className={SECTION}>
                 <label className="block text-xs text-txt-dim">
