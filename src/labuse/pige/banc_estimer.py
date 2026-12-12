@@ -82,6 +82,7 @@ _UNIVERS_SQL = """
          m.bati_m2, t.terrain_m2, m.am, m.aa
   FROM mut m JOIN terrm t USING(id_mutation) JOIN vtbm v USING(id_mutation)
   WHERE m.np = 1 AND v.valeur > 1000
+  ORDER BY v.id_mutation
 """
 
 
@@ -119,7 +120,7 @@ def charger(engine):
             GROUP BY dm.id_mutation)
           SELECT a.id_mutation AS mid, g.insee, a.d0::date AS d,
                  (a.val / NULLIF(a.terr_tot,0)) AS prix_m2, g.x, g.y
-          FROM acte_nu a JOIN geo USING (id_mutation)
+          FROM acte_nu a JOIN geo g USING (id_mutation)
           WHERE a.terr_tot > 0 AND a.val / NULLIF(a.terr_tot,0) BETWEEN :lo AND :hi""",
             ).bindparams(lo=BORNES_TERR[0], hi=BORNES_TERR[1])).mappings().all()]
         # sujets : centroïde 2975, commune, surface parcelle

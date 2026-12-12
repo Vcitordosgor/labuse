@@ -9,10 +9,8 @@ Trois strates :
 """
 from __future__ import annotations
 
-import os
-
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.orm import Session as _Session
 
 from labuse.pige import estimer3 as E3
@@ -137,23 +135,9 @@ def test_charge_precision_repli_bande_sans_table():
 #  RÉEL — l'outil servi sur des parcelles réelles
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
 @pytest.fixture(scope="module")
-def db():
-    url = os.environ.get("LABUSE_REEL_DATABASE_URL") or os.environ.get("LABUSE_DATABASE_URL")
-    if not url:
-        pytest.skip("LABUSE_REEL_DATABASE_URL non défini (recette réelle)")
-    eng = create_engine(url)
-    conn = eng.connect()
-    trans = conn.begin()
-    sess = _Session(bind=conn)
-    try:
-        if sess.execute(text("SELECT to_regclass('dvf_mutations_parcelle')")).scalar() is None:
-            pytest.skip("DVF absent")
-        yield sess
-    finally:
-        sess.close()
-        trans.rollback()
-        conn.close()
-        eng.dispose()
+def db(engine_dvf_reel):
+    with _Session(engine_dvf_reel) as session:
+        yield session
 
 
 def _idu(db, type_local, lo=90, hi=160, insee="97411"):
@@ -162,7 +146,7 @@ def _idu(db, type_local, lo=90, hi=160, insee="97411"):
         "JOIN (SELECT id_mutation FROM dvf_mutations_parcelle GROUP BY 1 HAVING count(DISTINCT id_parcelle)=1) m "
         "  USING(id_mutation) "
         "WHERE dm.code_commune=:c AND dm.type_local=:t AND dm.surface_reelle_bati BETWEEN :lo AND :hi "
-        "ORDER BY dm.date_mutation DESC LIMIT 1"),
+        "ORDER BY dm.date_mutation DESC, dm.id_mutation, dm.id_parcelle LIMIT 1"),
         {"c": insee, "t": type_local, "lo": lo, "hi": hi}).scalar()
 
 
@@ -177,7 +161,7 @@ def test_estimation_maison_sert_valeur_et_ventes_semblables(db):
     assert idu, "pas de maison de test"
     rep = E3.rapport3(db, idu, _fiche(db, idu))
     est = rep["estimation"]
-    assert est["type_bien"] if False else rep["type_bien"] == "maison"
+    assert rep["type_bien"] == "maison"
     assert est["valeur_eur"] and est["eur_m2"] and est["n_comparables"] >= E3.SEUIL
     assert est["comparables_desc"] and "semblables" in est["comparables_desc"]
     vr = rep["ventes_retenues"]
@@ -205,9 +189,9 @@ def test_questions_maison_vs_appartement(db):
     ia = _idu(db, "Appartement", 40, 90)
     qm = [q["cle"] for q in E3.rapport3(db, im, _fiche(db, im))["questions"]]
     assert qm == ["surface_hab"], "la maison ne pose pas les pièces (gain nul)"
-    if ia:
-        qa = [q["cle"] for q in E3.rapport3(db, ia, _fiche(db, ia))["questions"]]
-        assert "pieces" in qa and "surface_hab" in qa
+    assert ia, "pas d'appartement de test"
+    qa = [q["cle"] for q in E3.rapport3(db, ia, _fiche(db, ia))["questions"]]
+    assert "pieces" in qa and "surface_hab" in qa
 
 
 @pytest.mark.reel
@@ -299,55 +283,30 @@ def test_defaut_b_aucune_valeur_terrain_sur_bati(db):
     it = db.execute(text("SELECT dm.id_parcelle FROM dvf_mutations_parcelle dm "
                          "WHERE dm.nature_mutation='Vente terrain à bâtir' AND dm.code_commune='97415' "
                          "ORDER BY dm.date_mutation DESC LIMIT 1")).scalar()
-    if it:
-        et = E3.rapport3(db, it, _fiche(db, it))
-        assert et["type_bien"] == "terrain" and et["estimation"].get("valeur_eur")
+    assert it, "pas de terrain à bâtir de test"
+    et = E3.rapport3(db, it, _fiche(db, it))
+    assert et["type_bien"] == "terrain" and et["estimation"].get("valeur_eur")
 
 
 @pytest.mark.reel
-def test_endpoint_estimation3(monkeypatch):
-    """L'endpoint POST sert le rapport complet et RECALCULE quand on écarte une vente. Sous pytest,
-    `conftest` force l'app sur `labuse_test` (sans DVF/dryrun) : on redirige donc la session de
-    l'endpoint vers la base RÉELLE (le chemin de code de l'endpoint est exécuté tel quel)."""
-    from contextlib import contextmanager
-    url = os.environ.get("LABUSE_REEL_DATABASE_URL") or os.environ.get("LABUSE_DATABASE_URL")
-    if not url:
-        pytest.skip("LABUSE_REEL_DATABASE_URL non défini")
-    eng = create_engine(url)
-    try:
-        with eng.connect() as conn:
-            if conn.execute(text("SELECT to_regclass('dvf_mutations_parcelle')")).scalar() is None:
-                pytest.skip("DVF absent")
-            idu = conn.execute(text(
-                "SELECT dm.id_parcelle FROM dvf_mutations_parcelle dm "
-                "JOIN (SELECT id_mutation FROM dvf_mutations_parcelle GROUP BY 1 "
-                "      HAVING count(DISTINCT id_parcelle)=1) m USING(id_mutation) "
-                "WHERE dm.code_commune='97411' AND dm.type_local='Maison' "
-                "  AND dm.surface_reelle_bati BETWEEN 90 AND 160 ORDER BY dm.date_mutation DESC LIMIT 1")).scalar()
-        if not idu:
-            pytest.skip("pas de maison de test")
+def test_endpoint_estimation3(monkeypatch, engine_dvf_reel):
+    """Chaque appel de l'endpoint utilise une session indépendante sur la base DVF réelle."""
+    import labuse.pige.api as papi
 
-        @contextmanager
-        def _reel_scope():
-            s = _Session(bind=eng)
-            try:
-                yield s
-            finally:
-                s.close()
+    with _Session(engine_dvf_reel) as db:
+        idu = _idu(db, "Maison")
+        assert idu, "pas de maison de test"
 
-        import labuse.pige.api as papi
-        monkeypatch.setattr(papi, "session_scope", _reel_scope)
-        out = papi.radar_annonce_estimation3(idu, papi.Estimation3In())
-        assert out["type_bien"] == "maison"
-        assert {"mesures", "estimation", "ventes_retenues", "questions", "precision_par_niveau",
-                "radar", "questions_abandonnees"} <= set(out)
-        assert out["estimation"]["valeur_eur"] and out["ventes_retenues"]
-        # ré-interrogation en écartant une vente : l'endpoint recalcule (le vrai chemin POST).
-        vid = out["ventes_retenues"][0]["id"]
-        out2 = papi.radar_annonce_estimation3(idu, papi.Estimation3In(ecartees=[vid]))
-        assert any(v["id"] == vid and v["ecartee"] for v in out2["ventes_retenues"])
-    finally:
-        eng.dispose()
+    monkeypatch.setattr(papi, "session_scope", lambda: _Session(engine_dvf_reel))
+    out = papi.radar_annonce_estimation3(idu, papi.Estimation3In())
+    assert out["type_bien"] == "maison"
+    assert {"mesures", "estimation", "ventes_retenues", "questions", "precision_par_niveau",
+            "radar", "questions_abandonnees"} <= set(out)
+    assert out["estimation"]["valeur_eur"] and out["ventes_retenues"]
+    # Ré-interrogation en écartant une vente : le chemin POST recalcule.
+    vid = out["ventes_retenues"][0]["id"]
+    out2 = papi.radar_annonce_estimation3(idu, papi.Estimation3In(ecartees=[vid]))
+    assert any(v["id"] == vid and v["ecartee"] for v in out2["ventes_retenues"])
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════════════════

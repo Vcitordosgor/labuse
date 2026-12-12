@@ -6,11 +6,10 @@
     servi la relit."""
 from __future__ import annotations
 
-import os
-
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine
 from sqlalchemy.orm import Session as _Session
+from sqlalchemy.pool import StaticPool
 
 
 # ── Canary : le registre et l'implémentation (aucune base) ──────────────────────────────────────────
@@ -33,26 +32,16 @@ def test_banc_module_importe_et_constantes():
 
 # ── Banc réel : rétro-test no-leak + persistance + relecture ────────────────────────────────────────
 @pytest.fixture(scope="module")
-def engine():
-    url = os.environ.get("LABUSE_REEL_DATABASE_URL") or os.environ.get("LABUSE_DATABASE_URL")
-    if not url:
-        pytest.skip("LABUSE_REEL_DATABASE_URL non défini")
-    eng = create_engine(url)
-    try:
-        with eng.connect() as c:
-            if c.execute(text("SELECT to_regclass('dvf_mutations_parcelle')")).scalar() is None:
-                pytest.skip("DVF absent")
-        yield eng
-    finally:
-        eng.dispose()
+def rapport_banc(engine_dvf_reel):
+    from labuse.pige import banc_estimer as be
+    return be.calcule(engine_dvf_reel, n_sample=120)
 
 
 @pytest.mark.reel
-def test_banc_les_trois_types_mesures(engine):
+def test_banc_les_trois_types_mesures(rapport_banc):
     """Le banc juge bien 3 types ; chaque écart médian est fini et positif ; la part SANS PRIX du
     terrain est basse (objectif D-3 : rayon adaptatif + repli commune)."""
-    from labuse.pige import banc_estimer as be
-    rep = be.calcule(engine, n_sample=120)
+    rep = rapport_banc
     for t in ("maison", "appartement", "terrain"):
         q = rep["par_type"][t]
         assert q["n"] >= 50, f"{t} : échantillon jugé trop mince ({q['n']})"
@@ -61,13 +50,26 @@ def test_banc_les_trois_types_mesures(engine):
 
 
 @pytest.mark.reel
-def test_banc_persiste_et_relit_la_calibration(engine):
-    """`persiste` écrit la table servie ; `charge_calibration` la relit (commune calibrée → perimetre
-    'commune' ; commune inconnue → repli 'ile')."""
+def test_banc_persiste_et_relit_la_calibration(rapport_banc, engine):
+    """Le lecteur retrouve la mesure de la commune et le repli île après le commit."""
     from labuse.pige import banc_estimer as be
-    rep = be.calcule(engine, n_sample=120)
-    n = be.persiste(engine, rep)
-    assert n >= 3  # au moins une ligne de repli '*' par type
-    with _Session(engine) as db:
-        repli = be.charge_calibration(db, "maison", "00000")
-        assert repli and repli["perimetre"] == "ile" and repli["ecart_median"] > 0
+
+    # persiste() remplace toute la calibration. pg_temp dans la base de test isole
+    # l'écriture ; la même connexion PostgreSQL garde sa table après le commit.
+    destination = create_engine(engine.url, poolclass=StaticPool,
+                                connect_args={"options": "-c search_path=pg_temp"})
+    try:
+        n = be.persiste(destination, rapport_banc)
+        assert n == len(rapport_banc["calibration"]) + 3
+        with _Session(destination) as db:
+            commune = rapport_banc["calibration"][0]
+            local = be.charge_calibration(db, commune["type_bien"], commune["insee"])
+            assert local["perimetre"] == "commune" and local["n"] == commune["n"]
+            assert local["ecart_median"] == pytest.approx(commune["ecart_median"])
+
+            maison = rapport_banc["par_type"]["maison"]
+            repli = be.charge_calibration(db, "maison", "00000")
+            assert repli["perimetre"] == "ile" and repli["n"] == maison["n"]
+            assert repli["ecart_median"] == pytest.approx(maison["mediane"])
+    finally:
+        destination.dispose()
