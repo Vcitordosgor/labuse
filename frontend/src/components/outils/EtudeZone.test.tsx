@@ -42,4 +42,5 @@ it('efface le cercle au changement de rayon et permet de relancer une lecture en
   lire()
   await screen.findByRole('button', { name: 'Exporter en PDF' })
   expect(rayons).toEqual([1, 2, 2])
-})
+}, 15000)  // délai porté à 15 s : ce test rend un cercle de carte en asynchrone et dépasse 5 s quand
+// vitest tourne sous la charge du hook de push (pytest + cohérence en parallèle). Pas une régression.

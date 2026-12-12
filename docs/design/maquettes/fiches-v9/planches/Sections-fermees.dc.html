@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Sections fermées</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#4ADE80}a:hover{color:#86EFAC}
+</style>
+</helmet>
+<div style="width: 432px; height: 760px; box-sizing: border-box; padding: 24px; background: #070A09; color: #E8ECEA; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; gap: 10px">
+<button style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; background: #101513; border: 1px solid #1E2824; border-radius: 6px; color: #E8ECEA; font: inherit; text-align: left; cursor: pointer">
+<span style="width: 36px; height: 36px; border-radius: 6px; background: #171D1A; display: flex; align-items: center; justify-content: center; flex: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9C2BD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"></path></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 16px; font-weight: 600">Identité</span>
+<span style="font-size: 13px; color: #9AA6A0; display: block">Propriétaire non identifié</span>
+</span>
+<span style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2A3530; display: flex; align-items: center; justify-content: center; flex: none; color: #C3CBC7">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+</span>
+</button>
+<button style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; background: #101513; border: 1px solid #1E2824; border-radius: 6px; color: #E8ECEA; font: inherit; text-align: left; cursor: pointer">
+<span style="width: 36px; height: 36px; border-radius: 6px; background: #171D1A; display: flex; align-items: center; justify-content: center; flex: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9C2BD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19l6-9 4 5 3-4 5 8H3z"></path><circle cx="17" cy="6" r="1.5"></circle></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 16px; font-weight: 600">Terrain et bâti</span>
+<span style="font-size: 13px; color: #9AA6A0; display: block">Terrain nu · pente modérée</span>
+</span>
+<span style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2A3530; display: flex; align-items: center; justify-content: center; flex: none; color: #C3CBC7">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+</span>
+</button>
+<button style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; background: #101513; border: 1px solid #1E2824; border-radius: 6px; color: #E8ECEA; font: inherit; text-align: left; cursor: pointer">
+<span style="width: 36px; height: 36px; border-radius: 6px; background: #171D1A; display: flex; align-items: center; justify-content: center; flex: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9C2BD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v5M15 3v5M7 8h10v4a5 5 0 0 1-10 0V8zM12 17v4"></path></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 16px; font-weight: 600">Réseaux et desserte</span>
+<span style="font-size: 13px; color: #9AA6A0; display: block">Viabilisation probable</span>
+</span>
+<span style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2A3530; display: flex; align-items: center; justify-content: center; flex: none; color: #C3CBC7">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+</span>
+</button>
+<button style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; background: #101513; border: 1px solid #1E2824; border-radius: 6px; color: #E8ECEA; font: inherit; text-align: left; cursor: pointer">
+<span style="width: 36px; height: 36px; border-radius: 6px; background: #171D1A; display: flex; align-items: center; justify-content: center; flex: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9C2BD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M6 20h12M5 8h14M5 8l-2.5 6a3 3 0 0 0 5 0L5 8zM19 8l-2.5 6a3 3 0 0 0 5 0L19 8z"></path></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 16px; font-weight: 600">Urbanisme</span>
+<span style="font-size: 13px; color: #9AA6A0; display: block">Zone A · constructibilité très limitée</span>
+</span>
+<span style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2A3530; display: flex; align-items: center; justify-content: center; flex: none; color: #C3CBC7">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+</span>
+</button>
+<button style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; background: #101513; border: 1px solid #1E2824; border-radius: 6px; color: #E8ECEA; font: inherit; text-align: left; cursor: pointer">
+<span style="width: 36px; height: 36px; border-radius: 6px; background: #171D1A; display: flex; align-items: center; justify-content: center; flex: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9C2BD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 16px; font-weight: 600">Risques et environnement</span>
+<span style="display: flex"><span style="font-size: 12px; font-weight: 600; color: #F2C14E; border: 1px solid #F2C14E; border-radius: 9999px; padding: 1px 10px">1 contrainte relevée</span></span>
+</span>
+<span style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2A3530; display: flex; align-items: center; justify-content: center; flex: none; color: #C3CBC7">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+</span>
+</button>
+<button style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; background: #101513; border: 1px solid #1E2824; border-radius: 6px; color: #E8ECEA; font: inherit; text-align: left; cursor: pointer">
+<span style="width: 36px; height: 36px; border-radius: 6px; background: #171D1A; display: flex; align-items: center; justify-content: center; flex: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9C2BD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M15 9a4 4 0 1 0 0 6M7.5 11h5M7.5 13.5h5"></path></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 16px; font-weight: 600">Fiscalité et dispositifs</span>
+<span style="font-size: 13px; color: #9AA6A0; display: block">3 dispositifs</span>
+</span>
+<span style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2A3530; display: flex; align-items: center; justify-content: center; flex: none; color: #C3CBC7">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+</span>
+</button>
+<button style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; background: #101513; border: 1px solid #1E2824; border-radius: 6px; color: #E8ECEA; font: inherit; text-align: left; cursor: pointer">
+<span style="width: 36px; height: 36px; border-radius: 6px; background: #171D1A; display: flex; align-items: center; justify-content: center; flex: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9C2BD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"></path></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 16px; font-weight: 600">Marché</span>
+<span style="font-size: 13px; color: #9AA6A0; display: block">Terrain nu à 287 €/m²</span>
+</span>
+<span style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2A3530; display: flex; align-items: center; justify-content: center; flex: none; color: #C3CBC7">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+</span>
+</button>
+<button style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; background: #101513; border: 1px solid #1E2824; border-radius: 6px; color: #E8ECEA; font: inherit; text-align: left; cursor: pointer">
+<span style="width: 36px; height: 36px; border-radius: 6px; background: #171D1A; display: flex; align-items: center; justify-content: center; flex: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9C2BD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 16px; font-weight: 600">Quartier</span>
+<span style="font-size: 13px; color: #9AA6A0; display: block">Commerces à 383 m</span>
+</span>
+<span style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2A3530; display: flex; align-items: center; justify-content: center; flex: none; color: #C3CBC7">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+</span>
+</button>
+<button style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; background: #101513; border: 1px solid #1E2824; border-radius: 6px; color: #E8ECEA; font: inherit; text-align: left; cursor: pointer">
+<span style="width: 36px; height: 36px; border-radius: 6px; background: #171D1A; display: flex; align-items: center; justify-content: center; flex: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9C2BD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8L12 3z"></path></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 16px; font-weight: 600">Potentiel</span>
+<span style="font-size: 13px; color: #9AA6A0; display: block">Construction neuve non autorisée</span>
+</span>
+<span style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #2A3530; display: flex; align-items: center; justify-content: center; flex: none; color: #C3CBC7">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+</span>
+</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":432,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

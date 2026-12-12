@@ -19,6 +19,7 @@ import { Badge } from '../ui/Badge'
 // maquette v3 (Verdict · Tuiles · Lignes · Repli). Aucune donnée recalculée : les valeurs, hauteurs,
 // verdicts « terrain nu » viennent servis par le back et sont réagencés tels quels.
 import { Verdict, Tuiles, type Tuile, Lignes, Ligne, Repli, Case } from './formes'
+import { useApp } from '../../store/useApp'
 
 type Etab = NonNullable<Fiche['etablissements']>['liste'][number]
 /** Une ligne Établissement (SIRENE) — nom masqué en italique, NAF · effectif · état · régime collectif. */
@@ -47,7 +48,12 @@ export function hauteurBienMesuree(b: NonNullable<Fiche['le_bien']>): string | n
  *  KELFONCIER-FIX-2 (Lot F) — mis en formes maquette v3 : Verdict + Tuiles d'en-tête, puis Lignes de
  *  détail (aucune donnée perdue), Repli au-delà de 3 établissements. Terrain nu = Verdict + ligne
  *  « aucun établissement ». Les valeurs et le verdict « terrain nu » sont servis par le back. */
-export function BatiBlock({ f }: { f: Fiche }) {
+export function BatiBlock({ f, variant }: { f: Fiche; variant?: 'detail' }) {
+  // FICHES-V9 (LOT D) — variant 'detail' : la fiche v9 rend elle-même la COUPE du bâti (faîtage/
+  // égout + emprise, planche Terrain) et le RECENSEMENT en une phrase. On n'émet donc PAS le bandeau
+  // vert de synthèse, les trois tuiles d'en-tête, ni la Case « Bâtiments recensés » (doublons) — on
+  // ne garde que le DÉTAIL (hauteur BD TOPO, toit, DPE, RNB, établissements, discordances).
+  const detailOnly = variant === 'detail'
   const b = f.le_bien
   if (!b || !b.disponible) return null
   const dpe = f.dpe_connu
@@ -93,7 +99,7 @@ export function BatiBlock({ f }: { f: Fiche }) {
   return (
     <div className="flex flex-col gap-3" data-le-bien>
       {/* Verdict — restitution de faits servis (occupation, emprise, hauteur), aucun recalcul. */}
-      {bati ? (
+      {!detailOnly && (bati ? (
         /* FICHE-ORFEVRERIE-1 (Lot A, pt 6) — plus de « Présence de bâti à vérifier » vague : on tranche.
            BD TOPO et RNB s'accordent (N = M ≥ 1, ou RNB absent) → « N bâtiments » ; ils DIVERGENT → on le
            DIT (« Sources discordantes : N BD TOPO · M RNB »), c'est un fait, pas un doute ; emprise sans
@@ -108,13 +114,13 @@ export function BatiBlock({ f }: { f: Fiche }) {
       ) : (
         <Verdict ton="vert" reponse="Terrain nu"
           contexte={`aucun bâtiment BD TOPO, aucune hauteur LiDAR${etabList.length ? '' : ', aucun établissement rattaché'}`} />
-      )}
+      ))}
 
-      {bati && nb != null && nb >= 1 && nbRnb > 0 && nb !== nbRnb && (
+      {!detailOnly && bati && nb != null && nb >= 1 && nbRnb > 0 && nb !== nbRnb && (
         <Verdict ton="ambre" reponse="Les sources comptent des bâtiments différents"
           contexte={`${nb} selon l’IGN · ${nbRnb} au Référentiel national des bâtiments`} />
       )}
-      {bati && <Tuiles cols={3} items={tuiles} />}
+      {!detailOnly && bati && <Tuiles cols={3} items={tuiles} />}
       {/* FICHE-ORFEVRERIE-1 (reprise, pt 4) — permis autorisé APRÈS le survol LiDAR : la hauteur mesurée
           peut être dépassée (bâti modifié depuis). On le DIT, sans recalculer. */}
       {bati && faitageSourced && permisPost && (
@@ -126,7 +132,7 @@ export function BatiBlock({ f }: { f: Fiche }) {
 
       {/* FICHE-FIX-4 (Lot E) — UNE ligne de comptes cohérente : bâtiments BD TOPO · RNB · adresses BAN
           (les identifiants RNB liés vivent dans le repli « détail du bâti » ci-dessous). */}
-      {bati && (
+      {!detailOnly && bati && (
         <Case titre="Bâtiments recensés"><Lignes>
           <Ligne label="Bâtiments selon l’IGN" valeur={nb ?? 'Non comptés'} />
           <Ligne label="Référentiel national des bâtiments" valeur={nbRnb} />
@@ -241,24 +247,31 @@ export function TerrainDuBienBlock({ f }: { f: Fiche }) {
 }
 
 /** §1 Identité — historique cadastral officiel (filiation DFI).
- *  FICHE-FIX-4 (Lot C) — chaque filiation en une Ligne (« Issue de » / « A donné », valeur qui passe
- *  à la ligne proprement), le paragraphe de méthode passe en source (FactNote). */
+ *  FICHES-V9 (planche Identite-connu) — DEUX lignes étiquetées : « Issue de la parcelle » → IDU parent
+ *  cliquable (ouvre sa fiche) ; « Division » → date · nature. Plus de source interne ici : la ligne
+ *  DGFiP unique vit en pied de la section Identité (on ne la duplique pas). */
 export function FiliationBlock({ f }: { f: Fiche }) {
   if (!f.filiation) return null
   const fi = f.filiation
+  const focusParcelle = useApp((s) => s.focusParcelle)
   return (
     <div data-le-bien-filiation><Case titre="Filiation cadastrale">
       <Lignes>
         {fi.meres?.map((m) => (
-          <Ligne key={`m-${m.idu}-${m.date}`} label="Issue de"
-            valeur={<>{m.idu}{m.date ? <small> · {fmtDateNum(m.date)}</small> : null}{m.nature ? <small> · {m.nature}</small> : null}</>} />
+          <Ligne key={`m-${m.idu}-${m.date}`} label="Issue de la parcelle"
+            valeur={<button type="button" data-filiation-parent={m.idu} onClick={() => focusParcelle(m.idu, { fiche: true })}
+              className="font-mono text-mint underline hover:no-underline">{m.idu}</button>} />
         ))}
+        {fi.meres?.map((m) => ((m.date || m.nature) && (
+          <Ligne key={`d-${m.idu}-${m.date}`} label="Division"
+            valeur={<>{m.date ? <span className="font-mono">{fmtDateNum(m.date)}</span> : null}{m.date && m.nature ? ' · ' : ''}{m.nature ?? null}</>} />
+        )))}
         {fi.filles?.map((x) => (
           <Ligne key={`f-${x.idu}-${x.date}`} label="A donné"
-            valeur={<>{x.idu}{x.date ? <small> · {fmtDateNum(x.date)}</small> : null}{x.nature ? <small> · {x.nature}</small> : null}</>} />
+            valeur={<><button type="button" data-filiation-fille={x.idu} onClick={() => focusParcelle(x.idu, { fiche: true })}
+              className="font-mono text-mint underline hover:no-underline">{x.idu}</button>{x.date ? <small> · {fmtDateNum(x.date)}</small> : null}{x.nature ? <small> · {x.nature}</small> : null}</>} />
         ))}
       </Lignes>
-      <FactNote>{fi.division_recente ? 'Division récente (événement ≥ 2023) — signal de mouvement foncier. ' : ''}{fi.source}. Contrôle croisé avec le cadastre d'époque (géométrie).</FactNote>
     </Case></div>
   )
 }

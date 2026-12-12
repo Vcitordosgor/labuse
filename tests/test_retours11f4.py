@@ -78,9 +78,11 @@ def test_f5_prix_de_sortie_renvoie_vers_marche():
     c = _read("constructibilite.tsx")
     assert "Prix de sortie retenu (bilan)" in c
     assert "« Marché et secteur »" in c
-    # CI-1 : le fait « prix du bâti secteur » est rendu dans Marché sous le libellé « Prix de l'ancien
-    # (secteur) » (FICHE-FIX-4 Lot J) ; la Constructibilité y renvoie (asserts ci-dessus). Le fait vit bien dans Marché.
-    assert "Prix de l'ancien (secteur)" in _read("marche.tsx")
+    # FICHES-V9 (maquette Marche.dc.html) : le fait « prix du bâti secteur » est rendu dans Marché via le
+    # bloc « Secteur face à la commune » (prix médian du bâti du secteur `secteur_eur_m2`, servi par
+    # /outils/mon-secteur) ; la Constructibilité y renvoie (asserts ci-dessus). Le fait vit bien dans Marché.
+    m = _read("marche.tsx")
+    assert "Secteur face à la commune" in m and "secteur_eur_m2" in m
 
 
 # ── F6 Risques : vigilances d'abord + « sans objet » repliés ─────────────────────────────────────
@@ -91,10 +93,16 @@ def test_f6_vigilances_dabord_sans_objet_replies():
     # natif, son contenu, la priorité des vigilances et le libellé de la commande.
     r = _read("risques.tsx")
     assert "l.onglet === 'risques'" in r
-    assert "l.result === 'PASS'" in r
-    summary = re.search(r"<details data-risques-sans-objet>\s*<summary\b[^>]*>(.*?)</summary>(.*?)</details>", r, re.S)
-    assert summary and "sans objet" in summary[1] and "sansObjet.map" in summary[2]
-    assert r.index("autresVig.map") < summary.start()
+    assert "l.result === 'PASS'" in r                       # « sans objet » = les vérifications PASS
+    # FICHES-V9 : les vérifications « sans objet » sont repliées dans un <Repli> natif dont le label se
+    # termine « … sans objet », rendu APRÈS les vigilances réelles (autresVig). Rien n'est caché : le
+    # contenu (sansObjet.map) est RENDU À L'INTÉRIEUR de ce repli précis (pas un autre <Repli> de la carte).
+    lbl = r.index("sans objet</>")              # le label du repli (la docstring, elle, écrit « sans objet. »)
+    open_repli = r.rfind("<Repli", 0, lbl)      # le <Repli> qui porte ce label
+    close_repli = r.index("</Repli>", lbl)      # sa fermeture
+    assert open_repli != -1 and "sansObjet.map" in r
+    assert open_repli < r.index("sansObjet.map") < close_repli   # sansObjet rendu DANS le repli « sans objet »
+    assert r.index("autresVig.map") < open_repli                 # vigilances réelles d'abord, repli ensuite
     frontend = ROOT / "frontend"
     css = (frontend / "src/styles/index.css").read_text()
     assert re.search(r"""details\s*>\s*summary::after\s*\{[^}]*content:\s*['"]Déplier['"]""", css)
@@ -103,32 +111,39 @@ def test_f6_vigilances_dabord_sans_objet_replies():
 # ── F7 Marché : socio-éco parti (plus de MarcheSecteurBlock ici) ─────────────────────────────────
 def test_f7_marche_ne_porte_plus_le_socio_eco():
     m = _read("marche.tsx")
-    # TESTS-0 : on vérifie l'absence de RENDU (JSX) et d'IMPORT, pas le simple mot — FICHE-RANGEMENT-3
-    # Lot 1 (647eef6c) a ajouté un COMMENTAIRE citant PermitsProximityBlock/DepotsBlock pour dire qu'ils
-    # vivent en §9 Quartier (retirés du §8 Marché). Le composant n'y est ni rendu ni importé.
+    # TESTS-0 : on vérifie l'absence de RENDU (JSX) et d'IMPORT, pas le simple mot.
     def ni_rendu_ni_importe(nom: str, src: str) -> bool:
         rendu = f"<{nom}" in src
         importe = any(nom in l and l.lstrip().startswith("import") for l in src.splitlines())
         return not rendu and not importe
-    assert ni_rendu_ni_importe("MarcheSecteurBlock", m)   # déménagé vers Autour
-    assert ni_rendu_ni_importe("PermitsProximityBlock", m)  # permis rendus en §9 Quartier (Autour)
+    assert ni_rendu_ni_importe("MarcheSecteurBlock", m)   # socio-éco déménagé vers Quartier (Autour)
+    # FICHES-V9 (maquette Marche.dc.html) : les PERMIS sont REVENUS dans Marché (bloc B5 « Permis de
+    # construire » de la planche), déménagés DEPUIS Quartier. Le fait vit ici, à une seule place.
+    assert "<PermitsProximityBlock" in m and "data-permis-marche" in m
 
 
 # ── F8 Réseaux : 4 blocs, permis partis, un verdict d'accès ───────────────────────────────────────
 def test_f8_reseaux_quatre_blocs_sans_permis():
     r = _read("reseaux.tsx")
-    assert "PermitsProximityBlock" not in r        # permis → Autour
-    assert "data-bloc-acces" in r                  # bloc Accès
-    # FICHE-FIX-4 Lot H (c47fdcd3) — le 4e bloc « Axes et nuisances » est restructuré « tout en Ligne
-    # sous les cases-état » : plus de GroupLabel dédié (le titre ne survit qu'en commentaire d'en-tête),
-    # l'axe structurant et le trafic RN sont désormais des Lignes. On vérifie ces faits, pas le titre.
-    assert "Axe structurant" in r and "Trafic " in r
+    assert "PermitsProximityBlock" not in r        # permis → Marché (planche Marche B5)
+    # FICHES-V9 (maquette Reseaux.dc.html) : quatre blocs-état — Eau et électricité, Assainissement,
+    # Fibre, Voie publique — dont le VERDICT D'ACCÈS (moteur `acces`). Le bloc « Axes et nuisances » n'est
+    # pas repris par la planche v9 ; on vérifie les quatre blocs et le verdict d'accès servi.
+    for bloc in ("'Eau et électricité'", "'Assainissement'", "'Fibre'", "'Voie publique'"):
+        assert bloc in r, f"bloc réseau manquant : {bloc}"
+    assert "l.layer === 'acces'" in r              # verdict d'accès via le moteur `acces` (Voie publique)
 
 
 # ── F9 Autour : permis + socio-éco réunis ici (un moteur, un tableau) ─────────────────────────────
 def test_f9_autour_reunit_equipements_permis_socioeco():
     a = _read("autour.tsx")
-    assert "PermitsProximityBlock" in a
-    assert "MarcheSecteurBlock" in a
-    # Filosofi = Sourcé (carreau INSEE), pas « estimé ».
-    assert "sourcé" in _read("MarcheSecteurBlock.tsx").lower()
+    # FICHES-V9 (maquette Quartier.dc.html) : la section « Quartier » réunit les ÉQUIPEMENTS de proximité
+    # (santé / commerces / école) et le SOCIO-ÉCO du carreau de 200 m (niveau de vie, propriétaires,
+    # pauvreté), rendus inline. Les PERMIS ont déménagé vers Marché (planche Marche B5) — plus ici.
+    assert "PermitsProximityBlock" not in a
+    assert "data-proximites-equip" in a                  # équipements de proximité (B1)
+    assert "data-carreau-200" in a                       # socio-éco du carreau de 200 m (B2)
+    for lbl in ("'Niveau de vie moyen'", "'Propriétaires'", "'Sous le seuil de pauvreté'"):
+        assert lbl in a, f"carte socio-éco manquante : {lbl}"
+    # Socio-éco SERVI et sourcé Filosofi (carreau INSEE), jamais « estimé » pour ces faits.
+    assert "Filosofi" in a

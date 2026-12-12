@@ -57,6 +57,15 @@ export function ProprietaireHistorique({ h, pm }: { h: Histo | null | undefined;
     ? [{ annee: `${premier.millesime} → ${dernier.millesime}`, label: segs[0]?.nom ?? (dernier.denomination ?? 'PM non identifiable'), ton: 'actuel' }]
     : segs.map((s, i) => ({ annee: s.annee, label: s.nom, ton: i === segs.length - 1 ? 'actuel' : 'ancien' }))
 
+  // FICHES-V9 (planche Identite-connu) — « Propriétaires successifs » : une ligne de frise
+  // (pastille verte + fourchette d'années + nom + tag « actuel » sur le dernier millésime),
+  // puis la phrase de constat. Sans changement connu → « Aucun changement connu depuis {année},
+  // première année du fichier. ». Les années/noms/n_changements sont ceux servis par le back.
+  const nomActuel = segs.length ? segs[segs.length - 1].nom : (dernier.denomination ?? 'PM non identifiable')
+  const phrase = h.n_changements === 0
+    ? `Aucun changement connu depuis ${premier.millesime}, première année du fichier.`
+    : `${h.n_changements} changement${h.n_changements > 1 ? 's' : ''} de propriétaire déclaré${h.n_changements > 1 ? 's' : ''} depuis ${premier.millesime}.`
+
   // Les 3 explications grises, derrière le « i » (jamais dans le flux).
   const tip = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -69,9 +78,26 @@ export function ProprietaireHistorique({ h, pm }: { h: Histo | null | undefined;
   return (
     <div data-proprietaire-historique>
       <GroupLabel right={<InfoI tip={tip} aria="Sur l'historique du propriétaire" />}>
-        {dernier.est_proprietaire === false ? 'Historique du titulaire (DGFiP)' : 'Historique du propriétaire'}
+        {dernier.est_proprietaire === false ? 'Historique du titulaire (DGFiP)' : 'Propriétaires successifs'}
       </GroupLabel>
-      <Frise segments={friseSegments} />
+      {segs.length <= 1 ? (
+        // Aucun changement : la ligne-frise de la planche (pastille verte, fourchette, nom, « actuel »)
+        // puis la phrase de constat. Un vrai parcours (≥ 2 titulaires) garde la frise multi-segments.
+        <div data-proprietaire-frise style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--mint)', flex: 'none' }} />
+            <span className="font-mono text-[13px] text-txt-dim">{premier.millesime} → {dernier.millesime}</span>
+            <span className="flex-1 text-[13px] font-semibold">{nomActuel}</span>
+            <span className="text-[12px] text-txt-dim">actuel</span>
+          </div>
+          <p className="text-[12px] leading-snug text-txt-dim">{phrase}</p>
+        </div>
+      ) : (
+        <>
+          <Frise segments={friseSegments} />
+          <p className="mt-1.5 text-[12px] leading-snug text-txt-dim">{phrase}</p>
+        </>
+      )}
       {aDesAnciensProprietaires(h) > 0 && (
         <Repli compteur={nbAnciensProprietaires(h)} label={`ancien${nbAnciensProprietaires(h) > 1 ? 's' : ''} propriétaire${nbAnciensProprietaires(h) > 1 ? 's' : ''} (${premier.millesime}–${dernier.millesime})`}>
           <Lignes>

@@ -1,35 +1,30 @@
 /**
- * fiche/reseaux.tsx — RETOURS-11F4 (découpe de Fiche.tsx, section F8).
- * « Réseaux et accès » restructurée en QUATRE blocs courts (cible F8) :
- *   ① ACCÈS — UN verdict (moteur `acces`, source unique — plus de phrase codée en dur qui
- *      contredisait le faisceau de viabilisation) + transport public le plus proche ;
- *   ② RÉSEAUX — gestionnaires eau · assainissement · élec (contact admin, DT-DICT) ;
- *   ③ VIABILISATION — indicateur + faisceau de preuves (accordéon), + ANC ;
- *   ④ AXES ET NUISANCES — l'axe structurant le plus proche (les deux faces).
- * L'ENSOLEILLEMENT ne vit plus ici (détection PV abandonnée, SOLAIRE M2) ; les PERMIS à proximité
- * et l'activité de dépôt DÉMÉNAGENT vers « Autour » (un seul tableau, F0). Piscine/pente restent en
- * tête (caractéristiques du terrain). Auto-suffisante ; cycle-free.
+ * fiche/reseaux.tsx — FICHES-V9 §3 « Réseaux et desserte » (planche Reseaux.dc.html).
+ * Reconstruit pour coller à la maquette v9, en réutilisant les primitives/couleurs existantes :
+ *   B1 RACCORDEMENTS — quatre lignes d'état (icône ✓/⚠ + nom + résultat coloré à droite +
+ *      description dessous) : Eau et électricité (score de viabilisation), Assainissement
+ *      (zonage INSEE/ANC), Fibre (Arcep — DÉPLACÉE ici depuis les Transports), Voie publique
+ *      (moteur `acces`). Les indices du faisceau de viabilisation restent dans un Repli.
+ *   B2 TRANSPORTS — ligne de transport, arrêt de bus, pôle d'échange (nom + distance mono).
+ *   B3 SOLAIRE · PRODUCTION ESTIMÉE — productible en kWh/kWc/an (f.viabilisation.solaire).
+ *   B4 QUI CONTACTER POUR SE RACCORDER — eau potable, assainissement, électricité, compétence
+ *      (f.gestionnaires / f.anc) + note DT-DICT.
+ * Plus de bandeau vert de résumé en tête (règle v9), sous-titre fermé = UNE ligne courte
+ * (« viabilisation probable »). Aucune valeur de planche en dur ; un bloc sans donnée est omis.
  */
 import { useQuery } from '@tanstack/react-query'
 import { getOrthoEquipements } from '../../lib/api'
 import { fmtDist as fmtDistanceM } from '../../lib/format'
 import type { Fiche } from '../../lib/types'
-import { BlocIndisponible } from './BlocIndisponible'
-import { ViabilisationBlock, assainissementResume } from './ViabilisationBlock'
-import { GestionnairesBlock } from './GestionnairesBlock'
-import { IC, RefDrawer } from './primitives'
-// KELFONCIER-FIX-2 (Lot H) — maquette v3 : Verdict + CasesEtat (glance eau·élec / fibre / bus /
-// assainissement), le détail (accès, gestionnaires, viabilisation…) reste rendu en dessous.
-import { Verdict, CasesEtat, type CaseEtat, Lignes, Ligne, InfoI, Case } from './formes'
+import { assainissementResume } from './ViabilisationBlock'
+import { IC, RefDrawer, FactNote } from './primitives'
+import { Lignes, Ligne, InfoI, Repli, Case } from './formes'
 
-// RETOURS-23 — les caractéristiques du terrain (piscine / pente) vivent SOUS un kicker « Terrain »
-// comme les autres faits : valeur chiffrée à droite en mono, source sous la ligne (pente en ambre
-// quand terrassement lourd probable). Donnée inchangée (mêmes chiffres, même source ortho).
+// RETOURS-23 — les caractéristiques du terrain (piscine) vivent SOUS un kicker « Terrain » ailleurs ;
+// ce composant reste inchangé (importé par §2 Terrain). Donnée inchangée (source ortho).
 export function EquipementsBadges({ idu }: { idu: string }) {
   const { data: e } = useQuery({ queryKey: ['equip', idu], queryFn: () => getOrthoEquipements(idu), retry: false })
   if (!e || !e['piscine']) return null
-  // FICHE-FIX-5 (Lot D) — sous-bloc « Détections » : la piscine en une Ligne « Piscine ~N m² ·
-  // confiance X », la méthode (BD ORTHO) derrière le « i ». La pente vit dans la tuile d'en-tête.
   return (
     <div data-terrain><Case titre="Détections">
       <Lignes>
@@ -40,129 +35,241 @@ export function EquipementsBadges({ idu }: { idu: string }) {
   )
 }
 
-// FICHE-FIX-2 P1 — le badge d'en-tête ne couvre QUE ce que le score de viabilisation teste :
-// eau/élec (permis proches + voie + bâti + zone PLU). L'assainissement N'ENTRE PAS dans le score
-// (viabilisation.py compute_score) ; il vit à part, sourcé du zonage SIG (anc). Deux faits distincts.
-// FRONT-CHIFFRES-2 (F23) — le mot + ton du badge de viabilisation sont SERVIS (viabilisation.py
-// BANDE_DA) ; l'ancienne table VIAB_MOT (band→mot/ton) est retirée.
+// ── ligne d'ÉTAT de raccordement (maquette B1) ────────────────────────────────
+// Icône ronde (✓ vert / ⚠ ambre pointillé), nom à gauche, résultat coloré à droite, description
+// grise dessous. Couleurs = tokens de l'app (--mint / --amber / --txt / --txt-dim / --line), aucune
+// couleur nouvelle. Dernière ligne sans filet (last).
+type EtatTon = 'vert' | 'ambre'
+const ETAT_COLOR: Record<EtatTon, string> = { vert: 'var(--mint)', ambre: 'var(--amber)' }
+function EtatLigne({ ton, nom, resultat, children, last }: {
+  ton: EtatTon; nom: React.ReactNode; resultat: React.ReactNode; children?: React.ReactNode; last?: boolean
+}) {
+  const col = ETAT_COLOR[ton]
+  return (
+    <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 0', borderBottom: last ? undefined : '1px solid var(--line)' }}>
+      <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flex: 'none', marginTop: 1 }}>
+        {ton === 'vert'
+          ? <><circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" /></>
+          : <><circle cx="12" cy="12" r="9" strokeDasharray="4 3" /><path d="M12 8v5M12 16.5v.01" /></>}
+      </svg>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ fontSize: 13, color: 'var(--txt)' }}>{nom}</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: col, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{resultat}</div>
+        </div>
+        {children != null && <div style={{ fontSize: 12, color: 'var(--txt-dim)' }}>{children}</div>}
+      </div>
+    </div>
+  )
+}
+
+// ── contact de la grille « Qui contacter » (maquette B4) ───────────────────────
+function Contact({ label, nom, sous, confirme, last }: {
+  label: React.ReactNode; nom: React.ReactNode; sous?: React.ReactNode; confirme?: boolean; last?: boolean
+}) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: '104px minmax(0, 1fr)', gap: 12, padding: '9px 0', borderBottom: last ? undefined : '1px solid var(--line)', alignItems: 'baseline' }}>
+      <div style={{ fontSize: 13, color: 'var(--txt-dim)' }}>{label}</div>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 13, color: 'var(--txt-hi)', overflowWrap: 'anywhere' }}>{nom}{confirme && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--mint)' }}> · confirmé</span>}</div>
+        {sous != null && <div style={{ fontSize: 12, color: 'var(--txt-dim)', overflowWrap: 'anywhere' }}>{sous}</div>}
+      </div>
+    </div>
+  )
+}
+
+// en-tête de bloc (kicker majuscule gris, maquette)
+const Kicker = ({ children }: { children: React.ReactNode }) => (
+  <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--txt-dim)' }}>{children}</div>
+)
+
+// Règle v9 : aucun mot crié dans les phrases. Les libellés amont mettent certains mots français en
+// capitales pour insister (« SIMPLE », « À ÉTUDIER », « SECTEUR », « SANS »…). On les remet en
+// minuscules — SANS toucher aux sigles légitimes (INSEE, SPANC, EDF, TCO, DAACT, HTA, SARAH3, ANC…),
+// qui sont conservés tels quels.
+const MOTS_CRIES: Record<string, string> = {
+  SIMPLE: 'simple', MODÉRÉ: 'modéré', MODERE: 'modéré', LOURD: 'lourd', LOURDE: 'lourde',
+  ÉTUDIER: 'étudier', ETUDIER: 'étudier', SECTEUR: 'secteur', SANS: 'sans', AVEC: 'avec',
+  PROBABLE: 'probable', CONFIRMÉ: 'confirmé', CONFIRME: 'confirmé',
+}
+const decrier = (s: string): string =>
+  s.replace(/\p{Lu}[\p{Lu}'’]+/gu, (m) => MOTS_CRIES[m] ?? m)
 
 export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
-  // FICHE-FIX-2 P1 — deux faits distincts dans l'en-tête :
-  //   ① le badge = viabilisation EAU/ÉLEC (le score, rattaché à ce qu'il teste) ;
-  //   ② le sous-titre = ASSAINISSEMENT (zonage SIG sourcé, hors score).
-  // FRONT-CHIFFRES-2 (F23) — mot + ton du badge SERVIS (viabilisation.py BANDE_DA) ; le front ne
-  // mappe plus band→libellé/ton en dur. Repli neutre « à confirmer » si non servi.
+  // Le sous-titre de section fermée reste UNE ligne courte, servie : « viabilisation <mot> ».
   const viabMot = f.viabilisation ? { mot: f.viabilisation.mot ?? 'à confirmer', ton: f.viabilisation.ton ?? 'neutre' } : null
-  const raccordementConfirme = viabMot?.ton === 'vert' && viabMot.mot !== 'à confirmer'
+  // FICHES-V9 — sous-titre COURT : on retire la parenthèse explicative (« (indices forts au
+  // voisinage) »), qui vit dans le bloc Raccordements ouvert.
+  const viabContext = viabMot ? `viabilisation ${String(viabMot.mot).replace(/\s*\(.*\)\s*$/, '')}` : null
+
+  // B1 — raccordements. Chaque ligne n'est posée que si sa donnée est servie.
+  type Racc = { ton: EtatTon; nom: React.ReactNode; resultat: React.ReactNode; desc: React.ReactNode }
+  const racc: Racc[] = []
+
+  // (1) Eau et électricité — score de viabilisation (eau/élec). Vert si ton servi = vert, sinon ambre.
+  if (viabMot) {
+    const vert = viabMot.ton === 'vert'
+    racc.push({
+      ton: vert ? 'vert' : 'ambre',
+      nom: 'Eau et électricité',
+      // le mot de synthèse peut traîner une parenthèse explicative : on garde le mot nu.
+      resultat: String(viabMot.mot).replace(/\s*\(.*\)\s*$/, ''),
+      desc: f.viabilisation!.cout_raccordement?.niveau
+        ? decrier(f.viabilisation!.cout_raccordement.niveau)
+        : null,
+    })
+  }
+
+  // (2) Assainissement — zonage SIG / taux INSEE (anc). Ton selon le résumé partagé.
   const assain = assainissementResume(f.anc)
-  // FICHE-ORFEVRERIE-1 (Lot B pt 13 + Lot D pt 25) — l'assainissement vit à DEUX endroits voulus : la
-  // VALEUR d'en-tête (valeur clé, comme les autres sections) et la « case » Réseaux (CasesEtat). On
-  // RETIRE les doublons : le sous-titre « Assainissement : collectif » et le contexte du Verdict.
-  const assainAvailable = !!(f.gestionnaires || f.viabilisation || f.anc)
-  const viabContext = viabMot ? `viabilisation ${viabMot.mot}` : null
-  // ① ACCÈS — le VERDICT vient du moteur `acces` (source unique). Plus de phrase codée en dur.
-  const accesLignes = f.lines.filter((l) => l.layer === 'acces')
+  if (f.anc && assain.ton !== 'neutre') {
+    racc.push({
+      ton: assain.ton === 'vert' ? 'vert' : 'ambre',
+      nom: 'Assainissement',
+      resultat: assain.court,
+      desc: decrier(f.anc.phrase),
+    })
+  } else if (f.anc) {
+    // taux de secteur indicatif (source_secteur) : pas un verdict parcellaire → ligne ambre « à confirmer ».
+    racc.push({
+      ton: 'ambre',
+      nom: 'Assainissement',
+      resultat: 'à confirmer',
+      desc: decrier(f.anc.phrase),
+    })
+  }
+
+  // (3) Fibre — Arcep (déplacée depuis les Transports). Vert si raccordable jusqu'au bâtiment.
+  // Description = localisation de l'immeuble · nombre d'opérateurs · Arcep (planche). Le résultat
+  // coloré porte déjà « jusqu'au bâtiment » — on ne le répète pas dans la description.
+  if (f.fibre?.etat === 'servi') {
+    const ftth = !!f.fibre.ftth
+    const dist = f.fibre.distance_m
+    const nbOp = f.fibre.operateurs?.length ?? 0
+    const descParts = [
+      dist === 0 ? 'immeuble sur la parcelle' : dist != null ? `immeuble à ${dist} m` : null,
+      nbOp > 0 ? `${nbOp} opérateur${nbOp > 1 ? 's' : ''}` : null,
+      'Arcep',
+    ].filter(Boolean)
+    racc.push({
+      ton: ftth ? 'vert' : 'ambre',
+      nom: 'Fibre',
+      resultat: ftth ? (dist === 0 ? 'Sur la parcelle' : 'Jusqu’au bâtiment') : 'Non raccordé',
+      desc: descParts.join(' · '),
+    })
+  }
+
+  // (4) Voie publique — moteur `acces` (ligne de faisceau). Résultat = portion « — » de distance.
+  const acces = f.lines.find((l) => l.layer === 'acces')
+  if (acces?.detail) {
+    const det = acces.detail
+    const dist = det.match(/(?:à\s+)?(?:moins de |environ |~)?[\d   ]+\s?m\b/i)?.[0].replace(/^à\s+/i, '').trim()
+    racc.push({
+      ton: acces.result === 'PASS' ? 'vert' : 'ambre',
+      nom: 'Voie publique',
+      resultat: dist ? dist.charAt(0).toUpperCase() + dist.slice(1) : (det.split(' — ')[0] || 'Accès voirie'),
+      desc: det.replace(/\s*:.*$/, '') + '.',
+    })
+  }
+
+  // B2 — transports (fibre N'EST PLUS ici).
   const trans = f.proximites
-  // KELFONCIER-FIX-2 (Lot H) — glance CasesEtat, dérivé de faits DÉJÀ servis (aucun calcul de score).
-  const cases: CaseEtat[] = []
-  if (viabMot) cases.push({ etat: raccordementConfirme ? 'ok' : 'q', label: 'Eau/élec', valeur: viabMot.mot })
-  if (assain.ton !== 'neutre') cases.push({ etat: assain.ton === 'vert' ? 'ok' : 'q', label: 'Assainissement', valeur: assain.court })
-  if (f.fibre?.etat === 'servi') cases.push({ etat: f.fibre.ftth ? 'ok' : 'ko', label: 'Fibre',
-    valeur: f.fibre.ftth ? 'Fibre jusqu’au bâtiment' : (f.fibre.distance_m != null ? `${f.fibre.distance_m} m` : 'Sans fibre jusqu’au bâtiment') })
-  if (accesLignes[0]?.detail) cases.push({ etat: accesLignes[0].result === 'PASS' ? 'ok' : 'q', label: 'Voie publique', valeur: accesLignes[0].detail.match(/(?:moins de |environ |~)?[\d\u202f ]+ m\b/i)?.[0].trim() ?? accesLignes[0].detail.split(' — ')[0] })
-  // RECETTE-PROD-1 (A1) — « une seule vérité » : l'assainissement ne s'affiche en case que s'il porte
-  // un verdict réel (collectif / non collectif, ton ≠ neutre). Le cas « non renseigné » (anc INSEE
-  // secteur indicatif) contredisait le détail servi (gestionnaire DSP confirmé) → on ne l'affiche plus
-  // ici ; la vérité du gestionnaire reste dans le détail déplié (GestionnairesBlock).
+  const hasTransport = !!(trans?.transport_ligne || trans?.arret || trans?.pole)
+  const transItems = [
+    trans?.transport_ligne && { label: 'Ligne de transport', nom: trans.transport_ligne.reseau ?? 'Ligne', dist: trans.transport_ligne.distance_m },
+    trans?.arret && { label: 'Arrêt de bus', nom: trans.arret.nom, dist: trans.arret.distance_m },
+    trans?.pole && { label: 'Pôle d’échange', nom: trans.pole.nom, dist: trans.pole.distance_m },
+  ].filter(Boolean) as { label: string; nom: string; dist: number }[]
+
+  // B3 — solaire.
+  const solaire = f.viabilisation?.solaire
+
+  // B4 — qui contacter.
+  const g = f.gestionnaires
+  const spanc = f.anc?.statut !== 'absent' && g?.spanc ? g.spanc : null
+
+  // ligne de source UNIQUE (discrète, bas de section). On agrège les producteurs servis.
+  const sources: string[] = []
+  if (f.viabilisation) sources.push('indices de viabilisation (permis voisins, bâti, voirie, zonage)')
+  if (f.fibre?.etat === 'servi') sources.push('éligibilité fibre Arcep')
+  if (hasTransport) sources.push('réseaux de transport public (OpenStreetMap / GTFS)')
+  if (solaire) sources.push('ensoleillement (modèle SARAH3)')
+
   return (
-    // RECETTE-2 (A7b) — « Viabilisation eau/élec … » était dans le BANDEAU (badge) ET en ligne (Verdict)
-    // plus bas : on garde la LIGNE, on retire le badge du bandeau (plus de doublon). Le contexte
-    // assainissement reste le résumé replié.
-    <RefDrawer id="reseaux" icon={IC.viab} name="Réseaux et desserte" context={viabContext}
-      value={assainAvailable && assain.ton !== 'neutre' ? `assainissement ${assain.court}` : undefined}>
+    <RefDrawer id="reseaux" icon={IC.viab} name="Réseaux et desserte" context={viabContext}>
       <div className="flex flex-col gap-3">
-        {/* KELFONCIER-FIX-2 (Lot H) — Verdict (viabilisation servie) + CasesEtat en glance. Le détail
-            (accès, transport, gestionnaires, viabilisation, axes…) reste rendu en dessous, inchangé. */}
-        <Verdict ton={raccordementConfirme ? 'vert' : 'ambre'}
-          reponse={viabMot ? `Viabilisation eau/élec ${viabMot.mot}` : (f.gestionnaires ? 'Réseaux renseignés' : 'Réseaux non renseignés')} />
-        {cases.length > 0 && <CasesEtat cases={cases} />}
-        {/* FICHE-RANGEMENT-2 Lot 1 — les caractéristiques du terrain (piscine, EquipementsBadges) sont
-            relocalisées en §2 Terrain ; §6 Réseaux et desserte ne porte plus que réseaux/accès/desserte. */}
-
-        {/* FICHE-FIX-4 (Lot H) — toute la desserte en Lignes : fibre, arrêt/ligne/pôle, TCSP, trafic.
-            Les paragraphes (détail Arcep, discordance de pôle, plafond L151-36, sources) passent
-            derrière le « i ». Aucune donnée retirée. */}
-        <Case titre="Transports et desserte"><Lignes>
-          {f.fibre?.etat === 'servi' && (
-            <Ligne ton={f.fibre.etat === 'servi' ? (f.fibre.ftth ? undefined : 'gris') : 'gris'}
-              label={<>Fibre (Arcep)<InfoI aria="Sur la fibre" tip={`${f.fibre.etat === 'servi' ? `Immeuble Arcep le plus proche à ~${f.fibre.distance_m} m.${f.fibre.operateurs?.length ? ` Opérateurs : ${f.fibre.operateurs.join(', ')}.` : ''}` : (f.fibre.detail ?? '')} Arcep, Ma connexion internet.`} /></>}
-              valeur={f.fibre.etat === 'servi'
-                ? f.fibre.phrase ? <>{f.fibre.phrase.courte.replace(/FttH/ig, 'Fibre jusqu’au bâtiment')}</> : <>{f.fibre.ftth ? 'Fibre jusqu’au bâtiment' : 'Bâtiment non raccordé'}{f.fibre.distance_m != null ? <small> · {f.fibre.distance_m === 0 ? 'sur la parcelle' : `${f.fibre.distance_m} m`}</small> : null}{f.fibre.ftth && f.fibre.operateurs?.length ? <small> · {f.fibre.operateurs.length} opérateur{f.fibre.operateurs.length > 1 ? 's' : ''}</small> : null}</>
-                : 'non renseignée'} />
-          )}
-          {trans?.arret && <Ligne label="Arrêt de bus" title={trans.arret.nom} valeur={<>{trans.arret.nom}<small> · {fmtDistanceM(trans.arret.distance_m)}</small></>} />}
-          {trans?.transport_ligne && <Ligne label="Ligne de transport" valeur={<>{trans.transport_ligne.reseau ?? 'ligne'}<small> · {fmtDistanceM(trans.transport_ligne.distance_m)}</small></>} />}
-          {trans?.pole && (
-            <Ligne title={trans.pole.nom}
-              label={<>Pôle d’échange{(trans.pole.concordance === 'osm_seul' || trans.pole.concordance === 'gtfs_seul') ? <InfoI aria="Sur le pôle" tip={trans.pole.concordance === 'osm_seul' ? 'La desserte GTFS ne confirme pas ce pôle (sources discordantes).' : 'Aucune station OSM à proximité (sources discordantes).'} /> : null}</>}
-              valeur={<>{trans.pole.nom}<small> · {fmtDistanceM(trans.pole.distance_m)}</small></>} />
-          )}
-          {trans?.telepherique && <Ligne label="Téléphérique Papang" valeur={<>{trans.telepherique.station}<small> · {fmtDistanceM(trans.telepherique.distance_m)}</small></>} />}
-          {trans?.tcsp && (
-            <Ligne ton={trans.tcsp.sous_800m ? 'vert' : undefined} title={trans.tcsp.station}
-              label={<>Stationnement allégé (TCSP)<InfoI aria="Sur le TCSP" tip={`${trans.tcsp.libelle} ${trans.tcsp.source}`} /></>}
-              valeur={<>{trans.tcsp.sous_800m ? 'rayon 800 m' : 'hors rayon'}<small> · {trans.tcsp.distance_m} m</small></>} />
-          )}
-          {f.trafic_rn?.disponible && (
-            <Ligne label={<>Trafic {f.trafic_rn.route}<InfoI aria="Sur le trafic" tip={f.trafic_rn.source} /></>}
-              valeur={<>{f.trafic_rn.tmja?.toLocaleString('fr-FR')} <small>véh./j{f.trafic_rn.poids_lourds != null ? ` · ${f.trafic_rn.poids_lourds.toLocaleString('fr-FR')} PL` : ''}</small></>} />
-          )}
-        </Lignes></Case>
-
-        {/* FICHE-FIX-5 (Lot G) — ACCÈS (moteur `acces`) en Lignes : libellé avant « — », détail après,
-            source derrière le « i ». */}
-        {(accesLignes.length > 0 || trans?.indisponible) && (
-          <div data-bloc-acces><Case titre="Accès">
-            {accesLignes.length > 0 && (
-              <Lignes>
-                {accesLignes.map((l, i) => {
-                  const det = (l.detail || '') as string
-                  const dash = det.indexOf('—')
-                  const src = l.source ? String(l.source) : ''
-                  return (
-                    /* FICHE-ORFEVRERIE-1 (reprise, pt 21/23) — valeur-longue (plus de paragraphe gris ni d'ellipse). */
-                    <Ligne long key={i} title={det}
-                      label={<>{dash >= 0 ? det.slice(0, dash).trim() : 'Accès voirie'}{src ? <InfoI aria="Source de l'accès" tip={src} /> : null}</>}
-                      valeur={dash >= 0 ? det.slice(dash + 1).trim() : det} />
-                  )
-                })}
-              </Lignes>
+        {/* B1 — RACCORDEMENTS */}
+        {racc.length > 0 && (
+          <Case>
+            <Kicker>Raccordements</Kicker>
+            <div>
+              {racc.map((r, i) => (
+                <EtatLigne key={i} ton={r.ton} nom={r.nom} resultat={r.resultat} last={i === racc.length - 1}>{r.desc}</EtatLigne>
+              ))}
+            </div>
+            {/* Indices du faisceau de viabilisation — rangés dans un repli (aucune donnée perdue). */}
+            {f.viabilisation && f.viabilisation.contributions.length > 0 && (
+              <Repli compteur={f.viabilisation.contributions.length} label="indices de viabilisation">
+                <Lignes>
+                  {f.viabilisation.contributions.map((c, i) => (
+                    <Ligne long key={i} title={c.detail} label={c.libelle} valeur={c.detail} />
+                  ))}
+                </Lignes>
+              </Repli>
             )}
-            {trans?.indisponible && <div className="mt-1"><BlocIndisponible titre="Proximités (transport)" /></div>}
-          </Case></div>
+          </Case>
         )}
 
-        {/* ② RÉSEAUX — gestionnaires eau · assainissement · élec (contact admin, DT-DICT). */}
-        {f.gestionnaires && <GestionnairesBlock g={f.gestionnaires} />}
-
-        {/* ③ VIABILISATION — indicateur + faisceau de preuves (accordéon) + ANC. */}
-        {f.viabilisation && <ViabilisationBlock via={f.viabilisation} anc={f.anc} />}
-
-        {/* FICHE-FIX-4 (Lot H) — axe structurant + raccordement électrique en Lignes (source en « i »). */}
-        {(f.proximites?.axe || f.proximites?.poste_transformation) && (
-          <Case titre="Électricité et axes"><Lignes>
-            {f.proximites?.axe && (
-              <Ligne title={f.proximites.axe.libelle}
-                label={<>Axe structurant<InfoI aria="Sur l'axe" tip={`${f.proximites.axe.libelle}. ${f.proximites.axe.source}`} /></>}
-                valeur={f.proximites.axe.libelle.split(' — ')[0]} />
-            )}
-            {f.proximites?.poste_transformation && (
-              <Ligne title={f.proximites.poste_transformation.libelle}
-                label={<>Raccordement élec.<InfoI aria="Sur le raccordement" tip={f.proximites.poste_transformation.source} /></>}
-                valeur={f.proximites.poste_transformation.libelle} />
-            )}
-          </Lignes></Case>
+        {/* B2 — TRANSPORTS (fibre déplacée en B1) */}
+        {transItems.length > 0 && (
+          <Case>
+            <Kicker>Transports</Kicker>
+            <div style={{ marginTop: 2 }}>
+              {transItems.map((t, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '9px 0', borderBottom: i === transItems.length - 1 ? undefined : '1px solid var(--line)' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 12, color: 'var(--txt-dim)' }}>{t.label}</div>
+                    <div style={{ fontSize: 13, color: 'var(--txt-hi)', overflowWrap: 'anywhere' }}>{t.nom}</div>
+                  </div>
+                  <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: 13, whiteSpace: 'nowrap', color: 'var(--txt-hi)' }}>{fmtDistanceM(t.dist)}</div>
+                </div>
+              ))}
+            </div>
+          </Case>
         )}
+
+        {/* B3 — SOLAIRE · PRODUCTION ESTIMÉE */}
+        {solaire && (
+          <div className="cs" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--txt-dim)', display: 'flex', alignItems: 'baseline', gap: 4 }}>
+              Solaire · production estimée<InfoI aria="Sur le solaire" tip={solaire.note} />
+            </div>
+            <div style={{ fontSize: 13, whiteSpace: 'nowrap', color: 'var(--txt-hi)' }}>
+              <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: 15, fontWeight: 500 }}>{solaire.prod_kwh_kwc.toLocaleString('fr-FR')}</span> kWh/kWc/an
+            </div>
+          </div>
+        )}
+
+        {/* B4 — QUI CONTACTER POUR SE RACCORDER */}
+        {g && (
+          <Case>
+            <Kicker>Qui contacter pour se raccorder</Kicker>
+            <div style={{ marginTop: 2 }}>
+              {g.eau && <Contact label="Eau potable" nom={g.eau.operateur} confirme={g.eau.confidence === 'high'} sous={g.epci?.nom ? `Compétence : ${g.epci.nom}` : undefined} />}
+              {g.assainissement && <Contact label="Assainissement" nom={g.assainissement.operateur} confirme={g.assainissement.confidence === 'high'} sous={spanc ? `Individuel (SPANC) : ${spanc}` : undefined} />}
+              {g.electricite && <Contact label="Électricité" nom={g.electricite.gestionnaire} sous={g.electricite.raccordement?.replace(/^.*?—\s*/, '') ?? g.electricite.detail} />}
+              {g.epci?.nom && <Contact label="Compétence" nom={g.epci.nom} sous={g.epci.contact} last={!g.note} />}
+              {g.note && (
+                <div style={{ fontSize: 12, color: 'var(--txt-dim)', borderTop: '1px solid var(--line)', paddingTop: 10, marginTop: 4 }}>
+                  {g.note} Ce sont des contacts administratifs : le tracé des réseaux se demande par DT-DICT (reseaux-et-canalisations.gouv.fr).
+                </div>
+              )}
+            </div>
+          </Case>
+        )}
+
+        {/* Source — UNE ligne discrète en bas de section (règle v9). */}
+        {sources.length > 0 && <FactNote>Sources : {sources.join(' · ')}.</FactNote>}
       </div>
     </RefDrawer>
   )
