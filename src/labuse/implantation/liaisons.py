@@ -190,13 +190,20 @@ def _profil_descente(scene, session, acces, plancher):
     return profil, longueur, chute, pente
 
 
-def _agrandir_palier(scene, conv, session, plancher, longueur, cible, pente, profondeur, *, prolongement=0, recherche_etendue=False):
+def _sol_disponible(scene, solution):
+    """Sol à ciel ouvert hors bâti, circulations de surface, rampe et projection du sous-sol."""
+    rampe, sous_sol, _, _ = solution
+    fixes = [o.geom_local for o in scene.objets if o.kind in {"batiment_emprise", "place", "allee", "acces"}]
+    return scene.assiette_local.difference(unary_union([*fixes, rampe, sous_sol])).area
+
+
+def _agrandir_palier(scene, conv, session, plancher, longueur, cible, pente, profondeur, *, prolongement=0, recherche_etendue=False, minimum_sol=None):
     from .manoeuvres import RACCORD, profil_vertical, tester_places
     from .rampe_laterale import laterale
 
     solution = laterale(scene, conv, longueur, cible, session, plancher,
                         raccord_m=RACCORD, profondeur_palier=profondeur, prolongement_m=prolongement)
-    if not solution:
+    if not solution or (minimum_sol is not None and _sol_disponible(scene, solution) < minimum_sol):
         return None
     rampe, _, allee, places = solution
     if _places_reliees(places, [allee], conv.place_largeur_m) != len(places):
@@ -210,7 +217,7 @@ def _agrandir_palier(scene, conv, session, plancher, longueur, cible, pente, pro
                                                   recherche_etendue=recherche_etendue)
 
 
-def liaison(scene, conv, session=None, *, desserte=None, logements=0):
+def liaison(scene, conv, session=None, *, desserte=None, logements=0, minimum_sol=None):
     """Diagnostic sur les géométries retenues. Une simple proximité ne prouve pas une liaison."""
     ss = scene.sous_sol or {}
     if not ss.get("places"):
@@ -292,10 +299,31 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0):
                             prolongement=conv.place_largeur_m, recherche_etendue=True)
                         if autre_travee:
                             candidats.append((intermediaire, autre_travee))
+                            # Un trajet complet peut encore consommer trop de pleine terre.
+                            # Affiner au décimètre, à véhicule et largeur de place constants.
+                            if (minimum_sol is not None and len(autre_travee[0][3]) == len(places)
+                                    and _sol_disponible(scene, autre_travee[0]) < minimum_sol):
+                                for retrait in (0.1, 0.2):
+                                    court = max(palier_bas, intermediaire - retrait)
+                                    for decalage in (conv.place_largeur_m, max(0, conv.place_largeur_m - 0.1)):
+                                        compact = _agrandir_palier(
+                                            scene, conv, session, plancher, longueur, len(places), pente, court,
+                                            prolongement=decalage, recherche_etendue=True, minimum_sol=minimum_sol)
+                                        if compact:
+                                            candidats.append((court, compact))
                     for profondeur, (autre, profil_autre, raccord_autre, manoeuvre_autre) in candidats:
                         dessinees = len(autre[3])
                         atteintes = manoeuvre_autre["places_avec_trajectoire"]
-                        if dessinees == len(places) and atteintes > manoeuvre["places_avec_trajectoire"]:
+                        reference = manoeuvre["places_avec_trajectoire"]
+                        mieux_au_sol = False
+                        if dessinees == len(places) and atteintes == reference and minimum_sol is not None:
+                            avant = manoeuvre["changements_de_sens"]
+                            apres = manoeuvre_autre["changements_de_sens"]
+                            mieux_au_sol = (
+                                _sol_disponible(scene, autre) > _sol_disponible(scene, essai) + 1e-6
+                                and sum(v <= 3 for v in apres) >= sum(v <= 3 for v in avant)
+                                and max(apres, default=0) <= max(avant, default=0))
+                        if dessinees == len(places) and (atteintes > reference or mieux_au_sol):
                             essai = autre
                             acces, emprise, allee, cases = autre
                             profil, utile, denivele, inclinaison = profil_autre

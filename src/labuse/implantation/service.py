@@ -495,7 +495,14 @@ def _raccorder_sous_sol(scenario, regles, session=None):
     ss = scene.sous_sol
     if not ss:
         return
-    diagnostic = liaison(scene, conv, session=session, desserte=regles.desserte, logements=scenario.capacite.logements) or {
+    regle_sol = getattr(regles, "pleine_terre", None)
+    aire = getattr(scenario.terrain, "aire_dessin_m2", None)
+    minimum_sol = None
+    if (aire is not None and regle_sol and regle_sol.validee and regle_sol.valeur is not None
+            and (getattr(regles, "espaces_libres", None) or {}).get("pct") is None):
+        minimum_sol = aire * regle_sol.valeur / 100
+    diagnostic = liaison(scene, conv, session=session, desserte=regles.desserte,
+                         logements=scenario.capacite.logements, minimum_sol=minimum_sol) or {
         "reliees": None, "total": ss.get("places_niveau_moins1", 0),
         "motif": "L’accès direct par l’aval reste à établir sur le terrain." if ss.get("places")
                  else "Aucun emplacement dessiné au sous-sol."}
