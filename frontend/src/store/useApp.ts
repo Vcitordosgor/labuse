@@ -152,6 +152,17 @@ export interface Filters {
   // RÉELLEMENT bâtir (zone ouverte ET SDP restante > 0, règle unique back) → a_construire=1. Classées
   // par probabilité de vente (rang). Coule dans la liste ET la carte (mêmes filterParams). Mémorisé compte.
   aConstruire: boolean
+  // PERIMETRE-1 — filtre « Périmètre » (adresse + rayon). Un POINT (lon/lat, fourni par la recherche
+  // d'adresse EXISTANTE — AddressAutocomplete, aucun géocodeur neuf) + un rayon en MÈTRES (1000 / 2000
+  // / 5000). Ne ressortent que les parcelles dont la géométrie est à moins du rayon du point
+  // (ST_DWithin sur geom_2975, projection locale La Réunion). Se combine en ET avec tout le reste. Les
+  // 4 champs sont sérialisés dans le hash (padr/plon/plat/pray) → URL, Mes vues, veille ; le COMPTEUR
+  // les voit comme UN seul filtre (cf. countActiveFilters). perimetreAdresse = le libellé d'affichage ;
+  // le filtre, lui, ne dépend QUE de lon/lat/rayon (un vieux lien sans libellé filtre quand même).
+  perimetreAdresse: string | null
+  perimetreLon: number | null
+  perimetreLat: number | null
+  perimetreRayon: number | null   // rayon en mètres (1000 par défaut quand une adresse est posée)
 }
 
 export const EMPTY_FILTERS: Filters = {
@@ -171,6 +182,7 @@ export const EMPTY_FILTERS: Filters = {
   pmAge: [],
   hauteurMin: null, hauteurMax: null, empriseMin: null, empriseMax: null, empriseSature: false,
   aConstruire: false,   // CLASSEMENT-USAGE-1 — tri par usage « Va se vendre » par défaut
+  perimetreAdresse: null, perimetreLon: null, perimetreLat: null, perimetreRayon: null,   // PERIMETRE-1
 }
 
 // M45-B (Lot 2) — curseur mode B PARTAGÉ (session unique, rien persisté) : travaux + loyer +

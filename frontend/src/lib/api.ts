@@ -111,6 +111,11 @@ export const filterParams = (f: Filters): Record<string, string | number> => ({
   ...(f.flags.length ? { flags: f.flags.join(',') } : {}),
   ...(f.flagsExclus.length ? { flags_exclus: f.flagsExclus.join(',') } : {}),
   ...(f.communes.length ? { communes: f.communes.join(',') } : {}),
+  // PERIMETRE-1 — filtre « Périmètre » : point (lon/lat) + rayon (m) → ST_DWithin serveur (geom_2975).
+  // Les 3 vont ensemble ; le libellé (perimetreAdresse) n'est PAS envoyé (affichage pur). Noms de
+  // query-params = champs de FiltreCriteres (perimetre_lon/lat/rayon), comme toutes les autres facettes.
+  ...(f.perimetreLon != null && f.perimetreLat != null && f.perimetreRayon != null
+    ? { perimetre_lon: f.perimetreLon, perimetre_lat: f.perimetreLat, perimetre_rayon: f.perimetreRayon } : {}),
   ...(f.personneMorale ? { personne_morale: 'true' } : {}),        // M11 B2 : propriétaire personne morale
   ...(f.zonagePlu.length ? { zonage: f.zonagePlu.join(',') } : {}), // M11 B2 : zonage PLU (familles U/AU/A/N)
   // M45 (P2a) — barre niveau 1 + tiroir droit
@@ -253,6 +258,7 @@ export const getZonageZones = (communes: string[]) =>
 // chance de vente / surface.
 export type SortKey = 'rang' | 'mult' | 'surface' | 'surface_asc' | 'commune' | 'potentiel' | 'adresse'
   | 'labuse' | 'labuse_potentiel' | 'labuse_vente' | 'labuse_surface'
+  | 'distance'   // PERIMETRE-1 — tri « par distance » (les plus proches du point d'abord), valide si un périmètre est posé
 // ECRANS-NOV-1 §2 — la clé « Classer par » de l'écran d'analyse → le tri serveur (toujours dans la bande).
 export type ClasserKey = 'potentiel' | 'vente' | 'surface'
 export const CLASSER_SORT: Record<ClasserKey, SortKey> = {

@@ -1,6 +1,6 @@
 import type { Filters } from '../store/useApp'
 import { surfaceTerrain } from './surface'
-import { pointInPolygon, type LngLat } from './geo'
+import { pointInPolygon, distanceMeters, type LngLat } from './geo'
 import { ALL_TIER_META, effectiveTier, filterableTier, type FilterTier } from './status'
 import type { Statut } from './types'
 
@@ -55,6 +55,10 @@ export interface ParcelProps {
   non_calculable?: boolean | null
   zone_fam?: string | null         // U | AU | A | N (zone PLU dominante — affichage ligne)
   zone_lib?: string | null
+  // PERIMETRE-1 — distance (m) de la parcelle au point du filtre « Périmètre ». Servie par le serveur
+  // (ST_Distance sur geom_2975) en mode île ; calculée au centroïde côté client en mode commune.
+  // Absente (null) hors filtre Périmètre → aucune ligne « distance ».
+  distance_m?: number | null
 }
 
 //: flags métier proposés au filtre (couches à drapeau) — libellés humains.
@@ -115,6 +119,14 @@ export function matchScope(p: ParcelProps, f: Filters, zone: LngLat[] | null): b
   if (f.flags.length && !f.flags.some((fl) => flagPorte(fl, p.flags))) return false
   if (f.flagsExclus.length && f.flagsExclus.some((fl) => flagPorte(fl, p.flags))) return false
   if (zone && (!p.centroid || !pointInPolygon(p.centroid, zone))) return false
+  // PERIMETRE-1 — filtre « Périmètre » (adresse + rayon), en ET avec tout le reste. Miroir CLIENT (mode
+  // commune, sur le géojson) du prédicat serveur ST_DWithin : ne garde que les parcelles à moins du
+  // rayon du point. Côté client on mesure au CENTROÏDE (seule géométrie en mémoire) ; le serveur, lui,
+  // mesure à la géométrie réelle (bord le plus proche). L'écart ne joue qu'à la frange du rayon — même
+  // compromis que `zone` (centroïde). En mode île, compteur/liste/carte passent tous par le serveur.
+  if (f.perimetreLon != null && f.perimetreLat != null && f.perimetreRayon != null) {
+    if (!p.centroid || distanceMeters(p.centroid, [f.perimetreLon, f.perimetreLat]) > f.perimetreRayon) return false
+  }
   return true
 }
 
@@ -130,7 +142,8 @@ export const matchAll = (p: ParcelProps, f: Filters, zone: LngLat[] | null) => {
 export const hasScopeFilters = (f: Filters, zone: LngLat[] | null) =>
   f.surfaceMin != null || f.surfaceMax != null ||
   f.evenement || f.veille || f.horsCopro || f.flags.length > 0 ||
-  f.flagsExclus.length > 0 || f.communes.length > 0 || !!zone
+  f.flagsExclus.length > 0 || f.communes.length > 0 || !!zone ||
+  (f.perimetreLon != null && f.perimetreLat != null && f.perimetreRayon != null)   // PERIMETRE-1
 
 // ── Chips actifs (token → suppression ciblée) ──
 export interface Chip { token: string; label: string }
@@ -160,6 +173,10 @@ export function countActiveFilters(f: Filters): number {
   for (const k of F_NUMS) if (f[k] != null) n++
   for (const k of F_BOOLS) if (f[k]) n++
   for (const k of F_STRS) if (f[k]) n++
+  // PERIMETRE-1 — le « Périmètre » compte pour UN seul filtre (jamais +3 pour lon/lat/rayon) : ses
+  // champs sont sérialisés dans le hash (NUM_KEYS/STR_KEYS) mais volontairement HORS des tables de
+  // comptage (F_NUMS/F_STRS) — le trio lon/lat/rayon est le fait déclencheur, compté une fois.
+  if (f.perimetreLon != null && f.perimetreLat != null && f.perimetreRayon != null) n++
   return n
 }
 
@@ -188,6 +205,11 @@ export function hasOpinion(f: Filters): boolean {
 export function resumeCriteres(f: Filters, signalLabels: Record<string, string> = {}, max = 4): string | null {
   const parts: string[] = []
   if (f.communes.length) parts.push(f.communes.length === 1 ? f.communes[0] : `${f.communes.length} communes`)
+  // PERIMETRE-1 — « ≤ 1 km de <adresse> » dans le récap (veille + bandeau de la Révélation).
+  if (f.perimetreLon != null && f.perimetreLat != null && f.perimetreRayon != null) {
+    const r = f.perimetreRayon >= 1000 ? `${f.perimetreRayon / 1000} km` : `${f.perimetreRayon} m`
+    parts.push(`≤ ${r}${f.perimetreAdresse ? ` de ${f.perimetreAdresse}` : ''}`)
+  }
   if (f.surfaceMin != null && f.surfaceMax != null) parts.push(`${f.surfaceMin.toLocaleString('fr-FR')}–${f.surfaceMax.toLocaleString('fr-FR')} m²`)
   else if (f.surfaceMin != null) parts.push(`> ${f.surfaceMin.toLocaleString('fr-FR')} m²`)
   else if (f.surfaceMax != null) parts.push(`< ${f.surfaceMax.toLocaleString('fr-FR')} m²`)
@@ -219,6 +241,11 @@ export function activeChips(f: Filters): Chip[] {
   for (const fl of f.flags) out.push({ token: `flag:${fl}`, label: FLAG_DEFS.find((d) => d.key === fl)?.label ?? fl })
   for (const fl of f.flagsExclus) out.push({ token: `flagx:${fl}`, label: `Sans ${FLAG_DEFS.find((d) => d.key === fl)?.label ?? fl}` })
   if (f.communes.length) out.push({ token: 'communes', label: `Secteur (${f.communes.length} communes)` })
+  // PERIMETRE-1 — chip « Périmètre » (une seule croix pour tout retirer, cf. removeToken).
+  if (f.perimetreLon != null && f.perimetreLat != null && f.perimetreRayon != null) {
+    const r = f.perimetreRayon >= 1000 ? `${f.perimetreRayon / 1000} km` : `${f.perimetreRayon} m`
+    out.push({ token: 'perimetre', label: `Périmètre ≤ ${r}` })
+  }
   return out
 }
 
@@ -227,6 +254,8 @@ export function removeToken(f: Filters, token: string): Filters {
   if (token.startsWith('flag:')) return { ...f, flags: f.flags.filter((x) => x !== token.slice(5)) }
   if (token.startsWith('flagx:')) return { ...f, flagsExclus: f.flagsExclus.filter((x) => x !== token.slice(6)) }
   if (token === 'communes') return { ...f, communes: [] }
+  // PERIMETRE-1 — une croix retire le périmètre ENTIER (point + rayon + libellé).
+  if (token === 'perimetre') return { ...f, perimetreAdresse: null, perimetreLon: null, perimetreLat: null, perimetreRayon: null }
   if (token === 'evenement') return { ...f, evenement: false }
   if (token === 'veille') return { ...f, veille: false }
   if (token === 'horsCopro') return { ...f, horsCopro: false }
@@ -253,6 +282,10 @@ const NUM_KEYS: [keyof Filters, string][] = [
   ['pmDirigMin', 'pdmin'], ['pmDirigMax', 'pdmax'],   // KF1 — nombre de dirigeants
   ['hauteurMin', 'hmin'], ['hauteurMax', 'hmax'],   // KELFONCIER-FIX-1 (Lot D) — hauteur LiDAR (m)
   ['empriseMin', 'emin'], ['empriseMax', 'emax'],   // KELFONCIER-FIX-1 (Lot D) — emprise bâtie (%)
+  // PERIMETRE-1 — point + rayon du filtre « Périmètre », PERSISTÉS (URL, Mes vues, veille) comme toute
+  // facette, pour ne PAS refaire le défaut ZFANG/FRR (champs oubliés des tables → hors du hash). Hors
+  // des tables de comptage (F_NUMS) : comptés une fois via countActiveFilters, pas trois.
+  ['perimetreLon', 'plon'], ['perimetreLat', 'plat'], ['perimetreRayon', 'pray'],
 ]
 const BOOL_KEYS: [keyof Filters, string][] = [
   ['evenement', 'ev'], ['veille', 'vs2'], ['horsCopro', 'hc'], ['personneMorale', 'pm'],
@@ -273,7 +306,8 @@ const CSV_KEYS: [keyof Filters, string][] = [
 ]
 // KF1 — clés texte (dénomination, SIREN) : persistées telles quelles dans le hash.
 // RECETTE-1 (E2) — `dst` (destination autorisée, encart Capacité) retiré : clé ignorée à l'ouverture.
-const STR_KEYS: [keyof Filters, string][] = [['pmDenom', 'pmd'], ['pmSiren', 'pms']]
+const STR_KEYS: [keyof Filters, string][] = [['pmDenom', 'pmd'], ['pmSiren', 'pms'],
+  ['perimetreAdresse', 'padr']]   // PERIMETRE-1 — libellé d'affichage du point (le filtre vit dans plon/plat/pray)
 
 export function filtersToHash(f: Filters, zone: LngLat[] | null): string {
   const p = new URLSearchParams()
