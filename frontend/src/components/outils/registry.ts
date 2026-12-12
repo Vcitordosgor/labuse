@@ -136,6 +136,12 @@ export const MODULES: ModuleDef[] = [
   { key: 'taxe-amenagement', num: 'K3', group: 'instruire',
     label: 'Taxe d\'aménagement', desc: 'La taxe du projet, calculée d\'avance.' },
 
+  // Page acquéreur — PAGE-ACQUEREUR-1 : page claire à montrer/envoyer au client (variantes maison/
+  // terrain + vendeur), bâtie sur le gabarit, la surface restante du run servi, les risques et le
+  // marché. S'ouvre sur une parcelle choisie (champ IDU / amorce parcelPrefill).
+  { key: 'page-acquereur', num: 'M32', group: 'agir',
+    label: 'Page acquéreur', desc: 'Une page claire sur le potentiel d’une parcelle, à montrer ou envoyer au client.' },
+
   // 13. Prospection solaire — M26 : toits exposés + piscines (parcel_solar/PVGIS, gelé 11/07/2026).
   { key: 'prospection-solaire', num: 'M26', group: 'agir',
     label: 'Prospection solaire', desc: 'Les toits bien exposés et les piscines déjà construites.' },   // RETOUCHES-1129 (n° 61)

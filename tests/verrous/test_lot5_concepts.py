@@ -160,13 +160,16 @@ def test_v5f_vert_sur_les_16_outils():
     IMPLANTATION-4 (LOT A) : « Étude de faisabilité » (programme) QUITTE les Outils pour vivre dans Docs
     (overlay ouvert par ouvrirEtude, `registry` `programme` → hidden) → 16 → 15. ANNONCE-1 : « Analyser
     une annonce » (analyser-annonce) ajouté au menu, robinet `outil_analyser_annonce` (adresse → fiche
-    parcelle ; lien → prix demandé opposé au repère commune, chiffres du Radar) → 15 → 16."""
+    parcelle ; lien → prix demandé opposé au repère commune, chiffres du Radar) → 15 → 16.
+    PAGE-ACQUEREUR-1 : « Page acquéreur » (page-acquereur) ajouté au menu, robinet `outil_page_acquereur`
+    (réutilise le gabarit, la SDP résiduelle du run servi, la hauteur du bâti, la zone PLU, la taxe) → 16 → 17."""
     cles = CV._cles_outils_menu()
-    assert len(cles) == 16, f"attendu 16 outils au menu, vu {len(cles)} : {sorted(cles)}"
+    assert len(cles) == 17, f"attendu 17 outils au menu, vu {len(cles)} : {sorted(cles)}"
     assert "scoreur-adresse" not in cles
     assert "renouvellement" not in cles
     assert "programme" not in cles                 # l'Étude de faisabilité a quitté les Outils (→ Docs)
     assert "analyser-annonce" in cles              # ANNONCE-1 — ajouté au menu, robinet outil_analyser_annonce
+    assert "page-acquereur" in cles                # PAGE-ACQUEREUR-1 — ajouté au menu, robinet outil_page_acquereur
     r = CV.verrou_outils_registre()
     assert r.verdict == "ok", r.details[:5]
-    assert "16 outils du menu" in r.preuve
+    assert "17 outils du menu" in r.preuve

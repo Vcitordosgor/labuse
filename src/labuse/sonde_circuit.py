@@ -535,6 +535,17 @@ SONDE_COUVRE: dict[str, tuple[str, ...]] = {
 #: raison (un couple silencieux = verrou V5c cassé, jamais un « non couvert »). Raison par
 #: chiffre (elle vaut pour tous ses couples non couverts).
 NON_SONDES: dict[str, str] = {
+    # PAGE-ACQUEREUR-1 — la Page acquéreur est un PASSE-PLAT : elle réutilise le MÊME moteur gabarit
+    # (compute_gabarit) et le MÊME moteur de taxe (taxe_amenagement.calculer) que les outils Gabarit et
+    # Taxe. Même chemin machine, même valeur des deux côtés : la comparaison robinet à robinet est sans
+    # objet (aucun second calcul à sonder). sdp_residuelle_m2, hauteur_bati_m et zone_plu_famille sont
+    # déjà couverts plus bas / par leur propre entrée.
+    "gabarit_implantation_m2": "outil Gabarit + Page acquéreur : MÊME moteur compute_gabarit — un seul chemin machine, aucun recalcul",
+    "gabarit_hauteur_m": "outil Gabarit + Page acquéreur : MÊME moteur compute_gabarit — un seul chemin machine, aucun recalcul",
+    "gabarit_zone_libere_m2": "outil Gabarit + Page acquéreur : MÊME moteur compute_gabarit — un seul chemin machine, aucun recalcul",
+    "gabarit_couverture_verdict": "outil Gabarit + Page acquéreur : MÊME moteur compute_gabarit — un seul chemin machine, aucun recalcul",
+    "gabarit_plan_2d": "outil Gabarit + Page acquéreur : MÊME géométrie de gabarit (compute_gabarit) — un seul chemin machine, aucun recalcul",
+    "taxe_amenagement_eur": "outil Taxe + Page acquéreur : MÊME moteur taxe_amenagement.calculer — un seul chemin machine, aucun recalcul",
     # DONNEES-1 lot 2.3 — dernier_depot_comptes servi à DEUX robinets (Scan patrimoine + Successions)
     # par le MÊME passe-plat modules.py:_depots_par_siren (une lecture bodacc_depots, aucun recalcul) :
     # même valeur des deux côtés, comparaison robinet à robinet sans objet ; fait public factuel.

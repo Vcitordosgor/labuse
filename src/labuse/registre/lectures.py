@@ -61,6 +61,15 @@ LECTURES: tuple[Lecture, ...] = (
       "Étude de zone : compte les immeubles Arcep dans l'emprise et sert le % FttH (out['fibre']) — même donnée fibre, au grain zone (seul robinet candidat : la fiche)."),
     L("batiment_hauteur_lidar", "api/app.py", "hauteur_bati_m", "couche_batiments_3d",
       "SOURCES-3 lot 1 — endpoint bâti 3D bbox (/map/batiments.geojson) : préfère faitage_m LiDAR à la hauteur BD TOPO pour l'extrusion carte ('h'+flag lidar). Sert le chiffre `hauteur_bati_m` (robinet couche_batiments_3d) : la provenance dit désormais le LiDAR (fuite « 303k à la carte » close)."),
+    # PAGE-ACQUEREUR-1 — la Page acquéreur AFFICHE la hauteur du bâti actuel au client
+    # (« maison actuelle · X m » + marge de surélévation du volume) : lecture SERVIE, sa source tracée.
+    # (Le bâti dessiné s'appuie AUSSI sur l'emprise spatial_layers, mais le détecteur de lignage ne
+    #  rattache pas cette lecture à ce fichier — la déclarer serait « périmée » ; la hauteur servie est
+    #  tracée ici via batiment_hauteur_lidar, qui EST la source du chiffre affiché.)
+    L("batiment_hauteur_lidar", "api/page_acquereur.py", "hauteur_bati_m", "outil_page_acquereur",
+      "Page acquéreur : _bati_metrics lit faitage_m LiDAR (labuse_hauteur_lidar_m) pour servir au client la hauteur du bâti actuel (« maison actuelle · X m ») et la marge de surélévation du volume 3D — chiffre hauteur_bati_m servi, source LiDAR tracée."),
+    L("parcels", "api/page_acquereur.py", None, None,
+      "Page acquéreur : JOIN parcels pour idu→géométrie (cotes des côtés en 2975, bbox de l'ortho), commune et surface — jointure de localisation du calcul d'outil, aucun chiffre parcels servi directement (comme api/gabarit.py)."),
     L("batiment_hauteur_lidar", "faisabilite/hauteur_lidar.py", "marge_surelevation_m", "fiche_parcelle_constructibilite",
       "hauteur_batie() lit faitage_m/egout_m mesurés (précalcul T9) pour les consommateurs surélévation — alimente la marge de surélévation mesurée de la constructibilité."),
     L("batiment_hauteur_lidar", "faisabilite/hauteur_lidar_dalles.py", None, None,

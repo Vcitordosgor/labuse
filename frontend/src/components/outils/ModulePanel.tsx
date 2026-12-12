@@ -50,6 +50,7 @@ import { EtudeZone } from './EtudeZone'
 import { AnalyserAnnonce } from './AnalyserAnnonce'   // ANNONCE-1 — « Analyser une annonce »
 import { TaxeAmenagement } from './TaxeAmenagement'
 import { Gabarit } from './Gabarit'   // GABARIT-1 — outil interne (registry hidden:true, flag admin)
+import PageAcquereur from './PageAcquereur'   // PAGE-ACQUEREUR-1 — page claire client (maison/terrain/vendeur)
 import { MonSecteur } from './MonSecteur'   // SECTEUR-1 (S1) — outil « Mon secteur »
 import { ScanPatrimoine } from './ScanPatrimoine'   // RETOURS-4 S7 — fusion Scan patrimoine (possède + construit)
 import { ouvrirBullePermis, fermerBullePermis } from '../map/MapView'   // RETOURS-23 (pt 1) — bulle permis (ancre auto)
@@ -2028,6 +2029,9 @@ const COMPONENTS: Record<string, () => JSX.Element> = {
   // depuis une parcelle sélectionnée (getTaxePrefill : commune + zone en référence, surface saisie).
   'taxe-amenagement': TaxeAmenagement,
   gabarit: Gabarit,   // GABARIT-1 — résout la clé (carte masquée) ; s'ouvre sur fixtures / deep-link admin
+  // PAGE-ACQUEREUR-1 — « Page acquéreur » : document plein écran (en-tête propre, thème clair) → monté
+  // en mode « bare » ci-dessous (comme analyser-annonce), sans le panneau 320px ni l'en-tête sombre.
+  'page-acquereur': PageAcquereur,
   // RETOURS-3 R5 — « Mon secteur » est hidden au menu (fusionné dans « Étudier un bien »), mais la clé
   // reste RÉSOLVANTE ici : deep-link/copilote historique ouvrent toujours l'outil autonome (redirection conservée).
   'mon-secteur': MonSecteur,   // SECTEUR-1 (S1)
@@ -2100,6 +2104,15 @@ export function ModulePanel() {
   if (def.key === 'analyser-annonce') {
     return (
       <aside data-outil-panel className="apparition relative z-20 flex h-full w-[min(960px,calc(100vw-70px))] max-w-full shrink-0 flex-col border-r border-line bg-surface-1">
+        <Body key={def.key} />
+      </aside>
+    )
+  }
+  // PAGE-ACQUEREUR-1 — document plein écran : il porte son propre en-tête (barre d'outils + page
+  // claire) et occupe toute la largeur disponible, comme un aperçu imprimable.
+  if (def.key === 'page-acquereur') {
+    return (
+      <aside data-outil-panel className="apparition relative z-20 flex h-full w-[calc(100vw-70px)] max-w-full shrink-0 flex-col border-r border-line bg-surface-1">
         <Body key={def.key} />
       </aside>
     )
