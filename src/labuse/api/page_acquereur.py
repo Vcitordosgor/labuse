@@ -464,7 +464,7 @@ def page_acquereur_fond(idu: str, db: Session = Depends(get_db)):
     idu = idu.strip().upper()
     bb = _fond_bbox(db, idu)
     if bb is None:
-        raise HTTPException(404, "Parcelle inconnue")
+        raise HTTPException(404, f"Parcelle inconnue : {idu}")   # motif gabarit (jamais de 404 texte libre figé)
     bbox = f"{bb[0]},{bb[1]},{bb[2]},{bb[3]}"
     url = ("https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
            "&LAYERS=HR.ORTHOIMAGERY.ORTHOPHOTOS&STYLES=&FORMAT=image/jpeg&CRS=EPSG:3857"

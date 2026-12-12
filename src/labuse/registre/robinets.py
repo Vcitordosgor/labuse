@@ -192,6 +192,16 @@ ROBINETS: dict[str, Robinet] = {
     chiffres=("gabarit_zone_libere_m2", "gabarit_implantation_m2", "gabarit_bati_deduit_m2",
               "gabarit_emprise_plafond_m2", "gabarit_couverture_verdict", "gabarit_hauteur_m",
               "gabarit_motif_blocage", "gabarit_plan_2d",)),
+ # PAGE-ACQUEREUR-1 — page client (maison/terrain/vendeur) : réutilise le gabarit (zone, hauteurs,
+ # plan), la SDP résiduelle du run servi, la hauteur du bâti actuel servie au client
+ # (« maison actuelle · X m » + marge de surélévation), la zone PLU et la taxe d'aménagement.
+ "outil_page_acquereur": _r("outil", "Page acquéreur", None,
+    "/outils/page-acquereur/{idu}", "json_puis_js",
+    # la marge « Monter » est DÉRIVÉE de gabarit_hauteur_m et hauteur_bati_m (tous deux listés) :
+    # pas un chiffre propre, aucun second calcul à déclarer.
+    chiffres=("gabarit_implantation_m2", "gabarit_hauteur_m", "gabarit_zone_libere_m2",
+              "gabarit_couverture_verdict", "gabarit_plan_2d", "sdp_residuelle_m2",
+              "hauteur_bati_m", "zone_plu_famille", "taxe_amenagement_eur",)),
  "outil_pieges": _r("outil", "Pièges et risques", None,
     "/modules/risques", "json_puis_js", chiffres=("n_vigilances",)),
  "outil_plu": _r("outil", "PLU", None,
