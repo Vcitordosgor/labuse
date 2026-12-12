@@ -332,7 +332,11 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
         contenu += tableau(["Résultat", "Montant HT"], [["Recettes estimées", euros(b["recettes"])],
                             ["Total des coûts saisis, foncier inclus", euros(b["cout"])],
                             ["Solde avant impôt", euros(b["solde"])]])
-        if b["cible"] is not None:
+        if b["reserve_fonciere"]:
+            contenu += f'<p><b>Prix foncier en attente.</b> {texte(b["reserve_fonciere"])}</p>'
+            if b["cible"] is not None:
+                contenu += f'<p>Solde à conserver saisi · {euros(b["cible"])}</p>'
+        elif b["cible"] is not None:
             disponible = b["foncier_admissible"]
             libelle = "Foncier disponible pour ce solde" if disponible >= 0 else "Déficit avant tout achat de terrain"
             contenu += tableau(["Hypothèse de négociation", "Montant HT"],

@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import { postEtude, type EtudeHypothesesEconomiques, type EtudeVariante } from '../../../lib/api'
 import type { useBasePrix } from './useBasePrix'
 import { fmtDec } from '../../../lib/format'
-import { bilan, montantCentimes, retouche, signature, surPlan, type Solution } from './negociation'
+import { bilan, reserveFonciere, montantCentimes, retouche, signature, surPlan, type Solution } from './negociation'
 
 const action = 'rounded-md border border-line-2 px-3 py-1.5 text-sm text-mint hover:bg-surface-3 disabled:opacity-50'
 const champ = 'w-24 rounded-md border border-line-2 bg-surface-1 px-2 py-1 text-right tabular-nums text-txt-hi'
@@ -51,7 +51,7 @@ export function Comparer({ actuel, autre: comparaisonChoisie, base, garder, choi
     {essaiSurface && <div className="mb-2 space-y-2">
       <p className="font-medium text-txt-hi">Sous-sol à confier à un architecte. L’accès depuis la rue jusqu’aux places reste à démontrer.</p>
       {surface && planSurface
-        ? <><p role="status"><strong>Base de prix en surface · {planSurface.resume.logements} logements</strong>{fiable(a) && ` contre ${a.resume.logements} sur le plan affiché`}, avec {planSurface.stationnement.places} places dessinées{planSurface.stationnement.places_imposees == null ? ' pour un besoin inconnu' : ` pour ${planSurface.stationnement.places_imposees} demandées`}. {planSurface.decision?.statut}</p>
+        ? <><p role="status"><strong>Base de prix en surface · {planSurface.resume.logements} logements</strong>{fiable(a) && ` contre ${a.resume.logements} sur le plan affiché`}, avec {planSurface.stationnement.places} places dessinées{planSurface.stationnement.places_imposees == null ? ' pour un besoin inconnu' : ` pour ${planSurface.stationnement.places_imposees} demandées`}. {planSurface.decision?.statut}{reserveFonciere(planSurface) ? ' · Prix foncier en attente.' : ''}</p>
           <button type="button" className={action} onClick={() => choisir(surface)}>Voir le plan en surface</button></>
         : base.recherche.isError ? <><p role="alert">Base de prix indisponible. {base.recherche.error.message}</p>
           <button className={action} type="button" onClick={() => base.recherche.refetch()}>Réessayer le plan en surface</button></>
@@ -112,6 +112,7 @@ export function BilanVariante({ solution, enSurface, ouvrir, exporter, enCours }
   const objectif = montantCentimes(cible)
   const v = surPlan(solution)
   if (!v) return null
+  const reserve = reserveFonciere(v)
   const b = bilan(v, saisies)
   const liaison = v.stationnement.liaison
   const accesParking = (liaison?.manoeuvre?.virages_a_plat && liaison.avis) || (v.stationnement.mode === 'sous_sol'
@@ -119,6 +120,7 @@ export function BilanVariante({ solution, enSurface, ouvrir, exporter, enCours }
   return <details className="rounded-md border border-line bg-surface-2 p-3 text-sm">
     <summary className="cursor-pointer font-medium text-txt-hi">{enSurface ? 'Bilan de la base de prix en surface' : 'Bilan de cette variante'}</summary>
     <p className="my-2 text-xs text-txt-mut">{solution.resultat.revision_id?.slice(3,11)} · {v.role_label} · {v.resume.logements} logements · {v.stationnement.places} places</p>
+    {reserve && <p className="mb-2"><strong>Prix foncier en attente.</strong> {reserve}</p>}
     <p className="mb-2 text-xs">Hypothèses en euros HT sur toute l’assiette. Saisissez les cinq postes, y compris les zéros. Le prix de vente s’applique aux logements dessinés à leurs surfaces saisies par type, varangues comprises.</p>
     <p className="mb-2 text-xs text-txt-mut">La valeur foncière DVF inclut la TVA éventuelle. Un prix communal par m² bâti doit être rapproché de votre prix HT par m² avec varangues. <a className="text-mint underline" href="https://explore.data.gouv.fr/fr/immobilier?onglet=faq" target="_blank" rel="noreferrer">Lire la méthode DVF</a></p>
     {solution.resultat.marche_vefa && <details className="my-2 text-xs">
@@ -144,7 +146,7 @@ export function BilanVariante({ solution, enSurface, ouvrir, exporter, enCours }
     {b ? <div className="mt-3 space-y-1 tabular-nums">
       <p>Recettes estimées {euros(b.recettes)}</p><p>Coût total saisi {euros(b.cout)}</p>
       <p><strong className={b.solde < 0 ? 'text-coral' : 'text-mint'}>Solde avant impôt {euros(b.solde)}</strong></p>
-      {objectif != null && <p>{b.disponibleCentimes >= objectif ? 'Foncier disponible pour ce solde' : 'Déficit avant tout achat de terrain'} · {euros(Math.abs(b.disponibleCentimes - objectif) / 100)}</p>}
+      {objectif != null && !reserve && <p>{b.disponibleCentimes >= objectif ? 'Foncier disponible pour ce solde' : 'Déficit avant tout achat de terrain'} · {euros(Math.abs(b.disponibleCentimes - objectif) / 100)}</p>}
       {[v.decision?.lecture?.acces_isole, accesParking].filter(Boolean).map(texte =>
         <p key={texte} className="text-xs text-txt-mut"><b>Accès sur ce plan</b> · {texte}</p>)}
       {cible !== '' && objectif == null && <p role="alert">Vérifiez le solde à conserver.</p>}
@@ -154,6 +156,6 @@ export function BilanVariante({ solution, enSurface, ouvrir, exporter, enCours }
           solde_vise: cible === '' ? null : cible.replace(',', '.'), source: source.trim() })
       }}>Exporter le dossier avec ce bilan</button>}
     </div> : <p className="my-2 text-xs text-txt-mut">Solde non calculé. Vérifier les montants et les surfaces du plan.</p>}
-    {ouvrir && <button type="button" className={action} onClick={ouvrir}>Ouvrir le bilan détaillé</button>}
+    {ouvrir && !reserve && <button type="button" className={action} onClick={ouvrir}>Ouvrir le bilan détaillé</button>}
   </details>
 }

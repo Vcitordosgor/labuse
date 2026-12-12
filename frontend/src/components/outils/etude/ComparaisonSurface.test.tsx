@@ -55,7 +55,7 @@ it('rouvre une solution en surface déjà chiffrée, sans relancer le moteur', a
     </QueryClientProvider>)
     const ouvrir = await screen.findByRole('button', { name: 'Voir le plan en surface' })
     expect(screen.getByRole('status')).toHaveTextContent('Base de prix en surface · 8 logements contre 12')
-    expect(screen.getByRole('status')).toHaveTextContent('À revoir')
+    expect(screen.getByRole('status')).toHaveTextContent('À revoir · Prix foncier en attente.')
     fireEvent.click(ouvrir)
     expect(archive).toHaveBeenCalledWith({ idus: ['temoin'], stationnement: 'aerien' })
     expect(choisir).toHaveBeenCalledWith({ demande: { idus: ['temoin'], stationnement: 'aerien' }, resultat, ref: 'votre_programme' })

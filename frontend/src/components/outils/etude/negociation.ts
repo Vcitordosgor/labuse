@@ -30,6 +30,14 @@ export function surPlan(s: Solution) {
   return s.resultat.variantes?.find(v => v.ref === s.ref && !v.absente)
 }
 
+export function reserveFonciere(v: EtudeVariante) {
+  const echecs = (v.controles ?? []).filter(c => c.resultat === 'Échoué' && c.nom).map(c => c.nom)
+  if (echecs.length) return 'Contrôle en échec · ' + [...new Set(echecs)].join(', ')
+  if (v.decision?.statut === 'À revoir' || v.decision?.controles?.['Échoué']) return 'Le plan est à revoir.'
+  if (v.decision?.lecture?.acces_isole) return 'La desserte d’une partie des logements reste à justifier.'
+  return null
+}
+
 export function couches(nom: string, v: EtudeVariante): string[] {
   const choix: Array<[RegExp, string[]]> = [
     [/accès.*PPR/i, ['batiment_emprise', 'acces', 'allee', 'rampe', 'voie', 'ppr_rouge']],

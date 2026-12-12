@@ -103,3 +103,21 @@ def test_seul_le_controle_depuis_la_rue_sur_tout_le_sous_sol_autorise_son_prix()
     v["stationnement"]["niveaux_sous_sol"] = 2
     with pytest.raises(ValueError, match="Sous-sol à confier"):
         chiffrer(p, v, h)
+
+
+@pytest.mark.parametrize("cause", ["contrôle", "desserte", "ancienne révision"])
+def test_un_plan_a_revoir_reste_chiffrable_sans_prix_d_achat(cause):
+    p, v, h = dossier()
+    if cause == "contrôle":
+        v["controles"] = [{"nom": "Largeur de desserte", "resultat": "Échoué"}]
+    elif cause == "desserte":
+        v["decision"]["lecture"]["acces_isole"] = "Desserte distincte à justifier."
+    else:
+        v["decision"]["statut"] = "À revoir"
+    h["solde_vise"] = "15000"
+    r = chiffrer(p, v, h)
+    assert r["solde"] == 44400
+    assert r["cible"] == 15000 and r["foncier_admissible"] is None
+    annexe = rendu_decision(p, "plan", "12/12/2026", annexe=h)["html"].split("Bilan de la variante")[-1]
+    assert "Prix foncier en attente." in annexe and r["reserve_fonciere"] in annexe
+    assert "Foncier disponible pour ce solde" not in annexe

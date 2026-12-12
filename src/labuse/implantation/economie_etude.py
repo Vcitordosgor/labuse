@@ -35,6 +35,14 @@ def chiffrer(payload, variante, saisie):
     logements = variante.get("resume", {}).get("logements")
     if type(logements) is not int or logements < 0 or not decision.get("coherent") or decision.get("plan") != logements:
         raise ValueError("Décompte du plan incohérent pour le bilan.")
+    echecs = [c.get("nom") for c in variante.get("controles") or [] if c.get("resultat") == "Échoué" and c.get("nom")]
+    reserve = None
+    if echecs:
+        reserve = "Contrôle en échec · " + ", ".join(dict.fromkeys(echecs))
+    elif decision.get("statut") == "À revoir" or (decision.get("controles") or {}).get("Échoué"):
+        reserve = "Le plan est à revoir."
+    elif (decision.get("lecture") or {}).get("acces_isole"):
+        reserve = "La desserte d’une partie des logements reste à justifier."
     quantites = [variante["programme"].get("surface_tenue_m2"), variante["resume"].get("sdp_m2"),
                  variante.get("stationnement", {}).get("places"), 1, 1]
     if any(not isinstance(q, (float, int)) or isinstance(q, bool) or not Decimal(str(q)).is_finite()
@@ -49,7 +57,10 @@ def chiffrer(payload, variante, saisie):
                      quantites=[format(Decimal(str(q)).normalize(), "f") for q in quantites],
                      cible=format(cible, ".2f") if cible is not None else None,
                      source=h.source.strip(), methode=1)
+    if reserve:
+        signature["reserve_fonciere"] = reserve
     ref = "BE-" + sha256(json.dumps(signature, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
     return {"ref": ref, "quantites": quantites, "unitaires": tarifs, "montants": montants,
             "recettes": recettes, "cout": cout, "solde": recettes - cout, "cible": cible, "source": h.source.strip(),
-            "foncier_admissible": recettes - travaux - parking - autres - cible if cible is not None else None}
+            "reserve_fonciere": reserve,
+            "foncier_admissible": recettes - travaux - parking - autres - cible if cible is not None and not reserve else None}
