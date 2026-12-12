@@ -442,6 +442,18 @@ function EtapeParcelles({ setSel, v, valide, geo1, RecapCol }: any) {
 
 // Ligne sous les vues aérienne / dans la ville : rappel « volume de principe » + source IGN des voisins,
 // et le rappel d'implantation étagée s'il est actif (affiché aussi dans ces vues).
+function ParkingSousGradins({ mesure }: { mesure: NonNullable<NonNullable<EtudeVariante['gradins']>['sous_sol_initial']> }) {
+  const bas = mesure.sous_vehicule_m2 > 0
+  return <details className="my-2 text-sm" data-comparaison-planchers>
+    <summary className="cursor-pointer">Parking initial sous les gradins · {fmtDec(mesure.minimum_m, 2)} m entre planchers au point le plus bas</summary>
+    <p>Cette mesure compare le niveau −1 du plan initial aux seuls planchers qui le recouvrent.
+      L’épaisseur de dalle, les poutres et les réseaux réduisent la hauteur libre.</p>
+    {bas && <p>Sur {fmtDec(mesure.sous_vehicule_m2, 1)} m², l’intervalle est inférieur à la hauteur à vide du véhicule
+      ({fmtDec(mesure.hauteur_vehicule_m, 3)} m). Places entièrement dans cette zone · {mesure.places_entieres}.
+      {' '}<a className="text-mint underline" href={mesure.source}>Cote H du véhicule</a>.</p>}
+  </details>
+}
+
 function NoteVue({ etagee, plat }: { etagee: boolean; plat?: boolean }) {
   return (
     <>
@@ -721,7 +733,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
             <tbody>{d?.lignes.map(l => <tr key={l.type} className="border-t border-line"><td className="py-1 text-left">{l.type}</td><td>{l.demande ?? '—'}</td><td>{l.plan ?? '—'}</td><td className={l.manque ? 'text-coral' : 'text-txt-mut'}>{l.manque ?? '—'}</td></tr>)}</tbody>
           </table>
           {variante.programme.duplex && <details className="mt-2 text-xs">
-            <summary className="cursor-pointer text-mint">Duplex sur le plan · {variante.programme.duplex.apparies} superposés</summary>
+            <summary className="cursor-pointer text-mint">Duplex sur le plan · {variante.programme.duplex.apparies} {variante.programme.duplex.apparies > 1 ? 'paires' : 'paire'} de modules</summary>
             <p className="mt-2">Chaque paire compte une fois, au niveau bas. L’escalier intérieur reste à dessiner.</p>
             {variante.programme.duplex.demi_modules_sans_paire > 0 && <p>{variante.programme.duplex.demi_modules_sans_paire} demi-modules sans paire. Leur surface indicative de {fmtDec(variante.programme.duplex.surface_sans_paire_m2, 1)} m² est exclue des logements. Le clos construit reste au plan.</p>}
           </details>}
@@ -855,6 +867,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
             <summary className="cursor-pointer text-mint">Proposition en gradins · {variante.gradins.logements} logements · voir la coupe</summary>
             <p className="my-2">Hauteur aval à l’égout de {coteMetres(variante.gradins.egout_aval_m)} m au plus pour un plafond de {coteMetres(variante.gradins.plafond_m)} m {variante.source_relief ? 'sur les cellules du terrain sous les plateformes' : 'sur les points mesurés'}.</p>
             {variante.gradins.demande_satisfaite != null && <p>{variante.gradins.demande_satisfaite} des {variante.gradins.demande_totale} logements demandés retrouvés par typologie.</p>}
+            {variante.gradins.sous_sol_initial && <ParkingSousGradins mesure={variante.gradins.sous_sol_initial} />}
             {variante.gradins.circulation && variante.gradins.circulation.modules_etage > 0 && <p>
               Une coursive de {coteMetres(variante.gradins.circulation.largeur_m)} m relie {variante.gradins.circulation.relies_a_une_cage} des {variante.gradins.circulation.modules_etage} modules d’étage à une cage superposée jusqu’au RDC.
             </p>}

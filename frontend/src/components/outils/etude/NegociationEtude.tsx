@@ -91,6 +91,15 @@ export function BilanVariante({ solution, ouvrir, exporter, enCours }: {
     <p className="my-2 text-xs text-txt-mut">{solution.resultat.revision_id?.slice(3,11)} · {v.role_label} · {v.resume.logements} logements · {v.stationnement.places} places</p>
     <p className="mb-2 text-xs">Hypothèses en euros HT sur toute l’assiette. Saisissez les cinq postes, y compris les zéros. Le prix de vente s’applique aux logements dessinés à leurs surfaces saisies par type, varangues comprises.</p>
     <p className="mb-2 text-xs text-txt-mut">La valeur foncière DVF inclut la TVA éventuelle. Un prix communal par m² bâti doit être rapproché de votre prix HT par m² avec varangues. <a className="text-mint underline" href="https://explore.data.gouv.fr/fr/immobilier?onglet=faq" target="_blank" rel="noreferrer">Lire la méthode DVF</a></p>
+    {solution.resultat.marche_vefa && <details className="my-2 text-xs">
+      <summary className="cursor-pointer text-mint">Ventes en VEFA dans la commune</summary>
+      {solution.resultat.marche_vefa.etat === 'lu' ? <>
+        <p>Ventes avec un prix au m² utilisable · {solution.resultat.marche_vefa.ventes} sur {solution.resultat.marche_vefa.annees} ans, jusqu’au {solution.resultat.marche_vefa.fin.split('-').reverse().join('/')}. Seuil du profil · {solution.resultat.marche_vefa.seuil} ventes.</p>
+        <p>{solution.resultat.marche_vefa.mediane_ttc_m2_bati == null ? 'Échantillon insuffisant pour publier une médiane.'
+          : `Médiane communale · ${solution.resultat.marche_vefa.mediane_ttc_m2_bati.toLocaleString('fr-FR')} € TTC par m² bâti d’habitation. Un acte peut comprendre d’autres lots.`}</p>
+      </> : <p>Référence communale indisponible lors du calcul de cette révision.</p>}
+      <a className="text-mint underline" href="https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees" target="_blank" rel="noreferrer">Source DGFiP · DVF géolocalisées</a>
+    </details>}
     {champs.map((champNom, i) => <label key={champNom} className="my-1 flex items-center justify-between gap-2 text-xs">
       {champNom}<input className={champ} inputMode="decimal" value={saisies[i]} placeholder="—"
         onChange={e => setSaisies(saisies.map((x,j) => i === j ? e.target.value : x))} />

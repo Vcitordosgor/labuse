@@ -2771,7 +2771,8 @@ export interface EtudeScenario {
     mode?: 'aerien' | 'sous_sol'; places_sous_sol?: number; emprise_sous_sol_m2?: number; rampe_m2?: number
     sur_dalle_m2?: number   // surface au-dessus du sous-sol retranchée de la pleine terre
     liaison?: { avis?: string; raccord?: { pente_pct: number; raccord_m: number; garde_residuelle_mm: number; profil: [number, number][] } | null
-      approche_voie?: { etat: string; lecture?: string; portee_m?: number; largeur_m?: number | null; edition?: string | null; source_relief?: string } | null
+      approche_voie?: { etat: string; lecture?: string; portee_m?: number; largeur_m?: number | null; edition?: string | null; source_relief?: string
+        virage?: { sens_testes: number; essais: { depuis: string; hors_m2: number; dans_assiette_hors_rampe_m2: number; schema_svg: string }[] } | null } | null
       autre_palier?: { profondeur_m: number; places_au_plan: number; atteintes: number; schema_svg: string; numeros: number[]; changements_de_sens: number[] } | null
       manoeuvre?: { virages_a_plat?: boolean; places_testees: number; places_avec_trajectoire: number; numeros: number[]; changements_de_sens?: number[]; schema_svg?: string; ligne_lonlat?: [number,number][]; vehicule: { nom: string; rayon_essai_m: number; largeur_m: number; source: string; source_largeur: string } }
       motif: string; reliees: number | null; total: number; longueur_m?: number
@@ -2809,6 +2810,7 @@ export interface EtudeRegle {
   source_url?: string | null; millesime?: string | null
 }
 export interface EtudePayload {
+  marche_vefa?: { etat: 'indisponible'; insee: string } | { etat: 'lu'; insee: string; fin: string; annees: number; ventes: number; seuil: number; mediane_ttc_m2_bati: number | null } | null
   hors_perimetre?: boolean
   repli_sous_sol?: EtudeVariante | null
   revision_id?: string
@@ -2991,7 +2993,7 @@ export interface EtudeGrandeur { valeur_m2: number | null; statut: string; detai
 // scénario typés (on NE les lit QU'APRÈS avoir vérifié `!absente`).
 export interface EtudeVariante extends EtudeScenario {
   source_relief?: { produit: string; maille_m: number; libelle: string; empreinte: string }
-  gradins?: { reserve_hauteur?: { cible_m: number; marge_initiale_m: number; marge_finale_m: number; abaissement_max_m: number } | null; terre_plein?: { emprise_m2: number; au_dessus_m3: number; au_dessous_m3: number; maille_m: number } | null; modele?: EtudeScenario['modele_niveaux']; circulation?: { modules_etage: number; relies_a_une_cage: number; largeur_m: number }; ecart_rdc_aval_m?: number; demande_satisfaite?: number; demande_totale?: number; logements: number; par_type: Record<string, number>; egout_aval_m: number; plafond_m: number;
+  gradins?: { sous_sol_initial?: { plancher_m: number; minimum_m: number; sous_vehicule_m2: number; places_entieres: number; hauteur_vehicule_m: number; source: string } | null; reserve_hauteur?: { cible_m: number; marge_initiale_m: number; marge_finale_m: number; abaissement_max_m: number } | null; terre_plein?: { emprise_m2: number; au_dessus_m3: number; au_dessous_m3: number; maille_m: number } | null; modele?: EtudeScenario['modele_niveaux']; circulation?: { modules_etage: number; relies_a_une_cage: number; largeur_m: number }; ecart_rdc_aval_m?: number; demande_satisfaite?: number; demande_totale?: number; logements: number; par_type: Record<string, number>; egout_aval_m: number; plafond_m: number;
     article?: string; page?: number; coupe_svg: string; depassement_initial_m: number;
     plateformes: Record<string, { min_m: number; max_m: number; rdc_m: number; egout_aval_m: number }> } | null
   surfaces_plan?: { clos_estime: number | null; varangues: number | null; coursives: number | null; avec_ouverts: number | null; socle_enterre: number | null }

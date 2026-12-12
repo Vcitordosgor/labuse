@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { PlanMasseSvg } from '../PlanMasseSvg'
 import type { EtudeControle, EtudeVariante } from '../../../lib/api'
-import { fmtInt } from '../../../lib/format'
+import { fmtDec, fmtInt } from '../../../lib/format'
 
 // Référence courte d'un contrôle/règle : « UA 2.4 · p. 18 » extraite de la citation serveur (sinon null).
 function refArticle(c: { citation?: string | null; regle?: string }): string | null {
@@ -180,6 +180,16 @@ export function AlertesPlan({ decision, liaison, voirCoupure }: {
         <p>{approche.lecture ?? `Recherche sur ${approche.portee_m} m dans l’axe de la rampe · ${approche.etat}.`}</p>
         {approche.largeur_m != null && <p>Largeur de chaussée renseignée sur le tronçon · {approche.largeur_m.toLocaleString('fr-FR')} m.</p>}
         <p>{[approche.edition, approche.source_relief].filter(Boolean).join(' · ')}</p>
+        {approche.virage && <>
+          {approche.virage.essais.length === 0 && <p>Aucun virage direct trouvé sur le tronçon disponible avec le véhicule testé.</p>}
+          {approche.virage.essais.map((essai, i) => <details key={i}>
+            <summary className="cursor-pointer text-mint">Emprise à relever · arrivée {essai.depuis} · {fmtDec(essai.hors_m2, 1)} m² environ</summary>
+            <div className="[&_svg]:max-h-64"><PlanMasseSvg svg={essai.schema_svg} /></div>
+            <p>En orange, la partie du balayage hors de la chaussée modélisée et de la rampe. Le trait bleu suit l’essieu arrière. Nord en haut.</p>
+            {essai.dans_assiette_hors_rampe_m2 >= 0.01 && <p>Ce trajet passe aussi dans l’assiette en dehors du dessin de la rampe.</p>}
+          </details>)}
+          <p>Essai en marche avant avec la Clio. La largeur IGN est répartie de part et d’autre de l’axe. Vérifier le sens de circulation et la largeur libre réelle.</p>
+        </>}
         <p>Bordure, trottoir, obstacles et droit d’accès restent à vérifier au droit de l’entrée.</p>
       </details>}
       {essaiPalier && <details><summary className="cursor-pointer text-mint">Essai avec un palier de {essaiPalier.profondeur_m.toLocaleString('fr-FR')} m</summary>

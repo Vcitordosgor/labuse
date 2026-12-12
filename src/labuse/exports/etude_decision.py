@@ -44,6 +44,8 @@ table{width:100%;border-collapse:collapse;font-size:9pt;font-variant-numeric:tab
 th{font-weight:600;background:#eff4f2;color:#335650}td,th{text-align:right;padding:1.65mm 2mm;border-bottom:.5pt solid #dde6e3}
 td:first-child,th:first-child{text-align:left}tr{break-inside:avoid}
 .dessin svg{display:block;width:100%;height:auto;max-height:124mm}
+.entree-rue .dessin svg{max-height:110mm}
+section .entree-rue .note{margin:.8mm 0 1.3mm}
 .coupe svg{max-height:78mm}
 .sources td,.sources th{padding:.95mm 1.2mm;font-size:8.5pt;line-height:1.25}
 .sources h2{margin-top:4mm}.sources tr:nth-child(even){background:#f7faf9}
@@ -58,7 +60,7 @@ section:nth-of-type(3) td,section:nth-of-type(3) th{padding:1mm 1.5mm}
 section:nth-of-type(3) h2{margin-top:4mm}
 section:nth-of-type(3) p{margin:1mm 0 2mm}
 a{color:#106957}li{margin:1mm 0}ul{padding-left:5mm}
-.gradins p{margin:1mm 0 2mm}.gradins h2{margin:3mm 0 1mm}
+.gradins p{margin:.75mm 0 1.4mm}.gradins .coupe svg{max-height:68mm}.gradins h2{margin:3mm 0 1mm}
 .gradins li{margin:.5mm 0;break-inside:avoid}
 .gradins ul{margin:1mm 0}.gradins .coupe svg{max-height:70mm}
 """
@@ -108,8 +110,9 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
         + [["Ensemble", nombre(d["demande"]), nombre(d["plan"]), nombre(d["manque"])]])
     duplex = (v.get("programme") or {}).get("duplex")
     if duplex:
-        synthese += (f'<p class="note">{nombre(duplex["apparies"])} duplex superposés, comptés au niveau bas. '
-                     'Escaliers intérieurs à dessiner.')
+        unite = "paires de modules" if duplex["apparies"] > 1 else "paire de modules"
+        synthese += (f'<p class="note">Duplex sur le plan · {nombre(duplex["apparies"])} {unite}. '
+                     'Chaque paire compte une fois, au niveau bas. Escaliers intérieurs à dessiner.')
         if duplex["demi_modules_sans_paire"]:
             synthese += (f' {nombre(duplex["demi_modules_sans_paire"])} demi-modules sans paire. '
                          f'{nombre(duplex["surface_sans_paire_m2"], 1)} m² indicatifs exclus des logements. '
@@ -165,6 +168,15 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
         approche = liaison.get("approche_voie") or {}
         if approche.get("lecture"):
             plan += f'<p class="note">{texte(approche["lecture"])} Bordure, trottoir et droit d’accès à vérifier.</p>'
+        virage = approche.get("virage")
+        if virage:
+            essais = virage.get("essais") or []
+            if essais:
+                valeurs = " · ".join(f'{texte(essai["depuis"])} {nombre(essai["hors_m2"], 1)} m²' for essai in essais)
+                plan += (f'<p class="note">Virage depuis la rue, emprise à relever hors de la chaussée modélisée et de la rampe · {valeurs}. '
+                         'Largeur IGN supposée centrée sur l’axe. Signalisation, bordure et passage à vérifier. Calques du DXF 2D.</p>')
+            else:
+                plan += '<p class="note">Aucun virage direct trouvé sur le tronçon disponible avec le véhicule testé.</p>'
         autre = liaison.get("autre_palier")
         if autre:
             plan += (f'<p class="note">Autre dessin avec un palier de {nombre(autre["profondeur_m"], 1)} m. '
@@ -182,6 +194,8 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
                 if source.startswith("https://") else "")
         plan += f'<p class="note">{nombre(emprise, 2)} m² de desserte recoupent cette zone sur le dessin.{lien}</p>'
         plan += '<p class="note">' + texte(" ".join(zone.get("a_obtenir") or [])) + '</p>'
+    if ((liaison or {}).get("approche_voie") or {}).get("virage"):
+        plan = '<div class="entree-rue">' + plan + "</div>"
     html += page("Plan masse", plan)
     coupe = f'<p>{texte(site)} · {texte(v.get("niveaux_label"))}</p><div class="dessin coupe">{dessin("coupe_svg")}</div>'
     coupe += '<p class="note">Coupe de principe. Les altitudes et les décrochements sont à contrôler sur un relevé de géomètre.</p>'
@@ -232,6 +246,16 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
                   f'Plafond de {nombre(gradins["plafond_m"], 2)} m · {texte(gradins.get("article"))}'
                   f' · page {texte(gradins.get("page"))}.</p>'
                   '<p>Accès aux logements, sous-sol et soutènements à reprendre pour cette esquisse.</p>')
+        superposition = gradins.get("sous_sol_initial")
+        if superposition:
+            option += (f'<p class="note"><b>Parking initial sous les gradins</b> · {nombre(superposition["minimum_m"], 2)} m '
+                       'au plus bas entre planchers superposés, avant dalle, poutres et réseaux.')
+            if superposition["sous_vehicule_m2"] > 0:
+                option += (f' Sur {nombre(superposition["sous_vehicule_m2"], 1)} m², moins de '
+                           f'{nombre(superposition["hauteur_vehicule_m"], 3)} m, hauteur à vide du véhicule. '
+                           f'Places entièrement dans cette zone · {nombre(superposition["places_entieres"])}. '
+                           f'<a href="{texte(superposition["source"])}">Cote H</a>.')
+            option += '</p>'
         circulation = gradins.get("circulation") or {}
         if circulation.get("modules_etage"):
             option += (f'<p>Une coursive de {nombre(circulation["largeur_m"], 2)} m relie '
@@ -305,6 +329,16 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
             reserves[1] = "La desserte des places chiffrées en sous-sol reste à démontrer."
         for reserve in filter(None, reserves):
             contenu += f'<p class="note"><b>Accès sur ce plan</b> · {texte(reserve)}</p>'
+        marche = payload.get("marche_vefa") or {}
+        if marche.get("etat") == "lu":
+            mediane = marche.get("mediane_ttc_m2_bati")
+            repere = (f'{nombre(mediane)} € TTC par m² bâti d’habitation. La mutation peut inclure d’autres lots.'
+                      if mediane is not None else "Échantillon insuffisant pour publier une médiane.")
+            contenu += (f'<p class="note"><b>Repère communal VEFA</b> · Ventes utilisables · {nombre(marche["ventes"])} sur '
+                        f'{nombre(marche["annees"])} ans au {texte("/".join(marche["fin"].split("-")[::-1]))} · seuil {nombre(marche["seuil"])}. {repere} '
+                        '<a href="https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees">DGFiP · DVF</a></p>')
+        elif marche.get("etat") == "indisponible":
+            contenu += '<p class="note">Référence communale VEFA indisponible lors du calcul.</p>'
         contenu += f'<p>Référence du chiffrage · {texte(b["source"] or "Non renseignée")}</p>'
         contenu += "<p class='note'>Les montants viennent de la saisie. Vérifier la desserte des places et le métrage de vente. Démolition, soutènements, réseaux, honoraires, financement, frais d’acquisition, taxes et aléas doivent être couverts dans les coûts saisis.</p>"
         html += page("Bilan de la variante", contenu)
