@@ -76,7 +76,21 @@ def test_r2_deux_analyses_memes_saisies_meme_resultat(session_reelle, monkeypatc
     config.get_settings.cache_clear()
     try:
         p1 = etudier_payload(session_reelle, _cfg_andre())
-        chemin.write_bytes(b"une copie locale ne fait pas autorité")
+        import numpy as np
+        import rasterio
+        from rasterio.transform import from_origin
+        from sqlalchemy import text
+
+        ouest, nord = session_reelle.execute(text("""
+            SELECT ST_XMin(ST_Extent(geom_2975)), ST_YMax(ST_Extent(geom_2975))
+            FROM parcels WHERE idu = ANY(:idus)
+        """), {"idus": _ANDRE}).one()
+        with rasterio.open(chemin, "w", driver="GTiff", width=128, height=128, count=1,
+                           dtype="float32", crs="EPSG:2975",
+                           transform=from_origin(ouest - 100, nord + 100, 5, 5)) as ds:
+            ds.write(np.full((128, 128), 900, dtype=np.float32), 1)
+            ds.update_tags(SOURCE="IGN RGE ALTI", VERTICAL_DATUM="REUN89",
+                           LIVRAISON="RGEALTI_2-0_5M_ASC_RGR92UTM40S-REUN89_D974_TEST")
         config.get_settings.cache_clear()
         p2 = etudier_payload(session_reelle, _cfg_andre())
     finally:
