@@ -3101,6 +3101,12 @@ export const getEtudeRevisionParConfig = (body: EtudeIn) =>
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   })
 
+export const getEtudeBasePrix = (origine: string, demande: EtudeIn, surface?: string) =>
+  j<EtudePayload>('/modules/etude/base-prix-surface', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ origine, demande, surface }),
+  })
+
 // ETUDE-ASYNC-1 — message d'erreur d'une étude, TOUJOURS propre (jamais un code HTTP, jamais le message
 // technique d'un abort réseau). 400 = entrée refusée → motif EXACT du moteur (ex. « parcelles non
 // contiguës »). 503 = borne dépassée : le calcul a été réellement interrompu côté serveur (plus de thread

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ApiError, getEtudeRevisionParConfig, postEtude } from '../../../lib/api'
+import { ApiError, getEtudeBasePrix, postEtude } from '../../../lib/api'
 import { retouche, sousSolAConfier, surPlan, type Solution } from './negociation'
 
 export function useBasePrix(actuel?: Solution) {
@@ -11,13 +11,15 @@ export function useBasePrix(actuel?: Solution) {
     enabled: !!demande && !!actuel?.resultat.revision_id,
     staleTime: Infinity, retry: false, refetchOnWindowFocus: false,
     queryFn: async () => {
-      if (!demande) throw new Error('Configuration de surface indisponible.')
+      const origine = actuel?.resultat.revision_id
+      if (!demande || !origine || !actuel) throw new Error('Configuration de surface indisponible.')
       let resultat
       try {
-        resultat = await getEtudeRevisionParConfig(demande)
+        resultat = await getEtudeBasePrix(origine, actuel.demande)
       } catch (e) {
         if (!(e instanceof ApiError && e.status === 404)) throw e
         resultat = await postEtude(demande)
+        if (resultat.revision_id) resultat = await getEtudeBasePrix(origine, actuel.demande, resultat.revision_id)
       }
       const plan = resultat.variantes?.find(v => !v.absente && v.role === 'votre_programme')
       if (!plan) return { motif: resultat.message || resultat.verdict || 'Aucun plan en surface disponible.' }

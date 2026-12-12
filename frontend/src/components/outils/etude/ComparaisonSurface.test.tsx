@@ -20,7 +20,7 @@ function Comparaison(props: Omit<Parameters<typeof Comparer>[0], 'base'>) {
 
 it('oriente vers un autre dessin après un essai en surface sans plan, sans annoncer zéro logement', async () => {
   const garde = vi.fn()
-  const archive = vi.spyOn(api, 'getEtudeRevisionParConfig').mockRejectedValue(new api.ApiError('archive', 404))
+  const archive = vi.spyOn(api, 'getEtudeBasePrix').mockRejectedValue(new api.ApiError('archive', 404))
   const appel = vi.spyOn(api, 'postEtude').mockResolvedValue({
     verdict: 'Aucun plan trouvé sous ces hypothèses', message: 'Aucune implantation dessinée.', variantes: [],
   } as unknown as api.EtudePayload)
@@ -46,7 +46,7 @@ it('rouvre une solution en surface déjà chiffrée, sans relancer le moteur', a
     decision: { coherent: true, plan: 8, lignes: [], statut: 'À revoir' },
     stationnement: { mode: 'aerien', places: 8, places_imposees: 8 },
   }] } as unknown as api.EtudePayload
-  const archive = vi.spyOn(api, 'getEtudeRevisionParConfig').mockResolvedValue(resultat)
+  const archive = vi.spyOn(api, 'getEtudeBasePrix').mockResolvedValue(resultat)
   const calcul = vi.spyOn(api, 'postEtude')
   const choisir = vi.fn()
   try {
@@ -57,7 +57,7 @@ it('rouvre une solution en surface déjà chiffrée, sans relancer le moteur', a
     expect(screen.getByRole('status')).toHaveTextContent('Base de prix en surface · 8 logements contre 12')
     expect(screen.getByRole('status')).toHaveTextContent('À revoir · Prix foncier en attente.')
     fireEvent.click(ouvrir)
-    expect(archive).toHaveBeenCalledWith({ idus: ['temoin'], stationnement: 'aerien' })
+    expect(archive).toHaveBeenCalledWith(actuel.resultat.revision_id, actuel.demande)
     expect(choisir).toHaveBeenCalledWith({ demande: { idus: ['temoin'], stationnement: 'aerien' }, resultat, ref: 'votre_programme' })
     expect(calcul).not.toHaveBeenCalled()
   } finally {
@@ -68,7 +68,7 @@ it('rouvre une solution en surface déjà chiffrée, sans relancer le moteur', a
 
 it('conserve la profondeur du dossier et bloque le prix si le décompte en surface est incohérent', async () => {
   const origine = { ...actuel, demande: { ...actuel.demande, hypotheses: { profondeur_m: 16 } } }
-  const archive = vi.spyOn(api, 'getEtudeRevisionParConfig').mockResolvedValue({
+  const archive = vi.spyOn(api, 'getEtudeBasePrix').mockResolvedValue({
     revision_id: 'ER-surface', variantes: [{ ref: 'plan', role: 'votre_programme',
       resume: { logements: 15 }, decision: { coherent: true, plan: 21 }, stationnement: { mode: 'aerien' } }],
   } as unknown as api.EtudePayload)
@@ -77,7 +77,7 @@ it('conserve la profondeur du dossier et bloque le prix si le décompte en surfa
       <Comparaison actuel={origine} garder={vi.fn()} choisir={vi.fn()} />
     </QueryClientProvider>)
     expect(await screen.findByText('Faute de plan en surface utilisable, le prix reste en attente.')).toBeVisible()
-    expect(archive).toHaveBeenCalledWith({ idus: ['temoin'], stationnement: 'aerien', hypotheses: { profondeur_m: 16 } })
+    expect(archive).toHaveBeenCalledWith(origine.resultat.revision_id, origine.demande)
     expect(screen.queryByRole('button', { name: 'Voir le plan en surface' })).toBeNull()
   } finally { archive.mockRestore() }
 })

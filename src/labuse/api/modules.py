@@ -3157,6 +3157,30 @@ def etude_coupes_parking(revision_id: str, ref: str, db: Session = Depends(get_d
     })
 
 
+class EtudeBasePrixIn(BaseModel):
+    origine: str = Field(pattern=r"^ER-[a-f0-9]{32}$")
+    demande: EtudeIn
+    surface: str | None = Field(default=None, pattern=r"^ER-[a-f0-9]{32}$")
+
+
+@router.post("/etude/base-prix-surface")
+def etude_base_prix_surface(body: EtudeBasePrixIn, db: Session = Depends(get_db)) -> dict:
+    from ..implantation.revisions import base_prix_surface
+    from ..implantation.service import _study_id
+
+    demande = body.demande.model_dump()
+    # Certains plans de repli montrent un sous-sol alors que la saisie demandait
+    # la surface. La révision seule identifie le plan réellement affiché.
+    surface = {**demande, "stationnement": "aerien", "niveaux_sous_sol": None}
+    try:
+        base = base_prix_surface(db, body.origine, _study_id(demande), _study_id(surface), body.surface)
+    except ValueError as exc:
+        raise HTTPException(409, detail=str(exc)) from exc
+    if base is None:
+        raise HTTPException(404, detail="Aucun plan en surface archivé pour cette révision.")
+    return base
+
+
 @router.post("/etude/revision-par-config")
 def etude_revision_par_config(body: EtudeIn, db: Session = Depends(get_db)) -> dict:
     """ETUDE-FIABLE-1 (LOT B2, câblage front) — ROUVRIR une étude depuis sa CONFIGURATION (la recette

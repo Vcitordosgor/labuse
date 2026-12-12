@@ -105,3 +105,52 @@ def charger(session, study_id: str) -> Optional[dict]:
         except Exception:  # noqa: BLE001
             return None
     return payload if isinstance(payload, dict) else None
+
+
+def base_prix_surface(session, origine: str, config_origine: str, config_surface: str, surface: str | None = None):
+    """Figer une paire de révisions. Une réouverture relit la première paire confirmée."""
+    # Seul le pointeur est ajouté. Les deux gros dessins restent dans leurs archives immuables.
+    cle = f"prix:{origine}:{config_surface}"
+    ancienne = session.execute(text(
+        "SELECT moteur_version FROM etude_revisions WHERE study_id = :origine "
+        "AND payload->>'study_id' = :config"), {"origine": origine, "config": config_origine}).scalar()
+    if ancienne is None:
+        raise ValueError("La demande ne correspond pas à la révision du plan affiché.")
+
+    def relire():
+        return session.execute(text("SELECT payload->>'surface' FROM etude_revisions WHERE study_id = :cle"),
+                               {"cle": cle}).scalar()
+
+    cible = relire()
+    if cible is None:
+        # Chercher dans la génération du plan ouvert, y compris pour un ancien dossier.
+        candidat = session.execute(text(
+            "SELECT payload->>'revision_id' FROM etude_revisions WHERE study_id = :id "
+            "AND moteur_version = :version AND payload->>'study_id' = :config"),
+            {"id": surface or f"{ancienne}:{config_surface}", "version": ancienne, "config": config_surface}).scalar()
+        if not candidat:
+            if surface or ancienne != MOTEUR_VERSION:
+                raise ValueError("Aucun plan en surface de cette version. Relancez l’étude pour établir une nouvelle base de prix.")
+            return None
+        # Un dessin clos, relisible par sa clé de contenu, est requis avant de fixer le prix.
+        archive = charger(session, candidat)
+        if archive is None:
+            raise ValueError("La révision du plan en surface est introuvable.")
+        plan = next((v for v in archive.get("variantes") or [] if v.get("role") == "votre_programme"
+                     and not v.get("absente")), None)
+        if not plan or (plan.get("stationnement") or {}).get("mode") != "aerien":
+            return archive
+        decision = plan.get("decision") or {}
+        if not decision.get("coherent") or not decision.get("plan") or decision["plan"] != plan.get("resume", {}).get("logements"):
+            return archive
+        session.execute(text(
+            "INSERT INTO etude_revisions (study_id, payload, moteur_version) "
+            "VALUES (:cle, CAST(:paire AS jsonb), :version) ON CONFLICT (study_id) DO NOTHING"),
+            {"cle": cle, "paire": json.dumps({"surface": candidat}), "version": ancienne})
+        cible = relire()
+        if cible == candidat:
+            return archive
+    base = charger(session, cible)
+    if base is None or base.get("study_id") != config_surface:
+        raise ValueError("La base de prix archivée est indisponible pour cette demande.")
+    return base
