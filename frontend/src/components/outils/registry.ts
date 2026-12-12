@@ -28,8 +28,7 @@ export interface ModuleDef {
   hidden?: boolean     // clé RÉSOLVANTE (en-tête + composant) mais PAS de carte au menu — pour une clé
                        // ALIASÉE vers un outil fusionné (ex. M23 calculette → « Étudier un bien »),
                        // qu'une porte/deep-link/copilote ouvre sans jamais 404, sans doublonner la carte.
-  descSmall?: boolean  // RETOURS-7 Z3 — la desc dépasse la largeur du panneau même en nowrap : on réduit
-                       // la police d'un point (10,5 → 9,5 px) plutôt que d'ellipser. Mesuré, pas deviné.
+  // (OUTILS-ETUDES-1 — `descSmall` retiré : la desc du menu n'est plus tronquée, elle passe sur 2 lignes.)
 }
 
 //: les 3 familles, dans l'ordre d'affichage de la planche N-Outils. Rail.tsx rend chaque famille avec
@@ -60,7 +59,7 @@ export const MODULES: ModuleDef[] = [
     label: 'Annuaire PLU', desc: 'Le règlement d\'urbanisme de chaque commune.' },
 
   // 2. Permis — Radar permis (M03) + « au point mort » (M04, filtre ; clé promesses aliasée).
-  { key: 'permis', num: 'M03', group: 'secteur', descSmall: true,   // phrase planche trop longue en 10,5px → 9,5px
+  { key: 'permis', num: 'M03', group: 'secteur',
     label: 'Permis', desc: 'Les autorisations d\'urbanisme, récentes ou anciennes.' },
   { key: 'promesses', num: 'M04', group: 'secteur', hidden: true,
     label: 'Permis', desc: 'Les « dormants » (PC accordés jamais réalisés) sont un filtre de l’outil Permis' },
@@ -112,11 +111,11 @@ export const MODULES: ModuleDef[] = [
     label: 'Unités foncières', desc: 'Parcelles voisines rattachées à une même personne.' },
 
   // 13. Successions à venir — OUTILS-MUSCLER-1 A : radar patrimonial (jamais « est en succession »).
-  { key: 'successions', num: 'M28', group: 'prospecter', descSmall: true,   // phrase planche trop longue en 10,5px → 9,5px
+  { key: 'successions', num: 'M28', group: 'prospecter',
     label: 'Successions à venir', desc: 'Parcelles de sociétés repérées par l’âge des dirigeants.' },
 
   // 14. Solaire et piscines — M26 : toits exposés + piscines (parcel_solar/PVGIS, gelé 11/07/2026).
-  { key: 'prospection-solaire', num: 'M26', group: 'prospecter', descSmall: true,   // phrase planche trop longue en 10,5px → 9,5px
+  { key: 'prospection-solaire', num: 'M26', group: 'prospecter',
     label: 'Solaire et piscines', desc: 'Les toits bien exposés et les piscines déjà construites.' },
 
   // ── Clés RÉSOLVANTES sans carte (hidden) ──

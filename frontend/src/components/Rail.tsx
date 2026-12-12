@@ -118,14 +118,15 @@ function OutilCard({ m, open }: { m: (typeof MODULES)[number]; open: (k: string)
       data-outil={m.key}
       onClick={() => open(m.key)}
       /* RETOURS-4 S3/S8 — survol PLEIN (dégradé vert profond, contenu inversé en encre sombre) via .hover-fill. */
+      /* OUTILS-ETUDES-1 (retouche lisibilité, planche N-Outils) — liseré vert 3 px (override local du
+         2 px de .door-hot, pour ne pas toucher les autres cartes .door-hot). */
       className="door door-hot hover-fill mb-0 w-full text-left"
+      style={{ borderLeftWidth: '3px' }}
     >
-      <div className="text-xs font-medium text-txt">{m.label}</div>
-      {/* RETOURS-7 Z3 — une SEULE ligne : nowrap + ellipse (truncate). Les descriptions trop longues
-          pour la largeur du panneau (mesuré) portent `descSmall` → police réduite d'un point plutôt
-          qu'une ellipse. `title` garde le texte intégral au survol. */}
-      <div
-        className={`mt-0.5 truncate leading-snug text-txt-dim ${m.descSmall ? 'text-[9.5px]' : 'text-[10.5px]'}`}>
+      <div className="text-[13px] font-semibold text-txt">{m.label}</div>
+      {/* OUTILS-ETUDES-1 — description 12 px, sur DEUX lignes si besoin, JAMAIS tronquée (plus de
+          truncate ni de descSmall) : la phrase d'accroche de la planche reste lisible en entier. */}
+      <div className="mt-0.5 leading-snug text-[12px] text-txt-dim">
         {m.desc}
       </div>
     </button>
@@ -237,8 +238,9 @@ export function OutilsPanel() {
   return (
     <aside className="flex h-full w-[320px] shrink-0 flex-col border-r border-line bg-surface-1">
       <div className="shrink-0 px-5 pb-2 pt-5">
-        <h2 className="text-sm font-medium text-txt-hi">Outils</h2>
-        <p className="mt-0.5 text-[11px] leading-snug text-txt-dim">
+        {/* OUTILS-ETUDES-1 (retouche lisibilité) — titre 16 px, sous-titre 12 px (planche N-Outils). */}
+        <h2 className="text-[16px] font-semibold text-txt-hi">Outils</h2>
+        <p className="mt-0.5 text-[12px] leading-snug text-txt-dim">
           {visibles.length} outils pour chercher, comparer et regarder.
         </p>
       </div>
