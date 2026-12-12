@@ -163,7 +163,7 @@ def prescriptions_plu(session, commune: str, assiette_wkt: str) -> dict:
     geoms = []
     for r in rows:
         g = shp_wkt.loads(r["w"]) if r["w"] else None
-        if g is None or g.is_empty or g.area < 1.0:
+        if g is None or g.is_empty or g.area <= 0.0:
             continue
         out[_PRESCRIPTIONS_RETIREES[r["subtype"]]] += 1
         out["libelles"].append(f"{r['name'] or _PRESCRIPTIONS_RETIREES[r['subtype']]} ({g.area:.0f} m²)")
@@ -466,7 +466,7 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
         assiette = Polygon()
     elif zonee and geom_c is not None:
         full_c = assiette.intersection(geom_c)
-        if perimetre_projet is not None or aire_dessin_pleine - float(full_c.area) > max(1.0, 0.005 * aire_dessin_pleine):
+        if perimetre_projet is not None or not geom_c.covers(assiette) and assiette.difference(geom_c).area > 1e-8:
             assiette = _plus_grand_polygone(full_c)  # frame d'implantation = plus grand morceau constructible
     aire_dessin = float(assiette.area)
     if perimetre_projet is not None and aire_dessin_pleine > 0:
