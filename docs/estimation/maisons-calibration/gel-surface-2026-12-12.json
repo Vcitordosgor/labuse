@@ -1,0 +1,18 @@
+{
+  "au": "2026-12-12",
+  "debut": "2026-12-13",
+  "fin": "2027-12-12",
+  "versions": {
+    "archive": "442bdc112527dec520db9714f8ef49bbf55182da97df18941f79b6002d584c50",
+    "attributs": "2d08b4323f5f9b6799038ca5ca14a41fd53caf86eccf9d24b32e43d24e4c0ecb",
+    "moteur": "a94dece67c57a747d1d93b9d526d25c0cbb069ad09954fe6c469c8b3e7d890f2",
+    "banc": "c13ba03c7e927ac36e7c6c694c4c839f8d92a7ba6b618bf0c5e2f6cc36e88365",
+    "controle": "6c281b4431eac47e4d232a7db03ac3bcb57468cfd2098f45679e47a0e5bddee3",
+    "calibration": "0959d87ae95f95a493177ba57b91b1c9ef1bd1598d6532eb21262fda6e6ab96d",
+    "python": "3.12.13",
+    "numpy": "2.5.2",
+    "sklearn": "1.9.0"
+  },
+  "n_temoins": 107,
+  "temoins_sha256": "0fbb1996eecdb317fa41fc9648638f53479b81515ee9ff27a7f925e0254e7fd5"
+}
