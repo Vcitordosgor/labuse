@@ -35,6 +35,9 @@ export function reserveFonciere(v: EtudeVariante) {
   if (echecs.length) return 'Contrôle en échec · ' + [...new Set(echecs)].join(', ')
   if (v.decision?.statut === 'À revoir' || v.decision?.controles?.['Échoué']) return 'Le plan est à revoir.'
   if (v.decision?.lecture?.acces_isole) return 'La desserte d’une partie des logements reste à justifier.'
+  if (v.controles?.some(c => c.nom === 'Accès en zone rouge (PPR)' && c.resultat === 'À confirmer')) {
+    return 'Le raccord à la rue traverse la zone rouge du PPR. Sa recevabilité reste à établir.'
+  }
   return null
 }
 

@@ -43,6 +43,9 @@ def chiffrer(payload, variante, saisie):
         reserve = "Le plan est à revoir."
     elif (decision.get("lecture") or {}).get("acces_isole"):
         reserve = "La desserte d’une partie des logements reste à justifier."
+    elif any(c.get("nom") == "Accès en zone rouge (PPR)" and c.get("resultat") == "À confirmer"
+             for c in variante.get("controles") or []):
+        reserve = "Le raccord à la rue traverse la zone rouge du PPR. Sa recevabilité reste à établir."
     quantites = [variante["programme"].get("surface_tenue_m2"), variante["resume"].get("sdp_m2"),
                  variante.get("stationnement", {}).get("places"), 1, 1]
     if any(not isinstance(q, (float, int)) or isinstance(q, bool) or not Decimal(str(q)).is_finite()

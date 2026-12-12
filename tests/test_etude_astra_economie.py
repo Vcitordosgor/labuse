@@ -105,11 +105,13 @@ def test_seul_le_controle_depuis_la_rue_sur_tout_le_sous_sol_autorise_son_prix()
         chiffrer(p, v, h)
 
 
-@pytest.mark.parametrize("cause", ["contrôle", "desserte", "ancienne révision"])
+@pytest.mark.parametrize("cause", ["contrôle", "desserte", "passage en zone rouge", "ancienne révision"])
 def test_un_plan_a_revoir_reste_chiffrable_sans_prix_d_achat(cause):
     p, v, h = dossier()
     if cause == "contrôle":
         v["controles"] = [{"nom": "Largeur de desserte", "resultat": "Échoué"}]
+    elif cause == "passage en zone rouge":
+        v["controles"] = [{"nom": "Accès en zone rouge (PPR)", "resultat": "À confirmer"}]
     elif cause == "desserte":
         v["decision"]["lecture"]["acces_isole"] = "Desserte distincte à justifier."
     else:
