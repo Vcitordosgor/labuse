@@ -545,8 +545,24 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
             if premier[0] is not None or not premier[1].faisable_sans_stationnement:
                 return premier
             autre.parking_compact = True
+            # Le plateau complet peut imposer une place de trop pour la
+            # pleine terre. Essayer aussi le palier précédent du barème.
+            from collections import Counter
+            reduit = copy(autre)
+            reduit.objets = [copy(o) for o in autre.objets]
             second = _finir(autre)
-            return second if second[0] is not None else premier
+            if second[0] is not None:
+                return second
+            c = second[1]
+            if ("Perméabilité" in c.motif and c.places_imposees and c.places_imposees > 1
+                    and retirer_pour_stationnement(reduit, conv, regles, type_projet,
+                                                   c.places_imposees - 1, repartition)):
+                if not maximum or maximum.couvre_fixes(
+                        Counter(o.type_logement for o in reduit.of("module"))):
+                    essai = _finir(reduit)
+                    if essai[0] is not None:
+                        return essai
+            return premier
         # ETUDE-PRO-1 (essai 6) — et le sous-sol pavé avec ou sans décalage de grille : plus de places n'est pas
         # toujours un meilleur plan (T05 maximum : sans retrait de logements faute de places, le plan R+4 échoue).
         from copy import copy as _cp
