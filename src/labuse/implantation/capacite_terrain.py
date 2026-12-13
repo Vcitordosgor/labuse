@@ -252,72 +252,81 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
             continue
         vus.add(n)
         cv = getattr(source, "conv_etude", None) or conv
-        limites = plafonds(regles, cv, n)
-        if not complet(regles, cv, limites):
-            continue
-        marge = min(plafond - h for _, h, plafond, _ in limites)
-        borne = limite_terrassement(regles, cv)
-        amplitude = borne + min(marge, borne)
-        zone = unary_union([terrain.zone_implantation, *terrain.zone_morceaux])
-        ecart = cv.retrait_inter_barre_m
-        if regles.distance_constructions.est_chiffrable:
-            ecart = max(ecart, distance_requise(regles.distance_constructions, n, cv)[0])
-        def implantations():
-            for dessin, parts in decoupages(cotes.fond, zone, amplitude):
-                if dessin != "parallele" and regles.insee == "97411":
-                    large = max(ecart_min, min(regles.hauteur_egout.valeur or 0, cv.hauteur_egout_m(n) + borne))
-                    if large > ecart_min:
-                        yield dessin, parts, large
-                yield dessin, parts, ecart_min
+        # L'orientation et la largeur du replat diffèrent du terrain entier.
+        # Comparer la profondeur gagnante à plat et les extrêmes du catalogue.
+        profondeurs = [cv.profondeur_m]
+        if conv.profondeurs_essai:
+            catalogue = (conv.profondeur_m, *conv.profondeurs_essai)
+            profondeurs.extend([min(catalogue), max(catalogue)])
+        from dataclasses import replace
+        for profondeur in dict.fromkeys(profondeurs):
+            cv = replace(cv, profondeur_m=profondeur, profondeurs_essai=())
+            limites = plafonds(regles, cv, n)
+            if not complet(regles, cv, limites):
+                continue
+            marge = min(plafond - h for _, h, plafond, _ in limites)
+            borne = limite_terrassement(regles, cv)
+            amplitude = borne + min(marge, borne)
+            zone = unary_union([terrain.zone_implantation, *terrain.zone_morceaux])
+            ecart = cv.retrait_inter_barre_m
+            if regles.distance_constructions.est_chiffrable:
+                ecart = max(ecart, distance_requise(regles.distance_constructions, n, cv)[0])
+            def implantations():
+                for dessin, parts in decoupages(cotes.fond, zone, amplitude):
+                    if dessin != "parallele" and regles.insee == "97411":
+                        large = max(ecart_min, min(regles.hauteur_egout.valeur or 0, cv.hauteur_egout_m(n) + borne))
+                        if large > ecart_min:
+                            yield dessin, parts, large
+                    yield dessin, parts, ecart_min
 
-        ecart_min = ecart
-        for dessin, parts, ecart in implantations():
-            if not parts:
-                continue
-            frame = Frame.depuis(parts[0])
-            scene = scene_depuis(terrain, frame)
-            scene.terrain_etude = terrain
-            poses = 0
-            for part in parts[:24 if dessin == "parallele" else 60]:
-                g = frame.to_local(part)
-                if poses:
-                    deja = unary_union([o.geom_local for o in scene.of("batiment_emprise")])
-                    g = g.difference(deja.buffer(ecart))
-                g = max(getattr(g, "geoms", [g]), key=lambda x: x.area, default=None)
-                if g is None or g.geom_type != "Polygon" or g.area < 60:
+            ecart_min = ecart
+            for dessin, parts, ecart in implantations():
+                if not parts:
                     continue
-                if dessin == "parallele":
-                    pose = poser_dans_morceau(scene, cv, g, repartition=repartition, niveaux=n, ref=f"P{poses+1}")
-                else:
-                    pose = aile_sur_replat(scene, cv, g, repartition, n, f"P{poses+1}", cadrage=g)
-                if not pose:
+                frame = Frame.depuis(parts[0])
+                scene = scene_depuis(terrain, frame)
+                scene.terrain_etude = terrain
+                poses = 0
+                for part in parts[:24 if dessin == "parallele" else 60]:
+                    g = frame.to_local(part)
+                    if poses:
+                        deja = unary_union([o.geom_local for o in scene.of("batiment_emprise")])
+                        g = g.difference(deja.buffer(ecart))
+                    g = max(getattr(g, "geoms", [g]), key=lambda x: x.area, default=None)
+                    if g is None or g.geom_type != "Polygon" or g.area < 60:
+                        continue
+                    if dessin == "parallele":
+                        pose = poser_dans_morceau(scene, cv, g, repartition=repartition, niveaux=n, ref=f"P{poses+1}")
+                    else:
+                        pose = aile_sur_replat(scene, cv, g, repartition, n, f"P{poses+1}", cadrage=g)
+                    if not pose:
+                        continue
+                    poses += 1
+                if not poses:
                     continue
-                poses += 1
-            if not poses:
-                continue
-            # Retirer une barre entière si les surfaces ou le stationnement ne tiennent pas.
-            for nombre in range(poses, 0, -1):
-                essai = copy(scene)
-                refs = {f"P{i+1}" for i in range(nombre)}
-                essai.objets = [copy(o) for o in scene.objets if o.ref in refs]
-                trouve = False
-                variantes = [essai]
-                if nombre == 2 and dessin != "parallele" and ecart == ecart_min:
-                    variantes.extend(sorted(decaler_ailes(essai, frame.to_local(zone)),
-                                            key=lambda sc: -sc.of("batiment_emprise")[0].geom_local.distance(
-                                                sc.of("batiment_emprise")[1].geom_local)))
-                for essai in variantes:
-                    paquet, candidat = moteur._evaluer(
-                        terrain, frame, cv, regles, "barres_multiples", n, 1., repartition,
-                        stationnement, niveaux_ss, type_projet, scene_preparee=essai)
-                    if paquet is not None:
-                        paquet[0].conv_etude = cv
-                        paquet[0].implantation_pente = dessin
-                        cle = moteur._clef(objectif, paquet[5], paquet[1], n, "barres_multiples", 1.)
-                        candidats.append((cle, paquet, "barres_multiples", n, 1.))
-                        trouve = True
-                if trouve:
-                    break
+                # Retirer une barre entière si les surfaces ou le stationnement ne tiennent pas.
+                for nombre in range(poses, 0, -1):
+                    essai = copy(scene)
+                    refs = {f"P{i+1}" for i in range(nombre)}
+                    essai.objets = [copy(o) for o in scene.objets if o.ref in refs]
+                    trouve = False
+                    variantes = [essai]
+                    if nombre == 2 and dessin != "parallele" and ecart == ecart_min:
+                        variantes.extend(sorted(decaler_ailes(essai, frame.to_local(zone)),
+                                                key=lambda sc: -sc.of("batiment_emprise")[0].geom_local.distance(
+                                                    sc.of("batiment_emprise")[1].geom_local)))
+                    for essai in variantes:
+                        paquet, candidat = moteur._evaluer(
+                            terrain, frame, cv, regles, "barres_multiples", n, 1., repartition,
+                            stationnement, niveaux_ss, type_projet, scene_preparee=essai)
+                        if paquet is not None:
+                            paquet[0].conv_etude = cv
+                            paquet[0].implantation_pente = dessin
+                            cle = moteur._clef(objectif, paquet[5], paquet[1], n, "barres_multiples", 1.)
+                            candidats.append((cle, paquet, "barres_multiples", n, 1.))
+                            trouve = True
+                    if trouve:
+                        break
         if len(vus) >= 3:
             break
     return candidats
