@@ -104,7 +104,7 @@ export async function chercherStationnement(body: EtudeIn, calculer: (d: EtudeIn
     { ...body, stationnement: 'rdc', niveaux_sous_sol: undefined },
     { ...body, stationnement: 'sous_sol', niveaux_sous_sol: 1 },
     { ...body, stationnement: 'sous_sol', niveaux_sous_sol: 2 },
-  ].filter(d => (!body.programme?.rdc && body.type_projet !== 'collectif_villas') || d.stationnement !== 'rdc') : [body]
+  ].filter(d => (!body.programme?.rdc && body.type_projet !== 'foyers' && body.type_projet !== 'collectif_villas') || d.stationnement !== 'rdc') : [body]
   let meilleure: Solution | undefined
   let capacite = 0
   for (const demande of demandes) {

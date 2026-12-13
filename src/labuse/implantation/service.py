@@ -909,7 +909,7 @@ def _bilan_collectif(terrain_pub: dict, variante: Optional[dict]) -> dict:
 
 
 # ------------------------------------------------------------------ ETUDE-V6 (Lot C) : stationnement
-_TYPES_PROJET = {"collectif_villas", "maisons", "collectif", "etudiante", "senior", "social", "lotissement"}
+_TYPES_PROJET = {"foyers", "collectif_villas", "maisons", "collectif", "etudiante", "senior", "social", "lotissement"}
 
 # Destinations ouvrant une catégorie L151-34 (donc un plafond national L151-35 « sous condition
 # d'éligibilité ») : le NOM commercial ne prouve pas la catégorie juridique → toujours « À confirmer ».
@@ -1644,6 +1644,13 @@ def valider_entree_etude(entree: dict) -> None:
     if type_projet not in _TYPES_PROJET:
         raise ValueError(f"type de projet inconnu : {type_projet}")
     programme = entree.get("programme") or {}
+    if type_projet == "foyers":
+        if not entree.get("idus") or any(not idu.startswith("97411") for idu in entree["idus"]):
+            raise ValueError("Barème des foyers vérifié seulement à Saint-Denis.")
+        if (programme.get("mode") != "maximum" or programme.get("parts") != {"Studio": 100}
+                or programme.get("fixes") or programme.get("lignes") or entree.get("stationnement") == "rdc"
+                or (programme.get("rdc") or {}).get("usage", "local_commun") != "local_commun"):
+            raise ValueError("Foyer en studios avec local commun en rez-de-chaussée uniquement.")
     if type_projet == "collectif_villas":
         if not entree.get("idus") or any(not idu.startswith("97411") for idu in entree["idus"]):
             raise ValueError("Collectif avec villas disponible seulement à Saint-Denis pour le barème commun de stationnement.")
@@ -1772,6 +1779,10 @@ def _calculer_payload(session, entree, cotes):
         if (maximum.parts.get("Studio") or maximum.fixes.get("Studio")) and not _specs_max:
             _specs_max = specs_programme({"lignes": [{"type": "Studio"}]})
         conv = conventions_programme(conv, _specs_max, programme)
+        if type_projet == "foyers" and not conv.rdc_activite:
+            from dataclasses import replace
+            conv = replace(conv, rdc_activite={"usage": "local_commun",
+                                              "surface_m2": round(conv.empreinte_module_m2("Studio"), 1)})
     if isinstance(programme, dict) and programme.get("mode") == "saisi":
         demande, repartition, surfaces = _programme_vers_demande(programme)
         if surfaces:                      # les surfaces saisies surchargent aussi les modules
@@ -2276,7 +2287,7 @@ def _calculer_payload(session, entree, cotes):
     from .marche_etude import repere_vefa
     from .decision import bilan_assiette, reserve_sol
     reserve = reserve_sol(ref_scn.regles, t.aire_nette_m2)
-    if conv.rdc_activite:
+    if conv.rdc_activite and type_projet != "foyers":
         _payload["reserve_activite"] = (
             "Le plan réserve le local. Les places indiquées concernent les logements seuls. "
             "Destination, accès et stationnement du local à vérifier avant de chiffrer.")
@@ -2289,7 +2300,7 @@ def _calculer_payload(session, entree, cotes):
             comparaison.update(maximum_reglementaire=None, capacite_terrain=None, hors_bleu=None)
         _payload["comparaison_terrain"] = comparaison
         if not reserve and comparaison["capacite_terrain"] is None:
-            _payload["reserve_terrain"] = comparaison["motif"] + " Esquisse à plat exclue du prix."
+            _payload["reserve_terrain"] = comparaison["motif"] + " Calcul du prix refusé pour le plan à plat."
             _payload["capacite_maximale"] = None
             _payload["statut_global"] = "À compléter"
     if reserve:

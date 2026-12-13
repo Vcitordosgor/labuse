@@ -1618,6 +1618,13 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
     idus = idus or IDUS_ETANG_SALE
     conv = conv or charger_conventions()
     terrain, regles, _zone = _charger(session, idus, zone, conv, avec_pente)
+    if type_projet == "foyers":
+        from .ppr_bleu import cle
+        if not regles.stationnement or not regles.stationnement.has_destination("senior"):
+            raise ValueError("Barème de stationnement des foyers non établi dans cette zone.")
+        if any(cle(z["attrs"]) in {("97411", "2012-10-17", k) for k in ("B2", "RB2")}
+               and z["geom"].area > 0 for z in terrain.ppr_zones):
+            raise ValueError("PPR § 8.1 p. 53-54 · établissement sensible interdit en B2. Implantation hors de cette zone à établir.")
     conv = _conventions_desserte(conv, regles, programme, stationnement_mode)
     # DOCS-COHERENCE-1 (F6, décision Vic) — plafond national du Code de l'urbanisme appliqué quand il
     # est PLUS restrictif que le PLU (« le PLU ne s'applique que s'il est plus favorable »). L151-35 :

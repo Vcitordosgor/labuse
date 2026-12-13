@@ -55,6 +55,7 @@ class Regle:
 DESTINATION_PAR_PROJET: dict[str, str] = {
     "collectif": "collectif",
     "social": "social",
+    "foyers": "senior",  # Saint-Denis XVII, ligne foyers et résidences sociales
     "senior": "senior",
     "etudiante": "etudiant",
     "lotissement": "individuel",

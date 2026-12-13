@@ -40,3 +40,32 @@ def test_sous_sol_entierement_interdit_ne_genere_pas_de_place():
     from labuse.implantation.conventions import charger
     scene = NS(interdit_ss=zone()["interdit_ss"], zone_local=box(0, 0, 10, 10), ppr_rouge_local=None)
     assert _pack_niveau(_footprint_sous_sol(scene), charger(), 10) == ([], [])
+
+
+def test_foyers_uniquement_avec_services_et_bareme_lu():
+    import pytest
+    from labuse.implantation.service import valider_entree_etude
+    from labuse.implantation.regles import DESTINATION_PAR_PROJET
+    q = dict(idus=["97411000000000"], type_projet="foyers", stationnement="aerien",
+             programme={"mode": "maximum", "parts": {"Studio": 100}})
+    valider_entree_etude(q)
+    assert DESTINATION_PAR_PROJET["foyers"] == "senior"
+    for autre in (dict(stationnement="rdc"), dict(idus=["97402000000000"]),
+                  dict(programme=dict(mode="maximum", parts={"T2": 100}))):
+        with pytest.raises(ValueError):
+            valider_entree_etude(q | autre)
+
+
+def test_ud_hauteur_prospect_sans_bonus_de_voie():
+    from shapely.geometry import LineString
+    from labuse.implantation.hauteurs_terrain import toit_projet, complet
+    voie = LineString([(0, 0), (25, 0)])
+    scene = NS(terrain_etude=NS(voie_edges=[voie], voie_hypothese=True),
+               of=lambda kind: [NS(ref="A", geom_world=box(0, 4.357, 10, 14))])
+    regles = NS(insee="97411", zone="Ud")
+    conv = NS(hauteur_sommet_m=lambda n: 12)
+    limites = toit_projet(scene, "A", {}, [], conv, regles, 4)
+    assert complet(regles, conv, limites)
+    assert limites[0][2] == 14.35 and "confirmer" in limites[0][3].citation
+    scene.terrain_etude.voie_edges = []
+    assert not toit_projet(scene, "A", {}, [], conv, regles, 4)

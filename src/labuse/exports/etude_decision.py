@@ -136,6 +136,9 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
             synthese += "<p>Prescriptions du PPR à respecter. " + (
                 f"{nombre(hors)} logements trouvés hors bleu avant étude de la rampe."
                 if hors is not None else "La zone bleue ne vaut pas interdiction générale.") + "</p>"
+    if e.get("type_projet") == "foyers":
+        commun = (v.get("programme") or {}).get("rdc_activite") or {}
+        synthese += f'<p>Services communs au RDC · {surface(commun.get("surface_m2"))} réservés. Bilan des studios seuls. Services, commerces et bureaux hors chiffrage. Accessibilité à vérifier.</p>'
     if payload.get("reserve_activite"):
         local = (v.get("programme") or {}).get("rdc_activite") or {}
         usage = {"local_commun": "local commun", "commerce": "commerce", "bureaux": "bureaux"}.get(local.get("usage"), "local")
