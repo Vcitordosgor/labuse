@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import {
   getCadrageCompteur, getParcoursEtat, getProjet, patchProjet, projetVersCrm, setStatutParcelle,
+  exportRetenuesUrl, telechargerFichier,
   type Cadrage, type PalierDA, type ParcoursEtat, type ParcoursItem, type StatutParcelle,
 } from '../../lib/api'
 import { palierDe, usePaliersDA } from '../../lib/usePaliers'
@@ -116,9 +117,12 @@ function LigneParcelle({ it, onDragStart, onRetenir, onEcarter, onFiche, onVoir 
       {/* DA-FIX-5 P5 — la dernière colonne est `auto` (les 3 icônes 32 px + gaps = 108 px ne rentraient
           pas dans 96 px et débordaient sur la surface) ; `pl-3` garantit ≥ 12 px entre « 300 m² » et l'œil. */}
       <div className="flex justify-end gap-1.5 pl-3">
-        {/* RETOURS-12 J1 — ŒIL AMBRE (couleur Projet) : voir la parcelle sur la carte EN ORTHO, délimitée,
-            sans quitter le projet ni perdre l'état de la liste (focusParcelle, même geste que O1/O12). */}
-        <Bouton icone niveau="secondaire" ton="vert" data-tri-voir onClick={onVoir} aria-label="Voir sur la carte (vue aérienne)">
+        {/* COCORICO-1 (pt 7) — l'ŒIL ouvre la FICHE PARCELLE par-dessus la page du projet (overlay
+            `select`, selectedIdu posé SANS changer de vue) : la vue reste 'projets' et openProjet
+            intact, donc le kanban garde son état (onglet, défilement, pagination). La croix de la
+            fiche (fermerFicheParcelle) revient au projet dans l'état exact. Avant : focusParcelle
+            `{ortho:true}` basculait sur la carte. */}
+        <Bouton icone niveau="secondaire" ton="vert" data-tri-voir onClick={onVoir} aria-label="Ouvrir la fiche de la parcelle">
           <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6">
             <path d="M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5Z" /><circle cx="10" cy="10" r="2.2" />
           </svg>
@@ -210,7 +214,7 @@ function facetteLabels(c: Cadrage): { key: keyof Filters; label: string }[] {
 /** VUE PROJET V5 — quatre étages (identité · analyse · progression · tri), lisibles d'un coup d'œil. */
 export function ProjetKanban({ pid, nom }: { pid: number; nom: string }) {
   const qc = useQueryClient()
-  const { setOpenProjet, algoModale, setAlgoModale, focusParcelle } = useApp()
+  const { setOpenProjet, algoModale, setAlgoModale, focusParcelle, select } = useApp()
   const [drag, setDrag] = useState<{ idu: string; from: StatutParcelle } | null>(null)
   const [overCol, setOverCol] = useState<StatutParcelle | null>(null)
   const [editing, setEditing] = useState(false)
@@ -492,7 +496,7 @@ export function ProjetKanban({ pid, nom }: { pid: number; nom: string }) {
                       onDragStart={() => setDrag({ idu: it.idu, from: 'proposee' })}
                       onRetenir={() => decide.mutate({ idu: it.idu, statut: 'retenue' })}
                       onEcarter={() => decide.mutate({ idu: it.idu, statut: 'ecartee' })}
-                      onVoir={() => focusParcelle(it.idu, { ortho: true })}
+                      onVoir={() => select(it.idu)}
                       onFiche={() => focusParcelle(it.idu, { fiche: true })} />
                   ) : (
                     <MiniLigne key={it.idu} it={it} col={col.key}
@@ -513,15 +517,21 @@ export function ProjetKanban({ pid, nom }: { pid: number; nom: string }) {
                   </div>
                 )}
                 {col.key === 'retenue' && (etat?.counts?.retenue ?? 0) > 0 && (
-                  <div data-kanban-retenues-actions className="flex shrink-0 gap-2 border-t border-line-2 bg-surface-2 px-3.5 py-2.5">
-                    <Bouton niveau="secondaire" ton="vert" data-kanban-crm disabled={versCrm.isPending}
-                      onClick={() => versCrm.mutate()}
-                      className="flex-1">{versCrm.isPending ? 'Envoi…' : '→ CRM'}</Bouton>
-                    <Bouton niveau="secondaire" ton="vert" data-kanban-courrier onClick={() => {
-                      const idus = (etat?.retenues ?? []).map((r) => r.idu)
-                      const s = useApp.getState(); s.setCourrierPrefillIdus(idus); s.setOpenProjet(null); s.setView('cartes'); s.setModule('courriers')
-                    }}
-                      className="flex-1">✉ Courrier ({etat?.counts?.retenue ?? 0})</Bouton>
+                  <div data-kanban-retenues-actions className="flex shrink-0 flex-col gap-2 border-t border-line-2 bg-surface-2 px-3.5 py-2.5">
+                    <div className="flex gap-2">
+                      <Bouton niveau="secondaire" ton="vert" data-kanban-crm disabled={versCrm.isPending}
+                        onClick={() => versCrm.mutate()}
+                        className="flex-1">{versCrm.isPending ? 'Envoi…' : '→ CRM'}</Bouton>
+                      <Bouton niveau="secondaire" ton="vert" data-kanban-courrier onClick={() => {
+                        const idus = (etat?.retenues ?? []).map((r) => r.idu)
+                        const s = useApp.getState(); s.setCourrierPrefillIdus(idus); s.setOpenProjet(null); s.setView('cartes'); s.setModule('courriers')
+                      }}
+                        className="flex-1">✉ Courrier ({etat?.counts?.retenue ?? 0})</Bouton>
+                    </div>
+                    {/* COCORICO-1 (pt 10) — export Excel de TOUTES les retenues du projet (le serveur les
+                        sert en entier) : « LABUSE - <projet> - JJ-MM-AAAA.xlsx ». */}
+                    <Bouton niveau="secondaire" ton="vert" data-kanban-export-retenues
+                      onClick={() => telechargerFichier(exportRetenuesUrl(pid))}>Exporter en Excel</Bouton>
                   </div>
                 )}
               </div>

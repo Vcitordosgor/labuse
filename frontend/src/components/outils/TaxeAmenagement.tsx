@@ -213,7 +213,8 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
         {releve && <div data-taxe-votes className="text-[11px] text-txt-mut">
           {communal ? <><b>Exonérations communales publiées</b> · {communal}.</>
             : `${prefill.data?.commune ?? 'La commune'} n’a voté aucune exonération facultative (délibérations publiées par la DGFiP).`}
-          {' '}{departemental ? `Exonérations départementales · ${departemental}.` : 'Aucune exonération facultative départementale publiée.'} <a className="text-mint" href={releve.source} target="_blank" rel="noreferrer">DGFiP · relevé du {fmtJMA(releve.releve_le)}</a>
+          {/* COCORICO-1 (pt 12) — mention de mise à jour « relevé du … » retirée (décision du 02/12). */}
+          {' '}{departemental ? `Exonérations départementales · ${departemental}.` : 'Aucune exonération facultative départementale publiée.'} <a className="text-mint" href={releve.source} target="_blank" rel="noreferrer">DGFiP</a>
         </div>}
         {categories.length > 0 && <details className="rounded border border-line p-2 text-xs text-txt-mut">
           <summary className="cursor-pointer font-medium">Autres catégories fiscales</summary>
@@ -419,8 +420,9 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
               </div>
               <p data-taxe-prov-communal className="pl-0.5 text-[9px] leading-snug text-txt-dim">
                 Source : {r.taux_communal_source === 'public' ? <a className="text-mint hover:underline" href="https://data.economie.gouv.fr/explore/dataset/delta_deliberation_tam_17_01_23/" target="_blank" rel="noreferrer">délibération communale (DGFiP)</a> : 'taux saisi'}
+                {/* COCORICO-1 (pt 12) — la date d'EFFET de la délibération reste ; la date de mise à
+                    jour « relevé le … » est retirée (décision du 02/12). */}
                 {r.taux_communal_delib_date ? ` · effet le ${fmtJMA(r.taux_communal_delib_date)}` : ''}
-                {r.taux_communal_maj_at ? ` · relevé le ${fmtJMA(r.taux_communal_maj_at)}` : ''}
                 {r.taux_communal_perime ? ' · ⚠ non rafraîchi depuis plus d’un an' : ''}
               </p>
             </div>
@@ -435,8 +437,8 @@ function ProjetTaxe({ prefillIdu }: { prefillIdu: string }) {
                 Source : {r.part_departementale_confirmee
                   ? 'Conseil départemental 974 (délibération — plafond légal 2,5 %)'
                   : 'plafond légal CGI art. 1635 quater — taux simulé au plafond, à confirmer'}
+                {/* COCORICO-1 (pt 12) — mention de mise à jour « vérifié le … » retirée (décision du 02/12). */}
                 {` · barème ${r.annee}`}
-                {c.meta.releve_le ? ` · vérifié le ${fmtJMA(c.meta.releve_le)}` : ''}
               </p>
             </div>
           )}

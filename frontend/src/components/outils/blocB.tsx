@@ -12,6 +12,23 @@ import { EmptyState, ErrorState, ParcelleIntrouvable } from '../States'
 import { estParcelleIntrouvable, messageParcelleIntrouvable } from '../../lib/parcelleIntrouvable'
 import { Tip } from '../Tip'
 import { Retour } from '../ui/Retour'   // DA-FIX-5 P6 — retour unique (haut gauche)
+import { fmtDateNum } from '../../lib/format'   // COCORICO-1 pt 12 — dates de document au format FR
+
+// COCORICO-1 (pt 12, décision du 02/12 ; reprise pt 4) — les DATES DE MISE À JOUR des données ne
+// s'affichent pas dans l'app ; seules les dates de documents officiels restent. On retire du texte
+// servi les mentions de fraîcheur « état … (aléas) DEAL … au <date> » et « dernière pièce connue de
+// LABUSE au <date> » SANS toucher aux dates de documents (« porter à connaissance du … », « approuvé
+// le … », « délibération du … », millésimes). La 1re règle est élargie (reprise pt 4) pour attraper
+// les variantes « état et aléas DEAL au … » / « état des aléas DEAL au … » : un segment commençant par
+// « état », contenant « DEAL » puis « au » (jamais un libellé de document, qui ne commence pas par
+// « état … DEAL … au »).
+function sansDatesMaj(texte: string | null | undefined): string {
+  return (texte ?? '')
+    .replace(/\s*[—·-]?\s*état[^.·—]*?\bDEAL\b[^.·—]*?\bau\b[^.·—]*/i, '')
+    .replace(/\s*[—·-]?\s*dernière pièce connue de LABUSE au[^.·—]*/i, '')
+    .replace(/\s*[—·-]\s*$/, '')
+    .trim()
+}
 
 function Banner({ children }: { children: React.ReactNode }) {
   return (
@@ -66,14 +83,23 @@ export function O5Servitudes() {
   }
   const actionStyle = 'text-[11px] font-medium text-mint underline underline-offset-2'
   function effet(a: Alerte) {
+    // COCORICO-1 (pt 12) — on retire les mentions de mise à jour des données du couple source · date
+    // (« état et aléas DEAL au … », « dernière pièce connue de LABUSE au … ») ; les dates de documents
+    // officiels (porter à connaissance, approbation, délibération) sont conservées.
+    const src = sansDatesMaj(a.source)
+    const dte = sansDatesMaj(a.date)
+    // COCORICO-1 (pt 12) — « sur 100 % de la parcelle » déjà dit dans l'effet → la ligne « Toute la
+    // parcelle » ferait doublon : on ne la montre pas dans ce cas.
+    const dit100 = /100\s*%\s*de la parcelle/i.test(a.effet)
     return <div key={a.effet} className="mt-1">
       <p className="text-[11px] leading-snug text-txt">{a.effet}</p>
-      <p className="text-[9.5px] text-txt-dim">{a.source}{a.date && ' · ' + a.date}</p>
+      <p className="text-[9.5px] text-txt-dim">{src}{src && dte ? ' · ' : ''}{dte}</p>
       <div className="flex flex-wrap gap-x-3">
         {/* RETOUCHES-1129 (D n° 51) — zone sur toute la parcelle (≥ 95 %) : le bouton ne ferait que rallumer la
-            parcelle (préemption 18 fois sur 19) → on l'écrit. Sinon le bouton montre le morceau touché. */}
+            parcelle (préemption 18 fois sur 19) → on l'écrit. Sinon le bouton montre le morceau touché.
+            COCORICO-1 (pt 12) — mais pas « Toute la parcelle » si l'effet dit déjà « sur 100 % de la parcelle ». */}
         {!!a.geometries?.length && ((a.part_parcelle_pct ?? 0) >= 95
-          ? <span data-toute-parcelle className="text-[11px] text-txt-dim">Toute la parcelle</span>
+          ? (dit100 ? null : <span data-toute-parcelle className="text-[11px] text-txt-dim">Toute la parcelle</span>)
           : <button className={actionStyle} onClick={() => voirZone(a.geometries!)}>Voir la zone sur la carte</button>)}
         {a.portee === 'parcelle' && <button className={actionStyle} onClick={() => {
           setModuleMap({ idus: [idu], extra: null }); focusParcelle(idu); setMobilePanelOpen(false)
@@ -161,7 +187,9 @@ export function O5Servitudes() {
                     <span className="rounded-full border border-st-creuser/40 bg-st-creuser/10 px-1.5 text-[8.5px] font-medium text-st-creuser">radar PLU</span>
                   </div>
                   <p className="mt-1 text-[11px] leading-snug text-txt">{d.procedure_plu.libelle}{d.procedure_plu.stade ? ` — ${d.procedure_plu.stade}` : ''}. Le document d'urbanisme peut évoluer — voir l'outil PLU.</p>
-                  <p className="mt-0.5 text-[9.5px] text-txt-dim">{d.procedure_plu.source ?? 'radar PLU (Sudocuh)'}{d.procedure_plu.date ? ` · ${d.procedure_plu.date}` : ''}</p>
+                  {/* COCORICO-1 (pt 12) — on retire la date de mise à jour « dernière pièce connue de
+                      LABUSE au … » de la source, et la date de procédure s'écrit au format FR (16/12/2021). */}
+                  <p className="mt-0.5 text-[9.5px] text-txt-dim">{sansDatesMaj(d.procedure_plu.source) || 'radar PLU (Sudocuh)'}{d.procedure_plu.date ? ` · ${fmtDateNum(d.procedure_plu.date) ?? d.procedure_plu.date}` : ''}</p>
                   {communeZone && <button className={actionStyle} onClick={() => voirZone([communeZone.geometry])}>Voir la commune sur la carte</button>}
                   {communes.isError && <button className={actionStyle} onClick={() => communes.refetch()}>Recharger le contour communal</button>}
                   {documentsHttp([d.procedure_plu.source_url ?? '']).map(url => <a key={url} className={actionStyle + ' ml-3'} href={url} target="_blank" rel="noopener noreferrer">Ouvrir la source de la procédure</a>)}

@@ -3954,6 +3954,89 @@ def filtre(c: FiltreCriteres = Depends(),
     return out
 
 
+# COCORICO-1 (pt 10) — plafond de lignes d'un export Excel : protège la base partagée (une liste énorme
+# ne doit pas lancer une requête lourde) et tient sous les 30 s. Au-delà, l'écran feuillette déjà ; le
+# rapport de recette documente ce plafond.
+_EXPORT_LISTE_CAP = 3000
+
+
+@app.get("/export/liste.xlsx")
+def export_liste_xlsx(c: FiltreCriteres = Depends(),
+                      sort: str | None = Query(None, pattern="^(rang|mult|surface|surface_asc|commune|potentiel|adresse|labuse|labuse_potentiel|labuse_vente|labuse_surface|distance)$"),
+                      signal: str | None = Query(None, pattern="^(fort|moyen|faible)$"),
+                      bande: str | None = Query(None, pattern="^(qualite|nc|zero|A|B|C|D)$"),
+                      analyse: int = Query(0, ge=0, le=1),
+                      nom: str = Query("Liste"),
+                      db: Session = Depends(get_db)) -> Response:
+    """COCORICO-1 (pt 10) — export Excel de la « Liste brute » / de l'« Analyse LABUSE ». Réutilise
+    EXACTEMENT la requête de liste de l'écran (`_q_v2_list`, mêmes critères et même run servi) : les
+    valeurs sont celles déjà servies, aucun recalcul. Bornée à `_EXPORT_LISTE_CAP` lignes. La colonne
+    « pièges et risques » n'est pas servie à ce niveau (son calcul serait géométrique lourd, interdit
+    ici) : elle reste vide. L'analyse ajoute Score LABUSE (bande) et Signal."""
+    from ..exports.listes_xlsx import MEDIA_XLSX, classeur_liste_bytes, nom_fichier
+    if not (c.source and c.source.startswith("q_v")):
+        raise HTTPException(status_code=404, detail="source requise : préciser ?source=<run q_v*> (run servi)")
+    if analyse:
+        # COCORICO-1 (reprise, pt 3) — l'« Analyse LABUSE » n'est PAS la même requête que la liste brute :
+        # l'écran lit les scénarios persistés (`parcel_scenario_v2_runs`), SÉLECTION du jeu de filtres
+        # complet, étage 0 inclus et foncier public sans équipement EXCLU (FONCIER-PUBLIC-1). On réutilise
+        # EXACTEMENT cette sélection (même sous-requête `_scenario_selection_sql` + même jointure + même
+        # clause foncier) pour que le nombre de lignes exportées ÉGALE le « N parcelles analysées » affiché.
+        # Valeurs servies telles quelles (bande = Score, Signal depuis score_labuse, zone/surface/état) ;
+        # aucun recalcul. Les colonnes que la carte d'analyse ne porte pas (SDP restante, propriétaire)
+        # restent vides.
+        from ..scoring.scenarios_v2_persist import ensure_table
+        from ..scoring import scenarios_v2_build as _scn_build
+        ensure_table(db)
+        sel_sql, sel_params = _scenario_selection_sql(db, c)
+        rows = db.execute(text(f"""
+            WITH sel AS ({sel_sql})
+            SELECT sv.idu, sv.commune, sv.surface_m2, sv.band AS bande,
+                   sv.zone_prod_zone AS zone, sv.existing_m2, sl.signal_niveau AS signal_niveau
+            FROM sel
+            JOIN parcel_scenario_v2_runs sv ON sv.idu = sel.idu
+                 AND sv.run_label = :scnrun AND sv.scenario = 'keep'
+            LEFT JOIN score_labuse sl ON sl.run_label = sv.run_label AND sl.idu = sv.idu
+            WHERE NOT (sv.public_land AND sv.public_facility IS NULL)
+            ORDER BY sv.idu
+            LIMIT :cap
+        """), {**sel_params, "scnrun": c.source, "cap": _EXPORT_LISTE_CAP}).mappings().all()
+        adr = _scn_build.adresses_pour(db, [r["idu"] for r in rows]) if rows else {}
+        def _etat_scn(ex: int | None) -> str | None:
+            return None if ex is None else ("bati" if ex > 0 else "nu")
+        lignes = [{
+            "idu": r["idu"], "adresse": adr.get(r["idu"]), "commune": r["commune"],
+            "surface_cadastrale_m2": r["surface_m2"], "zone_plu": r["zone"],
+            "etat_bien": _etat_scn(r["existing_m2"]), "sdp_restante_m2": None, "proprietaire_pm": None,
+            "bande": r["bande"], "signal_niveau": r["signal_niveau"],
+        } for r in rows]
+    else:
+        extra, extra_params = c.where()
+        if c.destination:
+            from ..plu.destinations import SOUS_DESTINATIONS
+            if c.destination not in SOUS_DESTINATIONS:
+                raise HTTPException(status_code=400, detail=f"sous-destination inconnue : {c.destination}")
+            interdit = _mem_cached(("dest_interdit", c.destination), 300.0,
+                                   lambda: _destination_interdit_keys(db, c.destination))
+            if interdit:
+                extra += (" AND NOT EXISTS (SELECT 1 FROM parcel_zone_plu zd WHERE zd.idu = p.idu"
+                          " AND (p.commune || '||' || zd.zone_lib) = ANY(:f_dest_x))")
+                extra_params["f_dest_x"] = interdit
+        page = _q_v2_list(db, c.commune, _EXPORT_LISTE_CAP, 0, run_label=c.source,
+                          extra_where=extra, extra_params=extra_params, sort=sort,
+                          signal_niveau=signal, bande_groupe=bande)
+        lignes = [{
+            "idu": r.get("idu"), "adresse": r.get("adresse"), "commune": r.get("commune"),
+            "surface_cadastrale_m2": r.get("surface_m2"),
+            "zone_plu": r.get("zone_fam") or r.get("zone_lib"),
+            "etat_bien": r.get("etat_bien"), "sdp_restante_m2": r.get("sdp_residuelle_m2"),
+            "proprietaire_pm": r.get("proprio"),
+        } for r in page]
+    octets = classeur_liste_bytes(nom, lignes, analyse=bool(analyse))
+    return Response(content=octets, media_type=MEDIA_XLSX,
+                    headers={"Content-Disposition": f'attachment; filename="{nom_fichier(nom)}"'})
+
+
 def _owner_famille(groupe, forme, denom) -> str:
     """Famille de propriétaire (public/prive/inconnu) pour le filtre carte (1.A — DGFiP). Source
     unique : classify_dgfip. `inconnu` = parcelle absente du fichier des morales (= particulier)."""

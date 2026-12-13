@@ -19,12 +19,15 @@ import { estParcelleIntrouvable, MESSAGE_PARCELLE_INTROUVABLE } from '../../lib/
 import { useApp } from '../../store/useApp'
 import { M02 } from './ModulePanel'
 import { VeillePromoteurs } from './VeillePromoteurs'
+import { AcquisitionsRecentes } from './Communes'   // COCORICO-1 pt 11 — porte « Nouveaux propriétaires (sociétés) » venue de l'outil Communes
 
 type Tab = 'possede' | 'construit'
 // RETOURS-15 B5 (P11) — l'outil s'ouvre sur DEUX PORTES : « Un propriétaire » (la recherche puis ses
 // onglets Possession/Construction) · « Toutes les opérations de l'île » (l'exploration générale, ex-
 // « Explorer toutes les opérations → » qui quittait l'onglet). `null` = l'écran d'accueil des portes.
-type Porte = 'proprietaire' | 'operations'
+// COCORICO-1 (pt 11) — troisième porte « acquisitions » : les nouveaux propriétaires (sociétés),
+// changements de millésime DGFiP par commune — venue de l'outil Communes, sa place de prospection.
+type Porte = 'proprietaire' | 'operations' | 'acquisitions'
 
 // U1.4 — EXEMPLES : montrent ce que le champ accepte, un par nature. Nom réel (CBO TERRITORIA), un SIREN,
 // un IDU et une adresse du 974 ; le clic lance la recherche (résolution commune avec la barre).
@@ -192,11 +195,22 @@ export function ScanPatrimoine({ defaultTab = 'possede' }: { defaultTab?: Tab } 
             <div className="text-[12.5px] font-medium text-txt">Toutes les opérations de l'île</div>
             <div className="mt-0.5 text-[10.5px] leading-snug text-txt-dim">Ce que les promoteurs, bailleurs et SEM construisent — filtrable par commune et période.</div>
           </button>
+          {/* COCORICO-1 (pt 11) — porte venue de l'outil Communes : les changements de propriétaire
+              (sociétés) d'un millésime DGFiP à l'autre, par commune. */}
+          <button data-scan-porte="acquisitions" onClick={() => setPorte('acquisitions')} className="door hover-fill mb-0 w-full text-left">
+            <div className="text-[12.5px] font-medium text-txt">Nouveaux propriétaires (sociétés)</div>
+            <div className="mt-0.5 text-[10.5px] leading-snug text-txt-dim">D’un millésime DGFiP à l’autre, par commune — pas forcément un achat.</div>
+          </button>
         </div>
       ) : porte === 'operations' ? (
         /* ───────── PORTE « TOUTES LES OPÉRATIONS » — l'exploration générale. ───────── */
         /* RETOURS-23 (pt 1) — « ← Retour » interne retiré : le bouton unique du haut ramène à l'accueil. */
         <VeillePromoteurs embedded />
+      ) : porte === 'acquisitions' ? (
+        /* ───────── PORTE « NOUVEAUX PROPRIÉTAIRES (SOCIÉTÉS) » (COCORICO-1 pt 11). ───────── */
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+          <AcquisitionsRecentes />
+        </div>
       ) : !owner ? (
         /* ───────── ÉTAT 1 — aucun propriétaire : la recherche SEULE, pas d'onglets. ───────── */
         <>

@@ -37,6 +37,8 @@ const API = process.env.LABUSE_API_DEV ?? 'http://127.0.0.1:8000'
 // la légende retombait sur le repli « matrice » alors que le run servi existe. Le dev raconte
 // désormais la même chose que la prod (FastAPI même origine). '/mutation' retiré (M35 Lot E).
 const apiPaths = ['/map', '/parcels', '/parcelle-etat', '/stats', '/sources', '/filters', '/filtre', '/discover',
+  '/export',   // COCORICO-1 (pt 10) — export Excel des listes (/export/liste.xlsx)
+
   '/health', '/coverage', '/assemblage', '/compare', '/communes', '/v2', '/scoring',
   '/projets', '/ia', '/crm', '/pipeline', '/modules', '/watch', '/share', '/dossier',
   '/faisabilite', '/charge', '/bilan', '/signalement', '/guide',

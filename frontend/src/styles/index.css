@@ -204,6 +204,10 @@
     /* RETOURS-6 U2 — carré d'icône des cartes de la fiche commune : sur l'aplat plein, on l'éclaircit
        (ink translucide) pour que le glyphe (passé en encre sombre par la règle ci-dessus) reste lisible. */
     .hover-fill:hover .lc-ic { background:rgba(7,16,9,.14); border-color:rgba(7,16,9,.22); }
+    /* COCORICO-1 (pt 5) — même remède pour le carré d'icône des cartes de la page Études (vedette +
+       « Toutes les études ») : au survol vert, le fond sombre du badge (bg-surface-1) devenait un carré
+       noir et le glyphe, passé en encre sombre, disparaissait. On éclaircit le badge comme .lc-ic. */
+    .hover-fill:hover .etude-doc-ic { background:rgba(7,16,9,.14); border-color:rgba(7,16,9,.22); }
     /* RECETTE-5 (V10) — LES PASTILLES DU LISTING RESTENT LISIBLES AU SURVOL. Sur la ligne survolée
        (aplat mint), chaque pastille gardait un fond TRANSLUCIDE (couleur du tier) et voyait son texte
        forcé en encre sombre par la règle ci-dessus : sur le mint, l'ensemble virait illisible — d'autant
