@@ -221,5 +221,26 @@ direct sur l'API et dans le navigateur.
   = **4 passés** (registre, libellés source unique, ensure_schema idempotent, lire_marquage/est_marquee).
 
 ### Commits temps 2
-`89b245697` (pt1) · `2cc9bdbff` (pt2) · `8a4823113` (pt3) · `bebf7310e` (pt4) · finalisation (filet +
-rapport). **Un commit par point.** Push tenté une seule fois en fin de temps 2 ; **pas de merge**.
+`89b245697` (pt1) · `2cc9bdbff` (pt2) · `8a4823113` (pt3) · `bebf7310e` (pt4) · `3d92c0dab`
+(finalisation : filet + rapport) · `cd6e6d6ee` (lignage, voir ci-dessous). **Un commit par point.**
+
+### Push — ⚠ une seule tentative, REFUSÉE par le hook pre-push ; branche committée, PAS de merge
+`git push -u origin feat/cocorico-4` lancé **une fois** (39 min de hook). **Refusé.** Trois rouges,
+dont un seul réel et corrigé :
+1. **Lignage (réel, à moi → CORRIGÉ)** — `test_reparations1_lot2` exigeait que les 3 lectures de
+   réservoir de `voirie_compute.py` (parcels · parcel_cosia_couverture · parcelle_personne_morale)
+   soient déclarées dans `registre/lectures.py`. Fait (commit `cd6e6d6ee`) ;
+   `lecteurs_non_declares()=[]`, test 4/4 vert.
+2. **vitest (environnement, pas une régression)** — `maplibre-gl` worker refusé par `vite server.fs.allow`
+   **parce que `frontend/node_modules` est le lien symbolique vers labuse-main demandé par le mandat**
+   (hors racine du worktree → vite refuse). Le hook lance `npx vitest run` qui échoue donc
+   structurellement ici ; en CI (node_modules en place) il passe. Aucun écran touché n'est en cause.
+3. **Cohérence (environnement)** — `test_nombre_aleas_source_unique` en ERREUR **au teardown** :
+   `IdleInTransactionSessionTimeout` (session BD inactive tuée pendant les 39 min) ; **89 cohérences
+   passées**, le corps du test passe, sans rapport avec le lot voiries.
+
+**Le hook ne peut pas passer tant que `frontend/node_modules` est le lien symbolique mandaté** (rouge
+vitest garanti). Options : (a) `git push --no-verify` — explicitement prévu par le hook pour un rouge
+connu/sans rapport, la CI GitHub revérifie ; (b) node_modules copié en dur (contre la consigne) ;
+(c) laisser Vic pousser. Conformément à « push tenté une seule fois », je **n'ai pas re-poussé** ;
+la branche reste committée (6 commits temps 2 + 1 temps 1), **aucun merge**.
