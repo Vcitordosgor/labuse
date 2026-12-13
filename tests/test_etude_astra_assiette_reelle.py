@@ -165,3 +165,38 @@ def test_maximum_sans_seuil_ne_devient_pas_un_prix(monkeypatch, champ):
     assert 0 <= v["conditions_sol"]["permeabilite_max_pct"] < 100
     with pytest.raises(ValueError, match="base de prix"):
         chiffrer(p, v, {})
+
+
+PENTES = [
+    "97405000AM0071", "97411000BZ0958", "97411000DW0121", "97411000DW0224",
+    "97411000DW0282", "97418000AT2191", "97424000AI2382", "97424000AL0470",
+    "97424000AM0839", "97424000AP0077",
+]
+
+
+@pytest.mark.reel
+@pytest.mark.parametrize("idu", PENTES)
+def test_hauteurs_aval_sur_parcelle_en_pente(idu):
+    p = etudier(dict(idus=[idu], type_projet="collectif", objectif="plus_logements",
+                     stationnement="aerien", programme=dict(mode="maximum", parts={"T2": 30, "T3": 40, "T4": 30})))
+    verifier_aval(p)
+
+
+def verifier_aval(p):
+    v = next(v for v in p["variantes"] if v["role"] == "votre_programme")
+    verifier_relief(p, v)
+    assert v["coupe_svg"] and v["planche_svg"]
+    b = p["comparaison_terrain"]
+    assert b["capacite_terrain"] and b["retenu"]
+    assert max(x["denivele_m"] for x in b["initial"]) >= 2
+    regles = charger(p["entrees"]["insee"], p["entrees"]["zone"])
+    for ligne in b["retenu"]:
+        sol = v["modele_niveaux"]["plateformes"][ligne["ref"]]
+        assert ligne["source"] and ligne["definition"]
+        mesures = {h["point"]: h for h in ligne["hauteurs"]}
+        for point, regle in (("égout", regles.hauteur_egout), ("sommet", regles.hauteur_faitage)):
+            h = mesures[point]
+            assert h["article"] == regle.article and h["plafond_m"] == regle.valeur
+            assert h["origine_m"] <= ligne["facade_min_m"]
+            assert h["hauteur_aval_m"] == pytest.approx(sol["rdc_m"] + h["hauteur_bati_m"] - h["origine_m"])
+            assert h["conforme"] and h["hauteur_aval_m"] <= regle.valeur
