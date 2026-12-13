@@ -370,10 +370,12 @@ export function M16() {
             const zc = Array.isArray(d.zones_detail) ? (d.zones_detail as any[]).filter((z) => z.constructible) : []
             const z0 = zc.length === 1 ? zc[0] : null
             const zonesTxt = zc.map((z) => z.zone).join(' · ')
+            {/* COCORICO-2 (lot F) — « Si conservé » = somme des résiduels par parcelle (= colonne « Conservé »
+                du tableau, calculée côté serveur), et non plus la soustraction d'union (+380). */}
             const conserveTxt = d.existant_partiel
               ? <span className="text-st-creuser">ajout non déterminé (existant partiel)</span>
-              : d.sdp_bati_conserve_m2 > 0
-              ? <b className="tnum whitespace-nowrap text-txt">+{fmt(d.sdp_bati_conserve_m2)} m²{d.sdp_conserve_estimation ? ' *' : ''}</b>
+              : (d.sdp_conserve_total_m2 ?? 0) > 0
+              ? <b className="tnum whitespace-nowrap text-txt">+{fmt(d.sdp_conserve_total_m2)} m²{d.sdp_conserve_estimation ? ' *' : ''}</b>
               : <span>aucun ajout estimé</span>
             const reserves: { k: string; attr?: Record<string, boolean>; node: React.ReactNode }[] = [
               { k: 'maitrise', attr: { 'data-asm-maitrise': true }, node: <>Maîtrise foncière : le chiffrage suppose l'acquisition des {d.n} parcelles et la disparition des limites internes. Propriétaires, accords et faisabilité restent à vérifier.</> },
@@ -382,7 +384,7 @@ export function M16() {
             if (z0 && z0.recul_voirie_m > 0) reserves.push({ k: 'voie', attr: { 'data-asm-recul-voie': true }, node: <>Recul des limites séparatives ({z0.recul_limites_m ?? '—'} m) appliqué à tout le contour ; le recul sur voie ({z0.recul_voirie_m} m côté rue) n'est PAS déduit (façade sur rue non identifiable au cadastre) : capacité à minorer d'autant.</> })
             if (zc.length > 1) reserves.push({ k: 'voie-multi', node: <>Recul des limites séparatives appliqué à tout le contour ; le recul sur voie n'est PAS déduit (façade sur rue non identifiable au cadastre) : capacité à minorer d'autant sur la rue.</> })
             if (m && m.servitude && !mixPese) reserves.push({ k: 'mixite', attr: { 'data-asm-mixite': true }, node: <>Mixité sociale{[m.article, m.page].filter(Boolean).length ? ` (${[m.article, m.page].filter(Boolean).join(' · ')})` : ''} : clause non déclenchée sur ce programme ({m.detail}).</> })
-            if (d.sdp_conserve_estimation && d.sdp_bati_conserve_m2 > 0 && !d.existant_partiel) reserves.push({ k: 'estim', attr: { 'data-asm-sdp-estimation': true }, node: <>* Plancher « si conservé » estimé : le bâti existant déduit repose sur une hypothèse de niveaux (comme la fiche) quand la mesure manque.</> })
+            if (d.sdp_conserve_estimation && (d.sdp_conserve_total_m2 ?? 0) > 0 && !d.existant_partiel) reserves.push({ k: 'estim', attr: { 'data-asm-sdp-estimation': true }, node: <>* Plancher « si conservé » estimé : le bâti existant déduit repose sur une hypothèse de niveaux (comme la fiche) quand la mesure manque.</> })
             const items = d.items as Record<string, any>[]
             const sansPm = d.n_parcelles_sans_pm ?? d.n_particuliers
             return (
@@ -533,11 +535,24 @@ export function M16() {
                         {d.bilan_conditionnel && <p className="text-amber">Simulation financière incluant la surface à vérifier. Le montant dépend de la confirmation de son ouverture.</p>}
                         {d.charge_fonciere && (() => {
                           const c = d.charge_fonciere.central as number
+                          // COCORICO-2 (lot F) — la charge foncière suppose la table rase ; la DÉMOLITION du bâti
+                          // existant n'est PAS chiffrée (aucun coût de démolition sourcé dans le moteur) : on le DIT
+                          // et on titre « avant démolition » dès qu'il y a de l'existant à déduire. Jamais de montant inventé.
+                          const dem = (d.sdp_existante_totale_m2 as number | null)
+                          const avantDemo = dem != null && dem > 0
                           return (
-                            <div data-asm-charge data-neg={c < 0 ? '1' : '0'} className="flex items-baseline justify-between gap-2">
-                              <span className="text-txt-dim">Charge foncière de l'assiette réunie</span>
-                              <span><b className="tnum text-[16px] text-txt-hi">{fmtEurCompact(c)}</b> <span className="text-[10px] text-txt-dim">· {fmt(d.charge_fonciere.par_m2_terrain)} €/m²</span></span>
-                            </div>
+                            <>
+                              <div data-asm-charge data-neg={c < 0 ? '1' : '0'} className="flex items-baseline justify-between gap-2">
+                                <span className="text-txt-dim">{avantDemo ? 'Charge foncière avant démolition' : "Charge foncière de l'assiette réunie"}</span>
+                                <span><b className="tnum text-[16px] text-txt-hi">{fmtEurCompact(c)}</b> <span className="text-[10px] text-txt-dim">· {fmt(d.charge_fonciere.par_m2_terrain)} €/m²</span></span>
+                              </div>
+                              {/* COCORICO-2 (lot F, c) — ce qu'est VRAIMENT la charge foncière (un résiduel, pas un prix de terrain). */}
+                              <p data-asm-charge-explic className="text-[10px] leading-snug text-txt-dim">Ce qu'il reste pour payer le terrain une fois payés la construction, les frais et la marge. Ce n'est pas le prix du terrain.</p>
+                              {/* COCORICO-2 (lot F, b) — démolition de l'existant non chiffrée (aucun coût sourcé) : à déduire. */}
+                              {avantDemo && (
+                                <p data-asm-demolition className="text-[10px] leading-snug text-amber">Démolition de {fmt(dem as number)} m² existants : non chiffrée, à déduire.</p>
+                              )}
+                            </>
                           )
                         })()}
                         {d.prix_sortie_eur_m2 != null && (

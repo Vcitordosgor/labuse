@@ -413,6 +413,19 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
     _exist_par = agg.get("sdp_existante_par_parcelle") or {}
     existant_partiel = any(v is None for v in _exist_par.values())
     existant_mesurees = sum(1 for v in _exist_par.values() if v is not None)
+    # COCORICO-2 (lot F) — « Si conservé » = SOMME DES RÉSIDUELS PAR PARCELLE (une seule méthode, côté
+    # serveur), EXACTEMENT la colonne « Conservé » du tableau : pour chaque parcelle, la résiduelle de la
+    # fiche (potentiel de transformation) si connue, sinon la résiduelle agrégée ; un terrain nu (« sans
+    # objet ») et une résiduelle inconnue ne comptent pas. Remplace l'ancienne soustraction d'union
+    # (terrain libéré − existant total) qui donnait +380 au lieu de +308 pour CN0479+CN0480+CN0397.
+    def _conserve_affiche(r):
+        a = _aff.get(r["idu"], {})
+        if a.get("bati_etat") == "nu":
+            return 0
+        f = a.get("sdp_residuelle_fiche_m2")
+        return f if f is not None else sdp_res_par.get(r["id"])
+    _conserve_vals = [v for r in rows if (v := _conserve_affiche(r)) is not None]
+    sdp_conserve_total = round(sum(_conserve_vals)) if _conserve_vals else None
     # #3 — le SCORE reste calculé mais DORMANT (jamais servi à l'écran : doctrine M120, pas de
     # « qualité N/100 »). Conservé pour un tri éventuel ; l'écran montre les FAITS qu'il agrégeait.
     # « sans potentiel » = aucune capacité MÊME terrain libéré (brute ≤ 0) ou tout étage 0 — sinon on
@@ -451,6 +464,8 @@ def assemblage(body: AssemblageIn, db: Session = Depends(get_db)) -> dict:
         # SDP table rase (brute, démolition supposée), servie À CÔTÉ sous ce nom, jamais seule.
         "sdp_combinee_m2": sdp,                                  # = bâti conservé (défaut)
         "sdp_bati_conserve_m2": sdp,
+        # COCORICO-2 (lot F) — « Si conservé » affiché = somme des résiduels par parcelle (= colonne « Conservé »).
+        "sdp_conserve_total_m2": sdp_conserve_total,
         "sdp_terrain_libere_m2": sdp_libere,
         "sdp_existante_totale_m2": agg["sdp_existante_totale_m2"],
         "sdp_conserve_estimation": agg["conserve_estimation"],
