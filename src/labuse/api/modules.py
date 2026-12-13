@@ -487,49 +487,60 @@ def patrimoine(siren: str, fmt: str = "json",
                    WHERE pe.compte_id IS NOT DISTINCT FROM :cid
                      AND pe.archived_at IS NOT NULL AND par2.idu = ANY(:idus)"""),
                 {"cid": cid, "idus": idus_scan}).all()}
-    n_actionnables = sum(1 for r in rows if r["tier_v2"] in _TIERS_ACTIONNABLES
+    # COCORICO-2 (lot H) — les CHIFFRES CLÉS de tête (nombre de parcelles, surface, nus/bâtis, U/AU,
+    # actionnables, SDP résiduelle, recensées/rattachées) ne comptent QUE la PROPRIÉTÉ (familles P/X/U/N/B/V),
+    # comme le font déjà Successions et Unités foncières : un syndic / gérant ne « possède » pas. La gestion
+    # et les autres droits restent dans leur bloc à part (ventilation `par_droit` ci-dessous) et dans la liste
+    # (badge par parcelle). Base non basculée (pas de colonne droit) → `_fam` renvoie « propriété » pour tout
+    # → agrégats sur l'ensemble des lignes = comportement historique inchangé.
+    droits_familles = {"propriete": {"label": "Propriété"}, "gestion": {"label": "Gestion / mandat"},
+                       "autres": {"label": "Autres droits"}}
+    if use_droit:
+        from ..ingestion.pm_droits import famille_droit
+
+        def _fam(r):
+            return famille_droit(r["droit_code"])
+    else:
+        def _fam(r):
+            return "propriete"
+    rows_prop = [r for r in rows if _fam(r) == "propriete"]
+    # Ventilation RATTACHÉE par famille (lignes servies) — alimente les chiffres de tête ET `par_droit`.
+    ratt = {"propriete": 0, "gestion": 0, "autres": 0}
+    surf = {"propriete": 0.0, "gestion": 0.0, "autres": 0.0}
+    for r in rows:
+        fam = _fam(r)
+        ratt[fam] += 1
+        surf[fam] += (_surface.surface_terrain(r["surface_m2"], r["contenance_m2"]).valeur or 0)
+    n_actionnables = sum(1 for r in rows_prop if r["tier_v2"] in _TIERS_ACTIONNABLES
                          and not r["etage0"] and r["idu"] not in ecartees_par_vous)
-    sdp_residuelle = round(sum(r["sdp_residuelle_m2"] or 0 for r in rows))
+    sdp_residuelle = round(sum(r["sdp_residuelle_m2"] or 0 for r in rows_prop))
     # RETOURS-15 B5 (P10) — chiffres FACTUELS de l'onglet Possession (clients notaires / agences /
     # apporteurs, pas promoteurs) : surface totale détenue, terrains nus vs bâtis (emprise bâtie DGFiP
     # p_model_bati), et parcelles en zone constructible U ou AU (zone_fam servi). Remplacent
     # « actionnables » et « valorisation » (langage promoteur) en TITRE — sans nouvelle donnée lourde.
     # OUT-SCAN-003 — « surface totale » = somme des CONTENANCES cadastrales (acte), pas des surfaces
     # de dessin géométrique : homogène avec la fiche / le prefill taxe / Comparer (CONTENANCE-1).
-    surface_totale_m2 = round(sum((_surface.surface_terrain(r["surface_m2"], r["contenance_m2"]).valeur or 0)
-                                  for r in rows))
+    surface_totale_m2 = round(surf["propriete"])
     # OUTILS-P1-1 LOT3c (pt 1) — ÉTAT BÂTI lu comme la FICHE (`p_model_frame` = ensemble évalué,
     # `p_model_bati` = parcelles bâties, emprise > 0). Le « nu » est RÉEL : parcelle évaluée SANS bâti
     # cartographié (≈ 103 000 à l'échelle de l'île) — pas un « 0 » fabriqué. Les trois classes partitionnent
-    # exactement len(rows) : bâti (ligne p_model_bati) · nu (dans la frame, sans bâti) · non renseigné (hors frame).
+    # exactement les parcelles EN PROPRIÉTÉ : bâti (ligne p_model_bati) · nu (dans la frame, sans bâti) · non renseigné (hors frame).
     # CORRECTION-3 — partition sur l'état de la FICHE : nu = « Aucun bâti significatif » (vacant),
     # bâti = tout autre état, non renseigné = couche bâtiments absente.
-    n_terrains_batis = sum(1 for r in rows if r["etat_bati"] and r["etat_bati"]["code"] != "vacant")
-    n_terrains_nus = sum(1 for r in rows if r["etat_bati"] and r["etat_bati"]["code"] == "vacant")
-    n_bati_non_renseigne = sum(1 for r in rows if not r["etat_bati"])
-    # OUTILS-P1-1 (pt 7) — TROIS comptes sur des ensembles DISTINCTS : RECENSÉES (toutes les parcelles du
-    # SIREN aux fichiers fonciers DGFiP, y compris celles sans géométrie cadastrale), RATTACHÉES au cadastre
-    # (jointes à `parcels` → une géométrie → `rows`). L'écart (ex. 1 871 vs 1 833) est ainsi ventilé, jamais
-    # muet : des parcelles recensées peuvent manquer au cadastre ingéré (le JOIN les écartait en silence).
-    if use_droit:
-        n_recensees = int(db.execute(text(
-            "SELECT count(DISTINCT idu) FROM parcelle_pm_droit WHERE siren = :s "
-            "AND millesime = (SELECT max(millesime) FROM parcelle_pm_droit)"),
-            {"s": siren}).scalar() or 0)
-    else:
-        n_recensees = int(db.execute(text(
-            "SELECT count(*) FROM parcelle_personne_morale WHERE siren = :s"), {"s": siren}).scalar() or 0)
-    n_rattachees = len(rows)
+    n_terrains_batis = sum(1 for r in rows_prop if r["etat_bati"] and r["etat_bati"]["code"] != "vacant")
+    n_terrains_nus = sum(1 for r in rows_prop if r["etat_bati"] and r["etat_bati"]["code"] == "vacant")
+    n_bati_non_renseigne = sum(1 for r in rows_prop if not r["etat_bati"])
+    # OUTILS-P1-1 (pt 7) — TROIS comptes sur des ensembles DISTINCTS : RECENSÉES (parcelles du SIREN aux
+    # fichiers fonciers DGFiP, y compris celles sans géométrie cadastrale), RATTACHÉES au cadastre
+    # (jointes à `parcels` → une géométrie → `rows`). L'écart est ainsi ventilé, jamais muet : des parcelles
+    # recensées peuvent manquer au cadastre ingéré (le JOIN les écartait en silence).
     # SCAN-FIX-1 (bloquant 1, pt 7) — VENTILATION PAR DROIT : propriété (P/U/N), gestion (G/Q/Z/S),
     # autres droits (bailleur à construction, emphytéote, foncier…). Comptes RECENSÉES (fichier DGFiP,
     # distinct idu par famille, y compris hors cadastre) ET RATTACHÉES au cadastre (lignes servies), avec
     # la surface réellement rattachée par famille. Un SIREN seulement gestionnaire n'est PLUS compté
     # « propriétaire » (contre-audit §1 : CBO gestionnaire/mandataire sur 14 parcelles).
-    droits_familles = {"propriete": {"label": "Propriété"}, "gestion": {"label": "Gestion / mandat"},
-                       "autres": {"label": "Autres droits"}}
     par_droit: dict | None = None
     if use_droit:
-        from ..ingestion.pm_droits import famille_droit
         rec = {"propriete": 0, "gestion": 0, "autres": 0}
         for (dc,) in db.execute(text(
                 "SELECT droit_code FROM (SELECT DISTINCT ON (idu) idu, ordre_titulaire, droit_code "
@@ -537,16 +548,17 @@ def patrimoine(siren: str, fmt: str = "json",
                 "AND millesime = (SELECT max(millesime) FROM parcelle_pm_droit) "
                 "ORDER BY idu, ordre_titulaire) t"), {"s": siren}).all():
             rec[famille_droit(dc)] += 1
-        ratt = {"propriete": 0, "gestion": 0, "autres": 0}
-        surf = {"propriete": 0.0, "gestion": 0.0, "autres": 0.0}
-        for r in rows:
-            fam = famille_droit(r["droit_code"])
-            ratt[fam] += 1
-            surf[fam] += (_surface.surface_terrain(r["surface_m2"], r["contenance_m2"]).valeur or 0)
+        # COCORICO-2 (lot H) — recensées/rattachées de TÊTE = propriété seule ; `par_droit` garde les 3 familles.
+        n_recensees = rec["propriete"]
+        n_rattachees = ratt["propriete"]
         par_droit = {fam: {"label": droits_familles[fam]["label"], "recensees": rec[fam],
                            "rattachees": ratt[fam], "surface_rattachee_m2": round(surf[fam])}
                      for fam in ("propriete", "gestion", "autres")}
-    n_constructible_u_au = sum(1 for r in rows if r["zone_fam"] in ("U", "AU"))
+    else:
+        n_recensees = int(db.execute(text(
+            "SELECT count(*) FROM parcelle_personne_morale WHERE siren = :s"), {"s": siren}).scalar() or 0)
+        n_rattachees = len(rows_prop)
+    n_constructible_u_au = sum(1 for r in rows_prop if r["zone_fam"] in ("U", "AU"))
     # SCAN-FIX-1 (point 9) — la VALORISATION du foncier nu est RETIRÉE de la réponse servie (client ET
     # Copilote), pas corrigée : son assiette (bâties non filtrées) et son prix (médianes contaminées par
     # des actes mixtes) n'étaient pas sûrs, et le champ n'avait de toute façon aucun consommateur UI. On ne
@@ -554,7 +566,7 @@ def patrimoine(siren: str, fmt: str = "json",
     # #5 ASSIETTE CONTIGUË : parcelles du portefeuille d'un seul tenant (contact cadastral ADJ_BUFFER_M)
     # → « Analyser en assiette ». Fréquent (79 % des portefeuilles multi-parcelles). Plus gros bloc ≥ 2.
     assiette_contigue: list[str] = []
-    ids = [r["id"] for r in rows]
+    ids = [r["id"] for r in rows_prop]   # COCORICO-2 (lot H) — on assemble ce qu'on POSSÈDE (pas le géré)
     if len(ids) >= 2:
         pairs = db.execute(text("""
             SELECT a.id AS a, b.id AS b FROM parcels a JOIN parcels b
@@ -579,7 +591,7 @@ def patrimoine(siren: str, fmt: str = "json",
                 vus |= comp
                 if len(comp) > len(best):
                     best = list(comp)
-            id2idu = {r["id"]: r["idu"] for r in rows}
+            id2idu = {r["id"]: r["idu"] for r in rows_prop}
             assiette_contigue = [id2idu[i] for i in best] if len(best) >= 2 else []
     # RETOURS-15 C9 (pont Blocs → Scan) — les BLOCS CONTIGUS du propriétaire, MÊME MOTEUR que l'outil
     # Blocs fonciers (table `parcel_blocs`, bâtie par `labuse blocs-build`). Un bloc = ≥ 2 parcelles
@@ -603,7 +615,9 @@ def patrimoine(siren: str, fmt: str = "json",
     if fmt == "csv":
         raise HTTPException(410, "Export CSV retiré : aucun bouton ne le propose dans LABUSE.")
     # JSON — liste PAGINÉE ; la géométrie n'est calculée QUE pour la page servie (pas les 4000+ lignes).
-    page = rows[offset:offset + limit]
+    # COCORICO-2 (lot H) — la liste « ce qu'il possède » (et la carte) ne montre que la PROPRIÉTÉ, comme
+    # Successions / Unités foncières (un syndic → aucune ligne) ; la gestion reste dans le bloc `par_droit`.
+    page = rows_prop[offset:offset + limit]
     geoms = {r[0]: r[1] for r in db.execute(text(
         "SELECT idu, ST_AsGeoJSON(ST_Transform(geom_2975, 4326)) FROM parcels WHERE idu = ANY(:i)"),
         {"i": [r["idu"] for r in page]}).all()} if page else {}
@@ -615,7 +629,7 @@ def patrimoine(siren: str, fmt: str = "json",
             "SELECT idu, count(*) FROM etablissement_parcelle WHERE idu = ANY(:i) GROUP BY idu"),
             {"i": [r["idu"] for r in page]}).all()}
     return {
-        "siren": siren, "nom": nom, "n_parcelles": len(rows),
+        "siren": siren, "nom": nom, "n_parcelles": len(rows_prop),
         "millesime_majic": millesime_majic,   # OUTILS-FIX-4 A1 — fraîcheur des fichiers fonciers servis
         # CORRECTION-1 — runbook : propriétaires du millésime servi, tier sur la photo précédente.
         "note_classement": _note_millesimes_classement(db),
@@ -645,8 +659,8 @@ def patrimoine(siren: str, fmt: str = "json",
         "societe_etat": _societe_resume(db, siren),
         "assiette_contigue": assiette_contigue,
         "blocs_contigus": blocs_contigus,   # RETOURS-15 C9 — pont Blocs fonciers (compte + groupes)
-        "total": len(rows), "affiches": len(page), "offset": offset, "limit": limit,
-        "tronquee": offset + limit < len(rows),
+        "total": len(rows_prop), "affiches": len(page), "offset": offset, "limit": limit,
+        "tronquee": offset + limit < len(rows_prop),
         "items": [{"idu": r["idu"], "commune": r["commune"],
                    "tier_v2": r["tier_v2"], "rang_v2": r["rang_v2"], "etage0": bool(r["etage0"]),
                    "surface_m2": round(r["surface_m2"] or 0),  # DESSIN (compat)
