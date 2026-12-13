@@ -722,7 +722,7 @@ def batiment_en_limite(batiments, terrain) -> bool:
     for i in getattr(terrain, "mitoyennes", ()) or ():
         e = terrain.autres_edges[i]
         for b in batiments:
-            if b.distance(e) <= 0.2 and max(0.0, e.intersection(b.buffer(0.25)).length - 0.5) >= 1.0:
+            if ctrl_mod.contact_limite_m(b, e) >= 1.0:
                 return True
     return False
 

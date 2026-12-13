@@ -161,3 +161,30 @@ def test_zone_introuvable_ne_recupere_pas_les_droits_voisins(monkeypatch):
     monkeypatch.setattr(terrain, "_intersections_plu", lambda *_: [
         ("U", "UB", box(0, 0, 6, 10).wkt), ("U", "UC", box(6, 0, 10, 10).wkt)])
     assert terrain._zone_constructible(None, "", "UA") == (None, True)
+
+
+@pytest.mark.parametrize("distance", [0.0, 0.001, 0.10, 0.175, 0.2, 2.98, 3.0])
+def test_contact_reel_ou_retrait_complet(distance):
+    from types import SimpleNamespace
+    from shapely.geometry import LineString, box
+    from labuse.implantation.controles import controle_implantation_limite, ECHOUE
+    from labuse.implantation.moteur import batiment_en_limite
+
+    terrain = SimpleNamespace(autres_edges=[LineString([(0, 0), (0, 20)])],
+                              autres_types=["side"], mitoyennes=(0,))
+    batiments = [box(distance, 2, 10, 15)]
+    il = {"limites_max": 1, "article": "7", "citation": "en limite ou à 3 m"}
+    assert batiment_en_limite(batiments, terrain) == (distance == 0)
+    controle = controle_implantation_limite(batiments, terrain, il, hauteur_m=6, recul_m=3)
+    assert (controle.resultat == ECHOUE) == (0 < distance < 3)
+
+
+def test_contact_d_un_batiment_ne_dispense_pas_le_voisin_du_prospect():
+    from types import SimpleNamespace
+    from shapely.geometry import LineString, box
+    from labuse.implantation.controles import controle_prospect, ECHOUE
+
+    terrain = SimpleNamespace(autres_edges=[LineString([(0, 0), (0, 40)])], mitoyennes=(0,))
+    pc = {"separatives": {"min_m": 3, "fraction": 0.5}}
+    controle = controle_prospect([box(0, 0, 8, 10), box(4, 20, 12, 30)], terrain, pc, hauteur_m=12)
+    assert controle.resultat == ECHOUE

@@ -137,6 +137,14 @@ def _cit_leaf(leaf: dict) -> str:
             if leaf else None)
 
 
+def contact_limite_m(batiment, limite) -> float:
+    """Longueur effectivement commune, avec seulement le bruit des rotations en 2975."""
+    epsilon = 1e-7
+    if batiment.distance(limite) > epsilon:
+        return 0.0
+    return limite.intersection(batiment.buffer(epsilon, join_style=2)).length
+
+
 def controle_implantation_limite(batiments, terrain, il: dict, *, hauteur_m: float, recul_m: float) -> "ControleReg":
     """ETUDE-REPRISE-1 (étape 2) — sur chaque limite posée en mitoyenneté : le bâtiment la TOUCHE (contact
     mesuré le long de la limite, ≤ longueur max, hauteur ≤ hauteur max en limite) OU respecte le retrait ;
@@ -156,10 +164,10 @@ def controle_implantation_limite(batiments, terrain, il: dict, *, hauteur_m: flo
         contacts = []
         for b in batiments:
             d = b.distance(e)
-            _c = max(0.0, e.intersection(b.buffer(0.25)).length - 0.5) if d <= 0.2 else 0.0
+            _c = contact_limite_m(b, e)
             if _c >= 1.0:            # posé SUR la limite (contact d'au moins 1 m le long de la limite)
                 contacts.append(_c)
-            elif d < recul_m - 0.05:  # ni en limite, ni au retrait (dont le contact par un coin)
+            elif d < recul_m - 1e-7:  # ni en limite, ni au retrait (dont le contact par un coin)
                 echecs.append(f"bâtiment à {_fr(round(d, 1))} m de la limite : ni en limite, ni au retrait de "
                               f"{_fr(round(recul_m, 1))} m")
         if not contacts:
@@ -214,12 +222,13 @@ def controle_prospect(batiments, terrain, pc: dict, *, hauteur_m: float) -> "Con
         regle.append(f"séparatives : L ≥ max({_fr(s['min_m'])} m ; {_fr(s['fraction'])} × H) = {_fr(round(req, 1))} m")
         cits.append(_cit_leaf(s))
         mit = set(getattr(terrain, "mitoyennes", ()) or ())
-        ds = [bat.distance(e) for i, e in enumerate(terrain.autres_edges)
-              if not (i in mit and bat.distance(e) <= 0.2)]
+        # Le contact d’une aile ne dispense pas les autres du retrait.
+        ds = [b.distance(e) for b in batiments for i, e in enumerate(terrain.autres_edges)
+              if not (i in mit and contact_limite_m(b, e) >= 1.0)]
         if ds:
             dmin = min(ds)
             mesures.append(f"L {_fr(round(dmin, 1))} m aux limites séparatives")
-            if dmin < req - 0.05:
+            if dmin < req - 1e-7:
                 echecs.append(f"L {_fr(round(dmin, 1))} m < {_fr(round(req, 1))} m")
     cit = " ; ".join(c for c in cits if c) or None
     vrais = [e for e in echecs if e]
