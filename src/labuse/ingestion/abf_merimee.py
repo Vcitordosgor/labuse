@@ -32,13 +32,21 @@ _INSERT = text(
     "  CAST(:attrs AS jsonb), :sid, "
     "  (SELECT commune FROM parcels WHERE ST_Contains(geom, ST_SetSRID(ST_Point(:lon,:lat),4326)) LIMIT 1)")
 
+# COCORICO-3 lot 3 — le MONUMENT lui-même (point Mérimée), à côté des abords : la couche carte le
+# montre (nom/protection/référence) dans une teinte distincte du tampon. Même attrs que l'abord.
+_INSERT_POINT = text(
+    "INSERT INTO spatial_layers (kind, subtype, name, geom, attrs, data_source_id, commune) "
+    "SELECT 'monument', :subtype, :name, ST_SetSRID(ST_Point(:lon,:lat),4326), "
+    "  CAST(:attrs AS jsonb), :sid, "
+    "  (SELECT commune FROM parcels WHERE ST_Contains(geom, ST_SetSRID(ST_Point(:lon,:lat),4326)) LIMIT 1)")
+
 
 def ingest(session: Session, connector: MerimeeConnector | None = None) -> dict:
     """Ingère tous les MH du 974 en abords ABF (tampon 500 m). Idempotent (purge kind='abf' d'abord).
     Retourne des compteurs. ⚠ ÉCRIT + APPELS RÉSEAU. Ne touche PAS au score (# TODO étage 1)."""
     connector = connector or MerimeeConnector()
     sid = session.execute(text("SELECT id FROM data_sources WHERE name=:n"), {"n": SOURCE_NAME}).scalar()
-    session.execute(text("DELETE FROM spatial_layers WHERE kind='abf'"))
+    session.execute(text("DELETE FROM spatial_layers WHERE kind IN ('abf', 'monument')"))
     n = n_geo = 0
     for rec in connector.fetch_reunion():
         n += 1
@@ -58,14 +66,35 @@ def ingest(session: Session, connector: MerimeeConnector | None = None) -> dict:
             "flag": FLAG,
             "buffer_m": BUFFER_M,
         }
-        session.execute(_INSERT, {
-            "subtype": (rec.get("nature_de_la_protection") or None), "name": str(nom)[:255],
-            "lon": lon, "lat": lat, "buf": BUFFER_M, "attrs": json.dumps(attrs, ensure_ascii=False),
-            "sid": sid})
+        base = {"subtype": (rec.get("nature_de_la_protection") or None), "name": str(nom)[:255],
+                "lon": lon, "lat": lat, "sid": sid}
+        # discriminateur de rendu (couche MIXTE) : abord = polygone, monument = point.
+        session.execute(_INSERT, {**base, "buf": BUFFER_M,
+                                  "attrs": json.dumps({**attrs, "geo_kind": "abords"}, ensure_ascii=False)})
+        session.execute(_INSERT_POINT, {**base,
+                                        "attrs": json.dumps({**attrs, "geo_kind": "monument"}, ensure_ascii=False)})
         n_geo += 1
     session.execute(text("UPDATE data_sources SET last_sync_at=now() WHERE name=:n"), {"n": SOURCE_NAME})
     session.flush()
     return {"mh_total": n, "mh_geolocalises": n_geo}
+
+
+def backfill_points(session: Session) -> int:
+    """COCORICO-3 lot 3 — reconstruit les points `monument` depuis les abords `abf` DÉJÀ ingérés,
+    SANS rejouer l'ingestion réseau : le tampon ABF est un cercle de 500 m autour du point Mérimée,
+    donc son CENTRE (ST_Centroid en 2975) EST ce point, exactement. Idempotent. Retourne le compte.
+    (La prochaine ingestion Mérimée écrira les points nativement, cf. `_INSERT_POINT`.)"""
+    # discriminateur de rendu (couche MIXTE) : l'abord est un polygone, le monument un point.
+    session.execute(text(
+        "UPDATE spatial_layers SET attrs = jsonb_set(attrs, '{geo_kind}', '\"abords\"') WHERE kind='abf'"))
+    session.execute(text("DELETE FROM spatial_layers WHERE kind='monument'"))
+    session.execute(text(
+        "INSERT INTO spatial_layers (kind, subtype, name, geom, attrs, data_source_id, commune) "
+        "SELECT 'monument', subtype, name, ST_Transform(ST_Centroid(geom_2975), 4326), "
+        "       jsonb_set(attrs, '{geo_kind}', '\"monument\"'), data_source_id, commune "
+        "FROM spatial_layers WHERE kind='abf'"))
+    session.flush()
+    return int(session.execute(text("SELECT count(*) FROM spatial_layers WHERE kind='monument'")).scalar() or 0)
 
 
 def parcelles_intersectees(session: Session) -> int:

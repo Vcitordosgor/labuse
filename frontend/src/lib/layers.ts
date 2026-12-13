@@ -36,7 +36,7 @@ export const LAYER_LABEL: Record<string, string> = {
   pente: 'Pente',
   ravine: 'Ravines',
   trait_de_cote: 'Indicateur d\'érosion côtière (Cerema)',
-  abf: 'ABF / Monuments',
+  abf: 'Monuments historiques et abords',   // COCORICO-3 lot 3 — ex « ABF / Monuments »
   ens: 'Espace protégé réglementaire (INPN)',
   eau: 'Eau',
   bruit_route: 'Classement sonore (bruit routier)',
@@ -81,6 +81,9 @@ export const layerLabel = (key: string): string => LAYER_LABEL[key] ?? key
 // JSX. La clé = la clé de `LayerToggles` (store useApp). Une phrase, sans jargon.
 // ─────────────────────────────────────────────────────────────────────────────
 export const LAYER_INFO: Record<string, string> = {
+  // COCORICO-3 lot 3 — « Monuments historiques et abords » (ex « ABF / Monuments »).
+  abf:
+    'Monuments classés ou inscrits et leur périmètre de 500 m. Dans ce périmètre, l’avis de l’Architecte des Bâtiments de France est requis.',
   // M55-A (fusion A) : DEUX couches de zonage seulement. La couche PARCELLAIRE (calibrée) fait tout —
   // colorer d'ensemble + code au zoom/clic ; la couche OFFICIELLE montre le document GPU brut.
   zonage:

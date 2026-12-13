@@ -5586,6 +5586,17 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
     lines = couverture.filtrer_lignes(db, lines, head["commune"], idu)
     lines = _reformuler_lignes_surface(lines, {"contenance_m2": head.get("contenance_m2"),
                                                "surface_m2": head.get("surface_m2")})
+    # COCORICO-3 lot 3 — la ligne des ABORDS cite le MONUMENT concerné (nom Mérimée porté par le
+    # tampon ABF, lu EN DIRECT ; indépendant du run servi, rien d'inventé). Une seule ligne 'abf'.
+    _abf_line = next((l for l in lines if l.get("layer") == "abf" and (l.get("detail") or "").strip()), None)
+    if _abf_line:
+        _noms_mh = [r[0].strip() for r in db.execute(text(
+            "SELECT DISTINCT a.name FROM spatial_layers a, parcels p "
+            "WHERE a.kind = 'abf' AND p.idu = :idu AND ST_Intersects(a.geom_2975, p.geom_2975) "
+            "AND a.name IS NOT NULL ORDER BY a.name"), {"idu": idu}).all() if r[0] and r[0].strip()]
+        if _noms_mh and "Monument concerné" not in (_abf_line.get("detail") or ""):
+            _extra_mh = ", ".join(_noms_mh[:3]) + ("…" if len(_noms_mh) > 3 else "")
+            _abf_line["detail"] = f"{_abf_line['detail'].rstrip('.')}. Monument concerné : {_extra_mh}."
     flags = [l for l in lines
              if l["weight"] in (None, 0) and l["result"] in ("SOFT_FLAG", "HARD_EXCLUDE", "UNKNOWN")]
 

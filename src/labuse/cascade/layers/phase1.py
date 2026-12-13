@@ -1003,6 +1003,9 @@ class AbfLayer(Layer):
             return unknown(self.name, "Périmètres ABF non ingérés.", source=SRC_ABF)
         if any(i.coverage > 0 for i in ctx.intersections(parcel.id, kind)):
             # Tampon 500 m qui sur-couvre → covisibilité NON instruite = INCERTITUDE, pas malus.
+            # (COCORICO-3 lot 3 — le NOM du monument concerné est ajouté à la ligne EN DIRECT au
+            # service de la fiche — app.py `_q_v2_fiche` — et du rapport flash — flash/data.py — pour
+            # ne pas dépendre d'un recalcul du run servi ; la cascade reste inchangée ici.)
             if params.get("as_unknown"):
                 return unknown(self.name, params["detail"], source=SRC_ABF)
             return soft_flag(self.name, params["detail"], Severity(params.get("severity", "faible")), source=SRC_ABF)
