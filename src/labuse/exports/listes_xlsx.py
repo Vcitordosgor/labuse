@@ -38,15 +38,18 @@ def nom_fichier(nom: str | None) -> str:
 _ENTETE_FILL = PatternFill("solid", fgColor="E6F4EA")
 _ENTETE_FONT = Font(bold=True, color="0B5D33")
 
+# COCORICO-1 (reprise, pt 1) — la colonne « Pièges et risques » est RETIRÉE : elle n'est pas servie au
+# niveau liste (son calcul serait géométrique lourd) et un fichier client ne doit pas porter de colonne
+# vide.
 _COLONNES_BASE = [
     "IDU", "Adresse", "Commune", "Surface cadastrale (m²)", "Zone PLU",
-    "Bâti ou nu", "SDP restante (m²)", "Pièges et risques",
+    "Bâti ou nu", "SDP restante (m²)",
     "Propriétaire (personne morale)",
 ]
 _COLONNES_ANALYSE = ["Score LABUSE", "Signal"]
 
 # largeurs lisibles (sans défilement horizontal inutile), par colonne.
-_LARGEURS = [18, 34, 16, 14, 12, 10, 14, 14, 30, 12, 10]
+_LARGEURS = [18, 34, 16, 14, 12, 10, 14, 30, 12, 10]
 
 
 def _etat_label(etat: str | None) -> str:
@@ -68,8 +71,8 @@ def _score_label(bande: str | None) -> str:
 def classeur_liste_bytes(titre: str, lignes: list[dict[str, Any]], *, analyse: bool) -> bytes:
     """Construit le classeur. `lignes` = dicts aux clés canoniques (valeurs déjà servies) :
     idu, adresse, commune, surface_cadastrale_m2, zone_plu, etat_bien, sdp_restante_m2,
-    pieges_risques, proprietaire_pm, et pour l'analyse : bande, signal_niveau. Une valeur
-    absente (None) laisse la cellule vide — jamais une valeur inventée."""
+    proprietaire_pm, et pour l'analyse : bande, signal_niveau. Une valeur absente (None)
+    laisse la cellule vide — jamais une valeur inventée."""
     colonnes = _COLONNES_BASE + (_COLONNES_ANALYSE if analyse else [])
     wb = Workbook()
     ws = wb.active
@@ -92,7 +95,6 @@ def classeur_liste_bytes(titre: str, lignes: list[dict[str, Any]], *, analyse: b
             r.get("zone_plu"),
             _etat_label(r.get("etat_bien")),
             r.get("sdp_restante_m2"),
-            r.get("pieges_risques"),
             r.get("proprietaire_pm"),
         ]
         if analyse:

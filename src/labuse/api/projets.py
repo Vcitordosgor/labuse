@@ -1368,7 +1368,7 @@ def projet_retenues_xlsx(pid: int, request: Request, db: Session = Depends(get_d
         "idu": it.get("idu"), "adresse": it.get("adresse"), "commune": it.get("commune"),
         "surface_cadastrale_m2": round(it["surface_m2"]) if it.get("surface_m2") is not None else None,
         "etat_bien": it.get("etat_bien"),
-        "zone_plu": None, "sdp_restante_m2": None, "pieges_risques": None, "proprietaire_pm": None,
+        "zone_plu": None, "sdp_restante_m2": None, "proprietaire_pm": None,
     } for it in (etat.get("retenues") or [])]
     octets = classeur_liste_bytes(f"Retenues — {nom}", lignes, analyse=False)
     return Response(content=octets, media_type=MEDIA_XLSX,
