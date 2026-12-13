@@ -141,14 +141,11 @@ function groupesDoublons(actifs: Projet[]): Projet[][] {
   return Object.values(par).filter((g) => g.length > 1)
 }
 
-/** Ordre par défaut : le TRAVAIL RESTANT d'abord. Les projets à trier (proposée > 0) remontent, du
- *  plus gros reste au plus petit ; les autres suivent par activité récente. Aucun intertitre. */
-function parTravail(a: Projet, b: Projet): number {
-  const pa = a.counts?.proposee ?? 0, pb = b.counts?.proposee ?? 0
-  if ((pa > 0) !== (pb > 0)) return pa > 0 ? -1 : 1
-  if (pa > 0 && pb > 0) return pb - pa
-  const act = (p: Projet) => new Date(p.derniere_execution_at ?? p.updated_at ?? p.created_at ?? 0).getTime()
-  return act(b) - act(a)
+/** COCORICO-1 (pt 6) — ordre de la liste : par DATE DE CRÉATION, le plus récent en haut.
+ *  Repli sur proposee_at si created_at manque. */
+function parCreation(a: Projet, b: Projet): number {
+  const t = (p: Projet) => new Date(p.created_at ?? p.proposee_at ?? 0).getTime()
+  return t(b) - t(a)
 }
 
 /** Vue PROJETS — liste « Vos projets », ou (si un projet est ouvert) sa vue kanban, ou (si le
@@ -197,7 +194,7 @@ export function ProjetsPanel() {
   const all = projetsQ.data ?? []
   const actifs = all.filter((p) => p.statut === 'actif')
   const archives = all.filter((p) => p.statut === 'archive')
-  const visibles = (showArchived ? archives : actifs).slice().sort(parTravail)
+  const visibles = (showArchived ? archives : actifs).slice().sort(parCreation)
   const affichees = visibles.slice(0, montre)
   const reste = visibles.length - affichees.length
 
