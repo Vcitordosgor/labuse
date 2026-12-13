@@ -123,6 +123,8 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
                 synthese += (f'<p>{titre} · {texte(c["ref"])} · {texte(h["point"])} aval '
                              f'{nombre(h["hauteur_aval_m"], 2)} m sur {nombre(h["plafond_m"], 2)} m{etat}. '
                              f'{texte(c["source"])}</p>')
+        if terrain.get("disposition") in ("eventail", "aval", "amont"):
+            synthese += "<p>Ailes orientées selon les replats du terrain.</p>"
         if terrain.get("rouge_m2"):
             synthese += f"<p>PPR rouge retiré dans les deux calculs · {surface(terrain['rouge_m2'])}.</p>"
         if terrain.get("bleu_m2"):

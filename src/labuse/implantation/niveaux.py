@@ -94,7 +94,20 @@ def modele(scenario, contexte, feature):
                                              "decalage_m": decalage(ref), "z_relatif_m": round(n * h, 3)}))
     if axe is not None:
         objets.append(feature(axe, {"kind": "axe_coupe"}))
-    return {"plateformes": plateformes, "combles": combles, "objets": [x for x in objets if x], "profil_m": profil, "profil_complet": complet,
+    pans = []
+    for ref, (ridge, demi, egout, sommet) in getattr(scene, "versants", {}).items():
+        if not complet or ref not in plateformes:
+            continue
+        origine = plateformes[ref]["rdc_m"]
+        for ligne in _segments(dalles[ref, 0].intersection(axe)) if (ref, 0) in dalles else ():
+            d = [axe.project(p) for p in ligne.boundary.geoms]
+            intersection = ligne.intersection(ridge)
+            if intersection.geom_type == "Point" and not intersection.is_empty:
+                d.append(axe.project(intersection))
+            pans.append({"ref": ref, "base": origine+egout, "points": [
+                (x, origine+egout+(sommet-egout)*max(0., 1-axe.interpolate(x).distance(ridge)/demi))
+                for x in sorted(d)]})
+    return {"toitures": pans, "plateformes": plateformes, "combles": combles, "objets": [x for x in objets if x], "profil_m": profil, "profil_complet": complet,
             "longueur_m": axe.length if axe is not None else None,
             "niveau_zero_estime_m": round(cote, 2) if cote is not None else None, "hauteur_etage_m": h,
             "sections": [{"de": round(x, 3), "a": round(y, 3), "ref": ref, "niveau": n}
@@ -125,6 +138,8 @@ def coupe(m, *, gradins=False):
     if precedent and precedent["segments"]:
         bas = min(bas, precedent["plancher_m"])
     haut = max([zero(s) + (s["niveau"] + 1) * h for s in corps] + [y for _, y in profil])
+    pans = m.get("toitures") or []
+    haut = max([haut] + [z for pan in pans for _,z in pan["points"]])
     sc = min(780 / m["longueur_m"], 245 / (haut - bas))
     x0 = 450 - m["longueur_m"] * sc / 2
 
@@ -137,8 +152,15 @@ def coupe(m, *, gradins=False):
     b = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 385" font-family="Inter, sans-serif">',
          '<rect width="900" height="385" fill="white"/>',
          f'<text x="25" y="26" font-size="17" font-weight="600">{titre}</text>']
+    for pan in pans:
+        pts = pan["points"]
+        ligne = [(pts[0][0], pan["base"]), *pts, (pts[-1][0], pan["base"])]
+        trace = " ".join(f"{x(d):.1f},{y(z):.1f}" for d,z in ligne)
+        b.append(f'<polygon points="{trace}" fill="#b9dcd5" stroke="#255749"/>')
     for s in corps:
         n = s["niveau"]
+        if n in m.get("combles", []) and any(p["ref"] == s["ref"] for p in pans):
+            continue
         w = (s["a"] - s["de"]) * sc
         b.append(f'<rect x="{x(s["de"]):.1f}" y="{y(zero(s) + (n+1)*h):.1f}" width="{w:.1f}" '
                  f'height="{h*sc:.1f}" fill="#d9eee8" stroke="#255749" stroke-width="1.2"/>')
@@ -164,4 +186,6 @@ def coupe(m, *, gradins=False):
         b.append(f'<text x="25" y="376" font-size="13">{legende}</text></svg>')
         return "".join(b)
     b.append('<text x="25" y="376" font-size="13">Hors toiture et sous-sol. Terrassements, gradins et adaptation au terrain à vérifier.</text></svg>')
+    if pans:
+        b[-1] = b[-1].replace("Hors toiture et sous-sol.", "Toitures coupées au droit de l’axe. Hors sous-sol.")
     return "".join(b).replace(f"{base:.2f} m", f"{base:.2f} m".replace(".", ","))

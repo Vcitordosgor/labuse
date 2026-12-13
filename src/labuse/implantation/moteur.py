@@ -1711,13 +1711,16 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
         adaptes, cotes.comparaison = choisir(faisables, cotes, regles, conv)
         bilan = cotes.comparaison
         if (cotes.fond is not None and not maximum.fixes and not conv.rdc_activite
-                and bilan["initial"] and (bilan["capacite_terrain"] != bilan["maximum_reglementaire"]
+                and bilan["initial"] and (any(b["denivele_m"] >= b["limite_m"] for b in bilan["initial"])
+                or bilan["capacite_terrain"] != bilan["maximum_reglementaire"]
                 or any(not h["conforme"] for b in bilan["initial"] for h in b["a_plat"]))):
             from .capacite_terrain import composer
             etages = composer(faisables, cotes, regles, conv, objectif, repartition, stationnement_mode,
                               niveaux_sous_sol, type_projet or "collectif")
             if etages:
                 adaptes, cotes.comparaison = choisir(faisables + etages, cotes, regles, conv)
+            from collections import Counter
+            cotes.comparaison["essais_replats"] = dict(Counter(it[1][0].implantation_pente for it in etages))
         # Sans solution, conserver le dessin de référence hors prix, jamais
         # convertir l’absence de preuve en capacité nulle.
         faisables = adaptes or [_best_faisable(faisables)]

@@ -54,7 +54,7 @@ def sections(g, fond):
     return fond.lire(points)
 
 
-def relever(scene, fond, regles):
+def relever(scene, fond, regles, conv=None):
     """Minima de façade, en incluant les murs de raccord et les cours intérieures."""
     definition = reference(regles)
     if not definition or fond is None:
@@ -73,6 +73,12 @@ def relever(scene, fond, regles):
         resultat[ref] = dict(mode=mode, definition=_LIBELLES[mode], source=texte,
                              facade_min_m=floor(min(zs)*100)/100, cellules=len(zs),
                              sections=len(milieu), milieu_min_m=floor(min(milieu)*100)/100 if milieu else None)
+        if (regles.insee == "97411" and regles.zone.upper() in {"UM","UH","UI"}
+                and getattr(conv, "toiture", None) == "pente" and hasattr(conv, "toiture_pente_m")):
+            profil = toit_sur_mnt(g, fond)
+            if profil is None:
+                return {}
+            resultat[ref]["_profil"] = profil
     return resultat
 
 
@@ -116,7 +122,7 @@ def verifier(mesures, z, cote, limites):
         base = min(base, cote)
     valeurs = []
     for nom, hauteur, plafond, regle in limites:
-        origine = min(z["min_m"], base) if nom == "sommet" else base
+        origine = mesures.get("toit_origine_m", min(z["min_m"], base)) if nom == "sommet" else base
         aval = ceil((cote + hauteur - origine)*100 - 1e-7)/100
         valeurs.append(dict(point=nom, hauteur_bati_m=hauteur, hauteur_aval_m=aval, plafond_m=plafond, origine_m=origine,
                             article=getattr(regle, "article", None), page=getattr(regle, "page_pdf", None), conforme=aval <= plafond))
@@ -157,3 +163,69 @@ def plafond_limite(bati, bord, fond, cache):
     i = int(valeurs.argmin())
     return dict(plafond_altim_m=floor(float(valeurs[i])*100)/100, limite_altim_m=float(cotes[i]),
                 distance_m=floor(float(distances[i])*100)/100)
+
+
+def toit_sur_mnt(g, fond):
+    """Deux pans symétriques. Fraction de montée maximale sur chaque maille du toit.
+
+    Le faîtage suit l'axe long du rectangle enveloppant. Sur un pan, la
+    hauteur est affine. L'extrême se trouve au plus près de la ligne de
+    faîtage, y compris si celle-ci traverse l'intérieur de la maille.
+    """
+    import numpy as np
+    import shapely
+    from shapely.ops import transform
+    from .geometrie import Frame
+
+    with np.errstate(invalid="ignore"):
+        repere = Frame.depuis(g)
+    x0, y0, x1, y1 = repere.to_local(g).bounds
+    demi = (y1-y0)/2
+    if demi <= 0:
+        return None
+    y = (y0+y1)/2
+    axe = repere.to_world(LineString([(x0-1, y), (x1+1, y)]))
+    native = transform(fond.projection.transform, g) if fond.projection else g
+    x0, y0, x1, y1 = native.bounds
+    t = fond.transform
+    c0, r0 = ~t * (x0, y1)
+    c1, r1 = ~t * (x1, y0)
+    if c0 < 0 or r0 < 0 or c1 > fond.valeurs.shape[1] or r1 > fond.valeurs.shape[0]:
+        return None
+    r, c = np.mgrid[floor(r0):ceil(r1), floor(c0):ceil(c1)]
+    x, y = t * (c.ravel(), r.ravel())
+    cellules = shapely.box(x, y+t.e, x+t.a, y)
+    masque = shapely.intersects(cellules, native)
+    if not masque.any():
+        return None
+    z = fond.valeurs[r.ravel()[masque], c.ravel()[masque]].astype(float)
+    if not np.isfinite(z).all():
+        return None
+    morceaux = shapely.intersection(cellules[masque], native)
+    if fond.projection:
+        morceaux = shapely.transform(morceaux, lambda x,y: fond.projection.transform(x,y,direction="INVERSE"),
+                                     interleaved=False)
+    fractions = np.clip(1 - shapely.distance(morceaux, axe)/demi, 0, 1)
+    return demi, fractions, z, axe
+
+
+def toit_projet(scene, ref, face, limites, conv, regles, n):
+    """Point réellement dimensionnant du toit, avec la hauteur utilisée pour les combles."""
+    profil = face.get("_profil")
+    if profil is None:
+        return limites
+    demi, fractions, zs, axe = profil
+    egout = conv.hauteur_egout_m(n)
+    comble = any(o.ref == ref and o.comble for o in scene.objets)
+    if comble and not regles.hauteur_faitage.valeur:
+        return []
+    montee = regles.hauteur_faitage.valeur - egout if comble else max(conv.toiture_pente_m, .30*demi)
+    if montee <= 0:
+        return []
+    hauteurs = egout + montee * fractions
+    i = int((hauteurs - zs).argmax())
+    face.update(toit_origine_m=float(zs[i]), toit_local_m=float(hauteurs[i]),
+                faitage_m=round(egout+montee, 4), pente_toit_pct=round(100*montee/demi, 2),
+                pente_toit_valide=.30*demi-1e-6 <= montee <= demi+1e-6)
+    return [(nom, float(hauteurs[i]) if nom == "sommet" else h, plafond, r)
+            for nom, h, plafond, r in limites]

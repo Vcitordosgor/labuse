@@ -133,7 +133,7 @@ def verifier_relief(payload, plan):
     for c in comparaison["retenu"]:
         z = plateformes[c["ref"]]
         assert z["max_m"] - z["rdc_m"] <= c["limite_m"] + 1e-6
-        assert z["rdc_m"] - z["min_m"] <= min(c["limite_m"], c["marge_m"]) + 1e-6
+        assert z["rdc_m"] - z["min_m"] <= min(c["limite_remblai_m"], c["marge_m"]) + 1e-6
         assert z["max_m"] - z["min_m"] == pytest.approx(c["denivele_m"])
         assert c["denivele_m"] <= c["seuil_m"]
         assert c["hauteurs"] and c["cellules"] > 0
@@ -197,6 +197,13 @@ def verifier_aval(p):
         for point, regle in (("égout", regles.hauteur_egout), ("sommet", regles.hauteur_faitage)):
             h = mesures[point]
             assert h["article"] == regle.article and h["plafond_m"] == regle.valeur
-            assert h["origine_m"] <= ligne["facade_min_m"]
-            assert h["hauteur_aval_m"] == pytest.approx(sol["rdc_m"] + h["hauteur_bati_m"] - h["origine_m"])
+            if point == "sommet" and "toit_origine_m" in ligne:
+                assert h["origine_m"] == ligne["toit_origine_m"]
+                assert h["hauteur_bati_m"] <= ligne["faitage_m"] + .0001
+                assert 30 <= ligne["pente_toit_pct"] <= 100
+            else:
+                assert h["origine_m"] <= ligne["facade_min_m"]
+            from math import ceil
+            hauteur = sol["rdc_m"] + h["hauteur_bati_m"] - h["origine_m"]
+            assert h["hauteur_aval_m"] == ceil(hauteur * 100 - 1e-7) / 100
             assert h["conforme"] and h["hauteur_aval_m"] <= regle.valeur

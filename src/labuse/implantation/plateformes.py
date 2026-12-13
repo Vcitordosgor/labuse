@@ -182,17 +182,18 @@ def profil_rampe(session, scene, rampe):
 def controler_calage(scenario, fond=None):
     """Contrôle unique sur le plan publié, aux cotes exactes utilisées dans la coupe."""
     from .controles import A_CONFIRMER, ControleReg, ECHOUE, REUSSI, egout_m
-    from .hauteurs_terrain import relever, plafonds, verifier, complet as controle_complet
+    from .hauteurs_terrain import relever, plafonds, verifier, toit_projet, complet as controle_complet
 
     scene, regles, conv = scenario.scene, scenario.regles, scenario.conventions
     refs = {o.ref for o in scene.of("batiment_emprise")}
     if not refs:
         return
-    faces = relever(scene, fond, regles) if fond is not None else {}
+    faces = relever(scene, fond, regles, conv) if fond is not None else {}
     controles = scenario.controles
     noms = {"Hauteur", "Implantation étagée à vérifier", "Hauteur sur terrain en pente"}
     ancien = next((c for c in controles if c.nom == "Hauteur"), None)
     mesures = []
+    scene.versants = {}
     complet = True
     for ref in sorted(refs):
         niveaux = [o.niveau for o in scene.objets if o.ref == ref and o.kind in
@@ -203,8 +204,13 @@ def controler_calage(scenario, fond=None):
             continue
         n = max(niveaux) + 1
         if ref in faces:
-            limites = plafonds(regles, conv, n)
             face = faces[ref]
+            limites = toit_projet(scene, ref, face, plafonds(regles, conv, n), conv, regles, n)
+            if face.get("faitage_m") and face.get("pente_toit_valide"):
+                demi, _, _, axe = face["_profil"]
+                scene.versants[ref] = (axe, demi, conv.hauteur_egout_m(n), face["faitage_m"])
+            if not face.get("pente_toit_valide", True):
+                complet = False
         else:
             complet = False
             r = regles.hauteur_egout
@@ -230,6 +236,8 @@ def controler_calage(scenario, fond=None):
                           f'Origine {h["origine_m"]:.2f} m.' for r, h, _ in mesures)
         if faces:
             detail += f' {faces[ref]["definition"]}. {faces[ref]["source"]}. {fond.libelle()}.'
+            if "faitage_m" in faces[ref]:
+                detail += f' Toit à deux versants de {faces[ref]["pente_toit_pct"]:g} %. Faîtage à {faces[ref]["faitage_m"]:g} m au-dessus du RDC.'
         if not pire["conforme"]:
             etat = ECHOUE
             texte = "Non conforme · " + texte

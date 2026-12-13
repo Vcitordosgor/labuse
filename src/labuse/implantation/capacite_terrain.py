@@ -2,15 +2,15 @@
 from math import ceil, floor
 
 from .plateformes import caler
-from .hauteurs_terrain import plafonds, relever, verifier, reference, complet
+from .hauteurs_terrain import plafonds, relever, verifier, reference, complet, toit_projet
 
 
-def bornes(bas, haut, mediane, marge, terrassement):
+def bornes(bas, haut, mediane, marge, terrassement, *, remblai=None):
     """Cote la plus proche de la médiane dans l'intervalle admissible, arrondie vers l'intérieur."""
-    if marge < 0:
+    if marge < 0 and remblai is None:
         return None
     mini = ceil((haut - terrassement) * 100 - 1e-8) / 100
-    maxi = floor((bas + min(marge, terrassement)) * 100 + 1e-8) / 100
+    maxi = floor((bas + min(marge, remblai if remblai is not None else terrassement)) * 100 + 1e-8) / 100
     if mini > maxi:
         return None
     return min(maxi, max(mini, round(mediane, 2)))
@@ -18,7 +18,7 @@ def bornes(bas, haut, mediane, marge, terrassement):
 
 def limite_terrassement(regles, conv):
     # Saint-Denis, dispositions générales XV p.16 et XXI p.22.
-    # Moins de trois mètres de déblai, même sans mur apparent. Le contrôle
+    # Plancher créant de la surface à moins de 3 m sous le sol initial. Le contrôle
     # local ne démontre ni les cumuls de murs ni les distances entre talus.
     if regles.insee == "97411":
         return 2.99
@@ -65,7 +65,7 @@ def examiner(scene, conv, regles, cotes, cache):
     if not empreintes or cotes.fond is None:
         return None, []
     if empreintes not in cache:
-        cache[empreintes] = (caler(cotes, scene, groupes_lies=True), relever(scene, cotes.fond, regles))
+        cache[empreintes] = (caler(cotes, scene, groupes_lies=True), relever(scene, cotes.fond, regles, conv))
     mesures, faces = cache[empreintes]
     if not faces or not mesures or any(ref not in mesures for ref, _ in empreintes):
         return None, []
@@ -79,25 +79,33 @@ def examiner(scene, conv, regles, cotes, cache):
         if not niveaux:
             return None, []
         n = max(niveaux) + 1
-        limites = plafonds(regles, conv, n)
-        regles_h = [(plafond - h, r) for _, h, plafond, r in limites]
+        face = faces[ref].copy()
+        limites = toit_projet(scene, ref, face, plafonds(regles, conv, n), conv, regles, n)
+        face.pop("_profil", None)
+        bas, haut = min(z["min_m"], face["facade_min_m"]), z["max_m"]
+        regles_h = [(plafond - h + (face.get("toit_origine_m", bas) - bas if nom == "sommet"
+                                     else face["facade_min_m"] - bas if face["mode"] == "initial" else 0), r)
+                    for nom, h, plafond, r in limites]
         if not complet(regles, conv, limites):
             return None, []
         marge, regle = min(regles_h, key=lambda x: x[0])
-        bas, haut = min(z["min_m"], faces[ref]["facade_min_m"]), z["max_m"]
-        prospect, source = marge_prospect(scene, regles, ref, conv.hauteur_sommet_m(n), bas, cotes.fond, cache)
+        sommet = face.get("faitage_m", conv.hauteur_sommet_m(n))
+        prospect, source = marge_prospect(scene, regles, ref, sommet, bas, cotes.fond, cache)
         if prospect is None:
             return None, []
         article, page = regle.article, regle.page_pdf
         if prospect < marge:
             marge = prospect
             article, page = source.get("article") or "Prospect", source.get("page_pdf")
-        cote = bornes(bas, haut, z["rdc_m"], marge, limite)
-        seuil = limite + min(marge, limite)
+        remblai = 3. if regles.insee == "97411" else limite
+        cote = bornes(bas, haut, z["rdc_m"], marge, limite, remblai=remblai)
+        seuil = limite + min(marge, remblai)
+        if not face.get("pente_toit_valide", True) or (marge < 0 and regles.insee != "97411"):
+            cote = None
         ligne = dict(ref=ref, denivele_m=round(haut-bas, 2), seuil_m=round(seuil, 2),
-                     marge_m=round(marge, 2), article=article, page=page,
+                     marge_m=floor(marge*100+1e-7)/100, limite_remblai_m=remblai, article=article, page=page,
                      plafond_m=regle.valeur, niveaux=n, limite_m=round(limite, 2))
-        ligne.update(**faces[ref], rdc_initial_m=z["rdc_m"], a_plat=verifier(faces[ref], z, z["rdc_m"], limites))
+        ligne.update(**face, rdc_initial_m=z["rdc_m"], a_plat=verifier(face, z, z["rdc_m"], limites))
         if "plafond_altim_m" in source:
             ligne["prospect_limite"] = {k:source[k] for k in ("plafond_altim_m", "limite_altim_m", "distance_m", "article", "page_pdf")}
         controle.append(ligne)
@@ -109,14 +117,15 @@ def examiner(scene, conv, regles, cotes, cache):
         for ligne, _, limites, bas in groupe:
             ref = ligne["ref"]
             z = mesures[ref]
-            hauteurs = verifier(faces[ref], z, commune, limites)
+            hauteurs = verifier(ligne, z, commune, limites)
             if any(not h["conforme"] for h in hauteurs):
                 continue
             if "prospect_limite" in ligne:
                 prospect = ligne["prospect_limite"]
-                prospect["sommet_altim_m"] = round(commune + conv.hauteur_sommet_m(ligne["niveaux"]), 2)
+                prospect["sommet_altim_m"] = round(commune + ligne.get("faitage_m", conv.hauteur_sommet_m(ligne["niveaux"])), 2)
                 if prospect["sommet_altim_m"] > prospect["plafond_altim_m"]:
                     continue
+            ligne["hauteur_facade_m"] = round(commune + conv.hauteur_egout_m(ligne["niveaux"]) - ligne["facade_min_m"], 2)
             ligne.update(hauteurs=hauteurs, rdc_m=commune, deblai_m=round(max(0., z["max_m"]-commune), 2),
                          remblai_m=round(max(0., commune-bas), 2))
             plateformes[ref] = {k:v for k,v in z.items() if k != "groupe"}
@@ -138,7 +147,7 @@ def choisir(faisables, cotes, regles, conv):
     maximum = tries[0][1][1].logements
     bilan = dict(maximum_reglementaire=maximum, capacite_terrain=None, initial=[], retenu=[], examines=0)
     bilan["hypothese"] = (
-        "Déblai et remblai bornés à 2,99 m par plateforme. PLU XV p. 16 et XXI p. 22. "
+        "Plancher à moins de 3 m sous le terrain initial. Remblai apparent de 3 m au plus. PLU XV p. 16 et XXI p. 22. "
         "Cumul des soutènements, espacement des talus et accès à vérifier."
         if regles.insee == "97411" else
         "Un demi-étage au plus de déblai et de remblai par plateforme par hypothèse. Règle locale, soutènements et accès à vérifier.")
@@ -166,11 +175,11 @@ def choisir(faisables, cotes, regles, conv):
         if not bilan["examines"]:
             bilan["initial"] = details
         bilan["examines"] += 1
-        if not plateformes or not it[1][4] or any(c.resultat == "Échoué" for c in it[1][2]):
+        if not plateformes or not espacement(scene, details, regles) or not it[1][4] or any(c.resultat == "Échoué" for c in it[1][2]):
             continue
         scene.plateformes_retenues = plateformes
         if not retenus:
-            bilan.update(capacite_terrain=it[1][1].logements, retenu=details)
+            bilan.update(capacite_terrain=it[1][1].logements, retenu=details, disposition=getattr(scene, "implantation_pente", None))
         retenus.append(it)
         if partiel and bilan["hors_bleu"] is None and not expose(scene, bleu):
             bilan["hors_bleu"] = it[1][1].logements
@@ -234,15 +243,17 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
         ecart = cv.retrait_inter_barre_m
         if regles.distance_constructions.est_chiffrable:
             ecart = max(ecart, distance_requise(regles.distance_constructions, n, cv)[0])
-        for offset in (0., .5):
-            parts = bandes(cotes.fond, zone, amplitude, offset)
+        for dessin, parts in decoupages(cotes.fond, zone, amplitude):
+            if dessin != "parallele" and regles.insee == "97411":
+                # L’espace entre deux ailes doit aussi suffire après calage aval.
+                ecart = max(ecart, min(regles.hauteur_egout.valeur or 0, cv.hauteur_egout_m(n) + borne))
             if not parts:
                 continue
             frame = Frame.depuis(parts[0])
             scene = scene_depuis(terrain, frame)
             scene.terrain_etude = terrain
             poses = 0
-            for part in parts[:24]:
+            for part in parts[:24 if dessin == "parallele" else 60]:
                 g = frame.to_local(part)
                 if poses:
                     deja = unary_union([o.geom_local for o in scene.of("batiment_emprise")])
@@ -250,7 +261,11 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
                 g = max(getattr(g, "geoms", [g]), key=lambda x: x.area, default=None)
                 if g is None or g.geom_type != "Polygon" or g.area < 60:
                     continue
-                if not poser_dans_morceau(scene, cv, g, repartition=repartition, niveaux=n, ref=f"P{poses+1}"):
+                if dessin == "parallele":
+                    pose = poser_dans_morceau(scene, cv, g, repartition=repartition, niveaux=n, ref=f"P{poses+1}")
+                else:
+                    pose = aile_sur_replat(scene, cv, g, repartition, n, f"P{poses+1}", cadrage=g)
+                if not pose:
                     continue
                 poses += 1
             if not poses:
@@ -265,9 +280,66 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
                     stationnement, niveaux_ss, type_projet, scene_preparee=essai)
                 if paquet is not None:
                     paquet[0].conv_etude = cv
+                    paquet[0].implantation_pente = dessin
                     cle = moteur._clef(objectif, paquet[5], paquet[1], n, "barres_multiples", 1.)
                     candidats.append((cle, paquet, "barres_multiples", n, 1.))
                     break
         if len(vus) >= 3:
             break
     return candidats
+
+
+def aile_sur_replat(scene, conv, g, repartition, niveaux, ref, *, cadrage):
+    """Orienter une aile dans le repère du replat, puis réintégrer chaque objet."""
+    from copy import copy
+    from .geometrie import Frame, poser_dans_morceau
+    repere = Frame.depuis(cadrage)
+    sous_scene = copy(scene)
+    sous_scene.objets = []
+    nombre = poser_dans_morceau(sous_scene, conv, repere.to_local(g), repartition=repartition,
+                                 niveaux=niveaux, ref=ref)
+    if not nombre:
+        return 0
+    for o in sous_scene.objets:
+        o.geom_local = repere.to_world(o.geom_local)
+    if any(not g.buffer(1e-6).covers(o.geom_local) for o in sous_scene.of("batiment_emprise")):
+        return 0
+    scene.objets.extend(sous_scene.objets)
+    return nombre
+
+
+def decoupages(fond, zone, amplitude):
+    """Deux découpages fixes, puis replats glissants ordonnés par aire et par altitude."""
+    simples = [bandes(fond, zone, amplitude, offset) for offset in (0., .5)]
+    for parts in simples:
+        yield "parallele", parts
+    if not any(simples):
+        return
+    glissants = [g for parts in simples for g in parts]
+    for offset in (.25, .75):
+        glissants.extend(bandes(fond, zone, amplitude, offset))
+    yield "eventail", sorted(glissants, key=lambda g: (-g.area, g.bounds))
+    def altitude(g):
+        return fond.lire([g.representative_point()])[0]
+    ordonnes = sorted(glissants, key=lambda g: (altitude(g), -g.area))
+    yield "aval", ordonnes
+    yield "amont", list(reversed(ordonnes))
+
+
+def espacement(scene, details, regles):
+    """Articles 8 de Saint-Denis. Enveloppe des façades hors toiture, par paire."""
+    if regles.insee != "97411" or regles.zone.upper() not in ("UI", "UM", "UH", "UJ"):
+        return True
+    from itertools import combinations
+    from shapely.ops import unary_union
+    murs = scene.of("batiment_emprise")
+    enveloppes = []
+    for c in details:
+        g = unary_union([o.geom_world for o in murs if o.ref == c["ref"]])
+        hauteur = c["hauteur_facade_m"]
+        enveloppes.append((g, hauteur))
+    for (a, h), (b, k) in combinations(enveloppes, 2):
+        distance = a.distance(b)
+        if distance > 1e-6 and distance + 1e-6 < max(4., (h+k)/2):
+            return False
+    return True

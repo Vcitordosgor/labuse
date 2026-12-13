@@ -6,7 +6,7 @@ import pytest
 from affine import Affine
 from shapely.geometry import box
 
-from labuse.implantation.capacite_terrain import choisir
+from labuse.implantation.capacite_terrain import choisir, bornes
 from labuse.implantation.hauteurs_terrain import relever, verifier
 from labuse.implantation.plateformes import controler_calage
 from labuse.implantation.relief_terrain import TerrainRaster
@@ -109,3 +109,34 @@ def test_prospect_mesure_sur_la_limite_y_compris_un_creux_intermediaire():
     assert resultat["plafond_altim_m"] == 110
     fond.valeurs[5, 7] = np.nan
     assert plafond_limite(bati, bord, fond, {}) is None
+
+
+def test_mesure_du_toit_au_droit_de_la_cellule_et_non_du_faitage_projete():
+    from labuse.implantation.hauteurs_terrain import toit_projet, plafonds
+    fond, regles, conv, scene = cas()
+    conv.toiture_pente_m = 2.
+    s = scene(3)
+    face = relever(s, fond, regles, conv)["B"]
+    limites = toit_projet(s, "B", face, plafonds(regles, conv, 3), conv, regles, 3)
+    egout, sommet = verifier(face, s.plateformes["B"], 104, limites)
+    assert egout["hauteur_aval_m"] == 13
+    # Au fond du creux, seul le pied du versant est à la verticale.
+    assert 13 < sommet["hauteur_aval_m"] < 14
+    assert face["faitage_m"] == 11
+
+
+def test_remblai_apparent_et_plancher_sous_terrain_deux_seuils_distincts():
+    assert bornes(100, 105.99, 103, 4, 2.99, remblai=3) == 103
+    assert bornes(100, 106, 103, 4, 2.99, remblai=3) is None
+
+
+def test_espacement_entre_facades_apres_calage():
+    from labuse.implantation.capacite_terrain import espacement
+    a = NS(ref="A", geom_world=box(0,0,10,10))
+    b = NS(ref="B", geom_world=box(15,0,25,10))
+    scene = NS(of=lambda _: [a,b])
+    regles = NS(insee="97411", zone="Um")
+    details = [dict(ref="A", hauteur_facade_m=6), dict(ref="B", hauteur_facade_m=4)]
+    assert espacement(scene, details, regles)
+    details[1]["hauteur_facade_m"] = 4.01
+    assert not espacement(scene, details, regles)
