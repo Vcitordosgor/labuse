@@ -111,7 +111,7 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
         synthese += f"<p>Base d’emprise et de perméabilité après exclusions · {surface(t['aire_nette_m2'])}</p>"
     terrain = payload.get("comparaison_terrain") or {}
     plat, reel = terrain.get("maximum_reglementaire"), terrain.get("capacite_terrain")
-    if v.get("role") == "votre_programme" and plat is not None:
+    if v.get("role") == "votre_programme" and plat is not None and not payload.get("reserve_activite"):
         synthese += (f"<p>Maximum réglementaire trouvé à plat · {nombre(plat)} logements. "
                      f"Terrain · {nombre(reel) if reel is not None else 'non établi'}. "
                      f"""{texte(terrain.get("hypothese"))}</p>""")
@@ -132,6 +132,10 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
             synthese += "<p>Zone bleue à instruire. " + (
                 f"{nombre(hors)} logements trouvés hors bleu avant étude de la rampe."
                 if hors is not None else "Capacité hors zone bleue non démontrée.") + "</p>"
+    if payload.get("reserve_activite"):
+        local = (v.get("programme") or {}).get("rdc_activite") or {}
+        usage = {"local_commun": "local commun", "commerce": "commerce", "bureaux": "bureaux"}.get(local.get("usage"), "local")
+        synthese += f'<p>RDC · {usage} · {surface(local.get("surface_m2"))} réservés. {texte(payload["reserve_activite"])}</p>'
     if payload.get("reserve_terrain"):
         synthese += f"<p><b>{texte(payload['reserve_terrain'])}</b></p>"
     if payload.get("reserve_sol"):

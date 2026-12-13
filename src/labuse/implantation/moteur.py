@@ -442,7 +442,10 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         ajuster_facades(scene, terrain)
         # ETUDE-REPRISE-4 (étape 10) — commerce / local commun en rez-de-chaussée, sur choix du client.
         if getattr(conv, "rdc_activite", None):
-            reserver_rdc(scene, conv)
+            reserve = reserver_rdc(scene, conv)
+            if reserve + 1e-6 < conv.rdc_activite["surface_m2"]:
+                return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0., 0, None,
+                                      "surface du local en rez-de-chaussée insuffisante")
         # ETUDE-REPRISE-3 (étape 7) — combles habitables sous le faîtage permis (règle citée, ratio mesuré).
         if combles:
             _r, _hc = ctrl_mod.ratio_combles(conv, regles, niveaux)

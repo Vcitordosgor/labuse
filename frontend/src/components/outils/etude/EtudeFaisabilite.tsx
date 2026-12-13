@@ -96,6 +96,9 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   const [sel, setSel] = useState<string[]>(initialIdus ?? [])
   const [projet, setProjet] = useState<ProjetK | null>(null)
   const [maximum, setMaximum] = useState(false)
+  const [usage, setUsage] = useState<'' | 'commerce' | 'bureaux' | 'local_commun'>('')
+  const [surfaceLocal, setSurfaceLocal] = useState('')
+  const localValide = Number.isFinite(Number(surfaceLocal)) && Number(surfaceLocal) > 0
   const [cnt, setCnt] = useState<Record<TypeK, number>>({ Studio: 0, T1: 0, T2: 0, T3: 0, T4: 0, T5: 0 })
   const [ext, setExt] = useState<Partial<Record<TypeK, number>>>({})
   const [srf, setSrf] = useState<Partial<Record<TypeK, number>>>({})
@@ -118,6 +121,9 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   })
   useEffect(() => {
     if (!rouvrir) return
+    setUsage(rouvrir.programme?.rdc?.usage ?? '')
+    setSurfaceLocal(String(rouvrir.programme?.rdc?.surface_m2 ?? ''))
+    setMaximum(rouvrir.programme?.mode === 'maximum')
     const lignes = rouvrir.programme?.lignes ?? []
     const t = PROJETS.find(p => p.k === rouvrir.type_projet)
     if (t) setProjet(t.k)
@@ -183,8 +189,8 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     stationnement: park === 'ss' ? 'sous_sol' : 'aerien',
     niveaux_sous_sol: park === 'ss' ? 1 : undefined,
     objectif: maximum ? 'plus_logements' : 'equilibre',
-    programme: maximum ? { mode: 'maximum', parts: projet === 'etudiante' || projet === 'senior'
-      ? { Studio: 100 } : { T2: 30, T3: 40, T4: 30 } } : programme,
+    programme: { ...(maximum ? { mode: 'maximum' as const, parts: projet === 'etudiante' || projet === 'senior'
+      ? { Studio: 100 } : { T2: 30, T3: 40, T4: 30 } } : programme), ...(usage ? { rdc: { usage, surface_m2: Number(surfaceLocal) } } : {}) },
   })
   const lancer = () => {
     const body = corps()
@@ -202,8 +208,8 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   const active = ref ? variantes.find(v => v.ref === ref) : variantes.find(v => v.role === 'votre_programme') ?? variantes[0]
 
   const solution = recette && resultat && active ? { demande: recette, resultat, ref: active.ref } : undefined
-  const base = useBasePrix(step === 5 && !resultat?.reserve_sol && !resultat?.reserve_terrain ? solution : undefined)
-  const prix = base.solution?.resultat.reserve_sol || base.solution?.resultat.reserve_terrain ? undefined : base.solution
+  const base = useBasePrix(step === 5 && !resultat?.reserve_activite && !resultat?.reserve_sol && !resultat?.reserve_terrain ? solution : undefined)
+  const prix = resultat?.reserve_activite || base.solution?.resultat.reserve_sol || base.solution?.resultat.reserve_terrain ? undefined : base.solution
   const planPrix = prix?.resultat.variantes?.find(v => v.ref === prix.ref && !v.absente)
   function choisir(cible: Solution) {
     if (!solution) return
@@ -227,7 +233,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   useEffect(() => { if (step === 4 && (analyse.isSuccess || analyse.isError)) setStep(analyse.isError ? 3 : 5) }, [analyse.isSuccess, analyse.isError, step])
 
   const contiguOk = sel.length > 0 && !!v?.contiguite.ok
-  const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet : projet === 'lotissement' ? cible > 0 && !erreurContour && !lectureContour : maximum || (total > 0 && valideSurfaces)
+  const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet : projet === 'lotissement' ? cible > 0 && !erreurContour && !lectureContour : (!usage || localValide) && (maximum || (total > 0 && valideSurfaces))
 
   // ── en-tête commun ──
   const titre = useMemo(() => {
@@ -287,7 +293,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     { k: 'Type de projet', v: projet ? PROJETS.find((p) => p.k === projet)!.label : dash },
     { k: 'Programme', v: maximum && projet !== 'lotissement' ? 'Capacité maximale' : total ? `${total} logement${total > 1 ? 's' : ''}` : dash },
     { k: 'Détail', v: !maximum && total ? PROG.filter((p) => cnt[p.k] > 0).map((p) => `${cnt[p.k]} ${p.k}`).join(' · ') : dash },
-    { k: 'Stationnement', v: maximum && projet !== 'lotissement' ? 'Quatre modes comparés' : step >= 3 ? (park === 'ss' ? 'Sous-sol, 1 niveau' : 'Aérien') : dash },
+    { k: 'Stationnement', v: maximum && projet !== 'lotissement' ? usage ? 'Surface et sous-sol comparés' : 'Quatre modes comparés' : step >= 3 ? (park === 'ss' ? 'Sous-sol, 1 niveau' : 'Aérien') : dash },
     { k: 'Places exigées', v: !maximum && total && places != null ? String(places) : 'À vérifier' },
   ]
 
@@ -350,6 +356,17 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         </section>{RecapCol}
       </div>}
       {step === 3 && projet !== 'lotissement' && <section className="px-6 pt-4">
+        <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+          <label>Rez-de-chaussée <select className="rounded border border-line bg-surface-2 p-2" value={usage}
+            onChange={e => setUsage(e.target.value as typeof usage)}>
+            <option value="">Logements seuls</option><option value="commerce">Commerce</option>
+            <option value="bureaux">Bureaux</option><option value="local_commun">Local commun</option>
+          </select></label>
+          {usage && <label>Surface minimale du local (m²) <input className="w-24 rounded border border-line bg-surface-2 p-2"
+            type="number" step="any" min="0" value={surfaceLocal} onChange={e => setSurfaceLocal(e.target.value)} /></label>}
+          {usage && <p className="w-full">{!localValide ? 'Précisez la surface du local pour continuer.' :
+            'Le local remplace des logements entiers. Seules les places des logements seront calculées. Prix indisponible.'}</p>}
+        </div>
         <label><input type="checkbox" checked={maximum} onChange={e => setMaximum(e.target.checked)} /> Rechercher la capacité maximale</label>
         {maximum && <p>Meilleure capacité dessinée pour la répartition suivante : {projet === 'etudiante' || projet === 'senior' ? '100 % studios' : '30 % T2, 40 % T3, 30 % T4'}. Les contrôles du plan précisent les réserves.</p>}
       </section>}
@@ -382,7 +399,8 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         <LotissementResultat lot={resultat.lotissement} />
       </>}
       {step === 5 && active && <section aria-label="Résultat principal" className="mx-4 mt-4 rounded-md border border-line bg-surface-2 p-4">
-        {resultat?.comparaison_terrain && active.role === 'votre_programme' && <ComparaisonTerrain bilan={resultat.comparaison_terrain} />}
+        {!resultat?.reserve_activite && resultat?.comparaison_terrain && active.role === 'votre_programme' && <ComparaisonTerrain bilan={resultat.comparaison_terrain} />}
+        {resultat?.reserve_activite && <p role="alert">{resultat.reserve_activite}</p>}
         {resultat?.reserve_terrain ? <>
           <h2 className="font-semibold">Capacité sur le terrain non établie</h2>
           <p role="alert">{resultat.reserve_terrain}</p>
@@ -395,10 +413,12 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
               Le sol disponible permet au plus {fmtDec(active.conditions_sol.permeabilite_max_pct, 1)} % de perméabilité avant aménagements.</p>
           </details>}
         </> : <>
+        {resultat?.reserve_activite ? <h2 className="font-semibold">{active.programme.rdc_activite ? <>{active.resume.logements} logements · {active.programme.rdc_activite.usage === 'local_commun' ? 'local commun' : active.programme.rdc_activite.usage} · {fmtDec(active.programme.rdc_activite.surface_m2, 1)} m² réservés au RDC</> : 'Local non démontré au plan'}</h2> : <>
         <h2 className="font-semibold">Résultat principal pour le prix</h2>
         {planPrix && prix && planPrix.decision?.coherent && planPrix.decision.plan === planPrix.resume.logements
           ? <p>{fmtInt(planPrix.resume.logements)} logements · {planPrix.stationnement?.mode === 'aerien' ? 'stationnement en surface' : planPrix.stationnement?.mode === 'rdc' ? 'stationnement sous immeuble' : planPrix.stationnement?.mode === 'sous_sol' ? 'stationnement en sous-sol' : 'mode de stationnement à préciser'} · révision {prix.resultat.revision_id?.slice(3, 11)}</p>
           : <p>{base.recherche.isFetching ? 'Le plan de stationnement en surface est en cours de calcul.' : 'Aucun effectif vérifié pour le prix.'}</p>}
+        </>}
         {planPrix?.stationnement?.prix_sous_reserve && <p className="text-amber">Sous-sol · rampe d'accès à confirmer par l'architecte{planPrix.stationnement.places_niveau_moins2 ? ' · liaison au second niveau à étudier' : ''}</p>}
         {planPrix?.stationnement?.mode === 'rdc' && <p>{planPrix.stationnement.places_sous_immeuble} places sous le bâtiment · poteaux et hauteur libre à confirmer.</p>}
         </>}
@@ -423,7 +443,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
           ouvrir={onBilan && prix.resultat.entrees.idus.length === 1 && planPrix.decision?.coherent && planPrix.decision.plan === planPrix.resume.logements && prix.resultat.revision_id
             ? () => onBilan({ ref: prix.resultat.revision_id + ' · ' + planPrix.role_label, logements: planPrix.resume.logements,
               par_type: planPrix.programme.par_type, sdp_m2: planPrix.resume.sdp_m2, shab_m2: planPrix.programme.surface_tenue_m2 }, prix.resultat.entrees.idus) : undefined} />
-          : <p className="text-sm text-txt-mut">{resultat?.reserve_terrain ? 'Bilan indisponible sans implantation adaptée au terrain.' : resultat?.reserve_sol ? 'Bilan indisponible tant que les règles du sol restent à vérifier.' : 'Bilan en attente du plan en surface.'}</p>}
+          : <p className="text-sm text-txt-mut">{resultat?.reserve_activite ? 'Bilan indisponible pour le programme mixte.' : resultat?.reserve_terrain ? 'Bilan indisponible sans implantation adaptée au terrain.' : resultat?.reserve_sol ? 'Bilan indisponible tant que les règles du sol restent à vérifier.' : 'Bilan en attente du plan en surface.'}</p>}
       />}
     </div>
   )

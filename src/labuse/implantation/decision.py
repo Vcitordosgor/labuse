@@ -139,7 +139,7 @@ def decision(payload, variante):
         statut = "À revoir"
     elif manque or (variante.get("programme") or {}).get("duplex") or (variante.get("stationnement") or {}).get("liaison") or lecture["acces_isole"] or controles["Non effectué"] or controles["À confirmer"] or (payload.get("recherche") or {}).get("etat") == "partielle":
         statut = "À compléter"
-    if payload.get("reserve_sol") or payload.get("reserve_terrain"):
+    if payload.get("reserve_sol") or payload.get("reserve_terrain") or payload.get("reserve_activite"):
         if statut != "À revoir":
             statut = "À compléter"
         if not demande and coherence:

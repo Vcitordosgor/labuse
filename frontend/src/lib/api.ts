@@ -2818,6 +2818,7 @@ interface HauteurAval {
 }
 
 export interface EtudePayload {
+  reserve_activite?: string
   reserve_terrain?: string
   comparaison_terrain?: {
     disposition?: string | null
@@ -3064,7 +3065,7 @@ export interface EtudeIn {
     // ETUDE-REPRISE-4 (étape 10) — programme réel : Studio/T5, deux tailles d'un type, ligne aidée, duplex ;
     // rez-de-chaussée réservé (commerce / local commun). Rien n'est ajouté sans saisie du client.
     lignes?: Array<{ type: string; nombre: number; surface_m2?: number; varangue_m2?: number; social?: boolean; duplex?: boolean }>
-    rdc?: { usage: 'commerce' | 'local_commun'; surface_m2: number } } | null
+    rdc?: { usage: 'commerce' | 'bureaux' | 'local_commun'; surface_m2: number } } | null
   hypotheses?: { profondeur_m?: number; coef_plancher_habitable?: number; surfaces?: Record<string, number>; varangues?: Record<string, number>; lot_cible_m2?: number; voirie_largeur_m?: number; perimetre_geojson?: GeoJSON.Polygon
     // ETUDE-REPRISE-2 (étape 3) — hypothèses de hauteur.
     hauteur_etage_m?: number; toiture?: 'pente' | 'terrasse' } | null

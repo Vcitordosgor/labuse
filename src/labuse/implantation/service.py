@@ -730,7 +730,7 @@ def conventions_programme(conv, specs: dict[str, dict], programme: dict | None =
                            social=bool(sp["social"]), duplex=bool(sp["duplex"]))
     rdc = (programme or {}).get("rdc") if programme else None
     rdc_activite = None
-    if isinstance(rdc, dict) and rdc.get("usage") in ("commerce", "local_commun") and (rdc.get("surface_m2") or 0) > 0:
+    if isinstance(rdc, dict) and rdc.get("usage") in ("commerce", "bureaux", "local_commun") and (rdc.get("surface_m2") or 0) > 0:
         rdc_activite = {"usage": rdc["usage"], "surface_m2": float(rdc["surface_m2"])}
     return _rep(conv, modules=mods, rdc_activite=rdc_activite)
 
@@ -1637,6 +1637,18 @@ def valider_entree_etude(entree: dict) -> None:
     if type_projet not in _TYPES_PROJET:
         raise ValueError(f"type de projet inconnu : {type_projet}")
     programme = entree.get("programme") or {}
+    if programme.get("rdc") is not None:
+        from math import isfinite
+        local = programme["rdc"]
+        if not isinstance(local, dict) or local.get("usage") not in ("commerce", "bureaux", "local_commun"):
+            raise ValueError("Précisez la destination du rez-de-chaussée.")
+        surface = local.get("surface_m2")
+        if type(surface) not in (int, float) or not isfinite(surface) or surface <= 0:
+            raise ValueError("Indiquez une surface positive pour le local en rez-de-chaussée.")
+        if type_projet == "lotissement" or programme.get("mode") not in ("saisi", "maximum", "repartition"):
+            raise ValueError("Un local nécessite un programme de logements ou une recherche de capacité.")
+        if entree.get("stationnement") == "rdc":
+            raise ValueError("Ce calcul ne superpose pas le parking et le local au rez-de-chaussée.")
     if programme.get("mode") == "repartition":
         if type_projet == "lotissement":
             raise ValueError("La répartition en pourcentages concerne les projets de logements collectifs.")
@@ -2242,6 +2254,12 @@ def _calculer_payload(session, entree, cotes):
     from .marche_etude import repere_vefa
     from .decision import bilan_assiette, reserve_sol
     reserve = reserve_sol(ref_scn.regles, t.aire_nette_m2)
+    if conv.rdc_activite:
+        _payload["reserve_activite"] = (
+            "Le plan réserve le local. Les places indiquées concernent les logements seuls. "
+            "Destination, accès et stationnement du local à vérifier avant de chiffrer.")
+        _payload["capacite_maximale"] = None
+        _payload["statut_global"] = "À compléter"
     comparaison = getattr(cotes, "comparaison", None)
     if comparaison:
         comparaison["rouge_m2"] = _payload["terrain"].get("ppr_rouge_m2") or 0

@@ -26,6 +26,8 @@ class HypothesesEconomiques(BaseModel):
 
 
 def chiffrer(payload, variante, saisie):
+    if payload.get("reserve_activite"):
+        raise ValueError(payload["reserve_activite"])
     if payload.get("reserve_terrain"):
         raise ValueError(payload["reserve_terrain"])
     if payload.get("reserve_sol"):

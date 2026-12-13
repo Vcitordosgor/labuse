@@ -1196,11 +1196,11 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
     # son stationnement, ses accès et ses règles propres ne sont PAS chiffrés → à confirmer.
     _rdc_m2 = getattr(cap, "rdc_activite_m2", 0) or 0
     if _rdc_m2 > 0:
-        _u = "local commun" if getattr(cap, "rdc_usage", None) == "local_commun" else "commerce"
+        _u = {"local_commun": "local commun", "bureaux": "bureaux", "commerce": "commerce"}[cap.rdc_usage]
         out.append(ControleReg(f"Rez-de-chaussée ({_u})", f"{_u} demandé au rez-de-chaussée",
                                f"{_fr(round(_rdc_m2))} m² réservés au plan (logements du rez-de-chaussée retirés)",
                                A_CONFIRMER,
-                               detail=f"places de stationnement, accès et règles propres au {_u} non chiffrés — "
+                               detail=f"places de stationnement, accès et règles propres à cette destination non chiffrés — "
                                       "à vérifier au règlement"))
 
     # RECETTE-4 — contrôle ACCÈS, AJOUTÉ SEULEMENT quand aucune voie n'est classée : l'étude continue sous
