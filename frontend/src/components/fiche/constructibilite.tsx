@@ -8,7 +8,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { getCalculetteDefaults, getFaisabilite, getModeB, getPipelineForParcel, patchPipeline, postChargeFonciere, postFaisabiliteScenario, type CalculetteDefaults } from '../../lib/api'
-import { fmtEurCompact, fmtInt, fmtDec, fmtM2, fmtPart, fmtPctConsomme, fmtSup, deShout } from '../../lib/format'
+import { fmtEurCompact, fmtInt, fmtDec, fmtM2, fmtPart, fmtPctConsomme, fmtSup, deShout, casseSociete } from '../../lib/format'
 import { FOURCHETTE_DEMI_LARGEUR_PCT } from '../../lib/fourchette'   // FIX-NU3-2 (M-T20) — constante unique
 import { Chevron } from '../ui/Chevron'
 import { PERIM_POTENTIEL_COURT } from '../../lib/perimetres'
@@ -1169,7 +1169,6 @@ export function DispositifsBody({ d }: { d: NonNullable<Fiche['dispositifs']> })
             const e = d.epf!
             const src = `${e.source}${e.millesime ? ` (${e.millesime})` : ''}`
             if (e.cas === 'A') {
-              const bits: string[] = []
               if (e.fiche_epf) {
                 const f: string[] = []
                 if (e.annee_acquisition) f.push(`acquis en ${e.annee_acquisition}`)
@@ -1177,16 +1176,20 @@ export function DispositifsBody({ d }: { d: NonNullable<Fiche['dispositifs']> })
                 if (e.programme) f.push(`programme ${deShout(e.programme)}`)
                 if (e.repreneur) f.push(`repreneur prévu ${deShout(e.repreneur)}`)
                 if (e.avancement) f.push(`avancement ${deShout(e.avancement)}`)
-                if (f.length) bits.push(`${e.mention ?? 'fiche EPF de 2021'} — ${f.join(', ')}.`)
+                // deux sources, comme le cas B : la fiche EPF 2021 pour l'acquisition/la destination/
+                // le repreneur, DGFiP pour la propriété actuelle.
+                const ficheSrc = `${e.fiche_source ?? 'EPF Réunion, fiches d’acquisitions'} (${e.fiche_millesime ?? '2021'})`
+                const detail = f.length ? `${e.mention ?? 'fiche EPF de 2021'} — ${f.join(', ')}.` : ''
+                pushDetail('Foncier EPF', `${detail} Sources : ${ficheSrc} ; propriété actuelle ${src}.`.trim())
+              } else {
+                pushDetail('Foncier EPF', `Source : ${src}.`)
               }
-              bits.push(`Source : ${src}.`)
-              pushDetail('Foncier EPF', bits.join(' '))
             } else {
               const f: string[] = []
               if (e.annee_acquisition) f.push(`acquis en ${e.annee_acquisition}`)
               if (e.annee_retrocession) f.push(`rétrocédé en ${e.annee_retrocession}`)
               if (e.destination) f.push(`destination ${deShout(e.destination)}`)
-              f.push(`propriétaire actuel : ${e.proprietaire_actuel ? deShout(e.proprietaire_actuel) : 'personne physique / non renseigné'}`)
+              f.push(`propriétaire actuel : ${e.proprietaire_actuel ? casseSociete(e.proprietaire_actuel) : 'personne physique / non renseigné'}`)
               const srcs = `Sources : ${src} ; propriétaire actuel ${e.proprietaire_actuel_source ?? 'DGFiP'}${e.proprietaire_actuel_millesime ? ` (${e.proprietaire_actuel_millesime})` : ''}.`
               pushDetail('Foncier EPF', `${f.join(', ')}. ${srcs}`)
             }

@@ -607,6 +607,8 @@ export interface Fiche {
       millesime?: string | null
       fiche_epf?: boolean                   // A : rattachée à une fiche 2021 ?
       mention?: string                      // A avec fiche : « fiche EPF de 2021 »
+      fiche_source?: string                 // A avec fiche : source de la fiche EPF (acquisition…)
+      fiche_millesime?: string              // A avec fiche : millésime de la fiche (2021)
       annee_acquisition?: number | null
       annee_retrocession?: number | null    // B
       destination?: string | null

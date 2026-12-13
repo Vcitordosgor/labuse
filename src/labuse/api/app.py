@@ -6171,7 +6171,10 @@ def _epf_fiche(db: Session, idu: str) -> dict | None:
                "source": "DGFiP — parcelles des personnes morales", "millesime": dgfip_mill,
                "fiche_epf": bool(fiche)}
         if fiche:
+            # Deux sources (comme le cas B) : la fiche EPF 2021 pour acquisition/destination/repreneur,
+            # DGFiP (source/millesime ci-dessus) pour la propriété actuelle.
             out.update({"mention": "fiche EPF de 2021",
+                        "fiche_source": "EPF Réunion, fiches d'acquisitions", "fiche_millesime": "2021",
                         "annee_acquisition": fiche["annee_acquisition"],
                         "destination": fiche["destination"], "programme": fiche["programme"],
                         "repreneur": fiche["repreneur"], "avancement": fiche["avancement"]})
