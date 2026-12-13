@@ -233,6 +233,23 @@ def _construire_forme(forme: str, scene: Scene, conv: Conventions, *, niveaux: i
         _mit = tuple(getattr(_t, "mitoyennes", ()) or ()) if _t is not None else ()
         if len(_mit) >= 2:
             from shapely.geometry import box as _box
+            # Le balayage au pas de 25 cm laisse jusqu’à un pas vide à
+            # chaque bout. Étendre uniquement les rectangles entièrement
+            # couverts par la zone réelle, en respectant les trous.
+            for gauche in (True, False):
+                lo, hi = 0.0, 0.25
+                for _ in range(12):
+                    ajout = (lo + hi) / 2
+                    rect = _box(x0 - ajout if gauche else x0, yb0,
+                                x1 if gauche else x1 + ajout, yb1)
+                    if scene.zone_local.covers(rect):
+                        lo = ajout
+                    else:
+                        hi = ajout
+                if gauche:
+                    x0 -= lo
+                else:
+                    x1 += lo
             _r = _box(x0, yb0, x1, yb1)
             _lims = [scene.frame.to_local(_t.autres_edges[i]) for i in _mit[:2]]
             if not all(_r.distance(g) <= 0.6 + conv.inset_zone_m for g in _lims):
@@ -717,6 +734,21 @@ def paire_face_a_face(terrain, elig: list, angle_max_deg: float = 25.0, ecart_mi
     return meilleur[1] if meilleur else None
 
 
+def axe_traversant(bord_a, bord_b, profondeur):
+    """Répartir le faux équerrage entre les deux pignons, indépendamment du sens de numérisation."""
+    import math
+
+    def axe(bord):
+        a, b = bord.coords[0], bord.coords[-1]
+        return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+
+    a = axe(bord_a)
+    delta = (axe(bord_b) - a + 90) % 180 - 90
+    if abs(delta) < 1e-6 or profondeur * math.tan(math.radians(abs(delta) / 2)) > 0.25:
+        return None
+    return (a + delta / 2 + 90) % 180
+
+
 def batiment_en_limite(batiments, terrain) -> bool:
     """ETUDE-REPRISE-1 (étape 2) — un bâtiment est-il réellement POSÉ sur une limite mitoyenne (contact d'au
     moins 1 m le long de la limite) ? Une variante « en limite » qui n'y pose rien n'est pas retenue."""
@@ -1090,6 +1122,17 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
                     if not combles or ctrl_mod.ratio_combles(mince, regles, niveau)[0] > 0
                 ]
                 _jouer(essais_minces, mince)
+        # Une barre alignée sur un seul pignon peut rater le bord d’en face.
+        # Essayer également l’axe médian, sans retirer aucun essai précédent.
+        if maximum and len(_mit) == 2:
+            a, b = (terrain.autres_edges[i] for i in _mit)
+            for d in sorted({conv.profondeur_m, *_profs}):
+                axe = axe_traversant(a, b, d)
+                if axe is None or min(a.length, b.length) < d:
+                    continue
+                cv = replace(conv, profondeur_m=d, profondeurs_essai=())
+                _jouer([("traversante", replace(frame, angle_deg=axe + sens), niveau, 1.0, False, False)
+                        for sens in (0, 180) for niveau in etages], cv)
         # Le rectangle englobant peut être oblique aux façades utilisables.
         # Tester les deux plus longs côtés distincts de la zone après retraits.
         if maximum and not _mit:

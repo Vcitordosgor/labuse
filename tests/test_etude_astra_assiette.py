@@ -211,3 +211,16 @@ def test_mur_en_limite_dessine_et_compte_sans_empieter_sur_une_exclusion():
     assert obj.geom_local.area == pytest.approx(initial.area + 1.5)
     assert contact_limite_m(obj.geom_local, bord) == pytest.approx(10)
     assert scene.zone_local.covers(obj.geom_local)
+
+
+def test_axe_traversant_independant_du_sens_des_limites():
+    from shapely.geometry import LineString
+    from labuse.implantation.moteur import axe_traversant
+
+    a = LineString([(0, 0), (0, 40)])
+    b = LineString([(20, 0), (21, 40)])
+    angle = axe_traversant(a, b, 13)
+    assert 179 < angle < 180
+    assert axe_traversant(b.reverse(), a.reverse(), 13) == pytest.approx(angle)
+    assert axe_traversant(a, b, 30) is None
+    assert axe_traversant(a, LineString([(10, 0), (10, 40)]), 13) is None
