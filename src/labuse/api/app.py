@@ -9021,7 +9021,12 @@ def _calcul_etude_zone(db: Session, inp: EtudeZoneIn) -> dict:
         out["habitants_par_concurrent"] = round(hab / n) if (hab and n) else None
         # LOT C3 — une source NON servie ne figure PAS dans la liste. MOBPRO est ABANDONNÉ (LOT 2) :
         # les emplois viennent des tranches d'effectif SIRENE. SIRENE couvre alors concurrents ET emplois.
-        srcs = ["INSEE Filosofi 2021", "BPE 2025", "DVF", "Radar LABUSE"]
+        # COCORICO-2 (lot B) — l'année Filosofi n'est plus écrite en dur : lue dans data_sources
+        # (source_millesime, ex. « millésime 2021 ») pour éviter un libellé daté qui mentirait un jour.
+        _filo_m = db.execute(text("SELECT source_millesime FROM data_sources WHERE name = :n"),
+                             {"n": "Filosofi INSEE (carreaux 200 m)"}).scalar()
+        _filo_an = re.search(r"\b(\d{4})\b", _filo_m or "")
+        srcs = [f"INSEE Filosofi {_filo_an.group(1)}" if _filo_an else "INSEE Filosofi", "BPE 2025", "DVF", "Radar LABUSE"]
         if out["entree"] == "point":
             srcs.append("isochrones IGN")
         if conc.get("couverture") == "servie" or out.get("emplois_couverture") == "servie":
