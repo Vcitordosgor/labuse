@@ -34,7 +34,7 @@ import { CoproprietesBlock } from './CoproprietesBlock'
 import { ProprietaireHistorique } from './ProprietaireHistorique'
 import type { NoteClassement, Onglet } from '../../lib/types'
 import { useApp } from '../../store/useApp'
-import { OutilCase } from '../shared/GrilleOutils'   // PROJETS-V5 (E9) — case d'outil partagée (tuile Dossier du pied)
+import { OutilCase, GrilleOutils } from '../shared/GrilleOutils'   // PROJETS-V5 (E9) — case d'outil partagée (tuile Dossier du pied) ; COCORICO-1 pt 8 — grille 4 colonnes du pied
 import { IC, FicheAccordionCtx, RefDrawer, MicroPastilles, RateLimit429, Line, EligibiliteReplie, PorteOutil, FactRow, FactNote, Vigilance } from './primitives'
 // FICHE-RANGEMENT-2 Lot 1 — LE BASCULEMENT : la fiche est recomposée en 11 sections PAR NATURE,
 // chacune un RefDrawer inline qui COMPOSE les blocs feuilles (extraits aux étapes 3a-3c). Les
@@ -2740,14 +2740,29 @@ export function Fiche({ idu }: { idu: string }) {
                   (PDF, Dossier, Financier, Pré-dossier…) sont conservées. */}
               {/* RECETTE-6 (D1, décision Vic) — le titre « EXPORTS » est RETIRÉ : ce ne sont pas que des
                   exports (Courrier, Remonter le temps sont des OUTILS). La grille reste, sans en-tête. */}
-              {/* FICHES-V9 (Lot B — PIED) — seul « Dossier de la parcelle » (PDF) reste au pied, en case
-                  pleine largeur (maquette Pied). Les 5 autres outils (Étude de zone, Gabarit, Estimer,
-                  Remonter le temps, Courrier) ont rejoint leurs sections : Étude de zone → Quartier ;
-                  Gabarit → Potentiel ; Estimer → Marché ; Remonter le temps → Terrain et bâti ;
-                  Courrier → Identité. */}
-              <p className="label-caps mb-1.5">Document</p>
-              <div data-outils-grille className="grid grid-cols-1 gap-1.5">
-                <DossierTile idu={idu} />
+              {/* COCORICO-1 (pt 8) — le pied porte une RANGÉE DE QUATRE boutons sur une seule ligne
+                  (384 px) : Dossier (le PDF) · Gabarit (outil Gabarit réglementaire) · Acquéreur
+                  (Page acquéreur) · Estimer (Estimer un bien), tous sur CETTE parcelle. Les portes
+                  déjà présentes dans les sections (Gabarit → Potentiel, Estimer → Marché, etc.)
+                  RESTENT ; ces quatre viennent EN PLUS. Chaque porte reprend le même amorçage que
+                  sa porte de section (parcelPrefill / annonceParcellePrefill, recadrage carte pour
+                  Gabarit). */}
+              <div className="w-[384px] max-w-full">
+                <GrilleOutils cols={4}>
+                  <DossierTile idu={idu} />
+                  <OutilCase nom="Gabarit"
+                    ic={<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M12 3v18M4 7.5l8 4.5 8-4.5" /></svg>}
+                    onClick={() => { setParcelPrefill(idu); if (f.coords) setFlyToF({ center: f.coords, zoom: 18 }); setModule('gabarit') }}
+                    data-pied-gabarit title="Gabarit réglementaire — zone d'implantation, emprise, hauteur, volume 3D" />
+                  <OutilCase nom="Acquéreur"
+                    ic={<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="3.2" /><path d="M5.5 20a6.5 6.5 0 0 1 13 0" /></svg>}
+                    onClick={() => { setParcelPrefill(idu); setModule('page-acquereur') }}
+                    data-pied-acquereur title="Page acquéreur — le document à remettre à votre client" />
+                  <OutilCase nom="Estimer"
+                    ic={<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M16.5 7.5a5.5 5.5 0 1 0 0 9" /><path d="M5 10.5h8M5 13.5h8" /></svg>}
+                    onClick={() => { useApp.getState().setAnnonceParcellePrefill(idu); setModule('analyser-annonce') }}
+                    data-pied-estimer title="Estimer un bien — prix par adresse exacte ou référence cadastrale" />
+                </GrilleOutils>
               </div>
               {/* M70 déc. 12 — la grille terminale « OUTILS SUR CETTE PARCELLE » est SUPPRIMÉE
                   (elle recréait une page Outils bis). Chaque outil est désormais une PORTE
@@ -2806,14 +2821,14 @@ function DossierTile({ idu }: { idu: string }) {
   const icon = <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
   const d = st.data
   if (d && !d.disponible) return (
-    <OutilCase nom="Dossier de la parcelle (PDF)" ic={icon} disabled data-dossier-indispo title={d.raison ?? 'Générateur de dossier indisponible'} />
+    <OutilCase nom="Dossier" ic={icon} disabled data-dossier-indispo title={d.raison ?? 'Générateur de dossier (PDF) indisponible'} />
   )
   const compteur = d && !d.illimite && d.restants != null
   const tip = d ? (d.illimite ? 'Dossier parcelle PDF brandé (illimité — Intégral)' : `Dossier parcelle PDF brandé — ${d.restants}/${d.quota_mois} restants ce mois`) : 'Dossier parcelle PDF brandé'
   // DOCS-FIX-1 (P3/P4/P11) — onClick (fetch+blob) + URL par le builder encodé ; pendant la génération
   // la tuile montre « … » et se désactive (l'app ne fige pas) ; l'erreur part au toast, jamais un onglet blanc.
   return (
-    <OutilCase nom="Dossier de la parcelle (PDF)" ic={icon} onClick={() => void ouvrir(docDossierUrl(idu), 'dossier')} disabled={busy}
+    <OutilCase nom="Dossier" ic={icon} onClick={() => void ouvrir(docDossierUrl(idu), 'dossier')} disabled={busy}
       title={tip} data-dossier-tile chiffre={busy ? '…' : (compteur ? `· ${d!.restants}` : undefined)} />
   )
 }
