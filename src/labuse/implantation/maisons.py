@@ -24,6 +24,8 @@ def grille(zone, surface, largeur, rang, distance, decalage):
 
 
 def rechercher(terrain, regles, conv, objectif, fond):
+    from .capacite import _places_imposees
+    from .capacite_terrain import limite_terrassement
     from .moteur import _evaluer, _clef
     from .controles import distance_requise
     from .hauteurs_terrain import plafond_limite
@@ -37,6 +39,7 @@ def rechercher(terrain, regles, conv, objectif, fond):
     essais, valides, cache = [], [], {}
     plafond = regles.emprise_ces.valeur if regles.emprise_ces.validee else None
     budget = terrain.aire_nette_m2 * (plafond / 100 if plafond is not None else 1)
+    cours = {}
     for rang in (1, 2):
         for largeur in (conv.largeur_module("T4"), conv.profondeur_logement_m()):
             for decalage in (0., .5):
@@ -61,19 +64,94 @@ def rechercher(terrain, regles, conv, objectif, fond):
                     if aire + bloc[1].area <= budget + 1e-6:
                         retenus.append(bloc)
                         aire += bloc[1].area
-                for taille in sorted({len(retenus), len(retenus)*3//4, len(retenus)//2, 1}, reverse=True):
+                tailles = {len(retenus), len(retenus)*3//4, len(retenus)//2, 1}
+                if fond and regles.hauteur_egout.validee:
+                    marge = regles.hauteur_egout.valeur - conv.hauteur_egout_m(1)
+                    seuil = limite_terrassement(regles, conv) + marge
+                    nb = sum(h <= seuil for h, _, _ in retenus)
+                    tailles.update((nb, nb-1, nb//2))
+                for taille in sorted(tailles, reverse=True):
                     if not 0 < taille <= len(retenus):
                         continue
-                    scene = scene_depuis(terrain, frame)
-                    for i, (_, g, modules) in enumerate(retenus[:taille], 1):
-                        ref = f"M{i}"
-                        scene.ajouter(Objet("batiment_emprise", g, ref=ref))
-                        for m in modules:
-                            scene.ajouter(Objet("module", m, 0, "T4", ref))
-                    paquet, candidat = _evaluer(terrain, frame, conv, regles, "maisons", 1, 1.,
-                        ["T4"], "aerien", 1, "maisons", scene_preparee=scene)
-                    essais.append(candidat)
-                    if paquet is not None and paquet[1].places_imposees is not None:
-                        cle = _clef(objectif, paquet[5], paquet[1], 1, "maisons", 1.)
-                        valides.append((cle, paquet, "maisons", 1, 1.))
+                    scene = dessiner(terrain, frame, retenus[:taille])
+                    cible = _places_imposees(scene, conv, regles, "maisons")[0]
+                    variantes = [scene]
+                    if cible and cible >= 3:
+                        if cible not in cours:
+                            cours[cible] = [(objets, unary_union([o.geom_local for o in objets]))
+                                            for objets in cour(scene, conv, cible)]
+                        for objets, emprise in cours[cible]:
+                            libres = [bloc for bloc in blocs if bloc[1].disjoint(emprise)]
+                            if len(libres) < taille:
+                                continue
+                            if sum(g.area for _, g, _ in libres[:taille]) > budget + 1e-6:
+                                continue
+                            autre = dessiner(terrain, frame, libres[:taille])
+                            if _places_imposees(autre, conv, regles, "maisons")[0] != cible:
+                                continue
+                            autre.stationnement_reserve = True
+                            for o in objets:
+                                autre.ajouter(Objet(o.kind, o.geom_local))
+                            variantes.append(autre)
+                            break
+                    for scene in variantes:
+                        paquet, candidat = _evaluer(terrain, frame, conv, regles, "maisons", 1, 1.,
+                            ["T4"], "aerien", 1, "maisons", scene_preparee=scene)
+                        essais.append(candidat)
+                        if paquet is not None and paquet[1].places_imposees is not None:
+                            cle = _clef(objectif, paquet[5], paquet[1], 1, "maisons", 1.)
+                            valides.append((cle, paquet, "maisons", 1, 1.))
     return valides, essais
+
+
+def cour(scene, conv, cible):
+    """Réserver une allée à double rangée perpendiculaire à la rue, avant les maisons."""
+    from math import atan2, degrees
+    from .rampe_laterale import _facades
+    if cible < 1:
+        return
+    larg = max(conv.allee_largeur_m, conv.acces_largeur_m, conv.passage_desserte_m or 0)
+    pas, prof = conv.place_largeur_m, conv.place_longueur_m
+    libre = scene.assiette_local
+    if scene.ppr_rouge_local is not None:
+        libre = libre.difference(scene.ppr_rouge_local)
+    libre = libre.buffer(1e-7)
+    for ligne in _facades(scene):
+        for a, b in zip(ligne.coords, list(ligne.coords)[1:]):
+            dx, dy = b[0]-a[0], b[1]-a[1]
+            longueur = (dx*dx + dy*dy)**.5
+            if longueur < larg:
+                continue
+            for fraction in (.5, .25, .75):
+                x, y = a[0]+fraction*dx, a[1]+fraction*dy
+                if min(fraction, 1-fraction)*longueur < larg/2:
+                    continue
+                for sens in (0, 180):
+                    f = Frame(x, y, degrees(atan2(dy, dx)) + sens)
+                    debut = larg
+                    fin = debut + ((cible+1)//2)*pas
+                    couloir = f.to_world(box(-larg/2, 0, larg/2, fin))
+                    if not libre.covers(couloir):
+                        continue
+                    places = []
+                    for i in range(cible):
+                        bas = debut + i//2*pas
+                        gauche = larg/2 if i%2 else -larg/2-prof
+                        p = f.to_world(box(gauche, bas, gauche+prof, bas+pas))
+                        if not libre.covers(p):
+                            break
+                        places.append(p)
+                    if len(places) == cible:
+                        yield [Objet("acces", f.to_world(box(-larg/2, 0, larg/2, debut))),
+                               Objet("allee", f.to_world(box(-larg/2, debut, larg/2, fin))),
+                               *(Objet("place", g) for g in places)]
+
+
+def dessiner(terrain, frame, blocs):
+    scene = scene_depuis(terrain, frame)
+    for i, (_, g, modules) in enumerate(blocs, 1):
+        ref = f"M{i}"
+        scene.ajouter(Objet("batiment_emprise", g, ref=ref))
+        for m in modules:
+            scene.ajouter(Objet("module", m, 0, "T4", ref))
+    return scene

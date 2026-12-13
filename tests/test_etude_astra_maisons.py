@@ -29,3 +29,20 @@ def test_maisons_programme_et_stationnement():
     for modif in (dict(stationnement="sous_sol"), dict(programme=dict(mode="maximum", parts={"T2": 100}))):
         with pytest.raises(ValueError, match="plain-pied"):
             valider_entree_etude(q | modif)
+
+
+def test_cour_compte_des_places_entieres_et_ne_traverse_pas_le_rouge():
+    from types import SimpleNamespace
+    from shapely.geometry import LineString
+    from labuse.implantation.maisons import cour
+
+    scene = SimpleNamespace(assiette_local=box(0, 0, 40, 45),
+                            voie_local=[LineString([(0, 0), (40, 0)])], ppr_rouge_local=None)
+    objets = next(cour(scene, charger(), 7))
+    assert len([o for o in objets if o.kind == "place"]) == 7
+    plan = unary_union([o.geom_local for o in objets])
+    assert scene.assiette_local.covers(plan)
+    assert plan.area == pytest.approx(sum(o.geom_local.area for o in objets))
+    assert objets[0].geom_local.intersection(scene.voie_local[0]).length >= charger().acces_largeur_m
+    scene.ppr_rouge_local = box(0, 1, 40, 2)
+    assert not list(cour(scene, charger(), 7))
