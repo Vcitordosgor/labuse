@@ -32,9 +32,9 @@ def marge_prospect(scene, regles, ref, sommet, bas, fond, cache):
     pc = regles.prospect_chiffre or {}
     terrain = scene.terrain_etude
     separatives, voie = pc.get("separatives"), pc.get("voie")
-    local = regles.insee == "97411" and regles.zone.upper() in {"UI", "UM", "UH", "UJ"}
+    local = regles.insee == "97411" and regles.zone.upper() in {"UI", "UM", "UH", "UJ", "UD"}
     if local and not separatives:
-        page = {"UM": 67, "UH": 73, "UJ": 61}.get(regles.zone.upper(), 55)
+        page = {"UD": 42, "UM": 67, "UH": 73, "UJ": 61}.get(regles.zone.upper(), 55)
         separatives = dict(fraction=.5, article=f"Article {regles.zone.capitalize()}.7", page_pdf=page)
     marges = []
     for o in scene.of("batiment_emprise"):
@@ -43,6 +43,8 @@ def marge_prospect(scene, regles, ref, sommet, bas, fond, cache):
         if separatives and separatives.get("fraction"):
             for i, bord in enumerate(getattr(terrain, "autres_edges", ())):
                 if i in terrain.mitoyennes and contact_limite_m(o.geom_world, bord) >= 1:
+                    if local and regles.zone.upper() == "UD":
+                        marges.append((18. - sommet, dict(article="Article Ud.7", page_pdf=42)))
                     continue
                 if local:
                     from .hauteurs_terrain import plafond_limite
@@ -360,7 +362,7 @@ def decoupages(fond, zone, amplitude):
 
 def espacement(scene, details, regles):
     """Articles 8 de Saint-Denis. Enveloppe des façades hors toiture, par paire."""
-    if regles.insee != "97411" or regles.zone.upper() not in ("UI", "UM", "UH", "UJ"):
+    if regles.insee != "97411" or regles.zone.upper() not in ("UI", "UM", "UH", "UJ", "UD"):
         return True
     from itertools import combinations
     from shapely.ops import unary_union

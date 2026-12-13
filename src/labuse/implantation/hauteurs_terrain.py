@@ -73,7 +73,7 @@ def relever(scene, fond, regles, conv=None):
         resultat[ref] = dict(mode=mode, definition=_LIBELLES[mode], source=texte,
                              facade_min_m=floor(min(zs)*100)/100, cellules=len(zs),
                              sections=len(milieu), milieu_min_m=floor(min(milieu)*100)/100 if milieu else None)
-        if (regles.insee == "97411" and regles.zone.upper() in {"UM","UH","UI"}
+        if (regles.insee == "97411" and regles.zone.upper() in {"UM","UH","UI","UD"}
                 and getattr(conv, "toiture", None) == "pente" and hasattr(conv, "toiture_pente_m")):
             profil = toit_sur_mnt(g, fond)
             if profil is None:
@@ -104,7 +104,7 @@ def complet(regles, conv, limites):
     """Un plafond de sommet seul est explicite en Ui. Ailleurs vérifier les deux."""
     if not limites or any(not getattr(r, "citation_complete", r.citation) for _, _, _, r in limites):
         return False
-    if regles.insee == "97411" and regles.zone.upper() == "UI":
+    if regles.insee == "97411" and regles.zone.upper() in ("UI", "UD"):
         return any(nom == "sommet" for nom, *_ in limites)
     if conv.toiture == "terrasse" and regles.insee in ("97418", "97404"):
         return limites[0][0] == "acrotère"
@@ -211,6 +211,22 @@ def toit_sur_mnt(g, fond):
 
 def toit_projet(scene, ref, face, limites, conv, regles, n):
     """Point réellement dimensionnant du toit, avec la hauteur utilisée pour les combles."""
+    if regles.insee == "97411" and regles.zone.upper() == "UD":
+        from .regles import Regle
+        from math import floor
+        # Ud.10 : borne basse de la distance à la ligne opposée. Aucun bonus
+        # de carrefour ou de largeur de voie sans alignement opposé matérialisé.
+        terrain = scene.terrain_etude
+        distances = [o.geom_world.distance(bord) for o in scene.of("batiment_emprise")
+                     if o.ref == ref for bord in terrain.voie_edges]
+        if not distances:
+            return []
+        hauteur = 10 + floor(100 * min(distances) + 1e-7) / 100
+        citation = "L ≥ H depuis l’alignement opposé ou la ligne à 10 m. Borne retenue à 10 m."
+        if terrain.voie_hypothese:
+            citation += " Alignement à confirmer."
+        r = Regle("prospect sur voie", hauteur, "m", True, "Ud.10", 44, citation)
+        limites = [("sommet", conv.hauteur_sommet_m(n), hauteur, r)]
     profil = face.get("_profil")
     if profil is None:
         return limites
