@@ -593,13 +593,30 @@ def _poser_une_bande(scene: Scene, conv: Conventions, free: BaseGeometry, bati: 
     bandes = _bandes_stationnement(free, bounds, pl, pw, aw)
     if ordonnee is not None:
         bandes = sorted(bandes, key=lambda b: abs(b[1].centroid.y - ordonnee))
-    for _, allee_g, cands in bandes:
-        raccord = _raccorder_bande(scene, conv, bati, reseau, cible, allee_g, cands, ay0, ay1)
-        if raccord is not None:
-            _, _, acces, _, _ = raccord
-            if all(acces.intersection(obj).area < 1e-6 for obj in occupe):
+    compact = getattr(scene, "parking_compact", False)
+    meilleur = None
+    rang = None
+    for i, (_, allee_g, cands) in enumerate(bandes):
+        if compact and i >= 8 and meilleur:
+            break
+        essais = [cands]
+        if compact and len(cands) > cible:
+            # Deux rangées face à face partagent la même longueur d’allée.
+            colonnes = sorted(cands, key=lambda c: c[0])
+            essais.extend((colonnes, colonnes[::-1]))
+        for ordre in essais:
+            raccord = _raccorder_bande(scene, conv, bati, reseau, cible, allee_g, ordre, ay0, ay1)
+            if raccord is None:
+                continue
+            n, allee, acces, _, _ = raccord
+            if any(acces.intersection(obj).area >= 1e-6 for obj in occupe):
+                continue
+            if not compact:
                 return raccord
-    return None
+            score = (n, -allee.area - acces.area)
+            if rang is None or score > rang:
+                rang, meilleur = score, raccord
+    return meilleur
 
 
 def _raccorder_bande(scene, conv, bati, reseau, cible, allee_g, cands, ay0, ay1):
@@ -683,7 +700,8 @@ def poser_stationnement(scene: Scene, conv: Conventions, *, cible: int, premiere
                        if o.kind in {"rampe", "place", "allee", "acces"})
     cle = (scene.assiette_local, tuple(scene.voie_local), scene.ppr_rouge_local, obstacles,
            conv.place_largeur_m, conv.place_longueur_m, conv.allee_largeur_m,
-           conv.acces_largeur_m, conv.passage_desserte_m, cible, premiere_bande_y)
+           conv.acces_largeur_m, conv.passage_desserte_m, cible, premiere_bande_y,
+           getattr(scene, "parking_compact", False))
     if cle in cache:
         total, dessin, note = cache[cle]
         scene.objets.extend(Objet(kind,g) for kind,g in dessin)

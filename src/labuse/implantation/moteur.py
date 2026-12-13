@@ -535,7 +535,18 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         # ETUDE-PRO-1 (essai 5) — en sous-sol, le plan est essayé AVEC le complément aérien et SANS (places au sol
         # qui consomment la pleine terre, par exemple) ; on garde le faisable qui loge le plus de logements.
         if stationnement_mode != "sous_sol":
-            return _finir(scene)
+            if (stationnement_mode != "aerien" or getattr(scene, "stationnement_reserve", False)
+                    or getattr(terrain, "aire_nette_m2", 0) >= getattr(terrain, "aire_dessin_m2", 0) - 1e-6):
+                return _finir(scene)
+            from copy import copy
+            autre = copy(scene)
+            autre.objets = [copy(o) for o in scene.objets]
+            premier = _finir(scene)
+            if premier[0] is not None or not premier[1].faisable_sans_stationnement:
+                return premier
+            autre.parking_compact = True
+            second = _finir(autre)
+            return second if second[0] is not None else premier
         # ETUDE-PRO-1 (essai 6) — et le sous-sol pavé avec ou sans décalage de grille : plus de places n'est pas
         # toujours un meilleur plan (T05 maximum : sans retrait de logements faute de places, le plan R+4 échoue).
         from copy import copy as _cp
@@ -1594,12 +1605,17 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
     # modélisées) l'autorise : la même recherche est rejouée sur chaque variante de limites mitoyennes, et les
     # candidats faisables sont réunis (le meilleur l'emporte selon l'objectif, comme d'habitude).
     from dataclasses import replace as _rp
+    limites_a_rejouer = []
     for _var in variantes_mitoyennes(terrain, getattr(regles, "implantation_limite", None)):
         _tv = _rp(terrain, mitoyennes=_var)
         _tv.__dict__.pop("_zones_hauteur", None)
         _f2, _c2 = _rechercher_avec_repli(_tv, regles, conv, objectif, repartition=repartition,
                                           stationnement_mode=stationnement_mode, niveaux_sous_sol=niveaux_sous_sol,
                                           type_projet=(type_projet or "collectif"), maximum=maximum)
+        # Une enveloppe en limite peut loger la demande mais pas toutes les
+        # places d'un étage complet. La rejouer avec les quantités exactes.
+        if programme and any(c.logements >= sum(programme.values()) for c in _c2):
+            limites_a_rejouer.append(_tv)
         faisables = faisables + _f2
         candidats = candidats + _c2
     faisables.sort(key=lambda it: it[0], reverse=True)
@@ -1632,6 +1648,14 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
         faisables2, candidats2 = _rechercher_avec_repli(
             terrain, regles, conv, objectif, repartition=repartition, stationnement_mode=stationnement_mode,
             niveaux_sous_sol=niveaux_sous_sol, type_projet=(type_projet or "collectif"), maximum=_exact)
+        for limite in limites_a_rejouer:
+            if any(_contient(it[1][1], programme) for it in faisables2):
+                break
+            autres, essais = _rechercher_avec_repli(
+                limite, regles, conv, objectif, repartition=repartition, stationnement_mode=stationnement_mode,
+                niveaux_sous_sol=niveaux_sous_sol, type_projet=(type_projet or "collectif"), maximum=_exact)
+            faisables2.extend(autres)
+            candidats2.extend(essais)
         couvrants2 = [it for it in faisables2 if _contient(it[1][1], programme)]
         if couvrants2:
             couvrants = couvrants2

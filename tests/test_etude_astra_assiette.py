@@ -59,3 +59,28 @@ def test_union_zonee_puis_exclusions_superposees(monkeypatch):
                                    box(19, 0, 30, 10))
     assert nette.equals(box(7, 0, 19, 10))
     assert terrain.assiette_nette(assiette, assiette).is_empty
+
+
+def test_parking_compact_partage_allee_sans_perdre_de_place(monkeypatch):
+    from types import SimpleNamespace
+    from shapely.geometry import box
+    from labuse.implantation import geometrie as geo
+
+    scene = SimpleNamespace(objets=[], parking_compact=False)
+    conv = SimpleNamespace(place_longueur_m=5, place_largeur_m=2.5, allee_largeur_m=5)
+    candidats = [(x, y, cote) for y, cote in [(0, "bas"), (10, "haut")] for x in (0, 2.5, 5, 7.5)]
+    monkeypatch.setattr(geo, "_bandes_stationnement", lambda *_: [(None, box(0, 5, 10, 10), candidats)])
+
+    def raccorder(_sc, _cv, _bati, _reseau, n, _allee, ordre, *_):
+        places = [box(x, y, x + 2.5, y + 5) for x, y, _ in ordre[:n]]
+        gauche = min(p.bounds[0] for p in places)
+        droite = max(p.bounds[2] for p in places)
+        return len(places), box(gauche, 5, droite, 10), box(-3, 5, 0, 10), places, set()
+
+    monkeypatch.setattr(geo, "_raccorder_bande", raccorder)
+    args = (scene, conv, None, None, None, 4, (0, 0, 10, 15))
+    avant = geo._poser_une_bande(*args)
+    scene.parking_compact = True
+    apres = geo._poser_une_bande(*args)
+    assert avant[0] == apres[0] == 4
+    assert apres[1].area == avant[1].area / 2
