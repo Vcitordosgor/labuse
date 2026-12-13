@@ -2810,6 +2810,17 @@ export interface EtudeRegle {
   source_url?: string | null; millesime?: string | null
 }
 export interface EtudePayload {
+  reserve_terrain?: string
+  comparaison_terrain?: {
+    hypothese: string
+    maximum_reglementaire: number | null
+    capacite_terrain: number | null
+    rouge_m2: number
+    bleu_m2: number
+    hors_bleu: number | null
+    initial: Array<{ ref: string; denivele_m: number; seuil_m: number; marge_m: number; article?: string; page?: number; limite_m: number }>
+    retenu: Array<{ ref: string; deblai_m: number; remblai_m: number; limite_m: number }>
+  }
   reserve_sol?: { manque: string[]; message: string; base_m2: number }
   secteurs_avap?: { lignes: string[]; precisions: string; plu: string; avap: string }
   marche_vefa?: { etat: 'indisponible'; insee: string } | { etat: 'lu'; insee: string; fin: string; annees: number; ventes: number; seuil: number; mediane_ttc_m2_bati: number | null } | null

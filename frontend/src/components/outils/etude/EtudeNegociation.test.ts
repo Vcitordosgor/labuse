@@ -79,3 +79,19 @@ it('compare les quatre parkings et exclut le plus grand plan si un contrôle éc
   expect(resultat.selection.demande.niveaux_sous_sol).toBe(1)
   expect(resultat.selection.resultat.revision_id).toBe('ER-13')
 })
+
+it('écarte le plan à plat du prix quand le terrain ne le permet pas', async () => {
+  const resultat = await chercherStationnement({ idus: ['a'], programme: { mode: 'maximum' } }, async demande => {
+    const retenu = demande.stationnement === 'aerien'
+    const logements = retenu ? 8 : 35
+    return {
+      revision_id: 'ER-' + logements,
+      reserve_terrain: retenu ? undefined : 'Terrassement hors borne',
+      comparaison_terrain: { maximum_reglementaire: 35, capacite_terrain: retenu ? 8 : null },
+      variantes: [{ ...plan, role: 'votre_programme', ref: 'votre_programme',
+        resume: { logements }, decision: { plan: logements, coherent: true },
+        stationnement: { mode: demande.stationnement, prix_sous_reserve: true } }],
+    } as unknown as EtudePayload
+  }, new AbortController().signal, () => {})
+  expect(resultat.selection.resultat.revision_id).toBe('ER-8')
+})

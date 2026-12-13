@@ -1760,7 +1760,7 @@ def _calculer_payload(session, entree, cotes):
             session=session, idus=idus, objectif=objectif, conv=conv,
             programme=demande or None, repartition=repartition, max_scenarios=3,
             stationnement_mode=stationnement, niveaux_sous_sol=niveaux_sous_sol,
-            type_projet=type_projet, maximum=maximum,   # DOCS-COHERENCE-1 (F6) — plafond L151-35/36 appliqué si + restrictif que le PLU
+            type_projet=type_projet, maximum=maximum, **({"cotes": cotes} if maximum else {}),   # DOCS-COHERENCE-1 (F6) — plafond L151-35/36 appliqué si + restrictif que le PLU
         )
     except moteur_mod.EtudeHorsPerimetre as exc:
         return _payload_hors_perimetre(session, idus, entree, exc)
@@ -1785,14 +1785,15 @@ def _calculer_payload(session, entree, cotes):
     retenus = [*scenarios, *(s for _, s, _ in variantes if s is not None)]
     from .plateformes import caler, controler_calage
     from .relief_terrain import charger as charger_relief
-    cotes.fond = charger_relief(session, t.assiette)
+    if not hasattr(cotes, "comparaison"):
+        cotes.fond = charger_relief(session, t.assiette)
     calages = {}
     for scn in {id(s): s for s in retenus}.values():
         cle = tuple((o.ref, o.geom_world.wkb) for o in scn.scene.of("batiment_emprise")
                     if o.geom_world is not None)
         if cle not in calages:
             calages[cle] = caler(cotes, scn.scene)
-        scn.scene.plateformes = calages[cle]
+        scn.scene.plateformes = getattr(scn.scene, "plateformes_retenues", None) or calages[cle]
         _raccorder_sous_sol(scn, regles, session=cotes)
         controler_calage(scn)
     scenarios_pub = [_scenario_public(s, _REFS[i], conv) for i, s in enumerate(scenarios)]
@@ -2241,6 +2242,16 @@ def _calculer_payload(session, entree, cotes):
     from .marche_etude import repere_vefa
     from .decision import bilan_assiette, reserve_sol
     reserve = reserve_sol(ref_scn.regles, t.aire_nette_m2)
+    comparaison = getattr(cotes, "comparaison", None)
+    if comparaison:
+        comparaison["rouge_m2"] = _payload["terrain"].get("ppr_rouge_m2") or 0
+        if reserve:
+            comparaison.update(maximum_reglementaire=None, capacite_terrain=None, hors_bleu=None)
+        _payload["comparaison_terrain"] = comparaison
+        if not reserve and comparaison["capacite_terrain"] is None:
+            _payload["reserve_terrain"] = comparaison["motif"] + " Esquisse à plat exclue du prix."
+            _payload["capacite_maximale"] = None
+            _payload["statut_global"] = "À compléter"
     if reserve:
         _payload["reserve_sol"] = reserve
         _payload["capacite_geometrique"] = _payload.pop("capacite_maximale", None)

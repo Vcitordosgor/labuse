@@ -115,7 +115,28 @@ def mesurer(idu, zone, cause):
     m['debord_reculs']=bati.difference(implant).area
     for cle in ('debord_zone','debord_bati','debord_parking','debord_reculs'):
         assert m[cle]<.01,(cle,m[cle])
+    verifier_relief(p, v)
     return m
+
+
+def verifier_relief(payload, plan):
+    comparaison = payload["comparaison_terrain"]
+    assert comparaison["rouge_m2"] == (payload["terrain"]["ppr_rouge_m2"] or 0)
+    assert comparaison["maximum_reglementaire"] >= plan["resume"]["logements"]
+    if comparaison["capacite_terrain"] is None:
+        assert payload["reserve_terrain"] and payload["capacite_maximale"] is None
+        return
+    assert comparaison["capacite_terrain"] == plan["resume"]["logements"]
+    assert comparaison["retenu"]
+    plateformes = plan["modele_niveaux"]["plateformes"]
+    assert set(plateformes) == {c["ref"] for c in comparaison["retenu"]}
+    for c in comparaison["retenu"]:
+        z = plateformes[c["ref"]]
+        assert z["max_m"] - z["rdc_m"] <= c["limite_m"] + 1e-6
+        assert z["rdc_m"] - z["min_m"] <= min(c["limite_m"], c["marge_m"]) + 1e-6
+        assert z["max_m"] - z["min_m"] == pytest.approx(c["denivele_m"])
+        assert c["denivele_m"] <= c["seuil_m"]
+    assert not any(c["nom"] == "Implantation étagée à vérifier" for c in plan["controles"])
 
 
 @pytest.mark.reel

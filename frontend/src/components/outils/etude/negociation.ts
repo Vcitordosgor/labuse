@@ -116,7 +116,7 @@ export async function chercherStationnement(body: EtudeIn, calculer: (d: EtudeIn
     const essai = { demande, resultat, ref: plan?.ref ?? '' }
     essais.push(essai)
     if (resultat.hors_perimetre || demandes.length === 1) break
-    if (!plan || !resultat.revision_id || !plan.decision?.coherent ||
+    if (resultat.reserve_sol || resultat.reserve_terrain || !plan || !resultat.revision_id || !plan.decision?.coherent ||
         plan.decision.plan !== plan.resume.logements || plan.decision.statut === 'À revoir' ||
         plan.controles?.some(c => c.resultat === 'Échoué') || sousSolAConfier(plan)) continue
     if (plan.resume.logements > capacite) {
@@ -124,5 +124,7 @@ export async function chercherStationnement(body: EtudeIn, calculer: (d: EtudeIn
       capacite = plan.resume.logements
     }
   }
-  return { selection: meilleure ?? essais[0], essais }
+  const reference = essais.reduce((a, b) => (b.resultat.comparaison_terrain?.maximum_reglementaire ?? 0)
+    > (a.resultat.comparaison_terrain?.maximum_reglementaire ?? 0) ? b : a)
+  return { selection: meilleure ?? reference, essais }
 }

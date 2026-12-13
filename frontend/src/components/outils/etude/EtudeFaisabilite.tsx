@@ -202,8 +202,8 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   const active = ref ? variantes.find(v => v.ref === ref) : variantes.find(v => v.role === 'votre_programme') ?? variantes[0]
 
   const solution = recette && resultat && active ? { demande: recette, resultat, ref: active.ref } : undefined
-  const base = useBasePrix(step === 5 && !resultat?.reserve_sol ? solution : undefined)
-  const prix = base.solution?.resultat.reserve_sol ? undefined : base.solution
+  const base = useBasePrix(step === 5 && !resultat?.reserve_sol && !resultat?.reserve_terrain ? solution : undefined)
+  const prix = base.solution?.resultat.reserve_sol || base.solution?.resultat.reserve_terrain ? undefined : base.solution
   const planPrix = prix?.resultat.variantes?.find(v => v.ref === prix.ref && !v.absente)
   function choisir(cible: Solution) {
     if (!solution) return
@@ -382,7 +382,11 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         <LotissementResultat lot={resultat.lotissement} />
       </>}
       {step === 5 && active && <section aria-label="Résultat principal" className="mx-4 mt-4 rounded-md border border-line bg-surface-2 p-4">
-        {resultat?.reserve_sol ? <>
+        {resultat?.comparaison_terrain && active.role === 'votre_programme' && <ComparaisonTerrain bilan={resultat.comparaison_terrain} />}
+        {resultat?.reserve_terrain ? <>
+          <h2 className="font-semibold">Capacité sur le terrain non établie</h2>
+          <p role="alert">{resultat.reserve_terrain}</p>
+        </> : resultat?.reserve_sol ? <>
           <h2 className="font-semibold">Capacité réglementaire non établie</h2>
           <p role="alert">{resultat.reserve_sol.message}</p>
           {active.conditions_sol && <details>
@@ -404,7 +408,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
             const plan = surPlan(essai)
             return <button className="mr-3 my-2 rounded-md border border-line p-2" key={nomParking(essai.demande)}
               disabled={!plan || essai.resultat.revision_id === resultat?.revision_id}
-              onClick={() => choisir(essai)}>{nomParking(essai.demande)} · {plan ? plan.resume.logements + ' logements' : 'aucun plan'}</button>
+              onClick={() => choisir(essai)}>{nomParking(essai.demande)} · {essai.resultat.reserve_terrain ? 'terrain non démontré' : plan ? plan.resume.logements + ' logements' : 'aucun plan'}</button>
           })}
         </details>}
         {resultat?.terrain?.voie_hypothese && <p className="text-amber">Voie supposée · alignement à confirmer</p>}
@@ -419,7 +423,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
           ouvrir={onBilan && prix.resultat.entrees.idus.length === 1 && planPrix.decision?.coherent && planPrix.decision.plan === planPrix.resume.logements && prix.resultat.revision_id
             ? () => onBilan({ ref: prix.resultat.revision_id + ' · ' + planPrix.role_label, logements: planPrix.resume.logements,
               par_type: planPrix.programme.par_type, sdp_m2: planPrix.resume.sdp_m2, shab_m2: planPrix.programme.surface_tenue_m2 }, prix.resultat.entrees.idus) : undefined} />
-          : <p className="text-sm text-txt-mut">{resultat?.reserve_sol ? 'Bilan indisponible tant que les règles du sol restent à vérifier.' : 'Bilan en attente du plan en surface.'}</p>}
+          : <p className="text-sm text-txt-mut">{resultat?.reserve_terrain ? 'Bilan indisponible sans implantation adaptée au terrain.' : resultat?.reserve_sol ? 'Bilan indisponible tant que les règles du sol restent à vérifier.' : 'Bilan en attente du plan en surface.'}</p>}
       />}
     </div>
   )
@@ -519,6 +523,22 @@ function EtapeParcelles({ setSel, v, valide, geo1, RecapCol }: any) {
 
 // Ligne sous les vues aérienne / dans la ville : rappel « volume de principe » + source IGN des voisins,
 // et le rappel d'implantation étagée s'il est actif (affiché aussi dans ces vues).
+function ComparaisonTerrain({ bilan }: { bilan: NonNullable<EtudePayload['comparaison_terrain']> }) {
+  const { maximum_reglementaire: plat, capacite_terrain: reel, rouge_m2: rouge } = bilan
+  if (plat == null || (plat === reel && !rouge && !bilan.bleu_m2)) return null
+  return <div className="mb-2 text-sm">
+    <p><strong>Terrain · {reel == null ? 'non établi' : fmtInt(reel) + ' logements'}</strong> · Maximum réglementaire trouvé à plat · {fmtInt(plat)} logements</p>
+    {rouge > 0 && <p>Le périmètre de risque exclut {fmtDec(rouge, 1)} m² dans les deux calculs.</p>}
+    {bilan.bleu_m2 > 0 && <p>Zone bleue à instruire · {bilan.hors_bleu == null ? 'aucune capacité hors aléa démontrée' : fmtInt(bilan.hors_bleu) + ' logements trouvés hors bleu avant étude de la rampe'}.</p>}
+    <details>
+      <summary className="cursor-pointer text-mint">Voir le détail du relief</summary>
+      <p>Comparaison à stationnement identique. {bilan.hypothese}</p>
+      {bilan.initial.map(c => <p key={c.ref}>Plan à plat · {c.ref} · dénivelé {fmtDec(c.denivele_m, 2)} m pour {fmtDec(c.seuil_m, 2)} m admissibles dans cette hypothèse · {c.article}{c.page ? ' p. ' + c.page : ''}</p>)}
+      {bilan.retenu.map(c => <p key={c.ref}>Plan retenu · {c.ref} · déblai {fmtDec(c.deblai_m, 2)} m · remblai {fmtDec(c.remblai_m, 2)} m</p>)}
+    </details>
+  </div>
+}
+
 function ParkingSousGradins({ mesure }: { mesure: NonNullable<NonNullable<EtudeVariante['gradins']>['sous_sol_initial']> }) {
   const bas = mesure.sous_vehicule_m2 > 0
   return <details className="my-2 text-sm" data-comparaison-planchers>

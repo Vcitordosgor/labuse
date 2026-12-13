@@ -82,6 +82,18 @@ def test_maximum_jamais_sous_la_saisie_qui_tient(resultats, banc):
         if not pm or not pp or pm.get("lotissement") or pm.get("hors_perimetre") or "erreur" in pm:
             continue
         cap_max = (pm.get("capacite_maximale") or {}).get("logements") or 0
+        # Une saisie non recalée sur la pente se compare au maximum à plat.
+        # Contrôler séparément le nombre effectivement proposé pour le terrain.
+        relief = pm.get("comparaison_terrain") or {}
+        if relief.get("maximum_reglementaire") is not None:
+            terrain = relief["capacite_terrain"]
+            if terrain is None:
+                assert pm.get("reserve_terrain") and pm["capacite_maximale"] is None, t["cle"]
+            else:
+                assert cap_max == terrain == _vp(pm)["resume"]["logements"], t["cle"]
+                assert all(x["denivele_m"] <= x["seuil_m"] for x in relief["retenu"]), t["cle"]
+            assert cap_max <= relief["maximum_reglementaire"], t["cle"]
+            cap_max = relief["maximum_reglementaire"]
         dep = pp.get("depassement")
         if pp.get("statut_global") != "ne tient pas" and not dep:
             demande = sum(n for n in ((pp.get("programme_saisi") or {}).get("par_type") or {}).values()) \

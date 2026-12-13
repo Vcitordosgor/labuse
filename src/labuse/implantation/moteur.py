@@ -1604,7 +1604,7 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
                     avec_pente: bool = True, programme: Optional[dict[str, int]] = None,
                     repartition: Optional[list[str]] = None, max_scenarios: int = 3,
                     stationnement_ratio: Optional[float] = None, stationnement_mode: str = "aerien",
-                    niveaux_sous_sol: int = 1, type_projet: Optional[str] = None, maximum=None):
+                    niveaux_sous_sol: int = 1, type_projet: Optional[str] = None, maximum=None, cotes=None):
     """ETUDE-V6 (Lot B) — UN SEUL passage de recherche, deux vues :
     `scenarios` = sémantique historique (Pareto des candidats couvrant la demande ; [] si la demande
     ne tient pas), et `variantes` = les 3 rôles du mandat (best-effort si dépassement). Renvoie
@@ -1704,6 +1704,22 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
         faisables.extend(ajouts)
         candidats.extend(essais)
         faisables.sort(key=lambda it: it[0], reverse=True)
+    if maximum and cotes is not None:
+        from .capacite_terrain import choisir
+        from .relief_terrain import charger as lire_relief
+        cotes.fond = lire_relief(session, terrain.assiette)
+        adaptes, cotes.comparaison = choisir(faisables, cotes, regles, conv)
+        bilan = cotes.comparaison
+        if (cotes.fond is not None and not maximum.fixes and not conv.rdc_activite
+                and bilan["capacite_terrain"] != bilan["maximum_reglementaire"]):
+            from .capacite_terrain import composer
+            etages = composer(faisables, cotes, regles, conv, objectif, repartition, stationnement_mode,
+                              niveaux_sous_sol, type_projet or "collectif")
+            if etages:
+                adaptes, cotes.comparaison = choisir(faisables + etages, cotes, regles, conv)
+        # Sans solution, conserver le dessin de référence hors prix, jamais
+        # convertir l’absence de preuve en capacité nulle.
+        faisables = adaptes or [_best_faisable(faisables)]
     if maximum:
         best = _best_faisable(faisables)
         faisables = [best, *(it for it in faisables if it is not best)]

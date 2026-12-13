@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from contextlib import nullcontext
 import time
-from math import ceil, isfinite
+from math import ceil, floor, isfinite
 from statistics import median
 
 from shapely.geometry import MultiPoint, Point, LineString
@@ -160,7 +160,7 @@ def caler(session, scene):
             continue
         bas, haut = min(zs), max(zs)
         for ref in refs:
-            resultat[ref] = {"min_m": round(bas, 2), "max_m": round(haut, 2),
+            resultat[ref] = {"min_m": floor(bas*100)/100, "max_m": ceil(haut*100)/100,
                              "rdc_m": round(median(zs), 2), "points": len(zs)}
     return resultat
 
@@ -182,6 +182,13 @@ def controler_calage(scenario):
     from .controles import A_CONFIRMER, ControleReg, egout_m
 
     cotes = scenario.scene.plateformes
+    # Le test de hauteur sur plan horizontal ne suffit jamais à valider
+    # la hauteur réelle. Ne pas laisser un voyant vert contradictoire.
+    for controle in scenario.controles:
+        if controle.nom == "Hauteur" and controle.resultat == "Réussi":
+            controle.resultat = A_CONFIRMER
+            controle.mesure += " hors dénivelé"
+            controle.detail = "Vérifier la cote du terrain et la hauteur en aval."
     plafond = scenario.regles.hauteur_egout
     if not plafond.validee or plafond.valeur is None:
         return
