@@ -150,22 +150,30 @@ def etat_source(row, *, now: datetime | None = None) -> dict:
 _SQL_ETATS = (
     "SELECT d.id, d.name, d.last_sync_at, d.source_cadence, d.source_horizon_at,"
     "       v.methode AS veille_methode, v.dernier_statut AS veille_statut, v.actif AS veille_actif,"
-    "       v.dernier_vu, v.cadence_attendue_jours AS veille_cadence_attendue"  # FRAICHEUR-FIX-1 : dernier publié
+    "       v.dernier_passage_at,v.dernier_message,v.dernier_vu, v.cadence_attendue_jours AS veille_cadence_attendue"  # FRAICHEUR-FIX-1 : dernier publié
     "  FROM data_sources d LEFT JOIN source_veille v ON v.source_id = d.id"
-    f" WHERE {WHERE_AFFICHEES}"
 )
 
 
-def lister_etats(conn, *, now: datetime | None = None) -> list[dict]:
+def lister_etats(conn, *, ids=None, now: datetime | None = None) -> list[dict]:
     """LA liste unique : une entrée par source AFFICHÉE, avec son `etat` (et les libellés). Toutes les
     surfaces (Catalogue, bandeau, Pilotage, Sources client) dérivent leurs compteurs d'ICI — c'est ce
     qui garantit qu'elles ne peuvent plus se contredire. `conn` = connexion SQLAlchemy (engine.begin()
     ou Session). Tolère l'absence de `source_veille` (base neuve) → tout « non surveillée »/« à jour »."""
     now = now or datetime.now(tz=timezone.utc)
     try:
-        rows = conn.execute(text(_SQL_ETATS), {"masquees": masquees_param()}).mappings().all()
+        if ids is None:
+            rows = conn.execute(text(_SQL_ETATS + f" WHERE {WHERE_AFFICHEES}"), {"masquees": masquees_param()}).mappings().all()
+        else:
+            sql = _SQL_ETATS + " WHERE d.id = ANY(:ids)"
+            rows = conn.execute(text(sql), {"ids": ids}).mappings().all()
     except Exception:  # noqa: BLE001 — table absente (base de test partielle) : liste vide, jamais un 500
+        if ids is not None:
+            raise
         return []
+    if ids is not None:
+        from . import matin
+        agents = matin.preuves_agents(conn)
     out = []
     for r in rows:
         d = dict(r)
@@ -186,6 +194,20 @@ def lister_etats(conn, *, now: datetime | None = None) -> list[dict]:
                 d["phrase_client"] = v["phrase_client"]
                 d["millesime_publie"] = v["publie"]
                 d["millesime_ingere"] = v["ingere"]
+        if ids is not None:
+            motif = matin.motif_ligne(d, now, agents)
+            d["non_verifiee"] = motif
+            if motif and d["etat"] != "en_retard":
+                d.update(etat="a_verifier", etat_client="pas_a_jour",
+                         phrase_admin="Non vérifiée — " + motif, phrase_client="Non vérifiée.")
+            elif d["veille_methode"] == "agent" and not motif:
+                nouveau = d["veille_statut"] == "nouvelle_version"
+                d.update(etat="nouvelle_version" if nouveau else "a_jour",
+                         etat_client="pas_a_jour" if nouveau else "a_jour",
+                         phrase_admin="Vérifiée par l’agent il y a moins de 15 jours.",
+                         phrase_client="Vérifiée il y a moins de 15 jours.")
+            elif d["etat"] == "a_verifier":
+                d["etat_client"] = "pas_a_jour"
         out.append(d)
     # CIRCUIT-6 lot 4 (G4) — « à jour » ne peut plus être vrai sur une source VIDE : l'état
     # combine la VERSION (sentinelle) ET le REMPLISSAGE (mesure G2 sur les témoins). Le DPE
@@ -216,6 +238,8 @@ def compteurs(etats: list[dict]) -> dict:
     # vides ET retards PROUVÉS (`en_retard`). Un `a_verifier` (publié connu, ingéré non prouvé) n'alarme
     # PAS le client faute de preuve de décrochage, mais reste visible à l'admin (vocabulaire unique).
     c["pas_a_jour"] = c["nouvelle_version"] + c.get("vide", 0) + c.get("en_retard", 0)
+    if any("non_verifiee" in x for x in etats):
+        c["pas_a_jour"] = sum(x["etat_client"] != "a_jour" for x in etats)
     c["client_a_jour"] = c["total"] - c["pas_a_jour"]
     return c
 

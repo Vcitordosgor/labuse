@@ -21,10 +21,13 @@ pytestmark = pytest.mark.db
 
 
 @pytest.fixture
-def seed_source(db_session):
+def seed_source(db_session, monkeypatch):
     """Une source DVF affichée + sa veille en « nouvelle_version » (donc orange)."""
     tag = uuid.uuid4().hex[:6]
+    from labuse import circuit_etats
     nom = f"DVF / valeurs foncières {tag}"
+    # Le registre exige un nom exact. Rattacher la source isolée au lecteur DVF du test.
+    monkeypatch.setitem(circuit_etats.NOM_VERS_SLUG, nom, circuit_etats.slug_reservoir("DVF / valeurs foncières"))
     sid = db_session.execute(text(
         "INSERT INTO data_sources (name, provider, category, status, source_millesime) "
         "VALUES (:n, 'DGFiP', 'marche', 'connecte', '2025-S2') RETURNING id"), {"n": nom}).scalar()

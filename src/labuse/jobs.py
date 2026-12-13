@@ -271,7 +271,8 @@ def exec_one(nom: str) -> int:
     # SOLIDITE-1 (Lot 1) — historique durable + alerte par la porte unique (échec → incident ; succès →
     # résolution). Remplace l'ancien `_alerte_admin` (mail seul, sans dédup ni « résolu »).
     _journaliser_et_alerter(job, etat, ok)
-    _ping_temoin(nom, ok)
+    if nom != "resume-matin" or (ok and not dry_run and ctx.compteurs.get("accepte") is True):
+        _ping_temoin(nom, ok)
     return 0 if ok else 1
 
 
@@ -863,11 +864,8 @@ JOBS: dict[str, Job] = {j.nom: j for j in [
     # des verrous de 07:25 et la passe Radar de la nuit), MÊME « rien à signaler ».
     _j("resume-matin", "Résumé du matin — état d'exploitation (un mail/jour, même « rien à signaler »)",
        "quotidien", "30 3 * * *", "07:30", touche="exploitation", timeout_s=300, envoie_mail=True,
-       raison="OPS-NUIT-1 (décision Vic) — UN SEUL mail chaque matin fait le point : verdict du calcul de "
-              "nuit, sauvegardes (VPS + hors-VPS), Radar, verrous, cohérence, incidents ouverts (avec lien "
-              "d'action) et ce qui est rentré dans l'ordre DEPUIS HIER. Part TOUS les jours, même « rien à "
-              "signaler » (son absence est elle-même un signal). Remplace les mails « résolu » un-par-un "
-              "(point 6a) ; sujet [URGENT] s'il y a un geste attendu, sinon [INFO].",
+       raison="MATIN-1 — reçus de contrôle et d’ingestion, sauvegarde et copie externe, disponibilité. "
+              "Un seul résumé par jour. Témoin externe après acceptation par le transport.",
        test="tests/test_autonomie_registre.py::test_resume_matin_au_registre"),
 
     # JOHN-TAYLOR-1 — LA VEILLE DE NUIT de John (informe, n'injecte rien). Un passage IA (Haiku +
@@ -961,8 +959,7 @@ _FAMILLE_LIBELLE_ROLE: dict[str, tuple[int, str, str, bool]] = {
     "backup-postgres": (4, "La sauvegarde",
                         "Copie complète de la base chaque jour, 2 conservées (garde anti-rétrécissement).", False),
     "resume-matin": (4, "Le résumé du matin",
-                     "Un mail chaque matin : calcul de nuit, sauvegardes, Radar, verrous, cohérence, "
-                     "incidents ouverts et résolus — même « rien à signaler ».", True),
+                     "À 7 h 30, les vérifications, les mises à jour, les sauvegardes et la disponibilité.", True),
     "john-veille": (1, "La veille de John",
                     "Chaque nuit, John repère les nouveautés (réglementaire, sources, concurrence) et "
                     "les affiche dans l'onglet ; il informe, n'injecte rien. Démarré par son bouton (IA, plafond).", False),

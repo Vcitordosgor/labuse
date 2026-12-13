@@ -589,6 +589,7 @@ def healthcheck(ctx: JobContext) -> None:
             ops_alertes.repli_local(cle, sujet, detail, erreur=f"{type(exc).__name__}: {exc}")
     ctx.compte(health_ok=ok, readyz_ok=ready, readyz_motif=motif,
                echecs_consecutifs=echecs, disque_pct=pct,
+               copie_dump=(vigies.get("copie_externe") or {}).get("dump"),
                sauvegarde=(vigies.get("sauvegarde") or {}).get("dernier"),
                jobs_en_retard=len(vigies.get("retards") or []))
     if not ok and echecs >= 2:
@@ -1555,39 +1556,11 @@ def _resume_matin_texte(db, s) -> tuple[bool, str, str]:
 
 
 def resume_matin(ctx: JobContext) -> None:
-    """OPS-NUIT-1 point 6(b) (décision Vic) — LE RÉSUMÉ DU MATIN. UN mail, TOUS les jours (même « rien à
-    signaler ») : verdict du calcul de nuit, sauvegardes (VPS + hors-VPS), Radar, verrous, cohérence,
-    incidents ouverts (avec lien d'action) et ce qui est rentré dans l'ordre depuis hier. Remplace les
-    mails « résolu » un-par-un (point 6a). Sujet préfixé [URGENT] s'il y a un geste attendu, sinon [INFO]."""
-    from . import mails_exploit, ops_alertes
-    s = get_settings()
-    # JOHN-TAYLOR-1 — c'est John qui ÉCRIT le résumé TECHNIQUE affiché dans l'onglet /admin (à partir des
-    # faits). On le CONSERVE pour le détail de la console ; s'il échoue, le résumé factuel y part tel quel.
-    par = "repli"
-    if getattr(s, "john_actif", True):
-        try:
-            from .john import resume as _john_resume
-            u0, s0, c0, meta = _john_resume.composer_resume_matin(ctx.db, s)
-            par = meta.get("par", "repli")
-            _john_resume.enregistrer_resume(ctx.db, urgent=u0, sujet=s0, corps=c0, par=par)
-        except Exception:  # noqa: BLE001 — jamais l'onglet ne doit empêcher le mail de partir
-            log.warning("resume-matin : enregistrement onglet John impossible (le mail part quand même)")
-
-    # MAILS-EXPLOIT-1 (mandat Vic) — LE MAIL du matin est le RÉSUMÉ D'EXPLOITATION dans le gabarit
-    # MAILS-1 : une pastille + une phrase, au plus 5 points (ce qui s'est passé + l'action), « le reste
-    # va bien » en une ligne, un seul bouton « Ouvrir l'exploitation ». Plus de JSON, d'heures UTC ni de
-    # jargon dans le mail ; le détail technique reste dans /admin.
-    faits = mails_exploit.construire_faits(ctx.db, s)
-    base = (getattr(s, "public_base_url", None) or mails_exploit.APP_URL)
-    m = mails_exploit.rendre_resume(faits, base_url=base)
-    urgent = any(p["gravite"] == "rouge" for p in faits["points"])
-    dest = ops_alertes._destinataire(s)
-    envoi = "pas-de-destinataire"
-    if dest:
-        from .mail import send_email
-        envoi = send_email(dest, m.sujet, m.texte, body_html=m.html, settings=s).detail
-    ctx.compte(urgent=urgent, sujet=m.sujet, destinataire=dest or None, envoi=envoi, resume_par=par,
-               points=len(faits["points"]))
+    """Un seul rapport factuel par matin, sans génération IA."""
+    from . import matin, ops_alertes
+    from .mail import send_email
+    settings = get_settings()
+    matin.envoyer(ctx, ops_alertes._destinataire(settings), send_email, settings)
 
 
 def john_veille(ctx: JobContext) -> None:
@@ -1643,10 +1616,13 @@ def injection_nuit(ctx: JobContext) -> None:
     from . import autonomie
     db = ctx.db
     s = get_settings()
+    from .sources_catalog import ids_comptees
+    ids = ids_comptees(db)
     # le registre des sources + leur dernier état de veille
     try:
         srcs = db.execute(text(
-            "SELECT name, category FROM data_sources ORDER BY name")).mappings().all()
+            "SELECT name, category FROM data_sources WHERE id = ANY(:ids) ORDER BY name"),
+            {"ids": ids}).mappings().all()
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError(f"injection-nuit : registre data_sources illisible ({exc})") from exc
     rangees = autonomie.sources_par_classe([dict(r) for r in srcs])
@@ -1657,7 +1633,8 @@ def injection_nuit(ctx: JobContext) -> None:
     try:
         nouvelles = set(db.execute(text(
             "SELECT d.name FROM data_sources d JOIN source_veille v ON v.source_id = d.id "
-            "WHERE v.dernier_statut = 'nouvelle_version'")).scalars().all())
+            "WHERE d.id = ANY(:ids) AND v.dernier_statut = 'nouvelle_version'"),
+            {"ids": ids}).scalars().all())
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError(f"injection-nuit : lecture de la veille impossible ({exc})") from exc
 
@@ -1739,7 +1716,7 @@ def injection_nuit(ctx: JobContext) -> None:
             ops_alertes.resoudre(db, "injection-a-decider")
     except Exception as exc:  # noqa: BLE001 — la transparence ne doit pas casser l'injection
         log.warning("injection-nuit : alerte « à décider » impossible (%s)", exc)
-    ctx.compte(classe_a=len(classe_a), classe_b=len(classe_b),
+    ctx.compte(total=len(ids), classe_a=len(classe_a), classe_b=len(classe_b),
                nouvelles_a=len(injectees) + len(en_echec) + len(a_cabler) + len(a_decider),
                injectees=injectees, injectees_sures=injectees_sures, en_echec=en_echec,
                a_cabler=a_cabler, a_decider=sorted(a_decider),
@@ -1884,11 +1861,16 @@ def sentinelle_sources(ctx: JobContext) -> None:
     (source, millésime) via `dernier_notifie_vu`. Une sonde en échec n'alerte qu'après 3 passages ratés
     d'affilée (X5.2). Généralise l'ancien `sentinelle-dvf-cadastre`. Surveille et prévient — n'ingère rien."""
     from . import sentinelle
-    recap = sentinelle.passer(ctx.db, notifier=True)
+    from .sources_catalog import ids_comptees
+    ids = ids_comptees(ctx.db)
+    recap = sentinelle.passer(ctx.db, source_ids=ids, notifier=True, mail=False)
     # SENTINELLE-3 (Y4) — même passage : rappel de rafraîchissement des sources MANUELLES (PAS une sonde
     # amont — aucun appel réseau ; « donnée manuelle non rafraîchie depuis N jours », une fois par dépassement).
-    rap = sentinelle.passer_rappels(ctx.db, notifier=True)
-    ctx.compte(sondees=recap["sondees"], nouvelles=recap["nouvelles"],
+    rap = sentinelle.passer_rappels(ctx.db, source_ids=ids, notifier=True)
+    from . import matin
+    matin.preparer(ctx.db)
+    matin.archiver(ctx.db, matin.relever(ctx.db, ids))
+    ctx.compte(total=len(ids), sondees=recap["sondees"], nouvelles=recap["nouvelles"],
                injoignables=recap["injoignables"], illisibles=recap["illisibles"],
                notifs=recap["notifs"] + rap["notifs"],
                rappels=rap["rappels"], rappels_en_retard=rap["retards"], details=recap["details"])

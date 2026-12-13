@@ -47,17 +47,17 @@ def test_selection_sql_egale_predicat_python(db_session):
 def test_endpoint_sources_egale_compteur_accueil(db_session):
     """S1 (bout en bout) — le nombre de lignes rendues par /sources == le compteur 'sources' de
     l'accueil. On appelle les deux fonctions d'endpoint directement sur la même session."""
+    db_session.execute(text("INSERT INTO data_sources (name,status) VALUES "
+                            "('DVF / valeurs foncières','connecte') ON CONFLICT (name) DO NOTHING"))
     from labuse.api.app import list_sources
     from labuse.api import accueil
     accueil._cache["data"] = None                       # neutralise le cache module-level
+    attendues = set(sc.ids_comptees(db_session))
     servies = list_sources(db=db_session)
     n_accueil = accueil.accueil_chiffres(db=db_session)["sources"]
-    # COUVERTURE-24 — la page compte les lignes `comptee` (règle unique compter_sources) : le nombre
-    # rendu par la page == le nombre annoncé, par construction ; les lignes non comptées (sous-ensemble
-    # d'une autre source, hub…) restent listées pour la traçabilité, avec leur motif.
-    comptees = [s for s in servies if s.get("comptee") and not s.get("doublon")]
-    assert len(comptees) == n_accueil and n_accueil > 0
-    assert all(s.get("comptee_motif") for s in servies if not s.get("comptee"))
+    assert len(servies) == n_accueil and n_accueil > 0
+    assert {s["id"] for s in servies} == attendues
+    assert all(s["comptee"] for s in servies)
 
 
 def test_boot_normalise_un_statut_mal_case(db_session):

@@ -139,7 +139,7 @@ def sonder_api(url: str, selecteur: str | None) -> Sonde:
         # Un chemin JSON introuvable DANS un corps JSON valide reste « illisible » (vrai contrat cassé).
         return Sonde("injoignable", message="réponse non-JSON (hoquet serveur)")
     val = _json_pointe(data, selecteur) if selecteur else data
-    if val is None:
+    if val is None or val == [] or val == {} or (isinstance(val, str) and not val.strip()):
         return Sonde("illisible", message=f"chemin JSON introuvable : {selecteur}")
     return Sonde("ok", vu=str(val).strip())
 
@@ -172,6 +172,8 @@ def sonder_entete(url: str, dernier_entete: str | None) -> Sonde:
         status, entetes, _ = _http(url, methode_http="GET")
     if status >= 400:
         return Sonde("injoignable", message=f"HTTP {status}")
+    if entetes.get("content-length") == "0":
+        return Sonde("illisible", message="fichier vide")
     val = (entetes.get("etag") or entetes.get("last-modified") or "").strip()
     if not val:
         # TABLEAU-1 (point 3) — certains serveurs de téléchargement (ex. dossier SIS de la préfecture)
@@ -249,7 +251,7 @@ def _lire_temoin(url: str, selecteur: str | None):
     except ValueError:
         return None, Sonde("illisible", message="réponse non-JSON")
     val = _json_pointe(data, selecteur) if selecteur else data
-    if val is None:
+    if val is None or val == [] or val == {} or (isinstance(val, str) and not val.strip()):
         # TABLEAU-1 (point 3) — JSON valide mais FeatureCollection VIDE : c'est un creux amont MOMENTANÉ
         # (ex. WFS geopf qui renvoie 0 feature pour le bbox sous charge), pas notre lecteur qui est cassé
         # → injoignable (transitoire, couvert par le grace < 7 j), jamais illisible.
@@ -406,7 +408,7 @@ def _lignes_a_sonder(db, *, source_ids=None, forcer: bool) -> list[dict]:
     # (source manuelle, rafraîchissement attendu) n'est jamais interrogée sur le réseau.
     where = ["v.actif = true", "v.methode IN ('api', 'page', 'entete', 'temoin', 'ortho', 'dvf')"]
     params: dict = {}
-    if source_ids:
+    if source_ids is not None:
         where.append("v.source_id = ANY(:ids)")
         params["ids"] = list(source_ids)
     if not forcer and not source_ids:
@@ -427,7 +429,7 @@ SEUIL_ECHECS_NOTIF = 3
 
 
 def passer(db, *, source_ids=None, forcer: bool = False, http=None, notifier: bool = True,
-           delai_s: float | None = None) -> dict:
+           delai_s: float | None = None, mail=True) -> dict:
     """UN passage de la sentinelle (W3). Parcourt les lignes échues, sonde SÉQUENTIELLEMENT avec un
     délai, écrit le résultat dans `source_veille` (JAMAIS dans `data_sources`). À la fin du passage,
     dépose AU PLUS UNE notification admin — le RÉSUMÉ du jour (X5.1) — agrégeant :
@@ -454,7 +456,7 @@ def passer(db, *, source_ids=None, forcer: bool = False, http=None, notifier: bo
         echecs = (int(row.get("echecs_consecutifs") or 0) + 1) if echoue else 0
         # dernier_notifie_vu : conservé tel quel, mis à jour SEULEMENT quand on annonce (plus bas).
         db.execute(text(
-            "UPDATE source_veille SET dernier_passage_at = now(), dernier_vu = :vu,"
+            "UPDATE source_veille SET dernier_passage_at = clock_timestamp(), dernier_vu = :vu,"
             "  dernier_statut = :st, dernier_message = :msg, dernier_entete = :ent,"
             "  echecs_consecutifs = :ec, updated_at = now() WHERE id = :id"),
             {"vu": s.vu, "st": s.statut, "msg": s.message, "ent": nouvel_entete,
@@ -474,7 +476,7 @@ def passer(db, *, source_ids=None, forcer: bool = False, http=None, notifier: bo
             digest_echec.append({"row": row, "sonde": s})
         recap["details"].append({"source": row["source_nom"], "statut": s.statut, "vu": s.vu,
                                  "servi": row.get("servi"), "message": s.message, "echecs": echecs})
-    if notifier and (digest_neuf or digest_echec) and _emettre_digest(db, digest_neuf, digest_echec):
+    if notifier and (digest_neuf or digest_echec) and _emettre_digest(db, digest_neuf, digest_echec, mail=mail):
         recap["notifs"] = 1
     return recap
 
@@ -506,6 +508,9 @@ def acquitter_apres_injection(db, nom: str) -> dict:
     if not row:
         return {"nom": nom, "trouve": False}
     vu = row["dernier_vu"]
+    from . import matin
+    if row["dernier_statut"] == "nouvelle_version":
+        matin.acquitter(db, row["source_id"], vu)
     methode = (row["methode"] or "").strip()
     # CAST(:vu AS varchar) partout : le même paramètre réutilisé sans cast fait inférer à psycopg des
     # types incohérents (varchar vs text) → AmbiguousParameter (même piège qu'OPS-NUIT-2 sur :n).
@@ -928,6 +933,7 @@ SEED: list[dict] = [
 #: réels). Les 6 sources récupérées (DEAL PPR/WMS, Région ODS, Géorisques cavités/mvt/ssp) sont passées
 #: au SEED et retirées d'ici.
 RAISONS_NON_SURVEILLEES: dict[str, str] = {
+    "EPF Réunion, fiches d'acquisitions": "Stock historique figé en 2021, sans sonde active.",
     # GEOPF-3 — couches RASTER servies en WMTS (overlay/fond) : millésime figé (carte 1950/1980) ou
     # zonage réglementaire sans en-tête de version machine amont ; aucun flux vecteur ni date à sonder.
     "Contraintes EnR près des habitations (Géoplateforme)": "Couche RASTER WMTS (ENR.PERIMETRE.HABITATION) — zonage réglementaire APER servi en tuiles image, sans millésime machine amont à sonder ; re-contrôlé à la demande.",
@@ -1122,7 +1128,7 @@ def passer_rappels(db, *, source_ids=None, notifier: bool = True) -> dict:
     connue. N'écrit RIEN dans data_sources, n'ingère rien. Retourne {rappels, retards, notifs}."""
     where = ["v.methode = 'rappel'", "v.actif = true", "v.cadence_attendue_jours IS NOT NULL"]
     params: dict = {}
-    if source_ids:
+    if source_ids is not None:
         where.append("v.source_id = ANY(:ids)")
         params["ids"] = list(source_ids)
     rows = [dict(r) for r in db.execute(text(
@@ -1171,7 +1177,7 @@ def _ligne_neuf(row: dict, s: Sonde) -> str:
     return f"• {nom} : {vu} est publié" + (f" — vous servez {servi}." if servi else ".")
 
 
-def _emettre_digest(db, neuf: list[dict], echec: list[dict]) -> bool:
+def _emettre_digest(db, neuf: list[dict], echec: list[dict], *, mail=True) -> bool:
     """X5.1 — dépose UN SEUL résumé quotidien en cloche admin (feed systeme, compte_id NULL) agrégeant
     toutes les sources qui ont du nouveau (nouvelles versions) et toutes les sondes qui viennent
     d'atteindre 3 échecs consécutifs. Dédup PERMANENTE sur le contenu (les sources annoncées) → un rejeu
@@ -1211,7 +1217,7 @@ def _emettre_digest(db, neuf: list[dict], echec: list[dict]) -> bool:
     # SUITE-1 S4.1 — alerte mail OPTIONNELLE, seulement pour les sources dont la veille porte le drapeau
     # `mail_alerte` (défaut off). Une seule notif in-app agrégée (ci-dessus) ; le mail ne part que si la
     # notif est neuve (pas de rejeu) ET qu'au moins une source annoncée est abonnée au mail.
-    if cree:
+    if cree and mail:
         _alerter_mail(neuf)
     return cree
 

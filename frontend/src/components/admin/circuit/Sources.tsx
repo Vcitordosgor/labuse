@@ -185,11 +185,10 @@ export function Sources({ data, onOpen, tacheSonde, tacheAgents, onSonder, onAge
   const hv = data.hors_vitrine ?? []
 
   const cherche = (s: string) => !q || s.toLowerCase().includes(q.toLowerCase())
-  // COCKPIT-1b (point 6) — la VITRINE exclut le référentiel interne (compté hors vitrine) : le segment
-  // « Vitrine » et ses pastilles tombent à 99, cohérents avec le badge, /sources et l'accueil.
+  // Le serveur sélectionne les sources comptées, y compris les référentiels lus.
   const vitrine = useMemo(
     () => data.reservoirs
-      .filter((r) => !r.interne && (etatActif === 'tous' || r.etat[1] === etatActif) && cherche(`${r.nom} ${r.famille}`))
+      .filter((r) => (etatActif === 'tous' || r.etat[1] === etatActif) && cherche(`${r.nom} ${r.famille}`))
       .sort((a, b) => (RANG[a.etat[1]] ?? 9) - (RANG[b.etat[1]] ?? 9) || a.nom.localeCompare(b.nom, 'fr')),
     [data.reservoirs, etatActif, q],
   )

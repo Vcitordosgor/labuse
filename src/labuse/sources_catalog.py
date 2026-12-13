@@ -194,3 +194,8 @@ SOURCES_CUREES: frozenset[str] = frozenset({
 })
 CUREES_NOTE = ("Table non lue directement : le radar PLU servi lit un registre YAML curaté à la main "
                "(config/veille_plu.yaml) dont Sudocuh est le squelette. Source réelle, indirecte.")
+
+
+def ids_comptees(db) -> list[int]:
+    """Périmètre commun du compteur, des traitements du matin et des reçus."""
+    return [s["id"] for s in sources_comptees(db) if s["comptee"]]

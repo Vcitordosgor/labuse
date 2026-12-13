@@ -536,7 +536,8 @@ def _pilotage_calculer() -> dict:
         # RETOURS-8 (R1) — les deux gestes « sources » dérivent de la LISTE UNIQUE `etats_sources`
         # (même arbitre que le Catalogue et la page client) : impossible qu'ils se contredisent.
         from .. import etats_sources as _es
-        _cpt_sources = _es.compteurs(_es.lister_etats(c))
+        from ..sources_catalog import ids_comptees
+        _cpt_sources = _es.compteurs(_es.lister_etats(c, ids=ids_comptees(c)))
         af_nouvelle_version = _cpt_sources["nouvelle_version"]
         af_manuelles_retard = _cpt_sources["a_rafraichir"]
         af_essais_24h = int(c.execute(text(
@@ -2335,14 +2336,11 @@ def _assembler_reservoirs(c, only_id: int | None = None) -> list[dict]:
     from .. import circuit_etats as _cetats
     from .. import circuit_maj as _maj
     from .. import filtres as _filtres
-    from ..sources_catalog import WHERE_AFFICHEES, masquees_param
+    from .. import matin, sources_catalog
     _now = _dt.now(tz=_tz.utc)
-    # SOURCES-CORRECTION-2 lot 1 — le Circuit ADMIN montre la vitrine ∪ les référentiels INTERNES
-    # (hors vitrine client mais lus par la pompe : leur rôle est déclaré ici, pas masqué). Les
-    # compteurs client (WHERE_AFFICHEES : /sources, accueil, flux, V2a) restent inchangés.
-    vitrine_ou_interne = f"(({WHERE_AFFICHEES}) OR lower(d.status) = 'interne')"
-    where = vitrine_ou_interne + (" AND d.id = :only_id" if only_id is not None else "")
-    params = {"masquees": masquees_param()}
+    agents = matin.preuves_agents(c)
+    where = "d.id = ANY(:ids)" + (" AND d.id = :only_id" if only_id is not None else "")
+    params = {"ids": sources_catalog.ids_comptees(c)}
     if only_id is not None:
         params["only_id"] = only_id
     rows = c.execute(text(
@@ -2412,14 +2410,16 @@ def _assembler_reservoirs(c, only_id: int | None = None) -> list[dict]:
         # VERIF-FIX-1 (Q2) — échéance de revue : seulement pour les sources de la carte, sur l'âge réel.
         _ech_info = (_ech.echeance_pour(r["name"], r["source_millesime"], r["source_horizon_at"])
                      if r["id"] in _couche_sids else {"echeance": None, "a_verifier": False})
+        motif = matin.raison(dict(id=r["id"], methode=r["methode"], passage=r["dernier_passage_at"],
+                                  actif=r["actif"], statut=r["dernier_statut"], message=r["dernier_message"],
+                                  vu=r["dernier_vu"]), _now.astimezone(matin.REUNION), agents)
         reservoirs.append({
+            "non_verifiee": motif,
             "a_verifier": a_verifier,
             "echeance": _ech_info["echeance"].isoformat() if _ech_info["echeance"] else None,
             "echeance_depassee": _ech_info["a_verifier"],
             "dernier_controle": _dernier_controle.isoformat() if _dernier_controle else None,
             "id": r["id"], "nom": r["name"], "producteur": r["provider"],
-            # COCKPIT-1b (point 6) — le RÉFÉRENTIEL interne (lu par la pompe, montré dans le Circuit)
-            # n'est PAS en vitrine : la page Sources l'écarte de son segment « Vitrine » (compté 99).
             "interne": (r["status"] or "").lower() == "interne",
             "famille": r["category"] or "aucune", "millesime": _millesime,
             "ingere_le": r["last_sync_at"].isoformat() if r["last_sync_at"] else None,
@@ -2429,7 +2429,7 @@ def _assembler_reservoirs(c, only_id: int | None = None) -> list[dict]:
                       {"type": "depot"} if mode == "depot_manuel" else
                       {"type": "aucune", "motif": "interrogée en direct"} if mode == "en_direct" else
                       # CIRCUIT-P6 (tâche 2) — sans millésime : « à jour par construction » + la raison écrite.
-                      {"type": "aucune", "motif": "à jour par construction — "
+                      {"type": "aucune", "motif": "sans millésime — "
                        + _cetats.raison_sans_millesime(r["name"])} if mode == "sans_millesime" else
                       {"type": "aucune", "motif": "aucun job d'ingestion identifié"}),
             "veille": ({"methode": r["methode"], "statut": r["dernier_statut"],
@@ -2517,12 +2517,15 @@ def _sources_hors_vitrine(c) -> list[dict]:
     """CIRCUIT-P4 (lot 3) — les sources du catalogue qui ne sont PAS en vitrine (alias, retirées,
     internes, hubs, à obtenir/demander), chacune avec son statut, SA RAISON en français et la date
     de la décision — rien n'y est masqué (mandat)."""
-    from ..sources_catalog import WHERE_AFFICHEES, masquees_param
+    from ..sources_catalog import sources_comptees
+    catalogue = sources_comptees(c)
+    ids = [r["id"] for r in catalogue if r["comptee"]]
+    motifs = {r["id"]: r["motif"] for r in catalogue if not r["comptee"]}
     noms = {r[0]: r[1] for r in c.execute(text("SELECT id, name FROM data_sources")).all()}
     rows = c.execute(text(
         "SELECT id, name, category, status, alias_de, retiree_raison, technical_notes, updated_at"
-        f" FROM data_sources WHERE NOT ({WHERE_AFFICHEES}) AND lower(status) <> 'interne'"
-        " ORDER BY status, name"), {"masquees": masquees_param()}).mappings().all()
+        " FROM data_sources WHERE id <> ALL(:ids)"
+        " ORDER BY status, name"), {"ids": ids}).mappings().all()
 
     def raison(r: dict) -> str:
         st = (r["status"] or "").lower()
@@ -2544,7 +2547,7 @@ def _sources_hors_vitrine(c) -> list[dict]:
             "id": r["id"], "nom": r["name"], "famille": r["category"] or "aucune",
             "statut": (r["status"] or "").lower(),
             "statut_label": _STATUT_HORS_VITRINE.get((r["status"] or "").lower(), r["status"]),
-            "raison": raison(dict(r)),
+            "raison": motifs.get(r["id"]) or raison(dict(r)),
             "depuis": r["updated_at"].isoformat() if r["updated_at"] else None,
         })
     return out
@@ -2758,16 +2761,7 @@ def admin_circuit(request: Request) -> dict:
     with engine().begin() as c:
         # ── réservoirs : catalogue affiché + veille + mode/cadence + vanne + filtre (helper) ──
         reservoirs = _assembler_reservoirs(c)
-        # COCKPIT-1b (point 6) — le compteur VITRINE canonique (99), le MÊME que /sources et l'accueil.
-        # Les réservoirs du Circuit incluent en plus le référentiel INTERNE (lu par la pompe) : on ne
-        # confond plus « vitrine » (99) avec « réservoirs admin » (100).
-        from .. import sources_catalog as _srccat
-        _vitrine_n = _srccat.compter_vitrine(c)
-        # COUVERTURE-24 — le nombre CLIENT (règle unique `compter_sources`) servi à côté de la vitrine admin.
-        try:
-            _comptees_n = _srccat.compter_sources(c)
-        except Exception:  # noqa: BLE001
-            _comptees_n = None
+        _comptees_n = len(reservoirs)
         # ── CIRCUIT-P4 (lot 3) — le segment « Hors vitrine » de l'onglet Sources (raison en clair) ──
         try:
             hors_vitrine = _sources_hors_vitrine(c)
@@ -2935,11 +2929,8 @@ def admin_circuit(request: Request) -> dict:
     # ── CIRCUIT-P4 (lot 2) — l'onglet « À FAIRE » : la liste ordonnée des cinq gestes possibles.
     #    Le compte par état (lot 1) alimente la ligne « Rien d'autre » ; le contexte (dernière sonde)
     #    et la dépendance injection→recalcul (lot 4, `_calculer_af`) enrichissent la ligne Calculer. ──
-    # COCKPIT-1b (point 6) — les COMPTES d'état (badge, segment, pastilles) portent sur la VITRINE
-    # SEULE (99) : le référentiel interne reste dans `reservoirs` (le Circuit le montre) mais ne compte
-    # pas comme une source vitrine. `vitrine` (= compter_vitrine, cross-check) reste servi explicitement.
-    _etats_compte = _etats.compter_etats([r for r in reservoirs if not r.get("interne")])
-    _etats_compte["vitrine"] = _vitrine_n
+    _etats_compte = _etats.compter_etats(reservoirs)
+    _etats_compte["vitrine"] = _comptees_n
     _etats_compte["comptees"] = _comptees_n
     _passages = [r["veille"]["passage"] for r in reservoirs
                  if r.get("veille") and r["veille"].get("passage")]

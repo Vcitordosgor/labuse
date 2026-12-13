@@ -22,7 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from . import runs, sentinelle
-from .sources_catalog import WHERE_AFFICHEES, masquees_param
+from .sources_catalog import ids_comptees
 
 # ─────────────────────────── LA MATRICE (M1 rendue exécutable) ───────────────────────────
 # Colonne du MILIEU : les moteurs/tables qui prennent les sources et produisent le run. Chaque
@@ -90,7 +90,7 @@ SURFACES: list[dict] = (
 
 #: méthodes de veille qui constituent une SURVEILLANCE réelle (sonde amont), par opposition au
 #: rappel manuel et au non-surveillé. Aligné sur `sentinelle.nature()`.
-_METHODES_SONDEES = frozenset({"api", "page", "entete", "temoin"})
+_METHODES_SONDEES = frozenset({"api", "page", "entete", "temoin", "dvf", "ortho"})
 
 
 def _moteurs_pour_source(nom: str) -> list[str]:
@@ -161,8 +161,8 @@ def construire_flux(db: Session) -> dict:
         f"       v.methode, v.dernier_statut, v.dernier_vu, v.dernier_message, v.echecs_consecutifs, "
         f"       v.actif, v.injection_lancee_at "
         f"FROM data_sources d LEFT JOIN source_veille v ON v.source_id = d.id "
-        f"WHERE {WHERE_AFFICHEES} ORDER BY COALESCE(d.provider, 'zzz'), d.name"),
-        {"masquees": masquees_param()}).mappings().all()
+        "WHERE d.id = ANY(:ids) ORDER BY COALESCE(d.provider, 'zzz'), d.name"),
+        {"ids": ids_comptees(db)}).mappings().all()
 
     sources: list[dict] = []
     edges_source: dict[int, list[str]] = {}
@@ -197,7 +197,7 @@ def construire_flux(db: Session) -> dict:
     # ── comptages surveillance — CIRCUIT-1 lot 0.2 : LE MÊME périmètre que la vitrine. Avant,
     # `count(*)` brut (77) et un compte de source_veille toutes lignes (49) contredisaient la page
     # Sources client et le Catalogue admin (66) — c'est le « 77 dont 49 » du constat Vic 05/09.
-    # Le total est le nombre de lignes AFFICHÉES (déjà filtrées WHERE_AFFICHEES ci-dessus) ; les
+    # Le total est le nombre de lignes AFFICHÉES (déjà filtrées par ids_comptees ci-dessus) ; les
     # surveillées sont les vraies sondes ACTIVES parmi elles (api/page/entete/temoin — un rappel
     # manuel n'est pas une surveillance). Trois écrans, un seul nombre, par construction.
     total_sources = len(sources)
@@ -253,8 +253,8 @@ def snapshot_source_millesimes(db: Session) -> list[dict]:
     affichées porteuses d'un millésime amont."""
     rows = db.execute(text(
         f"SELECT id, name, provider, source_millesime, source_horizon_at FROM data_sources "
-        f"WHERE {WHERE_AFFICHEES} AND source_millesime IS NOT NULL ORDER BY name"),
-        {"masquees": masquees_param()}).mappings().all()
+        "WHERE id = ANY(:ids) AND source_millesime IS NOT NULL ORDER BY name"),
+        {"ids": ids_comptees(db)}).mappings().all()
     return [{"source_id": r["id"], "name": r["name"], "fournisseur": r["provider"],
              "millesime": r["source_millesime"],
              "horizon": r["source_horizon_at"].isoformat() if r["source_horizon_at"] else None}

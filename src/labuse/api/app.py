@@ -1547,10 +1547,6 @@ def list_sources(db: Session = Depends(get_db)) -> list[dict]:
     # ne bougent qu'aux ingestions) : `noms_vides_caches` a déjà son cache 5 min, et VITESSE-3 en
     # pose un identique sur `etat_sources`. Préchauffés au boot (réchauffage worker) → 1er client
     # instantané. La sélection des sources affichées reste calculée en direct (identité préservée).
-    # FIX-SOURCES S1 — la page SÉLECTIONNE via la définition CANONIQUE `sources_catalog.WHERE_AFFICHEES`
-    # (connecte ∪ manuel, hors DOUBLON/RETIRÉ/DORMANT/masquées), EXACTEMENT comme le compteur d'accueil
-    # (accueil.py) : le nombre rendu == le nombre annoncé, par construction. Fini le `status=='connecte'`
-    # STRICT qui comptait 58 mais n'en montrait que 56 (les `manuel` Fichiers fonciers / VRD manquaient).
     from .. import sources_catalog as _srccat
     # COUVERTURE-24 — chaque ligne dit si elle COMPTE (règle unique `sources_comptees`) ; une source
     # comptée hors vitrine (statut interne lu par un écran : cadastre d'époque) est listée aussi, pour
@@ -1559,9 +1555,9 @@ def list_sources(db: Session = Depends(get_db)) -> list[dict]:
     _ids_comptes = [i for i, c in _comptage.items() if c["comptee"]]
     rows = db.execute(
         select(models.DataSource)
-        .where(text(f"(({_srccat.WHERE_AFFICHEES}) OR id = ANY(:ids_comptes))"))
+        .where(text("id = ANY(:ids_comptes)"))
         .order_by(models.DataSource.category, models.DataSource.name),
-        {"masquees": _srccat.masquees_param(), "ids_comptes": _ids_comptes},
+        {"ids_comptes": _ids_comptes},
     ).scalars().all()
     # UX V1 ajout A (page « Sources & fraîcheur ») : la date affichée est LUE dans
     # ingestion_runs (jamais codée en dur) — max(finished_at|started_at) des runs ok par source.
@@ -1627,16 +1623,9 @@ def list_sources(db: Session = Depends(get_db)) -> list[dict]:
             erreurs = {r["name"]: {"at": r["at"], "message": r["message"]} for r in db.execute(text(
                 "SELECT name, fraicheur_erreur_at AS at, fraicheur_erreur_message AS message "
                 "FROM data_sources WHERE fraicheur_erreur_at IS NOT NULL")).mappings().all()}
-    # M74 C bis / M87 P0 / FIX-SOURCES S1 — la sélection SQL ci-dessus a déjà appliqué la définition
-    # canonique ; ce filtre Python (même règle, statut compris) reste en CEINTURE — rows == served.
-    served = [s for s in rows if s.id in _ids_comptes or _srccat.est_affichee(
-        s.name, s.technical_notes, s.status.value if s.status else None, s.affichage_desactive)]
-    # RETOURS-8 (R2) — l'état CLIENT (deux états seulement) vient du MÊME arbitre unique que le
-    # dashboard (etats_sources) : « à jour » sauf nouvelle version détectée par l'agent → « pas à jour »
-    # (« mise à jour en cours »). Le mot « retard » n'apparaît jamais côté client. La date de publication
-    # producteur (`publie_le`) et la cadence habituelle accompagnent, à titre d'information.
+    served = rows
     from .. import etats_sources as _es
-    etats_client = {e["id"]: e for e in _es.lister_etats(db)}
+    etats_client = {e["id"]: e for e in _es.lister_etats(db, ids=_ids_comptes)}
     return [
         {
             "id": s.id, "name": s.name, "display_name": _nom_source_affiche(s),
@@ -1686,7 +1675,7 @@ def list_sources(db: Session = Depends(get_db)) -> list[dict]:
             "fraicheur_erreur_at": erreurs.get(s.name, {}).get("at"),
             "fraicheur_erreur_message": erreurs.get(s.name, {}).get("message"),
             # RETOURS-8 (R2) — état CLIENT à deux valeurs (jamais « en retard ») + publication producteur.
-            "etat_client": etats_client.get(s.id, {}).get("etat_client", "a_jour"),
+            "etat_client": etats_client.get(s.id, {}).get("etat_client", "pas_a_jour"),
             "publie_le": etats_client.get(s.id, {}).get("publie_le"),
             "cadence_mention": etats_client.get(s.id, {}).get("cadence"),
         }
