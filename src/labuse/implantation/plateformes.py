@@ -124,7 +124,7 @@ def _points(g):
                     yield q
 
 
-def caler(session, scene):
+def caler(session, scene, *, groupes_lies=False):
     """Une cote commune aux corps jointifs, minimisant la somme des écarts absolus aux points lus."""
     groupes = []
     for o in scene.of("batiment_emprise"):
@@ -162,6 +162,8 @@ def caler(session, scene):
         for ref in refs:
             resultat[ref] = {"min_m": floor(bas*100)/100, "max_m": ceil(haut*100)/100,
                              "rdc_m": round(median(zs), 2), "points": len(zs)}
+            if groupes_lies:
+                resultat[ref]["groupe"] = min(refs)
     return resultat
 
 
@@ -177,53 +179,71 @@ def profil_rampe(session, scene, rampe):
     return [[round(i*axe.length/n, 2), round(z, 2)] for i, z in enumerate(zs)]
 
 
-def controler_calage(scenario):
-    """Remplacer l'estimation de recherche par les cotes du plan retenu avant publication."""
-    from .controles import A_CONFIRMER, ControleReg, egout_m
+def controler_calage(scenario, fond=None):
+    """Contrôle unique sur le plan publié, aux cotes exactes utilisées dans la coupe."""
+    from .controles import A_CONFIRMER, ControleReg, ECHOUE, REUSSI, egout_m
+    from .hauteurs_terrain import relever, plafonds, verifier, complet as controle_complet
 
-    cotes = scenario.scene.plateformes
-    # Le test de hauteur sur plan horizontal ne suffit jamais à valider
-    # la hauteur réelle. Ne pas laisser un voyant vert contradictoire.
-    for controle in scenario.controles:
-        if controle.nom == "Hauteur" and controle.resultat == "Réussi":
-            controle.resultat = A_CONFIRMER
-            controle.mesure += " hors dénivelé"
-            controle.detail = "Vérifier la cote du terrain et la hauteur en aval."
-    plafond = scenario.regles.hauteur_egout
-    if not plafond.validee or plafond.valeur is None:
-        return
-    refs = {o.ref for o in scenario.scene.of("batiment_emprise")}
+    scene, regles, conv = scenario.scene, scenario.regles, scenario.conventions
+    refs = {o.ref for o in scene.of("batiment_emprise")}
     if not refs:
         return
-    mesure = "Relief sous le bâti incomplet. Hauteur aval non démontrée."
-    nom = "Hauteur sur terrain en pente"
-    detail = "Relevé de géomètre et vérification de la référence de hauteur nécessaires."
-    if refs <= cotes.keys():
-        # Enveloppe conservatrice pour des plateaux horizontaux, hors combles.
-        hauteurs = {}
-        for ref in sorted(refs):
-            niveaux = [o.niveau for o in scenario.scene.objets if o.ref == ref and o.kind in
-                       {"module", "rdc_activite", "noyau"} and o.niveau is not None and not o.comble]
-            if not niveaux:
-                break
-            c = cotes[ref]
-            hauteurs[ref] = egout_m(scenario.conventions, max(niveaux)+1) + c["rdc_m"] - c["min_m"]
-        if len(hauteurs) == len(refs):
-            ref = max(hauteurs, key=hauteurs.get)
-            hauteur = hauteurs[ref]
-            mesure = f"{ref} · hauteur aval estimée {hauteur:.2f} m sur plateforme horizontale".replace(".", ",")
-            detail = "Égout estimé depuis le point le plus bas échantillonné sous le corps, avec le RDC de la coupe. " + detail
-            if hauteur > plafond.valeur + 1e-6:
-                nom = "Implantation étagée à vérifier"
-                ecart = f"{hauteur-plafond.valeur:.2f}".replace(".", ",")
-                mesure += f" · dépassement potentiel {ecart} m. Aucun gradin dessiné sur ce plan initial."
-    nouveau = ControleReg(nom, f"Plafond à l’égout {plafond.valeur:g} m", mesure,
-                          A_CONFIRMER, plafond.citation, detail=detail)
-    for i, controle in enumerate(scenario.controles):
-        if controle.nom in {"Implantation étagée à vérifier", "Hauteur sur terrain en pente"}:
-            scenario.controles[i] = nouveau
-            break
-    else:
-        scenario.controles.append(nouveau)
-    if scenario.statut == "exploitable en pré-faisabilité":
+    faces = relever(scene, fond, regles) if fond is not None else {}
+    controles = scenario.controles
+    noms = {"Hauteur", "Implantation étagée à vérifier", "Hauteur sur terrain en pente"}
+    ancien = next((c for c in controles if c.nom == "Hauteur"), None)
+    mesures = []
+    complet = True
+    for ref in sorted(refs):
+        niveaux = [o.niveau for o in scene.objets if o.ref == ref and o.kind in
+                   {"module", "rdc_activite", "noyau", "coursive"} and o.niveau is not None and not o.comble]
+        z = scene.plateformes.get(ref)
+        if not niveaux or not z:
+            complet = False
+            continue
+        n = max(niveaux) + 1
+        if ref in faces:
+            limites = plafonds(regles, conv, n)
+            face = faces[ref]
+        else:
+            complet = False
+            r = regles.hauteur_egout
+            if not r.validee or r.valeur is None:
+                continue
+            limites = [("égout", egout_m(conv, n), r.valeur, r)]
+            face = dict(mode="bas", facade_min_m=z["min_m"])
+        if not controle_complet(regles, conv, limites):
+            complet = False
+        for h, (_, _, _, r) in zip(verifier(face, z, z["rdc_m"], limites), limites):
+            mesures.append((ref, h, r))
+    etat = A_CONFIRMER
+    texte = "Relief sous le bâti incomplet ou référence de hauteur non vérifiée."
+    detail = "Hauteur aval non démontrée."
+    regle = "Référence de hauteur à vérifier"
+    citation = None
+    if mesures:
+        ref, pire, article = max(mesures, key=lambda x: x[1]["hauteur_aval_m"] - x[1]["plafond_m"])
+        citation = getattr(article, "citation_complete", article.citation)
+        regle = f'{pire["point"].capitalize()} ≤ {pire["plafond_m"]:g} m'
+        texte = f'{ref} · {pire["point"]} aval {pire["hauteur_aval_m"]:.2f} m'.replace(".", ",")
+        detail = " ".join(f'{r} · {h["point"]} {h["hauteur_aval_m"]:.2f} m sur {h["plafond_m"]:g} m. '
+                          f'Origine {h["origine_m"]:.2f} m.' for r, h, _ in mesures)
+        if faces:
+            detail += f' {faces[ref]["definition"]}. {faces[ref]["source"]}. {fond.libelle()}.'
+        if not pire["conforme"]:
+            etat = ECHOUE
+            texte = "Non conforme · " + texte
+            if not faces:
+                texte += " · Aucun gradin dessiné sur ce plan initial."
+        elif complet and all(getattr(r, "citation_complete", r.citation) for _, _, r in mesures):
+            etat = REUSSI
+        else:
+            texte += " · contrôle incomplet"
+    nouveau = ControleReg("Hauteur", regle, texte, etat, citation, detail=detail)
+    if ancien and ancien.resultat == ECHOUE and etat != ECHOUE and ancien.citation and not complet:
+        nouveau = ancien
+    index = next((i for i,c in enumerate(controles) if c.nom in noms), len(controles))
+    controles[:] = [c for c in controles if c.nom not in noms]
+    controles.insert(index, nouveau)
+    if nouveau.resultat != REUSSI and scenario.statut == "exploitable en pré-faisabilité":
         scenario.statut = "à compléter"

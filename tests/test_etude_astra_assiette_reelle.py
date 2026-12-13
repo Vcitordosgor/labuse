@@ -136,6 +136,10 @@ def verifier_relief(payload, plan):
         assert z["rdc_m"] - z["min_m"] <= min(c["limite_m"], c["marge_m"]) + 1e-6
         assert z["max_m"] - z["min_m"] == pytest.approx(c["denivele_m"])
         assert c["denivele_m"] <= c["seuil_m"]
+        assert c["hauteurs"] and c["cellules"] > 0
+        assert all(h["hauteur_aval_m"] <= h["plafond_m"] for h in c["hauteurs"])
+        assert z["rdc_m"] == c["rdc_m"]
+    assert [c["resultat"] for c in plan["controles"] if c["nom"] == "Hauteur"] == ["Réussi"]
     assert not any(c["nom"] == "Implantation étagée à vérifier" for c in plan["controles"])
 
 

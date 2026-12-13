@@ -104,17 +104,25 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
                 f"{texte(v.get('niveaux_label'))} · {texte(titre)}{mode_parking}</p>"
                 f'<div class="verdict {"attention" if rouge else ""}"><b>{texte(d["verdict"])}</b>'
                 f'　·　{texte(d["statut"])}</div><div class="chiffres">'
-                + bloc(nombre(d["plan"]), "logements au plan")
+                + bloc(nombre(d["plan"]), "logements écartés du prix" if payload.get("reserve_terrain") else "logements au plan")
                 + bloc(surface(resume.get("sdp_m2")), "clos estimé avec noyaux")
                 + bloc(nombre(st.get("places")), "places dessinées") + "</div>")
     if t.get("aire_nette_m2") is not None and not t.get("bilan_assiette"):
         synthese += f"<p>Base d’emprise et de perméabilité après exclusions · {surface(t['aire_nette_m2'])}</p>"
     terrain = payload.get("comparaison_terrain") or {}
     plat, reel = terrain.get("maximum_reglementaire"), terrain.get("capacite_terrain")
-    if v.get("role") == "votre_programme" and plat is not None and (plat != reel or terrain.get("rouge_m2") or terrain.get("bleu_m2")):
+    if v.get("role") == "votre_programme" and plat is not None:
         synthese += (f"<p>Maximum réglementaire trouvé à plat · {nombre(plat)} logements. "
                      f"Terrain · {nombre(reel) if reel is not None else 'non établi'}. "
                      f"""{texte(terrain.get("hypothese"))}</p>""")
+        for cle, champ, titre in (("initial", "a_plat", "Plan initial"), ("retenu", "hauteurs", "Plan retenu")):
+            mesures = [(c, h) for c in terrain.get(cle, []) for h in c.get(champ, [])]
+            if mesures:
+                c, h = max(mesures, key=lambda x: x[1]["hauteur_aval_m"] - x[1]["plafond_m"])
+                etat = "" if h["conforme"] else " · non conforme"
+                synthese += (f'<p>{titre} · {texte(c["ref"])} · {texte(h["point"])} aval '
+                             f'{nombre(h["hauteur_aval_m"], 2)} m sur {nombre(h["plafond_m"], 2)} m{etat}. '
+                             f'{texte(c["source"])}</p>')
         if terrain.get("rouge_m2"):
             synthese += f"<p>PPR rouge retiré dans les deux calculs · {surface(terrain['rouge_m2'])}.</p>"
         if terrain.get("bleu_m2"):

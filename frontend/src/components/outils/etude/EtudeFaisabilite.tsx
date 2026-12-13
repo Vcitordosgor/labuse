@@ -525,16 +525,21 @@ function EtapeParcelles({ setSel, v, valide, geo1, RecapCol }: any) {
 // et le rappel d'implantation étagée s'il est actif (affiché aussi dans ces vues).
 function ComparaisonTerrain({ bilan }: { bilan: NonNullable<EtudePayload['comparaison_terrain']> }) {
   const { maximum_reglementaire: plat, capacite_terrain: reel, rouge_m2: rouge } = bilan
-  if (plat == null || (plat === reel && !rouge && !bilan.bleu_m2)) return null
+  if (plat == null) return null
+  const depassement = bilan.initial.some(c => c.a_plat?.some(h => !h.conforme))
+  const resume = (mesures: typeof bilan.initial[number]['a_plat']) => mesures?.map(h =>
+    h.point + ' aval ' + fmtDec(h.hauteur_aval_m, 2) + ' m sur ' + fmtDec(h.plafond_m, 2) + ' m' + (h.conforme ? '' : ' · non conforme')
+  ).join(' · ')
   return <div className="mb-2 text-sm">
     <p><strong>Terrain · {reel == null ? 'non établi' : fmtInt(reel) + ' logements'}</strong> · Maximum réglementaire trouvé à plat · {fmtInt(plat)} logements</p>
+    {depassement && <p>Le plan initial dépasse la hauteur autorisée en aval. {reel == null ? 'Aucun plan conforme démontré.' : 'Le calcul retient le plan adapté au terrain.'}</p>}
     {rouge > 0 && <p>Le périmètre de risque exclut {fmtDec(rouge, 1)} m² dans les deux calculs.</p>}
     {bilan.bleu_m2 > 0 && <p>Zone bleue à instruire · {bilan.hors_bleu == null ? 'aucune capacité hors aléa démontrée' : fmtInt(bilan.hors_bleu) + ' logements trouvés hors bleu avant étude de la rampe'}.</p>}
     <details>
       <summary className="cursor-pointer text-mint">Voir le détail du relief</summary>
       <p>Comparaison à stationnement identique. {bilan.hypothese}</p>
-      {bilan.initial.map(c => <p key={c.ref}>Plan à plat · {c.ref} · dénivelé {fmtDec(c.denivele_m, 2)} m pour {fmtDec(c.seuil_m, 2)} m admissibles dans cette hypothèse · {c.article}{c.page ? ' p. ' + c.page : ''}</p>)}
-      {bilan.retenu.map(c => <p key={c.ref}>Plan retenu · {c.ref} · déblai {fmtDec(c.deblai_m, 2)} m · remblai {fmtDec(c.remblai_m, 2)} m</p>)}
+      {bilan.initial.map(c => <p key={'plat-' + c.ref}>Plan à plat · {c.ref} · {resume(c.a_plat)} · dénivelé {fmtDec(c.denivele_m, 2)} m pour {fmtDec(c.seuil_m, 2)} m admissibles dans cette hypothèse · {c.article}{c.page ? ' p. ' + c.page : ''}</p>)}
+      {bilan.retenu.map(c => <p key={'reel-' + c.ref}>Plan retenu · {c.ref} · {resume(c.hauteurs)} · déblai {fmtDec(c.deblai_m, 2)} m · remblai {fmtDec(c.remblai_m, 2)} m. {c.definition} · {c.source}</p>)}
     </details>
   </div>
 }
@@ -823,7 +828,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
       <aside className="flex w-full min-w-0 flex-col gap-3 xl:w-[300px] xl:shrink-0">
         <div className="rounded-md border border-line bg-surface-2 p-4">
           <div className="text-[11px] uppercase tracking-wide text-txt-mut">{PROJETS.find(p => p.k === payload.entrees?.type_projet)?.label ?? 'Étude'} · {payload.revision_id?.slice(3, 11)}</div>
-          <h2 className="my-2 text-lg font-semibold text-txt-hi">{payload.entrees?.programme_mode === 'maximum' ? 'Capacité dessinée · ' : `${d?.demande ?? '—'} demandés · `}{archiveIncoherente ? '—' : d?.plan ?? '—'} au plan</h2>
+          <h2 className="my-2 text-lg font-semibold text-txt-hi">{payload.reserve_terrain ? 'Esquisse écartée · ' : payload.entrees?.programme_mode === 'maximum' ? 'Capacité dessinée · ' : `${d?.demande ?? '—'} demandés · `}{archiveIncoherente ? '—' : d?.plan ?? '—'} au plan</h2>
           <a className="mb-2 inline-block text-sm text-mint underline xl:hidden" href="#etude-dessin">Voir le dessin de cette variante</a>
           {archiveIncoherente && <p role="alert" className="text-coral">Le total archivé contredit le résumé du plan. Relancer le calcul.</p>}
           <table className="w-full text-right text-sm tabular-nums">
@@ -997,8 +1002,8 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
           {vue === 'coupe' && cotes.length > 0 && <div className="space-y-1 px-2 pb-3 text-xs leading-5 text-txt-mut">
             <b className="text-txt">Calage proposé par bâtiment · {variante.source_relief?.libelle || 'Source altimétrique non renseignée'}</b>
             {cotes.map(([ref, c]) => <p key={ref}><b>{ref}</b> · terrain de {coteMetres(c.min_m)} à {coteMetres(c.max_m)} m ·
-              RDC à {coteMetres(c.rdc_m)} m · écarts au sol de {coteMetres(c.rdc_m - c.max_m)} à +{coteMetres(c.rdc_m - c.min_m)} m</p>)}
-            <p>Médiane des points sous chaque emprise. Soutènements, terrassements et hauteurs à vérifier au relevé.</p>
+              RDC à {coteMetres(c.rdc_m)} m · écarts au sol de {coteMetres(c.rdc_m - c.max_m)} à {coteMetres(c.rdc_m - c.min_m)} m</p>)}
+            <p>Cotes de projet sur le modèle de terrain. Soutènements, terrassements et hauteurs à vérifier au relevé.</p>
           </div>}
           {vue === 'coupe' && (variante.coupe_svg
             ? <><PlanMasseSvg svg={variante.coupe_svg} /><p className="mt-2 text-[11px] text-txt-mut">Coupe de principe produite par le moteur LABUSE pour cette parcelle.</p></>

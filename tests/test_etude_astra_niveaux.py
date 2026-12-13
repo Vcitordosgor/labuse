@@ -52,6 +52,7 @@ def test_le_controle_aval_utilise_le_calage_de_la_coupe_sans_inventer_de_gradins
     controler_calage(sc)
     assert sc.statut == "à compléter" and len(sc.controles) == 1
     assert "13,00 m" in sc.controles[0].mesure and "Aucun gradin dessiné" in sc.controles[0].mesure
+    assert sc.controles[0].resultat == "Échoué"
     sc.scene.plateformes = {}
     controler_calage(sc)
     assert "incomplet" in sc.controles[0].mesure and len(sc.controles) == 1

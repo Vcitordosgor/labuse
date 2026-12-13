@@ -1795,7 +1795,7 @@ def _calculer_payload(session, entree, cotes):
             calages[cle] = caler(cotes, scn.scene)
         scn.scene.plateformes = getattr(scn.scene, "plateformes_retenues", None) or calages[cle]
         _raccorder_sous_sol(scn, regles, session=cotes)
-        controler_calage(scn)
+        controler_calage(scn, cotes.fond)
     scenarios_pub = [_scenario_public(s, _REFS[i], conv) for i, s in enumerate(scenarios)]
     variantes_pub = [(_variante_public(role, s, terrain, conv, regles, demande) if s is not None
                       else _variante_absente(role, raison))

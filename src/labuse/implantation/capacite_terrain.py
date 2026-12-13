@@ -2,6 +2,7 @@
 from math import ceil, floor
 
 from .plateformes import caler
+from .hauteurs_terrain import plafonds, relever, verifier, reference, complet
 
 
 def bornes(bas, haut, mediane, marge, terrassement):
@@ -20,7 +21,7 @@ def limite_terrassement(regles, conv):
     # Moins de trois mètres de déblai, même sans mur apparent. Le contrôle
     # local ne démontre ni les cumuls de murs ni les distances entre talus.
     return (min(2.99, conv.hauteur_etage_m) if regles.insee == "97411"
-              else conv.hauteur_etage_m / 2)
+              else min(1.5, conv.hauteur_etage_m / 2) if regles.insee == "97404" else conv.hauteur_etage_m / 2)
 
 
 def marge_prospect(scene, regles, ref, sommet):
@@ -49,23 +50,23 @@ def examiner(scene, conv, regles, cotes, cache):
     if not empreintes or cotes.fond is None:
         return None, []
     if empreintes not in cache:
-        cache[empreintes] = caler(cotes, scene)
-    mesures = cache[empreintes]
-    if not mesures or any(ref not in mesures for ref, _ in empreintes):
+        cache[empreintes] = (caler(cotes, scene, groupes_lies=True), relever(scene, cotes.fond, regles))
+    mesures, faces = cache[empreintes]
+    if not faces or not mesures or any(ref not in mesures for ref, _ in empreintes):
         return None, []
     plateformes = {}
     controle = []
     limite = limite_terrassement(regles, conv)
-    for ref, z in mesures.items():
+    groupes = {}
+    for ref, z in sorted(mesures.items()):
         niveaux = [o.niveau for o in scene.objets if o.ref == ref and not o.comble
                    and o.kind in ("module", "noyau", "rdc_activite", "coursive") and o.niveau is not None]
         if not niveaux:
             return None, []
         n = max(niveaux) + 1
-        regles_h = [(r.valeur - h(n), r) for r, h in (
-            (regles.hauteur_egout, conv.hauteur_egout_m), (regles.hauteur_faitage, conv.hauteur_sommet_m)
-        ) if r.validee and r.valeur is not None]
-        if not regles_h:
+        limites = plafonds(regles, conv, n)
+        regles_h = [(plafond - h, r) for _, h, plafond, r in limites]
+        if not complet(regles, conv, limites):
             return None, []
         marge, regle = min(regles_h, key=lambda x: x[0])
         prospect, source = marge_prospect(scene, regles, ref, conv.hauteur_sommet_m(n))
@@ -73,16 +74,29 @@ def examiner(scene, conv, regles, cotes, cache):
         if prospect < marge:
             marge = prospect
             article, page = source.get("article") or "Prospect", source.get("page_pdf")
-        bas, haut = z["min_m"], z["max_m"]
+        bas, haut = min(z["min_m"], faces[ref]["facade_min_m"]), z["max_m"]
         cote = bornes(bas, haut, z["rdc_m"], marge, limite)
         seuil = limite + min(marge, limite)
         ligne = dict(ref=ref, denivele_m=round(haut-bas, 2), seuil_m=round(seuil, 2),
                      marge_m=round(marge, 2), article=article, page=page,
                      plafond_m=regle.valeur, niveaux=n, limite_m=round(limite, 2))
+        ligne.update(**faces[ref], rdc_initial_m=z["rdc_m"], a_plat=verifier(faces[ref], z, z["rdc_m"], limites))
         controle.append(ligne)
-        if cote is not None:
-            ligne.update(deblai_m=round(max(0., haut-cote), 2), remblai_m=round(max(0., cote-bas), 2))
-            plateformes[ref] = {**z, "rdc_m": cote}
+        groupes.setdefault(z["groupe"], []).append((ligne, cote, limites, bas))
+    for groupe in groupes.values():
+        if any(cote is None for _, cote, _, _ in groupe):
+            continue
+        commune = min(cote for _, cote, _, _ in groupe)
+        for ligne, _, limites, bas in groupe:
+            ref = ligne["ref"]
+            z = mesures[ref]
+            hauteurs = verifier(faces[ref], z, commune, limites)
+            if any(not h["conforme"] for h in hauteurs):
+                continue
+            ligne.update(hauteurs=hauteurs, rdc_m=commune, deblai_m=round(max(0., z["max_m"]-commune), 2),
+                         remblai_m=round(max(0., commune-bas), 2))
+            plateformes[ref] = {k:v for k,v in z.items() if k != "groupe"}
+            plateformes[ref]["rdc_m"] = commune
     return (plateformes if len(plateformes) == len(mesures) else None), controle
 
 
@@ -107,6 +121,9 @@ def choisir(faisables, cotes, regles, conv):
     if cotes.fond is None:
         bilan["motif"] = "Données de relief insuffisantes pour contrôler les plateformes."
         return [], bilan
+    if not reference(regles):
+        bilan["motif"] = "La référence de hauteur de cette zone n’est pas vérifiée."
+        return [], bilan
     retenus = []
     terrain = tries[0][1][0].terrain_etude
     bleu = terrain.ppr_bleue
@@ -125,7 +142,7 @@ def choisir(faisables, cotes, regles, conv):
         if not bilan["examines"]:
             bilan["initial"] = details
         bilan["examines"] += 1
-        if not plateformes:
+        if not plateformes or not it[1][4] or any(c.resultat == "Échoué" for c in it[1][2]):
             continue
         scene.plateformes_retenues = plateformes
         if not retenus:
@@ -183,9 +200,10 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
             continue
         vus.add(n)
         cv = getattr(source, "conv_etude", None) or conv
-        marge = min(r.valeur - h(n) for r, h in (
-            (regles.hauteur_egout, cv.hauteur_egout_m), (regles.hauteur_faitage, cv.hauteur_sommet_m)
-        ) if r.validee and r.valeur is not None)
+        limites = plafonds(regles, cv, n)
+        if not complet(regles, cv, limites):
+            continue
+        marge = min(plafond - h for _, h, plafond, _ in limites)
         borne = limite_terrassement(regles, cv)
         amplitude = borne + min(marge, borne)
         zone = unary_union([terrain.zone_implantation, *terrain.zone_morceaux])

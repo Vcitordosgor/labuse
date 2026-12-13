@@ -2809,6 +2809,14 @@ export interface EtudeRegle {
   // ETUDE-V6-4 (item 3) — lien doc PLU officiel + millésime, portés sur chaque règle (« Lire l'article »).
   source_url?: string | null; millesime?: string | null
 }
+interface HauteurAval {
+  point: string
+  hauteur_aval_m: number
+  plafond_m: number
+  conforme: boolean
+  origine_m: number
+}
+
 export interface EtudePayload {
   reserve_terrain?: string
   comparaison_terrain?: {
@@ -2818,8 +2826,8 @@ export interface EtudePayload {
     rouge_m2: number
     bleu_m2: number
     hors_bleu: number | null
-    initial: Array<{ ref: string; denivele_m: number; seuil_m: number; marge_m: number; article?: string; page?: number; limite_m: number }>
-    retenu: Array<{ ref: string; deblai_m: number; remblai_m: number; limite_m: number }>
+    initial: Array<{ ref: string; a_plat?: HauteurAval[]; denivele_m: number; seuil_m: number; marge_m: number; article?: string; page?: number; limite_m: number }>
+    retenu: Array<{ ref: string; hauteurs?: HauteurAval[]; definition?: string; source?: string; deblai_m: number; remblai_m: number; limite_m: number }>
   }
   reserve_sol?: { manque: string[]; message: string; base_m2: number }
   secteurs_avap?: { lignes: string[]; precisions: string; plu: string; avap: string }

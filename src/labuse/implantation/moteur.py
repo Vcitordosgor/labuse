@@ -1711,7 +1711,8 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
         adaptes, cotes.comparaison = choisir(faisables, cotes, regles, conv)
         bilan = cotes.comparaison
         if (cotes.fond is not None and not maximum.fixes and not conv.rdc_activite
-                and bilan["capacite_terrain"] != bilan["maximum_reglementaire"]):
+                and bilan["initial"] and (bilan["capacite_terrain"] != bilan["maximum_reglementaire"]
+                or any(not h["conforme"] for b in bilan["initial"] for h in b["a_plat"]))):
             from .capacite_terrain import composer
             etages = composer(faisables, cotes, regles, conv, objectif, repartition, stationnement_mode,
                               niveaux_sous_sol, type_projet or "collectif")
