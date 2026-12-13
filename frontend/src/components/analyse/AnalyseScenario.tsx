@@ -8,7 +8,7 @@
 // renommé « Vente » partout. La carte peint EXACTEMENT la liste choisie (scenarioPaint).
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
-import { getAnalyseScenarios, type ScnParcelle, type ScnReponse } from '../../lib/api'
+import { getAnalyseScenarios, exportListeUrl, telechargerFichier, type ScnParcelle, type ScnReponse } from '../../lib/api'
 import { fmtInt } from '../../lib/format'
 import { BANDE_META, type Bande } from '../../lib/status'
 import {
@@ -319,6 +319,11 @@ export function AnalyseScenario() {
         <button data-comprendre onClick={() => setComprendre(true)} aria-label="Comprendre l'analyse"
           className="flex h-[14px] w-[14px] items-center justify-center rounded-full border border-mint/50 text-[9px] font-bold leading-none text-mint hover:bg-mint/10">i</button>
       </div>
+      {/* COCORICO-1 (pt 10) — export Excel de la liste analysée ENTIÈRE (Score LABUSE + Signal),
+          mêmes critères et même run servi ; fichier nommé « LABUSE - Analyse LABUSE - JJ-MM-AAAA.xlsx ». */}
+      <button data-export-analyse onClick={() => telechargerFichier(exportListeUrl(filters, { analyse: true }))}
+        title="Télécharger la liste analysée entière en Excel (.xlsx)"
+        className="inline-flex shrink-0 items-center gap-1 rounded-ctl border border-mint/40 px-2 py-0.5 text-[10.5px] font-medium text-mint hover:bg-mint/10">Exporter en Excel</button>
       <button data-retour onClick={retour}
         className="shrink-0 rounded-ctl border border-line-2 px-2 py-0.5 text-[10.5px] text-txt-mut hover:border-txt-dim hover:text-txt">← Retour</button>
     </header>

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { getScoringFraction, getAccueilFraicheur } from '../../lib/api'
+import { getScoringFraction, getAccueilFraicheur, exportListeUrl, telechargerFichier } from '../../lib/api'
 import { useApp } from '../../store/useApp'
 import { Legend } from '../map/Legend'
 import { NouvellesCouches } from '../map/CouchesTuyau'  // COUCHES-TUYAU-1 lot 2
@@ -233,6 +233,7 @@ function VerdictHero() {
   // M55-F point 3 : deux entrées possibles dans les résultats — l'analyse LABUSE (opinion) OU le
   // tri factuel (« je cherche moi-même »). Le bandeau DIT laquelle est affichée (honnête).
   const analyse = useApp((s) => s.filters.analyseLabuse)
+  const filters = useApp((s) => s.filters)   // COCORICO-1 (pt 10) — critères de l'export Excel
   // ANALYSE-3 (§1) — le récap des critères (analyseRecap) a QUITTÉ le bandeau (le nom de commune y
   // faisait doublon avec les filtres globaux et les cartes) : l'en-tête tient sur une ligne.
   // M55-J point 5 : DEUX modales distinctes (classement / scoring), état partagé au store.
@@ -261,6 +262,14 @@ function VerdictHero() {
             Comprendre l’analyse
           </button>
         )}
+        {/* COCORICO-1 (pt 10) — export Excel de la liste affichée (Liste brute OU Analyse LABUSE),
+            la liste ENTIÈRE (pas seulement les lignes chargées) : le lien porte les mêmes critères et
+            le même run servi, le serveur nomme le fichier « LABUSE - … - JJ-MM-AAAA.xlsx ». */}
+        <button data-export-liste onClick={() => telechargerFichier(exportListeUrl(filters, { analyse }))}
+          title="Télécharger la liste entière en Excel (.xlsx)"
+          className="inline-flex shrink-0 items-center gap-1 rounded-ctl border border-mint/40 px-2 py-0.5 text-[10.5px] font-medium text-mint hover:bg-mint/10">
+          Exporter en Excel
+        </button>
         {/* RETOURS-20 (pt 8) — « ← Changer les filtres » redevient « ← Retour » (destination UNIQUE
             store.retourFiltres, inchangée). */}
         <button data-verdict-off onClick={retourFiltres}

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import {
   getCadrageCompteur, getParcoursEtat, getProjet, patchProjet, projetVersCrm, setStatutParcelle,
+  exportRetenuesUrl, telechargerFichier,
   type Cadrage, type PalierDA, type ParcoursEtat, type ParcoursItem, type StatutParcelle,
 } from '../../lib/api'
 import { palierDe, usePaliersDA } from '../../lib/usePaliers'
@@ -516,15 +517,21 @@ export function ProjetKanban({ pid, nom }: { pid: number; nom: string }) {
                   </div>
                 )}
                 {col.key === 'retenue' && (etat?.counts?.retenue ?? 0) > 0 && (
-                  <div data-kanban-retenues-actions className="flex shrink-0 gap-2 border-t border-line-2 bg-surface-2 px-3.5 py-2.5">
-                    <Bouton niveau="secondaire" ton="vert" data-kanban-crm disabled={versCrm.isPending}
-                      onClick={() => versCrm.mutate()}
-                      className="flex-1">{versCrm.isPending ? 'Envoi…' : '→ CRM'}</Bouton>
-                    <Bouton niveau="secondaire" ton="vert" data-kanban-courrier onClick={() => {
-                      const idus = (etat?.retenues ?? []).map((r) => r.idu)
-                      const s = useApp.getState(); s.setCourrierPrefillIdus(idus); s.setOpenProjet(null); s.setView('cartes'); s.setModule('courriers')
-                    }}
-                      className="flex-1">✉ Courrier ({etat?.counts?.retenue ?? 0})</Bouton>
+                  <div data-kanban-retenues-actions className="flex shrink-0 flex-col gap-2 border-t border-line-2 bg-surface-2 px-3.5 py-2.5">
+                    <div className="flex gap-2">
+                      <Bouton niveau="secondaire" ton="vert" data-kanban-crm disabled={versCrm.isPending}
+                        onClick={() => versCrm.mutate()}
+                        className="flex-1">{versCrm.isPending ? 'Envoi…' : '→ CRM'}</Bouton>
+                      <Bouton niveau="secondaire" ton="vert" data-kanban-courrier onClick={() => {
+                        const idus = (etat?.retenues ?? []).map((r) => r.idu)
+                        const s = useApp.getState(); s.setCourrierPrefillIdus(idus); s.setOpenProjet(null); s.setView('cartes'); s.setModule('courriers')
+                      }}
+                        className="flex-1">✉ Courrier ({etat?.counts?.retenue ?? 0})</Bouton>
+                    </div>
+                    {/* COCORICO-1 (pt 10) — export Excel de TOUTES les retenues du projet (le serveur les
+                        sert en entier) : « LABUSE - <projet> - JJ-MM-AAAA.xlsx ». */}
+                    <Bouton niveau="secondaire" ton="vert" data-kanban-export-retenues
+                      onClick={() => telechargerFichier(exportRetenuesUrl(pid))}>Exporter en Excel</Bouton>
                   </div>
                 )}
               </div>

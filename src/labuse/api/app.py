@@ -3954,6 +3954,55 @@ def filtre(c: FiltreCriteres = Depends(),
     return out
 
 
+# COCORICO-1 (pt 10) — plafond de lignes d'un export Excel : protège la base partagée (une liste énorme
+# ne doit pas lancer une requête lourde) et tient sous les 30 s. Au-delà, l'écran feuillette déjà ; le
+# rapport de recette documente ce plafond.
+_EXPORT_LISTE_CAP = 3000
+
+
+@app.get("/export/liste.xlsx")
+def export_liste_xlsx(c: FiltreCriteres = Depends(),
+                      sort: str | None = Query(None, pattern="^(rang|mult|surface|surface_asc|commune|potentiel|adresse|labuse|labuse_potentiel|labuse_vente|labuse_surface|distance)$"),
+                      signal: str | None = Query(None, pattern="^(fort|moyen|faible)$"),
+                      bande: str | None = Query(None, pattern="^(qualite|nc|zero|A|B|C|D)$"),
+                      analyse: int = Query(0, ge=0, le=1),
+                      nom: str = Query("Liste"),
+                      db: Session = Depends(get_db)) -> Response:
+    """COCORICO-1 (pt 10) — export Excel de la « Liste brute » / de l'« Analyse LABUSE ». Réutilise
+    EXACTEMENT la requête de liste de l'écran (`_q_v2_list`, mêmes critères et même run servi) : les
+    valeurs sont celles déjà servies, aucun recalcul. Bornée à `_EXPORT_LISTE_CAP` lignes. La colonne
+    « pièges et risques » n'est pas servie à ce niveau (son calcul serait géométrique lourd, interdit
+    ici) : elle reste vide. L'analyse ajoute Score LABUSE (bande) et Signal."""
+    from ..exports.listes_xlsx import MEDIA_XLSX, classeur_liste_bytes, nom_fichier
+    if not (c.source and c.source.startswith("q_v")):
+        raise HTTPException(status_code=404, detail="source requise : préciser ?source=<run q_v*> (run servi)")
+    extra, extra_params = c.where()
+    if c.destination:
+        from ..plu.destinations import SOUS_DESTINATIONS
+        if c.destination not in SOUS_DESTINATIONS:
+            raise HTTPException(status_code=400, detail=f"sous-destination inconnue : {c.destination}")
+        interdit = _mem_cached(("dest_interdit", c.destination), 300.0,
+                               lambda: _destination_interdit_keys(db, c.destination))
+        if interdit:
+            extra += (" AND NOT EXISTS (SELECT 1 FROM parcel_zone_plu zd WHERE zd.idu = p.idu"
+                      " AND (p.commune || '||' || zd.zone_lib) = ANY(:f_dest_x))")
+            extra_params["f_dest_x"] = interdit
+    page = _q_v2_list(db, c.commune, _EXPORT_LISTE_CAP, 0, run_label=c.source,
+                      extra_where=extra, extra_params=extra_params, sort=sort,
+                      signal_niveau=signal, bande_groupe=bande)
+    lignes = [{
+        "idu": r.get("idu"), "adresse": r.get("adresse"), "commune": r.get("commune"),
+        "surface_cadastrale_m2": r.get("surface_m2"),
+        "zone_plu": r.get("zone_fam") or r.get("zone_lib"),
+        "etat_bien": r.get("etat_bien"), "sdp_restante_m2": r.get("sdp_residuelle_m2"),
+        "pieges_risques": None, "proprietaire_pm": r.get("proprio"),
+        "bande": r.get("bande"), "signal_niveau": r.get("signal_niveau"),
+    } for r in page]
+    octets = classeur_liste_bytes(nom, lignes, analyse=bool(analyse))
+    return Response(content=octets, media_type=MEDIA_XLSX,
+                    headers={"Content-Disposition": f'attachment; filename="{nom_fichier(nom)}"'})
+
+
 def _owner_famille(groupe, forme, denom) -> str:
     """Famille de propriétaire (public/prive/inconnu) pour le filtre carte (1.A — DGFiP). Source
     unique : classify_dgfip. `inconnu` = parcelle absente du fichier des morales (= particulier)."""
