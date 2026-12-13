@@ -743,6 +743,16 @@ LECTURES: tuple[Lecture, ...] = (
       "millesime_pm_servi : max(millesime) du fichier des personnes morales, dit comme les autres sources datées — date-fait, pas un chiffre candidat."),
     L("parcelle_personne_morale", "proprietaire_servi.py", None, None,
       "point UNIQUE du propriétaire servi (CORRECTION-1) : titulaire DGFiP + droit_code, lu par la fiche, le Courrier et les exports."),
+    # EPF-1 — le chargeur epf_reunion.py pose la vue v_foncier_epf, qui lit EN DIRECT la propriété
+    # actuelle (parcelle_personne_morale, SIREN 444704977) et joint parcels (géométrie) à epf_portages.
+    # (La lecture SERVIE des fiches par la fiche parcelle est portée par le chiffre portage_epf_parcelle,
+    #  fonction api/app.py — couverte sans LECTURE fine ici.)
+    L("parcelle_personne_morale", "ingestion/epf_reunion.py", None, None,
+      "machinerie : la vue v_foncier_epf (posée par le chargeur) lit EN DIRECT parcelle_personne_morale (SIREN 444704977, droit P) pour l'état « propriété actuelle » de la couche — jamais copiée."),
+    L("parcels", "ingestion/epf_reunion.py", None, None,
+      "machinerie : la vue v_foncier_epf joint parcels (geom_2975) à la propriété EPF et aux fiches epf_portages — définition de vue, aucune donnée parcels servie par ce fichier."),
+    L("epf_portages", "ingestion/epf_reunion.py", "portage_epf_parcelle", "fiche_parcelle_droit_sols",
+      "build_epf_portages (re)charge les fiches d'acquisitions EPF 2021 (DELETE+INSERT idempotent) depuis le snapshot versionné et pose la vue v_foncier_epf — chargeur rejouable."),
     L("pm_proprietaires_millesimes", "proprietaire_servi.py", None, None,
       "sql_join_forme_precise / sql_forme_precise : forme juridique précise du titulaire au millésime servi — point UNIQUE du propriétaire servi."),
     L("parcels", "api/documents.py", None, None,

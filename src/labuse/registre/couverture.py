@@ -71,7 +71,7 @@ FICHE_PARCELLE_CLES: dict[str, tuple[str, ...] | tuple[str, str]] = {
     "iris_quartier": ("iris_quartier",),
     # SOURCES-1 lot 1 — bloc « Dispositifs et périmètres » (ER, EBC, DPU, PEB, SUP)
     "dispositifs": ("dispositifs_parcelle", "er_emplacement_reserve", "ebc_classe",
-                    "dpu_perimetre", "peb_zone"),
+                    "dpu_perimetre", "peb_zone", "portage_epf_parcelle"),   # EPF-1 — ligne Foncier EPF
     # SOURCES-1 lot 5 — fibre Arcep (Réseaux et accès)
     "fibre": ("fibre_parcelle",),
     # SOURCES-1 lot 3 — bloc « Sols » (SIS, CASIAS). DOCS-COHERENCE-1 (B5) : le bundle

@@ -110,6 +110,10 @@ ROBINETS: dict[str, Robinet] = {
     "/map/tiles/dpu/{z}/{x}/{y}.pbf", "tuiles", chiffres=("dpu_couche",)),
  "couche_peb": _r("couche", "Plan d'exposition au bruit", None,
     "/map/tiles/peb/{z}/{x}/{y}.pbf", "tuiles", chiffres=("peb_couche",)),
+ # EPF-1 — couche « Foncier EPF Réunion » (tuyau hors registre, source v_foncier_epf). Deux états
+ # rendus par le sous-type statut (propriete_actuelle / ancien_portage).
+ "couche_foncier_epf": _r("couche", "Foncier EPF Réunion", None,
+    "/map/tiles/foncier_epf/{z}/{x}/{y}.pbf", "tuiles", chiffres=("foncier_epf_couche",)),
  "couche_sup": _r("couche", "Servitudes d'utilité publique", None,
     "/map/tiles/sup/{z}/{x}/{y}.pbf", "tuiles", chiffres=("sup_couche",)),
  "couche_sis": _r("couche", "Secteurs d'information sur les sols", None,
@@ -133,7 +137,7 @@ ROBINETS: dict[str, Robinet] = {
  "fiche_parcelle_droit_sols": _r("fiche", "Dispositifs et périmètres (droit des sols)", "fiche_parcelle",
     "/parcels/{idu} (clé dispositifs)", "json_puis_js",
     chiffres=("dispositifs_parcelle", "er_emplacement_reserve", "ebc_classe",
-              "dpu_perimetre", "peb_zone", "scot_parcelle",)),
+              "dpu_perimetre", "peb_zone", "scot_parcelle", "portage_epf_parcelle",)),
  # SOURCES-FIX-1 (A1/A2) — contraintes environnementales servies à la parcelle (mêmes couches que la carte).
  "fiche_parcelle_contraintes_env": _r("fiche", "Contraintes environnementales (APER / mesures compensatoires)",
     "fiche_parcelle", "/parcels/{idu} (clés enr_exclue_toiture, mesures_compensatoires)", "json_puis_js",
