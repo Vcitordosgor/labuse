@@ -443,6 +443,10 @@ TABLES_FABRIQUEES: dict[str, str] = {
     # artefact fabriqué (comme division_or_candidates), plus un « résidu » de branche.
     "parcel_blocs": "blocs fonciers (blocs-build)",
     "parcel_bloc_membres": "blocs fonciers — membres (blocs-build)",
+    # COCORICO-4 (lot M) — marquage « voirie ou espace commun » (voirie-compute : axe BD TOPO ∩
+    # parcelle + CoSIA imperm/bâti + propriétaire public/bailleur). Artefact fabriqué, lu à
+    # l'affichage ; NE touche ni scoring, ni résiduel, ni runs servis.
+    "parcel_voirie": "marquage voirie/espace commun (voirie-compute)",
     "parcel_au_statut": "statut AU (builder)",
     # KELFONCIER-FIX-1 (Lot H) — rattachement établissement→parcelle par l'adresse BAN (build
     # etablissement_parcelle, rejoué au job mensuel SIRENE) : artefact fabriqué, lu par la fiche §3.

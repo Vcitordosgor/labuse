@@ -1264,6 +1264,37 @@ def blocs_build_cmd() -> None:
         raise
 
 
+@app.command("voirie-compute")
+def voirie_compute_cmd() -> None:
+    """COCORICO-4 (lot M) — (re)calcule `parcel_voirie` : marque « voirie ou espace commun » sur
+    toute l'île. Table À PART, lue à l'affichage ; NE touche ni le scoring, ni le résiduel, ni les
+    runs servis. Idempotent (TRUNCATE + rebuild)."""
+    import os
+    import time
+
+    from . import run_progress, voirie_compute
+
+    label = "voirie-compute"
+    t0 = time.time()
+    run_progress.start(label, pid=os.getpid(), kind="batch", total=3,
+                       log=f"/tmp/labuse-{label}.log")
+    try:
+        with session_scope() as s:
+            def _cb(phase: str, done: int, total: int) -> None:
+                run_progress.progress(label, phase=phase, done=done, total=total,
+                                      pct=round(done / max(total, 1) * 100))
+            stats = voirie_compute.compute(s, progress_cb=_cb)
+            s.commit()
+        run_progress.finish(label, n_parcelles=stats["total"])
+        typer.echo(
+            f"✓ VOIRIE-COMPUTE : {stats['total']} parcelles marquées "
+            f"(règle A {stats['regle_A']}, règle B {stats['regle_B']} ; "
+            f"{stats['candidats']} candidats CoSIA) en {time.time() - t0:.0f}s.")
+    except Exception as exc:  # noqa: BLE001 — trace l'échec dans l'état du run puis remonte.
+        run_progress.abandon(label, error=str(exc))
+        raise
+
+
 #: M80 — tables run-scoped connues qui portent une colonne run_id/run_label (découvertes en base au
 #: lancement ; cette liste sert de repli/documentation). Le cycle de vie d'un run est ATOMIQUE :
 #: un run se crée et se PURGE dans TOUTES ces tables ensemble (défaut #1 du RAPPORT_M80).
