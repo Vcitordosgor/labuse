@@ -148,6 +148,13 @@ export const MODULES: ModuleDef[] = [
   { key: 'page-acquereur', num: 'M32', group: 'parcelle', hidden: true,
     label: 'Page acquéreur', desc: 'Ce que votre client peut faire de la maison ou du terrain, à lui remettre.' },
 
+  // ERP · état des risques — COCORICO-3 lot 1 (M33). Comme Page acquéreur : part d'une parcelle et
+  // produit un document officiel (Géorisques/ERRIAL) → sa place est la page Études (carte « Toutes les
+  // études »), pas le menu Outils. `hidden` : la carte Études et le bouton ERP de la fiche (§Risques)
+  // résolvent l'outil ; pas de carte au Rail.
+  { key: 'erp', num: 'M33', group: 'parcelle', hidden: true,
+    label: 'ERP · état des risques', desc: 'L’état des risques officiel de Géorisques, à l’adresse de la parcelle.' },
+
   // ── RETIRÉS DU PRODUIT (dormants — composants, endpoints et tests conservés au dépôt) ──
   // M137-K : « Radar des ventes » (M25 — recouvre l'Analyse LABUSE). · M137-N : « Foncier fantôme » (M07,
   // nom non fidèle) & « Mode bailleur » (M06). · M129-C : « division ». · 21/08/2026 : « Simulateur ZAN »

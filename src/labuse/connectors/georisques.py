@@ -127,6 +127,54 @@ class GeorisquesConnector(Connector):
         """Atlas des Zones Inondables (proxy aléa inondation/littoral). [✓ live]"""
         return self._get("gaspar/azi", {"code_insee": code_insee})
 
+    def resultats_rapport_risque(self, lat: float, lon: float) -> dict[str, Any]:
+        """COCORICO-3 lot 1 — ERRIAL (état des risques officiel) par lat/lon. Un seul paramètre
+        `latlon` (le centroïde parcelle contourne le piège INSEE, ex. 97407 = Le Port). Renvoie
+        `adresse`, `commune`, `url` (page officielle Géorisques), `risquesNaturels`,
+        `risquesTechnologiques` — chaque risque avec `present` + double statut commune/adresse.
+        [✓ live 974 : 3 témoins HTTP 200]."""
+        return self._get("resultats_rapport_risque", {"latlon": f"{lon},{lat}"})
+
+    def rapport_pdf(self, lat: float, lon: float, code_insee: str | None = None,
+                    max_retries: int = 3) -> bytes:
+        """Le PDF officiel de l'état des risques (ERRIAL), ~1,2-2,4 Mo. PEU FIABLE (404 au retry, et —
+        constaté — le serveur FERME la connexion sans clore proprement le corps : httpx/requests lèvent
+        alors que le PDF EST intégralement reçu, là où curl l'accepte). On STREAME, on tolère la coupure
+        de fin, et on ne garde le flux QUE s'il forme un PDF complet (`%PDF`…`%%EOF`). 3 tentatives ;
+        repli LIEN côté appelant en cas d'échec (jamais d'écran bloqué)."""
+        params: dict[str, Any] = {"latlon": f"{lon},{lat}"}
+        if code_insee:
+            params["code_insee"] = code_insee
+        last: Exception | None = None
+        for attempt in range(max_retries):
+            try:
+                buf = bytearray()
+                with self._client(timeout=60.0) as c:   # ~2 Mo : délai large
+                    with c.stream("GET", f"{BASE}/rapport_pdf", params=params) as r:
+                        if r.status_code == 429 or r.status_code >= 500:
+                            ra = r.headers.get("Retry-After")
+                            time.sleep(float(ra) if (ra or "").isdigit() else min(20.0, 2 ** attempt))
+                            last = RuntimeError(f"HTTP {r.status_code}")
+                            continue
+                        if r.status_code != 200:
+                            last = RuntimeError(f"HTTP {r.status_code}")
+                            time.sleep(0.5 * (attempt + 1))
+                            continue
+                        try:
+                            for chunk in r.iter_bytes():
+                                buf.extend(chunk)
+                        except Exception:  # coupure de fin (RemoteProtocolError) — on garde le reçu
+                            pass
+                # ne retourner QU'un PDF complet (corps intègre malgré le framing cassé).
+                if buf[:4] == b"%PDF" and b"%%EOF" in bytes(buf[-2048:]):
+                    return bytes(buf)
+                last = RuntimeError("PDF incomplet ou non-PDF")
+                time.sleep(0.5 * (attempt + 1))
+            except Exception as exc:  # réseau / timeout → retry poli
+                last = exc
+                time.sleep(0.5 * (attempt + 1))
+        raise RuntimeError(f"Géorisques rapport_pdf — échec après {max_retries} essais ({last})")
+
     def by_latlon(self, lat: float, lon: float, rayon_m: int = 1000) -> dict[str, Any]:
         """Agrège quelques risques autour d'un point (rayon en m)."""
         common = {"latlon": f"{lon},{lat}", "rayon": rayon_m}

@@ -542,7 +542,10 @@ def construire(db, idu: str, document: str = "dossier", *, fiche: dict | None = 
         # d'abord le corps avec un jeton, on en tire la signature, puis on substitue le vrai numéro.
         corps = (miroir.cover_dossier(idu, f, _NUMERO_PLACEHOLDER, j, valeurs, MODELE_VERSION,
                                       plan_html=plan_html, donnees_au=au)
-                 + miroir.rendu_sections(valeurs, f, plan_html=""))
+                 + miroir.rendu_sections(valeurs, f, plan_html="")
+                 # COCORICO-3 lot 1 — page « État des risques (Géorisques) » : même liste que l'outil
+                 # ERP ; Géorisques muet → page « indisponible » + lien, le Dossier sort quand même.
+                 + miroir.erp_page(db, idu))
         numero = numeros.numero_rapport(document, idu, j, discriminant=_signature_contenu(corps))
         corps = corps.replace(_NUMERO_PLACEHOLDER, numero)
         cart = Cartouche(

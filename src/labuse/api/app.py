@@ -11509,6 +11509,8 @@ from .gabarit import router as _gabarit_router   # GABARIT-1 — outil « Gabari
 app.include_router(_gabarit_router)
 from .page_acquereur import router as _page_acquereur_router   # PAGE-ACQUEREUR-1 — « Page acquéreur »
 app.include_router(_page_acquereur_router)
+from .erp import router as _erp_router   # COCORICO-3 lot 1 — outil « ERP · état des risques » (Géorisques)
+app.include_router(_erp_router)
 app.include_router(_courrier_router)
 app.include_router(_dossier_router)
 app.include_router(_pre_dossier_router)
