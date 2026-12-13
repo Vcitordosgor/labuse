@@ -585,14 +585,28 @@ _OUVERTURE_BANDE_M = 1.2  # ouverture de la bande d'allée : retire les étrangl
                           # c'est le dégagement DUR qui tranche (on n'escamote pas un vrai défaut de largeur).
 
 
+@lru_cache(maxsize=128)
+def _retrait_places(segments):
+    return unary_union([g.buffer(4., cap_style=2) for g in segments])
+
+
+def marge_rue(scene):
+    """Saint-Denis, XVII p. 20. Aucune réduction pour impossibilité présumée."""
+    if getattr(getattr(scene, "terrain_etude", None), "insee", None) == "97411" and scene.voie_local:
+        return _retrait_places(tuple(scene.voie_local))
+    return None
+
+
 @lru_cache(maxsize=64)
-def _bandes_stationnement(free, bounds, pl, pw, aw):
+def _bandes_stationnement(free, bounds, pl, pw, aw, marge_rue=None):
     """Bandes classées par nombre de places, avant vérification de leur raccordement."""
     ax0, ay0, ax1, ay1 = bounds
     # Les abscisses restent sur la grille de la parcelle pour toutes les allées.
     colonnes = np.arange(int((ax1 - ax0 + 1e-9) / pw)) * pw + ax0
 
     bandes = []
+    places_libres = free.difference(marge_rue) if marge_rue is not None else free
+    _preparer(places_libres)
     _preparer(free)   # ETUDE-REPRISE-4 (temps) — `covers(free, …)` en prédicat préparé : même réponse
     yc = ay0 + aw / 2.0
     while yc + aw / 2.0 <= ay1 + 1e-9:
@@ -623,7 +637,7 @@ def _bandes_stationnement(free, bounds, pl, pw, aw):
         if len(desservies) == 0:
             continue
         for yr0, yr1, side in [(cyc-aw/2-pl, cyc-aw/2, "bas"), (cyc+aw/2, cyc+aw/2+pl, "haut")]:
-            dedans = covers(free, box(desservies+1e-9, yr0+1e-9, desservies+pw-1e-9, yr1-1e-9))
+            dedans = covers(places_libres, box(desservies+1e-9, yr0+1e-9, desservies+pw-1e-9, yr1-1e-9))
             cands.extend((x, yr0, side) for x in desservies[dedans])
         if not cands:
             continue
@@ -640,7 +654,7 @@ def _poser_une_bande(scene: Scene, conv: Conventions, free: BaseGeometry, bati: 
     pl, pw, aw = conv.place_longueur_m, conv.place_largeur_m, conv.allee_largeur_m
 
     occupe = [o.geom_local for o in scene.objets if o.kind in ("place", "allee", "acces")]
-    bandes = _bandes_stationnement(free, bounds, pl, pw, aw)
+    bandes = _bandes_stationnement(free, bounds, pl, pw, aw, marge_rue(scene))
     if ordonnee is not None:
         bandes = sorted(bandes, key=lambda b: abs(b[1].centroid.y - ordonnee))
     compact = getattr(scene, "parking_compact", False)
@@ -748,7 +762,7 @@ def poser_stationnement(scene: Scene, conv: Conventions, *, cible: int, premiere
     obstacles = tuple((o.kind, o.geom_local) for o in scene.obstacles_sol())
     obstacles += tuple((o.kind, o.geom_local) for o in scene.objets
                        if o.kind in {"rampe", "place", "allee", "acces"})
-    cle = (scene.assiette_local, tuple(scene.voie_local), scene.ppr_rouge_local, obstacles,
+    cle = (scene.assiette_local, tuple(scene.voie_local), scene.ppr_rouge_local, obstacles, marge_rue(scene),
            conv.place_largeur_m, conv.place_longueur_m, conv.allee_largeur_m,
            conv.acces_largeur_m, conv.passage_desserte_m, cible, premiere_bande_y,
            getattr(scene, "parking_compact", False))

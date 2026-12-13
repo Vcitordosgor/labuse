@@ -144,6 +144,8 @@ def cour(scene, conv, cible):
         return
     larg = max(conv.allee_largeur_m, conv.acces_largeur_m, conv.passage_desserte_m or 0)
     pas, prof = conv.place_largeur_m, conv.place_longueur_m
+    from .geometrie import marge_rue
+    marge = marge_rue(scene)
     libre = scene.assiette_local
     if scene.ppr_rouge_local is not None:
         libre = libre.difference(scene.ppr_rouge_local)
@@ -170,7 +172,7 @@ def cour(scene, conv, cible):
                         bas = debut + i//2*pas
                         gauche = larg/2 if i%2 else -larg/2-prof
                         p = f.to_world(box(gauche, bas, gauche+prof, bas+pas))
-                        if not libre.covers(p):
+                        if not libre.covers(p) or (marge is not None and marge.intersection(p).area > 1e-7):
                             break
                         places.append(p)
                     if len(places) == cible:
@@ -181,6 +183,7 @@ def cour(scene, conv, cible):
 
 def dessiner(terrain, frame, blocs, niveaux=1, type_villa="T4"):
     scene = scene_depuis(terrain, frame)
+    scene.terrain_etude = terrain
     for i, (_, g, modules) in enumerate(blocs, 1):
         ref = f"M{i}"
         scene.ajouter(Objet("batiment_emprise", g, ref=ref))
