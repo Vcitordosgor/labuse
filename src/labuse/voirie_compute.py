@@ -52,19 +52,26 @@ _TIMEOUT_LOURD_MS = 45 * 60 * 1000  # 45 min — l'étape d'axe balaie ~27 k can
 _TIMEOUT_LEGER_MS = 5 * 60 * 1000
 
 
+#: DDL idempotent de la table À PART `parcel_voirie` (aucun lien avec les runs). Source UNIQUE,
+#: partagée par le calcul (ensure_schema) et le heal de schéma (models._ensure_schema_steps) pour
+#: que la table existe TOUJOURS, même vide, avant tout voirie-compute (sinon le filtre de liste
+#: « masquer les voiries » référencerait une table absente).
+CREATE_TABLE_SQL = (
+    "CREATE TABLE IF NOT EXISTS parcel_voirie ("
+    " idu varchar(14) PRIMARY KEY,"
+    " regle char(1) NOT NULL,"            # 'A' (voie) ou 'B' (parking/placette)
+    " axis_len_m double precision,"       # longueur d'axe BD TOPO dans la parcelle (m)
+    " imperm_pct double precision,"       # % sol imperméabilisé (CoSIA, hors bâti)
+    " bati_pct double precision,"         # % bâti (CoSIA)
+    " forme double precision,"            # indice de forme périmètre²/aire
+    " groupe smallint,"                   # groupe propriétaire (NULL si aucune personne morale)
+    " denom_m2 double precision,"         # dénominateur des parts (provenance de la mesure)
+    " computed_at timestamptz NOT NULL DEFAULT now())")
+
+
 def ensure_schema(session: Session) -> None:
     """Crée `parcel_voirie` si absente (idempotent). Table À PART — aucun lien avec les runs."""
-    session.execute(text(
-        "CREATE TABLE IF NOT EXISTS parcel_voirie ("
-        " idu varchar(14) PRIMARY KEY,"
-        " regle char(1) NOT NULL,"            # 'A' (voie) ou 'B' (parking/placette)
-        " axis_len_m double precision,"       # longueur d'axe BD TOPO dans la parcelle (m)
-        " imperm_pct double precision,"       # % sol imperméabilisé (CoSIA, hors bâti)
-        " bati_pct double precision,"         # % bâti (CoSIA)
-        " forme double precision,"            # indice de forme périmètre²/aire
-        " groupe smallint,"                   # groupe propriétaire (NULL si aucune personne morale)
-        " denom_m2 double precision,"         # dénominateur des parts (provenance de la mesure)
-        " computed_at timestamptz NOT NULL DEFAULT now())"))
+    session.execute(text(CREATE_TABLE_SQL))
 
 
 def compute(session: Session, progress_cb: Callable[[str, int, int], None] | None = None) -> dict:

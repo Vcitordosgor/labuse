@@ -100,6 +100,10 @@ export const filterParams = (f: Filters): Record<string, string | number> => ({
   // CLASSEMENT-USAGE-1 — tri par usage « À construire » : filtre « il reste quelque chose à bâtir »
   // (zone ouverte + SDP restante > 0, règle unique back). Coule dans la liste ET la carte (idus).
   ...(f.aConstruire ? { a_construire: 1 } : {}),
+  // COCORICO-4 (lot M, temps 2) — case « Afficher les voiries et espaces communs » : par défaut les
+  // parcelles marquées parcel_voirie sont MASQUÉES (serveur) ; cochée, elle les réaffiche. Coule dans
+  // la liste, la carte ET le compteur (tout passe par /filtre → FiltreCriteres.afficher_voiries).
+  ...(f.afficherVoiries ? { afficher_voiries: 'true' } : {}),
   // M129-B : score_min (matrice morte) ne s'envoie plus — le rang/tier remplace.
   ...(f.surfaceMin != null ? { surface_min: f.surfaceMin } : {}),
   ...(f.surfaceMax != null ? { surface_max: f.surfaceMax } : {}),

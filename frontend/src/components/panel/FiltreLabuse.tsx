@@ -480,6 +480,15 @@ export function AffinerBody() {
     (filters.signaux.includes(k) ? filters.signaux.filter((x) => x !== k) : [...filters.signaux, k]) as never)
   return (
     <div className="flex flex-col gap-4">
+      {/* COCORICO-4 (lot M, temps 2) — voiries / espaces communs masqués par défaut ; cette case les
+          réaffiche. Entre dans le hash (av) comme les autres ; le compteur suit. */}
+      <div data-filtre-voiries>
+        <TitreSection titre="Voiries et espaces communs" info="Les parcelles marquées « voirie ou espace commun » (voie, parking, placette) sont masquées des listes par défaut. Cochez pour les réafficher." />
+        <div className="mt-1 flex flex-col gap-0.5">
+          <LigneChoix dataAttr="data-filtre-afficher-voiries" label="Afficher les voiries et espaces communs"
+            on={filters.afficherVoiries} onClick={() => setFilter('afficherVoiries', !filters.afficherVoiries)} />
+        </div>
+      </div>
       {/* Copropriété — un seul interrupteur (sans copropriété). */}
       <div data-filtre-hors-copro>
         <TitreSection titre="Copropriété" info="Écarte les parcelles en copropriété (immatriculation RNIC ou copro DVF)." />

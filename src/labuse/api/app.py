@@ -2045,7 +2045,8 @@ def _q_v2_where(run_label: str,
                 emprise_sature: bool = False,
                 perimetre_lon: float | None = None, perimetre_lat: float | None = None,
                 perimetre_rayon: int | None = None,
-                epf: str | None = None) -> tuple[str, dict]:   # EPF-1 — 'seulement' | 'exclure'
+                epf: str | None = None,   # EPF-1 — 'seulement' | 'exclure'
+                afficher_voiries: bool = False) -> tuple[str, dict]:   # COCORICO-4 (lot M)
     """Fragment WHERE partagé liste/stats — les MÊMES filtres que les chips du front. Mode
     « Toute l'île » : le client ne détient plus les 431k features en mémoire, le serveur
     filtre en SQL (chiffres SQL-exacts, mêmes clés que matchScope côté front).
@@ -2064,6 +2065,12 @@ def _q_v2_where(run_label: str,
     _PPM = table_pm_proprietaire_global()
     conds: list[str] = []
     params: dict = {"runf": run_label}
+    # COCORICO-4 (lot M, temps 2) — les parcelles marquées « voirie ou espace commun » (parcel_voirie,
+    # table À PART, toujours présente via _ensure_schema_steps) sont MASQUÉES par défaut des listes ;
+    # la case « Afficher les voiries et espaces communs » lève l'exclusion. Affichage pur : le scoring
+    # et le résiduel sont inchangés (on filtre la LECTURE). Le compteur suit (stats/liste partagent ce WHERE).
+    if not afficher_voiries:
+        conds.append("NOT EXISTS (SELECT 1 FROM parcel_voirie pvo WHERE pvo.idu = p.idu)")
     if communes:   # secteurs du copilote cadreur (R2) : plusieurs communes à la fois
         conds.append("p.commune = ANY(:f_communes)")
         params["f_communes"] = [c.strip() for c in communes.split(",") if c.strip()]
@@ -2630,6 +2637,9 @@ class FiltreCriteres:
     # RÉELLEMENT bâtir (zone ouverte ET SDP restante > 0, MÊME règle que `potentiel_batir`). Exprimé
     # en prédicat (EXISTS) → coule dans le compteur, la page ET la liste d'IDU de la carte à l'identique.
     a_construire: bool = False
+    # COCORICO-4 (lot M, temps 2) — case « Afficher les voiries et espaces communs » (défaut faux :
+    # les parcelles marquées parcel_voirie sont masquées des listes). Query-param `afficher_voiries`.
+    afficher_voiries: bool = False
 
     def where(self) -> tuple[str, dict]:
         w, p = self._where_base()
@@ -2661,7 +2671,8 @@ class FiltreCriteres:
                            emprise_sature=self.emprise_sature,
                            perimetre_lon=self.perimetre_lon, perimetre_lat=self.perimetre_lat,
                            perimetre_rayon=self.perimetre_rayon,   # PERIMETRE-1
-                           epf=self.epf)   # EPF-1
+                           epf=self.epf,   # EPF-1
+                           afficher_voiries=self.afficher_voiries)   # COCORICO-4 (lot M)
 
     def cache_key(self) -> tuple:
         return ("filtre", self.source, self.commune, self.surface_min,
@@ -2681,6 +2692,7 @@ class FiltreCriteres:
                 self.emprise_sature,   # CHASSE-INVARIANTS-FIX-1 (Lot 1, E-01) — « Saturé »
                 self.perimetre_lon, self.perimetre_lat, self.perimetre_rayon,   # PERIMETRE-1
                 self.epf,   # EPF-1
+                self.afficher_voiries,   # COCORICO-4 (lot M)
                 self.destination)   # FAISABILITE-1 lot B — la destination reste le DERNIER élément de la clé (test faisabilite1_capacite)
 
 
