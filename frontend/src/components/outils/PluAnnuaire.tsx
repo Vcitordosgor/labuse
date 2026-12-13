@@ -193,14 +193,22 @@ export function PluAnnuaire() {
                         const proc = c.procedure_active || c.procedures_inventaire?.[0]?.type
                         const evo = !proc && (c.modifications?.length ?? 0) > 0
                         return (
+                      // COCORICO-1 (pt 4) — deux colonnes de largeur FIXE pour que, d'une ligne à l'autre
+                      // (survol compris), tous les « i » partagent le même axe vertical et tous les badges
+                      // le même : un emplacement « i » (w-4) puis un emplacement badge (w-20) aligné à droite,
+                      // réservés même quand ils sont vides.
                       <span className="flex shrink-0 items-center gap-1 whitespace-nowrap">
-                        {(proc || evo) && infoPlu(c) && <span data-plu-info={c.insee}><InfoI aria={`État du PLU de ${c.commune}`} tip={infoPlu(c)} /></span>}
+                        <span className="flex w-4 shrink-0 justify-center">
+                          {(proc || evo) && infoPlu(c) && <span data-plu-info={c.insee}><InfoI aria={`État du PLU de ${c.commune}`} tip={infoPlu(c)} /></span>}
+                        </span>
+                        <span className="flex w-20 shrink-0 justify-end">
                         {proc
                           ? <span data-plu-procedure={c.insee} title={proc} className="pastille-fixe whitespace-nowrap rounded bg-cp-amber/15 px-1 font-mono text-[8px] text-cp-amber">{proc.split(' ')[0]}</span>
                           : evo
                           ? <span data-plu-evolution={c.insee} title="évolution postérieure connue, non intégrée au lot GPU" className="pastille-fixe whitespace-nowrap rounded bg-cp-amber/15 px-1 font-mono text-[8px] text-cp-amber">évolution</span>
-                          : !ok && <span className="pastille-fixe whitespace-nowrap rounded px-1 font-mono text-[8px] text-cp-amber">
-                              {c.statut === 'rnu' ? 'RNU' : 'non servi'}</span>}
+                          : !ok ? <span className="pastille-fixe whitespace-nowrap rounded px-1 font-mono text-[8px] text-cp-amber">
+                              {c.statut === 'rnu' ? 'RNU' : 'non servi'}</span> : null}
+                        </span>
                       </span>
                         ) })()}
                     </button>
