@@ -188,3 +188,26 @@ def test_contact_d_un_batiment_ne_dispense_pas_le_voisin_du_prospect():
     pc = {"separatives": {"min_m": 3, "fraction": 0.5}}
     controle = controle_prospect([box(0, 0, 8, 10), box(4, 20, 12, 30)], terrain, pc, hauteur_m=12)
     assert controle.resultat == ECHOUE
+
+
+def test_mur_en_limite_dessine_et_compte_sans_empieter_sur_une_exclusion():
+    from types import SimpleNamespace
+    from shapely.geometry import LineString, box
+    from labuse.implantation.geometrie import Objet, ajuster_facades
+    from labuse.implantation.controles import contact_limite_m
+
+    bord = LineString([(0, 0), (0, 20)])
+    terrain = SimpleNamespace(autres_edges=[bord], mitoyennes=(0,))
+    initial = box(0.15, 2, 10, 12)
+    obj = Objet("batiment_emprise", initial)
+    murs = []
+    scene = SimpleNamespace(of=lambda kind: [obj], ajouter=murs.append, frame=SimpleNamespace(to_local=lambda g: g),
+                            zone_local=box(0, 0, 20, 20).difference(box(0, 4, .1, 6)))
+    ajuster_facades(scene, terrain)
+    assert obj.geom_local.equals(initial)
+    scene.zone_local = box(0, 0, 20, 20)
+    ajuster_facades(scene, terrain)
+    assert murs[0].geom_local.area == pytest.approx(1.5)
+    assert obj.geom_local.area == pytest.approx(initial.area + 1.5)
+    assert contact_limite_m(obj.geom_local, bord) == pytest.approx(10)
+    assert scene.zone_local.covers(obj.geom_local)

@@ -19,7 +19,7 @@ from . import controles as ctrl_mod
 from . import regles as regles_mod
 from . import terrain as terrain_mod
 from .conventions import Conventions, charger as charger_conventions
-from .geometrie import (etendue_libre, poser_aile, poser_dans_morceau,  # ETUDE-REPRISE-2 (étape 4)
+from .geometrie import (ajuster_facades, etendue_libre, poser_aile, poser_dans_morceau,  # ETUDE-REPRISE-2 (étape 4)
                         poser_combles, reserver_rdc,                       # ETUDE-REPRISE-3 (étape 7) · 4 (étape 10)
                         _meilleure_bande,                                  # ETUDE-REPRISE-3 (étape 5)
                         _entrelacer_counts, Frame, Scene, poser_barre, poser_espaces_libres,
@@ -422,6 +422,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     def _finir(scene, complement=True, decaler=True):
         # Une scène reconstruite pour la répartition exacte garde ses retraits et sa mitoyenneté.
         scene.terrain_etude = terrain
+        ajuster_facades(scene, terrain)
         # ETUDE-REPRISE-4 (étape 10) — commerce / local commun en rez-de-chaussée, sur choix du client.
         if getattr(conv, "rdc_activite", None):
             reserver_rdc(scene, conv)

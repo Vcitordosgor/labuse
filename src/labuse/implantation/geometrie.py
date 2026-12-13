@@ -128,7 +128,7 @@ class Scene:
     def obstacles_sol(self):
         if self.parking_rdc:
             return [o for o in self.objets if o.niveau == 0 and o.kind in
-                    ("noyau", "coursive", "module", "rdc_activite")]
+                    ("noyau", "coursive", "module", "rdc_activite", "mur_limite")]
         return self.of("batiment_emprise")
 
     def ajouter(self, o: Objet) -> None:
@@ -343,6 +343,44 @@ def _tiler_modules(conv: Conventions, x0: float, x1: float, repartition: list[st
     if len(mods2) < n:
         return mods1, noy1
     return mods2, noy2
+
+
+def ajuster_facades(scene, terrain):
+    """Prolonger un mur extérieur entier jusqu'au bord choisi, avant de placer le parking.
+
+    La fenêtre de recherche de 25 cm borne l'ajustement de l'enveloppe.
+    Aucun ajout de module ni de surface intérieure. La nouvelle emprise
+    compte dans le CES et consomme de la pleine terre.
+    """
+    for index in getattr(terrain, "mitoyennes", ()) or ():
+        bord = scene.frame.to_local(terrain.autres_edges[index])
+        for obj in scene.of("batiment_emprise"):
+            bati = obj.geom_local
+            if bati.distance(bord) > 0.25:
+                continue
+            sommets = list(bati.exterior.coords)
+            for a, b in zip(sommets, sommets[1:]):
+                if math.dist(a, b) < 1:
+                    continue
+                pa, pb = Point(a), Point(b)
+                if max(pa.distance(bord), pb.distance(bord)) > 0.25:
+                    continue
+                qa = bord.interpolate(bord.project(pa))
+                qb = bord.interpolate(bord.project(pb))
+                if qa.distance(qb) < 1:
+                    continue
+                mur = Polygon([a, b, qb.coords[0], qa.coords[0]])
+                if not mur.is_valid or mur.area < 1e-8:
+                    continue
+                if mur.difference(scene.zone_local).area > 1e-8:
+                    continue
+                enveloppe = bati.union(mur)
+                if isinstance(enveloppe, Polygon) and enveloppe.is_valid:
+                    ajout = mur.difference(bati)
+                    if isinstance(ajout, Polygon) and not ajout.is_empty:
+                        scene.ajouter(Objet("mur_limite", ajout, niveau=0, ref=obj.ref))
+                        obj.geom_local = enveloppe
+                        break
 
 
 def poser_barre(scene: Scene, conv: Conventions, *, x_start: float, x_end: float,

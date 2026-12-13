@@ -737,7 +737,7 @@ def _ground_tiles(scene: Scene):
     for o in scene.objets:
         # ETUDE-V6-2 (Lot 3) — la rampe de sous-sol est un objet du PLAN DE SOL : elle PAVE l'assiette
         # au même titre que l'accès aérien (sinon la somme des surfaces ne boucle pas).
-        if o.kind in ("place", "allee", "acces", "rampe", "espace_libre", "sol_couvert"):
+        if o.kind in ("place", "allee", "acces", "rampe", "espace_libre", "sol_couvert", "mur_limite"):
             out.append(o)
         elif o.kind in ("module", "noyau", "coursive", "rdc_activite") and o.niveau == 0:
             # ETUDE-REPRISE-4 (étape 10) — le commerce / local commun du rez-de-chaussée remplace des modules du
