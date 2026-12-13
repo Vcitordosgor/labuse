@@ -58,6 +58,7 @@ DESTINATION_PAR_PROJET: dict[str, str] = {
     "senior": "senior",
     "etudiante": "etudiant",
     "lotissement": "individuel",
+    "maisons": "individuel",
 }
 
 

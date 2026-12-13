@@ -902,7 +902,7 @@ def _bilan_collectif(terrain_pub: dict, variante: Optional[dict]) -> dict:
 
 
 # ------------------------------------------------------------------ ETUDE-V6 (Lot C) : stationnement
-_TYPES_PROJET = {"collectif", "etudiante", "senior", "social", "lotissement"}
+_TYPES_PROJET = {"maisons", "collectif", "etudiante", "senior", "social", "lotissement"}
 
 # Destinations ouvrant une catégorie L151-34 (donc un plafond national L151-35 « sous condition
 # d'éligibilité ») : le NOM commercial ne prouve pas la catégorie juridique → toujours « À confirmer ».
@@ -1637,6 +1637,10 @@ def valider_entree_etude(entree: dict) -> None:
     if type_projet not in _TYPES_PROJET:
         raise ValueError(f"type de projet inconnu : {type_projet}")
     programme = entree.get("programme") or {}
+    if type_projet == "maisons" and (programme.get("mode") != "maximum" or programme.get("parts") != {"T4": 100}
+            or programme.get("fixes") or programme.get("rdc") or programme.get("lignes")
+            or entree.get("stationnement", "aerien") != "aerien"):
+        raise ValueError("Maisons de plain-pied uniquement, capacité maximale en T4 et stationnement en surface.")
     if programme.get("rdc") is not None:
         from math import isfinite
         local = programme["rdc"]

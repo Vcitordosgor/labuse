@@ -164,7 +164,7 @@ def choisir(faisables, cotes, regles, conv):
     bilan["bleu_m2"] = round(bleu.area, 1) if bleu is not None else 0
     bilan["hors_bleu"] = None
     for it in tries:
-        if it[1][1].logements < 2:
+        if it[1][1].logements < (1 if it[2] == "maisons" else 2):
             continue
         if len(retenus) >= 3 and partiel:
             if expose(it[1][0], bleu):

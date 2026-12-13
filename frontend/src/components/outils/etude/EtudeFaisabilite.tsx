@@ -46,12 +46,13 @@ const PROG: { k: TypeK; surf: number; varangue: number }[] = [
   { k: 'T5', surf: 95, varangue: 11 },
 ]
 const LOI_L151 = 'Stationnement : au plus 1 place par logement (Code de l\'urbanisme, L151-35).'
-type ProjetK = 'collectif' | 'etudiante' | 'senior' | 'social' | 'lotissement'
+type ProjetK = 'maisons' | 'collectif' | 'etudiante' | 'senior' | 'social' | 'lotissement'
 const PROJETS: { k: ProjetK; label: string; desc: string; park: string; horsMaquette?: boolean }[] = [
   { k: 'collectif', label: 'Logement collectif', desc: 'Immeuble de logements, en accession ou en location.', park: 'Stationnement : règle du PLU, selon le type de logement.' },
   { k: 'etudiante', label: 'Résidence étudiante', desc: 'Studios et T1 avec services communs.', park: "Plafond sous conditions d’éligibilité à l’article L. 151-35. Vérifier la catégorie de résidence."  },
   { k: 'senior', label: 'Résidence senior', desc: 'Logements adaptés avec services communs.', park: "Plafond sous conditions d’éligibilité à l’article L. 151-35. Vérifier la catégorie de résidence."  },
   { k: 'social', label: 'Logement social', desc: 'Logements locatifs aidés.', park: LOI_L151 },
+  { k: 'maisons', label: 'Maisons et villas', desc: 'T4 de plain-pied, isolés ou jumelés sur le même terrain.', park: 'Parking groupé en surface. Sans division parcellaire.' },
   { k: 'lotissement', label: 'Lotissement', desc: 'Division du terrain en lots à bâtir, avec une voie de desserte.', park: 'Périmètre résidentiel complet ou contour GeoJSON importé.' },
 ]
 const ETAPES = ['Parcelles', 'Projet', 'Programme', 'Étude'] as const
@@ -167,7 +168,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   const places = valideSurfaces && programme === saisie ? statio.data?.besoin?.places : undefined
   const jaugeQ = useQuery({
     queryKey: ['ecran-jauge', sel.join(','), projet], queryFn: () => postEtudeJauge(sel, projet!, undefined),
-    enabled: step === 3 && !!projet && projet !== 'lotissement' && !!v?.contiguite.ok, staleTime: 60_000,
+    enabled: step === 3 && !!projet && projet !== 'lotissement' && projet !== 'maisons' && !!v?.contiguite.ok, staleTime: 60_000,
   })
   const jauge = places == null || !total || !jaugeQ.data || park === 'air' ? null
     : enveloppeJauge(jaugeQ.data, cnt, surfOf, varOf, places)
@@ -181,7 +182,10 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     mutationFn: ({ body, signal }: { body: EtudeIn; signal: AbortSignal }) =>
       chercherStationnement(body, calculer, signal, setPhase),
   })
-  const corps = (): EtudeIn => projet === 'lotissement' ? {
+  const corps = (): EtudeIn => projet === 'maisons' ? {
+    idus: sel, type_projet: projet, stationnement: 'aerien', objectif: 'plus_logements',
+    programme: { mode: 'maximum', parts: { T4: 100 } },
+  } : projet === 'lotissement' ? {
     idus: sel, type_projet: projet, stationnement: 'aerien',
     hypotheses: { lot_cible_m2: cible, perimetre_geojson: contour },
   } : ({
@@ -233,7 +237,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   useEffect(() => { if (step === 4 && (analyse.isSuccess || analyse.isError)) setStep(analyse.isError ? 3 : 5) }, [analyse.isSuccess, analyse.isError, step])
 
   const contiguOk = sel.length > 0 && !!v?.contiguite.ok
-  const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet : projet === 'lotissement' ? cible > 0 && !erreurContour && !lectureContour : (!usage || localValide) && (maximum || (total > 0 && valideSurfaces))
+  const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet : projet === 'maisons' ? true : projet === 'lotissement' ? cible > 0 && !erreurContour && !lectureContour : (!usage || localValide) && (maximum || (total > 0 && valideSurfaces))
 
   // ── en-tête commun ──
   const titre = useMemo(() => {
@@ -291,9 +295,9 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     { k: 'Surface', v: v?.union.aire_cadastrale_m2 ? `${fmtInt(v.union.aire_cadastrale_m2)} m²` : dash },
     { k: 'Zone du PLU', v: v?.parcelles?.[0]?.zone_plu ?? dash },
     { k: 'Type de projet', v: projet ? PROJETS.find((p) => p.k === projet)!.label : dash },
-    { k: 'Programme', v: maximum && projet !== 'lotissement' ? 'Capacité maximale' : total ? `${total} logement${total > 1 ? 's' : ''}` : dash },
+    { k: 'Programme', v: projet === 'maisons' ? 'Maisons T4 de plain-pied' : maximum && projet !== 'lotissement' ? 'Capacité maximale' : total ? `${total} logement${total > 1 ? 's' : ''}` : dash },
     { k: 'Détail', v: !maximum && total ? PROG.filter((p) => cnt[p.k] > 0).map((p) => `${cnt[p.k]} ${p.k}`).join(' · ') : dash },
-    { k: 'Stationnement', v: maximum && projet !== 'lotissement' ? usage ? 'Surface et sous-sol comparés' : 'Quatre modes comparés' : step >= 3 ? (park === 'ss' ? 'Sous-sol, 1 niveau' : 'Aérien') : dash },
+    { k: 'Stationnement', v: projet === 'maisons' ? 'Surface' : maximum && projet !== 'lotissement' ? usage ? 'Surface et sous-sol comparés' : 'Quatre modes comparés' : step >= 3 ? (park === 'ss' ? 'Sous-sol, 1 niveau' : 'Aérien') : dash },
     { k: 'Places exigées', v: !maximum && total && places != null ? String(places) : 'À vérifier' },
   ]
 
@@ -327,6 +331,12 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
       {Entete}
       {step === 1 && <EtapeParcelles {...{ sel, setSel, v, valide, geo1, RecapCol }} />}
       {step === 2 && <EtapeProjet {...{ projet, setProjet, RecapCol }} />}
+      {step === 3 && projet === 'maisons' && <section className="grid gap-5 p-6 md:grid-cols-2">
+        <div><h2 className="text-xl font-semibold">Capacité en maisons T4</h2>
+          <p>La recherche compare des maisons isolées et jumelées de plain-pied, sur une unité foncière sans division.</p>
+          <p className="mt-2">Le nombre de maisons est limité aux plans avec stationnement en surface. Les accès individuels et les jardins restent à étudier.</p>
+        </div>{RecapCol}
+      </section>}
       {step === 3 && projet === 'lotissement' && <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 md:flex-row md:gap-6 md:p-6">
         <section className="flex-1 space-y-4">
           <h1 className="text-xl font-semibold">Quel périmètre faut-il diviser ?</h1>
@@ -355,7 +365,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
           {(contour || erreurContour) && <Bouton onClick={() => { setContour(undefined); setErreurContour('') }}>Revenir au périmètre complet</Bouton>}
         </section>{RecapCol}
       </div>}
-      {step === 3 && projet !== 'lotissement' && <section className="px-6 pt-4">
+      {step === 3 && projet !== 'maisons' && projet !== 'lotissement' && <section className="px-6 pt-4">
         <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
           <label>Rez-de-chaussée <select className="rounded border border-line bg-surface-2 p-2" value={usage}
             onChange={e => setUsage(e.target.value as typeof usage)}>
@@ -370,9 +380,9 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         <label><input type="checkbox" checked={maximum} onChange={e => setMaximum(e.target.checked)} /> Rechercher la capacité maximale</label>
         {maximum && <p>Meilleure capacité dessinée pour la répartition suivante : {projet === 'etudiante' || projet === 'senior' ? '100 % studios' : '30 % T2, 40 % T3, 30 % T4'}. Les contrôles du plan précisent les réserves.</p>}
       </section>}
-      {step === 3 && projet !== 'lotissement' && maximum && <div className="p-4">{RecapCol}</div>}
-      {step === 3 && projet !== 'lotissement' && !maximum && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, setExt, valideSurfaces, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: saisie === programme ? statio.data : undefined, RecapCol }} />}
-      {step === 4 && <EcranCalcul maximum={maximum && projet !== 'lotissement'} attente={attente ?? (phase || null)} commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={projet === 'lotissement' ? null : total} onAnnuler={() => { recherche.current?.abort(); analyse.reset(); setStep(3) }} />}
+      {step === 3 && projet !== 'maisons' && projet !== 'lotissement' && maximum && <div className="p-4">{RecapCol}</div>}
+      {step === 3 && projet !== 'maisons' && projet !== 'lotissement' && !maximum && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, setExt, valideSurfaces, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: saisie === programme ? statio.data : undefined, RecapCol }} />}
+      {step === 4 && <EcranCalcul maximum={projet === 'maisons' || (maximum && projet !== 'lotissement')} attente={attente ?? (phase || null)} commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={projet === 'lotissement' ? null : total} onAnnuler={() => { recherche.current?.abort(); analyse.reset(); setStep(3) }} />}
       {step === 5 && pdf.erreur && <p role="alert" className="p-3 text-coral">{pdf.erreur}</p>}
       {step === 5 && archive && !rouvrir?.revision_id && <p className="p-3 text-amber">Ancien dossier. Dernier calcul disponible pour ces paramètres, version d’origine non garantie.</p>}
       {step === 5 && archive && lecture.isLoading && <p className="p-6">Ouverture de l’étude enregistrée…</p>}
@@ -611,7 +621,7 @@ function EtapeProjet({ projet, setProjet, RecapCol }: any) {
       <div className="min-w-0 flex-1">
         <h1 className="text-2xl font-semibold text-txt-hi">Quel type de projet ?</h1>
         <p className="mt-1 text-sm text-txt-mut">Le type change les règles appliquées, en particulier le stationnement.</p>
-        <p className="mt-2 text-sm text-txt-mut">Maisons et villas individuelles, foyers avec bureaux et opérations mixtes avec surfaces d’activité inconnues : capacité complète non chiffrée. Le lotissement chiffre une division en lots.</p>
+        <p className="mt-2 text-sm text-txt-mut">Les foyers spécialisés avec bureaux ne sont pas chiffrés. Une résidence senior ne remplace pas un établissement médico-social. Pour un commerce ou des bureaux, précisez la surface à l’étape Programme.</p>
         <div className="mt-4 grid grid-cols-2 gap-3">
           {PROJETS.map((p) => {
             const on = projet === p.k

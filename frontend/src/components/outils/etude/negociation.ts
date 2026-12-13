@@ -99,7 +99,7 @@ export function nomParking(d: EtudeIn) {
 export async function chercherStationnement(body: EtudeIn, calculer: (d: EtudeIn) => Promise<EtudePayload>,
   signal: AbortSignal, progression: (message: string) => void) {
   const essais: Solution[] = []
-  const demandes = body.programme?.mode === 'maximum' ? [
+  const demandes = body.programme?.mode === 'maximum' && body.type_projet !== 'maisons' ? [
     { ...body, stationnement: 'aerien', niveaux_sous_sol: undefined },
     { ...body, stationnement: 'rdc', niveaux_sous_sol: undefined },
     { ...body, stationnement: 'sous_sol', niveaux_sous_sol: 1 },

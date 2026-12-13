@@ -1672,16 +1672,23 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
         return ([], [], None,
                 _message_impossible(terrain, regles, [], conv, stationnement_mode),
                 terrain, regles, conv, None)
-    faisables, candidats = _rechercher_avec_repli(terrain, regles, conv, objectif, repartition=repartition,
-                                                  stationnement_mode=stationnement_mode,
-                                                  niveaux_sous_sol=niveaux_sous_sol,
-                                                  type_projet=(type_projet or "collectif"), maximum=maximum)
+    individuel = type_projet == "maisons"
+    if individuel:
+        from .maisons import rechercher
+        from .relief_terrain import charger as lire_relief
+        cotes.fond = lire_relief(session, terrain.assiette)
+        faisables, candidats = rechercher(terrain, regles, conv, objectif, cotes.fond)
+    else:
+        faisables, candidats = _rechercher_avec_repli(terrain, regles, conv, objectif, repartition=repartition,
+                                                      stationnement_mode=stationnement_mode,
+                                                      niveaux_sous_sol=niveaux_sous_sol,
+                                                      type_projet=(type_projet or "collectif"), maximum=maximum)
     # ETUDE-REPRISE-1 (étape 2) — IMPLANTATION EN LIMITE SÉPARATIVE quand l'article (cité, conditions
     # modélisées) l'autorise : la même recherche est rejouée sur chaque variante de limites mitoyennes, et les
     # candidats faisables sont réunis (le meilleur l'emporte selon l'objectif, comme d'habitude).
     from dataclasses import replace as _rp
     limites_a_rejouer = []
-    for _var in variantes_mitoyennes(terrain, getattr(regles, "implantation_limite", None)):
+    for _var in (() if individuel else variantes_mitoyennes(terrain, getattr(regles, "implantation_limite", None))):
         _tv = _rp(terrain, mitoyennes=_var)
         _tv.__dict__.pop("_zones_hauteur", None)
         _f2, _c2 = _rechercher_avec_repli(_tv, regles, conv, objectif, repartition=repartition,
@@ -1710,11 +1717,12 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
     if maximum and cotes is not None:
         from .capacite_terrain import choisir
         from .relief_terrain import charger as lire_relief
-        cotes.fond = lire_relief(session, terrain.assiette)
+        if not individuel:
+            cotes.fond = lire_relief(session, terrain.assiette)
         adaptes, cotes.comparaison = choisir(faisables, cotes, regles, conv)
         bilan = cotes.comparaison
-        if (cotes.fond is not None and not maximum.fixes and not conv.rdc_activite
-                and bilan["initial"] and (any(b["denivele_m"] >= b["limite_m"] for b in bilan["initial"])
+        if (not individuel and cotes.fond is not None and not maximum.fixes and not conv.rdc_activite
+                and bilan["examines"] and (not bilan["initial"] or any(b["denivele_m"] >= b["limite_m"] for b in bilan["initial"])
                 or bilan["capacite_terrain"] != bilan["maximum_reglementaire"]
                 or any(not h["conforme"] for b in bilan["initial"] for h in b["a_plat"]))):
             from .capacite_terrain import composer
