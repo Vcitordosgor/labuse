@@ -802,6 +802,9 @@ export const getAnalyseStats = (f: Filters) => {
 // Les URLs d'export portent EXACTEMENT les mêmes critères et le même run servi que la liste affichée
 // (le backend réutilise la requête de liste, aucun recalcul). La « Liste brute » garde son tier
 // (tiersParam) ; l'« Analyse LABUSE » retire le tier (comme getAnalyse) et porte bande/signal.
+// COCORICO-1 (reprise, pt 2) — plafond partagé front/back : au-delà, l'export sort les 3 000 premières
+// et le bouton le DIT (jamais une troncature silencieuse). Doit rester égal à `_EXPORT_LISTE_CAP` (back).
+export const EXPORT_CAP = 3000
 export const exportListeUrl = (f: Filters, opts: { analyse: boolean; sort?: SortKey; nom?: string }) => {
   const nom = opts.nom ?? (opts.analyse ? 'Analyse LABUSE' : 'Liste brute')
   const { tiers: _t, ...rest } = filterParams(f)
