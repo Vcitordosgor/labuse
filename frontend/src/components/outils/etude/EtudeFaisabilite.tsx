@@ -348,7 +348,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
       </section>}
       {step === 3 && projet === 'collectif_villas' && <section className="grid gap-5 p-6 md:grid-cols-2">
         <div><h2 className="text-xl font-semibold">Capacité en collectif et villas</h2>
-          <p>Le calcul cherche des villas T4 de plain-pied autour des bâtiments collectifs, sans division. Les accès individuels restent à étudier.</p>
+          <p>Le calcul cherche des villas T4 de plain-pied ou à étage selon la hauteur autorisée autour des bâtiments collectifs, sans division. Les accès individuels restent à étudier.</p>
           <p>Répartition indicative du collectif · 30 % de T2, 40 % de T3, 30 % de T4.</p>
           {!sel.every(i => i.startsWith('97411')) && <p role="alert">Barème commun vérifié seulement à Saint-Denis. Choisissez une autre opération.</p>}
         </div>{RecapCol}

@@ -1762,7 +1762,7 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
             mixtes = completer_collectif(adaptes, regles, conv, objectif, repartition,
                                           stationnement_mode, niveaux_sous_sol, cotes)
             if not mixtes:
-                return ([], [], None, "Aucun plan combinant collectif et villas T4 de plain-pied avec stationnement n’a été trouvé.",
+                return ([], [], None, "Aucun plan combinant collectif et villas T4 avec stationnement n’a été trouvé.",
                         terrain, regles, conv, None)
             faisables = mixtes
             adaptes, cotes.comparaison = choisir(mixtes, cotes, regles, conv)

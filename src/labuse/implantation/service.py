@@ -1926,7 +1926,7 @@ def _calculer_payload(session, entree, cotes):
     if aucune_implantation:
         if type_projet == "collectif_villas":
             cotes.comparaison = None
-            message = "Aucun plan combinant collectif et villas T4 de plain-pied avec stationnement n’a été trouvé."
+            message = "Aucun plan combinant collectif et villas T4 avec stationnement n’a été trouvé."
         else:
             message = "Aucune implantation trouvée avec la composition et les hypothèses choisies."
     if (type_projet not in ("lotissement", "maisons") and capacite_maximale is not None

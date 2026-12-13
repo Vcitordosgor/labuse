@@ -179,19 +179,29 @@ def cour(scene, conv, cible):
                                *(Objet("place", g) for g in places)]
 
 
-def dessiner(terrain, frame, blocs, niveaux=1):
+def dessiner(terrain, frame, blocs, niveaux=1, type_villa="T4"):
     scene = scene_depuis(terrain, frame)
     for i, (_, g, modules) in enumerate(blocs, 1):
         ref = f"M{i}"
         scene.ajouter(Objet("batiment_emprise", g, ref=ref))
         for m in modules:
             for niveau in range(niveaux):
-                scene.ajouter(Objet("module", m, niveau, "T4", ref))
+                scene.ajouter(Objet("module", m, niveau, type_villa, ref))
     return scene
 
 
 def completer_collectif(plans, regles, conv, objectif, repartition, mode, niveaux_ss, cotes):
-    """Ajouter des T4 isolés dans l'espace disponible puis redessiner tout le parking."""
+    from .controles import hauteur_projet_m
+    solutions = _mixte(plans, regles, conv, objectif, repartition, mode, niveaux_ss, cotes, 1)
+    if (regles.hauteur_plafond.validee and regles.hauteur_plafond.valeur and
+            hauteur_projet_m(conv, regles, 2)[0] <= regles.hauteur_plafond.valeur):
+        solutions.extend(_mixte(plans, regles, conv, objectif, repartition, mode, niveaux_ss, cotes, 2))
+    return solutions
+
+
+def _mixte(plans, regles, conv, objectif, repartition, mode, niveaux_ss, cotes, niveaux_villa):
+    """Le T4 collectif reste indépendant des deux demi-modules de la villa."""
+    from dataclasses import replace
     from copy import copy
     from .capacite_terrain import examiner
     from .controles import distance_requise
@@ -207,12 +217,16 @@ def completer_collectif(plans, regles, conv, objectif, repartition, mode, niveau
         if terrain.mitoyennes or source.of("mur_limite") or any(o.comble for o in source.objets):
             continue
         cv = getattr(source, "conv_etude", None) or conv
+        t = "T4"
+        if niveaux_villa == 2:
+            t = "T4 duplex"
+            cv = replace(cv, modules={**cv.modules, t: replace(cv.modules["T4"], duplex=True)})
         frame = source.frame
         distance = max(4., cv.retrait_inter_barre_m)
         if regles.distance_constructions.est_chiffrable:
             distance = max(distance, distance_requise(regles.distance_constructions, n, cv)[0])
         collectif = [o for o in source.objets if o.kind in {"batiment_emprise", "module", "noyau", "coursive"}]
-        surface = cv.empreinte_module_m2("T4")
+        surface = cv.empreinte_module_m2(t)
         budget = terrain.aire_nette_m2
         if regles.emprise_ces.validee and regles.emprise_ces.valeur is not None:
             budget *= regles.emprise_ces.valeur / 100
@@ -235,7 +249,7 @@ def completer_collectif(plans, regles, conv, objectif, repartition, mode, niveau
         if maxi < 1:
             continue
         dessins = []
-        for largeur in (cv.largeur_module("T4"), cv.profondeur_logement_m()):
+        for largeur in (cv.largeur_module(t) * niveaux_villa**.5, cv.profondeur_logement_m() / niveaux_villa**.5):
             for decalage in (0., .5):
                 blocs = []
                 for (g,) in grille(libre, surface, largeur, 1, distance, decalage):
@@ -247,7 +261,7 @@ def completer_collectif(plans, regles, conv, objectif, repartition, mode, niveau
                 blocs.sort(key=lambda t: t[0])
                 if not blocs:
                     continue
-                essai = dessiner(terrain, frame, blocs)
+                essai = dessiner(terrain, frame, blocs, niveaux_villa, t)
                 essai.terrain_etude = terrain
                 essai.finaliser_monde()
                 _, details = examiner(essai, cv, regles, cotes, cache)
@@ -259,7 +273,7 @@ def completer_collectif(plans, regles, conv, objectif, repartition, mode, niveau
             for taille in sorted({len(blocs), len(blocs)//2, 1}, reverse=True):
                 if taille <= 0:
                     continue
-                scene = dessiner(terrain, frame, blocs[:taille])
+                scene = dessiner(terrain, frame, blocs[:taille], niveaux_villa, t)
                 for o in scene.objets:
                     o.ref = "V" + o.ref[1:]
                 scene.objets = [copy(o) for o in collectif] + scene.objets
@@ -267,9 +281,12 @@ def completer_collectif(plans, regles, conv, objectif, repartition, mode, niveau
                                 niveaux_ss, "collectif_villas", scene_preparee=scene)
                 if p is None or p[1].places_imposees is None or p[1].logements != appartements + taille:
                     continue
+                if niveaux_villa == 2 and (p[1].duplex or {}).get("apparies") != taille:
+                    continue
+                scene = p[0]
                 scene.conv_etude = cv
                 scene.implantation_pente = getattr(source, "implantation_pente", None)
                 scene.villas = taille
-                solutions.append((_clef(objectif, p[5], p[1], n, forme, fraction), p, forme, n, fraction))
+                solutions.append((_clef(objectif, p[5], p[1], max(n, niveaux_villa), forme, fraction), p, forme, max(n, niveaux_villa), fraction))
                 break
     return solutions
