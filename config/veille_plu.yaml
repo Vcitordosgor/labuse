@@ -192,11 +192,11 @@ communes:
     stade: "prescrite"
     date_acte: "2024-09-27"
     debat_padd: ABSENT
-    source: "Révision générale (n°2) du PLU prescrite le 2024-09-27. Débat sur les orientations du PADD NON TROUVÉ dans une pièce ouvrable (recherche site saintdenis.re + presse 25/11/2026 ; révision générale n°2 récente). Dernière pièce DATÉE connue de LABUSE : document opposable au GPU 97411_PLU_20260805, approuvé le 05/08/2026 (date portée par la fiche-document du GPU) ; LABUSE ne certifie PAS que ce document soit la dernière pièce de la RÉVISION GÉNÉRALE (publication GPU ≠ acte de procédure daté). Révision donnée EN COURS. Le lien ouvre la fiche-document GPU (identifiant 97411_PLU_20260805)."
+    source: "Révision générale (n°2) du PLU prescrite le 2024-09-27. Débat sur les orientations du PADD NON TROUVÉ dans une pièce ouvrable (recherche site saintdenis.re + presse 25/11/2026 ; révision générale n°2 récente). Dernière pièce DATÉE connue de LABUSE : dernier document d'urbanisme publié au Géoportail 97411_PLU_20260805, approuvé le 05/08/2026 (date portée par la fiche-document du GPU) ; LABUSE ne certifie PAS que ce document soit la dernière pièce de la RÉVISION GÉNÉRALE (publication GPU ≠ acte de procédure daté). Révision donnée EN COURS. Le lien ouvre la fiche-document GPU (identifiant 97411_PLU_20260805)."
     source_url: "https://www.geoportail-urbanisme.gouv.fr/document/by-id/eee143f619882c020cfb0fbd52e178b7"
     date_constat: "2026-08-06"
     etat_source_date: "2026-08-05"
-    piece_objet: "document opposable au GPU (rattachement à la révision générale non certifié)"
+    piece_objet: "dernier document d'urbanisme publié au Géoportail (sa place dans la révision en cours n'est pas confirmée)"
     debat_recherche_le: "2026-11-25"   # FIX-14 LOT 6 — DATE de la recherche infructueuse du débat PADD
     confiance: "SOURCE"
   "97412":
@@ -276,11 +276,11 @@ communes:
     stade: "prescrite"
     date_acte: "2021-12-16"
     debat_padd: ABSENT
-    source: "Révision générale du PLU prescrite le 2021-12-16. Débat sur les orientations du PADD NON TROUVÉ dans une pièce ouvrable — la page officielle mairie-saintpaul.re/revision-generale-du-plu ne mentionne aucune date de débat PADD (consultée le 25/11/2026). Dernière pièce DATÉE connue de LABUSE : document opposable au GPU 97415_PLU_20251217 du 17/12/2025 ; LABUSE ne certifie PAS que ce document soit la dernière pièce de la RÉVISION GÉNÉRALE (publication GPU ≠ acte de procédure daté). Révision donnée EN COURS. Le lien ouvre la fiche-document GPU (identifiant 97415_PLU_20251217)."
+    source: "Révision générale du PLU prescrite le 2021-12-16. Débat sur les orientations du PADD NON TROUVÉ dans une pièce ouvrable — la page officielle mairie-saintpaul.re/revision-generale-du-plu ne mentionne aucune date de débat PADD (consultée le 25/11/2026). Dernière pièce DATÉE connue de LABUSE : dernier document d'urbanisme publié au Géoportail 97415_PLU_20251217 du 17/12/2025 ; LABUSE ne certifie PAS que ce document soit la dernière pièce de la RÉVISION GÉNÉRALE (publication GPU ≠ acte de procédure daté). Révision donnée EN COURS. Le lien ouvre la fiche-document GPU (identifiant 97415_PLU_20251217)."
     source_url: "https://www.geoportail-urbanisme.gouv.fr/document/by-id/0f717dab1a17e973d81fe6b5ea79fe22"
     date_constat: "2026-08-06"
     etat_source_date: "2025-12-17"
-    piece_objet: "document opposable au GPU (rattachement à la révision générale non certifié)"
+    piece_objet: "dernier document d'urbanisme publié au Géoportail (sa place dans la révision en cours n'est pas confirmée)"
     debat_recherche_le: "2026-11-25"   # FIX-14 LOT 6 — DATE de la recherche infructueuse du débat PADD
     confiance: "SOURCE"
   "97416":

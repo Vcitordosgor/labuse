@@ -3,10 +3,10 @@ import { Implantation, CotesProjet, PdfProjet, type ProjetDessine } from './Impl
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'   // RETOURS-26 (pt 4) — étiquettes de hauteur sur la vue 3D (Marker)
 import { useQuery } from '@tanstack/react-query'
-import { getGabarit, getGabaritRelief, docGabaritUrl, getMoi, type GabaritResult, type GabGeom } from '../../lib/api'
+import { getGabarit, getGabaritRelief, docGabaritUrl, type GabaritResult, type GabGeom } from '../../lib/api'
 
-// GABARIT-3D-1 (pilote, étape 2) — visionneuse Three.js chargée À LA DEMANDE (hors bundle principal),
-// réservée aux admins. N'affecte ni la vue par défaut, ni les chiffres servis.
+// GABARIT-3D-1 (pilote, étape 2) — visionneuse Three.js chargée À LA DEMANDE (hors bundle principal).
+// COCORICO-2 (lot A) — ouverte à tous les comptes. N'affecte ni la vue par défaut, ni les chiffres servis.
 const GabaritViewer3D = lazy(() =>
   import('./GabaritViewer3D').then((m) => ({ default: m.GabaritViewer3D })))
 import { useOuvrirDocument } from '../../lib/ouvrirDocument'   // RECETTE-OUTILS-1 (34) — export = doc Gabarit
@@ -296,9 +296,8 @@ export function Gabarit() {
   const [source, setSource] = useState<SourceParcelle>(selectedIdu ? 'carte' : null)   // RECETTE-1 F2
   // OUTILS-REFONTE-1 (9b) — plus d'accordéons « Voir les règles »/« Non intégrées » (lignes + puces
   // toujours visibles), donc plus d'état d'ouverture.
-  // GABARIT-3D-1 (pilote) — interrupteur ADMIN de la visionneuse 3D (même garde que le Rail).
-  const moi = useQuery({ queryKey: ['moi'], queryFn: getMoi, staleTime: 3_600_000 })
-  const admin = moi.data?.role === 'admin' || (moi.data != null && moi.data.mode !== 'compte')
+  // GABARIT-3D-1 (pilote) — interrupteur de la visionneuse 3D.
+  // COCORICO-2 (lot A) — plus de garde admin : la vue 3D s'affiche pour tout compte.
   const [viewer3dOpen, setViewer3dOpen] = useState(false)
 
   // RECETTE-1 (F1) — une parcelle désignée SUR LA CARTE (selectedIdu) est adoptée (source carte) ;
@@ -594,12 +593,13 @@ export function Gabarit() {
         )
       })()}
       {erreur && <p role="alert" className="text-xs text-coral">{erreur}</p>}
-      {/* GABARIT-3D-1 (pilote) — bouton ADMIN du terrain réel, quel que soit le statut du gabarit
+      {/* GABARIT-3D-1 (pilote) — bouton du terrain réel, quel que soit le statut du gabarit
           (la scène dégrade proprement : terrain + contours restent utiles sur un calcul incomplet).
           PDF-RETOUCHES-1 (n° 22, Vic) — disponible AUSSI sur une parcelle inconstructible : on veut pouvoir
           regarder le terrain quand même (la scène sert terrain + contour cadastral, sans zone d'implantation ;
-          vérifié sur 97415000DS0407). Libellé : « Vue 3D du terrain réel ». */}
-      {admin && target && res && (
+          vérifié sur 97415000DS0407). Libellé : « Vue 3D du terrain réel ».
+          COCORICO-2 (lot A) — affiché pour tout compte dès que le gabarit est calculé (plus de garde admin). */}
+      {target && res && (
         <Bouton niveau="secondaire" ton="vert" data-gabarit-viewer-3d
           onClick={() => setViewer3dOpen(true)} className="w-full justify-center">
           Vue 3D du terrain réel

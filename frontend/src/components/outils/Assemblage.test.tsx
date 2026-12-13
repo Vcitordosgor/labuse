@@ -18,7 +18,9 @@ const STUDY_OK = {
   liens: [{ a: '97415000CT1917', b: '97415000CT2565', type: 'bord', longueur_bord_m: 24.3, vide_m: null },
           { a: '97415000CT2565', b: '97415000CT3327', type: 'bord', longueur_bord_m: 18.1, vide_m: null }],
   isolees: [], surface_totale_m2: 14111,
-  sdp_combinee_m2: 11065, sdp_bati_conserve_m2: 11065, sdp_terrain_libere_m2: 12800,
+  // COCORICO-2 (lot F) — « Si conservé » affiché = `sdp_conserve_total_m2` (somme des résiduels par
+  // parcelle = colonne « Conservé », côté serveur), et non plus `sdp_bati_conserve_m2` (soustraction d'union).
+  sdp_combinee_m2: 11065, sdp_bati_conserve_m2: 11065, sdp_conserve_total_m2: 11065, sdp_terrain_libere_m2: 12800,
   sdp_existante_totale_m2: 1735, sdp_conserve_estimation: false,
   sdp_max_seule_m2: 10726, sdp_max_seule_conserve_m2: 9000,
   gain_ratio: 1.03, gain_pct: 3, gain_pct_libere: 19, n_proprietaires: 3, n_personnes_morales: 1, n_particuliers: 2,
@@ -183,14 +185,14 @@ describe('ASSEMBLAGE (H5) — étapes, contiguïté, isolées, plus de Courrier'
   })
 
   it('OUTILS-LOT-4 (pt 6) : note « * SDP bâti conservé estimée » seulement quand un astérisque est posé (conservé > 0)', async () => {
-    current = { ...STUDY_OK, sdp_conserve_estimation: true, sdp_bati_conserve_m2: 11065 }
+    current = { ...STUDY_OK, sdp_conserve_estimation: true, sdp_conserve_total_m2: 11065 }
     renderM16(); await verifier('[data-asm-charge]')
     expect(document.querySelector('[data-asm-sdp-conserve]')?.textContent).toContain('*')
     expect(document.querySelector('[data-asm-sdp-estimation]')).toBeTruthy()
   })
 
   it('OUTILS-LOT-4 (pt 6) : « aucun ajout estimé » (conservé = 0) → ni astérisque ni note orpheline', async () => {
-    current = { ...STUDY_OK, sdp_conserve_estimation: true, sdp_bati_conserve_m2: 0 }
+    current = { ...STUDY_OK, sdp_conserve_estimation: true, sdp_conserve_total_m2: 0 }
     renderM16(); await verifier('[data-asm-charge]')
     expect(document.querySelector('[data-asm-sdp-conserve]')?.textContent).toContain('aucun ajout estimé')
     expect(document.querySelector('[data-asm-sdp-conserve]')?.textContent).not.toContain('*')

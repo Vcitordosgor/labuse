@@ -64,6 +64,11 @@ export function TimeMachine({ center }: { center?: [number, number] | null }) {
   // barre de contrôle en surimpression sur la carte. Seule la poignée de glissement reste sur la carte.
   const leftKey = useApp((s) => s.cmpLeft)
   const rightKey = useApp((s) => s.cmpRight)
+  // COCORICO-2 (lot D) — le fond ancien ne dépasse JAMAIS son zoom natif : le comparateur s'ouvre au
+  // plus petit `maxzoom` des deux fonds choisis (plafonné à 17), au lieu de forcer 17 et de sur-zoomer
+  // (le fond 1950-1965 s'arrête à z15 → ouverture à z15, net ; les vues récentes gardent 17).
+  const openZoom = useMemo(() => Math.min(17,
+    BASEMAP_SOURCES[leftKey]?.maxzoom ?? 17, BASEMAP_SOURCES[rightKey]?.maxzoom ?? 17), [leftKey, rightKey])
   // TEMPS (refonte) — la parcelle DÉSIGNÉE (M08), épinglée sur LES DEUX fonds (contour mint appuyé),
   // pour ne jamais la perdre en glissant la poignée. Son contour ignore le filtre de statut de 'p'.
   const pinIdu = useApp((s) => s.tempsPinIdu)
@@ -169,7 +174,7 @@ export function TimeMachine({ center }: { center?: [number, number] | null }) {
       if (m === past) (m.getSource('cad-epoque') as maplibregl.GeoJSONSource | undefined)?.setData(cadFC.current as never)
     })
     addParcels(past); addParcels(now)
-    if (center) { past.jumpTo({ center, zoom: 17 }) }
+    if (center) { past.jumpTo({ center, zoom: openZoom }) }
     return () => { pick++; past.remove(); now.remove(); maps.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -178,8 +183,13 @@ export function TimeMachine({ center }: { center?: [number, number] | null }) {
   // → center change ; l'init ne s'exécute qu'une fois). jumpTo l'une → la synchro recadre l'autre.
   useEffect(() => {
     if (!center) return
-    for (const m of maps.current ?? []) m.jumpTo({ center, zoom: 17 })
-  }, [center])
+    for (const m of maps.current ?? []) m.jumpTo({ center, zoom: openZoom })
+  }, [center, openZoom])
+  // COCORICO-2 (lot D) — si le fond choisi change pour un fond à maxzoom plus bas (ex. passage à 1950),
+  // on ramène la vue à son zoom natif pour ne jamais sur-zoomer (on ne force pas le zoom-in à l'inverse).
+  useEffect(() => {
+    for (const m of maps.current ?? []) if (m.getZoom() > openZoom) m.jumpTo({ center: m.getCenter(), zoom: openZoom })
+  }, [openZoom])
 
   // Fond de gauche / de droite : posés au montage, ré-échangés sur place si le choix change.
   useEffect(() => {
@@ -220,8 +230,9 @@ export function TimeMachine({ center }: { center?: [number, number] | null }) {
       const el = document.createElement('div')
       el.setAttribute('data-temps-idu', pinIdu ?? '')
       el.textContent = pinIdu ?? ''
+      // COCORICO-2 (lot D) — z-index 20 (> poignée z-10) : l'étiquette IDU passe AU-DESSUS de la poignée du volet.
       el.style.cssText = 'font:600 10px ui-monospace,Menlo,monospace;color:#4ADE80;background:rgba(6,17,11,.82);'
-        + 'padding:2px 7px;border-radius:5px;letter-spacing:.06em;white-space:nowrap;pointer-events:none;transform:translateY(-8px)'
+        + 'padding:2px 7px;border-radius:5px;letter-spacing:.06em;white-space:nowrap;pointer-events:none;z-index:20;transform:translateY(-8px)'
       // RETOURS-11 C9 (03/09) — l'étiquette IDU se pose AU-DESSUS DU CONTOUR (bord haut de la parcelle),
       // jamais dessus : ancre = [centroïde en X, latitude MAX de la géométrie en Y], ancrée par le bas.
       const centroid = feat.centroid as [number, number]
@@ -235,8 +246,8 @@ export function TimeMachine({ center }: { center?: [number, number] | null }) {
       const mk = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(ancre).addTo(past)
       labelMarkers.current.push(mk)
     }
-    if (feat) for (const m of maps.current ?? []) m.jumpTo({ center: feat.centroid as [number, number], zoom: 17 })
-  }, [cible.data, pinIdu])
+    if (feat) for (const m of maps.current ?? []) m.jumpTo({ center: feat.centroid as [number, number], zoom: openZoom })
+  }, [cible.data, pinIdu, openZoom])
 
   // Lot B — pose le parcellaire d'époque (mère d'origine) sur le volet AVANT (carte gauche) uniquement,
   // et l'efface dès que le chip retombe / la période change / la parcelle change. Le contour
