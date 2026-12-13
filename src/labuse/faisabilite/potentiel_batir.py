@@ -135,6 +135,78 @@ def where_a_construire(p_alias: str = "p") -> str:
         f"                 AND au_ac.classe IN ({au_in}))")
 
 
+#: MOTIF-INCONSTRUCTIBLE-1 — motif de la cause `terrain_exigu` quand aucune raison n'est nommée.
+MOTIF_EXIGU = "Terrain trop exigu pour un projet"
+#: part de la parcelle à partir de laquelle une contrainte servie devient LA raison (seuil du moteur
+#: pour `ppr_rouge` ; la cascade ne pose d'ailleurs ses lignes EBC/ER bloquantes que si elles sont
+#: majoritaires).
+SEUIL_DOMINANT_PCT = 50
+
+#: Les trois contraintes que la cascade SERVIE nomme avec leur part de la parcelle (lignes
+#: HARD_EXCLUDE) : zone rouge du PPR (onglet risques), espace boisé classé et emplacement réservé
+#: (prescriptions du PLU). Ordre de priorité du motif : rouge, puis EBC, puis ER.
+_CONTRAINTES_SERVIES = text(
+    "SELECT cr.parcel_id AS pid, "
+    "  max(CASE WHEN cr.layer_name = 'risques' AND cr.detail LIKE '%PPR zone rouge%' "
+    "      THEN (regexp_match(cr.detail, 'PPR zone rouge.* ([0-9]+) % de la surface'))[1]::int END) AS rouge, "
+    "  max(CASE WHEN cr.layer_name = 'prescription_plu' AND cr.detail LIKE 'Espace boisé classé%' "
+    "      THEN (regexp_match(cr.detail, '([0-9]+) % de la parcelle'))[1]::int END) AS ebc, "
+    "  max(CASE WHEN cr.layer_name = 'prescription_plu' AND cr.detail LIKE 'Emplacement réservé%' "
+    "      THEN (regexp_match(cr.detail, '([0-9]+) % de la parcelle'))[1]::int END) AS er "
+    "FROM dryrun_cascade_results cr "
+    "WHERE cr.run_label = :run AND cr.parcel_id = ANY(:pids) AND cr.result = 'HARD_EXCLUDE' "
+    "  AND cr.layer_name IN ('risques', 'prescription_plu') "
+    "GROUP BY cr.parcel_id")
+
+
+def contraintes_servies(db: Session, pids: list[int]) -> dict[int, dict]:
+    """{parcel_id → {"rouge": %, "ebc": %, "er": %}} LU dans la cascade SERVIE (lignes déjà
+    affichées par la fiche et les documents). Aucun recalcul, aucune écriture. Best-effort."""
+    if not pids:
+        return {}
+    try:
+        from .. import runs
+        with db.begin_nested():
+            rows = db.execute(_CONTRAINTES_SERVIES, {"run": runs.cascade(), "pids": list(pids)}).all()
+    except Exception:  # noqa: BLE001 — cascade absente (base de test nue) : on garde le motif
+        return {}
+    return {int(r.pid): {"rouge": r.rouge, "ebc": r.ebc, "er": r.er} for r in rows}
+
+
+def motif_contrainte(c: dict | None) -> str | None:
+    """Motif client d'une parcelle `terrain_exigu` quand une contrainte servie est DOMINANTE ;
+    None sinon (le motif « trop exigu » reste, juste pour une micro-parcelle ou des reculs)."""
+    c = c or {}
+    def _dom(k):
+        v = c.get(k)
+        return v is not None and int(v) >= SEUIL_DOMINANT_PCT
+    if _dom("rouge"):
+        return f"Zone rouge du PPR sur {int(c['rouge'])} % de la parcelle — inconstructible"
+    if _dom("ebc"):
+        return f"Espace boisé classé sur {int(c['ebc'])} % de la parcelle — inconstructible"
+    if _dom("er"):
+        # ce que le moteur conclut : l'ER ÉPUISE l'assiette APRÈS reculs (engine, raison
+        # `emplacement_reserve`) — pas « toute la parcelle est réservée ».
+        return (f"Emplacement réservé sur {int(c['er'])} % de la parcelle : le terrain restant "
+                "ne suffit pas une fois appliqués les reculs")
+    return None
+
+
+def motifs_exigu_servis(db: Session, pids: list[int]) -> dict[int, str]:
+    """{parcel_id → motif nommé} pour les parcelles `terrain_exigu` dont une contrainte servie est
+    dominante. Source UNIQUE pour le potentiel, le verdict servi et l'Analyse."""
+    out = {}
+    for pid, c in contraintes_servies(db, pids).items():
+        m = motif_contrainte(c)
+        if m:
+            out[pid] = m
+    return out
+
+
+#: préfixes des motifs nommés ci-dessus (l'Analyse s'y aligne).
+PREFIXES_MOTIFS_NOMMES = ("Zone rouge du PPR sur ", "Espace boisé classé sur ", "Emplacement réservé sur ")
+
+
 def _fmt_m2(v: float) -> str:
     return f"{round(v):,}".replace(",", " ")
 
@@ -222,7 +294,7 @@ def _assemble(sdp_raw, cause, constr_label, au_classe, zone_fam, zone_lib,
     elif cause is not None:
         # cause résiduelle brute → formulation client (jamais le slug nu).
         if str(cause).startswith("terrain_exigu"):
-            motif = "Terrain trop exigu pour un projet"
+            motif = MOTIF_EXIGU
         elif str(cause).startswith("habitat_interdit"):
             motif = "Habitat interdit dans cette zone"
         elif str(cause).startswith("assiette_a_verifier"):
@@ -388,6 +460,18 @@ def potentiel_batir_batch(db: Session, idus: list[str]) -> dict[str, dict]:
             m = "contrainte à vérifier"
             res["motif"] = m
             res["libelle"] = f"Rien à bâtir — {m}"
+    # MOTIF-INCONSTRUCTIBLE-1 — « Terrain trop exigu » ÉCRASAIT la vraie raison : le run résiduel
+    # n'écrit que `terrain_exigu`, jamais sa raison fine (`exigu_raison`). Sur une parcelle à
+    # dominante ROUGE du PPR (CH0041 : 1 416 m², rouge 100 %), la fiche disait « trop exigu ». La part
+    # rouge est DÉJÀ servie par la cascade (onglet risques, « PPR zone rouge — N % de la surface ») :
+    # on la lit, sans recalcul ni écriture, et on nomme la zone rouge quand elle est DOMINANTE (≥ 50 %,
+    # même seuil que le moteur pour la raison `ppr_rouge`).
+    _exigus = {row["pid"]: idu for idu, row in rows.items()
+               if out[idu].get("motif") == MOTIF_EXIGU}
+    if _exigus:
+        for pid, m in motifs_exigu_servis(db, list(_exigus)).items():
+            out[_exigus[pid]]["motif"] = m
+            out[_exigus[pid]]["libelle"] = f"Rien à bâtir — {m}"
     # OUTIL-ASSEMBLAGE-FIX-9 (LOT 3) — ZONE À URBANISER FERMÉE : le run servi (parcel_residuel, figé) a pu
     # chiffrer une capacité pour une zone AU fermée (`constructible_neuf=False`) alors que le moteur LIVE la
     # zéro (CP1639 : AU3st + éclat U3c → 11 294 m² fantômes). On lit le verdict LIVE (`parcel_faisabilite`,

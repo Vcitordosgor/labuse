@@ -148,7 +148,7 @@ def _sql(db: Session) -> str:
     pc_join = "LEFT JOIN parcel_constructibilite pc ON pc.parcel_id = prc.id" if has_pc else ""
     au_cols = "au.classe AS au_classe" if has_au else "NULL AS au_classe"
     au_join = "LEFT JOIN parcel_au_statut au ON au.parcel_id = prc.id" if has_au else ""
-    return (f"SELECT s.parcelle_id AS idu, s.tier, s.rang, rsd.sdp_residuelle_m2, rc.cause AS resid_cause, "
+    return (f"SELECT s.parcelle_id AS idu, prc.id AS pid, s.tier, s.rang, rsd.sdp_residuelle_m2, rc.cause AS resid_cause, "
             f"{zp_cols}, {pc_cols}, {au_cols}, {fb_cols}, {ex_col} "
             f"FROM parcel_p_score_v2 s {fb_join} {ex_join} {zp_join} "
             "LEFT JOIN parcels prc ON prc.idu = s.parcelle_id "
@@ -177,6 +177,11 @@ def _label_bati(tier: str, row) -> str | None:
             else "Bâtie — construite au maximum")
 
 
+#: MOTIF-INCONSTRUCTIBLE-1 — avertissement de la cause `terrain_exigu` sans raison nommée ;
+#: remplacé par la zone rouge du PPR quand la cascade servie la dit dominante (verdict_servi_batch).
+AVERT_EXIGU = "Terrain trop exigu pour un projet — rien à bâtir."
+
+
 def _avertissement_non_constructible(constr_label, au_classe, resid_cause,
                                      zone_lib) -> str | None:
     """CLASSEMENT-USAGE-1 (défaut 3) — l'avertissement client d'une parcelle servable mais sans
@@ -199,7 +204,7 @@ def _avertissement_non_constructible(constr_label, au_classe, resid_cause,
         if str(resid_cause).startswith("zone_non_constructible"):
             return f"Zone non constructible{z} — rien à bâtir."
         if str(resid_cause).startswith("terrain_exigu"):
-            return "Terrain trop exigu pour un projet — rien à bâtir."
+            return AVERT_EXIGU
         if str(resid_cause).startswith("habitat_interdit"):
             return f"Habitat interdit dans cette zone{z} — rien à bâtir."
         if str(resid_cause).startswith("assiette_a_verifier"):
@@ -268,8 +273,21 @@ def verdict_servi_batch(db: Session, idus: list[str], run: str | None = None) ->
     out: dict[str, dict] = {i: dict(NON_EVALUEE) for i in idus}
     if not idus:
         return out
+    exigus: dict[int, str] = {}
     for r in db.execute(text(_sql(db)), {"run": run, "idus": list(idus)}).mappings().all():
         out[r["idu"]] = _traduire(r["idu"], r, run)
+        if r.get("pid") is not None and out[r["idu"]].get("avertissement") == AVERT_EXIGU:
+            exigus[int(r["pid"])] = r["idu"]
+    # MOTIF-INCONSTRUCTIBLE-1 — même lecture que `potentiel_batir` (un seul verdict, partout) : la
+    # contrainte SERVIE par la cascade (rouge PPR, EBC, ER) nomme la vraie raison quand elle domine.
+    if exigus:
+        from .faisabilite.potentiel_batir import motifs_exigu_servis
+        for pid, m in motifs_exigu_servis(db, list(exigus)).items():
+            v = out[exigus[pid]]
+            avert = m + " — rien à bâtir."
+            if v.get("motif") == AVERT_EXIGU:
+                v["motif"] = avert
+            v["avertissement"] = avert
     return out
 
 
