@@ -98,6 +98,8 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
         return v.get(cle) or "<p>Dessin indisponible pour cette variante.</p>"
     rouge = d["manque"] or not d["coherent"] or d["statut"] != "Exploitable en pré-faisabilité"
     mode_parking = {"aerien": " · Stationnement en surface", "sous_sol": " · Stationnement en sous-sol"}.get(st.get("mode"), "")
+    if t.get("voie_hypothese"):
+        mode_parking += " · Voie supposée, alignement à confirmer"
     synthese = (f"<p>{texte(_type_projet_label(e.get('type_projet')))} · zone {texte(r.get('zone'))} · "
                 f"{texte(v.get('niveaux_label'))} · {texte(titre)}{mode_parking}</p>"
                 f'<div class="verdict {"attention" if rouge else ""}"><b>{texte(d["verdict"])}</b>'

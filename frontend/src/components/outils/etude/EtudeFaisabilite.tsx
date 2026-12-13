@@ -202,6 +202,15 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     setPark(cible.demande.stationnement === 'sous_sol' ? 'ss' : 'air')
   }
 
+  // À la première ouverture, montrer directement la révision retenue pour le prix.
+  // Une sélection manuelle ou une archive garde son propre dessin.
+  useEffect(() => {
+    if (step === 5 && !archive && !retenue && !ref && base.surfaceRequise && prix &&
+        recette?.programme?.mode === 'maximum') {
+      choisir(prix)
+    }
+  }, [step, archive, retenue, ref, base.surfaceRequise, prix, recette])
+
   // quand l'analyse aboutit (ou échoue), l'écran de calcul laisse place à l'étude (ou au message).
   useEffect(() => { if (step === 4 && (analyse.isSuccess || analyse.isError)) setStep(analyse.isError ? 3 : 5) }, [analyse.isSuccess, analyse.isError, step])
 
