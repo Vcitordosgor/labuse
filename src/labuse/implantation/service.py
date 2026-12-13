@@ -1736,6 +1736,8 @@ def _calculer_payload(session, entree, cotes):
         # ETUDE-PRO-1 (phase 2b) — un Studio dans la répartition entre au catalogue des modules (surface saisie ou
         # défaut `modules_optionnels`) ; un programme T1–T4 ordinaire laisse les conventions inchangées.
         _specs_max = {k: v for k, v in specs_programme(programme).items() if v["base"] == "Studio"}
+        if (maximum.parts.get("Studio") or maximum.fixes.get("Studio")) and not _specs_max:
+            _specs_max = specs_programme({"lignes": [{"type": "Studio"}]})
         conv = conventions_programme(conv, _specs_max, programme)
     if isinstance(programme, dict) and programme.get("mode") == "saisi":
         demande, repartition, surfaces = _programme_vers_demande(programme)
