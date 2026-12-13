@@ -1159,8 +1159,10 @@ export interface GabFeatureCollection {
 }
 export const getGabaritRelief = (idu: string) =>
   j<{ source: string; maille_m: number }>(`/outils/gabarit/relief/${encodeURIComponent(idu)}`)
-export const getGabarit = (idu: string) =>
-  j<GabaritResult>(`/outils/gabarit/${encodeURIComponent(idu)}`)
+// COCORICO-4 (lot M, temps 2) — `force` rejoue le calcul normal sur une parcelle marquée voirie
+// (lien « Calculer quand même ») ; par défaut une parcelle voirie rend un message, pas d'enveloppe.
+export const getGabarit = (idu: string, force = false) =>
+  j<GabaritResult>(`/outils/gabarit/${encodeURIComponent(idu)}${force ? '?force=1' : ''}`)
 
 // GABARIT-3D-1 (pilote, admin) — scène 3D servie (maillage, contours, bâti, coupes, métadonnées).
 // Lue par la visionneuse Three.js ; le PDF lit la MÊME scène côté serveur.
@@ -2692,6 +2694,11 @@ export const promoteursActifs = (commune: string) => j<Record<string, any>>(`/pa
 
 // ── M22 + Bilan (faisabilité bidirectionnelle) ──
 export const getFaisabilite = (idu: string) => j<Record<string, any>>(`/modules/faisabilite/${idu}`)
+
+// COCORICO-4 (lot M, temps 2) — marquage « voirie ou espace commun » d'une parcelle (robinet unique).
+// Sert l'écran Étude à afficher « pas de calcul » + « Calculer quand même » avant tout calcul.
+export const getVoirieMarquage = (idu: string) =>
+  j<{ marquee: boolean } & Partial<import('./types').VoirieMarquage>>(`/modules/voirie/${idu}`)
 // FAISABILITE-1 (lot D) — recalcule la capacité (11 étapes + fourchette) avec des hypothèses Estimé
 // surchargées (« et si… »). UN SEUL moteur côté back (parcel_faisabilite) → aucune divergence.
 export const postFaisabiliteRecalcul = (idu: string, overrides: Record<string, number>) =>

@@ -2331,6 +2331,16 @@ def _hyp_modifiables(commune: str | None) -> list[dict]:
     return hypotheses_modifiables(Hypotheses.charger(commune))
 
 
+@router.get("/voirie/{idu}")
+def voirie_marquage(idu: str, db: Session = Depends(get_db)) -> dict:
+    """COCORICO-4 (lot M, temps 2) — marquage « voirie ou espace commun » d'une parcelle (robinet
+    unique voirie_compute). Sert l'écran Étude de faisabilité à décider s'il affiche le message
+    « pas de calcul » + « Calculer quand même » avant tout calcul. `{marquee:false}` si non marquée."""
+    idu = _check_idu(idu)
+    from .. import voirie_compute
+    return voirie_compute.lire_marquage(db, idu) or {"marquee": False}
+
+
 @router.get("/faisabilite/{idu}")
 def faisabilite_sens1(idu: str, db: Session = Depends(get_db)) -> dict:
     """SENS 1 (parcelle → programme) : « que peut accueillir ce terrain ? » + bilan économique."""
