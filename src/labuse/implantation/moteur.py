@@ -420,6 +420,8 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         motif = "configuration sans bâtiment complet" if forme != "barre" else "aucun module implantable"
         return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, motif)
     def _finir(scene, complement=True, decaler=True):
+        # Une scène reconstruite pour la répartition exacte garde ses retraits et sa mitoyenneté.
+        scene.terrain_etude = terrain
         # ETUDE-REPRISE-4 (étape 10) — commerce / local commun en rez-de-chaussée, sur choix du client.
         if getattr(conv, "rdc_activite", None):
             reserver_rdc(scene, conv)
@@ -441,6 +443,12 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
                 scene.relief_sous_bati_m = round(min(float(_pente.get("denivele_m") or 0.0),
                                                      float(_pente.get("pente_moyenne_pct") or 0.0) / 100.0
                                                      * max(_x1 - _x0, _y1 - _y0)), 1)
+        if stationnement_mode == "rdc":
+            if niveaux < 2 or conv.rdc_activite or getattr(scene, "stationnement_reserve", False):
+                return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
+                                      "rez-de-chaussée indisponible pour le stationnement")
+            scene.parking_rdc = True
+            scene.objets = [o for o in scene.objets if not (o.kind == "module" and o.niveau == 0)]
         objets_batiment = [o for o in scene.objets if o.kind not in ("place", "allee", "acces")]
         cible = cap_mod._places_imposees(scene, conv, regles, type_projet)[0] or 0
         # ETUDE-V6-2 (Lot 3) — sous-sol : places au niveau −1 (le sol reste libre → plus de logements) ;
@@ -468,6 +476,13 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         # de 32 à 36 logements par palier de 4 et 36 demandait 40 places pour 39 → plan jeté, retombée à 32.
         _places_ok = (((scene.sous_sol or {}).get("places") or 0) + len(scene.of("place"))
                       if stationnement_mode == "sous_sol" else len(scene.of("place")))
+        if stationnement_mode == "rdc":
+            from shapely.ops import unary_union
+            projection = unary_union([o.geom_local for o in scene.of("batiment_emprise")])
+            scene.places_sous_immeuble = sum(projection.covers(o.geom_local) for o in scene.of("place"))
+            if not scene.places_sous_immeuble:
+                return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
+                                      "aucune place entière sous le bâtiment")
         scene.logements_retires_stationnement = retirer_pour_stationnement(scene, conv, regles, type_projet,
                                                                           _places_ok or 0, repartition)
         poser_espaces_libres(scene)

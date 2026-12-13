@@ -36,7 +36,7 @@ const _M2_PLACE_JAUGE = 25
 // ETUDE-V6-7 (item 6) — numérateur = BANDE de bâtiment (vraie forme, servie par le moteur), pas toute la
 // zone ; en sous-sol, borné par la capacité des places au −1 (per-niveau servi) ÷ places par logement.
 function enveloppeJauge(jd: EtudeJaugeOut | undefined, demande: Record<string, number>, surfaceDe: (t: string) => number,
-                        stationnement: 'aerien' | 'sous_sol' = 'aerien') {
+                        stationnement: 'aerien' | 'sous_sol' | 'rdc' = 'aerien') {
   if (!jd || !jd.estimable) return null
   const total = Object.values(demande).reduce((s, n) => s + n, 0)
   const bande = jd.bande_batiment_m2 ?? jd.zone_implantation_m2 ?? 0
@@ -991,10 +991,10 @@ function LotissementHypotheses({ hyp, setHyp, onRecalculer, enCours, onModifie }
 function StationnementResultat({ regimes, placesActive, commune, zone, mode, niveaux, mixite }: {
   regimes: EtudeStationnementRegimes
   placesActive: number; commune?: string | null; zone?: string | null
-  mode: 'aerien' | 'sous_sol'; niveaux?: number
+  mode: 'aerien' | 'sous_sol' | 'rdc'; niveaux?: number
   mixite?: { regle: EtudeRegle | null; applicable: boolean | null; aides: number | null; sdp_aidee: number | null; satisfaite_social?: boolean | null } | null
 }) {
-  const lieu = mode === 'sous_sol' ? `au sous-sol (${(niveaux ?? 1) >= 2 ? 'niveaux −1 et −2' : 'niveau −1'})` : 'en aérien (au sol)'
+  const lieu = mode === 'sous_sol' ? `au sous-sol (${(niveaux ?? 1) >= 2 ? 'niveaux −1 et −2' : 'niveau −1'})` : mode === 'rdc' ? 'en rez-de-chaussée sous immeuble' : 'en aérien (au sol)'
   const g = regimes.general, pf = regimes.plafond_national
   const regleG = g.regle_courte ?? (g.ratio_par_logement != null ? `${fmtDec(g.ratio_par_logement)} place/logt` : 'un barème par typologie')
   return (

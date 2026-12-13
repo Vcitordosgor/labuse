@@ -728,7 +728,7 @@ def _ground_tiles(scene: Scene):
     for o in scene.objets:
         # ETUDE-V6-2 (Lot 3) — la rampe de sous-sol est un objet du PLAN DE SOL : elle PAVE l'assiette
         # au même titre que l'accès aérien (sinon la somme des surfaces ne boucle pas).
-        if o.kind in ("place", "allee", "acces", "rampe", "espace_libre"):
+        if o.kind in ("place", "allee", "acces", "rampe", "espace_libre", "sol_couvert"):
             out.append(o)
         elif o.kind in ("module", "noyau", "coursive", "rdc_activite") and o.niveau == 0:
             # ETUDE-REPRISE-4 (étape 10) — le commerce / local commun du rez-de-chaussée remplace des modules du
@@ -752,12 +752,15 @@ def verifier_geometrie(scene: Scene, terrain, conv: Conventions, cap: Capacite,
     checks.append(CheckGeo("bâtiments ⊆ zone d'implantation", not hors,
                            f"{len(hors)} hors zone" if hors else f"{len(batis)} bâtiment(s) dans la zone"))
 
-    bati_u = unary_union(batis) if batis else None
+    obstacles = [o.geom_world for o in scene.obstacles_sol()] if getattr(scene, "parking_rdc", False) else batis
+    bati_u = unary_union(obstacles) if obstacles else None
     dedans = all(assiette.buffer(_TOL_CONTENU).contains(g) for g in places + allees + acces)
     hors_bati = True
     if bati_u is not None:
         hors_bati = all(g.intersection(bati_u).area <= _TOL_AIRE for g in places + allees + acces)
-    checks.append(CheckGeo("places/allées/accès ⊆ assiette, hors bâti", dedans and hors_bati))
+    libelle = ("Stationnement hors noyaux et circulations du RDC" if getattr(scene, "parking_rdc", False)
+               else "places/allées/accès ⊆ assiette, hors bâti")
+    checks.append(CheckGeo(libelle, dedans and hors_bati))
 
     # non-chevauchement sur TOUS les couples du plan de sol (aire d'intersection = 0)
     tiles = [(o.geom_world if o.geom_world.is_valid else o.geom_world.buffer(0))

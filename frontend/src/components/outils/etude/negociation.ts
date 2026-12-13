@@ -64,7 +64,7 @@ export function montantCentimes(saisie: string) {
 
 export function sousSolAConfier(v: EtudeVariante, modeDemande?: EtudeIn['stationnement']) {
   // Les anciennes révisions ne certifiaient jamais la continuité depuis la rue.
-  return (v.stationnement?.mode ?? modeDemande) === 'sous_sol' && v.decision?.sous_sol_a_confier !== false
+  return (v.stationnement?.mode ?? modeDemande) === 'sous_sol' && !v.stationnement?.prix_sous_reserve && v.decision?.sous_sol_a_confier !== false
 }
 
 export function bilan(v: EtudeVariante, saisies: string[]) {
@@ -88,4 +88,41 @@ export function bilan(v: EtudeVariante, saisies: string[]) {
   if (!Number.isSafeInteger(cout)) return null
   return { recettes: recettes / 100, cout: cout / 100, solde: (recettes - cout) / 100,
     disponibleCentimes: recettes - travaux - stationnement - divers }
+}
+
+export function nomParking(d: EtudeIn) {
+  if (d.stationnement === 'rdc') return 'RDC sous immeuble'
+  if (d.stationnement === 'sous_sol') return d.niveaux_sous_sol === 2 ? 'Deux sous-sols' : 'Un sous-sol'
+  return 'Surface'
+}
+
+export async function chercherStationnement(body: EtudeIn, calculer: (d: EtudeIn) => Promise<EtudePayload>,
+  signal: AbortSignal, progression: (message: string) => void) {
+  const essais: Solution[] = []
+  const demandes = body.programme?.mode === 'maximum' ? [
+    { ...body, stationnement: 'aerien', niveaux_sous_sol: undefined },
+    { ...body, stationnement: 'rdc', niveaux_sous_sol: undefined },
+    { ...body, stationnement: 'sous_sol', niveaux_sous_sol: 1 },
+    { ...body, stationnement: 'sous_sol', niveaux_sous_sol: 2 },
+  ] : [body]
+  let meilleure: Solution | undefined
+  let capacite = 0
+  for (const demande of demandes) {
+    signal.throwIfAborted()
+    if (demandes.length > 1) progression(nomParking(demande))
+    const resultat = await calculer(demande)
+    signal.throwIfAborted()
+    const plan = resultat.variantes?.find(v => !v.absente && v.role === 'votre_programme')
+    const essai = { demande, resultat, ref: plan?.ref ?? '' }
+    essais.push(essai)
+    if (resultat.hors_perimetre || demandes.length === 1) break
+    if (!plan || !resultat.revision_id || !plan.decision?.coherent ||
+        plan.decision.plan !== plan.resume.logements || plan.decision.statut === 'À revoir' ||
+        plan.controles?.some(c => c.resultat === 'Échoué') || sousSolAConfier(plan)) continue
+    if (plan.resume.logements > capacite) {
+      meilleure = essai
+      capacite = plan.resume.logements
+    }
+  }
+  return { selection: meilleure ?? essais[0], essais }
 }

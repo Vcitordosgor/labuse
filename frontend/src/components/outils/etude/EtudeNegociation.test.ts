@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { EtudePdfIn, EtudeVariante } from '../../../lib/api'
-import { retouche, signature, couches, bilan, montantCentimes } from './negociation'
+import type { EtudePayload, EtudePdfIn, EtudeVariante } from '../../../lib/api'
+import { chercherStationnement, retouche, signature, couches, bilan, montantCentimes } from './negociation'
 
 const source: EtudePdfIn = {
   idus: ['a', 'b'], type_projet: 'collectif', stationnement: 'sous_sol', niveaux_sous_sol: 1,
@@ -61,4 +61,21 @@ describe('Bilan chiffré de la révision', () => {
       travaux_m2: '1', parking_place: '1', foncier: '0', autres: '0', source: 'Essai' }
     expect(retouche({ ...source, annexe_economique: h }, 'profondeur', 10)).not.toHaveProperty('annexe_economique')
   })
+})
+
+it('compare les quatre parkings et exclut le plus grand plan si un contrôle échoue', async () => {
+  const essais: string[] = []
+  const resultat = await chercherStationnement({ idus: ['a'], programme: { mode: 'maximum' } }, async demande => {
+    const logements = 10 + essais.length
+    const variante = {
+      ...plan, role: 'votre_programme', ref: 'votre_programme',
+      resume: { logements }, decision: { plan: logements, coherent: true, sous_sol_a_confier: true },
+      stationnement: { mode: demande.stationnement, prix_sous_reserve: demande.stationnement === 'sous_sol' },
+      controles: demande.niveaux_sous_sol === 2 ? [{ resultat: 'Échoué' }] : [],
+    }
+    return { revision_id: 'ER-' + logements, variantes: [variante] } as unknown as EtudePayload
+  }, new AbortController().signal, nom => essais.push(nom))
+  expect(essais).toEqual(['Surface', 'RDC sous immeuble', 'Un sous-sol', 'Deux sous-sols'])
+  expect(resultat.selection.demande.niveaux_sous_sol).toBe(1)
+  expect(resultat.selection.resultat.revision_id).toBe('ER-13')
 })

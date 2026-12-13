@@ -416,7 +416,9 @@ def _tableau(terrain, cap, scene=None) -> str:
 def _mode_statio(cap) -> str:
     """ETUDE-V6-7 (item 5) — libellé du MODE RÉEL de stationnement, jamais « aérien » en sous-sol."""
     if getattr(cap, "stationnement_mode", "aerien") == "sous_sol":
-        return "sous-sol (niveau −1)"
+        return "sous-sol (−1 et −2)" if getattr(cap, "places_niveau_moins2", 0) else "sous-sol (niveau −1)"
+    if getattr(cap, "stationnement_mode", None) == "rdc":
+        return "RDC sous immeuble"
     return "aérien"
 
 
@@ -712,8 +714,7 @@ def coupe_svg(scenario, contexte: Contexte, *, ref: str, genere_le: str, numero:
 
     # ── légende + cartouche (colonne de droite)
     # ETUDE-V6-7 (item 5) — la légende dit le MODE RÉEL (jamais « aérien » sur une étude en sous-sol).
-    _stat_lab = ("Stationnement sous-sol (−1)" if getattr(scene, "sous_sol", None)
-                 else "Stationnement aérien")
+    _stat_lab = "Stationnement " + _mode_statio(scenario.capacite)
     leg = [("#DC2626", "Terrain naturel échantillonné"), ("#2563EB", "Hauteur égout / faîtage (règle)"),
            ("#F5C6B8", "Bâtiment en coupe"), ("#E5E7EB", _stat_lab)]
     b.append(_txt(CCOL, CPY0 + 6, "LÉGENDE", size=10, weight="700"))

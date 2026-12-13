@@ -34,7 +34,7 @@ export function Comparer({ actuel, autre: comparaisonChoisie, base, garder, choi
     onSuccess: essai => { if (essai.issue === 'plan') garder(essai.solution) },
   })
   const a = surPlan(actuel)
-  const mode = (v: EtudeVariante) => v.stationnement.mode === 'sous_sol' ? 'Sous-sol' : v.stationnement.mode === 'aerien' ? 'Aérien' : '—'
+  const mode = (v: EtudeVariante) => v.stationnement.mode === 'rdc' ? 'RDC sous immeuble' : v.stationnement.mode === 'sous_sol' ? 'Sous-sol' : v.stationnement.mode === 'aerien' ? 'Aérien' : '—'
   const mesure = (x?: number | null) => x == null ? '—' : fmtDec(x, 1)
   const gradins = a?.gradins
   const tropBas = (gradins?.sous_sol_initial?.places_entieres ?? 0) > 0
@@ -122,6 +122,7 @@ export function BilanVariante({ solution, enSurface, ouvrir, exporter, enCours }
   return <details className="rounded-md border border-line bg-surface-2 p-3 text-sm">
     <summary className="cursor-pointer font-medium text-txt-hi">{enSurface ? 'Bilan de la base de prix en surface' : 'Bilan de cette variante'}</summary>
     <p className="my-2 text-xs text-txt-mut">{solution.resultat.revision_id?.slice(3,11)} · {v.role_label} · {v.resume.logements} logements · {v.stationnement.places} places</p>
+    {v.stationnement.prix_sous_reserve && <p className="text-amber">Prix sous réserve · rampe d'accès à confirmer par l'architecte.</p>}
     {reserve && <p className="mb-2"><strong>Prix foncier en attente.</strong> {reserve}</p>}
     <p className="mb-2 text-xs">Hypothèses en euros HT sur toute l’assiette. Saisissez les cinq postes, y compris les zéros. Le prix de vente s’applique aux logements dessinés à leurs surfaces saisies par type, varangues comprises.</p>
     <p className="mb-2 text-xs text-txt-mut">La valeur foncière DVF inclut la TVA éventuelle. Un prix communal par m² bâti doit être rapproché de votre prix HT par m² avec varangues. <a className="text-mint underline" href="https://explore.data.gouv.fr/fr/immobilier?onglet=faq" target="_blank" rel="noreferrer">Lire la méthode DVF</a></p>

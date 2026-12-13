@@ -29,7 +29,8 @@ def chiffrer(payload, variante, saisie):
     h = HypothesesEconomiques.model_validate(saisie)
     if h.revision_id != payload.get("revision_id") or h.scenario_ref != variante.get("ref"):
         raise ValueError("Le bilan appartient à une autre révision ou à une autre variante.")
-    if sous_sol_a_confier(variante, (payload.get("entrees") or {}).get("stationnement")):
+    if not variante.get("stationnement", {}).get("prix_sous_reserve") and sous_sol_a_confier(
+            variante, (payload.get("entrees") or {}).get("stationnement")):
         raise ValueError("Sous-sol à confier à un architecte. Le prix doit utiliser la révision du plan en surface.")
     decision = variante.get("decision") or {}
     logements = variante.get("resume", {}).get("logements")

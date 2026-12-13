@@ -285,6 +285,7 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
             "acces": sd["scenario"].get("acces"),
             # ETUDE-V6-2 (Lot 3) — parking enterré : mode, places au −1, emprise du sous-sol, rampe au sol.
             "mode": cap.stationnement_mode,
+            "places_sous_immeuble": getattr(scenario.scene, "places_sous_immeuble", 0),
             "places_sous_sol": cap.places_sous_sol,
             "emprise_sous_sol_m2": cap.emprise_sous_sol_m2,
             # ETUDE-V6-7 (item 3) — emprise AFFICHÉE = emprise DESSINÉE (le contour tracé), source unique.
@@ -466,7 +467,7 @@ def _actualiser_scenario(scenario, conv, regles):
     # 3) espaces libres RECALCULÉS sur le plan rogné (le sol libéré par les objets retirés redevient libre),
     #    puis RECALCUL de tout depuis la MÊME géométrie.
     from .geometrie import poser_espaces_libres
-    scene.objets = [o for o in scene.objets if o.kind != "espace_libre"]
+    scene.objets = [o for o in scene.objets if o.kind not in ("espace_libre", "sol_couvert")]
     poser_espaces_libres(scene)
     scene.finaliser_monde()
     newcap = cap_mod.calculer(scene, conv, regles, scenario.terrain,
@@ -1683,9 +1684,10 @@ def _calculer_payload(session, entree, cotes):
     type_projet = entree.get("type_projet") or "collectif"
     stationnement = entree.get("stationnement") or "aerien"
     terrain_mode = entree.get("terrain") or "libere"
-    # ETUDE-V6-7 (item 3) — le sous-sol est limité à UN SEUL niveau (on retire « 2 niveaux » : une 2ᵉ nappe
-    # de parking enterré n'est pas crédible sans étude géotechnique). Toute valeur reçue est ramenée à 1.
-    niveaux_sous_sol = 1
+    recherche = (entree.get("programme") or {}).get("mode") == "maximum"
+    niveaux_sous_sol = 2 if recherche and entree.get("niveaux_sous_sol") == 2 else 1
+    if stationnement == "rdc" and not recherche:
+        raise ValueError("Le parking sous immeuble nécessite une recherche de capacité.")
 
     # ETUDE-V6 (Lot D) — le LOTISSEMENT n'est pas un collectif : on branche la division foncière de
     # l'assiette (division-or à la demande, pas le batch île) et on sert un plan de division, pas des
@@ -1805,6 +1807,9 @@ def _calculer_payload(session, entree, cotes):
         _pg = _v.get("programme") if not _v.get("absente") else None
         if isinstance(_pg, dict):
             _pg["mixite_satisfaite_social"] = (type_projet == "social")
+            if maximum and stationnement == "sous_sol" and _v["stationnement"]["places_sous_sol"]:
+                _v["stationnement"]["prix_sous_reserve"] = not any(
+                    c["resultat"] == "Échoué" for c in _v["controles"])
 
     # ETUDE-V6-7 (item 2) — le DÉPASSEMENT parle du PLAN DESSINÉ (« votre programme »), pas d'un optimum par
     # type pris sur des scénarios différents : « tiennent » = la typologie réellement dessinée (vérité unique).

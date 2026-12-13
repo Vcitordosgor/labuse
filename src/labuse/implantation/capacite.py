@@ -241,6 +241,10 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
     pleine_terre = aire("espace_libre")
     assiette = scene.assiette_local.area
     reste = assiette - (bati + places_m2 + allees_m2 + acces_m2 + rampe_dessinee_m2 + pleine_terre)
+    if getattr(scene, "parking_rdc", False):
+        projection = unary_union([o.geom_local for o in scene.of("batiment_emprise")])
+        reste += sum(o.geom_local.intersection(projection).area for o in scene.objets
+                     if o.kind in ("place", "allee", "acces"))
     stat = places_m2 + allees_m2 + acces_m2
     # ETUDE-V6-2 (Lot 3) — sous-sol : les places sont au niveau −1 (aucun objet « place » au sol) ; on lit
     # leur nombre et l'emprise enterrée dans scene.sous_sol. Le sol n'est PAS entamé par le parking.
@@ -342,7 +346,7 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
         coursive_m2=round(coursive, 1),
         noyau_m2=round(sum(o.geom_local.area for o in scene.of("noyau")), 1),
         noyaux_par_batiment=noyaux_bat,
-        stationnement_mode=("sous_sol" if mode_ss else "aerien"),
+        stationnement_mode=("sous_sol" if mode_ss else "rdc" if getattr(scene, "parking_rdc", False) else "aerien"),
         places_sous_sol=(ss["places"] if mode_ss else 0),
         emprise_sous_sol_m2=(ss["emprise_m2"] if mode_ss else 0.0),
         rampe_m2=(ss.get("rampe_m2", 0.0) if mode_ss else 0.0),   # surface RÉELLE de la rampe (non clippée)

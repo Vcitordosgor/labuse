@@ -107,7 +107,14 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
                 + bloc(nombre(d["plan"]), "logements au plan")
                 + bloc(surface(resume.get("sdp_m2")), "clos estimé avec noyaux")
                 + bloc(nombre(st.get("places")), "places dessinées") + "</div>")
-    if sous_sol_a_confier(v, e.get("stationnement")):
+    if st.get("prix_sous_reserve"):
+        synthese += "<p><b>Sous-sol · rampe d'accès à confirmer par l'architecte.</b></p>"
+        if st.get("places_niveau_moins2"):
+            synthese += (f"<p>R−1 · {nombre(st['places_niveau_moins1'])} places. "
+                         f"R−2 · {nombre(st['places_niveau_moins2'])} places. Liaison entre niveaux à étudier.</p>")
+    elif st.get("mode") == "rdc":
+        synthese += f"<p>{nombre(st['places_sous_immeuble'])} places sous immeuble. Poteaux et hauteur libre à confirmer.</p>"
+    elif sous_sol_a_confier(v, e.get("stationnement")):
         synthese += '<p><b>Sous-sol à confier à un architecte.</b> Utiliser le dossier de la variante en surface comme base de prix.</p>'
     synthese += "<h2>Programme par type</h2>" + tableau(
         ["Logements", "Demande", "Plan", "Manque"],
@@ -146,7 +153,7 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
     if urgents:
         synthese += "<h2>À lever en priorité</h2><p>" + texte(" · ".join(urgents[:4])) + "</p>"
     html = page(site, synthese)
-    mode = {"sous_sol": "En sous-sol", "aerien": "En surface"}.get(st.get("mode"), "Mode à confirmer")
+    mode = {"sous_sol": "En sous-sol", "aerien": "En surface", "rdc": "Sous immeuble"}.get(st.get("mode"), "Mode à confirmer")
     stat = (payload.get("stationnement_regimes") or {}).get("general") or {}
     plan = f'<p>{texte(site)} · {texte(titre)}</p><div class="dessin">{dessin("planche_svg")}</div>'
     libelle = "hypothèse à confirmer" if e.get("type_projet") in ("senior", "etudiante") else "besoin calculé pour le plan"

@@ -5,7 +5,7 @@ import { useCalculEtude } from './useCalculEtude'
 // calcule déjà ; aucun calcul nouveau, aucun chiffre/voisin/voie/libellé de la maquette en dur. Une donnée
 // que le moteur ne renvoie pas n'est pas affichée. Hors lot (non construits) : vue aérienne, vue dans la
 // ville, mode Retoucher, bouton de partage.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   postEtudeParcelles, postEtudeStationnement, postEtudeJauge, getParcelGeojson,
@@ -23,7 +23,7 @@ import { PlanMasseSvg } from '../PlanMasseSvg'
 import { PlanParcelle } from './PlanParcelle'
 import { useBasePrix } from './useBasePrix'
 import { Comparer, BilanVariante } from './NegociationEtude'
-import { couches, type Solution } from './negociation'
+import { chercherStationnement, nomParking, surPlan, couches, type Solution } from './negociation'
 import { AlertesPlan, ControleLigne, nomControle } from './LectureEtude'
 import { VuesGradins } from './VuesGradins'
 import { Maquette3D } from './Maquette3DVue'
@@ -168,7 +168,13 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
 
   // ── analyse (le SEUL appel moteur lourd) ──
   const { calculer, attente } = useCalculEtude()
-  const analyse = useMutation({ mutationFn: (body: EtudeIn) => calculer(body) })
+  const recherche = useRef<AbortController | null>(null)
+  const [phase, setPhase] = useState('')
+  useEffect(() => () => recherche.current?.abort(), [])
+  const analyse = useMutation({
+    mutationFn: ({ body, signal }: { body: EtudeIn; signal: AbortSignal }) =>
+      chercherStationnement(body, calculer, signal, setPhase),
+  })
   const corps = (): EtudeIn => projet === 'lotissement' ? {
     idus: sel, type_projet: projet, stationnement: 'aerien',
     hypotheses: { lot_cible_m2: cible, perimetre_geojson: contour },
@@ -183,9 +189,15 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   const lancer = () => {
     const body = corps()
     retenir(undefined); garder(undefined)
-    setRecette(body); setArchive(false); setRef(null); setStep(4); analyse.mutate(body)
+    setRecette(body); setArchive(false); setRef(null); setStep(4)
+    recherche.current?.abort()
+    recherche.current = new AbortController()
+    setPhase('')
+    analyse.mutate({ body, signal: recherche.current.signal }, {
+      onSuccess: ({ selection }) => setRecette(selection.demande),
+    })
   }
-  const resultat = retenue ?? (archive ? lecture.data : analyse.data)
+  const resultat = retenue ?? (archive ? lecture.data : analyse.data?.selection.resultat)
   const variantes = resultat?.variantes?.filter(v => !v.absente) ?? []
   const active = ref ? variantes.find(v => v.ref === ref) : variantes.find(v => v.role === 'votre_programme') ?? variantes[0]
 
@@ -275,7 +287,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     { k: 'Type de projet', v: projet ? PROJETS.find((p) => p.k === projet)!.label : dash },
     { k: 'Programme', v: maximum && projet !== 'lotissement' ? 'Capacité maximale' : total ? `${total} logement${total > 1 ? 's' : ''}` : dash },
     { k: 'Détail', v: !maximum && total ? PROG.filter((p) => cnt[p.k] > 0).map((p) => `${cnt[p.k]} ${p.k}`).join(' · ') : dash },
-    { k: 'Stationnement', v: step >= 3 ? (park === 'ss' ? 'Sous-sol, 1 niveau' : 'Aérien') : dash },
+    { k: 'Stationnement', v: maximum && projet !== 'lotissement' ? 'Quatre modes comparés' : step >= 3 ? (park === 'ss' ? 'Sous-sol, 1 niveau' : 'Aérien') : dash },
     { k: 'Places exigées', v: !maximum && total && places != null ? String(places) : 'À vérifier' },
   ]
 
@@ -343,7 +355,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
       </section>}
       {step === 3 && projet !== 'lotissement' && maximum && <div className="p-4">{RecapCol}</div>}
       {step === 3 && projet !== 'lotissement' && !maximum && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, setExt, valideSurfaces, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: saisie === programme ? statio.data : undefined, RecapCol }} />}
-      {step === 4 && <EcranCalcul maximum={maximum && projet !== 'lotissement'} attente={attente} commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={projet === 'lotissement' ? null : total} onAnnuler={() => { analyse.reset(); setStep(3) }} />}
+      {step === 4 && <EcranCalcul maximum={maximum && projet !== 'lotissement'} attente={attente ?? (phase || null)} commune={v?.parcelles?.[0]?.commune} zone={v?.parcelles?.[0]?.zone_plu} total={projet === 'lotissement' ? null : total} onAnnuler={() => { recherche.current?.abort(); analyse.reset(); setStep(3) }} />}
       {step === 5 && pdf.erreur && <p role="alert" className="p-3 text-coral">{pdf.erreur}</p>}
       {step === 5 && archive && !rouvrir?.revision_id && <p className="p-3 text-amber">Ancien dossier. Dernier calcul disponible pour ces paramètres, version d’origine non garantie.</p>}
       {step === 5 && archive && lecture.isLoading && <p className="p-6">Ouverture de l’étude enregistrée…</p>}
@@ -365,8 +377,19 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
       {step === 5 && active && <section aria-label="Résultat principal" className="mx-4 mt-4 rounded-md border border-line bg-surface-2 p-4">
         <h2 className="font-semibold">Résultat principal pour le prix</h2>
         {planPrix && prix && planPrix.decision?.coherent && planPrix.decision.plan === planPrix.resume.logements
-          ? <p>{fmtInt(planPrix.resume.logements)} logements · {planPrix.stationnement?.mode === 'aerien' ? 'stationnement en surface' : planPrix.stationnement?.mode === 'sous_sol' ? 'stationnement en sous-sol' : 'mode de stationnement à préciser'} · révision {prix.resultat.revision_id?.slice(3, 11)}</p>
+          ? <p>{fmtInt(planPrix.resume.logements)} logements · {planPrix.stationnement?.mode === 'aerien' ? 'stationnement en surface' : planPrix.stationnement?.mode === 'rdc' ? 'stationnement sous immeuble' : planPrix.stationnement?.mode === 'sous_sol' ? 'stationnement en sous-sol' : 'mode de stationnement à préciser'} · révision {prix.resultat.revision_id?.slice(3, 11)}</p>
           : <p>{base.recherche.isFetching ? 'Le plan de stationnement en surface est en cours de calcul.' : 'Aucun effectif vérifié pour le prix.'}</p>}
+        {planPrix?.stationnement?.prix_sous_reserve && <p className="text-amber">Sous-sol · rampe d'accès à confirmer par l'architecte{planPrix.stationnement.places_niveau_moins2 ? ' · liaison au second niveau à étudier' : ''}</p>}
+        {planPrix?.stationnement?.mode === 'rdc' && <p>{planPrix.stationnement.places_sous_immeuble} places sous le bâtiment · poteaux et hauteur libre à confirmer.</p>}
+        {!archive && analyse.data && analyse.data.essais.length > 1 && <details>
+          <summary className="cursor-pointer text-mint">Comparer les stationnements</summary>
+          {analyse.data.essais.map(essai => {
+            const plan = surPlan(essai)
+            return <button className="mr-3 my-2 rounded-md border border-line p-2" key={nomParking(essai.demande)}
+              disabled={!plan || essai.resultat.revision_id === resultat?.revision_id}
+              onClick={() => choisir(essai)}>{nomParking(essai.demande)} · {plan ? plan.resume.logements + ' logements' : 'aucun plan'}</button>
+          })}
+        </details>}
         {resultat?.terrain?.voie_hypothese && <p className="text-amber">Voie supposée · alignement à confirmer</p>}
         {base.surfaceRequise && <p className="text-sm text-txt-mut">Le dessin en sous-sol est une variante secondaire. Son accès reste à démontrer.</p>}
       </section>}
@@ -781,7 +804,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
               <dt>Secteurs distincts</dt><dd>{lecture.morceaux.map(s => s.toLocaleString('fr-FR') + ' m²').join(' + ')}</dd>
             </div>}
           </dl></details>}
-          <div className="mt-2 text-[12px] text-txt-mut">Stationnement : {variante.stationnement?.mode === 'sous_sol' ? `sous-sol · ${variante.stationnement.niveaux_sous_sol ?? '—'} niv.` : variante.stationnement?.mode === 'aerien' ? 'aérien' : 'à préciser'}</div>
+          <div className="mt-2 text-[12px] text-txt-mut">Stationnement : {variante.stationnement?.mode === 'sous_sol' ? `sous-sol · ${variante.stationnement.niveaux_sous_sol ?? '—'} niv.` : variante.stationnement?.mode === 'rdc' ? 'RDC sous immeuble' : variante.stationnement?.mode === 'aerien' ? 'aérien' : 'à préciser'}</div>
           {variante.stationnement?.residents != null && <p className="mt-1 text-xs text-txt-mut">
             {variante.stationnement.residents} résidents · {variante.stationnement.visiteurs ?? '—'} visiteurs
             {variante.stationnement.page_arrondi != null && ' · arrondi inférieur'}
@@ -896,6 +919,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
           {vue === 'plan' && !filtre.length && etage !== '' && modele && <>
             <PlanMasseSvg fc={{type: 'FeatureCollection', features: dessin.features.filter(f =>
               ['assiette', 'parcelle', 'axe_coupe', 'voie'].includes(f.properties?.kind) ||
+              (etage === '0' && ['place', 'allee', 'acces'].includes(f.properties?.kind)) ||
               (f.properties?.niveau === Number(etage) && ['noyau', 'module', 'coursive', 'rdc_activite', 'place_ss', 'allee_ss', 'rampe', 'sous_sol_emprise'].includes(f.properties?.kind)))}} />
             <p className="mt-2 text-xs text-txt-mut">Axe de coupe en violet. Contours de principe, hors cloisons et structure.</p>
           </>}

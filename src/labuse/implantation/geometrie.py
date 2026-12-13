@@ -122,6 +122,14 @@ class Scene:
     plaquer_bas_force: Optional[bool] = None
     # ETUDE-REPRISE-2 (étape 4) — AUTRES morceaux constructibles (local), hors `zone_local` (le plus grand).
     morceaux_local: list = field(default_factory=list)
+    parking_rdc: bool = False
+    places_sous_immeuble: int = 0
+
+    def obstacles_sol(self):
+        if self.parking_rdc:
+            return [o for o in self.objets if o.niveau == 0 and o.kind in
+                    ("noyau", "coursive", "module", "rdc_activite")]
+        return self.of("batiment_emprise")
 
     def ajouter(self, o: Objet) -> None:
         self.objets.append(o)
@@ -668,8 +676,9 @@ def poser_stationnement(scene: Scene, conv: Conventions, *, cible: int, premiere
     # pavage dans un même repère si l'assiette, la voie, les exclusions, les objets
     # déjà posés et toutes les dimensions sont rigoureusement identiques.
     cache = scene.frame.__dict__.setdefault("_pavages_sol", {})
-    obstacles = tuple((o.kind,o.geom_local) for o in scene.objets
-                      if o.kind in {"batiment_emprise","rampe","place","allee","acces"})
+    obstacles = tuple((o.kind, o.geom_local) for o in scene.obstacles_sol())
+    obstacles += tuple((o.kind, o.geom_local) for o in scene.objets
+                       if o.kind in {"rampe", "place", "allee", "acces"})
     cle = (scene.assiette_local, tuple(scene.voie_local), scene.ppr_rouge_local, obstacles,
            conv.place_largeur_m, conv.place_longueur_m, conv.allee_largeur_m,
            conv.acces_largeur_m, conv.passage_desserte_m, cible, premiere_bande_y)
@@ -682,7 +691,7 @@ def poser_stationnement(scene: Scene, conv: Conventions, *, cible: int, premiere
     if len(cache)>=128:
         cache.clear()
     debut = len(scene.objets)
-    batis = [o.geom_local for o in scene.of("batiment_emprise")]
+    batis = [o.geom_local for o in scene.obstacles_sol()]
     bati = unary_union(batis) if batis else None
     free = scene.assiette_local.difference(bati) if bati is not None else scene.assiette_local
     # ETUDE-PRO-1 (essai 5) — complément aérien d'un sous-sol : jamais sur la rampe dessinée
@@ -1095,6 +1104,14 @@ def poser_espaces_libres(scene: Scene) -> None:
     """Espaces libres = assiette − (bâti ∪ places ∪ allées ∪ accès ∪ rampe). Mesuré, jamais annoncé."""
     occupe = [o.geom_local for o in scene.objets
               if o.kind in ("batiment_emprise", "place", "allee", "acces", "rampe")]
+    if scene.parking_rdc:
+        occupes = [o.geom_local for o in scene.obstacles_sol()]
+        occupes += [o.geom_local for o in scene.objets if o.kind in ("place", "allee", "acces")]
+        couvert = unary_union([o.geom_local for o in scene.of("batiment_emprise")])
+        vide = couvert.difference(unary_union(occupes))
+        for g in getattr(vide, "geoms", [vide]):
+            if isinstance(g, Polygon) and g.area > 1e-6:
+                scene.ajouter(Objet("sol_couvert", g, niveau=0))
     if not occupe:
         libres = scene.assiette_local
     else:
