@@ -1650,16 +1650,11 @@ def valider_entree_etude(entree: dict) -> None:
 
 
 
-# ------------------------------------------------------------------ point d'entrée
-# ETUDE-FORMES-4 (point 1) — au-delà de cette SURFACE d'assiette (somme des contenances cadastrales), l'étude
-# automatique est refusée AVANT tout calcul. Mesuré le 02/12/2026 (machine au repos) : 0,8 ha 45 s, 1,2 ha 68 s,
-# 1,5 ha 51 s, 1,9 ha 111 s, 19 ha 259 s, 38 ha 403 s, 32 et 35 ha erreur brute après 621 et 883 s. Critère connu
-# avant calcul → même réponse à chaque lancement (le temps ne décide toujours de rien). 10 000 m² et non 15 000 :
-# la production est ~1,7× plus lente (ETUDE-PLAFOND-1), 68 s ici à 1,2 ha y dépasseraient 100 s. Le plus grand
-# collectif du banc fait 5 122 m² ; le lotissement (autre chemin) n'est pas concerné.
-SURFACE_MAX_ETUDE_AUTO_M2 = 10000.0
-MESSAGE_TERRAIN_TROP_GRAND = ("Terrain de plus de 1 hectare : l'étude automatique n'est pas encore disponible "
-                              "pour cette surface")   # texte de Vic (02/12/2026), écran et PDF
+# Recherche bornée par le nombre d'implantations, sans découper l'unité
+# foncière ni appliquer les droits de la parcelle à chaque bâtiment.
+SURFACE_MAX_ETUDE_AUTO_M2 = 50000.0
+MESSAGE_TERRAIN_TROP_GRAND = ("Terrain de plus de 5 hectares : l'étude automatique n'est pas encore disponible "
+                              "pour cette surface")
 
 
 def _surface_assiette_m2(session, idus: list[str]) -> float:

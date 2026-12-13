@@ -903,6 +903,18 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
     intermediaires = [f for f in fractions if f not in principales]
     orientations = [(forme, replace(frame, angle_deg=frame.angle_deg + angle))
                     for forme, angle in _IMPLANTATIONS]
+    ilots = getattr(terrain, "aire_dessin_m2", 0) > 10_000
+    if ilots:
+        # Chercher des ensembles sur plusieurs axes avant les barres isolées.
+        # Chaque proposition repasse par les contrôles sur toute l'unité.
+        orientations = [(forme, replace(frame, angle_deg=frame.angle_deg + angle))
+                        for forme in ("barres_multiples", "composition_fragments",
+                                      "barres_paralleles", "deux_barres", "barre")
+                        for angle in (0, 90, 180, 270)]
+        fractions = principales = [1.0, 0.7]
+        intermediaires = []
+        max_candidats = min(max_candidats, 80)
+        terrain.grille_reduite = True
     total_grille = len(orientations) * len(etages) * len(fractions)
     prevu = min(max_candidats, total_grille)
     terrain.grille_candidats_prevus = prevu
@@ -934,7 +946,7 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
     # d'origine rejoués avec les AUTRES morceaux constructibles ; (2) les COMPOSITIONS (L, U, plots, trois barres
     # ou plus) aux hauteurs des meilleurs candidats. La grille d'origine est intacte : on ne fait qu'ajouter.
     n_origine = len(candidats)
-    if ordre == "objectif" and not garde_fou:
+    if ordre == "objectif" and not garde_fou and not ilots:
         a_morceaux = bool(getattr(terrain, "zone_morceaux", ()))
         tete = sorted(faisables, key=lambda it: it[0], reverse=True)
         essais2 = []

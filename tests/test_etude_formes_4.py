@@ -35,7 +35,7 @@ def test_pdf_porte_la_ligne_secours():
 # BA0385 (32 ha) erreur brute après 883 s. Le refus est décidé par la SURFACE de l'assiette (connue avant tout calcul,
 # donc identique d'un lancement à l'autre), jamais par le temps : message clair, aucun résultat partiel.
 
-MESSAGE = ("Terrain de plus de 1 hectare : l'étude automatique n'est pas encore disponible pour cette "
+MESSAGE = ("Terrain de plus de 5 hectares : l'étude automatique n'est pas encore disponible pour cette "
            "surface")
 
 
@@ -96,3 +96,10 @@ def test_pdf_grand_terrain_porte_le_message():
         s.rollback(); s.close()
     h = html.unescape(ef.rendu_hors_perimetre(p, genere_le="2026-12-02")["html"])
     assert MESSAGE in h
+
+
+def test_plage_des_grandes_assiettes():
+    from labuse.implantation.service import terrain_trop_grand
+    assert not terrain_trop_grand(10_001)
+    assert not terrain_trop_grand(50_000)
+    assert terrain_trop_grand(50_001)
