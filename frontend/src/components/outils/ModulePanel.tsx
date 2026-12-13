@@ -1318,7 +1318,7 @@ const TEMPS_KEYS = TEMPS_MILLESIMES.map((m) => m.key) as string[]
 
 // Exporté pour test (TEMPS — la frise des millésimes + l'épingle de la parcelle sont le cœur du mandat).
 export function M08() {
-  const { cmpLeft, setCmpLeft, setCmpRight, parcelPrefill, setParcelPrefill, setFlyTo, setTempsPinIdu } = useApp()
+  const { cmpLeft, setCmpLeft, setCmpRight, parcelPrefill, setParcelPrefill, setTempsPinIdu, select } = useApp()
   const selectedIdu = useApp((s) => s.selectedIdu)   // RECETTE-OUTILS-2 (R1) — adopter le clic carte
   const [idu, setIdu] = useState('')
   // RECETTE-1 (F2) — quelle entrée a désigné la parcelle (grise l'autre dans EntreeParcelle).
@@ -1339,12 +1339,11 @@ export function M08() {
       }
     }
     setIdu(c); setSource(src)
-    setTempsPinIdu(c)   // épingle le contour de LA parcelle sur les deux fonds
-    // RECETTE-OUTILS-1 (point 25) — la parcelle désignée (saisie OU clic carte) OUVRE SA fiche parcelle
-    // (avant : seule l'épingle était posée → aucune fiche, ou la fiche fantôme d'un outil précédent).
-    useApp.getState().select(c)
-    if (coords) { setFlyTo({ center: coords, zoom: 18 }); return }
-    try { const f = await getFiche(c); if (useApp.getState().tempsPinIdu === c && f.coords) setFlyTo({ center: f.coords, zoom: 18 }) } catch { /* parcelle recentrée au mieux */ }
+    // COCORICO-2 (lot D) — désigner = ÉPINGLER le contour sur les deux fonds ; le comparateur recentre
+    // tout seul (effet `cible`/`center` de TimeMachine, via getParcelGeojson(pinIdu)). On n'ouvre PLUS
+    // la fiche par-dessus (plus de `select`) ni ne pilote la carte principale masquée (plus de `setFlyTo`),
+    // et plus de second `getFiche` : zéro double chargement. La fiche reste à un clic via « Ouvrir la fiche → ».
+    setTempsPinIdu(c)
   }
   // parcelPrefill (fiche « 1950 », Copilote) → désigne la parcelle (source carte).
   useEffect(() => {
@@ -1374,6 +1373,12 @@ export function M08() {
         {/* RECETTE-1 (F2) — EntreeParcelle : adresse/IDU OU clic carte, l'une grise l'autre. */}
         <EntreeParcelle source={source} picked={idu} onChanger={resetAll}
           onPick={(id, src) => void designer(id, src)} />
+        {/* COCORICO-2 (lot D) — la fiche ne s'ouvre plus automatiquement (elle recouvrait le comparateur) :
+            on la propose explicitement, comme dans Pièges et risques. */}
+        {idu && !introuvable && (
+          <button type="button" data-temps-ouvrir-fiche onClick={() => select(idu)}
+            className="self-start text-[11px] font-medium text-mint hover:underline">Ouvrir la fiche →</button>
+        )}
       </div>
       {introuvable ? (
         <ParcelleIntrouvable className="py-3" message={introuvable} />
