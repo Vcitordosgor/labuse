@@ -1035,6 +1035,25 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
                     if not combles or ctrl_mod.ratio_combles(mince, regles, niveau)[0] > 0
                 ]
                 _jouer(essais_minces, mince)
+        # Le rectangle englobant peut être oblique aux façades utilisables.
+        # Tester les deux plus longs côtés distincts de la zone après retraits.
+        if maximum and not _mit:
+            import math
+            sommets = list(terrain.zone_implantation.exterior.coords)
+            axes = []
+            for a, b in sorted(zip(sommets, sommets[1:]),
+                               key=lambda segment: math.dist(*segment), reverse=True):
+                angle = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) % 180
+                if any(abs((angle - autre + 90) % 180 - 90) < 1 for autre in [frame.angle_deg, *axes]):
+                    continue
+                axes.append(angle)
+                if len(axes) == 2:
+                    break
+            for profondeur in sorted({conv.profondeur_m, min(_profs, default=conv.profondeur_m)}):
+                cv = replace(conv, profondeur_m=profondeur, profondeurs_essai=())
+                _jouer([("barre", replace(frame, angle_deg=axe + sens), niveau, fraction, False, False)
+                        for axe in axes for sens in (0, 180) for niveau in etages
+                        for fraction in (1.0, 0.65)], cv)
     # état de recherche : complète = on a examiné tous les candidats PRÉVUS sans que le filet temps coupe.
     examines = n_origine
     terrain.grille_candidats_examines = examines
