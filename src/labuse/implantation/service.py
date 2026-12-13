@@ -2236,6 +2236,8 @@ def _calculer_payload(session, entree, cotes):
     # ETUDE-AUDIT-FIX-1 LOT 1 (défaut 1) — verdict AFFICHÉ + réserves posés UNE fois sur le payload
     # (variantes), lus à l'identique par l'écran et le PDF. Fin des verdicts divergents à l'export.
     from .marche_etude import repere_vefa
+    from .decision import bilan_assiette
+    _payload["terrain"]["bilan_assiette"] = bilan_assiette(_payload["terrain"])
     _payload["marche_vefa"] = repere_vefa(session, idus)
     annoter_verdicts_affiches(_payload)
     return _payload

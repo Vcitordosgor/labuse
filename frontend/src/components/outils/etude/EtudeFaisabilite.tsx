@@ -806,8 +806,11 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
             {variante.programme.duplex.demi_modules_sans_paire > 0 && <p>{variante.programme.duplex.demi_modules_sans_paire} demi-modules sans paire. Leur surface indicative de {fmtDec(variante.programme.duplex.surface_sans_paire_m2, 1)} m² est exclue des logements. Le clos construit reste au plan.</p>}
           </details>}
           {surfaces && <details className="mt-3 border-t border-line pt-2 text-xs"><summary className="cursor-pointer text-mint">Surfaces et périmètre</summary><dl>
-            {([['cadastre','Cadastre entier'],['part_etudiee','Part étudiée au prorata'],['contour_mesure','Contour SIG étudié'],['implantation','Zone d’implantation']] as const).map(([k,label]) => <div key={k} className="flex justify-between py-0.5"><dt>{label}</dt><dd>{surfaces[k] == null ? 'Inconnu' : fmtInt(surfaces[k]) + ' m²'}</dd></div>)}
-            {payload.terrain?.aire_nette_m2 != null && <div>Base d’emprise et de perméabilité après exclusions · {fmtDec(payload.terrain.aire_nette_m2, 1)} m²</div>}
+            {([['cadastre','Cadastre entier'],['part_etudiee','Part étudiée au prorata'],['contour_mesure','Contour SIG étudié']] as const).map(([k,label]) => <div key={k} className="flex justify-between py-0.5"><dt>{label}</dt><dd>{surfaces[k] == null ? 'Inconnu' : fmtInt(surfaces[k]) + ' m²'}</dd></div>)}
+            {payload.terrain?.bilan_assiette?.map(ligne => <div key={ligne.libelle} className="flex justify-between gap-2 py-0.5">
+              <dt>{ligne.libelle}</dt><dd className="whitespace-nowrap">{fmtDec(ligne.surface_m2, 1)} m²</dd></div>)}
+            {!payload.terrain?.bilan_assiette && payload.terrain?.aire_nette_m2 != null && <div>Base d’emprise et de perméabilité après exclusions · {fmtDec(payload.terrain.aire_nette_m2, 1)} m²</div>}
+            <div className="flex justify-between py-0.5"><dt>Zone d’implantation</dt><dd>{surfaces.implantation == null ? 'Inconnu' : fmtInt(surfaces.implantation) + ' m²'}</dd></div>
             {lecture && lecture.morceaux.length > 1 && <div className="mt-1">
               <dt>Secteurs distincts</dt><dd>{lecture.morceaux.map(s => s.toLocaleString('fr-FR') + ' m²').join(' + ')}</dd>
             </div>}

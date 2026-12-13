@@ -383,14 +383,15 @@ def _legende(scene, terrain, contexte, libere) -> str:
 def _tableau(terrain, cap, scene=None) -> str:
     cont = terrain.contenance_totale_m2
     emp = cap.emprise_sol_m2
-    pct = f" · {round(100 * emp / cont)} %" if cont else ""
+    base = getattr(terrain, "aire_nette_m2", cont)
+    pct = f" · {100 * emp / base:.1f} %".replace(".", ",") if base else ""
     pt = cap.pleine_terre_m2
     # ETUDE-REPRISE-1 (parcours 6) — si une part du terrain est en zone non constructible (A/N), le chiffre est
     # la PART CONSTRUCTIBLE de la contenance : on le dit (plus « contenance 1 260 m² » pour 1 824 au cadastre).
     _hz = float(getattr(terrain, "aire_hors_zone_m2", 0.0) or 0.0)
     lignes = [
         (("Part étudiée (U/AU)" if _hz > 0.5 else "Terrain (contenance)"), m2_fr(cont)),
-        ("Emprise bâtie", f"{m2_fr(emp)}{pct}"),
+        ("Emprise sur base nette", f"{m2_fr(emp)}{pct}"),
         (f"Clos estimé (R+{max(0, getattr(cap, 'niveaux', 1) - 1)})", m2_fr(cap.sdp_m2)),
         ("Stationnement au sol et allées", m2_fr(cap.surface_stationnement_m2)),
         ("Surface disponible (pleine terre à confirmer)", m2_fr(pt)),

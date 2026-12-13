@@ -178,3 +178,25 @@ def surfaces_plan(payload, variante):
     return {"clos_estime": clos, "varangues": ouvertes, "coursives": coursives,
             "avec_ouverts": brut,
             "socle_enterre": st.get("emprise_dessinee_m2") if st.get("mode") == "sous_sol" else None}
+
+
+def bilan_assiette(terrain):
+    """Réconcilier les surfaces affichées au dixième sans déduire deux fois un recouvrement."""
+    if terrain.get("aire_nette_m2") is None:
+        return []
+    contour = terrain["aire_dessin_m2"]
+    nette = terrain["aire_nette_m2"]
+    rouge = terrain.get("ppr_rouge_m2") or 0
+    prescriptions = terrain.get("prescriptions_retirees_m2") or 0
+    hors_rouge = max(0, round(contour - nette - rouge, 1))
+    commun = max(0, round(prescriptions - hors_rouge, 1))
+    lignes = []
+    if rouge:
+        lignes.append(("Zone rouge retirée", -rouge))
+    if prescriptions:
+        libelle = f"Prescriptions hors zone rouge ({prescriptions:g} m² au total"
+        if commun:
+            libelle += f", dont {commun:g} m² déjà retirés"
+        lignes.append((libelle.replace(".", ",") + ")", -hors_rouge))
+    lignes.append(("Base nette pour l’emprise et la perméabilité", nette))
+    return [{"libelle": nom, "surface_m2": valeur} for nom, valeur in lignes]

@@ -2827,7 +2827,7 @@ export interface EtudePayload {
   }
   regles: { zone: string; insee: string; commune?: string | null; millesime?: string | null; source_url?: string | null; lignes: EtudeRegle[] }
   terrain: {
-    contenance_totale_m2: number; aire_dessin_m2: number; aire_nette_m2?: number; zone_implantation_m2: number
+    contenance_totale_m2: number; aire_dessin_m2: number; aire_nette_m2?: number; bilan_assiette?: { libelle: string; surface_m2: number }[]; zone_implantation_m2: number
     has_voie: boolean; note_limites: string | null; contraintes: Record<string, number>
     // ETUDE-REPRISE-4 (étape 11) — aucune limite classée « voie » : ce que cela ferme (phrase serveur).
     voie_hypothese?: boolean; voie_non_classee?: string | null

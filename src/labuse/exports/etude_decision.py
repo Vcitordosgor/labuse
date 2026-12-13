@@ -107,7 +107,7 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
                 + bloc(nombre(d["plan"]), "logements au plan")
                 + bloc(surface(resume.get("sdp_m2")), "clos estimé avec noyaux")
                 + bloc(nombre(st.get("places")), "places dessinées") + "</div>")
-    if t.get("aire_nette_m2") is not None:
+    if t.get("aire_nette_m2") is not None and not t.get("bilan_assiette"):
         synthese += f"<p>Base d’emprise et de perméabilité après exclusions · {surface(t['aire_nette_m2'])}</p>"
     if st.get("prix_sous_reserve"):
         synthese += "<p><b>Sous-sol · rampe d'accès à confirmer par l'architecte.</b></p>"
@@ -136,6 +136,7 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
         ["Contenance cadastrale entière", surface(s["cadastre"])],
         ["Part cadastrale étudiée au prorata du zonage", surface(s["part_etudiee"])],
         ["Contour géométrique étudié avant reculs", surface(s["contour_mesure"])],
+        *[[ligne["libelle"], f"{nombre(ligne['surface_m2'], 1)} m²"] for ligne in t.get("bilan_assiette", [])],
         ["Zone d’implantation après retraits" + (f" · {len(zones)} secteurs" if len(zones) > 1 else ""),
          surface(lecture["implantation"] if zones else s["implantation"])],
         ["Emprise du bâtiment sur ce plan", surface(v.get("emprise_sol_m2"))]]))

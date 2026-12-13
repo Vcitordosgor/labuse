@@ -84,3 +84,12 @@ def test_parking_compact_partage_allee_sans_perdre_de_place(monkeypatch):
     apres = geo._poser_une_bande(*args)
     assert avant[0] == apres[0] == 4
     assert apres[1].area == avant[1].area / 2
+
+
+def test_decompte_net_prescriptions_hors_rouge():
+    from labuse.implantation.decision import bilan_assiette
+    lignes = bilan_assiette(dict(aire_dessin_m2=800, aire_nette_m2=560,
+                                 ppr_rouge_m2=100, prescriptions_retirees_m2=150))
+    assert [l['surface_m2'] for l in lignes] == [-100, -140, 560]
+    assert '10 m² déjà retirés' in lignes[1]['libelle']
+    assert bilan_assiette({}) == []
