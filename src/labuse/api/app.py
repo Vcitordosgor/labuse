@@ -8507,7 +8507,16 @@ def _fiche_servie(db: Session, idu: str, run: str) -> dict:
             _sl["sdp_residuelle_m2"] = None
             try:
                 from ..faisabilite.engine import cause_libelle as _cl
-                _sl["cause_libelle"] = _cl(_sl["cause"])
+                # MOTIF-INCONSTRUCTIBLE-1 — la raison fine du terrain exigu est DÉJÀ calculée pour
+                # cette fiche (bloc potentiel_transformation) : sans elle, le libellé retombait sur
+                # « reculs » (CH0041, rouge PPR 100 %, lue « trop étroit une fois appliqués les reculs »).
+                _er = (payload.get("potentiel_transformation") or {}).get("exigu_raison")
+                _sl["cause_libelle"] = _cl(_sl["cause"], _er)
+                # Zone rouge DOMINANTE servie (potentiel_batir) : l'Analyse dit le MÊME verdict, pas
+                # « trop étroit » (rien ne reste hors du rouge sur CH0041).
+                _pm = str((payload.get("potentiel_a_batir") or {}).get("motif") or "")
+                if _sl["cause"] == "terrain_exigu" and _pm.startswith("Zone rouge du PPR sur "):
+                    _sl["cause_libelle"] = f"Non retenue — {_pm[0].lower() + _pm[1:]}."
             except Exception:  # noqa: BLE001
                 _sl["cause_libelle"] = None
         _aligner_analyse_sur_potentiel(_sl, payload.get("potentiel_a_batir"))

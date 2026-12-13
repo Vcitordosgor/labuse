@@ -569,6 +569,13 @@ def page_acquereur(idu: str, request: Request, db: Session = Depends(get_db)) ->
                       "en principe non constructible." + suite)
     elif not regles:
         avert_zone = ("Les règles chiffrées de cette zone ne sont pas encore dans LABUSE." + suite)
+    elif gab.get("status") == "inconstructible" and gab.get("message"):
+        # MOTIF-INCONSTRUCTIBLE-1 — le gabarit a CONCLU (verdict de constructibilité unique, celui de
+        # la fiche) : on dit POURQUOI il n'y a pas de plan, au lieu de « n'a pas pu être dessiné »
+        # qui laisse croire à une panne (CH0041 : zone rouge du PPR sur 100 % de la parcelle).
+        motif = str(gab["message"]).strip().rstrip(".")
+        avert_zone = (f"Pas de plan d'implantation : {motif[:1].lower() + motif[1:]}. "
+                      "Les règles du PLU restent affichées ci-dessous." + suite)
     elif not gabarit_ok:
         avert_zone = ("Le plan d'implantation n'a pas pu être dessiné sur cette parcelle ; "
                       "les règles du PLU restent affichées ci-dessous." + suite)
