@@ -160,6 +160,8 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
         synthese += f"<p>{nombre(st['places_sous_immeuble'])} places sous immeuble. Poteaux et hauteur libre à confirmer.</p>"
     elif not payload.get("reserve_sol") and not payload.get("reserve_terrain") and sous_sol_a_confier(v, e.get("stationnement")):
         synthese += '<p><b>Sous-sol à confier à un architecte.</b> Utiliser le dossier de la variante en surface comme base de prix.</p>'
+    if st.get("mode") == "sous_sol" and st.get("places_sous_immeuble"):
+        synthese += f"<p>Dont {nombre(st['places_sous_immeuble'])} places au RDC sous immeuble. Poteaux et hauteur libre à confirmer.</p>"
     synthese += "<h2>Programme par type</h2>" + tableau(
         ["Logements", "Demande", "Plan", "Manque"],
         [[l["type"], nombre(l["demande"]), nombre(l["plan"]), nombre(l["manque"])] for l in d["lignes"]]

@@ -209,7 +209,7 @@ def _bande_x(zone: Polygon, y0: float, y1: float, x0: float, x1: float,
 # Le nombre d'étages et le programme ne changent pas la bande géométrique.
 @lru_cache(maxsize=256)
 def _meilleure_bande(zone: Polygon, y_lo: float, y_haut: float, D: float, x0: float, x1: float,
-                     plaquer_bas: bool, coller: bool = False) -> Optional[tuple[float, float, float, float]]:
+                     plaquer_bas: bool, coller: bool = False, largeur_min: float = 8.0) -> Optional[tuple[float, float, float, float]]:
     """Fait glisser une bande de profondeur D entre y_lo et y_haut et garde la position donnant la
     plus longue emprise. `plaquer_bas` privilégie, à longueur égale, la bande la plus proche de y_lo.
     ETUDE-REPRISE-1 (étape 2) — `coller` : la bande est COLLÉE au bord choisi (implantation en limite), seule
@@ -224,7 +224,7 @@ def _meilleure_bande(zone: Polygon, y_lo: float, y_haut: float, D: float, x0: fl
         yb1 = yb0 + D
         if yb1 > y_haut + 1e-9:
             break
-        res = _bande_x(zone, yb0, yb1, x0, x1)
+        res = _bande_x(zone, yb0, yb1, x0, x1, pas=.10 if largeur_min < 8 else .25, min_len=largeur_min)
         if res is None:
             continue
         longueur = res[1] - res[0]
@@ -405,6 +405,13 @@ def poser_barre(scene: Scene, conv: Conventions, *, x_start: float, x_end: float
         plaquer_bas = scene.plaquer_bas_force
     bande = _meilleure_bande(scene.zone_local, zy0, zy1, D, max(x_start, zx0), min(x_end, zx1),
                              plaquer_bas=plaquer_bas, coller=scene.plaquer_bas_force is not None)
+    if bande is None and repartition and getattr(scene, "chercher_etroit", False):
+        # La grille usuelle de 8 m élimine certains plateaux à un logement.
+        minimum = conv.largeur_noyau_m() + min(conv.largeur_module(t) for t in repartition)
+        if minimum < 8.:
+            bande = _meilleure_bande(scene.zone_local, zy0, zy1, D, max(x_start, zx0), min(x_end, zx1),
+                                     plaquer_bas=plaquer_bas, coller=scene.plaquer_bas_force is not None,
+                                     largeur_min=minimum)
     if bande is None:
         return 0
     x0, x1, yb0, yb1 = bande

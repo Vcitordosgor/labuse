@@ -416,6 +416,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         terrain = replace(terrain, zone_implantation=_z, aire_zone_m2=float(_z.area), zone_morceaux=_morx)
     scene = scene_depuis(terrain, frame)
     scene.__dict__["terrain_etude"] = terrain
+    scene.chercher_etroit = bool(maximum and forme == "barre")
     _mit = tuple(getattr(terrain, "mitoyennes", ()) or ())
     if _mit and forme not in ("traversante", "deux_barres_limites"):   # étapes 5-6 : position propre
         # variante EN LIMITE : la barre est plaquée contre la limite mitoyenne (et non à l'opposé de la voie).
@@ -436,7 +437,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     if n_mod <= 0:
         motif = "configuration sans bâtiment complet" if forme != "barre" else "aucun module implantable"
         return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, motif)
-    def _finir(scene, complement=True, decaler=True):
+    def _finir(scene, complement=True, decaler=True, mixte=False):
         # Une scène reconstruite pour la répartition exacte garde ses retraits et sa mitoyenneté.
         scene.terrain_etude = terrain
         ajuster_facades(scene, terrain)
@@ -464,7 +465,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
                 scene.relief_sous_bati_m = round(min(float(_pente.get("denivele_m") or 0.0),
                                                      float(_pente.get("pente_moyenne_pct") or 0.0) / 100.0
                                                      * max(_x1 - _x0, _y1 - _y0)), 1)
-        if stationnement_mode == "rdc":
+        if stationnement_mode == "rdc" or mixte:
             if niveaux < 2 or conv.rdc_activite or getattr(scene, "stationnement_reserve", False):
                 return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
                                       "rez-de-chaussée indisponible pour le stationnement")
@@ -497,11 +498,11 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         # de 32 à 36 logements par palier de 4 et 36 demandait 40 places pour 39 → plan jeté, retombée à 32.
         _places_ok = (((scene.sous_sol or {}).get("places") or 0) + len(scene.of("place"))
                       if stationnement_mode == "sous_sol" else len(scene.of("place")))
-        if stationnement_mode == "rdc":
+        if stationnement_mode == "rdc" or mixte:
             from shapely.ops import unary_union
             projection = unary_union([o.geom_local for o in scene.of("batiment_emprise")])
             scene.places_sous_immeuble = sum(projection.covers(o.geom_local) for o in scene.of("place"))
-            if not scene.places_sous_immeuble:
+            if not scene.places_sous_immeuble or (mixte and not scene.of("place_ss")):
                 return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
                                       "aucune place entière sous le bâtiment")
         scene.logements_retires_stationnement = retirer_pour_stationnement(scene, conv, regles, type_projet,
@@ -606,6 +607,16 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
                     # Sans place complémentaire, rejouer sans le complément
                     # construirait exactement les mêmes objets dans le même ordre.
                     break
+        # Si le parking limite la capacité, comparer la perte du RDC à celle
+        # des logements retirés faute de places. Ne jamais additionner deux plans.
+        if (maximum and not maximum.fixes and niveaux >= 2 and niveaux_sous_sol == 1
+                and not conv.rdc_activite and not getattr(scene, "stationnement_reserve", False)
+                and sum(o.niveau != 0 for o in scene.of("module")) >
+                max((c.logements for paquet, c in res if paquet), default=0)):
+            for decalage in (False, True):
+                sc = _cp(scene)
+                sc.objets = [_cp(o) for o in scene.objets]
+                res.append(_finir(sc, decaler=decalage, mixte=True))
         return max(res, key=score)        # à égalité, le premier : sans décalage (l existant)
 
     if maximum:
@@ -1125,6 +1136,13 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
                     if not combles or ctrl_mod.ratio_combles(mince, regles, niveau)[0] > 0
                 ]
                 _jouer(essais_minces, mince)
+        # Lorsque chaque palier ne loge qu'un seul logement, une barre plus
+        # profonde réduit la largeur requise sans changer le programme.
+        if maximum and _profs and max((it[1][1].logements for it in faisables), default=0) <= max(etages, default=1):
+            for d in sorted(set(_profs) - {min(_profs)}):
+                cv = replace(conv, profondeur_m=d, profondeurs_essai=())
+                _jouer([("barre", replace(frame, angle_deg=frame.angle_deg + angle), n, 1., False, False)
+                        for n in etages for angle in (0, 90, 180, 270)], cv)
         # Une barre alignée sur un seul pignon peut rater le bord d’en face.
         # Essayer également l’axe médian, sans retirer aucun essai précédent.
         if maximum and len(_mit) == 2:

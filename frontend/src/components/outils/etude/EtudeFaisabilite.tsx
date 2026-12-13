@@ -453,7 +453,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
           : <p>{base.recherche.isFetching ? 'Le plan de stationnement en surface est en cours de calcul.' : 'Aucun effectif vérifié pour le prix.'}</p>}
         </>}
         {planPrix?.stationnement?.prix_sous_reserve && <p className="text-amber">Sous-sol · rampe d'accès à confirmer par l'architecte{planPrix.stationnement.places_niveau_moins2 ? ' · liaison au second niveau à étudier' : ''}</p>}
-        {planPrix?.stationnement?.mode === 'rdc' && <p>{planPrix.stationnement.places_sous_immeuble} places sous le bâtiment · poteaux et hauteur libre à confirmer.</p>}
+        {!!planPrix?.stationnement?.places_sous_immeuble && <p>{planPrix.stationnement.places_sous_immeuble} places au RDC sous le bâtiment · poteaux et hauteur libre à confirmer.</p>}
         </>}
         {!archive && analyse.data && analyse.data.essais.length > 1 && <details>
           <summary className="cursor-pointer text-mint">Comparer les stationnements</summary>
