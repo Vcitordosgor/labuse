@@ -66,7 +66,7 @@ export const MODULES: ModuleDef[] = [
 
   // 3. Communes — « Communes » (Marché · Comparateur · Vélocité · Rareté) ; onglet Évolution = Baromètre (M18 aliasé).
   { key: 'communes', num: 'O6', group: 'secteur', phare: true,
-    label: 'Communes', desc: 'Les 24 communes : marché, rythme, rareté.' },
+    label: 'Communes', desc: 'Les 24 communes comparées : marché, rythme et rareté.' },
   { key: 'barometre', num: 'M18', group: 'secteur', hidden: true,
     label: 'Communes', desc: 'L’évolution du marché et le Rapport PDF sont dans l’onglet « Évolution » de Communes' },
 
@@ -77,32 +77,32 @@ export const MODULES: ModuleDef[] = [
   // ── Sur une parcelle ──
   // 5. Pièges et risques — M137-T : Contrôle avant achat (M10) + Servitudes invisibles (O5) fusionnés.
   { key: 'risques', num: 'M10', group: 'parcelle', phare: true,
-    label: 'Pièges et risques', desc: 'Ce qui peut bloquer le projet, avant d\'acheter.' },
+    label: 'Pièges et risques', desc: 'Ce qui peut bloquer le projet, à vérifier avant d\'acheter.' },
 
   // 6. Remonter le temps — la frise des faits datés + le comparateur d'orthos.
   { key: 'temps', num: 'M08', group: 'parcelle',
-    label: 'Remonter le temps', desc: 'La parcelle vue du ciel, année après année.' },
+    label: 'Remonter le temps', desc: 'La parcelle vue du ciel d\'une année sur l\'autre, image après image.' },
 
   // 7. Comparer des parcelles.
   { key: 'comparer', num: 'A8', group: 'parcelle',
-    label: 'Comparer des parcelles', desc: 'Des parcelles côte à côte, critère par critère.' },
+    label: 'Comparer des parcelles', desc: 'Plusieurs parcelles mises côte à côte, critère par critère.' },
 
   // 8. Assemblage — le potentiel de parcelles voisines réunies.
   { key: 'assemblage', num: 'M16', group: 'parcelle', phare: true,
-    label: 'Assemblage', desc: 'Le potentiel de parcelles voisines réunies.' },
+    label: 'Assemblage', desc: 'Le potentiel de plusieurs parcelles voisines réunies en un projet.' },
 
   // 9. Taxe d'aménagement — K3 : assiette, part communale/départementale, barème servi par le back.
   { key: 'taxe-amenagement', num: 'K3', group: 'parcelle',
-    label: 'Taxe d\'aménagement', desc: 'La taxe du projet, calculée d\'avance.' },
+    label: 'Taxe d\'aménagement', desc: 'Le montant de la taxe d\'aménagement du projet, calculé d\'avance.' },
 
   // 10. Courrier propriétaire — M09 : le client prépare, LABUSE envoie.
   { key: 'courriers', num: 'M09', group: 'parcelle',
-    label: 'Courrier propriétaire', desc: 'Écrivez au propriétaire, LABUSE envoie.' },
+    label: 'Courrier propriétaire', desc: 'Écrivez au propriétaire : LABUSE met en forme et envoie.' },
 
   // ── Prospecter ──
   // 11. Scan patrimoine — RETOURS-4 S7 : absorbe « Veille promoteurs » (S3 aliasé, onglet « Ce qu'ils construisent »).
   { key: 'patrimoine', num: 'M02', group: 'prospecter', phare: true,
-    label: 'Scan patrimoine', desc: 'Ce qu\'un propriétaire possède et construit.' },
+    label: 'Scan patrimoine', desc: 'Tout ce qu\'un propriétaire possède et construit sur l\'île.' },
   { key: 'veille-promoteurs', num: 'S3', group: 'prospecter', hidden: true,
     label: 'Veille promoteurs', desc: 'Les opérations sont désormais dans « Scan patrimoine » (onglet « Ce qu\'ils construisent »).' },
 

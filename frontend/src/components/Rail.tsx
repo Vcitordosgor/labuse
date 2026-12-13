@@ -124,9 +124,13 @@ function OutilCard({ m, open }: { m: (typeof MODULES)[number]; open: (k: string)
       style={{ borderLeftWidth: '3px' }}
     >
       <div className="text-[13px] font-semibold text-txt">{m.label}</div>
-      {/* OUTILS-ETUDES-1 — description 12 px, sur DEUX lignes si besoin, JAMAIS tronquée (plus de
-          truncate ni de descSmall) : la phrase d'accroche de la planche reste lisible en entier. */}
-      <div className="mt-0.5 leading-snug text-[12px] text-txt-dim">
+      {/* COCORICO-1 (pt 1) — description 12 px calée sur EXACTEMENT deux lignes : `line-clamp-2`
+          (jamais trois) + hauteur minimale de deux interlignes (jamais une seule, cartes de
+          hauteur identique). Les textes du registre sont écrits pour remplir ces deux lignes. */}
+      <div
+        className="mt-0.5 leading-snug text-[12px] text-txt-dim line-clamp-2"
+        style={{ minHeight: 'calc(2 * 1.375 * 12px)' }}
+      >
         {m.desc}
       </div>
     </button>
