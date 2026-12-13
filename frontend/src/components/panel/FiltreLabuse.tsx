@@ -647,6 +647,18 @@ const APE_GROUPES: { k: 'immobilier' | 'construction' | 'autre'; l: string }[] =
   { k: 'autre', l: 'Autres' },
 ]
 
+// COCORICO-4 (lot M, temps 2) — filtre « Propriétaire » (6 catégories, multi-choix, aucune par défaut).
+// MÊME source que la section Identité de la fiche : le GROUPE DGFiP (classify_dgfip). Les codes sont
+// ceux attendus par le back (proprietaire_type) ; « pp » = parcelle sans personne morale (particulier).
+const PROP_CATEGORIES: { k: string; l: string; info: string }[] = [
+  { k: 'commune', l: 'Commune', info: 'Propriété communale (groupe DGFiP 4).' },
+  { k: 'autre_public', l: 'Autre public', info: 'État, Région, Département, établissements publics (groupes DGFiP 1, 2, 3, 9).' },
+  { k: 'bailleur_social', l: 'Bailleur social', info: 'Office HLM / bailleur social (groupe DGFiP 5).' },
+  { k: 'sem', l: 'SEM', info: "Société d'économie mixte (groupe DGFiP 6)." },
+  { k: 'societe', l: 'Société', info: 'Personne morale privée (SCI, SA, SARL… — hors public, bailleur, SEM).' },
+  { k: 'pp', l: 'Particulier ou non identifié', info: 'Aucune personne morale sur la parcelle (particulier, ou propriétaire à identifier).' },
+]
+
 export function SectionProprietaire({ open: openProp, onToggle }: { open?: boolean; onToggle?: () => void } = {}) {
   const { filters, setFilter } = useFiltre()
   const [openInner, setOpenInner] = useState(false)
@@ -672,17 +684,19 @@ export function SectionProprietaire({ open: openProp, onToggle }: { open?: boole
   const toggleAge = (code: string) => setFilter('pmAge',
     filters.pmAge.includes(code) ? filters.pmAge.filter((x) => x !== code) : [...filters.pmAge, code])
 
-  // Personne morale (oui / indifférent) ET « Particulier » (aucune PM connue) sont MUTUELLEMENT
-  // exclusifs : proprietaireType 'pp' ⇒ pas de PM, donc « Oui » les vide, et « Particulier » vide
-  // les critères PM (qui n'auraient aucun sens sur une parcelle sans PM).
-  const pmOui = filters.personneMorale === true
+  // « Particulier ou non identifié » = proprietaireType 'pp' (aucune PM connue) : les critères FINS
+  // (forme, APE, dirigeants) n'ont alors aucun sens → grisés (fieldset ci-dessous).
   const particulier = filters.proprietaireType.includes('pp')
-  const setParticulier = (on: boolean) => {
-    if (on) { setFilter('proprietaireType', ['pp']); setFilter('personneMorale', false) }
-    else setFilter('proprietaireType', filters.proprietaireType.filter((x) => x !== 'pp'))
+  // COCORICO-4 (lot M, temps 2) — multi-sélection des 6 catégories de propriétaire (proprietaireType).
+  // Choix libres (union) ; cocher « pp » (sans personne morale) vide « personne morale = oui » (invariant).
+  const toggleCategorie = (k: string) => {
+    const has = filters.proprietaireType.includes(k)
+    const next = has ? filters.proprietaireType.filter((x) => x !== k) : [...filters.proprietaireType, k]
+    setFilter('proprietaireType', next)
+    if (!has && k === 'pp') setFilter('personneMorale', false)
   }
 
-  const nActifsProp = (filters.personneMorale ? 1 : 0) + (particulier ? 1 : 0) + (filters.pmDenom ? 1 : 0)
+  const nActifsProp = (filters.personneMorale ? 1 : 0) + filters.proprietaireType.length + (filters.pmDenom ? 1 : 0)
     + (filters.pmSiren ? 1 : 0) + filters.pmForme.length + filters.pmApe.length + filters.pmAge.length
     + (filters.pmDirigMin != null ? 1 : 0) + (filters.pmDirigMax != null ? 1 : 0)
 
@@ -724,16 +738,21 @@ export function SectionProprietaire({ open: openProp, onToggle }: { open?: boole
             </p>
           )}
 
-          {/* ── QUI DÉTIENT : Particulier / Société / Indifférent (3 LigneChoix, Indifférent = défaut). ── */}
-          <div>
-            <TitreSection titre="Qui détient" info="« Particulier » = aucune société connue sur la parcelle ; « Société » = détenue par une personne morale (SCI, SA…) ; « Indifférent » = sans restriction." />
+          {/* ── COCORICO-4 (lot M, temps 2) — PROPRIÉTAIRE : 6 catégories (multi-choix, aucune par
+              défaut), MÊME source que la section Identité de la fiche (groupe DGFiP). Dans le hash (pt). ── */}
+          <div data-prop-categorie>
+            <TitreSection titre="Propriétaire" info="Catégorie du propriétaire (groupe DGFiP — la même source que l'Identité de la fiche). Choix multiples : une parcelle correspond si elle relève d'au moins une catégorie cochée." />
             <div className="mt-1 flex flex-col gap-0.5">
-              <LigneChoix dataAttr="data-prop-particulier" label="Particulier"
-                on={particulier} onClick={() => setParticulier(!particulier)} />
-              <LigneChoix dataAttr="data-prop-societe" label="Société"
-                on={pmOui} onClick={() => { setFilter('personneMorale', true); setParticulier(false) }} />
-              <LigneChoix dataAttr="data-prop-indifferent" label="Indifférent"
-                on={!pmOui && !particulier} onClick={() => { setFilter('personneMorale', false); setParticulier(false) }} />
+              {PROP_CATEGORIES.map((c) => (
+                <LigneChoix key={c.k} dataAttr={`data-prop-cat-${c.k}`}
+                  label={<span className="inline-flex items-center gap-1.5">{c.l}
+                    <Tip garder side="top" tip={c.info}>
+                      <span role="button" tabIndex={0} aria-label={`En savoir plus : ${c.l}`}
+                        className="flex h-[13px] w-[13px] items-center justify-center rounded-full border border-current text-[8px] font-bold leading-none opacity-70 hover:opacity-100">i</span>
+                    </Tip>
+                  </span>}
+                  on={filters.proprietaireType.includes(c.k)} onClick={() => toggleCategorie(c.k)} />
+              ))}
             </div>
           </div>
 
