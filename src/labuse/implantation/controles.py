@@ -869,8 +869,7 @@ def ce_que_ferme_sans_voie(regles) -> str:
     classée « voie », selon les règles réellement servies pour la zone."""
     ferme = []
     if getattr(regles, "implantation_limite", None):
-        ferme.append("les implantations sur limite séparative ne sont pas essayées (les latérales se repèrent "
-                     "depuis la voie)")
+        ferme.append("toute implantation en limite séparative dépend de la voie supposée")
     if getattr(regles, "recul_voie_par_largeur", None):
         ferme.append("la largeur de la voie n'est pas mesurée : recul sur voie pris par défaut")
     if (getattr(regles, "prospect_chiffre", None) or {}).get("voie"):
@@ -1199,7 +1198,7 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
         _n = getattr(terrain, "note_limites", "") or ""
         _ou = _n.split("accès supposé sur ", 1)[1].split(" — ", 1)[0] if "accès supposé sur " in _n else "un côté"
         out.append(ControleReg("Accès (voie)", "aucune limite classée « voie »",
-                               f"accès supposé sur {_ou}", A_CONFIRMER,
+                               f"accès supposé sur {_ou} · alignement à confirmer", A_CONFIRMER,
                                detail="classement de la limite « voie » non établi — accès à confirmer. "
                                       + ce_que_ferme_sans_voie(regles)))
 

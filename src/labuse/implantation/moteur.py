@@ -607,10 +607,16 @@ def variantes_mitoyennes(terrain, il: Optional[dict]) -> list[tuple]:
     """ETUDE-REPRISE-1 (étape 2) — limites posées en mitoyenneté à essayer : côtés CADASTRAUX admis par la
     règle (latéraux seuls, ou tous les côtés séparatifs), les plus longs d'abord ; au plus 2 variantes à une
     limite et 1 à deux limites (si la règle en admet deux) — budget de calcul borné."""
-    if not il or not getattr(terrain, "voie_edges", None) or getattr(terrain, "voie_hypothese", False):
+    if not il or not getattr(terrain, "voie_edges", None):
         return []
     types = list(getattr(terrain, "autres_types", []) or [])
     cad = list(getattr(terrain, "autres_cadastrales", []) or [])
+    if getattr(terrain, "voie_hypothese", False):
+        # Comme dans classify_edges, une latérale aboutit à la voie.
+        types = ["side" if any(edge.boundary.intersects(voie.boundary) for voie in terrain.voie_edges)
+                 else "rear" for edge in terrain.autres_edges]
+        if len(cad) != len(types):
+            return []
     ok = ("side",) if il.get("cotes") == "laterales" else ("side", "rear")
     elig = [i for i, g in enumerate(terrain.autres_edges)
             if i < len(types) and types[i] in ok and (cad[i] if i < len(cad) else True) and g.length >= 3.0]

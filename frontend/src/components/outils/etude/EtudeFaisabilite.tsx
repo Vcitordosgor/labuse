@@ -358,6 +358,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         {planPrix && prix && planPrix.decision?.coherent && planPrix.decision.plan === planPrix.resume.logements
           ? <p>{fmtInt(planPrix.resume.logements)} logements · {planPrix.stationnement?.mode === 'aerien' ? 'stationnement en surface' : planPrix.stationnement?.mode === 'sous_sol' ? 'stationnement en sous-sol' : 'mode de stationnement à préciser'} · révision {prix.resultat.revision_id?.slice(3, 11)}</p>
           : <p>{base.recherche.isFetching ? 'Le plan de stationnement en surface est en cours de calcul.' : 'Aucun effectif vérifié pour le prix.'}</p>}
+        {resultat?.terrain?.voie_hypothese && <p className="text-amber">Voie supposée · alignement à confirmer</p>}
         {base.surfaceRequise && <p className="text-sm text-txt-mut">Le dessin en sous-sol est une variante secondaire. Son accès reste à démontrer.</p>}
       </section>}
       {step === 5 && resultat && active && solution && <EcranEtude payload={resultat} variante={active} selectionner={setRef} onModifier={() => setStep(3)}
