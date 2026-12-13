@@ -14,13 +14,17 @@ import { Tip } from '../Tip'
 import { Retour } from '../ui/Retour'   // DA-FIX-5 P6 — retour unique (haut gauche)
 import { fmtDateNum } from '../../lib/format'   // COCORICO-1 pt 12 — dates de document au format FR
 
-// COCORICO-1 (pt 12, décision du 02/12) — les DATES DE MISE À JOUR des données ne s'affichent pas
-// dans l'app ; seules les dates de documents officiels restent. On retire du texte servi les deux
-// mentions de fraîcheur citées (« état et aléas DEAL au … », « dernière pièce connue de LABUSE au … »)
-// sans toucher aux dates de documents (« porter à connaissance du … », « approuvé le … », millésimes).
+// COCORICO-1 (pt 12, décision du 02/12 ; reprise pt 4) — les DATES DE MISE À JOUR des données ne
+// s'affichent pas dans l'app ; seules les dates de documents officiels restent. On retire du texte
+// servi les mentions de fraîcheur « état … (aléas) DEAL … au <date> » et « dernière pièce connue de
+// LABUSE au <date> » SANS toucher aux dates de documents (« porter à connaissance du … », « approuvé
+// le … », « délibération du … », millésimes). La 1re règle est élargie (reprise pt 4) pour attraper
+// les variantes « état et aléas DEAL au … » / « état des aléas DEAL au … » : un segment commençant par
+// « état », contenant « DEAL » puis « au » (jamais un libellé de document, qui ne commence pas par
+// « état … DEAL … au »).
 function sansDatesMaj(texte: string | null | undefined): string {
   return (texte ?? '')
-    .replace(/\s*[—·-]?\s*état et aléas DEAL au[^.·—]*/i, '')
+    .replace(/\s*[—·-]?\s*état[^.·—]*?\bDEAL\b[^.·—]*?\bau\b[^.·—]*/i, '')
     .replace(/\s*[—·-]?\s*dernière pièce connue de LABUSE au[^.·—]*/i, '')
     .replace(/\s*[—·-]\s*$/, '')
     .trim()
