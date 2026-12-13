@@ -60,7 +60,7 @@ def marge_prospect(scene, regles, ref, sommet, bas, fond, cache):
     return min(marges, key=lambda x: x[0], default=(float("inf"), {}))
 
 
-def examiner(scene, conv, regles, cotes, cache):
+def examiner(scene, conv, regles, cotes, cache, *, cibles=None):
     empreintes = tuple((o.ref, o.geom_world.wkb) for o in scene.of("batiment_emprise"))
     if not empreintes or cotes.fond is None:
         return None, []
@@ -98,7 +98,7 @@ def examiner(scene, conv, regles, cotes, cache):
             marge = prospect
             article, page = source.get("article") or "Prospect", source.get("page_pdf")
         remblai = 3. if regles.insee == "97411" else limite
-        cote = bornes(bas, haut, z["rdc_m"], marge, limite, remblai=remblai)
+        cote = bornes(bas, haut, (cibles or {}).get(ref, z["rdc_m"]), marge, limite, remblai=remblai)
         seuil = limite + min(marge, remblai)
         if not face.get("pente_toit_valide", True) or (marge < 0 and regles.insee != "97411"):
             cote = None
@@ -175,6 +175,10 @@ def choisir(faisables, cotes, regles, conv):
         if not bilan["examines"]:
             bilan["initial"] = details
         bilan["examines"] += 1
+        if plateformes and not espacement(scene, details, regles):
+            cibles = abaisser(scene, details)
+            if cibles:
+                plateformes, details = examiner(scene, cv, regles, cotes, cache, cibles=cibles)
         if not plateformes or not espacement(scene, details, regles) or not it[1][4] or any(c.resultat == "Échoué" for c in it[1][2]):
             continue
         scene.plateformes_retenues = plateformes
@@ -243,10 +247,16 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
         ecart = cv.retrait_inter_barre_m
         if regles.distance_constructions.est_chiffrable:
             ecart = max(ecart, distance_requise(regles.distance_constructions, n, cv)[0])
-        for dessin, parts in decoupages(cotes.fond, zone, amplitude):
-            if dessin != "parallele" and regles.insee == "97411":
-                # L’espace entre deux ailes doit aussi suffire après calage aval.
-                ecart = max(ecart, min(regles.hauteur_egout.valeur or 0, cv.hauteur_egout_m(n) + borne))
+        def implantations():
+            for dessin, parts in decoupages(cotes.fond, zone, amplitude):
+                if dessin != "parallele" and regles.insee == "97411":
+                    large = max(ecart_min, min(regles.hauteur_egout.valeur or 0, cv.hauteur_egout_m(n) + borne))
+                    if large > ecart_min:
+                        yield dessin, parts, large
+                yield dessin, parts, ecart_min
+
+        ecart_min = ecart
+        for dessin, parts, ecart in implantations():
             if not parts:
                 continue
             frame = Frame.depuis(parts[0])
@@ -275,14 +285,23 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
                 essai = copy(scene)
                 refs = {f"P{i+1}" for i in range(nombre)}
                 essai.objets = [copy(o) for o in scene.objets if o.ref in refs]
-                paquet, candidat = moteur._evaluer(
-                    terrain, frame, cv, regles, "barres_multiples", n, 1., repartition,
-                    stationnement, niveaux_ss, type_projet, scene_preparee=essai)
-                if paquet is not None:
-                    paquet[0].conv_etude = cv
-                    paquet[0].implantation_pente = dessin
-                    cle = moteur._clef(objectif, paquet[5], paquet[1], n, "barres_multiples", 1.)
-                    candidats.append((cle, paquet, "barres_multiples", n, 1.))
+                trouve = False
+                variantes = [essai]
+                if nombre == 2 and dessin != "parallele" and ecart == ecart_min:
+                    variantes.extend(sorted(decaler_ailes(essai, frame.to_local(zone)),
+                                            key=lambda sc: -sc.of("batiment_emprise")[0].geom_local.distance(
+                                                sc.of("batiment_emprise")[1].geom_local)))
+                for essai in variantes:
+                    paquet, candidat = moteur._evaluer(
+                        terrain, frame, cv, regles, "barres_multiples", n, 1., repartition,
+                        stationnement, niveaux_ss, type_projet, scene_preparee=essai)
+                    if paquet is not None:
+                        paquet[0].conv_etude = cv
+                        paquet[0].implantation_pente = dessin
+                        cle = moteur._clef(objectif, paquet[5], paquet[1], n, "barres_multiples", 1.)
+                        candidats.append((cle, paquet, "barres_multiples", n, 1.))
+                        trouve = True
+                if trouve:
                     break
         if len(vus) >= 3:
             break
@@ -343,3 +362,63 @@ def espacement(scene, details, regles):
         if distance > 1e-6 and distance + 1e-6 < max(4., (h+k)/2):
             return False
     return True
+
+
+def abaisser(scene, details):
+    """Article 8. Répartir au centimètre le déblai nécessaire entre deux ailes.
+
+    Les hauteurs maximales de chaque façade restent enveloppantes. On ne
+    change pas le critère de distance. Tous les contrôles sont ensuite rejoués.
+    """
+    from itertools import combinations
+    from shapely.ops import unary_union
+    murs = scene.of("batiment_emprise")
+    surfaces = {c["ref"]: unary_union([o.geom_world for o in murs if o.ref == c["ref"]])
+                for c in details}
+    marge = {c["ref"]: max(0, floor((c["limite_m"]-c["deblai_m"])*100 + 1e-6)) for c in details}
+    baisse = dict.fromkeys(marge, 0)
+    for a, b in combinations(details, 2):
+        i, j = a["ref"], b["ref"]
+        d = surfaces[i].distance(surfaces[j])
+        if d <= 1e-6:
+            continue
+        if d < 4 - 1e-6:
+            return {}
+        besoin = ceil(100*(a["hauteur_facade_m"]+b["hauteur_facade_m"]-2*d)-1e-6)
+        restant = besoin - baisse[i] - baisse[j]
+        if restant <= 0:
+            continue
+        disponible_i, disponible_j = marge[i]-baisse[i], marge[j]-baisse[j]
+        if restant > disponible_i + disponible_j:
+            return {}
+        # Équilibrer la marge restante sous le plafond de déblai.
+        equilibre = (restant + disponible_i - disponible_j)//2
+        part = min(restant, disponible_i, max(0, restant-disponible_j, equilibre))
+        baisse[i] += part
+        baisse[j] += restant-part
+    return {c["ref"]: round(c["rdc_m"]-baisse[c["ref"]]/100, 2) for c in details}
+
+
+def decaler_ailes(scene, zone):
+    """Écarter deux corps selon la normale de plus courte distance, sans les déformer."""
+    from copy import copy
+    from shapely.affinity import translate
+    from shapely.ops import nearest_points
+    murs = scene.of("batiment_emprise")
+    if len(murs) != 2:
+        return
+    a, b = nearest_points(*(o.geom_local for o in murs))
+    d = a.distance(b)
+    if d < 1e-6:
+        return
+    for mur, sens in zip(murs, (1, -1)):
+        for ecart in (1., .5, .25, .05):
+            dx, dy = sens*ecart*(a.x-b.x)/d, sens*ecart*(a.y-b.y)/d
+            if not zone.buffer(1e-7).covers(translate(mur.geom_local, dx, dy)):
+                continue
+            essai = copy(scene)
+            essai.objets = [copy(o) for o in scene.objets]
+            for o in essai.objets:
+                if o.ref == mur.ref:
+                    o.geom_local = translate(o.geom_local, dx, dy)
+            yield essai

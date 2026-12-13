@@ -140,3 +140,19 @@ def test_espacement_entre_facades_apres_calage():
     assert espacement(scene, details, regles)
     details[1]["hauteur_facade_m"] = 4.01
     assert not espacement(scene, details, regles)
+
+
+def test_deblai_reparti_sans_depasser_le_plafond():
+    from labuse.implantation.capacite_terrain import abaisser
+    a = NS(ref="A", geom_world=box(0, 0, 10, 10))
+    b = NS(ref="B", geom_world=box(16, 0, 26, 10))
+    scene = NS(of=lambda _: [a, b])
+    details = [dict(ref=ref, hauteur_facade_m=7, limite_m=2.99, deblai_m=z, rdc_m=100)
+               for ref, z in (("A", 2), ("B", 1))]
+    assert abaisser(scene, details) == {"A": 99.5, "B": 98.5}
+    details[1]["deblai_m"] = 2
+    assert abaisser(scene, details) == {}
+    b.geom_world = box(13.99, 0, 23.99, 10)
+    for c in details:
+        c.update(hauteur_facade_m=3, deblai_m=0)
+    assert abaisser(scene, details) == {}
