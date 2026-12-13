@@ -2827,7 +2827,7 @@ export interface EtudePayload {
     bleu_m2: number
     hors_bleu: number | null
     initial: Array<{ ref: string; a_plat?: HauteurAval[]; denivele_m: number; seuil_m: number; marge_m: number; article?: string; page?: number; limite_m: number }>
-    retenu: Array<{ ref: string; hauteurs?: HauteurAval[]; definition?: string; source?: string; deblai_m: number; remblai_m: number; limite_m: number }>
+    retenu: Array<{ ref: string; hauteurs?: HauteurAval[]; prospect_limite?: { plafond_altim_m: number; sommet_altim_m: number; limite_altim_m: number; distance_m: number; article: string; page_pdf: number }; definition?: string; source?: string; deblai_m: number; remblai_m: number; limite_m: number }>
   }
   reserve_sol?: { manque: string[]; message: string; base_m2: number }
   secteurs_avap?: { lignes: string[]; precisions: string; plu: string; avap: string }

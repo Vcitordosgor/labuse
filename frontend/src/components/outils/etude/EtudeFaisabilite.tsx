@@ -539,6 +539,10 @@ function ComparaisonTerrain({ bilan }: { bilan: NonNullable<EtudePayload['compar
       <summary className="cursor-pointer text-mint">Voir le détail du relief</summary>
       <p>Comparaison à stationnement identique. {bilan.hypothese}</p>
       {bilan.initial.map(c => <p key={'plat-' + c.ref}>Plan à plat · {c.ref} · {resume(c.a_plat)} · dénivelé {fmtDec(c.denivele_m, 2)} m pour {fmtDec(c.seuil_m, 2)} m admissibles dans cette hypothèse · {c.article}{c.page ? ' p. ' + c.page : ''}</p>)}
+      {bilan.retenu.map(({ ref, prospect_limite: p }) => p && <p key={'prospect-' + ref}>
+        {ref} · Sommet à la cote {fmtDec(p.sommet_altim_m, 2)} m pour une cote maximale de {fmtDec(p.plafond_altim_m, 2)} m.
+        Limite voisine à la cote {fmtDec(p.limite_altim_m, 2)} m, à {fmtDec(p.distance_m, 2)} m du bâtiment · {p.article} p. {p.page_pdf}
+      </p>)}
       {bilan.retenu.map(c => <p key={'reel-' + c.ref}>Plan retenu · {c.ref} · {resume(c.hauteurs)} · déblai {fmtDec(c.deblai_m, 2)} m · remblai {fmtDec(c.remblai_m, 2)} m. {c.definition} · {c.source}</p>)}
     </details>
   </div>

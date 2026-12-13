@@ -121,3 +121,39 @@ def verifier(mesures, z, cote, limites):
         valeurs.append(dict(point=nom, hauteur_bati_m=hauteur, hauteur_aval_m=aval, plafond_m=plafond, origine_m=origine,
                             article=getattr(regle, "article", None), page=getattr(regle, "page_pdf", None), conforme=aval <= plafond))
     return valeurs
+
+
+def plafond_limite(bati, bord, fond, cache):
+    """Minimum de Z(limite) + 2 L sur le bord, en retenant la maille touchée.
+
+    Chaque morceau de 50 cm au plus reçoit la cote la plus basse des
+    cellules qu'il touche et la distance minimale au bâti. Cette enveloppe
+    couvre aussi une rupture entre deux sommets de la limite.
+    """
+    from shapely import distance
+    import numpy as np
+
+    cle = ("limite", bord.wkb)
+    if cle not in cache:
+        troncons, altitudes = [], []
+        for a, b in zip(bord.coords, list(bord.coords)[1:]):
+            segment = LineString([a, b])
+            n = max(1, ceil(segment.length / .5))
+            pts = [segment.interpolate(i/n, normalized=True) for i in range(n+1)]
+            for p, q in zip(pts, pts[1:]):
+                ligne = LineString([p, q])
+                valeurs = fond.sous_emprise(ligne.buffer(1e-5))
+                if not valeurs:
+                    cache[cle] = None
+                    return None
+                troncons.append(ligne)
+                altitudes.append(floor(min(valeurs)*100)/100)
+        cache[cle] = (np.array(troncons, dtype=object), np.array(altitudes)) if troncons else None
+    if cache[cle] is None:
+        return None
+    lignes, cotes = cache[cle]
+    distances = distance(bati, lignes)
+    valeurs = cotes + 2 * distances
+    i = int(valeurs.argmin())
+    return dict(plafond_altim_m=floor(float(valeurs[i])*100)/100, limite_altim_m=float(cotes[i]),
+                distance_m=floor(float(distances[i])*100)/100)

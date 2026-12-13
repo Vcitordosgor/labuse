@@ -20,25 +20,40 @@ def limite_terrassement(regles, conv):
     # Saint-Denis, dispositions générales XV p.16 et XXI p.22.
     # Moins de trois mètres de déblai, même sans mur apparent. Le contrôle
     # local ne démontre ni les cumuls de murs ni les distances entre talus.
-    return (min(2.99, conv.hauteur_etage_m) if regles.insee == "97411"
-              else min(1.5, conv.hauteur_etage_m / 2) if regles.insee == "97404" else conv.hauteur_etage_m / 2)
+    if regles.insee == "97411":
+        return 2.99
+    demi_etage = conv.hauteur_etage_m / 2
+    return min(1.5, demi_etage) if regles.insee == "97404" else demi_etage
 
 
-def marge_prospect(scene, regles, ref, sommet):
+def marge_prospect(scene, regles, ref, sommet, bas, fond, cache):
     """Le remblai aval consomme également la marge du prospect mesuré au plan."""
     from .controles import contact_limite_m
     pc = regles.prospect_chiffre or {}
     terrain = scene.terrain_etude
     separatives, voie = pc.get("separatives"), pc.get("voie")
+    local = regles.insee == "97411" and regles.zone.upper() in {"UI", "UM", "UH", "UJ"}
+    if local and not separatives:
+        page = {"UM": 67, "UH": 73, "UJ": 61}.get(regles.zone.upper(), 55)
+        separatives = dict(fraction=.5, article=f"Article {regles.zone.capitalize()}.7", page_pdf=page)
     marges = []
     for o in scene.of("batiment_emprise"):
         if o.ref != ref:
             continue
         if separatives and separatives.get("fraction"):
-            for i, bord in enumerate(terrain.autres_edges):
+            for i, bord in enumerate(getattr(terrain, "autres_edges", ())):
                 if i in terrain.mitoyennes and contact_limite_m(o.geom_world, bord) >= 1:
                     continue
-                marges.append((o.geom_world.distance(bord)/separatives["fraction"] - sommet, separatives))
+                if local:
+                    from .hauteurs_terrain import plafond_limite
+                    if o.geom_world.distance(bord) < 4 - 1e-6:
+                        return None, {}
+                    info = plafond_limite(o.geom_world, bord, fond, cache)
+                    if info is None:
+                        return None, {}
+                    marges.append((round(info["plafond_altim_m"] - bas - sommet, 2), {**separatives, **info}))
+                else:
+                    marges.append((o.geom_world.distance(bord)/separatives["fraction"] - sommet, separatives))
         if voie and not terrain.voie_hypothese:
             for bord in terrain.voie_edges:
                 marges.append((o.geom_world.distance(bord) + voie["ligne_m"] - sommet, voie))
@@ -69,18 +84,22 @@ def examiner(scene, conv, regles, cotes, cache):
         if not complet(regles, conv, limites):
             return None, []
         marge, regle = min(regles_h, key=lambda x: x[0])
-        prospect, source = marge_prospect(scene, regles, ref, conv.hauteur_sommet_m(n))
+        bas, haut = min(z["min_m"], faces[ref]["facade_min_m"]), z["max_m"]
+        prospect, source = marge_prospect(scene, regles, ref, conv.hauteur_sommet_m(n), bas, cotes.fond, cache)
+        if prospect is None:
+            return None, []
         article, page = regle.article, regle.page_pdf
         if prospect < marge:
             marge = prospect
             article, page = source.get("article") or "Prospect", source.get("page_pdf")
-        bas, haut = min(z["min_m"], faces[ref]["facade_min_m"]), z["max_m"]
         cote = bornes(bas, haut, z["rdc_m"], marge, limite)
         seuil = limite + min(marge, limite)
         ligne = dict(ref=ref, denivele_m=round(haut-bas, 2), seuil_m=round(seuil, 2),
                      marge_m=round(marge, 2), article=article, page=page,
                      plafond_m=regle.valeur, niveaux=n, limite_m=round(limite, 2))
         ligne.update(**faces[ref], rdc_initial_m=z["rdc_m"], a_plat=verifier(faces[ref], z, z["rdc_m"], limites))
+        if "plafond_altim_m" in source:
+            ligne["prospect_limite"] = {k:source[k] for k in ("plafond_altim_m", "limite_altim_m", "distance_m", "article", "page_pdf")}
         controle.append(ligne)
         groupes.setdefault(z["groupe"], []).append((ligne, cote, limites, bas))
     for groupe in groupes.values():
@@ -93,6 +112,11 @@ def examiner(scene, conv, regles, cotes, cache):
             hauteurs = verifier(faces[ref], z, commune, limites)
             if any(not h["conforme"] for h in hauteurs):
                 continue
+            if "prospect_limite" in ligne:
+                prospect = ligne["prospect_limite"]
+                prospect["sommet_altim_m"] = round(commune + conv.hauteur_sommet_m(ligne["niveaux"]), 2)
+                if prospect["sommet_altim_m"] > prospect["plafond_altim_m"]:
+                    continue
             ligne.update(hauteurs=hauteurs, rdc_m=commune, deblai_m=round(max(0., z["max_m"]-commune), 2),
                          remblai_m=round(max(0., commune-bas), 2))
             plateformes[ref] = {k:v for k,v in z.items() if k != "groupe"}
@@ -114,7 +138,7 @@ def choisir(faisables, cotes, regles, conv):
     maximum = tries[0][1][1].logements
     bilan = dict(maximum_reglementaire=maximum, capacite_terrain=None, initial=[], retenu=[], examines=0)
     bilan["hypothese"] = (
-        "Un étage au plus, sous 3 m de déblai et de remblai par plateforme. PLU XV p. 16 et XXI p. 22. "
+        "Déblai et remblai bornés à 2,99 m par plateforme. PLU XV p. 16 et XXI p. 22. "
         "Cumul des soutènements, espacement des talus et accès à vérifier."
         if regles.insee == "97411" else
         "Un demi-étage au plus de déblai et de remblai par plateforme par hypothèse. Règle locale, soutènements et accès à vérifier.")

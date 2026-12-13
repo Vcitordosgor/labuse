@@ -96,3 +96,16 @@ def test_plafond_manquant_ne_valide_pas_la_hauteur():
     candidats = [(None, (scene(3), NS(logements=10), [], {}, True, ""), "", 3)]
     plans, bilan = choisir(candidats, NS(fond=fond), regles, conv)
     assert not plans and bilan["capacite_terrain"] is None
+
+
+def test_prospect_mesure_sur_la_limite_y_compris_un_creux_intermediaire():
+    from shapely.geometry import LineString
+    from labuse.implantation.hauteurs_terrain import plafond_limite
+    fond, *_ = cas()
+    bati = box(3.2, 1, 12.2, 5.2)
+    bord = LineString([(2, 10.2), (14, 10.2)])
+    resultat = plafond_limite(bati, bord, fond, {})
+    assert resultat["limite_altim_m"] == 100
+    assert resultat["plafond_altim_m"] == 110
+    fond.valeurs[5, 7] = np.nan
+    assert plafond_limite(bati, bord, fond, {}) is None
