@@ -138,3 +138,38 @@ def test_connexion_altimetrique_reutilisee_et_fermee_apres_une_etude():
         with cotes.connexion_ign() as suivant:
             assert suivant is premier and not premier.is_closed
     assert premier.is_closed
+
+
+def test_seuil_aval_sur_parcelle_courte(monkeypatch):
+    from shapely.geometry import LineString
+    from labuse.implantation import plateformes
+    from labuse.implantation.geometrie import Frame, Scene
+    from labuse.implantation.liaisons import _depuis_aval
+    from labuse.implantation.rampe_laterale import laterale
+    from labuse.implantation.manoeuvres import RACCORD
+
+    sol = box(0, 0, 25, 21)
+    scene = Scene(Frame(0, 0, 0), sol, sol, True, [LineString([(0, 0), (25, 0)])])
+    scene.sous_sol = {"rampe_pente_pct": 18}
+    c = NS(rampe_largeur_m=3.5, allee_largeur_m=5, place_largeur_m=2.5, place_longueur_m=5)
+    z = 101
+    monkeypatch.setattr(plateformes, "_lire", lambda db, ps: [z] * len(ps))
+    assert laterale(scene, c, 3 / .18, 2, object(), 100, raccord_m=RACCORD) is None
+    rampe, _, _, places = _depuis_aval(scene, c, object(), 100, 2)
+    assert len(places) == 2
+    assert rampe.area / 3.5 == pytest.approx(2 + 1 / .18 + RACCORD)
+    for z in (None, 99, 103):
+        assert _depuis_aval(scene, c, object(), 100, 2) is None
+
+
+def test_seuil_sur_segments_contigus_uniquement():
+    from shapely.geometry import LineString, Polygon
+    from labuse.implantation.rampe_laterale import _facades
+    sol = Polygon([(0, 0), (2, 0), (4, 0), (6, 0), (6, 9), (0, 9)])
+    scene = NS(assiette_local=sol, voie_local=[LineString([(0, 0), (6, 0)])])
+    def largeurs():
+        return sorted(abs(b[0]-a[0]) for g in _facades(scene)
+                      for a, b in zip(g.coords, list(g.coords)[1:]) if b[0] != a[0])
+    assert largeurs() == [6]
+    scene.voie_local = [LineString([(0, 0), (2, 0)]), LineString([(4, 0), (6, 0)])]
+    assert largeurs() == [2, 2]

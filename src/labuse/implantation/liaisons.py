@@ -217,6 +217,24 @@ def _agrandir_palier(scene, conv, session, plancher, longueur, cible, pente, pro
                                                   recherche_etendue=recherche_etendue)
 
 
+def _depuis_aval(scene, conv, session, plancher, cible):
+    """La longueur utile dépend de la chute réelle, avec deux raccords obligatoires."""
+    from .manoeuvres import RACCORD, profil_vertical
+    from .rampe_laterale import laterale
+
+    solution = laterale(scene, conv, 2 * RACCORD + 1e-5, cible, session, plancher,
+                        raccord_m=RACCORD)
+    if not solution:
+        return None
+    rampe, _, allee, places = solution
+    _, utile, chute, _ = _profil_descente(scene, session, rampe, plancher)
+    if not chute or not profil_vertical(utile, chute, scene.sous_sol["rampe_pente_pct"]):
+        return None
+    if _places_reliees(places, [allee], conv.place_largeur_m) != len(places):
+        return None
+    return solution
+
+
 def liaison(scene, conv, session=None, *, desserte=None, logements=0, minimum_sol=None):
     """Diagnostic sur les géométries retenues. Une simple proximité ne prouve pas une liaison."""
     ss = scene.sous_sol or {}
@@ -251,6 +269,15 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0, minimum_so
                                  prolongement_m=demi_travees * conv.place_largeur_m / 2)
                 if autre and (not essai or len(autre[3]) > len(essai[3])):
                     essai = autre
+        # Une rue aval peut déboucher entre deux planchers. Garder les deux
+        # raccords et dimensionner chaque descente depuis son seuil mesuré.
+        if (plancher is not None and getattr(session, "fond", None) is not None
+                and (not essai or len(essai[3]) < len(places))):
+            aval = _depuis_aval(scene, conv, session, plancher, len(places))
+            if aval and (not essai or len(aval[3]) > len(essai[3])):
+                essai = aval
+                if len(aval[3]) == len(places):
+                    longueur = 2 * RACCORD + 1e-5
         if not essai or len(essai[3]) < len(places):
             court = laterale(scene, conv, longueur, len(places), session, plancher)
             if court and (not essai or len(court[3]) > len(essai[3])):
@@ -262,7 +289,7 @@ def liaison(scene, conv, session=None, *, desserte=None, logements=0, minimum_so
             if (inclinaison is not None and 0 < inclinaison <= pente + 1e-6
                     and _places_reliees(cases, [allee], conv.place_largeur_m) == len(cases)):
                 if not complet:
-                    return {"reliees": None, "total": len(places), "longueur_m": round(longueur, 2),
+                    return {"reliees": None, "total": len(places), "longueur_m": round(utile, 2),
                             "essai_reliees": len(cases),
                             "motif": f"Autre tracé depuis la rue, non retenu · {len(cases)} places reliées "
                                      f"sur {len(places)}. Accès au plan affiché non démontré."}

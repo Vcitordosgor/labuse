@@ -53,7 +53,13 @@ def _facades(scene):
         for g in getattr(ligne, "geoms", [ligne]):
             if g.geom_type == "LineString" and not g.is_empty:
                 segments.append(g)
-    return segments
+    if len(segments) < 2:
+        return segments
+    # Une subdivision cadastrale colinéaire ne coupe pas la largeur disponible.
+    # Ne franchir aucun intervalle et garder chaque changement de direction.
+    from shapely.ops import linemerge
+    lignes = linemerge(segments)
+    return [g.simplify(1e-8) for g in getattr(lignes, "geoms", [lignes])]
 
 
 def _entrees(scene, conv, longueur):
