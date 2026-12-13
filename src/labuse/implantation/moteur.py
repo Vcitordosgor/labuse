@@ -1019,6 +1019,22 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
                           for combles in (False, True)
                           if not combles or ctrl_mod.ratio_combles(conv_c, regles, n)[0] > 0]
                 _jouer(essais, conv_c)
+        # Une barre profonde peut échouer dès que le prospect réduit la largeur.
+        # Réessayer chaque hauteur avec la profondeur minimale du catalogue,
+        # y compris quand aucune barre de la profondeur courante ne passait.
+        if maximum and _profs:
+            profondeur = min(_profs)
+            mince = replace(conv, profondeur_m=profondeur, profondeurs_essai=())
+            for niveau in etages:
+                essais_minces = [
+                    ("barre", replace(frame, angle_deg=frame.angle_deg + angle),
+                     niveau, fraction, False, combles)
+                    for angle in (0, 90, 180, 270)
+                    for fraction in (1.0, 0.75)
+                    for combles in (False, True)
+                    if not combles or ctrl_mod.ratio_combles(mince, regles, niveau)[0] > 0
+                ]
+                _jouer(essais_minces, mince)
     # état de recherche : complète = on a examiné tous les candidats PRÉVUS sans que le filet temps coupe.
     examines = n_origine
     terrain.grille_candidats_examines = examines
