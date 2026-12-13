@@ -71,6 +71,8 @@ def _entrees(scene, conv, longueur):
                  if o.kind in {"batiment_emprise", "place", "acces", "allee"}]
     if scene.ppr_rouge_local is not None:
         obstacles.append(scene.ppr_rouge_local)
+    if getattr(scene, "interdit_ss", None) is not None:
+        obstacles.append(scene.interdit_ss)
     libre = scene.assiette_local.difference(unary_union(obstacles))
     zone = _footprint_sous_sol(scene).intersection(scene.assiette_local)
     if zone.is_empty:

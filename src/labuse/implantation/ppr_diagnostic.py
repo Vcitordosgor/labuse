@@ -30,6 +30,8 @@ def lire_zones(session, assiette):
         geom = wkt.loads(r["geom"])
         if not geom.is_empty and geom.area > 0:
             zones.append({"id": r["id"], "subtype": r["subtype"], "attrs": r["attrs"] or {}, "geom": geom})
+    from .ppr_bleu import joindre
+    joindre(session, assiette, zones)
     return zones
 
 
@@ -141,13 +143,21 @@ def diagnostic(scene, zones):
             geom = geom.buffer(0)
         mesures = {nom: round(g.intersection(geom).area, 4) if not g.is_empty else 0.0
                    for nom, g in objets.items()}
+        fiche = instructions(attrs, mesures)
+        bleu = z.get("lecture_bleue")
+        if bleu:
+            fiche["source_url"] = bleu["url"]
+            fiche["a_obtenir"] = [bleu["article"], *bleu["pieces"]] + (
+                fiche["a_obtenir"] if fiche["etat"].startswith("§ 9.2") else [])
+            fiche["etat"] = "Prescriptions du PPR à respecter"
+            fiche["lecture_bleue"] = bleu
         result.append({"couche_id": z["id"], "code": attrs.get("code_degre"),
                        "commune_insee": attrs.get("code_insee"), "plan": attrs.get("document"),
                        "approbation": attrs.get("approbation"),
                        "couleur": classer(z["subtype"], attrs.get("code_degre")),
                        "surface_zone_m2": round(geom.area, 4), "intersections_m2": mesures,
                        "objets_presents": {nom: not g.is_empty for nom, g in objets.items()},
-                       **instructions(attrs, mesures)})
+                       **fiche})
     return result
 
 

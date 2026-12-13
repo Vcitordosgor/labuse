@@ -575,7 +575,7 @@ function ComparaisonTerrain({ bilan }: { bilan: NonNullable<EtudePayload['compar
     <p><strong>Terrain · {reel == null ? 'non établi' : fmtInt(reel) + ' logements'}</strong> · Maximum réglementaire trouvé à plat · {fmtInt(plat)} logements</p>
     {depassement && <p>Le plan initial dépasse la hauteur autorisée en aval. {reel == null ? 'Aucun plan conforme démontré.' : 'Le calcul retient le plan adapté au terrain.'}</p>}
     {rouge > 0 && <p>Le périmètre de risque exclut {fmtDec(rouge, 1)} m² dans les deux calculs.</p>}
-    {bilan.bleu_m2 > 0 && <p>Zone bleue à instruire · {bilan.hors_bleu == null ? 'aucune capacité hors aléa démontrée' : fmtInt(bilan.hors_bleu) + ' logements trouvés hors bleu avant étude de la rampe'}.</p>}
+    {bilan.bleu_m2 > 0 && <p>Zone bleue · prescriptions du PPR à respecter. {bilan.hors_bleu == null ? 'Consulter les contrôles par ouvrage.' : fmtInt(bilan.hors_bleu) + ' logements trouvés hors bleu avant étude de la rampe'}.</p>}
     <details>
       <summary className="cursor-pointer text-mint">Voir le détail du relief</summary>
       <p>Comparaison à stationnement identique. {bilan.hypothese}</p>
@@ -589,7 +589,7 @@ function ComparaisonTerrain({ bilan }: { bilan: NonNullable<EtudePayload['compar
         {ref} · Sommet à la cote {fmtDec(p.sommet_altim_m, 2)} m pour une cote maximale de {fmtDec(p.plafond_altim_m, 2)} m.
         Limite voisine à la cote {fmtDec(p.limite_altim_m, 2)} m, à {fmtDec(p.distance_m, 2)} m du bâtiment · {p.article} p. {p.page_pdf}
       </p>)}
-      {bilan.retenu.map(c => <p key={'reel-' + c.ref}>Plan retenu · {c.ref} · {resume(c.hauteurs)} · déblai {fmtDec(c.deblai_m, 2)} m · remblai {fmtDec(c.remblai_m, 2)} m. {c.definition} · {c.source}</p>)}
+      {bilan.retenu.map(c => <p key={'reel-' + c.ref}>Plan retenu · {c.ref} · {resume(c.hauteurs)} · déblai {fmtDec(c.deblai_m, 2)} m · remblai {fmtDec(c.remblai_m, 2)} m. {c.plancher_ppr_m != null && c.rdc_m != null && <>Plancher retenu {fmtDec(c.rdc_m, 2)} m · minimum de calcul PPR {fmtDec(c.plancher_ppr_m, 2)} m. </>}{c.definition} · {c.source}</p>)}
     </details>
   </div>
 }

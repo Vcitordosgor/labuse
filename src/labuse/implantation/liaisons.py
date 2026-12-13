@@ -47,6 +47,8 @@ def rampe_droite(scene, longueur, largeur, places, allees, largeur_place):
     obstacles = [o.geom_local for o in scene.objets if o.kind in {"batiment_emprise", "place", "acces", "allee"}]
     if scene.ppr_rouge_local is not None:
         obstacles.append(scene.ppr_rouge_local)
+    if getattr(scene, "interdit_ss", None) is not None:
+        obstacles.append(scene.interdit_ss)
     libre = prep(scene.assiette_local.difference(unary_union(obstacles + places)).buffer(1e-5))
     reseau = unary_union(allees)
     arrivee = prep(reseau.buffer(0.005))
@@ -111,6 +113,8 @@ def _composer(scene, conv, longueur, cible):
     obstacles = [o.geom_local for o in scene.objets if o.kind in {"batiment_emprise", "place", "acces", "allee"}]
     if scene.ppr_rouge_local is not None:
         obstacles.append(scene.ppr_rouge_local)
+    if getattr(scene, "interdit_ss", None) is not None:
+        obstacles.append(scene.interdit_ss)
     libre = sol.difference(unary_union(obstacles))
     sous_sol = _footprint_sous_sol(scene)
     if sous_sol.is_empty or sous_sol.area < cible * pw * (pl + aw / 2):

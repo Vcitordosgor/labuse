@@ -222,6 +222,21 @@ def controler_calage(scenario, fond=None):
             complet = False
         for h, (_, _, _, r) in zip(verifier(face, z, z["rdc_m"], limites), limites):
             mesures.append((ref, h, r))
+    from .ppr_bleu import plancher_minimal
+    terrain = getattr(scenario, "terrain", None)
+    if fond and any(z.get("planchers") for z in getattr(terrain, "ppr_zones", ())):
+        for ref in sorted(refs):
+            mini = plancher_minimal(terrain, scene.of("batiment_emprise"), ref, fond)
+            if mini is None:
+                continue
+            cote = (scene.plateformes.get(ref) or {}).get("rdc_m")
+            etat_ppr = A_CONFIRMER
+            mesure = "Relief incomplet pour la cote prescrite."
+            if cote is not None and mini != float("inf"):
+                etat_ppr = REUSSI if cote >= mini else ECHOUE
+                mesure = f"{ref} · plancher {cote:.2f} m · minimum de calcul {mini:.2f} m"
+            controles.append(ControleReg("Plancher en zone bleue", "Au-dessus de la cote de référence",
+                                          mesure, etat_ppr, None, detail="Cote de crue non fournie. Valeur de repli du règlement. Voir les articles dans le contrôle PPR par zone."))
     etat = A_CONFIRMER
     texte = "Relief sous le bâti incomplet ou référence de hauteur non vérifiée."
     detail = "Hauteur aval non démontrée."

@@ -133,9 +133,9 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
             synthese += f"<p>PPR rouge retiré dans les deux calculs · {surface(terrain['rouge_m2'])}.</p>"
         if terrain.get("bleu_m2"):
             hors = terrain.get("hors_bleu")
-            synthese += "<p>Zone bleue à instruire. " + (
+            synthese += "<p>Prescriptions du PPR à respecter. " + (
                 f"{nombre(hors)} logements trouvés hors bleu avant étude de la rampe."
-                if hors is not None else "Capacité hors zone bleue non démontrée.") + "</p>"
+                if hors is not None else "La zone bleue ne vaut pas interdiction générale.") + "</p>"
     if payload.get("reserve_activite"):
         local = (v.get("programme") or {}).get("rdc_activite") or {}
         usage = {"local_commun": "local commun", "commerce": "commerce", "bureaux": "bureaux"}.get(local.get("usage"), "local")
@@ -240,10 +240,10 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
     plan += f'<p class="note"><b>Sol disponible · {surface(v.get("pleine_terre_m2"))}</b> avant aménagements complémentaires, dont toute rampe restant à placer. Vérifier les dalles, les cheminements et les prescriptions de risque.</p>'
     for zone in v.get("diagnostic_ppr") or []:
         emprise = (zone.get("intersections_m2") or {}).get("desserte")
-        if (zone.get("etat") or "").startswith("§ 9.2"):
+        if zone.get("lecture_bleue") and any((zone.get("intersections_m2") or {}).values()):
             plan += f'<h2>Zone {texte(zone.get("code"))} · pièces à obtenir</h2>'
             plan += '<p class="note">' + texte(" ".join(zone["a_obtenir"])) + '</p>'
-            plan += f'<p class="note"><a href="{texte(zone["source_url"])}">PPR de Saint-Denis · § 9.2, p. 62 à 64</a></p>'
+            plan += f'<p class="note"><a href="{texte(zone["source_url"])}">Règlement du PPR</a></p>'
         if zone.get("couleur") != "rouge" or not emprise or emprise <= 0:
             continue
         plan += f'<h2>Desserte en zone {texte(zone.get("code"))}</h2>'
@@ -263,6 +263,10 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
                          f'RDC supposé à {nombre(c["rdc_m"], 2)} m' for ref, c in sorted(cotes.items()))
         relief = texte((v.get("source_relief") or {}).get("libelle") or "Source altimétrique non renseignée")
         coupe += f'<p class="note">{relief} · {lib}. Cotes proposées par corps de bâtiment. Terrassements à chiffrer.</p>'
+    for corps in terrain.get("retenu") or []:
+        if corps.get("plancher_ppr_m") is not None and v.get("role") == "votre_programme":
+            coupe += (f'<p class="note">{texte(corps["ref"])} · plancher retenu {nombre(corps["rdc_m"], 2)} m '
+                      f'pour un minimum de calcul PPR de {nombre(corps["plancher_ppr_m"], 2)} m.</p>')
     niveaux = v.get("distribution_niveaux") or []
     for controle in v.get("controles") or []:
         if controle.get("nom") == "Implantation étagée à vérifier" and cotes:

@@ -98,7 +98,14 @@ def examiner(scene, conv, regles, cotes, cache, *, cibles=None):
             marge = prospect
             article, page = source.get("article") or "Prospect", source.get("page_pdf")
         remblai = 3. if regles.insee == "97411" else limite
-        cote = bornes(bas, haut, (cibles or {}).get(ref, z["rdc_m"]), marge, limite, remblai=remblai)
+        from .ppr_bleu import plancher_minimal
+        mini = plancher_minimal(scene.terrain_etude, scene.of("batiment_emprise"), ref, cotes.fond)
+        cible = (cibles or {}).get(ref, z["rdc_m"])
+        if mini is not None and mini != float("inf"):
+            cible = max(cible, mini)
+        cote = bornes(bas, haut, cible, marge, limite, remblai=remblai)
+        if mini is not None and (cote is None or cote < mini):
+            cote = None
         seuil = limite + min(marge, remblai)
         if not face.get("pente_toit_valide", True) or (marge < 0 and regles.insee != "97411"):
             cote = None
@@ -108,6 +115,8 @@ def examiner(scene, conv, regles, cotes, cache, *, cibles=None):
         ligne.update(**face, rdc_initial_m=z["rdc_m"], a_plat=verifier(face, z, z["rdc_m"], limites))
         if "plafond_altim_m" in source:
             ligne["prospect_limite"] = {k:source[k] for k in ("plafond_altim_m", "limite_altim_m", "distance_m", "article", "page_pdf")}
+        if mini is not None:
+            ligne["plancher_ppr_m"] = None if mini == float("inf") else mini
         controle.append(ligne)
         groupes.setdefault(z["groupe"], []).append((ligne, cote, limites, bas))
     for groupe in groupes.values():
@@ -117,6 +126,8 @@ def examiner(scene, conv, regles, cotes, cache, *, cibles=None):
         for ligne, _, limites, bas in groupe:
             ref = ligne["ref"]
             z = mesures[ref]
+            if "plancher_ppr_m" in ligne and (ligne["plancher_ppr_m"] is None or commune < ligne["plancher_ppr_m"]):
+                continue
             hauteurs = verifier(ligne, z, commune, limites)
             if any(not h["conforme"] for h in hauteurs):
                 continue
@@ -192,6 +203,8 @@ def choisir(faisables, cotes, regles, conv):
     if not retenus:
         bilan["motif"] = ("Aucune implantation contrôlée ne tient dans les limites de terrassement et de hauteur."
                           if bilan["initial"] else "Relief ou hauteur non vérifiable sur ce dessin.")
+        if any("plancher_ppr_m" in c for c in bilan["initial"]):
+            bilan["motif"] = "Aucun plan démontré avec la cote minimale du PPR, la hauteur et les limites de terrassement."
     return retenus[:3], bilan
 
 

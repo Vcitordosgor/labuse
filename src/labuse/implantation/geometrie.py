@@ -163,8 +163,13 @@ def scene_depuis(terrain, frame: Frame) -> Scene:
     rouge_l = frame.to_local(unary_union(exclusions)) if exclusions else None
     morceaux_l = [_plus_grand(frame.to_local(g)) for g in (getattr(terrain, "zone_morceaux", ()) or ())
                   if g is not None and not g.is_empty]
-    return Scene(frame=frame, assiette_local=assiette_l, zone_local=zone_l,
+    exclusions_ss = [z["interdit_ss"] for z in getattr(terrain, "ppr_zones", ())
+                     if "interdit_ss" in z and not z["interdit_ss"].is_empty]
+    scene = Scene(frame=frame, assiette_local=assiette_l, zone_local=zone_l,
                  voie_bas=voie_bas, voie_local=voie_l, ppr_rouge_local=rouge_l, morceaux_local=morceaux_l)
+    if exclusions_ss:
+        scene.interdit_ss = frame.to_local(unary_union(exclusions_ss))
+    return scene
 
 
 # ---------------------------------------------------------------- bâtiment : barre
@@ -978,6 +983,8 @@ def poser_sous_sol(scene: Scene, conv: Conventions, *, cible: int, niveaux: int 
     free = scene.assiette_local.difference(bati) if bati is not None else scene.assiette_local
     if scene.ppr_rouge_local is not None and not scene.ppr_rouge_local.is_empty:
         free = free.difference(scene.ppr_rouge_local)
+    if getattr(scene, "interdit_ss", None) is not None:
+        free = free.difference(scene.interdit_ss)
     free = _valide(free)
     ax0, ay0, ax1, ay1 = scene.assiette_local.bounds
     y0, y1 = (ay0, ay0 + longueur) if scene.voie_bas else (ay1 - longueur, ay1)
@@ -1022,6 +1029,8 @@ def _footprint_sous_sol(scene: Scene) -> Polygon:
     ≥ 30 % reste garantie par le contrôle « Perméabilité » (qui rend infaisable tout sous-sol qui la mange).
     Déterministe."""
     zone = scene.zone_local
+    if getattr(scene, "interdit_ss", None) is not None:
+        zone = _valide(zone.difference(scene.interdit_ss))
     interdit = (scene.ppr_rouge_local if (scene.ppr_rouge_local is not None
                                           and not scene.ppr_rouge_local.is_empty) else None)
     return _valide(zone.difference(interdit)) if interdit is not None else zone
@@ -1106,6 +1115,8 @@ def _pack_niveau_calc(footprint: Polygon, conv: Conventions, n_cible: int, decal
     """Pave UN niveau de parking en gardant la MEILLEURE des DEUX orientations de bandes (ETUDE-V6-8 item 4 :
     le sous-sol DÉBORDE du bâtiment et occupe au mieux l'empreinte autorisée — bandes alignées sur le grand
     côté quand c'est plus efficace). Déterministe. Renvoie (places, allees) jusqu'à `n_cible` places."""
+    if footprint.is_empty or footprint.area <= 1e-8:
+        return [], []
     a = _pack_dir(footprint, conv, n_cible, decaler)
     # orientation à 90° : on tourne l'empreinte, on pave, puis on ramène places/allées dans le repère réel.
     cx, cy = footprint.centroid.x, footprint.centroid.y
