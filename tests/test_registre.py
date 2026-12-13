@@ -128,7 +128,8 @@ def test_modes_cadences_declares(db_session):
     assert len(MODE_ET_CADENCE) == 129
     modes = {m for m, _, _ in MODE_ET_CADENCE.values()}
     assert modes <= {"job_sur_clic", "cron_mensuel", "depot_manuel", "one_shot", "en_direct",
-                     "absente", "sans_millesime"}
+                     "absente", "sans_millesime",
+                     "auto_quotidien"}   # Radar : collecte automatique quotidienne (pige/api.py)
     statuts = {s for _, _, s in MODE_ET_CADENCE.values()}
     assert statuts == {"declaree", "proposee", "sans_objet"}
     # sans_objet ↔ jamais de cadence ; les autres en ont toujours une

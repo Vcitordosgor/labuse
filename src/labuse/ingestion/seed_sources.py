@@ -1648,7 +1648,7 @@ def seed(session: Session) -> int:
 
 
 # ═══════════════ CIRCUIT-1 lot 1.7 — mode de remplissage + cadence attendue DÉCLARÉS ═══════════════
-# Énum des modes (CIRCUIT-0) : job_sur_clic · cron_mensuel · depot_manuel · one_shot · en_direct ·
+# Énum des modes (CIRCUIT-0) : job_sur_clic · cron_mensuel · depot_manuel · auto_quotidien · one_shot · en_direct ·
 # absente. `cadence_attendue_jours` : déclarée quand le producteur publie à cadence connue
 # (`declaree`), PROPOSÉE sinon (`proposee` — règle : mensuel pour un flux, 365 j pour un millésime,
 # spécifiques BAN 35 j / BODACC 3 j / Radar 7 j) ; `sans_objet` pour l'interrogé en direct et
@@ -1746,7 +1746,10 @@ MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
     "EduGéo Réunion 1980 (IGN)": ("sans_millesime", None, "sans_objet"),
     "ZNIEFF (INPN / Région)": ("absente", None, "sans_objet"),
     "CoSIA (couverture du sol IA, IGN)": ("one_shot", 800, "declaree"),
-    "Radar (pige d'annonces)": ("depot_manuel", 3, "declaree"),
+    # 13/12/2026 (accord Vic) — collecte AUTOMATIQUE quotidienne (pige/api.py pose ce mode à chaque
+    # passe « nouvelles ») ; l'ancienne déclaration « dépôt manuel / 3 j » faisait revenir la prod en
+    # arrière à chaque seed.
+    "Radar (pige d'annonces)": ("auto_quotidien", 1, "declaree"),
     "SIRENE établissements géolocalisés": ("cron_mensuel", 35, "proposee"),
     "MOBPRO (mobilités domicile-travail, INSEE)": ("one_shot", 365, "proposee"),
     "Trafic RN (Région Réunion — SIR)": ("one_shot", 365, "proposee"),

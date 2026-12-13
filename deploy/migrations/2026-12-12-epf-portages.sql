@@ -3,7 +3,8 @@
 -- copiée ici : la table ne porte QUE les fiches 2021 (figées). La « propriété actuelle » (statut A) se
 -- lit EN DIRECT dans parcelle_personne_morale (vue v_foncier_epf ci-dessous), pour suivre les millésimes.
 -- Le chargeur (src/labuse/ingestion/epf_reunion.py) pose le même DDL — cette migration est la forme
--- canonique en production. Appliquée manuellement (psql) ou via `labuse schema-heal` (ensure_tables).
+-- canonique en production. NB 13/12/2026 : le filtre `pm.droit_code = 'P'` de la vue ci-dessous suppose
+-- la colonne droit_code, absente de la prod ; le chargeur ne le pose QUE si la colonne existe (_ddl_vue). Appliquée manuellement (psql) ou via `labuse schema-heal` (ensure_tables).
 
 CREATE TABLE IF NOT EXISTS epf_portages (
   idu                 varchar(14)  NOT NULL,                 -- parcelle cadastrale ACTUELLE rattachée
