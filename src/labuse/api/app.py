@@ -8512,10 +8512,11 @@ def _fiche_servie(db: Session, idu: str, run: str) -> dict:
                 # « reculs » (CH0041, rouge PPR 100 %, lue « trop étroit une fois appliqués les reculs »).
                 _er = (payload.get("potentiel_transformation") or {}).get("exigu_raison")
                 _sl["cause_libelle"] = _cl(_sl["cause"], _er)
-                # Zone rouge DOMINANTE servie (potentiel_batir) : l'Analyse dit le MÊME verdict, pas
-                # « trop étroit » (rien ne reste hors du rouge sur CH0041).
+                # Contrainte DOMINANTE servie (potentiel_batir : rouge PPR, EBC, ER) : l'Analyse dit le
+                # MÊME verdict, pas « trop étroit » (rien ne reste hors du rouge sur CH0041).
+                from ..faisabilite.potentiel_batir import PREFIXES_MOTIFS_NOMMES as _pfx
                 _pm = str((payload.get("potentiel_a_batir") or {}).get("motif") or "")
-                if _sl["cause"] == "terrain_exigu" and _pm.startswith("Zone rouge du PPR sur "):
+                if _sl["cause"] == "terrain_exigu" and _pm.startswith(_pfx):
                     _sl["cause_libelle"] = f"Non retenue — {_pm[0].lower() + _pm[1:]}."
             except Exception:  # noqa: BLE001
                 _sl["cause_libelle"] = None

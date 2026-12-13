@@ -279,17 +279,15 @@ def verdict_servi_batch(db: Session, idus: list[str], run: str | None = None) ->
         if r.get("pid") is not None and out[r["idu"]].get("avertissement") == AVERT_EXIGU:
             exigus[int(r["pid"])] = r["idu"]
     # MOTIF-INCONSTRUCTIBLE-1 — même lecture que `potentiel_batir` (un seul verdict, partout) : la
-    # part rouge du PPR SERVIE par la cascade nomme la vraie raison quand elle est dominante.
+    # contrainte SERVIE par la cascade (rouge PPR, EBC, ER) nomme la vraie raison quand elle domine.
     if exigus:
-        from .faisabilite.potentiel_batir import (
-            SEUIL_ROUGE_DOMINANT_PCT, motif_ppr_rouge, pct_ppr_rouge_servi)
-        for pid, pct in pct_ppr_rouge_servi(db, list(exigus)).items():
-            if pct >= SEUIL_ROUGE_DOMINANT_PCT:
-                v = out[exigus[pid]]
-                avert = motif_ppr_rouge(pct) + " — rien à bâtir."
-                if v.get("motif") == AVERT_EXIGU:
-                    v["motif"] = avert
-                v["avertissement"] = avert
+        from .faisabilite.potentiel_batir import motifs_exigu_servis
+        for pid, m in motifs_exigu_servis(db, list(exigus)).items():
+            v = out[exigus[pid]]
+            avert = m + " — rien à bâtir."
+            if v.get("motif") == AVERT_EXIGU:
+                v["motif"] = avert
+            v["avertissement"] = avert
     return out
 
 
