@@ -1094,6 +1094,7 @@ const PEB_PHRASES: Record<string, string> = {
 export function dispositifsCount(d: NonNullable<Fiche['dispositifs']>): number {
   return (d.er?.length ?? 0) + (d.ebc?.length ?? 0) + (d.sup?.length ?? 0) + (d.preemption_autres?.length ?? 0)
     + (d.dpu.etat === 'servi' ? 1 : 0) + (['A', 'B', 'C', 'D'].includes(d.peb.zone) ? 1 : 0)
+    + (d.epf ? 1 : 0)   // EPF-1 — ligne Foncier EPF (A/B)
 }
 
 /** §4 Urbanisme — corps « droit des sols » (ER / EBC / doc urba / DPU / PEB / SUP), sans son RefDrawer. */
@@ -1163,6 +1164,37 @@ export function DispositifsBody({ d }: { d: NonNullable<Fiche['dispositifs']> })
           {sups.map(({ sv, lib }, i) => (
             <Ligne key={`sup${i}`} data-dispositifs-sup title={sv.libelle || sv.categorie} label="Servitude" valeur={lib} />
           ))}
+          {/* EPF-1 — Foncier EPF : A (propriété actuelle EPF) ou B (ancien portage). Absent = cas C. */}
+          {d.epf && (() => {
+            const e = d.epf!
+            const src = `${e.source}${e.millesime ? ` (${e.millesime})` : ''}`
+            if (e.cas === 'A') {
+              const bits: string[] = []
+              if (e.fiche_epf) {
+                const f: string[] = []
+                if (e.annee_acquisition) f.push(`acquis en ${e.annee_acquisition}`)
+                if (e.destination) f.push(`destination ${deShout(e.destination)}`)
+                if (e.programme) f.push(`programme ${deShout(e.programme)}`)
+                if (e.repreneur) f.push(`repreneur prévu ${deShout(e.repreneur)}`)
+                if (e.avancement) f.push(`avancement ${deShout(e.avancement)}`)
+                if (f.length) bits.push(`${e.mention ?? 'fiche EPF de 2021'} — ${f.join(', ')}.`)
+              }
+              bits.push(`Source : ${src}.`)
+              pushDetail('Foncier EPF', bits.join(' '))
+            } else {
+              const f: string[] = []
+              if (e.annee_acquisition) f.push(`acquis en ${e.annee_acquisition}`)
+              if (e.annee_retrocession) f.push(`rétrocédé en ${e.annee_retrocession}`)
+              if (e.destination) f.push(`destination ${deShout(e.destination)}`)
+              f.push(`propriétaire actuel : ${e.proprietaire_actuel ? deShout(e.proprietaire_actuel) : 'personne physique / non renseigné'}`)
+              const srcs = `Sources : ${src} ; propriétaire actuel ${e.proprietaire_actuel_source ?? 'DGFiP'}${e.proprietaire_actuel_millesime ? ` (${e.proprietaire_actuel_millesime})` : ''}.`
+              pushDetail('Foncier EPF', `${f.join(', ')}. ${srcs}`)
+            }
+            return <Ligne data-dispositifs-epf ton={e.cas === 'A' ? undefined : 'gris'}
+              label={<>Foncier EPF{e.cas === 'A' && e.fiche_epf ? <Sub>Fiche EPF de 2021.</Sub>
+                : e.cas === 'B' ? <Sub>Parcelle sortie du portage EPF.</Sub> : null}</>}
+              valeur={e.statut} />
+          })()}
         </Lignes>
         {details.length > 0 && (
           <Repli label="Détail des servitudes">

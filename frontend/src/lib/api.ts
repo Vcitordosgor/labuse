@@ -161,6 +161,8 @@ export const filterParams = (f: Filters): Record<string, string | number> => ({
   ...(f.empriseMax != null ? { emprise_max: f.empriseMax } : {}),
   // CHASSE-INVARIANTS-FIX-1 (Lot 1, E-01) — « Saturé » (emprise bâtie > 100 %) : valeur de filtre à part entière.
   ...(f.empriseSature ? { emprise_sature: 'true' } : {}),
+  // EPF-1 — « Terrains EPF » (seulement|exclure) : propriété actuelle (parcelle_personne_morale en direct).
+  ...(f.terrainEpf ? { epf: f.terrainEpf } : {}),
   ...(f.caMin != null ? { ca_min: f.caMin } : {}),
   // mode B rentable : porte AUSSI les paramètres du curseur SESSION partagé (L2)
   ...(f.modeBRentable ? {
