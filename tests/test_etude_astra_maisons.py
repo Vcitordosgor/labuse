@@ -46,3 +46,15 @@ def test_cour_compte_des_places_entieres_et_ne_traverse_pas_le_rouge():
     assert objets[0].geom_local.intersection(scene.voie_local[0]).length >= charger().acces_largeur_m
     scene.ppr_rouge_local = box(0, 1, 40, 2)
     assert not list(cour(scene, charger(), 7))
+
+
+def test_collectif_et_villas_exige_un_bareme_commun_et_pas_de_rdc_parking():
+    q = dict(idus=["97411000ZZ0001"], type_projet="collectif_villas", stationnement="sous_sol",
+             programme=dict(mode="maximum", parts={"T2": 30, "T3": 40, "T4": 30}))
+    valider_entree_etude(q)
+    with pytest.raises(ValueError, match="barème commun"):
+        valider_entree_etude(dict(q, idus=["97404000ZZ0001"]))
+    with pytest.raises(ValueError, match="stationnement"):
+        valider_entree_etude(dict(q, stationnement="rdc"))
+    with pytest.raises(ValueError, match="capacité maximale"):
+        valider_entree_etude(dict(q, programme={"mode": "saisi"}))

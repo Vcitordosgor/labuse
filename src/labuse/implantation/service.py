@@ -248,6 +248,7 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
         "statut_etude": scenario.statut,
         "resume": {
             "logements": cap.logements,
+            **({"villas": scenario.scene.villas} if getattr(scenario.scene, "villas", 0) else {}),
             "places": cap.places,
             "sdp_m2": cap.sdp_m2,
         },
@@ -908,7 +909,7 @@ def _bilan_collectif(terrain_pub: dict, variante: Optional[dict]) -> dict:
 
 
 # ------------------------------------------------------------------ ETUDE-V6 (Lot C) : stationnement
-_TYPES_PROJET = {"maisons", "collectif", "etudiante", "senior", "social", "lotissement"}
+_TYPES_PROJET = {"collectif_villas", "maisons", "collectif", "etudiante", "senior", "social", "lotissement"}
 
 # Destinations ouvrant une catégorie L151-34 (donc un plafond national L151-35 « sous condition
 # d'éligibilité ») : le NOM commercial ne prouve pas la catégorie juridique → toujours « À confirmer ».
@@ -1643,6 +1644,13 @@ def valider_entree_etude(entree: dict) -> None:
     if type_projet not in _TYPES_PROJET:
         raise ValueError(f"type de projet inconnu : {type_projet}")
     programme = entree.get("programme") or {}
+    if type_projet == "collectif_villas":
+        if not entree.get("idus") or any(not idu.startswith("97411") for idu in entree["idus"]):
+            raise ValueError("Collectif avec villas disponible seulement à Saint-Denis pour le barème commun de stationnement.")
+        if (programme.get("mode") != "maximum" or programme.get("parts") != {"T2": 30, "T3": 40, "T4": 30}
+                or programme.get("rdc") or programme.get("fixes") or programme.get("lignes")
+                or entree.get("stationnement") == "rdc"):
+            raise ValueError("Collectif avec villas T4 uniquement en capacité maximale, hors stationnement sous immeuble au RDC.")
     if type_projet == "maisons" and (programme.get("mode") != "maximum" or programme.get("parts") != {"T4": 100}
             or programme.get("fixes") or programme.get("rdc") or programme.get("lignes")
             or entree.get("stationnement", "aerien") != "aerien"):
@@ -1905,8 +1913,12 @@ def _calculer_payload(session, entree, cotes):
     # on l'exclut de cette règle.
     aucune_implantation = bool(maximum and scn_max is None)
     if aucune_implantation:
-        message = "Aucune implantation trouvée avec la composition et les hypothèses choisies."
-    if (type_projet != "lotissement" and capacite_maximale is not None
+        if type_projet == "collectif_villas":
+            cotes.comparaison = None
+            message = "Aucun plan combinant collectif et villas T4 de plain-pied avec stationnement n’a été trouvé."
+        else:
+            message = "Aucune implantation trouvée avec la composition et les hypothèses choisies."
+    if (type_projet not in ("lotissement", "maisons") and capacite_maximale is not None
             and (capacite_maximale.get("logements") or 0) <= 1):
         aucune_implantation = True
         message = moteur_mod.message_aucune_implantation(scn_max)

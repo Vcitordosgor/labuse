@@ -58,6 +58,7 @@ DESTINATION_PAR_PROJET: dict[str, str] = {
     "senior": "senior",
     "etudiante": "etudiant",
     "lotissement": "individuel",
+    "collectif_villas": "collectif",  # Saint-Denis · XVII p. 19, ligne commune aux logements libres
     "maisons": "individuel",
 }
 

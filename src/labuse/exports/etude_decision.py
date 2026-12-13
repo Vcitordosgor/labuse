@@ -107,6 +107,10 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
                 + bloc(nombre(d["plan"]), "logements écartés du prix" if payload.get("reserve_terrain") else "logements au plan")
                 + bloc(surface(resume.get("sdp_m2")), "clos estimé avec noyaux")
                 + bloc(nombre(st.get("places")), "places dessinées") + "</div>")
+    if resume.get("villas"):
+        villas = resume["villas"]
+        synthese += (f"<p>{nombre(d['plan'] - villas)} en collectif et {nombre(villas)} en maison individuelle T4. "
+                     "Sans division. Accès individuels à vérifier.</p>")
     if t.get("aire_nette_m2") is not None and not t.get("bilan_assiette"):
         synthese += f"<p>Base d’emprise et de perméabilité après exclusions · {surface(t['aire_nette_m2'])}</p>"
     terrain = payload.get("comparaison_terrain") or {}

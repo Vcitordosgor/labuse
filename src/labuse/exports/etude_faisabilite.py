@@ -308,6 +308,7 @@ def _mode_label(mode: Optional[str]) -> str:
 
 _TYPE_PROJET_LABELS = {
     "etudiante": "résidence étudiante", "senior": "résidence senior",
+    "collectif_villas": "logements collectifs et villas T4",
     "maisons": "maisons T4 de plain-pied sans division",
     "social": "logement social", "collectif": "logement collectif", "lotissement": "lotissement",
 }

@@ -1732,6 +1732,15 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
                 adaptes, cotes.comparaison = choisir(faisables + etages, cotes, regles, conv)
             from collections import Counter
             cotes.comparaison["essais_replats"] = dict(Counter(it[1][0].implantation_pente for it in etages))
+        if type_projet == "collectif_villas":
+            from .maisons import completer_collectif
+            mixtes = completer_collectif(adaptes, regles, conv, objectif, repartition,
+                                          stationnement_mode, niveaux_sous_sol, cotes)
+            if not mixtes:
+                return ([], [], None, "Aucun plan combinant collectif et villas T4 de plain-pied avec stationnement n’a été trouvé.",
+                        terrain, regles, conv, None)
+            faisables = mixtes
+            adaptes, cotes.comparaison = choisir(mixtes, cotes, regles, conv)
         # Sans solution, conserver le dessin de référence hors prix, jamais
         # convertir l’absence de preuve en capacité nulle.
         faisables = adaptes or [_best_faisable(faisables)]

@@ -155,3 +155,88 @@ def dessiner(terrain, frame, blocs):
         for m in modules:
             scene.ajouter(Objet("module", m, 0, "T4", ref))
     return scene
+
+
+def completer_collectif(plans, regles, conv, objectif, repartition, mode, niveaux_ss, cotes):
+    """Ajouter des T4 isolés dans l'espace disponible puis redessiner tout le parking."""
+    from copy import copy
+    from .capacite_terrain import examiner
+    from .controles import distance_requise
+    from .moteur import _evaluer, _clef
+
+    if not plans or cotes.fond is None or mode == "rdc":
+        return []
+    solutions = []
+    cache = {}
+    for _, paquet, forme, n, fraction in plans[:2]:
+        source = paquet[0]
+        terrain = source.terrain_etude
+        if terrain.mitoyennes or source.of("mur_limite") or any(o.comble for o in source.objets):
+            continue
+        cv = getattr(source, "conv_etude", None) or conv
+        frame = source.frame
+        distance = max(4., cv.retrait_inter_barre_m)
+        if regles.distance_constructions.est_chiffrable:
+            distance = max(distance, distance_requise(regles.distance_constructions, n, cv)[0])
+        collectif = [o for o in source.objets if o.kind in {"batiment_emprise", "module", "noyau", "coursive"}]
+        surface = cv.empreinte_module_m2("T4")
+        budget = terrain.aire_nette_m2
+        if regles.emprise_ces.validee and regles.emprise_ces.valeur is not None:
+            budget *= regles.emprise_ces.valeur / 100
+        bati = unary_union([o.geom_local for o in source.of("batiment_emprise")])
+        if budget - bati.area < surface:
+            # Libérer un corps entier, sans transformer un appartement en villa.
+            refs = {o.ref for o in source.of("batiment_emprise")}
+            if len(refs) < 2:
+                continue
+            retire = min(refs, key=lambda ref: (sum(o.ref == ref for o in source.of("module")), ref))
+            collectif = [o for o in collectif if o.ref != retire]
+            bati = unary_union([o.geom_local for o in collectif if o.kind == "batiment_emprise"])
+        appartements = sum(o.kind == "module" for o in collectif)
+        if appartements < 2:
+            continue
+        libre = unary_union([source.zone_local, *source.morceaux_local]).difference(bati.buffer(distance))
+        if libre.is_empty or libre.area < surface:
+            continue
+        maxi = int((budget - bati.area) / surface)
+        if maxi < 1:
+            continue
+        dessins = []
+        for largeur in (cv.largeur_module("T4"), cv.profondeur_logement_m()):
+            for decalage in (0., .5):
+                blocs = []
+                for (g,) in grille(libre, surface, largeur, 1, distance, decalage):
+                    if g.distance(bati) < distance - 1e-6:
+                        continue
+                    zs = cotes.fond.sous_emprise(frame.to_world(g))
+                    if zs and None not in zs:
+                        blocs.append((max(zs)-min(zs), g, [g]))
+                blocs.sort(key=lambda t: t[0])
+                if not blocs:
+                    continue
+                essai = dessiner(terrain, frame, blocs)
+                essai.terrain_etude = terrain
+                essai.finaliser_monde()
+                _, details = examiner(essai, cv, regles, cotes, cache)
+                admis = {c["ref"] for c in details if "hauteurs" in c}
+                eligibles = [g for i, g in enumerate(blocs, 1) if f"M{i}" in admis][:maxi]
+                if eligibles:
+                    dessins.append(eligibles)
+        for blocs in sorted(dessins, key=len, reverse=True):
+            for taille in sorted({len(blocs), len(blocs)//2, 1}, reverse=True):
+                if taille <= 0:
+                    continue
+                scene = dessiner(terrain, frame, blocs[:taille])
+                for o in scene.objets:
+                    o.ref = "V" + o.ref[1:]
+                scene.objets = [copy(o) for o in collectif] + scene.objets
+                p, _ = _evaluer(terrain, frame, cv, regles, forme, n, fraction, repartition, mode,
+                                niveaux_ss, "collectif_villas", scene_preparee=scene)
+                if p is None or p[1].places_imposees is None or p[1].logements != appartements + taille:
+                    continue
+                scene.conv_etude = cv
+                scene.implantation_pente = getattr(source, "implantation_pente", None)
+                scene.villas = taille
+                solutions.append((_clef(objectif, p[5], p[1], n, forme, fraction), p, forme, n, fraction))
+                break
+    return solutions
