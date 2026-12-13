@@ -268,7 +268,8 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
             # ETUDE-REPRISE-4 (étape 9) — logements retirés au dernier niveau pour que le stationnement dessiné
             # les serve (le plan n'est plus jeté).
             "logements_retires_stationnement": getattr(cap, "logements_retires_stationnement", 0),
-            "rdc_activite": ({"usage": cap.rdc_usage, "surface_m2": cap.rdc_activite_m2}
+            "rdc_activite": ({"usage": cap.rdc_usage, "surface_m2": cap.rdc_activite_m2,
+                              "stationnement": getattr(cap, "stationnement_local", None)}
                              if getattr(cap, "rdc_activite_m2", 0) else None),
             "sdp_aidee_imposee_m2": cap.sdp_aidee_imposee_m2,
             "surface_tenue_m2": surface_tenue,
@@ -2287,7 +2288,10 @@ def _calculer_payload(session, entree, cotes):
     from .marche_etude import repere_vefa
     from .decision import bilan_assiette, reserve_sol
     reserve = reserve_sol(ref_scn.regles, t.aire_nette_m2)
-    if conv.rdc_activite and type_projet != "foyers":
+    if (conv.rdc_activite and type_projet != "foyers"
+            and (not getattr(ref_scn.capacite, "stationnement_local", None)
+                 or any(not (v.get("programme", {}).get("rdc_activite") or {}).get("stationnement")
+                        for v in _payload.get("variantes") or [] if not v.get("absente")))):
         _payload["reserve_activite"] = (
             "Le plan réserve le local. Les places indiquées concernent les logements seuls. "
             "Destination, accès et stationnement du local à vérifier avant de chiffrer.")

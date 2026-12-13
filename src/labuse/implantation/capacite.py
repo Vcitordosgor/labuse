@@ -67,6 +67,7 @@ class Capacite:
     # vérifier, et si la règle COUVRE bien le programme (sinon « Non vérifié », jamais « Réussi »).
     places_imposees_residents: Optional[int] = None
     places_imposees_visiteurs: Optional[int] = None
+    stationnement_local: Optional[str] = None
     stationnement_formule: Optional[str] = None
     stationnement_formules_ecartees: tuple = ()
     stationnement_conditions: tuple = ()
@@ -178,6 +179,8 @@ def _places_imposees(scene: Scene, conv: Conventions, regles: ReglesZone,
         if ex is None or not ex.couvert:
             # règle validée mais ne couvrant pas le programme dessiné → on ne force pas « Réussi ».
             return None, detail, ex
+        from .activite import completer
+        ex = completer(scene, conv, ex)
         return ex.places, detail, ex
     # plusieurs destinations : somme des exigences (SDP répartie au prorata des logements) — lecture prudente
     # (chaque part garde ses visiteurs et son arrondi).
@@ -368,6 +371,7 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
         places_niveau_moins2=(ss.get("places_niveau_moins2", 0) if mode_ss else 0),
         places_imposees_residents=(exig.places_residents if exig and not exig.details.get("arrondi_incertain") else None),
         places_imposees_visiteurs=(exig.places_visiteurs if exig and not exig.details.get("arrondi_incertain") else None),
+        stationnement_local=exig.details.get("local") if exig else None,
         stationnement_formule=(exig.formule if exig is not None else None),
         stationnement_formules_ecartees=(exig.formules_ecartees if exig is not None else ()),
         stationnement_conditions=(exig.conditions if exig is not None else ()),
@@ -376,6 +380,6 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
         places_publiques_imposees=(exig.places_publiques if exig and not exig.details.get("publiques_incertaines") else None),
         logements_retires_stationnement=int(getattr(scene, "logements_retires_stationnement", 0) or 0),
         logements_sociaux=sum(n for t, n in par_type.items() if getattr(conv.modules.get(t), "social", False)),
-        rdc_activite_m2=round(sum(o.geom_local.area for o in _rdc), 1),
+        rdc_activite_m2=round(sum(o.geom_local.area for o in _rdc), 6 if exig and exig.details.get("local") else 1),
         rdc_usage=((conv.rdc_activite or {}).get("usage") if _rdc else None),
     )

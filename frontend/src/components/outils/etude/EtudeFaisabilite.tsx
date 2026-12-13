@@ -397,7 +397,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
           {usage && <label>Surface minimale du local (m²) <input className="w-24 rounded border border-line bg-surface-2 p-2"
             type="number" step="any" min="0" value={surfaceLocal} onChange={e => setSurfaceLocal(e.target.value)} /></label>}
           {usage && <p className="w-full">{!localValide ? 'Précisez la surface du local pour continuer.' :
-            'Le local remplace des logements entiers. Seules les places des logements seront calculées. Prix indisponible.'}</p>}
+            'Le local remplace des modules entiers. Bilan des logements avec parking si le barème est établi. Local hors chiffrage.'}</p>}
         </div>
         <label><input type="checkbox" checked={maximum} onChange={e => setMaximum(e.target.checked)} /> Rechercher la capacité maximale</label>
         {maximum && <p>Meilleure capacité dessinée pour la répartition suivante : {projet === 'etudiante' || projet === 'senior' ? '100 % studios' : '30 % T2, 40 % T3, 30 % T4'}. Les contrôles du plan précisent les réserves.</p>}
@@ -433,6 +433,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
       {step === 5 && active && <section aria-label="Résultat principal" className="mx-4 mt-4 rounded-md border border-line bg-surface-2 p-4">
         {!resultat?.reserve_activite && resultat?.comparaison_terrain && active.role === 'votre_programme' && <ComparaisonTerrain bilan={resultat.comparaison_terrain} />}
         {resultat?.reserve_activite && <p role="alert">{resultat.reserve_activite}</p>}
+        {active.programme.rdc_activite?.stationnement && <details><summary>Local hors chiffrage · stationnement inclus</summary>{active.programme.rdc_activite.stationnement} Destination et accès à vérifier.</details>}
         {projet === 'foyers' && active.programme.rdc_activite && <p>Services communs au RDC · {fmtDec(active.programme.rdc_activite.surface_m2, 1)} m² réservés. Bilan des studios seuls. Services, commerces et bureaux hors chiffrage. Accessibilité à vérifier.</p>}
         {resultat?.reserve_terrain ? <>
           <h2 className="font-semibold">Capacité sur le terrain non établie</h2>

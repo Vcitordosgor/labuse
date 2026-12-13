@@ -139,6 +139,9 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
     if e.get("type_projet") == "foyers":
         commun = (v.get("programme") or {}).get("rdc_activite") or {}
         synthese += f'<p>Services communs au RDC · {surface(commun.get("surface_m2"))} réservés. Bilan des studios seuls. Services, commerces et bureaux hors chiffrage. Accessibilité à vérifier.</p>'
+    activite = (v.get("programme") or {}).get("rdc_activite") or {}
+    if activite.get("stationnement"):
+        synthese += f'<p>{texte(activite["stationnement"])} Local hors chiffrage. Parking inclus. Destination et accès à vérifier.</p>'
     if payload.get("reserve_activite"):
         local = (v.get("programme") or {}).get("rdc_activite") or {}
         usage = {"local_commun": "local commun", "commerce": "commerce", "bureaux": "bureaux"}.get(local.get("usage"), "local")

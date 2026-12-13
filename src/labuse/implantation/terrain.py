@@ -238,6 +238,7 @@ class Terrain:
     ppr_bleue: Optional[BaseGeometry] = None       # prescription, signalée
     ppr_rouge_m2: float = 0.0
     ppr_bleue_m2: float = 0.0
+    secteur_pdu: Optional[str] = None
     ppr_zones: list = field(default_factory=list)
     pente: Optional[dict] = None                   # dénivelé LiDAR (fait contextuel)
     # FAISA-REGLES-1 (D-003/E-057) — posé par le moteur : grille réduite (grande assiette) et/ou recherche

@@ -898,6 +898,10 @@ def _charger(session, idus, zone, conv, avec_pente, *, perimetre_projet=None):
             zone_cible=zone,
             **({"perimetre_projet": perimetre_projet} if perimetre_projet is not None else {}),
         )
+        if (insee == "97411" and getattr(conv, "rdc_activite", None)
+                and conv.rdc_activite["usage"] in ("commerce", "bureaux")):
+            from .activite import secteur
+            terrain.secteur_pdu = secteur(session, terrain.assiette)
     finally:
         if fermer:
             _cm.__exit__(None, None, None)

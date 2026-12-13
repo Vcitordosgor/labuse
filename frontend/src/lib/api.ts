@@ -2755,7 +2755,7 @@ export interface EtudeScenario {
     // ETUDE-REPRISE-4 — étape 9 : logements retirés faute de places dessinées ; étape 10 : aidés saisis, RDC réservé.
     logements_retires_stationnement?: number
     logements_sociaux_saisis?: number
-    rdc_activite?: { usage: string; surface_m2: number } | null
+    rdc_activite?: { usage: string; surface_m2: number; stationnement?: string | null } | null
   }
   distribution_niveaux: Array<{ niveau: number; par_type: Record<string, number>; sdp_m2: number }>
   // ETUDE-FORMES-3 (point 2) — logements en combles dits à part (même texte que le PDF)
