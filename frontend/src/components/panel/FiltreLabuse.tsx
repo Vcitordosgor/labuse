@@ -503,7 +503,7 @@ export function AffinerBody() {
         <div className="mt-1 flex flex-col gap-0.5">
           {([['', 'Peu importe'], ['seulement', 'Seulement terrains EPF'], ['exclure', 'Exclure terrains EPF']] as const).map(([k, l]) => (
             <LigneChoix key={k || 'off'} dataAttr={`data-epf-${k || 'off'}`} label={l}
-              on={(filters.terrainEpf || '') === k} onClick={() => setFilter('terrainEpf', k as never)} />
+              on={(filters.terrainEpf || '') === k} onClick={() => setFilter('terrainEpf', (k || null) as never)} />
           ))}
         </div>
       </div>
