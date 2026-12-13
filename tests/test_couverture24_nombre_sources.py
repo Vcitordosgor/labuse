@@ -71,11 +71,12 @@ def test_le_compte_sur_la_base():
     with create_engine(url).connect() as c:
         lignes = S.sources_comptees(c)
         n = S.compter_sources(c)
-    par_id = {x["id"]: x for x in lignes}
     assert n == sum(1 for x in lignes if x["comptee"])
-    # hub, saisie sans table, réservoirs logiques : jamais comptés ; cadastre d'époque (interne, lu) : compté
-    for i in (4, 26, 105, 106, 115, 116):
-        if i in par_id:
-            assert not par_id[i]["comptee"], par_id[i]
-    if 96 in par_id:
-        assert par_id[96]["comptee"], par_id[96]
+    # Les identifiants locaux dépendent de l'ordre du semis. Vérifier les sources elles-mêmes.
+    exclus = {"georisques_api", "spanc_epci", "gpu_prescriptions_er", "gpu_prescriptions_ebc",
+              "georisques_sis", "georisques_casias"}
+    for ligne in lignes:
+        if ligne["slug"] in exclus:
+            assert not ligne["comptee"], ligne
+        if ligne["slug"] == "cadastre_epoque":
+            assert ligne["comptee"], ligne
