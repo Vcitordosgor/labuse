@@ -54,7 +54,7 @@ const PROJETS: { k: ProjetK; label: string; desc: string; park: string; horsMaqu
   { k: 'social', label: 'Logement social', desc: 'Logements locatifs aidés.', park: LOI_L151 },
   { k: 'foyers', label: 'Foyers et résidences', desc: 'Saint-Denis · personnes âgées ou en situation de handicap, en studios autonomes.', park: 'PLU XVII p. 19 · une place pour trois logements.' },
   { k: 'collectif_villas', label: 'Collectif et villas', desc: 'Saint-Denis · appartements et maisons T4 sur une même unité foncière.', park: 'Parking groupé en surface ou en sous-sol.' },
-  { k: 'maisons', label: 'Maisons et villas', desc: 'T4 de plain-pied, isolés ou jumelés sur le même terrain.', park: 'Parking groupé en surface. Sans division parcellaire.' },
+  { k: 'maisons', label: 'Maisons et villas', desc: 'T4 de plain-pied ou à étage, isolés ou jumelés sur le même terrain.', park: 'Parking groupé en surface. Sans division parcellaire.' },
   { k: 'lotissement', label: 'Lotissement', desc: 'Division du terrain en lots à bâtir, avec une voie de desserte.', park: 'Périmètre résidentiel complet ou contour GeoJSON importé.' },
 ]
 const ETAPES = ['Parcelles', 'Projet', 'Programme', 'Étude'] as const
@@ -303,7 +303,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     { k: 'Surface', v: v?.union.aire_cadastrale_m2 ? `${fmtInt(v.union.aire_cadastrale_m2)} m²` : dash },
     { k: 'Zone du PLU', v: v?.parcelles?.[0]?.zone_plu ?? dash },
     { k: 'Type de projet', v: projet ? PROJETS.find((p) => p.k === projet)!.label : dash },
-    { k: 'Programme', v: projet === 'foyers' ? 'Studios et services communs' : projet === 'collectif_villas' ? 'Collectif et villas T4' : projet === 'maisons' ? 'Maisons T4 de plain-pied' : maximum && projet !== 'lotissement' ? 'Capacité maximale' : total ? `${total} logement${total > 1 ? 's' : ''}` : dash },
+    { k: 'Programme', v: projet === 'foyers' ? 'Studios et services communs' : projet === 'collectif_villas' ? 'Collectif et villas T4' : projet === 'maisons' ? 'Maisons T4' : maximum && projet !== 'lotissement' ? 'Capacité maximale' : total ? `${total} logement${total > 1 ? 's' : ''}` : dash },
     { k: 'Détail', v: !maximum && total ? PROG.filter((p) => cnt[p.k] > 0).map((p) => `${cnt[p.k]} ${p.k}`).join(' · ') : dash },
     { k: 'Stationnement', v: (projet === 'foyers' || projet === 'collectif_villas') ? 'Surface et sous-sol comparés' : projet === 'maisons' ? 'Surface' : maximum && projet !== 'lotissement' ? usage ? 'Surface et sous-sol comparés' : 'Quatre modes comparés' : step >= 3 ? (park === 'ss' ? 'Sous-sol, 1 niveau' : 'Aérien') : dash },
     { k: 'Places exigées', v: !maximum && total && places != null ? String(places) : 'À vérifier' },
@@ -355,7 +355,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
       </section>}
       {step === 3 && projet === 'maisons' && <section className="grid gap-5 p-6 md:grid-cols-2">
         <div><h2 className="text-xl font-semibold">Capacité en maisons T4</h2>
-          <p>La recherche compare des maisons isolées et jumelées de plain-pied, sur une unité foncière sans division.</p>
+          <p>La recherche compare des maisons isolées et jumelées, de plain-pied ou à étage avec escalier intérieur à étudier, sur une unité foncière sans division.</p>
           <p className="mt-2">Le nombre de maisons est limité aux plans avec stationnement en surface. Les accès individuels et les jardins restent à étudier.</p>
         </div>{RecapCol}
       </section>}

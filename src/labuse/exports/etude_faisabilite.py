@@ -310,7 +310,7 @@ _TYPE_PROJET_LABELS = {
     "etudiante": "résidence étudiante", "senior": "résidence senior",
     "foyers": "foyers en studios avec services communs",
     "collectif_villas": "logements collectifs et villas T4",
-    "maisons": "maisons T4 de plain-pied sans division",
+    "maisons": "maisons T4 sans division",
     "social": "logement social", "collectif": "logement collectif", "lotissement": "lotissement",
 }
 

@@ -1,4 +1,4 @@
-"""Groupement de maisons de plain-pied sur une unité foncière, sans division."""
+"""Groupement de maisons de plain-pied ou à étage sur une unité foncière, sans division."""
 from shapely.geometry import box
 from shapely.ops import unary_union
 
@@ -24,6 +24,20 @@ def grille(zone, surface, largeur, rang, distance, decalage):
 
 
 def rechercher(terrain, regles, conv, objectif, fond):
+    from dataclasses import replace
+    plans, essais = _trames(terrain, regles, conv, objectif, fond, 1)
+    from .controles import hauteur_projet_m
+    if (regles.hauteur_plafond.validee and regles.hauteur_plafond.valeur and
+            hauteur_projet_m(conv, regles, 2)[0] <= regles.hauteur_plafond.valeur):
+        modules = {**conv.modules, "T4": replace(conv.modules["T4"], duplex=True)}
+        duplex = replace(conv, modules=modules)
+        hauts, trace = _trames(terrain, regles, duplex, objectif, fond, 2)
+        plans.extend(hauts)
+        essais.extend(trace)
+    return plans, essais
+
+
+def _trames(terrain, regles, conv, objectif, fond, niveaux):
     from .capacite import _places_imposees
     from .capacite_terrain import limite_terrassement
     from .moteur import _evaluer, _clef
@@ -33,7 +47,7 @@ def rechercher(terrain, regles, conv, objectif, fond):
     surface = conv.empreinte_module_m2("T4")
     distance = max(4., conv.retrait_inter_barre_m)
     if regles.distance_constructions.est_chiffrable:
-        distance = max(distance, distance_requise(regles.distance_constructions, 1, conv)[0])
+        distance = max(distance, distance_requise(regles.distance_constructions, niveaux, conv)[0])
     frame = Frame.depuis(terrain.zone_implantation)
     zone = frame.to_local(unary_union([terrain.zone_implantation, *terrain.zone_morceaux]))
     essais, valides, cache = [], [], {}
@@ -41,7 +55,7 @@ def rechercher(terrain, regles, conv, objectif, fond):
     budget = terrain.aire_nette_m2 * (plafond / 100 if plafond is not None else 1)
     cours = {}
     for rang in (1, 2):
-        for largeur in (conv.largeur_module("T4"), conv.profondeur_logement_m()):
+        for largeur in (conv.largeur_module("T4") * niveaux**.5, conv.profondeur_logement_m() / niveaux**.5):
             for decalage in (0., .5):
                 blocs = []
                 for modules in grille(zone, surface, largeur, rang, distance, decalage):
@@ -54,53 +68,71 @@ def rechercher(terrain, regles, conv, objectif, fond):
                         if any(monde.distance(bord) < 4 - 1e-6 for bord in terrain.autres_edges):
                             continue
                         limites = [plafond_limite(monde, bord, fond, cache) for bord in terrain.autres_edges]
-                        if any(h and h["plafond_altim_m"] < max(zs)-2.99+conv.hauteur_egout_m(1)
+                        if any(h and h["plafond_altim_m"] < max(zs)-2.99+conv.hauteur_egout_m(niveaux)
                                for h in limites):
                             continue
                     blocs.append((relief, g, modules))
                 blocs.sort(key=lambda t: (t[0], -t[1].area))
-                retenus, aire = [], 0.
-                for bloc in blocs:
-                    if aire + bloc[1].area <= budget + 1e-6:
-                        retenus.append(bloc)
-                        aire += bloc[1].area
-                tailles = {len(retenus), len(retenus)*3//4, len(retenus)//2, 1}
-                if fond and regles.hauteur_egout.validee:
-                    marge = regles.hauteur_egout.valeur - conv.hauteur_egout_m(1)
-                    seuil = limite_terrassement(regles, conv) + marge
-                    nb = sum(h <= seuil for h, _, _ in retenus)
-                    tailles.update((nb, nb-1, nb//2))
-                for taille in sorted(tailles, reverse=True):
-                    if not 0 < taille <= len(retenus):
-                        continue
-                    scene = dessiner(terrain, frame, retenus[:taille])
-                    cible = _places_imposees(scene, conv, regles, "maisons")[0]
-                    variantes = [scene]
-                    if cible and cible >= 3:
-                        if cible not in cours:
-                            cours[cible] = [(objets, unary_union([o.geom_local for o in objets]))
-                                            for objets in cour(scene, conv, cible)]
-                        for objets, emprise in cours[cible]:
-                            libres = [bloc for bloc in blocs if bloc[1].disjoint(emprise)]
-                            if len(libres) < taille:
-                                continue
-                            if sum(g.area for _, g, _ in libres[:taille]) > budget + 1e-6:
-                                continue
-                            autre = dessiner(terrain, frame, libres[:taille])
-                            if _places_imposees(autre, conv, regles, "maisons")[0] != cible:
-                                continue
-                            autre.stationnement_reserve = True
-                            for o in objets:
-                                autre.ajouter(Objet(o.kind, o.geom_local))
-                            variantes.append(autre)
-                            break
-                    for scene in variantes:
-                        paquet, candidat = _evaluer(terrain, frame, conv, regles, "maisons", 1, 1.,
-                            ["T4"], "aerien", 1, "maisons", scene_preparee=scene)
-                        essais.append(candidat)
-                        if paquet is not None and paquet[1].places_imposees is not None:
-                            cle = _clef(objectif, paquet[5], paquet[1], 1, "maisons", 1.)
-                            valides.append((cle, paquet, "maisons", 1, 1.))
+                groupes = [blocs]
+                if fond and blocs:
+                    # Un seul volume hors plafond ne doit pas condamner toute la rangée.
+                    # L'ancienne proposition reste disponible comme référence à plat.
+                    from types import SimpleNamespace
+                    from .capacite_terrain import examiner
+                    essai = dessiner(terrain, frame, blocs, niveaux)
+                    essai.terrain_etude = terrain
+                    essai.finaliser_monde()
+                    _, details = examiner(essai, conv, regles, SimpleNamespace(fond=fond), cache)
+                    admis = {c["ref"] for c in details if "hauteurs" in c}
+                    if 0 < len(admis) < len(blocs):
+                        groupes.append([b for j, b in enumerate(blocs, 1) if f"M{j}" in admis])
+                for blocs in groupes:
+                    retenus, aire = [], 0.
+                    for bloc in blocs:
+                        if aire + bloc[1].area <= budget + 1e-6:
+                            retenus.append(bloc)
+                            aire += bloc[1].area
+                    tailles = {len(retenus), len(retenus)*3//4, len(retenus)//2, 1}
+                    if fond and regles.hauteur_egout.validee:
+                        marge = regles.hauteur_egout.valeur - conv.hauteur_egout_m(niveaux)
+                        seuil = limite_terrassement(regles, conv) + marge
+                        nb = sum(h <= seuil for h, _, _ in retenus)
+                        tailles.update((nb, nb-1, nb//2))
+                    for taille in sorted(tailles, reverse=True):
+                        if not 0 < taille <= len(retenus):
+                            continue
+                        scene = dessiner(terrain, frame, retenus[:taille], niveaux)
+                        cible = _places_imposees(scene, conv, regles, "maisons")[0]
+                        variantes = [scene]
+                        if cible and cible >= 3:
+                            if cible not in cours:
+                                cours[cible] = [(objets, unary_union([o.geom_local for o in objets]))
+                                                for objets in cour(scene, conv, cible)]
+                            for objets, emprise in cours[cible]:
+                                libres = [bloc for bloc in blocs if bloc[1].disjoint(emprise)]
+                                if len(libres) < taille:
+                                    continue
+                                if sum(g.area for _, g, _ in libres[:taille]) > budget + 1e-6:
+                                    continue
+                                autre = dessiner(terrain, frame, libres[:taille], niveaux)
+                                if _places_imposees(autre, conv, regles, "maisons")[0] != cible:
+                                    continue
+                                autre.stationnement_reserve = True
+                                for o in objets:
+                                    autre.ajouter(Objet(o.kind, o.geom_local))
+                                variantes.append(autre)
+                                break
+                        for scene in variantes:
+                            paquet, candidat = _evaluer(terrain, frame, conv, regles, "maisons", niveaux, 1.,
+                                ["T4"], "aerien", 1, "maisons", scene_preparee=scene)
+                            essais.append(candidat)
+                            if paquet is not None and paquet[1].places_imposees is not None:
+                                if niveaux == 2:
+                                    if not paquet[1].duplex or paquet[1].duplex["apparies"] != paquet[1].logements:
+                                        continue
+                                    paquet[0].conv_etude = conv
+                                cle = _clef(objectif, paquet[5], paquet[1], niveaux, "maisons", 1.)
+                                valides.append((cle, paquet, "maisons", niveaux, 1.))
     return valides, essais
 
 
@@ -147,13 +179,14 @@ def cour(scene, conv, cible):
                                *(Objet("place", g) for g in places)]
 
 
-def dessiner(terrain, frame, blocs):
+def dessiner(terrain, frame, blocs, niveaux=1):
     scene = scene_depuis(terrain, frame)
     for i, (_, g, modules) in enumerate(blocs, 1):
         ref = f"M{i}"
         scene.ajouter(Objet("batiment_emprise", g, ref=ref))
         for m in modules:
-            scene.ajouter(Objet("module", m, 0, "T4", ref))
+            for niveau in range(niveaux):
+                scene.ajouter(Objet("module", m, niveau, "T4", ref))
     return scene
 
 

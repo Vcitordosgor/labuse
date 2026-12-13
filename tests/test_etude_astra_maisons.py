@@ -58,3 +58,29 @@ def test_collectif_et_villas_exige_un_bareme_commun_et_pas_de_rdc_parking():
         valider_entree_etude(dict(q, stationnement="rdc"))
     with pytest.raises(ValueError, match="capacité maximale"):
         valider_entree_etude(dict(q, programme={"mode": "saisi"}))
+
+
+def test_villa_etage_un_t4_une_seule_fois():
+    from types import SimpleNamespace
+    from dataclasses import replace
+    from labuse.implantation.capacite import _logements_par_type
+    from labuse.implantation.geometrie import Frame
+    from labuse.implantation.maisons import dessiner
+    c = charger()
+    cv = replace(c, modules={**c.modules, "T4": replace(c.modules["T4"], duplex=True)})
+    zone = box(0, 0, 40, 40)
+    terrain = SimpleNamespace(assiette=zone, zone_implantation=zone, voie_edges=[])
+    dalle = box(0, 0, 6, cv.empreinte_module_m2("T4") / 6)
+    plan = dessiner(terrain, Frame.depuis(zone), [(0, dalle, [dalle])], 2)
+    assert _logements_par_type(plan.of("module"), cv) == {"T4": 1}
+    assert [o.niveau for o in plan.of("module")] == [0, 1]
+    assert sum(o.geom_local.area for o in plan.of("module")) == pytest.approx(c.empreinte_module_m2("T4"))
+    assert len(plan.of("batiment_emprise")) == 1
+
+
+def test_trame_etroite_ne_supprime_pas_le_noyau():
+    from labuse.implantation.geometrie import _meilleure_bande
+    zone = box(0, 0, 7, 14)
+    assert _meilleure_bande(zone, 0, 14, 14, 0, 7, False) is None
+    assert _meilleure_bande(zone, 0, 14, 14, 0, 7, False, largeur_min=6.9)
+    assert not _meilleure_bande(zone, 0, 14, 14, 0, 7, False, largeur_min=7.1)

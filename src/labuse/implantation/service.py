@@ -1661,7 +1661,7 @@ def valider_entree_etude(entree: dict) -> None:
     if type_projet == "maisons" and (programme.get("mode") != "maximum" or programme.get("parts") != {"T4": 100}
             or programme.get("fixes") or programme.get("rdc") or programme.get("lignes")
             or entree.get("stationnement", "aerien") != "aerien"):
-        raise ValueError("Maisons de plain-pied uniquement, capacité maximale en T4 et stationnement en surface.")
+        raise ValueError("Maisons de plain-pied ou à étage, capacité maximale en T4 et stationnement en surface.")
     if programme.get("rdc") is not None:
         from math import isfinite
         local = programme["rdc"]
