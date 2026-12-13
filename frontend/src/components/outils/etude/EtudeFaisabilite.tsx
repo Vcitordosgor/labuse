@@ -202,8 +202,8 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   const active = ref ? variantes.find(v => v.ref === ref) : variantes.find(v => v.role === 'votre_programme') ?? variantes[0]
 
   const solution = recette && resultat && active ? { demande: recette, resultat, ref: active.ref } : undefined
-  const base = useBasePrix(step === 5 ? solution : undefined)
-  const prix = base.solution
+  const base = useBasePrix(step === 5 && !resultat?.reserve_sol ? solution : undefined)
+  const prix = base.solution?.resultat.reserve_sol ? undefined : base.solution
   const planPrix = prix?.resultat.variantes?.find(v => v.ref === prix.ref && !v.absente)
   function choisir(cible: Solution) {
     if (!solution) return
@@ -382,12 +382,22 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         <LotissementResultat lot={resultat.lotissement} />
       </>}
       {step === 5 && active && <section aria-label="Résultat principal" className="mx-4 mt-4 rounded-md border border-line bg-surface-2 p-4">
+        {resultat?.reserve_sol ? <>
+          <h2 className="font-semibold">Capacité réglementaire non établie</h2>
+          <p role="alert">{resultat.reserve_sol.message}</p>
+          {active.conditions_sol && <details>
+            <summary>Voir les limites du dessin</summary>
+            <p>Pour conserver ce plan, l’emprise autorisée doit atteindre au moins {fmtDec(active.conditions_sol.ces_min_pct, 1)} %.
+              Le sol disponible permet au plus {fmtDec(active.conditions_sol.permeabilite_max_pct, 1)} % de perméabilité avant aménagements.</p>
+          </details>}
+        </> : <>
         <h2 className="font-semibold">Résultat principal pour le prix</h2>
         {planPrix && prix && planPrix.decision?.coherent && planPrix.decision.plan === planPrix.resume.logements
           ? <p>{fmtInt(planPrix.resume.logements)} logements · {planPrix.stationnement?.mode === 'aerien' ? 'stationnement en surface' : planPrix.stationnement?.mode === 'rdc' ? 'stationnement sous immeuble' : planPrix.stationnement?.mode === 'sous_sol' ? 'stationnement en sous-sol' : 'mode de stationnement à préciser'} · révision {prix.resultat.revision_id?.slice(3, 11)}</p>
           : <p>{base.recherche.isFetching ? 'Le plan de stationnement en surface est en cours de calcul.' : 'Aucun effectif vérifié pour le prix.'}</p>}
         {planPrix?.stationnement?.prix_sous_reserve && <p className="text-amber">Sous-sol · rampe d'accès à confirmer par l'architecte{planPrix.stationnement.places_niveau_moins2 ? ' · liaison au second niveau à étudier' : ''}</p>}
         {planPrix?.stationnement?.mode === 'rdc' && <p>{planPrix.stationnement.places_sous_immeuble} places sous le bâtiment · poteaux et hauteur libre à confirmer.</p>}
+        </>}
         {!archive && analyse.data && analyse.data.essais.length > 1 && <details>
           <summary className="cursor-pointer text-mint">Comparer les stationnements</summary>
           {analyse.data.essais.map(essai => {
@@ -409,7 +419,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
           ouvrir={onBilan && prix.resultat.entrees.idus.length === 1 && planPrix.decision?.coherent && planPrix.decision.plan === planPrix.resume.logements && prix.resultat.revision_id
             ? () => onBilan({ ref: prix.resultat.revision_id + ' · ' + planPrix.role_label, logements: planPrix.resume.logements,
               par_type: planPrix.programme.par_type, sdp_m2: planPrix.resume.sdp_m2, shab_m2: planPrix.programme.surface_tenue_m2 }, prix.resultat.entrees.idus) : undefined} />
-          : <p className="text-sm text-txt-mut">Bilan en attente du plan en surface.</p>}
+          : <p className="text-sm text-txt-mut">{resultat?.reserve_sol ? 'Bilan indisponible tant que les règles du sol restent à vérifier.' : 'Bilan en attente du plan en surface.'}</p>}
       />}
     </div>
   )

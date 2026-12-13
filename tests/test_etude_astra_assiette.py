@@ -93,3 +93,71 @@ def test_decompte_net_prescriptions_hors_rouge():
     assert [l['surface_m2'] for l in lignes] == [-100, -140, 560]
     assert '10 m² déjà retirés' in lignes[1]['libelle']
     assert bilan_assiette({}) == []
+
+
+def test_naturel_prioritaire_en_cas_de_superposition(monkeypatch):
+    from shapely.geometry import box
+    from labuse.implantation import terrain
+
+    monkeypatch.setattr(terrain, "_intersections_plu", lambda *_: [
+        ("U", "UB", box(0, 0, 50, 20).wkt),
+        ("A", "A", box(0, 0, 4, 20).wkt),
+        ("N", "N", box(3, 0, 5, 20).wkt)])
+    retenu, zonee = terrain._zone_constructible(None, "", "UB")
+    assert zonee and retenu.equals(box(5, 0, 50, 20))
+
+
+@pytest.mark.parametrize("champ", ["emprise_ces", "pleine_terre"])
+def test_regle_inconnue_interdit_le_prix(champ):
+    from dataclasses import replace
+    from labuse.implantation.regles import charger, Regle
+    from labuse.implantation.decision import reserve_sol
+    from labuse.implantation.economie_etude import chiffrer
+
+    regles = charger("97418", "UA")
+    assert regles.emprise_ces.absent and regles.emprise_ces.article == "U7.2"
+    assert reserve_sol(regles, 1000) is None
+    inconnue = Regle("inconnue", None, "%", False)
+    for r in (inconnue, replace(inconnue, absent=True)):
+        reserve = reserve_sol(replace(regles, espaces_libres=None, **{champ: r}), 1000)
+        assert reserve and "incomplète" in reserve["message"]
+        with pytest.raises(ValueError, match="base de prix"):
+            chiffrer({"reserve_sol": reserve}, {}, {})
+
+
+def test_seuils_cites_et_prospect_en_retrait():
+    from types import SimpleNamespace
+    from labuse.implantation.regles import charger
+    from labuse.implantation.moteur import reculs_pour_hauteur
+
+    for zone, taux in [("Uj", 35), ("Um", 35), ("Uh", 50)]:
+        sol = charger("97411", zone).pleine_terre
+        assert sol.validee and sol.valeur == taux and sol.citation
+    regles = charger("97418", "UA")
+    terrain = SimpleNamespace(autres_edges=[1, 2], mitoyennes=(0,))
+    assert reculs_pour_hauteur(terrain, regles, 14)[1] == [0, 7]
+    assert reculs_pour_hauteur(terrain, regles, 4)[1] == [0, 3]
+
+
+def test_ppr_intersection_mixte_et_objets_absents():
+    from types import SimpleNamespace
+    from shapely.geometry import GeometryCollection, LineString, box
+    from labuse.implantation.ppr_diagnostic import diagnostic
+
+    zone = GeometryCollection([box(0, 0, 5, 5), LineString([(10, 0), (12, 0)])])
+    objets = [SimpleNamespace(kind="batiment_emprise", geom_world=box(3, 0, 8, 3))]
+    resultat, = diagnostic(SimpleNamespace(objets=objets),
+                           [{"attrs": {}, "geom": zone, "id": 1, "subtype": "R1"}])
+    assert resultat["surface_zone_m2"] == 25
+    assert resultat["intersections_m2"]["batiment"] == 6
+    assert resultat["intersections_m2"]["sous_sol"] == 0
+    assert not resultat["objets_presents"]["sous_sol"]
+
+
+def test_zone_introuvable_ne_recupere_pas_les_droits_voisins(monkeypatch):
+    from shapely.geometry import box
+    from labuse.implantation import terrain
+
+    monkeypatch.setattr(terrain, "_intersections_plu", lambda *_: [
+        ("U", "UB", box(0, 0, 6, 10).wkt), ("U", "UC", box(6, 0, 10, 10).wkt)])
+    assert terrain._zone_constructible(None, "", "UA") == (None, True)

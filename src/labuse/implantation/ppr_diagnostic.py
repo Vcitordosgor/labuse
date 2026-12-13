@@ -111,7 +111,12 @@ def diagnostic(scene, zones):
         attrs, geom = z["attrs"], z["geom"]
         if geom.is_empty or geom.area <= 0:
             continue
-        mesures = {nom: round(g.intersection(geom).area, 4) for nom, g in objets.items()}
+        # Le découpage parcellaire peut laisser des lignes de contact isolées.
+        # Seule la composante surfacique intervient dans les m² du diagnostic.
+        if geom.geom_type == "GeometryCollection":
+            geom = geom.buffer(0)
+        mesures = {nom: round(g.intersection(geom).area, 4) if not g.is_empty else 0.0
+                   for nom, g in objets.items()}
         result.append({"couche_id": z["id"], "code": attrs.get("code_degre"),
                        "commune_insee": attrs.get("code_insee"), "plan": attrs.get("document"),
                        "approbation": attrs.get("approbation"),

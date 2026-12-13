@@ -109,6 +109,12 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
                 + bloc(nombre(st.get("places")), "places dessinées") + "</div>")
     if t.get("aire_nette_m2") is not None and not t.get("bilan_assiette"):
         synthese += f"<p>Base d’emprise et de perméabilité après exclusions · {surface(t['aire_nette_m2'])}</p>"
+    if payload.get("reserve_sol"):
+        synthese += f"<p><b>{texte(payload['reserve_sol']['message'])}</b></p>"
+        conditions = v.get("conditions_sol")
+        if conditions:
+            synthese += (f"<p>Emprise requise pour le dessin · {nombre(conditions['ces_min_pct'], 1)} % au moins. "
+                         f"Perméabilité possible avant aménagements · {nombre(conditions['permeabilite_max_pct'], 1)} % au plus.</p>")
     if st.get("prix_sous_reserve"):
         synthese += "<p><b>Sous-sol · rampe d'accès à confirmer par l'architecte.</b></p>"
         if st.get("places_niveau_moins2"):
@@ -116,7 +122,7 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
                          f"R−2 · {nombre(st['places_niveau_moins2'])} places. Liaison entre niveaux à étudier.</p>")
     elif st.get("mode") == "rdc":
         synthese += f"<p>{nombre(st['places_sous_immeuble'])} places sous immeuble. Poteaux et hauteur libre à confirmer.</p>"
-    elif sous_sol_a_confier(v, e.get("stationnement")):
+    elif not payload.get("reserve_sol") and sous_sol_a_confier(v, e.get("stationnement")):
         synthese += '<p><b>Sous-sol à confier à un architecte.</b> Utiliser le dossier de la variante en surface comme base de prix.</p>'
     synthese += "<h2>Programme par type</h2>" + tableau(
         ["Logements", "Demande", "Plan", "Manque"],

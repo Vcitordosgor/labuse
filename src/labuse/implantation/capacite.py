@@ -265,9 +265,12 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
     nette = getattr(terrain, "constructible", None)
     if nette is not None and nette.area < terrain.aire_dessin_m2 - 1e-8:
         libres = unary_union([o.geom_local for o in scene.of("espace_libre")])
-        libres = libres.intersection(scene.frame.to_local(nette))
+        # Le scénario vide ne contient aucun espace libre. GEOS ne peut
+        # déterminer la dimension de l’intersection d’une collection vide.
+        if not libres.is_empty:
+            libres = libres.intersection(scene.frame.to_local(nette))
         dalles = [o.geom_local for o in scene.of("sous_sol_emprise")]
-        sur_dalle = libres.intersection(unary_union(dalles)).area if dalles else 0.0
+        sur_dalle = libres.intersection(unary_union(dalles)).area if dalles and not libres.is_empty else 0.0
         pleine_terre = max(0.0, libres.area - sur_dalle)
 
     places_imp, details, exig = _places_imposees(scene, conv, regles, type_projet)

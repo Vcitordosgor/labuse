@@ -2144,6 +2144,9 @@ def _calculer_payload(session, entree, cotes):
             "contenance_totale_m2": sd0["terrain"]["contenance_totale_m2"],
             "aire_dessin_m2": sd0["terrain"]["aire_dessin_m2"],
             "aire_nette_m2": round(t.aire_nette_m2, 1),
+            "aire_union_m2": round(t.aire_union_m2, 1) if t.aire_union_m2 is not None else None,
+            "ebc_hors_rouge_m2": round(t.ebc_hors_rouge_m2, 1),
+            "reserve_hors_rouge_ebc_m2": round(t.reserve_hors_rouge_ebc_m2, 1),
             # Le pointillé du plan comprend tous les morceaux retenus, y compris au-delà du PPR.
             "zone_implantation_m2": round(ctrl_mod.zone_totale(t).area, 1),
             "zone_principale_m2": sd0["terrain"]["zone_implantation_m2"],
@@ -2236,7 +2239,24 @@ def _calculer_payload(session, entree, cotes):
     # ETUDE-AUDIT-FIX-1 LOT 1 (défaut 1) — verdict AFFICHÉ + réserves posés UNE fois sur le payload
     # (variantes), lus à l'identique par l'écran et le PDF. Fin des verdicts divergents à l'export.
     from .marche_etude import repere_vefa
-    from .decision import bilan_assiette
+    from .decision import bilan_assiette, reserve_sol
+    reserve = reserve_sol(ref_scn.regles, t.aire_nette_m2)
+    if reserve:
+        _payload["reserve_sol"] = reserve
+        _payload["capacite_geometrique"] = _payload.pop("capacite_maximale", None)
+        _payload["capacite_maximale"] = None
+        if not depassement and scenarios_pub and statut_global not in ("ne tient pas", "simulation impossible"):
+            _payload["statut_global"] = "À compléter"
+        for v in _payload.get("variantes") or []:
+            if v.get("absente") or not t.aire_nette_m2:
+                continue
+            # La capacité publie des m² arrondis au dixième. Prendre le bord
+            # défavorable de cet intervalle avant d'arrondir les taux.
+            import math
+            v["conditions_sol"] = {
+                "ces_min_pct": math.ceil(1000 * (v["emprise_sol_m2"] + .05) / t.aire_nette_m2) / 10,
+                "permeabilite_max_pct": math.floor(1000 * max(0, v["pleine_terre_m2"] - .05) / t.aire_nette_m2) / 10}
+
     _payload["terrain"]["bilan_assiette"] = bilan_assiette(_payload["terrain"])
     _payload["marche_vefa"] = repere_vefa(session, idus)
     annoter_verdicts_affiches(_payload)

@@ -2810,6 +2810,7 @@ export interface EtudeRegle {
   source_url?: string | null; millesime?: string | null
 }
 export interface EtudePayload {
+  reserve_sol?: { manque: string[]; message: string; base_m2: number }
   secteurs_avap?: { lignes: string[]; precisions: string; plu: string; avap: string }
   marche_vefa?: { etat: 'indisponible'; insee: string } | { etat: 'lu'; insee: string; fin: string; annees: number; ventes: number; seuil: number; mediane_ttc_m2_bati: number | null } | null
   hors_perimetre?: boolean
@@ -2993,6 +2994,7 @@ export interface EtudeGrandeur { valeur_m2: number | null; statut: string; detai
 // ABSENTE (mandat §C) ne porte que role/role_label + absente=true + raison ; on garde les champs
 // scénario typés (on NE les lit QU'APRÈS avoir vérifié `!absente`).
 export interface EtudeVariante extends EtudeScenario {
+  conditions_sol?: { ces_min_pct: number; permeabilite_max_pct: number }
   source_relief?: { produit: string; maille_m: number; libelle: string; empreinte: string }
   gradins?: { sous_sol_initial?: { plancher_m: number; minimum_m: number; sous_vehicule_m2: number; places_entieres: number; hauteur_vehicule_m: number; source: string } | null; reserve_hauteur?: { cible_m: number; marge_initiale_m: number; marge_finale_m: number; abaissement_max_m: number } | null; terre_plein?: { emprise_m2: number; au_dessus_m3: number; au_dessous_m3: number; maille_m: number } | null; modele?: EtudeScenario['modele_niveaux']; circulation?: { modules_etage: number; relies_a_une_cage: number; largeur_m: number }; ecart_rdc_aval_m?: number; demande_satisfaite?: number; demande_totale?: number; logements: number; par_type: Record<string, number>; egout_aval_m: number; plafond_m: number;
     article?: string; page?: number; coupe_svg: string; depassement_initial_m: number;

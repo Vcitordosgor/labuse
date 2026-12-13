@@ -171,7 +171,9 @@ def prescriptions_plu(session, commune: str, assiette_wkt: str) -> dict:
         g = shp_wkt.loads(r["w"]) if r["w"] else None
         if g is None or g.is_empty or g.area <= 0.0:
             continue
-        out[_PRESCRIPTIONS_RETIREES[r["subtype"]]] += 1
+        cause = _PRESCRIPTIONS_RETIREES[r["subtype"]]
+        out.setdefault("surfaces", {}).setdefault(cause, []).append(g)
+        out[cause] += 1
         out["libelles"].append(f"{r['name'] or _PRESCRIPTIONS_RETIREES[r['subtype']]} ({g.area:.0f} m²)")
         geoms.append(g)
     if geoms:
@@ -250,6 +252,9 @@ class Terrain:
     grille_complete: bool = False
     grille_garde_fou_temps: bool = False
     constructible: Optional[BaseGeometry] = None
+    aire_union_m2: Optional[float] = None
+    ebc_hors_rouge_m2: float = 0.0
+    reserve_hors_rouge_ebc_m2: float = 0.0
 
     @property
     def aire_nette_m2(self):
@@ -348,8 +353,10 @@ def _zone_constructible(session, aw: str, zone_cible: Optional[str] = None):
     if not rows:
         return None, False
     _cible = str(zone_cible).strip().lower() if zone_cible else None
-    cons_all, cons_cible = [], []
+    cons_all, cons_cible, interdites = [], [], []
     for fam, zone_lib, wkt in rows:
+        if fam in ("N", "A") and wkt:
+            interdites.append(shp_wkt.loads(wkt))
         if fam not in FAMILLES_CONSTRUCTIBLES or not wkt:
             continue
         g = shp_wkt.loads(wkt)
@@ -358,10 +365,12 @@ def _zone_constructible(session, aw: str, zone_cible: Optional[str] = None):
         cons_all.append(g)
         if _cible is not None and str(zone_lib or "").strip().lower() == _cible:
             cons_cible.append(g)
-    # assemblage : on restreint à la part de la zone cible SI elle est identifiée ; sinon (subtype non
-    # apparié, zone unique) on garde toute la part constructible (jamais d'assiette vide par mésappariement).
-    cons = cons_cible if cons_cible else cons_all
+    # Un secteur non localisé ne permet pas de reporter ses droits sur les autres.
+    cons = cons_cible if _cible else cons_all
     geom = unary_union(cons) if cons else None
+    if geom is not None and interdites:
+        # Même une superposition U avec A ou N ne rend pas cette partie disponible.
+        geom = assiette_nette(geom, *interdites)
     if geom is not None and not geom.is_valid:
         geom = geom.buffer(0)
     return (geom if (geom is not None and not geom.is_empty) else None), True
@@ -587,7 +596,9 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
         presc["geom"] = presc["geom"].intersection(assiette)
         presc["m2"] = round(presc["geom"].area, 1)
         zone = zone.difference(presc["geom"])
-    constructible = assiette_nette(assiette, ppr_rouge, presc["geom"])
+    hors_rouge = assiette_nette(assiette, ppr_rouge)
+    hors_ebc = assiette_nette(hors_rouge, *presc.get("surfaces", {}).get("ebc", []))
+    constructible = assiette_nette(hors_ebc, presc["geom"])
     # ETUDE-REPRISE-2 (étape 4) — les AUTRES morceaux constructibles sont gardés (au lieu d'être jetés).
     zone_morceaux = tuple(morceaux_utiles(zone.buffer(-inset_m) if (inset_m > 0 and not zone.is_empty) else zone))
     zone = _plus_grand_polygone(zone)
@@ -621,6 +632,9 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
 
     return Terrain(
         insee=insee, commune=commune, parcelles=parcelles,
+        aire_union_m2=union.area,
+        ebc_hors_rouge_m2=max(0.0, hors_rouge.area - hors_ebc.area),
+        reserve_hors_rouge_ebc_m2=max(0.0, hors_ebc.area - constructible.area),
         assiette=assiette, constructible=constructible, contenance_totale_m2=contenance_totale, aire_dessin_m2=aire_dessin,
         zone_implantation=zone, aire_zone_m2=float(zone.area), zone_morceaux=zone_morceaux,
         recul_voie_aretes=recul_voie_aretes, largeurs_voie=largeurs_voie, limites_riveraines=limites_riveraines,

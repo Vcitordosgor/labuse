@@ -26,6 +26,8 @@ class HypothesesEconomiques(BaseModel):
 
 
 def chiffrer(payload, variante, saisie):
+    if payload.get("reserve_sol"):
+        raise ValueError(payload["reserve_sol"]["message"])
     h = HypothesesEconomiques.model_validate(saisie)
     if h.revision_id != payload.get("revision_id") or h.scenario_ref != variante.get("ref"):
         raise ValueError("Le bilan appartient à une autre révision ou à une autre variante.")

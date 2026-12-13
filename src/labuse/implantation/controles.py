@@ -477,7 +477,7 @@ def _reach_depuis_voie(libre, acces, voie, passage, assiette):
     _er = r_pass - 1e-4
     if voie is not None and not getattr(voie, "is_empty", True):
         voie_l = voie if voie.geom_type in ("LineString", "MultiLineString") else voie.boundary
-        cvt = voie_l.intersection(libre)
+        cvt = voie_l.intersection(libre.buffer(1e-8))  # précision au contact de la limite
         merged = linemerge(cvt) if cvt.geom_type == "MultiLineString" else cvt
         segs = ([merged] if merged.geom_type == "LineString"
                 else [s for s in getattr(merged, "geoms", []) if s.geom_type == "LineString"])
@@ -1253,6 +1253,9 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
                 "Perméabilité (pleine terre)", f"≥ {requis:.0f} m² ({r.valeur:.0f} % de la surface du terrain)",
                 f"surface disponible {cap.pleine_terre_m2:.0f} m²", ECHOUE, r.citation_complete,
                 f"écart {cap.pleine_terre_m2 - requis:+.0f} m² (place insuffisante)"))
+    elif getattr(r, "absent", False) and r.citation:
+        out.append(ControleReg("Perméabilité (pleine terre)", "sans objet selon le règlement",
+                               f"{cap.pleine_terre_m2:.0f} m²", NON_APPLICABLE, r.citation_complete))
     else:
         out.append(ControleReg("Perméabilité (pleine terre)", "règle non validée",
                                f"{cap.pleine_terre_m2:.0f} m²", NON_EFFECTUE))

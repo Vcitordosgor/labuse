@@ -806,10 +806,8 @@ _RACCORD_MARGE_M = 0.6   # marge INTERNE du couloir d'accès (= borne de `_acces
 
 
 def _contact_voie_m(g: BaseGeometry, voie_l: BaseGeometry) -> float:
-    """Longueur du bord de voie RECOUVERTE par l'accès `g`, D'UN SEUL TENANT : `voie_l ∩ g`, segment continu le
-    plus long. L'accès MORD l'emprise de la voie → la voie posée dans le polygone a une longueur réelle (0 si
-    l'accès s'arrête avant la voie ou n'y touche qu'en un point)."""
-    c = voie_l.intersection(g)
+    """Longueur continue du contact de l’accès avec le bord de voie."""
+    c = voie_l.intersection(g.buffer(1e-8))  # bruit numérique au contact du contour
     segs = ([c] if c.geom_type == "LineString"
             else [s for s in getattr(c, "geoms", []) if s.geom_type == "LineString"])
     return max((s.length for s in segs), default=0.0)
@@ -842,11 +840,8 @@ def raccorder_acces_voie(scene: Scene, conv: Conventions) -> None:
                              and o.geom_local is not None and not o.geom_local.is_empty]
                             or [Polygon()])
     w = conv.acces_largeur_m
-    # L'accès MORD l'emprise de la voie de quelques cm → la ligne de voie est STRICTEMENT à l'intérieur du
-    # polygone, le recouvrement `voie_l ∩ accès` est robuste (pas une arête-sur-frontière fragile). La morsure
-    # reste SOUS la tolérance du contrôle géométrique « contenu dans l'assiette » (`_TOL_CONTENU=0.05`).
+    # La fenêtre de recherche dépasse la rue, jamais la surface du plan.
     _BITE = 0.04
-    _assiette_marge = scene.assiette_local.buffer(_BITE + 0.005)
     cen = scene.assiette_local.representative_point()
     for obj in scene.of("acces"):
         g = obj.geom_local
@@ -893,11 +888,12 @@ def raccorder_acces_voie(scene: Scene, conv: Conventions) -> None:
         offs = sorted({round(k * pas, 2) for k in range(-int(2 * w / pas), int(2 * w / pas) + 1)}, key=abs)
         bouches = [b for b in (_bouche(d0 - w / 2.0 + off) for off in offs) if b is not None]
 
-        def _essayer(bouche, eviter_ppr: bool):
-            c = bouche.intersection(_assiette_marge)   # garde la morsure de quelques cm sur l'emprise de la voie
+        def _essayer(bouche):
+            # Une intersection tangente peut aussi contenir des lignes isolées.
+            c = bouche.intersection(scene.assiette_local).buffer(0)
             if not c.is_empty and not autres.is_empty:
                 c = c.difference(autres)               # jamais sur bâti, places, allées, autre accès
-            if eviter_ppr and a_ppr and not c.is_empty:
+            if a_ppr and not c.is_empty:
                 c = c.difference(ppr)                  # route l'accès HORS de la zone rouge
             if c.is_empty or not c.intersects(g):      # doit rester RACCORDÉ à l'accès (une seule pièce)
                 return None
@@ -907,24 +903,14 @@ def raccorder_acces_voie(scene: Scene, conv: Conventions) -> None:
                 return ng
             return None
 
-        # ÉTAPE 1 — raccord LÉGAL : une portion de voie recouverte ≥ 2,40 m HORS zone rouge (bâti et places
+        # Raccord : une portion de voie recouverte ≥ 2,40 m HORS zone rouge (bâti et places
         # toujours hors zone). On essaie d'abord la fenêtre la plus proche, puis les autres portions de voie.
-        retenu = next((r for b in bouches for r in [_essayer(b, True)] if r is not None), None)
+        retenu = next((r for b in bouches for r in [_essayer(b)] if r is not None), None)
         if retenu is not None:
             obj.geom_local = retenu
             continue
-        # ÉTAPE 2 — AUCUN raccord hors zone rouge pour ce plan : la zone rouge interdit le bâti et le
-        # stationnement, mais une simple VOIE D'ACCÈS peut y être admise selon le règlement du PPR. On conserve
-        # le plan (bâti + toutes les places hors zone), l'accès traverse la zone, et on MESURE l'aire concernée
-        # pour un contrôle bloquant « à confirmer au règlement du PPR ».
-        if a_ppr:
-            retenu = next((r for b in bouches for r in [_essayer(b, False)] if r is not None), None)
-            if retenu is not None:
-                obj.geom_local = retenu
-                try:
-                    scene.acces_ppr_rouge_m2 += float(retenu.intersection(ppr).area)
-                except Exception:  # noqa: BLE001
-                    pass
+        # Pas de deuxième passage à travers un EBC, une réserve ou le rouge.
+        # Sans raccord, le contrôle d'accès conserve l'échec.
 
 
 # ---------------------------------------------------------------- stationnement en SOUS-SOL (Lot 3)

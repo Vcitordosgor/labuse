@@ -139,6 +139,11 @@ def decision(payload, variante):
         statut = "À revoir"
     elif manque or (variante.get("programme") or {}).get("duplex") or (variante.get("stationnement") or {}).get("liaison") or lecture["acces_isole"] or controles["Non effectué"] or controles["À confirmer"] or (payload.get("recherche") or {}).get("etat") == "partielle":
         statut = "À compléter"
+    if payload.get("reserve_sol"):
+        if statut != "À revoir":
+            statut = "À compléter"
+        if not demande and coherence:
+            verdict = "Esquisse géométrique uniquement"
     return {"sous_sol_a_confier": sous_sol_a_confier(variante, (payload.get("entrees") or {}).get("stationnement")),
             "lecture": lecture, "lignes": lignes, "demande": sum(demande.values()) if demande else None,
             "plan": logements_dessines, "manque": manque, "coherent": coherence, "verdict": verdict,
@@ -191,12 +196,48 @@ def bilan_assiette(terrain):
     hors_rouge = max(0, round(contour - nette - rouge, 1))
     commun = max(0, round(prescriptions - hors_rouge, 1))
     lignes = []
+    union = terrain.get("aire_union_m2")
+    if union is not None and union > contour + 0.05:
+        lignes.extend([("Union géométrique initiale", union),
+                       ("Hors zone ou périmètre retenu", -round(union - contour, 1))])
     if rouge:
         lignes.append(("Zone rouge retirée", -rouge))
     if prescriptions:
         libelle = f"Prescriptions hors zone rouge ({prescriptions:g} m² au total"
         if commun:
             libelle += f", dont {commun:g} m² déjà retirés"
-        lignes.append((libelle.replace(".", ",") + ")", -hors_rouge))
+        if "ebc_hors_rouge_m2" in terrain:
+            for cle, nom in (("ebc_hors_rouge_m2", "Espace boisé classé"),
+                             ("reserve_hors_rouge_ebc_m2", "Emplacement réservé")):
+                if terrain.get(cle):
+                    lignes.append((nom + " hors déductions précédentes", -terrain[cle]))
+            if commun:
+                lignes.append(("Intersection rouge et prescriptions déjà déduite (rappel)", commun))
+        else:
+            lignes.append((libelle.replace(".", ",") + ")", -hors_rouge))
     lignes.append(("Base nette pour l’emprise et la perméabilité", nette))
     return [{"libelle": nom, "surface_m2": valeur} for nom, valeur in lignes]
+
+
+def reserve_sol(regles, aire_nette):
+    """Sans seuil cité, aucun nombre de logements ne peut servir d'engagement."""
+    def connue(r):
+        if not all(str(getattr(r, key, "") or "").strip() for key in ("article", "citation")):
+            return False
+        return r.absent or (r.validee and r.valeur is not None and 0 <= r.valeur <= 100)
+
+    manque = []
+    if not connue(getattr(regles, "emprise_ces", None)):
+        manque.append("emprise au sol")
+    el = getattr(regles, "espaces_libres", None) or {}
+    deux_volets = (el.get("article") and el.get("citation") and el.get("statut", "valide") == "valide"
+                   and isinstance(el.get("pct"), (float, int)) and 0 <= el["pct"] <= 100
+                   and isinstance(el.get("part_permeable_fraction"), (float, int))
+                   and 0 < el["part_permeable_fraction"] <= 1)
+    if not deux_volets and not connue(getattr(regles, "pleine_terre", None)):
+        manque.append("perméabilité")
+    if not manque:
+        return None
+    return {"manque": manque, "base_m2": round(aire_nette, 1),
+            "message": "Étude incomplète · " + " et ".join(manque)
+                       + " à vérifier. Le dessin ne fixe ni capacité réglementaire ni base de prix."}

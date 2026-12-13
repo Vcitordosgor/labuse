@@ -1059,6 +1059,38 @@ def charger(insee: str, zone: str) -> ReglesZone:
         reg = regles_zone(insee, zone, completer_renvoi=True, complements_etude=True) or {}
     except TypeError:      # lecteur remplacé par un double de test à deux arguments
         reg = regles_zone(insee, zone) or {}
+    # Lecture limitée à l'Étude, sans mutation du règlement partagé.
+    # Sainte-Marie, PLU approuvé le 26/11/2025, U5.2 p. 19-20 et U7.2 p. 21.
+    if insee == "97418" and zone.upper() in {"UA", "UB", "UC", "UD", "UAB", "UAZ", "UC1", "UC2", "UD1"}:
+        reg = {**reg, "prospect_etude": {
+            **(reg.get("prospect_etude") or {}),
+            "separatives": {"statut": "valide", "article": "U5.2", "page_pdf": 20,
+                            "citation": "la moitié de la hauteur totale de la façade concernée (H/2) sans pouvoir être inférieure à 3 mètres.",
+                            "fraction": 0.5, "min_m": 3.0},
+            "a_confirmer": ["Hauteur de chaque façade à contrôler sur le terrain naturel."]},
+            "retraits": {**(reg.get("retraits") or {}),
+                         "implantation_limite_etude": {
+                             "statut": "valide", "article": "U5.2", "page_pdf": 19,
+                             "citation": "Les constructions peuvent joindre une ou deux limites séparatives.",
+                             "limites_max": 2, "cotes": "toutes",
+                             "a_confirmer": ["Vérifier les 3 m entre corps de bâtiments en limite."]}}}
+        if zone.upper() == "UA":
+            reg["emprise_sol"] = {"ces": {"statut": "valide", "absent": True, "article": "U7.2",
+                                          "page_pdf": 21, "citation": "Sans objet en zone UA."}}
+    # Saint-Paul DU_97415 17/12/2025, art. 9. Renvoi AU3c vers U3c p. 158.
+    pages_ces = {"U1F": 23, "U3C": 114, "AU3C": 114}
+    if insee == "97415" and zone.upper() in pages_ces:
+        reg = {**reg, "emprise_sol": {"ces": {
+            "statut": "valide", "absent": True, "page_pdf": pages_ces[zone.upper()],
+            "article": "9" if zone.upper() != "AU3C" else "9 U3c sur renvoi p. 158",
+            "citation": "Il n’est pas fixé de règle."}}}
+    # Saint-Denis, DU_97411 du 05/08/2026, art. 13 « Perméabilité ».
+    seuils_sol = {"uj": ("Uj", 35, 64), "um": ("Um", 35, 70), "uh": ("Uh", 50, 75)}
+    if insee == "97411" and zone.casefold() in seuils_sol:
+        libelle, taux, page = seuils_sol[zone.casefold()]
+        reg = {**reg, "pleine_terre": {"pct": {
+            "statut": "valide", "pct": taux, "article": libelle + ".13", "page_pdf": page,
+            "citation": f"{taux} % de la superficie de l’unité foncière sera laissée libre de toute construction ou infrastructure."}}}
     hauteur = reg.get("hauteur") or {}
     emprise = reg.get("emprise_sol") or {}
     retraits = reg.get("retraits") or {}
