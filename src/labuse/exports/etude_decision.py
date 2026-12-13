@@ -107,6 +107,8 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
                 + bloc(nombre(d["plan"]), "logements au plan")
                 + bloc(surface(resume.get("sdp_m2")), "clos estimé avec noyaux")
                 + bloc(nombre(st.get("places")), "places dessinées") + "</div>")
+    if t.get("aire_nette_m2") is not None:
+        synthese += f"<p>Base d’emprise et de perméabilité après exclusions · {surface(t['aire_nette_m2'])}</p>"
     if st.get("prix_sous_reserve"):
         synthese += "<p><b>Sous-sol · rampe d'accès à confirmer par l'architecte.</b></p>"
         if st.get("places_niveau_moins2"):

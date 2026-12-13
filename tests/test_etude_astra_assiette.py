@@ -42,3 +42,20 @@ def test_valeur_partielle_ne_devient_pas_un_total(monkeypatch, inconnue):
     installer(monkeypatch, {'A': 0, 'B': 0}, {'A': 0, 'B': inconnue})
     g = lire(['B', 'A'])
     assert g['sdp_fiche_m2'] == 0 and g['sdp_max_m2'] is None
+
+
+def test_union_zonee_puis_exclusions_superposees(monkeypatch):
+    from shapely.geometry import box
+    from labuse.implantation import terrain
+
+    monkeypatch.setattr(terrain, "_intersections_plu", lambda *_: [
+        ("U", "UA", box(0, 0, 10, 10).wkt),
+        ("U", "UA", box(10, 0, 20, 10).wkt),
+        ("U", "UB", box(20, 0, 22, 10).wkt),
+        ("N", "N", box(22, 0, 30, 10).wkt)])
+    assiette, zonee = terrain._zone_constructible(None, "", "UA")
+    assert zonee and assiette.area == 200
+    nette = terrain.assiette_nette(assiette, box(0, 0, 5, 10), box(4, 0, 7, 10),
+                                   box(19, 0, 30, 10))
+    assert nette.equals(box(7, 0, 19, 10))
+    assert terrain.assiette_nette(assiette, assiette).is_empty

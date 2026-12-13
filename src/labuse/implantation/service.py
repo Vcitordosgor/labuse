@@ -330,7 +330,7 @@ def _grandeurs(terrain, regles, conv, scenario) -> dict:
     # FAISA-REGLES-1 (E-058) — MÊME base que le dessin : l'emprise et le stationnement sont MESURÉS sur la
     # géométrie, donc les grandeurs dérivées (sol restant, emprise mobilisable, SDP autorisée) se calculent
     # sur la surface DESSINÉE constructible, comme le contrôle d'emprise (contrôles.py), jamais la contenance.
-    contenance = terrain.aire_dessin_m2
+    contenance = getattr(terrain, "aire_nette_m2", terrain.aire_dessin_m2)
     emprise = cap.emprise_sol_m2 or 0.0
     stat = cap.surface_stationnement_m2 or 0.0
     sol_restant = max(0.0, contenance - emprise - stat)
@@ -497,7 +497,7 @@ def _raccorder_sous_sol(scenario, regles, session=None):
     if not ss:
         return
     regle_sol = getattr(regles, "pleine_terre", None)
-    aire = getattr(scenario.terrain, "aire_dessin_m2", None)
+    aire = getattr(scenario.terrain, "aire_nette_m2", getattr(scenario.terrain, "aire_dessin_m2", None))
     minimum_sol = None
     if (aire is not None and regle_sol and regle_sol.validee and regle_sol.valeur is not None
             and (getattr(regles, "espaces_libres", None) or {}).get("pct") is None):
@@ -2142,6 +2142,7 @@ def _calculer_payload(session, entree, cotes):
         "terrain": {
             "contenance_totale_m2": sd0["terrain"]["contenance_totale_m2"],
             "aire_dessin_m2": sd0["terrain"]["aire_dessin_m2"],
+            "aire_nette_m2": round(t.aire_nette_m2, 1),
             # Le pointillé du plan comprend tous les morceaux retenus, y compris au-delà du PPR.
             "zone_implantation_m2": round(ctrl_mod.zone_totale(t).area, 1),
             "zone_principale_m2": sd0["terrain"]["zone_implantation_m2"],

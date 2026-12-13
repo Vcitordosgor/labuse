@@ -800,6 +800,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
           </details>}
           {surfaces && <details className="mt-3 border-t border-line pt-2 text-xs"><summary className="cursor-pointer text-mint">Surfaces et périmètre</summary><dl>
             {([['cadastre','Cadastre entier'],['part_etudiee','Part étudiée au prorata'],['contour_mesure','Contour SIG étudié'],['implantation','Zone d’implantation']] as const).map(([k,label]) => <div key={k} className="flex justify-between py-0.5"><dt>{label}</dt><dd>{surfaces[k] == null ? 'Inconnu' : fmtInt(surfaces[k]) + ' m²'}</dd></div>)}
+            {payload.terrain?.aire_nette_m2 != null && <div>Base d’emprise et de perméabilité après exclusions · {fmtDec(payload.terrain.aire_nette_m2, 1)} m²</div>}
             {lecture && lecture.morceaux.length > 1 && <div className="mt-1">
               <dt>Secteurs distincts</dt><dd>{lecture.morceaux.map(s => s.toLocaleString('fr-FR') + ' m²').join(' + ')}</dd>
             </div>}

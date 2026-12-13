@@ -262,6 +262,14 @@ def calculer(scene: Scene, conv: Conventions, regles: ReglesZone, terrain=None,
         sur_dalle = min(pleine_terre, _sol_sur_dalle(scene))
         pleine_terre = pleine_terre - sur_dalle
 
+    nette = getattr(terrain, "constructible", None)
+    if nette is not None and nette.area < terrain.aire_dessin_m2 - 1e-8:
+        libres = unary_union([o.geom_local for o in scene.of("espace_libre")])
+        libres = libres.intersection(scene.frame.to_local(nette))
+        dalles = [o.geom_local for o in scene.of("sous_sol_emprise")]
+        sur_dalle = libres.intersection(unary_union(dalles)).area if dalles else 0.0
+        pleine_terre = max(0.0, libres.area - sur_dalle)
+
     places_imp, details, exig = _places_imposees(scene, conv, regles, type_projet)
 
     # ratio SHAB / SDP par bâtiment (et global) : part habitable du plancher construit (SDP = modules

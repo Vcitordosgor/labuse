@@ -144,6 +144,12 @@ def fusionner_limites(edges: list, types: list, cads: list, voisins: list, angle
     return ([_LS(G["coords"]) for G in groupes], [G["type"] for G in groupes], [G["cad"] for G in groupes])
 
 
+def assiette_nette(assiette, *exclusions):
+    """Union cadastrale déjà zonée, avant reculs. Les contraintes peuvent se recouvrir."""
+    surfaces = [g for g in exclusions if g is not None and not g.is_empty and g.area > 0]
+    return assiette.difference(unary_union(surfaces)) if surfaces else assiette
+
+
 def prescriptions_plu(session, commune: str, assiette_wkt: str) -> dict:
     """Prescriptions surfaciques ER / EBC du PLU touchant l'assiette, et si la commune en a CHARGÉ (sinon on
     ne peut rien affirmer : « non chargées pour cette commune »). Renvoie {chargees, emplacement_reserve,
@@ -153,11 +159,11 @@ def prescriptions_plu(session, commune: str, assiette_wkt: str) -> dict:
         "SELECT EXISTS(SELECT 1 FROM spatial_layers WHERE kind='plu_gpu_prescription' AND commune=:c)"),
         {"c": commune}).scalar())
     out = {"chargees": chargees, "emplacement_reserve": 0, "ebc": 0, "geom": None, "m2": 0.0, "libelles": []}
-    if not chargees:
-        return out
     rows = session.execute(text(
-        "SELECT subtype, name, ST_AsText(ST_Intersection(ST_MakeValid(geom_2975), ST_GeomFromText(:g,2975))) AS w "
-        "FROM spatial_layers WHERE kind='plu_gpu_prescription' AND subtype = ANY(:st) "
+        "SELECT CASE kind WHEN 'ebc' THEN '01' WHEN 'emplacement_reserve' THEN '05' "
+        "ELSE subtype END AS subtype, name, ST_AsText(ST_Intersection(ST_MakeValid(geom_2975), ST_GeomFromText(:g,2975))) AS w "
+        "FROM spatial_layers WHERE ((kind='plu_gpu_prescription' AND subtype = ANY(:st)) "
+        "OR kind IN ('ebc', 'emplacement_reserve')) "
         "AND ST_Dimension(geom_2975) = 2 AND ST_Intersects(geom_2975, ST_GeomFromText(:g,2975))"),
         {"g": assiette_wkt, "st": list(_PRESCRIPTIONS_RETIREES)}).mappings().all()
     geoms = []
@@ -243,6 +249,11 @@ class Terrain:
     grille_candidats_examines: int = 0
     grille_complete: bool = False
     grille_garde_fou_temps: bool = False
+    constructible: Optional[BaseGeometry] = None
+
+    @property
+    def aire_nette_m2(self):
+        return self.constructible.area if self.constructible is not None else self.aire_dessin_m2
 
     @property
     def ecart_contenance_dessin_m2(self) -> float:
@@ -458,10 +469,13 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
 
     # Clip GÉOMÉTRIQUE de l'assiette (dessin) à la portion constructible. No-op si ~100 % U/AU :
     # l'intersection PostGIS, même pleine, perturberait les sommets au flottant → dérive des témoins `reel`.
-    if perimetre_projet is None:
-        geom_c, zonee = _zone_constructible(session, aw, zone_cible=zone_cible)
-    else:
-        geom_c, zonee = perimetre_projet, True
+    geom_c, zonee = _zone_constructible(session, aw, zone_cible=zone_cible)
+    if perimetre_projet is not None:
+        if not zonee:
+            geom_c = perimetre_projet
+        elif geom_c is not None:
+            geom_c = geom_c.intersection(perimetre_projet)
+        zonee = True
     if zonee and geom_c is None:                # zone PLU connue mais 100 % A/N → rien de constructible
         assiette = Polygon()
     elif zonee and geom_c is not None:
@@ -570,7 +584,10 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
         zone = zone.difference(ppr_rouge)
     presc = prescriptions_plu(session, commune, aw)
     if presc["geom"] is not None:
+        presc["geom"] = presc["geom"].intersection(assiette)
+        presc["m2"] = round(presc["geom"].area, 1)
         zone = zone.difference(presc["geom"])
+    constructible = assiette_nette(assiette, ppr_rouge, presc["geom"])
     # ETUDE-REPRISE-2 (étape 4) — les AUTRES morceaux constructibles sont gardés (au lieu d'être jetés).
     zone_morceaux = tuple(morceaux_utiles(zone.buffer(-inset_m) if (inset_m > 0 and not zone.is_empty) else zone))
     zone = _plus_grand_polygone(zone)
@@ -604,7 +621,7 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
 
     return Terrain(
         insee=insee, commune=commune, parcelles=parcelles,
-        assiette=assiette, contenance_totale_m2=contenance_totale, aire_dessin_m2=aire_dessin,
+        assiette=assiette, constructible=constructible, contenance_totale_m2=contenance_totale, aire_dessin_m2=aire_dessin,
         zone_implantation=zone, aire_zone_m2=float(zone.area), zone_morceaux=zone_morceaux,
         recul_voie_aretes=recul_voie_aretes, largeurs_voie=largeurs_voie, limites_riveraines=limites_riveraines,
         voie_edges=voie_edges, autres_edges=autres_edges, has_voie=has_voie, note_limites=note,

@@ -156,9 +156,11 @@ def scene_depuis(terrain, frame: Frame) -> Scene:
         voie_bas = ymid < (ay0 + ay1) / 2
     else:
         voie_bas = True
-    rouge_l = None
-    if getattr(terrain, "ppr_rouge", None) is not None and not terrain.ppr_rouge.is_empty:
-        rouge_l = frame.to_local(terrain.ppr_rouge)
+    # Le masque historique du PPR bloque aussi places, accès et rampes sur EBC et réserves.
+    exclusions = [g for g in (getattr(terrain, "ppr_rouge", None),
+                              getattr(terrain, "prescriptions_geom", None))
+                  if g is not None and not g.is_empty and g.area > 0]
+    rouge_l = frame.to_local(unary_union(exclusions)) if exclusions else None
     morceaux_l = [_plus_grand(frame.to_local(g)) for g in (getattr(terrain, "zone_morceaux", ()) or ())
                   if g is not None and not g.is_empty]
     return Scene(frame=frame, assiette_local=assiette_l, zone_local=zone_l,

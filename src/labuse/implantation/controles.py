@@ -1014,7 +1014,7 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
     # cadastrale (qui diffère du dessin de ~1-3 %). Numérateur et dénominateur dans le même repère.
     # (Le vrai Terrain porte toujours `aire_dessin_m2` ; repli défensif sur la contenance pour une
     # scène synthétique de test qui ne l'expose pas.)
-    _aire_dessin = getattr(terrain, "aire_dessin_m2", None)
+    _aire_dessin = getattr(terrain, "aire_nette_m2", getattr(terrain, "aire_dessin_m2", None))
     contenance = _aire_dessin if _aire_dessin is not None else terrain.contenance_totale_m2
 
     r = regles.emprise_ces
