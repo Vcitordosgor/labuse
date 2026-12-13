@@ -468,6 +468,22 @@ def postes_transformation_build_cmd() -> None:
     typer.echo(f"✓ Postes de transformation : {counts} (total {sum(counts.values())})")
 
 
+@app.command("ingest-epf-portages")
+def ingest_epf_portages_cmd(
+    file: str = typer.Option(None, "--file", help="JSON (défaut = snapshot versionné epf_portages_2021.json)"),
+) -> None:
+    """EPF-1 — charge les fiches d'acquisitions EPF Réunion (millésime 2021) → table epf_portages
+    (+ vue v_foncier_epf). Idempotent/rejouable. La propriété actuelle (statut A) reste lue en direct
+    dans parcelle_personne_morale (jamais copiée). Snapshot produit par scripts/epf/parse_epf.py."""
+    from .ingestion import seed_sources
+    from .ingestion.epf_reunion import build_epf_portages
+
+    with session_scope() as s:
+        seed_sources.seed(s)
+        res = build_epf_portages(s, fichier=file, log=typer.echo)
+    typer.echo(f"✓ EPF Réunion : {res['charges']} parcelles de fiche chargées (millésime {res['millesime']}).")
+
+
 @app.command("mesures-compensatoires-build")
 def mesures_compensatoires_build_cmd() -> None:
     """GEOPF-3 — ingère les mesures compensatoires ERC (GéoMCE via Géoplateforme WFS) → spatial_layers

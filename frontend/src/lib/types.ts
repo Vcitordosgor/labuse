@@ -598,6 +598,27 @@ export interface Fiche {
     plu_procedure?: { etat: string; detail: string; lien: string } | null
     peb: { zone: string; part_pct?: number; libelle?: string | null; detail?: string }
     sup: { categorie: string; libelle: string | null; part_pct: number }[] | null
+    // EPF-1 — ligne « Foncier EPF » (cas A/B ; absente = cas C). A = propriété actuelle EPF ;
+    // B = ancien portage (n'appartient plus à l'EPF). Propriété actuelle lue en direct (jamais copiée).
+    epf?: {
+      cas: 'A' | 'B'
+      statut: string                        // « Propriété de l'EPF Réunion » | « Ancien portage EPF »
+      source: string
+      millesime?: string | null
+      fiche_epf?: boolean                   // A : rattachée à une fiche 2021 ?
+      mention?: string                      // A avec fiche : « fiche EPF de 2021 »
+      fiche_source?: string                 // A avec fiche : source de la fiche EPF (acquisition…)
+      fiche_millesime?: string              // A avec fiche : millésime de la fiche (2021)
+      annee_acquisition?: number | null
+      annee_retrocession?: number | null    // B
+      destination?: string | null
+      programme?: string | null
+      repreneur?: string | null             // A : repreneur prévu
+      avancement?: string | null
+      proprietaire_actuel?: string | null   // B
+      proprietaire_actuel_source?: string | null
+      proprietaire_actuel_millesime?: string | null
+    } | null
   } | null
   // SOURCES-1 lot 3 — « Sols » (SIS / CASIAS), producteur _sols_block. null = couche non ingérée.
   sols?: {

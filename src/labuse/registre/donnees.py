@@ -1010,6 +1010,26 @@ DONNEES: dict[str, Donnee] = {
     reservoirs=("geomce",), portee="live",
     type="couche", table="spatial_layers (kind=mesures_compensatoires, subtype=surface/ligne/point)",
     fabrication="requete"),
+ # EPF-1 — couche « Foncier EPF Réunion », deux états. propriete_actuelle = propriétaire EPF
+ # AUJOURD'HUI (lu EN DIRECT dans parcelle_personne_morale, jamais copié) ; ancien_portage = parcelle
+ # d'une fiche EPF 2021 sortie du portage. Servie par la vue v_foncier_epf (tuyau unique).
+ "foncier_epf_couche": C("Foncier EPF Réunion (couche)", "couche", "parcelle",
+    "parcelles EPF Réunion en deux états : propriété actuelle (propriétaire EPF aujourd'hui, SIREN "
+    "444704977 lu en direct dans parcelle_personne_morale) et ancien portage (parcelle d'une fiche "
+    "EPF 2021 qui n'appartient plus à l'EPF)",
+    moteur=None, calcul="passe_plat",
+    fonction="src/labuse/api/couches_tuyau.py:couche_tuile (foncier_epf)",
+    reservoirs=("epf_portages", "dgfip_parcelles_pm"), portee="live",
+    type="couche", table="v_foncier_epf (parcels × parcelle_personne_morale × epf_portages)",
+    fabrication="vue"),
+ "portage_epf_parcelle": C("Foncier EPF (fiche parcelle)", "liste", "parcelle",
+    "ligne de fiche : « Propriété de l'EPF Réunion » (propriétaire actuel EPF, DGFiP + millésime) OU "
+    "« Ancien portage EPF » (parcelle d'une fiche EPF 2021 sortie du portage) — année d'acquisition, "
+    "destination, programme, repreneur prévu (fiche EPF 2021) et propriétaire actuel (cas B)",
+    moteur=None, calcul="passe_plat",
+    fonction="src/labuse/api/app.py:_dispositifs_block (clé epf)",
+    reservoirs=("epf_portages", "dgfip_parcelles_pm"), portee="live", type="texte",
+    table="epf_portages (fiche 2021) + parcelle_personne_morale (propriété actuelle, en direct)"),
  "scot_couche": C("SCOT — périmètre (couche)", "couche", "commune",
     "périmètre du Schéma de Cohérence Territoriale (GPU) — planification supra-communale",
     moteur=None, calcul="passe_plat", fonction="src/labuse/api/couches_tuyau.py:couche_tuile (scot)",

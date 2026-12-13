@@ -453,6 +453,7 @@ export function nAffinerActifs(filters: Filters): number {
     + (risqueAvec || risqueSans ? 1 : 0)
     + ((filters.zfangRegime?.length ?? 0) > 0 ? 1 : 0)
     + ((filters.frrClassement?.length ?? 0) > 0 ? 1 : 0)
+    + (filters.terrainEpf ? 1 : 0)   // EPF-1 — « Terrains EPF »
 }
 
 // RETOURS-18 pt 21 — le CORPS de « Affiner la recherche » : chaque interrupteur devient une `LigneChoix`
@@ -494,6 +495,16 @@ export function AffinerBody() {
             const on = k === 'avec' ? risqueAvec : k === 'sans' ? risqueSans : (!risqueAvec && !risqueSans)
             return <LigneChoix key={k} dataAttr={`data-risque-${k}`} label={l} on={on} onClick={() => setRisque(k)} />
           })}
+        </div>
+      </div>
+      {/* EPF-1 — Terrains EPF (propriété actuelle) : trois états exclusifs. */}
+      <div data-filtre-epf>
+        <TitreSection titre="Terrains EPF" info="Parcelles dont le propriétaire actuel est l'EPF Réunion (DGFiP, SIREN 444704977). Porte sur la propriété actuelle (lue en direct)." />
+        <div className="mt-1 flex flex-col gap-0.5">
+          {([['', 'Peu importe'], ['seulement', 'Seulement terrains EPF'], ['exclure', 'Exclure terrains EPF']] as const).map(([k, l]) => (
+            <LigneChoix key={k || 'off'} dataAttr={`data-epf-${k || 'off'}`} label={l}
+              on={(filters.terrainEpf || '') === k} onClick={() => setFilter('terrainEpf', (k || null) as never)} />
+          ))}
         </div>
       </div>
       {/* Hauteur / emprise LiDAR — fourchettes chiffrées (pas des interrupteurs). */}

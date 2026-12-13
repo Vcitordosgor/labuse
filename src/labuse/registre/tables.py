@@ -76,6 +76,11 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
     "fichiers_fonciers_cerema": Rt((), note="SOUS CONVENTION (SOURCES-1 lot 7) — une demande Cerema "
                                               "couvre FF + LOVAC + DV3F ; aucune table tant qu'elle "
                                               "n'est pas instruite (geste Vic : collectivité mandante)"),
+    # EPF-1 — fiches d'acquisitions EPF Réunion (2021). Sert la couche « Foncier EPF Réunion »
+    # (état ancien portage, via la vue v_foncier_epf) et la ligne de fiche A/B. La propriété ACTUELLE
+    # de la couche (état propriété actuelle) est lue en direct dans dgfip_parcelles_pm, jamais copiée.
+    "epf_portages": Rt(("epf_portages",), couches=("foncier_epf",),
+                       millesime="EPF Réunion — fiches d'acquisitions (stock figé 2021)"),
     # ── urbanisme ───────────────────────────────────────────────────────────────────
     "gpu_plu_api_carto": Rt(("spatial_layers", "plu_reglement_extrait"),
                             couches=("plu_gpu_zone", "plu_gpu_prescription"),

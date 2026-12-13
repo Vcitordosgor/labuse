@@ -47,6 +47,25 @@
     - { champ: commune,  libelle: "Commune" }
   legende: "Zonage PLU par parcelle — famille U/AU/A/N (calibré)"
 
+# EPF-1 — « Foncier EPF Réunion », deux états, servie par la vue v_foncier_epf (table hors
+# spatial_layers). propriete_actuelle = propriétaire EPF AUJOURD'HUI (lu en direct dans
+# parcelle_personne_morale, jamais copié) ; ancien_portage = parcelle d'une fiche EPF 2021 sortie du
+# portage. Le front la rend génériquement (toggle + légende 2 teintes), comme zonage_parcelle.
+- kind: foncier_epf
+  nom: "Foncier EPF Réunion"
+  famille: foncier
+  geometrie: polygone
+  i: "Terrains de l'Établissement Public Foncier de La Réunion. Propriété actuelle (DGFiP, SIREN 444704977) et ancien portage (fiches EPF 2021). La propriété actuelle est lue en direct, jamais figée."
+  source: { table: v_foncier_epf, geom: geom_2975, srid: 2975 }
+  style: { couleur_propriete: statut, opacite: 0.45, trait: "#0b0f14" }
+  niveaux:
+    - { id: propriete_actuelle, propriete: statut, valeur: propriete_actuelle, couleur: "#1C9E77", legende: "Propriété actuelle de l'EPF" }
+    - { id: ancien_portage,     propriete: statut, valeur: ancien_portage,     couleur: "#B08968", legende: "Ancien portage EPF" }
+  popup:
+    - { champ: libelle, libelle: "Parcelle" }
+    - { champ: commune, libelle: "Commune" }
+  legende: "Foncier EPF Réunion — propriété actuelle (vert) / ancien portage (brun)"
+
 - kind: limites_communes
   nom: "Limites communes"
   # COUCHES-RECETTE-1 A5 : catégorie « Repères » (en tête, cochée par défaut).

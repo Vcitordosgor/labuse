@@ -2036,7 +2036,8 @@ def _q_v2_where(run_label: str,
                 emprise_min: int | None = None, emprise_max: int | None = None,
                 emprise_sature: bool = False,
                 perimetre_lon: float | None = None, perimetre_lat: float | None = None,
-                perimetre_rayon: int | None = None) -> tuple[str, dict]:
+                perimetre_rayon: int | None = None,
+                epf: str | None = None) -> tuple[str, dict]:   # EPF-1 — 'seulement' | 'exclure'
     """Fragment WHERE partagé liste/stats — les MÊMES filtres que les chips du front. Mode
     « Toute l'île » : le client ne détient plus les 431k features en mémoire, le serveur
     filtre en SQL (chiffres SQL-exacts, mêmes clés que matchScope côté front).
@@ -2163,6 +2164,13 @@ def _q_v2_where(run_label: str,
     # (particulier) → JAMAIS exposée, jamais nommée. Le filtre est un simple test de présence.
     if personne_morale:
         conds.append("EXISTS (SELECT 1 FROM " + _PPM + " pm0 WHERE pm0.idu = p.idu)")
+    # EPF-1 — « Terrains EPF » : porte sur la PROPRIÉTÉ ACTUELLE, lue EN DIRECT dans
+    # parcelle_personne_morale (EPF = SIREN 444704977, droit Propriétaire), jamais copiée.
+    # « seulement » = garde ces parcelles ; « exclure » = les écarte.
+    if epf in ("seulement", "exclure"):
+        _epf_ex = ("EXISTS (SELECT 1 FROM parcelle_personne_morale pmepf WHERE pmepf.idu = p.idu"
+                   " AND pmepf.siren = '444704977' AND pmepf.droit_code = 'P')")
+        conds.append(_epf_ex if epf == "seulement" else "NOT " + _epf_ex)
     # ── M11 B2 : ZONAGE PLU par famille (U/AU/A/N) — parcel_zone_plu, granularité fiable inter-communes.
     if zonage:
         # FIX-FILTRES F5 — normalisation UNIQUE : le pliage majuscule se fait en PG (upper()), comme
@@ -2608,6 +2616,8 @@ class FiltreCriteres:
     perimetre_lon: float | None = None
     perimetre_lat: float | None = None
     perimetre_rayon: int | None = None
+    # EPF-1 — filtre « Terrains EPF » (propriété actuelle) : 'seulement' | 'exclure' | None.
+    epf: str | None = None
     # CLASSEMENT-USAGE-1 — tri par usage « À construire » : ne garde que les parcelles où l'on peut
     # RÉELLEMENT bâtir (zone ouverte ET SDP restante > 0, MÊME règle que `potentiel_batir`). Exprimé
     # en prédicat (EXISTS) → coule dans le compteur, la page ET la liste d'IDU de la carte à l'identique.
@@ -2642,7 +2652,8 @@ class FiltreCriteres:
                            emprise_min=self.emprise_min, emprise_max=self.emprise_max,
                            emprise_sature=self.emprise_sature,
                            perimetre_lon=self.perimetre_lon, perimetre_lat=self.perimetre_lat,
-                           perimetre_rayon=self.perimetre_rayon)   # PERIMETRE-1
+                           perimetre_rayon=self.perimetre_rayon,   # PERIMETRE-1
+                           epf=self.epf)   # EPF-1
 
     def cache_key(self) -> tuple:
         return ("filtre", self.source, self.commune, self.surface_min,
@@ -2661,6 +2672,7 @@ class FiltreCriteres:
                 self.hauteur_min, self.hauteur_max, self.emprise_min, self.emprise_max,   # KELFONCIER-FIX-1 Lot D
                 self.emprise_sature,   # CHASSE-INVARIANTS-FIX-1 (Lot 1, E-01) — « Saturé »
                 self.perimetre_lon, self.perimetre_lat, self.perimetre_rayon,   # PERIMETRE-1
+                self.epf,   # EPF-1
                 self.destination)   # FAISABILITE-1 lot B — la destination reste le DERNIER élément de la clé (test faisabilite1_capacite)
 
 
@@ -5043,7 +5055,8 @@ _HASH_STR = {"fx": "flags_exclus", "cs": "communes", "zf": "zonage", "sv": "sign
              "pt": "proprietaire_type", "soc": "etat_societe", "cp": "copro",
              "drr": "droits_residuels", "pmf": "pm_forme", "pma": "pm_ape",
              "pmd": "pm_denom", "pms": "pm_siren", "pag": "pm_age",   # KELFONCIER-FIX-1 (Lot B) — tranche d'âge dirigeant
-             "zfa": "zfang", "frr": "frr"}   # FILTRES-FIX-1 (lot 1) — ZFANG/FRR évalués par la veille (même moteur que la carte)
+             "zfa": "zfang", "frr": "frr",   # FILTRES-FIX-1 (lot 1) — ZFANG/FRR évalués par la veille (même moteur que la carte)
+             "epf": "epf"}   # EPF-1 — « Terrains EPF » (seulement|exclure), propriété actuelle
 #: dimensions du hash RÉELLEMENT évaluables (les seules connues du mappage) — pour l'annonce
 #: « cette veille surveille : … » et le signalement de ce qui n'est PAS retenu (KO-7 point 2).
 #: FILTRES-FIX-1 (lot 3) — `mm` (multiplicateur min) EST appliqué par filtre_from_hash (branche
@@ -6126,6 +6139,60 @@ def _reformuler_lignes_surface(lines: list[dict], mesures: dict) -> list[dict]:
     return [({**l, "detail": t} if l.get("layer") == "surface" else l) for l in lines]
 
 
+def _epf_fiche(db: Session, idu: str) -> dict | None:
+    """EPF-1 (étape 3) — ligne « Foncier EPF » de la fiche parcelle. Trois cas, rien d'autre :
+      A. propriétaire ACTUEL = EPF (SIREN 444704977, via la règle unique du propriétaire servi) →
+         « Propriété de l'EPF Réunion », source DGFiP + millésime ; si rattachée à une fiche 2021,
+         ajoute année d'acquisition / destination / programme / repreneur prévu + « fiche EPF de 2021 » ;
+      B. parcelle d'une fiche EPF qui N'appartient PLUS à l'EPF → « Ancien portage EPF », année
+         d'acquisition, année de rétrocession (si la fiche la donne), destination, et le propriétaire
+         ACTUEL tel que la donnée de propriété le donne ;
+      C. indéterminé / non rattaché / anomalie (fiche « rétrocédé » mais encore EPF) → AUCUNE ligne.
+    La propriété actuelle n'est JAMAIS copiée (lecture directe), pour suivre les prochains millésimes."""
+    if not db.execute(text("SELECT to_regclass('epf_portages')")).scalar():
+        return None   # table pas encore chargée sur ce serveur : aucune ligne, jamais une 500
+    # CORRECTION-1 — le propriétaire ACTUEL passe par la règle UNIQUE du propriétaire servi
+    # (proprietaire_servi.proprietaire_parcelle) : aucune lecture directe du nom du titulaire DGFiP.
+    from ..proprietaire_servi import proprietaire_parcelle
+    prop = proprietaire_parcelle(db, idu).get("proprietaire_pm")   # titulaire de famille « propriété »
+    owned_epf = bool(prop and prop.get("siren") == "444704977")    # EPF Réunion (EPIC)
+    # Millésime DGFiP servi (année ; pas de nom de titulaire lu) — affichage court « 2026 », inchangé.
+    dgfip_mill = db.execute(text("SELECT max(millesime) FROM parcelle_personne_morale")).scalar()
+    fiche = db.execute(text(
+        "SELECT statut_fiche, annee_acquisition, annee_retrocession, destination, programme, "
+        "       repreneur, avancement "
+        "FROM epf_portages WHERE idu = :idu "
+        "ORDER BY (statut_fiche = 'en_portage') DESC, annee_acquisition DESC NULLS LAST LIMIT 1"),
+        {"idu": idu}).mappings().first()
+    # C — anomalie : fiche « rétrocédé » mais encore propriété EPF (ex. La Plaine 97406000AK0079) → rien.
+    if fiche and fiche["statut_fiche"] == "retrocede" and owned_epf:
+        return None
+    if owned_epf:   # A
+        out = {"cas": "A", "statut": "Propriété de l'EPF Réunion",
+               "source": "DGFiP — parcelles des personnes morales", "millesime": dgfip_mill,
+               "fiche_epf": bool(fiche)}
+        if fiche:
+            # Deux sources (comme le cas B) : la fiche EPF 2021 pour acquisition/destination/repreneur,
+            # DGFiP (source/millesime ci-dessus) pour la propriété actuelle.
+            out.update({"mention": "fiche EPF de 2021",
+                        "fiche_source": "EPF Réunion, fiches d'acquisitions", "fiche_millesime": "2021",
+                        "annee_acquisition": fiche["annee_acquisition"],
+                        "destination": fiche["destination"], "programme": fiche["programme"],
+                        "repreneur": fiche["repreneur"], "avancement": fiche["avancement"]})
+        return out
+    if fiche:   # B — fiche EPF, n'appartient plus à l'EPF
+        return {"cas": "B", "statut": "Ancien portage EPF",
+                "source": "EPF Réunion, fiches d'acquisitions", "millesime": "2021",
+                "annee_acquisition": fiche["annee_acquisition"],
+                "annee_retrocession": fiche["annee_retrocession"],
+                "destination": fiche["destination"],
+                "proprietaire_actuel": prop["denomination"] if prop else None,
+                "proprietaire_actuel_source": ("DGFiP — parcelles des personnes morales"
+                                               if prop else None),
+                "proprietaire_actuel_millesime": dgfip_mill if prop else None}
+    return None   # C — non concerné / non rattaché
+
+
 def _dispositifs_block(db: Session, idu: str) -> dict | None:
     """SOURCES-1 lot 1 — « Dispositifs et périmètres » du droit des sols, à la parcelle.
 
@@ -6309,6 +6376,7 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
                  if "peb" in kinds_presents else
                  {"zone": "non_determinee", "detail": "PEB non ingéré"})),
         "sup": sup or None,
+        "epf": _epf_fiche(db, idu),   # EPF-1 — ligne « Foncier EPF » (A/B), None pour C
     }
 
 

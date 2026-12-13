@@ -163,6 +163,10 @@ export interface Filters {
   perimetreLon: number | null
   perimetreLat: number | null
   perimetreRayon: number | null   // rayon en mètres (1000 par défaut quand une adresse est posée)
+  // EPF-1 — filtre « Terrains EPF », porte sur la PROPRIÉTÉ ACTUELLE (DGFiP, SIREN 444704977, lu en
+  // direct). Trois états : null (peu importe) | 'seulement' | 'exclure'. Sérialisé `epf` (comme les
+  // autres STR_KEYS : absent ↔ null, d'où le défaut null — round-trip hash stable).
+  terrainEpf: string | null
 }
 
 export const EMPTY_FILTERS: Filters = {
@@ -183,6 +187,7 @@ export const EMPTY_FILTERS: Filters = {
   hauteurMin: null, hauteurMax: null, empriseMin: null, empriseMax: null, empriseSature: false,
   aConstruire: false,   // CLASSEMENT-USAGE-1 — tri par usage « Va se vendre » par défaut
   perimetreAdresse: null, perimetreLon: null, perimetreLat: null, perimetreRayon: null,   // PERIMETRE-1
+  terrainEpf: null,   // EPF-1 (null = peu importe)
 }
 
 // M45-B (Lot 2) — curseur mode B PARTAGÉ (session unique, rien persisté) : travaux + loyer +

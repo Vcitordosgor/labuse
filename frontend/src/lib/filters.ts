@@ -165,7 +165,8 @@ const F_BOOLS: (keyof Filters)[] = ['evenement', 'veille', 'horsCopro', 'personn
   'sousDensite', 'npnru', 'adresseAbsente', 'marcheFiable', 'modeBRentable',
   'empriseSature']   // CHASSE-INVARIANTS-FIX-1 (Lot 1, E-01) — « Saturé » (emprise > 100 %)
 // KF1 — champs texte libres (dénomination, SIREN) : comptés/persistés comme les autres.
-const F_STRS: (keyof Filters)[] = ['pmDenom', 'pmSiren']
+// EPF-1 — terrainEpf (seulement|exclure) compté comme un critère actif (vide = peu importe).
+const F_STRS: (keyof Filters)[] = ['pmDenom', 'pmSiren', 'terrainEpf']
 
 export function countActiveFilters(f: Filters): number {
   let n = 0
@@ -307,7 +308,8 @@ const CSV_KEYS: [keyof Filters, string][] = [
 // KF1 — clés texte (dénomination, SIREN) : persistées telles quelles dans le hash.
 // RECETTE-1 (E2) — `dst` (destination autorisée, encart Capacité) retiré : clé ignorée à l'ouverture.
 const STR_KEYS: [keyof Filters, string][] = [['pmDenom', 'pmd'], ['pmSiren', 'pms'],
-  ['perimetreAdresse', 'padr']]   // PERIMETRE-1 — libellé d'affichage du point (le filtre vit dans plon/plat/pray)
+  ['perimetreAdresse', 'padr'],   // PERIMETRE-1 — libellé d'affichage du point (le filtre vit dans plon/plat/pray)
+  ['terrainEpf', 'epf']]   // EPF-1 — « Terrains EPF » (seulement|exclure)
 
 export function filtersToHash(f: Filters, zone: LngLat[] | null): string {
   const p = new URLSearchParams()

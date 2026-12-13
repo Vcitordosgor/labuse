@@ -591,6 +591,25 @@ SOURCES: list[dict] = [
                          "1ᵉʳ janvier) ; rafraîchissement : `labuse ingest-pm-millesimes` (cf. EXPLOITATION-CRON.md). "
                          "⚠ 2025 versionné disponible en amont, non ré-ingéré (servi via l'union) ; pic 2019→2020 = "
                          "discontinuité de complétude SIREN, pas des ventes (KF-102). Distincte des Fichiers fonciers Cerema."),
+    # EPF-1 — fiches d'acquisitions/rétrocessions publiées par l'EPF Réunion (une par commune +
+    # réalisations). Stock HISTORIQUE figé 2003→2021 (millésime 2021). Alimente la table epf_portages
+    # (ingestion/epf_reunion.py), la couche « Foncier EPF Réunion » (ancien portage) et la ligne de
+    # fiche A/B. La propriété ACTUELLE est servie à part, en direct, par « DGFiP — parcelles des
+    # personnes morales » (jamais copiée). 100 % lecture publique.
+    dict(name="EPF Réunion, fiches d'acquisitions", category="proprietaire",
+         provider="EPF Réunion (Établissement Public Foncier)",
+         source_millesime="Fiches publiées 2021 (stock d'acquisitions 2003→2021)",
+         access_type="téléchargement/PDF", status=S.CONNECTE, reliability_level=R.VERIFIE,
+         documentation_url="https://epf.re/pages/acquisitions-et-retrocessions-par-commune",
+         endpoint_url="https://epf.re/pages/acquisitions-et-retrocessions-par-commune",
+         legal_notes="Fiches publiques EPF Réunion — attribution : « Source : EPF Réunion, fiches "
+                     "d'acquisitions (2021) ». Aucune donnée personnelle (opérations foncières publiques).",
+         technical_notes="EPF-1 : 24 fiches communales + réalisations.pdf → 642 terrains, dont 690 "
+                         "parcelles rattachées au cadastre actuel (table epf_portages, millésime 2021, "
+                         "scripts/epf/parse_epf.py). Stock FIGÉ (acquisition la plus récente 29/09/2021) → "
+                         "one_shot. Sert la couche « Foncier EPF Réunion » (état ancien portage) et la "
+                         "ligne de fiche « Ancien portage EPF » ; le statut « Propriété de l'EPF Réunion » "
+                         "est lu en direct dans parcelle_personne_morale (SIREN 444704977), jamais copié."),
     dict(name="Fichiers fonciers (Cerema)", category="proprietaire", provider="DGFiP / Cerema",
          access_type="import", status=S.PARTENARIAT, reliability_level=R.SOUS_CONVENTION,
          documentation_url="https://datafoncier.cerema.fr", endpoint_url=None,
@@ -1706,6 +1725,8 @@ MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
     "BD ORTHO IRC (IGN)": ("one_shot", 365, "proposee"),
     "LiDAR HD — MNH 50 cm (IGN)": ("one_shot", 365, "proposee"),
     "DGFiP — parcelles des personnes morales": ("one_shot", 400, "declaree"),
+    # EPF-1 — fiches 2021 figées (stock historique), pas de cadence de mise à jour attendue.
+    "EPF Réunion, fiches d'acquisitions": ("one_shot", 365, "proposee"),
     "ZFANG — zone franche d'activité nouvelle génération (Légifrance)": ("one_shot", 365, "proposee"),
     "FRR ex-ZRR — zone spéciale d'action rurale (Légifrance)": ("one_shot", 365, "proposee"),
     "Transport public — GTFS (PAN, 7 réseaux)": ("one_shot", 365, "proposee"),

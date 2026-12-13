@@ -123,7 +123,8 @@ def test_modes_cadences_declares(db_session):
     # chronique mise à jour par TESTS-1 lot 2 (le compte était resté figé à SOURCES-1).
     # 121 → 128 : GEOPF-3 (+7) — GéoMCE, SCOT (GPU), EnR sauf toiture (OFB/APER), EnR près habitations,
     # BD NYME lieux-dits, SCAN 50 1950, EduGéo Réunion 1980.
-    assert len(MODE_ET_CADENCE) == 128
+    # 128 → 129 : EPF-1 (+1) — « EPF Réunion, fiches d'acquisitions » (fiches 2021, one_shot).
+    assert len(MODE_ET_CADENCE) == 129
     modes = {m for m, _, _ in MODE_ET_CADENCE.values()}
     assert modes <= {"job_sur_clic", "cron_mensuel", "depot_manuel", "one_shot", "en_direct",
                      "absente", "sans_millesime"}
