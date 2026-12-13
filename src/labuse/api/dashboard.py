@@ -2761,7 +2761,8 @@ def admin_circuit(request: Request) -> dict:
     with engine().begin() as c:
         # ── réservoirs : catalogue affiché + veille + mode/cadence + vanne + filtre (helper) ──
         reservoirs = _assembler_reservoirs(c)
-        _comptees_n = len(reservoirs)
+        from ..sources_catalog import compter_sources
+        _comptees_n = compter_sources(c)
         # ── CIRCUIT-P4 (lot 3) — le segment « Hors vitrine » de l'onglet Sources (raison en clair) ──
         try:
             hors_vitrine = _sources_hors_vitrine(c)
