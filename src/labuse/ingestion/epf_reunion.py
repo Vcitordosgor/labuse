@@ -83,26 +83,32 @@ def ensure_tables(session: Session) -> None:
 
 def build_epf_portages(session: Session, *, fichier: str | None = None,
                        log=lambda *_: None) -> dict:
-    """Recharge `epf_portages` depuis le snapshot (ou `fichier`). Idempotent (DELETE + INSERT).
-    Renvoie {'charges': n, 'millesime': MILLESIME}."""
+    """Recharge `epf_portages` depuis le snapshot (ou `fichier`), par INJECTION SÛRE : les lignes
+    sont chargées dans une table de travail, contrôlées (non vide, écart sous seuil), puis échangées
+    ATOMIQUEMENT (`injection_sure.remplacer_servie`). Jamais de `DELETE` à vif sur la table servie ;
+    la vue `v_foncier_epf` (qui s'appuie sur `epf_portages`) est préservée (échange DELETE+INSERT
+    dans la même transaction, pas de RENAME). Renvoie {'charges': n, 'millesime': MILLESIME}."""
     ensure_tables(session)
     chemin = fichier or _SNAPSHOT
     with open(chemin, encoding="utf-8") as fh:
         rows = json.load(fh)
-    session.execute(text("DELETE FROM epf_portages"))
-    ins = text(
-        "INSERT INTO epf_portages (" + ", ".join(_COLS) + ", updated_at) "
-        "VALUES (" + ", ".join(f":{c}" for c in _COLS) + ", now()) "
-        "ON CONFLICT (idu, convention) DO UPDATE SET " +
-        ", ".join(f"{c} = EXCLUDED.{c}" for c in _COLS if c not in ("idu", "convention")) +
-        ", updated_at = now()")
-    n = 0
-    for r in rows:
-        session.execute(ins, {c: r.get(c) for c in _COLS})
-        n += 1
+    from .injection_sure import alerte_injection, remplacer_servie
+
+    ins = ('INSERT INTO "{staging}" (' + ", ".join(_COLS) + ", updated_at) "
+           "VALUES (" + ", ".join(f":{c}" for c in _COLS) + ", now())")
+
+    def charger(conn, staging):
+        stmt = text(ins.format(staging=staging))
+        for r in rows:
+            conn.execute(stmt, {c: r.get(c) for c in _COLS})
+
+    remplacer_servie(
+        session, table="epf_portages", charger_staging=charger, a_geometrie=False,
+        couverture_974_min=0, delta_max_pct=50.0, dedup_cols=["idu", "convention"],
+        alerter=alerte_injection("epf_portages", SOURCE_NAME), log=log)
     # source : touche last_sync_at si la ligne data_sources existe (seed_sources la déclare).
     session.execute(text("UPDATE data_sources SET last_sync_at = now() WHERE name = :n"),
                     {"n": SOURCE_NAME})
     session.flush()
-    log(f"  epf_portages : {n} parcelles rechargées (millésime {MILLESIME}).")
-    return {"charges": n, "millesime": MILLESIME}
+    log(f"  epf_portages : {len(rows)} parcelles servies (millésime {MILLESIME}).")
+    return {"charges": len(rows), "millesime": MILLESIME}

@@ -122,6 +122,18 @@ donnees:
     absence_type: non_publiee
     statut_juridique: opposable
     pourquoi: "Le PEB limite ou interdit l'habitation ; contrainte réglementaire majeure."
+  # EPF-1 — « Foncier EPF Réunion » : s'affiche dans ce même bloc (DispositifsBody, droit des sols),
+  # juste après la préemption. Déclarée ici pour porter sa section (V5d).
+  - quoi:  portage_epf_parcelle
+    ou:    { rang: 45, etat: replie, section: "Droit des sols (ER · EBC · DPU · PEB)" }
+    comment:
+      libelle: "Foncier EPF Réunion"
+      format:  liste
+      i:       "Propriété actuelle de l'EPF Réunion (DGFiP) ou ancien portage (fiche EPF 2021) — statut, année d'acquisition, destination, propriétaire actuel."
+    absence: "Hors du foncier EPF Réunion (ni propriété actuelle, ni fiche de portage)."
+    absence_type: absente_ici
+    statut_juridique: informatif
+    pourquoi: "Un portage EPF signale une maîtrise foncière publique ; utile avant d'acheter ou de prospecter."
   - quoi:  mixite_clause
     ou:    { rang: 50, etat: replie, section: "Mixité sociale" }
     comment:

@@ -6141,7 +6141,7 @@ def _reformuler_lignes_surface(lines: list[dict], mesures: dict) -> list[dict]:
 
 def _epf_fiche(db: Session, idu: str) -> dict | None:
     """EPF-1 (étape 3) — ligne « Foncier EPF » de la fiche parcelle. Trois cas, rien d'autre :
-      A. propriétaire ACTUEL = EPF (SIREN 444704977, parcelle_personne_morale, LU EN DIRECT) →
+      A. propriétaire ACTUEL = EPF (SIREN 444704977, via la règle unique du propriétaire servi) →
          « Propriété de l'EPF Réunion », source DGFiP + millésime ; si rattachée à une fiche 2021,
          ajoute année d'acquisition / destination / programme / repreneur prévu + « fiche EPF de 2021 » ;
       B. parcelle d'une fiche EPF qui N'appartient PLUS à l'EPF → « Ancien portage EPF », année
@@ -6151,12 +6151,13 @@ def _epf_fiche(db: Session, idu: str) -> dict | None:
     La propriété actuelle n'est JAMAIS copiée (lecture directe), pour suivre les prochains millésimes."""
     if not db.execute(text("SELECT to_regclass('epf_portages')")).scalar():
         return None   # table pas encore chargée sur ce serveur : aucune ligne, jamais une 500
-    owner = db.execute(text(
-        "SELECT siren, denomination, millesime FROM parcelle_personne_morale "
-        "WHERE idu = :idu AND droit_code = 'P' ORDER BY (siren = '444704977') DESC LIMIT 1"),
-        {"idu": idu}).mappings().first()
-    owned_epf = bool(owner and owner["siren"] == "444704977")
-    dgfip_mill = owner["millesime"] if owner else None
+    # CORRECTION-1 — le propriétaire ACTUEL passe par la règle UNIQUE du propriétaire servi
+    # (proprietaire_servi.proprietaire_parcelle) : aucune lecture directe du nom du titulaire DGFiP.
+    from ..proprietaire_servi import proprietaire_parcelle
+    prop = proprietaire_parcelle(db, idu).get("proprietaire_pm")   # titulaire de famille « propriété »
+    owned_epf = bool(prop and prop.get("siren") == "444704977")    # EPF Réunion (EPIC)
+    # Millésime DGFiP servi (année ; pas de nom de titulaire lu) — affichage court « 2026 », inchangé.
+    dgfip_mill = db.execute(text("SELECT max(millesime) FROM parcelle_personne_morale")).scalar()
     fiche = db.execute(text(
         "SELECT statut_fiche, annee_acquisition, annee_retrocession, destination, programme, "
         "       repreneur, avancement "
@@ -6185,10 +6186,10 @@ def _epf_fiche(db: Session, idu: str) -> dict | None:
                 "annee_acquisition": fiche["annee_acquisition"],
                 "annee_retrocession": fiche["annee_retrocession"],
                 "destination": fiche["destination"],
-                "proprietaire_actuel": owner["denomination"] if owner else None,
+                "proprietaire_actuel": prop["denomination"] if prop else None,
                 "proprietaire_actuel_source": ("DGFiP — parcelles des personnes morales"
-                                               if owner else None),
-                "proprietaire_actuel_millesime": dgfip_mill}
+                                               if prop else None),
+                "proprietaire_actuel_millesime": dgfip_mill if prop else None}
     return None   # C — non concerné / non rattaché
 
 
