@@ -95,11 +95,35 @@ def prescription(attrs):
             "reserve_levee": False}
 
 
+def instructions(attrs, mesures):
+    """Sélectionner les pièces du §9.2 selon les objets réellement exposés."""
+    fiche = prescription(attrs)
+    if (attrs.get("code_insee"), attrs.get("document"), attrs.get("approbation")) != (
+            "97411", "PPR", "2012-10-17") or attrs.get("code_degre") not in {"B3", "rB3"}:
+        return fiche
+    pieces = []
+    if mesures["batiment"]:
+        pieces.extend([
+            "P. 63 · Qualifier l’aléa inondation. S’il est non nul, le premier plancher doit dépasser la cote de référence, non vérifiée ici.",
+            "P. 62-63 · Justifier les remblais et déblais. Étude technique préalable pour les talus et soutènements de plus de 2 m.",
+        ])
+    if mesures["sous_sol"] or mesures["places_enterrees"]:
+        pieces.append("P. 64 · Sous-sol conditionné à une étude préalable contre les entrées d’eau et à une attestation du maître d’œuvre. Vérifier les accès et le relevage des eaux.")
+    if mesures["places_surface"]:
+        pieces.append("P. 63-64 · Au sol, vérifier la cote des garages individuels. Pour un parking collectif, prévoir information, fermeture et évacuation en cas d’alerte, pompage et évacuation des eaux.")
+    if mesures["desserte"]:
+        pieces.append("P. 62 · Desserte soumise à une attestation de non-aggravation des risques par le maître d’œuvre.")
+    if pieces:
+        fiche.update(a_obtenir=pieces, etat="§ 9.2 · Pièces à vérifier sur le plan", reserve_levee=False)
+    return fiche
+
+
 def diagnostic(scene, zones):
     if not zones:
         return []
     groupes = {"lots": ("lot",), "batiment": ("batiment_emprise",), "sous_sol": ("sous_sol_emprise",),
                "stationnement": ("place", "place_ss"),
+               "places_surface": ("place",), "places_enterrees": ("place_ss",),
                "desserte": ("acces", "allee", "allee_ss", "rampe")}
     objets = {}
     for nom, kinds in groupes.items():
@@ -123,7 +147,7 @@ def diagnostic(scene, zones):
                        "couleur": classer(z["subtype"], attrs.get("code_degre")),
                        "surface_zone_m2": round(geom.area, 4), "intersections_m2": mesures,
                        "objets_presents": {nom: not g.is_empty for nom, g in objets.items()},
-                       **prescription(attrs)})
+                       **instructions(attrs, mesures)})
     return result
 
 

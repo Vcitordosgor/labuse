@@ -228,7 +228,13 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
     controles = sd["controles_reglementaires"]
     ppr_detail = diagnostic_ppr(scenario.scene, getattr(scenario.terrain, "ppr_zones", []))
     for c, d in zip((c for c in controles if c["nom"] == "PPR — instruction par zone"), ppr_detail):
-        c["mesure"] = " ; ".join(f"{k} : {v:.2f} m²" for k, v in d["intersections_m2"].items())
+        noms = {"lots": "Lots", "batiment": "Bâtiments", "sous_sol": "Sous-sol",
+                "places_surface": "Places au sol", "places_enterrees": "Places enterrées", "desserte": "Desserte"}
+        mesures = d["intersections_m2"]
+        c["mesure"] = " · ".join(f"{lib} {mesures[k]:.2f} m²" for k, lib in noms.items()
+                                 if mesures.get(k)) or "Aucune emprise dessinée dans cette zone"
+        if d["etat"].startswith("§ 9.2"):
+            c["detail"] = d["etat"] + ". " + " ".join(d["a_obtenir"]) + " Source : " + d["source_url"]
     # ETUDE-V6-7 (item 2) — SURFACE TENUE = Σ (logements DESSINÉS par type × surface saisie du type). Une
     # seule vérité (le plan), jamais la surface de la demande. `conv.modules[t].surface_m2` = surface saisie.
     surface_tenue = None

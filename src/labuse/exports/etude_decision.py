@@ -236,6 +236,10 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
     plan += f'<p class="note"><b>Sol disponible · {surface(v.get("pleine_terre_m2"))}</b> avant aménagements complémentaires, dont toute rampe restant à placer. Vérifier les dalles, les cheminements et les prescriptions de risque.</p>'
     for zone in v.get("diagnostic_ppr") or []:
         emprise = (zone.get("intersections_m2") or {}).get("desserte")
+        if (zone.get("etat") or "").startswith("§ 9.2"):
+            plan += f'<h2>Zone {texte(zone.get("code"))} · pièces à obtenir</h2>'
+            plan += '<p class="note">' + texte(" ".join(zone["a_obtenir"])) + '</p>'
+            plan += f'<p class="note"><a href="{texte(zone["source_url"])}">PPR de Saint-Denis · § 9.2, p. 62 à 64</a></p>'
         if zone.get("couleur") != "rouge" or not emprise or emprise <= 0:
             continue
         plan += f'<h2>Desserte en zone {texte(zone.get("code"))}</h2>'
@@ -254,7 +258,7 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
         lib = " · ".join(f'{texte(ref)} de {nombre(c["min_m"], 2)} à {nombre(c["max_m"], 2)} m, '
                          f'RDC supposé à {nombre(c["rdc_m"], 2)} m' for ref, c in sorted(cotes.items()))
         relief = texte((v.get("source_relief") or {}).get("libelle") or "Source altimétrique non renseignée")
-        coupe += f'<p class="note">{relief} · {lib}. Calage médian sous chaque corps. Terrassements à chiffrer.</p>'
+        coupe += f'<p class="note">{relief} · {lib}. Cotes proposées par corps de bâtiment. Terrassements à chiffrer.</p>'
     niveaux = v.get("distribution_niveaux") or []
     for controle in v.get("controles") or []:
         if controle.get("nom") == "Implantation étagée à vérifier" and cotes:

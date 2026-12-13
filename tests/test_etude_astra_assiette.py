@@ -224,3 +224,17 @@ def test_axe_traversant_independant_du_sens_des_limites():
     assert axe_traversant(b.reverse(), a.reverse(), 13) == pytest.approx(angle)
     assert axe_traversant(a, b, 30) is None
     assert axe_traversant(a, LineString([(10, 0), (10, 40)]), 13) is None
+
+
+def test_ppr_b3_pieces_par_ouvrage_sans_lever_la_reserve():
+    from labuse.implantation.ppr_diagnostic import instructions
+    attrs = dict(code_insee="97411", document="PPR", approbation="2012-10-17", code_degre="B3")
+    mesures = dict(batiment=100, sous_sol=0, places_surface=30, places_enterrees=0, desserte=12)
+    d = instructions(attrs, mesures)
+    texte = " ".join(d["a_obtenir"])
+    assert "Sous-sol" not in texte and "fermeture" in texte and "non-aggravation" in texte
+    assert "cote de référence" in texte and not d["reserve_levee"]
+    d = instructions(attrs, dict(mesures, places_surface=0, sous_sol=100))
+    texte = " ".join(d["a_obtenir"])
+    assert "Sous-sol" in texte and "fermeture" not in texte and not d["reserve_levee"]
+    assert "§ 9.2" not in instructions(dict(attrs, approbation="inconnue"), mesures)["etat"]
