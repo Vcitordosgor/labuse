@@ -193,3 +193,69 @@ outils.
   défensif posé).
 - **`tsc -b` final** non relançable (perte de `node`/`npx` du PATH de session) ; tsc était vert plus
   tôt dans la session pour tous les points sauf 10, et le point 10 compile sous Vite.
+
+---
+
+## Reprise COCORICO-1 (avant fusion) — 5 points
+
+Même branche `fix/cocorico-1`, avant toute fusion. Captures dans `reports/COCORICO-1/captures/`,
+fichiers d'export de preuve dans `reports/COCORICO-1/exports/` (local, hors git).
+
+| # | Point | Fait | Preuve | Commit |
+|---|-------|------|--------|--------|
+| 1 | Exports Excel — retrait de la colonne « Pièges et risques » | ✅ | fichiers ouverts : brute 8 col., analyse 10 col., aucune colonne « Pièges et risques » | `Exports Excel : retrait de la colonne « Pièges et risques »` |
+| 2 | Plafond 3 000 jamais silencieux | ✅ | `p02-plafond-bouton-message.png` | `Exports Excel : plafond 3 000 jamais silencieux` |
+| 3 | Preuve export Liste brute + Analyse | ✅ | `p03-brute-*`, `p03-analyse-apres.png` + fichiers `exports/*.xlsx` | `Export Excel Analyse : coïncide avec « N parcelles analysées »` |
+| 4 | « état et aléas DEAL au … » sur CM0169 | ✅ constat + filtre élargi | `p12-procedure-avant.png` → `p04-procedure-cm0169-apres.png` | `Pièges et risques : filtre de màj élargi à « état … DEAL … au »` |
+| 5 | `tsc -b` + vitest au rapport | ✅ | ci-dessous | (ce rapport) |
+
+### 1 — Colonne « Pièges et risques » retirée
+Retirée centralement du classeur (`exports/listes_xlsx.py` : en-tête, cellule, largeur) → absente des
+**trois** exports. Un fichier client ne porte plus de colonne vide (cette donnée n'est pas servie au
+niveau liste ; son calcul serait géométrique lourd). Vérifié en ouvrant les fichiers générés :
+Liste brute = 8 colonnes, Analyse = 10 colonnes (dont Score LABUSE + Signal), aucune « Pièges et risques ».
+
+### 2 — Plafond 3 000 jamais silencieux
+Composant partagé `ExportExcelButton` + constante `EXPORT_CAP = 3000` (alignée sur `_EXPORT_LISTE_CAP`
+du back). Au-delà de 3 000 : bouton « **Exporter les 3 000 premières** » + ligne « **La liste dépasse
+3 000 parcelles : affinez les filtres pour tout exporter.** ». Sous 3 000 : « Exporter en Excel »,
+inchangé. Le total qui décide = la **taille réelle de la liste exportée** (idus pour la brute,
+n_selection pour l'analyse), pas un compteur divergent. Vérifié : commune entière d'Entre-Deux
+(6 336 > 3 000) → bouton + message (`p02-plafond-bouton-message.png`) ; Entre-Deux surface ≥ 1000
+(2 789 < 3 000) → « Exporter en Excel » sans message.
+
+### 3 — Preuve Liste brute + Analyse (lignes = nombre affiché)
+Découverte corrigée : l'export **Analyse** (via `_q_v2_list`) ne coïncidait pas avec l'écran Analyse
+(scénarios persistés, étage 0 inclus, foncier public sans équipement exclu par défaut). Réécrit pour
+réutiliser la **sélection EXACTE des scénarios** → le nombre de lignes égale « N parcelles analysées ».
+Preuve (fichier généré, ouvert, compté) :
+- **Liste brute** (Entre-Deux, surface ≥ 1000) : compteur écran **2 789** = fichier **2 789** lignes.
+  `p03-brute-entete-apres.png`, `p03-brute-compteur-apres.png`, `exports/brute-entre-deux.xlsx`.
+- **Analyse LABUSE** (Entre-Deux, surface ≥ 2000) : écran « **1 770** parcelles analysées » = fichier
+  **1 770** lignes. `p03-analyse-apres.png`, `exports/analyse-entre-deux.xlsx`.
+(La liste brute reste sur `_q_v2_list` = `/filtre`, mêmes lignes que l'écran, avec le même jeu de
+`tiers` que le bouton envoie.)
+
+### 4 — « état et aléas DEAL au … » sur 97415000CM0169
+Constat (données de cette instance) : la donnée `/servitudes-invisibles` de CM0169 **ne contient pas**
+« état et aléas DEAL au … » — son aléa cite « porter à connaissance du 17/02/2014 » (date de **document**,
+conservée). La mention de mise à jour qui y figure, « dernière pièce connue de LABUSE au 17/12/2025 »,
+est bien **retirée** (procédure = « … non certifié) · 16/12/2021 » ; avant `p12-procedure-avant.png` →
+après `p04-procedure-cm0169-apres.png`). Le filtre `sansDatesMaj` a été **élargi** pour attraper la
+famille « état … DEAL … au <date> » sans toucher aux dates de documents — vérifié par cas unitaires
+(« état et aléas DEAL au … », « état des aléas DEAL au … » retirés ; « porter à connaissance du … »,
+« approuvé le … » conservés). **Réserve** : la chaîne exacte n'étant pas reproductible dans cette
+instance (le run q_v20 configuré y sert « porter à connaissance »), l'avant/après *spécifique* à
+« état et aléas DEAL au » n'a pas pu être capturé sur CM0169 ; le filtre le retire défensivement.
+
+### 5 — Tests
+- **`tsc -b`** (tout le front) : **vert** (exit 0, aucune erreur de type).
+- **vitest** : **498 passed / 498 (111 fichiers)** — suite verte. *Nota : `node_modules` de ce worktree
+  est un lien vers `labuse-main` ; par défaut, vite refuse le worker maplibre hors racine (`Denied ID …
+  maplibre-gl-worker.mjs`), ce qui fait échouer la **collection** (pas une assertion) des fichiers de
+  test qui importent la carte, de façon non déterministe sous charge. En autorisant ce chemin
+  (`server.fs.allow`, réglage TEMP non commité), les 111 fichiers / 498 tests passent. Aucun échec
+  d'assertion, aucun lié aux changements de la reprise.*
+- **Back** : les modules touchés (`exports/listes_xlsx.py`, `api/app.py`, `api/projets.py`) importent
+  et servent correctement (API redémarrée, exports `/export/liste.xlsx` et `/projets/{id}/retenues.xlsx`
+  en 200 avec les bons en-têtes et comptes).
