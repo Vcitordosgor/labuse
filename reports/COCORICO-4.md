@@ -168,10 +168,58 @@ au lot, ou (b) faire d'abord verdir V1a (autre lot).
 
 ---
 
-## Temps 2 — servir (à faire après le « ok » de Vic)
-En attente de validation de la planche et des seuils. Points prévus : badge fiche + « SDP restante »
-= « — (voirie probable) » + ligne Potentiel ; Gabarit/Étude = message + « Calculer quand même » ;
-listes masquées par défaut + case « Afficher les voiries et espaces communs » (dans le hash) ;
-filtre **Propriétaire** (Commune · Autre public · Bailleur social · SEM · Société · Particulier ou
-non identifié) dans « Plus de filtres », multi-choix, dans le hash. Témoins : les 7 du lot M +
-`97415000CM0169` (non marquée).
+## Temps 2 — servir (fait — seuils validés par Vic : règle A à 50 %, règle B inchangée)
+
+Robinet de lecture UNIQUE `voirie_compute.lire_marquage/est_marquee` (libellés source unique :
+badge, motif, phrase Potentiel, mention « voirie probable »). Table `parcel_voirie` créée même VIDE
+par `_ensure_schema_steps` (DDL source unique `CREATE_TABLE_SQL`) pour que le filtre de liste soit
+sûr. **Affichage pur partout : ni le scoring, ni le résiduel, ni les runs servis ne changent.**
+
+**pt1 — Fiche** (commit `89b245697`) : badge « Voirie ou espace commun » sous l'adresse ; tuile
+« SDP restante » = « — » + « voirie probable » ; section Potentiel réduite à une ligne « Cette
+parcelle porte une voie ou un espace commun : aucun potentiel n'est chiffré » (en-tête du tiroir sans
+chiffrage). Rien d'autre retiré. Bloc `voirie` injecté dans la fiche (`app.py _voirie_block`).
+Captures : `captures/pt1-fiche-apres-BB0009.png`, `pt1-potentiel-apres-BB0009.png`,
+`pt1-fiche-avant-CM0169.png` (non marquée).
+
+**pt2 — Gabarit + Étude** (commit `2cc9bdbff`) : sur parcelle marquée, pas de calcul — message
+« Parcelle de voirie ou d'espace commun » + lien « Calculer quand même ». Gabarit
+`/outils/gabarit/{idu}?force=1` (court-circuit `lire_marquage`, contour servi, `raccordement.voirie` ;
+le front rejoue avec `force`). Étude : garde en amont (`GET /modules/voirie/{idu}`) dans `EtudeEcran`,
+« Calculer quand même » monte le formulaire. Vérifié : le forçage recalcule normalement.
+Captures : `captures/pt2-gabarit-apres-BB0009.png`, `pt2-etude-apres-BB0009.png`.
+
+**pt3 — Listes** (commit `8a4823113`) : parcelles marquées **masquées par défaut** (liste brute,
+Analyse LABUSE, carte, projets — tout passe par `/filtre` → `FiltreCriteres`, `NOT EXISTS parcel_voirie`
+par défaut). Case « Afficher les voiries et espaces communs » dans « Plus de filtres » (Affiner la
+recherche) ; **le compteur suit** ; filtre dans le hash (`av`) comme les autres (URL, Mes vues, veille),
+parité cadrage projets. Mesuré Le Port : **9 510 → 10 176** (case cochée). Captures :
+`captures/pt3-checkbox-avant.png`, `pt3-checkbox-apres.png`.
+
+**pt4 — Filtre Propriétaire** (commit `bebf7310e`) : section « Le propriétaire », contrôle
+**« Propriétaire »** multi-choix, aucune cochée par défaut : Commune · Autre public (État/Région/
+Département/établissements publics) · Bailleur social · SEM · Société · Particulier ou non identifié.
+**Même source que la section Identité** (groupe DGFiP `classify_dgfip` ; table propriétaire `_PPM`).
+Dans le hash (`pt`), le compteur suit. **Partition exacte** vérifiée Le Port (Commune 2 113 · Autre
+public 339 · Bailleur 853 · SEM 474 · Société 851 · Particulier 5 546 = **10 176**). Capture :
+`captures/pt4-proprietaire.png`.
+
+### Témoins (temps 2)
+Les **7 parcelles du lot M** portent le bloc `voirie` servi (fiche/gabarit/étude/listes) — 6 règle A,
+`97407000AL1617` règle B. **`97415000CM0169` n'est pas marquée** (bloc `voirie` = null). Vérifié en
+direct sur l'API et dans le navigateur.
+
+### Tests
+- **Front** : `tsc -b` **vert** ; `vitest` ciblé filtres + panneau **18/18** ; suite complète
+  **449 passés / 2 échoués** — les 2 (et 15 fichiers en erreur d'import) sont le worker `maplibre-gl`
+  refusé par `vite server.fs.allow` parce que `frontend/node_modules` est un **lien vers labuse-main**
+  (hors allow-list) : artefact d'environnement du montage node_modules partagé, **pas** une régression
+  COCORICO-4 (ni maplibre ni ces écrans n'ont été touchés ; en CI, node_modules en place, ils passent).
+- **Back** : ciblé `test_m45_filtres` · `test_faisabilite1_capacite` (invariant clé de cache
+  « destination en dernier » préservé) · `test_proprietaire_type` · `test_chasse_fix2` ·
+  `test_perimetre_filtre_gardes` = **36 passés** ; nouveau filet `tests/test_voirie_cocorico4.py`
+  = **4 passés** (registre, libellés source unique, ensure_schema idempotent, lire_marquage/est_marquee).
+
+### Commits temps 2
+`89b245697` (pt1) · `2cc9bdbff` (pt2) · `8a4823113` (pt3) · `bebf7310e` (pt4) · finalisation (filet +
+rapport). **Un commit par point.** Push tenté une seule fois en fin de temps 2 ; **pas de merge**.
