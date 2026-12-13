@@ -69,7 +69,11 @@ function CommuneMenu({ communes, value, onChange }: {
 // mention « personnes morales uniquement » ; (e) regroupement par acquéreur (SIREN) avec renvoi vers
 // son Scan patrimoine. NB : le backend ne sert au plus 50 lignes (limit=50) depuis 2022 — le total
 // (« sur N ») n'est donc PAS paginable côté front (O16-a reste à faire côté serveur).
-function AcquisitionsRecentes() {
+// COCORICO-1 (pt 11) — `AcquisitionsRecentes` est EXPORTÉ : la porte « Nouveaux propriétaires
+// (sociétés) » quitte l'outil Communes pour l'outil Scan patrimoine (3ᵉ porte), où elle a davantage
+// sa place (prospection par propriétaire). Le composant et sa donnée (changements de millésime DGFiP)
+// sont inchangés ; seul son point d'entrée change.
+export function AcquisitionsRecentes() {
   const communes = useQuery({ queryKey: ['communes'], queryFn: getCommunes })
   const [commune, setCommune] = useState<string | null>(null)
   // RETOURS-13 R14 — filtre par année MULTI-SÉLECTION (chips des années présentes) + pagination
@@ -289,46 +293,25 @@ export function Communes() {
   const setContexteCommune = useApp((s) => s.setContexteCommune)
   const communePrefill = useApp((s) => s.communePrefill)
   const setCommunePrefill = useApp((s) => s.setCommunePrefill)
-  const [vue, setVue] = useState<'accueil' | 'acquisitions'>('accueil')
   // COPILOTE-2 lot 1 — le chemin FICHE commune : le Copilote pose `communePrefill` puis ouvre l'outil ;
   // on ouvre directement le tableau comparatif des 24 communes (la surface commune), puis on consomme.
   useEffect(() => {
     if (communePrefill) { setCommunesTableOpen(true); setCommunePrefill(null) }
   }, [communePrefill, setCommunesTableOpen, setCommunePrefill])
-  // RETOURS-23 (pt 1) — le « ← Retour » interne est retiré : dans « Acquisitions récentes », le bouton
-  // unique du haut ramène à la liste des chemins (sinon au menu Outils).
-  const setOutilSousRetour = useApp((s) => s.setOutilSousRetour)
-  useEffect(() => {
-    setOutilSousRetour(vue === 'acquisitions' ? () => setVue('accueil') : null)
-    return () => setOutilSousRetour(null)
-  }, [vue, setOutilSousRetour])
-  if (vue === 'accueil') {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-        {/* RETOURS-23 (pt 8) — chaque chemin : titre ET description sur UNE ligne (descriptions raccourcies). */}
-        <Porte dataAttr="comparaison" titre="Comparaison communes"
-          sous="Les 24 communes comparées, triées par colonne."
-          onClick={() => { setContexteCommune(null); setCommunesTableOpen(true) }} />
-        <Porte dataAttr="evolution" titre="Évolution du marché : ventes et permis"
-          sous="Ventes DVF et permis, par trimestre."
-          onClick={() => setEvolutionTableOpen(true)} />
-        <Porte dataAttr="radar-marche" titre="Marché des annonces (Radar)"
-          sous="Les biens en vente repérés, par commune."
-          onClick={() => setRadarTableOpen(true)} />
-        {/* OUTIL-COMMUNES-FIX-1 (à corriger 7) — « Acquisitions récentes » affirmait plus que la source :
-            le fichier DGFiP établit un CHANGEMENT de propriétaire entre deux millésimes, pas un achat
-            prouvé. L'entrée nomme donc ce que la source dit vraiment. */}
-        {/* RETOUCHES-1129 (n° 27) — titre et sous-texte tronqués réécrits pour tenir sur une ligne chacun ;
-            la réserve « pas forcément un achat » (vérité de la source) est gardée. */}
-        <Porte dataAttr="acquisitions" titre="Nouveaux propriétaires (sociétés)"
-          sous="D’un millésime DGFiP à l’autre — pas forcément un achat."
-          onClick={() => setVue('acquisitions')} />
-      </div>
-    )
-  }
+  // COCORICO-1 (pt 11) — la porte « Nouveaux propriétaires (sociétés) » (et sa sous-vue) a été
+  // DÉPLACÉE dans l'outil Scan patrimoine ; Communes n'a plus de sous-vue interne.
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
-      <AcquisitionsRecentes />
+    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+      {/* RETOURS-23 (pt 8) — chaque chemin : titre ET description sur UNE ligne (descriptions raccourcies). */}
+      <Porte dataAttr="comparaison" titre="Comparaison communes"
+        sous="Les 24 communes comparées, triées par colonne."
+        onClick={() => { setContexteCommune(null); setCommunesTableOpen(true) }} />
+      <Porte dataAttr="evolution" titre="Évolution du marché : ventes et permis"
+        sous="Ventes DVF et permis, par trimestre."
+        onClick={() => setEvolutionTableOpen(true)} />
+      <Porte dataAttr="radar-marche" titre="Marché des annonces (Radar)"
+        sous="Les biens en vente repérés, par commune."
+        onClick={() => setRadarTableOpen(true)} />
     </div>
   )
 }
