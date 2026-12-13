@@ -154,7 +154,10 @@ export function PluAnnuaire() {
               {/* RETOURS-13 R22 — un PLU en révision RESTE EN VIGUEUR : le compteur dit les PLU
                   existants (24 − RNU), les procédures, et NOMME les trous de source (règlement en
                   vigueur mais non servi par le GPU) au lieu d'un « 21 disponibles » faux. */}
-              <p className="mb-0.5 px-0.5 font-mono text-[9px] uppercase tracking-[.14em] text-txt-dim">
+              {/* COCORICO-1 (pt 2) — le titre tient sur UNE seule ligne (nowrap + interlettrage réduit
+                  pour qu'il entre dans le panneau sans débordement), son « i » soudé au dernier mot ;
+                  16 px (mb-4) le séparent de la première commune. */}
+              <p className="mb-4 px-0.5 whitespace-nowrap font-mono text-[9px] uppercase tracking-[.04em] text-txt-dim">
                 {communes.data.n_plu_vigueur ?? communes.data.servables} PLU en vigueur ({communes.data.n_communes}{' '}
                 {/* PDF-RETOUCHES-1 (n° 5) — le « i » ne passe plus seul à la ligne : il est soudé au dernier mot. */}
                 <span data-plu-titre-fin className="whitespace-nowrap">communes{communes.data.n_rnu > 0 && <>, {communes.data.n_rnu} au RNU</>})
