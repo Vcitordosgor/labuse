@@ -102,7 +102,7 @@ donnees:
   - quoi:  er_couche
     ou:    { rang: 10, etat: replie, section: "Réservations" }
     comment: { libelle: "Emplacements réservés (ER)", format: liste, i: "Emplacements réservés du PLU (voirie, équipement, espace vert) — l'emprise est grevée au bénéfice d'une collectivité." }
-    carte: { kind: er, agregat: false, famille: urbanisme, geometrie: polygone, zoom_min: 13, rang_carte: 28, style: { couleur: "#D4A017", opacite: 0.30, trait: "#D4A017" }, popup: [ { champ: txt, libelle: "Destination / bénéficiaire" }, { champ: libelle, libelle: "Libellé" }, { champ: url_source, libelle: "Document", lien: true } ], legende: "Emplacement réservé (emprise grevée)" }
+    carte: { kind: er, agregat: false, famille: urbanisme, geometrie: polygone, zoom_min: 13, rang_carte: 28, style: { couleur: "#D4A017", opacite: 0.30, trait: "#D4A017" }, popup: [ { champ: txt, libelle: "N°" }, { champ: libelle, libelle: "Libellé" }, { champ: url_source, libelle: "Document", lien: true } ], legende: "Emplacement réservé (emprise grevée)" }
     absence: "ER : parcelle hors emplacement réservé dans l'emprise visible."
     absence_type: absente_ici
     statut_juridique: opposable

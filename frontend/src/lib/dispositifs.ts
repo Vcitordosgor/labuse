@@ -20,6 +20,43 @@ export function estLigneErCascade(l: { layer?: string | null; detail?: string | 
   return l.layer === 'prescription_plu' && /^Emplacement réservé[ :—-]/.test(l.detail ?? '')
 }
 
+// COCORICO-3 lot 2 — numéro + libellé d'un emplacement réservé pour la POPUP de la carte (miroir TS
+// du module back `labuse.emplacement_reserve`, pour que la popup dise la même chose que la fiche).
+// Le numéro est dans attrs->txt (parfois préfixé « ER », parfois porté par le libellé) ; aucun
+// bénéficiaire n'est inventé (il n'existe pas en base).
+export function erCorrigerTypo(t: string | null | undefined): string {
+  return (t ?? '').replace(/Empalcement/g, 'Emplacement').replace(/empalcement/g, 'emplacement')
+}
+export function erNumero(libelle: string | null | undefined, txt: string | null | undefined): string | null {
+  const t = (txt ?? '').trim()
+  if (t) {
+    const m = t.match(/^ER\s*(.+)$/i)        // « ER282 »→282, « ER 22 »→22, « ER »→''
+    const cand = (m ? m[1].trim() : t)
+    if (cand && cand.toLowerCase() !== 'er') return cand
+  }
+  const lib = erCorrigerTypo(libelle).trim()
+  const m = lib.match(/^ER\s*(\S+)\s*[-–—:]/i)
+  if (m && !['-', '–', '—', ':'].includes(m[1])) return m[1]
+  if (/^\d+$/.test(lib)) return lib
+  return null
+}
+export function erEst(libelle: string | null | undefined, txt: string | null | undefined): boolean {
+  const lib = erCorrigerTypo(libelle).trim()
+  if (/\bemplacements?\s+r[ée]serv/i.test(lib) || /^ER\b/i.test(lib)) return true
+  if (/^\d+$/.test(lib) && (txt ?? '').trim().toLowerCase() === 'er') return true
+  return false
+}
+export function erObjet(libelle: string | null | undefined): string | null {
+  const lib = erCorrigerTypo(libelle).trim()
+  let o = lib.replace(/^ER\s*\S*\s*[-–—:]\s*/i, '')
+  if (o === lib) o = lib.replace(/^emplacements?\s+r[ée]serv[ée]s?\b\s*(pour|aux?|à|de la|de l['’]|des|du|d['’])?\s*/i, '')
+  o = o.replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, '').trim()
+  if (!o) return null
+  if (/^emplacements?\s+r[ée]serv[ée]s?$/i.test(o)) return null
+  if (/^\d+$/.test(o)) return null
+  return o
+}
+
 // FICHE-20-FIX-1 B8 — sous-titre de la tuile « Pièges et risques » : le risque LE PLUS GRAVE, en clair.
 export function libellePlusGrave(pg: { libelle: string; gravite: number } | null | undefined): string {
   if (!pg) return 'aucun relevé'

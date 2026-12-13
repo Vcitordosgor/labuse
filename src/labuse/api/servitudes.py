@@ -342,8 +342,13 @@ def _detail(kind: str, subtype: str | None, name: str | None, attrs: dict | None
         if st == "01":
             return "Espace boisé classé (EBC) — inconstructible, coupe et abattage soumis à autorisation"
         if st == "05":
-            return f"Emplacement réservé — {lib}" if lib and lib.lower() != "emplacement réservé" \
-                else "Emplacement réservé — terrain grevé au bénéfice d'un tiers public (préemption/expropriation)"
+            # COCORICO-3 lot 2 — numéro (attrs->txt) + libellé composé, même lecture que la fiche
+            # et le Dossier. Objet manquant DIT (jamais de bénéficiaire inventé).
+            from ..emplacement_reserve import afficher as _er_afficher, est_er as _est_er
+            if _est_er(lib, (attrs or {}).get("txt")):
+                vue = _er_afficher(lib, (attrs or {}).get("txt"))
+                return (f"{vue['libelle']} (terrain grevé au bénéfice d'un tiers public — "
+                        "préemption/expropriation)") if vue["objet_absent"] else vue["libelle"]
         if st in _PRESCRIPTION_LABEL:
             base = _PRESCRIPTION_LABEL[st]
             return f"{base} — « {lib} »" if lib and lib.lower() not in base.lower() else base

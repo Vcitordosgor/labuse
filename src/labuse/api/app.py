@@ -6094,6 +6094,7 @@ _PLU_PROCEDURES: dict[str, dict] = {
 # quand la table matérialisée est absente/périmée (fraîcheur désalignée) → jamais de surface périmée.
 _DISPOSITIFS_SQL = text("""
 SELECT sl.kind, sl.subtype, coalesce(sl.attrs->>'libelle', sl.name) AS libelle,
+       sl.attrs->>'txt' AS er_txt,
        sl.attrs->>'nomsuplitt' AS nomsuplitt, sl.attrs->>'zone' AS peb_zone,
        sl.attrs->>'etiquette' AS etiquette,
        ds.source_millesime, ds.source_horizon_at,
@@ -6113,6 +6114,7 @@ WHERE p.idu = :idu
 # `part` = area_m2 / ST_Area(parcelle) (parcelle seule, peu coûteux). Prédicat de kind IDENTIQUE.
 _DISPOSITIFS_SQL_MAT = text("""
 SELECT sl.kind, sl.subtype, coalesce(sl.attrs->>'libelle', sl.name) AS libelle,
+       sl.attrs->>'txt' AS er_txt,
        sl.attrs->>'nomsuplitt' AS nomsuplitt, sl.attrs->>'zone' AS peb_zone,
        sl.attrs->>'etiquette' AS etiquette,
        ds.source_millesime, ds.source_horizon_at,
@@ -6226,8 +6228,15 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
             from .servitudes import SEUIL_ER_PART_PCT   # FICHE-20-FIX-1 A3 — seuil unique
             if part < SEUIL_ER_PART_PCT:
                 continue
-            item = {"libelle": r["libelle"], "part_pct": part}
-            (er if r["subtype"] == "05" else ebc).append(item)
+            if r["subtype"] == "05":
+                # COCORICO-3 lot 2 — le NUMÉRO d'ER (attrs->txt) servi, le libellé composé, l'objet
+                # manquant DIT (lien PLU côté front). `commune` sert à ouvrir l'Annuaire PLU.
+                from ..emplacement_reserve import afficher as _er_afficher
+                vue = _er_afficher(r["libelle"], r["er_txt"])
+                er.append({"libelle": vue["libelle"], "part_pct": part,
+                           "numero": vue["numero"], "objet_absent": vue["objet_absent"]})
+            else:
+                ebc.append({"libelle": r["libelle"], "part_pct": part})
         elif r["kind"] == "dpu":
             renforce = (r["subtype"] == "dpu_renforce")
             if dpu is None or renforce:
