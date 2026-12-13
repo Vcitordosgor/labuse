@@ -90,6 +90,17 @@ def _ssl_context() -> "ssl.SSLContext":
     return _SSL_CONTEXT
 
 
+TAILLE_MINIMALE = 64
+TROP_COURT = "réponse trop courte pour vérifier la source"
+CATALOGUE = "catalogue général sans données de la couche"
+TEMOIN = "simple nombre de documents, contenu non contrôlé"
+COMMUNE = "même empreinte pour plusieurs sources"
+
+
+class ReponseInsuffisante(ValueError):
+    pass
+
+
 def _http(url: str, *, methode_http: str = "GET") -> tuple[int, dict, str]:
     """Requête HTTP one-shot, timeout court, User-Agent LABUSE. Retourne (status, en-têtes, corps).
     Lève sur échec réseau (capté par l'appelant → `injoignable`). Aucun retry ici (doctrine W3.2).
@@ -98,7 +109,10 @@ def _http(url: str, *, methode_http: str = "GET") -> tuple[int, dict, str]:
     ctx = _ssl_context() if url.lower().startswith("https:") else None
     with urllib.request.urlopen(req, timeout=TIMEOUT_S, context=ctx) as resp:  # noqa: S310 — URL du catalogue, jamais client
         entetes = {k.lower(): v for k, v in resp.headers.items()}
-        corps = "" if methode_http == "HEAD" else resp.read(1_000_000).decode("utf-8", "replace")
+        brut = b"" if methode_http == "HEAD" else resp.read(1_000_000)
+        if methode_http != "HEAD" and resp.status < 400 and len(brut.strip()) < TAILLE_MINIMALE:
+            raise ReponseInsuffisante(TROP_COURT)
+        corps = brut.decode("utf-8", "replace")
         return resp.status, entetes, corps
 
 
@@ -172,8 +186,15 @@ def sonder_entete(url: str, dernier_entete: str | None) -> Sonde:
         status, entetes, _ = _http(url, methode_http="GET")
     if status >= 400:
         return Sonde("injoignable", message=f"HTTP {status}")
-    if entetes.get("content-length") == "0":
-        return Sonde("illisible", message="fichier vide")
+    if "request=getcapabilities" in url.lower():
+        return Sonde("illisible", message=CATALOGUE)
+    taille = entetes.get("content-length")
+    if not taille or not taille.isdigit():
+        status, entetes, _ = _http(url, methode_http="GET")
+        if status >= 400:
+            return Sonde("injoignable", message=f"HTTP {status}")
+    if taille and taille.isdigit() and int(taille) < TAILLE_MINIMALE:
+        return Sonde("illisible", message=TROP_COURT)
     val = (entetes.get("etag") or entetes.get("last-modified") or "").strip()
     if not val:
         # TABLEAU-1 (point 3) — certains serveurs de téléchargement (ex. dossier SIS de la préfecture)
@@ -258,6 +279,8 @@ def _lire_temoin(url: str, selecteur: str | None):
         if isinstance(data, dict) and isinstance(data.get("features"), list) and not data["features"]:
             return None, Sonde("injoignable", message="réponse sans feature (amont momentané)")
         return None, Sonde("illisible", message=f"chemin JSON introuvable : {selecteur}")
+    if str(val).strip() in ("0", "1") or (selecteur == "totalFeatures" and "/gpu/document" in url):
+        return None, Sonde("illisible", message=TEMOIN)
     return val, None
 
 
@@ -389,6 +412,8 @@ def sonder_ligne(row: dict, servi: str | None, *, http=None) -> Sonde:
                 s = sonder_dvf(url, servi)     # FRAICHEUR-FIX-1 — dernier fichier full-AAAA-sN publié
             else:
                 return Sonde("illisible", message=f"méthode inconnue : {methode}")
+        except ReponseInsuffisante as exc:
+            return Sonde("illisible", message=str(exc))
         except Exception as exc:  # noqa: BLE001 — tout échec réseau/parse = la SENTINELLE a échoué, pas la donnée
             return Sonde("injoignable", message=f"{type(exc).__name__}: {str(exc)[:200]}")
         # `entete`/`temoin`/`ortho` ont déjà tranché (aucune comparaison lexicale au « servi » à appliquer) :
@@ -445,10 +470,21 @@ def passer(db, *, source_ids=None, forcer: bool = False, http=None, notifier: bo
     recap = {"sondees": 0, "nouvelles": 0, "injoignables": 0, "illisibles": 0, "notifs": 0, "details": []}
     digest_neuf: list[dict] = []   # sources à annoncer (nouvelle version jamais vue)
     digest_echec: list[dict] = []  # sondes qui atteignent le seuil d'échecs consécutifs À CE PASSAGE
+    sondes = []
+    empreintes = {}
     for i, row in enumerate(lignes):
         if i and delai:
             time.sleep(delai)   # on n'enchaîne pas les appels sans respirer (serveur public)
         s = sonder_ligne(row, row.get("servi"), http=http)
+        if s.statut in ("ok", "nouvelle_version"):
+            if (s.vu or "").strip().lower() in ("", "null", "none", "0", "[]", "{}", "false"):
+                s = Sonde("illisible", message="réponse vide ou version absente")
+            elif row["methode"] in ("entete", "temoin"):
+                empreintes.setdefault(s.vu, set()).add(row["source_id"])
+        sondes.append((row, s, datetime.now(timezone.utc)))
+    for row, s, passage in sondes:
+        if row["methode"] in ("entete","temoin") and len(empreintes.get(s.vu, ())) > 1:
+            s = Sonde("illisible", message=COMMUNE)
         recap["sondees"] += 1
         # entete : on ne mémorise l'en-tête que quand on en a un (baseline ou changement).
         nouvel_entete = s.entete if s.entete is not None else row.get("dernier_entete")
@@ -456,10 +492,10 @@ def passer(db, *, source_ids=None, forcer: bool = False, http=None, notifier: bo
         echecs = (int(row.get("echecs_consecutifs") or 0) + 1) if echoue else 0
         # dernier_notifie_vu : conservé tel quel, mis à jour SEULEMENT quand on annonce (plus bas).
         db.execute(text(
-            "UPDATE source_veille SET dernier_passage_at = clock_timestamp(), dernier_vu = :vu,"
+            "UPDATE source_veille SET dernier_passage_at = :passage, dernier_vu = :vu,"
             "  dernier_statut = :st, dernier_message = :msg, dernier_entete = :ent,"
             "  echecs_consecutifs = :ec, updated_at = now() WHERE id = :id"),
-            {"vu": s.vu, "st": s.statut, "msg": s.message, "ent": nouvel_entete,
+            {"passage": passage, "vu": s.vu, "st": s.statut, "msg": s.message, "ent": nouvel_entete,
              "ec": echecs, "id": row["id"]})
         if s.statut == "nouvelle_version":
             recap["nouvelles"] += 1

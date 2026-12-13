@@ -191,3 +191,66 @@ def test_coupures_et_date_des_donnees():
     db.execute.return_value.all.return_value = []
     ops = matin.exploitation(db, T)
     assert ops["en_ligne"] is None and ops["incomplet"] and not ops["copie"]
+
+
+def test_reponses_sans_preuve(monkeypatch):
+    for valeur in ("0", "1", "null", "", None):
+        ligne = dict(id=1, methode="temoin", actif=True, statut="ok", passage=T, vu=valeur)
+        assert matin.raison(ligne, T, {})
+    monkeypatch.setattr(sentinelle, "_http", lambda *a, **kw: (200, {"content-length": "52", "etag": "abc"}, ""))
+    assert sentinelle.sonder_entete("https://test.invalid", None).statut == "illisible"
+    assert (
+        sentinelle.sonder_entete("https://test.invalid?request=GetCapabilities", None).message == sentinelle.CATALOGUE
+    )
+
+
+def test_collision_des_deux_sondes(monkeypatch):
+    rows = [dict(id=i, source_id=i, methode="entete", source_nom=str(i)) for i in (1, 2)]
+    monkeypatch.setattr(sentinelle, "_lignes_a_sonder", lambda *a, **kw: rows)
+    monkeypatch.setattr(sentinelle, "sonder_ligne", lambda *a, **kw: sentinelle.Sonde("ok", vu="identique"))
+    bilan = sentinelle.passer(Mock(), delai_s=0, notifier=False, mail=False)
+    assert bilan["illisibles"] == 2
+
+
+def test_publication_persistante_et_rattrapage(db_session, monkeypatch):
+    db = db_session
+    matin.preparer(db)
+    sid = db.execute(
+        text("""INSERT INTO data_sources(name,status) VALUES ('Trafic RN (test)','connecte') RETURNING id""")
+    ).scalar()
+    db.execute(
+        text("""INSERT INTO source_veille(source_id,methode,actif,cadence_heures,echecs_consecutifs,
+      mail_alerte,dernier_vu,dernier_statut,dernier_passage_at) VALUES (:id,'api',true,24,0,false,'2026-12-08','ok',:t)"""),
+        dict(id=sid, t=T),
+    )
+    p = matin.matin_producteurs
+    monkeypatch.setattr(p, "publication", Mock(return_value="2025"))
+    monkeypatch.setattr(p, "application", Mock(return_value="2023"))
+    nuit = matin.relever(db, [sid], T, sonder=True)
+    assert nuit[0]["attente"] == "2025"
+    matin.archiver(db, nuit)
+    assert matin.relever(db, [sid], T)[0]["attente"] == "2025"
+    p.application.return_value = "2025"
+    assert not matin.relever(db, [sid], T)[0]["attente"]
+    assert p.publication.call_count == 1
+    p.publication.side_effect = TimeoutError
+    assert not matin.relever(db, [sid], T, sonder=True)[0]["verifiee"]
+
+
+@pytest.mark.parametrize("age", [47, 48])
+def test_radar_et_mail_sans_identifiant(db_session, monkeypatch, age):
+    db = db_session
+    matin.preparer(db)
+    sid = db.execute(
+        text("""INSERT INTO data_sources(name,status) VALUES ('Radar (pige d''annonces)','connecte')
+      ON CONFLICT(name) DO UPDATE SET status='connecte' RETURNING id""")
+    ).scalar()
+    monkeypatch.setattr(matin, "capture_radar", lambda *a: T - timedelta(hours=age))
+    rs = matin.relever(db, [sid], T)
+    ops = dict(fin=T, taille=1024, copie=T, en_ligne=True, coupures=0, incomplet=False)
+    mail = matin.rendre(rs, ops, T)[1]
+    assert ("✅" in mail) == (age < 48)
+    assert "0 NON vérifiées" in mail and "Radar — dernière capture" in mail
+    rs.append(dict(nom="Source", verifiee=True, etat="cette nuit", attente="7:abc123", ingeree=False))
+    mail = matin.rendre(rs, ops, T)[1]
+    assert "7:abc123" not in mail and "contenu modifié chez le producteur" in mail

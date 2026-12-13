@@ -1869,7 +1869,7 @@ def sentinelle_sources(ctx: JobContext) -> None:
     rap = sentinelle.passer_rappels(ctx.db, source_ids=ids, notifier=True)
     from . import matin
     matin.preparer(ctx.db)
-    matin.archiver(ctx.db, matin.relever(ctx.db, ids))
+    matin.archiver(ctx.db, matin.relever(ctx.db, ids, sonder=not ctx.dry_run))
     ctx.compte(total=len(ids), sondees=recap["sondees"], nouvelles=recap["nouvelles"],
                injoignables=recap["injoignables"], illisibles=recap["illisibles"],
                notifs=recap["notifs"] + rap["notifs"],

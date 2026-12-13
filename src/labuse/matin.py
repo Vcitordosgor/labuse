@@ -2,12 +2,13 @@
 
 import json
 import re
+from collections import Counter
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 
-from . import circuit_garanties, sources_catalog
+from . import circuit_garanties, controle_millesime, matin_producteurs, sentinelle, sources_catalog
 from .etats_sources import est_surveillee
 
 REUNION = ZoneInfo("Indian/Reunion")
@@ -82,10 +83,22 @@ def raison(r, maintenant, agents):
         return "aucun passage cette nuit"
     if r["statut"] not in ("ok", "nouvelle_version"):
         msg = (r["message"] or "").lower()
+        if msg in (
+            sentinelle.COMMUNE,
+            sentinelle.TEMOIN,
+            sentinelle.TROP_COURT,
+            sentinelle.CATALOGUE,
+            "réponse vide ou version absente",
+        ):
+            return msg
         if "timeout" in msg or "timed out" in msg or "délai" in msg:
             return "délai de réponse dépassé"
         return "producteur injoignable" if r["statut"] == "injoignable" else "réponse illisible"
-    if (r["vu"] or "").strip() in ("", "[]", "{}", "null", "taille:0"):
+    if m == "entete" and "request=getcapabilities" in (r.get("url_version") or "").lower():
+        return sentinelle.CATALOGUE
+    if m == "temoin" and (r["vu"] in ("0", "1") or "/gpu/document" in (r.get("url_version") or "")):
+        return sentinelle.TEMOIN
+    if (r["vu"] or "").strip().lower() in ("", "0", "false", "none", "[]", "{}", "null", "taille:0"):
         return "réponse vide ou version absente"
     return ""
 
@@ -107,41 +120,88 @@ def motif_ligne(d, now, agents):
     )
 
 
-def relever(db, ids=None, maintenant=None):
+def capture_radar(db, t):
+    if not db.execute(text("SELECT to_regclass('pige_passes')")).scalar():
+        return None
+    return db.execute(
+        text("SELECT max(captured_at) FROM pige_passes WHERE source='auto' AND captured_at<=:t"), {"t": t}
+    ).scalar()
+
+
+def relever(db, ids=None, maintenant=None, *, sonder=False):
     maintenant = maintenant or datetime.now(REUNION)
     ids = sources_catalog.ids_comptees(db) if ids is None else ids
     agents = preuves_agents(db)
     lignes = db.execute(
         text("""
-        SELECT d.id,d.name,d.source_millesime AS app,v.actif,v.methode,
+        SELECT d.id,d.name,d.source_horizon_at,v.url_version,d.source_millesime AS app,v.actif,v.methode,
             v.dernier_statut AS statut,v.dernier_message AS message,
             v.dernier_passage_at AS passage,v.dernier_vu AS vu,
             i.version AS chargee,i.fin AS ingestion,
-            p.preuve->>'attente' AS attente_precedente
+            p.preuve->>'attente' AS attente_precedente,
+            CASE WHEN p.jour=:jour THEN p.preuve->>'publication' END AS publication
         FROM data_sources d LEFT JOIN source_veille v ON v.source_id=d.id
         LEFT JOIN matin_ingestions i ON i.source_id=d.id
-        LEFT JOIN LATERAL (SELECT preuve FROM matin_recus
+        LEFT JOIN LATERAL (SELECT jour,preuve FROM matin_recus
             WHERE source_id=d.id AND jour<=:jour ORDER BY jour DESC LIMIT 1) p ON true
         WHERE d.id=ANY(:ids) ORDER BY d.name"""),
         {"ids": ids, "jour": maintenant.date()},
     ).mappings()
+    lignes = list(lignes)
+    empreintes = Counter(ligne["vu"] for ligne in lignes if ligne["methode"] in ("temoin", "entete") and ligne["vu"])
     recus = []
     hier = maintenant.replace(hour=7, minute=30, second=0, microsecond=0) - timedelta(days=1)
     for ligne in lignes:
         r = dict(ligne)
         motif = raison(r, maintenant, agents)
         t = r["passage"]
-        nouvelle = r["vu"] if r["statut"] == "nouvelle_version" else None
-        attente = nouvelle or r["attente_precedente"]
+        if not motif and r["methode"] in ("temoin", "entete") and empreintes[r["vu"]] > 1:
+            motif = sentinelle.COMMUNE
+        radar = r["name"] == "Radar (pige d'annonces)"
+        if radar:
+            t = capture_radar(db, maintenant)
+            motif = "" if t and maintenant - t < timedelta(hours=48) else "aucune capture depuis moins de 48 h"
+            r.update(methode="capture", vu=t.isoformat() if t else None)
+        attente = r["attente_precedente"]
         chargee = r["chargee"]
-        if (
-            attente
-            and chargee == attente
-            and r["ingestion"] <= maintenant
-            and (not nouvelle or not t or r["ingestion"] >= t)
-        ):
+        if attente and chargee == attente and r["ingestion"] <= maintenant:
             attente = None
-        ingeree = bool(chargee and hier < r["ingestion"] <= maintenant and chargee != attente)
+        publication = base = None
+        k = matin_producteurs.cle(r["name"])
+        if not motif and not radar:
+            if k:
+                publication, base, retard = matin_producteurs.comparer(
+                    db, k, r["url_version"], r["publication"], sonder
+                )
+                if retard is None:
+                    motif = "comparaison avec les données de La Réunion impossible"
+                else:
+                    attente = publication if retard else None
+            else:
+                verdict = controle_millesime.verdict(db, dict(r, dernier_vu=r["vu"]))
+                if verdict and verdict["etat"] == "a_verifier":
+                    motif = "version dans l’application inconnue"
+                elif verdict:
+                    attente = r["vu"] if verdict["etat"] == "en_retard" else None
+                elif (
+                    re.fullmatch(r"20\d{2}(?:-\d{2}(?:-\d{2})?)?", r["vu"])
+                    and re.fullmatch(r"20\d{2}(?:-\d{2}(?:-\d{2})?)?", r["app"] or "")
+                    and len(r["vu"]) == len(r["app"])
+                ):
+                    attente = r["vu"] if r["vu"] > r["app"] else None
+                elif r["methode"] == "api" and re.match(r"^20\d\d-\d\d-\d\dT", r["vu"]):
+                    # La modification du catalogue ne date pas la donnée locale.
+                    pass
+                elif r["statut"] == "nouvelle_version" and not (
+                    chargee == r["vu"] and t <= r["ingestion"] <= maintenant
+                ):
+                    attente = r["vu"]
+        ingeree = bool(
+            chargee
+            and hier < r["ingestion"] <= maintenant
+            and chargee != attente
+            and not (k and attente and chargee == r["vu"])
+        )
         etat = "non vérifiée" if motif else ("moins de 15 jours" if r["methode"] == "agent" else "cette nuit")
         recus.append(
             dict(
@@ -149,6 +209,9 @@ def relever(db, ids=None, maintenant=None):
                 id=r["id"],
                 nom=r["name"],
                 actif=r["actif"],
+                radar=radar,
+                publication=publication,
+                version_base=base,
                 etat=etat,
                 verifiee=not motif,
                 motif=motif,
@@ -223,6 +286,15 @@ def exploitation(db, maintenant):
 
 def rendre(recus, ops, t):
     sujet = f"LABUSE — {JOURS[t.weekday()]} {t.day} {MOIS[t.month - 1]} {t.year}, 7 h 30"
+    radar = [r for r in recus if r.get("radar")]
+    lignes_radar = []
+    for r in radar:
+        quand = datetime.fromisoformat(r["passage"]).strftime("%d/%m à %H h %M") if r["passage"] else None
+        detail = "moins de 48 h" if r["verifiee"] else "48 h ou plus"
+        lignes_radar.append(
+            f"Radar — dernière capture le {quand} · {detail}" if quand else "Radar — aucune capture attestée"
+        )
+    recus = [r for r in recus if not r.get("radar")]
     non = [r for r in recus if not r["verifiee"]]
     ia = sum(r["etat"] == "moins de 15 jours" for r in recus)
     nuit = len(recus) - ia - len(non)
@@ -233,7 +305,8 @@ def rendre(recus, ops, t):
     distant = copie and timedelta() <= t - copie < timedelta(days=8)
     app = "En ligne" if ops["en_ligne"] else ("Hors ligne" if ops["en_ligne"] is False else "État inconnu")
     soucis = (
-        int(not recus)
+        int(not recus and not radar)
+        + sum(not r["verifiee"] for r in radar)
         + len(non)
         + len(attente)
         + int(not frais)
@@ -261,9 +334,11 @@ def rendre(recus, ops, t):
         f"{len(recus)} sources · {nuit} vérifiées cette nuit · {ia} vérifiées il y a moins de 15 jours · {len(non)} NON vérifiées",
         *(f"{r['nom']} — {r['motif']}" for r in non),
         f"{len(faites) + len(attente)} nouvelles versions · {len(faites)} ingérées · {len(attente)} en attente",
-        *(f"{r['nom']} — {r['version_ingeree']} · ingérée" for r in faites),
-        *(f"{r['nom']} — {r['attente']} · en attente" for r in attente),
+        *(f"{r['nom']} — contenu modifié chez le producteur · ingérée" for r in faites),
+        *(f"{r['nom']} — contenu modifié chez le producteur · en attente" for r in attente),
         "",
+        *lignes_radar,
+        *([""] if lignes_radar else []),
         "SAUVEGARDE",
         f"{sauvegarde} · dernière copie hors serveur : {date_copie}",
         "",
