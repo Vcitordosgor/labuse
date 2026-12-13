@@ -141,6 +141,8 @@ MOTIF_EXIGU = "Terrain trop exigu pour un projet"
 #: pour `ppr_rouge` ; la cascade ne pose d'ailleurs ses lignes EBC/ER bloquantes que si elles sont
 #: majoritaires).
 SEUIL_DOMINANT_PCT = 50
+#: au-delà, l'emplacement réservé couvre toute la parcelle (il ne « reste » rien).
+SEUIL_ER_TOTAL_PCT = 95
 
 #: Les trois contraintes que la cascade SERVIE nomme avec leur part de la parcelle (lignes
 #: HARD_EXCLUDE) : zone rouge du PPR (onglet risques), espace boisé classé et emplacement réservé
@@ -185,6 +187,8 @@ def motif_contrainte(c: dict | None) -> str | None:
     if _dom("ebc"):
         return f"Espace boisé classé sur {int(c['ebc'])} % de la parcelle — inconstructible"
     if _dom("er"):
+        if int(c["er"]) >= SEUIL_ER_TOTAL_PCT:   # il ne reste rien : destination publique, pas « reste insuffisant »
+            return "Emplacement réservé sur toute la parcelle : terrain destiné à un projet public"
         # ce que le moteur conclut : l'ER ÉPUISE l'assiette APRÈS reculs (engine, raison
         # `emplacement_reserve`) — pas « toute la parcelle est réservée ».
         return (f"Emplacement réservé sur {int(c['er'])} % de la parcelle : le terrain restant "

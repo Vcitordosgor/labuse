@@ -39,7 +39,7 @@ def test_estimate_capacity_sert_a_verifier_jamais_exigu_sur_doute():
                           extras={"assiette_vide": "a_verifier"})
     assert f.constructible is False
     assert f.cause == "assiette_a_verifier"
-    assert "étroit" not in f.verdict.lower() and "exigu" not in f.verdict.lower()
+    assert "étroit" not in f.verdict.lower() and "trop exigu" not in f.verdict.lower()
     assert "vérifier" in f.verdict.lower()
 
 
@@ -158,15 +158,17 @@ def test_seam_desactivation_env():
 APP_URL = (os.environ.get("LABUSE_REEL_DATABASE_URL")
            or "postgresql+psycopg://openclaw@localhost:5432/labuse")
 
-# témoin → (surface approx, attendu avec le fix)
-TEMOINS_REGAIN = ["97418000AY0416", "97411000DK0447", "97415000CW0252"]
-TEMOIN_EXIGU = "97419000AN0398"           # 57 % rouge + 11 % U/AU : morceau net ~5 m², largeur ~0,6 m
-# EXPORTS-FIX-3 LOT 1 — l'ancien témoin 97403000AL0258 (11 ha, zone Npnr, U/AU = éclat 0 m²) est
-# désormais lu « zone naturelle non constructible » (verdict ferme et correct) et non plus « à
-# vérifier » : son doute venait de la sous-zone U/AU fantôme, supprimée par la garde d'aire réelle.
-# On repointe le témoin « à vérifier » sur une parcelle large dont l'ambiguïté géométrique SUBSISTE
-# (portion U/AU réelle mais aucune assiette nette fiable).
-TEMOIN_AVERIFIER = "97415000BN1169"       # 1,9 ha, large (~103 m), aucune assiette nette fiable
+# TÉMOINS (repointés le 13/12/2026 sur le moteur actuel, chacun DANS le cas visé ; le ré-examen
+# qu'il exerce est vérifié par sa trace `ctx.reexamen_exigu`, pas seulement par le verdict) :
+#   regain  : 97418000AY0416 / 97411000DK0447 / 97415000CW0252 → n'empruntaient plus le ré-examen
+#             (AY0416, CW0252 chiffrés directement ; DK0447 requalifiée « capacité à vérifier » par la
+#             porte MOTEUR-VERITE-FIX-6 LOT 6/7) ;
+#   exigu   : 97419000AN0398 → servie par le calcul de repli (zonage mixte), plus « trop étroit » ;
+#   douteux : 97415000BN1169 → zone rouge du PPR ~100 %, verdict ferme (le ré-examen ne s'y applique
+#             plus : MOTEUR-VERITE-FIX-5 LOT 4).
+TEMOINS_REGAIN = ["97422000AE0243", "97418000AC0603", "97422000AE0694"]   # 1 906 / 1 708 / 3 539 m²
+TEMOIN_EXIGU = "97411000AO0746"           # 1 584 m², ruban ~5,3 m de large : contour inseté vidé (preuve)
+TEMOIN_AVERIFIER = "97422000AE0701"       # 7 782 m², large, assiette nette douteuse → capacité à vérifier
 
 
 def _session():
@@ -199,6 +201,7 @@ def test_temoins_retrouvent_une_capacite(idu):
     assert res is not None
     ctx, f = res
     assert ctx.surface_m2 > 1000
+    assert (ctx.reexamen_exigu or {}).get("decision") == "regain", f"{idu} n'emprunte plus le ré-examen"
     assert f.cause is None, f"{idu} devrait retrouver une capacité, cause={f.cause}"
     assert (f.fourchette.get("surface_plancher_m2") or 0) > 0
 
@@ -206,20 +209,56 @@ def test_temoins_retrouvent_une_capacite(idu):
 @pytest.mark.reel
 def test_temoin_exigu_garde_terrain_exigu_avec_preuve():
     ctx, f = _faisa(TEMOIN_EXIGU)
-    assert f.cause == "terrain_exigu"            # morceau net mesuré minuscule → prouvé
+    rex = ctx.reexamen_exigu or {}
+    assert rex.get("decision") == "exigu"
+    assert f.cause == "terrain_exigu"            # verdict final : trop étroit, réellement
+    assert (rex["has_net"] and rex["net_m2"] > 0) or (0 < rex["parc_larg"] < 7.0)   # preuve mesurée
 
 
 @pytest.mark.reel
 def test_temoin_doute_passe_a_verifier_jamais_etroit():
     ctx, f = _faisa(TEMOIN_AVERIFIER)
     assert ctx.surface_m2 > 1000
-    assert f.cause == "assiette_a_verifier"
-    assert "étroit" not in f.verdict.lower()
+    assert (ctx.reexamen_exigu or {}).get("decision") == "verifier"
+    # Ce que voit le client : « à vérifier » (assiette ou capacité), jamais un verdict ferme.
+    assert _verdict_client_fiche(f) == "à vérifier", f.verdict
+    assert "étroit" not in f.verdict.lower() and "trop exigu" not in f.verdict.lower()
+
+
+def _verdict_client_fiche(f) -> str:
+    """Verdict MONTRÉ au client par la fiche : capacité chiffrée, « à vérifier », ou le refus nommé."""
+    if f.cause:
+        return "à vérifier" if not cause_certaine(f.cause) else f.cause
+    return "chiffrée" if "surface_plancher_m2" in f.fourchette else "à vérifier"
+
+
+def _verdict_client_batch(r: dict) -> str:
+    """Même verdict, lu sur le résiduel servi (liste, carte, exports)."""
+    if r.get("disponible"):
+        return "chiffrée"
+    c = r.get("cause")
+    if c == "capacite_a_verifier" or (c and not cause_certaine(c)):
+        return "à vérifier"
+    return c
+
+
+def test_verdict_client_detecte_un_desaccord():
+    """Garde-fou du test suivant : les deux formes d'« à vérifier » se valent, un vrai écart non."""
+    from types import SimpleNamespace as N
+    fiche_av = N(cause=None, fourchette={"logements_au_sol": (0, 0)})
+    assert _verdict_client_fiche(fiche_av) == _verdict_client_batch(
+        {"disponible": False, "cause": "capacite_a_verifier"})
+    assert _verdict_client_fiche(fiche_av) != _verdict_client_batch(
+        {"disponible": False, "cause": "terrain_exigu"})
+    assert _verdict_client_fiche(N(cause=None, fourchette={"surface_plancher_m2": 300})) != \
+        _verdict_client_batch({"disponible": False, "cause": "terrain_exigu"})
 
 
 @pytest.mark.reel
 def test_batch_egale_fiche_sur_temoins():
-    """batch (compute_residuel) ≡ fiche (parcel_faisabilite) : même cause sur chaque témoin."""
+    """batch (compute_residuel) ≡ fiche (parcel_faisabilite) : même verdict MONTRÉ au client sur
+    chaque témoin (pas la forme d'écriture : `capacite_a_verifier` côté batch = cause vide sans SDP
+    côté fiche, toutes deux « à vérifier »)."""
     from labuse.faisabilite.db import parcel_faisabilite
     from labuse.faisabilite.residuel import compute_residuel
     s = _session()
@@ -231,8 +270,8 @@ def test_batch_egale_fiche_sur_temoins():
                 continue
             _ctx, f = parcel_faisabilite(s, pid)
             r = compute_residuel(s, pid)
-            cause_batch = r.get("cause") if not r.get("disponible") else None
-            assert cause_batch == f.cause, f"{idu}: batch {cause_batch} ≠ fiche {f.cause}"
+            vb, vf = _verdict_client_batch(r), _verdict_client_fiche(f)
+            assert vb == vf, f"{idu}: batch « {vb} » ≠ fiche « {vf} »"
     finally:
         s.close()
 
@@ -261,6 +300,11 @@ def test_aucun_grand_terrain_exigu_sans_preuve():
             _ctx, f = parcel_faisabilite(s, pid)
             if f.cause != "terrain_exigu":
                 continue                                 # régain / à vérifier : plus « trop étroit »
+            if str(f.exigu_raison or "") == "ppr_rouge" or str(f.exigu_raison or "").startswith("hors_rouge"):
+                # La zone rouge est une RÈGLE, pas un effondrement géométrique : le moteur n'y fait pas
+                # de ré-examen (MOTEUR-VERITE-FIX-5 LOT 4). La preuve est la part rouge, nommée.
+                assert "rouge" in f.verdict.lower(), f"pid={pid} : {f.verdict}"
+                continue
             verifies += 1
             rex = _ctx.reexamen_exigu
             assert rex is not None and rex["decision"] == "exigu", \

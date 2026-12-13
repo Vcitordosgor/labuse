@@ -123,5 +123,9 @@ def test_priorite_rouge_puis_ebc_puis_er():
     assert pb.motif_contrainte({"rouge": 60, "ebc": 90, "er": 90}).startswith("Zone rouge du PPR")
     assert pb.motif_contrainte({"rouge": 10, "ebc": 70, "er": 90}).startswith("Espace boisé classé")
     assert pb.motif_contrainte({"ebc": 20, "er": 55}).startswith("Emplacement réservé sur 55 %")
+    assert pb.motif_contrainte({"er": 94}).startswith("Emplacement réservé sur 94 % de la parcelle : le terrain restant")
+    assert pb.motif_contrainte({"er": 95}) == (
+        "Emplacement réservé sur toute la parcelle : terrain destiné à un projet public")
+    assert pb.motif_contrainte({"er": 100}) == pb.motif_contrainte({"er": 95})
     assert pb.motif_contrainte({"rouge": 49, "ebc": 49, "er": 49}) is None   # micro / reculs : « trop exigu » reste
     assert pb.motif_contrainte(None) is None
