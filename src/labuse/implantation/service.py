@@ -1500,6 +1500,10 @@ def _payload_hors_perimetre(session, idus: list[str], entree: dict, exc) -> dict
     commune = row["commune"] if row else None
     insee = (row["insee"] if row else (idus[0][:5] if idus else None))
     zone_dom = getattr(exc, "zone_dominante", None)
+    secteurs = None
+    if insee == "97411" and (zone_dom or "").casefold() == "uavap" and exc.code == "regles_non_validees":
+        from .uavap import lecture
+        secteurs = lecture()
     verdict = "Étude hors périmètre"
     statut = "hors périmètre"
     if getattr(exc, "code", None) == "regles_non_validees":
@@ -1527,7 +1531,9 @@ def _payload_hors_perimetre(session, idus: list[str], entree: dict, exc) -> dict
         "study_id": _study_id(entree),
         "statut_global": statut,
         "verdict": verdict,
-        "message": str(exc),
+        **({"secteurs_avap": secteurs} if secteurs else {}),
+        "message": ("Capacité non chiffrée en Uavap. Le secteur patrimonial du terrain reste à identifier "
+                    "sur le plan annexé avant de choisir les règles." if secteurs else str(exc)),
         "hors_perimetre": True,
         "motif_hors_perimetre": getattr(exc, "code", None),   # 'rnu' | 'zone_non_constructible'
         "scenarios": [],

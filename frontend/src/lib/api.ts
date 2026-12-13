@@ -2810,6 +2810,7 @@ export interface EtudeRegle {
   source_url?: string | null; millesime?: string | null
 }
 export interface EtudePayload {
+  secteurs_avap?: { lignes: string[]; precisions: string; plu: string; avap: string }
   marche_vefa?: { etat: 'indisponible'; insee: string } | { etat: 'lu'; insee: string; fin: string; annees: number; ventes: number; seuil: number; mediane_ttc_m2_bati: number | null } | null
   hors_perimetre?: boolean
   repli_sous_sol?: EtudeVariante | null

@@ -364,6 +364,13 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         <p>{resultat?.repli_sous_sol && resultat.message?.includes('la variante tient')
           ? 'Cette révision comporte un essai en sous-sol. Relancez le calcul pour vérifier la répartition des logements demandés.'
           : resultat?.message || 'Cette version est indisponible. Aucun calcul de remplacement n’a été lancé.'}</p>
+        {resultat?.secteurs_avap && <details className="my-4 text-sm">
+          <summary className="cursor-pointer">Voir les six secteurs et leurs règles</summary>
+          {resultat.secteurs_avap.lignes.map(ligne => <p className="mt-2" key={ligne}>{ligne}</p>)}
+          <p className="my-2">{resultat.secteurs_avap.precisions}</p>
+          <a className="underline" target="_blank" rel="noreferrer" href={resultat.secteurs_avap.plu}>PLU Uavap.6 à 13, p. 28-29</a>
+          {' · '}<a className="underline" target="_blank" rel="noreferrer" href={resultat.secteurs_avap.avap}>AVAP de 2013, p. 56-65</a>
+        </details>}
         {resultat?.repli_sous_sol && <Bouton onClick={() => { setPark('ss'); setStep(3) }}>Reprendre le programme en sous-sol</Bouton>}
         <Bouton onClick={() => setStep(1)}>Revoir les parcelles</Bouton>
       </div>}

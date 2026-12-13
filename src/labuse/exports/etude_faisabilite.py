@@ -1571,13 +1571,19 @@ def rendu_hors_perimetre(payload: dict, *, genere_le: str) -> dict:
                   "(l'étude ne chiffre pas de programme sur cette parcelle).</p>") if crows else ""
     zone_html = f" · zone {esc(zone)}" if zone else ""
     revision = payload.get("revision_id")
+    avap = payload.get("secteurs_avap")
+    lecture = ""
+    if avap:
+        lecture = "".join(f"<p>{esc(ligne)}</p>" for ligne in avap["lignes"])
+        lecture += f"<p class='note'>{esc(avap['precisions'])}</p>"
+        lecture += "<p>PLU Uavap.6 à 13, p. 28-29 · AVAP du 26 octobre 2013, p. 56-65.</p>"
     ref_etude = f"<p class='note'>Révision {esc(revision)}</p>" if revision else ""
     corps = (
         f"<style>{_STYLE}</style>"
         f"<section class='page'><h1>{'Capacité non chiffrée' if payload.get('motif_hors_perimetre') == 'regles_non_validees' else 'Étude hors périmètre'} — {esc(commune)}{zone_html}</h1>"
         f"<div class='verdict warn'>{esc(verdict)}</div>"
         f"<p>{esc(message)}</p>"
-        + ("<p class='note'>Aucun programme n'est chiffré : les règles nommées ci-dessus existent au "
+        + (lecture if avap else "<p class='note'>Aucun programme n'est chiffré : les règles nommées ci-dessus existent au "
            "règlement de la zone mais ne sont pas encore validées dans LABUSE (lecture article par article non "
            "faite). Ce n'est ni un refus d'urbanisme, ni une affirmation d'inconstructibilité.</p>"
            if payload.get("motif_hors_perimetre") == "regles_non_validees" else
