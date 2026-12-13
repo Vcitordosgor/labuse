@@ -291,6 +291,17 @@ export interface QualiteCommune {
   libelle: string; source: string
 }
 
+// COCORICO-4 (lot M, temps 2) — marquage « voirie ou espace commun » servi par le back (parcel_voirie).
+export interface VoirieMarquage {
+  marquee: boolean
+  regle: 'A' | 'B'
+  badge: string            // « Voirie ou espace commun »
+  motif: string            // « Parcelle de voirie ou d'espace commun »
+  phrase_potentiel: string // ligne de la section Potentiel
+  sdp_mention: string      // « voirie probable »
+  mesures: { axe_m: number | null; imperm_pct: number | null; bati_pct: number | null; forme: number | null }
+}
+
 export interface Fiche {
   idu: string
   commune: string
@@ -310,6 +321,9 @@ export interface Fiche {
     cause: string | null; cause_libelle?: string | null; non_calculable: boolean | null; sdp_residuelle_m2: number | null
   } | null
   adresse?: string | null   // M6 2a (§1.8) : meilleure adresse postale BAN — null si aucune
+  // COCORICO-4 (lot M) — marquage « voirie ou espace commun » (parcel_voirie, lu à l'affichage).
+  // null = non marquée. Les libellés (badge/motif/phrase) viennent du back (source unique).
+  voirie?: VoirieMarquage | null
   secteur?: string | null   // GEOPF-3 : lieu-dit BD NYME le plus proche (rayon borné) — null si aucun
   proprietaire_moral: {
     denomination: string | null; siren: string | null; groupe_label: string | null

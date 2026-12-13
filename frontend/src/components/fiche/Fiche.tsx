@@ -818,7 +818,12 @@ export function Fiche({ idu }: { idu: string }) {
   const plancherNu = f?.potentiel_a_batir?.plancher_a_retenir ?? null
   const libTuileSdp = plancherNu ? 'Plancher possible' : 'SDP restante'
   const causeAu = motifTuileSdp(f?.potentiel_a_batir)   // FICHE-20-FIX-2 (3) — même cause que le Dossier
-  const tuileSdp = causeAu ? { v: causeAu.v, s: causeAu.s, vide: true,
+  // COCORICO-4 (lot M, temps 2) — parcelle marquée voirie/espace commun : la tuile « SDP restante »
+  // affiche « — » + « voirie probable » (aucun chiffre), prime sur toute autre cause. Affichage pur
+  // (le scoring/résiduel ne change pas). La section Potentiel porte la phrase (constructibilite.tsx).
+  const voirie = f?.voirie?.marquee ? f.voirie : null
+  const tuileSdp = voirie ? { v: '—', s: voirie.sdp_mention, vide: true, i: voirie.phrase_potentiel }
+    : causeAu ? { v: causeAu.v, s: causeAu.s, vide: true,
     i: f?.potentiel_a_batir?.motif ?? 'Zone à urbaniser fermée : capacité non calculée.' } : plancherNu ? {
     v: `${fmtInt(plancherNu.valeur_m2)} m²`,
     s: plancherNu.source === "esquisse d'implantation" ? 'esquisse · terrain nu' : 'estimation rapide · terrain nu',
@@ -1046,6 +1051,18 @@ export function Fiche({ idu }: { idu: string }) {
               </Tip>
             )}
           </div>
+          {/* COCORICO-4 (lot M, temps 2) — BADGE « Voirie ou espace commun » sous l'adresse, sur les
+              parcelles marquées (parcel_voirie). Libellé servi par le back (voirie.badge). */}
+          {voirie && (
+            <div className="sect-line" data-fiche-voirie>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '2px 9px',
+                borderRadius: 9999, background: 'rgba(245,158,11,.12)', color: '#f59e0b',
+                border: '1px solid rgba(245,158,11,.32)', fontSize: 11, fontWeight: 600 }}>
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19 10 5M14 5l6 14M9 10h6M8 14h8" /></svg>
+                {voirie.badge}
+              </span>
+            </div>
+          )}
           {/* GEOPF-3 — SECTEUR : lieu-dit BD NYME le plus proche (rayon borné), sous l'adresse. Rien si aucun.
               KELFONCIER-FIX-2 (Lot A) — RENTRÉ DANS LA CARTE : même padding horizontal (14px) que l'adresse
               via `.sect-line` (avant : `.addr` nu, sans padding → la ligne débordait à gauche, hors carte).
@@ -2537,11 +2554,20 @@ export function Fiche({ idu }: { idu: string }) {
                 marge H) + capacité constructible (SHAB vendable, calcul tracé). Lecture ; la simulation
                 interactive (charge foncière, outils) vit en §11. */}
             <RefDrawer id="potentiel" order={ordreSection('potentiel')} icon={IC.potentiel} name="Potentiel"
-              /* FICHE-V8 point 8 — « calcul tracé » (mot interne) retiré du résumé ; on garde le gabarit (R+N). */
-              context={libelleNonChiffre ? 'surface non chiffrée' : fo?.niveaux ?? ((nonConstructible || f.au_ouverture?.bloquant) ? 'Construction neuve non autorisée' : motifSdpAbsente)}
-              value={plancherNu ? `${fmtInt(plancherNu.valeur_m2)} m² possibles` /* EXPORTS-FIX-4 (F4) — même chiffre que la tuile et les documents */
+              /* FICHE-V8 point 8 — « calcul tracé » (mot interne) retiré du résumé ; on garde le gabarit (R+N).
+                 COCORICO-4 (lot M, temps 2) — parcelle voirie : le sous-titre ne porte PAS de capacité
+                 chiffrée (le corps dit « aucun potentiel n'est chiffré » en une ligne). */
+              context={voirie ? 'voirie ou espace commun'
+                : libelleNonChiffre ? 'surface non chiffrée' : fo?.niveaux ?? ((nonConstructible || f.au_ouverture?.bloquant) ? 'Construction neuve non autorisée' : motifSdpAbsente)}
+              value={voirie ? undefined
+                : plancherNu ? `${fmtInt(plancherNu.valeur_m2)} m² possibles` /* EXPORTS-FIX-4 (F4) — même chiffre que la tuile et les documents */
                 : reglesSdp != null && reglesSdp > 0 ? `${fmtInt(reglesSdp)} m² SDP` : undefined}>
               <div className="flex flex-col gap-3">
+                {/* COCORICO-4 (lot M, temps 2) — parcelle marquée voirie/espace commun : la section
+                    Potentiel se résume à UNE ligne (phrase servie par le back) ; aucun chiffrage. */}
+                {voirie
+                  ? <FactNote>{voirie.phrase_potentiel}</FactNote>
+                  : <>
                 {/* KELFONCIER-FIX-2 (Lot J) — maquette v3 : Verdict en tête (rouge quand la construction
                     neuve n'est pas autorisée : zone AU non ouverte ou zone A/N). Réagence des faits
                     déjà servis (au_ouverture, zone, SDP résiduelle), aucun calcul de capacité refait. */}
@@ -2704,6 +2730,7 @@ export function Fiche({ idu }: { idu: string }) {
                     </>
                   )
                 })()}
+                  </>}
               </div>
             </RefDrawer>
 

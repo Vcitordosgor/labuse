@@ -1969,6 +1969,14 @@ def _ban_adresse(db: Session, idu: str) -> str | None:
     return _fmt_ban(r["voie"], r["cp"], r["com"]) if r else None
 
 
+def _voirie_block(db: Session, idu: str) -> dict | None:
+    """COCORICO-4 (lot M) — marquage « voirie ou espace commun » servi à la fiche (badge sous
+    l'adresse, SDP restante « — », ligne Potentiel). Lecture seule de `parcel_voirie`, None si non
+    marquée. Robinet UNIQUE partagé par la fiche, le gabarit, l'étude et les listes."""
+    from .. import voirie_compute
+    return voirie_compute.lire_marquage(db, idu)
+
+
 def _secteur_lieudit(db: Session, idu: str, rayon_m: float = 600.0) -> str | None:
     """GEOPF-3 — lieu-dit BD NYME le plus proche de la parcelle, dans un rayon BORNÉ (600 m par
     défaut) ; None au-delà (jamais un secteur « rattaché » à un lieu-dit à des kilomètres). Servi
@@ -5819,6 +5827,10 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
         # M6 2a (§1.8) : la meilleure adresse BAN rattachée — None si aucune (le front
         # affiche « Adresse non disponible », jamais un champ vide)
         "adresse": _ban_adresse(db, idu),
+        # COCORICO-4 (lot M, temps 2) — marquage « voirie ou espace commun » (table parcel_voirie,
+        # lue à l'affichage ; ne touche NI scoring, NI résiduel). None si non marquée → le front
+        # n'affiche ni badge, ni override SDP/Potentiel. Source UNIQUE des libellés (voirie_compute).
+        "voirie": _voirie_block(db, idu),
         # GEOPF-3 — « Secteur » : lieu-dit BD NYME le plus proche (rayon borné), sous l'adresse. None sinon.
         "secteur": _secteur_lieudit(db, idu),
         # M28 (gaté LABUSE_M28_BADGES=1, servi à la bascule phase B) : badges filtre bâti +

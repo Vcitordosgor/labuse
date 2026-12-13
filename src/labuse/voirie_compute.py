@@ -158,6 +158,54 @@ def compute(session: Session, progress_cb: Callable[[str, int, int], None] | Non
             "regle_A": int(par_regle.get("A", 0)), "regle_B": int(par_regle.get("B", 0))}
 
 
+# ─────────────────────────── Service de lecture (temps 2) ───────────────────────────
+# Source UNIQUE des libellés servis (fiche, gabarit, étude, listes) — jamais réécrits côté front.
+BADGE = "Voirie ou espace commun"
+MOTIF = "Parcelle de voirie ou d'espace commun"
+PHRASE_POTENTIEL = "Cette parcelle porte une voie ou un espace commun : aucun potentiel n'est chiffré."
+SDP_MENTION = "voirie probable"
+
+
+def lire_marquage(session: Session, idu: str) -> dict | None:
+    """Marquage « voirie ou espace commun » d'une parcelle, ou None si non marquée. Lecture seule
+    de `parcel_voirie` (jamais du scoring/résiduel). Porte les libellés servis (source unique)."""
+    try:
+        if not session.execute(text("SELECT to_regclass('parcel_voirie')")).scalar():
+            return None
+        r = session.execute(text(
+            "SELECT regle, axis_len_m, imperm_pct, bati_pct, forme FROM parcel_voirie WHERE idu = :i"),
+            {"i": idu}).mappings().first()
+    except Exception:  # noqa: BLE001 — le marquage ne casse jamais la fiche
+        session.rollback()
+        return None
+    if not r:
+        return None
+    return {
+        "marquee": True,
+        "regle": r["regle"],
+        "badge": BADGE,
+        "motif": MOTIF,
+        "phrase_potentiel": PHRASE_POTENTIEL,
+        "sdp_mention": SDP_MENTION,
+        "mesures": {
+            "axe_m": r["axis_len_m"], "imperm_pct": r["imperm_pct"],
+            "bati_pct": r["bati_pct"], "forme": r["forme"],
+        },
+    }
+
+
+def est_marquee(session: Session, idu: str) -> bool:
+    """Vrai si la parcelle est marquée voirie/espace commun (lecture seule)."""
+    try:
+        if not session.execute(text("SELECT to_regclass('parcel_voirie')")).scalar():
+            return False
+        return bool(session.execute(text(
+            "SELECT 1 FROM parcel_voirie WHERE idu = :i"), {"i": idu}).scalar())
+    except Exception:  # noqa: BLE001
+        session.rollback()
+        return False
+
+
 def comptes_par_commune(session: Session) -> list[dict]:
     """Nombre de parcelles marquées par commune et par règle (pour le rapport)."""
     rows = session.execute(text(
