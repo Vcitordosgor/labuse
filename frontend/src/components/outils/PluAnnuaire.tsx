@@ -587,10 +587,10 @@ function PackIntegral({ insee, fallback }: { insee: string; fallback?: string })
       <span className="text-[12.5px] font-medium text-mint">Télécharger le PLU intégral (.zip) ↓</span>
       <span className="text-[10px] leading-snug text-txt-dim">
         {/* RETOUCHES-1129 (n° 5) — sous-texte réécrit : ce que contient le dossier, d'où il vient. Le nom
-            de fichier interne (« contient 97404_reglement_….pdf ») est retiré ; « lien vérifié » reste
-            (le lien est résolu en direct sur le Géoportail, pas figé). */}
+            de fichier interne (« contient 97404_reglement_….pdf ») est retiré.
+            COCORICO-1 (pt 3) — mention « Lien vérifié à l'instant. » retirée (demande Vic). */}
         Le dossier complet tel que publié au Géoportail de l’Urbanisme : règlement écrit, plans de zonage et annexes.
-        {live ? ' Lien vérifié à l’instant.' : (pack.isLoading ? <> <Chargement variant="inline" label="Vérification du lien…" /></> : '')}
+        {!live && pack.isLoading ? <> <Chargement variant="inline" label="Vérification du lien…" /></> : ''}
       </span>
     </a>
   )
