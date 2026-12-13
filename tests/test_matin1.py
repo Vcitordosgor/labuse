@@ -254,3 +254,9 @@ def test_radar_et_mail_sans_identifiant(db_session, monkeypatch, age):
     rs.append(dict(nom="Source", verifiee=True, etat="cette nuit", attente="7:abc123", ingeree=False))
     mail = matin.rendre(rs, ops, T)[1]
     assert "7:abc123" not in mail and "contenu modifié chez le producteur" in mail
+
+
+def test_ban_dedoublonne_comme_la_table_servie():
+    contenu = ["id;lon;lat;nom_voie;nom_ld", "a;55;-21;rue;", "a;55;-21;rue;", "b;;;rue;", "c;55;-21;;lieu"]
+    p = matin.matin_producteurs
+    assert p.adresses(contenu) == p.signature([("a",), ("c",)])

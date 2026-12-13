@@ -17,7 +17,7 @@ from .ingestion.znieff import ILE_BBOX
 # Projection commune aux deux côtés. Les dates de mise à jour des notices ne sont pas des versions.
 REQUETES = {
     "Base Adresse Nationale": "SELECT id_ban FROM adresses",
-    "ABF / Monuments historiques": "SELECT attrs->>'reference' FROM spatial_layers WHERE kind='abf'",
+    "ABF / Monuments historiques": "SELECT attrs->>'reference' AS ref,attrs->>'denomination' AS nom,attrs->>'nature_protection' AS nature,attrs->>'commune_source' AS commune FROM spatial_layers WHERE kind='abf'",
     "RNIC": "SELECT numero_immatriculation FROM rnic_coproprietes",
     "Population légale": "SELECT insee,pop_mun FROM population_legale",
     "ZNIEFF": "SELECT attrs->>'id_mnhn',attrs->>'modif_geo' AS geo,attrs->>'modif_adm' AS adm FROM spatial_layers WHERE kind='znieff'",
@@ -65,6 +65,16 @@ def donnees(url, **params):
     return r.json()
 
 
+def adresses(f):
+    # Même filtre et même clé primaire que ban_adresses.ingest.
+    ids = {
+        row["id"]
+        for row in csv.DictReader(f, delimiter=";")
+        if row["lon"] and row["lat"] and (row["nom_voie"] or row["nom_ld"])
+    }
+    return signature((v,) for v in ids)
+
+
 def publication(k, url):
     if k == "Fibre Arcep":
         fin = donnees(url)["temporal_coverage"]["end"]
@@ -84,11 +94,20 @@ def publication(k, url):
         return signature((r["code"], r["population"]) for r in rows)
     if k == "ABF / Monuments historiques":
         c = MerimeeConnector()
-        return signature((r["reference"],) for r in c.fetch_reunion() if c.coords(r))
+        return signature(
+            (
+                r["reference"],
+                r.get("denomination_de_l_edifice"),
+                r.get("nature_de_la_protection"),
+                r.get("commune_forme_editoriale"),
+            )
+            for r in c.fetch_reunion()
+            if c.coords(r)
+        )
     if k == "Base Adresse Nationale":
         with flux("https://adresse.data.gouv.fr/data/ban/adresses/latest/csv/adresses-974.csv.gz") as r:
             with gzip.open(io.BytesIO(r.read()), "rt") as f:
-                return signature((row["id"],) for row in csv.DictReader(f, delimiter=";"))
+                return adresses(f)
     if k == "RNIC":
         fichier = next(r["url"] for r in donnees(url)["resources"] if "quotidienne" in r["title"])
         if not fichier.startswith("https://static.data.gouv.fr/"):
