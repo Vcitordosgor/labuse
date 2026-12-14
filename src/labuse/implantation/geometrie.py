@@ -729,6 +729,15 @@ def _poser_une_bande(scene: Scene, conv: Conventions, free: BaseGeometry, bati: 
 
     occupe = [o.geom_local for o in scene.objets if o.kind in ("place", "allee", "acces")]
     bandes = _bandes_stationnement(free, bounds, pl, pw, aw, marge_rue(scene))
+    if getattr(scene, "parking_rdc", False) and getattr(scene, "plateau_urbain", False):
+        occupe.extend(o.geom_local for o in scene.of("rampe"))
+        projection = unary_union([o.geom_local for o in scene.of("batiment_emprise")])
+        def couverte(c):
+            x, y, _ = c
+            return projection.covers(box(x, y, x + pw, y + pl))
+        bandes = [(cle, g, sorted(positions, key=couverte, reverse=True))
+                  for cle, g, positions in bandes]
+        bandes.sort(key=lambda b: sum(map(couverte, b[2][:cible])), reverse=True)
     if ordonnee is not None:
         bandes = sorted(bandes, key=lambda b: abs(b[1].centroid.y - ordonnee))
     compact = getattr(scene, "parking_compact", False)
@@ -749,6 +758,11 @@ def _poser_une_bande(scene: Scene, conv: Conventions, free: BaseGeometry, bati: 
             n, allee, acces, _, _ = raccord
             if any(acces.intersection(obj).area >= 1e-6 for obj in occupe):
                 continue
+            if getattr(scene, "plateau_urbain", False) and scene.parking_rdc and not scene.of("place"):
+                from .controles import _pincement_allee, _DEGAGEMENT_SEUIL_M2
+                if _pincement_allee([allee], raccord[3], aw, [acces], voie=reseau,
+                                    assiette=scene.assiette_local) >= _DEGAGEMENT_SEUIL_M2:
+                    continue
             if not compact:
                 return raccord
             score = (n, -allee.area - acces.area)
@@ -839,7 +853,9 @@ def poser_stationnement(scene: Scene, conv: Conventions, *, cible: int, premiere
     cle = (scene.assiette_local, tuple(scene.voie_local), scene.ppr_rouge_local, obstacles, marge_rue(scene),
            conv.place_largeur_m, conv.place_longueur_m, conv.allee_largeur_m,
            conv.acces_largeur_m, conv.passage_desserte_m, cible, premiere_bande_y,
-           getattr(scene, "parking_compact", False))
+           getattr(scene, "parking_compact", False),
+           tuple(o.geom_local for o in scene.of("batiment_emprise"))
+           if getattr(scene, "parking_rdc", False) and getattr(scene, "plateau_urbain", False) else ())
     if cle in cache:
         total, dessin, note = cache[cle]
         scene.objets.extend(Objet(kind,g) for kind,g in dessin)

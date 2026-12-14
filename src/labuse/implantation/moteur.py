@@ -440,7 +440,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     if n_mod <= 0:
         motif = "configuration sans bâtiment complet" if forme != "barre" else "aucun module implantable"
         return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None, motif)
-    def _finir(scene, complement=True, decaler=True, mixte=False):
+    def _finir(scene, complement=True, decaler=True, mixte=False, part_sol=0.):
         # Une scène reconstruite pour la répartition exacte garde ses retraits et sa mitoyenneté.
         scene.terrain_etude = terrain
         ajuster_facades(scene, terrain)
@@ -473,13 +473,17 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
                 return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
                                       "rez-de-chaussée indisponible pour le stationnement")
             scene.parking_rdc = True
+            if getattr(scene, "plateau_urbain", False):
+                from .urbain import hall_pied_de_cage
+                hall_pied_de_cage(scene)
             scene.objets = [o for o in scene.objets if not (o.kind == "module" and o.niveau == 0)]
         objets_batiment = [o for o in scene.objets if o.kind not in ("place", "allee", "acces")]
         cible = cap_mod._places_imposees(scene, conv, regles, type_projet)[0] or 0
         # ETUDE-V6-2 (Lot 3) — sous-sol : places au niveau −1 (le sol reste libre → plus de logements) ;
         # aérien par défaut (places + allée + accès au sol).
         if stationnement_mode == "sous_sol":
-            _ss = poser_sous_sol(scene, conv, cible=cible, niveaux=niveaux_sous_sol, decaler=decaler)
+            a_enterrer = max(1, cible - max(1, int(cible*part_sol))) if cible and part_sol else cible
+            _ss = poser_sous_sol(scene, conv, cible=a_enterrer, niveaux=niveaux_sous_sol, decaler=decaler)
             # ETUDE-PRO-1 (essai 5) — le sous-sol choisi ne loge pas toutes les places imposées : le reste est
             # DESSINÉ au sol (allée, accès, places), hors bâti et hors rampe, comme les architectes du banc
             # (T06 14 + 8, T07 21 + 3, T09/T10 + 6). Rien n'est compté sans être posé ; tout est recontrôlé.
@@ -621,6 +625,19 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
                 sc.objets = [_cp(o) for o in scene.objets]
                 res.append(_finir(sc, decaler=decalage, mixte=True))
         return max(res, key=score)        # à égalité, le premier : sans décalage (l existant)
+
+    if getattr(scene, "mixte_urbain", False):
+        from copy import copy
+        essais = []
+        # Réserver des places au RDC et recalculer les deux plans ensemble.
+        for part in (.5, .25, .75):
+            candidat = copy(scene)
+            candidat.objets = [copy(o) for o in scene.objets]
+            essai = _finir(candidat, mixte=True, part_sol=part)
+            essais.append(essai)
+            if essai[0] and not essai[0][0].logements_retires_stationnement:
+                break
+        return max(essais, key=lambda e: (e[0] is not None, e[1].logements))
 
     if maximum:
         if maximum.fixes:
@@ -1744,6 +1761,10 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
             limites_a_rejouer.append(_tv)
         faisables = faisables + _f2
         candidats = candidats + _c2
+    if maximum and type_projet == "collectif":
+        from .urbain import chercher
+        faisables.extend(chercher(terrain, regles, conv, repartition, maximum, stationnement_mode,
+                                  niveaux_sous_sol, objectif))
     faisables.sort(key=lambda it: it[0], reverse=True)
     if not faisables:
         return ([], [], None,
