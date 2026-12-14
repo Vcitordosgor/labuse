@@ -1826,7 +1826,12 @@ def _calculer_payload(session, entree, cotes):
             type_projet=type_projet, maximum=maximum, **({"cotes": cotes} if maximum else {}),   # DOCS-COHERENCE-1 (F6) — plafond L151-35/36 appliqué si + restrictif que le PLU
         )
     except moteur_mod.EtudeHorsPerimetre as exc:
-        return _payload_hors_perimetre(session, idus, entree, exc)
+        payload = _payload_hors_perimetre(session, idus, entree, exc)
+        if (payload.get("secteurs_avap") and maximum and not maximum.fixes and exc.terrain is not None
+                and type_projet == "collectif" and not conv.rdc_activite):
+            from .avap_capacite import publier
+            return publier(payload, session, exc.terrain, conv, repartition, maximum)
+        return payload
 
     # entêtes partagés (terrain / règles / versions) — depuis le 1er scénario/variante PRÉSENT, sinon un
     # scénario vide (même terrain/règles, scène vide) : aucune 2e recherche coûteuse.

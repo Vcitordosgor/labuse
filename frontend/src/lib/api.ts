@@ -2833,7 +2833,10 @@ export interface EtudePayload {
     retenu: Array<{ ref: string; plancher_ppr_m?: number; rdc_m?: number; hauteurs?: HauteurAval[]; pente_toit_pct?: number; faitage_m?: number; prospect_limite?: { plafond_altim_m: number; sommet_altim_m: number; limite_altim_m: number; distance_m: number; article: string; page_pdf: number }; definition?: string; source?: string; deblai_m: number; remblai_m: number; limite_m: number }>
   }
   reserve_sol?: { manque: string[]; message: string; base_m2: number }
-  secteurs_avap?: { secteur?: string; lignes: string[]; precisions: string; plu: string; avap: string }
+  secteurs_avap?: { secteur?: string; voie_m?: number | null; voie_supposee?: boolean; source_relief?: string
+    capacites?: { secteur: string; logements: number | null; surface_m2?: number; places?: number; he?: number; h?: number
+      egout_m?: number; sommet_m?: number; detail?: string; motif?: string }[]
+    lignes: string[]; precisions: string; plu: string; avap: string }
   marche_vefa?: { etat: 'indisponible'; insee: string } | { etat: 'lu'; insee: string; fin: string; annees: number; ventes: number; seuil: number; mediane_ttc_m2_bati: number | null } | null
   hors_perimetre?: boolean
   repli_sous_sol?: EtudeVariante | null

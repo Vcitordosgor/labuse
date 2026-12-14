@@ -289,7 +289,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
             </button>
           )
         })}
-        {step === 5 && (active || resultat?.lotissement || resultat?.hors_perimetre) && resultat?.revision_id && recette && (
+        {step === 5 && (active || resultat?.lotissement || resultat?.hors_perimetre || resultat?.secteurs_avap?.capacites) && resultat?.revision_id && recette && (
           <Bouton niveau="secondaire" onClick={() => pdf.ouvrir(ETUDE_PDF_URL, 'etude-pdf', etudePdfInit({ ...recette, annexe_economique: undefined, scenario_ref: active?.ref, revision_id: resultat.revision_id }))}
             loading={!!pdf.enCours} loadingLabel="Préparation du PDF…">{base.surfaceRequise ? 'Exporter l’esquisse sous-sol' : 'Exporter le PDF ↓'}</Bouton>
         )}
@@ -419,10 +419,24 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         <p>{resultat?.repli_sous_sol && resultat.message?.includes('la variante tient')
           ? 'Cette révision comporte un essai en sous-sol. Relancez le calcul pour vérifier la répartition des logements demandés.'
           : resultat?.message || 'Cette version est indisponible. Aucun calcul de remplacement n’a été lancé.'}</p>
+        {resultat?.secteurs_avap?.capacites && <section className="mt-4 max-w-4xl overflow-auto">
+          <h2 className="font-semibold">Capacité selon le secteur</h2>
+          <p className="my-2 text-sm">Point bas de la voie {resultat.secteurs_avap.voie_supposee ? 'supposée, alignement à confirmer' : ''}
+            {' · '}{resultat.secteurs_avap.voie_m == null ? 'non mesuré' : fmtDec(resultat.secteurs_avap.voie_m, 2) + ' m'} · {resultat.secteurs_avap.source_relief}</p>
+          <table className="w-full text-left text-sm"><thead><tr>{['Secteur','Logements','Clos estimé','Places','Égout / plafond','Sommet / plafond'].map(x => <th className="p-2" key={x}>{x}</th>)}</tr></thead>
+          <tbody>{resultat.secteurs_avap.capacites.map(l => <tr key={l.secteur} className="border-t border-line">
+            <th className="p-2">{l.secteur}</th>{l.logements == null ? <td colSpan={5}>{l.motif}</td> : <>
+            <td>{l.logements}</td><td>{fmtDec(l.surface_m2!, 1)} m²</td><td>{l.places}</td>
+            <td>{fmtDec(l.egout_m!, 2)} / {l.he} m</td><td>{fmtDec(l.sommet_m!, 2)} / {l.h} m</td></>}
+          </tr>)}</tbody></table>
+          <p className="mt-3 text-sm text-amber">{resultat.secteurs_avap.precisions}</p>
+          <button type="button" className="my-2 text-mint underline" onClick={() => setStep(2)}>Revoir le secteur déclaré</button>
+        </section>}
         {resultat?.secteurs_avap && <details className="my-4 text-sm">
           <summary className="cursor-pointer">{resultat.secteurs_avap.secteur ? 'Voir les plafonds du secteur déclaré' : 'Voir les six secteurs et leurs règles'}</summary>
           {resultat.secteurs_avap.lignes.map(ligne => <p className="mt-2" key={ligne}>{ligne}</p>)}
-          <p className="my-2">{resultat.secteurs_avap.precisions}</p>
+          {resultat.secteurs_avap.capacites?.map(l => l.detail && <p className="my-2" key={l.secteur}>{l.secteur} · {l.detail}</p>)}
+          {!resultat.secteurs_avap.capacites && <p className="my-2">{resultat.secteurs_avap.precisions}</p>}
           <a className="underline" target="_blank" rel="noreferrer" href={resultat.secteurs_avap.plu}>PLU Uavap.6 à 13, p. 28-29</a>
           {' · '}<a className="underline" target="_blank" rel="noreferrer" href={resultat.secteurs_avap.avap}>AVAP de 2013, p. 56-65</a>
         </details>}
@@ -657,7 +671,7 @@ function EtapeProjet({ projet, setProjet, RecapCol, avap, secteur, choisirSecteu
             <option value="">Secteur inconnu</option>
             {['S1', 'S2', 'S3', 'S4', 'S5', 'S6'].map(s => <option key={s}>{s}</option>)}
           </select>
-          <span className="mt-1 block text-txt-mut">Le secteur donne les plafonds applicables. La hauteur depuis la voie reste à vérifier.</span>
+          <span className="mt-1 block text-txt-mut">En capacité maximale collective, laissez le secteur inconnu pour comparer les six hypothèses.</span>
         </label>}
         <p className="mt-1 text-sm text-txt-mut">Le type change les règles appliquées, en particulier le stationnement.</p>
         <p className="mt-2 text-sm text-txt-mut">Pour un commerce ou des bureaux, précisez la surface à l’étape Programme.</p>

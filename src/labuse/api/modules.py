@@ -2576,7 +2576,7 @@ def _worker_etude(data: dict, idus: list[str], ticket: int | None = None) -> dic
         _attach_au_ouverture(s, out, idus)            # vérif #2 — caveat AU, comme Comparer
         _attach_contraintes_signalees(s, out, idus)   # A5 — mêmes contraintes que le Dossier §5
         _attach_zone_gabarit(s, out, idus)            # A3 — zone d'implantation lue du Gabarit
-        if not out.get("lotissement") and not out.get("hors_perimetre"):
+        if not out.get("lotissement") and not out.get("hors_perimetre") and not out.get("secteurs_avap"):
             _attach_garde_fiche(s, out, idus)
             from ..exports.etude_faisabilite import surface_scenario
             variante = next((v for v in out.get("variantes", []) if not v.get("absente")), None)
@@ -2613,7 +2613,7 @@ def _worker_etude_pdf(data: dict, idus: list[str], scenario_ref: str | None, gen
         raise ValueError("La révision calculée est indisponible. Rouvrez l’étude.")
     # FIX-FINAL-1 (régression NU-E-055 / NU-D-001) — refus « hors périmètre » : document de refus honnête
     # (jamais un 500 technique ni un 400 muet), comme l'écran sert le verdict sans planter.
-    if payload.get("hors_perimetre"):
+    if payload.get("hors_perimetre") or payload.get("secteurs_avap"):
         rendu = ef.rendu_hors_perimetre(payload, genere_le=genere_le)
     elif payload.get("lotissement"):
         rendu = ef.rendu_lotissement(payload, genere_le=genere_le)

@@ -50,3 +50,36 @@ def test_secteur_declare_identique_dans_la_note_et_le_pdf():
     assert not payload["variantes"]
     html = rendu_hors_perimetre(payload, genere_le="14/12/2026")["html"]
     assert "secteur déclaré" in html and "270,0 m²" in html and "S4 ·" not in html
+
+
+def test_voie_entiere_point_defavorable_et_lacune():
+    from types import SimpleNamespace
+    from labuse.implantation.avap_capacite import cote_voie, calage
+    from labuse.implantation.conventions import charger
+    t = SimpleNamespace(voie_edges=[[22., 20., 21.], [19.51, 21.]])
+    fond = SimpleNamespace(sous_emprise=lambda e: e)
+    assert cote_voie(t, fond) == 19.51
+    t.voie_edges.append([])
+    assert cote_voie(t, fond) is None
+    assert calage([23.5, 24.], 19., charger(), 3, 9.5, 14) is None
+    c = calage([20., 20.5], 19., charger(), 3, 9.5, 14)
+    assert c["egout_m"] <= 9.5 and c["sommet_m"] <= 14
+
+
+def test_secteur_non_declare_ne_retenait_pas_le_plus_favorable(monkeypatch):
+    from labuse.implantation import avap_capacite as ac
+    from types import SimpleNamespace
+    from labuse.implantation.uavap import lecture
+    donnees = dict(voie_m=40, capacites=[
+        dict(secteur="S1", logements=6, niveaux=3, rdc_m=41, emprise_m2=151, ces=70, voie_retrait_m=5,
+             limites=1, recul_m=5, commun_m2=21, arbres=4, minimum_places=6, places=6, surface_m2=420,
+             egout_m=9.4, he=9.5, sommet_m=11.2, h=14),
+        dict(secteur="S2", logements=None, motif="Continuité non démontrée.")])
+    monkeypatch.setattr(ac, "comparer", lambda *args: donnees)
+    p = ac.publier(dict(secteurs_avap=lecture(), terrain={}, variantes=[], capacite_maximale=None),
+                   None, SimpleNamespace(aire_nette_m2=500), None, None, None)
+    assert not p["hors_perimetre"] and not p["variantes"] and p["capacite_maximale"] is None
+    assert "secteur à vérifier" in p["message"]
+    html = rendu_hors_perimetre(p, genere_le="14/12/2026")["html"]
+    assert "6 logements" in html and "Continuité non démontrée" in html
+    assert "Capacité non chiffrée" not in html

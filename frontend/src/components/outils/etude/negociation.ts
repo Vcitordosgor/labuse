@@ -115,7 +115,7 @@ export async function chercherStationnement(body: EtudeIn, calculer: (d: EtudeIn
     const plan = resultat.variantes?.find(v => !v.absente && v.role === 'votre_programme')
     const essai = { demande, resultat, ref: plan?.ref ?? '' }
     essais.push(essai)
-    if (resultat.hors_perimetre || demandes.length === 1) break
+    if (resultat.hors_perimetre || resultat.secteurs_avap?.capacites || demandes.length === 1) break
     if (resultat.reserve_sol || resultat.reserve_terrain || !plan || !resultat.revision_id || !plan.decision?.coherent ||
         plan.decision.plan !== plan.resume.logements || plan.decision.statut === 'À revoir' ||
         plan.controles?.some(c => c.resultat === 'Échoué') || sousSolAConfier(plan)) continue
