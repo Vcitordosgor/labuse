@@ -244,3 +244,47 @@ vitest garanti). Options : (a) `git push --no-verify` — explicitement prévu p
 connu/sans rapport, la CI GitHub revérifie ; (b) node_modules copié en dur (contre la consigne) ;
 (c) laisser Vic pousser. Conformément à « push tenté une seule fois », je **n'ai pas re-poussé** ;
 la branche reste committée (6 commits temps 2 + 1 temps 1), **aucun merge**.
+
+---
+
+## Avant fusion — deux points (14/12)
+
+### 1 · Projets : Retenues/Écartées jamais masquées par le filtre voirie (VÉRIFIÉ, aucun correctif)
+Comportement **déjà correct** — vérifié dans le code ET empiriquement, aucun code à changer.
+`/{pid}/parcelles` lit les **décidées** (retenue/écartée/à-analyser) **directement** dans
+`projet_parcelles` (requête `WHERE statut <> 'proposee'`, sans cadrage ni exclusion voirie) ; seul le
+**vivier « à trier »** passe par `_cadrage_page_idus` → `FiltreCriteres.where()` → `NOT EXISTS parcel_voirie`.
+
+Preuve (API, projet de test sur Le Port) : `97407000BB0009` (voirie, règle A) **retenue** →
+apparaît dans `retenues` (y compris après un **rejeu** du cadrage, flaguée `hors_criteres` — honnête :
+une voirie est hors du cadrage par défaut) ; **absente de `proposees`** (vivier, 7 690, voiries
+masquées). Le kanban le montre : « 1 retenue · 0 écartée · 7 690 à explorer », colonne **Retenues = 1
+(BB 0009)**. Captures : `captures/t1-projets-retenue-voirie-BB0009.png`, `t1-projets-liste.png`.
+(Projet de test supprimé ensuite.)
+
+### 2 · Fusion de `main` (COCORICO-1 + COCORICO-2) — commit de merge `0158a3fe6`
+`git merge main` : **auto-résolu par la stratégie ort, aucun marqueur de conflit** (COCORICO-1/2 et
+COCORICO-4 touchent des zones distinctes des mêmes fichiers). Vérifié que **les deux côtés coexistent**
+(pas de perte silencieuse) :
+- **Fiche** : le pied à **quatre boutons** (Dossier · Gabarit · Acquéreur · Estimer, COCORICO-1 pt 8)
+  **ET** mon badge « Voirie ou espace commun » + tuile SDP « — » + ligne Potentiel — sur `BB0009`.
+- **Gabarit** : la **vue 3D ouverte à tous** (COCORICO-2 lot A) **ET** mon message voirie +
+  « Calculer quand même » (qui rejoue le calcul normal, 3D disponible) — sur `BB0009`.
+- **Filtres** : ma case « Afficher les voiries et espaces communs » + le filtre **Propriétaire**
+  (6 catégories) **ET** les **exports Excel** des listes (COCORICO-1, `/export/liste.xlsx`, bouton
+  `ExportExcelButton`). L'export Excel passe par `FiltreCriteres` → il **respecte** le filtre voirie
+  (export = liste). Smoke : HTTP 200, `.xlsx` valide (144 Ko).
+- **Témoins** : `BB0009` marquée (badge, message Gabarit) ; `97415000CM0169` **non marquée** (pas de
+  badge, Gabarit `status=ok`, pied à 4 boutons). Vérifié API + navigateur.
+
+**Tests après fusion** : `tsc -b` **vert** ; **vitest complet** 449 passés / 2 échoués (les 2 = worker
+`maplibre-gl` refusé par `vite fs.allow`, lien symbolique node_modules → labuse-main — artefact
+d'environnement, identique à avant la fusion, aucun écran COCORICO touché) ; back ciblé
+(`test_voirie_cocorico4`, `test_reparations1_lot2` lignage, `test_m45_filtres`,
+`test_faisabilite1_capacite`, `test_proprietaire_type`) = **31 passés**.
+
+Captures fusion : `captures/merge-fiche-BB0009.png`, `merge-gabarit-BB0009.png`,
+`merge-filtres-panel.png`, `merge-fiche-CM0169.png`.
+
+**Pas de push** (le push se fera depuis labuse-main) ; **jamais `--no-verify`**. API + navigateur
+arrêtés, ports 8940/6140 vides.
