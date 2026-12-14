@@ -168,32 +168,35 @@ def _cles_etudes_page() -> set[str]:
     return {m.group(1) for m in re.finditer(r"\bkey:\s*'([^']+)'", p.read_text(encoding="utf-8"))}
 
 
-def test_v5f_vert_sur_les_14_outils_et_8_etudes():
+def test_v5f_vert_sur_les_15_outils_et_8_etudes():
     """Sur l'état réel : les outils du menu (registry.ts) ont tous leur robinet, et chaque chiffre
     servi est un id du registre — aucune lecture directe.
     OUTILS-ETUDES-1 (mandat, accord Vic) : les études — qui PARTENT d'une parcelle et PRODUISENT un
-    document — vivent sur la page Études (catalogue.ts), pas au menu Outils. HUIT études : Étude de
-    faisabilité, Gabarit réglementaire, Estimer un bien, Bilan promoteur, Dossier de la parcelle, Brief
-    apporteur, Pré-dossier PC, et **Page acquéreur** (arrivée de main comme 17e outil, rangée ici). Les
-    clés `programme`, `gabarit`, `analyser-annonce`, `page-acquereur` restent au registre en `hidden`
-    (routes #m=… conservées) mais SANS carte au menu → le menu reste à 14. Ce garde protège le RANGEMENT
-    (chaque chose à un seul endroit), pas seulement un nombre : il exige les 14 outils AU MENU **et** les
-    8 études À LA PAGE ÉTUDES. Historique : scoreur-adresse retiré (18→17), renouvellement plié (17→16),
-    programme→Études, analyser-annonce et gabarit → Études (→14 outils), page-acquereur → Études (8e étude)."""
+    document — vivent sur la page Études (catalogue.ts). HUIT études : Étude de faisabilité, Gabarit
+    réglementaire, Estimer un bien, Bilan promoteur, Dossier de la parcelle, Brief apporteur, Pré-dossier
+    PC, et **Page acquéreur** (arrivée de main comme 17e outil, rangée ici).
+    GABARIT-OUTIL-1 (mandat Vic) : le « Gabarit réglementaire » RETROUVE sa carte au menu Outils (famille
+    « Sur une parcelle ») → le menu passe de 14 à QUINZE outils. Le gabarit vit donc aux DEUX endroits
+    LÉGITIMEMENT : l'écran de l'outil (carte menu, COMPONENTS.gabarit) ET la carte Études (qui produit le
+    PDF). Les clés `programme`, `analyser-annonce`, `page-acquereur` restent au registre en `hidden`
+    (routes #m=… conservées) mais SANS carte au menu. Ce garde protège le RANGEMENT, pas seulement un
+    nombre : il exige les 15 outils AU MENU **et** les 8 études À LA PAGE ÉTUDES. Historique :
+    scoreur-adresse retiré (18→17), renouvellement plié (17→16), programme→Études, analyser-annonce→Études
+    (→14 outils), page-acquereur → Études (8e étude), gabarit REMIS au menu (14→15 outils)."""
     cles = CV._cles_outils_menu()
-    assert len(cles) == 14, f"attendu 14 outils au menu, vu {len(cles)} : {sorted(cles)}"
+    assert len(cles) == 15, f"attendu 15 outils au menu, vu {len(cles)} : {sorted(cles)}"
     assert "scoreur-adresse" not in cles
     assert "renouvellement" not in cles
     assert "programme" not in cles                 # Étude de faisabilité → page Études
-    assert "gabarit" not in cles                   # Gabarit réglementaire → page Études
+    assert "gabarit" in cles                        # GABARIT-OUTIL-1 — Gabarit réglementaire REMIS au menu
     assert "analyser-annonce" not in cles          # Estimer un bien → page Études
     assert "page-acquereur" not in cles            # OUTILS-ETUDES-1 — Page acquéreur → page Études (hors menu)
     # Les 8 études sont bien SERVIES par la page Études (le garde protège le rangement, pas qu'un nombre).
     etudes = _cles_etudes_page()
     assert _ETUDES_ATTENDUES <= etudes, (
         f"études manquantes à la page Études : {sorted(_ETUDES_ATTENDUES - etudes)}")
-    # les ex-outils rangés en études y sont bien présents (Gabarit, Estimer un bien, Page acquéreur).
+    # Gabarit vit AUX DEUX endroits (écran outil + carte Études/PDF) ; Estimer un bien et Page acquéreur, en études.
     assert {"gabarit", "analyse-annonce", "page-acquereur"} <= etudes
     r = CV.verrou_outils_registre()
     assert r.verdict == "ok", r.details[:5]
-    assert "14 outils du menu" in r.preuve
+    assert "15 outils du menu" in r.preuve

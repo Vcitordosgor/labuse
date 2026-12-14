@@ -40,16 +40,19 @@ export const GROUPS: { key: OutilGroup; label: string }[] = [
 ]
 
 export const MODULES: ModuleDef[] = [
-  // OUTILS-ETUDES-1 (planche N-Outils qui fait foi) — QUATORZE outils, TROIS familles. Le Rail rend
+  // OUTILS-ETUDES-1 (planche N-Outils qui fait foi) — QUINZE outils, TROIS familles. Le Rail rend
   // `MODULES.filter((m) => !m.hidden)` groupé par famille (GROUPS), dans CET ordre :
   //   Le secteur       : 1 Annuaire PLU · 2 Permis · 3 Communes · 4 Étude de zone
   //   Sur une parcelle : 5 Pièges et risques · 6 Remonter le temps · 7 Comparer des parcelles ·
-  //                      8 Assemblage · 9 Taxe d'aménagement · 10 Courrier propriétaire
-  //   Prospecter       : 11 Scan patrimoine · 12 Unités foncières · 13 Successions à venir · 14 Solaire et piscines
-  // Les SEPT études (Étude de faisabilité, Gabarit réglementaire, Estimer un bien, Bilan promoteur,
-  // Dossier de la parcelle, Brief apporteur, Pré-dossier PC) ne sont PLUS au menu Outils : elles vivent
-  // dans la page Études (catalogue documents). Les clés `programme`, `gabarit`, `analyser-annonce` restent
-  // au registre en `hidden: true` — clés VALIDES (COMPONENTS, garde clic-carte MapView, rétro-compat des
+  //                      8 Assemblage · 9 Gabarit réglementaire · 10 Taxe d'aménagement · 11 Courrier propriétaire
+  //   Prospecter       : 12 Scan patrimoine · 13 Unités foncières · 14 Successions à venir · 15 Solaire et piscines
+  // GABARIT-OUTIL-1 (mandat Vic) — le « Gabarit réglementaire » RETROUVE sa carte au menu Outils (famille
+  // « Sur une parcelle ») : l'écran de l'outil (panneau, zone d'implantation, 3D, bouton admin « Vue 3D
+  // pilote »). Sa carte Études (catalogue documents) RESTE en place et continue de produire le PDF.
+  // Les SIX études restantes (Étude de faisabilité, Estimer un bien, Bilan promoteur, Dossier de la
+  // parcelle, Brief apporteur, Pré-dossier PC) ne sont PAS au menu Outils : elles vivent dans la page
+  // Études (catalogue documents). Les clés `programme`, `analyser-annonce`, `page-acquereur` restent au
+  // registre en `hidden: true` — clés VALIDES (COMPONENTS, garde clic-carte MapView, rétro-compat des
   // liens #m=… et points d'entrée fiche) mais SANS carte au Rail. Les champs `group`/`phare` restent en
   // donnée ; les clés `hidden` sont des ALIAS sans carte (leur ordre/famille sont inertes à l'affichage).
 
@@ -91,30 +94,37 @@ export const MODULES: ModuleDef[] = [
   { key: 'assemblage', num: 'M16', group: 'parcelle', phare: true,
     label: 'Assemblage', desc: 'Le potentiel de plusieurs parcelles voisines réunies en un projet.' },
 
-  // 9. Taxe d'aménagement — K3 : assiette, part communale/départementale, barème servi par le back.
+  // 9. Gabarit réglementaire — M24. GABARIT-OUTIL-1 : carte REMISE au menu Outils (le `hidden` de
+  // OUTILS-ETUDES-1 est retiré). La carte ouvre l'écran de l'outil (COMPONENTS.gabarit → Gabarit.tsx) :
+  // panneau, zone d'implantation, 3D, et le bouton admin « Vue 3D pilote » (data-gabarit-viewer-3d).
+  // La carte Études (catalogue.ts) reste en place et produit toujours le PDF ; route #m=gabarit conservée.
+  { key: 'gabarit', num: 'M24', group: 'parcelle',
+    label: 'Gabarit réglementaire', desc: 'Où et jusqu’où implanter, selon les règles.' },
+
+  // 10. Taxe d'aménagement — K3 : assiette, part communale/départementale, barème servi par le back.
   { key: 'taxe-amenagement', num: 'K3', group: 'parcelle',
     label: 'Taxe d\'aménagement', desc: 'Le montant de la taxe d\'aménagement du projet, calculé d\'avance.' },
 
-  // 10. Courrier propriétaire — M09 : le client prépare, LABUSE envoie.
+  // 11. Courrier propriétaire — M09 : le client prépare, LABUSE envoie.
   { key: 'courriers', num: 'M09', group: 'parcelle',
     label: 'Courrier propriétaire', desc: 'Écrivez au propriétaire : LABUSE met en forme et envoie.' },
 
   // ── Prospecter ──
-  // 11. Scan patrimoine — RETOURS-4 S7 : absorbe « Veille promoteurs » (S3 aliasé, onglet « Ce qu'ils construisent »).
+  // 12. Scan patrimoine — RETOURS-4 S7 : absorbe « Veille promoteurs » (S3 aliasé, onglet « Ce qu'ils construisent »).
   { key: 'patrimoine', num: 'M02', group: 'prospecter', phare: true,
     label: 'Scan patrimoine', desc: 'Tout ce qu\'un propriétaire possède et construit sur l\'île.' },
   { key: 'veille-promoteurs', num: 'S3', group: 'prospecter', hidden: true,
     label: 'Veille promoteurs', desc: 'Les opérations sont désormais dans « Scan patrimoine » (onglet « Ce qu\'ils construisent »).' },
 
-  // 12. Unités foncières — OUTILS-MUSCLER-3 : assiettes contiguës d'un même propriétaire PM (parcel_blocs).
+  // 13. Unités foncières — OUTILS-MUSCLER-3 : assiettes contiguës d'un même propriétaire PM (parcel_blocs).
   { key: 'blocs-fonciers', num: 'M29', group: 'prospecter',
     label: 'Unités foncières', desc: 'Parcelles voisines rattachées à une même personne.' },
 
-  // 13. Successions à venir — OUTILS-MUSCLER-1 A : radar patrimonial (jamais « est en succession »).
+  // 14. Successions à venir — OUTILS-MUSCLER-1 A : radar patrimonial (jamais « est en succession »).
   { key: 'successions', num: 'M28', group: 'prospecter',
     label: 'Successions à venir', desc: 'Parcelles de sociétés repérées par l’âge des dirigeants.' },
 
-  // 14. Solaire et piscines — M26 : toits exposés + piscines (parcel_solar/PVGIS, gelé 11/07/2026).
+  // 15. Solaire et piscines — M26 : toits exposés + piscines (parcel_solar/PVGIS, gelé 11/07/2026).
   { key: 'prospection-solaire', num: 'M26', group: 'prospecter',
     label: 'Solaire et piscines', desc: 'Les toits bien exposés et les piscines déjà construites.' },
 
@@ -130,11 +140,6 @@ export const MODULES: ModuleDef[] = [
   // rétro-compat #m=programme → ouvrirEtude).
   { key: 'programme', num: 'M22', group: 'parcelle', phare: true, hidden: true,
     label: 'Étude de faisabilité', desc: 'Ce que le terrain peut recevoir en collectif, dessiné et contrôlé.' },
-
-  // Gabarit réglementaire — M24. OUTILS-ETUDES-1 : SORT du menu Outils (`hidden`) pour ne vivre que dans la
-  // page Études (carte « Les plus utilisées »). Route #m=gabarit conservée (fiche, deep-link, document PDF).
-  { key: 'gabarit', num: 'M24', group: 'parcelle', hidden: true,
-    label: 'Gabarit réglementaire', desc: 'Où et jusqu’où implanter, selon les règles.' },
 
   // Estimer un bien — N1 (clé interne `analyser-annonce`). OUTILS-ETUDES-1 : SORT du menu Outils (`hidden`)
   // pour ne vivre que dans la page Études (carte « Toutes les études »). Route #m=analyser-annonce conservée.
