@@ -623,7 +623,7 @@ export function Gabarit() {
           COCORICO-2 (lot A) — affiché pour tout compte dès que le gabarit est calculé (plus de garde admin). */}
       {target && res && (
         <Bouton niveau="secondaire" ton="vert" data-gabarit-viewer-3d
-          onClick={() => setViewer3dOpen(true)} className="w-full justify-center">
+          onClick={() => setViewer3dOpen(true)} className="w-full shrink-0 justify-center">
           Vue 3D du terrain réel
         </Bouton>
       )}
