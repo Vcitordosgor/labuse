@@ -263,6 +263,9 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
             continue
         vus.add(n)
         cv = getattr(source, "conv_etude", None) or conv
+        from .replats import collecter, assemblages
+        stock = {}
+        independants = set()
         # L'orientation et la largeur du replat diffèrent du terrain entier.
         # Comparer la profondeur gagnante à plat et les extrêmes du catalogue.
         profondeurs = [cv.profondeur_m]
@@ -304,6 +307,15 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
                 poses = 0
                 for part in parts[:24 if dessin == "parallele" else 60]:
                     g = frame.to_local(part)
+                    if type_projet == "collectif" and (part.wkb, profondeur) not in independants:
+                        independants.add((part.wkb, profondeur))
+                        # Un replat doit pouvoir accueillir une petite aile même si la
+                        # barre de départ lui retirerait une partie de son assise.
+                        autre = scene_depuis(terrain, Frame.depuis(part))
+                        compact = sorted(repartition, key=cv.empreinte_module_m2)
+                        if poser_dans_morceau(autre, cv, autre.frame.to_local(part), repartition=compact,
+                                              niveaux=n, ref="A"):
+                            collecter(stock, autre, cv)
                     if poses:
                         deja = unary_union([o.geom_local for o in scene.of("batiment_emprise")])
                         g = g.difference(deja.buffer(ecart))
@@ -319,6 +331,8 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
                     poses += 1
                 if not poses:
                     continue
+                if type_projet == "collectif":
+                    collecter(stock, scene, cv)
                 # Retirer une barre entière si les surfaces ou le stationnement ne tiennent pas.
                 for nombre in range(poses, 0, -1):
                     essai = copy(scene)
@@ -342,6 +356,16 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
                             trouve = True
                     if trouve:
                         break
+        minimum = (cotes.comparaison or {}).get("capacite_terrain") or 0
+        for sc, config in assemblages(stock, terrain, ecart_min if stock else 0, minimum):
+            paquet, _ = moteur._evaluer(terrain, sc.frame, config, regles, "barres_multiples",
+                                        n, 1., repartition, stationnement, niveaux_ss,
+                                        type_projet, scene_preparee=sc)
+            if paquet:
+                paquet[0].conv_etude = config
+                paquet[0].implantation_pente = "independant"
+                cle = moteur._clef(objectif, paquet[5], paquet[1], n, "barres_multiples", 1.)
+                candidats.append((cle, paquet, "barres_multiples", n, 1.))
         if len(vus) >= 3:
             break
     return candidats

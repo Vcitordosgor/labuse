@@ -854,8 +854,22 @@ def verifier_geometrie(scene: Scene, terrain, conv: Conventions, cap: Capacite,
     checks.append(CheckGeo(f"dégagement d'allée ≥ {conv.allee_largeur_m} m au droit des places (mesuré localement)",
                            larg_ok, "" if larg_ok else f"{pince:.1f} m² de dégagement sous la largeur requise"))
 
-    dim_ok = all(module_aux_dimensions(o.geom_local, conv.largeur_module(o.type_logement),
-                                       conv.profondeur_logement_m()) for o in modules)
+    def dimension_module(o):
+        profondeur = getattr(scene, "profondeurs_ailes", {}).get(o.ref)
+        if profondeur is None:
+            return module_aux_dimensions(o.geom_local, conv.largeur_module(o.type_logement),
+                                         conv.profondeur_logement_m())
+        from dataclasses import replace
+        from shapely.geometry import LineString
+        cv = replace(conv, profondeur_m=profondeur)
+        rectangle = o.geom_local.minimum_rotated_rectangle
+        if rectangle.geom_type != "Polygon" or rectangle.area - o.geom_local.area > 1e-5:
+            return False
+        pts = list(rectangle.exterior.coords)
+        dims = sorted(LineString(pts[i:i+2]).length for i in (0, 1))
+        requis = sorted((cv.largeur_module(o.type_logement), cv.profondeur_logement_m()))
+        return all(d >= r - 1e-6 for d, r in zip(dims, requis))
+    dim_ok = all(dimension_module(o) for o in modules)
     checks.append(CheckGeo("dimensions modules ≥ convention", dim_ok))
 
     # ETUDE-V6-2 (Lot 3) — en sous-sol, les places sont au niveau −1 (aucun objet « place » au sol) :
