@@ -1666,6 +1666,11 @@ def valider_entree_etude(entree: dict) -> None:
     if type_projet not in _TYPES_PROJET:
         raise ValueError(f"type de projet inconnu : {type_projet}")
     programme = entree.get("programme") or {}
+    if "commande" in programme and type(programme["commande"]) is not bool:
+        raise ValueError("Indiquez si le programme est commandé.")
+    if programme.get("commande") and (programme.get("mode") != "maximum" or
+                                       type_projet not in ("collectif", "collectif_villas", "social", "senior", "etudiante")):
+        raise ValueError("Choisissez une opération collective pour la recherche sur commande.")
     if type_projet == "foyers":
         if not entree.get("idus") or any(not idu.startswith("97411") for idu in entree["idus"]):
             raise ValueError("Barème des foyers vérifié seulement à Saint-Denis.")
@@ -1676,7 +1681,7 @@ def valider_entree_etude(entree: dict) -> None:
     if type_projet == "collectif_villas":
         if not entree.get("idus") or any(not idu.startswith("97411") for idu in entree["idus"]):
             raise ValueError("Collectif avec villas disponible seulement à Saint-Denis pour le barème commun de stationnement.")
-        if (programme.get("mode") != "maximum" or programme.get("parts") != {"T2": 30, "T3": 40, "T4": 30}
+        if (programme.get("mode") != "maximum" or (not programme.get("commande") and programme.get("parts") != {"T2": 30, "T3": 40, "T4": 30})
                 or programme.get("rdc") or programme.get("fixes") or programme.get("lignes")
                 or entree.get("stationnement") == "rdc"):
             raise ValueError("Collectif avec villas T4 uniquement en capacité maximale, hors stationnement sous immeuble au RDC.")
@@ -1705,7 +1710,9 @@ def valider_entree_etude(entree: dict) -> None:
     if programme.get("mode") == "maximum":
         if type_projet == "lotissement":
             raise ValueError("Le maximum de logements concerne les projets de logements collectifs.")
-        ProgrammeMaximum.lire(programme)
+        lu = ProgrammeMaximum.lire(programme)
+        if lu.commande and bool(lu.commande.villas) != (type_projet == "collectif_villas"):
+            raise ValueError("La part des villas est réservée au collectif avec villas et doit y être précisée.")
 
 
 
@@ -1789,7 +1796,8 @@ def _calculer_payload(session, entree, cotes):
     maximum = None
     if programme and programme.get("mode") == "maximum":
         maximum = ProgrammeMaximum.lire(programme)
-        repartition = _entrelacer(maximum.parts)
+        div = gcd(*maximum.parts.values()) if maximum.commande else 1
+        repartition = _entrelacer({k:n//div for k,n in maximum.parts.items()})
         objectif = "plus_logements"
         _, _, surfaces = _programme_vers_demande(programme)
         if surfaces:
@@ -1801,6 +1809,8 @@ def _calculer_payload(session, entree, cotes):
         if (maximum.parts.get("Studio") or maximum.fixes.get("Studio")) and not _specs_max:
             _specs_max = specs_programme({"lignes": [{"type": "Studio"}]})
         conv = conventions_programme(conv, _specs_max, programme)
+        if maximum.commande:
+            conv = maximum.commande.conventions(conv)
         if type_projet == "foyers" and not conv.rdc_activite:
             from dataclasses import replace
             conv = replace(conv, rdc_activite={"usage": "local_commun",
@@ -1877,6 +1887,8 @@ def _calculer_payload(session, entree, cotes):
         _pg = _v.get("programme") if not _v.get("absente") else None
         if isinstance(_pg, dict):
             _pg["mixite_satisfaite_social"] = (type_projet == "social")
+            if maximum and maximum.commande:
+                _pg["commande"] = maximum.commande.bilan(_pg["par_type"], _pg["shab_par_type_m2"])
             if maximum and stationnement == "sous_sol" and _v["stationnement"]["places_sous_sol"]:
                 _v["stationnement"]["prix_sous_reserve"] = not any(
                     c["resultat"] == "Échoué" for c in _v["controles"])
@@ -1953,9 +1965,11 @@ def _calculer_payload(session, entree, cotes):
     if aucune_implantation:
         if type_projet == "collectif_villas":
             cotes.comparaison = None
-            message = "Aucun plan combinant collectif et villas T4 avec stationnement n’a été trouvé."
+            message = "Aucun plan combinant collectif et villas avec stationnement n’a été trouvé."
         else:
             message = "Aucune implantation trouvée avec la composition et les hypothèses choisies."
+        if maximum.commande:
+            message = "Aucun plan trouvé avec les surfaces et la répartition commandées à cinq points près."
     if (type_projet not in ("lotissement", "maisons") and capacite_maximale is not None
             and (capacite_maximale.get("logements") or 0) <= 1):
         aucune_implantation = True

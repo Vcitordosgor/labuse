@@ -477,6 +477,13 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
                 from .urbain import hall_pied_de_cage
                 hall_pied_de_cage(scene)
             scene.objets = [o for o in scene.objets if not (o.kind == "module" and o.niveau == 0)]
+        commande = getattr(conv, "commande", None)
+        mixte_final = commande and any(o.type_logement in ("Villa", "Villa duplex") for o in scene.of("module"))
+        if commande and not mixte_final:
+            commande.redistribuer(scene, conv)
+            if not commande.ajuster(scene):
+                return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0., 0, None,
+                                      "Répartition commandée hors tolérance")
         objets_batiment = [o for o in scene.objets if o.kind not in ("place", "allee", "acces")]
         cible = cap_mod._places_imposees(scene, conv, regles, type_projet)[0] or 0
         # ETUDE-V6-2 (Lot 3) — sous-sol : places au niveau −1 (le sol reste libre → plus de logements) ;
@@ -514,6 +521,9 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
                                       "aucune place entière sous le bâtiment")
         scene.logements_retires_stationnement = retirer_pour_stationnement(scene, conv, regles, type_projet,
                                                                           _places_ok or 0, repartition)
+        if commande and not mixte_final and not commande.ajuster(scene):
+            return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0., 0, None,
+                                  "Répartition non tenue après stationnement")
         poser_espaces_libres(scene)
         scene.finaliser_monde()
         if getattr(terrain, "mitoyennes", ()) and not batiment_en_limite(
@@ -521,6 +531,9 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
             return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0.0, 0, None,
                                   "variante en limite sans bâtiment posé sur la limite")
         cap = cap_mod.calculer(scene, conv, regles, terrain, type_projet)
+        if commande and not commande.conforme(cap, scene, conv, final=mixte_final):
+            return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0., 0, None,
+                                  "Surfaces ou répartition hors commande")
         checks = ctrl_mod.verifier_geometrie(scene, terrain, conv, cap, regles)
         controles = ctrl_mod.controles_reglementaires(scene, terrain, conv, cap, regles)
         geo_ok = ctrl_mod.geometrie_valide(checks)
@@ -1779,6 +1792,10 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
         faisables.extend(ajouts)
         candidats.extend(essais)
         faisables.sort(key=lambda it: it[0], reverse=True)
+    if getattr(conv, "commande", None):
+        faisables = [item for item in faisables if conv.commande.conforme(item[1][1], item[1][0], conv)]
+        if not faisables:
+            return ([], [], None, "Aucun plan conforme à la commande.", terrain, regles, conv, None)
     if maximum and cotes is not None:
         from .capacite_terrain import choisir
         from .relief_terrain import charger_projet as lire_relief
@@ -1802,7 +1819,7 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
             mixtes = completer_collectif(adaptes, regles, conv, objectif, repartition,
                                           stationnement_mode, niveaux_sous_sol, cotes)
             if not mixtes:
-                return ([], [], None, "Aucun plan combinant collectif et villas T4 avec stationnement n’a été trouvé.",
+                return ([], [], None, "Aucun plan combinant collectif et villas avec stationnement n’a été trouvé.",
                         terrain, regles, conv, None)
             faisables = mixtes
             adaptes, cotes.comparaison = choisir(mixtes, cotes, regles, conv)

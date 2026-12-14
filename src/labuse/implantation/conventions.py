@@ -83,6 +83,7 @@ class Conventions:
     profondeurs_essai: tuple = ()
     # Passage à ménager au nez des places pour la voie de desserte de cette opération.
     passage_desserte_m: float = 0.0
+    commande: Any = None
 
     @property
     def toiture_m(self) -> float:

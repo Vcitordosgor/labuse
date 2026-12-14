@@ -1,3 +1,4 @@
+import { ProgrammeCommande, description as texteCommande, valide as commandeValide, type Programme as Commande } from './ProgrammeCommande'
 import { useCalculEtude } from './useCalculEtude'
 // ETUDE-ECRAN-1 — LE nouvel écran de l'Étude de faisabilité (maquette validée par Vic le 10/12/2026).
 // Remplace EtudeV6 dans l'overlay Docs (monté par EtudeEcran). Cinq écrans : ① Parcelles · ② Projet ·
@@ -53,7 +54,7 @@ const PROJETS: { k: ProjetK; label: string; desc: string; park: string; horsMaqu
   { k: 'senior', label: 'Résidence senior', desc: 'Logements adaptés avec services communs.', park: "Plafond sous conditions d’éligibilité à l’article L. 151-35. Vérifier la catégorie de résidence."  },
   { k: 'social', label: 'Logement social', desc: 'Logements locatifs aidés.', park: LOI_L151 },
   { k: 'foyers', label: 'Foyers et résidences', desc: 'Saint-Denis · personnes âgées ou en situation de handicap, en studios autonomes.', park: 'PLU XVII p. 19 · une place pour trois logements.' },
-  { k: 'collectif_villas', label: 'Collectif et villas', desc: 'Saint-Denis · appartements et maisons T4 sur une même unité foncière.', park: 'Parking groupé en surface ou en sous-sol.' },
+  { k: 'collectif_villas', label: 'Collectif et villas', desc: 'Saint-Denis · appartements et maisons sur une même unité foncière.', park: 'Parking groupé en surface ou en sous-sol.' },
   { k: 'maisons', label: 'Maisons et villas', desc: 'T4 de plain-pied ou à étage, isolés ou jumelés sur le même terrain.', park: 'Parking groupé en surface. Sans division parcellaire.' },
   { k: 'lotissement', label: 'Lotissement', desc: 'Division du terrain en lots à bâtir, avec une voie de desserte.', park: 'Périmètre résidentiel complet ou contour GeoJSON importé.' },
 ]
@@ -98,6 +99,8 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(rouvrir ? 5 : 1)
   const [sel, setSel] = useState<string[]>(initialIdus ?? [])
   const [projet, setProjet] = useState<ProjetK | null>(null)
+  const [commande, setCommande] = useState<Commande>()
+  const [petits, setPetits] = useState(false)
   const [maximum, setMaximum] = useState(false)
   const [usage, setUsage] = useState<'' | 'commerce' | 'bureaux' | 'local_commun'>('')
   const [surfaceLocal, setSurfaceLocal] = useState('')
@@ -127,6 +130,8 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     setUsage(rouvrir.programme?.rdc?.usage ?? '')
     setSurfaceLocal(String(rouvrir.programme?.rdc?.surface_m2 ?? ''))
     setMaximum(rouvrir.programme?.mode === 'maximum')
+    setCommande(rouvrir.programme?.commande ? rouvrir.programme : undefined)
+    setPetits(rouvrir.programme?.parts?.T1 === 100 && !rouvrir.programme.commande)
     const lignes = rouvrir.programme?.lignes ?? []
     const t = PROJETS.find(p => p.k === rouvrir.type_projet)
     if (t) setProjet(t.k)
@@ -210,6 +215,9 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   })
   const lancer = () => {
     const body = corps()
+    if (commande) body.programme = { ...commande, rdc: body.programme?.rdc }
+    else if (petits && maximum && (projet === 'social' || projet === 'collectif'))
+      body.programme = { ...body.programme, mode: 'maximum', parts: { T1: 100 } }
     if (secteur) body.hypotheses = { ...body.hypotheses, secteur_avap: secteur }
     retenir(undefined); garder(undefined)
     setRecette(body); setArchive(false); setRef(null); setStep(4)
@@ -250,7 +258,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   useEffect(() => { if (step === 4 && (analyse.isSuccess || analyse.isError)) setStep(analyse.isError ? 3 : 5) }, [analyse.isSuccess, analyse.isError, step])
 
   const contiguOk = sel.length > 0 && !!v?.contiguite.ok
-  const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet : (projet === 'foyers' || projet === 'collectif_villas') ? sel.every(i => i.startsWith('97411')) : projet === 'maisons' ? true : projet === 'lotissement' ? cible > 0 && !erreurContour && !lectureContour : (!usage || localValide) && (maximum || (total > 0 && valideSurfaces))
+  const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet && (!commande || commandeValide(commande)) : commande && !commandeValide(commande) ? false : (projet === 'foyers' || projet === 'collectif_villas') ? sel.every(i => i.startsWith('97411')) : projet === 'maisons' ? true : projet === 'lotissement' ? cible > 0 && !erreurContour && !lectureContour : (!usage || localValide) && (maximum || (total > 0 && valideSurfaces))
 
   // ── en-tête commun ──
   const titre = useMemo(() => {
@@ -308,8 +316,8 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     { k: 'Surface', v: v?.union.aire_cadastrale_m2 ? `${fmtInt(v.union.aire_cadastrale_m2)} m²` : dash },
     { k: 'Zone du PLU', v: v?.parcelles?.[0]?.zone_plu ?? dash },
     { k: 'Type de projet', v: projet ? PROJETS.find((p) => p.k === projet)!.label : dash },
-    { k: 'Programme', v: projet === 'foyers' ? 'Studios et services communs' : projet === 'collectif_villas' ? 'Collectif et villas T4' : projet === 'maisons' ? 'Maisons T4' : maximum && projet !== 'lotissement' ? 'Capacité maximale' : total ? `${total} logement${total > 1 ? 's' : ''}` : dash },
-    { k: 'Détail', v: !maximum && total ? PROG.filter((p) => cnt[p.k] > 0).map((p) => `${cnt[p.k]} ${p.k}`).join(' · ') : dash },
+    { k: 'Programme', v: commande ? 'Programme commandé' : projet === 'foyers' ? 'Studios et services communs' : projet === 'collectif_villas' ? 'Collectif et villas T4' : projet === 'maisons' ? 'Maisons T4' : maximum && projet !== 'lotissement' ? 'Capacité maximale' : total ? `${total} logement${total > 1 ? 's' : ''}` : dash },
+    { k: 'Détail', v: commande ? texteCommande(commande) : !maximum && total ? PROG.filter((p) => cnt[p.k] > 0).map((p) => `${cnt[p.k]} ${p.k}`).join(' · ') : dash },
     { k: 'Stationnement', v: (projet === 'foyers' || projet === 'collectif_villas') ? 'Surface et sous-sol comparés' : projet === 'maisons' ? 'Surface' : maximum && projet !== 'lotissement' ? usage ? 'Surface et sous-sol comparés' : 'Quatre modes comparés' : step >= 3 ? (park === 'ss' ? 'Sous-sol, 1 niveau' : 'Aérien') : dash },
     { k: 'Places exigées', v: !maximum && total && places != null ? String(places) : 'À vérifier' },
   ]
@@ -343,7 +351,10 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     <div className="flex min-h-full flex-col bg-bg text-txt">
       {Entete}
       {step === 1 && <EtapeParcelles {...{ sel, setSel, v, valide, geo1, RecapCol }} />}
-      {step === 2 && <EtapeProjet {...{ projet, setProjet, RecapCol, avap, secteur }}
+      {step === 2 && <EtapeProjet {...{ projet, RecapCol, avap, secteur }}
+        setProjet={(t: ProjetK) => { if (t !== projet) { setCommande(undefined); setPetits(false) }; setProjet(t) }}
+        saisie={projet && ['collectif','social','etudiante','senior','collectif_villas'].includes(projet) &&
+          <ProgrammeCommande projet={projet} valeur={commande} choisir={p => { setCommande(p); if (p) setMaximum(true) }} />}
         choisirSecteur={(secteur: string) => declarer({ terrain: cleTerrain, secteur })} />}
       {step === 3 && projet === 'foyers' && <section className="grid gap-5 p-6 md:grid-cols-2">
         <div><h2 className="text-xl font-semibold">Capacité en foyers</h2>
@@ -354,8 +365,8 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
       </section>}
       {step === 3 && projet === 'collectif_villas' && <section className="grid gap-5 p-6 md:grid-cols-2">
         <div><h2 className="text-xl font-semibold">Capacité en collectif et villas</h2>
-          <p>Le calcul cherche des villas T4 de plain-pied ou à étage selon la hauteur autorisée autour des bâtiments collectifs, sans division. Les accès individuels restent à étudier.</p>
-          <p>Répartition indicative du collectif · 30 % de T2, 40 % de T3, 30 % de T4.</p>
+          <p>Le calcul cherche des villas de plain-pied ou à étage selon la hauteur autorisée autour des bâtiments collectifs, sans division. Les accès individuels restent à étudier.</p>
+          <p>{commande ? texteCommande(commande) : "Répartition indicative du collectif · 30 % de T2, 40 % de T3, 30 % de T4."}</p>
           {!sel.every(i => i.startsWith('97411')) && <p role="alert">Barème commun vérifié seulement à Saint-Denis. Choisissez une autre opération.</p>}
         </div>{RecapCol}
       </section>}
@@ -405,8 +416,14 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
           {usage && <p className="w-full">{!localValide ? 'Précisez la surface du local pour continuer.' :
             'Le local remplace des modules entiers. Bilan des logements avec parking si le barème est établi. Local hors chiffrage.'}</p>}
         </div>
-        <label><input type="checkbox" checked={maximum} onChange={e => setMaximum(e.target.checked)} /> Rechercher la capacité maximale</label>
-        {maximum && <p>Meilleure capacité dessinée pour la répartition suivante : {projet === 'etudiante' || projet === 'senior' ? '100 % studios' : '30 % T2, 40 % T3, 30 % T4'}. Les contrôles du plan précisent les réserves.</p>}
+        <label><input type="checkbox" checked={maximum} disabled={!!commande} onChange={e => setMaximum(e.target.checked)} /> Rechercher la capacité maximale</label>
+        {commande && <p>{texteCommande(commande)} · Répartition à cinq points près. Modification à l’étape Projet.</p>}
+        {maximum && !commande && (projet === 'collectif' || projet === 'social') &&
+          <div className="my-3 flex gap-4">
+            <label><input type="radio" name="profil" checked={!petits} onChange={() => setPetits(false)} /> Mélange équilibré</label>
+            <label><input type="radio" name="profil" checked={petits} onChange={() => setPetits(true)} /> Maximum de logements · 100 % T1</label>
+          </div>}
+        {maximum && !commande && !petits && <p>Meilleure capacité dessinée pour la répartition suivante : {projet === 'etudiante' || projet === 'senior' ? '100 % studios' : '30 % T2, 40 % T3, 30 % T4'}. Les contrôles du plan précisent les réserves.</p>}
       </section>}
       {step === 3 && projet !== 'maisons' && projet !== 'foyers' && projet !== 'collectif_villas' && projet !== 'lotissement' && maximum && <div className="p-4">{RecapCol}</div>}
       {step === 3 && projet !== 'maisons' && projet !== 'foyers' && projet !== 'collectif_villas' && projet !== 'lotissement' && !maximum && <EtapeProgramme {...{ cnt, setCnt, srf, setSrf, setExt, valideSurfaces, surfOf, varOf, modifiee, total, shabVarangues, places, projet, park, setPark, pctAffiche, setPctAffiche, jauge, statioData: saisie === programme ? statio.data : undefined, RecapCol }} />}
@@ -488,7 +505,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         {resultat?.terrain?.voie_hypothese && <p className="text-amber">Voie supposée · alignement à confirmer</p>}
         {base.surfaceRequise && <p className="text-sm text-txt-mut">Le dessin en sous-sol est une variante secondaire. Son accès reste à démontrer.</p>}
       </section>}
-      {step === 5 && resultat && active && solution && <EcranEtude payload={resultat} variante={active} selectionner={setRef} onModifier={() => setStep(3)}
+      {step === 5 && resultat && active && solution && <EcranEtude payload={resultat} variante={active} selectionner={setRef} onModifier={() => setStep(commande ? 2 : 3)}
         comparaison={<Comparer key={JSON.stringify([resultat.revision_id, active.ref])} actuel={solution} base={base} autre={autre} garder={garder} choisir={choisir} />}
         bilan={prix && planPrix ? <BilanVariante key={JSON.stringify([prix.resultat.revision_id, prix.ref, prix.demande.annexe_economique])}
           solution={prix} enSurface={base.surfaceRequise} enCours={!!pdf.enCours}
@@ -660,7 +677,7 @@ function Chiffre1({ val, lib, sub }: { val: string; lib: string; sub?: string })
 }
 
 // ── Étape 2 — Projet ────────────────────────────────────────────────────────────────────────────────
-function EtapeProjet({ projet, setProjet, RecapCol, avap, secteur, choisirSecteur }: any) {
+function EtapeProjet({ projet, setProjet, RecapCol, avap, secteur, choisirSecteur, saisie }: any) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 md:flex-row md:gap-6 md:p-6">
       <div className="min-w-0 flex-1">
@@ -692,6 +709,7 @@ function EtapeProjet({ projet, setProjet, RecapCol, avap, secteur, choisirSecteu
             )
           })}
         </div>
+        {saisie}
       </div>
       {RecapCol}
     </div>
@@ -921,13 +939,21 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
         <div className="rounded-md border border-line bg-surface-2 p-4">
           <div className="text-[11px] uppercase tracking-wide text-txt-mut">{PROJETS.find(p => p.k === payload.entrees?.type_projet)?.label ?? 'Étude'} · {payload.revision_id?.slice(3, 11)}</div>
           <h2 className="my-2 text-lg font-semibold text-txt-hi">{payload.reserve_terrain ? 'Esquisse écartée · ' : payload.entrees?.programme_mode === 'maximum' ? 'Capacité dessinée · ' : `${d?.demande ?? '—'} demandés · `}{archiveIncoherente ? '—' : d?.plan ?? '—'} au plan</h2>
-          {!!variante.resume.villas && !archiveIncoherente && <p>{variante.resume.logements - variante.resume.villas} en collectif et {variante.resume.villas} en maison individuelle T4. Accès individuels à vérifier.</p>}
+          {payload.entrees?.programme_maximum?.startsWith('Programme commandé') &&
+            <details className="mb-2 text-sm"><summary className="cursor-pointer text-mint">Programme commandé</summary>
+              <p>{payload.entrees.programme_maximum}</p></details>}
+          {!!variante.resume.villas && !archiveIncoherente && <p>{variante.resume.logements - variante.resume.villas} en collectif et {variante.resume.villas} en maison individuelle. Accès individuels à vérifier.</p>}
           <a className="mb-2 inline-block text-sm text-mint underline xl:hidden" href="#etude-dessin">Voir le dessin de cette variante</a>
           {archiveIncoherente && <p role="alert" className="text-coral">Le total archivé contredit le résumé du plan. Relancer le calcul.</p>}
-          <table className="w-full text-right text-sm tabular-nums">
+          {variante.programme.commande && !archiveIncoherente ? <div className="text-sm">
+            {variante.programme.commande.map(l => <div key={l.type_logement} className="border-t border-line py-2">
+              <strong>{l.logements} {l.type_logement}</strong> sur {l.base} · {l.obtenu_pct == null ? '—' : fmtDec(l.obtenu_pct, 1) + ' %'} pour {fmtDec(l.vise_pct, 1)} % visés
+              <p className="text-xs text-txt-mut">{l.moyenne_m2 == null ? 'Surface non mesurée' : fmtDec(l.moyenne_m2, 1) + ' m² en moyenne'} · {l.vise_m2 == null ? 'hypothèse du catalogue' : fmtDec(l.vise_m2, 1) + ' m² visés'}</p>
+            </div>)}
+          </div> : <table className="w-full text-right text-sm tabular-nums">
             <thead className="text-xs text-txt-mut"><tr><th className="text-left">Type</th><th>Demande</th><th>Plan</th><th>Manque</th></tr></thead>
             <tbody>{d?.lignes.map(l => <tr key={l.type} className="border-t border-line"><td className="py-1 text-left">{l.type}</td><td>{l.demande ?? '—'}</td><td>{l.plan ?? '—'}</td><td className={l.manque ? 'text-coral' : 'text-txt-mut'}>{l.manque ?? '—'}</td></tr>)}</tbody>
-          </table>
+          </table>}
           {variante.programme.duplex && <details className="mt-2 text-xs">
             <summary className="cursor-pointer text-mint">Duplex sur le plan · {variante.programme.duplex.apparies} {variante.programme.duplex.apparies > 1 ? 'paires' : 'paire'} de modules</summary>
             <p className="mt-2">Chaque paire compte une fois, au niveau bas. L’escalier intérieur reste à dessiner.</p>

@@ -178,7 +178,9 @@ def comparer(session, terrain, conv, rep, maximum, secteur=None):
                 cal = calage(zs, voie, cv, n, he, h)
                 if cal is None or cap.logements <= (resultat["logements"] or 0):
                     continue
-                resultat.update(**cal, logements=cap.logements, niveaux=n, surface_m2=cap.sdp_m2,
+                if getattr(maximum, "commande", None):
+                    resultat["commande"] = maximum.commande.bilan(cap.par_type, cap.shab_par_type_m2)
+                resultat.update(**cal, logements=cap.logements, par_type=cap.par_type, niveaux=n, surface_m2=cap.sdp_m2,
                                 emprise_m2=round(bati.area, 2), places=cap.places, recul_m=recul,
                                 voie_retrait_m=round(min(bati.distance(g) for g in terrain.voie_edges), 2),
                                 arbres=ceil(((terrain.aire_union_m2 or terrain.aire_dessin_m2)-bati.area)/100),
@@ -239,6 +241,8 @@ def front(terrain, cv, n, rep, recul):
             return
         o.geom_local = g
     bati.geom_local = bande
+    if getattr(cv, "commande", None):
+        scene.plateau_urbain = True
     for niveau in range(n):
         pieces = [o.geom_local for o in scene.objets if o.niveau == niveau]
         if unary_union(pieces).symmetric_difference(bande).area > 1e-6:
@@ -250,6 +254,8 @@ def publier(payload, session, terrain, conv, rep, maximum):
     """Le tableau reste distinct du plan pour le prix, y compris à la réouverture."""
     avap = payload["secteurs_avap"]
     secteur = avap.get("secteur")
+    if getattr(maximum, "commande", None):
+        payload["entrees"].update(programme_mode="maximum", programme_maximum=maximum.description())
     avap.update(comparer(session, terrain, conv, rep, maximum, secteur))
     avap["assiette_m2"] = round(terrain.aire_nette_m2, 2)
     avap["lignes"] = [s for s in avap["lignes"] if not s.startswith("AVAP art. 4")]
@@ -270,6 +276,10 @@ def publier(payload, session, terrain, conv, rep, maximum):
                 f"· {ligne['limites']} limite(s) touchée(s) · retrait séparatif sinon {ligne['recul_m']} m "
                 f"· espace commun requis {ligne['commun_m2']:.2f} m² · {ligne['arbres']} arbres à prévoir "
                 f"· minimum {ligne['minimum_places']} places.").replace(".", ",").rstrip(",") + "."
+            if ligne.get("par_type"):
+                ligne["detail"] += " " + " · ".join(f"{n} {t}" for t,n in ligne["par_type"].items() if n)
+    if getattr(maximum, "commande", None):
+        avap["precisions"] += " " + maximum.description()
     payload.pop("motif_hors_perimetre", None)
     payload["terrain"].pop("hors_perimetre", None)
     payload.update(hors_perimetre=False, statut_global="hypothèses patrimoniales",

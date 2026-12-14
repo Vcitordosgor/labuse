@@ -230,10 +230,12 @@ def _mixte(plans, regles, conv, objectif, repartition, mode, niveaux_ss, cotes, 
         if terrain.mitoyennes or source.of("mur_limite") or any(o.comble for o in source.objets):
             continue
         cv = getattr(source, "conv_etude", None) or conv
-        t = "T4"
+        commande = getattr(cv, "commande", None)
+        base = "Villa" if commande else "T4"
+        t = base
         if niveaux_villa == 2:
-            t = "T4 duplex"
-            cv = replace(cv, modules={**cv.modules, t: replace(cv.modules["T4"], duplex=True)})
+            t = base + " duplex"
+            cv = replace(cv, modules={**cv.modules, t: replace(cv.modules[base], duplex=True)})
         frame = source.frame
         distance = max(4., cv.retrait_inter_barre_m)
         if regles.distance_constructions.est_chiffrable:
@@ -262,7 +264,12 @@ def _mixte(plans, regles, conv, objectif, repartition, mode, niveaux_ss, cotes, 
         if maxi < 1:
             continue
         dessins = []
-        for largeur in (cv.largeur_module(t) * niveaux_villa**.5, cv.profondeur_logement_m() / niveaux_villa**.5):
+        largeurs = (cv.largeur_module(t) * niveaux_villa**.5, cv.profondeur_logement_m() / niveaux_villa**.5)
+        if commande and niveaux_villa == 2:
+            # Deux demi-planchers de même contour. Essayer aussi le module conventionnel
+            # dans ses deux orientations, avec son contrôle de dimensions inchangé.
+            largeurs += (cv.largeur_module(t), cv.profondeur_logement_m())
+        for largeur in dict.fromkeys(largeurs):
             for decalage in (0., .5):
                 blocs = []
                 for (g,) in grille(libre, surface, largeur, 1, distance, decalage):
@@ -283,7 +290,11 @@ def _mixte(plans, regles, conv, objectif, repartition, mode, niveaux_ss, cotes, 
                 if eligibles:
                     dessins.append(eligibles)
         for blocs in sorted(dessins, key=len, reverse=True):
-            for taille in sorted({len(blocs), len(blocs)//2, 1}, reverse=True):
+            tailles = sorted({len(blocs), len(blocs)//2, 1}, reverse=True)
+            if commande:
+                tailles = [k for k in range(len(blocs), 0, -1)
+                           if abs(k*1000 - commande.villas*(appartements+k)) <= 50*(appartements+k)]
+            for taille in tailles:
                 if taille <= 0:
                     continue
                 scene = dessiner(terrain, frame, blocs[:taille], niveaux_villa, t)

@@ -2744,6 +2744,8 @@ export interface EtudeScenario {
   controles_compte: { reussi: number; echoue: number; non_effectue: number; non_applicable: number; a_confirmer?: number }
   programme: {
     par_type: Record<string, number>; shab_par_type_m2: Record<string, number>
+    commande?: Array<{ type_logement: string; logements: number; base: number; vise_pct: number; obtenu_pct: number | null
+      vise_m2: number | null; moyenne_m2: number | null }>
     shab_estimee_m2: number; ratio_shab_sdp: number | null
     mixite_applicable: boolean | null; logements_aides_imposes: number | null
     sdp_aidee_imposee_m2: number | null
@@ -3064,6 +3066,7 @@ export interface EtudeIn {
   // ETUDE-V6-5 — nombre de niveaux de sous-sol (1 par défaut, 2 au choix) ; sans objet en aérien.
   niveaux_sous_sol?: number
   programme?: { mode: 'propose' | 'saisi' | 'maximum' | 'repartition'; parts?: Record<string, number>; fixes?: Record<string, number>;
+    commande?: boolean; surfaces?: Record<string, number>; interieur?: boolean; part_villas?: number; type_villa?: "T4" | "T5"
     // ETUDE-PRO-1 (phase 2a) — répartition en pourcentages : nombre total, ou null = le maximum.
     total?: number | null
     // ETUDE-REPRISE-4 (étape 10) — programme réel : Studio/T5, deux tailles d'un type, ligne aidée, duplex ;

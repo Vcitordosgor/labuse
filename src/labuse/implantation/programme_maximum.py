@@ -1,6 +1,7 @@
 """Composition du programme pour une recherche du plus grand nombre de logements."""
 from collections import Counter
 from dataclasses import dataclass
+from .commande import Commande
 
 
 # ETUDE-PRO-1 (phase 2) — types acceptés dans une répartition en pourcentages : le Studio (type distinct du T1,
@@ -18,9 +19,13 @@ def repartir_total(parts: dict[str, int], total: int) -> dict[str, int]:
 class ProgrammeMaximum:
     fixes: dict[str, int]
     parts: dict[str, int]
+    commande: Commande | None = None
 
     @classmethod
     def lire(cls, programme):
+        if programme.get("commande") is True:
+            c = Commande.lire(programme)
+            return cls({}, c.parts, c)
         def lire_table(champ, borne):
             valeurs = programme.get(champ, {})
             if not isinstance(valeurs, dict) or any(
@@ -39,9 +44,10 @@ class ProgrammeMaximum:
     def cible(self, total):
         reste = max(0, total - sum(self.fixes.values()))
         # Arrondi au plus fort reste sur le programme entier, même avec plusieurs bâtiments.
+        denom = 1000 if self.commande else 100
         quotas = {t: reste * part for t, part in self.parts.items()}
-        complement = {t: q // 100 for t, q in quotas.items()}
-        ordre = sorted(quotas, key=lambda t: (quotas[t] % 100, self.parts[t], t), reverse=True)
+        complement = {t: q // denom for t, q in quotas.items()}
+        ordre = sorted(quotas, key=lambda t: (quotas[t] % denom, self.parts[t], t), reverse=True)
         for t in ordre[:reste - sum(complement.values())]:
             complement[t] += 1
         return {**self.fixes, **complement}
@@ -70,6 +76,15 @@ class ProgrammeMaximum:
         return False
 
     def description(self):
+        if self.commande:
+            c = self.commande
+            lignes = [f"{n/10:g} % {t}" for t,n in self.parts.items()]
+            if c.villas:
+                lignes.append(f"{c.villas/10:g} % de villas {c.maison} sur le total")
+            for t in [*c.parts, *(["Villa"] if c.villas else [])]:
+                lignes.append(f"{t} {c.surfaces[t]:g} m²" if t in c.surfaces else f"{t} estimé au catalogue")
+            lignes.append("surfaces saisies hors varangue" if c.interieur else "varangue comprise")
+            return ("Programme commandé à 5 points près · " + " · ".join(lignes)).replace(".", ",")
         elements = [f"{n} {t} imposés" for t, n in self.fixes.items()]
         elements.extend(f"{n} % de {t}" for t, n in self.parts.items())
         return "Maximum de logements · " + " · ".join(elements) + (" (sur le complément)" if self.fixes else "")
