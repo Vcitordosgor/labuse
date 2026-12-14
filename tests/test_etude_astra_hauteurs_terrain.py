@@ -156,3 +156,16 @@ def test_deblai_reparti_sans_depasser_le_plafond():
     for c in details:
         c.update(hauteur_facade_m=3, deblai_m=0)
     assert abaisser(scene, details) == {}
+
+
+def test_jeu_entre_ailes_est_une_preference_et_non_une_obligation():
+    from labuse.implantation.capacite_terrain import abaisser
+    scene = NS(of=lambda _: [NS(ref="A", geom_world=box(0, 0, 10, 10)),
+                             NS(ref="B", geom_world=box(16, 0, 26, 10))])
+    mesures = [dict(ref=ref, hauteur_facade_m=7, limite_m=2.99, deblai_m=1., rdc_m=100)
+               for ref in ("A", "B")]
+    assert abaisser(scene, mesures, jeu=.10) == {"A": 98.9, "B": 98.9}
+    for c in mesures:
+        c["deblai_m"] = 1.99
+    assert not abaisser(scene, mesures, jeu=.10)
+    assert abaisser(scene, mesures) == {"A": 99., "B": 99.}

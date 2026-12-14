@@ -189,9 +189,16 @@ def choisir(faisables, cotes, regles, conv):
             bilan["initial"] = details
         bilan["examines"] += 1
         if plateformes and not espacement(scene, details, regles):
-            cibles = abaisser(scene, details)
-            if cibles:
-                plateformes, details = examiner(scene, cv, regles, cotes, cache, cibles=cibles)
+            # 10 cm de jeu recherchés, sans en faire un minimum réglementaire.
+            # Chaque essai repart des cotes d'origine et repasse le PPR.
+            for jeu in (.10, 0.):
+                cibles = abaisser(scene, details, jeu=jeu)
+                if not cibles:
+                    continue
+                essai, mesures = examiner(scene, cv, regles, cotes, cache, cibles=cibles)
+                if essai and espacement(scene, mesures, regles):
+                    plateformes, details = essai, mesures
+                    break
         if not plateformes or not espacement(scene, details, regles) or not it[1][4] or any(c.resultat == "Échoué" for c in it[1][2]):
             continue
         scene.plateformes_retenues = plateformes
@@ -248,6 +255,7 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
 
     candidats = []
     vus = set()
+    coupes = {}
     for item in sorted(faisables, key=lambda it: -it[1][1].logements):
         source, n = item[1][0], item[3]
         terrain = source.terrain_etude
@@ -275,7 +283,11 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
             if regles.distance_constructions.est_chiffrable:
                 ecart = max(ecart, distance_requise(regles.distance_constructions, n, cv)[0])
             def implantations():
-                for dessin, parts in decoupages(cotes.fond, zone, amplitude):
+                # La profondeur des modules ne modifie pas les courbes de niveau.
+                cle = (zone.wkb, amplitude)
+                if cle not in coupes:
+                    coupes[cle] = list(decoupages(cotes.fond, zone, amplitude))
+                for dessin, parts in coupes[cle]:
                     if dessin != "parallele" and regles.insee == "97411":
                         large = max(ecart_min, min(regles.hauteur_egout.valeur or 0, cv.hauteur_egout_m(n) + borne))
                         if large > ecart_min:
@@ -363,17 +375,26 @@ def decoupages(fond, zone, amplitude):
         # Commencer par l'autre extrémité peut libérer une seconde aile.
         if len(parts) > 1:
             yield "parallele", list(reversed(parts))
-    if not any(simples):
-        return
     glissants = [g for parts in simples for g in parts]
-    for offset in (.25, .75):
-        glissants.extend(bandes(fond, zone, amplitude, offset))
+    supplements = []
+    for pas in (1, 2, 3, 5, 6, 7):
+        parts = bandes(fond, zone, amplitude, pas / 8)
+        if pas in (2, 6):
+            glissants.extend(parts)
+        if parts:
+            supplements.append(parts)
     yield "eventail", sorted(glissants, key=lambda g: (-g.area, g.bounds))
     def altitude(g):
         return fond.lire([g.representative_point()])[0]
     ordonnes = sorted(glissants, key=lambda g: (altitude(g), -g.area))
     yield "aval", ordonnes
     yield "amont", list(reversed(ordonnes))
+    # Les replats parallèles à une autre altitude peuvent donner trois ailes
+    # au lieu de deux. Conserver les essais initiaux en priorité à égalité.
+    for parts in supplements:
+        yield "parallele", parts
+        if len(parts) > 1:
+            yield "parallele", list(reversed(parts))
 
 
 def espacement(scene, details, regles):
@@ -402,7 +423,7 @@ def distances_facades(scene, details, regles):
     return mesures
 
 
-def abaisser(scene, details):
+def abaisser(scene, details, *, jeu=0.):
     """Article 8. Répartir au centimètre le déblai nécessaire entre deux ailes.
 
     Les hauteurs maximales de chaque façade restent enveloppantes. On ne
@@ -420,6 +441,7 @@ def abaisser(scene, details):
         d = surfaces[i].distance(surfaces[j])
         if d <= 1e-6:
             continue
+        d -= jeu
         if d < 4 - 1e-6:
             return {}
         besoin = ceil(100*(a["hauteur_facade_m"]+b["hauteur_facade_m"]-2*d)-1e-6)
