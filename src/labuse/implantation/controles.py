@@ -1563,6 +1563,13 @@ def controles_reglementaires(scene: Scene, terrain, conv: Conventions, cap: Capa
             continue
         a = z["attrs"]
         dp = prescription(a)
+        interdit = z.get("interdit_ss")
+        if interdit is not None and not interdit.is_empty:
+            ouvrages = [o.geom_world for o in scene.objets if o.geom_world is not None
+                        and o.kind in ("place_ss", "allee_ss", "sous_sol_emprise", "rampe")]
+            if any(g.intersection(interdit).area > 1e-6 for g in ouvrages):
+                out.append(ControleReg("Sous-sol en zone interdite", z["lecture_bleue"]["article"],
+                                       "Le plan recoupe une interdiction du PPR.", ECHOUE))
         ppr_details.append(dp)
         out.append(ControleReg(
             "PPR — instruction par zone", f"{a.get('document')} {a.get('code_degre')} ({a.get('approbation')})",

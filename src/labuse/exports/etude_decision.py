@@ -127,6 +127,11 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
                 synthese += (f'<p>{titre} · {texte(c["ref"])} · {texte(h["point"])} aval '
                              f'{nombre(h["hauteur_aval_m"], 2)} m sur {nombre(h["plafond_m"], 2)} m{etat}. '
                              f'{texte(c["source"])}</p>')
+        ecart = terrain.get("distance_critique")
+        if ecart:
+            synthese += (f'<p>Distance {texte(ecart["a"])} – {texte(ecart["b"])} · {nombre(ecart["distance_m"], 3)} m '
+                         f'pour {nombre(ecart["minimum_m"], 3)} m exigés · marge {nombre(ecart["marge_m"], 3)} m '
+                         f'({texte(ecart["article"])}).</p>')
         if terrain.get("disposition") in ("eventail", "aval", "amont"):
             synthese += "<p>Ailes orientées selon les replats du terrain.</p>"
         if terrain.get("rouge_m2"):
@@ -248,7 +253,7 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
     plan += f'<p class="note"><b>Sol disponible · {surface(v.get("pleine_terre_m2"))}</b> avant aménagements complémentaires, dont toute rampe restant à placer. Vérifier les dalles, les cheminements et les prescriptions de risque.</p>'
     for zone in v.get("diagnostic_ppr") or []:
         emprise = (zone.get("intersections_m2") or {}).get("desserte")
-        if zone.get("lecture_bleue") and any((zone.get("intersections_m2") or {}).values()):
+        if zone.get("lecture_bleue"):
             plan += f'<h2>Zone {texte(zone.get("code"))} · pièces à obtenir</h2>'
             plan += '<p class="note">' + texte(" ".join(zone["a_obtenir"])) + '</p>'
             plan += f'<p class="note"><a href="{texte(zone["source_url"])}">Règlement du PPR</a></p>'

@@ -69,3 +69,26 @@ def test_ud_hauteur_prospect_sans_bonus_de_voie():
     assert limites[0][2] == 14.35 and "confirmer" in limites[0][3].citation
     scene.terrain_etude.voie_edges = []
     assert not toit_projet(scene, "A", {}, [], conv, regles, 4)
+
+
+def test_decision_sous_sol_selon_surface_interdite():
+    assert "interdit dans" in zone()["lecture_bleue"]["sous_sol"]
+    assert "sous conditions" in zone("B3")["lecture_bleue"]["sous_sol"]
+    partiel = zone("B2u", [("MOYEN", box(0, 0, 3, 10))])
+    assert "30.00 m²" in partiel["lecture_bleue"]["sous_sol"]
+
+
+def test_retrait_prospect_borne_fenetre_sans_agrandir_assiette(monkeypatch):
+    from labuse.implantation import relief_terrain
+    from shapely.geometry import LineString
+    t = NS(assiette=box(0, 0, 10, 10), autres_edges=[LineString([(-32, 1), (-32, 9)])])
+    monkeypatch.setattr(relief_terrain, "charger", lambda session, assiette, cadre: (assiette.area, cadre))
+    assert relief_terrain.charger_projet(None, t) == (100, (-32, 0, 10, 10))
+
+
+def test_distance_apres_calage_valeurs_publiees():
+    from labuse.implantation.capacite_terrain import distances_facades
+    s = NS(of=lambda _: [NS(ref="X", geom_world=box(0, 0, 5, 5)), NS(ref="Y", geom_world=box(12, 0, 15, 5))])
+    d, = distances_facades(s, [dict(ref="X", hauteur_facade_m=6), dict(ref="Y", hauteur_facade_m=7)],
+                            NS(insee="97411", zone="Um"))
+    assert (d["distance_m"], d["minimum_m"], d["marge_m"]) == (7., 6.5, .5)

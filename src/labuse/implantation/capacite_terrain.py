@@ -196,6 +196,9 @@ def choisir(faisables, cotes, regles, conv):
             continue
         scene.plateformes_retenues = plateformes
         if not retenus:
+            mesures = distances_facades(scene, details, regles)
+            if mesures:
+                bilan["distance_critique"] = min(mesures, key=lambda a: a["marge_m"])
             bilan.update(capacite_terrain=it[1][1].logements, retenu=details, disposition=getattr(scene, "implantation_pente", None))
         retenus.append(it)
         if partiel and bilan["hors_bleu"] is None and not expose(scene, bleu):
@@ -370,9 +373,13 @@ def decoupages(fond, zone, amplitude):
 
 
 def espacement(scene, details, regles):
+    return all(d["marge_m"] >= -1e-6 for d in distances_facades(scene, details, regles))
+
+
+def distances_facades(scene, details, regles):
     """Articles 8 de Saint-Denis. Enveloppe des façades hors toiture, par paire."""
     if regles.insee != "97411" or regles.zone.upper() not in ("UI", "UM", "UH", "UJ", "UD"):
-        return True
+        return []
     from itertools import combinations
     from shapely.ops import unary_union
     murs = scene.of("batiment_emprise")
@@ -380,12 +387,15 @@ def espacement(scene, details, regles):
     for c in details:
         g = unary_union([o.geom_world for o in murs if o.ref == c["ref"]])
         hauteur = c["hauteur_facade_m"]
-        enveloppes.append((g, hauteur))
-    for (a, h), (b, k) in combinations(enveloppes, 2):
+        enveloppes.append((g, hauteur, c["ref"]))
+    mesures = []
+    for (a, h, ra), (b, k, rb) in combinations(enveloppes, 2):
         distance = a.distance(b)
-        if distance > 1e-6 and distance + 1e-6 < max(4., (h+k)/2):
-            return False
-    return True
+        minimum = max(4., (h+k)/2)
+        if distance > 1e-6:
+            mesures.append(dict(a=ra, b=rb, distance_m=distance, minimum_m=minimum,
+                                marge_m=distance-minimum, article=regles.zone + ".8"))
+    return mesures
 
 
 def abaisser(scene, details):

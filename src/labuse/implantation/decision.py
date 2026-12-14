@@ -143,7 +143,7 @@ def decision(payload, variante):
             or (variante.get("programme") or {}).get("rdc_activite")):
         if statut != "À revoir":
             statut = "À compléter"
-        if not demande and coherence:
+        if not demande and coherence and any(payload.get(k) for k in ("reserve_sol", "reserve_terrain", "reserve_activite")):
             verdict = "Esquisse géométrique uniquement"
     return {"sous_sol_a_confier": sous_sol_a_confier(variante, (payload.get("entrees") or {}).get("stationnement")),
             "lecture": lecture, "lignes": lignes, "demande": sum(demande.values()) if demande else None,

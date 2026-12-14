@@ -86,8 +86,15 @@ def appliquer(attrs, zone, risques):
     for h in sorted({h for _, h in planchers}):
         notes.append(f"Faute de cote centennale connue, plancher au-dessus du terrain naturel + {h:.2f} m sur la partie concernée.")
     interdit = unary_union(ss)
+    if interdit.is_empty:
+        statut = "Sous-sol sous conditions"
+    elif zone.difference(interdit).area <= 1e-8:
+        statut = "Sous-sol interdit dans cette zone"
+    else:
+        statut = f"Sous-sol interdit sur {interdit.area:.2f} m², sous conditions ailleurs"
+    notes.insert(0, statut + ".")
     return dict(interdit_ss=interdit, planchers=planchers,
-                lecture_bleue=dict(article=article, url=f"{url}#page={page}", pieces=notes,
+                lecture_bleue=dict(sous_sol=statut, article=article, url=f"{url}#page={page}", pieces=notes,
                                    ss_exclu_m2=round(interdit.area, 2)))
 
 

@@ -233,6 +233,8 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
         mesures = d["intersections_m2"]
         c["mesure"] = " · ".join(f"{lib} {mesures[k]:.2f} m²" for k, lib in noms.items()
                                  if mesures.get(k)) or "Aucune emprise dessinée dans cette zone"
+        if d.get("lecture_bleue"):
+            c["mesure"] = f'{d["code"]} · {d["lecture_bleue"]["sous_sol"]}. ' + c["mesure"]
         if d.get("lecture_bleue") or d["etat"].startswith("§ 9.2"):
             c["detail"] = d["etat"] + ". " + " ".join(d["a_obtenir"]) + " Source : " + d["source_url"]
     # ETUDE-V6-7 (item 2) — SURFACE TENUE = Σ (logements DESSINÉS par type × surface saisie du type). Une
