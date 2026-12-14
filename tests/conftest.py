@@ -153,6 +153,11 @@ def engine():
     from labuse.db import ensure_postgis
     ensure_postgis(eng)
     models.create_all(eng)
+    # MATIN-1 : les lectures du périmètre commun utilisent deux colonnes du semis.
+    # Les créer avant les transactions de test pour éviter un verrou sur data_sources.
+    with eng.begin() as conn:
+        conn.execute(text("ALTER TABLE data_sources ADD COLUMN IF NOT EXISTS alias_de integer REFERENCES data_sources(id)"))
+        conn.execute(text("ALTER TABLE data_sources ADD COLUMN IF NOT EXISTS mode_remplissage varchar(16)"))
     # CI-1 (Lot 1) — REPRODUIT LA SÉQUENCE DE HEAL DU BOOT (`api/app.py::_lifespan`, tuple
     # `_heal_steps`) pour qu'une base de test FRAÎCHE porte le MÊME schéma qu'une app fraîchement
     # bootée. Sur un poste, `labuse_test` garde ces tables d'un run à l'autre, ce qui MASQUAIT le

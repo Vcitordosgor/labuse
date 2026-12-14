@@ -90,6 +90,17 @@ def _ssl_context() -> "ssl.SSLContext":
     return _SSL_CONTEXT
 
 
+TAILLE_MINIMALE = 64
+TROP_COURT = "réponse trop courte pour vérifier la source"
+CATALOGUE = "catalogue général sans données de la couche"
+TEMOIN = "simple nombre de documents, contenu non contrôlé"
+COMMUNE = "même empreinte pour plusieurs sources"
+
+
+class ReponseInsuffisante(ValueError):
+    pass
+
+
 def _http(url: str, *, methode_http: str = "GET") -> tuple[int, dict, str]:
     """Requête HTTP one-shot, timeout court, User-Agent LABUSE. Retourne (status, en-têtes, corps).
     Lève sur échec réseau (capté par l'appelant → `injoignable`). Aucun retry ici (doctrine W3.2).
@@ -98,7 +109,10 @@ def _http(url: str, *, methode_http: str = "GET") -> tuple[int, dict, str]:
     ctx = _ssl_context() if url.lower().startswith("https:") else None
     with urllib.request.urlopen(req, timeout=TIMEOUT_S, context=ctx) as resp:  # noqa: S310 — URL du catalogue, jamais client
         entetes = {k.lower(): v for k, v in resp.headers.items()}
-        corps = "" if methode_http == "HEAD" else resp.read(1_000_000).decode("utf-8", "replace")
+        brut = b"" if methode_http == "HEAD" else resp.read(1_000_000)
+        if methode_http != "HEAD" and resp.status < 400 and len(brut.strip()) < TAILLE_MINIMALE:
+            raise ReponseInsuffisante(TROP_COURT)
+        corps = brut.decode("utf-8", "replace")
         return resp.status, entetes, corps
 
 
@@ -139,7 +153,7 @@ def sonder_api(url: str, selecteur: str | None) -> Sonde:
         # Un chemin JSON introuvable DANS un corps JSON valide reste « illisible » (vrai contrat cassé).
         return Sonde("injoignable", message="réponse non-JSON (hoquet serveur)")
     val = _json_pointe(data, selecteur) if selecteur else data
-    if val is None:
+    if val is None or val == [] or val == {} or (isinstance(val, str) and not val.strip()):
         return Sonde("illisible", message=f"chemin JSON introuvable : {selecteur}")
     return Sonde("ok", vu=str(val).strip())
 
@@ -172,6 +186,15 @@ def sonder_entete(url: str, dernier_entete: str | None) -> Sonde:
         status, entetes, _ = _http(url, methode_http="GET")
     if status >= 400:
         return Sonde("injoignable", message=f"HTTP {status}")
+    if "request=getcapabilities" in url.lower():
+        return Sonde("illisible", message=CATALOGUE)
+    taille = entetes.get("content-length")
+    if not taille or not taille.isdigit():
+        status, entetes, _ = _http(url, methode_http="GET")
+        if status >= 400:
+            return Sonde("injoignable", message=f"HTTP {status}")
+    if taille and taille.isdigit() and int(taille) < TAILLE_MINIMALE:
+        return Sonde("illisible", message=TROP_COURT)
     val = (entetes.get("etag") or entetes.get("last-modified") or "").strip()
     if not val:
         # TABLEAU-1 (point 3) — certains serveurs de téléchargement (ex. dossier SIS de la préfecture)
@@ -249,13 +272,15 @@ def _lire_temoin(url: str, selecteur: str | None):
     except ValueError:
         return None, Sonde("illisible", message="réponse non-JSON")
     val = _json_pointe(data, selecteur) if selecteur else data
-    if val is None:
+    if val is None or val == [] or val == {} or (isinstance(val, str) and not val.strip()):
         # TABLEAU-1 (point 3) — JSON valide mais FeatureCollection VIDE : c'est un creux amont MOMENTANÉ
         # (ex. WFS geopf qui renvoie 0 feature pour le bbox sous charge), pas notre lecteur qui est cassé
         # → injoignable (transitoire, couvert par le grace < 7 j), jamais illisible.
         if isinstance(data, dict) and isinstance(data.get("features"), list) and not data["features"]:
             return None, Sonde("injoignable", message="réponse sans feature (amont momentané)")
         return None, Sonde("illisible", message=f"chemin JSON introuvable : {selecteur}")
+    if str(val).strip() in ("0", "1") or (selecteur == "totalFeatures" and "/gpu/document" in url):
+        return None, Sonde("illisible", message=TEMOIN)
     return val, None
 
 
@@ -387,6 +412,8 @@ def sonder_ligne(row: dict, servi: str | None, *, http=None) -> Sonde:
                 s = sonder_dvf(url, servi)     # FRAICHEUR-FIX-1 — dernier fichier full-AAAA-sN publié
             else:
                 return Sonde("illisible", message=f"méthode inconnue : {methode}")
+        except ReponseInsuffisante as exc:
+            return Sonde("illisible", message=str(exc))
         except Exception as exc:  # noqa: BLE001 — tout échec réseau/parse = la SENTINELLE a échoué, pas la donnée
             return Sonde("injoignable", message=f"{type(exc).__name__}: {str(exc)[:200]}")
         # `entete`/`temoin`/`ortho` ont déjà tranché (aucune comparaison lexicale au « servi » à appliquer) :
@@ -406,7 +433,7 @@ def _lignes_a_sonder(db, *, source_ids=None, forcer: bool) -> list[dict]:
     # (source manuelle, rafraîchissement attendu) n'est jamais interrogée sur le réseau.
     where = ["v.actif = true", "v.methode IN ('api', 'page', 'entete', 'temoin', 'ortho', 'dvf')"]
     params: dict = {}
-    if source_ids:
+    if source_ids is not None:
         where.append("v.source_id = ANY(:ids)")
         params["ids"] = list(source_ids)
     if not forcer and not source_ids:
@@ -427,7 +454,7 @@ SEUIL_ECHECS_NOTIF = 3
 
 
 def passer(db, *, source_ids=None, forcer: bool = False, http=None, notifier: bool = True,
-           delai_s: float | None = None) -> dict:
+           delai_s: float | None = None, mail=True) -> dict:
     """UN passage de la sentinelle (W3). Parcourt les lignes échues, sonde SÉQUENTIELLEMENT avec un
     délai, écrit le résultat dans `source_veille` (JAMAIS dans `data_sources`). À la fin du passage,
     dépose AU PLUS UNE notification admin — le RÉSUMÉ du jour (X5.1) — agrégeant :
@@ -443,10 +470,21 @@ def passer(db, *, source_ids=None, forcer: bool = False, http=None, notifier: bo
     recap = {"sondees": 0, "nouvelles": 0, "injoignables": 0, "illisibles": 0, "notifs": 0, "details": []}
     digest_neuf: list[dict] = []   # sources à annoncer (nouvelle version jamais vue)
     digest_echec: list[dict] = []  # sondes qui atteignent le seuil d'échecs consécutifs À CE PASSAGE
+    sondes = []
+    empreintes = {}
     for i, row in enumerate(lignes):
         if i and delai:
             time.sleep(delai)   # on n'enchaîne pas les appels sans respirer (serveur public)
         s = sonder_ligne(row, row.get("servi"), http=http)
+        if s.statut in ("ok", "nouvelle_version"):
+            if (s.vu or "").strip().lower() in ("", "null", "none", "0", "[]", "{}", "false"):
+                s = Sonde("illisible", message="réponse vide ou version absente")
+            elif row["methode"] in ("entete", "temoin"):
+                empreintes.setdefault(s.vu, set()).add(row["source_id"])
+        sondes.append((row, s, datetime.now(timezone.utc)))
+    for row, s, passage in sondes:
+        if row["methode"] in ("entete","temoin") and len(empreintes.get(s.vu, ())) > 1:
+            s = Sonde("illisible", message=COMMUNE)
         recap["sondees"] += 1
         # entete : on ne mémorise l'en-tête que quand on en a un (baseline ou changement).
         nouvel_entete = s.entete if s.entete is not None else row.get("dernier_entete")
@@ -454,10 +492,10 @@ def passer(db, *, source_ids=None, forcer: bool = False, http=None, notifier: bo
         echecs = (int(row.get("echecs_consecutifs") or 0) + 1) if echoue else 0
         # dernier_notifie_vu : conservé tel quel, mis à jour SEULEMENT quand on annonce (plus bas).
         db.execute(text(
-            "UPDATE source_veille SET dernier_passage_at = now(), dernier_vu = :vu,"
+            "UPDATE source_veille SET dernier_passage_at = :passage, dernier_vu = :vu,"
             "  dernier_statut = :st, dernier_message = :msg, dernier_entete = :ent,"
             "  echecs_consecutifs = :ec, updated_at = now() WHERE id = :id"),
-            {"vu": s.vu, "st": s.statut, "msg": s.message, "ent": nouvel_entete,
+            {"passage": passage, "vu": s.vu, "st": s.statut, "msg": s.message, "ent": nouvel_entete,
              "ec": echecs, "id": row["id"]})
         if s.statut == "nouvelle_version":
             recap["nouvelles"] += 1
@@ -474,7 +512,7 @@ def passer(db, *, source_ids=None, forcer: bool = False, http=None, notifier: bo
             digest_echec.append({"row": row, "sonde": s})
         recap["details"].append({"source": row["source_nom"], "statut": s.statut, "vu": s.vu,
                                  "servi": row.get("servi"), "message": s.message, "echecs": echecs})
-    if notifier and (digest_neuf or digest_echec) and _emettre_digest(db, digest_neuf, digest_echec):
+    if notifier and (digest_neuf or digest_echec) and _emettre_digest(db, digest_neuf, digest_echec, mail=mail):
         recap["notifs"] = 1
     return recap
 
@@ -506,6 +544,9 @@ def acquitter_apres_injection(db, nom: str) -> dict:
     if not row:
         return {"nom": nom, "trouve": False}
     vu = row["dernier_vu"]
+    from . import matin
+    if row["dernier_statut"] == "nouvelle_version":
+        matin.acquitter(db, row["source_id"], vu)
     methode = (row["methode"] or "").strip()
     # CAST(:vu AS varchar) partout : le même paramètre réutilisé sans cast fait inférer à psycopg des
     # types incohérents (varchar vs text) → AmbiguousParameter (même piège qu'OPS-NUIT-2 sur :n).
@@ -928,6 +969,7 @@ SEED: list[dict] = [
 #: réels). Les 6 sources récupérées (DEAL PPR/WMS, Région ODS, Géorisques cavités/mvt/ssp) sont passées
 #: au SEED et retirées d'ici.
 RAISONS_NON_SURVEILLEES: dict[str, str] = {
+    "EPF Réunion, fiches d'acquisitions": "Stock historique figé en 2021, sans sonde active.",
     # GEOPF-3 — couches RASTER servies en WMTS (overlay/fond) : millésime figé (carte 1950/1980) ou
     # zonage réglementaire sans en-tête de version machine amont ; aucun flux vecteur ni date à sonder.
     "Contraintes EnR près des habitations (Géoplateforme)": "Couche RASTER WMTS (ENR.PERIMETRE.HABITATION) — zonage réglementaire APER servi en tuiles image, sans millésime machine amont à sonder ; re-contrôlé à la demande.",
@@ -1122,7 +1164,7 @@ def passer_rappels(db, *, source_ids=None, notifier: bool = True) -> dict:
     connue. N'écrit RIEN dans data_sources, n'ingère rien. Retourne {rappels, retards, notifs}."""
     where = ["v.methode = 'rappel'", "v.actif = true", "v.cadence_attendue_jours IS NOT NULL"]
     params: dict = {}
-    if source_ids:
+    if source_ids is not None:
         where.append("v.source_id = ANY(:ids)")
         params["ids"] = list(source_ids)
     rows = [dict(r) for r in db.execute(text(
@@ -1171,7 +1213,7 @@ def _ligne_neuf(row: dict, s: Sonde) -> str:
     return f"• {nom} : {vu} est publié" + (f" — vous servez {servi}." if servi else ".")
 
 
-def _emettre_digest(db, neuf: list[dict], echec: list[dict]) -> bool:
+def _emettre_digest(db, neuf: list[dict], echec: list[dict], *, mail=True) -> bool:
     """X5.1 — dépose UN SEUL résumé quotidien en cloche admin (feed systeme, compte_id NULL) agrégeant
     toutes les sources qui ont du nouveau (nouvelles versions) et toutes les sondes qui viennent
     d'atteindre 3 échecs consécutifs. Dédup PERMANENTE sur le contenu (les sources annoncées) → un rejeu
@@ -1211,7 +1253,7 @@ def _emettre_digest(db, neuf: list[dict], echec: list[dict]) -> bool:
     # SUITE-1 S4.1 — alerte mail OPTIONNELLE, seulement pour les sources dont la veille porte le drapeau
     # `mail_alerte` (défaut off). Une seule notif in-app agrégée (ci-dessus) ; le mail ne part que si la
     # notif est neuve (pas de rejeu) ET qu'au moins une source annoncée est abonnée au mail.
-    if cree:
+    if cree and mail:
         _alerter_mail(neuf)
     return cree
 

@@ -284,6 +284,14 @@ def etat_reservoir(r: dict) -> tuple[str, str]:
     echecs = int(veille.get("echecs_consecutifs") or 0)
     message = veille.get("dernier_message") or ""
 
+    # MATIN-1 — une réponse absente ne doit jamais repeindre la source en vert.
+    if r.get("non_verifiee"):
+        if mode == "depot_manuel" and r.get("a_verifier"):
+            return ("ambre", "échue")
+        if statut in ("injoignable", "illisible") and echecs >= 3:
+            return ("rouge", "sonde en panne")
+        return ("ambre", "à vérifier")
+
     # (0) SANS MILLÉSIME PAR NATURE — CIRCUIT-P6 (tâche 2). Aucun millésime amont à comparer
     #     (OSM en flux continu, INPI RNE sans extrait daté, Coût de construction interne) : la
     #     source est « à jour par construction ». Mint, JAMAIS « jamais vérifiée » (il n'y a rien

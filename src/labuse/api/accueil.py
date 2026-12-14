@@ -211,7 +211,7 @@ def accueil_fraicheur(db: Session = Depends(get_db)) -> dict:
     try:
         # projection client (R2) : « pas à jour » = les seules nouvelles versions détectées par l'agent.
         from .. import etats_sources as _es
-        pas_a_jour = _es.compteurs(_es.lister_etats(db))["pas_a_jour"]
+        pas_a_jour = _es.compteurs(_es.lister_etats(db, ids=_srccat.ids_comptees(db)))["pas_a_jour"]
     except Exception:  # noqa: BLE001
         pass
 

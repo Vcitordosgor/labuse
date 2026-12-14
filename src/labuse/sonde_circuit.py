@@ -181,9 +181,9 @@ def verifier_robinets(db) -> dict:
 
     # ── témoin 2 : le compte de sources (3 écrans, unifiés au lot 0.2) ──
     try:
-        from . import etats_sources, flux
+        from . import flux, sources_catalog
         n_flux = flux.construire_flux(db)["comptes"]["total"]
-        n_arbitre = len(etats_sources.lister_etats(db))
+        n_arbitre = sources_catalog.compter_sources(db)
         mesures += 1
         verifies.add(("n_sources", "global", "admin_flux_circuit", "page_sources_client"))
         if n_flux != n_arbitre:

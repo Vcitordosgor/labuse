@@ -704,18 +704,18 @@ _METHODES_AMONT_LISIBLE = ("api", "page", "entete", "temoin")
 
 
 def sources_sans_amont(db: Session) -> list[dict]:
-    """CIRCUIT-P7 (portée des agents) — les sources VITRINE SANS amont lisible par la sonde : ni sonde
-    (api/page/entete/temoin), ni rappel manuel, ni dépôt manuel, ni flux en direct / sans millésime.
+    """CIRCUIT-P7 (portée des agents) — les sources COMPTÉES SANS amont lisible par la sonde : ni sonde
+    (api/page/entete/temoin/dvf/ortho), ni rappel manuel, ni dépôt manuel, ni flux en direct / sans millésime.
     Ce sont celles qu'un AGENT LLM doit lire (page rendue en JS, aucune version datée en clair). C'est
     la portée PAR DÉFAUT des agents (le cron du dimanche, tous les 15 jours) ET le menu « sans amont ».
     Ensemble STABLE (rechecked chaque quinzaine), distinct de « jamais vérifiée » (état ponctuel)."""
-    from .sources_catalog import WHERE_AFFICHEES, masquees_param
+    from .sources_catalog import ids_comptees
     rows = db.execute(text(
         "SELECT d.id, d.name FROM data_sources d LEFT JOIN source_veille v ON v.source_id = d.id"
-        f" WHERE {WHERE_AFFICHEES}"
-        "   AND COALESCE(v.methode, '') NOT IN ('api', 'page', 'entete', 'temoin', 'rappel')"
+        " WHERE d.id = ANY(:ids)"
+        "   AND COALESCE(v.methode, '') NOT IN ('api', 'page', 'entete', 'temoin', 'dvf', 'ortho', 'rappel')"
         "   AND COALESCE(d.mode_remplissage, '') NOT IN ('en_direct', 'absente', 'sans_millesime', 'depot_manuel')"
-        " ORDER BY d.id"), {"masquees": masquees_param()}).mappings().all()
+        " ORDER BY d.id"), {"ids": ids_comptees(db)}).mappings().all()
     return [dict(r) for r in rows]
 
 
