@@ -546,6 +546,18 @@ def _raccorder_sous_sol(scenario, regles, session=None):
         diagnostic["motif"] += " La liaison au second sous-sol n’est pas étudiée."
     ss["liaison"] = diagnostic
     _actualiser_scenario(scenario, conv, regles)
+    if ss.get("places") or ss.get("places_niveau_moins1") or ss.get("places_niveau_moins2"):
+        _reserver_acces(scenario.controles, diagnostic)
+
+
+def _reserver_acces(controles, diagnostic):
+    """Le comptage ne prouve pas le raccord à la chaussée, même avec un tracé en plan."""
+    for ligne in controles:
+        if ligne.nom == "Stationnement" and ligne.resultat == REUSSI:
+            ligne.resultat = A_CONFIRMER
+            ligne.detail = " ".join(filter(None, [
+                "Nombre de places respecté. Rampe d'accès à confirmer par l'architecte.",
+                diagnostic.get("motif"), ligne.detail]))
 
 
 def _sol_libere_note(scenario, conv, regles) -> Optional[str]:

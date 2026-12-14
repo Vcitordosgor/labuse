@@ -595,9 +595,9 @@ function ComparaisonTerrain({ bilan }: { bilan: NonNullable<EtudePayload['compar
     {depassement && <p>Le plan initial dépasse la hauteur autorisée en aval. {reel == null ? 'Aucun plan conforme démontré.' : 'Le calcul retient le plan adapté au terrain.'}</p>}
     {rouge > 0 && <p>Le périmètre de risque exclut {fmtDec(rouge, 1)} m² dans les deux calculs.</p>}
     {bilan.bleu_m2 > 0 && <p>Zone bleue · prescriptions du PPR à respecter. {bilan.hors_bleu == null ? 'Consulter les contrôles par ouvrage' : fmtInt(bilan.hors_bleu) + ' logements trouvés hors bleu avant étude de la rampe'}.</p>}
+      {bilan.distance_critique && <p>Distance {bilan.distance_critique.a} – {bilan.distance_critique.b} · {fmtDec(bilan.distance_critique.distance_m, 3)} m pour {fmtDec(bilan.distance_critique.minimum_m, 3)} m exigés · marge {fmtDec(bilan.distance_critique.marge_m, 3)} m ({bilan.distance_critique.article}).</p>}
     <details>
       <summary className="cursor-pointer text-mint">Voir le détail du relief</summary>
-      {bilan.distance_critique && <p>Distance {bilan.distance_critique.a} – {bilan.distance_critique.b} · {fmtDec(bilan.distance_critique.distance_m, 3)} m pour {fmtDec(bilan.distance_critique.minimum_m, 3)} m exigés · marge {fmtDec(bilan.distance_critique.marge_m, 3)} m ({bilan.distance_critique.article}).</p>}
       <p>Comparaison à stationnement identique. {bilan.hypothese}</p>
       {bilan.disposition && <p>{bilan.disposition === 'parallele' ? 'Implantation dans des bandes de niveau.' : 'Ailes orientées selon les replats du terrain.'}</p>}
       {bilan.retenu.map(c => c.pente_toit_pct != null && c.faitage_m != null && <p key={'toit-' + c.ref}>

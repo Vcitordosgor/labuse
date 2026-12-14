@@ -2894,7 +2894,22 @@ def _attach_contraintes_signalees(db: Session, payload: dict, idus) -> None:
                 if c.get("effet"):
                     # ETUDE-REPRISE-1 (parcours 22) — un effet court sans sa nature (« catégorie 3 ») est
                     # illisible : on le préfixe de sa catégorie (« Classement sonore des voies — catégorie 3 »).
-                    _ajoute(libelle_contrainte(cat, str(c["effet"])))
+                    effet = str(c["effet"])
+                    if "Préemption SAFER" in effet:
+                        # Le contact avec le contour voisin ne classe pas la parcelle en A/N.
+                        recoupe = db.execute(text(
+                            "SELECT EXISTS (SELECT 1 FROM parcels p JOIN spatial_layers z "
+                            "ON z.kind='plu_gpu_zone' AND ST_Intersects(p.geom_2975,z.geom_2975) "
+                            "WHERE p.idu=:i AND labuse_zone_famille(z.subtype) IN ('A','N') "
+                            "AND ST_Area(ST_Intersection(p.geom_2975,z.geom_2975)) > 0)"),
+                            {"i": idu}).scalar()
+                        if not recoupe:
+                            _ajoute("Préemption SAFER — signal cartographique à vérifier, "
+                                    "aucune surface agricole ou naturelle identifiée sur cette parcelle.")
+                            continue
+                        effet = effet.replace("terrain en zone agricole ou naturelle du PLU",
+                                              "intersection avec une zone agricole ou naturelle du PLU")
+                    _ajoute(libelle_contrainte(cat, effet))
         except Exception:  # noqa: BLE001 — une contrainte absente ne casse jamais l'Étude
             _ajoute(f"Servitudes et prescriptions — vérification indisponible sur {idu}.")
     if items:

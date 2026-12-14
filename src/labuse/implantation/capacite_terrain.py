@@ -359,6 +359,10 @@ def decoupages(fond, zone, amplitude):
     simples = [bandes(fond, zone, amplitude, offset) for offset in (0., .5)]
     for parts in simples:
         yield "parallele", parts
+        # Le premier replat fixe le repère et réserve sa distance aux suivants.
+        # Commencer par l'autre extrémité peut libérer une seconde aile.
+        if len(parts) > 1:
+            yield "parallele", list(reversed(parts))
     if not any(simples):
         return
     glissants = [g for parts in simples for g in parts]

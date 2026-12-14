@@ -45,3 +45,21 @@ def test_absence_de_relief_ne_vaut_pas_terrain_plat():
     assert not retenus and bilan["maximum_reglementaire"] == 12
     assert bilan["capacite_terrain"] is None
     assert "insuffisantes" in bilan["motif"]
+
+
+def test_deux_sens_des_replats(monkeypatch):
+    from labuse.implantation import capacite_terrain as ct
+    monkeypatch.setattr(ct, "bandes", lambda *a: ["bas", "haut"])
+    essais = ct.decoupages(None, None, 4)
+    assert next(essais) == ("parallele", ["bas", "haut"])
+    assert next(essais) == ("parallele", ["haut", "bas"])
+
+
+def test_comptage_seul_ne_valide_pas_la_rampe():
+    from labuse.implantation.service import _reserver_acces
+    from labuse.implantation.controles import ControleReg, REUSSI, ECHOUE, A_CONFIRMER
+    lignes = [ControleReg("Stationnement", "3 places", "3", REUSSI),
+              ControleReg("Stationnement", "3 places", "2", ECHOUE)]
+    _reserver_acces(lignes, {"motif": "Raccord non démontré."})
+    assert [l.resultat for l in lignes] == [A_CONFIRMER, ECHOUE]
+    assert "Raccord non démontré" in lignes[0].detail
