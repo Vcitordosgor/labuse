@@ -156,16 +156,112 @@ n'en avaient pas et n'en ont pas) :
 > Saint-Louis reste sur sa photo précédente (fetch IGN KO), à rejouer quand l'apicarto sera stable :
 > `labuse ingest-sup --commune "Saint-Louis"`.
 
+> **⟹ Voir la REPRISE ci-dessous (14/12)** : enquête complète sur cette baisse — elle n'était PAS une
+> perte (dédoublonnage), et les données « avant » ont été restaurées à l'identique.
+
+---
+
+## REPRISE (14/12) — deux points
+
+### Point 1 — ERP : PDF LABUSE d'une page quand l'officiel échoue — commit `dac7c2815`
+
+Quand le PDF **officiel** de Géorisques échoue après 3 essais, le bouton **produit maintenant un
+PDF LABUSE d'une page** « État des risques — données Géorisques », **ouvert**, et le **lien direct**
+« Ouvrir l'ERP sur Géorisques » reste affiché à côté.
+
+- Le PDF LABUSE **réutilise la page du Dossier** (`miroir.erp_page`, étendue de la ligne
+  parcelle + adresse + lien officiel) — **aucun second gabarit**. Même liste que l'écran
+  (risque · présent/absent · statut), + parcelle, adresse, mention fixe (« valable 6 mois »), + lien.
+- Back : `GET /outils/erp/{idu}/pdf-labuse` (Cartouche + `page_html` + `render_pdf`). Front
+  `ERP.tsx` : 1er clic = officiel ; échec → bascule PDF LABUSE (ouvert) + affiche le lien.
+- Vérifié : PDF 1 page valide (`%PDF`…`%%EOF`), 97407000AL1617 (Le Port) & 97415000CM0169 ;
+  tsc vert ; `lecteurs_non_declares()==[]`.
+- **Captures** : `lot1-pdf-labuse-97407000AL1617.pdf` (le PDF), `lot1-erp-pdf-labuse-fallback.png`
+  (bouton PDF LABUSE + lien direct + mention), `lot1-erp-pdf-labuse-ouvert.png` (PDF ouvert).
+
+### Point 2 — SUP : la « baisse » n'était pas une perte (dédoublonnage) ; avant-données restaurées — commit `0c73dc1fa`
+
+**Données « avant » reconstituées** depuis le dump VPS `labuse-labuse-20261212-133004.dump`
+(12/12) : **417 lignes SUP, AC1 6 / AC2 11 / AC4 1** — identiques à l'« avant » mesuré.
+
+**La preuve décisive (par `idass` DISTINCT)** : **123 assiettes distinctes avant = 123 après mon
+ingestion = 123 sur le GPU** → **AUCUNE assiette distincte perdue**. Vérifié en direct sur 4
+communes : 100 % des « disparus » encore sur le GPU (Saint-Denis 12/12, Le Port 12/12,
+Sainte-Marie 16/16, Bras-Panon 17/17).
+
+**Ce qui s'est passé** : la baisse en **compte de LIGNES** (417→129) vient du trigger
+`labuse_layers_rattacher`, qui **dédoublonne les copies cross-commune** — un site classé à cheval
+sur N communes (ex. *La Rivière des Roches* sur Saint-Benoît + Bras-Panon) était stocké N fois
+« avant », une seule fois après. **Le service d'une parcelle n'a jamais été affecté** : fiche,
+dispositifs et tuiles SUP travaillent par **intersection géométrique** (pas par `commune`), et
+dédoublonnent déjà en aval. Donc : pas de perte silencieuse — un changement de compte visible,
+dû au dédoublonnage.
+
+**Restauration** (« retour aux données d'avant ») : les 417 lignes du dump ont été réinsérées
+telles quelles (dédoublonnage trigger contourné, `SET labuse.rattachement = off`). État actuel
+vérifié : **417 SUP, AC 6 / 11 / 1**, `geom_2975` tous non-nuls. **Saint-Louis** : 1er ingest
+échoué (roll-back) → données d'origine gardées, restaurées (17 assiettes) ; pas de ré-ingestion
+forcée (elle re-déclencherait le même dédoublonnage).
+
+**Tableau avant → après (par commune, par catégorie — compte de lignes)** ; `avant` = l'état
+restauré (= avant mon ingestion), `après` = mon 1er ingest (dédoublonné). `·` = aucune, `N` =
+inchangé, `a→b` = passé de a à b.
+
+| Commune | PM1 | PM2 | PM3 | AC1 | AC2 | AC3 | AC4 | EL10 | Total |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Bras-Panon | 15→0 | · | · | · | 1→0 | · | · | 1→0 | 17→0 |
+| Cilaos | 10→4 | · | · | · | · | · | · | 1→0 | 11→4 |
+| Entre-Deux | 11→0 | · | · | · | · | · | · | 1→0 | 12→0 |
+| L'Étang-Salé | 14→0 | · | · | · | · | 1→0 | · | 1→0 | 16→0 |
+| La Plaine-des-Palmistes | 8→0 | · | 6 | · | · | · | · | 1→0 | 15→6 |
+| La Possession | 13→0 | 7→3 | · | · | · | · | · | 1→0 | 21→3 |
+| Le Port | 8→0 | 10→0 | 4 | 1 | · | · | · | · | 23→5 |
+| Le Tampon | 16→9 | · | 13 | · | · | · | · | 1→0 | 30→22 |
+| Les Avirons | 14→0 | · | · | · | 1→0 | 1→0 | · | 1→0 | 17→0 |
+| Les Trois-Bassins | 11→7 | · | · | · | · | 1 | · | 1→0 | 13→8 |
+| Petite-Île | 14→0 | · | · | · | · | · | · | 1→0 | 15→0 |
+| Saint-André | 15→0 | 1→0 | · | · | · | · | · | 1→0 | 17→0 |
+| Saint-Benoît | 20→4 | · | · | · | 3→1 | · | · | 1→0 | 24→5 |
+| Saint-Denis | 11→0 | · | · | · | · | · | 1 | 1→0 | 13→1 |
+| Saint-Joseph | 13→1 | · | · | · | · | · | · | 1→0 | 14→1 |
+| Saint-Leu | 16→5 | · | · | · | 1 | 1→0 | · | 1→0 | 19→6 |
+| Saint-Louis | 16 | · | · | · | · | · | · | 1 | 17 (inchangé) |
+| Saint-Paul | 18→4 | 3→1 | 7 | · | 3 | 2→1 | · | 1→0 | 34→16 |
+| Saint-Philippe | 6→3 | · | · | · | · | · | · | 1→0 | 7→3 |
+| Saint-Pierre | 16→4 | 7→3 | · | · | · | · | · | 1→0 | 24→7 |
+| Sainte-Marie | 13→0 | · | · | 3→1 | · | · | · | 1→0 | 17→1 |
+| Sainte-Rose | 8→2 | · | · | · | · | · | · | 1→0 | 9→2 |
+| Sainte-Suzanne | 15→10 | 1 | · | 2 | · | · | · | 1→0 | 19→13 |
+| Salazie | 10→7 | · | · | · | 2 | · | · | 1→0 | 13→9 |
+| **Total** | 311→76 | 29→8 | 30 | 6→4 | 11→7 | 6→2 | 1 | 23→1 | **417→129** |
+
+> Lecture : les colonnes qui « tombent » (EL10 23→1 sur 22 communes, une grande part de PM1) sont
+> des **assiettes cross-commune** rattachées à UNE commune par le trigger. Les `idass` distincts sont
+> tous conservés (123 = 123). **Aucune disparition d'objet réel.**
+
+**Objets « disparus » au sens compte-de-lignes (toutes catégories), vérifiés encore sur le GPU** —
+ce sont des copies cross-commune, pas des objets uniques perdus ; exemples nommés : AC2
+*La Rivière des Roches* (Bras-Panon↔Saint-Benoît), *Mare à Poule d'Eau* & *Le Voile de la Mariée*
+(Saint-Benoît), *La Pointe au Sel* (Les Avirons) ; AC3 (L'Étang-Salé, Les Avirons, Saint-Leu,
+Saint-Paul) ; EL10 (servitude littorale, 22 communes) ; PM1 (PPR, la majorité). Tous présents dans
+le GPU et dans l'état restauré.
+
+**Correctif d'ingestion** (`sup_gpu.py`, contre les VRAIES troncatures de l'apicarto, distinctes du
+dédoublonnage) : `_assiettes_union` (chaque endpoint interrogé plusieurs fois, union par `idass`) ;
+générateurs tolérants (jamais bloquants) ; collecte complète **avant** purge (atomicité) ; **garde
+anti-perte** qui refuse de remplacer une commune par un fetch **plus pauvre** que l'existant.
+
 ---
 
 ## Ce que je n'ai pas pu faire / limites honnêtes
-- **PDF ERP** : Géorisques sert actuellement un PDF **tronqué** (pas de `%%EOF`) — le repli lien
-  se déclenche toujours. Le téléchargement direct re-marchera dès que Géorisques réparera son
-  flux ; le code garde le PDF seulement s'il est complet (jamais un fichier corrompu au client).
-- **SUP AC** : dépend de l'IGN apicarto, intermittent ce jour → run commune-par-commune avec
-  réessais (résultat ci-dessus). Rien ne manque à la *commande* (`ingest-sup` fait les 24 en une
-  commande ; je l'ai juste rejouée par commune pour encaisser les coupures, sans la réécrire).
-  **Saint-Louis** reste à rejouer. Le rafraîchissement **baisse** le compte AC (18 → 12) : à
-  arbitrer avec Vic (donnée GPU actuelle vs ancien ingest) — signalé, non masqué.
+- **PDF ERP** : Géorisques sert toujours un PDF officiel **tronqué** (pas de `%%EOF`) → le repli
+  se déclenche. RÉSOLU côté client (REPRISE point 1) : le repli n'est plus seulement un lien, c'est
+  un **PDF LABUSE d'une page** (+ le lien à côté). Le téléchargement de l'officiel re-marchera dès
+  que Géorisques réparera son flux (le code garde l'officiel seulement s'il est complet).
+- **SUP** : la baisse de compte **n'était pas une perte** (dédoublonnage cross-commune — REPRISE
+  point 2 : 123 assiettes distinctes avant = après = GPU). Données « avant » **restaurées** (417
+  lignes, AC 6/11/1). Correctif d'ingestion posé contre les vraies troncatures apicarto. Limite
+  résiduelle : l'apicarto 974 reste intermittent ; une ré-ingestion future re-déclenche le
+  dédoublonnage du trigger (comportement voulu, sans perte d'objet distinct).
 - **Fiche abords** : le nom du monument est ajouté **au service de la fiche** (live), pas dans le
   run figé (pour ne pas imposer un recalcul du classement). Même logique pour le rapport flash.
