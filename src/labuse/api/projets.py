@@ -12,7 +12,7 @@ from __future__ import annotations
 import time as _time
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -1356,6 +1356,27 @@ def projet_parcelles(pid: int, request: Request, db: Session = Depends(get_db),
             "total_retenues": tot,                 # dénominateur « X sur N » (None = requête en échec)
             "page": {"offset": offset, "limit": limit, "returned": len(page_idus),
                      "has_more": has_more}}
+
+
+@router.get("/{pid}/retenues.xlsx")
+def projet_retenues_xlsx(pid: int, request: Request, db: Session = Depends(get_db)) -> Response:
+    """COCORICO-1 (pt 10) — export Excel des RETENUES d'un projet. Les retenues (décidées) sont
+    servies EN ENTIER par projet_parcelles (jamais paginées) → un seul appel, aucune requête en plus
+    ni recalcul. Les valeurs sont celles servies au kanban ; les colonnes non servies à ce niveau
+    (zone PLU, SDP restante, pièges et risques, propriétaire personne morale) restent vides."""
+    from ..exports.listes_xlsx import MEDIA_XLSX, classeur_liste_bytes, nom_fichier
+    etat = projet_parcelles(pid, request, db, offset=0, limit=200)
+    nom_row = db.execute(text("SELECT nom FROM projets WHERE id = :pid"), {"pid": pid}).first()
+    nom = (nom_row[0] if nom_row else None) or f"projet-{pid}"
+    lignes = [{
+        "idu": it.get("idu"), "adresse": it.get("adresse"), "commune": it.get("commune"),
+        "surface_cadastrale_m2": round(it["surface_m2"]) if it.get("surface_m2") is not None else None,
+        "etat_bien": it.get("etat_bien"),
+        "zone_plu": None, "sdp_restante_m2": None, "proprietaire_pm": None,
+    } for it in (etat.get("retenues") or [])]
+    octets = classeur_liste_bytes(f"Retenues — {nom}", lignes, analyse=False)
+    return Response(content=octets, media_type=MEDIA_XLSX,
+                    headers={"Content-Disposition": f'attachment; filename="{nom_fichier(nom)}"'})
 
 
 @router.get("/{pid}/carte/{idu}")

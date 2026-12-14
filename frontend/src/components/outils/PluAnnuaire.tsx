@@ -154,7 +154,10 @@ export function PluAnnuaire() {
               {/* RETOURS-13 R22 — un PLU en révision RESTE EN VIGUEUR : le compteur dit les PLU
                   existants (24 − RNU), les procédures, et NOMME les trous de source (règlement en
                   vigueur mais non servi par le GPU) au lieu d'un « 21 disponibles » faux. */}
-              <p className="mb-0.5 px-0.5 font-mono text-[9px] uppercase tracking-[.14em] text-txt-dim">
+              {/* COCORICO-1 (pt 2) — le titre tient sur UNE seule ligne (nowrap + interlettrage réduit
+                  pour qu'il entre dans le panneau sans débordement), son « i » soudé au dernier mot ;
+                  16 px (mb-4) le séparent de la première commune. */}
+              <p className="mb-4 px-0.5 whitespace-nowrap font-mono text-[9px] uppercase tracking-[.04em] text-txt-dim">
                 {communes.data.n_plu_vigueur ?? communes.data.servables} PLU en vigueur ({communes.data.n_communes}{' '}
                 {/* PDF-RETOUCHES-1 (n° 5) — le « i » ne passe plus seul à la ligne : il est soudé au dernier mot. */}
                 <span data-plu-titre-fin className="whitespace-nowrap">communes{communes.data.n_rnu > 0 && <>, {communes.data.n_rnu} au RNU</>})
@@ -190,14 +193,22 @@ export function PluAnnuaire() {
                         const proc = c.procedure_active || c.procedures_inventaire?.[0]?.type
                         const evo = !proc && (c.modifications?.length ?? 0) > 0
                         return (
+                      // COCORICO-1 (pt 4) — deux colonnes de largeur FIXE pour que, d'une ligne à l'autre
+                      // (survol compris), tous les « i » partagent le même axe vertical et tous les badges
+                      // le même : un emplacement « i » (w-4) puis un emplacement badge (w-20) aligné à droite,
+                      // réservés même quand ils sont vides.
                       <span className="flex shrink-0 items-center gap-1 whitespace-nowrap">
-                        {(proc || evo) && infoPlu(c) && <span data-plu-info={c.insee}><InfoI aria={`État du PLU de ${c.commune}`} tip={infoPlu(c)} /></span>}
+                        <span className="flex w-4 shrink-0 justify-center">
+                          {(proc || evo) && infoPlu(c) && <span data-plu-info={c.insee}><InfoI aria={`État du PLU de ${c.commune}`} tip={infoPlu(c)} /></span>}
+                        </span>
+                        <span className="flex w-20 shrink-0 justify-end">
                         {proc
                           ? <span data-plu-procedure={c.insee} title={proc} className="pastille-fixe whitespace-nowrap rounded bg-cp-amber/15 px-1 font-mono text-[8px] text-cp-amber">{proc.split(' ')[0]}</span>
                           : evo
                           ? <span data-plu-evolution={c.insee} title="évolution postérieure connue, non intégrée au lot GPU" className="pastille-fixe whitespace-nowrap rounded bg-cp-amber/15 px-1 font-mono text-[8px] text-cp-amber">évolution</span>
-                          : !ok && <span className="pastille-fixe whitespace-nowrap rounded px-1 font-mono text-[8px] text-cp-amber">
-                              {c.statut === 'rnu' ? 'RNU' : 'non servi'}</span>}
+                          : !ok ? <span className="pastille-fixe whitespace-nowrap rounded px-1 font-mono text-[8px] text-cp-amber">
+                              {c.statut === 'rnu' ? 'RNU' : 'non servi'}</span> : null}
+                        </span>
                       </span>
                         ) })()}
                     </button>
@@ -584,10 +595,10 @@ function PackIntegral({ insee, fallback }: { insee: string; fallback?: string })
       <span className="text-[12.5px] font-medium text-mint">Télécharger le PLU intégral (.zip) ↓</span>
       <span className="text-[10px] leading-snug text-txt-dim">
         {/* RETOUCHES-1129 (n° 5) — sous-texte réécrit : ce que contient le dossier, d'où il vient. Le nom
-            de fichier interne (« contient 97404_reglement_….pdf ») est retiré ; « lien vérifié » reste
-            (le lien est résolu en direct sur le Géoportail, pas figé). */}
+            de fichier interne (« contient 97404_reglement_….pdf ») est retiré.
+            COCORICO-1 (pt 3) — mention « Lien vérifié à l'instant. » retirée (demande Vic). */}
         Le dossier complet tel que publié au Géoportail de l’Urbanisme : règlement écrit, plans de zonage et annexes.
-        {live ? ' Lien vérifié à l’instant.' : (pack.isLoading ? <> <Chargement variant="inline" label="Vérification du lien…" /></> : '')}
+        {!live && pack.isLoading ? <> <Chargement variant="inline" label="Vérification du lien…" /></> : ''}
       </span>
     </a>
   )

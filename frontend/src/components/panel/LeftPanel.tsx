@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { getScoringFraction, getAccueilFraicheur } from '../../lib/api'
+import { getScoringFraction, getAccueilFraicheur, exportListeUrl, getFiltreIdus, EXPORT_CAP } from '../../lib/api'
+import { ExportExcelButton } from '../shared/ExportExcelButton'
 import { useApp } from '../../store/useApp'
 import { Legend } from '../map/Legend'
 import { NouvellesCouches } from '../map/CouchesTuyau'  // COUCHES-TUYAU-1 lot 2
@@ -233,6 +234,14 @@ function VerdictHero() {
   // M55-F point 3 : deux entrées possibles dans les résultats — l'analyse LABUSE (opinion) OU le
   // tri factuel (« je cherche moi-même »). Le bandeau DIT laquelle est affichée (honnête).
   const analyse = useApp((s) => s.filters.analyseLabuse)
+  const filters = useApp((s) => s.filters)   // COCORICO-1 (pt 10) — critères de l'export Excel
+  // COCORICO-1 (reprise, pt 2) — taille RÉELLE de la liste brute (idus servis, = ce que l'export sort),
+  // pour décider le message de plafond. `idus_tronque` (> 20 000) ⇒ au-delà du plafond, message affiché.
+  const exportIdusQ = useQuery({ queryKey: ['export-idus', filters], queryFn: () => getFiltreIdus(filters),
+    enabled: verdict && !analyse, staleTime: 30_000 })
+  const exportTotalBrute = exportIdusQ.data
+    ? (exportIdusQ.data.idus_tronque ? EXPORT_CAP + 1 : (exportIdusQ.data.idus?.length ?? null))
+    : null
   // ANALYSE-3 (§1) — le récap des critères (analyseRecap) a QUITTÉ le bandeau (le nom de commune y
   // faisait doublon avec les filtres globaux et les cartes) : l'en-tête tient sur une ligne.
   // M55-J point 5 : DEUX modales distinctes (classement / scoring), état partagé au store.
@@ -261,6 +270,11 @@ function VerdictHero() {
             Comprendre l’analyse
           </button>
         )}
+        {/* COCORICO-1 (pt 10 + reprise pt 2) — export Excel de la LISTE BRUTE entière (même critères /
+            même run servi). Le total pour le message de plafond = la taille RÉELLE de la liste (idus
+            servis à la carte), pas le compteur de filtres : l'export porte exactement cette liste. */}
+        <ExportExcelButton href={exportListeUrl(filters, { analyse })}
+          total={exportTotalBrute} />
         {/* RETOURS-20 (pt 8) — « ← Changer les filtres » redevient « ← Retour » (destination UNIQUE
             store.retourFiltres, inchangée). */}
         <button data-verdict-off onClick={retourFiltres}

@@ -34,6 +34,10 @@ type Row = {
   title?: string
   // provenance : « source » = donnée publique observée · « estime » = calcul de LABUSE.
   prov: 'source' | 'estime'
+  // COCORICO-2 (lot E) — le badge de provenance ne s'affiche que si la valeur est renseignée.
+  // Par défaut (absent) le badge est toujours montré ; les lignes « règle non renseignée »
+  // (emprise, hauteur) le masquent quand aucune parcelle n'a de valeur.
+  aValeur?: (r: CompareRow) => boolean
   // RETOURS-29 — barre proportionnelle sous la valeur (lignes chiffrées).
   bar?: boolean
   // rendu personnalisé (puces de contraintes).
@@ -78,11 +82,16 @@ const ROWS: Row[] = [
       : (r.proprietaire_nom && r.proprietaire === 'public') ? `Propriétaire public — ${r.proprietaire_nom}` : PROPRIO[r.proprietaire as string] ?? '—',
     title: 'Public / personne morale / succession / indivision / particulier — issu du fichier DGFiP.' },
   // URBANISME
-  { label: 'Hauteur autorisée', prov: 'source', val: (r) => r.hauteur_reglement || 'Règle à vérifier' },
+  { label: 'Hauteur autorisée', prov: 'source', aValeur: (r) => !!r.hauteur_reglement, val: (r) => r.hauteur_reglement || 'Règle à vérifier' },
   // OUTILS-P1-1 (pt 3) — « PLU sans plafond d'emprise » SEULEMENT si une règle est identifiée (silence
   // prouvé du règlement) ; sinon « Règle non renseignée » (on ne sait pas). Plus de « non réglementée »
   // qui confondait les deux.
-  { label: 'Emprise au sol maximale', prov: 'source', best: 'hi', num: (r) => r.emprise_ces_pct ?? null,
+  { label: 'Emprise au sol maximale', prov: 'source', best: 'hi',
+    // COCORICO-2 (lot E) — « Règle non renseignée » = `emprise_ces_etat === 'non_renseigne'` (le backend
+    // place alors la phrase dans `emprise_ces_detail`, non nul) → aucun badge. « PLU sans plafond » et une
+    // valeur chiffrée restent sourcées (badge affiché).
+    aValeur: (r) => r.emprise_ces_etat !== 'non_renseigne',
+    num: (r) => r.emprise_ces_pct ?? null,
     val: (r) => r.emprise_ces_detail ?? (r.emprise_ces_pct != null ? `${fmtInt(r.emprise_ces_pct)} %`
       : r.emprise_ces_etat === 'sans_plafond' ? 'PLU sans plafond d\'emprise'
       : 'Règle non renseignée'),
@@ -414,8 +423,9 @@ export function ComparePanel() {
                                 ? <Tip garder tip={row.title}><span tabIndex={0} className="cursor-help border-b border-dotted border-line-2">{row.label}</span></Tip>
                                 : row.label}
                             </td>
-                            {/* badge de provenance dans SA colonne (entre libellé et valeurs). */}
-                            <td className="p-2 align-top"><ProvBadge prov={row.prov} /></td>
+                            {/* badge de provenance dans SA colonne (entre libellé et valeurs).
+                                COCORICO-2 (lot E) — pas de badge si aucune parcelle n'a de valeur renseignée. */}
+                            <td className="p-2 align-top">{(!row.aValeur || parcels.some((r) => row.aValeur!(r))) && <ProvBadge prov={row.prov} />}</td>
                             {parcels.map((r, i) => {
                               const win = winners.has(i)
                               const v = visible.num(r)

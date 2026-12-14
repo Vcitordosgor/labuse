@@ -30,6 +30,9 @@ import { Tip } from '../Tip'
 const INFO_PISCINES = 'Une piscine est confirmée quand deux détections sur la photo aérienne IGN la voient (ou que la '
   + 'détection CoSIA la juge sûre) ; une détection à confirmer n’est vue que par CoSIA, comme « probable », et '
   + 'n’est juste qu’environ une fois sur deux : à vérifier sur la photo.'
+/** COCORICO-2 (lot I) — « i » du badge « confirmées · détections à confirmer » (phrase courte imposée). */
+const INFO_PISCINES_BADGE = 'Confirmées : piscines vues par la détection photo principale, ou par les deux détections. '
+  + 'À confirmer : vues par une seule détection, sur au moins 8 m² ; à vérifier sur place.'
 
 // A1 — plus de date « gelée » en dur : le millésime affiché à l'écran est celui SERVI par l'endpoint
 // (parcel_solar.source_millesime). Un seul millésime par écran, jamais deux dates contradictoires.
@@ -167,7 +170,12 @@ function ModePiscines({ onBack }: { onBack: () => void }) {
     // ligne entre ses deux moitiés (chacune insécable) quand la carte est étroite.
     <span className="tnum min-w-0 text-right text-[11px] leading-snug" data-piscines-badge>
       <span className="whitespace-nowrap"><b style={{ color: TOKENS.mint }}>{fmtInt(c)}</b><span className="text-txt-mut"> confirmées ·</span></span>{' '}
-      <span className="whitespace-nowrap text-txt-mut">{fmtInt(a)} détections à confirmer</span>
+      <span className="whitespace-nowrap text-txt-mut">{fmtInt(a)} détections à confirmer</span>{' '}
+      {/* COCORICO-2 (lot I) — « i » explicatif à côté du badge. */}
+      <Tip garder side="top" tip={<span className="text-left">{INFO_PISCINES_BADGE}</span>}>
+        <span role="button" tabIndex={0} aria-label="Différence entre piscines confirmées et détections à confirmer"
+          className="inline-flex h-[13px] w-[13px] items-center justify-center rounded-full border border-line-2 text-[8px] font-bold leading-none text-txt-dim hover:border-mint hover:text-mint">i</span>
+      </Tip>
     </span>
   )
 

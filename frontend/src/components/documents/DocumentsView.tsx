@@ -71,7 +71,9 @@ function DocCard({ d, onOpen }: { d: DocCatalogue; onOpen: () => void }) {
     <button onClick={onOpen}
       className="hover-fill group flex w-full flex-col gap-3 rounded-lg border border-line bg-surface-1 p-4 text-left transition-colors duration-quick">
       <div className="flex items-start justify-between">
-        <span className="grid h-8 w-8 place-items-center rounded-md border border-line-2 text-mint transition-colors duration-quick">
+        {/* COCORICO-1 (pt 5) — `etude-doc-ic` : au survol vert, le carré s'éclaircit (voir index.css)
+            pour que le glyphe sombre reste visible, au lieu de devenir un carré noir sans dessin. */}
+        <span className="etude-doc-ic grid h-8 w-8 place-items-center rounded-md border border-line-2 text-mint transition-colors duration-quick">
           <DocGlyphe />
         </span>
         {/* MINI-CORRECTIONS-2 (pt 32) — flèche « → » retirée de chaque tuile Docs. */}
@@ -91,7 +93,9 @@ function VedetteCard({ d, onOpen }: { d: DocCatalogue; onOpen: () => void }) {
   return (
     <button onClick={onOpen}
       className="hover-fill group flex w-full flex-col gap-3 rounded-lg border border-mint/40 bg-mint-bg p-[18px] text-left transition-colors duration-quick">
-      <span className="grid h-9 w-9 place-items-center rounded-md border border-line-2 bg-surface-1 text-mint transition-colors duration-quick">
+      {/* COCORICO-1 (pt 5) — `etude-doc-ic` : au survol vert, le carré s'éclaircit (voir index.css) pour
+          que le glyphe sombre reste visible, au lieu de devenir un carré noir plein (fond bg-surface-1). */}
+      <span className="etude-doc-ic grid h-9 w-9 place-items-center rounded-md border border-line-2 bg-surface-1 text-mint transition-colors duration-quick">
         <DocGlyphe />
       </span>
       <div className="min-w-0">

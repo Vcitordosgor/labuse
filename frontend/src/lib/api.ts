@@ -801,6 +801,33 @@ export const getAnalyseStats = (f: Filters) => {
   const { tiers: _t, ...rest } = filterParams(f)
   return j<FiltreReponse>(`/filtre?${qf({ limit: 0, ...rest })}`)
 }
+
+// ── COCORICO-1 (pt 10) — EXPORT EXCEL DES LISTES ────────────────────────────────────────────────
+// Les URLs d'export portent EXACTEMENT les mêmes critères et le même run servi que la liste affichée
+// (le backend réutilise la requête de liste, aucun recalcul). La « Liste brute » garde son tier
+// (tiersParam) ; l'« Analyse LABUSE » retire le tier (comme getAnalyse) et porte bande/signal.
+// COCORICO-1 (reprise, pt 2) — plafond partagé front/back : au-delà, l'export sort les 3 000 premières
+// et le bouton le DIT (jamais une troncature silencieuse). Doit rester égal à `_EXPORT_LISTE_CAP` (back).
+export const EXPORT_CAP = 3000
+export const exportListeUrl = (f: Filters, opts: { analyse: boolean; sort?: SortKey; nom?: string }) => {
+  const nom = opts.nom ?? (opts.analyse ? 'Analyse LABUSE' : 'Liste brute')
+  const { tiers: _t, ...rest } = filterParams(f)
+  return opts.analyse
+    ? `/export/liste.xlsx?${qf({ sort: opts.sort ?? 'labuse', analyse: 1, nom, ...rest })}`
+    : `/export/liste.xlsx?${qf({ sort: opts.sort ?? 'rang', analyse: 0, nom, ...rest, ...tiersParam(f) })}`
+}
+export const exportRetenuesUrl = (pid: number) => `/projets/${pid}/retenues.xlsx`
+
+// Déclenche le téléchargement d'un fichier servi en pièce jointe. Le serveur nomme le fichier via
+// Content-Disposition (« LABUSE - <liste ou projet> - JJ-MM-AAAA.xlsx ») — on ne le force pas ici.
+export function telechargerFichier(url: string): void {
+  const a = document.createElement('a')
+  a.href = url
+  a.rel = 'noopener'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
 // SUITE-1 S7 — `csvExportUrl` + l'endpoint `/parcels/export.csv` SUPPRIMÉS (sans appelant depuis
 // RETOURS-7 Z11, décision Vic). L'export CSV du projet (`projetCsvUrl`) est distinct et conservé.
 export const getParcelsGeojson = () =>
