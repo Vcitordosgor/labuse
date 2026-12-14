@@ -200,6 +200,15 @@ LECTURES: tuple[Lecture, ...] = (
       "MARCHE-UNIQUE-1 — mediane_commune (terrain) : médiane €/m² du terrain nu commune, dédoublonnée par mutation (max par parcelle puis somme) — même moteur de nature/dédoublonnage que les autres chemins terrain (NU-E-031)."),
     L("parcels", "marche_dvf_commune.py", None, None,
       "MARCHE-UNIQUE-1 — JOIN technique parcels↔dvf_mutations_parcelle (résolution commune/idu) dans la médiane terrain nu — jointure, aucun chiffre du cadastre servi ici."),
+    # COCORICO-4 (lot M) — voirie_compute.py (batch `voirie-compute` + robinet lire_marquage) lit ces
+    # réservoirs pour BÂTIR le marquage « voirie ou espace commun » (table à part parcel_voirie, lue à
+    # l'affichage) : machinerie de calcul, aucun chiffre du registre servi directement par ces lectures.
+    L("parcels", "voirie_compute.py", None, None,
+      "voirie-compute : géométrie (geom_2975), contenance et commune de la parcelle pour mesurer la longueur d'axe et l'indice de forme, et masquer les voiries des listes — jointure de localisation, aucun chiffre parcels servi (comme api/gabarit.py)."),
+    L("parcel_cosia_couverture", "voirie_compute.py", None, None,
+      "voirie-compute : parts CoSIA par parcelle (classe→m²) agrégées en % bâti et % sol imperméabilisé pour les règles A/B du marquage voirie — machinerie du calcul, aucun chiffre du registre servi ici."),
+    L("parcelle_personne_morale", "voirie_compute.py", None, None,
+      "voirie-compute : groupe DGFiP du propriétaire (règle B : public ou bailleur social, groupes 1-6/9) pour marquer parkings/placettes — machinerie du calcul, aucun chiffre du registre servi ici."),
     L("dvf_secteur_medianes", "dvf_secteur.py", "prix_terrain_secteur_eur_m2", "fiche_parcelle_marche",
       "OUTIL-COMMUNES-FIX-7 — POINT DE LECTURE UNIQUE du prix d'une SECTION pour un type de bien (prix_section / prix_sections / medianes_sections_commune) : bornes appliquées au build, SEUIL de diffusion (ventes utilisées) appliqué ICI, en un seul endroit. Tous les lecteurs passent par cette fonction — Comparer, fiche parcelle (flash/data.py + api/app.py), Carnet (api/carnet.py), api/mon_secteur.py, cascade/context.py (seuil=0, scoring), Bilan mode B (faisabilite/bilan.py, seuil 3), score_e (constante TERRAIN_PAR_SECTEUR_SQL) ; plus aucune lecture directe de la table ailleurs."),
     L("filosofi_carreaux_200m", "api/app.py", "population_zone", "fiche_parcelle_autour",

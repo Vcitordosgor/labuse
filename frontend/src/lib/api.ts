@@ -100,6 +100,10 @@ export const filterParams = (f: Filters): Record<string, string | number> => ({
   // CLASSEMENT-USAGE-1 — tri par usage « À construire » : filtre « il reste quelque chose à bâtir »
   // (zone ouverte + SDP restante > 0, règle unique back). Coule dans la liste ET la carte (idus).
   ...(f.aConstruire ? { a_construire: 1 } : {}),
+  // COCORICO-4 (lot M, temps 2) — case « Afficher les voiries et espaces communs » : par défaut les
+  // parcelles marquées parcel_voirie sont MASQUÉES (serveur) ; cochée, elle les réaffiche. Coule dans
+  // la liste, la carte ET le compteur (tout passe par /filtre → FiltreCriteres.afficher_voiries).
+  ...(f.afficherVoiries ? { afficher_voiries: 'true' } : {}),
   // M129-B : score_min (matrice morte) ne s'envoie plus — le rang/tier remplace.
   ...(f.surfaceMin != null ? { surface_min: f.surfaceMin } : {}),
   ...(f.surfaceMax != null ? { surface_max: f.surfaceMax } : {}),
@@ -1186,8 +1190,10 @@ export interface GabFeatureCollection {
 }
 export const getGabaritRelief = (idu: string) =>
   j<{ source: string; maille_m: number }>(`/outils/gabarit/relief/${encodeURIComponent(idu)}`)
-export const getGabarit = (idu: string) =>
-  j<GabaritResult>(`/outils/gabarit/${encodeURIComponent(idu)}`)
+// COCORICO-4 (lot M, temps 2) — `force` rejoue le calcul normal sur une parcelle marquée voirie
+// (lien « Calculer quand même ») ; par défaut une parcelle voirie rend un message, pas d'enveloppe.
+export const getGabarit = (idu: string, force = false) =>
+  j<GabaritResult>(`/outils/gabarit/${encodeURIComponent(idu)}${force ? '?force=1' : ''}`)
 
 // GABARIT-3D-1 (pilote, admin) — scène 3D servie (maillage, contours, bâti, coupes, métadonnées).
 // Lue par la visionneuse Three.js ; le PDF lit la MÊME scène côté serveur.
@@ -2719,6 +2725,11 @@ export const promoteursActifs = (commune: string) => j<Record<string, any>>(`/pa
 
 // ── M22 + Bilan (faisabilité bidirectionnelle) ──
 export const getFaisabilite = (idu: string) => j<Record<string, any>>(`/modules/faisabilite/${idu}`)
+
+// COCORICO-4 (lot M, temps 2) — marquage « voirie ou espace commun » d'une parcelle (robinet unique).
+// Sert l'écran Étude à afficher « pas de calcul » + « Calculer quand même » avant tout calcul.
+export const getVoirieMarquage = (idu: string) =>
+  j<{ marquee: boolean } & Partial<import('./types').VoirieMarquage>>(`/modules/voirie/${idu}`)
 // FAISABILITE-1 (lot D) — recalcule la capacité (11 étapes + fourchette) avec des hypothèses Estimé
 // surchargées (« et si… »). UN SEUL moteur côté back (parcel_faisabilite) → aucune divergence.
 export const postFaisabiliteRecalcul = (idu: string, overrides: Record<string, number>) =>

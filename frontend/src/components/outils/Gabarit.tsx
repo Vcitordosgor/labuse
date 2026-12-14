@@ -322,9 +322,14 @@ export function Gabarit() {
   }
 
   const target = idu
+  // COCORICO-4 (lot M, temps 2) — parcelle marquée voirie/espace commun : le gabarit rend un message
+  // (pas d'enveloppe) ; « Calculer quand même » lève la garde (force) et rejoue le calcul normal.
+  // `force` retombe à chaque changement de parcelle.
+  const [forceGab, setForceGab] = useState(false)
+  useEffect(() => { setForceGab(false) }, [target])
   const q = useQuery({
-    queryKey: ['gabarit', target],
-    queryFn: () => getGabarit(target!),
+    queryKey: ['gabarit', target, forceGab],
+    queryFn: () => getGabarit(target!, forceGab),
     enabled: !!target, retry: false,
   })
   const res = q.data
@@ -367,6 +372,8 @@ export function Gabarit() {
   // même quand le calcul est incomplet, au-dessus du motif.
   const parcelle = (res?.raccordement?.parcelle ?? null) as
     { idu?: string; commune?: string; surface_m2?: number | null } | null
+  // COCORICO-4 (lot M, temps 2) — marquage voirie servi dans le raccordement (null hors voirie).
+  const voirieGab = (res?.raccordement?.voirie ?? null) as { motif?: string; phrase_potentiel?: string } | null
   // GABARIT-6 P2 — parcelle à cheval : l'outil sert le gabarit sur la portion de la zone constructible
   // dominante. On affiche le CADASTRE ENTIER (= la fiche) puis la portion servie en sous-ligne (cf.
   // GABARIT-AUDIT-1 : « Surface parcelle 7 465 m² » masquait qu'il s'agissait d'un morceau, pas de la parcelle).
@@ -446,17 +453,32 @@ export function Gabarit() {
             </p>
           )}
           <p className="text-[12px] font-medium text-st-creuser">{res.message}</p>
-          {res.validationErrors?.length > 0 && (
-            <ul className="ml-3 list-disc text-[10.5px] leading-snug text-txt-mut">
-              {res.validationErrors.map((e, i) => <li key={i}>{e}</li>)}
-            </ul>
+          {/* COCORICO-4 (lot M, temps 2) — parcelle voirie/espace commun : pas de calcul par défaut,
+              message + lien « Calculer quand même » (force le calcul normal). On n'affiche pas la liste
+              générique (qui répéterait le motif). */}
+          {voirieGab ? (
+            <>
+              {voirieGab.phrase_potentiel && <p className="text-[10.5px] leading-snug text-txt-dim">{voirieGab.phrase_potentiel}</p>}
+              <button data-gabarit-forcer className="mt-1 self-start rounded-md border border-mint px-3 py-1.5 text-[11px] font-semibold text-mint hover:bg-mint/10"
+                onClick={() => setForceGab(true)}>
+                Calculer quand même
+              </button>
+            </>
+          ) : (
+            <>
+              {res.validationErrors?.length > 0 && (
+                <ul className="ml-3 list-disc text-[10.5px] leading-snug text-txt-mut">
+                  {res.validationErrors.map((e, i) => <li key={i}>{e}</li>)}
+                </ul>
+              )}
+              {/* CHIRURGICAL-FIX-1 (E107) — on rappelle que l'absence de gabarit ne vaut PAS « non
+                  constructible » : la constructibilité et la capacité estimée restent dans la fiche. */}
+              <p className="text-[10px] leading-snug text-txt-dim">
+                Contour de la parcelle tracé sur la carte. L'absence de gabarit ne préjuge pas de la
+                constructibilité.
+              </p>
+            </>
           )}
-          {/* CHIRURGICAL-FIX-1 (E107) — on rappelle que l'absence de gabarit ne vaut PAS « non
-              constructible » : la constructibilité et la capacité estimée restent dans la fiche. */}
-          <p className="text-[10px] leading-snug text-txt-dim">
-            Contour de la parcelle tracé sur la carte. L'absence de gabarit ne préjuge pas de la
-            constructibilité.
-          </p>
         </div>
       )}
 

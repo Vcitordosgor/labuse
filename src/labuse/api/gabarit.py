@@ -77,7 +77,7 @@ def _bati_existant(db: Session, idu: str) -> dict | None:
 
 
 @router.get("/{idu}", response_model=GabaritResult)
-def gabarit_detail(idu: str, db: Session = Depends(get_db)) -> GabaritResult:
+def gabarit_detail(idu: str, force: bool = False, db: Session = Depends(get_db)) -> GabaritResult:
     if idu == "demo":
         from ..gabarit.builder import renseigner_emprise_projet
         res = compute_gabarit(demo_gabarit_input())
@@ -101,6 +101,23 @@ def gabarit_detail(idu: str, db: Session = Depends(get_db)) -> GabaritResult:
             raccordement={"parcelle": {"idu": idu, "commune": _disp.get("commune")},
                           "disparue": _disp},
             contourGeoJSON=(json.loads(_geom) if _geom else None))
+
+    # COCORICO-4 (lot M, temps 2) — parcelle marquée voirie/espace commun : pas de gabarit par défaut,
+    # un message + le contour (la carte centre). `force=1` (lien « Calculer quand même ») rejoue le
+    # calcul normal. Lecture seule de parcel_voirie (ne touche ni scoring, ni résiduel).
+    from .. import voirie_compute
+    if not force:
+        _voir = voirie_compute.lire_marquage(db, idu)
+        if _voir:
+            _row = db.execute(text(
+                "SELECT ST_AsGeoJSON(geom) AS gj, commune FROM parcels WHERE idu = :i"),
+                {"i": idu}).mappings().first()
+            return GabaritResult(
+                status="incomplete", message=voirie_compute.MOTIF,
+                validationErrors=[voirie_compute.MOTIF],
+                raccordement={"voirie": _voir,
+                              "parcelle": {"idu": idu, "commune": _row["commune"] if _row else None}},
+                contourGeoJSON=(json.loads(_row["gj"]) if _row and _row["gj"] else None))
 
     build = build_gabarit_input(db, idu)
     if build is None:

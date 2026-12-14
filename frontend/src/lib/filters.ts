@@ -163,7 +163,8 @@ const F_NUMS: (keyof Filters)[] = ['surfaceMin', 'surfaceMax',
   'hauteurMin', 'hauteurMax', 'empriseMin', 'empriseMax']   // KELFONCIER-FIX-1 (Lot D) — filtres bâti
 const F_BOOLS: (keyof Filters)[] = ['evenement', 'veille', 'horsCopro', 'personneMorale',
   'sousDensite', 'npnru', 'adresseAbsente', 'marcheFiable', 'modeBRentable',
-  'empriseSature']   // CHASSE-INVARIANTS-FIX-1 (Lot 1, E-01) — « Saturé » (emprise > 100 %)
+  'empriseSature',   // CHASSE-INVARIANTS-FIX-1 (Lot 1, E-01) — « Saturé » (emprise > 100 %)
+  'afficherVoiries']   // COCORICO-4 (lot M) — « Afficher les voiries et espaces communs »
 // KF1 — champs texte libres (dénomination, SIREN) : comptés/persistés comme les autres.
 // EPF-1 — terrainEpf (seulement|exclure) compté comme un critère actif (vide = peu importe).
 const F_STRS: (keyof Filters)[] = ['pmDenom', 'pmSiren', 'terrainEpf']
@@ -190,7 +191,8 @@ const TERRAIN_FIELDS = new Set<keyof Filters>(['surfaceMin', 'surfaceMax', 'zona
   // RECETTE-1 (E2) — la Capacité (SDP restante / logements / destination) est retirée du panneau.
   'pmForme', 'pmApe', 'pmAge', 'pmDirigMin', 'pmDirigMax',   // KF1 — critères propriétaire = faits (DGFiP/INPI), pas une opinion LABUSE
   'hauteurMin', 'hauteurMax', 'empriseMin', 'empriseMax', 'empriseSature',   // KELFONCIER-FIX-1 (Lot D) + CHASSE-INVARIANTS-FIX-1 (Lot 1) — le bâti mesuré = un FAIT (LiDAR/run servi), pas une opinion
-  'zfangRegime', 'frrClassement'])   // FILTRES-FIX-1 (lot 1) — statut fiscal de la commune = un FAIT (territoire_fiscal), pas une opinion
+  'zfangRegime', 'frrClassement',   // FILTRES-FIX-1 (lot 1) — statut fiscal de la commune = un FAIT (territoire_fiscal), pas une opinion
+  'afficherVoiries'])   // COCORICO-4 (lot M) — réafficher les voiries = un choix d'affichage FACTUEL (jamais une opinion LABUSE)
 export function hasOpinion(f: Filters): boolean {
   for (const k of F_ARRAYS) if (!TERRAIN_FIELDS.has(k) && (f[k] as unknown[]).length) return true
   for (const k of F_NUMS) if (!TERRAIN_FIELDS.has(k) && f[k] != null) return true
@@ -293,6 +295,7 @@ const BOOL_KEYS: [keyof Filters, string][] = [
   ['sousDensite', 'sd'], ['npnru', 'np'],
   ['adresseAbsente', 'aa'], ['marcheFiable', 'mf'], ['modeBRentable', 'mb'],
   ['empriseSature', 'esa'],   // CHASSE-INVARIANTS-FIX-1 (Lot 1, E-01) — « Saturé » (emprise > 100 %)
+  ['afficherVoiries', 'av'],   // COCORICO-4 (lot M) — « Afficher les voiries et espaces communs »
 ]
 // M55-D stage 7 : la clé legacy `fl` (flags contraintes de secteur) n'est PLUS lue ni écrite —
 // la sous-section a quitté le panneau (les flags restent en fiche/couches). Un vieux lien

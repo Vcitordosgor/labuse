@@ -1161,6 +1161,7 @@ def _ensure_schema_steps(engine, *, geom_backfill: bool) -> None:
     ensure_au_statut_cache(engine)          # AU-OUVERTURE : statut d'ouverture des zones AU non lu
     ensure_saved_filters(engine)
     ensure_personnes_morales(engine)
+    ensure_parcel_voirie(engine)                 # COCORICO-4 (lot M) — marquage voirie (toujours présente, même vide)
     ensure_bodacc_view(engine)
     ensure_pm_propension_view(engine)
     ensure_passoire_thermique_view(engine)
@@ -1767,6 +1768,17 @@ def ensure_personnes_morales(engine) -> None:
             " groupe smallint, groupe_label varchar(80), forme_juridique varchar(20),"
             " denomination varchar(200), siren varchar(20), millesime varchar(8),"
             " source varchar(120), url_source text, date_import timestamptz NOT NULL DEFAULT now())"))
+
+
+def ensure_parcel_voirie(engine) -> None:
+    """COCORICO-4 (lot M) — table À PART `parcel_voirie` (marquage voirie/espace commun), créée même
+    VIDE pour que le filtre de liste « masquer les voiries » soit sûr avant tout voirie-compute.
+    DDL source unique dans voirie_compute (idempotent). Ne touche NI scoring, NI résiduel."""
+    from sqlalchemy import text as _t
+
+    from .voirie_compute import CREATE_TABLE_SQL
+    with engine.begin() as c:
+        c.execute(_t(CREATE_TABLE_SQL))
 
 
 def ensure_bodacc_view(engine) -> None:

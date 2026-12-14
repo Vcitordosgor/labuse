@@ -167,6 +167,10 @@ export interface Filters {
   // direct). Trois états : null (peu importe) | 'seulement' | 'exclure'. Sérialisé `epf` (comme les
   // autres STR_KEYS : absent ↔ null, d'où le défaut null — round-trip hash stable).
   terrainEpf: string | null
+  // COCORICO-4 (lot M, temps 2) — case « Afficher les voiries et espaces communs ». Par défaut FAUX :
+  // les parcelles marquées parcel_voirie sont MASQUÉES des listes (serveur). Cochée, elle les
+  // réaffiche. Sérialisée dans le hash (`av`) comme les autres bool (URL, Mes vues, veille).
+  afficherVoiries: boolean
 }
 
 export const EMPTY_FILTERS: Filters = {
@@ -188,6 +192,7 @@ export const EMPTY_FILTERS: Filters = {
   aConstruire: false,   // CLASSEMENT-USAGE-1 — tri par usage « Va se vendre » par défaut
   perimetreAdresse: null, perimetreLon: null, perimetreLat: null, perimetreRayon: null,   // PERIMETRE-1
   terrainEpf: null,   // EPF-1 (null = peu importe)
+  afficherVoiries: false,   // COCORICO-4 (lot M) — voiries/espaces communs masqués par défaut
 }
 
 // M45-B (Lot 2) — curseur mode B PARTAGÉ (session unique, rien persisté) : travaux + loyer +

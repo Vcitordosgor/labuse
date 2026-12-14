@@ -241,6 +241,10 @@ _CADRAGE_MAP: dict[str, tuple[str, str]] = {
     "pmDenom": ("pm_denom", "str"), "pmSiren": ("pm_siren", "str"),
     "pmForme": ("pm_forme", "csv"), "pmApe": ("pm_ape", "csv"), "pmAge": ("pm_age", "csv"),
     "pmDirigMin": ("pm_dirig_min", "num"), "pmDirigMax": ("pm_dirig_max", "num"),
+    # COCORICO-4 (lot M, temps 2) — PARITÉ CARTE : la case « Afficher les voiries et espaces communs »
+    # coule dans le cadrage (projets) comme les autres. Sans elle, les voiries restent masquées par
+    # défaut (FiltreCriteres.afficher_voiries=False), cohérent avec la liste et la carte.
+    "afficherVoiries": ("afficher_voiries", "bool"),
 }
 
 

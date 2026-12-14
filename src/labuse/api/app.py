@@ -1969,6 +1969,14 @@ def _ban_adresse(db: Session, idu: str) -> str | None:
     return _fmt_ban(r["voie"], r["cp"], r["com"]) if r else None
 
 
+def _voirie_block(db: Session, idu: str) -> dict | None:
+    """COCORICO-4 (lot M) — marquage « voirie ou espace commun » servi à la fiche (badge sous
+    l'adresse, SDP restante « — », ligne Potentiel). Lecture seule de `parcel_voirie`, None si non
+    marquée. Robinet UNIQUE partagé par la fiche, le gabarit, l'étude et les listes."""
+    from .. import voirie_compute
+    return voirie_compute.lire_marquage(db, idu)
+
+
 def _secteur_lieudit(db: Session, idu: str, rayon_m: float = 600.0) -> str | None:
     """GEOPF-3 — lieu-dit BD NYME le plus proche de la parcelle, dans un rayon BORNÉ (600 m par
     défaut) ; None au-delà (jamais un secteur « rattaché » à un lieu-dit à des kilomètres). Servi
@@ -2037,7 +2045,8 @@ def _q_v2_where(run_label: str,
                 emprise_sature: bool = False,
                 perimetre_lon: float | None = None, perimetre_lat: float | None = None,
                 perimetre_rayon: int | None = None,
-                epf: str | None = None) -> tuple[str, dict]:   # EPF-1 — 'seulement' | 'exclure'
+                epf: str | None = None,   # EPF-1 — 'seulement' | 'exclure'
+                afficher_voiries: bool = False) -> tuple[str, dict]:   # COCORICO-4 (lot M)
     """Fragment WHERE partagé liste/stats — les MÊMES filtres que les chips du front. Mode
     « Toute l'île » : le client ne détient plus les 431k features en mémoire, le serveur
     filtre en SQL (chiffres SQL-exacts, mêmes clés que matchScope côté front).
@@ -2056,6 +2065,12 @@ def _q_v2_where(run_label: str,
     _PPM = table_pm_proprietaire_global()
     conds: list[str] = []
     params: dict = {"runf": run_label}
+    # COCORICO-4 (lot M, temps 2) — les parcelles marquées « voirie ou espace commun » (parcel_voirie,
+    # table À PART, toujours présente via _ensure_schema_steps) sont MASQUÉES par défaut des listes ;
+    # la case « Afficher les voiries et espaces communs » lève l'exclusion. Affichage pur : le scoring
+    # et le résiduel sont inchangés (on filtre la LECTURE). Le compteur suit (stats/liste partagent ce WHERE).
+    if not afficher_voiries:
+        conds.append("NOT EXISTS (SELECT 1 FROM parcel_voirie pvo WHERE pvo.idu = p.idu)")
     if communes:   # secteurs du copilote cadreur (R2) : plusieurs communes à la fois
         conds.append("p.commune = ANY(:f_communes)")
         params["f_communes"] = [c.strip() for c in communes.split(",") if c.strip()]
@@ -2351,6 +2366,22 @@ def _q_v2_where(run_label: str,
             from ..proprietaire_type import PUBLIC_GROUPES_SQL
             sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmu WHERE pmu.idu = p.idu"
                        f" AND pmu.groupe IN {PUBLIC_GROUPES_SQL})")
+        # COCORICO-4 (lot M, temps 2) — filtre « Propriétaire » (6 catégories) de « Plus de filtres ».
+        # MÊME source que la section Identité de la fiche : le GROUPE DGFiP (classify_dgfip). Partition :
+        # Commune (4) · Autre public (État 1 / Région·Département 2,3 / établissements publics 9) ·
+        # Bailleur social (5) · SEM (6) · Société (personne morale privée : groupe 0/7/8 ou NULL) ·
+        # Particulier ou non identifié ('pp' ci-dessus : aucune personne morale).
+        if "commune" in pt:
+            sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmco WHERE pmco.idu = p.idu AND pmco.groupe = 4)")
+        if "autre_public" in pt:
+            sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmap WHERE pmap.idu = p.idu AND pmap.groupe IN (1,2,3,9))")
+        if "bailleur_social" in pt:
+            sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmbs WHERE pmbs.idu = p.idu AND pmbs.groupe = 5)")
+        if "sem" in pt:
+            sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmse WHERE pmse.idu = p.idu AND pmse.groupe = 6)")
+        if "societe" in pt:
+            sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmso WHERE pmso.idu = p.idu"
+                       " AND (pmso.groupe IS NULL OR pmso.groupe NOT IN (1,2,3,4,5,6,9)))")
         if sub:
             conds.append("(" + " OR ".join(sub) + ")")
     if etat_societe:
@@ -2622,6 +2653,9 @@ class FiltreCriteres:
     # RÉELLEMENT bâtir (zone ouverte ET SDP restante > 0, MÊME règle que `potentiel_batir`). Exprimé
     # en prédicat (EXISTS) → coule dans le compteur, la page ET la liste d'IDU de la carte à l'identique.
     a_construire: bool = False
+    # COCORICO-4 (lot M, temps 2) — case « Afficher les voiries et espaces communs » (défaut faux :
+    # les parcelles marquées parcel_voirie sont masquées des listes). Query-param `afficher_voiries`.
+    afficher_voiries: bool = False
 
     def where(self) -> tuple[str, dict]:
         w, p = self._where_base()
@@ -2653,7 +2687,8 @@ class FiltreCriteres:
                            emprise_sature=self.emprise_sature,
                            perimetre_lon=self.perimetre_lon, perimetre_lat=self.perimetre_lat,
                            perimetre_rayon=self.perimetre_rayon,   # PERIMETRE-1
-                           epf=self.epf)   # EPF-1
+                           epf=self.epf,   # EPF-1
+                           afficher_voiries=self.afficher_voiries)   # COCORICO-4 (lot M)
 
     def cache_key(self) -> tuple:
         return ("filtre", self.source, self.commune, self.surface_min,
@@ -2673,6 +2708,7 @@ class FiltreCriteres:
                 self.emprise_sature,   # CHASSE-INVARIANTS-FIX-1 (Lot 1, E-01) — « Saturé »
                 self.perimetre_lon, self.perimetre_lat, self.perimetre_rayon,   # PERIMETRE-1
                 self.epf,   # EPF-1
+                self.afficher_voiries,   # COCORICO-4 (lot M)
                 self.destination)   # FAISABILITE-1 lot B — la destination reste le DERNIER élément de la clé (test faisabilite1_capacite)
 
 
@@ -5902,6 +5938,10 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
         # M6 2a (§1.8) : la meilleure adresse BAN rattachée — None si aucune (le front
         # affiche « Adresse non disponible », jamais un champ vide)
         "adresse": _ban_adresse(db, idu),
+        # COCORICO-4 (lot M, temps 2) — marquage « voirie ou espace commun » (table parcel_voirie,
+        # lue à l'affichage ; ne touche NI scoring, NI résiduel). None si non marquée → le front
+        # n'affiche ni badge, ni override SDP/Potentiel. Source UNIQUE des libellés (voirie_compute).
+        "voirie": _voirie_block(db, idu),
         # GEOPF-3 — « Secteur » : lieu-dit BD NYME le plus proche (rayon borné), sous l'adresse. None sinon.
         "secteur": _secteur_lieudit(db, idu),
         # M28 (gaté LABUSE_M28_BADGES=1, servi à la bascule phase B) : badges filtre bâti +
