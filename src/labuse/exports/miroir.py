@@ -2135,11 +2135,22 @@ def erp_page(db, idu: str) -> str:
         d = erp_donnees(db, idu)
     except Exception:  # noqa: BLE001 — le Dossier sort TOUJOURS, même Géorisques muet.
         d = None
+    idu = (idu or "").strip().upper()
+    _URL_DEFAUT = "https://www.georisques.gouv.fr/mes-risques/connaitre-les-risques-pres-de-chez-moi"
+    # ligne de localisation (parcelle + adresse/commune) — commune aux deux cas.
+    _adr = (d or {}).get("adresse")
+    _com = (d or {}).get("commune")
+    _loc_bits = [b for b in (_adr, _com if (_com and _com not in (_adr or "")) else None) if b]
+    loc = (f'<p class="idu">{esc(idu)}'
+           + (f' — {esc(" · ".join(_loc_bits))}' if _loc_bits else "") + '</p>')
+    # lien officiel (toujours affiché) — « le lien vers l'ERP officiel sur Géorisques ».
+    url = (d or {}).get("url") or _URL_DEFAUT
+    lien = ('<p class="note">État des risques officiel sur Géorisques : '
+            f'<a href="{esc(url)}">{esc(url)}</a>.</p>')
+
     if not d or not d.get("disponible"):
-        url = (d or {}).get("url") or ("https://www.georisques.gouv.fr/mes-risques/"
-                                       "connaitre-les-risques-pres-de-chez-moi")
-        corps = ('<p class="note">Géorisques indisponible au moment de l\'édition. Consultez l\'état '
-                 f'des risques officiel sur <a href="{esc(url)}">{esc(url)}</a>.</p>')
+        corps = (loc + '<p class="note">Géorisques indisponible au moment de l\'édition. Consultez '
+                 f'l\'état des risques officiel sur <a href="{esc(url)}">{esc(url)}</a>.</p>')
         return section("État des risques officiel (Géorisques)", corps)
 
     def _tbl(titre: str, risques: list[dict]) -> str:
@@ -2153,8 +2164,10 @@ def erp_page(db, idu: str) -> str:
                         f'<td>{esc(etat)}</td><td>{esc(statut)}</td></tr>')
         return f'<h3>{esc(titre)}</h3><table class="kv">{"".join(rows)}</table>'
 
-    corps = (_tbl("Risques naturels", d.get("naturels") or [])
+    corps = (loc
+             + _tbl("Risques naturels", d.get("naturels") or [])
              + _tbl("Risques technologiques", d.get("technologiques") or [])
              + '<p class="note">Document édité par Géorisques. Le vendeur ou le bailleur doit le '
-               'compléter et le dater : il est valable 6 mois.</p>')
+               'compléter et le dater : il est valable 6 mois.</p>'
+             + lien)
     return section("État des risques officiel (Géorisques)", corps)

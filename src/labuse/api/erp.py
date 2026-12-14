@@ -114,3 +114,25 @@ def erp_pdf(idu: str, db: Session = Depends(get_db)):
     return Response(content=pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="ERP-{idu}.pdf"',
                              "Cache-Control": "no-store"})
+
+
+@router.get("/{idu}/pdf-labuse", include_in_schema=False)
+def erp_pdf_labuse(idu: str, db: Session = Depends(get_db)):
+    """COCORICO-3 reprise — PDF LABUSE d'UNE PAGE « État des risques — données Géorisques », produit
+    quand le PDF OFFICIEL échoue (3 essais). RÉUTILISE la page du Dossier (`miroir.erp_page` : même
+    liste écran — risque, présent/absent, statut — + parcelle, adresse, mention fixe et lien vers
+    l'ERP officiel). Aucun second gabarit. Toujours servi (Géorisques muet → page « indisponible »
+    + lien)."""
+    idu = idu.strip().upper()
+    if _centre(db, idu) is None:
+        raise HTTPException(404, f"Parcelle inconnue : {idu}")
+    from ..exports.miroir import erp_page
+    from ..exports.rendu import Cartouche, FOOT_LIGNE, entete_marque, page_html, render_pdf
+    cart = Cartouche(doc_title=f"LABUSE — État des risques · {idu}", doc_ref=idu, doc_foot=FOOT_LIGNE)
+    corps = (entete_marque("État des risques")
+             + "<h1>État des risques — données Géorisques</h1>"
+             + erp_page(db, idu))
+    pdf = render_pdf(page_html("État des risques — données Géorisques", cart, corps))
+    return Response(content=pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="ERP-LABUSE-{idu}.pdf"',
+                             "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"})

@@ -91,10 +91,16 @@ export default function ERP() {
 
   const telecharger = async () => {
     if (!data) return
-    setPdfEchec(false)
-    const ok = await ouvrir(`/outils/erp/${encodeURIComponent(data.idu)}/pdf`, 'erp-pdf', undefined,
-      `ERP — ${data.idu}.pdf`)
-    if (!ok) setPdfEchec(true)   // 3 essais serveur épuisés → le bouton devient un lien officiel.
+    const base = `/outils/erp/${encodeURIComponent(data.idu)}`
+    // 1er geste : le PDF OFFICIEL de Géorisques (3 essais serveur). Succès → téléchargé.
+    if (!pdfEchec) {
+      const ok = await ouvrir(`${base}/pdf`, 'erp-pdf', undefined, `ERP — ${data.idu}.pdf`)
+      if (ok) return
+      setPdfEchec(true)   // 3 essais épuisés : on bascule sur le PDF LABUSE + on affiche le lien officiel.
+    }
+    // Échec officiel → PDF LABUSE d'UNE page (même liste + parcelle/adresse/mention + lien), OUVERT.
+    // Le lien direct « Ouvrir l'ERP sur Géorisques » reste affiché à côté (pdfEchec).
+    await ouvrir(`${base}/pdf-labuse`, 'erp-pdf-labuse')
   }
 
   return (
@@ -134,20 +140,25 @@ export default function ERP() {
             </>
           )}
 
-          {/* Bouton PDF officiel (tâche de fond, indicateur de l'app) OU lien de repli vers Géorisques. */}
+          {/* Bouton PDF (tâche de fond, indicateur de l'app) : d'abord l'officiel ; après 3 échecs,
+              le même bouton produit le PDF LABUSE d'une page, et le lien direct Géorisques s'affiche
+              à côté. Jamais d'écran bloqué. */}
           <div className="flex flex-col gap-1.5">
-            {pdfEchec ? (
+            <Bouton niveau="primaire" ton="vert" data-erp-pdf onClick={telecharger}
+              disabled={enCours === 'erp-pdf' || enCours === 'erp-pdf-labuse'} className="min-h-9 w-full">
+              {enCours === 'erp-pdf'
+                ? <Chargement variant="inline" label="Récupération du PDF officiel…" />
+                : enCours === 'erp-pdf-labuse'
+                  ? <Chargement variant="inline" label="Édition du PDF LABUSE…" />
+                  : pdfEchec
+                    ? 'Télécharger l’état des risques (PDF LABUSE)'
+                    : 'Télécharger l’ERP officiel (PDF)'}
+            </Bouton>
+            {pdfEchec && (
               <a data-erp-lien-georisques href={data.url} target="_blank" rel="noreferrer noopener"
-                className="flex min-h-9 w-full items-center justify-center rounded-lg border border-mint/50 bg-mint/[0.06] px-3 text-[12px] font-medium text-mint transition-colors duration-quick hover:bg-mint/10">
+                className="flex min-h-8 w-full items-center justify-center rounded-lg border border-mint/50 bg-mint/[0.06] px-3 text-[11.5px] font-medium text-mint transition-colors duration-quick hover:bg-mint/10">
                 Ouvrir l'ERP sur Géorisques ↗
               </a>
-            ) : (
-              <Bouton niveau="primaire" ton="vert" data-erp-pdf onClick={telecharger}
-                disabled={enCours === 'erp-pdf'} className="min-h-9 w-full">
-                {enCours === 'erp-pdf'
-                  ? <Chargement variant="inline" label="Récupération du PDF officiel…" />
-                  : 'Télécharger l’ERP officiel (PDF)'}
-              </Bouton>
             )}
             <p className="text-[10px] leading-snug text-txt-dim">{MENTION}</p>
           </div>
