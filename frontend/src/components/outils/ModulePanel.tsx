@@ -51,6 +51,7 @@ import { AnalyserAnnonce } from './AnalyserAnnonce'   // ANNONCE-1 — « Analys
 import { TaxeAmenagement } from './TaxeAmenagement'
 import { Gabarit } from './Gabarit'   // GABARIT-1 — outil interne (registry hidden:true, flag admin)
 import PageAcquereur from './PageAcquereur'   // PAGE-ACQUEREUR-1 — page claire client (maison/terrain/vendeur)
+import ERP from './ERP'   // COCORICO-3 lot 1 — outil « ERP · état des risques » (Géorisques)
 import { MonSecteur } from './MonSecteur'   // SECTEUR-1 (S1) — outil « Mon secteur »
 import { ScanPatrimoine } from './ScanPatrimoine'   // RETOURS-4 S7 — fusion Scan patrimoine (possède + construit)
 import { ouvrirBullePermis, fermerBullePermis } from '../map/MapView'   // RETOURS-23 (pt 1) — bulle permis (ancre auto)
@@ -2037,6 +2038,9 @@ const COMPONENTS: Record<string, () => JSX.Element> = {
   // PAGE-ACQUEREUR-1 — « Page acquéreur » : document plein écran (en-tête propre, thème clair) → monté
   // en mode « bare » ci-dessous (comme analyser-annonce), sans le panneau 320px ni l'en-tête sombre.
   'page-acquereur': PageAcquereur,
+  // COCORICO-3 lot 1 — « ERP · état des risques » : panneau standard (DA app), ParcelInput + listes
+  // Géorisques + PDF officiel. Ouvert depuis la carte Études et le bouton ERP de la fiche (§Risques).
+  erp: ERP,
   // RETOURS-3 R5 — « Mon secteur » est hidden au menu (fusionné dans « Étudier un bien »), mais la clé
   // reste RÉSOLVANTE ici : deep-link/copilote historique ouvrent toujours l'outil autonome (redirection conservée).
   'mon-secteur': MonSecteur,   // SECTEUR-1 (S1)

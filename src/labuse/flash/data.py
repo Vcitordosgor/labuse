@@ -499,6 +499,16 @@ def _patrimoine(db: Session, idu: str, avail: set[str]) -> dict | None:
                     if l["layer_name"] == "abf" and l["result"] in ("HARD_EXCLUDE", "SOFT_FLAG",
                                                                      "UNKNOWN")), None)
     abf_note = nettoyer_libelle_client("abf", abf_raw) if abf_raw else None
+    # COCORICO-3 lot 3 — la ligne des abords CITE le monument concerné (nom Mérimée porté par le
+    # tampon ABF, lu EN DIRECT ; indépendant du run servi). Rien d'inventé : seulement le(s) nom(s).
+    if abf_note:
+        noms = [r[0].strip() for r in db.execute(text(
+            "SELECT DISTINCT a.name FROM spatial_layers a, parcels p "
+            "WHERE a.kind='abf' AND p.idu=:idu AND ST_Intersects(a.geom_2975, p.geom_2975) "
+            "AND a.name IS NOT NULL ORDER BY a.name"), {"idu": idu}).all() if r[0] and r[0].strip()]
+        if noms:
+            extra = ", ".join(noms[:3]) + ("…" if len(noms) > 3 else "")
+            abf_note = f"{abf_note.rstrip('.')}. Monument concerné : {extra}."
     return {"couches": sorted(items, key=lambda x: x["label"]), "abf_note": abf_note,
             "rien": not (items or abf_note)}
 

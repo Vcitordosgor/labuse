@@ -206,6 +206,10 @@ ROBINETS: dict[str, Robinet] = {
     chiffres=("gabarit_implantation_m2", "gabarit_hauteur_m", "gabarit_zone_libere_m2",
               "gabarit_couverture_verdict", "gabarit_plan_2d", "sdp_residuelle_m2",
               "hauteur_bati_m", "zone_plu_famille", "taxe_amenagement_eur",)),
+ # COCORICO-3 lot 1 — outil « ERP · état des risques » : passe-plat Géorisques (ERRIAL), un écran
+ # + le PDF officiel + le lien de repli ; aucun chiffre LABUSE calculé (libellés servis tels quels).
+ "outil_erp": _r("outil", "ERP · état des risques", None,
+    "/outils/erp/{idu}", "json_puis_js", chiffres=("erp_etat_risques",)),
  "outil_pieges": _r("outil", "Pièges et risques", None,
     "/modules/risques", "json_puis_js", chiffres=("n_vigilances",)),
  "outil_plu": _r("outil", "PLU", None,

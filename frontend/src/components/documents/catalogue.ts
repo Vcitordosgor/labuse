@@ -110,4 +110,12 @@ export const CATALOGUE: DocCatalogue[] = [
     cta: 'Ouvrir la page acquéreur',
     explication: '',
   },
+  {
+    // COCORICO-3 lot 1 — « ERP · état des risques ». `outil` → ouvre l'écran interactif (sa propre saisie
+    // de parcelle), qui relaie Géorisques (ERRIAL) et télécharge le PDF officiel. Pas de porte PDF LABUSE.
+    key: 'erp', nom: 'ERP · état des risques', kind: 'parcelle', formats: ['PDF'], outil: 'erp',
+    desc: 'L’état des risques officiel de Géorisques, à l’adresse de la parcelle.',
+    cta: 'Ouvrir l’état des risques',
+    explication: '',
+  },
 ]

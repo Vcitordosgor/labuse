@@ -1098,7 +1098,7 @@ export function dispositifsCount(d: NonNullable<Fiche['dispositifs']>): number {
 }
 
 /** §4 Urbanisme — corps « droit des sols » (ER / EBC / doc urba / DPU / PEB / SUP), sans son RefDrawer. */
-export function DispositifsBody({ d }: { d: NonNullable<Fiche['dispositifs']> }) {
+export function DispositifsBody({ d, idu }: { d: NonNullable<Fiche['dispositifs']>; idu?: string }) {
   // FICHE-FIX-5 (reste 3) — ER / EBC / DPU / PEB / SUP en Lignes COURTES ; les paragraphes (source,
   // article, détail) passent derrière le « i ». Code court en valeur (« PM1 · PPR … » via title).
   // FICHES-V9 (LOT D, planche Urbanisme) — « Servitudes et obligations » : une ligne = libellé à GAUCHE,
@@ -1123,8 +1123,17 @@ export function DispositifsBody({ d }: { d: NonNullable<Fiche['dispositifs']> })
   return (
       <div className="flex flex-col gap-3" data-dispositifs>
         <Lignes>
-          {(d.er ?? []).map((e, i) => { if (e.libelle) pushDetail('Emplacement réservé', `${deShout(e.libelle)}.`)
-            return <Ligne key={`er${i}`} ton={e.part_pct >= 50 ? 'ambre' : undefined} label="Emplacement réservé" valeur={<>{fmtPart(e.part_pct)} <small>% de la parcelle</small></>} /> })}
+          {/* COCORICO-3 lot 2 — le NUMÉRO d'ER (attrs->txt) et le libellé composé sont servis par le
+              back (dispositifs.er.libelle). Objet manquant → lien « Annuaire PLU » (liste annexée). */}
+          {(d.er ?? []).map((e, i) => {
+            const lab = deShout(e.libelle || 'Emplacement réservé')
+            return <Ligne key={`er${i}`} ton={e.part_pct >= 50 ? 'ambre' : undefined}
+              label={<>{lab}{e.objet_absent && idu
+                ? <Sub><a role="button" tabIndex={0}
+                    onClick={() => { const st = useApp.getState(); st.setPluPrefill({ insee: idu.slice(0, 5), zone: null }); st.setModule('plu') }}
+                    style={{ color: 'var(--mint)', cursor: 'pointer' }}>Annuaire PLU de la commune →</a></Sub>
+                : null}</>}
+              valeur={<>{fmtPart(e.part_pct)} <small>% de la parcelle</small></>} /> })}
           {(d.ebc ?? []).map((e, i) => { if (e.libelle) pushDetail('Espace boisé classé', `${deShout(e.libelle)}.`)
             return <Ligne key={`ebc${i}`} label="Espace boisé classé" valeur={<>{fmtPart(e.part_pct)} <small>%</small></>} /> })}
           {d.prescriptions?.etat === 'non_verifie' && <Ligne data-dispositifs-prescriptions ton="gris" label="Emplacements réservés, EBC" valeur="non vérifié" />}

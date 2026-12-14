@@ -2123,3 +2123,51 @@ def rendu_sections(valeurs: dict[str, Valeur], fiche: dict, *, plan_html: str = 
     from .blocs import sources as bloc_sources
     corps.append(section(f"{numero + 1}. Limites et sources", bloc_sources.corps_sources(valeurs, millesime_pm=fiche.get("_millesime_pm"))))
     return "".join(corps)
+
+
+def erp_page(db, idu: str) -> str:
+    """COCORICO-3 lot 1 — page « État des risques (Géorisques) » du Dossier : la MÊME liste que l'outil
+    ERP (risques naturels/technologiques, présent/absent + statut, libellés tels quels). Si Géorisques
+    ne répond pas au moment de l'édition, la page le DIT avec le lien officiel — le Dossier sort quand
+    même (jamais d'exception vers l'appelant)."""
+    try:
+        from ..api.erp import erp_donnees
+        d = erp_donnees(db, idu)
+    except Exception:  # noqa: BLE001 — le Dossier sort TOUJOURS, même Géorisques muet.
+        d = None
+    idu = (idu or "").strip().upper()
+    _URL_DEFAUT = "https://www.georisques.gouv.fr/mes-risques/connaitre-les-risques-pres-de-chez-moi"
+    # ligne de localisation (parcelle + adresse/commune) — commune aux deux cas.
+    _adr = (d or {}).get("adresse")
+    _com = (d or {}).get("commune")
+    _loc_bits = [b for b in (_adr, _com if (_com and _com not in (_adr or "")) else None) if b]
+    loc = (f'<p class="idu">{esc(idu)}'
+           + (f' — {esc(" · ".join(_loc_bits))}' if _loc_bits else "") + '</p>')
+    # lien officiel (toujours affiché) — « le lien vers l'ERP officiel sur Géorisques ».
+    url = (d or {}).get("url") or _URL_DEFAUT
+    lien = ('<p class="note">État des risques officiel sur Géorisques : '
+            f'<a href="{esc(url)}">{esc(url)}</a>.</p>')
+
+    if not d or not d.get("disponible"):
+        corps = (loc + '<p class="note">Géorisques indisponible au moment de l\'édition. Consultez '
+                 f'l\'état des risques officiel sur <a href="{esc(url)}">{esc(url)}</a>.</p>')
+        return section("État des risques officiel (Géorisques)", corps)
+
+    def _tbl(titre: str, risques: list[dict]) -> str:
+        if not risques:
+            return ""
+        rows = []
+        for r in risques:
+            etat = "présent" if r.get("present") else "absent"
+            statut = (r.get("statut_adresse") or r.get("statut_commune") or "") if r.get("present") else ""
+            rows.append(f'<tr><td class="k">{esc(r.get("libelle") or r.get("cle"))}</td>'
+                        f'<td>{esc(etat)}</td><td>{esc(statut)}</td></tr>')
+        return f'<h3>{esc(titre)}</h3><table class="kv">{"".join(rows)}</table>'
+
+    corps = (loc
+             + _tbl("Risques naturels", d.get("naturels") or [])
+             + _tbl("Risques technologiques", d.get("technologiques") or [])
+             + '<p class="note">Document édité par Géorisques. Le vendeur ou le bailleur doit le '
+               'compléter et le dater : il est valable 6 mois.</p>'
+             + lien)
+    return section("État des risques officiel (Géorisques)", corps)

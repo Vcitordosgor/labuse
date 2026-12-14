@@ -758,6 +758,7 @@ OUTIL_ROBINET_MENU: dict[str, str] = {
     "successions": "outil_successions",
     "blocs-fonciers": "outil_blocs_fonciers",
     "page-acquereur": "outil_page_acquereur",   # PAGE-ACQUEREUR-1 — page client (gabarit + SDP résiduelle + hauteur bâti + taxe)
+    "erp": "outil_erp",   # COCORICO-3 lot 1 — état des risques officiel (Géorisques / ERRIAL)
 }
 
 

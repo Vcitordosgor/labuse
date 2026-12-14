@@ -5705,6 +5705,17 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
     lines = couverture.filtrer_lignes(db, lines, head["commune"], idu)
     lines = _reformuler_lignes_surface(lines, {"contenance_m2": head.get("contenance_m2"),
                                                "surface_m2": head.get("surface_m2")})
+    # COCORICO-3 lot 3 — la ligne des ABORDS cite le MONUMENT concerné (nom Mérimée porté par le
+    # tampon ABF, lu EN DIRECT ; indépendant du run servi, rien d'inventé). Une seule ligne 'abf'.
+    _abf_line = next((l for l in lines if l.get("layer") == "abf" and (l.get("detail") or "").strip()), None)
+    if _abf_line:
+        _noms_mh = [r[0].strip() for r in db.execute(text(
+            "SELECT DISTINCT a.name FROM spatial_layers a, parcels p "
+            "WHERE a.kind = 'abf' AND p.idu = :idu AND ST_Intersects(a.geom_2975, p.geom_2975) "
+            "AND a.name IS NOT NULL ORDER BY a.name"), {"idu": idu}).all() if r[0] and r[0].strip()]
+        if _noms_mh and "Monument concerné" not in (_abf_line.get("detail") or ""):
+            _extra_mh = ", ".join(_noms_mh[:3]) + ("…" if len(_noms_mh) > 3 else "")
+            _abf_line["detail"] = f"{_abf_line['detail'].rstrip('.')}. Monument concerné : {_extra_mh}."
     flags = [l for l in lines
              if l["weight"] in (None, 0) and l["result"] in ("SOFT_FLAG", "HARD_EXCLUDE", "UNKNOWN")]
 
@@ -6217,6 +6228,7 @@ _PLU_PROCEDURES: dict[str, dict] = {
 # quand la table matérialisée est absente/périmée (fraîcheur désalignée) → jamais de surface périmée.
 _DISPOSITIFS_SQL = text("""
 SELECT sl.kind, sl.subtype, coalesce(sl.attrs->>'libelle', sl.name) AS libelle,
+       sl.attrs->>'txt' AS er_txt,
        sl.attrs->>'nomsuplitt' AS nomsuplitt, sl.attrs->>'zone' AS peb_zone,
        sl.attrs->>'etiquette' AS etiquette,
        ds.source_millesime, ds.source_horizon_at,
@@ -6236,6 +6248,7 @@ WHERE p.idu = :idu
 # `part` = area_m2 / ST_Area(parcelle) (parcelle seule, peu coûteux). Prédicat de kind IDENTIQUE.
 _DISPOSITIFS_SQL_MAT = text("""
 SELECT sl.kind, sl.subtype, coalesce(sl.attrs->>'libelle', sl.name) AS libelle,
+       sl.attrs->>'txt' AS er_txt,
        sl.attrs->>'nomsuplitt' AS nomsuplitt, sl.attrs->>'zone' AS peb_zone,
        sl.attrs->>'etiquette' AS etiquette,
        ds.source_millesime, ds.source_horizon_at,
@@ -6349,8 +6362,15 @@ def _dispositifs_block(db: Session, idu: str) -> dict | None:
             from .servitudes import SEUIL_ER_PART_PCT   # FICHE-20-FIX-1 A3 — seuil unique
             if part < SEUIL_ER_PART_PCT:
                 continue
-            item = {"libelle": r["libelle"], "part_pct": part}
-            (er if r["subtype"] == "05" else ebc).append(item)
+            if r["subtype"] == "05":
+                # COCORICO-3 lot 2 — le NUMÉRO d'ER (attrs->txt) servi, le libellé composé, l'objet
+                # manquant DIT (lien PLU côté front). `commune` sert à ouvrir l'Annuaire PLU.
+                from ..emplacement_reserve import afficher as _er_afficher
+                vue = _er_afficher(r["libelle"], r["er_txt"])
+                er.append({"libelle": vue["libelle"], "part_pct": part,
+                           "numero": vue["numero"], "objet_absent": vue["objet_absent"]})
+            else:
+                ebc.append({"libelle": r["libelle"], "part_pct": part})
         elif r["kind"] == "dpu":
             renforce = (r["subtype"] == "dpu_renforce")
             if dpu is None or renforce:
@@ -11628,6 +11648,8 @@ from .gabarit import router as _gabarit_router   # GABARIT-1 — outil « Gabari
 app.include_router(_gabarit_router)
 from .page_acquereur import router as _page_acquereur_router   # PAGE-ACQUEREUR-1 — « Page acquéreur »
 app.include_router(_page_acquereur_router)
+from .erp import router as _erp_router   # COCORICO-3 lot 1 — outil « ERP · état des risques » (Géorisques)
+app.include_router(_erp_router)
 app.include_router(_courrier_router)
 app.include_router(_dossier_router)
 app.include_router(_pre_dossier_router)

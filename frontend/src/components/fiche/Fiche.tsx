@@ -2365,7 +2365,7 @@ export function Fiche({ idu }: { idu: string }) {
                 {/* Construction outre-mer (RTAA DOM) — rappel de conception, servi par le bilan. */}
                 <RtaaFromBilan idu={idu} />
                 {/* Préemption (DPU) · Bruit aérien (PEB) · ER / EBC / SUP (SOURCES-1 lot 1). */}
-                {f.dispositifs && <DispositifsBody d={f.dispositifs} />}
+                {f.dispositifs && <DispositifsBody d={f.dispositifs} idu={idu} />}
                 </Case>
                 {/* FICHE-V8 point 5 — les 2 outils PLU (Annuaire · Vérifier la procédure) en liste
                     « Aller plus loin ». M137-P : Annuaire ouvre le hub pré-rempli (commune + zone servie) ;

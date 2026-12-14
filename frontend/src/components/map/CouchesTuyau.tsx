@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'   // MAPLIBRE-1 Lot B — v6 ESM : plus d'export par défaut
 import { useQuery } from '@tanstack/react-query'
 import { useApp } from '../../store/useApp'
+import { erNumero, erObjet, erEst, erCorrigerTypo } from '../../lib/dispositifs'   // COCORICO-3 lot 2 — popup ER
 import { LayerRowUI } from '../panel/LayerRowUI'   // COUCHES-RECETTE-2 B2 : composant de ligne partagé
 import { ChevronSection } from '../panel/ChevronSection'   // FINITIONS-1 (P7) — flèche repli/dépli partagée
 import { Chevron } from '../ui/Chevron'   // DA-FIX-3 Lot 5 (DA-031) — chevron d'accordéon partagé
@@ -392,6 +393,22 @@ export function popupNode(c: TuyauCouche, props: Record<string, unknown>): HTMLE
   const box = document.createElement('div'); box.style.cssText = `${POPUP_BOX};max-width:280px`
   const titre = document.createElement('div'); titre.style.cssText = 'font-weight:600;margin-bottom:2px'
   titre.textContent = c.nom; box.appendChild(titre)
+  // COCORICO-3 lot 2 — popup ER : numéro (attrs->txt) + libellé composé, même lecture que la fiche ;
+  // faute « Empalcement » corrigée ; aucun bénéficiaire inventé.
+  if (c.kind === 'er') {
+    const rawLib = props['libelle'] == null ? '' : String(props['libelle'])
+    const rawTxt = props['txt'] == null ? '' : String(props['txt'])
+    const num = erNumero(rawLib, rawTxt)
+    const obj = erEst(rawLib, rawTxt) ? erObjet(rawLib) : null
+    const lignes: HTMLDivElement[] = []
+    if (num) lignes.push(ligneNode({ champ: '', libelle: 'N°' }, num) as HTMLDivElement)
+    lignes.push(ligneNode({ champ: '', libelle: 'Objet' },
+      obj ?? (erEst(rawLib, rawTxt) ? 'à lire dans la liste annexée au PLU' : erCorrigerTypo(rawLib))) as HTMLDivElement)
+    const doc = ligneNode({ champ: '', libelle: 'Document', lien: true }, props['url_source'])
+    if (doc) lignes.push(doc)
+    for (const l of lignes.filter(Boolean)) box.appendChild(l)
+    return box
+  }
   const lignes = (c.popup || []).map((p) => ligneNode(p, props[p.champ])).filter(Boolean) as HTMLDivElement[]
   if (lignes.length) for (const l of lignes) box.appendChild(l)
   else { const d = document.createElement('div'); d.style.color = '#9AA7A0'; d.textContent = '—'; box.appendChild(d) }

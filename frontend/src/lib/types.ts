@@ -597,7 +597,8 @@ export interface Fiche {
     millesime: string
   } | null
   dispositifs?: {
-    er: { libelle: string; part_pct: number }[] | null
+    // COCORICO-3 lot 2 — `numero` (attrs->txt) servi ; `objet_absent` déclenche le lien Annuaire PLU.
+    er: { libelle: string; part_pct: number; numero?: string | null; objet_absent?: boolean }[] | null
     ebc: { libelle: string; part_pct: number }[] | null
     dpu: { etat: 'servi'; statut: 'simple' | 'renforce'; libelle?: string | null; base?: string | null }
        | { etat: 'hors' } | { etat: 'non_determinee'; detail: string }

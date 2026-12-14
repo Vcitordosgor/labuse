@@ -70,6 +70,9 @@ LECTURES: tuple[Lecture, ...] = (
       "Page acquéreur : _bati_metrics lit faitage_m LiDAR (labuse_hauteur_lidar_m) pour servir au client la hauteur du bâti actuel (« maison actuelle · X m ») et la marge de surélévation du volume 3D — chiffre hauteur_bati_m servi, source LiDAR tracée."),
     L("parcels", "api/page_acquereur.py", None, None,
       "Page acquéreur : JOIN parcels pour idu→géométrie (cotes des côtés en 2975, bbox de l'ortho), commune et surface — jointure de localisation du calcul d'outil, aucun chiffre parcels servi directement (comme api/gabarit.py)."),
+    # COCORICO-3 lot 1 — outil ERP : lit le CENTRE de la parcelle (ST_Centroid) pour l'appel Géorisques.
+    L("parcels", "api/erp.py", None, None,
+      "Outil ERP : _centre lit parcels pour idu→centroïde (lon/lat 4326) servant l'appel Géorisques resultats_rapport_risque — jointure de localisation, aucun chiffre parcels servi directement (comme api/page_acquereur.py / api/gabarit.py)."),
     L("batiment_hauteur_lidar", "faisabilite/hauteur_lidar.py", "marge_surelevation_m", "fiche_parcelle_constructibilite",
       "hauteur_batie() lit faitage_m/egout_m mesurés (précalcul T9) pour les consommateurs surélévation — alimente la marge de surélévation mesurée de la constructibilité."),
     L("batiment_hauteur_lidar", "faisabilite/hauteur_lidar_dalles.py", None, None,

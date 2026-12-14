@@ -8,7 +8,7 @@ import type { Fiche } from '../../lib/types'
 import { IC, RefDrawer, Line, FactNote } from './primitives'
 import { Badge } from '../ui/Badge'
 import { Lignes, Ligne, Repli, InfoI, Case, CaseHachuree, AllerPlusLoin, type OutilAPL } from './formes'
-import { errialUrl } from './liensExternes'
+import { useApp } from '../../store/useApp'   // COCORICO-3 lot 1 — ouvrir l'outil ERP sur la parcelle
 import { fmtDateNum, fmtAlea, fmtIntensite, fmtPart } from '../../lib/format'
 
 // niveau d'aléa (catégoriel servi) → cran 0..3 de la Jauge3 (présentation, aucun seuil inventé).
@@ -104,13 +104,12 @@ export function RisquesSection({ f, contraintes, etat }: {
   const mco = f.mesures_compensatoires
   const aDetails = !!ligneMt || !!enr || !!mco || !!f.proximites?.ligne_ht || !!penteRaide || autresVig.length > 0
 
-  // « Aller plus loin » : État des risques (ERP) → Errial (téléservice IAL, pré-rempli adresse/commune).
-  const er = errialUrl(f.adresse, f.commune)
-  const apl: OutilAPL[] = []
-  if (er.url) apl.push({
-    titre: 'État des risques (ERP)', sous: 'Le document officiel de la parcelle', data: 'erp-errial',
-    onClick: () => window.open(er.url!, '_blank', 'noopener,noreferrer'),
-  })
+  // « Aller plus loin » : État des risques (ERP) → COCORICO-3 lot 1, ouvre l'outil ERP sur CETTE
+  // parcelle (relais Géorisques + PDF officiel), au lieu de renvoyer au téléservice Errial.
+  const apl: OutilAPL[] = [{
+    titre: 'État des risques (ERP)', sous: 'Le document officiel de Géorisques, à l’adresse', data: 'erp-errial',
+    onClick: () => { const st = useApp.getState(); st.setParcelPrefill(f.idu); st.setModule('erp') },
+  }]
 
   return (
     <RefDrawer id="risques" icon={IC.risques} name="Risques et environnement"

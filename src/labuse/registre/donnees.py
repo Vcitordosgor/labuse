@@ -91,6 +91,14 @@ DONNEES: dict[str, Donnee] = {
     reservoirs=("cadastre_api_carto",), portee="live", table="parcels.surface_m2"),
  # GEOPF-3 couche 7 (réconcilié RETOUCHES-1 lot A) — le lieu-dit BD NYME servi sous l'adresse de la
  # fiche (« Secteur : … ») : c'est le chiffre qui rend le réservoir `bd_nyme` non-muet (G6/V1d).
+ # COCORICO-3 lot 1 — outil « ERP · état des risques » : l'ERRIAL Géorisques servi à la parcelle,
+ # passe-plat (libellés et statuts tels quels), réservoir = le hub Géorisques (georisques_api).
+ "erp_etat_risques": C("État des risques (Géorisques)", "liste", "parcelle",
+    "état des risques officiel (ERRIAL, resultats_rapport_risque par lat/lon du centre de la "
+    "parcelle) : risques naturels et technologiques, chacun présent/absent + statut commune/adresse, "
+    "libellés Géorisques servis TELS QUELS — aucun risque ajouté, aucun verdict déduit",
+    moteur=None, calcul="passe_plat", fonction="src/labuse/api/erp.py:erp_donnees",
+    reservoirs=("georisques_api",), portee="live", type="liste"),
  "secteur_lieu_dit": C("Secteur (lieu-dit)", "texte", "parcelle",
     "toponyme du lieu-dit BD NYME le plus proche du centre de la parcelle (rayon borné 600 m ; None "
     "au-delà) — servi sous l'adresse de la fiche comme « Secteur : … »",

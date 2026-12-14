@@ -56,6 +56,10 @@ def get_db():  # branché sur la session app au moment de l'inclusion (cf. app.p
 # logique : le constructeur de requête boucle dessus, il n'a aucun `if kind ==`.
 _RESOLUTION_OVERRIDE: dict[str, list[tuple[str, tuple[str, ...] | None]]] = {
     "enp": [("ens", None)],
+    # COCORICO-3 lot 3 — « Monuments historiques et abords » : une couche-front, deux morceaux stockés
+    # (le tampon d'abords `abf` + le monument lui-même `monument`, point Mérimée). Discriminés au rendu
+    # par attrs->geo_kind ('abords' | 'monument'), géométrie MIXTE (cf. déclaration).
+    "abf": [("abf", None), ("monument", None)],
     "er": [("plu_gpu_prescription", ("05",))],
     "ebc": [("plu_gpu_prescription", ("01",))],
     "sis": [("sol_pollue", ("sis",))],

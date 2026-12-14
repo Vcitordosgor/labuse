@@ -111,12 +111,17 @@ def _generateurs_par_idgen(client: httpx.Client, geom: dict, commune: str, log) 
     (monument, ravine classée, canalisation…) — l'assiette ne dit que l'emprise."""
     idx: dict[str, dict] = {}
     for ep in GENERATEUR_ENDPOINTS.values():
-        r = client.get(f"{BASE}/{ep}", params={"geom": json.dumps(geom)})
-        if r.status_code >= 500:
-            log(f"  ⚠ {commune} {ep} : HTTP {r.status_code}, générateurs sautés")
+        try:
+            r = client.get(f"{BASE}/{ep}", params={"geom": json.dumps(geom)})
+            if r.status_code >= 500:
+                log(f"  ⚠ {commune} {ep} : HTTP {r.status_code}, générateurs sautés")
+                continue
+            r.raise_for_status()
+            feats = r.json().get("features") or []
+        except Exception as exc:  # COCORICO-3 reprise — le générateur est ENRICHISSEMENT (nom/type),
+            log(f"  ⚠ {commune} {ep} : {str(exc)[:50]} — générateurs sautés")   # jamais un bloqueur.
             continue
-        r.raise_for_status()
-        for f in r.json().get("features") or []:
+        for f in feats:
             p = f.get("properties") or {}
             if p.get("idgen"):
                 idx[p["idgen"]] = {"nomgen": p.get("nomgen"), "typegen": p.get("typegen"),
@@ -124,29 +129,88 @@ def _generateurs_par_idgen(client: httpx.Client, geom: dict, commune: str, log) 
     return idx
 
 
+def _assiettes_union(client: httpx.Client, ep: str, geom: dict, commune: str, log,
+                     attempts: int = 6, stable: int = 3) -> list[dict]:
+    """COCORICO-3 reprise — l'apicarto GPU 974 renvoie parfois une réponse 200 TRONQUÉE (un
+    SOUS-ENSEMBLE variable des assiettes, sans erreur). Une ingestion simple perd alors des
+    assiettes EN SILENCE (constat : des sites classés AC2 — La Rivière des Roches, Le Voile de la
+    Mariée… — disparaissaient d'une ingestion à l'autre). On interroge plusieurs fois et on UNIONNE
+    par `idass` : aucune assiette présente dans une réponse quelconque n'est perdue. Arrêt anticipé
+    après `stable` réponses OK consécutives sans NOUVELLE assiette. Lève si AUCUNE réponse OK."""
+    seen: dict[str, dict] = {}
+    got_ok = 0
+    sans_neuf = 0
+    last_err: str | None = None
+    for _ in range(attempts):
+        try:
+            r = client.get(f"{BASE}/{ep}", params={"geom": json.dumps(geom)})
+            if r.status_code >= 500:
+                last_err = f"HTTP {r.status_code}"
+                continue
+            r.raise_for_status()
+            feats = r.json().get("features") or []
+        except Exception as exc:  # réseau / coupure apicarto → on retente
+            last_err = str(exc)[:60]
+            continue
+        got_ok += 1
+        if len(feats) >= CAP_API:
+            log(f"  ⚠ {commune} {ep} : {len(feats)} features = plafond API — possible troncature")
+        neuf = 0
+        for f in feats:
+            p = f.get("properties") or {}
+            if not f.get("geometry"):
+                continue
+            key = p.get("idass") or ("geo:" + json.dumps(f.get("geometry"), sort_keys=True))
+            if key not in seen:
+                seen[key] = f
+                neuf += 1
+        sans_neuf = sans_neuf + 1 if neuf == 0 else 0
+        if sans_neuf >= stable:        # l'ensemble s'est stabilisé → inutile de réinterroger
+            break
+    if got_ok == 0:
+        raise RuntimeError(f"{commune} {ep} : aucune réponse exploitable de l'apicarto ({last_err})")
+    return list(seen.values())
+
+
 def ingest_commune(session: Session, commune: str, run_id: int | None = None,
                    source_id: int | None = None, log=print) -> dict:
     """Ingère les assiettes SUP (3 géométries) d'une commune, enrichies SOURCES-2 lot 4 de
     l'ACTE (champ `fichier` du GPU — l'arrêté/décret PDF) et du GÉNÉRATEUR (joint par idgen).
-    Purge avant (idempotent)."""
+    Purge avant (idempotent). COCORICO-3 reprise : fetch des assiettes par UNION multi-essais
+    (`_assiettes_union`) — l'apicarto 974 tronque parfois ses réponses, aucune perte silencieuse."""
     geom = _bbox_geom(session, commune)
     if geom is None:
         return {"sup": 0}
-    session.execute(text(
-        "DELETE FROM spatial_layers WHERE kind = 'sup' AND commune = :c"), {"c": commune})
     n = n_gen = 0
     with httpx.Client(timeout=max(get_settings().http_timeout_s, 90.0),
                       headers={"User-Agent": constants.USER_AGENT}, follow_redirects=True) as c:
         generateurs = _generateurs_par_idgen(c, geom, commune, log)
+        # Collecte COMPLÈTE d'abord (union multi-essais par géométrie) ; purge+insert APRÈS, pour ne
+        # jamais laisser la commune vidée si un endpoint reste injoignable (atomicité du contenu).
+        par_geo: dict[str, list[dict]] = {}
         for geo_kind, ep in ENDPOINTS.items():
-            r = c.get(f"{BASE}/{ep}", params={"geom": json.dumps(geom)})
-            if r.status_code >= 500:      # une géométrie qui échoue n'arrête pas la commune
-                log(f"  ⚠ {commune} {ep} : HTTP {r.status_code}, sauté")
-                continue
-            r.raise_for_status()
-            feats = r.json().get("features") or []
-            if len(feats) >= CAP_API:
-                log(f"  ⚠ {commune} {ep} : {len(feats)} features = plafond API — possible troncature")
+            try:
+                par_geo[geo_kind] = _assiettes_union(c, ep, geom, commune, log)
+            except Exception as exc:   # une géométrie injoignable n'arrête pas la commune
+                log(f"  ⚠ {commune} {ep} : {exc}")
+                par_geo[geo_kind] = []
+        # COCORICO-3 reprise — GARDE ANTI-PERTE SILENCIEUSE : l'apicarto 974 renvoie parfois une
+        # réponse 200 STABLEMENT tronquée (même sous-ensemble à plusieurs essais) que l'union ne répare
+        # pas. On REFUSE alors de remplacer un contenu plus complet par un plus pauvre : si le fetch
+        # rapporte MOINS d'assiettes que ce qui est déjà stocké, on garde l'existant et on le DIT fort
+        # (à rejouer quand l'apicarto est stable). Jamais une commune vidée/réduite en silence.
+        nouveau = sum(len(v) for v in par_geo.values())
+        existant = int(session.execute(text(
+            "SELECT count(*) FROM spatial_layers WHERE kind = 'sup' AND commune = :c"),
+            {"c": commune}).scalar() or 0)
+        if existant and nouveau < existant:
+            log(f"  ⚠ {commune} : apicarto a rendu {nouveau} assiettes < {existant} déjà stockées "
+                f"— réponse PARTIELLE probable, commune NON mise à jour (anti-perte silencieuse). "
+                f"Rejouer quand l'apicarto est stable.")
+            return {"sup": existant, "partiel_ignore": nouveau, "conserve": True}
+        session.execute(text(
+            "DELETE FROM spatial_layers WHERE kind = 'sup' AND commune = :c"), {"c": commune})
+        for geo_kind, feats in par_geo.items():
             for f in feats:
                 p = f.get("properties") or {}
                 if not f.get("geometry"):
