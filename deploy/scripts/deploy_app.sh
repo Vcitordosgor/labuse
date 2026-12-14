@@ -53,6 +53,10 @@ rsync -a --delete --rsync-path="sudo rsync" \
   --exclude /data/tcsp --exclude /data/dvf --exclude /data/plu_reglements \
   --exclude /config/served_manifest.json --exclude /config/served_run.txt \
   --exclude /config/candidat_manifest.json \
+  --exclude /.local --exclude /data/mnt_hr_cache \
+  `# 14/12/2026 (accord Vic) — caches ÉCRITS PAR L'APP SUR LE VPS, jamais présents côté Mac au même état :` \
+  `# .local/ (cache partagé Successions, tuiles ortho-proxy) et data/mnt_hr_cache/ (tuiles LiDAR HD` \
+  `# téléchargées à la demande). Sans exclusion, le --delete les supprimait à chaque déploiement.` \
   `# QV21-PROMO-1 — manifeste du CANDIDAT : état runtime propre à la prod (écrit par flux-run /` \
   `# recompute-paliers), au même titre que le manifeste servi — jamais écrasé/supprimé par un déploiement.` \
   "$REPO/" "$HOST":/opt/labuse/app/
