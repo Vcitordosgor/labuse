@@ -15,12 +15,13 @@ from __future__ import annotations
 
 import io
 import re
-from datetime import date
 from typing import Any
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+
+from ..tz import today_reunion   # ORF-17 — jour au fuseau Réunion (jamais date.today() du process)
 
 # type MIME d'un classeur .xlsx (mêmes octets que le Bilan).
 MEDIA_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -32,7 +33,7 @@ def nom_fichier(nom: str | None) -> str:
     du latin-1 (un en-tête HTTP Content-Disposition n'est pas encodable hors latin-1)."""
     base = re.sub(r'[\\/:*?"<>|\r\n\t]+', " ", (nom or "Liste")).strip() or "Liste"
     base = base.encode("latin-1", "ignore").decode("latin-1")[:120].strip() or "Liste"
-    return f"LABUSE - {base} - {date.today():%d-%m-%Y}.xlsx"
+    return f"LABUSE - {base} - {today_reunion():%d-%m-%Y}.xlsx"
 
 # Entête vert LABUSE (même esprit que le classeur Bilan).
 _ENTETE_FILL = PatternFill("solid", fgColor="E6F4EA")
