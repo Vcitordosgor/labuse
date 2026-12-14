@@ -826,7 +826,7 @@ def build_scene(db, idu: str, use_cache: bool = True) -> Scene:
 
 def _build_scene(db, idu: str) -> Scene:
     from ..api.gabarit import gabarit_detail
-    return scene_pour_gabarit(db, idu, gabarit_detail(idu, db))
+    return scene_pour_gabarit(db, idu, gabarit_detail(idu, db=db))
 
 
 def scene_pour_gabarit(db, idu: str, gr) -> Scene:

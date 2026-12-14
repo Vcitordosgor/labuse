@@ -349,7 +349,7 @@ def gabarit_plan_cle_svg(idu: str, request: Request, theme: str = "sombre", sid:
 @router.get("/{idu}/implantation")
 def plan_implantation(idu: str, db: Session = Depends(get_db)):
     from ..gabarit.plan_projet import plan_metrique
-    return plan_metrique(gabarit_detail(idu, db))
+    return plan_metrique(gabarit_detail(idu, db=db))
 
 
 @router.post("/{idu}/implantation/cotes")

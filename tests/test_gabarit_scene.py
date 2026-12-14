@@ -490,7 +490,7 @@ def test_locks_scene_base_reelle():
     idu = "97411000BZ1065"
     SC._MEMO.clear()
     with Session(eng) as db:
-        gr = gabarit_detail(idu, db)
+        gr = gabarit_detail(idu, db=db)
         s = SC.build_scene(db, idu)
     assert s.regles["zoneImplantationM2"] == gr.zoneImplantationM2         # chiffres identiques
     assert s.regles["hauteurReglementaireM"] == gr.hauteurReglementaireM

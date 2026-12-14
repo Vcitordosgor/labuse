@@ -306,7 +306,7 @@ def implantation(db, idu):
     from fastapi import HTTPException
 
     try:
-        resultat = gabarit_detail(idu, db)
+        resultat = gabarit_detail(idu, db=db)
     except HTTPException as exc:
         if exc.status_code not in (404, 422):
             raise
