@@ -98,7 +98,15 @@ def _region(session, bbox):
                          LIVRAISON_REGIONALE, 5., sha256(valeurs.tobytes()).hexdigest())
 
 
-def charger(session, assiette):
+def charger_projet(session, terrain):
+    """Le prospect se mesure aux limites cadastrales, même hors assiette nette."""
+    from shapely.ops import unary_union
+    limites = list(getattr(terrain, "autres_edges", ())) + list(getattr(terrain, "voie_edges", ()))
+    cadre = unary_union([terrain.assiette, *limites]).bounds
+    return charger(session, terrain.assiette, cadre=cadre)
+
+
+def charger(session, assiette, *, cadre=None):
     """Lire les livraisons de la base commune, sans consulter le disque ni le WMS du poste."""
     from rasterio.io import MemoryFile
     from sqlalchemy.exc import ProgrammingError
@@ -106,7 +114,7 @@ def charger(session, assiette):
 
     if session is None or assiette is None or assiette.is_empty:
         return None
-    bbox = sol._fenetre(*assiette.bounds, 15)
+    bbox = sol._fenetre(*(cadre or assiette.bounds), 15)
     x0, y0, x1, y1 = bbox
     if (x1-x0)*(y1-y0) > 1024**2:
         return None

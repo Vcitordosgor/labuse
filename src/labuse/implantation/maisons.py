@@ -176,8 +176,18 @@ def cour(scene, conv, cible):
                             break
                         places.append(p)
                     if len(places) == cible:
-                        yield [Objet("acces", f.to_world(box(-larg/2, 0, larg/2, debut))),
-                               Objet("allee", f.to_world(box(-larg/2, debut, larg/2, fin))),
+                        # Continuer la recherche si le raccord est trop étroit.
+                        # La première cour inscrite ne dessert pas forcément toutes ses places.
+                        from .controles import _desserte_core
+                        allee = f.to_world(box(-larg/2, debut, larg/2, fin))
+                        acces = f.to_world(box(-larg/2, 0, larg/2, debut))
+                        manque, desservies = _desserte_core([allee], places, conv.allee_largeur_m,
+                                                          [acces], unary_union(scene.voie_local),
+                                                          assiette=scene.assiette_local)
+                        if manque > 1e-6 or desservies != cible:
+                            continue
+                        yield [Objet("acces", acces),
+                               Objet("allee", allee),
                                *(Objet("place", g) for g in places)]
 
 

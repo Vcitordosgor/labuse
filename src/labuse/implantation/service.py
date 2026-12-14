@@ -1826,9 +1826,9 @@ def _calculer_payload(session, entree, cotes):
 
     retenus = [*scenarios, *(s for _, s, _ in variantes if s is not None)]
     from .plateformes import caler, controler_calage
-    from .relief_terrain import charger as charger_relief
+    from .relief_terrain import charger_projet as charger_relief
     if not hasattr(cotes, "comparaison"):
-        cotes.fond = charger_relief(session, t.assiette)
+        cotes.fond = charger_relief(session, t)
     calages = {}
     for scn in {id(s): s for s in retenus}.values():
         cle = tuple((o.ref, o.geom_world.wkb) for o in scn.scene.of("batiment_emprise")

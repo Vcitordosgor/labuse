@@ -1704,8 +1704,8 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
     individuel = type_projet == "maisons"
     if individuel:
         from .maisons import rechercher
-        from .relief_terrain import charger as lire_relief
-        cotes.fond = lire_relief(session, terrain.assiette)
+        from .relief_terrain import charger_projet as lire_relief
+        cotes.fond = lire_relief(session, terrain)
         faisables, candidats = rechercher(terrain, regles, conv, objectif, cotes.fond)
     else:
         faisables, candidats = _rechercher_avec_repli(terrain, regles, conv, objectif, repartition=repartition,
@@ -1745,9 +1745,9 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
         faisables.sort(key=lambda it: it[0], reverse=True)
     if maximum and cotes is not None:
         from .capacite_terrain import choisir
-        from .relief_terrain import charger as lire_relief
+        from .relief_terrain import charger_projet as lire_relief
         if not individuel:
-            cotes.fond = lire_relief(session, terrain.assiette)
+            cotes.fond = lire_relief(session, terrain)
         adaptes, cotes.comparaison = choisir(faisables, cotes, regles, conv)
         bilan = cotes.comparaison
         if (not individuel and cotes.fond is not None and not maximum.fixes and not conv.rdc_activite
