@@ -29,7 +29,8 @@ def test_integrite_zero_probleme():
 def test_un_chiffre_une_definition():
     """Règle 1 du mandat : id unique, définition non vide, unité et niveau dans les énums."""
     unites = {"%", "€", "€/m²", "m²", "logements", "classe", "verdict", "tranche", "date", "nombre",
-              "m", "couche", "texte", "liste", "mois"}   # « mois » : durée de portage (EXPORTS-2 lot 4)
+              "m", "couche", "texte", "liste", "mois",   # « mois » : durée de portage (EXPORTS-2 lot 4)
+              "°"}   # « ° » : pente maximale (DOCS-DA-1) — PAS « nombre », qui signifie compteur (règle 0-bis)
     niveaux = {"parcelle", "commune", "zone", "proprietaire", "annonce", "global"}
     for cid, c in registre.CHIFFRES.items():
         assert c.definition.strip(), cid
@@ -127,7 +128,8 @@ def test_modes_cadences_declares(db_session):
     assert len(MODE_ET_CADENCE) == 129
     modes = {m for m, _, _ in MODE_ET_CADENCE.values()}
     assert modes <= {"job_sur_clic", "cron_mensuel", "depot_manuel", "one_shot", "en_direct",
-                     "absente", "sans_millesime"}
+                     "absente", "sans_millesime",
+                     "auto_quotidien"}   # Radar : collecte automatique quotidienne (pige/api.py)
     statuts = {s for _, _, s in MODE_ET_CADENCE.values()}
     assert statuts == {"declaree", "proposee", "sans_objet"}
     # sans_objet ↔ jamais de cadence ; les autres en ont toujours une

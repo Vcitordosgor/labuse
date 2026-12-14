@@ -24,7 +24,7 @@ MILLESIME = "2021"
 EPF_SIREN = "444704977"          # ETS PUBLIC FONCIER DE LA REUNION (EPIC) — point unique
 _SNAPSHOT = os.path.join(os.path.dirname(__file__), "data", "epf_portages_2021.json")
 
-#: DDL ADDITIF IDEMPOTENT — identique à deploy/migrations/2026-12-12-epf-portages.sql (hors OWNER,
+#: DDL ADDITIF IDEMPOTENT (table + index ; la vue est posée par `_ddl_vue`) — identique à deploy/migrations/2026-12-12-epf-portages.sql (hors OWNER,
 #: posé en prod). Une instruction par entrée (text() n'exécute qu'une instruction).
 DDL: tuple[str, ...] = (
     """CREATE TABLE IF NOT EXISTS epf_portages (
@@ -51,23 +51,35 @@ DDL: tuple[str, ...] = (
        )""",
     "CREATE INDEX IF NOT EXISTS epf_portages_idu_idx ON epf_portages (idu)",
     "CREATE INDEX IF NOT EXISTS epf_portages_statut_idx ON epf_portages (statut_fiche)",
-    # Couche « Foncier EPF Réunion » : propriété actuelle (lecture DIRECTE de parcelle_personne_morale)
-    # + ancien portage (fiche non-EPF aujourd'hui). L'anomalie (fiche rétrocédé mais encore EPF) tombe
-    # en propriete_actuelle, jamais en ancien_portage.
-    """CREATE OR REPLACE VIEW v_foncier_epf AS
+)
+
+#: Couche « Foncier EPF Réunion » : propriété actuelle (lecture DIRECTE de parcelle_personne_morale)
+#: + ancien portage (fiche non-EPF aujourd'hui). L'anomalie (fiche rétrocédé mais encore EPF) tombe
+#: en propriete_actuelle, jamais en ancien_portage. `{droit}` : filtre « propriétaire » (droit P)
+#: quand la table porte `droit_code` ; sinon rien — la prod n'a pas (encore) cette colonne, et le
+#: fichier DGFiP 2026 ne donne à l'EPF QUE des droits P (848/848 en local, contrôlé le 13/12/2026).
+_VUE = """CREATE OR REPLACE VIEW v_foncier_epf AS
          SELECT p.geom_2975, 'propriete_actuelle'::text AS statut, p.commune,
                 (p.commune || ' · ' || p.section || ' ' || p.numero) AS libelle
          FROM parcels p
          WHERE EXISTS (SELECT 1 FROM parcelle_personne_morale pm
-                       WHERE pm.idu = p.idu AND pm.siren = '444704977' AND pm.droit_code = 'P')
+                       WHERE pm.idu = p.idu AND pm.siren = '444704977'{droit})
          UNION ALL
          SELECT p.geom_2975, 'ancien_portage'::text AS statut, p.commune,
                 (p.commune || ' · ' || p.section || ' ' || p.numero) AS libelle
          FROM parcels p
          JOIN epf_portages e ON e.idu = p.idu
          WHERE NOT EXISTS (SELECT 1 FROM parcelle_personne_morale pm
-                           WHERE pm.idu = p.idu AND pm.siren = '444704977' AND pm.droit_code = 'P')""",
-)
+                           WHERE pm.idu = p.idu AND pm.siren = '444704977'{droit})"""
+
+
+def _ddl_vue(session: Session) -> str:
+    """La vue, avec le filtre sur le droit SEULEMENT si la colonne existe (tolérance de schéma)."""
+    a_droit = session.execute(text(
+        "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' "
+        "AND table_name = 'parcelle_personne_morale' AND column_name = 'droit_code')")).scalar()
+    return _VUE.format(droit=" AND pm.droit_code = 'P'" if a_droit else "")
+
 
 _COLS = ("idu", "convention", "insee", "commune", "lieu_dit", "statut_fiche",
          "date_acquisition", "annee_acquisition", "date_retrocession", "annee_retrocession",
@@ -79,6 +91,26 @@ def ensure_tables(session: Session) -> None:
     """Pose la table + la vue (idempotent). Appelable par `labuse schema-heal`."""
     for stmt in DDL:
         session.execute(text(stmt))
+    session.execute(text(_ddl_vue(session)))
+
+
+def declarer_source(session: Session) -> bool:
+    """Déclare la SEULE ligne data_sources de l'EPF si elle manque (catalogue du code + mode/cadence
+    déclarés). Ne touche aucune autre source — plus de `seed_sources.seed`, qui réécrivait tout le
+    catalogue de la base cible (13/12/2026). Renvoie True si la ligne a été créée."""
+    from sqlalchemy import select
+
+    from ..models import DataSource
+    from .seed_sources import MODE_ET_CADENCE, SOURCES
+    if session.execute(select(DataSource.id).where(DataSource.name == SOURCE_NAME)).first():
+        return False
+    session.add(DataSource(**next(r for r in SOURCES if r["name"] == SOURCE_NAME)))
+    session.flush()
+    mode, jours, statut = MODE_ET_CADENCE[SOURCE_NAME]
+    session.execute(text("UPDATE data_sources SET mode_remplissage = :m, cadence_attendue_jours = :j,"
+                         " cadence_statut = :st WHERE name = :n"),
+                    {"m": mode, "j": jours, "st": statut, "n": SOURCE_NAME})
+    return True
 
 
 def build_epf_portages(session: Session, *, fichier: str | None = None,
