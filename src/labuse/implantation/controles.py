@@ -180,6 +180,16 @@ def controle_implantation_limite(batiments, terrain, il: dict, *, hauteur_m: flo
             echecs.append(f"contact {_fr(round(lg))} m > {_fr(il['longueur_max_m'])} m")
         if il.get("hauteur_max_m") and hauteur_m > il["hauteur_max_m"] + 1e-6:
             echecs.append(f"hauteur {_fr(hauteur_m)} m > {_fr(il['hauteur_max_m'])} m en limite")
+    indices = tuple(getattr(terrain, "mitoyennes", ()))
+    if len(indices) == 2 and il.get("longueur_max_m"):
+        from .geometrie import alignement_brise
+        axe = alignement_brise(*(terrain.autres_edges[i] for i in indices))
+        if axe is not None:
+            # Un sommet cadastral intermédiaire ne double pas le linéaire autorisé.
+            distances = [contact_limite_m(b, axe) for b in batiments]
+            total = sum(distances) if il.get("longueur_cumulee") else max(distances, default=0.)
+            if total > il["longueur_max_m"] + 1e-6:
+                echecs.append(f"contact cumulé sur le même alignement supérieur à {_fr(il['longueur_max_m'])} m")
     if echecs:
         return ControleReg("Implantation en limite séparative", regle_txt, " ; ".join(echecs), ECHOUE, cit,
                            detail="le plan ne respecte pas la règle d'implantation en limite")

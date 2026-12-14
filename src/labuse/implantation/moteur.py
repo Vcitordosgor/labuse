@@ -417,6 +417,9 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     scene = scene_depuis(terrain, frame)
     scene.__dict__["terrain_etude"] = terrain
     scene.chercher_etroit = bool(maximum and forme == "barre")
+    if len(getattr(terrain, "mitoyennes", ()) or ()) == 2 and forme == "barre":
+        from .geometrie import alignement_brise
+        scene.alignement_brise = alignement_brise(*(terrain.autres_edges[i] for i in terrain.mitoyennes))
     _mit = tuple(getattr(terrain, "mitoyennes", ()) or ())
     if _mit and forme not in ("traversante", "deux_barres_limites"):   # étapes 5-6 : position propre
         # variante EN LIMITE : la barre est plaquée contre la limite mitoyenne (et non à l'opposé de la voie).
@@ -722,6 +725,12 @@ def variantes_mitoyennes(terrain, il: Optional[dict]) -> list[tuple]:
                                  critere="ecart")
         if loin and loin not in out and tuple(reversed(loin)) not in out:
             out.append(loin)
+        from .geometrie import alignement_brise
+        from itertools import combinations
+        for i, j in combinations(elig, 2):
+            if (i, j) not in out and alignement_brise(terrain.autres_edges[i], terrain.autres_edges[j]) is not None:
+                out.append((i, j))
+                break
     return out
 
 
@@ -943,6 +952,11 @@ def _rechercher(terrain, regles, conv, objectif, *, repartition=None, stationnem
     if _mit:
         import math as _m
         _xy = list(terrain.autres_edges[_mit[0]].coords)
+        if len(_mit) == 2:
+            from .geometrie import alignement_brise
+            ligne = alignement_brise(*(terrain.autres_edges[i] for i in _mit))
+            if ligne is not None:
+                _xy = list(ligne.coords)
         _ang = _m.degrees(_m.atan2(_xy[-1][1] - _xy[0][1], _xy[-1][0] - _xy[0][0]))
         frame = replace(frame, angle_deg=_ang)
     # ETUDE-FIABLE-1 (LOT A) — le RÉSULTAT est décidé par un NOMBRE de candidats (constante de config).

@@ -350,6 +350,68 @@ def _tiler_modules(conv: Conventions, x0: float, x1: float, repartition: list[st
     return mods2, noy2
 
 
+def alignement_brise(a, b):
+    """Deux limites jointives, avec une variation de profondeur inférieure au mètre."""
+    from shapely.ops import linemerge
+    if not a.touches(b):
+        return None
+    ligne = linemerge([a, b])
+    if ligne.geom_type != "LineString":
+        return None
+    debut, fin = ligne.coords[0], ligne.coords[-1]
+    axe = LineString([debut, fin])
+    if axe.length < 1 or axe.hausdorff_distance(ligne) > .95:
+        return None
+    return ligne
+
+
+def adapter_plateaux(scene, ligne):
+    """Prolonger chaque travée jusqu’à la limite réelle sur tous les étages."""
+    from shapely.ops import substring
+    bord = scene.frame.to_local(ligne)
+    if bord.bounds[3] - bord.bounds[1] > .96:
+        return
+    for obj in scene.of("batiment_emprise"):
+        bati = obj.geom_local
+        x0, y0, x1, y1 = bati.bounds
+        y = y0 if scene.plaquer_bas_force else y1
+        if x0 < bord.bounds[0] or x1 > bord.bounds[2] or max(abs(y-p[1]) for p in bord.coords) > 1.:
+            continue
+        def position(x):
+            coupe = bord.intersection(LineString([(x, y-1), (x, y+1)]))
+            return bord.project(coupe) if coupe.geom_type == "Point" and not coupe.is_empty else None
+        a, b = position(x0), position(x1)
+        if a is None or b is None:
+            continue
+        trait = substring(bord, a, b)
+        mur = Polygon([(x0, y), *trait.coords, (x1, y)])
+        if not mur.is_valid or mur.area < 1e-8 or mur.difference(scene.zone_local).area > 1e-8:
+            continue
+        union = bati.union(mur)
+        if isinstance(union, Polygon) and union.is_valid and bati.intersection(mur).area < 1e-8:
+            extensions = []
+            for o in scene.objets:
+                if o.ref != obj.ref or o.kind not in ("module", "noyau"):
+                    continue
+                gauche, bas, droite, haut = o.geom_local.bounds
+                if min(abs(y-bas), abs(y-haut)) > 1e-7:
+                    continue
+                morceau = mur.intersection(box(gauche, y-1, droite, y+1))
+                forme = o.geom_local.union(morceau)
+                if forme.geom_type != "Polygon" or not forme.is_valid:
+                    return
+                extensions.append((o, forme))
+            if not extensions:
+                continue
+            for niveau in {o.niveau for o, _ in extensions}:
+                couverture = unary_union([g for o, g in extensions if o.niveau == niveau])
+                if mur.difference(couverture).area > 1e-7:
+                    return
+            for o, forme in extensions:
+                o.geom_local = forme
+            obj.geom_local = union
+
+
 def ajuster_facades(scene, terrain):
     """Prolonger un mur extérieur entier jusqu'au bord choisi, avant de placer le parking.
 
@@ -357,6 +419,9 @@ def ajuster_facades(scene, terrain):
     Aucun ajout de module ni de surface intérieure. La nouvelle emprise
     compte dans le CES et consomme de la pleine terre.
     """
+    if getattr(scene, "alignement_brise", None) is not None:
+        adapter_plateaux(scene, scene.alignement_brise)
+        return
     for index in getattr(terrain, "mitoyennes", ()) or ():
         bord = scene.frame.to_local(terrain.autres_edges[index])
         for obj in scene.of("batiment_emprise"):
@@ -403,6 +468,15 @@ def poser_barre(scene: Scene, conv: Conventions, *, x_start: float, x_end: float
     plaquer_bas = not scene.voie_bas       # voie en haut -> barre en bas (plaquer_bas=True)
     if scene.plaquer_bas_force is not None:
         plaquer_bas = scene.plaquer_bas_force
+    if getattr(scene, "alignement_brise", None) is not None:
+        xmin, ymin, xmax, ymax = scene.frame.to_local(scene.alignement_brise).bounds
+        if ymax-ymin > .96:
+            return 0
+        if plaquer_bas:
+            zy0 = ymax - .02
+        else:
+            zy1 = ymin + .02
+        x_start, x_end = max(x_start, xmin), min(x_end, xmax)
     bande = _meilleure_bande(scene.zone_local, zy0, zy1, D, max(x_start, zx0), min(x_end, zx1),
                              plaquer_bas=plaquer_bas, coller=scene.plaquer_bas_force is not None)
     if bande is None and repartition and getattr(scene, "chercher_etroit", False):
