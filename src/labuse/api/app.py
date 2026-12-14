@@ -6289,9 +6289,18 @@ def _epf_fiche(db: Session, idu: str) -> dict | None:
         return None   # table pas encore chargée sur ce serveur : aucune ligne, jamais une 500
     # CORRECTION-1 — le propriétaire ACTUEL passe par la règle UNIQUE du propriétaire servi
     # (proprietaire_servi.proprietaire_parcelle) : aucune lecture directe du nom du titulaire DGFiP.
-    from ..proprietaire_servi import proprietaire_parcelle
-    prop = proprietaire_parcelle(db, idu).get("proprietaire_pm")   # titulaire de famille « propriété »
+    from ..proprietaire_servi import STATUT_INCONNU, proprietaire_parcelle
+    pp = proprietaire_parcelle(db, idu)
+    prop = pp.get("proprietaire_pm")   # titulaire de famille « propriété »
     owned_epf = bool(prop and prop.get("siren") == "444704977")    # EPF Réunion (EPIC)
+    if prop is None and pp.get("statut") == STATUT_INCONNU:
+        # Base sans le droit du titulaire (`droit_code` absent, cas de la prod au 14/12/2026) : le
+        # propriétaire ne peut pas être établi, mais le titulaire principal l'est. EPF titulaire
+        # principal → propriété de l'EPF (mêmes règles que la vue v_foncier_epf tolérante ; vérifié le
+        # 13/12/2026 : les 847 titulaires EPF de la prod sont tous de droit « propriété » au fichier
+        # 2026). Sans cela, une parcelle encore détenue par l'EPF était dite « Ancien portage EPF ».
+        principal = pp.get("titulaire_principal") or {}
+        owned_epf = principal.get("siren") == "444704977"
     # Millésime DGFiP servi (année ; pas de nom de titulaire lu) — affichage court « 2026 », inchangé.
     dgfip_mill = db.execute(text("SELECT max(millesime) FROM parcelle_personne_morale")).scalar()
     fiche = db.execute(text(
