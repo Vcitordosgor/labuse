@@ -37,3 +37,29 @@ def lecture():
             "Pas de places en front de rue. En collectif, prévoir 5 m² d’espace libre commun pour "
             "100 m² de plancher. Uavap.12 dispense de places jusqu’à deux logements créés."),
     }
+
+
+def secteur_declare(hypotheses):
+    secteur = (hypotheses or {}).get("secteur_avap")
+    if secteur is not None and (not isinstance(secteur, str) or secteur not in _SECTEURS):
+        raise ValueError("Secteur AVAP inconnu. Choisissez un secteur de S1 à S6.")
+    return secteur
+
+
+def enveloppe(secteur, terrain):
+    """Plafond ordinaire sur assiette nette, sans dérogation liée à la taille du fonds."""
+    import math
+    ces, egout, sommet, etages = _SECTEURS[secteur]
+    fiche = lecture()
+    fiche["lignes"] = [s for s in fiche["lignes"] if s.startswith(secteur + " ")]
+    fiche.update(secteur=secteur, emprise_pct=ces, egout_m=egout, sommet_m=sommet, etages=etages)
+    if terrain is not None and terrain.aire_nette_m2 > 0:
+        aire = terrain.aire_nette_m2
+        plafond = math.floor(aire * ces / 10) / 10
+        fiche.update(assiette_m2=aire, emprise_m2=plafond)
+        net = f"{aire:.1f}".replace(".", ",")
+        maximum = f"{plafond:.1f}".replace(".", ",")
+        fiche["lignes"].append(
+            f"AVAP art. 4 · Sur {net} m² nets, plafond ordinaire de {maximum} m² "
+            "avant retraits, sans majoration.")
+    return fiche

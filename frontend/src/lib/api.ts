@@ -2833,7 +2833,7 @@ export interface EtudePayload {
     retenu: Array<{ ref: string; plancher_ppr_m?: number; rdc_m?: number; hauteurs?: HauteurAval[]; pente_toit_pct?: number; faitage_m?: number; prospect_limite?: { plafond_altim_m: number; sommet_altim_m: number; limite_altim_m: number; distance_m: number; article: string; page_pdf: number }; definition?: string; source?: string; deblai_m: number; remblai_m: number; limite_m: number }>
   }
   reserve_sol?: { manque: string[]; message: string; base_m2: number }
-  secteurs_avap?: { lignes: string[]; precisions: string; plu: string; avap: string }
+  secteurs_avap?: { secteur?: string; lignes: string[]; precisions: string; plu: string; avap: string }
   marche_vefa?: { etat: 'indisponible'; insee: string } | { etat: 'lu'; insee: string; fin: string; annees: number; ventes: number; seuil: number; mediane_ttc_m2_bati: number | null } | null
   hors_perimetre?: boolean
   repli_sous_sol?: EtudeVariante | null
@@ -3069,7 +3069,7 @@ export interface EtudeIn {
     rdc?: { usage: 'commerce' | 'bureaux' | 'local_commun'; surface_m2: number } } | null
   hypotheses?: { profondeur_m?: number; coef_plancher_habitable?: number; surfaces?: Record<string, number>; varangues?: Record<string, number>; lot_cible_m2?: number; voirie_largeur_m?: number; perimetre_geojson?: GeoJSON.Polygon
     // ETUDE-REPRISE-2 (étape 3) — hypothèses de hauteur.
-    hauteur_etage_m?: number; toiture?: 'pente' | 'terrasse' } | null
+    secteur_avap?: string; hauteur_etage_m?: number; toiture?: 'pente' | 'terrasse' } | null
 }
 // ETUDE-V6-2 (Lot 3) — l'étude est bornée côté serveur ; le fetch front abandonne au-delà (aligné sur
 // Caddy), simple garde-fou réseau : en pratique le serveur répond AVANT (résultat ou message « Étude

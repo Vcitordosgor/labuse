@@ -184,6 +184,10 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     mutationFn: ({ body, signal }: { body: EtudeIn; signal: AbortSignal }) =>
       chercherStationnement(body, calculer, signal, setPhase),
   })
+  const [declaration, declarer] = useState({ terrain: '', secteur: '' })
+  const cleTerrain = [...sel].sort().join(',')
+  const avap = v?.parcelles?.some(p => p.zone_plu?.trim().toLowerCase() === 'uavap') && projet !== 'lotissement'
+  const secteur = avap && declaration.terrain === cleTerrain ? declaration.secteur : ''
   const corps = (): EtudeIn => projet === 'foyers' ? {
     idus: sel, type_projet: projet, stationnement: 'aerien', objectif: 'plus_logements',
     programme: { mode: 'maximum', parts: { Studio: 100 } },
@@ -206,6 +210,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   })
   const lancer = () => {
     const body = corps()
+    if (secteur) body.hypotheses = { ...body.hypotheses, secteur_avap: secteur }
     retenir(undefined); garder(undefined)
     setRecette(body); setArchive(false); setRef(null); setStep(4)
     recherche.current?.abort()
@@ -338,7 +343,8 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     <div className="flex min-h-full flex-col bg-bg text-txt">
       {Entete}
       {step === 1 && <EtapeParcelles {...{ sel, setSel, v, valide, geo1, RecapCol }} />}
-      {step === 2 && <EtapeProjet {...{ projet, setProjet, RecapCol }} />}
+      {step === 2 && <EtapeProjet {...{ projet, setProjet, RecapCol, avap, secteur }}
+        choisirSecteur={(secteur: string) => declarer({ terrain: cleTerrain, secteur })} />}
       {step === 3 && projet === 'foyers' && <section className="grid gap-5 p-6 md:grid-cols-2">
         <div><h2 className="text-xl font-semibold">Capacité en foyers</h2>
           <p>Hypothèse de départ · un module de studio réservé aux services communs au rez-de-chaussée. Le reste est étudié en studios.</p>
@@ -414,7 +420,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
           ? 'Cette révision comporte un essai en sous-sol. Relancez le calcul pour vérifier la répartition des logements demandés.'
           : resultat?.message || 'Cette version est indisponible. Aucun calcul de remplacement n’a été lancé.'}</p>
         {resultat?.secteurs_avap && <details className="my-4 text-sm">
-          <summary className="cursor-pointer">Voir les six secteurs et leurs règles</summary>
+          <summary className="cursor-pointer">{resultat.secteurs_avap.secteur ? 'Voir les plafonds du secteur déclaré' : 'Voir les six secteurs et leurs règles'}</summary>
           {resultat.secteurs_avap.lignes.map(ligne => <p className="mt-2" key={ligne}>{ligne}</p>)}
           <p className="my-2">{resultat.secteurs_avap.precisions}</p>
           <a className="underline" target="_blank" rel="noreferrer" href={resultat.secteurs_avap.plu}>PLU Uavap.6 à 13, p. 28-29</a>
@@ -640,11 +646,19 @@ function Chiffre1({ val, lib, sub }: { val: string; lib: string; sub?: string })
 }
 
 // ── Étape 2 — Projet ────────────────────────────────────────────────────────────────────────────────
-function EtapeProjet({ projet, setProjet, RecapCol }: any) {
+function EtapeProjet({ projet, setProjet, RecapCol, avap, secteur, choisirSecteur }: any) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 md:flex-row md:gap-6 md:p-6">
       <div className="min-w-0 flex-1">
         <h1 className="text-2xl font-semibold text-txt-hi">Quel type de projet ?</h1>
+        {avap && <label className="my-3 block text-sm">Secteur indiqué sur le plan de l’AVAP de Saint-Denis
+          <select className="ml-2 rounded border border-line-2 bg-surface-2 p-2" value={secteur}
+            onChange={e => choisirSecteur(e.target.value)}>
+            <option value="">Secteur inconnu</option>
+            {['S1', 'S2', 'S3', 'S4', 'S5', 'S6'].map(s => <option key={s}>{s}</option>)}
+          </select>
+          <span className="mt-1 block text-txt-mut">Le secteur donne les plafonds applicables. La hauteur depuis la voie reste à vérifier.</span>
+        </label>}
         <p className="mt-1 text-sm text-txt-mut">Le type change les règles appliquées, en particulier le stationnement.</p>
         <p className="mt-2 text-sm text-txt-mut">Pour un commerce ou des bureaux, précisez la surface à l’étape Programme.</p>
         <div className="mt-4 grid grid-cols-2 gap-3">

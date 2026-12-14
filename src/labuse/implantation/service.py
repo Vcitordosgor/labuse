@@ -1512,8 +1512,9 @@ def _payload_hors_perimetre(session, idus: list[str], entree: dict, exc) -> dict
     zone_dom = getattr(exc, "zone_dominante", None)
     secteurs = None
     if insee == "97411" and (zone_dom or "").casefold() == "uavap" and exc.code == "regles_non_validees":
-        from .uavap import lecture
-        secteurs = lecture()
+        from .uavap import lecture, secteur_declare, enveloppe
+        secteur = secteur_declare(entree.get("hypotheses"))
+        secteurs = enveloppe(secteur, getattr(exc, "terrain", None)) if secteur else lecture()
     verdict = "Étude hors périmètre"
     statut = "hors périmètre"
     if getattr(exc, "code", None) == "regles_non_validees":
@@ -1542,7 +1543,11 @@ def _payload_hors_perimetre(session, idus: list[str], entree: dict, exc) -> dict
         "statut_global": statut,
         "verdict": verdict,
         **({"secteurs_avap": secteurs} if secteurs else {}),
-        "message": ("Capacité non chiffrée en Uavap. Le secteur patrimonial du terrain reste à identifier "
+        "message": (f"{secteurs['secteur']} · secteur déclaré par l'utilisateur, à vérifier sur le plan de l'AVAP. "
+                    "Capacité non chiffrée tant que la hauteur depuis la voie au point défavorable "
+                    "et les prescriptions patrimoniales ne sont pas vérifiées."
+                    if secteurs and secteurs.get("secteur") else
+                    "Capacité non chiffrée en Uavap. Le secteur patrimonial du terrain reste à identifier "
                     "sur le plan annexé avant de choisir les règles." if secteurs else str(exc)),
         "hors_perimetre": True,
         "motif_hors_perimetre": getattr(exc, "code", None),   # 'rnu' | 'zone_non_constructible'
@@ -1633,6 +1638,8 @@ def valider_entree_etude(entree: dict) -> None:
     """ETUDE-AUDIT-FIX-1 LOT 2 — validations BON MARCHÉ (sans base) de l'entrée d'une étude, pour un refus
     IMMÉDIAT (400) au lancement async comme à la route sync : nombre de parcelles, objectif, type. Mêmes
     règles et mêmes messages que le début d'`etudier_payload`. Lève ValueError sur entrée refusée."""
+    from .uavap import secteur_declare
+    secteur_declare(entree.get("hypotheses"))
     idus = [str(i).strip() for i in (entree.get("idus") or []) if str(i).strip()]
     if not idus:
         raise ValueError("au moins une parcelle est requise")

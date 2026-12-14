@@ -794,7 +794,8 @@ class EtudeHorsPerimetre(ValueError):
     (aucune zone opposable, E-055) ou zone entièrement A/N non constructible (D-004). Le moteur REFUSE et
     le DIT, au lieu d'inventer une zone « UA » ou de dessiner des logements. Sous-classe de ValueError pour
     rester compatible avec le mapping 400 de la route, mais interceptée en amont (service) pour un message net."""
-    def __init__(self, code: str, message: str, zone_dominante: Optional[str] = None):
+    def __init__(self, code: str, message: str, zone_dominante: Optional[str] = None, *, terrain=None):
+        self.terrain = terrain
         self.code = code                       # 'rnu' | 'zone_non_constructible'
         self.zone_dominante = zone_dominante
         super().__init__(message)
@@ -1300,7 +1301,7 @@ def etudier_multi(session=None, *, idus: Optional[list[str]] = None, zone: Optio
             "regles_non_validees",
             f"Capacité non chiffrée : vérification manquante pour la zone {regles.zone} ({', '.join(_manque)}) "
             f"(règlement non encore lu article par article). LABUSE ne dessine pas de programme sans ces règles.",
-            zone_dominante=regles.zone)
+            zone_dominante=regles.zone, terrain=terrain)
     zi = terrain.zone_implantation
     if zi is None or zi.is_empty or terrain.aire_zone_m2 < 60:
         return [], _message_impossible(terrain, regles, [], conv), terrain, regles, conv
@@ -1695,7 +1696,7 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
             "regles_non_validees",
             f"Capacité non chiffrée : vérification manquante pour la zone {regles.zone} ({', '.join(_manque)}) "
             f"(règlement non encore lu article par article). LABUSE ne dessine pas de programme sans ces règles.",
-            zone_dominante=regles.zone)
+            zone_dominante=regles.zone, terrain=terrain)
     zi = terrain.zone_implantation
     if zi is None or zi.is_empty or terrain.aire_zone_m2 < 60:
         return ([], [], None,
