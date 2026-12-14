@@ -1190,6 +1190,8 @@ def _p7_capacite(payload: dict, retenu: dict) -> str:
     # ETUDE-V6-7 (suite) — si le plan dévie du prorata exact pour tenir dans les places du −1 : même phrase qu'à l'écran.
     if payload["entrees"].get("programme_maximum"):
         prog_src = payload["entrees"]["programme_maximum"]
+    if prog.get("commande"):
+        prog_src += " La surface habitable du bilan exclut les espaces couverts sans logement."
     if sc.get("prorata_note"):
         prog_src += " " + str(sc["prorata_note"])
     # contrôles 4 états

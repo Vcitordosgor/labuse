@@ -117,8 +117,14 @@ def redistribuer(scene, cv, commande):
             voies = [o.geom_local for o in scene.of("coursive") if cle(o)==cle(modele)]
             if not voies:
                 return
-            pieces = decoupe_oblique(g, [cv.empreinte_module_m2(types[i]) for i in affectation],
-                                      unary_union(voies))
+            aires = [cv.empreinte_module_m2(types[i]) for i in affectation]
+            libres = [j for j,i in enumerate(affectation) if types[i] not in commande.surfaces]
+            if libres:
+                # Sur une façade biaise, une travée sans cible peut absorber le reliquat.
+                bonus = max(0., g.area-sum(aires)) / len(libres)
+                for j in libres:
+                    aires[j] += bonus
+            pieces = decoupe_oblique(g, aires, unary_union(voies))
             if len(pieces) != len(affectation):
                 return
             for i, piece in zip(affectation, pieces):

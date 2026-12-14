@@ -480,6 +480,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         commande = getattr(conv, "commande", None)
         mixte_final = commande and any(o.type_logement in ("Villa", "Villa duplex") for o in scene.of("module"))
         if commande and not mixte_final:
+            initial_rdc = [o.geom_local for o in scene.of("module") if o.niveau == 0]
             commande.redistribuer(scene, conv)
             if not commande.ajuster(scene):
                 return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0., 0, None,
@@ -524,6 +525,9 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
         if commande and not mixte_final and not commande.ajuster(scene):
             return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0., 0, None,
                                   "Répartition non tenue après stationnement")
+        if commande and not mixte_final:
+            from .commande import conserver_sol_couvert
+            conserver_sol_couvert(scene, initial_rdc)
         poser_espaces_libres(scene)
         scene.finaliser_monde()
         if getattr(terrain, "mitoyennes", ()) and not batiment_en_limite(
@@ -672,7 +676,7 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
                 par_type[o.type_logement] = par_type.get(o.type_logement, 0) + 1
         if maximum.couvre_fixes(par_type):
             souple = _finir_meilleur(scene)
-            if souple[0] is not None:
+            if souple[0] is not None or getattr(conv, "commande", None):
                 return souple
         scene = scene_depuis(terrain, frame)
         n_mod = _construire(forme, scene, conv, niveaux=niveaux, fraction=fraction,

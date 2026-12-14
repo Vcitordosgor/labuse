@@ -240,7 +240,10 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
     # ETUDE-V6-7 (item 2) — SURFACE TENUE = Σ (logements DESSINÉS par type × surface saisie du type). Une
     # seule vérité (le plan), jamais la surface de la demande. `conv.modules[t].surface_m2` = surface saisie.
     surface_tenue = None
-    if conv is not None and all(t in conv.modules for t in (cap.par_type or {})):
+    if getattr(conv, "commande", None):
+        # Le catalogue ne donne qu’une cible lorsque la surface n’a pas été imposée.
+        surface_tenue = cap.shab_estimee_m2
+    elif conv is not None and all(t in conv.modules for t in (cap.par_type or {})):
         surface_tenue = round(sum(n * conv.modules[t].surface_m2 for t, n in (cap.par_type or {}).items()), 1)
     return {
         "ref": ref,
@@ -477,7 +480,8 @@ def _actualiser_scenario(scenario, conv, regles):
     # 3) espaces libres RECALCULÉS sur le plan rogné (le sol libéré par les objets retirés redevient libre),
     #    puis RECALCUL de tout depuis la MÊME géométrie.
     from .geometrie import poser_espaces_libres
-    scene.objets = [o for o in scene.objets if o.kind not in ("espace_libre", "sol_couvert")]
+    a_recalculer = {"espace_libre", "sol_couvert"} if scene.parking_rdc else {"espace_libre"}
+    scene.objets = [o for o in scene.objets if o.kind not in a_recalculer]
     poser_espaces_libres(scene)
     scene.finaliser_monde()
     newcap = cap_mod.calculer(scene, conv, regles, scenario.terrain,

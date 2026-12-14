@@ -139,3 +139,21 @@ class Commande:
                     obtenu_pct=round(100*n/base, 2) if base else None,
                     vise_m2=self.surfaces.get(t),
                     moyenne_m2=round(surface_totale/n, 2) if n and surface_totale is not None else None)
+
+
+def conserver_sol_couvert(scene, initial):
+    """Résidu du RDC effectivement libéré, sous l'emprise conservée. Jamais de pleine terre."""
+    from shapely.ops import unary_union
+    from .geometrie import Objet
+    actuel = [o.geom_local for o in scene.of("module") if o.niveau == 0]
+    if not initial or scene.parking_rdc or actuel == initial:
+        return
+    avant = unary_union(initial)
+    apres = unary_union(actuel)
+    residu = avant.difference(apres)
+    for batiment in scene.of("batiment_emprise"):
+        portion = residu.intersection(batiment.geom_local)
+        for g in getattr(portion, "geoms", [portion]):
+            if g.geom_type == "Polygon" and g.area > 1e-6:
+                scene.ajouter(Objet("sol_couvert", g, niveau=0, ref=batiment.ref))
+        residu = residu.difference(batiment.geom_local)

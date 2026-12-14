@@ -240,77 +240,104 @@ def _mixte(plans, regles, conv, objectif, repartition, mode, niveaux_ss, cotes, 
         distance = max(4., cv.retrait_inter_barre_m)
         if regles.distance_constructions.est_chiffrable:
             distance = max(distance, distance_requise(regles.distance_constructions, n, cv)[0])
-        collectif = [o for o in source.objets if o.kind in {"batiment_emprise", "module", "noyau", "coursive"}]
+        origine = [o for o in source.objets if o.kind in {"batiment_emprise", "module", "noyau", "coursive", "sol_couvert"}]
         surface = cv.empreinte_module_m2(t)
         budget = terrain.aire_nette_m2
         if regles.emprise_ces.validee and regles.emprise_ces.valeur is not None:
             budget *= regles.emprise_ces.valeur / 100
-        bati = unary_union([o.geom_local for o in source.of("batiment_emprise")])
-        if budget - bati.area < surface:
-            # Libérer un corps entier, sans transformer un appartement en villa.
-            refs = {o.ref for o in source.of("batiment_emprise")}
-            if len(refs) < 2:
-                continue
-            retire = min(refs, key=lambda ref: (sum(o.ref == ref for o in source.of("module")), ref))
-            collectif = [o for o in collectif if o.ref != retire]
+        for collectif in _reserver_villas(origine, commande, budget, surface):
             bati = unary_union([o.geom_local for o in collectif if o.kind == "batiment_emprise"])
-        appartements = sum(o.kind == "module" for o in collectif)
-        if appartements < 2:
-            continue
-        libre = unary_union([source.zone_local, *source.morceaux_local]).difference(bati.buffer(distance))
-        if libre.is_empty or libre.area < surface:
-            continue
-        maxi = int((budget - bati.area) / surface)
-        if maxi < 1:
-            continue
-        dessins = []
-        largeurs = (cv.largeur_module(t) * niveaux_villa**.5, cv.profondeur_logement_m() / niveaux_villa**.5)
-        if commande and niveaux_villa == 2:
-            # Deux demi-planchers de même contour. Essayer aussi le module conventionnel
-            # dans ses deux orientations, avec son contrôle de dimensions inchangé.
-            largeurs += (cv.largeur_module(t), cv.profondeur_logement_m())
-        for largeur in dict.fromkeys(largeurs):
-            for decalage in (0., .5):
-                blocs = []
-                for (g,) in grille(libre, surface, largeur, 1, distance, decalage):
-                    if g.distance(bati) < distance - 1e-6:
+            appartements = sum(o.kind == "module" for o in collectif)
+            if appartements < 2:
+                continue
+            libre = unary_union([source.zone_local, *source.morceaux_local]).difference(bati.buffer(distance))
+            if libre.is_empty or libre.area < surface:
+                continue
+            maxi = int((budget - bati.area) / surface)
+            if maxi < 1:
+                continue
+            dessins = []
+            largeurs = (cv.largeur_module(t) * niveaux_villa**.5, cv.profondeur_logement_m() / niveaux_villa**.5)
+            if commande and niveaux_villa == 2:
+                # Deux demi-planchers de même contour. Essayer aussi le module conventionnel
+                # dans ses deux orientations, avec son contrôle de dimensions inchangé.
+                largeurs += (cv.largeur_module(t), cv.profondeur_logement_m())
+            for largeur in dict.fromkeys(largeurs):
+                for decalage in (0., .5):
+                    blocs = []
+                    for (g,) in grille(libre, surface, largeur, 1, distance, decalage):
+                        if g.distance(bati) < distance - 1e-6:
+                            continue
+                        zs = cotes.fond.sous_emprise(frame.to_world(g))
+                        if zs and None not in zs:
+                            blocs.append((max(zs)-min(zs), g, [g]))
+                    blocs.sort(key=lambda t: t[0])
+                    if not blocs:
                         continue
-                    zs = cotes.fond.sous_emprise(frame.to_world(g))
-                    if zs and None not in zs:
-                        blocs.append((max(zs)-min(zs), g, [g]))
-                blocs.sort(key=lambda t: t[0])
-                if not blocs:
-                    continue
-                essai = dessiner(terrain, frame, blocs, niveaux_villa, t)
-                essai.terrain_etude = terrain
-                essai.finaliser_monde()
-                _, details = examiner(essai, cv, regles, cotes, cache)
-                admis = {c["ref"] for c in details if "hauteurs" in c}
-                eligibles = [g for i, g in enumerate(blocs, 1) if f"M{i}" in admis][:maxi]
-                if eligibles:
-                    dessins.append(eligibles)
-        for blocs in sorted(dessins, key=len, reverse=True):
-            tailles = sorted({len(blocs), len(blocs)//2, 1}, reverse=True)
-            if commande:
-                tailles = [k for k in range(len(blocs), 0, -1)
-                           if abs(k*1000 - commande.villas*(appartements+k)) <= 50*(appartements+k)]
-            for taille in tailles:
-                if taille <= 0:
-                    continue
-                scene = dessiner(terrain, frame, blocs[:taille], niveaux_villa, t)
-                for o in scene.objets:
-                    o.ref = "V" + o.ref[1:]
-                scene.objets = [copy(o) for o in collectif] + scene.objets
-                p, _ = _evaluer(terrain, frame, cv, regles, forme, n, fraction, repartition, mode,
-                                niveaux_ss, "collectif_villas", scene_preparee=scene)
-                if p is None or p[1].places_imposees is None or p[1].logements != appartements + taille:
-                    continue
-                if niveaux_villa == 2 and (p[1].duplex or {}).get("apparies") != taille:
-                    continue
-                scene = p[0]
-                scene.conv_etude = cv
-                scene.implantation_pente = getattr(source, "implantation_pente", None)
-                scene.villas = taille
-                solutions.append((_clef(objectif, p[5], p[1], max(n, niveaux_villa), forme, fraction), p, forme, max(n, niveaux_villa), fraction))
-                break
+                    essai = dessiner(terrain, frame, blocs, niveaux_villa, t)
+                    essai.terrain_etude = terrain
+                    essai.finaliser_monde()
+                    _, details = examiner(essai, cv, regles, cotes, cache)
+                    admis = {c["ref"] for c in details if "hauteurs" in c}
+                    eligibles = [g for i, g in enumerate(blocs, 1) if f"M{i}" in admis][:maxi]
+                    if eligibles:
+                        dessins.append(eligibles)
+            for blocs in sorted(dessins, key=len, reverse=True):
+                tailles = sorted({len(blocs), len(blocs)//2, 1}, reverse=True)
+                if commande:
+                    tailles = [k for k in range(len(blocs), 0, -1)
+                               if abs(k*1000 - commande.villas*(appartements+k)) <= 50*(appartements+k)]
+                for taille in tailles:
+                    if taille <= 0:
+                        continue
+                    scene = dessiner(terrain, frame, blocs[:taille], niveaux_villa, t)
+                    for o in scene.objets:
+                        o.ref = "V" + o.ref[1:]
+                    scene.objets = [copy(o) for o in collectif] + scene.objets
+                    p, _ = _evaluer(terrain, frame, cv, regles, forme, n, fraction, repartition, mode,
+                                    niveaux_ss, "collectif_villas", scene_preparee=scene)
+                    if p is None or p[1].places_imposees is None or p[1].logements != appartements + taille:
+                        continue
+                    if niveaux_villa == 2 and (p[1].duplex or {}).get("apparies") != taille:
+                        continue
+                    scene = p[0]
+                    scene.conv_etude = cv
+                    scene.implantation_pente = getattr(source, "implantation_pente", None)
+                    scene.villas = taille
+                    solutions.append((_clef(objectif, p[5], p[1], max(n, niveaux_villa), forme, fraction), p, forme, max(n, niveaux_villa), fraction))
+                    break
     return solutions
+
+
+def _reserver_villas(objets, commande, budget, surface):
+    """Réserver le CES minimal des villas en échangeant des ailes entières."""
+    from collections import Counter
+    from itertools import combinations
+    ailes = {o.ref: o.geom_local for o in objets if o.kind == "batiment_emprise"}
+    effectifs = Counter(o.ref for o in objets if o.kind == "module")
+    occupe = unary_union(list(ailes.values())).area
+    if not commande:
+        if budget - occupe >= surface:
+            yield objets
+        elif len(ailes) > 1:
+            retire = min(ailes, key=lambda ref: (effectifs[ref], ref))
+            yield [o for o in objets if o.ref != retire]
+        return
+    refs = sorted(ailes, key=lambda r: (effectifs[r], r))
+    options = [(), *((r,) for r in refs), *combinations(refs[:8], 2)]
+    options.sort(key=lambda rs: sum(effectifs[r] for r in rs))
+    essais = 0
+    for retraits in options:
+        n = sum(effectifs.values()) - sum(effectifs[r] for r in retraits)
+        # v / (n + v) >= part minimale commandée, une villa au minimum.
+        mini = max(0, commande.villas - 50)
+        v = max(1, (n * mini + 999 - mini) // (1000 - mini))
+        if n < 2 or occupe - sum(ailes[r].area for r in retraits) + v * surface > budget + 1e-6:
+            continue
+        reste = [o for o in objets if o.ref not in retraits]
+        if not commande.accepte(Counter(o.type_logement for o in reste if o.kind == "module")):
+            continue
+        yield reste
+        essais += 1
+        if essais == 4:
+            break

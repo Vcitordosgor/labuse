@@ -129,3 +129,35 @@ def test_decoupe_sur_facade_oblique_verifie_surface_et_desserte():
     assert a.touches(c) and b.touches(c)
     assert decoupe_oblique(g,[56,80],box(0,11,4,13)) == []
     assert decoupe_oblique(g,[56,180],c) == []
+
+
+def test_reliquat_reel_du_rez_de_chaussee_reste_couvert_sans_masquer_les_trous():
+    from labuse.implantation.commande import conserver_sol_couvert
+    from labuse.implantation.controles import _ground_tiles
+    from labuse.implantation.geometrie import poser_espaces_libres
+    g = box(0,0,20,20)
+    s = Scene(Frame(0,0,0), g, g, True, [])
+    s.ajouter(Objet("batiment_emprise", box(0,0,12,10),ref="B"))
+    s.ajouter(Objet("module",box(0,0,7,10),0,"T2","B"))
+    conserver_sol_couvert(s,[box(0,0,10,10)])
+    poser_espaces_libres(s)
+    assert s.of("sol_couvert")[0].ref == "B"
+    assert s.of("sol_couvert")[0].geom_local.equals(box(7,0,10,10))
+    assert sum(o.geom_local.area for o in s.of("espace_libre")) == 280
+    # Le trou de 20 m² déjà présent avant la commande reste détectable.
+    assert sum(o.geom_local.area for o in _ground_tiles(s)) == 380
+
+
+def test_reserver_le_sol_des_villas_en_retirant_le_moins_de_logements():
+    from labuse.implantation.maisons import _reserver_villas
+    c = Commande.lire(dict(parts={"T2": 100}, part_villas=25))
+    objets = []
+    for ref, x, n in (("grand", 0, 8), ("petit", 100, 2)):
+        objets.append(Objet("batiment_emprise", box(x,0,x+5*n,10),ref=ref))
+        for i in range(n):
+            objets.append(Objet("module",box(x+5*i,0,x+5*i+5,10),0,"T2",ref))
+    # Il reste la place d’une villa, mais il en faut trois pour dix appartements.
+    plans = list(_reserver_villas(objets,c,600,100))
+    assert {o.ref for o in plans[0]} == {"grand"}
+    assert len(objets) == 12
+    assert next(_reserver_villas(objets,c,800,100)) == objets

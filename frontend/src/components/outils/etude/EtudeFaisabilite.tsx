@@ -946,6 +946,7 @@ function EcranEtude({ payload, variante, selectionner, onModifier, comparaison, 
           <a className="mb-2 inline-block text-sm text-mint underline xl:hidden" href="#etude-dessin">Voir le dessin de cette variante</a>
           {archiveIncoherente && <p role="alert" className="text-coral">Le total archivé contredit le résumé du plan. Relancer le calcul.</p>}
           {variante.programme.commande && !archiveIncoherente ? <div className="text-sm">
+            <p>La surface habitable du bilan exclut les espaces couverts sans logement.</p>
             {variante.programme.commande.map(l => <div key={l.type_logement} className="border-t border-line py-2">
               <strong>{l.logements} {l.type_logement}</strong> sur {l.base} · {l.obtenu_pct == null ? '—' : fmtDec(l.obtenu_pct, 1) + ' %'} pour {fmtDec(l.vise_pct, 1)} % visés
               <p className="text-xs text-txt-mut">{l.moyenne_m2 == null ? 'Surface non mesurée' : fmtDec(l.moyenne_m2, 1) + ' m² en moyenne'} · {l.vise_m2 == null ? 'hypothèse du catalogue' : fmtDec(l.vise_m2, 1) + ' m² visés'}</p>
