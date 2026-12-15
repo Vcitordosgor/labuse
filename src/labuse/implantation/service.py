@@ -299,6 +299,7 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
             # ETUDE-V6-2 (Lot 3) — parking enterré : mode, places au −1, emprise du sous-sol, rampe au sol.
             "mode": cap.stationnement_mode,
             "places_sous_immeuble": getattr(scenario.scene, "places_sous_immeuble", 0),
+            **({"socle": scenario.scene.socle} if getattr(scenario.scene, "socle", None) else {}),
             "places_sous_sol": cap.places_sous_sol,
             "emprise_sous_sol_m2": cap.emprise_sous_sol_m2,
             # ETUDE-V6-7 (item 3) — emprise AFFICHÉE = emprise DESSINÉE (le contour tracé), source unique.
@@ -894,6 +895,9 @@ def _study_id(entree: dict) -> str:
     import json
     cle = {k: entree.get(k) for k in ("idus", "type_projet", "objectif", "programme", "hypotheses",
                                       "stationnement", "niveaux_sous_sol", "terrain")}
+    from .refonte import VERSION
+    if VERSION:
+        cle["recherche_conjointe"] = VERSION
     brut = json.dumps(cle, sort_keys=True, ensure_ascii=False, default=str)
     return "EF-" + hashlib.sha1(brut.encode("utf-8")).hexdigest()[:12]
 
@@ -1747,7 +1751,14 @@ def etudier_payload(session, entree: dict) -> dict:
     from .plateformes import CotesEtude
 
     with ExitStack() as ressources:
-        return _calculer_payload(session, entree, CotesEtude(session, ressources, grille_requise=True))
+        from .refonte import applicable, choisir
+        ancien = _calculer_payload(session, entree, CotesEtude(session, ressources, grille_requise=True))
+        if not applicable(entree) or ancien.get("hors_perimetre") or ancien.get("secteurs_avap"):
+            return ancien
+        cotes = CotesEtude(session, ressources, grille_requise=True)
+        cotes.recherche_conjointe = True
+        nouveau = _calculer_payload(session, entree, cotes)
+        return choisir(ancien, nouveau)
 
 
 def _calculer_payload(session, entree, cotes):
@@ -2108,6 +2119,9 @@ def _calculer_payload(session, entree, cotes):
                                   candidats_prevus=getattr(terrain, "grille_candidats_prevus", 0),
                                   logements_dessines=_n_dessines),
     }
+    if getattr(cotes, "recherche_conjointe", False):
+        recherche["note"] = (f"Recherche de socles · {recherche['candidats_examines']} implantations examinées. "
+                             "Sélection limitée aux configurations dessinées, sans garantie de maximum.")
     grille_note = None
     if _reduite:
         grille_note = ("Recherche sur grille simplifiée (grande assiette) — le maximum servi est un plancher, "

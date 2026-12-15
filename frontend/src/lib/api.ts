@@ -2770,7 +2770,7 @@ export interface EtudeScenario {
     note: { allee_unique: boolean; deux_cotes: boolean; raison: string } | null
     acces: { distance_angle_m: number; note: string } | null
     // ETUDE-V6-2 (Lot 3) — parking enterré : mode, places au −1, emprise du sous-sol, rampe au sol.
-    mode?: 'aerien' | 'sous_sol' | 'rdc'; prix_sous_reserve?: boolean; places_sous_immeuble?: number; places_sous_sol?: number; emprise_sous_sol_m2?: number; rampe_m2?: number
+    mode?: 'aerien' | 'sous_sol' | 'rdc'; prix_sous_reserve?: boolean; places_sous_immeuble?: number; socle?: { texte: string; semi_enterre: boolean }; places_sous_sol?: number; emprise_sous_sol_m2?: number; rampe_m2?: number
     sur_dalle_m2?: number   // surface au-dessus du sous-sol retranchée de la pleine terre
     liaison?: { avis?: string; raccord?: { pente_pct: number; raccord_m: number; garde_residuelle_mm: number; profil: [number, number][] } | null
       approche_voie?: { etat: string; lecture?: string; portee_m?: number; largeur_m?: number | null; edition?: string | null; source_relief?: string

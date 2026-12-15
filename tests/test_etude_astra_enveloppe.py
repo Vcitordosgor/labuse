@@ -121,3 +121,18 @@ def test_tri_total_ou_indisponible_aucune_borne(secteur):
                           ([("extreme",box(0,0,30,40)),("extreme",box(30,0,50,40))],"Aucune surface")):
         e = estimer(t,r,cv,m,"collectif",None,{},secteur=secteur,voie=40,zones_tri=zones)
         assert raison in e["motif"] and "haut" not in e and "prudent" not in e
+
+
+def test_la_fourchette_du_tour_23_recoit_le_sol_net_ebc_puis_tri():
+    from dataclasses import replace
+    from shapely.geometry import box
+    from labuse.implantation.terrain import assiette_nette
+    from labuse.implantation.enveloppe import estimer
+    t,r,cv,m = exemple()
+    bois = box(-5, 0, 10, 40)
+    net = assiette_nette(t.assiette, bois)
+    terrain = replace(t,constructible=net,prescriptions_geom=bois)
+    e = estimer(terrain,r,cv,m,"collectif",Plat(),{},zones_tri=[("frequent", box(5,0,15,40))])
+    assert net.area == 1600
+    assert e["sol_reserve_m2"] == 490
+    assert e["haut"]["utilisable_m2"] <= 1400 - 490

@@ -14,7 +14,8 @@ from sqlalchemy import text
 _log = logging.getLogger("labuse")
 
 # Version du MOTEUR stockée avec la révision (trace : quelle logique a produit ces chiffres).
-MOTEUR_VERSION = "etude-astra-terrain-73"
+from .refonte import VERSION
+MOTEUR_VERSION = VERSION or "etude-astra-terrain-73"
 
 DDL = """
 CREATE TABLE IF NOT EXISTS etude_revisions (

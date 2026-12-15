@@ -505,7 +505,10 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
                 if scene.of("place"):
                     raccorder_acces_voie(scene, conv)
         else:
-            if not getattr(scene, "stationnement_reserve", False):
+            if getattr(scene, "trame_socle", None):
+                from .socle import garer
+                garer(scene, cible)
+            elif not getattr(scene, "stationnement_reserve", False):
                 poser_stationnement(scene, conv, cible=cible)
             # ETUDE-STATIONNEMENT-FIX-6 (point 1) — APRÈS le pavage, AVANT le contrôle : on prolonge la bouche de
             # chaque accès jusqu'à la limite sur voie (le dernier demi-mètre, marge interne du couloir) → le plan
@@ -1756,7 +1759,15 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
                 _message_impossible(terrain, regles, [], conv, stationnement_mode),
                 terrain, regles, conv, None)
     individuel = type_projet == "maisons"
-    if individuel:
+    conjointe = getattr(cotes, "recherche_conjointe", False)
+    if conjointe:
+        from .socle import chercher as chercher_socle
+        from .relief_terrain import charger_projet as lire_relief
+        cotes.fond = lire_relief(session, terrain)
+        candidats = []
+        faisables = chercher_socle(terrain, regles, conv, repartition, maximum, type_projet or "collectif",
+                                   objectif, cotes) if cotes.fond is not None else []
+    elif individuel:
         from .maisons import rechercher
         from .relief_terrain import charger_projet as lire_relief
         cotes.fond = lire_relief(session, terrain)
@@ -1771,7 +1782,7 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
     # candidats faisables sont réunis (le meilleur l'emporte selon l'objectif, comme d'habitude).
     from dataclasses import replace as _rp
     limites_a_rejouer = []
-    for _var in (() if individuel else variantes_mitoyennes(terrain, getattr(regles, "implantation_limite", None))):
+    for _var in (() if individuel or conjointe else variantes_mitoyennes(terrain, getattr(regles, "implantation_limite", None))):
         _tv = _rp(terrain, mitoyennes=_var)
         _tv.__dict__.pop("_zones_hauteur", None)
         _f2, _c2 = _rechercher_avec_repli(_tv, regles, conv, objectif, repartition=repartition,
@@ -1783,7 +1794,7 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
             limites_a_rejouer.append(_tv)
         faisables = faisables + _f2
         candidats = candidats + _c2
-    if maximum and type_projet == "collectif":
+    if not conjointe and maximum and type_projet == "collectif":
         from .urbain import chercher
         faisables.extend(chercher(terrain, regles, conv, repartition, maximum, stationnement_mode,
                                   niveaux_sous_sol, objectif))
@@ -1808,11 +1819,11 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
     if maximum and cotes is not None:
         from .capacite_terrain import choisir
         from .relief_terrain import charger_projet as lire_relief
-        if not individuel:
+        if not individuel and not conjointe:
             cotes.fond = lire_relief(session, terrain)
         adaptes, cotes.comparaison = choisir(faisables, cotes, regles, conv)
         bilan = cotes.comparaison
-        if (not individuel and cotes.fond is not None and not maximum.fixes and not conv.rdc_activite
+        if (not conjointe and not individuel and cotes.fond is not None and not maximum.fixes and not conv.rdc_activite
                 and bilan["examines"] and (not bilan["initial"] or any(b["denivele_m"] >= b["limite_m"] for b in bilan["initial"])
                 or bilan["capacite_terrain"] != bilan["maximum_reglementaire"]
                 or any(not h["conforme"] for b in bilan["initial"] for h in b["a_plat"]))):
@@ -1833,7 +1844,7 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
             faisables = mixtes
             adaptes, cotes.comparaison = choisir(mixtes, cotes, regles, conv)
         from .combles import applicable, explorer
-        if adaptes and applicable(regles) and not individuel and not maximum.fixes and not conv.rdc_activite:
+        if not conjointe and adaptes and applicable(regles) and not individuel and not maximum.fixes and not conv.rdc_activite:
             toits = explorer(adaptes, regles, conv, objectif, repartition, stationnement_mode,
                              niveaux_sous_sol, type_projet or "collectif", cotes)
             if toits:
