@@ -83,3 +83,68 @@ def test_secteur_non_declare_ne_retenait_pas_le_plus_favorable(monkeypatch):
     html = rendu_hors_perimetre(p, genere_le="14/12/2026")["html"]
     assert "6 logements" in html and "Continuité non démontrée" in html
     assert "Capacité non chiffrée" not in html
+
+
+def test_parking_refuse_allee_incomplete_place_double_ou_hors_dalle():
+    from shapely.geometry import box
+    from labuse.implantation.parking_secteur import controle_niveau
+    from labuse.implantation.conventions import charger
+    cv = charger()
+    p = box(0,0,2.5,5)
+    allee = box(0,5,10,5+cv.allee_largeur_m)
+    dalle = box(0,0,10,5+cv.allee_largeur_m)
+    assert controle_niveau([p], [allee], [dalle], cv)
+    assert not controle_niveau([p,p], [allee], [dalle], cv)
+    assert not controle_niveau([p], [allee], [allee], cv)
+    assert not controle_niveau([p], [], [dalle], cv)
+    assert not controle_niveau([p], [box(.2,5,10,5+cv.allee_largeur_m)], [dalle], cv)
+
+
+def test_une_allee_du_premier_sous_sol_ne_dessert_pas_le_second():
+    from types import SimpleNamespace
+    from shapely.geometry import box
+    from labuse.implantation.parking_secteur import lecture, contours
+    from labuse.implantation.geometrie import Frame, Scene, Objet
+    from labuse.implantation.conventions import charger
+    cv = charger()
+    sol = box(0,0,10,5+cv.allee_largeur_m)
+    sc = Scene(Frame(0,0,0), sol, sol, True, [])
+    cap = SimpleNamespace(places_niveau_moins1=1,places_niveau_moins2=1,places=2)
+    for niveau in (-1,-2):
+        sc.ajouter(Objet("place_ss",box(0,0,2.5,5),niveau))
+        sc.ajouter(Objet("sous_sol_emprise",sol,niveau))
+    sc.ajouter(Objet("allee_ss",box(0,5,10,5+cv.allee_largeur_m),-1))
+    assert lecture(sc,cap,cv) is None
+    sc.ajouter(Objet("allee_ss",box(0,5,10,5+cv.allee_largeur_m),-2))
+    dessins = contours(sc,lecture(sc,cap,cv))["niveaux"]
+    assert [(n["niveau"],n["nombre"]) for n in dessins]==[(-1,1),(-2,1)]
+    cap.places=3
+    assert lecture(sc,cap,cv) is None
+
+
+def test_pas_de_stationnement_en_front_de_rue_meme_au_dela_de_quatre_metres():
+    from shapely.geometry import box,LineString
+    from labuse.implantation.avap_capacite import hors_front
+    from labuse.implantation.geometrie import Frame, Scene, Objet
+    sol = box(0,0,24,30)
+    rue = LineString([(0,0),(24,0)])
+    sc = Scene(Frame(0,0,0), sol, sol, True, [])
+    sc.ajouter(Objet("place", box(0,5,2.5,10)))
+    sc.finaliser_monde()
+    assert not hors_front(sc,box(4,8,18,21),[rue])
+    assert not hors_front(sc,box(4,2,18,21),[])
+    assert hors_front(sc,box(4,2,18,21),[rue])
+
+
+def test_encoche_dans_allee_poursuit_le_pavage_apres_les_places_inaccessibles():
+    from dataclasses import replace
+    from shapely.geometry import box
+    from labuse.implantation.conventions import charger
+    from labuse.implantation.geometrie import _pack_dir_grille
+    from labuse.implantation.parking_secteur import controle_niveau
+    cv = replace(charger(), commande=object())
+    w, l, a = cv.place_largeur_m, cv.place_longueur_m, cv.allee_largeur_m
+    dalle = box(0, 0, 4*w, 2*l+a).difference(box(0, l, w-.25, l+a))
+    places, allees = _pack_dir_grille(dalle, cv, 100)
+    assert len(places) == 6 and all(p.bounds[0] >= w-1e-6 for p in places)
+    assert controle_niveau(places, allees, [dalle], cv)

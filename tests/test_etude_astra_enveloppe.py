@@ -13,6 +13,9 @@ from labuse.exports.etude_enveloppe import fourchette
 
 
 class Plat:
+    def libelle(self):
+        return "Terrain synthétique"
+
     def sous_emprise(self, geom):
         return [40.,40.]
 
@@ -121,3 +124,40 @@ def test_tri_total_ou_indisponible_aucune_borne(secteur):
                           ([("extreme",box(0,0,30,40)),("extreme",box(30,0,50,40))],"Aucune surface")):
         e = estimer(t,r,cv,m,"collectif",None,{},secteur=secteur,voie=40,zones_tri=zones)
         assert raison in e["motif"] and "haut" not in e and "prudent" not in e
+
+
+def test_avap_le_dessin_part_de_la_meme_assiette_hors_tri(monkeypatch):
+    from labuse.implantation import avap_capacite as ac, inondation_tri
+    from labuse.implantation.uavap import lecture
+    t,_,cv,m = exemple()
+    t = replace(t,autres_types=["side","rear","side"],autres_cadastrales=[True]*3)
+    inonde = box(0,0,20,40)
+    monkeypatch.setattr(ac,"charger_projet",lambda *_: Plat())
+    monkeypatch.setattr(inondation_tri,"lire",lambda *_: [("extreme",inonde)])
+    def comparer(_,terrain,*args):
+        assert terrain.aire_nette_m2==1200
+        assert terrain.prescriptions_geom.equals(inonde)
+        return dict(voie_m=40,capacites=[dict(secteur="S1",logements=None,motif="Non établi")])
+    monkeypatch.setattr(ac,"comparer",comparer)
+    p = ac.publier(dict(secteurs_avap=lecture(),terrain={},entrees={}),None,t,cv,None,m)
+    ligne = p["secteurs_avap"]["capacites"][0]
+    assert p["secteurs_avap"]["assiette_m2"]==1200
+    assert "1200.0 m²" in ligne["enveloppe"]["note"]
+    assert ligne["enveloppe"]["haut"]["bati_m2"]<=1200*.7*.85+.01
+    monkeypatch.setattr(inondation_tri,"lire",lambda *_: [("moyen",t.assiette)])
+    p = ac.publier(dict(secteurs_avap=lecture(),terrain={},entrees={}),None,t,cv,None,m)
+    assert len(p["secteurs_avap"]["capacites"])==6
+    assert all(l["logements"] is None and "haut" not in l["enveloppe"]
+               for l in p["secteurs_avap"]["capacites"])
+
+
+def test_secteur_continu_retrait_sur_le_fond_et_pas_de_cumul():
+    from labuse.implantation.enveloppe import retrait
+    t,r,_,_ = exemple()
+    t = replace(t,autres_types=["side","rear","side"],autres_cadastrales=[True]*3)
+    g,mit = retrait(t,r,10,t.assiette,"S2",3)
+    assert mit==(0,2)
+    assert g.area==pytest.approx(50*35)
+    assert g.distance(t.autres_edges[1])>=5
+    g,mit = retrait(t,r,10,t.assiette,"S3",3)
+    assert g.distance(t.voie_edges[0])>=5

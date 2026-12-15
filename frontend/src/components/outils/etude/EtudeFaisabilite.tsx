@@ -1,3 +1,4 @@
+import { PlansStationnement } from './PlansStationnement'
 import { defauts, Enveloppe, Reglages, valide as valideEnveloppe } from './Enveloppe'
 import { ProgrammeCommande, description as texteCommande, valide as commandeValide, type Programme as Commande } from './ProgrammeCommande'
 import { useCalculEtude } from './useCalculEtude'
@@ -450,9 +451,11 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
           <table className="w-full text-left text-sm"><thead><tr>{['Secteur','Enveloppe estimée','Plan dessiné','Clos estimé','Places','Égout / plafond','Sommet / plafond'].map(x => <th className="p-2" key={x}>{x}</th>)}</tr></thead>
           <tbody>{resultat.secteurs_avap.capacites.map(l => <tr key={l.secteur} className="border-t border-line">
             <th className="p-2">{l.secteur}</th><td className="min-w-64"><Enveloppe compact estimation={l.enveloppe} plan={l.logements} /></td>{l.logements == null ? <td colSpan={5}>{l.motif}</td> : <>
-            <td>{l.logements}</td><td>{fmtDec(l.surface_m2!, 1)} m²</td><td>{l.places}</td>
+            <td>{l.logements}</td><td>{fmtDec(l.surface_m2!, 1)} m²</td><td className="min-w-36">{l.places}{l.parking && <div className="text-xs">{l.parking}</div>}</td>
             <td>{fmtDec(l.egout_m!, 2)} / {l.he} m</td><td>{fmtDec(l.sommet_m!, 2)} / {l.h} m</td></>}
           </tr>)}</tbody></table>
+          {resultat.secteurs_avap.capacites.map(l => l.plan_parking && <PlansStationnement key={l.secteur}
+            secteur={l.secteur} plan={l.plan_parking} alternative={l.alternative} />)}
           <p className="mt-3 text-sm text-amber">{resultat.secteurs_avap.precisions}</p>
           <button type="button" className="my-2 text-mint underline" onClick={() => setStep(2)}>Revoir le secteur déclaré</button>
         </section>}
