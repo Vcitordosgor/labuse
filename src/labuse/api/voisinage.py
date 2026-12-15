@@ -46,12 +46,10 @@ def compute_voisinage(session: Session, parcel_id: int,
     rows = session.execute(text(
         """
         SELECT n.idu, n.surface_m2, n.contenance_m2, s.tier AS status, s.rang,
-               (SELECT string_agg(DISTINCT sl.subtype, ', ')
-                  FROM spatial_layers sl
-                 WHERE sl.kind = 'plu_gpu_zone' AND ST_Intersects(sl.geom_2975, n.geom_2975)) AS plu_zone,
-               (SELECT string_agg(DISTINCT sl.subtype, ', ')
-                  FROM spatial_layers sl
-                 WHERE sl.kind = 'plu_gpu_zone' AND ST_Intersects(sl.geom_2975, p.geom_2975)) AS parcel_zone
+               -- PLU-FIX-1 (D2/D3) — famille de la zone SERVIE (parcel_zone_plu, règle unique) : plus
+               -- la liste de toutes les zones effleurées, communes voisines comprises.
+               (SELECT zn.zone_fam FROM parcel_zone_plu zn WHERE zn.idu = n.idu) AS plu_zone,
+               (SELECT zq.zone_fam FROM parcel_zone_plu zq WHERE zq.idu = p.idu) AS parcel_zone
         FROM parcels p
         JOIN parcels n ON n.id <> p.id AND ST_DWithin(p.geom_2975, n.geom_2975, :buf)
         LEFT JOIN parcel_p_score_v2 s ON s.parcelle_id = n.idu AND s.run_id = :run

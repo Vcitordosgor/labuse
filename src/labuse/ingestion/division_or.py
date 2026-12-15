@@ -277,6 +277,7 @@ zon AS (
     -- (filtre par mots-clés d'activité — finding BP0363, un code générique peut cacher une ZA)
     SELECT z2.subtype, z2.attrs->>'libelle' AS zone_lib, z2.name AS zone_descr FROM spatial_layers z2
     WHERE z2.kind='plu_gpu_zone' AND ST_Intersects(z2.geom_2975, d.free_geom)
+      AND left(z2.attrs->>'idurba', 5) = left(d.idu, 5)   -- PLU-FIX-1 (D3) : document de LA commune
     ORDER BY ST_Area(ST_Intersection(z2.geom_2975, d.free_geom)) DESC LIMIT 1) z ON true)
 SELECT DISTINCT ON (idu)
        idu, commune, round(surface_m2)::int surface_m2, round(bat_m2)::int bati_m2,

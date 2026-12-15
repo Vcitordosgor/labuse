@@ -241,12 +241,10 @@ def build_static(session: Session) -> None:
         _exec(session, """
             DROP TABLE IF EXISTS p_model_layers_sub;
             CREATE TABLE p_model_layers_sub AS
-            SELECT kind,
-                   CASE WHEN kind = 'plu_gpu_zone' AND subtype IN ('AUc', 'AUs')
-                        THEN 'AU' ELSE subtype END AS subtype,
+            SELECT kind, subtype,
                    ST_Subdivide(ST_MakeValid(geom), 64) AS geom
             FROM spatial_layers
-            WHERE kind IN ('plu_gpu_zone', 'qpv', 'friche');
+            WHERE kind IN ('qpv', 'friche');   -- PLU-FIX-1 : la zone PLU vient de parcel_zone_plu
             CREATE INDEX ON p_model_layers_sub USING gist (geom);
             ANALYZE p_model_layers_sub;
         """)
@@ -254,11 +252,12 @@ def build_static(session: Session) -> None:
             DROP TABLE IF EXISTS p_model_geo;
             CREATE TABLE p_model_geo AS
             WITH zone AS (
-                SELECT DISTINCT ON (f.idu) f.idu, s.subtype
+                -- PLU-FIX-1 (D2) — famille de la zone SERVIE (parcel_zone_plu, règle unique
+                -- zone_servie), plus la zone sous le centroïde : U / AU / A / N comme avant
+                -- (AUc/AUs étaient déjà repliés sur AU).
+                SELECT f.idu, zp.zone_fam AS subtype
                 FROM p_model_frame f
-                JOIN p_model_layers_sub s
-                  ON s.kind = 'plu_gpu_zone' AND ST_Intersects(s.geom, f.centroid)
-                ORDER BY f.idu, s.subtype
+                JOIN parcel_zone_plu zp ON zp.idu = f.idu
             ), qpv AS (
                 SELECT DISTINCT f.idu FROM p_model_frame f
                 JOIN p_model_layers_sub s

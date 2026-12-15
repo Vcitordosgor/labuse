@@ -35,10 +35,18 @@ def test_repli_defauts_dataclass_pas_saint_paul():
 
 
 def test_zone_generique_he_du_dataclass():
-    """Conséquence #1 : hé générique d'une zone estimée = constante dataclass, pas le YAML SP."""
+    """Conséquence #1, révisée PLU-FIX-1 (D1, accord Vic 06/12) : une zone estimée SANS feuille de
+    hauteur propre n'a plus de hé générique chiffrée (ni la constante dataclass, ni le YAML SP) — sa
+    hauteur est « à vérifier au règlement », la zone est NON CALIBRÉE et sa capacité n'est pas calculée."""
+    from labuse.faisabilite.engine import estimate_capacity
+    from labuse.faisabilite.zonage import A_VERIFIER, _has_usable_height
     zg = _zone_generique("U2")
-    assert zg.calibree is False
-    assert zg.he_m == HE_DEFAUT_GENERIQUE_M == 9.0
+    assert zg.calibree is False and zg.hauteur_a_verifier is True
+    assert zg.he_m == A_VERIFIER and zg.hf_m is None
+    assert zg.he_m != HE_DEFAUT_GENERIQUE_M and not _has_usable_height(zg)
+    f = estimate_capacity(zg, 1000.0)
+    assert f.calibree is False and f.cause == "hauteur_indispo"
+    assert f.fourchette.get("logements_au_sol") == (0, 0)
 
 
 # ── P1-13 — source affichée des seuils de mixité ─────────────────────────────────────────────

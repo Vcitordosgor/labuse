@@ -2171,9 +2171,11 @@ def _assiette_alea_deduite(db, idu: str) -> int | None:
     hors verrou de graphe). None si le calcul échoue (la ligne disparaît du rendu)."""
     try:
         row = db.execute(text(
-            "WITH p AS (SELECT geom_2975 g FROM parcels WHERE idu = :i), "
+            "WITH p AS (SELECT geom_2975 g, commune FROM parcels WHERE idu = :i), "
             "cons AS (SELECT COALESCE(ST_Union(sl.geom_2975), ST_GeomFromText('POLYGON EMPTY',2975)) geom "
             "         FROM spatial_layers sl, p WHERE sl.kind='plu_gpu_zone' AND ST_Intersects(sl.geom_2975,p.g) "
+            "           AND sl.commune = p.commune "   # PLU-FIX-1 (D3) — zones de LA commune seulement
+
             "           AND labuse_zone_famille(sl.subtype) IN ('U','AU')), "
             "ppr AS (SELECT COALESCE(ST_Union(sl.geom_2975), ST_GeomFromText('POLYGON EMPTY',2975)) geom "
             "        FROM spatial_layers sl, p WHERE sl.kind='ppr' AND sl.subtype='INTERDICTION' "
