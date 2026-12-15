@@ -121,3 +121,19 @@ def test_tri_total_ou_indisponible_aucune_borne(secteur):
                           ([("extreme",box(0,0,30,40)),("extreme",box(30,0,50,40))],"Aucune surface")):
         e = estimer(t,r,cv,m,"collectif",None,{},secteur=secteur,voie=40,zones_tri=zones)
         assert raison in e["motif"] and "haut" not in e and "prudent" not in e
+
+
+def test_espaces_boises_decoupes_avant_les_bornes_sans_double_retrait():
+    t,r,cv,m = exemple()
+    bois = box(-5, 0, 10, 40)
+    tri = [("frequent", box(5, 0, 15, 40))]
+    def calcul(terrain):
+        return estimer(terrain,r,cv,m,"collectif",Plat(),{},zones_tri=tri)
+    brut = calcul(replace(t,ebc_union=bois))
+    deja_net = calcul(replace(t,ebc_union=bois,constructible=t.assiette.difference(bois)))
+    assert brut == deja_net
+    assert "200.00 m² déjà hors zone" in brut["note"]
+    assert brut["sol_reserve_m2"] == 490
+    assert brut["haut"]["utilisable_m2"] <= 1400 - 490
+    plein = calcul(replace(t,ebc_union=t.assiette))
+    assert "Aucune surface restante" in plein["motif"] and "haut" not in plein

@@ -337,7 +337,21 @@ def volumes(t, r, cv, fond, p, secteur=None, voie=None):
 def estimer(t,r,cv,maximum,projet,fond,hypotheses,*,secteur=None,voie=None,zones_tri=()):
     from .inondation_tri import reduire
     p = parametres(hypotheses)
+    # Le terrain courant est déjà net. Réappliquer le masque à la géométrie
+    # transmise, jamais en retranchant une seconde fois un nombre de m².
+    bois = getattr(t, "ebc_union", None)
+    note = ""
+    if bois is not None and not bois.is_empty:
+        base = t.constructible if t.constructible is not None else t.assiette
+        net = base.difference(bois) if base.intersection(bois).area > 0 else base
+        note = (f"Espace boisé classé sur le foncier initial {bois.area:.2f} m², "
+                f"dont {bois.difference(t.assiette).area:.2f} m² déjà hors zone. "
+                f"Base nette avant TRI {net.area:.2f} m². ")
+        if net.area < .01:
+            return dict(motif=note+"Aucune surface restante.", hypotheses=p)
+        t = replace(t, constructible=net)
     t, note_tri = reduire(t, zones_tri)
+    note_tri = (note + note_tri).strip()
     if t is None:
         return dict(motif=note_tri,hypotheses=p)
     try:

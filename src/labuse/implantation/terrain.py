@@ -256,6 +256,7 @@ class Terrain:
     aire_union_m2: Optional[float] = None
     ebc_hors_rouge_m2: float = 0.0
     reserve_hors_rouge_ebc_m2: float = 0.0
+    ebc_union: Optional[BaseGeometry] = None  # avant découpe par le zonage
 
     @property
     def aire_nette_m2(self):
@@ -634,6 +635,7 @@ def charger(session, idus: list[str], *, recul_voie_m: float, recul_separative_m
     return Terrain(
         insee=insee, commune=commune, parcelles=parcelles,
         aire_union_m2=union.area,
+        ebc_union=unary_union(presc.get("surfaces", {}).get("ebc", [])),
         ebc_hors_rouge_m2=max(0.0, hors_rouge.area - hors_ebc.area),
         reserve_hors_rouge_ebc_m2=max(0.0, hors_ebc.area - constructible.area),
         assiette=assiette, constructible=constructible, contenance_totale_m2=contenance_totale, aire_dessin_m2=aire_dessin,
