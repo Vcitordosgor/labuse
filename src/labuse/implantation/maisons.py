@@ -34,10 +34,20 @@ def rechercher(terrain, regles, conv, objectif, fond):
         hauts, trace = _trames(terrain, regles, duplex, objectif, fond, 2)
         plans.extend(hauts)
         essais.extend(trace)
+    if fond and terrain.zone_implantation.area > 0:
+        from .trames_relief import axes
+        # Tester la direction des courbes et celle des façades cadastrales.
+        principal = Frame.depuis(terrain.zone_implantation)
+        for cadre in list(axes(terrain.zone_implantation, fond))[:3]:
+            if cadre == principal:
+                continue
+            autres, trace = _trames(terrain, regles, conv, objectif, fond, 1, cadre)
+            plans.extend(autres)
+            essais.extend(trace)
     return plans, essais
 
 
-def _trames(terrain, regles, conv, objectif, fond, niveaux):
+def _trames(terrain, regles, conv, objectif, fond, niveaux, cadre=None):
     from .capacite import _places_imposees
     from .capacite_terrain import limite_terrassement
     from .moteur import _evaluer, _clef
@@ -48,13 +58,13 @@ def _trames(terrain, regles, conv, objectif, fond, niveaux):
     distance = max(4., conv.retrait_inter_barre_m)
     if regles.distance_constructions.est_chiffrable:
         distance = max(distance, distance_requise(regles.distance_constructions, niveaux, conv)[0])
-    frame = Frame.depuis(terrain.zone_implantation)
+    frame = cadre or Frame.depuis(terrain.zone_implantation)
     zone = frame.to_local(unary_union([terrain.zone_implantation, *terrain.zone_morceaux]))
     essais, valides, cache = [], [], {}
     plafond = regles.emprise_ces.valeur if regles.emprise_ces.validee else None
     budget = terrain.aire_nette_m2 * (plafond / 100 if plafond is not None else 1)
     cours = {}
-    for rang in (1, 2):
+    for rang in ((2,) if cadre else (1, 2)):
         for largeur in (conv.largeur_module("T4") * niveaux**.5, conv.profondeur_logement_m() / niveaux**.5):
             for decalage in (0., .5):
                 blocs = []

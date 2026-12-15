@@ -256,6 +256,7 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
     candidats = []
     vus = set()
     coupes = {}
+    relief_par_aile = {}
     for item in sorted(faisables, key=lambda it: -it[1][1].logements):
         source, n = item[1][0], item[3]
         terrain = source.terrain_etude
@@ -344,16 +345,22 @@ def composer(faisables, cotes, regles, conv, objectif, repartition, stationnemen
                         variantes.extend(sorted(decaler_ailes(essai, frame.to_local(zone)),
                                                 key=lambda sc: -sc.of("batiment_emprise")[0].geom_local.distance(
                                                     sc.of("batiment_emprise")[1].geom_local)))
-                    for essai in variantes:
-                        paquet, candidat = moteur._evaluer(
-                            terrain, frame, cv, regles, "barres_multiples", n, 1., repartition,
-                            stationnement, niveaux_ss, type_projet, scene_preparee=essai)
-                        if paquet is not None:
-                            paquet[0].conv_etude = cv
-                            paquet[0].implantation_pente = dessin
-                            cle = moteur._clef(objectif, paquet[5], paquet[1], n, "barres_multiples", 1.)
-                            candidats.append((cle, paquet, "barres_multiples", n, 1.))
-                            trouve = True
+                    for original in variantes:
+                        variantes_etages = [original]
+                        if cv.commande and n>=2 and len(original.of("batiment_emprise"))>=2:
+                            variante = etager_corps(original,cv,regles,cotes,relief_par_aile,n)
+                            if variante:
+                                variantes_etages.append(variante)
+                        for essai in variantes_etages:
+                            paquet, candidat = moteur._evaluer(
+                                terrain, frame, cv, regles, "barres_multiples", n, 1., repartition,
+                                stationnement, niveaux_ss, type_projet, scene_preparee=essai)
+                            if paquet is not None:
+                                paquet[0].conv_etude = cv
+                                paquet[0].implantation_pente = dessin
+                                cle = moteur._clef(objectif, paquet[5], paquet[1], n, "barres_multiples", 1.)
+                                candidats.append((cle, paquet, "barres_multiples", n, 1.))
+                                trouve = True
                     if trouve:
                         break
         minimum = (cotes.comparaison or {}).get("capacite_terrain") or 0
@@ -506,3 +513,19 @@ def decaler_ailes(scene, zone):
                 if o.ref == mur.ref:
                     o.geom_local = translate(o.geom_local, dx, dy)
             yield essai
+
+def etager_corps(source, cv, regles, cotes, cache, n):
+    """Retirer le seul étage en conflit avant de redistribuer les logements."""
+    from copy import copy
+    sc = copy(source)
+    sc.objets = [copy(o) for o in source.objets]
+    sc.finaliser_monde()
+    _,mesures = examiner(sc,cv,regles,cotes,cache)
+    trop_hauts = {m["ref"] for m in mesures if "hauteurs" not in m}
+    if not mesures or len(trop_hauts)==len(mesures):
+        return None
+    if not trop_hauts and all(o.geom_local.envelope.area-o.geom_local.area<1e-6 for o in sc.of("coursive")):
+        return None
+    sc.objets = [o for o in sc.objets if not (o.ref in trop_hauts and o.niveau==n-1)]
+    sc.etages_variables = True
+    return sc
