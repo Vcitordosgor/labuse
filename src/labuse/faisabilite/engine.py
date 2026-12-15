@@ -574,6 +574,9 @@ def estimate_capacity(rules: ZoneRules, surface_m2: float,
     avert: list[str] = []
     modul: list[str] = []
 
+    if rules.reserve_hauteur:
+        avert.append(rules.reserve_hauteur)
+
     if not rules.calibree:
         # M73 C2 : ne plus affirmer « commune non outillée » (la calibration couvre 23/24 communes) —
         # ici c'est la ZONE qui n'est pas calibrée finement. Aucun chemin de config côté client.
@@ -873,6 +876,11 @@ def estimate_capacity(rules: ZoneRules, surface_m2: float,
         return fini(False, "Hauteur de zone non calibrée — capacité non calculable.",
                     {"logements_au_sol": (0, 0), "logements_sous_sol": (0, 0)},
                     cause="hauteur_indispo")
+    niveaux_bornes = rules.borner_niveaux(niveaux)
+    if niveaux_bornes < niveaux:
+        niveaux = niveaux_bornes
+        steps.append(Step("Niveaux retenus en pré-faisabilité", rules.reserve_hauteur or "",
+                          f"R+{niveaux - 1}", "hypothèse prudente", prov="estimee"))
     hypotheses.append(f"Hauteur d'étage supposée {hyp.etage_m:g} m ; niveaux comptés sur hé (égout), pas hf.")
 
     # ---- Emprise BÂTIE (on ne remplit pas toute l'enveloppe) ----

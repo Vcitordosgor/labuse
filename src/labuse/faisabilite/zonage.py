@@ -117,6 +117,13 @@ class ZoneRules:
     sources: dict[str, str] = field(default_factory=dict)
     raw: dict = field(default_factory=dict)
 
+    # Borne de modélisation en l’absence de localisation de la règle de hauteur.
+    niveaux_prudents: int | None = None
+    reserve_hauteur: str | None = None
+
+    def borner_niveaux(self, niveaux: int) -> int:
+        return min(niveaux, self.niveaux_prudents) if self.niveaux_prudents is not None else niveaux
+
     def places_par_logement(self) -> float | str | None:
         """Ratio places/logement. Quatre issues DISTINCTES, jamais une valeur inventée :
           · nombre · None (absente) · A_VERIFIER (ambiguë) · EXEMPT · NON_MODELISABLE."""
@@ -539,6 +546,8 @@ def _zone_rules_from_regles(commune: str | None, code: str, zmeta: dict) -> Zone
         pleine_terre_nature=_pleine_terre_nature(reg),
         permeabilite_pct=_permeabilite_pct(reg),
         hauteur_mode=zm.get("hauteur_mode"),
+        niveaux_prudents=zm.get("niveaux_prudents"),
+        reserve_hauteur=zm.get("reserve_hauteur"),
         habitat=zm.get("habitat"),
         constructible_neuf=zm.get("constructible_neuf", True),
         notes=list(zm.get("notes") or []),   # provenance/ouverture — lues par classify_au_statut

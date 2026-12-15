@@ -900,6 +900,8 @@
       - Sans objet (habitat interdit).
     UAm:
       bassin: La Possession
+      niveaux_prudents: 3
+      reserve_hauteur: "hauteur à vérifier : bande de 50 m de la liaison RN1E–Moulin Joli non cartographiée"
       notes:
       - '15 m à l''égout dans la bande de 50 m de part et d''autre de la voie RN1E (rue Gandhi)–rue du
         Moulin Joli (non gravé : bande).'
