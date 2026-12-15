@@ -4,7 +4,7 @@ import os
 from .decision import decision
 
 # Le sélecteur est figé au démarrage, identique pour la clé de cache et pour le solveur.
-VERSION = "refonte-1-socle" if os.environ.get("LABUSE_ETUDE_REFONTE") == "1" else None
+VERSION = "refonte-2-corps" if os.environ.get("LABUSE_ETUDE_REFONTE") == "1" else None
 
 
 def applicable(entree):
@@ -13,6 +13,14 @@ def applicable(entree):
             and entree.get("stationnement") == "rdc" and not programme.get("rdc")
             and not programme.get("fixes")
             and entree.get("type_projet") not in {"maisons", "collectif_villas", "foyers", "lotissement"})
+
+
+def comparer_corps(entree):
+    programme = entree.get("programme") or {}
+    return (VERSION and programme.get("mode") == "maximum" and programme.get("commande")
+            and entree.get("stationnement") in {"sous_sol", "aerien"} and not programme.get("rdc")
+            and not programme.get("fixes") and not programme.get("part_villas")
+            and entree.get("type_projet") in {"collectif", "social", "etudiante"})
 
 
 def lire(dossier):
@@ -56,3 +64,24 @@ def choisir(ancien, nouveau):
     retenu = "nouveau" if gagne else "ancien" if a["logements"] else None
     synthese = dict(version=VERSION, ancien=a, nouveau=b, retenu=retenu)
     return {**(nouveau if gagne else ancien), "recherche_conjointe": synthese}
+
+
+def choisir_secteurs(avap, autres):
+    """Les secteurs sont des hypothèses alternatives. Ne jamais agréger leurs programmes."""
+    par_secteur = {ligne["secteur"]: ligne for ligne in autres["capacites"]}
+    bilan = []
+    for ligne in avap["capacites"]:
+        code = ligne["secteur"]
+        essai = par_secteur[code]
+        a, b = ligne["logements"], essai["logements"]
+        plafond = (ligne["enveloppe"].get("haut") or {}).get("logements")
+        valide = b and plafond and b <= plafond and essai["places"] >= essai["minimum_places"]
+        gagne = valide and b > (a or 0)
+        bilan.append(dict(secteur=code, ancien=a, nouveau=b if valide else None,
+                          motif=essai.get("motif") if not b else None if valide else "Borne ou places insuffisantes.",
+                          retenu="nouveau" if gagne else "ancien" if a else None))
+        if gagne:
+            enveloppe = ligne["enveloppe"]
+            ligne.clear()
+            ligne.update(essai, enveloppe=enveloppe)
+    return dict(version=VERSION, secteurs=bilan)

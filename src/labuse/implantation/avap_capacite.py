@@ -69,19 +69,35 @@ def limite_reelle(anneau, bord):
     return arc
 
 
-def plans(t, regles, conv, rep, maximum, n, recul, continu, *, voie=None):
+def _plateaux(terrain, conv, n, rep, voie, continu, maximum, cour):
+    if cour:
+        if continu:
+            from .corps import front_cour
+            for scene, cv in front_cour(terrain, conv, maximum, n, voie):
+                from copy import deepcopy
+                yield deepcopy(scene), cv, 1
+                yield scene, cv, 2
+        return
+    for d in dict.fromkeys([conv.profondeur_m, *conv.profondeurs_essai]):
+        cv = replace(conv, profondeur_m=d, toiture="pente", toiture_pente_m=round(.15*d, 3))
+        scene = front(terrain, cv, n, rep, voie) if continu else None
+        if not continu or scene is not None:
+            yield scene, cv, 1
+
+
+def plans(t, regles, conv, rep, maximum, n, recul, continu, *, voie=None, cour=False):
     laterales = tuple(i for i, nature in enumerate(t.autres_types)
                       if nature == "side" and t.autres_cadastrales[i])
     if continu:
         # Au-delà de la bande de 8 m, l'article 2 p. 59 autorise le retrait.
         if voie is None:
-            yield from plans(t, regles, conv, rep, maximum, n, recul, False, voie=8.01)
+            yield from plans(t, regles, conv, rep, maximum, n, recul, False, voie=8.01, cour=cour)
         if len(laterales) != 2:
             return
     eligibles = [i for i, g in enumerate(t.autres_edges) if t.autres_cadastrales[i] and g.length >= 8.]
     essais = [laterales] if continu else [(), *((i,) for i in eligibles)]
     if not continu and voie is None and len(laterales) == 2:
-        yield from plans(t, regles, conv, rep, maximum, n, recul, True, voie=recul)
+        yield from plans(t, regles, conv, rep, maximum, n, recul, True, voie=recul, cour=cour)
     if not continu:
         from itertools import combinations
         essais.extend((i, j) for i, j in combinations(eligibles, 2)
@@ -101,15 +117,11 @@ def plans(t, regles, conv, rep, maximum, n, recul, continu, *, voie=None):
                     recul_voie=replace(regles.recul_voie, valeur=voie),
                     recul_separatives=replace(regles.recul_separatives, valeur=recul))
         for frame in ([None] if continu else axes(t, mit, zone, continu)):
-            for d in dict.fromkeys([conv.profondeur_m, *conv.profondeurs_essai]):
-                cv = replace(conv, profondeur_m=d, toiture="pente", toiture_pente_m=round(.15*d, 3))
+            for scene, cv, ss in _plateaux(terrain, conv, n, rep, voie, continu, maximum, cour):
                 forme = "traversante" if continu else "barre"
-                scene = front(terrain, cv, n, rep, voie) if continu else None
-                if continu and scene is None:
-                    continue
                 try:
                     paquet, _ = moteur._evaluer(terrain, scene.frame if continu else frame, cv, r, forme, n, 1., rep,
-                                             "sous_sol", 1, "collectif", maximum, scene_preparee=scene)
+                                             "sous_sol", ss, "collectif", maximum, scene_preparee=scene)
                 except GEOSException:
                     # Une découpe invalide ne doit jamais compter comme un plan.
                     continue
@@ -124,16 +136,25 @@ def plans(t, regles, conv, rep, maximum, n, recul, continu, *, voie=None):
                 if bati.difference(zone).area > 1e-6 or any(
                         moteur.ctrl_mod.contact_limite_m(bati, t.autres_edges[i]) < 1 for i in mit):
                     continue
-                if sc.of("place") or (sc.sous_sol or {}).get("places_niveau_moins2"):
+                if sc.of("place") or (not cour and (sc.sous_sol or {}).get("places_niveau_moins2")):
                     continue
                 libres = unary_union([o.geom_world for o in sc.of("espace_libre")]).intersection(t.assiette)
                 requis = .05 * cap.sdp_m2
                 if max((g.area for g in getattr(libres, "geoms", [libres])), default=0) < requis:
                     continue
+                if cour:
+                    from .corps import verifier_proposition
+                    if sc.logements_retires_stationnement or not verifier_proposition(paquet, maximum.commande, cv):
+                        continue
+                    if ss == 2 and not cap.places_niveau_moins2:
+                        continue
+                    cap.dessin_cour = [
+                        dict(objet=o.kind, niveau=o.niveau, type=o.type_logement, forme=o.geom_world.wkt)
+                        for o in sc.objets if o.geom_world is not None]
                 yield bati, cv, cap, requis, mit
 
 
-def comparer(session, terrain, conv, rep, maximum, secteur=None):
+def comparer(session, terrain, conv, rep, maximum, secteur=None, *, cour=False):
     """Projets collectifs neufs ordinaires. Un seul corps, sans attique ni exception."""
     if terrain.assiette.geom_type != "Polygon" or terrain.assiette.is_empty:
         return dict(capacites=[dict(secteur=k, logements=None, motif="Assiette discontinue à étudier par îlot.")
@@ -162,14 +183,14 @@ def comparer(session, terrain, conv, rep, maximum, secteur=None):
             cle = n, recul, nom == "S2"
             if cle not in cache:
                 cache[cle] = [(bati, cv, cap, requis, mit, fond.sous_emprise(bati))
-                              for bati, cv, cap, requis, mit in plans(terrain, regles, conv, rep, maximum, *cle)]
+                              for bati, cv, cap, requis, mit in plans(terrain, regles, conv, rep, maximum, *cle, cour=cour)]
             lots = list(cache[cle])
             if nom != "S3" and n >= 2:
                 joint = (n, recul, "alignement")
                 if joint not in cache:
                     cache[joint] = [(bati, cv, cap, requis, mit, fond.sous_emprise(bati))
                                     for bati, cv, cap, requis, mit in plans(terrain, regles, conv, rep, maximum,
-                                                                          n, recul, True, voie=0.)
+                                                                          n, recul, True, voie=0., cour=cour)
                                     if any(moteur.ctrl_mod.contact_limite_m(bati, g) >= 1 for g in terrain.voie_edges)]
                 lots.extend(cache[joint])
             for bati, cv, cap, requis, mit, zs in lots:
@@ -180,6 +201,9 @@ def comparer(session, terrain, conv, rep, maximum, secteur=None):
                     continue
                 if getattr(maximum, "commande", None):
                     resultat["commande"] = maximum.commande.bilan(cap.par_type, cap.shab_par_type_m2)
+                if cour:
+                    resultat.update(dessin_cour=cap.dessin_cour, places_ss1=cap.places_niveau_moins1,
+                                    places_ss2=cap.places_niveau_moins2)
                 resultat.update(**cal, logements=cap.logements, par_type=cap.par_type, niveaux=n, surface_m2=cap.sdp_m2,
                                 emprise_m2=round(bati.area, 2), places=cap.places, recul_m=recul,
                                 voie_retrait_m=round(min(bati.distance(g) for g in terrain.voie_edges), 2),
@@ -266,6 +290,10 @@ def publier(payload, session, terrain, conv, rep, maximum, *, hypotheses=None):
         for ligne in avap["capacites"]:
             ligne["enveloppe"] = estimer(terrain, regles, conv, maximum, "collectif", fond, hypotheses,
                                          secteur=ligne["secteur"], voie=avap["voie_m"], zones_tri=zones_tri)
+        from .refonte import VERSION, choisir_secteurs
+        if VERSION and maximum.commande and not maximum.commande.villas and zones_tri == []:
+            autres = comparer(session, terrain, conv, rep, maximum, secteur, cour=True)
+            payload["recherche_conjointe"] = choisir_secteurs(avap, autres)
     avap["assiette_m2"] = round(terrain.aire_nette_m2, 2)
     avap["lignes"] = [s for s in avap["lignes"] if not s.startswith("AVAP art. 4")]
     avap["precisions"] = (
@@ -285,8 +313,15 @@ def publier(payload, session, terrain, conv, rep, maximum, *, hypotheses=None):
                 f"· {ligne['limites']} limite(s) touchée(s) · retrait séparatif sinon {ligne['recul_m']} m "
                 f"· espace commun requis {ligne['commun_m2']:.2f} m² · {ligne['arbres']} arbres à prévoir "
                 f"· minimum {ligne['minimum_places']} places.").replace(".", ",").rstrip(",") + "."
+            if ligne.get("dessin_cour"):
+                ligne["detail"] += (
+                    f" Cage côté cour et traversée réservée au rez-de-chaussée. {ligne['places_ss1']} places en R−1"
+                    + (f" et {ligne['places_ss2']} en R−2" if ligne["places_ss2"] else "")
+                    + ". Rampe et accès à confirmer par l’architecte.")
             if ligne.get("par_type"):
                 ligne["detail"] += " " + " · ".join(f"{n} {t}" for t,n in ligne["par_type"].items() if n)
+    if any(ligne.get("places_ss2") for ligne in avap["capacites"]):
+        avap["precisions"] = avap["precisions"].replace("un sous-sol.", "un ou deux sous-sols selon le secteur.")
     if getattr(maximum, "commande", None):
         avap["precisions"] += " " + maximum.description()
     payload.pop("motif_hors_perimetre", None)

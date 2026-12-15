@@ -1765,8 +1765,14 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
         from .relief_terrain import charger_projet as lire_relief
         cotes.fond = lire_relief(session, terrain)
         candidats = []
-        faisables = chercher_socle(terrain, regles, conv, repartition, maximum, type_projet or "collectif",
-                                   objectif, cotes) if cotes.fond is not None else []
+        faisables = []
+        if cotes.fond is not None:
+            args = (terrain, regles, conv, repartition, maximum, type_projet or "collectif", objectif, cotes)
+            if stationnement_mode == "rdc":
+                faisables = chercher_socle(*args)
+            else:
+                from .corps import chercher as chercher_corps
+                faisables = chercher_corps(*args, stationnement_mode, niveaux_sous_sol)
     elif individuel:
         from .maisons import rechercher
         from .relief_terrain import charger_projet as lire_relief

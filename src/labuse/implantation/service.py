@@ -1751,9 +1751,9 @@ def etudier_payload(session, entree: dict) -> dict:
     from .plateformes import CotesEtude
 
     with ExitStack() as ressources:
-        from .refonte import applicable, choisir
+        from .refonte import applicable, choisir, comparer_corps
         ancien = _calculer_payload(session, entree, CotesEtude(session, ressources, grille_requise=True))
-        if not applicable(entree) or ancien.get("hors_perimetre") or ancien.get("secteurs_avap"):
+        if not (applicable(entree) or comparer_corps(entree)) or ancien.get("hors_perimetre") or ancien.get("secteurs_avap"):
             return ancien
         cotes = CotesEtude(session, ressources, grille_requise=True)
         cotes.recherche_conjointe = True
@@ -2120,7 +2120,8 @@ def _calculer_payload(session, entree, cotes):
                                   logements_dessines=_n_dessines),
     }
     if getattr(cotes, "recherche_conjointe", False):
-        recherche["note"] = (f"Recherche de socles · {recherche['candidats_examines']} implantations examinées. "
+        sujet = "socles" if stationnement == "rdc" else "corps et de paliers"
+        recherche["note"] = (f"Recherche de {sujet} · {recherche['candidats_examines']} implantations examinées. "
                              "Sélection limitée aux configurations dessinées, sans garantie de maximum.")
     grille_note = None
     if _reduite:

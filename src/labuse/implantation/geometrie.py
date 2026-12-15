@@ -1112,7 +1112,8 @@ def poser_sous_sol(scene: Scene, conv: Conventions, *, cible: int, niveaux: int 
     # ETUDE-V6-5 — empreinte du sous-sol (il PEUT passer sous le bâti ; on exclut le PPR rouge). Capacité
     # d'UN niveau = places packées sur cette empreinte. La capacité totale est bornée à niveaux × per_niveau.
     footprint = _footprint_sous_sol(scene)
-    per_niveau = _capacite_niveau(footprint, conv, decaler)
+    fronts = getattr(scene, "degage_les_places", False)
+    per_niveau = _capacite_niveau(footprint, conv, decaler, fronts=fronts)
     total_cap = niveaux * per_niveau
     places = min(cible, total_cap)                       # jamais plus que ce que les niveaux CHOISIS tiennent
     # répartition fill-first : niveau −1 rempli d'abord, le reste au −2 (seulement si 2 niveaux choisis).
@@ -1151,7 +1152,7 @@ def _footprint_sous_sol(scene: Scene) -> Polygon:
     return _valide(zone.difference(interdit)) if interdit is not None else zone
 
 
-def _pack_dir(footprint: Polygon, conv: Conventions, n_cible: int, decaler: bool = True):
+def _pack_dir(footprint: Polygon, conv: Conventions, n_cible: int, decaler: bool = True, *, fronts=False):
     """ETUDE-PRO-1 (essai 6) — meilleur pavage parmi quelques DÉCALAGES de la grille (en profondeur et le long des
     rangées) : la grille partait toujours du coin de la boîte englobante (T05 : 30 places où l'architecte en
     dessine 32 sous la même barre). Chaque place reste un rectangle réel contenu dans l'empreinte."""
@@ -1160,7 +1161,7 @@ def _pack_dir(footprint: Polygon, conv: Conventions, n_cible: int, decaler: bool
     best = None
     for dy in ((0.0, bande / 4, bande / 2, 3 * bande / 4) if decaler else (0.0,)):
         for dx in ((0.0, pw / 2) if decaler else (0.0,)):
-            r = _pack_dir_grille(footprint, conv, n_cible, dx, dy, rangee_simple=decaler)
+            r = _pack_dir_grille(footprint, conv, n_cible, dx, dy, rangee_simple=decaler, fronts=fronts)
             if best is None or len(r[0]) > len(best[0]):
                 best = r
             if len(best[0]) >= n_cible:
@@ -1169,7 +1170,7 @@ def _pack_dir(footprint: Polygon, conv: Conventions, n_cible: int, decaler: bool
 
 
 def _pack_dir_grille(footprint: Polygon, conv: Conventions, n_cible: int, dx: float = 0.0, dy: float = 0.0,
-                     rangee_simple: bool = True):
+                     rangee_simple: bool = True, *, fronts=False):
     """Pave UN niveau de parking dans UNE orientation : bandes « deux rangées + allée centrale » empilées
     en profondeur (selon y), places des deux côtés, toutes CLIPPÉES à l'empreinte. Déterministe."""
     pw, pl, aw = conv.place_largeur_m, conv.place_longueur_m, conv.allee_largeur_m
@@ -1193,6 +1194,11 @@ def _pack_dir_grille(footprint: Polygon, conv: Conventions, n_cible: int, dx: fl
         # dernière bande : si la profondeur ne porte qu'une rangée + l'allée, la rangée basse seule est essayée
         yc = base + pl + aw / 2.0
         allee = _plus_grand(_valide(footprint.intersection(rect(fx0, yc - aw / 2.0, fx1, yc + aw / 2.0))))
+        # Une case entière peut donner sur une encoche. La recherche conjointe
+        # continue la file après les cases sans dégagement sur toute leur largeur.
+        if fronts and allee.geom_type == "GeometryCollection":
+            allee = _plus_grand(allee.buffer(0))
+        front = _prep(allee.buffer(1e-7)) if fronts else None
         pose_ici = False
         for (yr0, yr1) in [(base, base + pl), (base + pl + aw, base + 2 * pl + aw)]:
             x = fx0
@@ -1200,6 +1206,8 @@ def _pack_dir_grille(footprint: Polygon, conv: Conventions, n_cible: int, dx: fl
                 p = rect(x, yr0, x + pw, yr1)
                 x += pw
                 if dans(p):
+                    if front is not None and not front.covers(rect(x-pw, base+pl, x, base+pl+aw)):
+                        continue
                     places.append(p)
                     pose_ici = True
         if pose_ici and isinstance(allee, Polygon) and allee.area > 1.0:
@@ -1211,40 +1219,40 @@ def _pack_dir_grille(footprint: Polygon, conv: Conventions, n_cible: int, dx: fl
 _PACK_CACHE: dict = {}
 
 
-def _pack_niveau(footprint: Polygon, conv: Conventions, n_cible: int, decaler: bool = True):
+def _pack_niveau(footprint: Polygon, conv: Conventions, n_cible: int, decaler: bool = True, *, fronts=False):
     """ETUDE-PRO-1 (essai 13) — mémoïsé : la même empreinte était pavée à l'identique pour compter puis pour
     dessiner, et pour chaque version du plan (avec/sans complément, avec/sans décalage). Pavage déterministe :
     le résultat mis en cache est exactement celui qui serait recalculé."""
     cle = (footprint.wkb, int(n_cible), bool(decaler), conv.place_largeur_m, conv.place_longueur_m,
-           conv.allee_largeur_m)
+           conv.allee_largeur_m, fronts)
     r = _PACK_CACHE.get(cle)
     if r is None:
         if len(_PACK_CACHE) > 2000:
             _PACK_CACHE.clear()
-        r = _pack_niveau_calc(footprint, conv, n_cible, decaler)
+        r = _pack_niveau_calc(footprint, conv, n_cible, decaler, fronts=fronts)
         _PACK_CACHE[cle] = r
     return list(r[0]), list(r[1])
 
 
-def _pack_niveau_calc(footprint: Polygon, conv: Conventions, n_cible: int, decaler: bool = True):
+def _pack_niveau_calc(footprint: Polygon, conv: Conventions, n_cible: int, decaler: bool = True, *, fronts=False):
     """Pave UN niveau de parking en gardant la MEILLEURE des DEUX orientations de bandes (ETUDE-V6-8 item 4 :
     le sous-sol DÉBORDE du bâtiment et occupe au mieux l'empreinte autorisée — bandes alignées sur le grand
     côté quand c'est plus efficace). Déterministe. Renvoie (places, allees) jusqu'à `n_cible` places."""
     if footprint.is_empty or footprint.area <= 1e-8:
         return [], []
-    a = _pack_dir(footprint, conv, n_cible, decaler)
+    a = _pack_dir(footprint, conv, n_cible, decaler, fronts=fronts)
     # orientation à 90° : on tourne l'empreinte, on pave, puis on ramène places/allées dans le repère réel.
     cx, cy = footprint.centroid.x, footprint.centroid.y
     fr = rotate(footprint, 90, origin=(cx, cy))
-    pr, ar = _pack_dir(fr, conv, n_cible, decaler)
+    pr, ar = _pack_dir(fr, conv, n_cible, decaler, fronts=fronts)
     b = ([rotate(p, -90, origin=(cx, cy)) for p in pr],
          [rotate(al, -90, origin=(cx, cy)) for al in ar])
     return b if len(b[0]) > len(a[0]) else a
 
 
-def _capacite_niveau(footprint: Polygon, conv: Conventions, decaler: bool = True) -> int:
+def _capacite_niveau(footprint: Polygon, conv: Conventions, decaler: bool = True, *, fronts=False) -> int:
     """Nombre MAX de places qu'un niveau de sous-sol tient sur l'empreinte (packing géométrique réel)."""
-    places, _ = _pack_niveau(footprint, conv, 10_000, decaler)
+    places, _ = _pack_niveau(footprint, conv, 10_000, decaler, fronts=fronts)
     return len(places)
 
 
@@ -1254,7 +1262,8 @@ def _dessiner_niveau(scene: Scene, footprint: Polygon, conv: Conventions, *, n_c
     l'aire de l'emprise dessinée (m²). Les places/allées/emprise portent des kinds dédiés pour la couche."""
     if n_cible <= 0:
         return 0.0
-    places, allees = _pack_niveau(footprint, conv, n_cible, decaler)
+    places, allees = _pack_niveau(footprint, conv, n_cible, decaler,
+                                 fronts=getattr(scene, "degage_les_places", False))
     if not places:
         return 0.0
     emprise = _valide(unary_union(places + allees))
