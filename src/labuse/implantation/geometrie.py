@@ -1193,14 +1193,6 @@ def _pack_dir_grille(footprint: Polygon, conv: Conventions, n_cible: int, dx: fl
         # dernière bande : si la profondeur ne porte qu'une rangée + l'allée, la rangée basse seule est essayée
         yc = base + pl + aw / 2.0
         allee = _plus_grand(_valide(footprint.intersection(rect(fx0, yc - aw / 2.0, fx1, yc + aw / 2.0))))
-        # Une place complète au bord d’une encoche peut déboucher sur
-        # une allée tronquée. Continuer le pavage au-delà de cette place.
-        controle = getattr(conv, "commande", None) is not None
-        if controle and allee.geom_type == "GeometryCollection":
-            # Une intersection exactement sur la rive peut aussi renvoyer
-            # des segments. Ne garder que la dalle qui porte l’allée.
-            allee = _plus_grand(allee.buffer(0))
-        front = _prep(allee.buffer(1e-7)) if controle else None
         pose_ici = False
         for (yr0, yr1) in [(base, base + pl), (base + pl + aw, base + 2 * pl + aw)]:
             x = fx0
@@ -1208,8 +1200,6 @@ def _pack_dir_grille(footprint: Polygon, conv: Conventions, n_cible: int, dx: fl
                 p = rect(x, yr0, x + pw, yr1)
                 x += pw
                 if dans(p):
-                    if front is not None and not front.covers(rect(x - pw, base + pl, x, base + pl + aw)):
-                        continue
                     places.append(p)
                     pose_ici = True
         if pose_ici and isinstance(allee, Polygon) and allee.area > 1.0:
@@ -1226,7 +1216,7 @@ def _pack_niveau(footprint: Polygon, conv: Conventions, n_cible: int, decaler: b
     dessiner, et pour chaque version du plan (avec/sans complément, avec/sans décalage). Pavage déterministe :
     le résultat mis en cache est exactement celui qui serait recalculé."""
     cle = (footprint.wkb, int(n_cible), bool(decaler), conv.place_largeur_m, conv.place_longueur_m,
-           conv.allee_largeur_m, getattr(conv, "commande", None) is not None)
+           conv.allee_largeur_m)
     r = _PACK_CACHE.get(cle)
     if r is None:
         if len(_PACK_CACHE) > 2000:

@@ -137,42 +137,19 @@ def retrait(t, r, hauteur, logement, secteur, n):
     """Choix entre recul et contact autorisé, sans cumuler des solutions incompatibles."""
     from .moteur import reculs_pour_hauteur, variantes_mitoyennes
     if secteur:
-        from .avap_capacite import limite_reelle
-        from .geometrie import alignement_brise
-        from itertools import combinations
-        if t.assiette.geom_type!="Polygon":
-            raise Incomplet("Assiette discontinue à étudier par îlot.")
-        t = replace(t,autres_edges=[limite_reelle(t.assiette.exterior,e) for e in t.autres_edges])
         distance = 3 if secteur=="S5" else 4 if n<=2 else 5
-        laterales = tuple(i for i,nature in enumerate(t.autres_types)
-                          if nature=="side" and t.autres_cadastrales[i])
-        eligibles = [i for i,g in enumerate(t.autres_edges) if t.autres_cadastrales[i] and g.length>=8.]
-        contacts = [(),*((i,) for i in eligibles)]
-        contacts.extend((i,j) for i,j in combinations(eligibles,2)
-                        if alignement_brise(t.autres_edges[i],t.autres_edges[j]) is not None)
-        # S2 en retrait au-delà de la bande des huit mètres, ou en continuité.
-        choix = [(8.01 if secteur=="S2" else distance,mit) for mit in contacts]
-        if len(laterales)==2:
-            choix.append((distance,laterales))
-            if secteur!="S3":
-                choix.append((0.,laterales))
-        if secteur not in ("S2","S3"):
-            choix.extend((0.,mit) for mit in contacts)
-        meilleur = (logement.difference(logement),())
-        for rv,mit in choix:
-            if len(mit)==len(t.autres_edges):
-                continue
-            ra = [0 if i in mit else distance for i in range(len(t.autres_edges))]
-            tv = replace(t,mitoyennes=mit,inset_m=0. if rv==0 else t.inset_m)
-            zone = _zone_brute(tv,recul_voie_m=rv,reculs_autres=ra).intersection(logement)
-            if zone.area<=meilleur[0].area:
-                continue
-            if any(zone.intersection(t.autres_edges[i].buffer(1e-6)).length<1 for i in mit):
-                continue
-            if rv==0 and not any(zone.intersection(g.buffer(1e-6)).length>=1 for g in t.voie_edges):
-                continue
-            meilleur = zone,mit
-        return meilleur
+        rv = distance if secteur=="S3" else 0
+        laterales = [i for i,nature in enumerate(t.autres_types)
+                     if nature=="side" and t.autres_cadastrales[i]]
+        if secteur=="S2" and len(laterales)!=2:
+            rv = 8.01
+        mit = laterales[:2 if secteur=="S2" else 1]
+        if len(mit)==len(t.autres_edges):
+            mit = []
+            if secteur=="S2":
+                rv = 8.01
+        ra = [0 if i in mit else distance for i in range(len(t.autres_edges))]
+        return _zone_brute(t,recul_voie_m=rv,reculs_autres=ra).intersection(logement),tuple(mit)
     il = r.implantation_limite or {}
     rv,ra = reculs_pour_hauteur(replace(t,mitoyennes=()),r,hauteur)
     if r.insee=="97411" and r.zone.upper() in ("UM","UH","UJ","UD","UI"):
@@ -240,11 +217,6 @@ def corriger_relief(t, r, cv, fond, zone, mit, egout, sommet, he, hf, mode, voie
         # Pas de bonus de hauteur lié au déblai. Le point bas est aussi une
         # borne prudente pour une règle mesurée au milieu de tronçons.
         cote = max(bas,haut-limite_terrassement(r,cv))
-        if mode=="voie" and voie is not None:
-            # Même cote minimale que le calage AVAP, jamais un déblai de 3 m.
-            cote = ceil((haut-2.99)*100)/100
-            if cote>bas+3:
-                continue
         morceaux = [(bande,cote)]
         for z in t.ppr_zones:
             for g,h in z.get("planchers",()):
@@ -325,10 +297,10 @@ def volumes(t, r, cv, fond, p, secteur=None, voie=None):
     capacites, cache = [], {}
     for n in range(1,etages+2):
         egout = cv.hauteur_egout_m(n)
-        if not secteur and (he and egout>he+1e-8 or hf and cv.hauteur_sommet_m(n)>hf+1e-8):
+        if he and egout>he+1e-8 or hf and cv.hauteur_sommet_m(n)>hf+1e-8:
             break
         for toit in (False,True):
-            if toit and (not he or not hf or not p["comble"] or cv.toiture!="pente" or hf-egout<=2.1):
+            if toit and (not he or not hf or not p["comble"] or cv.toiture!="pente"):
                 continue
             sommet = hf if toit else cv.hauteur_sommet_m(n)
             zone,mit = retrait(t,r,sommet,logement,secteur,n)

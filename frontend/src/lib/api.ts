@@ -2828,12 +2828,6 @@ export type EnveloppeEtude = { motif: string } | {
   prudent: BorneEtude; haut: BorneEtude; hypotheses: ParametresEnveloppe; moyenne_m2: number
   surfaces: string; etage_m: number; sol_reserve_m2: number; note: string; source: string
 }
-export interface ParkingSecteur {
-  cadre: string
-  terrain: string
-  bati: string
-  niveaux: { niveau: number; nombre: number; places: string; allees: string; dalle: string }[]
-}
 export interface EtudePayload {
   enveloppe?: EnveloppeEtude
   reserve_activite?: string
@@ -2853,7 +2847,7 @@ export interface EtudePayload {
   }
   reserve_sol?: { manque: string[]; message: string; base_m2: number }
   secteurs_avap?: { secteur?: string; voie_m?: number | null; voie_supposee?: boolean; source_relief?: string
-    capacites?: { plan_parking?: ParkingSecteur; alternative?: string; parking?: string; enveloppe?: EnveloppeEtude; secteur: string; logements: number | null; surface_m2?: number; places?: number; he?: number; h?: number
+    capacites?: { enveloppe?: EnveloppeEtude; secteur: string; logements: number | null; surface_m2?: number; places?: number; he?: number; h?: number
       egout_m?: number; sommet_m?: number; detail?: string; motif?: string }[]
     lignes: string[]; precisions: string; plu: string; avap: string }
   marche_vefa?: { etat: 'indisponible'; insee: string } | { etat: 'lu'; insee: string; fin: string; annees: number; ventes: number; seuil: number; mediane_ttc_m2_bati: number | null } | null
