@@ -39,7 +39,7 @@ def test_double_calcul_et_assiette():
     avant=estimer(t,r,cv,m,"collectif",Plat(),{})
     assert avant["moyenne_m2"]==60
     assert avant["sol_reserve_m2"]==700
-    for cle,part,rdt in (("prudent",.60,.80),("haut",.85,.90)):
+    for cle,part,rdt in (("prudent",.60,.70),("haut",.85,.80)):
         v=avant[cle]
         assert v["bati_m2"]==pytest.approx(v["utilisable_m2"]*part,abs=.1)
         assert v["bati_m2"]<=1000*part
@@ -65,7 +65,7 @@ def test_zone_bleue_sans_parking_enterre_et_sans_double_compte():
         v=e[k]
         assert v["ouvrage"]==0
         assert v["rdc"]>0
-        assert v["plancher_m2"]==pytest.approx(v["bati_m2"]*(v["niveaux"]+v["comble_pct"]/100)-v["rdc"]*25,abs=1)
+        assert v["plancher_m2"]==pytest.approx(v["bati_m2"]*(v["niveaux"]+v["comble_pct"]/100)-v["rdc"]*22,abs=1)
 
 
 def test_absences_et_hypotheses():
@@ -92,3 +92,32 @@ def test_places_par_destination_et_dispense():
     assert besoin(2,m,cv,r,"collectif",120,True)==0
     assert besoin(3,m,cv,r,"collectif",180,True)>0
     assert besoin(20,m,cv,r,"etudiante",1200,False)<=besoin(20,m,cv,r,"collectif",1200,False)
+
+
+def test_tri_union_avant_emprise_et_niveaux():
+    t,r,cv,m = exemple()
+    rouge = box(0,0,10,40)
+    t = replace(t,constructible=t.assiette.difference(rouge),ppr_rouge=rouge)
+    zones = [("frequent",box(0,0,15,40)),("moyen",box(5,0,20,40)),
+             ("extreme",box(20,0,25,40))]
+    class HorsEau(Plat):
+        def sous_emprise(self, geom):
+            if geom.area > 1:
+                assert geom.intersection(box(0,0,25,40)).area < 1e-6
+            return super().sous_emprise(geom)
+    e = estimer(t,r,cv,m,"collectif",HorsEau(),{},zones_tri=zones)
+    assert "1000.0 m² exposés, 600.0 m² retirés" in e["note"]
+    assert e["sol_reserve_m2"] == 350
+    assert e["haut"]["bati_m2"] <= 425
+    assert e["haut"]["logements"] == estimer(
+        replace(t,constructible=box(25,0,50,40)),r,cv,m,"collectif",Plat(),{})["haut"]["logements"]
+    assert t.aire_nette_m2 == 1600
+
+
+@pytest.mark.parametrize("secteur", [None, "S1"])
+def test_tri_total_ou_indisponible_aucune_borne(secteur):
+    t,r,cv,m = exemple()
+    for zones, raison in ((None,"indisponible"),
+                          ([("extreme",box(0,0,30,40)),("extreme",box(30,0,50,40))],"Aucune surface")):
+        e = estimer(t,r,cv,m,"collectif",None,{},secteur=secteur,voie=40,zones_tri=zones)
+        assert raison in e["motif"] and "haut" not in e and "prudent" not in e

@@ -2375,7 +2375,24 @@ def _calculer_payload(session, entree, cotes):
     if maximum and terrain is not None:
         from .enveloppe import estimer
         fond = cotes.fond if cotes.fond is not None else charger_relief(session, terrain)
-        _payload["enveloppe"] = estimer(terrain, regles, cv_programme, maximum, type_projet, fond, hyp)
+        from .inondation_tri import lire, reduire
+        tri = lire(session, terrain.assiette)
+        _payload["enveloppe"] = estimer(terrain, regles, cv_programme, maximum, type_projet, fond, hyp,
+                                        zones_tri=tri)
+        if tri:
+            # La simulation dessinée reste consultable pour diagnostic. Aucun prix
+            # si le bâti ou le parking occupent un polygone écarté de l'estimation.
+            _, note = reduire(terrain, tri)
+            conflit = any(o.geom_world.intersection(g).area > 1e-6
+                          for _, sc in paires for o in sc.scene.objets
+                          if o.kind in ("batiment_emprise", "place", "place_ss", "rampe", "allee", "acces")
+                          and o.geom_world is not None for _,g in tri)
+            if conflit:
+                _payload["reserve_terrain"] = "Dessin en zone inondable TRI, hors prix. " + note
+                _payload["capacite_maximale"] = None
+                _payload["statut_global"] = "À compléter"
+                if comparaison:
+                    comparaison.update(capacite_terrain=None, avant_tri=True, motif=_payload["reserve_terrain"])
     _payload["terrain"]["bilan_assiette"] = bilan_assiette(_payload["terrain"])
     _payload["marche_vefa"] = repere_vefa(session, idus)
     annoter_verdicts_affiches(_payload)

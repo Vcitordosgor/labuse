@@ -1,6 +1,6 @@
 import type { EnveloppeEtude, ParametresEnveloppe } from '../../../lib/api'
 
-export const defauts = { prudent: 60, haut: 85, rendement_bas: 80, rendement_haut: 90, ouvrage: 25, surface: 15, comble: 60 }
+export const defauts = { prudent: 60, haut: 85, rendement_bas: 70, rendement_haut: 80, ouvrage: 22, surface: 15, comble: 60 }
 const labels = {
   prudent: 'Emprise prudente (%)', haut: 'Emprise haute (%)', rendement_bas: 'Rendement prudent (%)',
   rendement_haut: 'Rendement haut (%)', ouvrage: 'Ouvrage (m²/place)', surface: 'Surface (m²/place)', comble: 'Combles ou attique (%)',
@@ -13,7 +13,7 @@ export const valide = (p: ParametresEnveloppe) => cles.every(k => p[k] >= mini(k
 export function Reglages({ valeur, changer }: { valeur: ParametresEnveloppe; changer: (p: ParametresEnveloppe) => void }) {
   return <details className="rounded border border-line p-3 text-sm">
     <summary className="cursor-pointer text-mint">Hypothèses de la fourchette</summary>
-    <p className="my-2 text-xs">L’emprise est la part du sol utilisable bâtie. Le rendement convertit le plancher en surface habitable. Ces réglages ne modifient ni le dessin ni le bilan.</p>
+    <p className="my-2 text-xs">L’emprise est la part du sol utilisable bâtie. Le rendement convertit le plancher en surface habitable. Les valeurs initiales sont des hypothèses inspirées d’esquisses locales, pas des normes. Ces réglages ne modifient ni le dessin ni le bilan.</p>
     {cles.map(k => <label key={k} className="my-1 flex items-center justify-between gap-1 text-xs">{labels[k]}
       <input className="w-16 rounded border border-line bg-surface-2 p-1" type="number" step="any" min={mini(k)} max={100}
         value={Number.isFinite(valeur[k]) ? valeur[k] : ''} onChange={e => changer({ ...valeur, [k]: e.target.valueAsNumber })} />

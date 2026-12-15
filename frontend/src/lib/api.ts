@@ -2833,6 +2833,7 @@ export interface EtudePayload {
   reserve_activite?: string
   reserve_terrain?: string
   comparaison_terrain?: {
+    avant_tri?: boolean
     disposition?: string | null
     hypothese: string
     maximum_reglementaire: number | null

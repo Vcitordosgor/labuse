@@ -9,8 +9,8 @@ from .regles import DESTINATION_PAR_PROJET
 from .terrain import _zone_brute
 from .uavap import _SECTEURS
 
-DEFAUTS = dict(prudent=60, haut=85, rendement_bas=80, rendement_haut=90,
-               ouvrage=25, surface=15, comble=60)
+DEFAUTS = dict(prudent=60, haut=85, rendement_bas=70, rendement_haut=80,
+               ouvrage=22, surface=15, comble=60)
 
 
 def parametres(hypotheses):
@@ -334,20 +334,24 @@ def volumes(t, r, cv, fond, p, secteur=None, voie=None):
     return capacites,reserve,source
 
 
-def estimer(t,r,cv,maximum,projet,fond,hypotheses,*,secteur=None,voie=None):
+def estimer(t,r,cv,maximum,projet,fond,hypotheses,*,secteur=None,voie=None,zones_tri=()):
+    from .inondation_tri import reduire
     p = parametres(hypotheses)
+    t, note_tri = reduire(t, zones_tri)
+    if t is None:
+        return dict(motif=note_tri,hypotheses=p)
     try:
         moyenne,sources = composition(maximum,cv)
         options,sol,source = volumes(t,r,cv,fond,p,secteur,voie)
         bornes = [borne(options,p,moyenne,maximum,cv,r,projet,t.aire_nette_m2,sol,secteur,h)
                   for h in (False,True)]
     except Incomplet as exc:
-        return dict(motif=str(exc),hypotheses=p)
+        return dict(motif=(note_tri+" "+str(exc)).strip(),hypotheses=p)
     if bornes[1]["logements"] < bornes[0]["logements"]:
         return dict(motif="Le stationnement inverse les deux hypothèses. Revoir les taux.",hypotheses=p)
     return dict(prudent=bornes[0],haut=bornes[1],hypotheses=p,moyenne_m2=round(moyenne,2),
                 surfaces=sources,source=source,sol_reserve_m2=round(sol,1),
                 etage_m=cv.hauteur_etage_m,
-                note="Gradins par tranches d’un étage. Jusqu’à un niveau enterré en prudent, deux en haut, premier niveau éventuellement semi-enterré. Parking au RDC déduit du plancher. Accès, prospects et calage à confirmer."+
+                note=(note_tri+" " if note_tri else "")+"Gradins par tranches d’un étage. Jusqu’à un niveau enterré en prudent, deux en haut, premier niveau éventuellement semi-enterré. Parking au RDC déduit du plancher. Accès, prospects et calage à confirmer."+
                      (" Alignement à confirmer." if t.voie_hypothese else "")+
                      (" Zone bleue sous prescriptions." if t.ppr_bleue_m2 else ""))

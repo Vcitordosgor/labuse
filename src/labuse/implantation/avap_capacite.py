@@ -261,9 +261,11 @@ def publier(payload, session, terrain, conv, rep, maximum, *, hypotheses=None):
         from .enveloppe import estimer
         fond = charger_projet(session, terrain)
         regles = charger("97411","Uavap")
+        from .inondation_tri import lire
+        zones_tri = lire(session, terrain.assiette)
         for ligne in avap["capacites"]:
             ligne["enveloppe"] = estimer(terrain, regles, conv, maximum, "collectif", fond, hypotheses,
-                                         secteur=ligne["secteur"], voie=avap["voie_m"])
+                                         secteur=ligne["secteur"], voie=avap["voie_m"], zones_tri=zones_tri)
     avap["assiette_m2"] = round(terrain.aire_nette_m2, 2)
     avap["lignes"] = [s for s in avap["lignes"] if not s.startswith("AVAP art. 4")]
     avap["precisions"] = (

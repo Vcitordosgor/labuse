@@ -119,7 +119,8 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
     terrain = payload.get("comparaison_terrain") or {}
     plat, reel = terrain.get("maximum_reglementaire"), terrain.get("capacite_terrain")
     if v.get("role") == "votre_programme" and plat is not None and not payload.get("reserve_activite"):
-        synthese += (f"<p>Maximum réglementaire trouvé à plat · {nombre(plat)} logements. "
+        titre_plat = "Dessin à plat avant exclusion TRI, hors prix" if terrain.get("avant_tri") else "Maximum réglementaire trouvé à plat"
+        synthese += (f"<p>{titre_plat} · {nombre(plat)} logements. "
                      f"Terrain · {nombre(reel) if reel is not None else 'non établi'}. "
                      f"""{texte(terrain.get("hypothese"))}</p>""")
         for cle, champ, titre in (("initial", "a_plat", "Plan initial"), ("retenu", "hauteurs", "Plan retenu")):

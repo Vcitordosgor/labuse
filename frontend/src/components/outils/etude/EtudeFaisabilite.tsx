@@ -630,7 +630,7 @@ function ComparaisonTerrain({ bilan }: { bilan: NonNullable<EtudePayload['compar
     h.point + ' aval ' + fmtDec(h.hauteur_aval_m, 2) + ' m sur ' + fmtDec(h.plafond_m, 2) + ' m' + (h.conforme ? '' : ' · non conforme')
   ).join(' · ')
   return <div className="mb-2 text-sm">
-    <p><strong>Terrain · {reel == null ? 'non établi' : fmtInt(reel) + ' logements'}</strong> · Maximum réglementaire trouvé à plat · {fmtInt(plat)} logements</p>
+    <p><strong>Terrain · {reel == null ? 'non établi' : fmtInt(reel) + ' logements'}</strong> · {bilan.avant_tri ? 'Dessin à plat avant exclusion TRI, hors prix' : 'Maximum réglementaire trouvé à plat'} · {fmtInt(plat)} logements</p>
     {depassement && <p>Le plan initial dépasse la hauteur autorisée en aval. {reel == null ? 'Aucun plan conforme démontré.' : 'Le calcul retient le plan adapté au terrain.'}</p>}
     {rouge > 0 && <p>Le périmètre de risque exclut {fmtDec(rouge, 1)} m² dans les deux calculs.</p>}
     {bilan.bleu_m2 > 0 && <p>Zone bleue · prescriptions du PPR à respecter. {bilan.hors_bleu == null ? 'Consulter les contrôles par ouvrage' : fmtInt(bilan.hors_bleu) + ' logements trouvés hors bleu avant étude de la rampe'}.</p>}
