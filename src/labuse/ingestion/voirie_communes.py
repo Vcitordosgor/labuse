@@ -1,7 +1,8 @@
 """Rattachement communal d'un axe IGN. La bbox WFS sert uniquement à télécharger."""
-from functools import lru_cache
+import json
+import logging
 
-import httpx
+from sqlalchemy import text
 from pyproj import Transformer
 from shapely.geometry import shape
 from shapely.ops import transform
@@ -31,19 +32,24 @@ class ContoursCommunaux:
         return nom
 
 
-@lru_cache(maxsize=1)
-def contours_reunion():
-    reponse = httpx.get(
-        "https://geo.api.gouv.fr/departements/974/communes",
-        params={"fields": "nom,code", "format": "geojson", "geometry": "contour"},
-        timeout=60, follow_redirects=True,
-    )
-    reponse.raise_for_status()
-    features = reponse.json()["features"]
-    if {f["properties"]["code"] for f in features} != {f"974{i:02}" for i in range(1, 25)}:
+def valider_contours(features):
+    codes = {f["properties"]["code"] for f in features}
+    if len(features) != 24 or codes != {f"974{i:02}" for i in range(1, 25)}:
         raise ValueError("Référentiel communal de La Réunion incomplet")
+
+
+def contours_reunion(db):
+    rows = []
+    if db.scalar(text("SELECT to_regclass('communes_contours') IS NOT NULL")):
+        rows = db.execute(text("SELECT code, nom, ST_AsGeoJSON(geom, 15) FROM communes_contours")).all()
+    if not rows:
+        logging.getLogger(__name__).warning(
+            "communes_contours absente ou vide : repli sur les limites locales mvt_communes")
+        rows = db.execute(text("""
+            SELECT code, commune, ST_AsGeoJSON(ST_Transform(ST_BuildArea(geom_3857), 4326), 15)
+            FROM mvt_communes
+        """)).all()
+    features = [{"properties": {"code": code, "nom": nom}, "geometry": json.loads(geom)}
+                for code, nom, geom in rows]
+    valider_contours(features)
     return ContoursCommunaux(features)
-
-
-def commune_troncon(geometry):
-    return contours_reunion().commune(shape(geometry))

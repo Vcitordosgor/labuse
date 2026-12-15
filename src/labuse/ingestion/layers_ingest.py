@@ -21,6 +21,7 @@ import time
 import zipfile
 
 import httpx
+from shapely.geometry import shape
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -28,7 +29,7 @@ from .. import constants
 from ..config import get_settings
 from ..connectors.wfs import WfsConnector
 from . import agorah_plu
-from .voirie_communes import commune_troncon
+from .voirie_communes import contours_reunion
 
 APICARTO = "https://apicarto.ign.fr/api"
 ODS_BASE = "https://data.regionreunion.com/api/explore/v2.1/catalog/datasets"
@@ -694,6 +695,7 @@ def ingest_bdtopo(session, bbox, commune, run_id, sids, kind: str, typename: str
     (le serveur ignore au-delà de son plafond) — il faut PAGINER : count/startIndex + tri stable
     `cleabs` (comme le bâti), jusqu'à une page incomplète. Garde-fou anti-boucle : `max_total`.
     """
+    contours = contours_reunion(session) if kind == "voirie" else None
     wfs = WfsConnector("geoplateforme_wfs")
     n, start, pages = 0, 0, 0
     while True:
@@ -703,13 +705,13 @@ def ingest_bdtopo(session, bbox, commune, run_id, sids, kind: str, typename: str
         for f in feats:
             if not f.get("geometry"):
                 continue
-            if kind == "voirie" and commune_troncon(f["geometry"]) != commune:
+            if contours is not None and contours.commune(shape(f["geometry"])) != commune:
                 # Le remplacement est communal. L'axe voisin sera chargé par son propre lot.
                 continue
             p = f.get("properties") or {}
             # voirie : on garde largeur de chaussée + importance + nb voies (même flux WFS, jusque-là
             # jetés) → alimentent la hauteur PROSPECT (Ud/Uu, A3). water : aucun attribut utile.
-            attrs = ({"largeur": p.get("largeur_de_chaussee"), "importance": p.get("importance"),
+            attrs = ({"cleabs": p.get("cleabs"), "largeur": p.get("largeur_de_chaussee"), "importance": p.get("importance"),
                       "nb_voies": p.get("nombre_de_voies")} if kind == "voirie"
                      # SOURCES-4 lot 2 — cimetière : toponyme + nature détaillée (au clic).
                      else {"toponyme": p.get("toponyme"), "nature": p.get("nature"),
