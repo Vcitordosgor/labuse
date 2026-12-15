@@ -640,7 +640,7 @@ function ComparaisonTerrain({ bilan }: { bilan: NonNullable<EtudePayload['compar
       <p>Comparaison à stationnement identique. {bilan.hypothese}</p>
       {bilan.disposition && <p>{bilan.disposition === 'parallele' ? 'Implantation dans des bandes de niveau.' : 'Ailes orientées selon les replats du terrain.'}</p>}
       {bilan.retenu.map(c => c.pente_toit_pct != null && c.faitage_m != null && <p key={'toit-' + c.ref}>
-        {c.ref} · Toit à deux versants de {fmtDec(c.pente_toit_pct, 2)} % · faîtage à {fmtDec(c.faitage_m, 2)} m du RDC.
+        {c.ref} · Toit à {c.croupes ? 'quatre versants, croupes à 100 %, pans principaux' : 'deux versants'} de {fmtDec(c.pente_toit_pct, 2)} % · faîtage à {fmtDec(c.faitage_m, 2)} m du RDC.
         La hauteur réglementaire est mesurée depuis le terrain au droit de chaque versant.
       </p>)}
       {bilan.initial.map(c => <p key={'plat-' + c.ref}>Plan à plat · {c.ref} · {resume(c.a_plat)} · dénivelé {fmtDec(c.denivele_m, 2)} m pour {fmtDec(c.seuil_m, 2)} m admissibles dans cette hypothèse · {c.article}{c.page ? ' p. ' + c.page : ''}</p>)}

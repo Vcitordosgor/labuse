@@ -29,6 +29,30 @@ def _axe(contexte):
     return LineString([(x, y), (x + a["ux"] * a["L"], y + a["uy"] * a["L"])])
 
 
+def profil_toit(axe, ligne, ridge, demi, montee, croupes):
+    """Minimum de plans affines, avec rupture de pente aux arêtiers."""
+    a, b = ligne.boundary.geoms
+    def hauteurs(point):
+        d = ridge.project(point)
+        h = montee*(1-point.distance(ridge)/demi)
+        if not croupes:
+            return [h]
+        return [h, d-1, ridge.length-1-d]
+    ds = [axe.project(a), axe.project(b)]
+    intersection = ligne.intersection(ridge)
+    if intersection.geom_type == "Point" and not intersection.is_empty:
+        ds.insert(1, axe.project(intersection))
+    points = set(ds)
+    if croupes:
+        for x,y in zip(ds,ds[1:]):
+            p,q = hauteurs(axe.interpolate(x)), hauteurs(axe.interpolate(y))
+            for i,j in ((0,1),(0,2),(1,2)):
+                u,v = p[i]-p[j], q[i]-q[j]
+                if u*v < 0:
+                    points.add(x+(y-x)*u/(u-v))
+    return [(x,max(0.,min(hauteurs(axe.interpolate(x))))) for x in sorted(points)]
+
+
 def modele(scenario, contexte, feature):
     """Les cotes de projet sont des hypothèses. Le profil de terrain reste une série de mesures."""
     scene, conv = scenario.scene, scenario.conventions
@@ -100,13 +124,9 @@ def modele(scenario, contexte, feature):
             continue
         origine = plateformes[ref]["rdc_m"]
         for ligne in _segments(dalles[ref, 0].intersection(axe)) if (ref, 0) in dalles else ():
-            d = [axe.project(p) for p in ligne.boundary.geoms]
-            intersection = ligne.intersection(ridge)
-            if intersection.geom_type == "Point" and not intersection.is_empty:
-                d.append(axe.project(intersection))
+            points = profil_toit(axe, ligne, ridge, demi, sommet-egout, ref in getattr(scene, "croupes", ()))
             pans.append({"ref": ref, "base": origine+egout, "points": [
-                (x, origine+egout+(sommet-egout)*max(0., 1-axe.interpolate(x).distance(ridge)/demi))
-                for x in sorted(d)]})
+                (x, origine+egout+h) for x,h in points]})
     return {"toitures": pans, "plateformes": plateformes, "combles": combles, "objets": [x for x in objets if x], "profil_m": profil, "profil_complet": complet,
             "longueur_m": axe.length if axe is not None else None,
             "niveau_zero_estime_m": round(cote, 2) if cote is not None else None, "hauteur_etage_m": h,

@@ -2843,7 +2843,7 @@ export interface EtudePayload {
     hors_bleu: number | null
     distance_critique?: { a: string; b: string; distance_m: number; minimum_m: number; marge_m: number; article: string }
     initial: Array<{ ref: string; a_plat?: HauteurAval[]; denivele_m: number; seuil_m: number; marge_m: number; article?: string; page?: number; limite_m: number }>
-    retenu: Array<{ ref: string; plancher_ppr_m?: number; rdc_m?: number; hauteurs?: HauteurAval[]; pente_toit_pct?: number; faitage_m?: number; prospect_limite?: { plafond_altim_m: number; sommet_altim_m: number; limite_altim_m: number; distance_m: number; article: string; page_pdf: number }; definition?: string; source?: string; deblai_m: number; remblai_m: number; limite_m: number }>
+    retenu: Array<{ ref: string; plancher_ppr_m?: number; rdc_m?: number; hauteurs?: HauteurAval[]; croupes?: boolean; pente_toit_pct?: number; faitage_m?: number; prospect_limite?: { plafond_altim_m: number; sommet_altim_m: number; limite_altim_m: number; distance_m: number; article: string; page_pdf: number }; definition?: string; source?: string; deblai_m: number; remblai_m: number; limite_m: number }>
   }
   reserve_sol?: { manque: string[]; message: string; base_m2: number }
   secteurs_avap?: { secteur?: string; voie_m?: number | null; voie_supposee?: boolean; source_relief?: string

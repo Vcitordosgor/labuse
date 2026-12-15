@@ -103,7 +103,7 @@ def controle_combles(scene, conv, regles, niveaux: int):
     if getattr(scene, "combles_mesures", False):
         from .combles import ARTICLES
         cit += " · " + ARTICLES[regles.zone.upper()]
-        return ControleReg("Combles habitables", "Deux pans de 30 à 100 % et hauteur utile ≥ 1,80 m",
+        return ControleReg("Combles habitables", "Deux ou quatre pans de 30 à 100 % et hauteur utile ≥ 1,80 m",
                            f"{n} logements sous toiture, avec accès direct au palier", REUSSI, cit,
                            detail="Bande mesurée après 0,30 m de plancher estimé. Escalier, ouvertures et éclairage à vérifier.")
     return ControleReg(

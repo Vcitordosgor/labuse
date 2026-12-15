@@ -194,6 +194,7 @@ def controler_calage(scenario, fond=None):
     ancien = next((c for c in controles if c.nom == "Hauteur"), None)
     mesures = []
     scene.versants = {}
+    scene.croupes = set()
     complet = True
     for ref in sorted(refs):
         niveaux = [o.niveau for o in scene.objets if o.ref == ref and o.kind in
@@ -208,6 +209,8 @@ def controler_calage(scenario, fond=None):
             limites = toit_projet(scene, ref, face, plafonds(regles, conv, n), conv, regles, n)
             if face.get("faitage_m") and face.get("pente_toit_valide"):
                 demi, _, _, axe = face["_profil"]
+                if face.get("croupes"):
+                    scene.croupes.add(ref)
                 scene.versants[ref] = (axe, demi, conv.hauteur_egout_m(n), face["faitage_m"])
             if not face.get("pente_toit_valide", True):
                 complet = False
@@ -252,7 +255,8 @@ def controler_calage(scenario, fond=None):
         if faces:
             detail += f' {faces[ref]["definition"]}. {faces[ref]["source"]}. {fond.libelle()}.'
             if "faitage_m" in faces[ref]:
-                detail += f' Toit à deux versants de {faces[ref]["pente_toit_pct"]:g} %. Faîtage à {faces[ref]["faitage_m"]:g} m au-dessus du RDC.'
+                forme = "quatre versants, croupes à 100 %, pans principaux" if faces[ref].get("croupes") else "deux versants"
+                detail += f' Toit à {forme} de {faces[ref]["pente_toit_pct"]:g} %. Faîtage à {faces[ref]["faitage_m"]:g} m au-dessus du RDC.'
         if not pire["conforme"]:
             etat = ECHOUE
             texte = "Non conforme · " + texte

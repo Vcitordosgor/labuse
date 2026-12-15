@@ -65,3 +65,33 @@ def test_toute_partie_trop_basse_est_refusee_par_le_controle_independant():
     face = {"_profil":(6.5,None,None,LineString([(0,6.5),(40,6.5)]))}
     s.of("module")[-1].geom_world = box(0,0,12,6)
     assert not toit_projet(s,"B",face,[("sommet",4.6,7,r)],cv,r,1)
+
+
+def test_croupe_plafonne_la_coupe_et_le_palier():
+    from labuse.implantation.niveaux import profil_toit
+    axe = LineString([(0,0),(0,40)])
+    ridge = LineString([(0,-1),(0,41)])
+    points = profil_toit(axe,axe,ridge,6.5,4,True)
+    assert points[0] == (0,0) and points[-1] == (40,0)
+    assert (4,4) in points and (36,4) in points
+    s,cv,r = plan(90)
+    assert ajouter(s,cv,r,1)
+    s.finaliser_monde()
+    face = {"_profil":(6.5,None,None,LineString([(-6.5,-1),(-6.5,41)]))}
+    s.of("module")[-1].geom_world = box(-7,1,-6,9)
+    assert not toit_projet(s,"B",face,[("sommet",4.6,7,r)],cv,r,1)
+
+
+def test_composition_des_etages_garde_surfaces_et_proportions():
+    from labuse.implantation.repartition_etages import composer_etages
+    from collections import Counter
+    longueurs = (50,65,80)
+    parts = (300,400,300)
+    travees = ((150,3),(130,2),(130,2),(240,3))
+    solution = composer_etages(parts,longueurs,travees,8)
+    assert len(solution)==4
+    for etage,(surface,nb) in zip(solution,travees):
+        assert 0<len(etage)<=nb
+        assert sum(longueurs[t] for t in etage)<=surface
+    assert Counter(t for etage in solution for t in etage)=={0:3,1:4,2:3}
+    assert not composer_etages(parts,longueurs,travees,10)

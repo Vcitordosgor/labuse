@@ -243,6 +243,18 @@ def toit_projet(scene, ref, face, limites, conv, regles, n):
         objets = [o for o in scene.objets if o.ref == ref and o.comble]
         libre = min(montee * (1 - axe.distance(Point(x, y))/demi) - PLANCHER_COMBLES_M
                     for o in objets for x, y in o.geom_world.exterior.coords)
+        # XVI p. 17. L'axe du toit est prolongé d'un mètre aux deux
+        # extrémités par toit_sur_mnt. Aux pignons, croupes de pente 1:1.
+        # Le contrôle sur MNT conserve le majorant à deux pans.
+        (x0, y0), (x1, y1) = axe.coords
+        if abs(y1-y0) > abs(x1-x0):
+            face["croupes"] = True
+            if montee*2 > axe.length-2+1e-6:
+                return []
+            for o in objets:
+                for x,y in o.geom_world.exterior.coords:
+                    d = axe.project(Point(x,y))
+                    libre = min(libre,min(d,axe.length-d)-1-PLANCHER_COMBLES_M)
         if libre < HAUTEUR_HABITABLE_M:
             return []
         face["hauteur_utile_min_m"] = floor(libre*100)/100
