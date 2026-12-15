@@ -501,6 +501,10 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         {planPrix?.stationnement?.prix_sous_reserve && <p className="text-amber">Sous-sol · rampe d'accès à confirmer par l'architecte{planPrix.stationnement.places_niveau_moins2 ? ' · liaison au second niveau à étudier' : ''}</p>}
         {!!planPrix?.stationnement?.places_sous_immeuble && <p>{planPrix.stationnement.places_sous_immeuble} places au RDC sous le bâtiment · poteaux et hauteur libre à confirmer.</p>}
         </>}
+        {active.stationnement?.socle && <details>
+          <summary className="cursor-pointer text-mint">Socle de stationnement · accès depuis la rue</summary>
+          <p>{active.stationnement.socle.texte}</p>
+        </details>}
         {!archive && analyse.data && analyse.data.essais.length > 1 && <details>
           <summary className="cursor-pointer text-mint">Comparer les stationnements</summary>
           {analyse.data.essais.map(essai => {

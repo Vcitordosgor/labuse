@@ -184,7 +184,11 @@ def choisir(faisables, cotes, regles, conv):
                 continue
         scene = it[1][0]
         cv = getattr(scene, "conv_etude", None) or conv
-        plateformes, details = examiner(scene, cv, regles, cotes, cache)
+        socle = getattr(scene,"socle",None)
+        plateformes, details = examiner(scene, cv, regles, cotes, cache,
+                                       cibles={"B":socle["cote_m"]} if socle else None)
+        if socle and (not plateformes or plateformes["B"]["rdc_m"] != socle["cote_m"]):
+            continue
         if not bilan["examines"]:
             bilan["initial"] = details
         bilan["examines"] += 1

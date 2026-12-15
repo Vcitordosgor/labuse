@@ -299,6 +299,7 @@ def _scenario_public(scenario, ref: str, conv=None) -> dict:
             # ETUDE-V6-2 (Lot 3) — parking enterré : mode, places au −1, emprise du sous-sol, rampe au sol.
             "mode": cap.stationnement_mode,
             "places_sous_immeuble": getattr(scenario.scene, "places_sous_immeuble", 0),
+            **({"socle": scenario.scene.socle} if getattr(scenario.scene, "socle", None) else {}),
             "places_sous_sol": cap.places_sous_sol,
             "emprise_sous_sol_m2": cap.emprise_sous_sol_m2,
             # ETUDE-V6-7 (item 3) — emprise AFFICHÉE = emprise DESSINÉE (le contour tracé), source unique.

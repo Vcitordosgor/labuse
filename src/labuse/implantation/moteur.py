@@ -505,7 +505,10 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
                 if scene.of("place"):
                     raccorder_acces_voie(scene, conv)
         else:
-            if not getattr(scene, "stationnement_reserve", False):
+            if getattr(scene, "trame_socle", None):
+                from .socle import garer
+                garer(scene, cible)
+            elif not getattr(scene, "stationnement_reserve", False):
                 poser_stationnement(scene, conv, cible=cible)
             # ETUDE-STATIONNEMENT-FIX-6 (point 1) — APRÈS le pavage, AVANT le contrôle : on prolonge la bouche de
             # chaque accès jusqu'à la limite sur voie (le dernier demi-mètre, marge interne du couloir) → le plan
@@ -1783,6 +1786,14 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
             limites_a_rejouer.append(_tv)
         faisables = faisables + _f2
         candidats = candidats + _c2
+    if (maximum and stationnement_mode == "rdc" and cotes is not None
+            and not individuel and type_projet != "collectif_villas" and not conv.rdc_activite):
+        from .socle import chercher as chercher_socle
+        from .relief_terrain import charger_projet
+        cotes.fond = charger_projet(session, terrain)
+        if cotes.fond is not None:
+            faisables.extend(chercher_socle(terrain, regles, conv, repartition, maximum,
+                                            type_projet or "collectif", objectif, cotes))
     if maximum and type_projet == "collectif":
         from .urbain import chercher
         faisables.extend(chercher(terrain, regles, conv, repartition, maximum, stationnement_mode,
