@@ -124,6 +124,10 @@ class Scene:
     morceaux_local: list = field(default_factory=list)
     parking_rdc: bool = False
     places_sous_immeuble: int = 0
+    # Le diagnostic du bâti seul utilise dataclasses.replace. Le retrait du
+    # parking ne doit ni effacer les toitures mesurées, ni changer leur règle.
+    combles_mesures: bool = False
+    montees_combles: dict[str, float] = field(default_factory=dict)
 
     def obstacles_sol(self):
         if self.parking_rdc:

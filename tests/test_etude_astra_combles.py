@@ -95,3 +95,18 @@ def test_composition_des_etages_garde_surfaces_et_proportions():
         assert sum(longueurs[t] for t in etage)<=surface
     assert Counter(t for etage in solution for t in etage)=={0:3,1:4,2:3}
     assert not composer_etages(parts,longueurs,travees,10)
+
+
+def test_retrait_du_parking_conserve_le_toit_mesure_sans_egout_reglementaire():
+    from dataclasses import replace
+    from labuse.implantation.controles import controle_combles, REUSSI, ECHOUE
+    from labuse.implantation.regles import charger as reglement
+    s,cv,r = plan()
+    assert ajouter(s,cv,r,1)
+    s.montees_combles["B"] = 4.2
+    bati = replace(s, sous_sol=None, stationnement_note=None)
+    ui = reglement("97411","Ui")
+    assert ui.hauteur_egout.valeur is None
+    assert bati.combles_mesures and bati.montees_combles["B"] == 4.2
+    assert controle_combles(bati,cv,ui,1).resultat == REUSSI
+    assert controle_combles(replace(bati,combles_mesures=False),cv,ui,1).resultat == ECHOUE

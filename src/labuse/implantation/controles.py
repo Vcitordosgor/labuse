@@ -106,6 +106,9 @@ def controle_combles(scene, conv, regles, niveaux: int):
         return ControleReg("Combles habitables", "Deux ou quatre pans de 30 à 100 % et hauteur utile ≥ 1,80 m",
                            f"{n} logements sous toiture, avec accès direct au palier", REUSSI, cit,
                            detail="Bande mesurée après 0,30 m de plancher estimé. Escalier, ouvertures et éclairage à vérifier.")
+    if not r or he.valeur is None or hf.valeur is None:
+        return ControleReg("Combles habitables", "Hauteur utile à démontrer",
+                           "Bande habitable non établie", ECHOUE, cit)
     return ControleReg(
         "Combles habitables", f"sous le faîtage de {_fr(hf.valeur)} m (égout {_fr(he.valeur)} m)",
         f"{n} logement(s) en combles · toiture de {_fr(hc)} m · bande ≥ {_fr(HAUTEUR_HABITABLE_M)} m sur "

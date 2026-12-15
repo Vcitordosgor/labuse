@@ -2385,7 +2385,7 @@ def _calculer_payload(session, entree, cotes):
             _, note = reduire(terrain, tri)
             conflit = any(o.geom_world.intersection(g).area > 1e-6
                           for _, sc in paires for o in sc.scene.objets
-                          if o.kind in ("batiment_emprise", "place", "place_ss", "rampe", "allee", "acces")
+                          if o.kind in ("batiment_emprise", "place", "place_ss", "sous_sol_emprise", "rampe", "allee", "acces")
                           and o.geom_world is not None for _,g in tri)
             if conflit:
                 _payload["reserve_terrain"] = "Dessin en zone inondable TRI, hors prix. " + note
