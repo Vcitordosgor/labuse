@@ -100,7 +100,8 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
     mode_parking = {"aerien": " · Stationnement en surface", "sous_sol": " · Stationnement en sous-sol"}.get(st.get("mode"), "")
     if t.get("voie_hypothese"):
         mode_parking += " · Voie supposée, alignement à confirmer"
-    synthese = (f"<p>{texte(_type_projet_label(e.get('type_projet')))} · zone {texte(r.get('zone'))} · "
+    from .etude_enveloppe import fourchette
+    synthese = fourchette(payload.get("enveloppe"),d["plan"]) + (f"<p>{texte(_type_projet_label(e.get('type_projet')))} · zone {texte(r.get('zone'))} · "
                 f"{texte(v.get('niveaux_label'))} · {texte(titre)}{mode_parking}</p>"
                 f'<div class="verdict {"attention" if rouge else ""}"><b>{texte(d["verdict"])}</b>'
                 f'　·　{texte(d["statut"])}</div><div class="chiffres">'
@@ -109,7 +110,9 @@ def rendu_decision(payload, ref, genere_le, *, annexe=None):
                 + bloc(nombre(st.get("places")), "places dessinées") + "</div>")
     if resume.get("villas"):
         villas = resume["villas"]
-        synthese += (f"<p>{nombre(d['plan'] - villas)} en collectif et {nombre(villas)} en maison individuelle T4. "
+        villa = next((l["type_logement"] for l in v["programme"].get("commande", [])
+                      if l["type_logement"].startswith("Villa")), "Villa T4")
+        synthese += (f"<p>{nombre(d['plan'] - villas)} en collectif et {nombre(villas)} en {texte(villa)}. "
                      "Sans division. Accès individuels à vérifier.</p>")
     if t.get("aire_nette_m2") is not None and not t.get("bilan_assiette"):
         synthese += f"<p>Base d’emprise et de perméabilité après exclusions · {surface(t['aire_nette_m2'])}</p>"

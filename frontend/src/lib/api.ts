@@ -2819,7 +2819,17 @@ interface HauteurAval {
   origine_m: number
 }
 
+export type ParametresEnveloppe = Record<'prudent' | 'haut' | 'rendement_bas' | 'rendement_haut' | 'ouvrage' | 'surface' | 'comble', number>
+type BorneEtude = {
+  logements: number; limite: string; niveaux: number; comble_pct: number; utilisable_m2: number; bati_m2: number
+  plancher_m2: number; habitable_m2: number; places: number; ouvrage: number; rdc: number; surface: number; niveaux_parking: number
+}
+export type EnveloppeEtude = { motif: string } | {
+  prudent: BorneEtude; haut: BorneEtude; hypotheses: ParametresEnveloppe; moyenne_m2: number
+  surfaces: string; etage_m: number; sol_reserve_m2: number; note: string; source: string
+}
 export interface EtudePayload {
+  enveloppe?: EnveloppeEtude
   reserve_activite?: string
   reserve_terrain?: string
   comparaison_terrain?: {
@@ -2836,7 +2846,7 @@ export interface EtudePayload {
   }
   reserve_sol?: { manque: string[]; message: string; base_m2: number }
   secteurs_avap?: { secteur?: string; voie_m?: number | null; voie_supposee?: boolean; source_relief?: string
-    capacites?: { secteur: string; logements: number | null; surface_m2?: number; places?: number; he?: number; h?: number
+    capacites?: { enveloppe?: EnveloppeEtude; secteur: string; logements: number | null; surface_m2?: number; places?: number; he?: number; h?: number
       egout_m?: number; sommet_m?: number; detail?: string; motif?: string }[]
     lignes: string[]; precisions: string; plu: string; avap: string }
   marche_vefa?: { etat: 'indisponible'; insee: string } | { etat: 'lu'; insee: string; fin: string; annees: number; ventes: number; seuil: number; mediane_ttc_m2_bati: number | null } | null
@@ -3073,7 +3083,7 @@ export interface EtudeIn {
     // rez-de-chaussée réservé (commerce / local commun). Rien n'est ajouté sans saisie du client.
     lignes?: Array<{ type: string; nombre: number; surface_m2?: number; varangue_m2?: number; social?: boolean; duplex?: boolean }>
     rdc?: { usage: 'commerce' | 'bureaux' | 'local_commun'; surface_m2: number } } | null
-  hypotheses?: { profondeur_m?: number; coef_plancher_habitable?: number; surfaces?: Record<string, number>; varangues?: Record<string, number>; lot_cible_m2?: number; voirie_largeur_m?: number; perimetre_geojson?: GeoJSON.Polygon
+  hypotheses?: { enveloppe?: ParametresEnveloppe; profondeur_m?: number; coef_plancher_habitable?: number; surfaces?: Record<string, number>; varangues?: Record<string, number>; lot_cible_m2?: number; voirie_largeur_m?: number; perimetre_geojson?: GeoJSON.Polygon
     // ETUDE-REPRISE-2 (étape 3) — hypothèses de hauteur.
     secteur_avap?: string; hauteur_etage_m?: number; toiture?: 'pente' | 'terrasse' } | null
 }

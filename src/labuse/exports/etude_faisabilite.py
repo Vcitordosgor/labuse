@@ -14,6 +14,8 @@ Aucune requête, aucun accès au moteur ici : le payload entre, le HTML sort.
 """
 from __future__ import annotations
 
+from .etude_enveloppe import fourchette as _enveloppe_estimee
+
 import hashlib
 import re
 from typing import Any, Optional
@@ -738,6 +740,7 @@ def _p1_synthese(payload: dict, retenu: dict, numero: str, genere_le: str) -> st
         f'parcelles {esc(_refs_parcelles(payload))}</h1>'
         f'<p class="idu">{_m2(t.get("contenance_totale_m2"))} · zone {esc(e.get("zone") or "")} · '
         f'{esc(_type_projet_label(e.get("type_projet")))} · stationnement {esc(_stationnement_label(retenu, e))}</p>'
+        + _enveloppe_estimee(payload.get("enveloppe"), retenu["resume"]["logements"])
         # ETUDE-FIABLE-1 (LOT C2) — parcelle bâtie : « Terrain supposé libéré », à côté du résultat.
         + ('<p class="note"><b>Terrain supposé libéré</b> — la parcelle porte du bâti existant, supposé démoli pour cette étude.</p>'
            if payload.get("terrain_suppose_libere") else '')
@@ -1385,7 +1388,7 @@ def _p1_aucune(payload: dict, numero: str) -> str:
            'par exemple) n\'est pas étudié — ses surfaces, son stationnement et ses accès propres sont à '
            'vérifier séparément.</p>')
         + f'<div class="verdict warn"><b>{esc(payload.get("message") or "Aucune implantation trouvée avec ces hypothèses.")}</b></div>'
-        + _dem_line
+        + _dem_line + _enveloppe_estimee(payload.get("enveloppe"), None)
         + '<div class="ef-status"><div><b>Statut de l\'étude</b>À compléter — aucune implantation n\'a pu '
           'être dessinée sous ces hypothèses ; une étude d\'architecte est recommandée.</div></div>'
         + f'<div class="ef-synth">{tiles_html}</div>'
@@ -1585,8 +1588,12 @@ def rendu_hors_perimetre(payload: dict, *, genere_le: str) -> dict:
     if avap and avap.get("capacites"):
         def nombre(x):
             return str(x).replace(".", ",")
+        from .etude_enveloppe import fourchette, hypotheses
         lignes = []
         for l in avap["capacites"]:
+            if l.get("enveloppe"):
+                resume = fourchette(l["enveloppe"], l["logements"], detail=False)
+                lignes.append(resume.replace("<p>", "<p><b>"+esc(l["secteur"])+"</b> · ", 1))
             if l["logements"] is None:
                 lignes.append(f"<p>{esc(l['secteur'])} · {esc(l['motif'])}</p>")
                 continue
@@ -1597,6 +1604,8 @@ def rendu_hors_perimetre(payload: dict, *, genere_le: str) -> dict:
         cote = "non mesuré" if avap["voie_m"] is None else nombre(avap["voie_m"]) + " m"
         alerte = " · alignement à confirmer" if avap.get("voie_supposee") else ""
         lecture = (f"<p>Point bas de la voie {cote}{alerte} · {esc(avap.get('source_relief') or '')}</p>"
+                   + hypotheses(next((l["enveloppe"] for l in avap["capacites"]
+                                      if "prudent" in l.get("enveloppe",{})), None))
                    + "".join(lignes) + f"<p class='note'>{esc(avap['precisions'])}</p>")
     titre = "Capacité selon le secteur" if avap and avap.get("capacites") else (
         "Capacité non chiffrée" if payload.get("motif_hors_perimetre") == "regles_non_validees" else "Étude hors périmètre")

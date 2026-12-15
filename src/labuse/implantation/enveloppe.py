@@ -1,10 +1,10 @@
 """Potentiel non dessiné. Ce calcul ne reçoit ni plan ni prix."""
 from dataclasses import replace
-from math import ceil, floor, isfinite
+from math import ceil, floor
 from shapely.ops import unary_union
 
 from .hauteurs_terrain import reference
-from .programme_maximum import repartir_total
+from shapely.ops import substring
 from .regles import DESTINATION_PAR_PROJET
 from .terrain import _zone_brute
 from .uavap import _SECTEURS
@@ -32,7 +32,7 @@ class Incomplet(ValueError):
 
 
 def taux(regle, silence):
-    if regle.validee and regle.valeur is not None:
+    if regle.validee and regle.article and regle.citation and regle.valeur is not None and 0<=regle.valeur<=100:
         return regle.valeur
     if regle.absent and regle.citation_complete:
         return silence
@@ -67,6 +67,8 @@ def besoin(n, maximum, cv, regles, projet, sdp, avap):
     if villas:
         quantites["Villa"] = villas
     modules = [cv.modules[t] for t,num in quantites.items() for _ in range(num)]
+    if not regles.stationnement.validee:
+        raise Incomplet("Barème de stationnement non validé.")
     dest = DESTINATION_PAR_PROJET[projet]
     ex = regles.stationnement.exiger(modules, destination=dest, sdp_total=sdp)
     if not ex or not ex.couvert or ex.places is None:
@@ -92,9 +94,10 @@ def borne(gabarits, p, moyenne, maximum, cv, regles, projet, assiette, permeable
             continue
         libre = max(0., assiette-bati-permeable)
         sol = floor(libre/p["surface"]) if not avap else 0
-        # Un niveau en ouvrage (enterré OU semi-enterré) et un RDC partiel.
+        # Un ou deux niveaux enterrés. Le semi-enterré remplace le premier.
         # Le second consomme la surface du programme, jamais comptée deux fois.
-        ss = floor(min(bati,g["ss"])/p["ouvrage"]) if projet != "maisons" else 0
+        par_niveau = floor(min(bati,g["ss"])/p["ouvrage"]) if projet != "maisons" else 0
+        ss = par_niveau * (2 if haut else 1)
         maximum_rdc = floor((bati-local)/p["ouvrage"]) if projet != "maisons" else 0
         initial = floor(brut*rendement/moyenne)
         if initial > 10000:
@@ -121,16 +124,135 @@ def borne(gabarits, p, moyenne, maximum, cv, regles, projet, assiette, permeable
                             utilisable_m2=round(g["utile"],1), bati_m2=round(bati,1),
                             plancher_m2=round(plancher,1), habitable_m2=round(plancher*rendement,1),
                             places=requis, ouvrage=min(ss,requis), rdc=rdc,
-                            surface=max(0,requis-ss-rdc), avant_parking=initial)
+                            surface=max(0,requis-ss-rdc), avant_parking=initial,
+                            denivele_m=round(g["denivele"],2), limites_jointes=g["limites"],
+                            niveaux_parking=ceil(min(ss,requis)/par_niveau) if par_niveau else 0)
             break
     if not meilleur:
         raise Incomplet("Aucun volume vérifiable avec ces hypothèses.")
     return meilleur
 
 
-def volumes(t, r, cv, fond, p, secteur=None, voie=None):
-    from .moteur import reculs_pour_hauteur
+def retrait(t, r, hauteur, logement, secteur, n):
+    """Choix entre recul et contact autorisé, sans cumuler des solutions incompatibles."""
+    from .moteur import reculs_pour_hauteur, variantes_mitoyennes
+    if secteur:
+        distance = 3 if secteur=="S5" else 4 if n<=2 else 5
+        rv = distance if secteur=="S3" else 0
+        laterales = [i for i,nature in enumerate(t.autres_types)
+                     if nature=="side" and t.autres_cadastrales[i]]
+        if secteur=="S2" and len(laterales)!=2:
+            rv = 8.01
+        mit = laterales[:2 if secteur=="S2" else 1]
+        if len(mit)==len(t.autres_edges):
+            mit = []
+            if secteur=="S2":
+                rv = 8.01
+        ra = [0 if i in mit else distance for i in range(len(t.autres_edges))]
+        return _zone_brute(t,recul_voie_m=rv,reculs_autres=ra).intersection(logement),tuple(mit)
+    il = r.implantation_limite or {}
+    rv,ra = reculs_pour_hauteur(replace(t,mitoyennes=()),r,hauteur)
+    if r.insee=="97411" and r.zone.upper() in ("UM","UH","UJ","UD","UI"):
+        ra = [max(val,hauteur/2) for val in ra]
+    base = _zone_brute(t,recul_voie_m=rv,reculs_autres=ra).intersection(logement)
+    best,nb = base,()
+    if il.get("hauteur_max_m") and hauteur>il["hauteur_max_m"]:
+        return base,()
+    for indices in variantes_mitoyennes(t,il):
+        if not indices:
+            continue
+        zone = _zone_brute(t,recul_voie_m=rv,
+                           reculs_autres=[0 if i in indices else v for i,v in enumerate(ra)]).intersection(logement)
+        for i in indices:
+            bord = t.autres_edges[i]
+            longueur = il.get("longueur_max_m")
+            if longueur and bord.length>longueur:
+                # Tronçon centré, les autres portions gardent leur retrait entier.
+                demi = longueur / (2*len(indices) if il.get("longueur_cumulee") else 2)
+                milieu = bord.length/2
+                contact = substring(bord,milieu-demi,milieu+demi)
+                zone = zone.difference(bord.buffer(ra[i]).difference(contact.buffer(ra[i],cap_style=2)))
+        if zone.area>best.area and all(zone.intersection(t.autres_edges[i].buffer(1e-6)).length>1 for i in indices):
+            best,nb = zone,tuple(indices)
+    return best,nb
+
+
+def tranches(fond, g, amplitude):
+    """Tranches altimétriques pour l'estimation, sans créer de bâtiments fictifs."""
+    import numpy as np
+    from rasterio.features import shapes
+    from shapely.geometry import shape
+    from shapely.ops import transform
+
+    zs = fond.sous_emprise(g)
+    if not zs or None in zs:
+        raise Incomplet("Relief incomplet dans la zone d’implantation.")
+    if max(zs)-min(zs) <= amplitude:
+        return [(g,min(zs),max(zs))]
+    masque = np.isfinite(fond.valeurs)
+    couches = np.zeros(masque.shape,dtype=np.int32)
+    couches[masque] = np.floor(fond.valeurs[masque]/amplitude).astype(np.int32)
+    items = []
+    for geo,_ in shapes(couches,mask=masque,transform=fond.transform):
+        morceau = shape(geo)
+        if fond.projection:
+            morceau = transform(lambda x,y: fond.projection.transform(x,y,direction="INVERSE"),morceau)
+        morceau = morceau.buffer(-.01).intersection(g)
+        if morceau.area < 1:
+            continue
+        z = fond.sous_emprise(morceau)
+        if z and None not in z:
+            items.append((morceau,min(z),max(z)))
+    return items
+
+
+def corriger_relief(t, r, cv, fond, zone, mit, egout, sommet, he, hf, mode, voie, cache):
+    """Couper les parties trop hautes ou trop proches d'une limite plus basse."""
     from .capacite_terrain import limite_terrassement
+    cle = zone.wkb
+    if cle not in cache:
+        cache[cle] = tranches(fond,zone,cv.hauteur_etage_m)
+    retenus = []
+    for bande,bas,haut in cache[cle]:
+        # Pas de bonus de hauteur lié au déblai. Le point bas est aussi une
+        # borne prudente pour une règle mesurée au milieu de tronçons.
+        cote = max(bas,haut-limite_terrassement(r,cv))
+        morceaux = [(bande,cote)]
+        for z in t.ppr_zones:
+            for g,h in z.get("planchers",()):
+                suivants = []
+                for terrain,alt in morceaux:
+                    touche = terrain.intersection(g)
+                    if touche.area <= 1e-6:
+                        suivants.append((terrain,alt))
+                        continue
+                    suivants.append((terrain.difference(g),alt))
+                    suivants.append((touche,max(alt,haut+h+.01)))
+                morceaux = suivants
+        for morceau,rdc in morceaux:
+            if morceau.area <= 1e-6:
+                continue
+            origine = voie if mode=="voie" else min(rdc,bas)
+            if (he and rdc+egout>origine+he+1e-7) or (hf and rdc+sommet>origine+hf+1e-7):
+                continue
+            if mode!="voie" and r.insee=="97411":
+                for i,bord in enumerate(t.autres_edges):
+                    if i in mit:
+                        continue
+                    if bord.wkb not in cache:
+                        vals = fond.sous_emprise(bord.buffer(1e-5))
+                        if not vals or None in vals:
+                            raise Incomplet("Altitude de limite non mesurée.")
+                        cache[bord.wkb] = min(vals)
+                    retrait = max(4.,(rdc+sommet-cache[bord.wkb])/2)
+                    if morceau.distance(bord) < retrait:
+                        morceau = morceau.difference(bord.buffer(retrait))
+            if morceau.area > 1e-6:
+                retenus.append(morceau)
+    return unary_union(retenus)
+
+
+def volumes(t, r, cv, fond, p, secteur=None, voie=None):
     if fond is None:
         raise Incomplet("Relief non disponible.")
     a = t.aire_nette_m2
@@ -147,7 +269,11 @@ def volumes(t, r, cv, fond, p, secteur=None, voie=None):
             raise Incomplet("Référence de hauteur non vérifiée.")
         mode, source = reference(r)
         ces = taux(r.emprise_ces,100)
-        sol = taux(r.pleine_terre,0)
+        from .decision import reserve_sol
+        manque = reserve_sol(r,a)
+        if manque:
+            raise Incomplet(manque["message"])
+        sol = taux(r.pleine_terre,0) if not r.espaces_libres or r.pleine_terre.validee else 0
         if r.espaces_libres:
             sol = max(sol,r.espaces_libres.get("pct") or 0)
         if r.espaces_verts.validee and r.espaces_verts.hors_stationnement:
@@ -156,6 +282,8 @@ def volumes(t, r, cv, fond, p, secteur=None, voie=None):
         hf = r.hauteur_faitage.valeur if r.hauteur_faitage.validee else None
         if not (he or hf or (r.prospect_chiffre or {}).get("voie")):
             raise Incomplet("Hauteur non vérifiée.")
+        if any(not (reg.validee or reg.absent) for reg in (r.recul_voie, r.recul_separatives)):
+            raise Incomplet("Retraits non établis.")
         etages = 29
     reserve = a*sol/100
     logement = t.constructible if t.constructible is not None else t.assiette
@@ -166,7 +294,7 @@ def volumes(t, r, cv, fond, p, secteur=None, voie=None):
     if t.ppr_bleue is not None and not t.ppr_bleue.is_empty:
         interdits.append(t.ppr_bleue.difference(unary_union(connus)))
     exclusion = unary_union(interdits)
-    capacites = []
+    capacites, cache = [], {}
     for n in range(1,etages+2):
         egout = cv.hauteur_egout_m(n)
         if he and egout>he+1e-8 or hf and cv.hauteur_sommet_m(n)>hf+1e-8:
@@ -175,20 +303,7 @@ def volumes(t, r, cv, fond, p, secteur=None, voie=None):
             if toit and (not he or not hf or not p["comble"] or cv.toiture!="pente"):
                 continue
             sommet = hf if toit else cv.hauteur_sommet_m(n)
-            if secteur:
-                distance = 3 if secteur=="S5" else 4 if n<=2 else 5
-                rv = distance if secteur=="S3" else 0
-                laterales = [i for i,nature in enumerate(t.autres_types)
-                             if nature=="side" and t.autres_cadastrales[i]]
-                if secteur=="S2" and len(laterales)!=2:
-                    rv = 8.01
-                ra = [0 if i in laterales[:2 if secteur=="S2" else 1] else distance
-                      for i in range(len(t.autres_edges))]
-            else:
-                rv,ra = reculs_pour_hauteur(t,r,sommet)
-                if r.insee=="97411" and r.zone.upper() in ("UM","UH","UJ","UD","UI"):
-                    ra = [max(val,sommet/2) if i not in t.mitoyennes else val for i,val in enumerate(ra)]
-            zone = _zone_brute(t,recul_voie_m=rv,reculs_autres=ra).intersection(logement)
+            zone,mit = retrait(t,r,sommet,logement,secteur,n)
             if zone.is_empty or zone.area<1:
                 if not toit:
                     break
@@ -196,22 +311,9 @@ def volumes(t, r, cv, fond, p, secteur=None, voie=None):
             zs = fond.sous_emprise(zone)
             if not zs or None in zs:
                 raise Incomplet("Relief partiel dans la zone d’implantation.")
-            # Gradins indépendants. Hypothèse d'une plateforme par tranche
-            # de relief égale à un étage, et d'une cote au bas de la tranche.
             relief = max(zs)-min(zs)
-            deniv = min(relief,cv.hauteur_etage_m)
-            minimum = max([0.]+[h+.01 for z in t.ppr_zones for g,h in z.get("planchers",())
-                               if g.intersection(zone).area>1e-6])
-            surcote = max(0.,deniv-limite_terrassement(r,cv))
-            if minimum:
-                surcote = deniv+minimum
-            if secteur:
-                surcote = max(0.,max(zs)-2.99-voie)
-            if he and egout+surcote>he+1e-7:
-                continue
-            if hf:
-                sommet = min(sommet,hf-surcote)
-            if sommet < cv.hauteur_sommet_m(n)-1e-7:
+            zone = corriger_relief(t,r,cv,fond,zone,mit,egout,sommet,he,hf,mode,voie,cache)
+            if zone.area < 1:
                 continue
             fraction = 0.
             if toit:
@@ -225,7 +327,7 @@ def volumes(t, r, cv, fond, p, secteur=None, voie=None):
             limites = {"reculs et hauteur":zone.area,"emprise":a*ces/100,"pleine terre":a-reserve}
             limite = min(limites,key=limites.get)
             capacites.append(dict(utile=limites[limite],zone=zone.area,ss=zone.difference(exclusion).area,
-                                   limite=limite,niveaux=n,fraction=fraction,denivele=relief))
+                                   limite=limite,niveaux=n,fraction=fraction,denivele=relief,limites=len(mit)))
         else:
             continue
         break
@@ -241,7 +343,11 @@ def estimer(t,r,cv,maximum,projet,fond,hypotheses,*,secteur=None,voie=None):
                   for h in (False,True)]
     except Incomplet as exc:
         return dict(motif=str(exc),hypotheses=p)
+    if bornes[1]["logements"] < bornes[0]["logements"]:
+        return dict(motif="Le stationnement inverse les deux hypothèses. Revoir les taux.",hypotheses=p)
     return dict(prudent=bornes[0],haut=bornes[1],hypotheses=p,moyenne_m2=round(moyenne,2),
                 surfaces=sources,source=source,sol_reserve_m2=round(sol,1),
-                note="Gradins par tranches d’un étage. Ouvrage enterré ou semi-enterré sur un niveau, RDC déduit du plancher. Accès, prospects et calage à confirmer."+
+                etage_m=cv.hauteur_etage_m,
+                note="Gradins par tranches d’un étage. Jusqu’à un niveau enterré en prudent, deux en haut, premier niveau éventuellement semi-enterré. Parking au RDC déduit du plancher. Accès, prospects et calage à confirmer."+
+                     (" Alignement à confirmer." if t.voie_hypothese else "")+
                      (" Zone bleue sous prescriptions." if t.ppr_bleue_m2 else ""))

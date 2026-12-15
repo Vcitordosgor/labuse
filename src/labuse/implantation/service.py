@@ -1656,6 +1656,8 @@ def valider_entree_etude(entree: dict) -> None:
     règles et mêmes messages que le début d'`etudier_payload`. Lève ValueError sur entrée refusée."""
     from .uavap import secteur_declare
     secteur_declare(entree.get("hypotheses"))
+    from .enveloppe import parametres
+    parametres(entree.get("hypotheses"))
     idus = [str(i).strip() for i in (entree.get("idus") or []) if str(i).strip()]
     if not idus:
         raise ValueError("au moins une parcelle est requise")
@@ -1787,7 +1789,8 @@ def _calculer_payload(session, entree, cotes):
 
     # hypothèses modifiables → conventions surchargées
     hyp = entree.get("hypotheses") or {}
-    conv = conventions_depuis_hypotheses(hyp, insee=(idus[0][:5] if idus else None))
+    conv = conventions_depuis_hypotheses({k:v for k,v in hyp.items() if k != "enveloppe"},
+                                        insee=(idus[0][:5] if idus else None))
 
     # programme : LABUSE propose (None) ou saisi
     programme = entree.get("programme")
@@ -1829,6 +1832,8 @@ def _calculer_payload(session, entree, cotes):
         if not demande:
             raise ValueError("programme saisi vide : indiquez au moins un type et un nombre")
 
+    # La fourchette part des conventions du programme, avant choix de la forme ou du stationnement.
+    cv_programme = conv
     # ETUDE-V6 (Lot B) — UN SEUL passage de recherche → vue historique (scenarios) + 3 variantes mandat.
     # ETUDE-V6-2 (Lot 3) — `stationnement` ∈ {aerien, sous_sol} pilote l'implantation du parking.
     # FAISA-REGLES-1 (E-055, D-004) — le moteur n'invente jamais une zone : RNU / zone A-N → refus net.
@@ -1844,7 +1849,7 @@ def _calculer_payload(session, entree, cotes):
         if (payload.get("secteurs_avap") and maximum and not maximum.fixes and exc.terrain is not None
                 and type_projet == "collectif" and not conv.rdc_activite):
             from .avap_capacite import publier
-            return publier(payload, session, exc.terrain, conv, repartition, maximum)
+            return publier(payload, session, exc.terrain, conv, repartition, maximum, hypotheses=hyp)
         return payload
 
     # entêtes partagés (terrain / règles / versions) — depuis le 1er scénario/variante PRÉSENT, sinon un
@@ -2367,6 +2372,10 @@ def _calculer_payload(session, entree, cotes):
                 "ces_min_pct": math.ceil(1000 * (v["emprise_sol_m2"] + .05) / t.aire_nette_m2) / 10,
                 "permeabilite_max_pct": math.floor(1000 * max(0, v["pleine_terre_m2"] - .05) / t.aire_nette_m2) / 10}
 
+    if maximum and terrain is not None:
+        from .enveloppe import estimer
+        fond = cotes.fond if cotes.fond is not None else charger_relief(session, terrain)
+        _payload["enveloppe"] = estimer(terrain, regles, cv_programme, maximum, type_projet, fond, hyp)
     _payload["terrain"]["bilan_assiette"] = bilan_assiette(_payload["terrain"])
     _payload["marche_vefa"] = repere_vefa(session, idus)
     annoter_verdicts_affiches(_payload)

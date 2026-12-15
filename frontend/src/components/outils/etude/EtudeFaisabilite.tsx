@@ -1,3 +1,4 @@
+import { defauts, Enveloppe, Reglages, valide as valideEnveloppe } from './Enveloppe'
 import { ProgrammeCommande, description as texteCommande, valide as commandeValide, type Programme as Commande } from './ProgrammeCommande'
 import { useCalculEtude } from './useCalculEtude'
 // ETUDE-ECRAN-1 — LE nouvel écran de l'Étude de faisabilité (maquette validée par Vic le 10/12/2026).
@@ -102,6 +103,8 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   const [commande, setCommande] = useState<Commande>()
   const [petits, setPetits] = useState(false)
   const [maximum, setMaximum] = useState(false)
+  const [fourchette, setFourchette] = useState(rouvrir?.hypotheses?.enveloppe ?? defauts)
+  const avecFourchette = projet !== 'lotissement' && (maximum || projet === 'maisons' || projet === 'foyers' || projet === 'collectif_villas')
   const [usage, setUsage] = useState<'' | 'commerce' | 'bureaux' | 'local_commun'>('')
   const [surfaceLocal, setSurfaceLocal] = useState('')
   const localValide = Number.isFinite(Number(surfaceLocal)) && Number(surfaceLocal) > 0
@@ -218,6 +221,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
     if (commande) body.programme = { ...commande, rdc: body.programme?.rdc }
     else if (petits && maximum && (projet === 'social' || projet === 'collectif'))
       body.programme = { ...body.programme, mode: 'maximum', parts: { T1: 100 } }
+    if (body.programme?.mode === 'maximum') body.hypotheses = { ...body.hypotheses, enveloppe: fourchette }
     if (secteur) body.hypotheses = { ...body.hypotheses, secteur_avap: secteur }
     retenir(undefined); garder(undefined)
     setRecette(body); setArchive(false); setRef(null); setStep(4)
@@ -258,7 +262,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
   useEffect(() => { if (step === 4 && (analyse.isSuccess || analyse.isError)) setStep(analyse.isError ? 3 : 5) }, [analyse.isSuccess, analyse.isError, step])
 
   const contiguOk = sel.length > 0 && !!v?.contiguite.ok
-  const peutContinuer = step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet && (!commande || commandeValide(commande)) : commande && !commandeValide(commande) ? false : (projet === 'foyers' || projet === 'collectif_villas') ? sel.every(i => i.startsWith('97411')) : projet === 'maisons' ? true : projet === 'lotissement' ? cible > 0 && !erreurContour && !lectureContour : (!usage || localValide) && (maximum || (total > 0 && valideSurfaces))
+  const peutContinuer = step === 3 && avecFourchette && !valideEnveloppe(fourchette) ? false : step === 1 ? (contiguOk && !valide.isFetching) : step === 2 ? !!projet && (!commande || commandeValide(commande)) : commande && !commandeValide(commande) ? false : (projet === 'foyers' || projet === 'collectif_villas') ? sel.every(i => i.startsWith('97411')) : projet === 'maisons' ? true : projet === 'lotissement' ? cible > 0 && !erreurContour && !lectureContour : (!usage || localValide) && (maximum || (total > 0 && valideSurfaces))
 
   // ── en-tête commun ──
   const titre = useMemo(() => {
@@ -335,6 +339,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
           ))}
         </dl>
       </div>
+      {step === 3 && avecFourchette && <Reglages valeur={fourchette} changer={setFourchette} />}
       <div className="flex gap-2">
         <Bouton niveau="secondaire" onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3) : s))} disabled={step === 1}>Retour</Bouton>
         <Bouton niveau="primaire" className="flex-1" disabled={!peutContinuer}
@@ -436,13 +441,15 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         <p>{resultat?.repli_sous_sol && resultat.message?.includes('la variante tient')
           ? 'Cette révision comporte un essai en sous-sol. Relancez le calcul pour vérifier la répartition des logements demandés.'
           : resultat?.message || 'Cette version est indisponible. Aucun calcul de remplacement n’a été lancé.'}</p>
+        <Enveloppe estimation={resultat?.enveloppe} />
         {resultat?.secteurs_avap?.capacites && <section className="mt-4 max-w-4xl overflow-auto">
           <h2 className="font-semibold">Capacité selon le secteur</h2>
+          {resultat.secteurs_avap.capacites.some(l => l.enveloppe) && <p>Capacité selon l’enveloppe réglementaire en logements · estimation, non dessinée. Aucun prix sans secteur établi.</p>}
           <p className="my-2 text-sm">Point bas de la voie {resultat.secteurs_avap.voie_supposee ? 'supposée, alignement à confirmer' : ''}
             {' · '}{resultat.secteurs_avap.voie_m == null ? 'non mesuré' : fmtDec(resultat.secteurs_avap.voie_m, 2) + ' m'} · {resultat.secteurs_avap.source_relief}</p>
-          <table className="w-full text-left text-sm"><thead><tr>{['Secteur','Logements','Clos estimé','Places','Égout / plafond','Sommet / plafond'].map(x => <th className="p-2" key={x}>{x}</th>)}</tr></thead>
+          <table className="w-full text-left text-sm"><thead><tr>{['Secteur','Enveloppe estimée','Plan dessiné','Clos estimé','Places','Égout / plafond','Sommet / plafond'].map(x => <th className="p-2" key={x}>{x}</th>)}</tr></thead>
           <tbody>{resultat.secteurs_avap.capacites.map(l => <tr key={l.secteur} className="border-t border-line">
-            <th className="p-2">{l.secteur}</th>{l.logements == null ? <td colSpan={5}>{l.motif}</td> : <>
+            <th className="p-2">{l.secteur}</th><td className="min-w-64"><Enveloppe compact estimation={l.enveloppe} plan={l.logements} /></td>{l.logements == null ? <td colSpan={5}>{l.motif}</td> : <>
             <td>{l.logements}</td><td>{fmtDec(l.surface_m2!, 1)} m²</td><td>{l.places}</td>
             <td>{fmtDec(l.egout_m!, 2)} / {l.he} m</td><td>{fmtDec(l.sommet_m!, 2)} / {l.h} m</td></>}
           </tr>)}</tbody></table>
@@ -468,6 +475,7 @@ export function EtudeFaisabilite({ initialIdus, onClose, rouvrir, onBilan }: {
         <LotissementResultat lot={resultat.lotissement} />
       </>}
       {step === 5 && active && <section aria-label="Résultat principal" className="mx-4 mt-4 rounded-md border border-line bg-surface-2 p-4">
+        <Enveloppe estimation={resultat?.enveloppe} plan={active.decision?.coherent === false ? null : active.resume.logements} />
         {!resultat?.reserve_activite && resultat?.comparaison_terrain && active.role === 'votre_programme' && <ComparaisonTerrain bilan={resultat.comparaison_terrain} />}
         {resultat?.reserve_activite && <p role="alert">{resultat.reserve_activite}</p>}
         {active.programme.rdc_activite?.stationnement && <details><summary>Local hors chiffrage · stationnement inclus</summary>{active.programme.rdc_activite.stationnement} Destination et accès à vérifier.</details>}

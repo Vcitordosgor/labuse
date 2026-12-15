@@ -1,0 +1,94 @@
+"""L'enveloppe ne reçoit aucun scénario. Les exemples sont géométriques."""
+from dataclasses import replace
+from types import SimpleNamespace
+import pytest
+from shapely.geometry import box,LineString
+
+from labuse.implantation.enveloppe import parametres, DEFAUTS, composition, estimer, borne, besoin
+from labuse.implantation.conventions import charger
+from labuse.implantation.programme_maximum import ProgrammeMaximum
+from labuse.implantation.regles import charger as reglement
+from labuse.implantation.terrain import Terrain
+from labuse.exports.etude_enveloppe import fourchette
+
+
+class Plat:
+    def sous_emprise(self, geom):
+        return [40.,40.]
+
+
+def exemple():
+    sol = box(0,0,50,40)
+    t = Terrain("97411","Saint-Denis",[],sol,2000,2000,sol,2000,
+                [LineString([(0,0),(50,0)])],
+                [LineString([(0,0),(0,40)]),LineString([(0,40),(50,40)]),LineString([(50,40),(50,0)])],
+                True,None,constructible=sol)
+    c = ProgrammeMaximum.lire(dict(commande=True,parts={"T2":50,"T3":50},surfaces={"T2":50,"T3":70}))
+    return t, reglement("97411","Um"),c.commande.conventions(charger()),c
+
+
+@pytest.mark.parametrize("p", [{"prudent":86},{"rendement_bas":91},{"ouvrage":0},{"haut":None},
+                                {"comble":-1},{"surface":float("nan")},{"haut":True},{"inconnu":0}])
+def test_valeurs_invalides(p):
+    with pytest.raises(ValueError):
+        parametres({"enveloppe":p})
+
+
+def test_double_calcul_et_assiette():
+    t,r,cv,m = exemple()
+    avant=estimer(t,r,cv,m,"collectif",Plat(),{})
+    assert avant["moyenne_m2"]==60
+    assert avant["sol_reserve_m2"]==700
+    for cle,part,rdt in (("prudent",.60,.80),("haut",.85,.90)):
+        v=avant[cle]
+        assert v["bati_m2"]==pytest.approx(v["utilisable_m2"]*part,abs=.1)
+        assert v["bati_m2"]<=1000*part
+        assert v["habitable_m2"]==pytest.approx(v["plancher_m2"]*rdt,abs=.1)
+        assert v["logements"]<=v["habitable_m2"]/60+.01
+        assert v["surface"]*15+v["bati_m2"]+700<=2000+.1
+        assert v["places"]==v["surface"]+v["ouvrage"]+v["rdc"]
+        assert v["comble_pct"]>0
+    rouge=box(0,0,25,40)
+    t=replace(t,constructible=t.assiette.difference(rouge),ppr_rouge=rouge)
+    apres=estimer(t,r,cv,m,"collectif",Plat(),{})
+    assert apres["sol_reserve_m2"]==350
+    assert apres["haut"]["bati_m2"]<=425
+    assert apres["haut"]["logements"]<avant["haut"]["logements"]
+
+
+def test_zone_bleue_sans_parking_enterre_et_sans_double_compte():
+    t,r,cv,m = exemple()
+    t=replace(t,ppr_bleue=t.assiette,ppr_bleue_m2=2000,ppr_zones=[dict(
+        geom=t.assiette,lecture_bleue={"article":"prescription"},interdit_ss=t.assiette)])
+    e=estimer(t,r,cv,m,"collectif",Plat(),dict(enveloppe=dict(surface=100)))
+    for k in ("prudent","haut"):
+        v=e[k]
+        assert v["ouvrage"]==0
+        assert v["rdc"]>0
+        assert v["plancher_m2"]==pytest.approx(v["bati_m2"]*(v["niveaux"]+v["comble_pct"]/100)-v["rdc"]*25,abs=1)
+
+
+def test_absences_et_hypotheses():
+    t,r,cv,m=exemple()
+    assert "motif" in estimer(t,r,cv,m,"collectif",None,{})
+    assert "motif" in estimer(t,replace(r,pleine_terre=replace(r.pleine_terre,citation=None)),cv,m,"collectif",Plat(),{})
+    e=estimer(t,r,cv,m,"collectif",Plat(),{"enveloppe":{"comble":0,"prudent":35}})
+    assert e["prudent"]["comble_pct"]==0
+    assert e["prudent"]["bati_m2"]<=350
+    assert DEFAUTS["prudent"]==60
+    assert "Incohérence" in fourchette(e,e["haut"]["logements"]+1)
+    assert "architecte peut" in fourchette(e,0)
+    assert fourchette(None,2)==""
+
+
+def test_villas_ponderees_sur_operation():
+    m=ProgrammeMaximum.lire(dict(commande=True,parts={"T2":50,"T3":50},surfaces={"T2":50,"T3":70,"Villa":100},
+                                 part_villas=10,type_villa="T5"))
+    assert composition(m,m.commande.conventions(charger()))[0]==pytest.approx(64)
+
+
+def test_places_par_destination_et_dispense():
+    _,r,cv,m=exemple()
+    assert besoin(2,m,cv,r,"collectif",120,True)==0
+    assert besoin(3,m,cv,r,"collectif",180,True)>0
+    assert besoin(20,m,cv,r,"etudiante",1200,False)<=besoin(20,m,cv,r,"collectif",1200,False)

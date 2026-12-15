@@ -250,13 +250,20 @@ def front(terrain, cv, n, rep, recul):
     return scene
 
 
-def publier(payload, session, terrain, conv, rep, maximum):
+def publier(payload, session, terrain, conv, rep, maximum, *, hypotheses=None):
     """Le tableau reste distinct du plan pour le prix, y compris à la réouverture."""
     avap = payload["secteurs_avap"]
     secteur = avap.get("secteur")
     if getattr(maximum, "commande", None):
         payload["entrees"].update(programme_mode="maximum", programme_maximum=maximum.description())
     avap.update(comparer(session, terrain, conv, rep, maximum, secteur))
+    if maximum:
+        from .enveloppe import estimer
+        fond = charger_projet(session, terrain)
+        regles = charger("97411","Uavap")
+        for ligne in avap["capacites"]:
+            ligne["enveloppe"] = estimer(terrain, regles, conv, maximum, "collectif", fond, hypotheses,
+                                         secteur=ligne["secteur"], voie=avap["voie_m"])
     avap["assiette_m2"] = round(terrain.aire_nette_m2, 2)
     avap["lignes"] = [s for s in avap["lignes"] if not s.startswith("AVAP art. 4")]
     avap["precisions"] = (
