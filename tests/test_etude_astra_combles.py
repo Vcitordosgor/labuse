@@ -1,0 +1,67 @@
+"""Le comble est dessiné dans le toit, indépendamment du nombre de logements du bas."""
+from types import SimpleNamespace
+import pytest
+from shapely.geometry import box, LineString
+from shapely.affinity import rotate
+
+from labuse.implantation.combles import ajouter, bande, applicable
+from labuse.implantation.conventions import charger
+from labuse.implantation.geometrie import Frame, Scene, Objet
+from labuse.implantation.hauteurs_terrain import toit_projet
+
+
+def test_plancher_horizontal_et_pente():
+    assert bande(14, 4.2) == pytest.approx(7)
+    assert bande(14, 2.1) == 0
+    assert bande(14, 7.01) == 0
+    assert bande(20, 2.99) == 0
+
+
+def plan(angle=0, noyau=True):
+    cadre = Frame(0,0,0)
+    terrain = box(-50,-50,50,50)
+    scene = Scene(cadre, terrain, terrain, True, [])
+    scene.montees_combles = {}
+    scene.combles_mesures = True
+    def placer(kind, g, n=None, t=None):
+        scene.ajouter(Objet(kind,rotate(g,angle,origin=(0,0)),n,t,"B"))
+    placer("batiment_emprise", box(0,0,40,13))
+    if noyau:
+        placer("noyau", box(19,1.4,21,13),0)
+    placer("module",box(0,1.4,6,13),0,"T2")
+    r = SimpleNamespace(insee="97411", zone="Uh", hauteur_faitage=SimpleNamespace(valeur=7))
+    return scene, charger(), r
+
+
+@pytest.mark.parametrize("angle", [0, 27, 90])
+def test_comble_deux_cotes_arrivee_directe(angle):
+    s,cv,r = plan(angle)
+    assert applicable(r)
+    assert ajouter(s,cv,r,1) == 2
+    palier, = [o.geom_local for o in s.of("noyau") if o.comble]
+    logements = [o.geom_local for o in s.of("module") if o.comble]
+    assert logements[0].intersection(logements[1]).area == 0
+    for g in logements:
+        assert g.distance(palier) < 1e-6
+        assert g.intersection(palier).area < 1e-6
+        assert g.area == pytest.approx(cv.empreinte_module_m2("T2"))
+        assert rotate(g,-angle,origin=(0,0)).bounds[1] > 3.25
+
+
+def test_refus_sans_palier_et_sans_profondeur():
+    s,cv,r = plan(noyau=False)
+    assert ajouter(s,cv,r,1) == 0
+    s,cv,r = plan()
+    s.montees_combles["B"] = 2.2
+    assert ajouter(s,cv,r,1) == 0
+    r.zone = "Uha"
+    assert not applicable(r)
+
+
+def test_toute_partie_trop_basse_est_refusee_par_le_controle_independant():
+    s,cv,r = plan()
+    assert ajouter(s,cv,r,1)
+    s.finaliser_monde()
+    face = {"_profil":(6.5,None,None,LineString([(0,6.5),(40,6.5)]))}
+    s.of("module")[-1].geom_world = box(0,0,12,6)
+    assert not toit_projet(s,"B",face,[("sommet",4.6,7,r)],cv,r,1)

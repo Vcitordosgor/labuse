@@ -213,7 +213,6 @@ def toit_projet(scene, ref, face, limites, conv, regles, n):
     """Point réellement dimensionnant du toit, avec la hauteur utilisée pour les combles."""
     if regles.insee == "97411" and regles.zone.upper() == "UD":
         from .regles import Regle
-        from math import floor
         # Ud.10 : borne basse de la distance à la ligne opposée. Aucun bonus
         # de carrefour ou de largeur de voie sans alignement opposé matérialisé.
         terrain = scene.terrain_etude
@@ -236,6 +235,18 @@ def toit_projet(scene, ref, face, limites, conv, regles, n):
     if comble and not regles.hauteur_faitage.valeur:
         return []
     montee = regles.hauteur_faitage.valeur - egout if comble else max(conv.toiture_pente_m, .30*demi)
+    if comble and getattr(scene, "combles_mesures", False):
+        from .controles import HAUTEUR_HABITABLE_M, PLANCHER_COMBLES_M
+        from shapely.geometry import Point
+        montee = scene.montees_combles.get(ref, montee)
+        # Vérification indépendante en coordonnées projetées avec l’axe du contrôle sur MNT.
+        objets = [o for o in scene.objets if o.ref == ref and o.comble]
+        libre = min(montee * (1 - axe.distance(Point(x, y))/demi) - PLANCHER_COMBLES_M
+                    for o in objets for x, y in o.geom_world.exterior.coords)
+        if libre < HAUTEUR_HABITABLE_M:
+            return []
+        face["hauteur_utile_min_m"] = floor(libre*100)/100
+        face["logements_combles"] = sum(o.kind == "module" for o in objets)
     if montee <= 0:
         return []
     hauteurs = egout + montee * fractions

@@ -390,6 +390,11 @@ def _evaluer(terrain, frame, conv, regles, forme, niveaux, fraction, repartition
     # au-delà de R+3 (combles comptés), 3ᵉ famille → coursive à l'air libre de 25 m au plus par escalier (art. 30).
     # 2ᵉ famille : rien d'établi, convention inchangée. Voir `incendie.py`.
     from .incendie import conv_pour_famille
+    if combles and maximum:
+        from .combles import applicable
+        if applicable(regles):
+            return None, Candidat(forme, niveaux, fraction, False, "—", 0, 0., 0, None,
+                                  "Combles étudiés sur le plan calé sur le relief")
     conv = conv_pour_famille(conv, niveaux + (1 if combles else 0))
     # hauteur : nb de niveaux borné par la hauteur réglementaire. FAISA-REGLES-1 (E-059) — on compare la
     # hauteur RÉELLE du projet (rez + étages, toiture comptée si la règle se mesure au faîtage), pas le seul
@@ -1827,6 +1832,19 @@ def etudier_complet(session=None, *, idus: Optional[list[str]] = None, zone: Opt
                         terrain, regles, conv, None)
             faisables = mixtes
             adaptes, cotes.comparaison = choisir(mixtes, cotes, regles, conv)
+        from .combles import applicable, explorer
+        if adaptes and applicable(regles) and not individuel and not maximum.fixes and not conv.rdc_activite:
+            toits = explorer(adaptes, regles, conv, objectif, repartition, stationnement_mode,
+                             niveaux_sous_sol, type_projet or "collectif", cotes)
+            if toits:
+                avant_toits = cotes.comparaison
+                essais = avant_toits.get("essais_replats")
+                adaptes, cotes.comparaison = choisir(adaptes + toits, cotes, regles, conv)
+                if avant_toits["maximum_reglementaire"] > cotes.comparaison["maximum_reglementaire"]:
+                    for cle in ("maximum_reglementaire","initial"):
+                        cotes.comparaison[cle] = avant_toits[cle]
+                if essais:
+                    cotes.comparaison["essais_replats"] = essais
         # Sans solution, conserver le dessin de référence hors prix, jamais
         # convertir l’absence de preuve en capacité nulle.
         faisables = adaptes or [_best_faisable(faisables)]
