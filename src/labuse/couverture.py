@@ -550,6 +550,26 @@ def _ligne_ocsge(db, idu: str, base: dict) -> dict:
     return out
 
 
+def _ligne_ravine_cascade(db, idu: str, base: dict) -> dict:
+    """RESTES-1216 (a) — ligne « Ravines » tirée de la cascade servie (BD TOPO) quand aucun DPF n'est
+    proche : verdict et libellé de la cascade tels quels, précédés du nom du cours d'eau nommé le plus
+    proche (≤ 60 m, rayon de recherche de la couche ravine) s'il existe."""
+    out = dict(base)
+    out["source"] = "IGN BD TOPO — tronçons hydrographiques (ravines nommées)"
+    try:
+        nom = db.execute(text(
+            "SELECT NULLIF(trim(s.attrs->>'toponyme'), '') FROM parcels p JOIN spatial_layers s "
+            "ON s.kind = 'ravine' AND ST_DWithin(p.geom_2975, s.geom_2975, 60) "
+            "WHERE p.idu = :i AND NULLIF(trim(s.attrs->>'toponyme'), '') IS NOT NULL "
+            "ORDER BY ST_Distance(p.geom_2975, s.geom_2975) LIMIT 1"), {"i": idu}).scalar()
+    except Exception:  # noqa: BLE001 — le nom est un plus : sans lui, la ligne de la cascade reste
+        _rollback(db)
+        nom = None
+    detail = (base.get("detail") or "Proximité d'une ravine — recul et risque de crue à vérifier.").strip()
+    out.update(severity=base.get("severity") or "MOYEN", detail=f"{nom} — {detail}" if nom else detail)
+    return out
+
+
 def _ligne_ravine_dpf(db, idu: str, base: dict) -> dict:
     out = dict(base)
     out["source"] = "DEAL Réunion — domaine public fluvial (arrêté 06-3077 du 21/08/2006)"
@@ -567,6 +587,12 @@ def _ligne_ravine_dpf(db, idu: str, base: dict) -> dict:
     d = r["d"] if r else None
     nom = r["nom"] if r else None
     if d is None:
+        # RESTES-1216 (a) — pas de DPF à proximité, mais la CASCADE SERVIE a relevé une ravine BD TOPO
+        # (ex. AO0455, Ravine Ango traversée par l'axe, à Saint-Philippe qui n'a aucun DPF) : la ligne
+        # garde le verdict et le libellé prudent de la cascade, avec le nom du cours d'eau le plus proche.
+        # Plus jamais « hors voisinage » quand la cascade dit le contraire.
+        if base.get("result") == "SOFT_FLAG":
+            return _ligne_ravine_cascade(db, idu, base)
         out.update(result="PASS", severity=None,
                    detail="Hors voisinage immédiat (10 m) d'une ravine du domaine public fluvial.")
     else:
