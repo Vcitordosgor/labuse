@@ -216,8 +216,9 @@ def gabarit_tuile_relief(fond: str, z: int, x: int, y: int) -> Response:
 
 
 # ── GABARIT-3D-1 (pilote) — SCÈNE + COUPES ────────────────────────────────────────────────────────
-# Réservé aux ADMINS (interrupteur du pilote) : la vue 3D par défaut et les chiffres servis ne
-# changent pas. La scène lit le MÊME GabaritResult que l'outil (chiffres identiques) + le fond
+# RESTES-1216 — la scène, les coupes, le plan-clé, l'orthophoto et le PDF des coupes sont servis à
+# TOUT compte connecté (garde de session globale), plus seulement à l'admin : COCORICO-2 avait ouvert
+# le bouton à tous mais le serveur répondait 403 aux clients. Seule la recette `/sol/stats` reste admin. La scène lit le MÊME GabaritResult que l'outil (chiffres identiques) + le fond
 # LiDAR 1 m local. Écran (étape 2) et PDF liront la même scène.
 
 def _exiger_admin(request: Request) -> None:
@@ -229,7 +230,6 @@ def _exiger_admin(request: Request) -> None:
 def gabarit_scene(idu: str, request: Request, db: Session = Depends(get_db), frais: bool = False) -> dict:
     """Scène 3D du Gabarit (sol mesuré 0,5 m, limite, zone, bâtiments, règles, 2 coupes, métadonnées).
     `frais=1` (recette) contourne la mémoïsation en mémoire → on observe froid (appel) puis chaud (copie)."""
-    _exiger_admin(request)
     from ..gabarit.scene import build_scene
     return build_scene(db, idu, use_cache=not frais).to_dict()
 
@@ -260,7 +260,6 @@ def gabarit_coupe_svg(idu: str, axe: str, request: Request, theme: str = "sombre
     detail=1 : vue détaillée (toutes les cotes, bandes, les deux pentes) ; sinon aperçu.
     w/h : dimensions cibles (le front demande la taille de son bandeau ÷ zoom → l'aperçu remplit la place,
     H = V, et les textes atteignent ≥ 11 px une fois affichés). Bornés pour rester sains."""
-    _exiger_admin(request)
     from ..gabarit.coupe_svg import coupe_svg
     from ..gabarit.scene import build_scene
     scene = build_scene(db, idu)
@@ -285,7 +284,6 @@ def gabarit_coupes_pdf(idu: str, sid: str, request: Request, db: Session = Depen
     from ..gabarit.scene import build_scene
     from ..quota import porte_export
 
-    _exiger_admin(request)
     porte_export(request, db)
     scene = build_scene(db, idu)
     _verif_sid(scene, sid)
@@ -312,7 +310,6 @@ def gabarit_ortho(idu: str, request: Request, sid: str | None = None,
     """PHOTO AÉRIENNE (étape 3) : orthophoto IGN tirée PAR LE SERVEUR pour le cadre de la scène, mise en
     cache par identifiant de scène. Le navigateur ne contacte jamais l'IGN. Millésime en en-tête. 502 si
     l'IGN est indisponible → la visionneuse reste en relief (jamais chargée à l'ouverture, bouton seulement)."""
-    _exiger_admin(request)
     from ..gabarit.ortho import ortho_pour_scene
     from ..gabarit.scene import build_scene
     scene = build_scene(db, idu)
@@ -335,7 +332,6 @@ def gabarit_plan_cle_svg(idu: str, request: Request, theme: str = "sombre", sid:
                          w: int = 380, h: int = 320, db: Session = Depends(get_db)) -> Response:
     """Plan-clé (cadastre + zone + bâti + axes + nord), servi pour l'identifiant `sid`. w/h : le front en
     demande un rendu plus petit que son cadre → affiché en `w-full`, il grandit (textes lisibles)."""
-    _exiger_admin(request)
     from ..gabarit.coupe_svg import plan_cle_svg
     from ..gabarit.scene import build_scene
     scene = build_scene(db, idu)
