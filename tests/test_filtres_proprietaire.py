@@ -150,3 +150,23 @@ def test_temoin_age_tranche_bucket(client, seed, db_session):
         "SELECT age_max_dirigeant FROM v_pm_propension_vendre WHERE siren = :s"),
         {"s": seed["sci_siren"]}).scalar()
     assert band is not None and 50 <= band <= 69
+
+
+def test_where_public_decoupe_etat_region_departement_etab():
+    """RETOUCHES-1216 (3) — « Autre public » découpé : chaque case = SON groupe DGFiP natif
+    (État 1 · Région 2 · Département 3 · établissements publics 9) ; plusieurs cases = OU ;
+    l'ancienne clé `autre_public` (liens/vues/veilles enregistrés) garde son périmètre 1,2,3,9."""
+    from labuse.api.app import _q_v2_where
+    attendu = {"etat": ".groupe = 1)", "region": ".groupe = 2)", "departement": ".groupe = 3)",
+               "etab_public": ".groupe = 9)"}
+    for cle, frag in attendu.items():
+        w, _ = _q_v2_where("q_v11_m137", None, None, None, False, None, proprietaire_type=cle)
+        assert frag in w, (cle, w)
+        for autre, frag2 in attendu.items():
+            if autre != cle:
+                assert frag2 not in w, (cle, autre)
+        assert "IN (1,2,3,9)" not in w
+    w, _ = _q_v2_where("q_v11_m137", None, None, None, False, None, proprietaire_type="region,departement")
+    assert ".groupe = 2)" in w and ".groupe = 3)" in w and " OR " in w and ".groupe = 1)" not in w
+    w, _ = _q_v2_where("q_v11_m137", None, None, None, False, None, proprietaire_type="autre_public")
+    assert "groupe IN (1,2,3,9)" in w
