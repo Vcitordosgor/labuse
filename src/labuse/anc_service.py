@@ -22,6 +22,25 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 
+#: DONNEES-1216 (4) — communes dont le zonage d'assainissement GPU est COMPLET (≥ 95 % des parcelles
+#: U/AU du PLU calibré ont leur centroïde dans un zonage ; mesure 16/12/2026,
+#: scripts/donnees_1216_couverture_assainissement.sql : Le Port 97,6 %, L'Étang-Salé 95,8 % ;
+#: Saint-Denis 91,2 % et Saint-Paul 75,2 % partiels ; 20 communes sans zonage). Pour ELLES, la ligne
+#: assainissement lit le zonage EN DIRECT (spatial_layers) quand `parcel_anc` n'a pas la parcelle
+#: (table de job incomplète : 3 051 parcelles zonées du Port absentes). Ailleurs : inchangé. Même liste
+#: que la couche carte (declarations/couches/tuyau_hors_registre.yaml).
+COMMUNES_ZONAGE_COMPLET: tuple[str, ...] = ("Le Port", "L'Étang-Salé")
+
+
+def _zone_directe(db: Session, idu: str) -> str | None:
+    """Zone du zonage GPU contenant le centroïde de la parcelle, pour les communes à couverture complète."""
+    return db.execute(text(
+        "SELECT sl.subtype FROM parcels p JOIN spatial_layers sl ON sl.kind = 'zonage_assainissement' "
+        "AND sl.commune = ANY(:c) AND ST_Contains(sl.geom_2975, ST_Centroid(p.geom_2975)) "
+        "WHERE p.idu = :idu ORDER BY sl.subtype = 'anc' DESC LIMIT 1"),
+        {"idu": idu, "c": list(COMMUNES_ZONAGE_COMPLET)}).scalar()
+
+
 def statut_anc(db: Session, idu: str) -> dict:
     """L'état ANC SERVI d'une parcelle. Retourne TOUJOURS un dict (Absent est un état, pas un trou)."""
     # M90 — garde défensive AU POINT UNIQUE (cohérente avec le garde secteur plus bas) : sur une base
@@ -33,6 +52,8 @@ def statut_anc(db: Session, idu: str) -> dict:
     if db.execute(text("SELECT to_regclass('parcel_anc')")).scalar() is not None:
         zone = db.execute(text("SELECT zone_anc FROM parcel_anc WHERE idu = :idu"), {"idu": idu}).scalar()
     commune = db.execute(text("SELECT commune FROM parcels WHERE idu = :idu"), {"idu": idu}).scalar()
+    if not zone and commune in COMMUNES_ZONAGE_COMPLET:
+        zone = _zone_directe(db, idu)
 
     if zone:                                                       # ── SOURCÉ (réglementaire) ──
         est_anc = zone == "anc"
