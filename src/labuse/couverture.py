@@ -128,7 +128,7 @@ FAMILLES: dict[str, Famille] = {f.cle: f for f in (
        "Domaine public fluvial (DEAL, arrêté 06-3077 du 21/08/2006), toute l'île.", source_id=111,
        faibles_justifies={"Saint-Leu": "1 seul cours d'eau DPF (Ravine du Trou) = toute la publication DEAL "
                                        "(WFS Cours_d_eau_DPF : 275 tronçons dont 1 « SAINT-LEU »), vérifié en "
-                                       "ligne le 16/12/2026 (RETOURS-1216)"}),
+                                       "ligne le 16/12/2026"}),
     _F("peb", "Plans d'exposition au bruit", "s.kind = 'peb'", "ile", CERTAINES,
        "PEB de Roland-Garros et de Pierrefonds (arrêté du 29/03/2017), les deux en base.", source_id=108),
     _F("abf", "Périmètres des monuments historiques", "s.kind = 'abf'", "ile", CERTAINES,
