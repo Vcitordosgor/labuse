@@ -332,7 +332,9 @@ function calques(c: TuyauCouche): maplibregl.AddLayerObject[] {
         'text-font': ['Open Sans Regular'], 'text-size': 11,
         // DONNEES-1216 : une couche LINÉAIRE (ravines, voies) porte son nom LE LONG du tracé.
         'symbol-placement': c.geometrie === 'ligne' ? 'line' : 'point',
-        ...(c.geometrie === 'ligne' ? { 'symbol-spacing': 320, 'text-max-angle': 35 } : {}),
+        // Ravines très sinueuses (un sommet tous les ~10 m) : à 35° (défaut) AUCUN nom ne tient sur le
+        // tracé (mesuré : 0 étiquette rendue à z14,5) ; 100° + espacement 180 px → noms lisibles.
+        ...(c.geometrie === 'ligne' ? { 'symbol-spacing': 180, 'text-max-angle': 100 } : {}),
         'text-allow-overlap': false } as never,
       paint: { 'text-color': '#EAF2EE', 'text-halo-color': '#0b0f14', 'text-halo-width': 1.4 } as never })
   }

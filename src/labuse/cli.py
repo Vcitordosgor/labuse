@@ -1307,6 +1307,9 @@ def voirie_noms_cmd(moisson: bool = typer.Option(True, help="Relire la BD TOPO (
             typer.echo(f"✓ moisson : {st}")
         st2 = voirie_noms.rattacher(s)
         s.commit()
+        # attrs modifiés sans nouvel objet (created_at inchangé) → purge + bump de version du tuyau.
+        from .api.couches_tuyau import _invalider_cache_persistant_overlays
+        _invalider_cache_persistant_overlays(s)
     typer.echo(f"✓ rattachement : {st2}")
 
 
@@ -1318,6 +1321,8 @@ def ingest_pistes_cyclables_cmd(fichier: str = typer.Option(None, help="Parquet 
     with session_scope() as s:
         st = pistes_cyclables.ingerer(s, fichier=fichier, log=typer.echo)
         s.commit()
+        from .api.couches_tuyau import _invalider_cache_persistant_overlays
+        _invalider_cache_persistant_overlays(s)
     typer.echo(f"✓ pistes cyclables : {st}")
 
 

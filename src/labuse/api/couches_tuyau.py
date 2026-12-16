@@ -104,6 +104,10 @@ class CoucheTuyau:
     # (pas de remplissage). Elle ne doit JAMAIS passer par la table ST_Subdivide : le front supprime
     # le contour des morceaux (coutures) → contour_seul + subdivisé = ni fond ni bord = RIEN.
     contour_seul: bool = False
+    # DONNEES-1216 : une couche LINÉAIRE ÉTIQUETÉE (nom le long du tracé : ravines, voies) ne passe pas
+    # par ST_Subdivide — les morceaux sont trop courts pour porter le nom (aucune étiquette rendue),
+    # et la table dérivée ne suit pas les attributs posés après son build (attrs.nom_voie).
+    sans_subdivise: bool = False
 
 
 _REGISTRE: dict[str, CoucheTuyau] | None = None
@@ -182,6 +186,7 @@ def registre() -> dict[str, CoucheTuyau]:
                 kind=kind, resolution=tuple(res), zoom_min=int(c.get("zoom_min") or 0),
                 geometrie=c.get("geometrie") or "polygone", props=tuple(props),
                 contour_seul=bool((c.get("style") or {}).get("contour_seul")),
+                sans_subdivise=bool(c.get("etiquette")) and (c.get("geometrie") == "ligne"),
             )
         # couches hors spatial_layers : source déclarée, propriétés = colonnes réelles de la table.
         for c in _charger_hors_registre():
@@ -216,6 +221,7 @@ def registre() -> dict[str, CoucheTuyau]:
                         # COUCHES-RECETTE-1 : jamais de subdivise pour une couche contour_seul (sinon
                         # ni fond ni bord — cf. bassin versant). Elle reste sur spatial_layers.
                         if v.table == "spatial_layers" and v.resolution and not v.contour_seul \
+                                and not v.sans_subdivise \
                                 and all(sk in subd for sk, _ in v.resolution):
                             reg[k] = _replace(v, table="tuyau_subdivise")
                 # COUCHES-RECETTE-1 (Lot B) : piscines dédoublonnées + niveau → repointées sur

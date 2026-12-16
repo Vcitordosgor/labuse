@@ -110,7 +110,8 @@ def ingerer(session, fichier: str | None = None, log=print) -> dict:
         if typ is None:
             st["sans_amenagement"] += 1
             continue
-        attrs = {"type": LIBELLES.get(typ, typ.capitalize()), "regime": regime, "sens": sens,
+        # subtype = libellé LISIBLE (légende et popup sans clé brute du schéma BNAC) ; code BNAC gardé.
+        attrs = {"type": LIBELLES.get(typ, typ.capitalize()), "code_bnac": typ, "regime": regime, "sens": sens,
                  "statut": statut, "revetement": revet, "position": local_d, "id_osm": id_osm,
                  "maj": (date_maj or "")[:10] or None, "licence": LICENCE,
                  "source": f"Geovelo d'après OpenStreetMap — {titre}"}
@@ -118,7 +119,7 @@ def ingerer(session, fichier: str | None = None, log=print) -> dict:
             INSERT INTO spatial_layers (kind, subtype, name, geom, attrs, data_source_id, commune)
             VALUES (:k, :s, :n, ST_Force2D(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326))),
                     CAST(:a AS jsonb), :sid, :c)"""),
-            {"k": KIND, "s": typ, "n": attrs["type"], "g": json.dumps(geom.__geo_interface__),
+            {"k": KIND, "s": attrs["type"], "n": attrs["type"], "g": json.dumps(geom.__geo_interface__),
              "a": json.dumps({k: v for k, v in attrs.items() if v is not None}), "sid": sid,
              "c": INSEE_NOM[com]})
         st["inseres"] += 1
