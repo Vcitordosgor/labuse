@@ -168,7 +168,7 @@ def _cles_etudes_page() -> set[str]:
     return {m.group(1) for m in re.finditer(r"\bkey:\s*'([^']+)'", p.read_text(encoding="utf-8"))}
 
 
-def test_v5f_vert_sur_les_15_outils_et_8_etudes():
+def test_v5f_vert_sur_les_16_outils_et_8_etudes():
     """Sur l'état réel : les outils du menu (registry.ts) ont tous leur robinet, et chaque chiffre
     servi est un id du registre — aucune lecture directe.
     OUTILS-ETUDES-1 (mandat, accord Vic) : les études — qui PARTENT d'une parcelle et PRODUISENT un
@@ -182,15 +182,17 @@ def test_v5f_vert_sur_les_15_outils_et_8_etudes():
     (routes #m=… conservées) mais SANS carte au menu. Ce garde protège le RANGEMENT, pas seulement un
     nombre : il exige les 15 outils AU MENU **et** les 8 études À LA PAGE ÉTUDES. Historique :
     scoreur-adresse retiré (18→17), renouvellement plié (17→16), programme→Études, analyser-annonce→Études
-    (→14 outils), page-acquereur → Études (8e étude), gabarit REMIS au menu (14→15 outils)."""
+    (→14 outils), page-acquereur → Études (8e étude), gabarit REMIS au menu (14→15 outils),
+    RETOUCHES-1216 : « ERP · état des risques » AJOUTÉ au menu (15→16), il reste aussi dans Études."""
     cles = CV._cles_outils_menu()
-    assert len(cles) == 15, f"attendu 15 outils au menu, vu {len(cles)} : {sorted(cles)}"
+    assert len(cles) == 16, f"attendu 16 outils au menu, vu {len(cles)} : {sorted(cles)}"
     assert "scoreur-adresse" not in cles
     assert "renouvellement" not in cles
     assert "programme" not in cles                 # Étude de faisabilité → page Études
     assert "gabarit" in cles                        # GABARIT-OUTIL-1 — Gabarit réglementaire REMIS au menu
     assert "analyser-annonce" not in cles          # Estimer un bien → page Études
     assert "page-acquereur" not in cles            # OUTILS-ETUDES-1 — Page acquéreur → page Études (hors menu)
+    assert "erp" in cles                           # RETOUCHES-1216 — ERP au menu Outils (et toujours dans Études)
     # Les 8 études sont bien SERVIES par la page Études (le garde protège le rangement, pas qu'un nombre).
     etudes = _cles_etudes_page()
     assert _ETUDES_ATTENDUES <= etudes, (
@@ -199,4 +201,4 @@ def test_v5f_vert_sur_les_15_outils_et_8_etudes():
     assert {"gabarit", "analyse-annonce", "page-acquereur"} <= etudes
     r = CV.verrou_outils_registre()
     assert r.verdict == "ok", r.details[:5]
-    assert "15 outils du menu" in r.preuve
+    assert "16 outils du menu" in r.preuve

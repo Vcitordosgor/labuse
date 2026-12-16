@@ -16,7 +16,7 @@ const qc = () => new QueryClient({ defaultOptions: { queries: { retry: false } }
 const renderEtude = () => render(<QueryClientProvider client={qc()}><EtudeEcran /></QueryClientProvider>)
 
 describe('LOT A — l\'Étude quitte les Outils', () => {
-  it('« programme » est au registre mais HORS menu (hidden) — 15 tuiles visibles', () => {
+  it('« programme » est au registre mais HORS menu (hidden) — 16 tuiles visibles', () => {
     const prog = MODULES.find((m) => m.key === 'programme')
     expect(prog).toBeTruthy()                 // la clé reste valide (COMPONENTS, rétro-compat liens)
     expect(prog!.hidden).toBe(true)           // mais plus de carte au Rail
@@ -25,7 +25,9 @@ describe('LOT A — l\'Étude quitte les Outils', () => {
     // OUTILS-ETUDES-1 (planche N-Outils) — les études (Étude de faisabilité, Estimer un bien, Page
     // acquéreur) vivent sur la page Études (hidden). GABARIT-OUTIL-1 (mandat Vic) : le « Gabarit
     // réglementaire » RETROUVE sa carte au menu Outils → 15 outils visibles (gabarit VISIBLE).
-    expect(visibles.length).toBe(15)
+    // RETOUCHES-1216 (2) : « ERP · état des risques » rejoint le menu Outils → 16 (il reste aussi dans Études).
+    expect(visibles.length).toBe(16)
+    expect(visibles.some((m) => m.key === 'erp')).toBe(true)
     expect(visibles.some((m) => m.key === 'gabarit')).toBe(true)
     expect(visibles.some((m) => m.key === 'analyser-annonce')).toBe(false)
     expect(visibles.some((m) => m.key === 'page-acquereur')).toBe(false)

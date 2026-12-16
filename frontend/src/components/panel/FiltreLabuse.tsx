@@ -647,12 +647,18 @@ const APE_GROUPES: { k: 'immobilier' | 'construction' | 'autre'; l: string }[] =
   { k: 'autre', l: 'Autres' },
 ]
 
-// COCORICO-4 (lot M, temps 2) — filtre « Propriétaire » (6 catégories, multi-choix, aucune par défaut).
+// COCORICO-4 (lot M, temps 2) — filtre « Propriétaire » (9 catégories depuis RETOUCHES-1216, multi-choix, aucune par défaut).
 // MÊME source que la section Identité de la fiche : le GROUPE DGFiP (classify_dgfip). Les codes sont
 // ceux attendus par le back (proprietaire_type) ; « pp » = parcelle sans personne morale (particulier).
 const PROP_CATEGORIES: { k: string; l: string; info: string }[] = [
   { k: 'commune', l: 'Commune', info: 'Propriété communale (groupe DGFiP 4).' },
-  { k: 'autre_public', l: 'Autre public', info: 'État, Région, Département, établissements publics (groupes DGFiP 1, 2, 3, 9).' },
+  // RETOUCHES-1216 (3) — l'ancien « Autre public » (groupes 1, 2, 3, 9) est DÉCOUPÉ : État, Région et
+  // Département ont chacun leur case (code DGFiP natif) ; les établissements publics gardent « Autre public »
+  // (clé `etab_public`). Un ancien lien/vue/veille `pt=autre_public` est déplié en ces 4 cases (filters.ts).
+  { k: 'etat', l: 'État', info: 'Propriété de l’État (groupe DGFiP 1).' },
+  { k: 'region', l: 'Région', info: 'Propriété de la Région Réunion (groupe DGFiP 2).' },
+  { k: 'departement', l: 'Département', info: 'Propriété du Département de La Réunion (groupe DGFiP 3).' },
+  { k: 'etab_public', l: 'Autre public', info: 'Établissements publics et organismes associés (groupe DGFiP 9).' },
   { k: 'bailleur_social', l: 'Bailleur social', info: 'Office HLM / bailleur social (groupe DGFiP 5).' },
   { k: 'sem', l: 'SEM', info: "Société d'économie mixte (groupe DGFiP 6)." },
   { k: 'societe', l: 'Société', info: 'Personne morale privée (SCI, SA, SARL… — hors public, bailleur, SEM).' },
@@ -687,7 +693,7 @@ export function SectionProprietaire({ open: openProp, onToggle }: { open?: boole
   // « Particulier ou non identifié » = proprietaireType 'pp' (aucune PM connue) : les critères FINS
   // (forme, APE, dirigeants) n'ont alors aucun sens → grisés (fieldset ci-dessous).
   const particulier = filters.proprietaireType.includes('pp')
-  // COCORICO-4 (lot M, temps 2) — multi-sélection des 6 catégories de propriétaire (proprietaireType).
+  // COCORICO-4 (lot M, temps 2) — multi-sélection des 9 catégories de propriétaire (proprietaireType).
   // Choix libres (union) ; cocher « pp » (sans personne morale) vide « personne morale = oui » (invariant).
   const toggleCategorie = (k: string) => {
     const has = filters.proprietaireType.includes(k)
@@ -738,7 +744,7 @@ export function SectionProprietaire({ open: openProp, onToggle }: { open?: boole
             </p>
           )}
 
-          {/* ── COCORICO-4 (lot M, temps 2) — PROPRIÉTAIRE : 6 catégories (multi-choix, aucune par
+          {/* ── COCORICO-4 (lot M, temps 2) — PROPRIÉTAIRE : 9 catégories (multi-choix, aucune par
               défaut), MÊME source que la section Identité de la fiche (groupe DGFiP). Dans le hash (pt). ── */}
           <div data-prop-categorie>
             <TitreSection titre="Propriétaire" info="Catégorie du propriétaire (groupe DGFiP — la même source que l'Identité de la fiche). Choix multiples : une parcelle correspond si elle relève d'au moins une catégorie cochée." />

@@ -114,10 +114,16 @@ donnees:
   # COCORICO-3 lot 3 — couche MIXTE (comme TCSP) : le MONUMENT lui-même (point Mérimée, teinte
   # distincte) + ses ABORDS (tampon 500 m). Discriminés par attrs->geo_kind. Légende « Monument ·
   # Abords (500 m) ». Le kind-front `abf` résout à (abf, monument) — cf. _RESOLUTION_OVERRIDE.
+  # RETOUCHES-1216 (4) — abords LISIBLES quand ils se chevauchent (centre de Saint-Denis) : contour net
+  # (trait or plein 1,4 px) + remplissage en TRAME binaire (`trame: 4`, points opaques espacés de 4 px)
+  # au lieu de l'aplat translucide 0,30 qui se cumulait en tache opaque. Les points rouges restent.
+  # RETOUCHES-1216 (4 bis, Vic) — `fusion` : les abords qui se CHEVAUCHENT sont servis réunis en UNE
+  # surface (un seul contour autour de l'ensemble, aucun trait de cercle à l'intérieur) ; un abord isolé
+  # garde son cercle. Carte seulement : la fiche lit toujours chaque abord (monument cité à < 500 m).
   - quoi:  abf_couche
     ou:    { rang: 10, etat: en_tete, section: "Patrimoine" }
     comment: { libelle: "Monuments historiques et abords", format: liste, i: "Monuments classés ou inscrits et leur périmètre de 500 m. Dans ce périmètre, l'avis de l'Architecte des Bâtiments de France est requis." }
-    carte: { kind: abf, agregat: false, famille: patrimoine, geometrie: mixte, zoom_min: 12, rang_carte: 50, style: { couleur: "#C9A227", opacite: 0.30, trait: "#8a6d1a" }, niveaux: [ { id: monument, propriete: geo_kind, valeur: monument, geometrie: point, anneau: true, couleur: "#B5452E", zoom_rayon: [12, 4, 15, 7, 17, 10], epaisseur: 2.2, opacite: 0.95, legende: "Monument" }, { id: abords, propriete: geo_kind, valeur: abords, geometrie: polygone, couleur: "#C9A227", opacite: 0.30, legende: "Abords (500 m)" } ], popup: [ { champ: name, libelle: "Monument" }, { champ: protection, libelle: "Protection" }, { champ: reference, libelle: "Référence Mérimée" } ], legende: "Monument · Abords (500 m)" }
+    carte: { kind: abf, agregat: false, famille: patrimoine, geometrie: mixte, zoom_min: 12, rang_carte: 50, fusion: { propriete: geo_kind, valeur: abords }, style: { couleur: "#C9A227", opacite: 0.30, trait: "#C9A227", epaisseur: 1.4, trait_opacite: 0.95 }, niveaux: [ { id: monument, propriete: geo_kind, valeur: monument, geometrie: point, anneau: true, couleur: "#B5452E", zoom_rayon: [12, 4, 15, 7, 17, 10], epaisseur: 2.2, opacite: 0.95, legende: "Monument" }, { id: abords, propriete: geo_kind, valeur: abords, geometrie: polygone, couleur: "#C9A227", opacite: 0.30, trame: 4, legende: "Abords (500 m)" } ], popup: [ { champ: name, libelle: "Monument" }, { champ: protection, libelle: "Protection" }, { champ: reference, libelle: "Référence Mérimée" } ], legende: "Monument · Abords (500 m)" }
     absence: "Monuments historiques : parcelle hors de tout périmètre de protection."
     absence_type: absente_ici
     statut_juridique: opposable

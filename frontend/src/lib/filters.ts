@@ -358,6 +358,14 @@ export function filtersFromHash(hash: string): { filters: Partial<Filters>; zone
   f.etatSol = Array.from(new Set((f.etatSol as string[])
     .map((s) => (['bati_marginal', 'bati_sature', 'bati_revele'].includes(s) ? 'bati' : s))
     .filter((s) => ['nu', 'bati'].includes(s))))
+  // RETOUCHES-1216 (3) — « Autre public » découpé : une ancienne clé `autre_public` (groupes DGFiP 1, 2, 3,
+  // 9) se DÉPLIE en ses quatre cases (État, Région, Département, établissements publics) — même périmètre,
+  // un vieux lien / une vue / une veille s'ouvre à l'identique et affiche les cases réellement cochées.
+  const pt = f.proprietaireType as string[]
+  if (pt.includes('autre_public')) {
+    f.proprietaireType = Array.from(new Set(pt.flatMap((x) => (x === 'autre_public'
+      ? ['etat', 'region', 'departement', 'etab_public'] : [x]))))
+  }
   // M55-D stage 6 : le flag binaire « Avec événement (BODACC) » est REMPLACÉ par le groupe
   // Signaux de vie — un vieux lien `ev=1` mappe vers le signal « procédure collective ».
   if (p.get('ev') === '1') {

@@ -2355,13 +2355,26 @@ def _q_v2_where(run_label: str,
             from ..proprietaire_type import PUBLIC_GROUPES_SQL
             sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmu WHERE pmu.idu = p.idu"
                        f" AND pmu.groupe IN {PUBLIC_GROUPES_SQL})")
-        # COCORICO-4 (lot M, temps 2) — filtre « Propriétaire » (6 catégories) de « Plus de filtres ».
+        # COCORICO-4 (lot M, temps 2) — filtre « Propriétaire » (9 catégories depuis RETOUCHES-1216) de « Plus de filtres ».
         # MÊME source que la section Identité de la fiche : le GROUPE DGFiP (classify_dgfip). Partition :
-        # Commune (4) · Autre public (État 1 / Région·Département 2,3 / établissements publics 9) ·
+        # Commune (4) · État (1) · Région (2) · Département (3) · Autre public (établissements publics 9) ·
         # Bailleur social (5) · SEM (6) · Société (personne morale privée : groupe 0/7/8 ou NULL) ·
         # Particulier ou non identifié ('pp' ci-dessus : aucune personne morale).
         if "commune" in pt:
             sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmco WHERE pmco.idu = p.idu AND pmco.groupe = 4)")
+        # RETOUCHES-1216 (3) — « Autre public » DÉCOUPÉ en État (1) · Région (2) · Département (3) ·
+        # Autre public = établissements publics (9, clé `etab_public`). Le code DGFiP porte nativement ces
+        # trois collectivités (groupe + libellé « État »/« Région »/« Département ») — même source que
+        # l'Identité de la fiche, aucun reclassement par le nom. `autre_public` reste ACCEPTÉ (clé legacy
+        # des liens, vues et veilles enregistrés avant le découpage) avec son sens d'origine (1,2,3,9).
+        if "etat" in pt:
+            sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmet WHERE pmet.idu = p.idu AND pmet.groupe = 1)")
+        if "region" in pt:
+            sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmrg WHERE pmrg.idu = p.idu AND pmrg.groupe = 2)")
+        if "departement" in pt:
+            sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmdp WHERE pmdp.idu = p.idu AND pmdp.groupe = 3)")
+        if "etab_public" in pt:
+            sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmep WHERE pmep.idu = p.idu AND pmep.groupe = 9)")
         if "autre_public" in pt:
             sub.append("EXISTS (SELECT 1 FROM " + _PPM + " pmap WHERE pmap.idu = p.idu AND pmap.groupe IN (1,2,3,9))")
         if "bailleur_social" in pt:

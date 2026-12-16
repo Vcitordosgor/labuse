@@ -33,6 +33,19 @@ describe('filters URL persistence (M55-D)', () => {
     expect(back).toEqual(f)
   })
 
+  it('RETOUCHES-1216 : État / Région / Département / Autre public persistent séparément (pt)', () => {
+    const f: Filters = { ...EMPTY_FILTERS, proprietaireType: ['etat', 'departement', 'etab_public'] }
+    const hash = filtersToHash(f, null)
+    expect(hash).toContain('pt=etat%2Cdepartement%2Cetab_public')
+    expect(filtersFromHash(hash)!.filters.proprietaireType).toEqual(['etat', 'departement', 'etab_public'])
+    expect(countActiveFilters({ ...EMPTY_FILTERS, ...filtersFromHash(hash)!.filters })).toBe(1)   // « Propriétaire » = 1 critère (le panneau détaille 3 cases)
+  })
+
+  it('RETOUCHES-1216 : un ancien lien / vue / veille `pt=autre_public` se déplie en ses 4 cases', () => {
+    const back = filtersFromHash('#f=1&pt=commune,autre_public')!.filters
+    expect(back.proprietaireType).toEqual(['commune', 'etat', 'region', 'departement', 'etab_public'])
+  })
+
   it('stage 4 : un lien TERRAIN-only laisse l\'interrupteur ÉTEINT', () => {
     const back = filtersFromHash('#f=1&smin=1500')!.filters
     expect(back.analyseLabuse).toBe(false)

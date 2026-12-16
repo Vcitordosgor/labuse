@@ -104,6 +104,13 @@ class CoucheTuyau:
     # (pas de remplissage). Elle ne doit JAMAIS passer par la table ST_Subdivide : le front supprime
     # le contour des morceaux (coutures) → contour_seul + subdivisé = ni fond ni bord = RIEN.
     contour_seul: bool = False
+    # RETOUCHES-1216 (4 bis) — couche servie FUSIONNÉE (cf. `_source_fusionnee`) : clé du cache persistant
+    # distincte, pour ne jamais resservir une tuile non fusionnée calculée avant le changement.
+    fusion: bool = False
+
+    @property
+    def cle_cache(self) -> str:
+        return f"{self.kind}~fusion" if self.fusion else self.kind
 
 
 _REGISTRE: dict[str, CoucheTuyau] | None = None
@@ -116,6 +123,42 @@ def _expr_pour(nom: str) -> str | None:
     if nom in _COLONNES:
         return f"m.{nom}"
     return f"(m.attrs ->> '{nom}')"
+
+
+def _source_fusionnee(res: tuple, fusion: dict) -> str | None:
+    """RETOUCHES-1216 (4 bis) — source d'une couche déclarée `fusion: { propriete, valeur }` : les
+    entités dont `attrs->>propriete = valeur` (ex. abords de 500 m des monuments) qui se TOUCHENT ou se
+    CHEVAUCHENT sont réunies en UNE surface (ST_ClusterDBSCAN eps 0 = groupes connexes, puis ST_Union
+    exacte du groupe : même emprise, aucune simplification). Une entité isolée reste telle quelle (son
+    cercle, ses attributs, son popup). Les autres entités de la couche (ex. points des monuments) passent
+    inchangées. Calculée à la volée (≈ 35 ms pour 202 abords) : aucune table dérivée, rien à construire au
+    déploiement ; la donnée d'origine (spatial_layers, lue par la fiche) n'est pas touchée.
+    Le résultat garde les colonnes de spatial_layers → la requête de tuile ET le verrou V7a la lisent
+    comme une table (`FROM (…) m`), donc V7a compare la tuile servie à cette surface fusionnée."""
+    prop, val = str(fusion.get("propriete") or ""), str(fusion.get("valeur") or "")
+    kinds = [k for k, subs in res if not subs]
+    if not (_IDENT.match(prop) and _IDENT.match(val) and kinds and all(_IDENT.match(k) for k in kinds)):
+        return None   # déclaration non sûre → pas de fusion (jamais interpolé tel quel)
+    lst = ", ".join(f"'{k}'" for k in kinds)
+    pred = f"(attrs ->> '{prop}') = '{val}'"
+    return f"""(
+        SELECT kind, subtype, name, commune, attrs, geom_2975 FROM spatial_layers
+        WHERE kind IN ({lst}) AND NOT coalesce({pred}, false)
+        UNION ALL
+        SELECT kind, NULL::text AS subtype,
+               CASE WHEN n = 1 THEN nom ELSE 'Abords de ' || n || ' monuments historiques' END AS name,
+               commune,
+               CASE WHEN n = 1 THEN a1 ELSE jsonb_build_object('{prop}', '{val}', 'n_fusionnes', n) END AS attrs,
+               geom_2975
+        FROM (
+            SELECT kind, cid, count(*) AS n, min(name) AS nom, min(commune) AS commune,
+                   (array_agg(attrs))[1] AS a1, ST_Union(geom_2975) AS geom_2975
+            FROM (SELECT kind, name, commune, attrs, geom_2975,
+                         ST_ClusterDBSCAN(geom_2975, 0, 1) OVER (PARTITION BY kind) AS cid
+                  FROM spatial_layers WHERE kind IN ({lst}) AND {pred}) e
+            GROUP BY kind, cid
+        ) g
+    )"""
 
 
 def _props_referencees(carte: dict) -> list[str]:
@@ -179,6 +222,14 @@ def registre() -> dict[str, CoucheTuyau]:
                 geometrie=c.get("geometrie") or "polygone", props=tuple(props),
                 contour_seul=bool((c.get("style") or {}).get("contour_seul")),
             )
+            # RETOUCHES-1216 (4 bis) — `fusion` déclarée : source = entités qui se chevauchent réunies.
+            src_f = _source_fusionnee(tuple(res), c["fusion"]) if isinstance(c.get("fusion"), dict) else None
+            if src_f:
+                reg[kind] = CoucheTuyau(
+                    kind=kind, resolution=tuple(res), zoom_min=int(c.get("zoom_min") or 0),
+                    geometrie=c.get("geometrie") or "polygone", props=tuple(props),
+                    table=src_f, fusion=True,
+                )
         # couches hors spatial_layers : source déclarée, propriétés = colonnes réelles de la table.
         for c in _charger_hors_registre():
             src = c.get("source") or {}
@@ -594,7 +645,7 @@ _TABLES_OK: set[str] = set()
 
 
 def _table_manquante(db: Session, table: str) -> bool:
-    if table in _TABLES_OK:
+    if table in _TABLES_OK or table.lstrip().startswith("("):   # RETOUCHES-1216 : source = sous-requête
         return False
     existe = db.execute(text("SELECT to_regclass(:t)"), {"t": table}).scalar() is not None
     if existe:
@@ -750,7 +801,7 @@ def warm_overlay_tiles(db: Session, log=lambda *_: None, kinds: list[str] | None
             for x in range(x0, x1 + 1):
                 for y in range(y0, y1 + 1):
                     body = _construire_tuile(db, c, z, x, y)   # mêmes octets que la route
-                    _tile_cache_put(db, version, z, x, y, body, _etag(body), layer=kind)
+                    _tile_cache_put(db, version, z, x, y, body, _etag(body), layer=c.cle_cache)
                     n += 1
     # purge des overlays périmés (garde uniquement la version servie ; ne touche pas 'parcels')
     db.execute(text("DELETE FROM mvt_tile_cache WHERE layer <> 'parcels' AND version <> :v"),
@@ -801,7 +852,7 @@ def couche_tuile(kind: str, z: int, x: int, y: int, request: Request) -> Respons
         etag = None
         # 2) cache PERSISTANT (traverse les workers) — z9-z13, layer = kind (MÊME table que les parcelles)
         if z in _PERSIST_ZOOMS:
-            got = _tile_cache_get(db, version, z, x, y, layer=kind)
+            got = _tile_cache_get(db, version, z, x, y, layer=c.cle_cache)
             if got is not None:
                 body, etag = got[0], got[1]
         if body is None:                 # 3) miss : générer à la volée
@@ -811,7 +862,7 @@ def couche_tuile(kind: str, z: int, x: int, y: int, request: Request) -> Respons
             body = _construire_tuile(db, c, z, x, y)
             etag = _etag(body)
             if z in _PERSIST_ZOOMS:      # …et alimenter le cache persistant (best-effort)
-                _tile_cache_put(db, version, z, x, y, body, etag, layer=kind)
+                _tile_cache_put(db, version, z, x, y, body, etag, layer=c.cle_cache)
         if etag is None:                 # cache persistant d'un schéma ancien sans etag : recalcul
             etag = _etag(body)
         _CACHE[key] = (body, etag)

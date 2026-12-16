@@ -16,6 +16,11 @@ export interface TuyauNiveau {
   id: string; propriete: string; valeur: string; couleur: string; legende: string
   opacite?: number; rayon?: number; geometrie?: string; epaisseur?: number
   tirets?: number[]; trait?: string; anneau?: boolean
+  // RETOUCHES-1216 (4) — remplissage en TRAME BINAIRE (points opaques espacés de `trame` px CSS, le reste
+  // transparent) au lieu d'un aplat translucide. Les motifs sont calés sur la grille des tuiles : des
+  // polygones qui se CHEVAUCHENT impriment les MÊMES pixels → le fond ne s'additionne pas (≠ aplat
+  // translucide, dont l'opacité se cumule à chaque superposition et forme une tache opaque).
+  trame?: number
 }
 export interface TuyauStyle {
   couleur?: string; opacite?: number; trait?: string; rayon?: number; epaisseur?: number
@@ -227,7 +232,9 @@ function calques(c: TuyauCouche): maplibregl.AddLayerObject[] {
         for (const n of nivPolys) {
           out.push({ ...base, id: `${src}-fill-${n.id}`, type: 'fill',
             filter: ['all', F_POLY, ['==', ['get', propN], n.valeur]] as never,
-            paint: { 'fill-color': n.couleur, 'fill-opacity': n.opacite ?? s.opacite ?? 0.4 } as never })
+            // RETOUCHES-1216 (4) — niveau tramé : motif binaire opaque (cf. TuyauNiveau.trame), jamais cumulé.
+            paint: (n.trame ? { 'fill-pattern': trameId(c.kind, n.id), 'fill-opacity': 1 }
+              : { 'fill-color': n.couleur, 'fill-opacity': n.opacite ?? s.opacite ?? 0.4 }) as never })
         }
       } else {
         out.push({ ...base, id: `${src}-fill`, type: 'fill', filter: F_POLY as never,
@@ -334,6 +341,23 @@ function calques(c: TuyauCouche): maplibregl.AddLayerObject[] {
       paint: { 'text-color': '#EAF2EE', 'text-halo-color': '#0b0f14', 'text-halo-width': 1.4 } as never })
   }
   return out
+}
+
+// RETOUCHES-1216 (4) — image de motif `tuyau-trame-{kind}-{niveau}` : points de 1 px CSS en quinconce,
+// espacés de `pas` px CSS, OPAQUES (alpha 255) sur fond TRANSPARENT (alpha 0). Aucun pixel semi-transparent :
+// deux polygones superposés recouvrent les mêmes points de la même couleur → rendu identique à un seul.
+const trameId = (kind: string, niveau: string) => `tuyau-trame-${kind}-${niveau}`
+function ajouterTrame(m: maplibregl.Map, id: string, couleur: string, pas: number) {
+  if (m.hasImage(id)) return
+  const R = 2, D = Math.max(4, Math.round(pas * R)) * 2   // pixelRatio 2 ; deux points par tuile de motif
+  const cv = document.createElement('canvas'); cv.width = D; cv.height = D
+  const ctx = cv.getContext('2d'); if (!ctx) return
+  ctx.fillStyle = couleur
+  ctx.fillRect(0, 0, R, R)                 // point 1 (coin)
+  ctx.fillRect(D / 2, D / 2, R, R)         // point 2 (centre) → quinconce
+  const img = ctx.getImageData(0, 0, D, D)
+  for (let i = 3; i < img.data.length; i += 4) img.data[i] = img.data[i] >= 128 ? 255 : 0   // binaire strict
+  m.addImage(id, { width: D, height: D, data: new Uint8Array(img.data.buffer) }, { pixelRatio: R })
 }
 
 // COUCHES-RECETTE-1 A2 : génère une pastille circulaire (couleur de la couche) et l'enregistre comme
@@ -535,6 +559,7 @@ export function CouchesTuyauLayers({ map, ready }: {
         ajouterPastilleIcone(m, c.kind, dc, c.style?.trait || '#0b0f14')
       }
       if (c.icones) for (const [sub, emoji] of Object.entries(c.icones)) ajouterEmojiIcone(m, `tuyau-ic-${c.kind}-${sub}`, emoji)
+      for (const n of c.niveaux || []) if (n.trame) ajouterTrame(m, trameId(c.kind, n.id), n.couleur, n.trame)
       for (const spec of calques(c)) {
         if (!m.getLayer(spec.id)) m.addLayer(spec)
         // popup sur les calques de DONNÉE (fill / point / line, y compris par-niveau « -point-xxx »),
