@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cadastreGeoportailUrl, errialUrl, googleEarthUrl, googleMapsUrl, pagesJaunes, type Coords } from './liensExternes'
+import { adresseComplete, cadastreGeoportailUrl, errialUrl, googleEarthUrl, googleMapsUrl, pagesJaunes, type Coords } from './liensExternes'
 
 // RETOURS-10 (T4.3) — chaque lien de l'en-tête mène à la BONNE donnée : les cartes (Cadastre/Maps)
 // centrées sur le centroïde de la parcelle, Pages jaunes sur l'adresse exacte (repli commune annoncé).
@@ -83,5 +83,33 @@ describe('T4 — liens externes de la fiche', () => {
     expect(u.startsWith('https://earth.google.com/web/@')).toBe(true)
     expect(u).toContain('@-20.925,55.335,') // lat,lon — ordre Google Earth
     expect(u).not.toContain('.kmz')
+  })
+
+  // RESTES-1216 (COCORICO-1 pt 9) — règle Vic : l'adresse si elle existe, sinon le centre de la parcelle.
+  it('Google Maps AVEC adresse : recherche l\'adresse complète (plus le centroïde)', () => {
+    const u = new URL(googleMapsUrl(COORDS, '14 rue Françoise-Dolto', 'La Possession'))
+    expect(u.searchParams.get('query')).toBe('14 rue Françoise-Dolto La Possession')
+  })
+
+  it('Google Maps SANS adresse : centroïde (lat,lon)', () => {
+    expect(new URL(googleMapsUrl(COORDS, null, 'La Possession')).searchParams.get('query')).toBe('-20.925,55.335')
+    expect(new URL(googleMapsUrl(COORDS, '  ', 'La Possession')).searchParams.get('query')).toBe('-20.925,55.335')
+  })
+
+  it('Google Earth AVEC adresse : recherche l\'adresse, caméra sur le centroïde', () => {
+    const u = googleEarthUrl(COORDS, '14 rue Françoise-Dolto', 'La Possession')
+    expect(u.startsWith('https://earth.google.com/web/search/')).toBe(true)
+    expect(u).toContain(encodeURIComponent('14 rue Françoise-Dolto La Possession'))
+    expect(u).toContain('/@-20.925,55.335,')
+  })
+
+  it('Google Earth SANS adresse : centroïde seul', () => {
+    expect(googleEarthUrl(COORDS, null, null)).toBe('https://earth.google.com/web/@-20.925,55.335,150a,600d,35y,0h,0t,0r')
+  })
+
+  it('adresseComplete : n\'ajoute pas la commune deux fois', () => {
+    expect(adresseComplete('3 rue X 97417 Saint-Denis', 'Saint-Denis')).toBe('3 rue X 97417 Saint-Denis')
+    expect(adresseComplete('3 rue X', 'Saint-Denis')).toBe('3 rue X Saint-Denis')
+    expect(adresseComplete(null, 'Saint-Denis')).toBeNull()
   })
 })

@@ -986,7 +986,7 @@ export function Fiche({ idu }: { idu: string }) {
                     {f.coords && (
                       <Tip side="bottom" tip="Google Maps" garder>
                         <a data-maps-link className="hbtn" target="_blank" rel="noreferrer noopener"
-                          href={googleMapsUrl(f.coords)} aria-label="Google Maps">
+                          href={googleMapsUrl(f.coords, f.adresse, f.commune)} aria-label="Google Maps">
                           <LogoGoogleMaps />
                         </a>
                       </Tip>
@@ -1006,7 +1006,7 @@ export function Fiche({ idu }: { idu: string }) {
                     {f.coords && (
                       <Tip side="bottom" tip="Ouvrir dans Google Earth" garder>
                         <a data-earth-link className="hbtn" target="_blank" rel="noreferrer noopener"
-                          href={googleEarthUrl(f.coords)} aria-label="Ouvrir dans Google Earth">
+                          href={googleEarthUrl(f.coords, f.adresse, f.commune)} aria-label="Ouvrir dans Google Earth">
                           <LogoGoogleEarth />
                         </a>
                       </Tip>

@@ -1361,19 +1361,41 @@ def projet_parcelles(pid: int, request: Request, db: Session = Depends(get_db),
 @router.get("/{pid}/retenues.xlsx")
 def projet_retenues_xlsx(pid: int, request: Request, db: Session = Depends(get_db)) -> Response:
     """COCORICO-1 (pt 10) — export Excel des RETENUES d'un projet. Les retenues (décidées) sont
-    servies EN ENTIER par projet_parcelles (jamais paginées) → un seul appel, aucune requête en plus
-    ni recalcul. Les valeurs sont celles servies au kanban ; les colonnes non servies à ce niveau
-    (zone PLU, SDP restante, pièges et risques, propriétaire personne morale) restent vides."""
+    servies EN ENTIER par projet_parcelles (jamais paginées) → un seul appel, sans recalcul.
+    RESTES-1216 (b) — les 3 colonnes autrefois vides sont remplies par les MÊMES sources que l'export
+    de la liste (`/parcels/export`) : zone PLU dominante (`parcel_zone_plu`), SDP restante du run servi
+    (`score_labuse`, « — » si la parcelle est écartée, règle M125), propriétaire personne morale
+    (point unique `_proprietaire_public` déjà posé sur chaque retenue ; un particulier n'est JAMAIS nommé)."""
     from ..exports.listes_xlsx import MEDIA_XLSX, classeur_liste_bytes, nom_fichier
+    from .app import _score_labuse_run
     etat = projet_parcelles(pid, request, db, offset=0, limit=200)
     nom_row = db.execute(text("SELECT nom FROM projets WHERE id = :pid"), {"pid": pid}).first()
     nom = (nom_row[0] if nom_row else None) or f"projet-{pid}"
+    retenues = etat.get("retenues") or []
+    idus = [it["idu"] for it in retenues if it.get("idu")]
+    extra: dict[str, dict] = {}
+    if idus:
+        for r in db.execute(text(
+                "SELECT p.idu, zpl.zone_fam, zpl.zone_lib,"
+                "       CASE WHEN sl.cause IS NULL THEN sl.sdp_residuelle_m2 END AS sdp_residuelle_m2"
+                " FROM parcels p"
+                " LEFT JOIN parcel_zone_plu zpl ON zpl.idu = p.idu"
+                " LEFT JOIN score_labuse sl ON sl.parcel_id = p.id AND sl.run_label = :sl_run"
+                " WHERE p.idu = ANY(:idus)"), {"idus": idus, "sl_run": _score_labuse_run()}).mappings():
+            extra[r["idu"]] = dict(r)
+
+    def _pm(it: dict) -> str | None:
+        pp = it.get("proprietaire_public") or {}
+        return pp.get("denomination") if pp.get("type") == "personne_morale" else None
+
     lignes = [{
         "idu": it.get("idu"), "adresse": it.get("adresse"), "commune": it.get("commune"),
         "surface_cadastrale_m2": round(it["surface_m2"]) if it.get("surface_m2") is not None else None,
         "etat_bien": it.get("etat_bien"),
-        "zone_plu": None, "sdp_restante_m2": None, "proprietaire_pm": None,
-    } for it in (etat.get("retenues") or [])]
+        "zone_plu": extra.get(it.get("idu"), {}).get("zone_fam") or extra.get(it.get("idu"), {}).get("zone_lib"),
+        "sdp_restante_m2": extra.get(it.get("idu"), {}).get("sdp_residuelle_m2"),
+        "proprietaire_pm": _pm(it),
+    } for it in retenues]
     octets = classeur_liste_bytes(f"Retenues — {nom}", lignes, analyse=False)
     return Response(content=octets, media_type=MEDIA_XLSX,
                     headers={"Content-Disposition": f'attachment; filename="{nom_fichier(nom)}"'})
