@@ -75,6 +75,21 @@ def _lien_action(cle: str, lien: str | None) -> str:
     return "/admin"
 
 
+CLE_MAX = 96   # largeur des colonnes ops_incidents.cle et event_log.dedup (varchar(96))
+
+
+def _cle_bornee(cle: str, n: int = CLE_MAX) -> str:
+    """FUSION-1215 — une clé d'incident ou de dédup tient TOUJOURS dans varchar(96). Au-delà, on tronque
+    et on suffixe un court hachage de la clé entière : deux clés longues différentes restent distinctes,
+    la même clé longue donne toujours la même clé bornée (ouvrir / rappeler / résoudre la retrouvent).
+    Une clé courte est rendue telle quelle (aucun changement pour les incidents existants)."""
+    if len(cle) <= n:
+        return cle
+    import hashlib
+    h = hashlib.sha1(cle.encode("utf-8")).hexdigest()[:10]
+    return f"{cle[:n - len(h) - 1]}~{h}"
+
+
 def _url_absolue(s, lien: str) -> str:
     """URL cliquable complète (base publique + chemin). Base absente → chemin relatif (mieux que rien)."""
     base = (getattr(s, "public_base_url", None) or "").rstrip("/")
@@ -139,9 +154,13 @@ def _sink(db, sujet: str, corps: str, *, dedup: str, lien: str = "/admin") -> st
     et le rappel quotidien par mail d'un incident déjà signalé. Jamais bloquant."""
     try:
         from .api.events import creer_notification
-        creer_notification(db, kind="systeme", compte_id=None, source="Exploitation",
-                           titre=_sans_prefixe(sujet), detail=(corps or "")[:500],
-                           lien=lien or "/admin", dedup=dedup)
+        # FUSION-1215 — SAVEPOINT : une cloche qui rate est annulée SEULE (rollback du point de reprise),
+        # la transaction de la vigie reste utilisable. Avant : l'erreur était attrapée mais la transaction
+        # restait avortée → l'instruction SQL suivante tombait (InFailedSqlTransaction).
+        with db.begin_nested():
+            creer_notification(db, kind="systeme", compte_id=None, source="Exploitation",
+                               titre=_sans_prefixe(sujet), detail=(corps or "")[:500],
+                               lien=lien or "/admin", dedup=_cle_bornee(dedup))
     except Exception as exc:  # noqa: BLE001 — la cloche qui rate ne casse pas la vigie
         log.warning("alerte ops : cloche impossible (%s)", exc)
     return "ok"
@@ -175,6 +194,7 @@ def signaler(db, cle: str, sujet: str, detail: str, lien: str | None = None) -> 
     Le `sujet`/`detail` reçus rafraîchissent toujours l'incident (dernier état connu). `lien` = chemin de
     l'action à mener (OPS-NUIT-1 point 6(d)) ; dérivé de la clé si absent. Sujet préfixé [URGENT]."""
     ensure_table(db)
+    cle = _cle_bornee(cle)   # FUSION-1215 — ops_incidents.cle est varchar(96)
     row = db.execute(text(
         "SELECT id, dernier_envoi_at FROM ops_incidents WHERE cle = :c AND resolu_at IS NULL"),
         {"c": cle}).mappings().first()
@@ -233,6 +253,7 @@ def resoudre(db, cle: str) -> bool:
     RÉSUMÉ DU MATIN (section « rentré dans l'ordre depuis hier »). Seule l'OUVERTURE d'un incident part
     en mail immédiat (URGENT) ; le retour au vert attend le résumé."""
     ensure_table(db)
+    cle = _cle_bornee(cle)   # FUSION-1215 — même clé bornée qu'à l'ouverture
     row = db.execute(text(
         "SELECT id FROM ops_incidents WHERE cle = :c AND resolu_at IS NULL"),
         {"c": cle}).mappings().first()
