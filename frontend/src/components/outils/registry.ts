@@ -40,12 +40,13 @@ export const GROUPS: { key: OutilGroup; label: string }[] = [
 ]
 
 export const MODULES: ModuleDef[] = [
-  // OUTILS-ETUDES-1 (planche N-Outils qui fait foi) — QUINZE outils, TROIS familles. Le Rail rend
-  // `MODULES.filter((m) => !m.hidden)` groupé par famille (GROUPS), dans CET ordre :
+  // OUTILS-ETUDES-1 (planche N-Outils qui fait foi) — SEIZE outils (RETOUCHES-1216 : + ERP), TROIS
+  // familles. Le Rail rend `MODULES.filter((m) => !m.hidden)` groupé par famille (GROUPS), dans CET ordre :
   //   Le secteur       : 1 Annuaire PLU · 2 Permis · 3 Communes · 4 Étude de zone
-  //   Sur une parcelle : 5 Pièges et risques · 6 Remonter le temps · 7 Comparer des parcelles ·
-  //                      8 Assemblage · 9 Gabarit réglementaire · 10 Taxe d'aménagement · 11 Courrier propriétaire
-  //   Prospecter       : 12 Scan patrimoine · 13 Unités foncières · 14 Successions à venir · 15 Solaire et piscines
+  //   Sur une parcelle : 5 Pièges et risques · 6 ERP · état des risques · 7 Remonter le temps ·
+  //                      8 Comparer des parcelles · 9 Assemblage · 10 Gabarit réglementaire ·
+  //                      11 Taxe d'aménagement · 12 Courrier propriétaire
+  //   Prospecter       : 13 Scan patrimoine · 14 Unités foncières · 15 Successions à venir · 16 Solaire et piscines
   // GABARIT-OUTIL-1 (mandat Vic) — le « Gabarit réglementaire » RETROUVE sa carte au menu Outils (famille
   // « Sur une parcelle ») : l'écran de l'outil (panneau, zone d'implantation, 3D, bouton admin « Vue 3D
   // pilote »). Sa carte Études (catalogue documents) RESTE en place et continue de produire le PDF.
@@ -82,49 +83,55 @@ export const MODULES: ModuleDef[] = [
   { key: 'risques', num: 'M10', group: 'parcelle', phare: true,
     label: 'Pièges et risques', desc: 'Ce qui peut bloquer le projet, à vérifier avant d\'acheter.' },
 
-  // 6. Remonter le temps — la frise des faits datés + le comparateur d'orthos.
+  // 6. ERP · état des risques — M33 (COCORICO-3 lot 1). RETOUCHES-1216 (2) : carte AU MENU Outils,
+  // juste après « Pièges et risques ». L'outil reste AUSSI dans la page Études (carte « Toutes les
+  // études ») et derrière le bouton ERP de la fiche (§Risques) — même clé, même écran.
+  { key: 'erp', num: 'M33', group: 'parcelle',
+    label: 'ERP · état des risques', desc: 'L’état des risques officiel de Géorisques, à l’adresse de la parcelle.' },
+
+  // 7. Remonter le temps — la frise des faits datés + le comparateur d'orthos.
   { key: 'temps', num: 'M08', group: 'parcelle',
     label: 'Remonter le temps', desc: 'La parcelle vue du ciel d\'une année sur l\'autre, image après image.' },
 
-  // 7. Comparer des parcelles.
+  // 8. Comparer des parcelles.
   { key: 'comparer', num: 'A8', group: 'parcelle',
     label: 'Comparer des parcelles', desc: 'Plusieurs parcelles mises côte à côte, critère par critère.' },
 
-  // 8. Assemblage — le potentiel de parcelles voisines réunies.
+  // 9. Assemblage — le potentiel de parcelles voisines réunies.
   { key: 'assemblage', num: 'M16', group: 'parcelle', phare: true,
     label: 'Assemblage', desc: 'Le potentiel de plusieurs parcelles voisines réunies en un projet.' },
 
-  // 9. Gabarit réglementaire — M24. GABARIT-OUTIL-1 : carte REMISE au menu Outils (le `hidden` de
+  // 10. Gabarit réglementaire — M24. GABARIT-OUTIL-1 : carte REMISE au menu Outils (le `hidden` de
   // OUTILS-ETUDES-1 est retiré). La carte ouvre l'écran de l'outil (COMPONENTS.gabarit → Gabarit.tsx) :
   // panneau, zone d'implantation, 3D, et le bouton admin « Vue 3D pilote » (data-gabarit-viewer-3d).
   // La carte Études (catalogue.ts) reste en place et produit toujours le PDF ; route #m=gabarit conservée.
   { key: 'gabarit', num: 'M24', group: 'parcelle',
     label: 'Gabarit réglementaire', desc: 'Où et jusqu’où implanter, selon les règles.' },
 
-  // 10. Taxe d'aménagement — K3 : assiette, part communale/départementale, barème servi par le back.
+  // 11. Taxe d'aménagement — K3 : assiette, part communale/départementale, barème servi par le back.
   { key: 'taxe-amenagement', num: 'K3', group: 'parcelle',
     label: 'Taxe d\'aménagement', desc: 'Le montant de la taxe d\'aménagement du projet, calculé d\'avance.' },
 
-  // 11. Courrier propriétaire — M09 : le client prépare, LABUSE envoie.
+  // 12. Courrier propriétaire — M09 : le client prépare, LABUSE envoie.
   { key: 'courriers', num: 'M09', group: 'parcelle',
     label: 'Courrier propriétaire', desc: 'Écrivez au propriétaire : LABUSE met en forme et envoie.' },
 
   // ── Prospecter ──
-  // 12. Scan patrimoine — RETOURS-4 S7 : absorbe « Veille promoteurs » (S3 aliasé, onglet « Ce qu'ils construisent »).
+  // 13. Scan patrimoine — RETOURS-4 S7 : absorbe « Veille promoteurs » (S3 aliasé, onglet « Ce qu'ils construisent »).
   { key: 'patrimoine', num: 'M02', group: 'prospecter', phare: true,
     label: 'Scan patrimoine', desc: 'Tout ce qu\'un propriétaire possède et construit sur l\'île.' },
   { key: 'veille-promoteurs', num: 'S3', group: 'prospecter', hidden: true,
     label: 'Veille promoteurs', desc: 'Les opérations sont désormais dans « Scan patrimoine » (onglet « Ce qu\'ils construisent »).' },
 
-  // 13. Unités foncières — OUTILS-MUSCLER-3 : assiettes contiguës d'un même propriétaire PM (parcel_blocs).
+  // 14. Unités foncières — OUTILS-MUSCLER-3 : assiettes contiguës d'un même propriétaire PM (parcel_blocs).
   { key: 'blocs-fonciers', num: 'M29', group: 'prospecter',
     label: 'Unités foncières', desc: 'Parcelles voisines rattachées à une même personne.' },
 
-  // 14. Successions à venir — OUTILS-MUSCLER-1 A : radar patrimonial (jamais « est en succession »).
+  // 15. Successions à venir — OUTILS-MUSCLER-1 A : radar patrimonial (jamais « est en succession »).
   { key: 'successions', num: 'M28', group: 'prospecter',
     label: 'Successions à venir', desc: 'Parcelles de sociétés repérées par l’âge des dirigeants.' },
 
-  // 15. Solaire et piscines — M26 : toits exposés + piscines (parcel_solar/PVGIS, gelé 11/07/2026).
+  // 16. Solaire et piscines — M26 : toits exposés + piscines (parcel_solar/PVGIS, gelé 11/07/2026).
   { key: 'prospection-solaire', num: 'M26', group: 'prospecter',
     label: 'Solaire et piscines', desc: 'Les toits bien exposés et les piscines déjà construites.' },
 
@@ -152,13 +159,6 @@ export const MODULES: ModuleDef[] = [
   // continuent de résoudre l'outil ; simplement plus de carte au Rail. Le menu reste à 14.
   { key: 'page-acquereur', num: 'M32', group: 'parcelle', hidden: true,
     label: 'Page acquéreur', desc: 'Ce que votre client peut faire de la maison ou du terrain, à lui remettre.' },
-
-  // ERP · état des risques — COCORICO-3 lot 1 (M33). Comme Page acquéreur : part d'une parcelle et
-  // produit un document officiel (Géorisques/ERRIAL) → sa place est la page Études (carte « Toutes les
-  // études »), pas le menu Outils. `hidden` : la carte Études et le bouton ERP de la fiche (§Risques)
-  // résolvent l'outil ; pas de carte au Rail.
-  { key: 'erp', num: 'M33', group: 'parcelle', hidden: true,
-    label: 'ERP · état des risques', desc: 'L’état des risques officiel de Géorisques, à l’adresse de la parcelle.' },
 
   // ── RETIRÉS DU PRODUIT (dormants — composants, endpoints et tests conservés au dépôt) ──
   // M137-K : « Radar des ventes » (M25 — recouvre l'Analyse LABUSE). · M137-N : « Foncier fantôme » (M07,
