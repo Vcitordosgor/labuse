@@ -463,8 +463,8 @@ interface Measure {
 //    (la parcelle, sur laquelle le Gabarit centre déjà) ;
 //  · CLIC sur N/E/S/O place la caméra de ce côté (ce cardinal devient le « haut ») ;
 //  · ◎ « Recentrer » (sous la sphère) rétablit la vue de départ de la parcelle sélectionnée ou ciblée.
-//  La sphère SUIT la vue (aiguille + aplatissement se mettent à jour, y compris sur Ctrl + glisser, qui
-//  reste actif sur la carte).
+//  La sphère SUIT la vue (aiguille + aplatissement se mettent à jour). RETOUCHES-1216 : la rotation et
+//  l'inclinaison au GESTE sur la carte sont bloquées — la sphère et le bouton 3D sont les seuls pilotes.
 function Controle3D({ map, pivot, onNavigate, onRecenter }: {
   map: React.RefObject<maplibregl.Map | null>
   pivot?: LngLat
@@ -794,7 +794,15 @@ export function MapView() {
       maxBounds: REUNION_MAXBOUNDS,
       minZoom: 8,
       maxZoom: 19,
+      // RETOUCHES-1216 (1) — la carte se DÉPLACE et ZOOME, le nord reste en haut : rotation et
+      // inclinaison BLOQUÉES au geste (clic droit / Ctrl + glisser, trackpad, deux doigts, clavier).
+      // Le bouton 3D et la sphère d'orientation pilotent la caméra par easeTo → inchangés.
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
     })
+    m.touchZoomRotate.disableRotation()   // pincer = zoom seul (plus de rotation à deux doigts)
+    m.keyboard.disableRotation()          // flèches = déplacement seul (Maj + flèches ne tourne plus)
     map.current = m
     // Les gestes natifs émettent originalEvent. Les animations de l’application
     // émettent aussi movestart, mais doivent pouvoir aller au bout de leur cadrage.
