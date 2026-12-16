@@ -493,6 +493,8 @@ export interface Fiche {
     // RETOURS-11F3 F10 — dispositifs valables sur toute La Réunion (zonage B1, TVA DOM 8,5 / 2,1 LLS)
     dispositifs_dom?: { libelle: string; detail: string; source: string }[]
   } | null
+  // DONNEES-1216 — voie nommée la plus proche (≤ 15 m), BD TOPO IGN. null si aucune.
+  voie_desserte?: { nom: string; distance_m: number; source?: string } | null
   // M106 P4 — PROXIMITÉS (distance, jamais un booléen) : transport + ligne HT (contrainte).
   proximites?: {
     indisponible?: boolean; raison?: string   // M125 — état PANNE (≠ absence)

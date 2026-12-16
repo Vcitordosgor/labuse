@@ -1439,6 +1439,22 @@ SOURCES: list[dict] = [
          technical_notes="SOUS CONVENTION (SOURCES-1 lot 7) — DVF enrichi (typologie fine, "
                          "acheteurs/vendeurs). En attendant : DVF ouvert + échantillon producteur "
                          "Région (lot 4)."),
+    # ── DONNEES-1216 (3) — mobilité douce ──
+    dict(name="Aménagements cyclables Île de la Réunion (Geovelo / OSM)", category="acces",
+         provider="Geovelo (d'après OpenStreetMap) — data.gouv.fr",
+         access_type="import Parquet", status=S.CONNECTE, reliability_level=R.VERIFIE,
+         source_millesime="Parquet mensuel Geovelo (data.gouv.fr)",
+         documentation_url="https://www.data.gouv.fr/datasets/amenagements-cyclables-ile-de-la-reunion",
+         endpoint_url="https://www.data.gouv.fr/api/1/datasets/amenagements-cyclables-ile-de-la-reunion/",
+         legal_notes="ODbL (Open Database License) — attribution obligatoire : « © les contributeurs "
+                     "OpenStreetMap, Geovelo ». Base partagée à l'identique : toute base DÉRIVÉE "
+                     "redistribuée reste sous ODbL.",
+         technical_notes="DONNEES-1216 — tronçons d'aménagements cyclables au schéma national (BNAC), "
+                         "toute l'île. spatial_layers kind='piste_cyclable' (subtype = type d'aménagement "
+                         "BNAC), `labuse ingest-pistes-cyclables` (dernière ressource Parquet, duckdb). "
+                         "Garde-fou 974 : code commune 974xx ET géométrie dans l'emprise de l'île. "
+                         "Couche carte famille transport (Transport et mobilité). Information de contexte, "
+                         "non opposable."),
 ]
 
 
@@ -1658,6 +1674,7 @@ MODE_ET_CADENCE: dict[str, tuple[str, int | None, str]] = {
     # SOURCES-2 lot 3 — les trois sources nouvelles.
     "Systèmes d'endiguement et zones protégées (DEAL Lizmap)": ("one_shot", 365, "proposee"),
     "Carte hypsométrique du littoral (DEAL Lizmap)": ("one_shot", None, "sans_objet"),
+    "Aménagements cyclables Île de la Réunion (Geovelo / OSM)": ("cron_mensuel", 30, "declaree"),
     "BAN PLUS — lien adresse ↔ bâtiment (IGN)": ("cron_mensuel", 30, "proposee"),
     "RNB — Référentiel National des Bâtiments": ("cron_mensuel", 30, "proposee"),
     "OCS GE (IGN) — occupation du sol et artificialisation": ("one_shot", 365, "proposee"),

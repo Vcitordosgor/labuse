@@ -80,3 +80,25 @@
   popup:
     - { champ: commune, libelle: "Commune" }
   legende: "Limites administratives des 24 communes"
+
+# DONNEES-1216 (4) — zonages d'assainissement (GPU, typeinf 19), servis UNIQUEMENT là où la couverture
+# est COMPLÈTE. Mesure 16/12/2026 (centroïde de chaque parcelle U/AU du PLU calibré dans un zonage) :
+# Le Port 97,6 % · L'Étang-Salé 95,8 % → complètes ; Saint-Denis 91,2 % · Saint-Paul 75,2 % → partielles
+# (non servies en couche) ; 20 autres communes : aucun zonage publié au GPU. Seuil retenu : ≥ 95 %.
+# Rejouer : scripts/donnees_1216_couverture_assainissement.sql.
+- kind: zonage_assainissement
+  nom: "Zonages d'assainissement"
+  famille: reseaux
+  geometrie: polygone
+  i: "Zonage réglementaire d'assainissement (collectif / non collectif) publié au Géoportail de l'urbanisme. Affiché seulement pour les communes dont le zonage couvre au moins 95 % des parcelles urbaines : Le Port, L'Étang-Salé. Ailleurs, zonage absent ou partiel."
+  note: "Pas de zonage complet publié pour les 22 autres communes (Saint-Denis et Saint-Paul : partiels)."
+  source: { table: spatial_layers, geom: geom_2975, srid: 2975, where: "m.kind = 'zonage_assainissement' AND m.commune IN ('Le Port', 'L''Étang-Salé')" }
+  style: { couleur_propriete: subtype, opacite: 0.35, trait: "#0b0f14" }
+  niveaux:
+    - { id: collectif, propriete: subtype, valeur: collectif, couleur: "#4FA8E0", legende: "Assainissement collectif" }
+    - { id: anc,       propriete: subtype, valeur: anc,       couleur: "#E8935A", legende: "Assainissement non collectif" }
+  popup:
+    - { champ: libelle, libelle: "Zonage" }
+    - { champ: commune, libelle: "Commune" }
+    - { champ: source, libelle: "Source" }
+  legende: "Zonage d'assainissement — collectif (bleu) / non collectif (orange) · Le Port, L'Étang-Salé"

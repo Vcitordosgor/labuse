@@ -81,6 +81,9 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
     # de la couche (état propriété actuelle) est lue en direct dans dgfip_parcelles_pm, jamais copiée.
     "epf_portages": Rt(("epf_portages",), couches=("foncier_epf",),
                        millesime="EPF Réunion — fiches d'acquisitions (stock figé 2021)"),
+    # DONNEES-1216 (3) — aménagements cyclables Geovelo / OSM (ODbL) → couche carte piste_cyclable.
+    "pistes_cyclables_geovelo": Rt(("spatial_layers",), couches=("piste_cyclable",),
+                                   millesime="Geovelo d'après OSM — Parquet mensuel data.gouv.fr (déc. 2026)"),
     # ── urbanisme ───────────────────────────────────────────────────────────────────
     "gpu_plu_api_carto": Rt(("spatial_layers", "plu_reglement_extrait"),
                             couches=("plu_gpu_zone", "plu_gpu_prescription"),
@@ -277,7 +280,8 @@ RESERVOIR_TABLES: dict[str, ReservoirTables] = {
     "enaf_cerema": Rt(("commune_conso_enaf",),
                       millesime="conso ENAF 2021-2024 (portail artificialisation, Cerema)"),
     # ── géographie physique / imagerie ─────────────────────────────────────────────
-    "bd_topo": Rt(("spatial_layers",),
+    # DONNEES-1216 (2) — voirie_nom_bdtopo : moisson des noms de voie (troncon_de_route) rattachés à la voirie.
+    "bd_topo": Rt(("spatial_layers", "voirie_nom_bdtopo"),
                   # SOURCES-4 lot 2 — thèmes non doublon ajoutés : cimetière, constructions
                   # linéaires/surfaciques (mur soutènement/barrage), zone d'activité, bassin versant.
                   # COUCHES-REGISTRE-2 lot 1 — `axe_structurant` et `ligne_ht` (HTB) RATTACHÉS ICI :

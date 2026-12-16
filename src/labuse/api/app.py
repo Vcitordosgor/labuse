@@ -6043,6 +6043,9 @@ def _q_v2_fiche(db: Session, idu: str, run_label: str | None = None) -> dict:
         # M106 P4 — PROXIMITÉS (arbitrage : distance, jamais un booléen) : arrêt, pôle
         # d'échange (statut + concordance OSM↔GTFS dite), téléphérique, ligne HT (contrainte).
         "proximites": _proximites_block(db, idu),
+        # DONNEES-1216 (2) — nom de la voie de desserte : voie NOMMÉE la plus proche (≤ 15 m) de la
+        # couche voirie (attrs.nom_voie, BD TOPO IGN, Licence Ouverte 2.0). None si aucune — rien d'inventé.
+        "voie_desserte": _voie_desserte_block(db, idu),
         # RETOURS-7 Z5 — « À proximité » : équipements du quotidien nommés + distance (moteur BPE déjà
         # branché, aucun nouveau calcul). Une ligne compacte, pas un bloc.
         "proximites_equipements": _proximites_equipements_block(db, idu),
@@ -7370,6 +7373,19 @@ def _anc_block(db: Session, idu: str) -> dict:
     # Mémorisée en process (TTL 60 s) : valeur IDENTIQUE, calculée une fois au lieu de par fiche.
     out["couverture"] = _mem_cached(("anc-couverture",), 60.0, lambda: couverture_anc(db))
     return out
+
+
+def _voie_desserte_block(db: Session, idu: str) -> dict | None:
+    """DONNEES-1216 — {nom, distance_m, source} de la voie nommée la plus proche, ou None."""
+    from ..ingestion.voirie_noms import nom_voie_desserte
+    try:
+        v = nom_voie_desserte(db, idu)
+    except Exception:  # noqa: BLE001 — jamais de 500 sur la fiche ; absence honnête
+        db.rollback()
+        return None
+    if v:
+        v["source"] = "IGN BD TOPO (nom de voie BAN) — Licence Ouverte 2.0"
+    return v
 
 
 def _gestionnaires_block(commune: str) -> dict | None:

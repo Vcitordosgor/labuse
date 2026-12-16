@@ -171,6 +171,7 @@ NOM_VERS_SLUG = {
     'LiDAR HD — MNH 50 cm (IGN)': 'lidar_hd_mnh',
     'DGFiP — parcelles des personnes morales': 'dgfip_parcelles_pm',
     "EPF Réunion, fiches d'acquisitions": 'epf_portages',   # EPF-1 — réservoir epf_portages
+    "Aménagements cyclables Île de la Réunion (Geovelo / OSM)": 'pistes_cyclables_geovelo',   # DONNEES-1216
     "ZFANG — zone franche d'activité nouvelle génération (Légifrance)": 'zfang',
     "FRR ex-ZRR — zone spéciale d'action rurale (Légifrance)": 'frr_ex_zrr',
     'Transport public — GTFS (PAN, 7 réseaux)': 'gtfs_pan',

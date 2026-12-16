@@ -557,16 +557,22 @@ def _ligne_ravine_dpf(db, idu: str, base: dict) -> dict:
     if not _present(db, "dpf"):
         out.update(result="UNKNOWN", detail=phrase("dpf"))
         return out
-    d = db.execute(text(
-        "SELECT min(ST_Distance(p.geom_2975, s.geom_2975)) FROM parcels p JOIN spatial_layers s "
-        "ON s.kind = 'dpf' AND ST_DWithin(p.geom_2975, s.geom_2975, 10) WHERE p.idu = :i"),
-        {"i": idu}).scalar()
+    # DONNEES-1216 (1) : la ravine la plus proche porte son NOM (attrs.toponyme, DEAL) — dit sur la ligne.
+    r = db.execute(text(
+        "SELECT ST_Distance(p.geom_2975, s.geom_2975) AS d, NULLIF(trim(s.attrs->>'toponyme'), '') AS nom "
+        "FROM parcels p JOIN spatial_layers s "
+        "ON s.kind = 'dpf' AND ST_DWithin(p.geom_2975, s.geom_2975, 10) WHERE p.idu = :i "
+        "ORDER BY 1, (s.attrs->>'toponyme') IS NULL LIMIT 1"),
+        {"i": idu}).mappings().first()
+    d = r["d"] if r else None
+    nom = r["nom"] if r else None
     if d is None:
         out.update(result="PASS", severity=None,
                    detail="Hors voisinage immédiat (10 m) d'une ravine du domaine public fluvial.")
     else:
         out.update(result="SOFT_FLAG", severity="MOYEN",
-                   detail=(f"Ravine du domaine public fluvial à {round(float(d))} m — recul de berge et "
+                   detail=(f"{nom + ' (domaine public fluvial)' if nom else 'Ravine du domaine public fluvial'}"
+                           f" à {round(float(d))} m — recul de berge et "
                            "servitude de marchepied à vérifier."))
     return out
 

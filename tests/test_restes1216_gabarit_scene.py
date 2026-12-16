@@ -36,6 +36,8 @@ def client_non_admin(monkeypatch):
                          "statut_compte": "actif", "acces": "complet"} if cookie else None))
     monkeypatch.setattr(scene_mod, "build_scene", lambda db, idu, use_cache=True: _SceneFactice())
     monkeypatch.setattr(ortho_mod, "ortho_pour_scene", lambda scene: None)   # jamais l'IGN en test
+    import labuse.api.app as app_mod   # garde CORRECTION-4 : la parcelle factice « existe » (sans base)
+    monkeypatch.setattr(app_mod, "_etat_parcelle_requete", lambda idu: "existe")
     c = TestClient(app, base_url="https://testserver")
     c.cookies.set(auth.COOKIE, "u.session-client-non-admin")
     return c

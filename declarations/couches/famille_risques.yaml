@@ -31,11 +31,11 @@ donnees:
   - quoi:  dpf_couche
     ou:    { rang: 10, etat: en_tete, section: "Hydrographie" }
     comment: { libelle: "Ravines et reculs (DPF)", format: liste, i: "Ravines du domaine public fluvial (DEAL) et leurs reculs — inconstructibilité de berge. (Absorbe la couche ravine, fusion recette.)" }
-    carte: { kind: dpf, agregat: false, famille: risques, geometrie: ligne, zoom_min: 0, rang_carte: 62, style: { couleur: "#4FC3E8", epaisseur: 2.0, opacite: 0.9 }, popup: [ { champ: toponyme, libelle: "Toponyme" }, { champ: typologie, libelle: "Type" }, { champ: classe, libelle: "Classe" } ], legende: "Ravine DPF (recul inconstructible)" }
+    carte: { kind: dpf, agregat: false, famille: risques, geometrie: ligne, zoom_min: 0, rang_carte: 62, etiquette: { propriete: toponyme, zoom_min: 13 }, style: { couleur: "#4FC3E8", epaisseur: 2.0, opacite: 0.9 }, popup: [ { champ: toponyme, libelle: "Toponyme" }, { champ: typologie, libelle: "Type" }, { champ: classe, libelle: "Classe" } ], legende: "Ravine DPF (recul inconstructible)" }
     absence: "Ravines DPF : aucune ravine du domaine public fluvial dans l'emprise visible."
     absence_type: absente_ici
     statut_juridique: opposable
-    pourquoi: "Recul de berge opposable ; rendu identique (#4FC3E8)."
+    pourquoi: "Recul de berge opposable ; rendu identique (#4FC3E8). DONNEES-1216 : nom de la ravine (toponyme DEAL) en étiquette le long du tracé dès z13."
 ---
 surface:   couche_endiguement
 nom:       "Systèmes d'endiguement"

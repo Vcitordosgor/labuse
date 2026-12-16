@@ -168,7 +168,8 @@ export function ReseauxSection({ f }: { f: Fiche; idu: string }) {
       ton: acces.result === 'PASS' ? 'vert' : 'ambre',
       nom: 'Voie publique',
       resultat: dist ? dist.charAt(0).toUpperCase() + dist.slice(1) : (det.split(' — ')[0] || 'Accès voirie'),
-      desc: det.replace(/\s*:.*$/, '') + '.',
+      // DONNEES-1216 : le NOM de la voie de desserte (BD TOPO) quand la donnée le donne.
+      desc: (f.voie_desserte?.nom ? `${f.voie_desserte.nom} · ` : '') + det.replace(/\s*:.*$/, '') + '.',
     })
   }
 

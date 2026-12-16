@@ -1295,6 +1295,37 @@ def voirie_compute_cmd() -> None:
         raise
 
 
+@app.command("voirie-noms")
+def voirie_noms_cmd(moisson: bool = typer.Option(True, help="Relire la BD TOPO (sinon rattacher seulement).")) -> None:
+    """DONNEES-1216 — noms de voie (BD TOPO IGN, Licence Ouverte 2.0) posés sur la couche voirie
+    (attrs.nom_voie). Idempotent : moisson → voirie_nom_bdtopo, puis rattachement."""
+    from .ingestion import voirie_noms
+    with session_scope() as s:
+        if moisson:
+            st = voirie_noms.moissonner(s, log=typer.echo)
+            s.commit()
+            typer.echo(f"✓ moisson : {st}")
+        st2 = voirie_noms.rattacher(s)
+        s.commit()
+        # attrs modifiés sans nouvel objet (created_at inchangé) → purge + bump de version du tuyau.
+        from .api.couches_tuyau import _invalider_cache_persistant_overlays
+        _invalider_cache_persistant_overlays(s)
+    typer.echo(f"✓ rattachement : {st2}")
+
+
+@app.command("ingest-pistes-cyclables")
+def ingest_pistes_cyclables_cmd(fichier: str = typer.Option(None, help="Parquet local (sinon dernière ressource data.gouv).")) -> None:
+    """DONNEES-1216 — aménagements cyclables Geovelo/OSM (ODbL) → spatial_layers kind='piste_cyclable'.
+    Garde-fou 974 (commune 974xx + emprise). Idempotent."""
+    from .ingestion import pistes_cyclables
+    with session_scope() as s:
+        st = pistes_cyclables.ingerer(s, fichier=fichier, log=typer.echo)
+        s.commit()
+        from .api.couches_tuyau import _invalider_cache_persistant_overlays
+        _invalider_cache_persistant_overlays(s)
+    typer.echo(f"✓ pistes cyclables : {st}")
+
+
 #: M80 — tables run-scoped connues qui portent une colonne run_id/run_label (découvertes en base au
 #: lancement ; cette liste sert de repli/documentation). Le cycle de vie d'un run est ATOMIQUE :
 #: un run se crée et se PURGE dans TOUTES ces tables ensemble (défaut #1 du RAPPORT_M80).

@@ -107,6 +107,10 @@ class CoucheTuyau:
     # RETOUCHES-1216 (4 bis) — couche servie FUSIONNÉE (cf. `_source_fusionnee`) : clé du cache persistant
     # distincte, pour ne jamais resservir une tuile non fusionnée calculée avant le changement.
     fusion: bool = False
+    # DONNEES-1216 : une couche LINÉAIRE ÉTIQUETÉE (nom le long du tracé : ravines, voies) ne passe pas
+    # par ST_Subdivide — les morceaux sont trop courts pour porter le nom (aucune étiquette rendue),
+    # et la table dérivée ne suit pas les attributs posés après son build (attrs.nom_voie).
+    sans_subdivise: bool = False
 
     @property
     def cle_cache(self) -> str:
@@ -185,6 +189,10 @@ def _props_referencees(carte: dict) -> list[str]:
     for champ in carte.get("popup") or []:
         if isinstance(champ, dict):
             ajoute(champ.get("champ"))
+    # DONNEES-1216 : la propriété d'étiquette doit être portée par la tuile (sinon calque vide).
+    etq = carte.get("etiquette")
+    if isinstance(etq, dict):
+        ajoute(etq.get("propriete"))
     return vus
 
 
@@ -221,6 +229,7 @@ def registre() -> dict[str, CoucheTuyau]:
                 kind=kind, resolution=tuple(res), zoom_min=int(c.get("zoom_min") or 0),
                 geometrie=c.get("geometrie") or "polygone", props=tuple(props),
                 contour_seul=bool((c.get("style") or {}).get("contour_seul")),
+                sans_subdivise=bool(c.get("etiquette")) and (c.get("geometrie") == "ligne"),
             )
             # RETOUCHES-1216 (4 bis) — `fusion` déclarée : source = entités qui se chevauchent réunies.
             src_f = _source_fusionnee(tuple(res), c["fusion"]) if isinstance(c.get("fusion"), dict) else None
@@ -234,8 +243,14 @@ def registre() -> dict[str, CoucheTuyau]:
         for c in _charger_hors_registre():
             src = c.get("source") or {}
             kind = c["kind"]
-            props = [(nom, f"m.{nom}") for nom in _props_referencees(c)
-                     if _IDENT.match(nom) and nom not in ("subtype", "name")]
+            if (src.get("table") or "spatial_layers") == "spatial_layers":
+                # DONNEES-1216 : une couche hors registre LUE dans spatial_layers (filtre propre)
+                # résout ses propriétés comme les autres (colonnes + attrs jsonb).
+                props = [(nom, e) for nom in _props_referencees(c)
+                         if (e := _expr_pour(nom)) is not None]
+            else:
+                props = [(nom, f"m.{nom}") for nom in _props_referencees(c)
+                         if _IDENT.match(nom) and nom not in ("subtype", "name")]
             reg[kind] = CoucheTuyau(
                 kind=kind, resolution=(), zoom_min=int(c.get("zoom_min") or 0),
                 geometrie=c.get("geometrie") or "polygone", props=tuple(props),
@@ -257,6 +272,7 @@ def registre() -> dict[str, CoucheTuyau]:
                         # COUCHES-RECETTE-1 : jamais de subdivise pour une couche contour_seul (sinon
                         # ni fond ni bord — cf. bassin versant). Elle reste sur spatial_layers.
                         if v.table == "spatial_layers" and v.resolution and not v.contour_seul \
+                                and not v.sans_subdivise \
                                 and all(sk in subd for sk, _ in v.resolution):
                             reg[k] = _replace(v, table="tuyau_subdivise")
                 # COUCHES-RECETTE-1 (Lot B) : piscines dédoublonnées + niveau → repointées sur
