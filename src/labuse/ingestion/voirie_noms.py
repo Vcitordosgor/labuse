@@ -9,7 +9,8 @@ d'adressage officiel, en casse normale ; à défaut, le toponyme de route nommé
 nom reste sans nom.
 
 Deux temps, idempotents :
-  1. moisson → table `voirie_nom_bdtopo` (cleabs, nom, numero, geom_2975) — TRUNCATE + réinsert ;
+  1. moisson → table `voirie_nom_bdtopo` (cleabs, nom, numero, geom_2975) — staging contrôlée
+     puis swap atomique (`injection_sure.remplacer_servie`) ;
      bornée à l'emprise de l'île (garde-fou 974 par coordonnées + INSEE 974xx quand présent) ;
   2. rattachement → `spatial_layers.attrs.nom_voie` (+ `numero_route`) de la voirie : par `cleabs`
      quand la ligne le porte, sinon par géométrie (même tronçon : distance de Hausdorff < 2 m).
@@ -46,54 +47,76 @@ def _est_974(p: dict) -> bool:
     return (not ins) or any(str(i).startswith("974") for i in ins)
 
 
-def moissonner(session, log=print) -> dict:
+def _preparer(session) -> None:
     session.execute(text("""
         CREATE TABLE IF NOT EXISTS voirie_nom_bdtopo (
             cleabs text PRIMARY KEY, nom text, numero text, geom_2975 geometry(Geometry, 2975))"""))
-    session.execute(text("TRUNCATE voirie_nom_bdtopo"))
-    n, rejet, start = 0, 0, 0
-    with httpx.Client(timeout=180) as c:
-        while True:
-            params = {"SERVICE": "WFS", "VERSION": "2.0.0", "REQUEST": "GetFeature",
-                      "TYPENAMES": TYPENAME, "OUTPUTFORMAT": "application/json", "BBOX": BBOX,
-                      "PROPERTYNAME": PROPS, "COUNT": PAGE, "STARTINDEX": start, "SORTBY": "cleabs"}
-            for essai in range(4):
-                try:
-                    r = c.get(WFS, params=params)
-                    r.raise_for_status()
-                    feats = r.json().get("features") or []
+
+
+def moissonner(session, log=print, client=None) -> dict:
+    """Moisson BD TOPO → `voirie_nom_bdtopo`, remplacée par `injection_sure.remplacer_servie` (staging
+    contrôlée puis swap atomique ; moisson vide ou interrompue → refus, table servie intacte)."""
+    import json as _json
+
+    from . import injection_sure
+
+    st = {"n": 0, "rejet": 0, "lus": 0}
+
+    def charger(conn, staging: str) -> None:
+        own = client is None
+        c = client or httpx.Client(timeout=180)
+        try:
+            start = 0
+            while True:
+                params = {"SERVICE": "WFS", "VERSION": "2.0.0", "REQUEST": "GetFeature",
+                          "TYPENAMES": TYPENAME, "OUTPUTFORMAT": "application/json", "BBOX": BBOX,
+                          "PROPERTYNAME": PROPS, "COUNT": PAGE, "STARTINDEX": start, "SORTBY": "cleabs"}
+                for essai in range(4):
+                    try:
+                        r = c.get(WFS, params=params)
+                        r.raise_for_status()
+                        feats = r.json().get("features") or []
+                        break
+                    except Exception:  # noqa: BLE001 — Géoplateforme intermittente : on réessaie
+                        if essai == 3:
+                            raise
+                        time.sleep(5 * (essai + 1))
+                rows = []
+                for f in feats:
+                    p = f.get("properties") or {}
+                    if not f.get("geometry") or not _est_974(p):
+                        st["rejet"] += 1
+                        continue
+                    nom = nom_du_troncon(p)
+                    if not nom:
+                        continue
+                    rows.append({"c": p.get("cleabs"), "n": nom, "num": (p.get("cpx_numero") or None),
+                                 "g": _json.dumps(f["geometry"])})
+                if rows:
+                    conn.execute(text(f"""
+                        INSERT INTO "{staging}" (cleabs, nom, numero, geom_2975)
+                        SELECT :c, :n, :num, ST_Transform(ST_Force2D(ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326)), 2975)
+                        WHERE ST_Intersects(ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326),
+                                            ST_MakeEnvelope(55.10, -21.45, 55.95, -20.80, 4326))
+                        ON CONFLICT (cleabs) DO NOTHING"""), rows)
+                    st["n"] += len(rows)
+                start += len(feats)
+                st["lus"] = start
+                log(f"  voirie-noms : {start} tronçons lus, {st['n']} nommés")
+                if len(feats) < PAGE:
                     break
-                except Exception:  # noqa: BLE001 — Géoplateforme intermittente : on réessaie
-                    if essai == 3:
-                        raise
-                    time.sleep(5 * (essai + 1))
-            rows = []
-            for f in feats:
-                p = f.get("properties") or {}
-                if not f.get("geometry") or not _est_974(p):
-                    rejet += 1
-                    continue
-                nom = nom_du_troncon(p)
-                if not nom:
-                    continue
-                import json as _json
-                rows.append({"c": p.get("cleabs"), "n": nom, "num": (p.get("cpx_numero") or None),
-                             "g": _json.dumps(f["geometry"])})
-            if rows:
-                session.execute(text("""
-                    INSERT INTO voirie_nom_bdtopo (cleabs, nom, numero, geom_2975)
-                    SELECT :c, :n, :num, ST_Transform(ST_Force2D(ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326)), 2975)
-                    WHERE ST_Intersects(ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326),
-                                        ST_MakeEnvelope(55.10, -21.45, 55.95, -20.80, 4326))
-                    ON CONFLICT (cleabs) DO NOTHING"""), rows)
-                n += len(rows)
-            start += len(feats)
-            log(f"  voirie-noms : {start} tronçons lus, {n} nommés")
-            if len(feats) < PAGE:
-                break
+        finally:
+            if own:
+                c.close()
+
+    injection_sure.remplacer_servie(
+        session, table="voirie_nom_bdtopo", charger_staging=charger, preparer=_preparer,
+        a_geometrie=True, couverture_974_min=0, delta_max_pct=35.0, like_including="ALL",
+        alerter=injection_sure.alerte_injection("voirie_nom_bdtopo", "IGN BD TOPO — troncon_de_route"),
+        log=log)
     session.execute(text("CREATE INDEX IF NOT EXISTS voirie_nom_bdtopo_g ON voirie_nom_bdtopo USING gist (geom_2975)"))
     session.execute(text("ANALYZE voirie_nom_bdtopo"))
-    return {"lus": start, "nommes": n, "rejet_hors_974": rejet}
+    return {"lus": st["lus"], "nommes": st["n"], "rejet_hors_974": st["rejet"]}
 
 
 def rattacher(session) -> dict:
