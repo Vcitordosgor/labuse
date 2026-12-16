@@ -757,6 +757,13 @@ def ingest_bdtopo(session, bbox, commune, run_id, sids, kind: str, typename: str
 NATURES_RAVINE_PAR_COMMUNE: dict[str, tuple[str, ...]] = {
     "Saint-Philippe": ("Ravine", "Ecoulement naturel", "Écoulement naturel")}
 
+#: RESTES-1216 — décision Vic 16/12/2026 : un « Écoulement naturel » ne compte comme ravine QUE s'il
+#: porte un nom (cours d'eau nommé de la BD TOPO). Les 409 tronçons sans nom de Saint-Philippe
+#: (203 km de petits écoulements) mettaient 20 % des parcelles « près d'une ravine », plus de quatre
+#: fois Saint-Joseph et Sainte-Rose qui n'ont que la nature « Ravine ». Gardés en sauvegarde
+#: (`spatial_layers_bak_sph_sans_nom`), retirés de la couche lue par la cascade et la couverture.
+NATURES_RAVINE_NOM_OBLIGATOIRE: frozenset[str] = frozenset({"Ecoulement naturel", "Écoulement naturel"})
+
 
 def ingest_ravines(session, bbox, commune, run_id, sids, page_size: int = 1000,
                    natures: tuple[str, ...] | None = None) -> int:
@@ -779,6 +786,8 @@ def ingest_ravines(session, bbox, commune, run_id, sids, page_size: int = 1000,
             if not f.get("geometry") or nature not in natures:
                 continue
             topo = p.get("cpx_toponyme_de_cours_d_eau") or p.get("cpx_toponyme_d_entite_de_transition")
+            if nature in NATURES_RAVINE_NOM_OBLIGATOIRE and not (topo or "").strip():
+                continue                  # RESTES-1216 — écoulement sans nom : pas une ravine
             _insert_layer(session, "ravine", "ravine",
                           topo or ("Ravine (BD TOPO)" if nature == "Ravine" else f"Ravine — {nature.lower()} (BD TOPO)"),
                           f["geometry"], sids.get(KIND_SOURCE["ravine"]), commune, run_id,
