@@ -102,6 +102,20 @@ function Row({ idu, right, sub, fiche, hoverFull }: { idu: string; right?: React
 const fmt = fmtInt
 
 /** Pousse résultats sur la carte (surlignage violet + géométries propres) — et nettoie en sortie. */
+type ParDroit = Record<string, { recensees?: number } | undefined>
+
+/** RESTES-1216 (b) — « aucune parcelle en propriété · 3 en gestion » quand la société n'a que des droits
+ *  autres que la propriété ; null si elle n'a rien du tout (message « aucune parcelle » d'origine). */
+export function phraseSansPropriete(pd: ParDroit | undefined | null): string | null {
+  const g = pd?.gestion?.recensees ?? 0
+  const a = pd?.autres?.recensees ?? 0
+  if (g + a === 0) return null
+  const morceaux = ['aucune parcelle en propriété']
+  if (g > 0) morceaux.push(`${g.toLocaleString('fr-FR')} en gestion`)
+  if (a > 0) morceaux.push(`${a.toLocaleString('fr-FR')} avec un autre droit`)
+  return morceaux.join(' · ')
+}
+
 export function useModuleMap(idus: string[], extra: unknown | null, deps: unknown[]) {
   const setModuleMap = useApp((s) => s.setModuleMap)
   useEffect(() => {
@@ -240,7 +254,16 @@ export function M02({ embedded, sirenProp }: { embedded?: boolean; sirenProp?: s
           0 actionnable · 0 m² SDP) doublés d'un encart d'interprétation. Le SIREN est bien résolu (le
           pont/la recherche a rendu un résultat), l'entreprise ne détient simplement rien à La Réunion —
           cas fréquent d'un pétitionnaire de permis basé hors de l'île (constat Vic, SIREN 392801130). */}
-      {d && (d['n_parcelles'] as number) === 0 && (
+      {/* RESTES-1216 (b) — aucune parcelle EN PROPRIÉTÉ mais des parcelles en gestion / autres droits :
+          on le DIT (« aucune parcelle en propriété · 3 en gestion »), plus jamais « aucune parcelle ». */}
+      {d && (d['n_parcelles'] as number) === 0 && phraseSansPropriete(d['par_droit'] as ParDroit | undefined) && (
+        <div data-m02-gestion-seule className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2 text-[11px] leading-snug text-txt-mut">
+          {d['nom'] ? <b className="text-txt">{d['nom'] as string}</b> : <>Cette entreprise (<span className="font-mono">{d['siren'] as string}</span>)</>}
+          {' : '}<b>{phraseSansPropriete(d['par_droit'] as ParDroit | undefined)}</b> à La Réunion dans les fichiers
+          fonciers (DGFiP). Gérer ou administrer une parcelle (mandat, syndic…) n'en fait pas le propriétaire.
+        </div>
+      )}
+      {d && (d['n_parcelles'] as number) === 0 && !phraseSansPropriete(d['par_droit'] as ParDroit | undefined) && (
         <div data-m02-aucune-parcelle className="rounded-lg border border-line-2 bg-surface-2 px-3 py-2 text-[11px] leading-snug text-txt-mut">
           {d['nom'] ? <b className="text-txt">{d['nom'] as string}</b> : <>Cette entreprise (<span className="font-mono">{d['siren'] as string}</span>)</>}
           {' '}ne détient <b>aucune parcelle à La Réunion</b> dans les fichiers fonciers (DGFiP). Ces fichiers
