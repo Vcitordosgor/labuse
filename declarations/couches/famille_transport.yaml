@@ -175,3 +175,37 @@ donnees:
     absence: "TCSP : aucun transport en site propre dans l'emprise visible."
     absence_type: absente_ici
     pourquoi: "A3 : 4 éléments en teintes distinctes ; geometrie mixte pour rendre tronçon/rayon/station (avant : zone seule)."
+---
+# DONNEES-1216 (3) — aménagements cyclables Geovelo / OSM (ODbL), source déclarée au registre.
+surface:   couche_piste_cyclable
+nom:       "Aménagements cyclables"
+categorie: couche
+parent:    null
+route:     "/map/tiles/piste_cyclable/{z}/{x}/{y}.pbf"
+rendu:     carte
+donnees:
+  - quoi:  piste_cyclable_couche
+    ou:    { rang: 10, etat: replie, section: "Mobilité" }
+    comment: { libelle: "Aménagements cyclables", format: liste, i: "Pistes, bandes, voies vertes et autres aménagements cyclables (schéma national BNAC), toute l'île. Source : Geovelo d'après OpenStreetMap, data.gouv.fr — licence ODbL, © les contributeurs OpenStreetMap, Geovelo. Information de contexte, non opposable." }
+    carte: { kind: piste_cyclable, agregat: false, famille: transport, geometrie: ligne, zoom_min: 0, rang_carte: 80, style: { couleur_propriete: subtype, couleurs: { "PISTE CYCLABLE": "#3FD08A", "VOIE VERTE": "#9BE15D", "BANDE CYCLABLE": "#2BB3A3", "COULOIR BUS+VELO": "#E3B93C" }, couleur: "#7FC6B8", epaisseur: 2.0, opacite: 0.95 }, popup: [ { champ: type, libelle: "Aménagement" }, { champ: regime, libelle: "Régime" }, { champ: sens, libelle: "Sens" }, { champ: statut, libelle: "Statut" }, { champ: maj, libelle: "Mis à jour (OSM)" }, { champ: licence, libelle: "Licence" } ], legende: "Piste (vert) · voie verte (vert clair) · bande (turquoise) · couloir bus+vélo (ambre) · autre (gris-vert) — © OSM, Geovelo (ODbL)" }
+    absence: "Aménagements cyclables : aucun aménagement recensé dans l'emprise visible (OSM)."
+    absence_type: absente_ici
+    statut_juridique: informatif
+    pourquoi: "DONNEES-1216 : 2 076 tronçons Geovelo/OSM ; garde-fou 974 ; ODbL citée en légende et au clic."
+---
+# DONNEES-1216 (2) — noms de voie BD TOPO (IGN, Licence Ouverte 2.0) en étiquette le long des voies.
+surface:   couche_noms_voies
+nom:       "Noms des voies"
+categorie: couche
+parent:    null
+route:     "/map/tiles/voirie/{z}/{x}/{y}.pbf"
+rendu:     carte
+donnees:
+  - quoi:  noms_voies_couche
+    ou:    { rang: 10, etat: replie, section: "Voirie" }
+    comment: { libelle: "Noms des voies", format: liste, i: "Tronçons de voirie et leur nom officiel d'adressage (nom de voie BAN porté par la BD TOPO de l'IGN ; à défaut nom ou numéro de route). Source : IGN BD TOPO — Licence Ouverte 2.0. Un tronçon sans nom reste sans nom." }
+    carte: { kind: voirie, agregat: false, famille: transport, geometrie: ligne, zoom_min: 14, rang_carte: 66, etiquette: { propriete: nom_voie, zoom_min: 15 }, style: { couleur: "#5E6B7A", epaisseur: 0.8, opacite: 0.55 }, popup: [ { champ: nom_voie, libelle: "Voie" }, { champ: numero_route, libelle: "Route" }, { champ: largeur, libelle: "Largeur de chaussée (m)" } ], legende: "Voie (trait fin) et son nom — IGN BD TOPO (Licence Ouverte 2.0)" }
+    absence: "Noms des voies : aucun tronçon de voirie dans l'emprise visible."
+    absence_type: absente_ici
+    statut_juridique: informatif
+    pourquoi: "DONNEES-1216 : nom de voie BAN (BD TOPO) rattaché à la voirie existante ; étiquettes dès z15."
