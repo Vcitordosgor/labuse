@@ -282,6 +282,8 @@ def couches_carte() -> list[dict]:
                 "style": c.get("style") or {},
                 "legende": c.get("legende") or l.comment.get("libelle") or s.nom,
                 "niveaux": c.get("niveaux") or None,   # rendu multi (piscines)
+                # RETOUCHES-1216 (4 bis) — entités qui se chevauchent servies réunies (couches_tuyau)
+                "fusion": c.get("fusion") or None,
                 # recette lot 3 — hors panneau carte général (piscines → outil Prospection solaire)
                 "panneau_general": c.get("panneau_general", True),
                 # recette 2 — pas d'agrégat pastille pour lignes/bandes/couches sans commune (détail dès le zoom île)
