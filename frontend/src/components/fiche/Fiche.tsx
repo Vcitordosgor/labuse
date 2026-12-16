@@ -36,6 +36,7 @@ import type { NoteClassement, Onglet } from '../../lib/types'
 import { useApp } from '../../store/useApp'
 import { OutilCase, GrilleOutils } from '../shared/GrilleOutils'   // PROJETS-V5 (E9) — case d'outil partagée (tuile Dossier du pied) ; COCORICO-1 pt 8 — grille 4 colonnes du pied
 import { IC, FicheAccordionCtx, RefDrawer, MicroPastilles, RateLimit429, Line, EligibiliteReplie, PorteOutil, FactRow, FactNote, Vigilance } from './primitives'
+import { HauteurAVerifierPotentiel } from './HauteurAVerifierPotentiel'
 // FICHE-RANGEMENT-2 Lot 1 — LE BASCULEMENT : la fiche est recomposée en 11 sections PAR NATURE,
 // chacune un RefDrawer inline qui COMPOSE les blocs feuilles (extraits aux étapes 3a-3c). Les
 // sections « fourre-tout » ConstructibiliteSection / LeBienSection sont dissoutes ; les quatre
@@ -2666,6 +2667,9 @@ export function Fiche({ idu }: { idu: string }) {
                           </div>
                         )}
                       </div>
+                      {/* RETOURS-1216 (a) — avertissement « hauteur à vérifier » servi par la faisabilité
+                          (ex. AP0762 : bande de 50 m non cartographiée) : affiché SOUS la capacité. */}
+                      <HauteurAVerifierPotentiel avertissements={cap?.avertissements} />
                       {sdpNulle
                         ? <Repli label={libelleNonChiffre ? "Détails de l’étude" : "Étudier quand même"}>{detailBlocs}</Repli>
                         : detailBlocs}
