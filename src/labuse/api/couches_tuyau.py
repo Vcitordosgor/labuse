@@ -142,6 +142,10 @@ def _props_referencees(carte: dict) -> list[str]:
     for champ in carte.get("popup") or []:
         if isinstance(champ, dict):
             ajoute(champ.get("champ"))
+    # DONNEES-1216 : la propriété d'étiquette doit être portée par la tuile (sinon calque vide).
+    etq = carte.get("etiquette")
+    if isinstance(etq, dict):
+        ajoute(etq.get("propriete"))
     return vus
 
 
@@ -183,8 +187,14 @@ def registre() -> dict[str, CoucheTuyau]:
         for c in _charger_hors_registre():
             src = c.get("source") or {}
             kind = c["kind"]
-            props = [(nom, f"m.{nom}") for nom in _props_referencees(c)
-                     if _IDENT.match(nom) and nom not in ("subtype", "name")]
+            if (src.get("table") or "spatial_layers") == "spatial_layers":
+                # DONNEES-1216 : une couche hors registre LUE dans spatial_layers (filtre propre)
+                # résout ses propriétés comme les autres (colonnes + attrs jsonb).
+                props = [(nom, e) for nom in _props_referencees(c)
+                         if (e := _expr_pour(nom)) is not None]
+            else:
+                props = [(nom, f"m.{nom}") for nom in _props_referencees(c)
+                         if _IDENT.match(nom) and nom not in ("subtype", "name")]
             reg[kind] = CoucheTuyau(
                 kind=kind, resolution=(), zoom_min=int(c.get("zoom_min") or 0),
                 geometrie=c.get("geometrie") or "polygone", props=tuple(props),

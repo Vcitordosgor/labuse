@@ -329,7 +329,10 @@ function calques(c: TuyauCouche): maplibregl.AddLayerObject[] {
     out.push({ id: `${src}-label`, source: src, 'source-layer': sl, type: 'symbol',
       minzoom: zmin(c.kind, e.zoom_min, 12),
       layout: { visibility: 'none', 'text-field': ['coalesce', ['get', e.propriete], ''] as never,
-        'text-font': ['Open Sans Regular'], 'text-size': 11, 'symbol-placement': 'point',
+        'text-font': ['Open Sans Regular'], 'text-size': 11,
+        // DONNEES-1216 : une couche LINÉAIRE (ravines, voies) porte son nom LE LONG du tracé.
+        'symbol-placement': c.geometrie === 'ligne' ? 'line' : 'point',
+        ...(c.geometrie === 'ligne' ? { 'symbol-spacing': 320, 'text-max-angle': 35 } : {}),
         'text-allow-overlap': false } as never,
       paint: { 'text-color': '#EAF2EE', 'text-halo-color': '#0b0f14', 'text-halo-width': 1.4 } as never })
   }
@@ -752,7 +755,7 @@ export function TuyauLegend({ plan }: { plan: TuyauCouche[] | undefined }) {
 const FAMILLE_LABEL: Record<string, string> = {
   reperes: 'Repères', fond_de_plan: 'Fond de plan', urbanisme: 'Urbanisme', risques: 'Risques',
   environnement: 'Environnement', foncier: 'Foncier', energie: 'Énergie', reseaux: 'Réseaux',
-  transport: 'Transport', dispositifs: 'Dispositifs', patrimoine: 'Patrimoine',
+  transport: 'Transport et mobilité', dispositifs: 'Dispositifs', patrimoine: 'Patrimoine',
   equipements: 'Équipements', marche: 'Marché',
 }
 // COUCHES-RECETTE-1 (Lot B) : couches FUSIONNÉES en une seule entrée de panneau (un toggle, plusieurs
